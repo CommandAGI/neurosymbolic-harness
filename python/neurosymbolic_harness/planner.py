@@ -253,9 +253,28 @@ def coarsen_graph(fine_graph: OmniGraph, matches: Sequence[MotifMatch]) -> dict[
 
 def decode_motif_match(match: MotifMatch, associator: LowRankTypedAssociator) -> dict[str, Any]:
     filled = fill_template(match.motif["output"]["template"], match.bindings)
-    if match.motif["output"]["kind"] == "tensor":
+    kind = match.motif["output"]["kind"]
+    if kind == "tensor":
         od = int(filled.get("dim", 8))
-        filled["values"] = [round(v, 5) for v in associator.project_output_tensor(match.pooled_embedding, od)]
+        vals = [round(v, 5) for v in associator.project_output_tensor(match.pooled_embedding, od)]
+        if isinstance(filled.get("symbolicDelta"), (int, float)) and vals:
+            vals[0] = round(0.8 * float(filled["symbolicDelta"]) + 0.2 * vals[0], 5)
+        filled["values"] = vals
+    elif kind == "frame":
+        prev_l = float(filled.get("prevLuma", 0.0))
+        curr_l = float(filled.get("currLuma", 0.0))
+        nres = [round(v, 5) for v in associator.project_output_tensor(match.pooled_embedding, 4)]
+        vel = curr_l - prev_l
+        filled["velocity"] = round(vel, 5)
+        filled["predictedLuma"] = round(max(0.0, min(1.0, curr_l + vel + 0.05 * nres[0])), 5)
+        filled["neuralResidual"] = nres
+    elif kind == "dialogue":
+        prompt = str(filled.get("prompt", "")).strip()
+        is_q = bool(filled.get("isQuestion", False))
+        filled["text"] = f'Grounded response to "{prompt}" (motif={match.motif["id"]}, confidence={match.score})' if is_q else f'Acknowledged: "{prompt}"'
+    elif kind == "tokens" and filled.get("mode") == "completion":
+        filled["continuationEmbedding"] = [round(v, 5) for v in associator.project_output_tensor(match.pooled_embedding, 4)]
+        filled["completion"] = f'{str(filled.get("prefix", "")).strip()} ...'
     return {
         "kind": match.motif["output"]["kind"],
         "payload": filled,

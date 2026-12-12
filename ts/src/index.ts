@@ -31,20 +31,27 @@ export { evaluateExpr, fillTemplate, parseExpr, resolvePath, type ExprAst } from
 
 export {
   encodeOmniInput,
+  fromConversation,
   fromImageTensor,
+  fromKinematicGraph,
   fromParseTree,
   fromSaccadeGraph,
   fromTokenString,
   fromUxGraph,
+  fromVideoFrames,
   fromWorldState,
   parseSentenceToTree,
+  type DialogueTurnInput,
   type ImageTensorInput,
+  type KinematicGraphInput,
   type OmniInput,
   type ParseTreeNode,
+  type RobotJointInput,
   type SaccadeFixation,
   type SaccadeGraphInput,
   type TokenNodeInput,
   type UxNodeInput,
+  type VideoFramesInput,
   type WorldToolOrDevice,
 } from "./encoders.js";
 

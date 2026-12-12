@@ -22,7 +22,7 @@ import {
   type ModalityKind,
 } from "./graph.js";
 
-export type OutputModality = "action" | "tool" | "saccade" | "tensor" | "tokens" | "graph" | "plan";
+export type OutputModality = "action" | "tool" | "saccade" | "tensor" | "tokens" | "dialogue" | "frame" | "graph" | "plan";
 
 export interface MotifPatternNode {
   /** Pattern slot name (used in edge refs, guards, and `{slot.path}` templates). */
@@ -394,6 +394,111 @@ export function createBuiltinMotifs(dim = 32): Motif[] {
       },
       prototype: Array.from(hashTextEmbedding("graph rewrite ground link association", dim)),
       stats: stats(0.65),
+    },
+    {
+      id: "dialogue-respond",
+      name: "Conversational Dialogue Turn Response",
+      description: "Matches the latest user turn in a multi-turn conversation graph and produces a grounded conversational response.",
+      domain: "dialogue",
+      priority: 0.85,
+      pattern: {
+        nodes: [
+          {
+            var: "turn",
+            types: ["dialogue_turn"],
+            modalities: ["dialogue"],
+            guard: 'and(eq(turn.attrs.role, "user"), eq(turn.attrs.isLatest, true))',
+          },
+        ],
+        edges: [],
+      },
+      output: {
+        kind: "dialogue",
+        template: {
+          role: "assistant",
+          inReplyTo: "{turn.id}",
+          isQuestion: "{turn.attrs.isQuestion}",
+          prompt: "{turn.attrs.text}",
+        },
+      },
+      prototype: Array.from(hashTextEmbedding("conversation dialogue chat reply assistant answer", dim)),
+      stats: stats(0.8),
+    },
+    {
+      id: "robot-kinematic-control",
+      name: "Robot Kinematic Joint & Goal Control",
+      description: "Matches a robot joint targeting a goal pose and emits continuous joint delta/velocity control combining symbolic PD error with low-rank neural residual.",
+      domain: "control",
+      priority: 0.89,
+      pattern: {
+        nodes: [
+          { var: "joint", types: ["robot_joint"], modalities: ["motor"] },
+          { var: "goal", types: ["robot_goal"], modalities: ["motor"] },
+        ],
+        edges: [{ src: "joint", dst: "goal", types: ["targets_goal"] }],
+      },
+      output: {
+        kind: "tensor",
+        template: {
+          controlMode: "{joint.attrs.controlMode}",
+          jointId: "{joint.id}",
+          symbolicDelta: "{joint.attrs.error}",
+          poseDelta: "{goal.attrs.poseDelta}",
+          dim: 8,
+        },
+      },
+      prototype: Array.from(hashTextEmbedding("robot joint kinematic motor torque velocity control", dim)),
+      stats: stats(0.84),
+    },
+    {
+      id: "vision-next-frame-predict",
+      name: "Vision Next-Frame Patch Predictor",
+      description: "Matches consecutive spatio-temporal video frame patches linked by temporal_next and extrapolates the next-frame tensor via temporal velocity + neural residual.",
+      domain: "vision",
+      priority: 0.88,
+      pattern: {
+        nodes: [
+          { var: "prev", types: ["video_patch"], modalities: ["video"] },
+          { var: "curr", types: ["video_patch_latest"], modalities: ["video"] },
+        ],
+        edges: [{ src: "prev", dst: "curr", types: ["temporal_next"] }],
+      },
+      output: {
+        kind: "frame",
+        template: {
+          patchKey: "{curr.attrs.patchKey}",
+          gx: "{curr.attrs.gx}",
+          gy: "{curr.attrs.gy}",
+          prevLuma: "{prev.attrs.luma}",
+          currLuma: "{curr.attrs.luma}",
+        },
+      },
+      prototype: Array.from(hashTextEmbedding("video vision next frame predict motion patch", dim)),
+      stats: stats(0.82),
+    },
+    {
+      id: "text-completion-continue",
+      name: "Text Completion Next-Token Continuation",
+      description: "Matches any trailing token pair in a 1D token-embedding string graph to emit a next-token continuation & context vector.",
+      domain: "language",
+      priority: 0.56,
+      pattern: {
+        nodes: [
+          { var: "prev", types: ["token"], modalities: ["tokens"] },
+          { var: "last", types: ["token"], modalities: ["tokens"] },
+        ],
+        edges: [{ src: "prev", dst: "last", types: ["next"] }],
+      },
+      output: {
+        kind: "tokens",
+        template: {
+          mode: "completion",
+          prefix: "{prev.label} {last.label}",
+          anchorToken: "{last.label}",
+        },
+      },
+      prototype: Array.from(hashTextEmbedding("text completion next token continue language", dim)),
+      stats: stats(0.68),
     },
     {
       id: "continuous-control-readout",

@@ -12,7 +12,7 @@
  * Sparse typed neighborhoods + motif coarsening collapse the search space's effective
  * rank from O(|V|^2) dense all-pairs interactions down to O(|E| + |M|).
  */
-export type ModalityKind = "image" | "saccade" | "tokens" | "parse_tree" | "ux" | "world" | "skill" | "audio" | "motor" | "custom";
+export type ModalityKind = "image" | "video" | "saccade" | "tokens" | "dialogue" | "parse_tree" | "ux" | "world" | "skill" | "audio" | "motor" | "custom";
 export interface SpatialCoords {
     x: number;
     y: number;

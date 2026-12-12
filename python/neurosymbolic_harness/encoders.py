@@ -530,6 +530,95 @@ def from_world_state(world: dict[str, Any], *, dim: int = 32, graph_id: str = "w
     return g
 
 
+def from_conversation(turns: Sequence[dict[str, Any]], *, dim: int = 32, graph_id: str = "dialogue") -> OmniGraph:
+    """Lift a multi-turn conversation into a typed dialogue OmniGraph."""
+    g = OmniGraph(graph_id=graph_id, meta={"modality": "dialogue", "turnCount": len(turns)})
+    ids: list[str] = []
+    for i, turn in enumerate(turns):
+        nid = str(turn.get("id") or f"turn_{i}")
+        ids.append(nid)
+        text = str(turn.get("text", ""))
+        vec = l2_normalize(to_vec(turn["embedding"])) if turn.get("embedding") is not None else hash_text_embedding(text, dim)
+        is_q = text.strip().endswith("?") or bool(re.match(r"^(what|who|where|when|why|how|can|is|are|do|does)\b", text.strip(), re.I))
+        g.add_node(
+            nid,
+            "dialogue_turn",
+            modality="dialogue",
+            label=text,
+            vec=vec,
+            t=float(turn.get("t", i)),
+            attrs={"role": str(turn.get("role", "user")), "text": text, "index": i, "isLatest": i == len(turns) - 1, "isQuestion": is_q, **(turn.get("attrs") or {})},
+        )
+        if i > 0:
+            g.add_edge(ids[i - 1], nid, "reply_to", weight=1.0)
+    return g
+
+
+def from_kinematic_graph(robot: dict[str, Any], *, dim: int = 32, graph_id: str = "robot") -> OmniGraph:
+    """Lift a robot kinematic chain + goal pose into a typed motor OmniGraph."""
+    joints = robot.get("joints") or []
+    mode = str(robot.get("controlMode") or robot.get("control_mode") or "position_delta")
+    g = OmniGraph(graph_id=graph_id, meta={"modality": "motor", "controlMode": mode, "jointCount": len(joints)})
+    for i, j in enumerate(joints):
+        pos = float(j["position"])
+        vel = float(j.get("velocity", 0.0))
+        tgt = float(j.get("target", pos))
+        err = tgt - pos
+        raw_v = [pos, vel, tgt, err, i / max(1, len(joints))] + [0.0] * max(0, dim - 5)
+        vec = l2_normalize(to_vec(j["embedding"])) if j.get("embedding") is not None else l2_normalize(raw_v[:dim])
+        g.add_node(
+            str(j["id"]),
+            "robot_joint",
+            modality="motor",
+            label=str(j.get("name") or j["id"]),
+            vec=vec,
+            attrs={"index": i, "position": pos, "velocity": vel, "target": tgt, "error": err, "limits": j.get("limits"), "controlMode": mode},
+        )
+    for j in joints:
+        p = j.get("parent")
+        if p and g.has_node(str(p)):
+            g.add_edge(str(p), str(j["id"]), "kinematic_child", weight=1.0)
+            g.add_edge(str(j["id"]), str(p), "kinematic_parent", weight=0.8)
+    goal_pose = robot.get("goalPose") or robot.get("goal_pose")
+    if goal_pose:
+        ee = robot.get("endEffectorPose") or robot.get("end_effector_pose") or [0.0] * len(goal_pose)
+        delta = [float(goal_pose[i]) - float(ee[i] if i < len(ee) else 0.0) for i in range(len(goal_pose))]
+        g.add_node("goal_pose", "robot_goal", modality="motor", label="goal_pose", vec=l2_normalize(delta), attrs={"goalPose": list(goal_pose), "endEffectorPose": list(ee), "poseDelta": delta})
+        for j in joints:
+            g.add_edge(str(j["id"]), "goal_pose", "targets_goal", weight=1.0)
+    return g
+
+
+def from_video_frames(frames: Sequence[Any], *, dim: int = 32, graph_id: str = "video") -> OmniGraph:
+    """Lift a sequence of image frames into a spatio-temporal video OmniGraph for next-frame prediction."""
+    g = OmniGraph(graph_id=graph_id, meta={"modality": "video", "frameCount": len(frames)})
+    if not frames:
+        return g
+    per_frame: list[OmniGraph] = []
+    for t, f in enumerate(frames):
+        if isinstance(f, dict):
+            fg = from_image_tensor(f["data"], height=f.get("height"), width=f.get("width"), channels=f.get("channels"), patch_size=f.get("patchSize", f.get("patch_size", 1)), pyramid_levels=0, dim=dim, graph_id=f"f{t}")
+        else:
+            fg = from_image_tensor(f, pyramid_levels=0, dim=dim, graph_id=f"f{t}")
+        per_frame.append(fg)
+        is_latest = t == len(frames) - 1
+        for n in fg.nodes():
+            g.add_node(f"t{t}_{n.id}", "video_patch_latest" if is_latest else "video_patch", modality="video", label=n.label, vec=n.vec, spatial=n.spatial, t=float(t), attrs={**n.attrs, "frameIndex": t, "isLatest": is_latest, "patchKey": n.id})
+        for e in fg.edges():
+            g.add_edge(f"t{t}_{e.src}", f"t{t}_{e.dst}", e.type, weight=e.weight, vec=e.vec)
+    for t in range(len(per_frame) - 1):
+        pg, cg = per_frame[t], per_frame[t + 1]
+        for pn in pg.nodes():
+            cn = cg.get_node(pn.id)
+            if not cn:
+                continue
+            dluma = float(cn.attrs.get("luma", 0.0)) - float(pn.attrs.get("luma", 0.0))
+            pv, cv = pn.vec or [0.0] * dim, cn.vec or [0.0] * dim
+            dv = [cv[i] - pv[i] for i in range(min(len(pv), len(cv)))]
+            g.add_edge(f"t{t}_{pn.id}", f"t{t+1}_{cn.id}", "temporal_next", weight=1.0, vec=dv, attrs={"dluma": dluma, "prevLuma": pn.attrs.get("luma", 0.0), "currLuma": cn.attrs.get("luma", 0.0)})
+    return g
+
+
 def encode_omni_input(inp: OmniGraph | dict[str, Any], *, dim: int = 32) -> OmniGraph:
     if isinstance(inp, OmniGraph):
         return inp
@@ -551,6 +640,10 @@ def encode_omni_input(inp: OmniGraph | dict[str, Any], *, dim: int = 32) -> Omni
             )))
         else:
             parts.append(("img", from_image_tensor(img, dim=dim)))
+    if inp.get("video") is not None:
+        v = inp["video"]
+        frames = v["frames"] if isinstance(v, dict) else v
+        parts.append(("vid", from_video_frames(frames, dim=dim)))
     if inp.get("saccades") is not None:
         sac = inp["saccades"]
         if isinstance(sac, dict):
@@ -559,6 +652,10 @@ def encode_omni_input(inp: OmniGraph | dict[str, Any], *, dim: int = 32) -> Omni
             parts.append(("sac", from_saccade_graph(sac)))
     if inp.get("tokens") is not None:
         parts.append(("tok", from_token_string(inp["tokens"], dim=dim)))
+    if inp.get("conversation"):
+        parts.append(("dlg", from_conversation(inp["conversation"], dim=dim)))
+    if inp.get("robot") is not None:
+        parts.append(("rob", from_kinematic_graph(inp["robot"], dim=dim)))
     if inp.get("parseTree") is not None or inp.get("parse_tree") is not None:
         parts.append(("syn", from_parse_tree(inp.get("parseTree") or inp["parse_tree"], dim=dim)))
     elif inp.get("sentence") or inp.get("goal"):

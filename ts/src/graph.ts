@@ -15,8 +15,10 @@
 
 export type ModalityKind =
   | "image"
+  | "video"
   | "saccade"
   | "tokens"
+  | "dialogue"
   | "parse_tree"
   | "ux"
   | "world"

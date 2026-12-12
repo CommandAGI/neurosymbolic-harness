@@ -218,7 +218,7 @@ describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
   it("materializes the process graph + embedded constants into readable TS & Python code with architectural telemetry", async () => {
     const h = new NeurosymbolicHarness();
     const report = inspectArchitecture(h);
-    assert.equal(report.motifsTotal, 10);
+    assert.equal(report.motifsTotal, 14);
     assert.ok(report.handAuthoredConstants > 0);
     assert.ok(report.learnedParameters > 0);
     assert.ok(report.guardExpressionsTotal > 0);
@@ -229,10 +229,61 @@ describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
     });
     assert.ok(tsOut.code.includes("export function procGuiClickTarget()"));
     assert.ok(tsOut.code.includes("export const EMBEDDED_ASSOCIATOR ="));
-    assert.equal(tsOut.functions.length, 10);
+    assert.equal(tsOut.functions.length, 14);
 
     const pyOut = await materializeToPython(h);
     assert.ok(pyOut.code.includes("def click_associated_gui_control() -> dict:"));
     assert.ok(pyOut.code.includes("def create_materialized_harness() -> NeurosymbolicHarness:"));
+  });
+
+  it("handles text completion, multi-turn conversation, robot kinematic control, and vision next-frame prediction", async () => {
+    const h = new NeurosymbolicHarness();
+
+    // 1. Text completion over a 1D token string graph
+    const comp = await h.decide({ tokens: "the quick brown fox" });
+    assert.equal(comp.output?.kind, "tokens");
+    assert.equal(comp.output?.payload.mode, "completion");
+    assert.ok(Array.isArray(comp.output?.payload.continuationEmbedding));
+
+    // 2. Multi-turn conversation
+    const dlg = await h.decide({
+      conversation: [
+        { role: "user", text: "Hello there" },
+        { role: "assistant", text: "Hi! How can I help?" },
+        { role: "user", text: "What is the reactor temperature?" },
+      ],
+    });
+    assert.equal(dlg.output?.kind, "dialogue");
+    assert.equal(dlg.output?.payload.role, "assistant");
+    assert.equal(dlg.output?.payload.isQuestion, true);
+
+    // 3. Robot kinematic control (symbolic PD error + low-rank neural residual)
+    const rob = await h.decide({
+      robot: {
+        controlMode: "velocity",
+        joints: [
+          { id: "shoulder", position: 0.2, target: 0.9, velocity: 0.05 },
+          { id: "elbow", parent: "shoulder", position: 0.4, target: 0.6, velocity: 0.01 },
+        ],
+        goalPose: [0.5, 0.2, 0.8],
+        endEffectorPose: [0.1, 0.2, 0.4],
+      },
+    });
+    assert.equal(rob.output?.kind, "tensor");
+    assert.equal(rob.output?.payload.controlMode, "velocity");
+    assert.equal(rob.output?.payload.values.length, 8);
+
+    // 4. Vision next-frame prediction across consecutive image tensor walls
+    const f0 = new Float32Array(4 * 4 * 1).fill(0.2);
+    const f1 = new Float32Array(4 * 4 * 1).fill(0.45);
+    const vid = await h.decide({
+      video: [
+        { height: 4, width: 4, channels: 1, data: f0 },
+        { height: 4, width: 4, channels: 1, data: f1 },
+      ],
+    });
+    assert.equal(vid.output?.kind, "frame");
+    assert.ok(vid.output?.payload.velocity > 0.2);
+    assert.ok(vid.output?.payload.predictedLuma > 0.6);
   });
 });

@@ -290,8 +290,35 @@ export function decodeMotifMatch(match, associator) {
     const filled = fillTemplate(motif.output.template, bindings);
     if (motif.output.kind === "tensor") {
         const outDim = typeof filled.dim === "number" ? filled.dim : 8;
-        const tensor = associator.projectOutputTensor(match.pooledEmbedding, outDim);
-        filled.values = Array.from(tensor).map((v) => Number(v.toFixed(5)));
+        const neuralResidual = associator.projectOutputTensor(match.pooledEmbedding, outDim);
+        const values = Array.from(neuralResidual).map((v) => Number(v.toFixed(5)));
+        if (typeof filled.symbolicDelta === "number" && values.length > 0) {
+            // Blend coarse symbolic PD goal error with low-rank neural residual
+            values[0] = Number((0.8 * filled.symbolicDelta + 0.2 * values[0]).toFixed(5));
+        }
+        filled.values = values;
+    }
+    else if (motif.output.kind === "frame") {
+        const prevLuma = Number(filled.prevLuma ?? 0);
+        const currLuma = Number(filled.currLuma ?? 0);
+        const neuralRes = associator.projectOutputTensor(match.pooledEmbedding, 4);
+        const velocity = currLuma - prevLuma;
+        const predictedLuma = Math.max(0, Math.min(1, currLuma + velocity + 0.05 * neuralRes[0]));
+        filled.velocity = Number(velocity.toFixed(5));
+        filled.predictedLuma = Number(predictedLuma.toFixed(5));
+        filled.neuralResidual = Array.from(neuralRes).map((v) => Number(v.toFixed(5)));
+    }
+    else if (motif.output.kind === "dialogue") {
+        const prompt = String(filled.prompt ?? "").trim();
+        const isQ = Boolean(filled.isQuestion);
+        filled.text = isQ
+            ? `Grounded response to "${prompt}" (motif=${motif.id}, confidence=${match.score})`
+            : `Acknowledged: "${prompt}"`;
+    }
+    else if (motif.output.kind === "tokens" && filled.mode === "completion") {
+        const logits = associator.projectOutputTensor(match.pooledEmbedding, 4);
+        filled.continuationEmbedding = Array.from(logits).map((v) => Number(v.toFixed(5)));
+        filled.completion = `${String(filled.prefix ?? "").trim()} ...`;
     }
     const boundNodes = {};
     for (const [k, n] of Object.entries(bindings))

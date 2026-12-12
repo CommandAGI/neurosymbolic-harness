@@ -10,7 +10,7 @@
  */
 export { OmniGraph, composeGraphs, cosineSimilarity, hashString, hashTextEmbedding, l2Normalize, toFloat32, type EffectiveRankStats, type GraphEdge, type GraphNode, type ModalityKind, type SerializedGraphEdge, type SerializedGraphNode, type SerializedOmniGraph, type SpatialCoords, } from "./graph.js";
 export { evaluateExpr, fillTemplate, parseExpr, resolvePath, type ExprAst } from "./expr.js";
-export { encodeOmniInput, fromImageTensor, fromParseTree, fromSaccadeGraph, fromTokenString, fromUxGraph, fromWorldState, parseSentenceToTree, type ImageTensorInput, type OmniInput, type ParseTreeNode, type SaccadeFixation, type SaccadeGraphInput, type TokenNodeInput, type UxNodeInput, type WorldToolOrDevice, } from "./encoders.js";
+export { encodeOmniInput, fromConversation, fromImageTensor, fromKinematicGraph, fromParseTree, fromSaccadeGraph, fromTokenString, fromUxGraph, fromVideoFrames, fromWorldState, parseSentenceToTree, type DialogueTurnInput, type ImageTensorInput, type KinematicGraphInput, type OmniInput, type ParseTreeNode, type RobotJointInput, type SaccadeFixation, type SaccadeGraphInput, type TokenNodeInput, type UxNodeInput, type VideoFramesInput, type WorldToolOrDevice, } from "./encoders.js";
 export { LowRankTypedAssociator, fitVectorDim, type NeuralBackend, type NeuralConfig, type SerializedAssociator, } from "./neural.js";
 export { SubgraphLibrary, createBuiltinMotifs, type Motif, type MotifOutputTemplate, type MotifPatternEdge, type MotifPatternNode, type MotifStats, type OutputModality, type SerializedSubgraphLibrary, } from "./library.js";
 export { coarsenGraph, decodeMotifMatch, matchMotifs, planCoarse, type CoarseSupergraph, type CoarseSupernode, type DecodedOutput, type MotifMatch, } from "./planner.js";

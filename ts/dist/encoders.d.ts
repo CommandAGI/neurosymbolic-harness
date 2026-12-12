@@ -168,16 +168,71 @@ export declare function fromWorldState(world: {
     id?: string;
     dim?: number;
 }): OmniGraph;
+export interface DialogueTurnInput {
+    id?: string;
+    role: "user" | "assistant" | "system" | string;
+    text: string;
+    t?: number;
+    embedding?: Float32Array | readonly number[];
+    attrs?: Record<string, unknown>;
+}
+/**
+ * Lift a multi-turn conversation into a typed dialogue OmniGraph (`dialogue_turn` nodes
+ * linked by `reply_to` edges, plus a formal parse tree attached to the latest user turn).
+ */
+export declare function fromConversation(turns: readonly DialogueTurnInput[], opts?: {
+    id?: string;
+    dim?: number;
+}): OmniGraph;
+export interface RobotJointInput {
+    id: string;
+    name?: string;
+    position: number;
+    velocity?: number;
+    target?: number;
+    parent?: string;
+    limits?: [number, number];
+    embedding?: Float32Array | readonly number[];
+}
+export interface KinematicGraphInput {
+    joints: readonly RobotJointInput[];
+    goalPose?: readonly number[];
+    endEffectorPose?: readonly number[];
+    controlMode?: "velocity" | "torque" | "position_delta";
+}
+/**
+ * Lift a robot kinematic chain + goal pose into a typed `motor` OmniGraph for continuous control.
+ */
+export declare function fromKinematicGraph(input: KinematicGraphInput, opts?: {
+    id?: string;
+    dim?: number;
+}): OmniGraph;
+export interface VideoFramesInput {
+    frames: readonly ImageTensorInput[];
+    dim?: number;
+}
+/**
+ * Lift a temporal sequence of image tensor walls `[frame_{t-1}, frame_t, ...]` into a
+ * spatio-temporal `video` OmniGraph with `temporal_next` edges carrying measured per-patch
+ * feature velocity (ΔX = X_t - X_{t-1}) for vision next-frame prediction.
+ */
+export declare function fromVideoFrames(input: VideoFramesInput, id?: string): OmniGraph;
 /** Omni-modal input accepted directly by `NeurosymbolicHarness.decide(...)`. */
 export interface OmniInput {
     /** Pre-built OmniGraph (merged with any other modalities present). */
     graph?: OmniGraph;
     /** Solid wall of image tensors (H x W x C or Gh x Gw x D). */
     image?: ImageTensorInput;
+    /** Temporal sequence of image tensor walls for vision next-frame prediction. */
+    video?: VideoFramesInput | readonly ImageTensorInput[];
     /** Foveated saccade graph of image embeddings. */
     saccades?: SaccadeGraphInput | SaccadeFixation[];
     /** 1D string graph of token embeddings. */
     tokens?: string | readonly string[] | readonly TokenNodeInput[];
+    /** Multi-turn dialogue / conversation history. */
+    conversation?: readonly DialogueTurnInput[];
+    /** Robot kinematic joint/goal state for continuous robot control. */
+    robot?: KinematicGraphInput;
     /** Natural-language sentence or goal (automatically parsed into a formal parse tree). */
     sentence?: string;
     goal?: string;

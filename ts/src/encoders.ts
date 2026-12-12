@@ -894,16 +894,216 @@ export function fromWorldState(
   return g;
 }
 
+export interface DialogueTurnInput {
+  id?: string;
+  role: "user" | "assistant" | "system" | string;
+  text: string;
+  t?: number;
+  embedding?: Float32Array | readonly number[];
+  attrs?: Record<string, unknown>;
+}
+
+/**
+ * Lift a multi-turn conversation into a typed dialogue OmniGraph (`dialogue_turn` nodes
+ * linked by `reply_to` edges, plus a formal parse tree attached to the latest user turn).
+ */
+export function fromConversation(
+  turns: readonly DialogueTurnInput[],
+  opts: { id?: string; dim?: number } = {},
+): OmniGraph {
+  const dim = opts.dim ?? 32;
+  const g = new OmniGraph({ id: opts.id ?? "dialogue", meta: { modality: "dialogue", turnCount: turns.length } });
+  const ids: string[] = [];
+  for (let i = 0; i < turns.length; i++) {
+    const turn = turns[i];
+    const nid = turn.id ?? `turn_${i}`;
+    ids.push(nid);
+    const vec = turn.embedding ? l2Normalize(toFloat32(turn.embedding)!) : hashTextEmbedding(turn.text, dim);
+    const isLatest = i === turns.length - 1;
+    const isQuestion = turn.text.trim().endsWith("?") || /^(what|who|where|when|why|how|can|is|are|do|does)\b/i.test(turn.text.trim());
+    g.addNode({
+      id: nid,
+      type: "dialogue_turn",
+      modality: "dialogue",
+      label: turn.text,
+      vec,
+      t: turn.t ?? i,
+      attrs: {
+        role: turn.role,
+        text: turn.text,
+        index: i,
+        isLatest,
+        isQuestion,
+        ...(turn.attrs ?? {}),
+      },
+    });
+    if (i > 0) {
+      g.addEdge({ src: ids[i - 1], dst: nid, type: "reply_to", weight: 1.0 });
+    }
+  }
+  return g;
+}
+
+export interface RobotJointInput {
+  id: string;
+  name?: string;
+  position: number;
+  velocity?: number;
+  target?: number;
+  parent?: string;
+  limits?: [number, number];
+  embedding?: Float32Array | readonly number[];
+}
+
+export interface KinematicGraphInput {
+  joints: readonly RobotJointInput[];
+  goalPose?: readonly number[];
+  endEffectorPose?: readonly number[];
+  controlMode?: "velocity" | "torque" | "position_delta";
+}
+
+/**
+ * Lift a robot kinematic chain + goal pose into a typed `motor` OmniGraph for continuous control.
+ */
+export function fromKinematicGraph(input: KinematicGraphInput, opts: { id?: string; dim?: number } = {}): OmniGraph {
+  const dim = opts.dim ?? 32;
+  const g = new OmniGraph({
+    id: opts.id ?? "robot",
+    meta: { modality: "motor", controlMode: input.controlMode ?? "position_delta", jointCount: input.joints.length },
+  });
+  for (let i = 0; i < input.joints.length; i++) {
+    const j = input.joints[i];
+    const err = j.target !== undefined ? j.target - j.position : 0;
+    const vec = j.embedding
+      ? l2Normalize(toFloat32(j.embedding)!)
+      : l2Normalize(Float32Array.from([j.position, j.velocity ?? 0, j.target ?? j.position, err, i / Math.max(1, input.joints.length), ...new Array(Math.max(0, dim - 5)).fill(0)]));
+    g.addNode({
+      id: j.id,
+      type: "robot_joint",
+      modality: "motor",
+      label: j.name ?? j.id,
+      vec,
+      attrs: {
+        index: i,
+        position: j.position,
+        velocity: j.velocity ?? 0,
+        target: j.target ?? j.position,
+        error: err,
+        limits: j.limits ?? null,
+        controlMode: input.controlMode ?? "position_delta",
+      },
+    });
+  }
+  for (const j of input.joints) {
+    if (j.parent && g.hasNode(j.parent)) {
+      g.addEdge({ src: j.parent, dst: j.id, type: "kinematic_child", weight: 1.0 });
+      g.addEdge({ src: j.id, dst: j.parent, type: "kinematic_parent", weight: 0.8 });
+    }
+  }
+  if (input.goalPose && input.goalPose.length > 0) {
+    const ee = input.endEffectorPose ?? new Array(input.goalPose.length).fill(0);
+    const delta = input.goalPose.map((v, idx) => v - (ee[idx] ?? 0));
+    g.addNode({
+      id: "goal_pose",
+      type: "robot_goal",
+      modality: "motor",
+      label: "goal_pose",
+      vec: l2Normalize(Float32Array.from(delta)),
+      attrs: { goalPose: [...input.goalPose], endEffectorPose: [...ee], poseDelta: delta },
+    });
+    for (const j of input.joints) {
+      g.addEdge({ src: j.id, dst: "goal_pose", type: "targets_goal", weight: 1.0 });
+    }
+  }
+  return g;
+}
+
+export interface VideoFramesInput {
+  frames: readonly ImageTensorInput[];
+  dim?: number;
+}
+
+/**
+ * Lift a temporal sequence of image tensor walls `[frame_{t-1}, frame_t, ...]` into a
+ * spatio-temporal `video` OmniGraph with `temporal_next` edges carrying measured per-patch
+ * feature velocity (ΔX = X_t - X_{t-1}) for vision next-frame prediction.
+ */
+export function fromVideoFrames(input: VideoFramesInput, id = "video"): OmniGraph {
+  const frames = input.frames ?? [];
+  const dim = input.dim ?? 32;
+  const g = new OmniGraph({
+    id,
+    meta: {
+      modality: "video",
+      frameCount: frames.length,
+      width: frames[0]?.width ?? 0,
+      height: frames[0]?.height ?? 0,
+      channels: frames[0]?.channels ?? 0,
+    },
+  });
+  if (frames.length === 0) return g;
+
+  const perFrameGraphs = frames.map((f, t) => fromImageTensor({ ...f, dim, pyramidLevels: 0 }, `f${t}`));
+  for (let t = 0; t < perFrameGraphs.length; t++) {
+    const fg = perFrameGraphs[t];
+    const isLatest = t === perFrameGraphs.length - 1;
+    for (const n of fg.nodes()) {
+      const nid = `t${t}_${n.id}`;
+      g.addNode({
+        ...n,
+        id: nid,
+        type: isLatest ? "video_patch_latest" : "video_patch",
+        modality: "video",
+        t,
+        attrs: { ...n.attrs, frameIndex: t, isLatest, patchKey: n.id },
+      });
+    }
+    for (const e of fg.edges()) {
+      g.addEdge({ src: `t${t}_${e.src}`, dst: `t${t}_${e.dst}`, type: e.type, weight: e.weight, vec: e.vec });
+    }
+  }
+
+  // Link corresponding patches across consecutive frames with velocity delta vectors
+  for (let t = 0; t + 1 < perFrameGraphs.length; t++) {
+    const prevG = perFrameGraphs[t];
+    const currG = perFrameGraphs[t + 1];
+    for (const pn of prevG.nodes()) {
+      const cn = currG.getNode(pn.id);
+      if (!cn) continue;
+      const dluma = Number(cn.attrs.luma ?? 0) - Number(pn.attrs.luma ?? 0);
+      const prevVec = pn.vec ?? new Float32Array(dim);
+      const currVec = cn.vec ?? new Float32Array(dim);
+      const deltaVec = new Float32Array(Math.min(prevVec.length, currVec.length));
+      for (let i = 0; i < deltaVec.length; i++) deltaVec[i] = currVec[i] - prevVec[i];
+      g.addEdge({
+        src: `t${t}_${pn.id}`,
+        dst: `t${t + 1}_${cn.id}`,
+        type: "temporal_next",
+        weight: 1.0,
+        vec: deltaVec,
+        attrs: { dluma, prevLuma: pn.attrs.luma ?? 0, currLuma: cn.attrs.luma ?? 0 },
+      });
+    }
+  }
+  return g;
+}
+
 /** Omni-modal input accepted directly by `NeurosymbolicHarness.decide(...)`. */
 export interface OmniInput {
   /** Pre-built OmniGraph (merged with any other modalities present). */
   graph?: OmniGraph;
   /** Solid wall of image tensors (H x W x C or Gh x Gw x D). */
   image?: ImageTensorInput;
+  /** Temporal sequence of image tensor walls for vision next-frame prediction. */
+  video?: VideoFramesInput | readonly ImageTensorInput[];
   /** Foveated saccade graph of image embeddings. */
   saccades?: SaccadeGraphInput | SaccadeFixation[];
   /** 1D string graph of token embeddings. */
   tokens?: string | readonly string[] | readonly TokenNodeInput[];
+  /** Multi-turn dialogue / conversation history. */
+  conversation?: readonly DialogueTurnInput[];
+  /** Robot kinematic joint/goal state for continuous robot control. */
+  robot?: KinematicGraphInput;
   /** Natural-language sentence or goal (automatically parsed into a formal parse tree). */
   sentence?: string;
   goal?: string;
@@ -936,11 +1136,21 @@ export function encodeOmniInput(input: OmniGraph | OmniInput, opts: { dim?: numb
 
   if (input.graph) parts.push({ graph: input.graph });
   if (input.image) parts.push({ prefix: "img", graph: fromImageTensor({ ...input.image, dim }) });
+  if (input.video) {
+    const vInput: VideoFramesInput = "frames" in input.video ? { ...input.video, dim } : { frames: input.video, dim };
+    parts.push({ prefix: "vid", graph: fromVideoFrames(vInput) });
+  }
   if (input.saccades) {
     const sInput = Array.isArray(input.saccades) ? { fixations: input.saccades } : input.saccades;
     parts.push({ prefix: "sac", graph: fromSaccadeGraph(sInput) });
   }
   if (input.tokens !== undefined) parts.push({ prefix: "tok", graph: fromTokenString(input.tokens, { dim }) });
+  if (input.conversation && input.conversation.length > 0) {
+    parts.push({ prefix: "dlg", graph: fromConversation(input.conversation, { dim }) });
+  }
+  if (input.robot) {
+    parts.push({ prefix: "rob", graph: fromKinematicGraph(input.robot, { dim }) });
+  }
   if (input.parseTree) {
     parts.push({ prefix: "syn", graph: fromParseTree(input.parseTree, { dim }) });
   } else if (input.sentence || input.goal) {

@@ -13,7 +13,7 @@
  * (`prune`), and portable JSON serialization shared verbatim between TypeScript and Python.
  */
 import { OmniGraph, type ModalityKind } from "./graph.js";
-export type OutputModality = "action" | "tool" | "saccade" | "tensor" | "tokens" | "graph" | "plan";
+export type OutputModality = "action" | "tool" | "saccade" | "tensor" | "tokens" | "dialogue" | "frame" | "graph" | "plan";
 export interface MotifPatternNode {
     /** Pattern slot name (used in edge refs, guards, and `{slot.path}` templates). */
     var: string;

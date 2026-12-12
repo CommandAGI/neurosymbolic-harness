@@ -10,7 +10,7 @@
  */
 export { OmniGraph, composeGraphs, cosineSimilarity, hashString, hashTextEmbedding, l2Normalize, toFloat32, } from "./graph.js";
 export { evaluateExpr, fillTemplate, parseExpr, resolvePath } from "./expr.js";
-export { encodeOmniInput, fromImageTensor, fromParseTree, fromSaccadeGraph, fromTokenString, fromUxGraph, fromWorldState, parseSentenceToTree, } from "./encoders.js";
+export { encodeOmniInput, fromConversation, fromImageTensor, fromKinematicGraph, fromParseTree, fromSaccadeGraph, fromTokenString, fromUxGraph, fromVideoFrames, fromWorldState, parseSentenceToTree, } from "./encoders.js";
 export { LowRankTypedAssociator, fitVectorDim, } from "./neural.js";
 export { SubgraphLibrary, createBuiltinMotifs, } from "./library.js";
 export { coarsenGraph, decodeMotifMatch, matchMotifs, planCoarse, } from "./planner.js";

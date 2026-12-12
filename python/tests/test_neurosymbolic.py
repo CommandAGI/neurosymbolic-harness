@@ -136,7 +136,7 @@ def test_cross_runtime_python_to_typescript_library_interop(tmp_path: pathlib.Pa
 def test_materialize_to_executable_python_module():
     h = NeurosymbolicHarness()
     rep = inspect_architecture(h)
-    assert rep["motifsTotal"] == 10
+    assert rep["motifsTotal"] == 14
     assert rep["handAuthoredConstants"] > 0
     assert rep["learnedParameters"] > 0
 
@@ -150,4 +150,37 @@ def test_materialize_to_executable_python_module():
     assert dec["output"]["kind"] == "action"
     assert dec["output"]["payload"]["kind"] == "click"
     assert dec["output"]["payload"]["x"] == 60.0
+
+
+def test_text_completion_conversation_robot_control_and_video_next_frame():
+    h = NeurosymbolicHarness()
+
+    comp = h.decide({"tokens": "neural graph symbolic"})
+    assert comp["output"]["kind"] == "tokens"
+    assert comp["output"]["payload"]["mode"] == "completion"
+
+    dlg = h.decide({"conversation": [{"role": "user", "text": "Can you deploy staging?"}]})
+    assert dlg["output"]["kind"] == "dialogue"
+    assert dlg["output"]["payload"]["isQuestion"] is True
+
+    rob = h.decide({
+        "robot": {
+            "controlMode": "torque",
+            "joints": [{"id": "j0", "position": 0.1, "target": 0.8}],
+            "goalPose": [0.4, 0.2, 0.5],
+        }
+    })
+    assert rob["output"]["kind"] == "tensor"
+    assert rob["output"]["payload"]["controlMode"] == "torque"
+    assert len(rob["output"]["payload"]["values"]) == 8
+
+    vid = h.decide({
+        "video": [
+            {"height": 4, "width": 4, "channels": 1, "data": [0.2] * 16},
+            {"height": 4, "width": 4, "channels": 1, "data": [0.45] * 16},
+        ]
+    })
+    assert vid["output"]["kind"] == "frame"
+    assert vid["output"]["payload"]["predictedLuma"] > 0.6
+
 
