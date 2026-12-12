@@ -12,6 +12,8 @@ from neurosymbolic_harness import (
     from_parse_tree,
     from_saccade_graph,
     from_token_string,
+    inspect_architecture,
+    materialize_to_python,
 )
 
 
@@ -129,3 +131,23 @@ def test_cross_runtime_python_to_typescript_library_interop(tmp_path: pathlib.Pa
     assert out["payload"]["valve"] == "valve_bay_7"
     assert out["payload"]["alert"] == "overheat_bay_7"
     assert out["motifId"] == motif["id"]
+
+
+def test_materialize_to_executable_python_module():
+    h = NeurosymbolicHarness()
+    rep = inspect_architecture(h)
+    assert rep["motifsTotal"] == 10
+    assert rep["handAuthoredConstants"] > 0
+    assert rep["learnedParameters"] > 0
+
+    mat = materialize_to_python(h, module_title="Compiled Cognitive Codebase")
+    ns: dict = {}
+    exec(mat["code"], ns)
+    dec = ns["run"]({
+        "sentence": "Click the Save button",
+        "ux": {"nodes": [{"id": "b1", "role": "button", "label": "Save", "bounds": {"x": 20, "y": 40, "width": 80, "height": 30}}]},
+    })
+    assert dec["output"]["kind"] == "action"
+    assert dec["output"]["payload"]["kind"] == "click"
+    assert dec["output"]["payload"]["x"] == 60.0
+

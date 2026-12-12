@@ -15,4 +15,5 @@ export { LowRankTypedAssociator, fitVectorDim, type NeuralBackend, type NeuralCo
 export { SubgraphLibrary, createBuiltinMotifs, type Motif, type MotifOutputTemplate, type MotifPatternEdge, type MotifPatternNode, type MotifStats, type OutputModality, type SerializedSubgraphLibrary, } from "./library.js";
 export { coarsenGraph, decodeMotifMatch, matchMotifs, planCoarse, type CoarseSupergraph, type CoarseSupernode, type DecodedOutput, type MotifMatch, } from "./planner.js";
 export { NeurosymbolicHarness, createNeurosymbolicHarness, type BackstopHandler, type DecideOptions, type DecisionTrace, type HarnessSnapshot, type NeurosymbolicDecision, type NeurosymbolicHarnessOptions, } from "./harness.js";
+export { inspectArchitecture, materializeToPython, materializeToTypeScript, type ArchitectureReport, type MaterializeOptions, } from "./materialize.js";
 //# sourceMappingURL=index.d.ts.map

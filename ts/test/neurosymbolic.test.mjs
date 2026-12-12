@@ -8,6 +8,9 @@ import {
   fromSaccadeGraph,
   fromTokenString,
   fromUxGraph,
+  inspectArchitecture,
+  materializeToPython,
+  materializeToTypeScript,
   parseSentenceToTree,
 } from "../dist/index.js";
 
@@ -210,5 +213,26 @@ describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
     }
     const pruned = restored.library.prune({ minUtility: 0.3, minTrials: 5 });
     assert.ok(pruned.includes(motif.id));
+  });
+
+  it("materializes the process graph + embedded constants into readable TS & Python code with architectural telemetry", async () => {
+    const h = new NeurosymbolicHarness();
+    const report = inspectArchitecture(h);
+    assert.equal(report.motifsTotal, 10);
+    assert.ok(report.handAuthoredConstants > 0);
+    assert.ok(report.learnedParameters > 0);
+    assert.ok(report.guardExpressionsTotal > 0);
+
+    const tsOut = await materializeToTypeScript(h, {
+      moduleTitle: "TensorCode Process Graph",
+      semanticNamer: (m) => ({ fnName: `proc_${m.id}` }),
+    });
+    assert.ok(tsOut.code.includes("export function procGuiClickTarget()"));
+    assert.ok(tsOut.code.includes("export const EMBEDDED_ASSOCIATOR ="));
+    assert.equal(tsOut.functions.length, 10);
+
+    const pyOut = await materializeToPython(h);
+    assert.ok(pyOut.code.includes("def click_associated_gui_control() -> dict:"));
+    assert.ok(pyOut.code.includes("def create_materialized_harness() -> NeurosymbolicHarness:"));
   });
 });

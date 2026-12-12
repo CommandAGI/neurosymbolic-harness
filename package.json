@@ -37,7 +37,6 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "prepare": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:ts": "npm run build && node --test ts/test/*.test.mjs",
     "test:py": "PYTHONPATH=python python3 -m pytest python/tests -q",

@@ -15,4 +15,5 @@ export { LowRankTypedAssociator, fitVectorDim, } from "./neural.js";
 export { SubgraphLibrary, createBuiltinMotifs, } from "./library.js";
 export { coarsenGraph, decodeMotifMatch, matchMotifs, planCoarse, } from "./planner.js";
 export { NeurosymbolicHarness, createNeurosymbolicHarness, } from "./harness.js";
+export { inspectArchitecture, materializeToPython, materializeToTypeScript, } from "./materialize.js";
 //# sourceMappingURL=index.js.map

@@ -89,3 +89,11 @@ export {
   type NeurosymbolicDecision,
   type NeurosymbolicHarnessOptions,
 } from "./harness.js";
+
+export {
+  inspectArchitecture,
+  materializeToPython,
+  materializeToTypeScript,
+  type ArchitectureReport,
+  type MaterializeOptions,
+} from "./materialize.js";

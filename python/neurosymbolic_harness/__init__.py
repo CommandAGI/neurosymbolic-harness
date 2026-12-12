@@ -23,6 +23,7 @@ from .graph import (
 )
 from .harness import NeurosymbolicHarness
 from .library import SubgraphLibrary, create_builtin_motifs
+from .materialize import inspect_architecture, materialize_to_python
 from .neural import LowRankTypedAssociator, fit_vector_dim
 from .planner import MotifMatch, coarsen_graph, decode_motif_match, match_motifs, plan_coarse
 from .torch_bridge import build_torch_associator
@@ -59,4 +60,6 @@ __all__ = [
     "plan_coarse",
     "NeurosymbolicHarness",
     "build_torch_associator",
+    "inspect_architecture",
+    "materialize_to_python",
 ]
