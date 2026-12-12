@@ -1,0 +1,214 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  NeurosymbolicHarness,
+  OmniGraph,
+  fromImageTensor,
+  fromParseTree,
+  fromSaccadeGraph,
+  fromTokenString,
+  fromUxGraph,
+  parseSentenceToTree,
+} from "../dist/index.js";
+
+describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
+  it("handles a solid wall of image tensors: active-vision saccade AND query localization", async () => {
+    // 8x8 RGB wall with a bright target square at (6, 2)
+    const H = 8;
+    const W = 8;
+    const C = 3;
+    const pixels = new Float32Array(H * W * C).fill(0.05);
+    const targetIdx = (2 * W + 6) * C;
+    pixels[targetIdx] = 0.95;
+    pixels[targetIdx + 1] = 0.2;
+    pixels[targetIdx + 2] = 0.1;
+
+    const imgGraph = fromImageTensor({ height: H, width: W, channels: C, data: pixels, patchSize: 1, pyramidLevels: 2 });
+    const stats = imgGraph.effectiveRankStats();
+    assert.ok(stats.nodeCount > 64, "includes quadtree pyramid super-regions");
+    assert.ok(stats.sparseSpeedupFactor > 10, `expected >10x sparse reduction, got ${stats.sparseSpeedupFactor}`);
+
+    // 1. Pure vision input with no query -> active-vision saccade toward most salient patch
+    const h = new NeurosymbolicHarness();
+    const sacDec = await h.decide({ image: { height: H, width: W, channels: C, data: pixels, pyramidLevels: 1 } });
+    assert.equal(sacDec.source, "neurosymbolic");
+    assert.equal(sacDec.output?.kind, "saccade");
+    assert.ok(sacDec.telemetry.coarse.effectiveRankReduction > 10);
+
+    // 2. Query embedding matching the red target patch vector -> direct localized click action
+    const targetNode = imgGraph.getNode("p_6_2");
+    assert.ok(targetNode?.vec);
+    const locDec = await h.decide({
+      image: { height: H, width: W, channels: C, data: pixels, pyramidLevels: 1 },
+      queryEmbedding: targetNode.vec,
+      queryLabel: "red target",
+    });
+    assert.equal(locDec.output?.kind, "action");
+    assert.equal(locDec.output?.payload.kind, "click");
+    assert.equal(locDec.output?.payload.x, 6.5);
+    assert.equal(locDec.output?.payload.y, 2.5);
+  });
+
+  it("handles a foveated saccade graph of image embeddings with zero UX tree", async () => {
+    const dim = 32;
+    const targetEmb = new Float32Array(dim);
+    targetEmb[3] = 1;
+    targetEmb[7] = 0.8;
+    const bgEmb = new Float32Array(dim);
+    bgEmb[12] = 1;
+
+    const sacGraph = fromSaccadeGraph({
+      fixations: [
+        { id: "f0", x: 100, y: 120, scale: 1, t: 0, embedding: bgEmb, label: "header" },
+        { id: "f1", x: 420, y: 310, scale: 2, t: 1, embedding: targetEmb, label: "checkout icon" },
+        { id: "f2", x: 110, y: 125, scale: 1, t: 2, embedding: bgEmb, label: "header return" },
+      ],
+    });
+    assert.ok(sacGraph.edges().some((e) => e.type === "saccade_next"));
+    assert.ok(sacGraph.edges().some((e) => e.type === "return_fixation"));
+
+    const h = new NeurosymbolicHarness({ neural: { dim } });
+    const dec = await h.decide({
+      saccades: [
+        { id: "f0", x: 100, y: 120, scale: 1, t: 0, embedding: bgEmb, label: "header" },
+        { id: "f1", x: 420, y: 310, scale: 2, t: 1, embedding: targetEmb, label: "checkout icon" },
+      ],
+      queryEmbedding: targetEmb,
+      queryLabel: "checkout",
+    });
+    assert.equal(dec.source, "neurosymbolic");
+    assert.equal(dec.output?.kind, "action");
+    assert.equal(dec.output?.payload.x, 420);
+    assert.equal(dec.output?.payload.y, 310);
+  });
+
+  it("handles a 1D string graph of token embeddings with dilated skip edges", async () => {
+    const tg = fromTokenString(["open", "settings", "and", "enable", "dark", "mode"]);
+    assert.equal(tg.nodeCount, 6);
+    assert.ok(tg.edges().some((e) => e.type === "skip_2"));
+    assert.ok(tg.edges().some((e) => e.type === "skip_4"));
+
+    const h = new NeurosymbolicHarness();
+    const dec = await h.decide({ tokens: "open settings now" });
+    assert.equal(dec.output?.kind, "tokens");
+    assert.equal(dec.output?.payload.text, "open settings");
+  });
+
+  it("handles a formally parsed sentence tree fused with a GUI UX graph (click & type)", async () => {
+    const tree = parseSentenceToTree('Type "hello world" into the Search field');
+    const ptGraph = fromParseTree(tree);
+    assert.ok(ptGraph.nodesByType("parse_v").some((n) => n.label === "type"));
+    assert.ok(ptGraph.nodesByType("parse_lit").some((n) => n.label === "hello world"));
+
+    const ux = {
+      nodes: [
+        { id: "inp_search", role: "textbox", label: "Search field", bounds: { x: 200, y: 80, width: 300, height: 36 } },
+        { id: "btn_submit", role: "button", label: "Submit", bounds: { x: 520, y: 80, width: 100, height: 36 } },
+      ],
+    };
+    const h = new NeurosymbolicHarness();
+
+    const typeDec = await h.decide({ sentence: 'Type "hello world" into the Search field', ux });
+    assert.equal(typeDec.output?.kind, "action");
+    assert.equal(typeDec.output?.payload.kind, "type");
+    assert.equal(typeDec.output?.payload.text, "hello world");
+    assert.equal(typeDec.output?.payload.x, 350);
+    assert.equal(typeDec.output?.payload.y, 98);
+
+    const clickDec = await h.decide({ sentence: "Click the Submit button", ux });
+    assert.equal(clickDec.output?.kind, "action");
+    assert.equal(clickDec.output?.payload.kind, "click");
+    assert.equal(clickDec.output?.payload.x, 570);
+    assert.equal(clickDec.output?.payload.y, 98);
+  });
+
+  it("supports omni-modal outputs: world tool call, continuous motor tensor, and graph rewrite", async () => {
+    const h = new NeurosymbolicHarness();
+
+    // 1. World tool invocation
+    const toolDec = await h.decide({
+      sentence: "Run deploy_service",
+      world: {
+        tools: [
+          { id: "t_deploy", name: "deploy_service", description: "Deploy cloud worker" },
+          { id: "t_lint", name: "run_linter", description: "Lint codebase" },
+        ],
+      },
+    });
+    assert.equal(toolDec.output?.kind, "tool");
+    assert.equal(toolDec.output?.payload.tool, "deploy_service");
+
+    // 2. Continuous motor/control tensor readout
+    const g = new OmniGraph({ id: "robot" });
+    g.addNode({ id: "arm_state", type: "joint_state", modality: "motor", vec: [0.3, -0.5, 0.8, 0.1] });
+    const tensorDec = await h.decide(g, { outputModes: ["tensor"] });
+    assert.equal(tensorDec.output?.kind, "tensor");
+    assert.equal(tensorDec.output?.payload.values.length, 8);
+
+    // 3. Graph-to-graph grounding rewrite
+    const rwDec = await h.decide(
+      {
+        sentence: "Click Submit",
+        ux: { nodes: [{ id: "btn1", role: "button", label: "Submit", bounds: { x: 10, y: 10, width: 60, height: 30 } }] },
+      },
+      { outputModes: ["graph"] },
+    );
+    assert.equal(rwDec.output?.kind, "graph");
+    assert.ok(Array.isArray(rwDec.output?.payload.addEdges));
+    assert.equal(rwDec.output?.payload.addEdges[0].type, "grounded_in");
+  });
+
+  it("learns online: updates neural associator, induces a brand-new parameterized motif, and restores snapshot", async () => {
+    const h = new NeurosymbolicHarness();
+    const initialCount = h.library.size;
+
+    // Demonstrate a custom robotics pick-and-place subgraph motif
+    const demoGraph = new OmniGraph({ id: "pick_demo" });
+    demoGraph.addNode({ id: "obj_cup", type: "graspable_object", modality: "world", label: "red cup", spatial: { x: 0.42, y: 0.18 } });
+    demoGraph.addNode({ id: "bin_left", type: "drop_zone", modality: "world", label: "left bin", spatial: { x: -0.3, y: 0.5 } });
+    demoGraph.addEdge({ src: "obj_cup", dst: "bin_left", type: "move_to", weight: 1.0 });
+
+    const { motif, merged } = await h.induceFromDemonstration({
+      input: demoGraph,
+      activeNodeIds: ["obj_cup", "bin_left"],
+      name: "Grasp and place object in drop zone",
+      domain: "robotics",
+      output: {
+        kind: "tool",
+        template: { tool: "arm_pick_place", object: "red cup", fromX: 0.42, toX: -0.3 },
+      },
+    });
+    assert.equal(merged, false);
+    assert.equal(h.library.size, initialCount + 1);
+    // Concrete values were parameterized into slot references!
+    assert.match(String(motif.output.template.object), /^\{n\d+\.label\}$/);
+
+    // Now test generalization on a brand-new unseen object ("blue bottle") and drop zone!
+    const testGraph = new OmniGraph({ id: "pick_unseen" });
+    testGraph.addNode({ id: "obj_bottle", type: "graspable_object", modality: "world", label: "blue bottle", spatial: { x: 0.77, y: 0.12 }, vec: demoGraph.getNode("obj_cup")?.vec });
+    testGraph.addNode({ id: "bin_right", type: "drop_zone", modality: "world", label: "right bin", spatial: { x: 0.91, y: 0.4 }, vec: demoGraph.getNode("bin_left")?.vec });
+    testGraph.addEdge({ src: "obj_bottle", dst: "bin_right", type: "move_to", weight: 1.0 });
+
+    const snap = h.snapshot();
+    const restored = NeurosymbolicHarness.restore(snap);
+    const dec = await restored.decide(testGraph);
+    assert.equal(dec.output?.kind, "tool");
+    assert.equal(dec.output?.payload.tool, "arm_pick_place");
+    assert.equal(dec.output?.payload.object, "blue bottle");
+    assert.equal(dec.output?.payload.fromX, 0.77);
+    assert.equal(dec.output?.payload.toX, 0.91);
+
+    // Online reward feedback updates utility
+    const beforeUtility = restored.library.get(motif.id)?.stats.utility ?? 0;
+    restored.learn(dec.trace, { success: true, reward: 1.0 });
+    const afterUtility = restored.library.get(motif.id)?.stats.utility ?? 0;
+    assert.ok(afterUtility >= beforeUtility);
+
+    // Repeated failures allow drift pruning
+    for (let i = 0; i < 8; i++) {
+      restored.library.recordOutcome(motif.id, { success: false, reward: -1.0 });
+    }
+    const pruned = restored.library.prune({ minUtility: 0.3, minTrials: 5 });
+    assert.ok(pruned.includes(motif.id));
+  });
+});

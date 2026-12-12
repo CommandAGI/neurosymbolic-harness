@@ -1,0 +1,53 @@
+{
+  "name": "@commandagi/neurosymbolic-harness",
+  "version": "0.1.0",
+  "description": "Unified omni-modal neurosymbolic harness: low-rank graph neural association + learnable symbolic subgraph library for any graph, tensor, saccade, token, parse-tree, or world I/O.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./ts/dist/index.js",
+  "module": "./ts/dist/index.js",
+  "types": "./ts/dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./ts/dist/index.d.ts",
+      "import": "./ts/dist/index.js"
+    }
+  },
+  "files": [
+    "ts/dist",
+    "ts/src",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CommandAGI/neurosymbolic-harness.git"
+  },
+  "keywords": [
+    "neurosymbolic",
+    "harness",
+    "graph-neural-network",
+    "subgraph-library",
+    "omni-modal",
+    "saccade",
+    "parse-tree",
+    "low-rank",
+    "commandagi",
+    "computaco"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:ts": "npm run build && node --test ts/test/*.test.mjs",
+    "test:py": "PYTHONPATH=python python3 -m pytest python/tests -q",
+    "bench": "npm run build && node benchmarks/rank_bench.mjs",
+    "test": "npm run test:ts && npm run test:py"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

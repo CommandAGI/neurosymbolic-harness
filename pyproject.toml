@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neurosymbolic-harness"
+version = "0.1.0"
+description = "Unified omni-modal neurosymbolic harness: low-rank graph neural association + learnable symbolic subgraph library for any graph, tensor, saccade, token, parse-tree, or world I/O."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "CommandAGI" }]
+keywords = ["neurosymbolic", "harness", "graph", "low-rank", "omni-modal", "saccade", "parse-tree", "agents", "rl"]
+dependencies = []
+
+[project.optional-dependencies]
+numpy = ["numpy>=1.24"]
+torch = ["numpy>=1.24", "torch>=2.1"]
+dev = ["pytest>=8.0", "numpy>=1.24"]
+
+[project.urls]
+Homepage = "https://github.com/CommandAGI/neurosymbolic-harness"
+Repository = "https://github.com/CommandAGI/neurosymbolic-harness"
+
+[tool.setuptools.packages.find]
+where = ["python"]

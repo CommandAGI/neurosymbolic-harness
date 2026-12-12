@@ -1,0 +1,62 @@
+"""neurosymbolic-harness — Unified omni-modal neurosymbolic harness."""
+
+from .encoders import (
+    encode_omni_input,
+    from_image_tensor,
+    from_parse_tree,
+    from_saccade_graph,
+    from_token_string,
+    from_ux_graph,
+    from_world_state,
+    parse_sentence_to_tree,
+)
+from .expr import evaluate_expr, fill_template, parse_expr, resolve_path
+from .graph import (
+    GraphEdge,
+    GraphNode,
+    OmniGraph,
+    compose_graphs,
+    cosine_similarity,
+    hash_string,
+    hash_text_embedding,
+    l2_normalize,
+)
+from .harness import NeurosymbolicHarness
+from .library import SubgraphLibrary, create_builtin_motifs
+from .neural import LowRankTypedAssociator, fit_vector_dim
+from .planner import MotifMatch, coarsen_graph, decode_motif_match, match_motifs, plan_coarse
+from .torch_bridge import build_torch_associator
+
+__all__ = [
+    "OmniGraph",
+    "GraphNode",
+    "GraphEdge",
+    "compose_graphs",
+    "cosine_similarity",
+    "hash_string",
+    "hash_text_embedding",
+    "l2_normalize",
+    "parse_expr",
+    "evaluate_expr",
+    "fill_template",
+    "resolve_path",
+    "from_image_tensor",
+    "from_saccade_graph",
+    "from_token_string",
+    "from_parse_tree",
+    "parse_sentence_to_tree",
+    "from_ux_graph",
+    "from_world_state",
+    "encode_omni_input",
+    "LowRankTypedAssociator",
+    "fit_vector_dim",
+    "SubgraphLibrary",
+    "create_builtin_motifs",
+    "MotifMatch",
+    "match_motifs",
+    "coarsen_graph",
+    "decode_motif_match",
+    "plan_coarse",
+    "NeurosymbolicHarness",
+    "build_torch_associator",
+]

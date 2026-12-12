@@ -1,0 +1,574 @@
+/**
+ * Pre-Provided + Learnable Subgraph Motif Library (`SubgraphLibrary`).
+ *
+ * Motifs are the coarse-grained symbolic building blocks of the neurosymbolic harness.
+ * Each motif pairs:
+ *   - **Symbolic structure:** typed pattern nodes, edge constraints, optional `expr` guards,
+ *     and structured omni-modal output templates (`action | tool | saccade | tensor | tokens | graph | plan`).
+ *   - **Subsymbolic neural prior:** a learnable prototype embedding vector + empirical
+ *     utility / reward statistics updated online from experience.
+ *
+ * The library ships with omni-modal built-in motifs and supports online/offline
+ * **subgraph induction** (`induceMotif`), outcome tracking (`recordOutcome`), drift pruning
+ * (`prune`), and portable JSON serialization shared verbatim between TypeScript and Python.
+ */
+import { cosineSimilarity, hashTextEmbedding, l2Normalize, toFloat32, } from "./graph.js";
+export function createBuiltinMotifs(dim = 32) {
+    const now = 0;
+    const stats = (utility = 0.7) => ({
+        matches: 0,
+        successes: 0,
+        failures: 0,
+        avgReward: utility,
+        utility,
+        origin: "builtin",
+        createdAt: now,
+        updatedAt: now,
+    });
+    return [
+        {
+            id: "gui-type-into-field",
+            name: "Type Text Into Associated GUI Field",
+            description: "Matches a parsed type/enter/fill command with literal value and prepositional target associated with a UX input.",
+            domain: "gui",
+            priority: 0.94,
+            pattern: {
+                nodes: [
+                    { var: "vp", types: ["parse_vp"], modalities: ["parse_tree"] },
+                    {
+                        var: "verb",
+                        types: ["parse_v"],
+                        modalities: ["parse_tree"],
+                        guard: 'in(verb.label, ["type","enter","write","fill","input","set"])',
+                    },
+                    { var: "val", types: ["parse_lit", "parse_np"], modalities: ["parse_tree"] },
+                    { var: "pp", types: ["parse_pp"], modalities: ["parse_tree"] },
+                    { var: "field_np", types: ["parse_np"], modalities: ["parse_tree"] },
+                    { var: "target", modalities: ["ux"], guard: "eq(target.attrs.enabled, true)" },
+                ],
+                edges: [
+                    { src: "vp", dst: "verb", types: ["syn_verb"] },
+                    { src: "vp", dst: "val", types: ["syn_value", "syn_obj"] },
+                    { src: "vp", dst: "pp", types: ["syn_pp"] },
+                    { src: "pp", dst: "field_np", types: ["syn_target", "syn_prep_obj"] },
+                    { src: "field_np", dst: "target", types: ["neural_assoc"], minWeight: 0.35 },
+                ],
+            },
+            output: {
+                kind: "action",
+                template: {
+                    kind: "type",
+                    text: "{val.label}",
+                    x: "{target.spatial.x}",
+                    y: "{target.spatial.y}",
+                    target: {
+                        interaction: "{target.attrs.interaction}",
+                        label: "{target.label}",
+                        role: "{target.attrs.role}",
+                    },
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("type enter text input field gui", dim)),
+            stats: stats(0.88),
+        },
+        {
+            id: "gui-click-target",
+            name: "Click Associated GUI Control",
+            description: "Matches a parsed click/open/select verb-object phrase associated with an enabled UX control.",
+            domain: "gui",
+            priority: 0.9,
+            pattern: {
+                nodes: [
+                    { var: "vp", types: ["parse_vp"], modalities: ["parse_tree"] },
+                    {
+                        var: "verb",
+                        types: ["parse_v"],
+                        modalities: ["parse_tree"],
+                        guard: 'in(verb.label, ["click","press","tap","open","launch","select","choose","submit","save","close","focus"])',
+                    },
+                    { var: "obj", types: ["parse_np"], modalities: ["parse_tree"] },
+                    { var: "target", modalities: ["ux"], guard: "eq(target.attrs.enabled, true)" },
+                ],
+                edges: [
+                    { src: "vp", dst: "verb", types: ["syn_verb"] },
+                    { src: "vp", dst: "obj", types: ["syn_obj"] },
+                    { src: "obj", dst: "target", types: ["neural_assoc"], minWeight: 0.35 },
+                ],
+            },
+            output: {
+                kind: "action",
+                template: {
+                    kind: "click",
+                    x: "{target.spatial.x}",
+                    y: "{target.spatial.y}",
+                    target: {
+                        interaction: "{target.attrs.interaction}",
+                        label: "{target.label}",
+                        role: "{target.attrs.role}",
+                    },
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("click press open select button gui", dim)),
+            stats: stats(0.86),
+        },
+        {
+            id: "gui-submit-filled-form",
+            name: "Submit Filled Form",
+            description: "Coarse GUI motif: an already-filled input adjacent to an enabled Submit/Save/Send button.",
+            domain: "gui",
+            priority: 0.65,
+            pattern: {
+                nodes: [
+                    { var: "field", types: ["ux_input"], modalities: ["ux"], guard: "eq(field.attrs.hasValue, true)" },
+                    {
+                        var: "btn",
+                        types: ["ux_control"],
+                        modalities: ["ux"],
+                        guard: 'and(eq(btn.attrs.enabled, true), or(contains(btn.label, "submit"), contains(btn.label, "save"), contains(btn.label, "send"), contains(btn.label, "confirm")))',
+                    },
+                ],
+                edges: [{ src: "field", dst: "btn", types: ["ux_near"] }],
+            },
+            output: {
+                kind: "action",
+                template: {
+                    kind: "click",
+                    x: "{btn.spatial.x}",
+                    y: "{btn.spatial.y}",
+                    target: { interaction: "{btn.attrs.interaction}", label: "{btn.label}" },
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("submit save send form button", dim)),
+            stats: stats(0.72),
+        },
+        {
+            id: "parse-tree-tool-call",
+            name: "Invoke Associated World Tool / Device",
+            description: "Matches a formally parsed verb-object phrase associated with a CommandAGI tool or device node.",
+            domain: "tool",
+            priority: 0.91,
+            pattern: {
+                nodes: [
+                    { var: "vp", types: ["parse_vp"], modalities: ["parse_tree"] },
+                    { var: "verb", types: ["parse_v"], modalities: ["parse_tree"] },
+                    { var: "obj", types: ["parse_np"], modalities: ["parse_tree"] },
+                    { var: "tool", types: ["tool", "device"], modalities: ["world"] },
+                ],
+                edges: [
+                    { src: "vp", dst: "verb", types: ["syn_verb"] },
+                    { src: "vp", dst: "obj", types: ["syn_obj"] },
+                    { src: "obj", dst: "tool", types: ["neural_assoc"], minWeight: 0.35 },
+                ],
+            },
+            output: {
+                kind: "tool",
+                template: {
+                    tool: "{tool.attrs.name}",
+                    toolId: "{tool.id}",
+                    args: {
+                        verb: "{verb.label}",
+                        target: "{obj.label}",
+                    },
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("run invoke execute tool device world", dim)),
+            stats: stats(0.85),
+        },
+        {
+            id: "saccade-to-action",
+            name: "Act On Associated Saccade Fixation",
+            description: "Grounds a parsed phrase or query embedding directly onto a foveated saccade fixation without requiring a UX tree.",
+            domain: "saccade",
+            priority: 0.87,
+            pattern: {
+                nodes: [
+                    { var: "anchor", types: ["parse_np", "query", "token"], modalities: ["parse_tree", "custom", "tokens"] },
+                    { var: "fix", types: ["saccade_fixation"], modalities: ["saccade"] },
+                ],
+                edges: [{ src: "anchor", dst: "fix", types: ["neural_assoc"], minWeight: 0.38 }],
+            },
+            output: {
+                kind: "action",
+                template: {
+                    kind: "click",
+                    x: "{fix.spatial.x}",
+                    y: "{fix.spatial.y}",
+                    scale: "{fix.spatial.scale}",
+                    target: { label: "{fix.label}", fixationId: "{fix.id}" },
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("saccade fixation gaze visual target click", dim)),
+            stats: stats(0.82),
+        },
+        {
+            id: "image-patch-localize",
+            name: "Localize Query In Image Tensor Wall",
+            description: "Grounds a query embedding or parsed phrase onto the best-associated spatial patch in a solid wall of image tensors.",
+            domain: "vision",
+            priority: 0.84,
+            pattern: {
+                nodes: [
+                    { var: "anchor", types: ["query", "parse_np", "token"], modalities: ["custom", "parse_tree", "tokens"] },
+                    { var: "patch", types: ["image_patch", "image_region"], modalities: ["image"] },
+                ],
+                edges: [{ src: "anchor", dst: "patch", types: ["neural_assoc"], minWeight: 0.35 }],
+            },
+            output: {
+                kind: "action",
+                template: {
+                    kind: "click",
+                    x: "{patch.spatial.x}",
+                    y: "{patch.spatial.y}",
+                    target: {
+                        label: "{patch.label}",
+                        patchId: "{patch.id}",
+                        gx: "{patch.attrs.gx}",
+                        gy: "{patch.attrs.gy}",
+                    },
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("image tensor patch localize spatial region", dim)),
+            stats: stats(0.8),
+        },
+        {
+            id: "saccade-foveate-salient",
+            name: "Active-Vision Saccade To Salient Region",
+            description: "Directs the next foveated saccade toward the highest-salience visual patch or unvisited peripheral fixation.",
+            domain: "saccade",
+            priority: 0.52,
+            pattern: {
+                nodes: [
+                    {
+                        var: "region",
+                        types: ["image_patch", "image_region", "saccade_fixation"],
+                        modalities: ["image", "saccade"],
+                        guard: "gt(region.attrs.salience, 0.15)",
+                    },
+                ],
+                edges: [],
+            },
+            output: {
+                kind: "saccade",
+                template: {
+                    x: "{region.spatial.x}",
+                    y: "{region.spatial.y}",
+                    scale: "{region.spatial.scale}",
+                    salience: "{region.attrs.salience}",
+                    sourceNode: "{region.id}",
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("foveate saccade salient visual patch look", dim)),
+            stats: stats(0.68),
+        },
+        {
+            id: "token-sequence-command",
+            name: "Extract Command Pair From Token String Graph",
+            description: "Matches an action token followed by an argument token in a 1D token-embedding string graph.",
+            domain: "language",
+            priority: 0.62,
+            pattern: {
+                nodes: [
+                    {
+                        var: "head",
+                        types: ["token"],
+                        modalities: ["tokens"],
+                        guard: 'in(head.attrs.lower, ["click","open","run","find","summarize","reply","emit","say","go","select"])',
+                    },
+                    { var: "arg", types: ["token"], modalities: ["tokens"] },
+                ],
+                edges: [{ src: "head", dst: "arg", types: ["next"] }],
+            },
+            output: {
+                kind: "tokens",
+                template: {
+                    tokens: ["{head.label}", "{arg.label}"],
+                    text: "{head.label} {arg.label}",
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("token sequence command emit reply", dim)),
+            stats: stats(0.7),
+        },
+        {
+            id: "graph-rewrite-associate",
+            name: "Cross-Modal Grounding Graph Rewrite",
+            description: "Emits a structured graph delta linking an abstract language/query node to its grounded perceptual/world target.",
+            domain: "omni",
+            priority: 0.5,
+            fallbackOnly: true,
+            pattern: {
+                nodes: [
+                    { var: "src", modalities: ["parse_tree", "tokens", "custom"] },
+                    { var: "dst", modalities: ["ux", "saccade", "image", "world", "motor"] },
+                ],
+                edges: [{ src: "src", dst: "dst", types: ["neural_assoc"], minWeight: 0.35 }],
+            },
+            output: {
+                kind: "graph",
+                template: {
+                    addEdges: [{ src: "{src.id}", dst: "{dst.id}", type: "grounded_in" }],
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("graph rewrite ground link association", dim)),
+            stats: stats(0.65),
+        },
+        {
+            id: "continuous-control-readout",
+            name: "Continuous Neural Control Tensor Readout",
+            description: "Pools active perceptual/motor subgraph embeddings through the neural readout head to emit a continuous control vector.",
+            domain: "control",
+            priority: 0.48,
+            fallbackOnly: true,
+            pattern: {
+                nodes: [{ var: "state", modalities: ["motor", "image", "saccade", "world", "ux"] }],
+                edges: [],
+            },
+            output: {
+                kind: "tensor",
+                template: {
+                    sourceNode: "{state.id}",
+                    dim: 8,
+                },
+            },
+            prototype: Array.from(hashTextEmbedding("continuous control motor tensor readout", dim)),
+            stats: stats(0.65),
+        },
+    ];
+}
+export class SubgraphLibrary {
+    dim;
+    _motifs = new Map();
+    _inducedSeq = 0;
+    constructor(opts = {}) {
+        this.dim = opts.dim ?? 32;
+        if (opts.includeBuiltins !== false) {
+            for (const m of createBuiltinMotifs(this.dim)) {
+                this._motifs.set(m.id, structuredClone(m));
+            }
+        }
+        for (const m of opts.motifs ?? []) {
+            this._motifs.set(m.id, structuredClone(m));
+        }
+    }
+    get size() {
+        return this._motifs.size;
+    }
+    list() {
+        return [...this._motifs.values()];
+    }
+    get(id) {
+        return this._motifs.get(id);
+    }
+    add(motif) {
+        const copy = structuredClone(motif);
+        this._motifs.set(copy.id, copy);
+        return copy;
+    }
+    remove(id) {
+        return this._motifs.delete(id);
+    }
+    /**
+     * Update a motif's empirical utility & neural prototype embedding from rollout feedback.
+     * Uses exponential moving average (EMA) on both reward and prototype vector.
+     */
+    recordOutcome(motifId, opts) {
+        const m = this._motifs.get(motifId);
+        if (!m)
+            return null;
+        const reward = opts.reward ?? (opts.success ? 1 : -0.5);
+        const alpha = opts.alpha ?? 0.2;
+        m.stats.matches += 1;
+        if (opts.success)
+            m.stats.successes += 1;
+        else
+            m.stats.failures += 1;
+        m.stats.avgReward = (1 - alpha) * m.stats.avgReward + alpha * reward;
+        // Laplace-smoothed success rate blended with reward
+        const successRate = (m.stats.successes + 1) / (m.stats.successes + m.stats.failures + 2);
+        m.stats.utility = Math.max(0.05, Math.min(1.0, 0.6 * successRate + 0.4 * Math.max(0, Math.min(1, (m.stats.avgReward + 1) / 2))));
+        m.stats.updatedAt = Date.now();
+        if (opts.observedEmbedding && opts.success) {
+            const prev = toFloat32(m.prototype) ?? new Float32Array(this.dim);
+            const next = new Float32Array(this.dim);
+            for (let i = 0; i < this.dim; i++) {
+                next[i] = (1 - alpha) * (prev[i] ?? 0) + alpha * (opts.observedEmbedding[i] ?? 0);
+            }
+            m.prototype = Array.from(l2Normalize(next));
+        }
+        return m;
+    }
+    /**
+     * Induce a brand-new reusable symbolic+neural Motif from a concrete successful subgraph trace!
+     *
+     * 1. Extracts the active induced subgraph over `activeNodeIds` from `graph`.
+     * 2. Lifts concrete nodes into typed pattern variables (`n0`, `n1`, ...), parameterizing
+     *    concrete literal values in `output.template` into `{nK.label}` / `{nK.spatial.x}` slots.
+     * 3. Pools the subgraph's embeddings into a learnable motif `prototype`.
+     * 4. If an induced motif with identical structural signature and high prototype similarity (> 0.88)
+     *    already exists, merges into it (reinforcing utility + EMA prototype) instead of duplicating.
+     */
+    induceMotif(params) {
+        const sub = params.graph.inducedSubgraph(params.activeNodeIds);
+        const subNodes = sub.nodes();
+        if (subNodes.length === 0) {
+            throw new Error("SubgraphLibrary.induceMotif: activeNodeIds matched no nodes in graph");
+        }
+        const idToVar = new Map();
+        const pooled = new Float32Array(this.dim);
+        for (let i = 0; i < subNodes.length; i++) {
+            const n = subNodes[i];
+            idToVar.set(n.id, `n${i}`);
+            const emb = params.embeddings?.get(n.id) ?? n.vec;
+            if (emb) {
+                for (let d = 0; d < Math.min(this.dim, emb.length); d++)
+                    pooled[d] += emb[d];
+            }
+        }
+        const patternEdges = sub.edges().map((e) => ({
+            src: idToVar.get(e.src),
+            dst: idToVar.get(e.dst),
+            types: [e.type],
+            ...(e.type === "neural_assoc" ? { minWeight: Math.max(0.25, e.weight * 0.65) } : {}),
+        }));
+        // Track which nodes became open parameterized slots (so they generalize to unseen labels/coords!)
+        const parameterizedVars = new Set();
+        const parameterize = (val) => {
+            if (typeof val === "string") {
+                for (const n of subNodes) {
+                    const v = idToVar.get(n.id);
+                    if (n.label && val === n.label) {
+                        parameterizedVars.add(v);
+                        return `{${v}.label}`;
+                    }
+                    if (val === n.id) {
+                        parameterizedVars.add(v);
+                        return `{${v}.id}`;
+                    }
+                    if (n.attrs.interaction && val === n.attrs.interaction) {
+                        parameterizedVars.add(v);
+                        return `{${v}.attrs.interaction}`;
+                    }
+                }
+                return val;
+            }
+            if (typeof val === "number") {
+                for (const n of subNodes) {
+                    const v = idToVar.get(n.id);
+                    if (n.spatial && Math.abs(val - n.spatial.x) < 1e-4) {
+                        parameterizedVars.add(v);
+                        return `{${v}.spatial.x}`;
+                    }
+                    if (n.spatial && Math.abs(val - n.spatial.y) < 1e-4) {
+                        parameterizedVars.add(v);
+                        return `{${v}.spatial.y}`;
+                    }
+                }
+                return val;
+            }
+            if (Array.isArray(val))
+                return val.map(parameterize);
+            if (val && typeof val === "object") {
+                const out = {};
+                for (const [k, v] of Object.entries(val))
+                    out[k] = parameterize(v);
+                return out;
+            }
+            return val;
+        };
+        const parameterizedOutput = {
+            kind: params.output.kind,
+            template: parameterize(params.output.template),
+            ...(params.output.witness ? { witness: params.output.witness } : {}),
+        };
+        const patternNodes = subNodes.map((n) => {
+            const v = idToVar.get(n.id);
+            const emb = params.embeddings?.get(n.id) ?? n.vec;
+            const isOpenSlot = parameterizedVars.has(v);
+            return {
+                var: v,
+                types: [n.type],
+                modalities: [n.modality],
+                ...(!isOpenSlot && emb
+                    ? { prototype: Array.from(l2Normalize(new Float32Array(emb.slice(0, this.dim)))), minSim: 0.25 }
+                    : {}),
+            };
+        });
+        const protoVec = l2Normalize(pooled);
+        const sig = this.structuralSignature(patternNodes, patternEdges, parameterizedOutput.kind);
+        // Check for an existing induced motif with same structural signature + high prototype affinity
+        for (const existing of this._motifs.values()) {
+            if (existing.stats.origin !== "induced")
+                continue;
+            const eSig = this.structuralSignature(existing.pattern.nodes, existing.pattern.edges, existing.output.kind);
+            if (eSig === sig && cosineSimilarity(toFloat32(existing.prototype), protoVec) >= 0.88) {
+                this.recordOutcome(existing.id, {
+                    success: (params.reward ?? 1) > 0,
+                    reward: params.reward ?? 1,
+                    observedEmbedding: protoVec,
+                });
+                return { motif: existing, merged: true };
+            }
+        }
+        const now = Date.now();
+        const id = `induced_${++this._inducedSeq}_${now.toString(36)}`;
+        const reward = params.reward ?? 1.0;
+        const initSuccesses = reward > 0 ? 1 : 0;
+        const initFailures = reward > 0 ? 0 : 1;
+        const initUtility = Math.max(0.05, Math.min(1.0, 0.6 * ((initSuccesses + 1) / (initSuccesses + initFailures + 2)) + 0.4 * Math.max(0, Math.min(1, (reward + 1) / 2))));
+        const motif = {
+            id,
+            name: params.name ?? `Induced ${parameterizedOutput.kind} motif #${this._inducedSeq}`,
+            domain: params.domain ?? "learned",
+            priority: params.priority ?? 0.92,
+            pattern: { nodes: patternNodes, edges: patternEdges },
+            output: parameterizedOutput,
+            prototype: Array.from(protoVec),
+            stats: {
+                matches: 1,
+                successes: initSuccesses,
+                failures: initFailures,
+                avgReward: reward,
+                utility: initUtility,
+                origin: "induced",
+                createdAt: now,
+                updatedAt: now,
+            },
+        };
+        this._motifs.set(motif.id, motif);
+        return { motif, merged: false };
+    }
+    /** Remove low-utility/drifting induced motifs that repeatedly failed. */
+    prune(opts = {}) {
+        const minUtility = opts.minUtility ?? 0.25;
+        const minTrials = opts.minTrials ?? 5;
+        const removed = [];
+        for (const m of this._motifs.values()) {
+            if (!opts.includeBuiltins && m.stats.origin === "builtin")
+                continue;
+            if (m.stats.matches >= minTrials && m.stats.utility < minUtility) {
+                this._motifs.delete(m.id);
+                removed.push(m.id);
+            }
+        }
+        return removed;
+    }
+    structuralSignature(nodes, edges, outKind) {
+        const nSig = nodes.map((n) => `${(n.modalities ?? []).join("|")}:${(n.types ?? []).join("|")}`).sort().join(",");
+        const eSig = edges.map((e) => `${(e.types ?? []).join("|")}`).sort().join(",");
+        return `${outKind}::${nSig}::${eSig}`;
+    }
+    toJSON() {
+        return {
+            version: 1,
+            dim: this.dim,
+            motifs: this.list().map((m) => structuredClone(m)),
+        };
+    }
+    static fromJSON(raw) {
+        return new SubgraphLibrary({
+            dim: raw.dim ?? 32,
+            motifs: raw.motifs ?? [],
+            includeBuiltins: false,
+        });
+    }
+}
+//# sourceMappingURL=library.js.map
