@@ -69,6 +69,12 @@ const UNIT_FACTORS = {
     hours: { dim: "time", toBase: 3600, label: "hr" },
     day: { dim: "time", toBase: 86400, label: "days" },
     days: { dim: "time", toBase: 86400, label: "days" },
+    week: { dim: "time", toBase: 604800, label: "weeks" },
+    weeks: { dim: "time", toBase: 604800, label: "weeks" },
+    month: { dim: "time", toBase: 2629746, label: "months" },
+    months: { dim: "time", toBase: 2629746, label: "months" },
+    year: { dim: "time", toBase: 31536000, label: "years" },
+    years: { dim: "time", toBase: 31536000, label: "years" },
     // Data (base: byte)
     b: { dim: "data", toBase: 1, label: "B" },
     byte: { dim: "data", toBase: 1, label: "B" },
@@ -276,6 +282,33 @@ export class WorkingMemory {
                     steps,
                     confidence: 0.99,
                 };
+            }
+        }
+        // A0b. Natural-language unary/binary math ("what is the square root of 144?", "cube root of 27", "12 squared")
+        const sqrtM = /^(?:what(?:'s|\s+is)\s+(?:the\s+)?)?(square|cube)\s+root\s+of\s+(-?\d+(?:\.\d+)?)\??$/i.exec(text);
+        if (sqrtM) {
+            const kind = sqrtM[1].toLowerCase();
+            const v = Number(sqrtM[2]);
+            const res = kind === "cube" ? Math.cbrt(v) : v >= 0 ? Math.sqrt(v) : NaN;
+            if (Number.isFinite(res)) {
+                steps.push({ op: "eval", detail: `${kind}_root(${v}) = ${formatNumber(res)}` });
+                return {
+                    handled: true,
+                    value: res,
+                    answer: `The ${kind} root of ${v} is **${formatNumber(res)}**.`,
+                    steps,
+                    confidence: 0.99,
+                };
+            }
+        }
+        const powWordM = /^(?:what(?:'s|\s+is)\s+)?(-?\d+(?:\.\d+)?)\s+(squared|cubed|to\s+the\s+power\s+of\s+(-?\d+(?:\.\d+)?))\??$/i.exec(text);
+        if (powWordM) {
+            const base = Number(powWordM[1]);
+            const exp = powWordM[2].toLowerCase() === "squared" ? 2 : powWordM[2].toLowerCase() === "cubed" ? 3 : Number(powWordM[3]);
+            const res = Math.pow(base, exp);
+            if (Number.isFinite(res)) {
+                steps.push({ op: "eval", detail: `${base}^${exp} = ${formatNumber(res)}` });
+                return { handled: true, value: res, answer: `${base}^${exp} = **${formatNumber(res)}**`, steps, confidence: 0.99 };
             }
         }
         // A1. Simple arithmetic word problem ("if I have 5 apples and buy/get/add/find 3 more", "eat/lose/give away/spend 2")

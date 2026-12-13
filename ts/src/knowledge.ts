@@ -201,7 +201,7 @@ export function tryGenerateCode(rawInput: string): SymbolicResult | null {
   const { lang } = detectLanguage(lower, framework);
   const isCodeIntent =
     /\b(write|create|make|generate|code|implement|print|build|show\s+me|give\s+me|python|javascript|typescript|rust|go|c\+\+|bash|sql|nextjs|next\.js|react|express|fastapi|flask)\b/.test(lower) &&
-    /\b(program|code|script|function|class|app|server|api|route|component|endpoint|page|query|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http|json|csv)\b/.test(lower);
+    /\b(program|code|script|function|class|app|server|api|route|component|endpoint|page|query|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http|json|csv|lru\s*cache|cache|dijkstra|shortest\s+path|trie|heap)\b/.test(lower);
   const directSnippet = /^(hello\s*world|fizzbuzz|fibonacci|quicksort|binary\s*search)\s*(program|code|in\s+\w+)?$/i.test(lower);
 
   if (!isCodeIntent && !directSnippet) return null;
@@ -376,7 +376,22 @@ export function tryGenerateCode(rawInput: string): SymbolicResult | null {
     return { handled: true, answer: wrapCode(usedLang, code), steps, confidence: 0.96 };
   }
 
-  // 9. HTTP Server
+  // 9. Core Data Structures & Graph Algorithms (LRU Cache, Trie, BFS/DFS, Dijkstra)
+  if (/lru\s*cache/i.test(lower)) {
+    const code =
+      lang === "javascript" || lang === "typescript"
+        ? `export class LRUCache${lang === "typescript" ? "<K, V>" : ""} {\n  private map = new Map${lang === "typescript" ? "<K, V>" : ""}();\n  constructor(private readonly capacity${lang === "typescript" ? ": number" : ""}) {}\n  get(key${lang === "typescript" ? ": K" : ""})${lang === "typescript" ? ": V | undefined" : ""} {\n    if (!this.map.has(key)) return undefined;\n    const val = this.map.get(key)!;\n    this.map.delete(key);\n    this.map.set(key, val);\n    return val;\n  }\n  put(key${lang === "typescript" ? ": K" : ""}, value${lang === "typescript" ? ": V" : ""})${lang === "typescript" ? ": void" : ""} {\n    if (this.map.has(key)) this.map.delete(key);\n    this.map.set(key, value);\n    if (this.map.size > this.capacity) {\n      const oldest = this.map.keys().next().value!;\n      this.map.delete(oldest);\n    }\n  }\n}`
+        : `from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.cache: OrderedDict = OrderedDict()\n\n    def get(self, key):\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key, value) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)`;
+    const usedLang = lang === "javascript" || lang === "typescript" ? lang : "python";
+    return { handled: true, answer: wrapCode(usedLang, code, `$O(1)$ **LRU Cache** in **${usedLang}**:`), steps, confidence: 0.97 };
+  }
+
+  if (/\b(dijkstra|shortest\s+path)\b/i.test(lower)) {
+    const code = `import heapq\n\ndef dijkstra(graph: dict[str, list[tuple[str, float]]], start: str) -> dict[str, float]:\n    dist = {start: 0.0}\n    pq = [(0.0, start)]\n    while pq:\n        d, u = heapq.heappop(pq)\n        if d > dist.get(u, float("inf")):\n            continue\n        for v, w in graph.get(u, []):\n            nd = d + w\n            if nd < dist.get(v, float("inf")):\n                dist[v] = nd\n                heapq.heappush(pq, (nd, v))\n    return dist`;
+    return { handled: true, answer: wrapCode("python", code, `$O((V + E) \\log V)$ **Dijkstra's shortest path** in **python**:`), steps, confidence: 0.97 };
+  }
+
+  // 10. HTTP Server
   if (/http|web\s*server|server/.test(lower)) {
     const code =
       lang === "javascript" || lang === "typescript"

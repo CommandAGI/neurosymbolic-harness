@@ -224,6 +224,145 @@
       "axis": "rlvr_computer_use_gui",
       "guiScenario": "ood_privacy_settings",
       "instruction": "Open the Privacy tab, enable Zero Retention, and click Save Changes"
+    },
+    {
+      "id": "rl-gui-ood-modal-purge",
+      "axis": "rlvr_computer_use_gui",
+      "guiScenario": "ood_modal_purge",
+      "instruction": "Click Purge Cache, check Understand Risk, and click Confirm Action"
+    },
+    {
+      "id": "rl-gui-ood-terminal-cmd",
+      "axis": "rlvr_computer_use_gui",
+      "guiScenario": "ood_terminal_cmd",
+      "instruction": "Open Shell Console, type \"pytest\" into Command Input, and click Run Command"
+    },
+    {
+      "id": "discourse-user-tf-nn-1",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what is tensorflow",
+      "mustMatch": ["TensorFlow"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "discourse-user-tf-nn-2",
+      "axis": "discourse_and_acronyms",
+      "prompt": "do you know what a NN is?",
+      "mustMatch": ["neural network"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "discourse-live-teach-recall",
+      "axis": "discourse_and_acronyms",
+      "turns": [
+        "ZQX means quantum flux capacitor",
+        "do you know what a ZQX is now?"
+      ],
+      "mustMatch": ["Yes", "ZQX", "quantum flux capacitor"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "discourse-acronym-grpo",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what does GRPO stand for?",
+      "mustMatch": ["group relative policy optimization"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "discourse-acronym-dna",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what is DNA",
+      "mustMatch": ["deoxyribonucleic acid"],
+      "mustNotMatch": ["daily news"]
+    },
+    {
+      "id": "discourse-compare-tf-pt",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what is the difference between PyTorch and TensorFlow?",
+      "mustMatch": ["PyTorch", "TensorFlow"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "discourse-compare-tcp-udp",
+      "axis": "discourse_and_acronyms",
+      "prompt": "compare TCP vs UDP",
+      "mustMatch": ["transmission control protocol", "user datagram protocol"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "rl-ml-tf-nn-shorthand",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "can you make a NN in tensorflow?",
+      "mustMatch": ["import tensorflow as tf", "keras.Sequential", "layers.Dense"],
+      "mustNotMatch": ["don't have a motif", "which we'll train on gb10"]
+    },
+    {
+      "id": "rl-ml-tf-nn-full",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "can you make a neural network in tensorflow?",
+      "mustMatch": ["import tensorflow as tf", "keras.Sequential", "model.compile"],
+      "mustNotMatch": ["don't have a motif", "Related concept"]
+    },
+    {
+      "id": "rl-ml-multiturn-reg-port-cnn",
+      "axis": "rlvr_ml_and_data",
+      "turns": [
+        "can you make a NN in tensorflow?",
+        "add dropout and batch norm to it",
+        "now convert it to pytorch",
+        "make it a convolutional neural network cnn for images instead"
+      ],
+      "mustMatch": ["import torch", "nn.Conv2d", "class ConvNet"],
+      "mustNotMatch": ["import tensorflow"]
+    },
+    {
+      "id": "rl-ml-tf-dropout-bn",
+      "axis": "rlvr_ml_and_data",
+      "turns": [
+        "can you make a neural network in tensorflow?",
+        "add dropout and batch norm to it"
+      ],
+      "mustMatch": ["import tensorflow as tf", "BatchNormalization", "Dropout"],
+      "mustNotMatch": ["import torch"]
+    },
+    {
+      "id": "rl-ml-tf-to-pytorch-port",
+      "axis": "rlvr_ml_and_data",
+      "turns": [
+        "can you make a neural network in tensorflow?",
+        "add dropout and batch norm to it",
+        "now convert it to pytorch"
+      ],
+      "mustMatch": ["import torch", "nn.BatchNorm1d", "nn.Dropout"],
+      "mustNotMatch": ["import tensorflow"]
+    },
+    {
+      "id": "rl-ml-pytorch-transformer",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "write a multi-head self-attention transformer in pytorch with a training loop",
+      "mustMatch": ["import torch", "TransformerEncoderLayer", "loss.backward()"],
+      "mustNotMatch": ["import tensorflow"]
+    },
+    {
+      "id": "rl-ml-numpy-scratch",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "write a neural network from scratch in numpy",
+      "mustMatch": ["import numpy as np", "W1, b1", "W2, b2"],
+      "mustNotMatch": ["import torch"]
+    },
+    {
+      "id": "rl-ml-sklearn-mlp",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "build a neural network classifier in sklearn",
+      "mustMatch": ["MLPClassifier", "StandardScaler", "clf.fit"],
+      "mustNotMatch": ["import torch"]
+    },
+    {
+      "id": "rl-data-pandas-pipeline",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "write a pandas data cleaning and groupby aggregation pipeline",
+      "mustMatch": ["import pandas as pd", "fillna", "groupby"],
+      "mustNotMatch": ["import torch"]
     }
   ]
 }

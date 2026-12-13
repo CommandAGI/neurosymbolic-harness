@@ -22,5 +22,6 @@ export { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode, } from "
 export { ComputaCoClient, type ComputaCoClientOptions, type ComputaCoSceneElement, type ComputaCoVmActionResult, type ComputaCoVmSession, } from "./computaco.js";
 export { ToolRegistry, registerCommandAgiResourceStubs, type ToolCategory, type ToolDefinition, type ToolExecutionResult, } from "./tools.js";
 export { LearnedTokenEmbeddings, type LearnedVocabJson, } from "./learned-embeddings.js";
+export { DiscourseMemory, parseNaturalQuestion, type AcronymRecord, type DiscourseTeachingResult, type LearnedAliasEntry, type ParsedQuestion, } from "./discourse.js";
 export { CodingRlPolicyRuntime, GuiRlPolicyRuntime, emptyProjectState, extractEntityFromPrompt, fnv1a32, hashSubwordVec, pluralizeNoun, projectStateFeatureVec, synthesizeCompositionalApp, type CodingCapability, type CodingFramework, type CodingPolicyDecision, type CodingProjectState, type GuiPolicyElement, type GuiPolicyStepDecision, type SerializedCodingPolicy, type SerializedGuiPolicy, type SerializedRlPolicyBundle, } from "./rl-policy.js";
 //# sourceMappingURL=index.d.ts.map

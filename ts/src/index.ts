@@ -165,6 +165,15 @@ export {
 } from "./learned-embeddings.js";
 
 export {
+  DiscourseMemory,
+  parseNaturalQuestion,
+  type AcronymRecord,
+  type DiscourseTeachingResult,
+  type LearnedAliasEntry,
+  type ParsedQuestion,
+} from "./discourse.js";
+
+export {
   CodingRlPolicyRuntime,
   GuiRlPolicyRuntime,
   emptyProjectState,

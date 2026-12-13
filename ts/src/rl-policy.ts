@@ -1,24 +1,45 @@
 /**
- * Zero-Dependency TypeScript Runtime for GB10 State-Verified RL (RLVR / GRPO) Policies:
- *   1. `CodingRlPolicyRuntime`: Multi-turn compositional program-state policy
- *      (`nextjs | express | fastapi | flask` × arbitrary entity × `{crud_api, frontend_ui, search_filter, persistence_sqlite, auth_token, hello_world}`)
- *   2. `GuiRlPolicyRuntime`: Relational neurosymbolic multi-step Computer-Use pointer policy
- *      (operates directly over `ComputaCoSceneElement[]` / GUI trees).
- *
- * Loads compact JSON weights exported by `training/train_rlvr_gb10.py` (`dick_rl_policy_v1.json`)
- * and runs exact GELU/residual inference in < 0.3 ms with zero PyTorch / ONNX dependencies.
+ * Zero-Dependency TypeScript Runtime for GB10 State-Verified RLVR v2 Policies:
+ *   1. `CodingRlPolicyRuntime` (v2): Multi-domain, multi-turn compositional program-state policy
+ *      - Web/Backend: `nextjs | express | fastapi | flask` × arbitrary entity × `{hello_world, crud_api, frontend_ui, search_filter, persistence_sqlite, auth_token}`
+ *      - ML/Deep Learning: `tensorflow | pytorch | numpy | sklearn` × `{ml_mlp, ml_cnn, ml_rnn, ml_transformer, ml_autoencoder, ml_regularization, ml_train_eval}`
+ *      - Data Eng: `pandas` × `{data_pipeline}`
+ *      Supports full multi-turn continuation ("make it a note CRUD API and frontend",
+ *      "add dropout and batch norm to it", "now convert it to pytorch", "make it a CNN instead").
+ *   2. `GuiRlPolicyRuntime` (v2): 22-dim relational neurosymbolic multi-step Computer-Use pointer policy
+ *      (12 workflow families, modal dialogs, multi-tab panels, file manager, terminal, IDE, checkout)
+ *      directly executable over `ComputaCoSceneElement[]` / GUI trees.
  */
 
 import type { LearnedTokenEmbeddings } from "./learned-embeddings.js";
 
-export type CodingFramework = "none" | "nextjs" | "express" | "fastapi" | "flask";
+export type CodingFramework =
+  | "none"
+  | "nextjs"
+  | "express"
+  | "fastapi"
+  | "flask"
+  | "tensorflow"
+  | "pytorch"
+  | "numpy"
+  | "sklearn"
+  | "pandas";
+
 export type CodingCapability =
+  | "hello_world"
   | "crud_api"
   | "frontend_ui"
   | "search_filter"
   | "persistence_sqlite"
   | "auth_token"
-  | "hello_world";
+  | "ml_mlp"
+  | "ml_cnn"
+  | "ml_rnn"
+  | "ml_transformer"
+  | "ml_autoencoder"
+  | "ml_regularization"
+  | "ml_train_eval"
+  | "data_pipeline";
 
 export interface CodingProjectState {
   framework: CodingFramework;
@@ -29,6 +50,7 @@ export interface CodingProjectState {
 }
 
 export interface SerializedCodingPolicy {
+  version?: number;
   inDim: number;
   hidden: number;
   frameworks: string[];
@@ -44,6 +66,7 @@ export interface SerializedCodingPolicy {
 }
 
 export interface SerializedGuiPolicy {
+  version?: number;
   featDim: number;
   hidden: number;
   roles: string[];
@@ -59,8 +82,8 @@ export interface SerializedRlPolicyBundle {
   trainedAt: string;
   device: string;
   embeddingMean: number[];
-  codingPolicy: SerializedCodingPolicy;
-  guiPolicy: SerializedGuiPolicy;
+  codingPolicy?: SerializedCodingPolicy;
+  guiPolicy?: SerializedGuiPolicy;
   consolidatedGuiMotifs?: Array<Record<string, unknown>>;
 }
 
@@ -72,7 +95,7 @@ export interface CodingPolicyDecision {
   plural: string;
   fields: string[];
   capabilities: CodingCapability[];
-  capabilityProbs: Record<CodingCapability, number>;
+  capabilityProbs: Record<string, number>;
   nextState: CodingProjectState;
   files: Record<string, string>;
   markdownAnswer: string;
@@ -85,6 +108,7 @@ export interface GuiPolicyElement {
   value?: string;
   checked?: boolean;
   active?: boolean;
+  clicked?: boolean;
 }
 
 export interface GuiPolicyStepDecision {
@@ -96,14 +120,36 @@ export interface GuiPolicyStepDecision {
 }
 
 const TOKEN_RE = /[a-z0-9_+#.-]+/g;
-const CAPABILITIES_ORDER: CodingCapability[] = [
+const ALL_CONCRETE_FWS: CodingFramework[] = [
+  "none",
+  "nextjs",
+  "express",
+  "fastapi",
+  "flask",
+  "tensorflow",
+  "pytorch",
+  "numpy",
+  "sklearn",
+  "pandas",
+];
+const ALL_CAPS_V2: CodingCapability[] = [
+  "hello_world",
   "crud_api",
   "frontend_ui",
   "search_filter",
   "persistence_sqlite",
   "auth_token",
-  "hello_world",
+  "ml_mlp",
+  "ml_cnn",
+  "ml_rnn",
+  "ml_transformer",
+  "ml_autoencoder",
+  "ml_regularization",
+  "ml_train_eval",
+  "data_pipeline",
 ];
+
+const ML_ARCH_CAPS = new Set<CodingCapability>(["ml_mlp", "ml_cnn", "ml_rnn", "ml_transformer", "ml_autoencoder"]);
 
 const KNOWN_ENTITIES: Array<[string, string, string[]]> = [
   ["note", "notes", ["title", "content"]],
@@ -154,8 +200,7 @@ export function fnv1a32(s: string): number {
   return h;
 }
 
-/** Deterministic signed FNV-1a unigram + char-4gram projection (bit-identical to `train_rlvr_gb10.py`). */
-export function hashSubwordVec(text: string, dim = 64): Float32Array {
+export function hashSubwordVec(text: string, dim = 256): Float32Array {
   const vec = new Float32Array(dim);
   const toks = text.toLowerCase().match(TOKEN_RE) ?? [];
   for (const tok of toks) {
@@ -225,8 +270,7 @@ export function pluralizeNoun(word: string): string {
 export function extractEntityFromPrompt(prompt: string, fallbackEntity = ""): { entity: string; plural: string; fields: string[] } {
   const lo = prompt.toLowerCase();
   for (const [singular, plural, fields] of KNOWN_ENTITIES) {
-    const re = new RegExp(`\\b(${singular}|${plural})\\b`, "i");
-    if (re.test(lo)) {
+    if (new RegExp(`\\b(${singular}|${plural})\\b`, "i").test(lo)) {
       return { entity: singular, plural, fields: [...fields] };
     }
   }
@@ -240,6 +284,7 @@ export function extractEntityFromPrompt(prompt: string, fallbackEntity = ""): { 
       "simple", "simpler", "basic", "minimal", "full", "nextjs", "next", "express", "fastapi", "flask",
       "node", "typescript", "javascript", "python", "web", "server", "http", "hello", "world", "make",
       "offer", "build", "write", "create", "add", "with", "and", "for", "new", "clean", "rest", "crud",
+      "tensorflow", "pytorch", "keras", "numpy", "sklearn", "pandas", "neural", "network",
     ]);
     if (!skip.has(cand)) {
       const s = cand.endsWith("s") && cand.length > 3 ? cand.slice(0, -1) : cand;
@@ -259,12 +304,344 @@ export function emptyProjectState(): CodingProjectState {
   return { framework: "none", entity: "", plural: "", fields: ["title", "content"], capabilities: [] };
 }
 
-export function projectStateFeatureVec(state: CodingProjectState): number[] {
-  const fws: CodingFramework[] = ["none", "nextjs", "express", "fastapi", "flask"];
+export function projectStateFeatureVec(state: CodingProjectState, isV2 = true): number[] {
+  const fws = isV2 ? ALL_CONCRETE_FWS : ALL_CONCRETE_FWS.slice(0, 5);
+  const caps = isV2 ? ALL_CAPS_V2 : ALL_CAPS_V2.slice(0, 6);
   const fwOh = fws.map((f) => (state.framework === f ? 1.0 : 0.0));
   const capSet = new Set(state.capabilities);
-  const capOh = CAPABILITIES_ORDER.map((c) => (capSet.has(c) ? 1.0 : 0.0));
+  const capOh = caps.map((c) => (capSet.has(c) ? 1.0 : 0.0));
   return [...fwOh, ...capOh, state.entity ? 1.0 : 0.0];
+}
+
+function synthesizeMlOrDataProject(
+  framework: "tensorflow" | "pytorch" | "numpy" | "sklearn" | "pandas",
+  capabilities: CodingCapability[],
+): { files: Record<string, string>; markdownAnswer: string } {
+  const capSet = new Set(capabilities);
+  const hasReg = capSet.has("ml_regularization");
+  const hasTrain = capSet.has("ml_train_eval") || true; // Always include runnable training/smoke snippet for clarity
+  const files: Record<string, string> = {};
+  let title = "";
+
+  if (framework === "tensorflow") {
+    if (capSet.has("ml_cnn")) {
+      title = "TensorFlow / Keras Convolutional Neural Network (CNN)";
+      files["cnn_tensorflow.py"] = `import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+
+model = keras.Sequential([
+    layers.Input(shape=(28, 28, 1)),
+    layers.Conv2D(32, kernel_size=3, padding="same", activation="relu"),${hasReg ? "\n    layers.BatchNormalization()," : ""}
+    layers.MaxPooling2D(2),
+    layers.Conv2D(64, kernel_size=3, padding="same", activation="relu"),${hasReg ? "\n    layers.BatchNormalization()," : ""}
+    layers.GlobalAveragePooling2D(),${hasReg ? "\n    layers.Dropout(0.3)," : ""}
+    layers.Dense(10, activation="softmax"),
+])
+
+model.compile(
+    optimizer=keras.optimizers.Adam(1e-3),
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"],
+)
+
+if __name__ == "__main__":
+    x = tf.random.normal((64, 28, 28, 1))
+    y = tf.random.uniform((64,), maxval=10, dtype=tf.int32)
+    model.fit(x, y, epochs=5, batch_size=16, validation_split=0.2)
+    model.save("cnn_model.keras")`;
+    } else if (capSet.has("ml_rnn")) {
+      title = "TensorFlow / Keras LSTM Sequence Neural Network";
+      files["lstm_tensorflow.py"] = `import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+
+model = keras.Sequential([
+    layers.Input(shape=(32, 16)),
+    layers.LSTM(64, return_sequences=False${hasReg ? ", dropout=0.2" : ""}),${hasReg ? "\n    layers.BatchNormalization(),\n    layers.Dropout(0.3)," : ""}
+    layers.Dense(10, activation="softmax"),
+])
+
+model.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+
+if __name__ == "__main__":
+    x = tf.random.normal((64, 32, 16))
+    y = tf.random.uniform((64,), maxval=10, dtype=tf.int32)
+    model.fit(x, y, epochs=5, batch_size=16)`;
+    } else if (capSet.has("ml_transformer")) {
+      title = "TensorFlow / Keras Multi-Head Attention Transformer";
+      files["transformer_tensorflow.py"] = `import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+
+def build_transformer(seq_len=32, d_model=64, num_heads=4, num_classes=10):
+    inp = layers.Input(shape=(seq_len, d_model))
+    attn = layers.MultiHeadAttention(num_heads=num_heads, key_dim=d_model // num_heads, dropout=${hasReg ? "0.1" : "0.0"})(inp, inp)
+    x = layers.LayerNormalization(epsilon=1e-6)(inp + attn)
+    ff = keras.Sequential([
+        layers.Dense(d_model * 2, activation="gelu"),${hasReg ? "\n        layers.Dropout(0.1)," : ""}
+        layers.Dense(d_model),
+    ])(x)
+    x = layers.LayerNormalization(epsilon=1e-6)(x + ff)
+    x = layers.GlobalAveragePooling1D()(x)
+    out = layers.Dense(num_classes, activation="softmax")(x)
+    return keras.Model(inp, out)
+
+model = build_transformer()
+model.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+
+if __name__ == "__main__":
+    x = tf.random.normal((32, 32, 64))
+    y = tf.random.uniform((32,), maxval=10, dtype=tf.int32)
+    model.fit(x, y, epochs=5, batch_size=8)`;
+    } else if (capSet.has("ml_autoencoder")) {
+      title = "TensorFlow / Keras Autoencoder";
+      files["autoencoder_tensorflow.py"] = `import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+
+inp = layers.Input(shape=(64,))
+encoded = layers.Dense(16, activation="relu")(inp)
+decoded = layers.Dense(64, activation="linear")(encoded)
+autoencoder = keras.Model(inp, decoded)
+autoencoder.compile(optimizer="adam", loss="mse")
+
+if __name__ == "__main__":
+    x = tf.random.normal((128, 64))
+    autoencoder.fit(x, x, epochs=10, batch_size=32)`;
+    } else {
+      title = "TensorFlow / Keras Neural Network (MLP)";
+      files["neural_network_tensorflow.py"] = `import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+
+model = keras.Sequential([
+    layers.Input(shape=(32,)),
+    layers.Dense(128, activation="relu"),${hasReg ? "\n    layers.BatchNormalization(),\n    layers.Dropout(0.2)," : ""}
+    layers.Dense(64, activation="relu"),${hasReg ? "\n    layers.BatchNormalization(),\n    layers.Dropout(0.2)," : ""}
+    layers.Dense(10, activation="softmax"),
+])
+
+model.compile(
+    optimizer=keras.optimizers.Adam(learning_rate=1e-3),
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"],
+)
+${
+  hasTrain
+    ? `
+if __name__ == "__main__":
+    x = tf.random.normal((256, 32))
+    y = tf.random.uniform((256,), maxval=10, dtype=tf.int32)
+    history = model.fit(x, y, epochs=10, batch_size=32, validation_split=0.2)
+    model.save("mlp_model.keras")`
+    : ""
+}`;
+    }
+  } else if (framework === "pytorch") {
+    if (capSet.has("ml_cnn")) {
+      title = "PyTorch Convolutional Neural Network (CNN)";
+      files["cnn_pytorch.py"] = `import torch
+import torch.nn as nn
+
+class ConvNet(nn.Module):
+    def __init__(self, num_classes: int = 10):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(1, 32, kernel_size=3, padding=1),${hasReg ? "\n            nn.BatchNorm2d(32)," : ""}
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+            nn.Conv2d(32, 64, kernel_size=3, padding=1),${hasReg ? "\n            nn.BatchNorm2d(64)," : ""}
+            nn.ReLU(),
+            nn.AdaptiveAvgPool2d(1),
+        )${hasReg ? "\n        self.dropout = nn.Dropout(0.3)" : ""}
+        self.head = nn.Linear(64, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = self.features(x).flatten(1)${hasReg ? "\n        h = self.dropout(h)" : ""}
+        return self.head(h)
+
+if __name__ == "__main__":
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = ConvNet().to(device)
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    loss_fn = nn.CrossEntropyLoss()
+    x = torch.randn(32, 1, 28, 28, device=device)
+    y = torch.randint(0, 10, (32,), device=device)
+    for epoch in range(5):
+        opt.zero_grad()
+        loss = loss_fn(model(x), y)
+        loss.backward()
+        opt.step()
+        print(f"epoch={epoch+1} loss={loss.item():.4f}")`;
+    } else if (capSet.has("ml_rnn")) {
+      title = "PyTorch LSTM Sequence Neural Network";
+      files["lstm_pytorch.py"] = `import torch
+import torch.nn as nn
+
+class SequenceLSTM(nn.Module):
+    def __init__(self, in_dim: int = 16, hidden: int = 64, num_classes: int = 10):
+        super().__init__()
+        self.lstm = nn.LSTM(in_dim, hidden, batch_first=True)${hasReg ? "\n        self.norm = nn.LayerNorm(hidden)\n        self.dropout = nn.Dropout(0.2)" : ""}
+        self.head = nn.Linear(hidden, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        out, _ = self.lstm(x)
+        h = out[:, -1, :]${hasReg ? "\n        h = self.dropout(self.norm(h))" : ""}
+        return self.head(h)
+
+if __name__ == "__main__":
+    model = SequenceLSTM()
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    x, y = torch.randn(32, 16, 16), torch.randint(0, 10, (32,))
+    for epoch in range(5):
+        opt.zero_grad()
+        loss = nn.CrossEntropyLoss()(model(x), y)
+        loss.backward()
+        opt.step()
+        print(f"epoch={epoch+1} loss={loss.item():.4f}")`;
+    } else if (capSet.has("ml_transformer")) {
+      title = "PyTorch Multi-Head Self-Attention Transformer";
+      files["transformer_pytorch.py"] = `import torch
+import torch.nn as nn
+
+class TransformerClassifier(nn.Module):
+    def __init__(self, d_model: int = 64, nhead: int = 4, num_layers: int = 2, num_classes: int = 10):
+        super().__init__()
+        layer = nn.TransformerEncoderLayer(d_model=d_model, nhead=nhead, dropout=${hasReg ? "0.1" : "0.0"}, batch_first=True)
+        self.encoder = nn.TransformerEncoder(layer, num_layers=num_layers)
+        self.head = nn.Linear(d_model, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.head(self.encoder(x).mean(dim=1))
+
+if __name__ == "__main__":
+    model = TransformerClassifier()
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    x, y = torch.randn(16, 24, 64), torch.randint(0, 10, (16,))
+    for epoch in range(5):
+        opt.zero_grad()
+        loss = nn.CrossEntropyLoss()(model(x), y)
+        loss.backward()
+        opt.step()
+        print(f"epoch={epoch+1} loss={loss.item():.4f}")`;
+    } else if (capSet.has("ml_autoencoder")) {
+      title = "PyTorch Autoencoder";
+      files["autoencoder_pytorch.py"] = `import torch
+import torch.nn as nn
+
+class Autoencoder(nn.Module):
+    def __init__(self, dim: int = 64, latent: int = 16):
+        super().__init__()
+        self.encoder = nn.Sequential(nn.Linear(dim, latent), nn.ReLU())
+        self.decoder = nn.Linear(latent, dim)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.decoder(self.encoder(x))
+
+if __name__ == "__main__":
+    model = Autoencoder()
+    opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+    x = torch.randn(64, 64)
+    for epoch in range(5):
+        opt.zero_grad()
+        loss = nn.MSELoss()(model(x), x)
+        loss.backward()
+        opt.step()
+        print(f"epoch={epoch+1} mse={loss.item():.4f}")`;
+    } else {
+      title = "PyTorch Neural Network (MLP)";
+      files["neural_network_pytorch.py"] = `import torch
+import torch.nn as nn
+
+class NeuralNetwork(nn.Module):
+    def __init__(self, in_dim: int = 32, hidden: int = 128, num_classes: int = 10):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(in_dim, hidden),${hasReg ? "\n            nn.BatchNorm1d(hidden)," : ""}
+            nn.ReLU(),${hasReg ? "\n            nn.Dropout(0.2)," : ""}
+            nn.Linear(hidden, 64),${hasReg ? "\n            nn.BatchNorm1d(64)," : ""}
+            nn.ReLU(),
+            nn.Linear(64, num_classes),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.net(x)
+
+if __name__ == "__main__":
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = NeuralNetwork().to(device)
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    loss_fn = nn.CrossEntropyLoss()
+    x = torch.randn(64, 32, device=device)
+    y = torch.randint(0, 10, (64,), device=device)
+    for epoch in range(10):
+        opt.zero_grad()
+        loss = loss_fn(model(x), y)
+        loss.backward()
+        opt.step()
+    torch.save(model.state_dict(), "mlp_pytorch.pt")`;
+    }
+  } else if (framework === "numpy") {
+    title = "Pure NumPy Neural Network (Forward + Backprop from Scratch)";
+    files["neural_network_numpy.py"] = `import numpy as np
+
+rng = np.random.default_rng(42)
+X = rng.standard_normal((128, 8))
+y = (X[:, 0] + X[:, 1] > 0).astype(np.float64)[:, None]
+
+W1, b1 = rng.standard_normal((8, 16)) * 0.2, np.zeros((1, 16))
+W2, b2 = rng.standard_normal((16, 1)) * 0.2, np.zeros((1, 1))
+
+for epoch in range(200):
+    h = np.maximum(0.0, X @ W1 + b1)
+    p = 1.0 / (1.0 + np.exp(-np.clip(h @ W2 + b2, -20, 20)))
+    dz2 = (p - y) / len(X)
+    dW2, db2 = h.T @ dz2, dz2.sum(axis=0, keepdims=True)
+    dh = (dz2 @ W2.T) * (h > 0)
+    W2 -= 0.1 * dW2; b2 -= 0.1 * db2
+    W1 -= 0.1 * (X.T @ dh); b1 -= 0.1 * dh.sum(axis=0, keepdims=True)
+
+print("Accuracy:", float(((p > 0.5) == (y > 0.5)).mean()))`;
+  } else if (framework === "sklearn") {
+    title = "scikit-learn MLP Classifier Pipeline";
+    files["classifier_sklearn.py"] = `from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.neural_network import MLPClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X, y = make_classification(n_samples=400, n_features=12, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+clf = make_pipeline(StandardScaler(), MLPClassifier(hidden_layer_sizes=(64, 32), max_iter=300, random_state=42))
+clf.fit(X_train, y_train)
+print(f"Test accuracy: {clf.score(X_test, y_test):.3f}")`;
+  } else {
+    title = "Pandas Data Cleaning & GroupBy Aggregation Pipeline";
+    files["pipeline_pandas.py"] = `import pandas as pd
+
+df = pd.DataFrame([
+    {"group": "A", "value": 10.0},
+    {"group": "A", "value": None},
+    {"group": "B", "value": 25.0},
+    {"group": "B", "value": 35.0},
+])
+
+clean = df.assign(value=df["value"].fillna(df["value"].median()))
+summary = clean.groupby("group", as_index=False).agg(
+    count=("value", "size"),
+    mean=("value", "mean"),
+    total=("value", "sum"),
+)
+print(summary)`;
+  }
+
+  const blocks = Object.entries(files).map(([fname, code]) => `**\`${fname}\`**\n\`\`\`python\n${code}\n\`\`\``);
+  return {
+    files,
+    markdownAnswer: `Here is your **${title}** (${[...capSet].join(", ")}):\n\n` + blocks.join("\n\n"),
+  };
 }
 
 export function synthesizeCompositionalApp(
@@ -274,6 +651,16 @@ export function synthesizeCompositionalApp(
   fields: string[],
   capabilities: CodingCapability[],
 ): { files: Record<string, string>; markdownAnswer: string } {
+  if (
+    framework === "tensorflow" ||
+    framework === "pytorch" ||
+    framework === "numpy" ||
+    framework === "sklearn" ||
+    framework === "pandas"
+  ) {
+    return synthesizeMlOrDataProject(framework, capabilities);
+  }
+
   const f1 = fields[0] || "title";
   const f2 = fields[1] || "content";
   const capSet = new Set(capabilities);
@@ -546,7 +933,6 @@ load();
       }
     }
   } else {
-    // Python: FastAPI or Flask
     files[`${plural}_store.py`] = hasSqlite
       ? `import sqlite3, datetime
 
@@ -615,7 +1001,7 @@ class ${entCap}Store:
         return len(self._items) < before`;
 
     if (framework === "fastapi") {
-      files["main.py"] = `from fastapi import FastAPI, HTTPException${hasAuth ? ", Header" : ""}
+      files["main.py"] = `from fastapi import FastAPI, HTTPException
 from ${plural}_store import ${entCap}Store
 
 app = FastAPI()
@@ -682,35 +1068,51 @@ load();
   }
 
   const fwTitle = framework === "nextjs" ? "Next.js App Router" : framework === "express" ? "Express (TypeScript)" : framework === "fastapi" ? "FastAPI (Python)" : "Flask (Python)";
-  const featureSummary = [...capSet].join(", ");
   const blocks = Object.entries(files).map(([fname, code]) => {
     const lang = fname.endsWith(".py") ? "python" : fname.endsWith(".html") ? "html" : fname.endsWith(".tsx") ? "tsx" : "typescript";
     return `**\`${fname}\`**\n\`\`\`${lang}\n${code}\n\`\`\``;
   });
 
-  const markdownAnswer =
-    `Here is your **${fwTitle}** **${entCap}** project (${featureSummary}):\n\n` + blocks.join("\n\n");
-
-  return { files, markdownAnswer };
+  return {
+    files,
+    markdownAnswer: `Here is your **${fwTitle}** **${entCap}** project (${[...capSet].join(", ")}):\n\n` + blocks.join("\n\n"),
+  };
 }
 
 export class CodingRlPolicyRuntime {
   private readonly policy: SerializedCodingPolicy;
   private readonly meanVec: Float32Array;
+  private readonly isV2: boolean;
 
   constructor(bundle: SerializedRlPolicyBundle) {
+    if (!bundle.codingPolicy) throw new Error("Missing codingPolicy in RL bundle");
     this.policy = bundle.codingPolicy;
     this.meanVec = Float32Array.from(bundle.embeddingMean);
+    this.isV2 = (this.policy.version ?? 1) >= 2 || this.policy.frameworks.length > 6;
   }
 
-  /** Detect whether a prompt is a coding/app-building or multi-turn project-edit request. */
+  /** Detect whether a prompt is a Web/ML/Data coding or multi-turn project-edit request. */
   isCodingOrEditIntent(prompt: string, priorState: CodingProjectState): boolean {
     const lo = prompt.toLowerCase();
-    const hasBuildVerb = /\b(write|create|build|make|turn|upgrade|extend|update|add|switch|offer|implement|convert|protect)\b/i.test(lo);
-    const hasAppNoun = /\b(nextjs|next\.js|express|fastapi|flask|crud|rest\s+api|api|backend|frontend|web\s+ui|server|sqlite|bearer|auth|search\s+filter|app)\b/i.test(lo);
-    if (hasBuildVerb && hasAppNoun) return true;
-    // Multi-turn follow-up when a project state is already active ("make it ...", "now add search to it")
-    if (priorState.framework !== "none" && /\b(make it|turn it|update it|upgrade it|extend it|now add|add a|switch it|persist it|protect it)\b/i.test(lo)) {
+    // Exclude pure definitional questions ("what is tensorflow", "do you know what a NN is")
+    if (/^(what\s+is|what's|who\s+is|define|explain\s+what|do\s+you\s+know|what\s+does|compare|difference\s+between)\b/i.test(lo)) {
+      return false;
+    }
+    const hasBuildVerb =
+      /\b(write|create|build|make|turn|upgrade|extend|update|add|switch|offer|implement|convert|port|rewrite|protect|train|show\s+me\s+how\s+to|give\s+me)\b/i.test(
+        lo,
+      );
+    const hasDomainNoun =
+      /\b(nextjs|next\.js|express|fastapi|flask|crud|rest\s+api|api|backend|frontend|web\s+ui|server|sqlite|bearer|auth|search\s+filter|app|tensorflow|keras|pytorch|torch|numpy|sklearn|scikit-learn|pandas|neural\s+net(?:work)?s?|mlp|cnn|convolutional|rnn|lstm|transformer|autoencoder|dropout|batch\s*norm|training\s+loop|dataframe|\btf\b)\b/i.test(
+        lo,
+      );
+    if (hasBuildVerb && hasDomainNoun) return true;
+    if (
+      priorState.framework !== "none" &&
+      /\b(make it|turn it|update it|upgrade it|extend it|now add|add a|add dropout|add batch|switch it|convert it|port it|rewrite it|persist it|protect it|change it)\b/i.test(
+        lo,
+      )
+    ) {
       return true;
     }
     return false;
@@ -718,9 +1120,9 @@ export class CodingRlPolicyRuntime {
 
   decide(prompt: string, priorState: CodingProjectState, embeddings?: LearnedTokenEmbeddings | null): CodingPolicyDecision | null {
     const sem = embeddings ? embeddings.embedTextCentered(prompt, this.meanVec) : new Float32Array(64);
-    const subDim = Math.max(64, this.policy.inDim - 64 - 12);
+    const ctx = projectStateFeatureVec(priorState, this.isV2);
+    const subDim = Math.max(64, this.policy.inDim - 64 - ctx.length);
     const sub = hashSubwordVec(prompt, subDim);
-    const ctx = projectStateFeatureVec(priorState);
 
     const x = new Float32Array(this.policy.inDim);
     x.set(sem, 0);
@@ -747,7 +1149,6 @@ export class CodingRlPolicyRuntime {
 
     let resolvedFw: CodingFramework = fwAction === "inherit" ? priorState.framework : (fwAction as CodingFramework);
     if (resolvedFw === "none") {
-      // Fallback to highest non-inherit framework logit if policy predicted inherit without prior state
       let bestNonInherit = 1;
       for (let i = 2; i < fwProbs.length; i++) {
         if (fwProbs[i] > fwProbs[bestNonInherit]) bestNonInherit = i;
@@ -756,28 +1157,44 @@ export class CodingRlPolicyRuntime {
     }
 
     const capabilities: CodingCapability[] = [];
-    const capabilityProbs = {} as Record<CodingCapability, number>;
+    const capabilityProbs: Record<string, number> = {};
     for (let i = 0; i < this.policy.capabilities.length; i++) {
       const cap = this.policy.capabilities[i];
       const p = sigmoid(capLogits[i]);
       capabilityProbs[cap] = Number(p.toFixed(4));
       if (p >= 0.5) capabilities.push(cap);
     }
-    // Additive state-delta semantics: when inheriting an active project and saying "add/persist/protect ...",
-    // preserve existing non-hello_world capabilities from `priorState` unless the user asked to remove them!
-    if (
-      fwAction === "inherit" &&
-      priorState.framework !== "none" &&
-      /\b(add|also|plus|persist|protect|include)\b/i.test(prompt) &&
-      !/\b(remove|drop|without|strip)\b/i.test(prompt)
-    ) {
+
+    // Additive & cross-framework porting state-delta preservation
+    const isAdditive =
+      /\b(add|also|plus|persist|protect|include)\b/i.test(prompt) && !/\b(remove|drop|without|strip|instead)\b/i.test(prompt);
+    const isPorting = /\b(convert|port|rewrite)\s+(?:it|this)\s+(?:to|in)\b/i.test(prompt);
+    if (priorState.framework !== "none" && ((fwAction === "inherit" && isAdditive) || isPorting)) {
+      const hasNewArch = capabilities.some((c) => ML_ARCH_CAPS.has(c));
       for (const prevCap of priorState.capabilities) {
-        if (prevCap !== "hello_world" && !capabilities.includes(prevCap)) {
-          capabilities.push(prevCap);
-        }
+        if (prevCap === "hello_world") continue;
+        if (hasNewArch && ML_ARCH_CAPS.has(prevCap)) continue;
+        if (!capabilities.includes(prevCap)) capabilities.push(prevCap);
       }
     }
-    if (capabilities.length === 0) capabilities.push("hello_world");
+
+    // Respect explicit regularization cues ("with dropout", "batch norm") even on rare architecture combos
+    if (
+      (resolvedFw === "tensorflow" || resolvedFw === "pytorch") &&
+      /\b(dropout|batch\s*norm(?:alization)?|layer\s*norm)\b/i.test(prompt) &&
+      !capabilities.includes("ml_regularization")
+    ) {
+      capabilities.push("ml_regularization");
+    }
+
+    if (capabilities.length === 0) {
+      if (resolvedFw === "pandas") capabilities.push("data_pipeline");
+      else if (resolvedFw === "tensorflow" || resolvedFw === "pytorch" || resolvedFw === "numpy" || resolvedFw === "sklearn") {
+        capabilities.push("ml_mlp", "ml_train_eval");
+      } else {
+        capabilities.push("hello_world");
+      }
+    }
 
     const { entity, plural, fields } = extractEntityFromPrompt(prompt, priorState.entity);
     const nextState: CodingProjectState = {
@@ -810,6 +1227,7 @@ export class GuiRlPolicyRuntime {
   private readonly meanVec: Float32Array;
 
   constructor(bundle: SerializedRlPolicyBundle) {
+    if (!bundle.guiPolicy) throw new Error("Missing guiPolicy in RL bundle");
     this.policy = bundle.guiPolicy;
     this.meanVec = Float32Array.from(bundle.embeddingMean);
   }
@@ -818,7 +1236,7 @@ export class GuiRlPolicyRuntime {
     instruction: string,
     elements: GuiPolicyElement[],
     stepCount = 0,
-    maxSteps = 6,
+    maxSteps = 9,
     embeddings?: LearnedTokenEmbeddings | null,
   ): GuiPolicyStepDecision | null {
     if (!elements.length) return null;
@@ -857,13 +1275,15 @@ export class GuiRlPolicyRuntime {
     const allChksDone = chkRel === 0 || chkChecked >= chkRel ? 1.0 : 0.0;
     const precondsReady = allInputsDone > 0.5 && allChksDone > 0.5 ? 1.0 : 0.0;
     const stepFrac = stepCount / Math.max(1, maxSteps);
+    const featDim = this.policy.featDim;
 
     const flatLogits = new Float32Array(elements.length * 3);
     for (let i = 0; i < elements.length; i++) {
       const el = elements[i];
-      const f = new Float32Array(20);
+      const f = new Float32Array(featDim);
       const rIdx = this.policy.roles.indexOf(el.role);
       if (rIdx >= 0 && rIdx < 8) f[rIdx] = 1.0;
+      const alreadyClk = el.clicked ? 1.0 : 0.0;
       f[8] = el.value ? 1.0 : 0.0;
       f[9] = el.checked ? 1.0 : 0.0;
       f[10] = el.active ? 1.0 : 0.0;
@@ -874,8 +1294,12 @@ export class GuiRlPolicyRuntime {
       f[15] = overlaps[i];
       f[16] = (el.role === "input" || el.role === "textarea") && !el.value && overlaps[i] > 0.25 ? 1.0 : 0.0;
       f[17] = el.role === "checkbox" && !el.checked && overlaps[i] > 0.25 ? 1.0 : 0.0;
-      f[18] = (el.role === "tab" || el.role === "icon") && !el.active && overlaps[i] > 0.25 ? 1.0 : 0.0;
-      f[19] = precondsReady * overlaps[i];
+      f[18] = (el.role === "tab" || el.role === "icon" || el.role === "list_item") && !el.active && overlaps[i] > 0.25 ? 1.0 : 0.0;
+      f[19] = precondsReady * overlaps[i] * (1.0 - alreadyClk);
+      if (featDim >= 22) {
+        f[20] = alreadyClk;
+        f[21] = el.role === "button" && !alreadyClk && overlaps[i] > 0.25 ? 1.0 : 0.0;
+      }
 
       const h = linear(f, this.policy.fc1W, this.policy.fc1B);
       for (let j = 0; j < h.length; j++) h[j] = gelu(h[j]);

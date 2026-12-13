@@ -50,7 +50,16 @@ async function runPrompt(prompt, session = {}) {
     route = "working_memory";
   }
 
-  // 2. State-Verified RLVR Multi-Turn Compositional Coding Policy
+  // 1b. Live Discourse Teaching ("NN means neural network", "ZQX means quantum flux capacitor")
+  if (!answer) {
+    const lj = await postJson("/api/discourse/learn", { text: prompt });
+    if (lj?.taught) {
+      answer = lj.reply;
+      route = `discourse_learn:${lj.entry.term}`;
+    }
+  }
+
+  // 2. State-Verified RLVR v2 Multi-Domain & Multi-Turn Coding + ML + Data Policy
   if (!answer) {
     const rj = await postJson("/api/rl/coding", { prompt, projectState: session.projectState || null });
     if (rj?.handled && rj.decision) {
@@ -82,11 +91,11 @@ async function runPrompt(prompt, session = {}) {
     }
   }
 
-  // 5. Server GB10 Unified KG
+  // 5. Server GB10 Unified KG + Acronyms + Concept Comparator
   if (
     !answer &&
     !/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(lower) &&
-    (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(lower) ||
+    (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(lower) ||
       lower.split(/\s+/).length <= 3)
   ) {
     const ktc = await postJson("/api/tools/call", { tool: "query_knowledge", args: { query: prompt } });
@@ -121,7 +130,7 @@ async function runPrompt(prompt, session = {}) {
 async function runGuiScenario(c) {
   const t0 = performance.now();
   let elements;
-  let state = { inputs: {}, toggles: {}, saved: false, activeTab: "tab_general" };
+  let state = { inputs: {}, toggles: {}, clicked: new Set(), activeTab: "tab_general", activeIcon: "" };
   let verify;
 
   if (c.guiScenario === "ood_recipe_crud") {
@@ -132,8 +141,8 @@ async function runGuiScenario(c) {
       { id: "field_title", role: "input", label: "Recipe Title", value: "", visible: true },
       { id: "btn_cancel", role: "button", label: "Cancel", visible: true },
     ];
-    verify = () => state.saved && state.inputs.field_title === "Pasta" && state.inputs.field_body === "Boil water";
-  } else {
+    verify = () => state.clicked.has("btn_save") && state.inputs.field_title === "Pasta" && state.inputs.field_body === "Boil water";
+  } else if (c.guiScenario === "ood_privacy_settings") {
     elements = [
       { id: "tab_general", role: "tab", label: "General", active: true, visible: true },
       { id: "btn_logout", role: "button", label: "Sign Out", visible: true },
@@ -141,20 +150,36 @@ async function runGuiScenario(c) {
       { id: "chk_zero", role: "checkbox", label: "Zero Retention", checked: false, visible: false },
       { id: "btn_save", role: "button", label: "Save Changes", visible: false },
     ];
-    verify = () => state.activeTab === "tab_privacy" && state.toggles.chk_zero === true && state.saved;
+    verify = () => state.activeTab === "tab_privacy" && state.toggles.chk_zero === true && state.clicked.has("btn_save");
+  } else if (c.guiScenario === "ood_modal_purge") {
+    elements = [
+      { id: "btn_cancel", role: "button", label: "Cancel", visible: true },
+      { id: "btn_purge", role: "button", label: "Purge Cache", visible: true },
+      { id: "chk_risk", role: "checkbox", label: "Understand Risk", checked: false, visible: false },
+      { id: "btn_confirm", role: "button", label: "Confirm Action", visible: false },
+    ];
+    verify = () => state.clicked.has("btn_purge") && state.toggles.chk_risk === true && state.clicked.has("btn_confirm");
+  } else {
+    elements = [
+      { id: "btn_help", role: "button", label: "Help Docs", visible: true },
+      { id: "icon_shell", role: "icon", label: "Shell Console", active: false, visible: true },
+      { id: "in_cmd", role: "input", label: "Command Input", value: "", visible: false },
+      { id: "btn_run", role: "button", label: "Run Command", visible: false },
+    ];
+    verify = () => state.activeIcon === "icon_shell" && state.inputs.in_cmd === "pytest" && state.clicked.has("btn_run");
   }
 
   const trace = [];
-  for (let step = 0; step < 6; step++) {
-    const vis = elements.filter((e) => e.visible);
-    const resp = await postJson("/api/rl/gui", { instruction: c.instruction, elements: vis, stepCount: step, maxSteps: 6 });
+  for (let step = 0; step < 8; step++) {
+    const vis = elements.filter((e) => e.visible).map((e) => ({ ...e, clicked: state.clicked.has(e.id) }));
+    const resp = await postJson("/api/rl/gui", { instruction: c.instruction, elements: vis, stepCount: step, maxSteps: 9 });
     if (!resp?.handled || !resp.decision) break;
     const { element, action } = resp.decision;
     const realEl = elements.find((e) => e.id === element.id);
     trace.push(`${action}(${realEl.label})`);
 
     if (action === "type" && (realEl.role === "input" || realEl.role === "textarea")) {
-      const val = realEl.id === "field_title" ? "Pasta" : "Boil water";
+      const val = realEl.id === "field_title" ? "Pasta" : realEl.id === "in_cmd" ? "pytest" : "Boil water";
       realEl.value = val;
       state.inputs[realEl.id] = val;
     } else if (realEl.role === "checkbox" && (action === "toggle" || action === "click")) {
@@ -164,11 +189,24 @@ async function runGuiScenario(c) {
       if (realEl.role === "tab") {
         elements.filter((e) => e.role === "tab").forEach((e) => (e.active = e.id === realEl.id));
         state.activeTab = realEl.id;
-        if (realEl.id === "tab_privacy") {
+        if (realEl.id === "tab_privacy") elements.forEach((e) => (e.visible = true));
+      } else if (realEl.role === "icon") {
+        realEl.active = true;
+        state.activeIcon = realEl.id;
+        if (realEl.id === "icon_shell") elements.forEach((e) => (e.visible = true));
+      } else if (realEl.role === "button") {
+        if (realEl.id === "btn_purge") {
+          state.clicked.add(realEl.id);
           elements.forEach((e) => (e.visible = true));
+        } else {
+          // Strict causal temporal order: terminal save/confirm/run button ONLY commits if preconditions are ALREADY met!
+          const ready =
+            (c.guiScenario === "ood_recipe_crud" && state.inputs.field_title === "Pasta" && state.inputs.field_body === "Boil water") ||
+            (c.guiScenario === "ood_privacy_settings" && state.activeTab === "tab_privacy" && state.toggles.chk_zero === true) ||
+            (c.guiScenario === "ood_modal_purge" && state.clicked.has("btn_purge") && state.toggles.chk_risk === true) ||
+            (c.guiScenario === "ood_terminal_cmd" && state.activeIcon === "icon_shell" && state.inputs.in_cmd === "pytest");
+          if (ready) state.clicked.add(realEl.id);
         }
-      } else if (realEl.id === "btn_save") {
-        state.saved = true;
       }
     }
     if (verify()) break;

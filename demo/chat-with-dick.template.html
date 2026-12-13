@@ -1218,7 +1218,24 @@
             }
           }
 
-          // 4. Fact learning (`remember that X is Y`)
+          // 4. Conversational discourse teaching ("NN means neural network", "X stands for Y", "remember that X is Y")
+          if (!answer && IS_SERVER) {
+            try {
+              const lr = await fetch("/api/discourse/learn", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ text }),
+              });
+              if (lr.ok) {
+                const lj = await lr.json();
+                if (lj?.taught) {
+                  decision = await h.decide({ sentence: text });
+                  traceLines.push(`discourse_learn: "${lj.entry.displayTerm}" -> "${lj.entry.expansion}" (persisted)`);
+                  answer = lj.reply;
+                }
+              }
+            } catch {}
+          }
           if (!answer) {
             const learned = conceptGraph.tryLearnFact(text);
             if (learned?.handled) {
@@ -1228,9 +1245,7 @@
             }
           }
 
-          // 4b. State-Verified RL (RLVR / GRPO) Multi-Turn Compositional Coding Policy
-          //     Maintains persistent per-chat `chat.projectState` so follow-ups like
-          //     "make it offer a simpler note taking crud api and a note app frontend" inherit framework & extend the app!
+          // 4b. State-Verified RLVR v2 Multi-Domain & Multi-Turn Compositional Coding + ML + Data Policy
           if (!answer && IS_SERVER) {
             try {
               const rr = await fetch("/api/rl/coding", {
@@ -1240,12 +1255,15 @@
               });
               if (rr.ok) {
                 const rj = await rr.json();
+                if (rj?.substitutions?.length) {
+                  traceLines.push(`alias_expand: ${rj.substitutions.map((s) => `${s.from} -> ${s.to}`).join(", ")}`);
+                }
                 if (rj?.handled && rj.decision) {
                   const d = rj.decision;
                   chat.projectState = d.nextState;
                   decision = await h.decide({ sentence: text });
                   traceLines.push(
-                    `rlvr_coding: fw=${d.resolvedFramework} (action=${d.frameworkAction}, p=${d.frameworkConfidence}) | entity=${d.entity} | caps=[${d.capabilities.join(", ")}] | files=${Object.keys(d.files || {}).length}`,
+                    `rlvr_coding_v2: fw=${d.resolvedFramework} (action=${d.frameworkAction}, p=${d.frameworkConfidence}) | entity=${d.entity} | caps=[${d.capabilities.join(", ")}] | files=${Object.keys(d.files || {}).length}`,
                   );
                   answer = d.markdownAnswer;
                 }
@@ -1288,12 +1306,12 @@
             } catch {}
           }
 
-          // 5b. Server-side GB10 Unified KG (WordNet + ConceptNet 5.7 + Wikipedia + OpenAlex + AMIE Rules + MBPP + GeoNames)
+          // 5b. Server-side GB10 Unified KG + Acronyms + Concept Comparator + AMIE Rules + MBPP + GeoNames
           if (
             !answer &&
             IS_SERVER &&
             !(/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(lower)) &&
-            (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(lower) ||
+            (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(lower) ||
               lower.split(/\s+/).length <= 3)
           ) {
             const ktc = await callTool("query_knowledge", { query: text });
@@ -1348,9 +1366,9 @@
               if (mentioned.length > 0) {
                 traceLines.push(`concept_graph: matched ${mentioned.length} concepts (${mentioned.map((c) => c.name).join(", ")})`);
                 answer =
-                  `I found **${mentioned.length}** related concept(s) in my local symbolic graph:\n\n` +
+                  `Related concept(s) in my symbolic knowledge graph:\n\n` +
                   mentioned.map((c) => `• **${c.name}** (${c.category}): ${c.definition}`).join("\n\n") +
-                  `\n\n*Scope note:* generating open-ended essays or multi-paragraph critiques beyond my local symbolic graph & CommandAGI KGs requires a larger pretrained/induced knowledge base (which we'll train on \`gb10\`), or you can ask me to **spawn a computer** to research it live.`;
+                  `\n\nIf you want code, a comparison (\`compare X vs Y\`), or a live environment, just specify the task or tell me to **spawn a computer**.`;
               } else {
                 answer = `I don't have a motif or knowledge-graph entry for that yet. You can teach me with \`remember that ... is ...\`, ask \`list tools\`, or tell me to **spawn a computer** to work on it.`;
               }

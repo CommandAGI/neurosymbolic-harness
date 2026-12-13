@@ -1,0 +1,339 @@
+{
+  "version": 2,
+  "trainedAt": "2026-12-13T03:17:49Z",
+  "device": "cuda",
+  "parameterCount": 1667,
+  "consolidatedGuiMotifs": [
+    {
+      "id": "rl:gui:admin_role_assign",
+      "domain": "computer_use",
+      "taskFamily": "admin_role_assign",
+      "verifiedSteps": [
+        {
+          "role": "tab",
+          "action": "click"
+        },
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "checkbox",
+          "action": "click"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 4,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:app_launch_edit",
+      "domain": "computer_use",
+      "taskFamily": "app_launch_edit",
+      "verifiedSteps": [
+        {
+          "role": "icon",
+          "action": "click"
+        },
+        {
+          "role": "textarea",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:crud_app_create",
+      "domain": "computer_use",
+      "taskFamily": "crud_app_create",
+      "verifiedSteps": [
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "textarea",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:crud_search_delete",
+      "domain": "computer_use",
+      "taskFamily": "crud_search_delete",
+      "verifiedSteps": [
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:file_manager_rename",
+      "domain": "computer_use",
+      "taskFamily": "file_manager_rename",
+      "verifiedSteps": [
+        {
+          "role": "list_item",
+          "action": "click"
+        },
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:filter_export",
+      "domain": "computer_use",
+      "taskFamily": "filter_export",
+      "verifiedSteps": [
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 2,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:form_submit",
+      "domain": "computer_use",
+      "taskFamily": "form_submit",
+      "verifiedSteps": [
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "checkbox",
+          "action": "click"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:ide_edit_run_tests",
+      "domain": "computer_use",
+      "taskFamily": "ide_edit_run_tests",
+      "verifiedSteps": [
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "tab",
+          "action": "click"
+        },
+        {
+          "role": "textarea",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 4,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:modal_confirm_reset",
+      "domain": "computer_use",
+      "taskFamily": "modal_confirm_reset",
+      "verifiedSteps": [
+        {
+          "role": "button",
+          "action": "click"
+        },
+        {
+          "role": "checkbox",
+          "action": "click"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:multi_field_checkout",
+      "domain": "computer_use",
+      "taskFamily": "multi_field_checkout",
+      "verifiedSteps": [
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "checkbox",
+          "action": "click"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 4,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:settings_toggle",
+      "domain": "computer_use",
+      "taskFamily": "settings_toggle",
+      "verifiedSteps": [
+        {
+          "role": "tab",
+          "action": "click"
+        },
+        {
+          "role": "checkbox",
+          "action": "click"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-v2-grpo-10000"
+    },
+    {
+      "id": "rl:gui:terminal_run_cmd",
+      "domain": "computer_use",
+      "taskFamily": "terminal_run_cmd",
+      "verifiedSteps": [
+        {
+          "role": "icon",
+          "action": "click"
+        },
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-v2-grpo-10000"
+    }
+  ],
+  "progression": [
+    {
+      "scaleEpisodes": 1000,
+      "elapsedSec": 4.38,
+      "trainPassRate": 0.1583,
+      "oodEvalCount": 600,
+      "oodPassRate": 0.5067,
+      "oodMeanSteps": 2.99,
+      "consolidatedMotifs": 6,
+      "perFamilyOod": {
+        "admin_role_assign": "0/53",
+        "app_launch_edit": "0/52",
+        "crud_app_create": "47/47",
+        "crud_search_delete": "56/56",
+        "file_manager_rename": "0/43",
+        "filter_export": "47/47",
+        "form_submit": "59/59",
+        "ide_edit_run_tests": "0/69",
+        "modal_confirm_reset": "52/52",
+        "multi_field_checkout": "43/43",
+        "settings_toggle": "0/47",
+        "terminal_run_cmd": "0/32"
+      }
+    },
+    {
+      "scaleEpisodes": 5000,
+      "elapsedSec": 8.68,
+      "trainPassRate": 1.0,
+      "oodEvalCount": 600,
+      "oodPassRate": 1.0,
+      "oodMeanSteps": 3.13,
+      "consolidatedMotifs": 12,
+      "perFamilyOod": {
+        "admin_role_assign": "53/53",
+        "app_launch_edit": "52/52",
+        "crud_app_create": "47/47",
+        "crud_search_delete": "56/56",
+        "file_manager_rename": "43/43",
+        "filter_export": "47/47",
+        "form_submit": "59/59",
+        "ide_edit_run_tests": "69/69",
+        "modal_confirm_reset": "52/52",
+        "multi_field_checkout": "43/43",
+        "settings_toggle": "47/47",
+        "terminal_run_cmd": "32/32"
+      }
+    },
+    {
+      "scaleEpisodes": 10000,
+      "elapsedSec": 13.33,
+      "trainPassRate": 1.0,
+      "oodEvalCount": 600,
+      "oodPassRate": 1.0,
+      "oodMeanSteps": 3.13,
+      "consolidatedMotifs": 12,
+      "perFamilyOod": {
+        "admin_role_assign": "53/53",
+        "app_launch_edit": "52/52",
+        "crud_app_create": "47/47",
+        "crud_search_delete": "56/56",
+        "file_manager_rename": "43/43",
+        "filter_export": "47/47",
+        "form_submit": "59/59",
+        "ide_edit_run_tests": "69/69",
+        "modal_confirm_reset": "52/52",
+        "multi_field_checkout": "43/43",
+        "settings_toggle": "47/47",
+        "terminal_run_cmd": "32/32"
+      }
+    }
+  ]
+}

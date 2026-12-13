@@ -25,12 +25,14 @@ import { fileURLToPath } from "node:url";
 import {
   CodingRlPolicyRuntime,
   ComputaCoClient,
+  DiscourseMemory,
   GuiRlPolicyRuntime,
   LearnedTokenEmbeddings,
   LowRankTypedAssociator,
   ToolRegistry,
   createVariant,
   emptyProjectState,
+  parseNaturalQuestion,
   registerCommandAgiResourceStubs,
 } from "../ts/dist/index.js";
 
@@ -71,6 +73,7 @@ if (!Array.isArray(state.chats) || state.chats.length === 0) {
   state.activeChatId = 1;
 }
 if (!Array.isArray(state.computers)) state.computers = [];
+if (!Array.isArray(state.learnedAliases)) state.learnedAliases = [];
 
 function saveState() {
   state.updatedAt = new Date().toISOString();
@@ -134,9 +137,12 @@ let trainedAssociator = null;
 let trainingReport = null;
 let cegisReport = null;
 let rlvrReport = null;
+let rlvrCodingV2Report = null;
+let rlvrGuiV2Report = null;
 let codingRlPolicy = null;
 let guiRlPolicy = null;
 let consolidatedGuiMotifs = [];
+let discourse = new DiscourseMemory();
 let trainedRules = [];
 let inducedMotifs = [];
 let inducedEmbeddingMean = null;
@@ -168,16 +174,40 @@ try {
   if (fs.existsSync(cegisPath)) {
     cegisReport = JSON.parse(fs.readFileSync(cegisPath, "utf8"));
   }
+  const acronymsPath = path.join(artifactsDir, "dick_acronyms_v1.json");
+  if (fs.existsSync(acronymsPath)) {
+    const parsedAcr = JSON.parse(fs.readFileSync(acronymsPath, "utf8"));
+    discourse = new DiscourseMemory(parsedAcr.acronyms || {});
+  }
+  discourse.loadUserAliases(state.learnedAliases);
+
   const rlvrRepPath = path.join(artifactsDir, "dick_rlvr_report.json");
   if (fs.existsSync(rlvrRepPath)) {
     rlvrReport = JSON.parse(fs.readFileSync(rlvrRepPath, "utf8"));
   }
+  // Prefer RLVR v2 policies (Coding+ML+Data v2 from gb10-direct + 12-workflow GUI v2 from gb10-1), fallback to v1
+  const rlCodingV2Path = path.join(artifactsDir, "dick_rl_coding_v2.json");
+  const rlCodingV2RepPath = path.join(artifactsDir, "dick_rl_coding_v2_report.json");
+  if (fs.existsSync(rlCodingV2RepPath)) rlvrCodingV2Report = JSON.parse(fs.readFileSync(rlCodingV2RepPath, "utf8"));
+  if (fs.existsSync(rlCodingV2Path)) {
+    codingRlPolicy = new CodingRlPolicyRuntime(JSON.parse(fs.readFileSync(rlCodingV2Path, "utf8")));
+  }
+  const rlGuiV2Path = path.join(artifactsDir, "dick_rl_gui_v2.json");
+  const rlGuiV2RepPath = path.join(artifactsDir, "dick_rl_gui_v2_report.json");
+  if (fs.existsSync(rlGuiV2RepPath)) rlvrGuiV2Report = JSON.parse(fs.readFileSync(rlGuiV2RepPath, "utf8"));
+  if (fs.existsSync(rlGuiV2Path)) {
+    const gBundle = JSON.parse(fs.readFileSync(rlGuiV2Path, "utf8"));
+    guiRlPolicy = new GuiRlPolicyRuntime(gBundle);
+    consolidatedGuiMotifs = Array.isArray(gBundle.consolidatedGuiMotifs) ? gBundle.consolidatedGuiMotifs : [];
+  }
   const rlPolicyPath = path.join(artifactsDir, "dick_rl_policy_v1.json");
-  if (fs.existsSync(rlPolicyPath)) {
+  if ((!codingRlPolicy || !guiRlPolicy) && fs.existsSync(rlPolicyPath)) {
     const bundle = JSON.parse(fs.readFileSync(rlPolicyPath, "utf8"));
-    codingRlPolicy = new CodingRlPolicyRuntime(bundle);
-    guiRlPolicy = new GuiRlPolicyRuntime(bundle);
-    consolidatedGuiMotifs = Array.isArray(bundle.consolidatedGuiMotifs) ? bundle.consolidatedGuiMotifs : [];
+    if (!codingRlPolicy) codingRlPolicy = new CodingRlPolicyRuntime(bundle);
+    if (!guiRlPolicy) {
+      guiRlPolicy = new GuiRlPolicyRuntime(bundle);
+      consolidatedGuiMotifs = Array.isArray(bundle.consolidatedGuiMotifs) ? bundle.consolidatedGuiMotifs : [];
+    }
   }
   const inducedPath = path.join(artifactsDir, "dick_induced_motifs_v1.json");
   if (fs.existsSync(inducedPath)) {
@@ -251,8 +281,35 @@ function extractPromptConstraints(prompt) {
   return [...found].sort();
 }
 
+const GENERIC_CODE_GUARD_SKIP = new Set([
+  "write", "create", "build", "make", "code", "script", "program", "function", "implement", "rewrite",
+  "python", "javascript", "typescript", "rust", "go", "golang", "java", "cpp", "c++", "php", "ruby",
+  "swift", "kotlin", "bash", "sql", "html", "css", "def", "print", "return", "class",
+]);
+
 function matchInducedMotif(prompt, minScore = 0.56) {
   if (!inducedMotifs.length) return null;
+  const trimmed = String(prompt || "").trim();
+  // Clean social farewell before KG/Wikipedia fallback
+  if (/^(goodbye|bye|see\s+you(?:\s+later)?|farewell|good\s+night|later)[!.]*$/i.test(trimmed)) {
+    return {
+      motif: {
+        id: "seed:social:goodbye",
+        name: "Social Pragmatic: Farewell",
+        frame: "social_pragmatic",
+        constraints: [],
+        keywords: ["goodbye", "bye", "later"],
+        support: 100,
+        source: "curated-pragmatic-seed",
+        response: "See you later — take care! I'll keep your chat history and learned aliases ready for whenever you're back.",
+      },
+      frame: "social_pragmatic",
+      constraints: [],
+      score: 1.0,
+      cosine: 1.0,
+      keywordOverlap: 1.0,
+    };
+  }
   const frame = classifyPromptFrame(prompt);
   const constraints = extractPromptConstraints(prompt);
   const rawToks = String(prompt || "").toLowerCase().match(/[a-z0-9_+#]+/g) || [];
@@ -275,11 +332,16 @@ function matchInducedMotif(prompt, minScore = 0.56) {
     const kwList = Array.isArray(m.keywords) ? m.keywords : [];
     const kwSet = new Set(kwList);
     let hits = 0;
+    let substantiveCodeHits = 0;
     for (const t of rawToks) {
-      if (kwSet.has(t)) hits++;
+      if (kwSet.has(t)) {
+        hits++;
+        if (!GENERIC_CODE_GUARD_SKIP.has(t)) substantiveCodeHits++;
+      }
     }
-    // Require at least 1 explicit guard keyword hit to guarantee zero spurious firing!
+    // Require at least 1 explicit guard keyword hit (and for code_synthesis, at least 1 NON-generic topic hit!)
     if (hits === 0) continue;
+    if (frame === "code_synthesis" && substantiveCodeHits === 0) continue;
     const kwOverlap = Math.min(1, hits / Math.max(1, Math.min(toks.size || rawToks.length, 2)));
 
     let cos = 0;
@@ -779,14 +841,19 @@ registry.register({
         }
       }
 
-      // 4c. Exact or FTS5+semantic concept lookup across 200k+ unified concepts
-      const topicKey = lower
-        .replace(/^(?:what\s+is|what's|whats|who\s+is|who\s+was|where\s+is|explain|define|describe|tell\s+me\s+about)\s+(?:a\s+|an\s+|the\s+)?/i, "")
-        .trim();
-      if (topicKey.length >= 2) {
-        let hit = kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(topicKey);
-        if (!hit && topicKey.split(/\s+/).length <= 5) {
-          const ftsQ = topicKey.replace(/[^a-z0-9\s]/g, " ").trim().split(/\s+/).filter((w) => w.length > 1).join(" AND ");
+      // 4c. Natural question parsing + user-taught/mined acronym resolution + side-by-side Concept Comparison!
+      const parsedQ = parseNaturalQuestion(raw);
+
+      async function lookupConceptOrWiki(term) {
+        const clean = String(term || "").trim().replace(/[?!.]+$/, "");
+        if (!clean) return null;
+        const aliasHit = discourse.lookupAlias(clean);
+        const searchTerm = aliasHit ? aliasHit.expansion : clean;
+        const k = searchTerm.toLowerCase();
+
+        let hit = kgDb ? kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(k) : null;
+        if (!hit && kgDb && k.split(/\s+/).length <= 5) {
+          const ftsQ = k.replace(/[^a-z0-9\s]/g, " ").trim().split(/\s+/).filter((w) => w.length > 1).join(" AND ");
           if (ftsQ) {
             try {
               const cands = kgDb
@@ -797,8 +864,8 @@ registry.register({
                   .map((c) => ({
                     c,
                     score:
-                      (c.key === topicKey ? 2.0 : 0) +
-                      (learnedEmbeddings ? learnedEmbeddings.similarity(topicKey, `${c.name} ${c.definition}`) : 0.4) +
+                      (c.key === k ? 2.5 : 0) +
+                      (learnedEmbeddings ? learnedEmbeddings.similarity(k, `${c.name} ${c.definition}`) : 0.4) +
                       Math.log1p(c.popularity || 0) * 0.03,
                   }))
                   .sort((a, b) => b.score - a.score)[0].c;
@@ -810,18 +877,99 @@ registry.register({
           const rels = kgDb
             .prepare("SELECT rel, dst, MAX(weight) AS weight FROM triples WHERE src = ? AND rel != 'RelatedTo' GROUP BY rel, dst ORDER BY weight DESC LIMIT 8")
             .all(hit.key);
-          const relSummary = rels.length
-            ? "\n\n**Knowledge graph relations:** " + rels.map((r) => `\`${r.rel}\` → ${r.dst}`).join(" · ")
+          return {
+            name: hit.name,
+            category: hit.category,
+            definition: aliasHit?.definition || hit.definition,
+            rels,
+            aliasHit,
+            source: `GB10 Unified KG (${hit.source})`,
+          };
+        }
+        if (aliasHit) {
+          return {
+            name: `${aliasHit.displayTerm} (${aliasHit.expansion})`,
+            category: aliasHit.source === "user-taught" ? "learned-alias" : "acronym",
+            definition: aliasHit.definition || `${aliasHit.displayTerm} stands for ${aliasHit.expansion}.`,
+            rels: [],
+            aliasHit,
+            source: aliasHit.source,
+          };
+        }
+        if (k.length >= 2 && k.split(/\s+/).length <= 5) {
+          try {
+            const title = encodeURIComponent(k.replace(/\s+/g, "_"));
+            const wr = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}`, {
+              headers: { "user-agent": "CommandAGI-NeurosymbolicHarness/0.1 (MIT open source)" },
+            });
+            if (wr.ok) {
+              const wj = await wr.json();
+              if (wj?.extract && wj.type !== "disambiguation") {
+                return {
+                  name: wj.title,
+                  category: "encyclopedia",
+                  definition: wj.extract,
+                  rels: [],
+                  aliasHit: null,
+                  source: "Wikipedia REST Summary",
+                };
+              }
+            }
+          } catch {}
+        }
+        return null;
+      }
+
+      // Side-by-side Concept Comparison ("difference between PyTorch and TensorFlow", "compare TCP vs UDP")
+      if (parsedQ.kind === "comparison" && parsedQ.topicA && parsedQ.topicB) {
+        const [a, b] = await Promise.all([lookupConceptOrWiki(parsedQ.topicA), lookupConceptOrWiki(parsedQ.topicB)]);
+        if (a && b) {
+          const sim = learnedEmbeddings ? learnedEmbeddings.similarity(a.name, b.name) : null;
+          const relA = a.rels.slice(0, 4).map((r) => `\`${r.rel}\` → ${r.dst}`).join(" · ");
+          const relB = b.rels.slice(0, 4).map((r) => `\`${r.rel}\` → ${r.dst}`).join(" · ");
+          const answer =
+            `**${a.name}** vs **${b.name}**${sim !== null ? ` *(learned semantic similarity: \`${sim.toFixed(2)}\`)*` : ""}:\n\n` +
+            `• **${a.name}** *(${a.category})*: ${a.definition}${relA ? `\n  Relations: ${relA}` : ""}\n\n` +
+            `• **${b.name}** *(${b.category})*: ${b.definition}${relB ? `\n  Relations: ${relB}` : ""}`;
+          return {
+            ok: true,
+            tool: "query_knowledge",
+            args,
+            data: { source: "GB10 Unified KG + Learned Semantic Comparator", a: a.name, b: b.name, answer },
+            durationMs: 0,
+          };
+        }
+      }
+
+      // Acronym / Indirect / Direct Definition Lookup ("do you know what a NN is now?", "what does CNN stand for?", "what is tensorflow")
+      const resolvedTopic =
+        parsedQ.topic ||
+        lower
+          .replace(/^(?:what\s+is|what's|whats|who\s+is|who\s+was|where\s+is|explain|define|describe|tell\s+me\s+about)\s+(?:a\s+|an\s+|the\s+)?/i, "")
+          .trim();
+
+      if (resolvedTopic.length >= 2) {
+        const found = await lookupConceptOrWiki(resolvedTopic);
+        if (found) {
+          const relSummary = found.rels.length
+            ? "\n\n**Knowledge graph relations:** " + found.rels.map((r) => `\`${r.rel}\` → ${r.dst}`).join(" · ")
             : "";
+          const prefix = parsedQ.isConfirmationCheck
+            ? found.aliasHit
+              ? `Yes — **${found.aliasHit.displayTerm}** stands for **${found.aliasHit.expansion}**: `
+              : `Yes — `
+            : found.aliasHit && found.aliasHit.displayTerm.toLowerCase() === resolvedTopic.toLowerCase()
+              ? `**${found.aliasHit.displayTerm}** stands for **${found.aliasHit.expansion}** *(${found.category})* — `
+              : `**${found.name}** *(${found.category})* — `;
           return {
             ok: true,
             tool: "query_knowledge",
             args,
             data: {
-              source: `GB10 Unified KG (${hit.source})`,
-              concept: hit,
-              relations: rels,
-              answer: `**${hit.name}** *(${hit.category})* — ${hit.definition}${relSummary}`,
+              source: found.source,
+              concept: found.name,
+              relations: found.rels,
+              answer: `${prefix}${found.definition}${relSummary}`,
             },
             durationMs: 0,
           };
@@ -1032,25 +1180,54 @@ const server = http.createServer(async (req, res) => {
           mbppCodeMotifs: kgCounts.codeMotifs,
           cegisInducedMotifs: inducedMotifs.length,
           rlvrConsolidatedGuiMotifs: consolidatedGuiMotifs.length,
+          minedAcronyms: discourse.acronymCount,
+          userLearnedAliases: discourse.userAliasCount,
         },
         rlvrPolicies: {
+          version: rlvrCodingV2Report ? 2 : 1,
           codingLoaded: Boolean(codingRlPolicy),
           guiLoaded: Boolean(guiRlPolicy),
-          codingParams: rlvrReport?.codingParameterCount ?? 0,
-          guiParams: rlvrReport?.guiParameterCount ?? 0,
+          codingParams: rlvrCodingV2Report?.parameterCount ?? rlvrReport?.codingParameterCount ?? 0,
+          guiParams: rlvrGuiV2Report?.parameterCount ?? rlvrReport?.guiParameterCount ?? 0,
         },
         tools: registry.list().map((t) => t.name),
       });
     }
 
     if (p === "/api/rlvr-report" && m === "GET") {
-      return sendJson(res, 200, rlvrReport || { status: "not_trained_yet" });
+      return sendJson(res, 200, {
+        v2Coding: rlvrCodingV2Report,
+        v2Gui: rlvrGuiV2Report,
+        v1: rlvrReport,
+      });
+    }
+
+    if (p === "/api/discourse/learn" && m === "POST") {
+      const body = await readBody(req);
+      const text = String(body.text || "").trim();
+      const resLearn = discourse.tryLearnFromUtterance(text);
+      if (resLearn) {
+        state.learnedAliases = discourse.exportUserAliases();
+        saveState();
+        return sendJson(res, 200, resLearn);
+      }
+      return sendJson(res, 200, { taught: false });
+    }
+
+    if (p === "/api/discourse/expand" && m === "POST") {
+      const body = await readBody(req);
+      const text = String(body.text || "").trim();
+      return sendJson(res, 200, {
+        ...discourse.expandAliasesInPrompt(text),
+        parsedQuestion: parseNaturalQuestion(text),
+      });
     }
 
     if (p === "/api/rl/coding" && m === "POST") {
       if (!codingRlPolicy) return sendJson(res, 200, { handled: false, reason: "rl_policy_not_loaded" });
       const body = await readBody(req);
-      const prompt = String(body.prompt || "").trim();
+      const rawPrompt = String(body.prompt || "").trim();
+      const { expanded, substitutions } = discourse.expandAliasesInPrompt(rawPrompt);
       const priorState = body.projectState && typeof body.projectState === "object"
         ? {
             framework: body.projectState.framework || "none",
@@ -1060,11 +1237,11 @@ const server = http.createServer(async (req, res) => {
             capabilities: Array.isArray(body.projectState.capabilities) ? body.projectState.capabilities : [],
           }
         : emptyProjectState();
-      if (!codingRlPolicy.isCodingOrEditIntent(prompt, priorState)) {
-        return sendJson(res, 200, { handled: false });
+      if (!codingRlPolicy.isCodingOrEditIntent(expanded, priorState)) {
+        return sendJson(res, 200, { handled: false, expanded, substitutions });
       }
-      const decision = codingRlPolicy.decide(prompt, priorState, learnedEmbeddings);
-      return sendJson(res, 200, { handled: Boolean(decision), decision });
+      const decision = codingRlPolicy.decide(expanded, priorState, learnedEmbeddings);
+      return sendJson(res, 200, { handled: Boolean(decision), expanded, substitutions, decision });
     }
 
     if (p === "/api/rl/gui" && m === "POST") {

@@ -1,10 +1,10 @@
 {
-  "evaluatedAt": "2026-12-13T02:58:01.264Z",
+  "evaluatedAt": "2026-12-13T03:18:29.392Z",
   "serverUrl": "http://127.0.0.1:4199",
-  "overallPassed": 31,
-  "overallTotal": 31,
+  "overallPassed": 49,
+  "overallTotal": 49,
   "passRate": 1,
-  "meanLatencyMs": 7.86,
+  "meanLatencyMs": 10.5,
   "byAxis": {
     "anti_hallucination": {
       "passed": 3,
@@ -31,8 +31,16 @@
       "total": 5
     },
     "rlvr_computer_use_gui": {
-      "passed": 2,
-      "total": 2
+      "passed": 4,
+      "total": 4
+    },
+    "discourse_and_acronyms": {
+      "passed": 7,
+      "total": 7
+    },
+    "rlvr_ml_and_data": {
+      "passed": 9,
+      "total": 9
     }
   },
   "results": [
@@ -43,7 +51,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:causal:laughter",
-      "latencyMs": 8.08,
+      "latencyMs": 9.12,
       "answerPreview": "Laughter is triggered by **benign violation** and surprise — short-form videos like TikTok compress setup, incongruity, "
     },
     {
@@ -53,7 +61,7 @@
       "pass": true,
       "reasons": [],
       "route": "abstain",
-      "latencyMs": 176.13,
+      "latencyMs": 272.25,
       "answerPreview": "I don't have a motif or knowledge-graph entry for that yet. You can teach me with `remember that ... is ...`, ask `list "
     },
     {
@@ -63,7 +71,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 3.77,
+      "latencyMs": 6.88,
       "answerPreview": "Cannot deduce that **Whiskers** is **dog** from the stated premises."
     },
     {
@@ -73,7 +81,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(hello_world)",
-      "latencyMs": 4.99,
+      "latencyMs": 8.91,
       "answerPreview": "Here is your **Next.js App Router** **Item** project (hello_world): **`app/api/hello/route.ts`** ```typescript import { "
     },
     {
@@ -83,7 +91,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:express(hello_world)",
-      "latencyMs": 3.61,
+      "latencyMs": 5.29,
       "answerPreview": "Here is your **Express (TypeScript)** **Item** project (hello_world): **`server.ts`** ```typescript import express from "
     },
     {
@@ -93,7 +101,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:fastapi(hello_world)",
-      "latencyMs": 2.84,
+      "latencyMs": 4.25,
       "answerPreview": "Here is your **FastAPI (Python)** **Item** project (hello_world): **`main.py`** ```python from fastapi import FastAPI ap"
     },
     {
@@ -103,7 +111,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 3.09,
+      "latencyMs": 3.95,
       "answerPreview": "Iterative $O(n)$ **Fibonacci** in **rust**: ```rust fn fibonacci(n: usize) -> Vec<u64> { let (mut a, mut b) = (0u64, 1u6"
     },
     {
@@ -113,7 +121,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.89,
+      "latencyMs": 2.49,
       "answerPreview": "Here is a **Hello World** program in **python**: ```python def main() -> None: print(\"Hello, World!\") if __name__ == \"__"
     },
     {
@@ -123,7 +131,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10-Trained MBPP Code Motifs + Learned Semantic Reranker",
-      "latencyMs": 5.93,
+      "latencyMs": 6.96,
       "answerPreview": "Matched verified Python motif (**Write a function to flatten a given nested list structure.**): ```python def flatten_li"
     },
     {
@@ -133,7 +141,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:sad",
-      "latencyMs": 1.79,
+      "latencyMs": 2.54,
       "answerPreview": "I'm really sorry you're feeling down right now. You don't have to carry it alone — if you want to vent about what happen"
     },
     {
@@ -143,7 +151,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:stressed",
-      "latencyMs": 1.67,
+      "latencyMs": 2.47,
       "answerPreview": "That sounds heavy — when everything piles up at once it's easy to feel overwhelmed. Want to dump the list of what's weig"
     },
     {
@@ -153,7 +161,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:thanks",
-      "latencyMs": 1.89,
+      "latencyMs": 2.23,
       "answerPreview": "You're welcome — glad I could help! Let me know what you want to tackle next."
     },
     {
@@ -163,7 +171,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:howareyou",
-      "latencyMs": 1.55,
+      "latencyMs": 2.22,
       "answerPreview": "Running smoothly and ready to help! What are we working on today?"
     },
     {
@@ -173,7 +181,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:bored",
-      "latencyMs": 1.58,
+      "latencyMs": 2.06,
       "answerPreview": "A few quick ways to break boredom depending on your energy: • **Low energy:** go for a 10-minute walk, put on an album y"
     },
     {
@@ -183,7 +191,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:joke",
-      "latencyMs": 1.41,
+      "latencyMs": 2.08,
       "answerPreview": "Why do programmers prefer dark mode? Because light attracts bugs."
     },
     {
@@ -193,7 +201,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.09,
+      "latencyMs": 1.59,
       "answerPreview": "Blue is one of the three primary additive colors of visible light (wavelength ~450–495 nm, RGB (0, 0, 255)). It sits bet"
     },
     {
@@ -203,7 +211,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
-      "latencyMs": 3.45,
+      "latencyMs": 3.93,
       "answerPreview": "**2-hop symbolic deduction (mined Horn rules):** • `IsA(poodle, dog) ∧ AtLocation(dog, leash) ⇒ AtLocation(poodle, leash"
     },
     {
@@ -213,7 +221,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
-      "latencyMs": 2.93,
+      "latencyMs": 3.4,
       "answerPreview": "**hot** — `Antonym` (ConceptNet + WordNet KG): **cold**, **neutral**, **lifeless**, **freezing**, **chilled**, **bland**"
     },
     {
@@ -223,7 +231,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wikipedia-simple)",
-      "latencyMs": 2.33,
+      "latencyMs": 2.82,
       "answerPreview": "**Mitochondria** *(encyclopedia)* — Mitochondria (sing. mitochondrion) are organelles, or parts of a eukaryote cell. The"
     },
     {
@@ -233,7 +241,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:CommandAGI GeoNames Gazetteer (cities15000)",
-      "latencyMs": 1.69,
+      "latencyMs": 2.11,
       "answerPreview": "Great-circle distance from **New York City, United States** to **Tokyo, Japan**: **10,849 km** (6,741 miles)."
     },
     {
@@ -243,7 +251,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 0.9,
+      "latencyMs": 0.92,
       "answerPreview": "**3** • `C := 1` • `B := 3` • `B/C = 3`"
     },
     {
@@ -253,7 +261,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 1.12,
+      "latencyMs": 1.16,
       "answerPreview": "**x = 12** (solved `3x - 7 = 2x + 5`)"
     },
     {
@@ -263,7 +271,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 0.89,
+      "latencyMs": 0.9,
       "answerPreview": "There are **7200 s** in 2 hr."
     },
     {
@@ -273,7 +281,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.2,
+      "latencyMs": 1.41,
       "answerPreview": "**Yes** — by forward-chaining deduction, **Socrates** is **mortal**. • `fact: Socrates ∈ human` • `modus_ponens: (human "
     },
     {
@@ -283,7 +291,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(crud_api+frontend_ui)",
-      "latencyMs": 0.95,
+      "latencyMs": 1.43,
       "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui): **`lib/notes-store.ts`** ```typescript exp"
     },
     {
@@ -292,9 +300,9 @@
       "prompt": "write a nextjs hello world server -> make it offer a simpler note taking crud api and a note app frontend -> now add search filter and sqlite persistence to it",
       "pass": true,
       "reasons": [],
-      "route": "rlvr_coding:nextjs(crud_api+search_filter+persistence_sqlite+frontend_ui)",
-      "latencyMs": 1.25,
-      "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, search_filter, persistence_sqlite, frontend_ui): **`lib/"
+      "route": "rlvr_coding:nextjs(crud_api+frontend_ui+search_filter+persistence_sqlite)",
+      "latencyMs": 1.92,
+      "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui, search_filter, persistence_sqlite): **`lib/"
     },
     {
       "id": "rl-ood-fastapi-recipe",
@@ -303,7 +311,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:fastapi(crud_api+frontend_ui)",
-      "latencyMs": 1.33,
+      "latencyMs": 1.55,
       "answerPreview": "Here is your **FastAPI (Python)** **Recipe** project (crud_api, frontend_ui): **`recipes_store.py`** ```python import da"
     },
     {
@@ -313,7 +321,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:express(crud_api+persistence_sqlite)",
-      "latencyMs": 1.17,
+      "latencyMs": 2.07,
       "answerPreview": "Here is your **Express (TypeScript)** **Bookmark** project (crud_api, persistence_sqlite): **`lib/bookmarks-store.ts`** "
     },
     {
@@ -323,7 +331,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:flask(crud_api+frontend_ui+search_filter)",
-      "latencyMs": 1.21,
+      "latencyMs": 2.21,
       "answerPreview": "Here is your **Flask (Python)** **Expense** project (crud_api, frontend_ui, search_filter): **`expenses_store.py`** ```p"
     },
     {
@@ -333,8 +341,8 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 1.13,
-      "answerPreview": "type(Recipe Content) -> type(Recipe Title) -> click(Add Recipe)"
+      "latencyMs": 1.05,
+      "answerPreview": "type(Recipe Title) -> type(Recipe Content) -> click(Add Recipe)"
     },
     {
       "id": "rl-gui-ood-privacy-settings",
@@ -343,8 +351,188 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.84,
+      "latencyMs": 0.89,
       "answerPreview": "click(Privacy) -> click(Zero Retention) -> click(Save Changes)"
+    },
+    {
+      "id": "rl-gui-ood-modal-purge",
+      "axis": "rlvr_computer_use_gui",
+      "prompt": "Click Purge Cache, check Understand Risk, and click Confirm Action",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_gui(3 steps)",
+      "latencyMs": 0.77,
+      "answerPreview": "click(Purge Cache) -> click(Understand Risk) -> click(Confirm Action)"
+    },
+    {
+      "id": "rl-gui-ood-terminal-cmd",
+      "axis": "rlvr_computer_use_gui",
+      "prompt": "Open Shell Console, type \"pytest\" into Command Input, and click Run Command",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_gui(3 steps)",
+      "latencyMs": 0.77,
+      "answerPreview": "click(Shell Console) -> type(Command Input) -> click(Run Command)"
+    },
+    {
+      "id": "discourse-user-tf-nn-1",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what is tensorflow",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:Wikipedia REST Summary",
+      "latencyMs": 50.53,
+      "answerPreview": "**TensorFlow** *(encyclopedia)* — TensorFlow is a software library for machine learning and artificial intelligence. It "
+    },
+    {
+      "id": "discourse-user-tf-nn-2",
+      "axis": "discourse_and_acronyms",
+      "prompt": "do you know what a NN is?",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:GB10 Unified KG (wordnet-3.1)",
+      "latencyMs": 4.41,
+      "answerPreview": "Yes — **NN** stands for **neural network**: A parameterized composition of linear transformations and nonlinear activati"
+    },
+    {
+      "id": "discourse-live-teach-recall",
+      "axis": "discourse_and_acronyms",
+      "prompt": "ZQX means quantum flux capacitor -> do you know what a ZQX is now?",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:user-taught",
+      "latencyMs": 3.51,
+      "answerPreview": "Yes — **ZQX** stands for **quantum flux capacitor**: ZQX stands for quantum flux capacitor."
+    },
+    {
+      "id": "discourse-acronym-grpo",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what does GRPO stand for?",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:core-technical-ontology",
+      "latencyMs": 5.01,
+      "answerPreview": "**GRPO** stands for **group relative policy optimization** *(acronym)* — A critic-free policy-gradient algorithm that no"
+    },
+    {
+      "id": "discourse-acronym-dna",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what is DNA",
+      "pass": true,
+      "reasons": [],
+      "route": "concept_graph",
+      "latencyMs": 1.34,
+      "answerPreview": "DNA (deoxyribonucleic acid) is a double-helix polymer of nucleotides (A, T, C, G) that encodes hereditary genetic inform"
+    },
+    {
+      "id": "discourse-compare-tf-pt",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what is the difference between PyTorch and TensorFlow?",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
+      "latencyMs": 57.87,
+      "answerPreview": "**PyTorch** vs **TensorFlow** *(learned semantic similarity: `0.00`)*: • **PyTorch** *(encyclopedia)*: PyTorch is an ope"
+    },
+    {
+      "id": "discourse-compare-tcp-udp",
+      "axis": "discourse_and_acronyms",
+      "prompt": "compare TCP vs UDP",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
+      "latencyMs": 8.32,
+      "answerPreview": "**Transmission Control Protocol** vs **User Datagram Protocol** *(learned semantic similarity: `0.83`)*: • **Transmissio"
+    },
+    {
+      "id": "rl-ml-tf-nn-shorthand",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "can you make a NN in tensorflow?",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:tensorflow(ml_mlp)",
+      "latencyMs": 2.9,
+      "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
+    },
+    {
+      "id": "rl-ml-tf-nn-full",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "can you make a neural network in tensorflow?",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:tensorflow(ml_mlp)",
+      "latencyMs": 1.91,
+      "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
+    },
+    {
+      "id": "rl-ml-multiturn-reg-port-cnn",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "can you make a NN in tensorflow? -> add dropout and batch norm to it -> now convert it to pytorch -> make it a convolutional neural network cnn for images instead",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:pytorch(ml_cnn+ml_regularization+ml_train_eval)",
+      "latencyMs": 2.68,
+      "answerPreview": "Here is your **PyTorch Convolutional Neural Network (CNN)** (ml_cnn, ml_regularization, ml_train_eval): **`cnn_pytorch.p"
+    },
+    {
+      "id": "rl-ml-tf-dropout-bn",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "can you make a neural network in tensorflow? -> add dropout and batch norm to it",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:tensorflow(ml_mlp+ml_regularization+ml_train_eval)",
+      "latencyMs": 1.25,
+      "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp, ml_regularization, ml_train_eval): **`neural_network_t"
+    },
+    {
+      "id": "rl-ml-tf-to-pytorch-port",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "can you make a neural network in tensorflow? -> add dropout and batch norm to it -> now convert it to pytorch",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:pytorch(ml_mlp+ml_regularization+ml_train_eval)",
+      "latencyMs": 2.77,
+      "answerPreview": "Here is your **PyTorch Neural Network (MLP)** (ml_mlp, ml_regularization, ml_train_eval): **`neural_network_pytorch.py`*"
+    },
+    {
+      "id": "rl-ml-pytorch-transformer",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "write a multi-head self-attention transformer in pytorch with a training loop",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:pytorch(ml_transformer+ml_train_eval)",
+      "latencyMs": 2.66,
+      "answerPreview": "Here is your **PyTorch Multi-Head Self-Attention Transformer** (ml_transformer, ml_train_eval): **`transformer_pytorch.p"
+    },
+    {
+      "id": "rl-ml-numpy-scratch",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "write a neural network from scratch in numpy",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:numpy(ml_mlp+ml_train_eval)",
+      "latencyMs": 1.68,
+      "answerPreview": "Here is your **Pure NumPy Neural Network (Forward + Backprop from Scratch)** (ml_mlp, ml_train_eval): **`neural_network_"
+    },
+    {
+      "id": "rl-ml-sklearn-mlp",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "build a neural network classifier in sklearn",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:sklearn(ml_mlp+ml_train_eval)",
+      "latencyMs": 1.42,
+      "answerPreview": "Here is your **scikit-learn MLP Classifier Pipeline** (ml_mlp, ml_train_eval): **`classifier_sklearn.py`** ```python fro"
+    },
+    {
+      "id": "rl-data-pandas-pipeline",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "write a pandas data cleaning and groupby aggregation pipeline",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:pandas(data_pipeline)",
+      "latencyMs": 1.47,
+      "answerPreview": "Here is your **Pandas Data Cleaning & GroupBy Aggregation Pipeline** (data_pipeline): **`pipeline_pandas.py`** ```python"
     }
   ]
 }
