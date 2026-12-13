@@ -54,6 +54,7 @@ import {
   runParallelVerifierEnsemble,
   synthesizeElectronDesktopApp,
 } from "../ts/dist/index.js";
+import { ChatWorkspaceManager, runWorkspaceAgentTurn } from "../ts/dist/node.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -62,6 +63,18 @@ const root = path.resolve(__dirname, "..");
 const htmlPath = path.join(root, "demo/chat-with-dick.html");
 const statePath = path.join(root, "demo/.dick-state.json");
 const configPath = path.join(root, "demo/.dick-config.json");
+const workspacesRoot = process.env.DICK_WORKSPACES_DIR || path.join(root, "demo/.workspaces");
+const workspaces = new ChatWorkspaceManager(workspacesRoot);
+const sseClients = new Map(); // chatId -> Set<ServerResponse>
+
+workspaces.onChange((ev) => {
+  const set = sseClients.get(String(ev.chatId));
+  if (!set || set.size === 0) return;
+  const payload = `data: ${JSON.stringify(ev)}\n\n`;
+  for (const res of set) {
+    try { res.write(payload); } catch {}
+  }
+});
 
 const PORT = Number(process.env.PORT || 4199);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -180,10 +193,17 @@ let kgCounts = { concepts: 0, senses: 0, triples: 0, rules: 0, codeMotifs: 0 };
 let nslmTokenizer = null;
 let nslmReport = null;
 let nslmVersion = 1;
+const nslmV31BinPath = path.join(artifactsDir, "dick_nslm_v31.bin");
 const nslmV3BinPath = path.join(artifactsDir, "dick_nslm_v3.bin");
 const nslmV2BinPath = path.join(artifactsDir, "dick_nslm_v2.bin");
 const nslmV1BinPath = path.join(artifactsDir, "dick_nslm_v1.bin");
-let nslmBinPath = fs.existsSync(nslmV3BinPath) ? nslmV3BinPath : fs.existsSync(nslmV2BinPath) ? nslmV2BinPath : nslmV1BinPath;
+let nslmBinPath = fs.existsSync(nslmV31BinPath)
+  ? nslmV31BinPath
+  : fs.existsSync(nslmV3BinPath)
+    ? nslmV3BinPath
+    : fs.existsSync(nslmV2BinPath)
+      ? nslmV2BinPath
+      : nslmV1BinPath;
 const codemathBinPath = path.join(artifactsDir, "dick_codemath_v1.bin");
 let codemathTokenizer = null;
 let codemathReport = null;
@@ -619,14 +639,20 @@ try {
       codeMotifs: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM code_motifs").get().c),
     };
   }
-  // Prefer DICK-NS-LM v3 (125M) -> v2 (53.3M) -> v1 (27.4M), PLUS mount CodeMath RLVR Specialist when present!
+  // Prefer DICK-NS-LM v3.1 (88.1M Workspace+Code+QA RLVR) -> v3 (88.1M SFT) -> v2 (53.3M) -> v1 (27.4M)
+  const nslmV31RepPath = path.join(artifactsDir, "dick_nslm_v31_report.json");
   const nslmV3TokPath = path.join(artifactsDir, "dick_nslm_v3_tokenizer.json");
   const nslmV3RepPath = path.join(artifactsDir, "dick_nslm_v3_report.json");
   const nslmV2TokPath = path.join(artifactsDir, "dick_nslm_v2_tokenizer.json");
   const nslmV2RepPath = path.join(artifactsDir, "dick_nslm_v2_report.json");
   const nslmV1TokPath = path.join(artifactsDir, "dick_nslm_tokenizer.json");
   const nslmV1RepPath = path.join(artifactsDir, "dick_nslm_report.json");
-  if (fs.existsSync(nslmV3BinPath) && fs.existsSync(nslmV3TokPath)) {
+  if (fs.existsSync(nslmV31BinPath) && fs.existsSync(nslmV3TokPath)) {
+    nslmBinPath = nslmV31BinPath;
+    nslmVersion = "3.1";
+    nslmTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(nslmV3TokPath, "utf8")));
+    if (fs.existsSync(nslmV31RepPath)) nslmReport = JSON.parse(fs.readFileSync(nslmV31RepPath, "utf8"));
+  } else if (fs.existsSync(nslmV3BinPath) && fs.existsSync(nslmV3TokPath)) {
     nslmBinPath = nslmV3BinPath;
     nslmVersion = 3;
     nslmTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(nslmV3TokPath, "utf8")));
@@ -2536,6 +2562,15 @@ const server = http.createServer(async (req, res) => {
 
       if (isCodingLike && grounded.detectedKnownTarget === "electron") {
         const electronApp = synthesizeElectronDesktopApp(grounded.correctedPrompt, grounded.corrections);
+        const touchedFiles = [];
+        if (body.chatId && electronApp.files) {
+          for (const [fn, content] of Object.entries(electronApp.files)) {
+            try {
+              const meta = workspaces.writeFile(body.chatId, fn, String(content), "DICK", `Synthesized ${fn}`);
+              touchedFiles.push(meta.path);
+            } catch {}
+          }
+        }
         const corrNote = grounded.corrections.length
           ? `*(Symbol grounding corrected ${grounded.corrections.map((c) => `\`${c.from}\` → \`${c.to}\``).join(", ")})*\n\n`
           : "";
@@ -2546,6 +2581,7 @@ const server = http.createServer(async (req, res) => {
           grounded,
           substitutions,
           coref,
+          touchedFiles,
           decision: {
             frameworkAction: "init_electron",
             resolvedFramework: "electron",
@@ -2570,8 +2606,17 @@ const server = http.createServer(async (req, res) => {
       }
       const emb = codingRlUsesV2Emb ? learnedEmbeddingsV2 : learnedEmbeddings;
       const decision = codingRlPolicy.decide(grounded.correctedPrompt, priorState, emb);
+      const touchedFiles = [];
+      if (body.chatId && decision?.files) {
+        for (const [fn, content] of Object.entries(decision.files)) {
+          try {
+            const meta = workspaces.writeFile(body.chatId, fn, String(content), "DICK", `Synthesized ${fn}`);
+            touchedFiles.push(meta.path);
+          } catch {}
+        }
+      }
       metacognition.record("rlvr_coding", Boolean(decision), performance.now() - t0);
-      return sendJson(res, 200, { handled: Boolean(decision), expanded: grounded.correctedPrompt, grounded, substitutions, coref, decision });
+      return sendJson(res, 200, { handled: Boolean(decision), expanded: grounded.correctedPrompt, grounded, substitutions, coref, touchedFiles, decision });
     }
 
     if (p === "/api/rl/gui" && m === "POST") {
@@ -2621,6 +2666,98 @@ const server = http.createServer(async (req, res) => {
         studioDocs: studio.list(),
         updatedAt: state.updatedAt,
       });
+    }
+
+    // ─── Per-Chat Vanilla-File Workspace API + Real-Time SSE Bus ─────────────
+    const wsEventsMatch = /^\/api\/workspaces\/([^/]+)\/events$/.exec(p);
+    if (wsEventsMatch && m === "GET") {
+      const chatId = decodeURIComponent(wsEventsMatch[1]);
+      res.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-transform",
+        connection: "keep-alive",
+      });
+      res.write(`data: ${JSON.stringify({ event: "connected", chatId })}\n\n`);
+      let set = sseClients.get(chatId);
+      if (!set) { set = new Set(); sseClients.set(chatId, set); }
+      set.add(res);
+      req.on("close", () => { set.delete(res); });
+      return;
+    }
+
+    const wsFilesMatch = /^\/api\/workspaces\/([^/]+)\/files$/.exec(p);
+    if (wsFilesMatch) {
+      const chatId = decodeURIComponent(wsFilesMatch[1]);
+      if (m === "GET") {
+        return sendJson(res, 200, {
+          ok: true,
+          chatId,
+          dir: workspaces.getWorkspaceDir(chatId),
+          files: workspaces.listFiles(chatId),
+        });
+      }
+      if (m === "PUT" || m === "POST") {
+        const body = await readBody(req);
+        const relPath = String(body.path || "").trim();
+        if (!relPath) return sendJson(res, 400, { ok: false, error: "Missing path" });
+        const content = body.isBase64 ? Buffer.from(String(body.content || ""), "base64") : String(body.content ?? "");
+        const meta = workspaces.writeFile(chatId, relPath, content, body.actor === "DICK" ? "DICK" : "user", body.summary);
+        return sendJson(res, 200, { ok: true, file: meta, files: workspaces.listFiles(chatId) });
+      }
+    }
+
+    const wsSingleFileMatch = /^\/api\/workspaces\/([^/]+)\/file$/.exec(p);
+    if (wsSingleFileMatch) {
+      const chatId = decodeURIComponent(wsSingleFileMatch[1]);
+      const relPath = url.searchParams.get("path") || "";
+      if (!relPath) return sendJson(res, 400, { ok: false, error: "Missing ?path=" });
+      if (m === "GET") {
+        const f = workspaces.readFile(chatId, relPath);
+        if (!f) return sendJson(res, 404, { ok: false, error: "File not found" });
+        return sendJson(res, 200, { ok: true, ...f });
+      }
+      if (m === "DELETE") {
+        const ok = workspaces.deleteFile(chatId, relPath, "user");
+        return sendJson(res, ok ? 200 : 404, { ok, files: workspaces.listFiles(chatId) });
+      }
+    }
+
+    const wsBlankMatch = /^\/api\/workspaces\/([^/]+)\/blank$/.exec(p);
+    if (wsBlankMatch && m === "POST") {
+      const chatId = decodeURIComponent(wsBlankMatch[1]);
+      const body = await readBody(req);
+      const valid = new Set(["3d", "vse", "world", "note", "checklist", "script", "html"]);
+      const kind = valid.has(body.kind) ? body.kind : "note";
+      const file = workspaces.createBlank(chatId, kind, typeof body.name === "string" ? body.name : undefined, body.actor === "DICK" ? "DICK" : "user");
+      const full = workspaces.readFile(chatId, file.path);
+      return sendJson(res, 201, { ok: true, file, content: full?.content ?? "", files: workspaces.listFiles(chatId) });
+    }
+
+    const wsRunMatch = /^\/api\/workspaces\/([^/]+)\/run$/.exec(p);
+    if (wsRunMatch && m === "POST") {
+      const chatId = decodeURIComponent(wsRunMatch[1]);
+      const body = await readBody(req);
+      let cmd = String(body.command || "").trim();
+      if (!cmd && typeof body.path === "string" && body.path) {
+        const fp = body.path.trim();
+        cmd = fp.endsWith(".py") ? `python3 ${JSON.stringify(fp)}` : fp.endsWith(".sh") ? `sh ${JSON.stringify(fp)}` : `node ${JSON.stringify(fp)}`;
+      }
+      if (!cmd) return sendJson(res, 400, { ok: false, error: "Missing command or path" });
+      const result = await workspaces.runCommand(chatId, cmd);
+      return sendJson(res, 200, { ...result, files: workspaces.listFiles(chatId) });
+    }
+
+    const wsAgentMatch = /^\/api\/workspaces\/([^/]+)\/agent-turn$/.exec(p);
+    if (wsAgentMatch && m === "POST") {
+      const chatId = decodeURIComponent(wsAgentMatch[1]);
+      const body = await readBody(req);
+      const out = await runWorkspaceAgentTurn({
+        workspaces,
+        chatId,
+        prompt: String(body.prompt || ""),
+        activeFile: typeof body.activeFile === "string" ? body.activeFile : null,
+      });
+      return sendJson(res, 200, { ...out, files: workspaces.listFiles(chatId) });
     }
 
     // ─── DICK Interaction Studio REST CRUD API ───────────────────────────────

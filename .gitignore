@@ -9,6 +9,7 @@ __pycache__/
 .DS_Store
 demo/.dick-state.json
 demo/.dick-config.json
+demo/.workspaces/
 demo/.vision-ocr
 demo/.dick-lm
 demo/artifacts/*.sqlite

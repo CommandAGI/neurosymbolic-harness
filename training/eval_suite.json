@@ -660,6 +660,16 @@
       "id": "studio-world-robot-sim-create-edit-delete",
       "axis": "interaction_studio",
       "toolCheck": "studio_world_robot_sim"
+    },
+    {
+      "id": "workspace-blank-3d-vse-agent-loop",
+      "axis": "workspace_agent",
+      "toolCheck": "workspace_blank_and_agent"
+    },
+    {
+      "id": "workspace-write-run-python-cwd",
+      "axis": "workspace_agent",
+      "toolCheck": "workspace_write_run_py"
     }
   ]
 }

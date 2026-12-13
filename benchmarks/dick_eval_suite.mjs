@@ -392,6 +392,26 @@ async function main() {
         const del = docId ? await postJson("/api/tools/call", { tool: "delete_studio_document", args: { docId } }) : null;
         pass = Boolean(cr?.ok && ed?.ok && del?.ok && ed.data.doc.data.entities.length === prevEnts + 1);
         preview = `3d-world entities ${prevEnts}->${ed?.data?.doc?.data?.entities?.length ?? 0}`;
+      } else if (c.toolCheck === "workspace_blank_and_agent") {
+        const cid = `eval-ws-${Date.now().toString(36)}`;
+        const b3d = await postJson(`/api/workspaces/${cid}/blank`, { kind: "3d" });
+        const bvse = await postJson(`/api/workspaces/${cid}/blank`, { kind: "vse" });
+        const t1 = await postJson(`/api/workspaces/${cid}/agent-turn`, {
+          activeFile: b3d?.file?.path,
+          prompt: "Add a pedestal with a cyan sphere and halo ring, and document the parts in notes.md",
+        });
+        const t2 = await postJson(`/api/workspaces/${cid}/agent-turn`, {
+          activeFile: bvse?.file?.path,
+          prompt: 'Add a 3s title clip "Hello Glass" starting at 0s',
+        });
+        const f3d = await fetch(`${BASE_URL}/api/workspaces/${cid}/file?path=${encodeURIComponent(b3d?.file?.path || "scene.3d.tsx")}`).then((x) => x.json());
+        pass = Boolean(b3d?.ok && bvse?.ok && t1?.handled && t2?.handled && /<sphere\b/i.test(f3d?.content || "") && (t1.touchedFiles || []).includes("notes.md"));
+        preview = `files=${(t2?.files || []).length}, touched=[${(t1?.touchedFiles || []).join(",")}]`;
+      } else if (c.toolCheck === "workspace_write_run_py") {
+        const cid = `eval-py-${Date.now().toString(36)}`;
+        const r = await postJson(`/api/workspaces/${cid}/agent-turn`, { prompt: "Write a prime sieve in sieve.py" });
+        pass = Boolean(r?.handled && String(r.answer || "").includes("Found 25 primes <= 100"));
+        preview = String(r?.answer || "").replace(/\s+/g, " ").slice(0, 64);
       }
       entry = {
         id: c.id,

@@ -1,0 +1,58 @@
+{
+  "completedAt": "2026-12-13T18:11:32Z",
+  "parameterCount": 88099584,
+  "selectedCheckpoint": "post_grpo",
+  "binarySizeMB": 88.55,
+  "elapsedSec": 148.1,
+  "preMetrics": {
+    "workspace_tool": {
+      "n": 36,
+      "meanReward": -0.75,
+      "passRate": 0.0
+    },
+    "python_code": {
+      "n": 12,
+      "meanReward": 0.2708,
+      "passRate": 0.5833
+    },
+    "math": {
+      "n": 24,
+      "meanReward": -0.75,
+      "passRate": 0.0
+    }
+  },
+  "postSftMetrics": {
+    "workspace_tool": {
+      "n": 36,
+      "meanReward": 0.7569,
+      "passRate": 0.8611
+    },
+    "python_code": {
+      "n": 12,
+      "meanReward": 0.7083,
+      "passRate": 0.8333
+    },
+    "math": {
+      "n": 24,
+      "meanReward": -0.75,
+      "passRate": 0.0
+    }
+  },
+  "postGrpoMetrics": {
+    "workspace_tool": {
+      "n": 36,
+      "meanReward": 0.7569,
+      "passRate": 0.8611
+    },
+    "python_code": {
+      "n": 12,
+      "meanReward": 0.7083,
+      "passRate": 0.8333
+    },
+    "math": {
+      "n": 24,
+      "meanReward": -0.6771,
+      "passRate": 0.0417
+    }
+  }
+}
