@@ -1238,12 +1238,12 @@
             }
           }
 
-          // 5b. Server-side CommandAGI Knowledge Graphs (30k+ GeoNames cities, CommandAGI libraries) + Wikipedia REST tool
+          // 5b. Server-side GB10 Unified KG (WordNet + ConceptNet 5.7 + Wikipedia + OpenAlex + AMIE Rules + MBPP + GeoNames)
           if (
             !answer &&
             IS_SERVER &&
             !(/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(lower)) &&
-            (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+is|who\s+(?:is|was)|what\s+(?:is|are|was)|tell\s+me\s+about|define|explain)\b/i.test(lower) ||
+            (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(lower) ||
               lower.split(/\s+/).length <= 3)
           ) {
             const ktc = await callTool("query_knowledge", { query: text });

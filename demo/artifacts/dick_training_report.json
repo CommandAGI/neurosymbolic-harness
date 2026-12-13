@@ -1,0 +1,331 @@
+{
+  "trainedAt": "2026-12-13T02:23:28Z",
+  "metrics": {
+    "device": "cuda",
+    "gpuName": "NVIDIA GB10",
+    "totalTrainSec": 55.42,
+    "assocUpdates": 4800,
+    "edgeFactorUpdates": 4800,
+    "vocabSize": 32768,
+    "dim": 64,
+    "rank": 16,
+    "edgeTypeCount": 24,
+    "totalNeuralParams": 2148865,
+    "history": [
+      {
+        "epoch": 1,
+        "langLoss": 9.0283,
+        "kgLoss": 4.3627,
+        "valLoss": 2.5181,
+        "valMrr": 0.5656,
+        "valHitsAt1": 0.4642,
+        "valHitsAt5": 0.6816,
+        "valHitsAt10": 0.7641,
+        "epochSec": 5.12
+      },
+      {
+        "epoch": 2,
+        "langLoss": 7.4323,
+        "kgLoss": 3.2478,
+        "valLoss": 2.2217,
+        "valMrr": 0.6214,
+        "valHitsAt1": 0.5229,
+        "valHitsAt5": 0.7347,
+        "valHitsAt10": 0.8099,
+        "epochSec": 5.16
+      },
+      {
+        "epoch": 3,
+        "langLoss": 7.2562,
+        "kgLoss": 2.8475,
+        "valLoss": 2.1132,
+        "valMrr": 0.6414,
+        "valHitsAt1": 0.5435,
+        "valHitsAt5": 0.7524,
+        "valHitsAt10": 0.8237,
+        "epochSec": 3.98
+      },
+      {
+        "epoch": 4,
+        "langLoss": 7.1891,
+        "kgLoss": 2.6225,
+        "valLoss": 2.072,
+        "valMrr": 0.6514,
+        "valHitsAt1": 0.5527,
+        "valHitsAt5": 0.766,
+        "valHitsAt10": 0.8316,
+        "epochSec": 4.75
+      },
+      {
+        "epoch": 5,
+        "langLoss": 7.1526,
+        "kgLoss": 2.4654,
+        "valLoss": 2.0563,
+        "valMrr": 0.6573,
+        "valHitsAt1": 0.5616,
+        "valHitsAt5": 0.768,
+        "valHitsAt10": 0.8329,
+        "epochSec": 3.92
+      },
+      {
+        "epoch": 6,
+        "langLoss": 7.125,
+        "kgLoss": 2.3451,
+        "valLoss": 2.0433,
+        "valMrr": 0.6577,
+        "valHitsAt1": 0.5611,
+        "valHitsAt5": 0.7677,
+        "valHitsAt10": 0.8363,
+        "epochSec": 3.62
+      },
+      {
+        "epoch": 7,
+        "langLoss": 7.1042,
+        "kgLoss": 2.2459,
+        "valLoss": 2.044,
+        "valMrr": 0.6597,
+        "valHitsAt1": 0.564,
+        "valHitsAt5": 0.7707,
+        "valHitsAt10": 0.8371,
+        "epochSec": 5.24
+      },
+      {
+        "epoch": 8,
+        "langLoss": 7.0829,
+        "kgLoss": 2.1558,
+        "valLoss": 2.0423,
+        "valMrr": 0.6597,
+        "valHitsAt1": 0.5654,
+        "valHitsAt5": 0.7694,
+        "valHitsAt10": 0.8376,
+        "epochSec": 5.08
+      },
+      {
+        "epoch": 9,
+        "langLoss": 7.0652,
+        "kgLoss": 2.0755,
+        "valLoss": 2.0451,
+        "valMrr": 0.6623,
+        "valHitsAt1": 0.5682,
+        "valHitsAt5": 0.7711,
+        "valHitsAt10": 0.8382,
+        "epochSec": 4.87
+      },
+      {
+        "epoch": 10,
+        "langLoss": 7.0493,
+        "kgLoss": 2.0037,
+        "valLoss": 2.0542,
+        "valMrr": 0.6615,
+        "valHitsAt1": 0.5673,
+        "valHitsAt5": 0.7713,
+        "valHitsAt10": 0.8366,
+        "epochSec": 4.73
+      },
+      {
+        "epoch": 11,
+        "langLoss": 7.0413,
+        "kgLoss": 1.9476,
+        "valLoss": 2.062,
+        "valMrr": 0.6608,
+        "valHitsAt1": 0.5668,
+        "valHitsAt5": 0.7702,
+        "valHitsAt10": 0.8378,
+        "epochSec": 4.43
+      },
+      {
+        "epoch": 12,
+        "langLoss": 7.0343,
+        "kgLoss": 1.9103,
+        "valLoss": 2.0688,
+        "valMrr": 0.6606,
+        "valHitsAt1": 0.5666,
+        "valHitsAt5": 0.7702,
+        "valHitsAt10": 0.8366,
+        "epochSec": 4.51
+      }
+    ],
+    "finalVal": {
+      "epoch": 12,
+      "langLoss": 7.0343,
+      "kgLoss": 1.9103,
+      "valLoss": 2.0688,
+      "valMrr": 0.6606,
+      "valHitsAt1": 0.5666,
+      "valHitsAt5": 0.7702,
+      "valHitsAt10": 0.8366,
+      "epochSec": 4.51
+    }
+  },
+  "corpusStats": {
+    "totalConcepts": 217460,
+    "totalTriples": 638825,
+    "minedSymbolicRules": 6,
+    "codeMotifs": 973
+  },
+  "artifacts": {
+    "associatorBytes": 486309,
+    "embeddingsInt8Bytes": 2097152,
+    "vocabBytes": 1262802,
+    "symbolicRulesBytes": 2762,
+    "knowledgeSqliteBytes": 182099968
+  },
+  "topMinedRules": [
+    {
+      "id": "rule:antonym_partof_implies_partof",
+      "body": [
+        [
+          "X",
+          "Antonym",
+          "Y"
+        ],
+        [
+          "Y",
+          "PartOf",
+          "Z"
+        ]
+      ],
+      "head": [
+        "X",
+        "PartOf",
+        "Z"
+      ],
+      "support": 54,
+      "heldoutHits": 7,
+      "bodySamples": 352,
+      "stdConfidence": 0.1534,
+      "pcaConfidence": 0.3293,
+      "humanReadable": "Antonym(X, Y) \u2227 PartOf(Y, Z) \u21d2 PartOf(X, Z)"
+    },
+    {
+      "id": "rule:antonym_isa_implies_isa",
+      "body": [
+        [
+          "X",
+          "Antonym",
+          "Y"
+        ],
+        [
+          "Y",
+          "IsA",
+          "Z"
+        ]
+      ],
+      "head": [
+        "X",
+        "IsA",
+        "Z"
+      ],
+      "support": 681,
+      "heldoutHits": 33,
+      "bodySamples": 6014,
+      "stdConfidence": 0.1132,
+      "pcaConfidence": 0.1468,
+      "humanReadable": "Antonym(X, Y) \u2227 IsA(Y, Z) \u21d2 IsA(X, Z)"
+    },
+    {
+      "id": "rule:antonym_antonym_implies_synonym",
+      "body": [
+        [
+          "X",
+          "Antonym",
+          "Y"
+        ],
+        [
+          "Y",
+          "Antonym",
+          "Z"
+        ]
+      ],
+      "head": [
+        "X",
+        "Synonym",
+        "Z"
+      ],
+      "support": 131,
+      "heldoutHits": 20,
+      "bodySamples": 2506,
+      "stdConfidence": 0.0523,
+      "pcaConfidence": 0.1648,
+      "humanReadable": "Antonym(X, Y) \u2227 Antonym(Y, Z) \u21d2 Synonym(X, Z)"
+    },
+    {
+      "id": "rule:synonym_synonym_implies_synonym",
+      "body": [
+        [
+          "X",
+          "Synonym",
+          "Y"
+        ],
+        [
+          "Y",
+          "Synonym",
+          "Z"
+        ]
+      ],
+      "head": [
+        "X",
+        "Synonym",
+        "Z"
+      ],
+      "support": 555,
+      "heldoutHits": 61,
+      "bodySamples": 5347,
+      "stdConfidence": 0.1038,
+      "pcaConfidence": 0.1038,
+      "humanReadable": "Synonym(X, Y) \u2227 Synonym(Y, Z) \u21d2 Synonym(X, Z)"
+    },
+    {
+      "id": "rule:synonym_antonym_implies_antonym",
+      "body": [
+        [
+          "X",
+          "Synonym",
+          "Y"
+        ],
+        [
+          "Y",
+          "Antonym",
+          "Z"
+        ]
+      ],
+      "head": [
+        "X",
+        "Antonym",
+        "Z"
+      ],
+      "support": 58,
+      "heldoutHits": 3,
+      "bodySamples": 1091,
+      "stdConfidence": 0.0532,
+      "pcaConfidence": 0.1518,
+      "humanReadable": "Synonym(X, Y) \u2227 Antonym(Y, Z) \u21d2 Antonym(X, Z)"
+    },
+    {
+      "id": "rule:isa_atlocation_implies_atlocation",
+      "body": [
+        [
+          "X",
+          "IsA",
+          "Y"
+        ],
+        [
+          "Y",
+          "AtLocation",
+          "Z"
+        ]
+      ],
+      "head": [
+        "X",
+        "AtLocation",
+        "Z"
+      ],
+      "support": 71,
+      "heldoutHits": 6,
+      "bodySamples": 10840,
+      "stdConfidence": 0.0065,
+      "pcaConfidence": 0.0801,
+      "humanReadable": "IsA(X, Y) \u2227 AtLocation(Y, Z) \u21d2 AtLocation(X, Z)"
+    }
+  ]
+}

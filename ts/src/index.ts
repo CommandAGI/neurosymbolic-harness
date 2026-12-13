@@ -158,3 +158,8 @@ export {
   type ToolDefinition,
   type ToolExecutionResult,
 } from "./tools.js";
+
+export {
+  LearnedTokenEmbeddings,
+  type LearnedVocabJson,
+} from "./learned-embeddings.js";

@@ -9,3 +9,6 @@ __pycache__/
 .DS_Store
 demo/.dick-state.json
 demo/.dick-config.json
+demo/artifacts/*.sqlite
+demo/artifacts/*.bin
+demo/artifacts/dick_vocab_v1.json

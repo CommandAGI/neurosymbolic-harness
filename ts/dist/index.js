@@ -21,4 +21,5 @@ export { ConceptGraph, WorkingMemory, analyzeUploadedFiles, classifyRgbColorName
 export { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode, } from "./knowledge.js";
 export { ComputaCoClient, } from "./computaco.js";
 export { ToolRegistry, registerCommandAgiResourceStubs, } from "./tools.js";
+export { LearnedTokenEmbeddings, } from "./learned-embeddings.js";
 //# sourceMappingURL=index.js.map

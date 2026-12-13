@@ -1,0 +1,120 @@
+/**
+ * Compact Int8-Quantized Learned Semantic Embedding Loader for `@commandagi/neurosymbolic-harness`.
+ *
+ * Loads the GPU-trained token embedding table (`dick_embeddings_v1.bin` + `dick_vocab_v1.json`)
+ * exported by `training/train_dick_gb10.py` (~2.1 MB for 32,768 × 64 int8 vectors),
+ * giving `NeurosymbolicHarness` real learned lexical & relational semantics in < 15 ms
+ * with zero PyTorch / ONNX runtime dependencies!
+ */
+
+import { hashTextEmbedding, l2Normalize, type GraphNode } from "./graph.js";
+import type { NeuralBackend } from "./neural.js";
+
+export interface LearnedVocabJson {
+  dim: number;
+  vocab: string[];
+  scales: number[];
+  idf?: Record<string, number>;
+}
+
+const TOKEN_RE = /[a-z0-9_+#]+/g;
+
+export class LearnedTokenEmbeddings {
+  readonly dim: number;
+  readonly vocabSize: number;
+  private readonly tokToId = new Map<string, number>();
+  private readonly weightsInt8: Int8Array;
+  private readonly scales: Float32Array;
+  private readonly idf: Map<string, number>;
+
+  constructor(vocabJson: LearnedVocabJson, rawInt8Bytes: Uint8Array | ArrayBuffer) {
+    this.dim = vocabJson.dim;
+    this.vocabSize = vocabJson.vocab.length;
+    for (let i = 0; i < vocabJson.vocab.length; i++) {
+      this.tokToId.set(vocabJson.vocab[i], i);
+    }
+    const buf = rawInt8Bytes instanceof Uint8Array
+      ? new Int8Array(rawInt8Bytes.buffer, rawInt8Bytes.byteOffset, rawInt8Bytes.byteLength)
+      : new Int8Array(rawInt8Bytes);
+    if (buf.length < this.vocabSize * this.dim) {
+      throw new Error(`LearnedTokenEmbeddings: buffer too small (${buf.length} < ${this.vocabSize * this.dim})`);
+    }
+    this.weightsInt8 = buf;
+    this.scales = Float32Array.from(vocabJson.scales);
+    this.idf = new Map(Object.entries(vocabJson.idf ?? {}));
+  }
+
+  hasToken(tok: string): boolean {
+    return this.tokToId.has(tok.toLowerCase());
+  }
+
+  /** Embed arbitrary text via IDF-weighted dequantized GPU-trained token vectors (fallback to hash for OOV). */
+  embedText(text: string): Float32Array {
+    const dim = this.dim;
+    const acc = new Float32Array(dim);
+    const toks = text.toLowerCase().match(TOKEN_RE) ?? [];
+    let matched = 0;
+
+    for (const tok of toks) {
+      const id = this.tokToId.get(tok);
+      if (id === undefined || id === 0) continue;
+      const w = this.idf.get(tok) ?? 1.0;
+      const scale = (this.scales[id] / 127.0) * w;
+      const offset = id * dim;
+      for (let d = 0; d < dim; d++) {
+        acc[d] += this.weightsInt8[offset + d] * scale;
+      }
+      matched++;
+    }
+
+    if (matched === 0) {
+      return hashTextEmbedding(text, dim);
+    }
+    return l2Normalize(acc);
+  }
+
+  /** Compute cosine similarity between two texts in the GPU-trained embedding space. */
+  similarity(a: string, b: string): number {
+    const va = this.embedText(a);
+    const vb = this.embedText(b);
+    let dot = 0;
+    for (let i = 0; i < this.dim; i++) dot += va[i] * vb[i];
+    return dot;
+  }
+
+  /** Return top-K nearest vocabulary words to a query text (great for inspecting learned semantics!). */
+  nearestWords(query: string, k = 8, excludeExact = true): Array<{ word: string; score: number }> {
+    const q = this.embedText(query);
+    const qToks = new Set(query.toLowerCase().match(TOKEN_RE) ?? []);
+    const dim = this.dim;
+    const top: Array<{ word: string; score: number }> = [];
+    for (const [word, id] of this.tokToId.entries()) {
+      if (id === 0) continue;
+      if (excludeExact && qToks.has(word)) continue;
+      const scale = this.scales[id] / 127.0;
+      const off = id * dim;
+      let dot = 0;
+      for (let d = 0; d < dim; d++) dot += q[d] * (this.weightsInt8[off + d] * scale);
+      if (top.length < k || dot > top[top.length - 1].score) {
+        top.push({ word, score: Number(dot.toFixed(4)) });
+        top.sort((x, y) => y.score - x.score);
+        if (top.length > k) top.pop();
+      }
+    }
+    return top;
+  }
+
+  /** Create a drop-in `NeuralBackend` for `NeurosymbolicHarness` so textual/UX/world nodes use GPU-trained embeddings! */
+  asNeuralBackend(): NeuralBackend {
+    return {
+      embedNode: (node: GraphNode) => {
+        if (node.modality === "image" || node.modality === "saccade" || node.modality === "motor" || node.modality === "video") {
+          return null; // Preserve visual/motor continuous vectors
+        }
+        const text = `${node.label ?? ""} ${String(node.attrs.description ?? "")}`.trim();
+        if (!text) return null;
+        return this.embedText(text);
+      },
+    };
+  }
+}

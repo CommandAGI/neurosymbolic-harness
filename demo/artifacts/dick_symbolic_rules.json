@@ -1,0 +1,158 @@
+[
+  {
+    "id": "rule:antonym_partof_implies_partof",
+    "body": [
+      [
+        "X",
+        "Antonym",
+        "Y"
+      ],
+      [
+        "Y",
+        "PartOf",
+        "Z"
+      ]
+    ],
+    "head": [
+      "X",
+      "PartOf",
+      "Z"
+    ],
+    "support": 54,
+    "heldoutHits": 7,
+    "bodySamples": 352,
+    "stdConfidence": 0.1534,
+    "pcaConfidence": 0.3293,
+    "humanReadable": "Antonym(X, Y) \u2227 PartOf(Y, Z) \u21d2 PartOf(X, Z)"
+  },
+  {
+    "id": "rule:antonym_isa_implies_isa",
+    "body": [
+      [
+        "X",
+        "Antonym",
+        "Y"
+      ],
+      [
+        "Y",
+        "IsA",
+        "Z"
+      ]
+    ],
+    "head": [
+      "X",
+      "IsA",
+      "Z"
+    ],
+    "support": 681,
+    "heldoutHits": 33,
+    "bodySamples": 6014,
+    "stdConfidence": 0.1132,
+    "pcaConfidence": 0.1468,
+    "humanReadable": "Antonym(X, Y) \u2227 IsA(Y, Z) \u21d2 IsA(X, Z)"
+  },
+  {
+    "id": "rule:antonym_antonym_implies_synonym",
+    "body": [
+      [
+        "X",
+        "Antonym",
+        "Y"
+      ],
+      [
+        "Y",
+        "Antonym",
+        "Z"
+      ]
+    ],
+    "head": [
+      "X",
+      "Synonym",
+      "Z"
+    ],
+    "support": 131,
+    "heldoutHits": 20,
+    "bodySamples": 2506,
+    "stdConfidence": 0.0523,
+    "pcaConfidence": 0.1648,
+    "humanReadable": "Antonym(X, Y) \u2227 Antonym(Y, Z) \u21d2 Synonym(X, Z)"
+  },
+  {
+    "id": "rule:synonym_synonym_implies_synonym",
+    "body": [
+      [
+        "X",
+        "Synonym",
+        "Y"
+      ],
+      [
+        "Y",
+        "Synonym",
+        "Z"
+      ]
+    ],
+    "head": [
+      "X",
+      "Synonym",
+      "Z"
+    ],
+    "support": 555,
+    "heldoutHits": 61,
+    "bodySamples": 5347,
+    "stdConfidence": 0.1038,
+    "pcaConfidence": 0.1038,
+    "humanReadable": "Synonym(X, Y) \u2227 Synonym(Y, Z) \u21d2 Synonym(X, Z)"
+  },
+  {
+    "id": "rule:synonym_antonym_implies_antonym",
+    "body": [
+      [
+        "X",
+        "Synonym",
+        "Y"
+      ],
+      [
+        "Y",
+        "Antonym",
+        "Z"
+      ]
+    ],
+    "head": [
+      "X",
+      "Antonym",
+      "Z"
+    ],
+    "support": 58,
+    "heldoutHits": 3,
+    "bodySamples": 1091,
+    "stdConfidence": 0.0532,
+    "pcaConfidence": 0.1518,
+    "humanReadable": "Synonym(X, Y) \u2227 Antonym(Y, Z) \u21d2 Antonym(X, Z)"
+  },
+  {
+    "id": "rule:isa_atlocation_implies_atlocation",
+    "body": [
+      [
+        "X",
+        "IsA",
+        "Y"
+      ],
+      [
+        "Y",
+        "AtLocation",
+        "Z"
+      ]
+    ],
+    "head": [
+      "X",
+      "AtLocation",
+      "Z"
+    ],
+    "support": 71,
+    "heldoutHits": 6,
+    "bodySamples": 10840,
+    "stdConfidence": 0.0065,
+    "pcaConfidence": 0.0801,
+    "humanReadable": "IsA(X, Y) \u2227 AtLocation(Y, Z) \u21d2 AtLocation(X, Z)"
+  }
+]

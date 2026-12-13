@@ -20,9 +20,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import {
   ComputaCoClient,
+  LearnedTokenEmbeddings,
+  LowRankTypedAssociator,
   ToolRegistry,
   createVariant,
   registerCommandAgiResourceStubs,
@@ -120,10 +123,61 @@ async function ensureComputaCoClient() {
 
 // ─── Unified Resource Tool Registry ──────────────────────────────────────────
 
+// ─── Mount GB10-Trained Artifacts (Embeddings + Associator + Unified SQLite KG) ─
+
+const artifactsDir = process.env.DICK_ARTIFACTS_DIR || path.join(root, "demo/artifacts");
+let learnedEmbeddings = null;
+let trainedAssociator = null;
+let trainingReport = null;
+let trainedRules = [];
+let kgDb = null;
+let kgCounts = { concepts: 0, triples: 0, rules: 0, codeMotifs: 0 };
+
+try {
+  const vocabPath = path.join(artifactsDir, "dick_vocab_v1.json");
+  const embBinPath = path.join(artifactsDir, "dick_embeddings_v1.bin");
+  if (fs.existsSync(vocabPath) && fs.existsSync(embBinPath)) {
+    learnedEmbeddings = new LearnedTokenEmbeddings(
+      JSON.parse(fs.readFileSync(vocabPath, "utf8")),
+      fs.readFileSync(embBinPath),
+    );
+  }
+  const assocPath = path.join(artifactsDir, "dick_associator_v1.json");
+  if (fs.existsSync(assocPath)) {
+    trainedAssociator = LowRankTypedAssociator.fromJSON(JSON.parse(fs.readFileSync(assocPath, "utf8")));
+  }
+  const rulesPath = path.join(artifactsDir, "dick_symbolic_rules.json");
+  if (fs.existsSync(rulesPath)) {
+    trainedRules = JSON.parse(fs.readFileSync(rulesPath, "utf8"));
+  }
+  const repPath = path.join(artifactsDir, "dick_training_report.json");
+  if (fs.existsSync(repPath)) {
+    trainingReport = JSON.parse(fs.readFileSync(repPath, "utf8"));
+  }
+  const sqlitePath = path.join(artifactsDir, "dick_knowledge_v1.sqlite");
+  if (fs.existsSync(sqlitePath)) {
+    kgDb = new DatabaseSync(sqlitePath, { readOnly: true });
+    kgCounts = {
+      concepts: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM concepts").get().c),
+      triples: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM triples").get().c),
+      rules: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM rules").get().c),
+      codeMotifs: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM code_motifs").get().c),
+    };
+  }
+} catch (err) {
+  console.warn("[warn] Failed loading some trained artifacts:", err?.message || err);
+}
+
 const serverHarnesses = {
   small: createVariant("small"),
-  medium: createVariant("medium"),
-  large: createVariant("large"),
+  medium: createVariant("medium", {
+    ...(trainedAssociator ? { associator: trainedAssociator } : {}),
+    ...(learnedEmbeddings ? { backend: learnedEmbeddings.asNeuralBackend() } : {}),
+  }),
+  large: createVariant("large", {
+    ...(trainedAssociator ? { associator: trainedAssociator } : {}),
+    ...(learnedEmbeddings ? { backend: learnedEmbeddings.asNeuralBackend() } : {}),
+  }),
 };
 
 function findComputer(computerId) {
@@ -352,6 +406,19 @@ if (fs.existsSync(gazetteerPath)) {
       }
     }
     for (const arr of placesByCountry.values()) arr.sort((a, b) => b.population - a.population);
+    // Common city aliases
+    const aliases = [
+      ["new york", "new york city"],
+      ["nyc", "new york city"],
+      ["sf", "san francisco"],
+      ["la", "los angeles"],
+      ["dc", "washington, d.c."],
+    ];
+    for (const [alias, target] of aliases) {
+      if (!placesByName.has(alias) && placesByName.has(target)) {
+        placesByName.set(alias, placesByName.get(target));
+      }
+    }
   } catch {}
 }
 
@@ -456,7 +523,170 @@ registry.register({
       };
     }
 
-    // 4. CommandAGI public libraries lookup
+    // 4. Unified GB10-Trained Knowledge Graph (WordNet + ConceptNet 5.7 + Simple Wikipedia + OpenAlex + AMIE Horn Rules!)
+    if (kgDb) {
+      // 4a. Check MBPP verified Python code motifs if user asked for Python code
+      if (/\b(python|code|function|script|write|implement)\b/i.test(lower)) {
+        const keywords = lower
+          .replace(/[^a-z0-9\s]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length > 2 && !["write", "python", "code", "function", "script", "program", "please", "that", "the", "for", "and", "with", "given"].includes(w))
+          .slice(0, 6);
+        if (keywords.length > 0) {
+          try {
+            let rows = kgDb
+              .prepare("SELECT prompt, code FROM code_fts WHERE code_fts MATCH ? LIMIT 8")
+              .all(keywords.join(" AND "));
+            let minSim = 0.25;
+            if (rows.length === 0 && keywords.length > 1) {
+              rows = kgDb
+                .prepare("SELECT prompt, code FROM code_fts WHERE code_fts MATCH ? LIMIT 12")
+                .all(keywords.join(" OR "));
+              minSim = 0.58;
+            }
+            if (rows.length > 0) {
+              const ranked = rows
+                .map((r) => ({
+                  ...r,
+                  sim: learnedEmbeddings ? learnedEmbeddings.similarity(raw, r.prompt) : 0.5,
+                }))
+                .sort((a, b) => b.sim - a.sim);
+              const best = ranked[0];
+              if (best.sim >= minSim) {
+                return {
+                  ok: true,
+                  tool: "query_knowledge",
+                  args,
+                  data: {
+                    source: "GB10-Trained MBPP Code Motifs + Learned Semantic Reranker",
+                    prompt: best.prompt,
+                    similarity: Number(best.sim.toFixed(3)),
+                    answer: `Matched verified Python motif (**${best.prompt}**):\n\n\`\`\`python\n${best.code}\n\`\`\``,
+                  },
+                  durationMs: 0,
+                };
+              }
+            }
+          } catch {}
+        }
+      }
+
+      // 4b. Relation-targeted commonsense query + 2-hop AMIE mined Horn-clause deduction!
+      const relPatterns = [
+        { re: /^what\s+(?:is|are)\s+(?:a\s+|an\s+|the\s+)?(.+?)\s+used\s+for$/i, rel: "UsedFor" },
+        { re: /^what\s+(?:can|does)\s+(?:a\s+|an\s+|the\s+)?(.+?)\s+do$/i, rel: "CapableOf" },
+        { re: /^what\s+(?:causes|does)\s+(?:a\s+|an\s+|the\s+)?(.+?)\s+cause$/i, rel: "Causes" },
+        { re: /^where\s+(?:is|are|do\s+you\s+find)\s+(?:a\s+|an\s+|the\s+)?(.+?)(?:\s+located|\s+found)?$/i, rel: "AtLocation" },
+        { re: /^what\s+(?:is|are)\s+(?:a\s+|an\s+|the\s+)?(.+?)\s+made\s+of$/i, rel: "MadeOf" },
+        { re: /^what\s+(?:is|are)\s+(?:the\s+)?(?:opposite|antonym)\s+of\s+(.+)$/i, rel: "Antonym" },
+      ];
+      for (const rp of relPatterns) {
+        const m = rp.re.exec(lower);
+        if (m) {
+          const subj = m[1].trim();
+          const direct = kgDb
+            .prepare("SELECT dst, MAX(weight) AS weight FROM triples WHERE src = ? AND rel = ? GROUP BY dst ORDER BY weight DESC LIMIT 8")
+            .all(subj, rp.rel);
+          // Also run 2-hop symbolic deduction via mined AMIE Horn clauses!
+          const deduced = [];
+          const applicableRules = kgDb
+            .prepare("SELECT r1, r2, pca_conf, human_readable FROM rules WHERE head_rel = ? ORDER BY pca_conf DESC LIMIT 5")
+            .all(rp.rel);
+          for (const rule of applicableRules) {
+            const hops = kgDb
+              .prepare(
+                "SELECT t1.dst AS mid, t2.dst AS target FROM triples t1 JOIN triples t2 ON t1.dst = t2.src WHERE t1.src = ? AND t1.rel = ? AND t2.rel = ? LIMIT 4",
+              )
+              .all(subj, rule.r1, rule.r2);
+            for (const h of hops) {
+              if (h.target !== subj) {
+                deduced.push({
+                  target: h.target,
+                  proof: `${rule.r1}(${subj}, ${h.mid}) ∧ ${rule.r2}(${h.mid}, ${h.target}) ⇒ ${rp.rel}(${subj}, ${h.target}) [conf=${Number(rule.pca_conf).toFixed(2)}]`,
+                });
+              }
+            }
+          }
+          if (direct.length > 0 || deduced.length > 0) {
+            const lines = [];
+            if (direct.length > 0) {
+              lines.push(`**${subj}** — \`${rp.rel}\` (ConceptNet + WordNet KG): ${direct.map((d) => `**${d.dst}**`).join(", ")}`);
+            }
+            if (deduced.length > 0) {
+              lines.push(
+                `**2-hop symbolic deduction (mined Horn rules):**\n` +
+                  deduced.slice(0, 3).map((d) => `• \`${d.proof}\``).join("\n"),
+              );
+            }
+            return {
+              ok: true,
+              tool: "query_knowledge",
+              args,
+              data: {
+                source: "GB10 Unified KG + AMIE Symbolic Rules",
+                subject: subj,
+                relation: rp.rel,
+                direct: direct.map((d) => d.dst),
+                deduced,
+                answer: lines.join("\n\n"),
+              },
+              durationMs: 0,
+            };
+          }
+        }
+      }
+
+      // 4c. Exact or FTS5+semantic concept lookup across 200k+ unified concepts
+      const topicKey = lower
+        .replace(/^(?:what\s+is|what's|whats|who\s+is|who\s+was|where\s+is|explain|define|describe|tell\s+me\s+about)\s+(?:a\s+|an\s+|the\s+)?/i, "")
+        .trim();
+      if (topicKey.length >= 2) {
+        let hit = kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(topicKey);
+        if (!hit && topicKey.split(/\s+/).length <= 5) {
+          const ftsQ = topicKey.replace(/[^a-z0-9\s]/g, " ").trim().split(/\s+/).filter((w) => w.length > 1).join(" AND ");
+          if (ftsQ) {
+            try {
+              const cands = kgDb
+                .prepare("SELECT c.* FROM concepts_fts f JOIN concepts c ON c.key = f.key WHERE concepts_fts MATCH ? LIMIT 10")
+                .all(ftsQ);
+              if (cands.length > 0) {
+                hit = cands
+                  .map((c) => ({
+                    c,
+                    score:
+                      (c.key === topicKey ? 2.0 : 0) +
+                      (learnedEmbeddings ? learnedEmbeddings.similarity(topicKey, `${c.name} ${c.definition}`) : 0.4) +
+                      Math.log1p(c.popularity || 0) * 0.03,
+                  }))
+                  .sort((a, b) => b.score - a.score)[0].c;
+              }
+            } catch {}
+          }
+        }
+        if (hit) {
+          const rels = kgDb
+            .prepare("SELECT rel, dst, MAX(weight) AS weight FROM triples WHERE src = ? AND rel != 'RelatedTo' GROUP BY rel, dst ORDER BY weight DESC LIMIT 8")
+            .all(hit.key);
+          const relSummary = rels.length
+            ? "\n\n**Knowledge graph relations:** " + rels.map((r) => `\`${r.rel}\` → ${r.dst}`).join(" · ")
+            : "";
+          return {
+            ok: true,
+            tool: "query_knowledge",
+            args,
+            data: {
+              source: `GB10 Unified KG (${hit.source})`,
+              concept: hit,
+              relations: rels,
+              answer: `**${hit.name}** *(${hit.category})* — ${hit.definition}${relSummary}`,
+            },
+            durationMs: 0,
+          };
+        }
+      }
+    }
+
+    // 5. CommandAGI public libraries lookup
     const libHit = libraryEntries.find((e) => lower.includes(e.name.replace(/-/g, " ")) || lower.includes(e.name));
     if (libHit) {
       return {
@@ -599,12 +829,37 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         chatCount: state.chats.length,
         activeComputers: state.computers.length,
+        trainedModel: trainingReport
+          ? {
+              trainedAt: trainingReport.trainedAt,
+              gpu: trainingReport.metrics?.gpuName,
+              vocabSize: learnedEmbeddings?.vocabSize ?? 0,
+              dim: learnedEmbeddings?.dim ?? 0,
+              valMrr: trainingReport.metrics?.finalVal?.valMrr,
+              valHitsAt1: trainingReport.metrics?.finalVal?.valHitsAt1,
+              valHitsAt10: trainingReport.metrics?.finalVal?.valHitsAt10,
+            }
+          : null,
         knowledgeGraphs: {
           geonamesPlaces: totalPlacesLoaded,
           commandAgiLibraries: libraryEntries.length,
+          unifiedConcepts: kgCounts.concepts,
+          unifiedTriples: kgCounts.triples,
+          minedSymbolicRules: kgCounts.rules,
+          mbppCodeMotifs: kgCounts.codeMotifs,
         },
         tools: registry.list().map((t) => t.name),
       });
+    }
+
+    if (p === "/api/semantics" && m === "GET") {
+      const q = url.searchParams.get("q") || "";
+      if (!learnedEmbeddings) return sendJson(res, 404, { error: "Learned embeddings not loaded yet" });
+      return sendJson(res, 200, { query: q, nearest: learnedEmbeddings.nearestWords(q, 10) });
+    }
+
+    if (p === "/api/training-report" && m === "GET") {
+      return sendJson(res, 200, trainingReport || { status: "not_trained_yet" });
     }
 
     if (p === "/api/chats" && m === "GET") {
