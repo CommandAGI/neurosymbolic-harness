@@ -361,6 +361,37 @@ async function main() {
             rep.candidates.find((x) => x.source === "bad_year")?.passedCritical === false,
         );
         preview = rep?.summaryLine || JSON.stringify(r).slice(0, 60);
+      } else if (c.toolCheck === "studio_cad_collab") {
+        const cr = await postJson("/api/tools/call", { tool: "create_cad_file", args: { name: "Eval Gearbox", spec: "gearbox" } });
+        const docId = cr?.data?.doc?.id;
+        const beforeParts = cr?.data?.doc?.data?.parts?.length || 0;
+        const ed = docId ? await postJson("/api/tools/call", { tool: "edit_studio_document", args: { docId, instruction: "add a cyan gear" } }) : null;
+        const del = docId ? await postJson("/api/tools/call", { tool: "delete_studio_document", args: { docId } }) : null;
+        pass = Boolean(cr?.ok && ed?.ok && del?.ok && ed.data.doc.data.parts.length === beforeParts + 1 && ed.data.doc.data.sourceTsx.includes("<Gear "));
+        preview = `cad parts ${beforeParts}->${ed?.data?.doc?.data?.parts?.length ?? 0}, v${ed?.data?.doc?.version ?? 0}, deleted=${Boolean(del?.ok)}`;
+      } else if (c.toolCheck === "studio_music_daw") {
+        const cr = await postJson("/api/tools/call", { tool: "create_music_project", args: { title: "Eval Synthwave", spec: "128 bpm" } });
+        const docId = cr?.data?.doc?.id;
+        const ed = docId ? await postJson("/api/tools/call", { tool: "edit_studio_document", args: { docId, instruction: "set tempo to 144 bpm" } }) : null;
+        const del = docId ? await postJson("/api/tools/call", { tool: "delete_studio_document", args: { docId } }) : null;
+        pass = Boolean(cr?.ok && ed?.ok && del?.ok && cr.data.doc.data.bpm === 128 && ed.data.doc.data.bpm === 144);
+        preview = `daw bpm ${cr?.data?.doc?.data?.bpm}->${ed?.data?.doc?.data?.bpm}, tracks=${ed?.data?.doc?.data?.tracks?.length ?? 0}`;
+      } else if (c.toolCheck === "studio_video_timeline") {
+        const cr = await postJson("/api/tools/call", { tool: "create_video_project", args: { title: "Eval Launch Video" } });
+        const docId = cr?.data?.doc?.id;
+        const prevDur = cr?.data?.doc?.data?.durationSec || 0;
+        const ed = docId ? await postJson("/api/tools/call", { tool: "edit_studio_document", args: { docId, instruction: 'add clip saying "Zero Cloud APIs"' } }) : null;
+        const del = docId ? await postJson("/api/tools/call", { tool: "delete_studio_document", args: { docId } }) : null;
+        pass = Boolean(cr?.ok && ed?.ok && del?.ok && ed.data.doc.data.durationSec === prevDur + 3);
+        preview = `video dur ${prevDur}s->${ed?.data?.doc?.data?.durationSec ?? 0}s, clips=${ed?.data?.doc?.data?.clips?.length ?? 0}`;
+      } else if (c.toolCheck === "studio_world_robot_sim") {
+        const cr = await postJson("/api/tools/call", { tool: "create_3d_world", args: { title: "Eval Robotics World" } });
+        const docId = cr?.data?.doc?.id;
+        const prevEnts = cr?.data?.doc?.data?.entities?.length || 0;
+        const ed = docId ? await postJson("/api/tools/call", { tool: "spawn_sim_robot", args: { docId, robotModel: "DeskAssistant-002" } }) : null;
+        const del = docId ? await postJson("/api/tools/call", { tool: "delete_studio_document", args: { docId } }) : null;
+        pass = Boolean(cr?.ok && ed?.ok && del?.ok && ed.data.doc.data.entities.length === prevEnts + 1);
+        preview = `3d-world entities ${prevEnts}->${ed?.data?.doc?.data?.entities?.length ?? 0}`;
       }
       entry = {
         id: c.id,

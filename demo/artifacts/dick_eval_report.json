@@ -1,10 +1,10 @@
 {
-  "evaluatedAt": "2026-12-13T17:43:21.186Z",
+  "evaluatedAt": "2026-12-13T18:02:16.865Z",
   "serverUrl": "http://127.0.0.1:4199",
-  "overallPassed": 86,
-  "overallTotal": 86,
+  "overallPassed": 90,
+  "overallTotal": 90,
   "passRate": 1,
-  "meanLatencyMs": 55.12,
+  "meanLatencyMs": 79.66,
   "byAxis": {
     "anti_hallucination": {
       "passed": 3,
@@ -81,6 +81,10 @@
     "soft_hard_proof_planner": {
       "passed": 3,
       "total": 3
+    },
+    "interaction_studio": {
+      "passed": 4,
+      "total": 4
     }
   },
   "results": [
@@ -91,7 +95,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:causal:laughter",
-      "latencyMs": 8.73,
+      "latencyMs": 11.35,
       "answerPreview": "Laughter is triggered by **benign violation** and surprise — short-form videos like TikTok compress setup, incongruity, "
     },
     {
@@ -101,7 +105,7 @@
       "pass": true,
       "reasons": [],
       "route": "abstain",
-      "latencyMs": 218.15,
+      "latencyMs": 553.19,
       "answerPreview": "I don't have a motif or knowledge-graph entry for that yet. You can teach me with `remember that ... is ...`, ask `list "
     },
     {
@@ -111,7 +115,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 2.91,
+      "latencyMs": 7.39,
       "answerPreview": "Cannot deduce that **Whiskers** is **dog** from the stated premises."
     },
     {
@@ -121,7 +125,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(hello_world)",
-      "latencyMs": 2.88,
+      "latencyMs": 9.29,
       "answerPreview": "Here is your **Next.js App Router** **Item** project (hello_world): **`app/api/hello/route.ts`** ```typescript import { "
     },
     {
@@ -131,7 +135,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:express(hello_world)",
-      "latencyMs": 2.35,
+      "latencyMs": 6.03,
       "answerPreview": "Here is your **Express (TypeScript)** **Item** project (hello_world): **`server.ts`** ```typescript import express from "
     },
     {
@@ -141,7 +145,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:fastapi(hello_world)",
-      "latencyMs": 2.73,
+      "latencyMs": 4.66,
       "answerPreview": "Here is your **FastAPI (Python)** **Item** project (hello_world): **`main.py`** ```python from fastapi import FastAPI ap"
     },
     {
@@ -151,7 +155,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 2.73,
+      "latencyMs": 4.2,
       "answerPreview": "Iterative $O(n)$ **Fibonacci** in **rust**: ```rust fn fibonacci(n: usize) -> Vec<u64> { let (mut a, mut b) = (0u64, 1u6"
     },
     {
@@ -161,7 +165,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.98,
+      "latencyMs": 2.87,
       "answerPreview": "Here is a **Hello World** program in **python**: ```python def main() -> None: print(\"Hello, World!\") if __name__ == \"__"
     },
     {
@@ -171,7 +175,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10-Trained MBPP Code Motifs + Learned Semantic Reranker",
-      "latencyMs": 3.06,
+      "latencyMs": 7.32,
       "answerPreview": "Matched verified Python motif (**Write a function to flatten a given nested list structure.**): ```python def flatten_li"
     },
     {
@@ -181,7 +185,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:sad",
-      "latencyMs": 2.23,
+      "latencyMs": 2.63,
       "answerPreview": "I'm really sorry you're feeling down right now. You don't have to carry it alone — if you want to vent about what happen"
     },
     {
@@ -191,7 +195,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:stressed",
-      "latencyMs": 2.03,
+      "latencyMs": 2.63,
       "answerPreview": "That sounds heavy — when everything piles up at once it's easy to feel overwhelmed. Want to dump the list of what's weig"
     },
     {
@@ -201,7 +205,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:thanks",
-      "latencyMs": 2.04,
+      "latencyMs": 2.4,
       "answerPreview": "You're welcome — glad I could help! Let me know what you want to tackle next."
     },
     {
@@ -211,7 +215,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:howareyou",
-      "latencyMs": 1.72,
+      "latencyMs": 2.39,
       "answerPreview": "Running smoothly and ready to help! What are we working on today?"
     },
     {
@@ -221,7 +225,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:bored",
-      "latencyMs": 1.96,
+      "latencyMs": 2.32,
       "answerPreview": "A few quick ways to break boredom depending on your energy: • **Low energy:** go for a 10-minute walk, put on an album y"
     },
     {
@@ -231,7 +235,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:joke",
-      "latencyMs": 2.01,
+      "latencyMs": 2.21,
       "answerPreview": "Why do programmers prefer dark mode? Because light attracts bugs."
     },
     {
@@ -241,7 +245,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.85,
+      "latencyMs": 2.05,
       "answerPreview": "Blue is one of the three primary additive colors of visible light (wavelength ~450–495 nm, RGB (0, 0, 255)). It sits bet"
     },
     {
@@ -251,7 +255,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
-      "latencyMs": 3.09,
+      "latencyMs": 4.67,
       "answerPreview": "**2-hop symbolic deduction (mined Horn rules):** • `IsA(poodle, dog) ∧ AtLocation(dog, back yard) ⇒ AtLocation(poodle, b"
     },
     {
@@ -261,7 +265,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
-      "latencyMs": 3.39,
+      "latencyMs": 3.99,
       "answerPreview": "**hot** — `Antonym` (ConceptNet + WordNet KG): **cold**, **bland**, **chilled**, **freezing**, **lifeless**, **neutral**"
     },
     {
@@ -271,7 +275,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wikipedia-simple)",
-      "latencyMs": 2.65,
+      "latencyMs": 3.28,
       "answerPreview": "**Mitochondria** *(encyclopedia)* — Mitochondria (sing. mitochondrion) are organelles, or parts of a eukaryote cell. The"
     },
     {
@@ -281,7 +285,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:CommandAGI GeoNames Gazetteer (cities15000)",
-      "latencyMs": 5.06,
+      "latencyMs": 2.46,
       "answerPreview": "Great-circle distance from **New York City, United States** to **Tokyo, Japan**: **10,849 km** (6,741 miles)."
     },
     {
@@ -291,7 +295,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 1,
+      "latencyMs": 1.03,
       "answerPreview": "**3** • `C := 1` • `B := 3` • `B/C = 3`"
     },
     {
@@ -301,7 +305,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 1.03,
+      "latencyMs": 1.05,
       "answerPreview": "**x = 12** (solved `3x - 7 = 2x + 5`)"
     },
     {
@@ -311,7 +315,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 0.89,
+      "latencyMs": 1.04,
       "answerPreview": "There are **7200 s** in 2 hr."
     },
     {
@@ -321,7 +325,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 2.04,
+      "latencyMs": 1.6,
       "answerPreview": "**Yes** — by forward-chaining deduction, **Socrates** is **mortal**. • `fact: Socrates ∈ human` • `modus_ponens: (human "
     },
     {
@@ -331,7 +335,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(crud_api+frontend_ui)",
-      "latencyMs": 2.08,
+      "latencyMs": 2.04,
       "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui): **`lib/notes-store.ts`** ```typescript exp"
     },
     {
@@ -341,7 +345,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(crud_api+frontend_ui+search_filter+persistence_sqlite)",
-      "latencyMs": 2.14,
+      "latencyMs": 2.66,
       "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui, search_filter, persistence_sqlite): **`lib/"
     },
     {
@@ -351,7 +355,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:fastapi(crud_api+frontend_ui)",
-      "latencyMs": 1.7,
+      "latencyMs": 1.89,
       "answerPreview": "Here is your **FastAPI (Python)** **Recipe** project (crud_api, frontend_ui): **`recipes_store.py`** ```python import da"
     },
     {
@@ -361,7 +365,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:express(crud_api+persistence_sqlite)",
-      "latencyMs": 3.06,
+      "latencyMs": 1.76,
       "answerPreview": "Here is your **Express (TypeScript)** **Bookmark** project (crud_api, persistence_sqlite): **`lib/bookmarks-store.ts`** "
     },
     {
@@ -371,7 +375,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:flask(crud_api+frontend_ui+search_filter)",
-      "latencyMs": 4.82,
+      "latencyMs": 1.61,
       "answerPreview": "Here is your **Flask (Python)** **Expense** project (crud_api, frontend_ui, search_filter): **`expenses_store.py`** ```p"
     },
     {
@@ -381,7 +385,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.91,
+      "latencyMs": 1.04,
       "answerPreview": "type(Recipe Title) -> type(Recipe Content) -> click(Add Recipe)"
     },
     {
@@ -391,7 +395,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.88,
+      "latencyMs": 0.92,
       "answerPreview": "click(Privacy) -> click(Zero Retention) -> click(Save Changes)"
     },
     {
@@ -401,7 +405,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.6,
+      "latencyMs": 0.74,
       "answerPreview": "click(Purge Cache) -> click(Understand Risk) -> click(Confirm Action)"
     },
     {
@@ -411,7 +415,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.59,
+      "latencyMs": 0.75,
       "answerPreview": "click(Shell Console) -> type(Command Input) -> click(Run Command)"
     },
     {
@@ -421,7 +425,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:Wikipedia REST Summary",
-      "latencyMs": 59.07,
+      "latencyMs": 89.57,
       "answerPreview": "**TensorFlow** *(encyclopedia)* — TensorFlow is a software library for machine learning and artificial intelligence. It "
     },
     {
@@ -431,7 +435,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wordnet-3.1)",
-      "latencyMs": 3.07,
+      "latencyMs": 7,
       "answerPreview": "Yes — **NN** stands for **neural network**: A parameterized composition of linear transformations and nonlinear activati"
     },
     {
@@ -441,7 +445,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:user-taught",
-      "latencyMs": 3.5,
+      "latencyMs": 4.64,
       "answerPreview": "Yes — **ZQX** stands for **quantum flux capacitor**: ZQX stands for quantum flux capacitor."
     },
     {
@@ -451,7 +455,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:core-technical-ontology",
-      "latencyMs": 4.34,
+      "latencyMs": 5.34,
       "answerPreview": "**GRPO** stands for **group relative policy optimization** *(acronym)* — A critic-free policy-gradient algorithm that no"
     },
     {
@@ -461,7 +465,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.38,
+      "latencyMs": 1.89,
       "answerPreview": "DNA (deoxyribonucleic acid) is a double-helix polymer of nucleotides (A, T, C, G) that encodes hereditary genetic inform"
     },
     {
@@ -471,7 +475,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
-      "latencyMs": 62.4,
+      "latencyMs": 80.82,
       "answerPreview": "**PyTorch** vs **TensorFlow** *(learned semantic similarity: `0.00`)*: • **PyTorch** *(encyclopedia)*: PyTorch is an ope"
     },
     {
@@ -481,7 +485,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
-      "latencyMs": 3.14,
+      "latencyMs": 8.81,
       "answerPreview": "**Transmission Control Protocol** vs **User Datagram Protocol** *(learned semantic similarity: `0.83`)*: • **Transmissio"
     },
     {
@@ -491,7 +495,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp)",
-      "latencyMs": 1.63,
+      "latencyMs": 3.33,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
     },
     {
@@ -501,7 +505,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp)",
-      "latencyMs": 1.53,
+      "latencyMs": 2.51,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
     },
     {
@@ -511,7 +515,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(frontend_ui+ml_cnn+ml_regularization)",
-      "latencyMs": 2.52,
+      "latencyMs": 4.28,
       "answerPreview": "Here is your **PyTorch Convolutional Neural Network (CNN)** (frontend_ui, ml_cnn, ml_regularization): **`cnn_pytorch.py`"
     },
     {
@@ -521,7 +525,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp+ml_regularization)",
-      "latencyMs": 1.57,
+      "latencyMs": 1.75,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp, ml_regularization): **`neural_network_tensorflow.py`**"
     },
     {
@@ -531,7 +535,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(ml_mlp+ml_regularization)",
-      "latencyMs": 1.8,
+      "latencyMs": 2.39,
       "answerPreview": "Here is your **PyTorch Neural Network (MLP)** (ml_mlp, ml_regularization): **`neural_network_pytorch.py`** ```python imp"
     },
     {
@@ -541,7 +545,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(ml_transformer+ml_train_eval)",
-      "latencyMs": 1.59,
+      "latencyMs": 1.99,
       "answerPreview": "Here is your **PyTorch Multi-Head Self-Attention Transformer** (ml_transformer, ml_train_eval): **`transformer_pytorch.p"
     },
     {
@@ -551,7 +555,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:numpy(ml_mlp+ml_train_eval)",
-      "latencyMs": 1.57,
+      "latencyMs": 1.97,
       "answerPreview": "Here is your **Pure NumPy Neural Network (Forward + Backprop from Scratch)** (ml_mlp, ml_train_eval): **`neural_network_"
     },
     {
@@ -561,7 +565,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:sklearn(ml_mlp+ml_train_eval)",
-      "latencyMs": 1.81,
+      "latencyMs": 1.8,
       "answerPreview": "Here is your **scikit-learn MLP Classifier Pipeline** (ml_mlp, ml_train_eval): **`classifier_sklearn.py`** ```python fro"
     },
     {
@@ -571,7 +575,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pandas(data_or_cli)",
-      "latencyMs": 1.61,
+      "latencyMs": 1.95,
       "answerPreview": "Here is your **Pandas Data Cleaning & GroupBy Aggregation Pipeline** (data_or_cli): **`pipeline_pandas.py`** ```python i"
     },
     {
@@ -581,7 +585,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(crud_api+frontend_ui+dockerfile+unit_tests)",
-      "latencyMs": 1.97,
+      "latencyMs": 2.52,
       "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui, dockerfile, unit_tests): **`lib/notes-store"
     },
     {
@@ -591,7 +595,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(ml_gnn)",
-      "latencyMs": 1.66,
+      "latencyMs": 1.82,
       "answerPreview": "Here is your **PyTorch Message-Passing Graph Neural Network (GNN)** (ml_gnn): **`gnn_pytorch.py`** ```python import torc"
     },
     {
@@ -601,7 +605,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(ml_rl_agent)",
-      "latencyMs": 1.83,
+      "latencyMs": 1.85,
       "answerPreview": "Here is your **PyTorch Reinforcement Learning Policy Gradient Agent (GRPO)** (ml_rl_agent): **`rl_grpo_pytorch.py`** ```"
     },
     {
@@ -611,7 +615,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:go(crud_api)",
-      "latencyMs": 1.57,
+      "latencyMs": 1.78,
       "answerPreview": "Here is your **Go HTTP Bookmark CRUD Server** (crud_api): **`main.go`** ```go package main import ( \"encoding/json\" \"net"
     },
     {
@@ -621,7 +625,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:rust(data_or_cli)",
-      "latencyMs": 1.78,
+      "latencyMs": 1.73,
       "answerPreview": "Here is your **Rust CLI Tool (recipes)** (data_or_cli): **`src/main.rs`** ```rust use std::env; #[derive(Debug)] struct "
     },
     {
@@ -631,7 +635,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:sql(data_or_cli)",
-      "latencyMs": 1.59,
+      "latencyMs": 1.7,
       "answerPreview": "Here is your **SQL Schema & Window-Function Analytics (expenses)** (data_or_cli): **`expenses_analytics.sql`** ```sql CR"
     },
     {
@@ -641,7 +645,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:react(frontend_ui)",
-      "latencyMs": 1.66,
+      "latencyMs": 1.55,
       "answerPreview": "Here is your **React Interactive Habit Component** (frontend_ui): **`HabitList.tsx`** ```tsx import { useState } from \"r"
     },
     {
@@ -651,7 +655,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:bash(data_or_cli)",
-      "latencyMs": 1.51,
+      "latencyMs": 1.49,
       "answerPreview": "Here is your **Bash Automation & Backup Script** (data_or_cli): **`backup.sh`** ```bash #!/usr/bin/env bash set -euo pip"
     },
     {
@@ -661,7 +665,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
-      "latencyMs": 115,
+      "latencyMs": 192.81,
       "answerPreview": "**TensorFlow** vs **PyTorch** *(learned semantic similarity: `0.00`)*: • **TensorFlow** *(encyclopedia)*: TensorFlow is "
     },
     {
@@ -671,7 +675,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp)",
-      "latencyMs": 52.57,
+      "latencyMs": 81.86,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
     },
     {
@@ -681,7 +685,7 @@
       "pass": true,
       "reasons": [],
       "route": "tool:verify_code_py",
-      "latencyMs": 17.11,
+      "latencyMs": 35.98,
       "answerPreview": "stdout=55"
     },
     {
@@ -691,7 +695,7 @@
       "pass": true,
       "reasons": [],
       "route": "tool:verify_code_js",
-      "latencyMs": 20.04,
+      "latencyMs": 41.62,
       "answerPreview": "stdout=10"
     },
     {
@@ -701,7 +705,7 @@
       "pass": true,
       "reasons": [],
       "route": "tool:semantics_v2_fastapi",
-      "latencyMs": 4.87,
+      "latencyMs": 6.44,
       "answerPreview": "v2 nearest=[pydantic, uvicorn, werkzeug, crud, jinja]"
     },
     {
@@ -711,7 +715,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:electron(desktop_window+ipc_crud+local_json_persistence+frontend_ui)",
-      "latencyMs": 2.07,
+      "latencyMs": 2.68,
       "answerPreview": "*(Symbol grounding corrected `electorn` → `electron`)* Here is a complete **Electron Desktop Note App** with secure `con"
     },
     {
@@ -721,7 +725,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wikipedia-simple)",
-      "latencyMs": 3.27,
+      "latencyMs": 3.84,
       "answerPreview": "**Elephant** *(encyclopedia)* — Elephants are large grey animals with big ears, long noses and white tusks. They are the"
     },
     {
@@ -731,7 +735,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:Multi-Sense WordNet 3.1 + ACT-R Spreading-Activation WSD",
-      "latencyMs": 3.62,
+      "latencyMs": 5.11,
       "answerPreview": "**trunk** *(n., contextual sense via active memory: elephant, circus, mammal, tusks)* — a long flexible snout as of an e"
     },
     {
@@ -741,7 +745,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:Multi-Sense WordNet 3.1 + ACT-R Spreading-Activation WSD",
-      "latencyMs": 6.49,
+      "latencyMs": 4.86,
       "answerPreview": "**trunk** *(n., contextual sense via active memory: tree, grow, grow leaves, forest)* — the main stem of a tree; usually"
     },
     {
@@ -751,7 +755,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 1.96,
+      "latencyMs": 2.28,
       "answerPreview": "**Yes** *(p=1.00, 2 proof paths)* — **elephant** satisfies `HasA(elephant, trunk)`. • `HasA(elephant, trunk) [curated-de"
     },
     {
@@ -761,7 +765,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 1.79,
+      "latencyMs": 3.19,
       "answerPreview": "**No** *(p=0.98, probabilistic defeasible logic)* — **penguin** does not satisfy `CapableOf(penguin, fly)`. • Proof: `No"
     },
     {
@@ -771,7 +775,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 4.77,
+      "latencyMs": 3.25,
       "answerPreview": "**No** *(p=0.98, probabilistic defeasible logic)* — **whale** does not satisfy `IsA(whale, fish)`. • Proof: `NotIsA(whal"
     },
     {
@@ -781,7 +785,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 2.5,
+      "latencyMs": 2.17,
       "answerPreview": "**Yes** *(p=1.00, 2 proof paths)* — **whale** satisfies `IsA(whale, mammal)`. • `IsA(whale, mammal) [curated-defeasible]"
     },
     {
@@ -791,7 +795,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 2.89,
+      "latencyMs": 2.76,
       "answerPreview": "**No** *(p=1.00, probabilistic defeasible logic)* — **tweety** does not satisfy `CapableOf(tweety, fly)`. • Proof: `TMS("
     },
     {
@@ -801,7 +805,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:causal_scm_query",
-      "latencyMs": 1.87,
+      "latencyMs": 5.64,
       "answerPreview": "**Pearl Structural Causal Analysis** for **slippery ground**: • Rung 1 (Observed `wet grass=1`): `P(slippery ground=1 | "
     },
     {
@@ -811,7 +815,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:causal_scm_query",
-      "latencyMs": 0.99,
+      "latencyMs": 1.22,
       "answerPreview": "**Pearl Structural Causal Analysis** for **throttling**: • Rung 1 (Observed `none`): `P(throttling=1 | E) = 0.24` • Rung"
     },
     {
@@ -821,7 +825,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 3.39,
+      "latencyMs": 3.88,
       "answerPreview": "**Yes** *(p=1.00, 2 proof paths)* — **elephant** satisfies `HasA(elephant, trunk)`. • `HasA(elephant, trunk) [curated-de"
     },
     {
@@ -831,8 +835,8 @@
       "pass": true,
       "reasons": [],
       "route": "tool:nslm_live_c_int8",
-      "latencyMs": 88.37,
-      "answerPreview": "170.5 tok/s | ```python def reverse(s): return (res) ```"
+      "latencyMs": 149.03,
+      "answerPreview": "121.2 tok/s | ```python def reverse_string(s): return s[::-1] ```"
     },
     {
       "id": "verifier-george-washington-death",
@@ -841,7 +845,7 @@
       "pass": true,
       "reasons": [],
       "route": "verified:kg_grounded_biographical_span",
-      "latencyMs": 513.33,
+      "latencyMs": 617.88,
       "answerPreview": "**George Washington** died on **December 14, 1799** (born February 22, 1732). George Washington was the first president "
     },
     {
@@ -850,9 +854,9 @@
       "prompt": "no i asked about the death of america's first preident",
       "pass": true,
       "reasons": [],
-      "route": "verified:kg_grounded_biographical_span",
-      "latencyMs": 701.42,
-      "answerPreview": "**George Washington** died on **December 14, 1799** (born February 22, 1732). George Washington was the first president "
+      "route": "verified:dick_nslm_v3_w0(T=0)",
+      "latencyMs": 1055.62,
+      "answerPreview": "George Washington (February 22, 1732 – December 14, 1799) was an American politician who was the 16th president of the U"
     },
     {
       "id": "verifier-albert-einstein-birth",
@@ -861,7 +865,7 @@
       "pass": true,
       "reasons": [],
       "route": "verified:kg_grounded_biographical_span",
-      "latencyMs": 340.18,
+      "latencyMs": 462.82,
       "answerPreview": "**Albert Einstein** was born on **14 March 1879** (died 18 April 1955). Albert Einstein was a German-born American scien"
     },
     {
@@ -870,9 +874,9 @@
       "prompt": "when did marie curie die",
       "pass": true,
       "reasons": [],
-      "route": "verified:dick_nslm_v2_w0(T=0)",
-      "latencyMs": 481.87,
-      "answerPreview": "Maria Salomea Skłodowska–Curie (Marie Curie) (7 November 1867 – 4 July 1934) was a Polish physicist, chemist and feminis"
+      "route": "verified:kg_grounded_biographical_span",
+      "latencyMs": 715.03,
+      "answerPreview": "**Maria Salomea Skłodowska–Curie** died on **4 July 1934** (born 7 November 1867). Maria Salomea Skłodowska–Curie was a "
     },
     {
       "id": "verifier-api-7-check-ensemble",
@@ -881,8 +885,8 @@
       "pass": true,
       "reasons": [],
       "route": "tool:parallel_verifiers_api",
-      "latencyMs": 0.78,
-      "answerPreview": "parallel_verifiers: 1/3 passed 11 verifiers | winner=good_fact (score=0.9911, 0.13ms)"
+      "latencyMs": 0.99,
+      "answerPreview": "parallel_verifiers: 1/3 passed 11 verifiers | winner=good_fact (score=0.9911, 0.26ms)"
     },
     {
       "id": "omni-ifeval-robotics-bullets",
@@ -891,7 +895,7 @@
       "pass": true,
       "reasons": [],
       "route": "verified:dick_omni_rlvr_w0(T=0)",
-      "latencyMs": 370.44,
+      "latencyMs": 856.35,
       "answerPreview": "- Actuators generate controlled physical motion. - Sensors measure joint angles and forces. - Planners compute collision"
     },
     {
@@ -901,7 +905,7 @@
       "pass": true,
       "reasons": [],
       "route": "verified:dick_omni_rlvr_w0(T=0)",
-      "latencyMs": 757.21,
+      "latencyMs": 1091.59,
       "answerPreview": "{\"tool\": \"create_cad_file\", \"args\": {\"path\": \"design.3d.tsx\", \"spec\": \"planetary gearbox\"}}"
     },
     {
@@ -911,7 +915,7 @@
       "pass": true,
       "reasons": [],
       "route": "verified:dick_omni_rlvr_w0(T=0)",
-      "latencyMs": 774.44,
+      "latencyMs": 919.92,
       "answerPreview": "{\"tool\": \"spawn_computer\", \"args\": {\"template\": \"robotics-co\"}}"
     },
     {
@@ -921,8 +925,8 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:soft_hard_proof_planner_math",
-      "latencyMs": 1.9,
-      "answerPreview": "**Soft–Hard Proof Search Verdict: `HARD_VERIFIED`** *(depth=2, hard_leaves=2, open_obligations=0, 0.09ms)* • **[HARD_VER"
+      "latencyMs": 1.99,
+      "answerPreview": "**Soft–Hard Proof Search Verdict: `HARD_VERIFIED`** *(depth=2, hard_leaves=2, open_obligations=0, 0.19ms)* • **[HARD_VER"
     },
     {
       "id": "proof-math-counterexample-falsify",
@@ -931,8 +935,8 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:soft_hard_proof_planner_math",
-      "latencyMs": 1.95,
-      "answerPreview": "**Soft–Hard Proof Search Verdict: `FALSIFIED`** *(depth=1, hard_leaves=0, open_obligations=0, 0.01ms)* **Disproved by Co"
+      "latencyMs": 1.42,
+      "answerPreview": "**Soft–Hard Proof Search Verdict: `FALSIFIED`** *(depth=1, hard_leaves=0, open_obligations=0, 0.03ms)* **Disproved by Co"
     },
     {
       "id": "proof-os-workflow-slack-github-cursor",
@@ -941,8 +945,48 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:soft_hard_proof_planner_os",
-      "latencyMs": 1.61,
+      "latencyMs": 1.86,
       "answerPreview": "**Undiscounted Soft–Hard OS Proof Plan: `HARD_VERIFIED`** *(modality=`gui`, 9 atomic steps compressed into 4 verified le"
+    },
+    {
+      "id": "studio-cad-create-edit-delete",
+      "axis": "interaction_studio",
+      "prompt": "studio_cad_collab",
+      "pass": true,
+      "reasons": [],
+      "route": "tool:studio_cad_collab",
+      "latencyMs": 1.9,
+      "answerPreview": "cad parts 5->6, v2, deleted=true"
+    },
+    {
+      "id": "studio-music-daw-create-edit-delete",
+      "axis": "interaction_studio",
+      "prompt": "studio_music_daw",
+      "pass": true,
+      "reasons": [],
+      "route": "tool:studio_music_daw",
+      "latencyMs": 1.32,
+      "answerPreview": "daw bpm 128->144, tracks=4"
+    },
+    {
+      "id": "studio-video-timeline-create-edit-delete",
+      "axis": "interaction_studio",
+      "prompt": "studio_video_timeline",
+      "pass": true,
+      "reasons": [],
+      "route": "tool:studio_video_timeline",
+      "latencyMs": 1.36,
+      "answerPreview": "video dur 12s->15s, clips=8"
+    },
+    {
+      "id": "studio-world-robot-sim-create-edit-delete",
+      "axis": "interaction_studio",
+      "prompt": "studio_world_robot_sim",
+      "pass": true,
+      "reasons": [],
+      "route": "tool:studio_world_robot_sim",
+      "latencyMs": 1.15,
+      "answerPreview": "3d-world entities 6->7"
     }
   ]
 }

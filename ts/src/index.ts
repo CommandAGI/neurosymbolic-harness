@@ -273,3 +273,20 @@ export {
   type ProofNode,
   type WorkflowProofReport,
 } from "./proof-planner.js";
+
+export {
+  StudioDocumentStore,
+  renderCadToTsx,
+  type CadDocData,
+  type CadPrimitive,
+  type MusicDocData,
+  type MusicTrack,
+  type RobotSimData,
+  type StudioDocKind,
+  type StudioDocument,
+  type StudioRevision,
+  type VideoClip,
+  type VideoDocData,
+  type World3DData,
+  type WorldEntity3D,
+} from "./studio.js";

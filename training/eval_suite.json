@@ -640,6 +640,26 @@
       "prompt": "plan workflow: resolve incident #42 across cursor, github, and slack",
       "mustMatch": ["HARD_VERIFIED", "micro_deterministic", "PR #101"],
       "mustNotMatch": ["FALSIFIED", "don't have a motif"]
+    },
+    {
+      "id": "studio-cad-create-edit-delete",
+      "axis": "interaction_studio",
+      "toolCheck": "studio_cad_collab"
+    },
+    {
+      "id": "studio-music-daw-create-edit-delete",
+      "axis": "interaction_studio",
+      "toolCheck": "studio_music_daw"
+    },
+    {
+      "id": "studio-video-timeline-create-edit-delete",
+      "axis": "interaction_studio",
+      "toolCheck": "studio_video_timeline"
+    },
+    {
+      "id": "studio-world-robot-sim-create-edit-delete",
+      "axis": "interaction_studio",
+      "toolCheck": "studio_world_robot_sim"
     }
   ]
 }

@@ -1,0 +1,183 @@
+{
+  "completedAt": "2026-12-13T17:56:49Z",
+  "device": "cuda",
+  "parameterCount": 88099584,
+  "vocabSize": 16384,
+  "cfg": {
+    "vocab_size": 16384,
+    "dim": 768,
+    "n_layers": 12,
+    "n_heads": 12,
+    "n_kv_heads": 4,
+    "d_ff": 2048,
+    "max_seq": 1024
+  },
+  "elapsedSec": 3575.5,
+  "binarySizeMB": 88.55,
+  "pretrainHistory": [
+    {
+      "step": 1,
+      "tokens": 32768,
+      "loss": 9.867
+    },
+    {
+      "step": 200,
+      "tokens": 6553600,
+      "loss": 5.3151
+    },
+    {
+      "step": 400,
+      "tokens": 13107200,
+      "loss": 4.609
+    },
+    {
+      "step": 600,
+      "tokens": 19660800,
+      "loss": 3.8654
+    },
+    {
+      "step": 800,
+      "tokens": 26214400,
+      "loss": 3.4812
+    },
+    {
+      "step": 1000,
+      "tokens": 32768000,
+      "loss": 3.2888
+    }
+  ],
+  "sftHistory": [
+    {
+      "step": 1,
+      "trainLoss": 2.7708,
+      "valLoss": 3.0293,
+      "valPpl": 20.68
+    },
+    {
+      "step": 250,
+      "trainLoss": 2.063,
+      "valLoss": 1.8419,
+      "valPpl": 6.31
+    },
+    {
+      "step": 500,
+      "trainLoss": 2.0186,
+      "valLoss": 1.6968,
+      "valPpl": 5.46
+    },
+    {
+      "step": 750,
+      "trainLoss": 1.8186,
+      "valLoss": 1.6178,
+      "valPpl": 5.04
+    },
+    {
+      "step": 1000,
+      "trainLoss": 1.7322,
+      "valLoss": 1.6217,
+      "valPpl": 5.06
+    },
+    {
+      "step": 1250,
+      "trainLoss": 1.5084,
+      "valLoss": 1.5363,
+      "valPpl": 4.65
+    },
+    {
+      "step": 1500,
+      "trainLoss": 1.3724,
+      "valLoss": 1.5698,
+      "valPpl": 4.81
+    },
+    {
+      "step": 1600,
+      "trainLoss": 1.4266,
+      "valLoss": 1.4973,
+      "valPpl": 4.47
+    }
+  ],
+  "grpoHistory": [
+    {
+      "step": 60,
+      "domain": "python_code",
+      "meanReward": 0.138,
+      "maxReward": 0.25
+    },
+    {
+      "step": 80,
+      "domain": "python_code",
+      "meanReward": 0.194,
+      "maxReward": 0.25
+    },
+    {
+      "step": 120,
+      "domain": "math",
+      "meanReward": -0.119,
+      "maxReward": 0.45
+    }
+  ],
+  "preRlvrVerifierMetrics": {
+    "reading_comp": {
+      "n": 10,
+      "meanReward": 0.9,
+      "passRate": 1.0
+    },
+    "python_code": {
+      "n": 118,
+      "meanReward": 0.1534,
+      "passRate": 0.0254
+    },
+    "math": {
+      "n": 11,
+      "meanReward": -0.0909,
+      "passRate": 0.0909
+    },
+    "logic": {
+      "n": 1,
+      "meanReward": -0.6,
+      "passRate": 0.0
+    }
+  },
+  "postRlvrVerifierMetrics": {
+    "reading_comp": {
+      "n": 10,
+      "meanReward": 0.9,
+      "passRate": 1.0
+    },
+    "python_code": {
+      "n": 118,
+      "meanReward": 0.25,
+      "passRate": 0.0
+    },
+    "math": {
+      "n": 11,
+      "meanReward": -0.1409,
+      "passRate": 0.0
+    },
+    "logic": {
+      "n": 1,
+      "meanReward": -0.6,
+      "passRate": 0.0
+    }
+  },
+  "samples": [
+    {
+      "prompt": "<|bos|><|ctx|>\nGeorge Washington: George Washington (February 22, 1732 \u2013 December 14, 1799) was the first president of the United States from 1789 to 1797.\n<|user|>\nwhen did george washington die?\n<|assistant|>\n",
+      "generation": "George Washington died on December 14, 1799."
+    },
+    {
+      "prompt": "<|bos|><|user|>\nWrite a python function to check if a number is prime. Name the function `is_prime`.\n<|assistant|>\n",
+      "generation": "def is_prime(num):\n    return num == 1"
+    },
+    {
+      "prompt": "<|bos|><|user|>\nWrite a python function to reverse a string. Name the function `reverse_string`.\n<|assistant|>\n",
+      "generation": "def reverse_string(string):\n    return len(set)"
+    },
+    {
+      "prompt": "<|bos|><|user|>\nExplain how gradient descent works in neural networks.\n<|assistant|>\n",
+      "generation": "Apache descent is a technique used to solve problems in a system. It involves the use of the data to identify and analyze data, which can be done by using the training set. The training set is then used to train a neural network model, where each model represents a different data type and can be used to predict the data.\n\nThe training set is then used to train a neural network model, where each model represents a different data type and can be used to predict the data. The training set is then used to train a neural network model, where each model represents a different data type and can be used to predict the data.\n\nThe training set is then used to train"
+    }
+  ],
+  "exportedCheckpoint": "dick_nslm_v3_sft.pt (clean pre-GRPO SFT; post-GRPO rejected due to +0.25 syntax-only stub reward hack)",
+  "selectedValPpl": 4.47
+}

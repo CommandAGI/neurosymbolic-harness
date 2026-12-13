@@ -436,6 +436,280 @@
       background: #0c0c0e;
     }
 
+    /* ─── DICK Interaction Studio (Sidebar + Embedded Interactive Cards) ─── */
+    .sb-studio-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 8px 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 8px;
+      position: relative;
+    }
+    .sb-studio-head span {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+    }
+    .sb-studio-add {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      border-radius: 7px;
+      padding: 2px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .sb-studio-add:hover { background: var(--surface); color: var(--text); }
+    .studio-add-menu {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: calc(100% + 4px);
+      background: #27272b;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 5px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      z-index: 70;
+    }
+    .studio-add-menu.open { display: flex; }
+    .studio-add-menu button {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .studio-add-menu button:hover { background: rgba(255, 255, 255, 0.09); }
+    .studio-list {
+      max-height: 185px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-bottom: 4px;
+    }
+    .studio-empty {
+      padding: 6px 10px;
+      font-size: 11.5px;
+      color: var(--text-dim);
+      line-height: 1.4;
+    }
+    .studio-card {
+      margin: 10px 0 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      background: #14151a;
+      overflow: hidden;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    }
+    .studio-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #1c1d24;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .studio-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .studio-kind-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+    }
+    .studio-ver {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+    .studio-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .st-btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .st-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .st-btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .st-btn.danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
+    .st-btn.danger:hover { background: rgba(248, 113, 113, 0.18); }
+    .studio-stage {
+      padding: 12px 14px;
+      background: #0e1015;
+    }
+    .studio-canvas {
+      width: 100%;
+      height: 270px;
+      display: block;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #090b10;
+      cursor: grab;
+    }
+    .studio-canvas:active { cursor: grabbing; }
+    .studio-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      flex-wrap: wrap;
+    }
+    .studio-sliders {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .studio-sliders label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .daw-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .daw-row {
+      display: grid;
+      grid-template-columns: 92px repeat(16, minmax(22px, 1fr));
+      gap: 4px;
+      align-items: center;
+    }
+    .daw-label {
+      font-size: 11.5px;
+      font-family: var(--mono);
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .daw-step {
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #1a1c24;
+      cursor: pointer;
+      transition: transform 0.06s, box-shadow 0.08s;
+    }
+    .daw-step.beat { border-color: rgba(255, 255, 255, 0.22); }
+    .daw-step.on { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+    .daw-step.now { outline: 2px solid #ffffff; transform: scale(1.06); }
+    .vid-tracks {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .vid-track-row {
+      position: relative;
+      height: 26px;
+      background: #171922;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .vid-clip-bar {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      border-radius: 4px;
+      padding: 0 7px;
+      font-size: 11px;
+      font-family: var(--mono);
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .vid-playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #f87171;
+      pointer-events: none;
+    }
+    .os-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .os-tab {
+      border: 1px solid var(--border);
+      background: #191b22;
+      color: var(--text-muted);
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .os-tab.active { background: #262936; color: var(--text); border-color: rgba(125, 211, 252, 0.5); }
+    .os-pane {
+      background: #11131a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #d4d4d8;
+      max-height: 210px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .studio-tsx {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #0a0b0f;
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre;
+    }
+
     .ai-prose {
       white-space: pre-wrap;
       word-break: break-word;
@@ -673,6 +947,20 @@
       <div class="sb-section">Chats</div>
       <div class="chat-list" id="chatList"></div>
 
+      <div class="sb-studio-head">
+        <span>Studio Workspace</span>
+        <button class="sb-studio-add" id="btnStudioAdd" type="button">+ New</button>
+        <div class="studio-add-menu" id="studioAddMenu">
+          <button type="button" data-new-studio="3d-cad">🧊 3D CAD Design (.3d.tsx)</button>
+          <button type="button" data-new-studio="robot-sim">🤖 Robot Physics Sim</button>
+          <button type="button" data-new-studio="music">🎵 Music DAW (Web Audio)</button>
+          <button type="button" data-new-studio="video">🎬 Video Timeline Editor</button>
+          <button type="button" data-new-studio="3d-world">🌍 3D Navigable World</button>
+          <button type="button" data-new-studio="os-workspace">💻 OS Workspace (Slack/GH/Cursor)</button>
+        </div>
+      </div>
+      <div class="studio-list" id="studioList"></div>
+
       <div class="sb-footer">
         <button class="exp-btn" id="btnExportJson" type="button" title="Export current chat as JSON">Export JSON</button>
         <button class="exp-btn" id="btnExportMd" type="button" title="Export current chat as Markdown">Export MD</button>
@@ -866,9 +1154,70 @@
       let chats = [{ id: 1, title: "New chat", createdAt: new Date().toISOString(), messages: [] }];
       let activeChatId = 1;
       let activeComputersCount = 0;
+      let studioDocs = [];
       let pendingFiles = [];
       let msgSeq = Date.now();
       const liveDecisions = new Map(); // msgId -> trace (kept in memory for 👍/👎 online learning)
+      let activeStudioCleanups = []; // Stop RAF loops & Web Audio timers before re-rendering thread
+
+      const STUDIO_ICONS = {
+        "3d-cad": "🧊",
+        "robot-sim": "🤖",
+        "music": "🎵",
+        "video": "🎬",
+        "3d-world": "🌍",
+        "os-workspace": "💻",
+      };
+
+      function upsertStudioDoc(doc) {
+        if (!doc || !doc.id) return;
+        const idx = studioDocs.findIndex((d) => d.id === doc.id);
+        if (idx >= 0) studioDocs[idx] = doc;
+        else studioDocs.unshift(doc);
+        renderStudioSidebar();
+      }
+
+      function removeStudioDocLocal(docId) {
+        studioDocs = studioDocs.filter((d) => d.id !== docId);
+        renderStudioSidebar();
+      }
+
+      async function patchStudioDocServer(docId, payload) {
+        if (!IS_SERVER) return null;
+        const r = await fetch(`/api/studio/docs/${encodeURIComponent(docId)}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!r.ok) return null;
+        const j = await r.json();
+        if (j?.doc) upsertStudioDoc(j.doc);
+        return j?.doc || null;
+      }
+
+      async function deleteStudioDocServer(docId) {
+        if (IS_SERVER) {
+          await fetch(`/api/studio/docs/${encodeURIComponent(docId)}`, { method: "DELETE" }).catch(() => {});
+        }
+        removeStudioDocLocal(docId);
+      }
+
+      function renderStudioSidebar() {
+        const el = document.getElementById("studioList");
+        if (!el) return;
+        if (!studioDocs.length) {
+          el.innerHTML = `<div class="studio-empty">No open documents yet. Click <strong>+ New</strong> or ask DICK to create a 3D CAD, robot sim, music beat, video, or 3D world.</div>`;
+          return;
+        }
+        el.innerHTML = studioDocs
+          .map((d) => `
+            <div class="chat-row">
+              <button class="chat-item" data-open-studio="${escapeHtml(d.id)}" type="button" title="${escapeHtml(d.kind)} · v${d.version}">${STUDIO_ICONS[d.kind] || "📄"} ${escapeHtml(d.title)}</button>
+              <button class="chat-del" data-del-studio="${escapeHtml(d.id)}" type="button" title="Delete document">×</button>
+            </div>
+          `)
+          .join("");
+      }
 
       const currentHarness = () => harnesses[MODEL_DISPLAY[activeVariant]?.harnessKey || "large"];
       const currentSpec = () => MODEL_DISPLAY[activeVariant] || MODEL_DISPLAY.frontier;
@@ -939,6 +1288,7 @@
             if (r.ok) {
               loaded = await r.json();
               activeComputersCount = (loaded.computers || []).length;
+              if (Array.isArray(loaded.studioDocs)) studioDocs = loaded.studioDocs;
             }
           } catch {}
         }
@@ -952,6 +1302,7 @@
           chats = loaded.chats;
           activeChatId = loaded.activeChatId || chats[0].id;
         }
+        renderStudioSidebar();
         renderChat();
       }
 
@@ -974,6 +1325,8 @@
         const data = await r.json();
         if (tool === "spawn_computer" && data.ok) activeComputersCount++;
         if (tool === "terminate_computer" && data.ok) activeComputersCount = Math.max(0, activeComputersCount - 1);
+        if (data?.ok && data?.data?.doc) upsertStudioDoc(data.data.doc);
+        if (tool === "delete_studio_document" && data?.ok && data?.data?.deletedId) removeStudioDocLocal(data.data.deletedId);
         return data;
       }
 
@@ -1206,10 +1559,26 @@
           const wantsListComputers = /\b(list|show|what)\b.*\b(computers|vms|machines|environments)\b/i.test(lower);
           const wantsListTemplates = /\b(list|show|what)\b.*\b(templates)\b/i.test(lower);
           const wantsScreenshot = /\b(screenshot|render|show\s+(?:the\s+)?screen|what'?s\s+on\s+(?:the\s+)?screen)\b/i.test(lower);
-          const wantsCad = /\b(create|make|edit)\b.*\b(cad|\.3d\.tsx|3d\s+model|part)\b/i.test(lower);
-          const wantsSim = /\b(create|start|spin\s*up)\b.*\b(simulation|sim\s+world)\b/i.test(lower);
+          const wantsCad = /\b(create|make|design|build|open|new)\b.*\b(cad|\.3d\.tsx|3d\s+(?:model|design|part|assembly|gearbox|gripper|drone)|gearbox)\b/i.test(lower);
+          const wantsRobotSim = /\b(create|start|open|spin\s*up|launch|make|new)\b.*\b(robot\s*(?:sim|simulation|arm)|simulation|sim\s+world)\b/i.test(lower);
+          const wantsMusic = /\b(create|make|open|compose|build|new)\b.*\b(music|beat|daw|synth|synthwave|track|song|sequencer)\b/i.test(lower);
+          const wantsVideo = /\b(create|make|open|edit|build|new)\b.*\b(video|launch\s+film|timeline|movie|promo)\b/i.test(lower);
+          const wantsWorld3D = /\b(create|make|open|build|new)\b.*\b(3d\s+world|virtual\s+world|robotics\s+world|factory\s+world)\b/i.test(lower);
+          const wantsOsWorkspace = /\b(create|open|launch|new)\b.*\b(os\s+workspace|slack\s+github\s+cursor|unified\s+workspace|company\s+workspace)\b/i.test(lower);
           const wantsSimRobot = /\b(spawn|add)\b.*\b(robot)\b/i.test(lower);
           const wantsSimCompany = /\b(create|spawn|found)\b.*\b(company|organization)\b/i.test(lower);
+          const wantsListStudio = /\b(list|show|what)\b.*\b(studio|workspace\s+documents?|open\s+documents?)\b/i.test(lower);
+          const wantsDeleteStudio = /\b(delete|remove|close)\b.*\b(studio\s+doc|studio\s+document|3d\s+design|cad|music\s+project|video\s+project|robot\s+sim|3d\s+world|workspace\s+doc|last\s+document)\b/i.test(lower);
+          const wantsEditStudio =
+            studioDocs.length > 0 &&
+            (
+              /\b(add|insert|attach|remove|recolor|color|scale)\b.*\b(gear|box|sphere|cylinder|torus|cone|part|cad|3d\s+design|model)\b/i.test(lower) ||
+              /\b(change|set|make)\b.*\b(bpm|tempo|faster|slower|groove|arpeggio|beat)\b/i.test(lower) ||
+              /\b(add|insert)\b.*\b(clip|scene)\b.*\b(video|timeline)\b/i.test(lower) ||
+              /\b(grasp|grab|pick|close\s+gripper|step\s+(?:the\s+)?(?:robot|sim))\b/i.test(lower) ||
+              /\b(spawn|add)\b.*\b(building|sensor|vehicle|rover)\b.*\b(world|3d)\b/i.test(lower) ||
+              /\bedit\s+(?:the\s+)?(?:studio\s+doc|document|3d\s+design|cad|music|video|world|sim)\b/i.test(lower)
+            );
           const wantsComputerAction =
             activeComputersCount > 0 &&
             /^(click|open|press|tap|type|write|enter|launch|select)\b/i.test(lower) &&
@@ -1280,22 +1649,59 @@
             answer = tc.ok
               ? `Executed **${text}** on computer \`${tc.data?.computerId}\` (observed ${tc.data?.sceneElementCount} UX elements, motif \`${tc.data?.matchedMotif ?? "none"}\`).`
               : `Tool error: ${tc.error}`;
+          } else if (!answer && wantsListStudio) {
+            const tc = await callTool("list_studio_documents", {});
+            toolCalls.push(tc);
+            const docs = tc.data?.docs || [];
+            answer = tc.ok
+              ? docs.length
+                ? `Open Studio documents (${docs.length}):\n` + docs.map((d) => `• ${STUDIO_ICONS[d.kind] || "📄"} **${d.title}** (\`${d.kind}\`, v${d.version}, id \`${d.id}\`)`).join("\n")
+                : "No Studio documents are currently open. Ask me to create a 3D CAD design, robot simulation, music beat, video timeline, 3D world, or OS workspace."
+              : tc.error;
+          } else if (!answer && wantsDeleteStudio) {
+            const tc = await callTool("delete_studio_document", {});
+            toolCalls.push(tc);
+            answer = tc.ok
+              ? `Deleted **${tc.data?.title}** (\`${tc.data?.kind}\`) from the Studio workspace.`
+              : tc.error;
+          } else if (!answer && wantsEditStudio) {
+            const target = studioDocs[0];
+            const tc = await callTool("edit_studio_document", { docId: target?.id, instruction: text });
+            toolCalls.push(tc);
+            traceLines.push(`studio: edit_studio_document("${target?.id}") -> ${tc.ok ? "ok" : tc.error}`);
+            answer = tc.ok ? (tc.data?.message || `Updated **${target?.title}**.`) : tc.error;
+          } else if (!answer && wantsWorld3D) {
+            const tc = await callTool("create_3d_world", { title: text.replace(/^(?:create|make|open|build|new)\s+(?:a\s+|an\s+)?/i, "").trim().slice(0, 60) || "CommandAGI 3D World", spec: text });
+            toolCalls.push(tc);
+            answer = tc.ok ? (tc.data?.message || "Created interactive 3D world.") : tc.error;
+          } else if (!answer && wantsOsWorkspace) {
+            const tc = await callTool("create_os_workspace", { title: "Unified OS Workspace (Slack + GitHub + Cursor)" });
+            toolCalls.push(tc);
+            answer = tc.ok ? (tc.data?.message || "Created interactive OS workspace.") : tc.error;
+          } else if (!answer && wantsMusic) {
+            const tc = await callTool("create_music_project", { title: text.replace(/^(?:create|make|open|compose|build|new)\s+(?:a\s+|an\s+)?/i, "").trim().slice(0, 60) || "DICK Synthwave Studio", spec: text });
+            toolCalls.push(tc);
+            answer = tc.ok ? (tc.data?.message || "Created live Web Audio music studio.") : tc.error;
+          } else if (!answer && wantsVideo) {
+            const tc = await callTool("create_video_project", { title: text.replace(/^(?:create|make|open|edit|build|new)\s+(?:a\s+|an\s+)?/i, "").trim().slice(0, 60) || "DICK Frontier Launch Video", spec: text });
+            toolCalls.push(tc);
+            answer = tc.ok ? (tc.data?.message || "Created interactive video timeline editor.") : tc.error;
           } else if (!answer && wantsCad) {
-            const tc = await callTool("create_cad_file", { path: "design.3d.tsx", spec: text });
+            const tc = await callTool("create_cad_file", { name: text.replace(/^(?:create|make|design|build|open|new)\s+(?:a\s+|an\s+)?/i, "").trim().slice(0, 60) || "Parametric Assembly", spec: text });
             toolCalls.push(tc);
-            answer = tc.ok ? `Created CAD file.` : tc.error;
+            answer = tc.ok ? (tc.data?.message || "Created interactive 3D CAD workspace.") : tc.error;
           } else if (!answer && wantsSimRobot) {
-            const tc = await callTool("spawn_sim_robot", { simulationId: "default", model: text });
+            const tc = await callTool("spawn_sim_robot", { robotModel: text.replace(/^(?:spawn|add)\s+(?:a\s+|an\s+)?/i, "").trim().slice(0, 48) || "DeskAssistant-002" });
             toolCalls.push(tc);
-            answer = tc.ok ? `Spawned robot in simulation.` : tc.error;
+            answer = tc.ok ? (tc.data?.message || "Spawned robot in simulation.") : tc.error;
           } else if (!answer && wantsSimCompany) {
-            const tc = await callTool("create_sim_company", { name: text, charter: text });
+            const tc = await callTool("create_sim_company", { name: text.replace(/^(?:create|spawn|found)\s+(?:a\s+|an\s+)?(?:simulated\s+)?(?:company|organization)\s*(?:called|named)?\s*/i, "").trim().slice(0, 60) || "Simulated Tech Co" });
             toolCalls.push(tc);
-            answer = tc.ok ? `Created simulated company.` : tc.error;
-          } else if (!answer && wantsSim) {
-            const tc = await callTool("create_simulation", { name: text });
+            answer = tc.ok ? (tc.data?.message || "Created simulated company 3D world.") : tc.error;
+          } else if (!answer && wantsRobotSim) {
+            const tc = await callTool("create_simulation", { name: text.replace(/^(?:create|start|open|spin\s*up|launch|make|new)\s+(?:a\s+|an\s+)?/i, "").trim().slice(0, 60) || "6-DOF Robot Arm Sim", spec: text });
             toolCalls.push(tc);
-            answer = tc.ok ? `Created simulation.` : tc.error;
+            answer = tc.ok ? (tc.data?.message || "Created interactive robot physics simulation.") : tc.error;
           }
 
           // 2b. Native macOS Vision OCR for follow-up image questions ("what is in the image?", "read the text")
@@ -1681,6 +2087,10 @@
         scroll.classList.remove("empty");
         welcome.style.display = "none";
         thread.style.display = "flex";
+        for (const fn of activeStudioCleanups) {
+          try { fn(); } catch {}
+        }
+        activeStudioCleanups = [];
         thread.innerHTML = "";
 
         for (const m of chat.messages) {
@@ -1756,6 +2166,10 @@
                 img.alt = `${tc.tool} live frame`;
                 body.appendChild(img);
               }
+              if (tc.ok && tc.data?.doc && tc.data.doc.kind) {
+                const latestDoc = studioDocs.find((d) => d.id === tc.data.doc.id) || tc.data.doc;
+                body.appendChild(renderStudioDocCard(latestDoc));
+              }
             }
           }
 
@@ -1808,6 +2222,757 @@
         }
 
         scroll.scrollTop = scroll.scrollHeight;
+      }
+
+      // ─── DICK Interaction Studio: Live Interactive Document Renderers ───
+      function project3D(x, y, z, yaw, pitch, zoom, w, h) {
+        const cy = Math.cos(yaw), sy = Math.sin(yaw);
+        const cp = Math.cos(pitch), sp = Math.sin(pitch);
+        const x1 = x * cy - z * sy;
+        const z1 = x * sy + z * cy;
+        const y2 = y * cp - z1 * sp;
+        const z2 = y * sp + z1 * cp + 240;
+        const f = (280 * zoom) / Math.max(40, z2);
+        return { sx: w / 2 + x1 * f, sy: h / 2 - y2 * f, depth: z2, scale: f };
+      }
+
+      function attachOrbitDrag(canvas, stateObj, redraw) {
+        let dragging = false, lx = 0, ly = 0;
+        canvas.addEventListener("pointerdown", (e) => {
+          dragging = true; lx = e.clientX; ly = e.clientY;
+          canvas.setPointerCapture?.(e.pointerId);
+        });
+        canvas.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          stateObj.yaw += (e.clientX - lx) * 0.012;
+          stateObj.pitch = Math.max(-1.2, Math.min(1.2, stateObj.pitch + (e.clientY - ly) * 0.01));
+          lx = e.clientX; ly = e.clientY;
+          redraw();
+        });
+        canvas.addEventListener("pointerup", () => { dragging = false; });
+        canvas.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          stateObj.zoom = Math.max(0.45, Math.min(2.6, stateObj.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+          redraw();
+        }, { passive: false });
+      }
+
+      function renderStudioDocCard(initialDoc) {
+        let doc = JSON.parse(JSON.stringify(initialDoc));
+        const card = document.createElement("div");
+        card.className = "studio-card";
+
+        const head = document.createElement("div");
+        head.className = "studio-card-head";
+        const titleEl = document.createElement("div");
+        titleEl.className = "studio-card-title";
+        const verSpan = document.createElement("span");
+        verSpan.className = "studio-ver";
+        const updateHead = () => {
+          titleEl.innerHTML = `${STUDIO_ICONS[doc.kind] || "📄"} <span>${escapeHtml(doc.title)}</span> <span class="studio-kind-pill">${escapeHtml(doc.kind)}</span>`;
+          verSpan.textContent = `v${doc.version} · collab: ${(doc.collaborators || ["user", "DICK"]).join("+")}`;
+          titleEl.appendChild(verSpan);
+        };
+        updateHead();
+
+        const toolbar = document.createElement("div");
+        toolbar.className = "studio-toolbar";
+        const stage = document.createElement("div");
+        stage.className = "studio-stage";
+
+        head.appendChild(titleEl);
+        head.appendChild(toolbar);
+        card.appendChild(head);
+        card.appendChild(stage);
+
+        const commitData = async (newData, summary) => {
+          doc.data = newData;
+          doc.version = (doc.version || 1) + 1;
+          updateHead();
+          const saved = await patchStudioDocServer(doc.id, { data: newData, summary, actor: "user" });
+          if (saved) {
+            doc = saved;
+            updateHead();
+          } else {
+            upsertStudioDoc(doc);
+          }
+        };
+
+        const addDeleteBtn = () => {
+          const btnDel = document.createElement("button");
+          btnDel.type = "button";
+          btnDel.className = "st-btn danger";
+          btnDel.textContent = "Delete";
+          btnDel.onclick = async () => {
+            await deleteStudioDocServer(doc.id);
+            card.remove();
+          };
+          toolbar.appendChild(btnDel);
+        };
+
+        // ── 1. 3D CAD (.3d.tsx) Workspace ──
+        if (doc.kind === "3d-cad") {
+          const cam = { yaw: 0.65, pitch: 0.42, zoom: 1.0 };
+          const canvas = document.createElement("canvas");
+          canvas.className = "studio-canvas";
+          canvas.width = 700;
+          canvas.height = 270;
+          const ctx = canvas.getContext("2d");
+          const metaBar = document.createElement("div");
+          metaBar.className = "studio-meta-bar";
+          const tsxPre = document.createElement("pre");
+          tsxPre.className = "studio-tsx";
+          tsxPre.style.display = "none";
+
+          const drawCad = () => {
+            const w = canvas.width, h = canvas.height;
+            ctx.fillStyle = "#090b10";
+            ctx.fillRect(0, 0, w, h);
+            // Ground grid
+            ctx.strokeStyle = "rgba(148,163,184,0.12)";
+            ctx.lineWidth = 1;
+            for (let g = -120; g <= 120; g += 30) {
+              const a = project3D(g, -30, -120, cam.yaw, cam.pitch, cam.zoom, w, h);
+              const b = project3D(g, -30, 120, cam.yaw, cam.pitch, cam.zoom, w, h);
+              ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+              const c = project3D(-120, -30, g, cam.yaw, cam.pitch, cam.zoom, w, h);
+              const d = project3D(120, -30, g, cam.yaw, cam.pitch, cam.zoom, w, h);
+              ctx.beginPath(); ctx.moveTo(c.sx, c.sy); ctx.lineTo(d.sx, d.sy); ctx.stroke();
+            }
+            const parts = (doc.data?.parts || []).slice().sort((p1, p2) => {
+              const d1 = project3D(p1.pos[0], p1.pos[1], p1.pos[2], cam.yaw, cam.pitch, cam.zoom, w, h).depth;
+              const d2 = project3D(p2.pos[0], p2.pos[1], p2.pos[2], cam.yaw, cam.pitch, cam.zoom, w, h).depth;
+              return d2 - d1;
+            });
+            for (const p of parts) {
+              const [px, py, pz] = p.pos || [0, 0, 0];
+              const [sx, sy, sz] = p.size || [24, 24, 24];
+              const ctr = project3D(px, py, pz, cam.yaw, cam.pitch, cam.zoom, w, h);
+              ctx.strokeStyle = p.color || "#38bdf8";
+              ctx.fillStyle = (p.color || "#38bdf8") + "38";
+              ctx.lineWidth = 1.6;
+              if (p.shape === "sphere") {
+                const r = Math.max(8, (sx * 0.5) * ctr.scale);
+                ctx.beginPath(); ctx.arc(ctr.sx, ctr.sy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              } else if (p.shape === "gear" || p.shape === "torus") {
+                const teeth = p.shape === "gear" ? Math.max(8, Math.min(20, Math.round(sz || 12))) : 24;
+                const rOut = Math.max(10, (sx * 0.55) * ctr.scale);
+                const rIn = p.shape === "gear" ? rOut * 0.78 : rOut * 0.55;
+                ctx.beginPath();
+                for (let i = 0; i <= teeth * 2; i++) {
+                  const ang = (i / (teeth * 2)) * Math.PI * 2 + cam.yaw;
+                  const rad = p.shape === "gear" ? (i % 2 === 0 ? rOut : rIn) : rOut;
+                  const vx = ctr.sx + Math.cos(ang) * rad;
+                  const vy = ctr.sy + Math.sin(ang) * rad * 0.75;
+                  if (i === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+                }
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.arc(ctr.sx, ctr.sy, rOut * 0.3, 0, Math.PI * 2); ctx.stroke();
+              } else if (p.shape === "cylinder" || p.shape === "cone") {
+                const top = project3D(px, py + sy * 0.5, pz, cam.yaw, cam.pitch, cam.zoom, w, h);
+                const bot = project3D(px, py - sy * 0.5, pz, cam.yaw, cam.pitch, cam.zoom, w, h);
+                const rx = Math.max(7, (sx * 0.48) * ctr.scale);
+                const ry = rx * 0.42;
+                ctx.beginPath();
+                if (p.shape === "cone") {
+                  ctx.moveTo(top.sx, top.sy);
+                  ctx.lineTo(bot.sx - rx, bot.sy);
+                  ctx.lineTo(bot.sx + rx, bot.sy);
+                  ctx.closePath();
+                } else {
+                  ctx.rect(Math.min(top.sx, bot.sx) - rx, Math.min(top.sy, bot.sy), rx * 2, Math.abs(bot.sy - top.sy));
+                }
+                ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.ellipse(bot.sx, bot.sy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+                if (p.shape === "cylinder") {
+                  ctx.beginPath(); ctx.ellipse(top.sx, top.sy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                }
+              } else {
+                const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+                const verts = [
+                  [-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],
+                  [-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz],
+                ].map(([dx, dy, dz]) => project3D(px + dx, py + dy, pz + dz, cam.yaw, cam.pitch, cam.zoom, w, h));
+                const faces = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]];
+                for (const f of faces) {
+                  ctx.beginPath();
+                  ctx.moveTo(verts[f[0]].sx, verts[f[0]].sy);
+                  for (let k = 1; k < 4; k++) ctx.lineTo(verts[f[k]].sx, verts[f[k]].sy);
+                  ctx.closePath(); ctx.fill(); ctx.stroke();
+                }
+              }
+              ctx.fillStyle = "#e2e8f0";
+              ctx.font = "11px ui-monospace, monospace";
+              ctx.fillText(p.name || p.shape, ctr.sx + 8, ctr.sy - 8);
+            }
+            metaBar.textContent = `Drag to orbit · Scroll to zoom · ${(doc.data?.parts || []).length} parametric parts (${doc.data?.units || "mm"})`;
+            tsxPre.textContent = doc.data?.sourceTsx || "";
+          };
+
+          attachOrbitDrag(canvas, cam, drawCad);
+          drawCad();
+
+          const shapes = ["gear", "cylinder", "box", "sphere", "torus", "cone"];
+          const palette = ["#38bdf8", "#22c55e", "#f59e0b", "#a855f7", "#ef4444", "#ec4899"];
+          const btnAdd = document.createElement("button");
+          btnAdd.type = "button"; btnAdd.className = "st-btn primary"; btnAdd.textContent = "+ Add Part";
+          btnAdd.onclick = async () => {
+            const next = JSON.parse(JSON.stringify(doc.data));
+            const idx = next.parts.length;
+            const sh = shapes[idx % shapes.length];
+            next.parts.push({
+              id: `p_${idx + 1}`,
+              name: `${sh[0].toUpperCase() + sh.slice(1)} ${idx + 1}`,
+              shape: sh,
+              pos: [((idx % 3) - 1) * 34, ((idx % 2) * 20) - 4, ((Math.floor(idx / 3) % 2) * 28) - 10],
+              size: [22, 22, 16],
+              color: palette[idx % palette.length],
+            });
+            await commitData(next, `Added ${sh} part via 3D Studio UI`);
+            drawCad();
+          };
+          const btnTsx = document.createElement("button");
+          btnTsx.type = "button"; btnTsx.className = "st-btn"; btnTsx.textContent = "View .3d.tsx";
+          btnTsx.onclick = () => {
+            const show = tsxPre.style.display === "none";
+            tsxPre.style.display = show ? "block" : "none";
+            btnTsx.textContent = show ? "Hide .3d.tsx" : "View .3d.tsx";
+          };
+          toolbar.appendChild(btnAdd);
+          toolbar.appendChild(btnTsx);
+          addDeleteBtn();
+          stage.appendChild(canvas);
+          stage.appendChild(metaBar);
+          stage.appendChild(tsxPre);
+        }
+
+        // ── 2. Robot Physics Simulation Workspace ──
+        else if (doc.kind === "robot-sim") {
+          const canvas = document.createElement("canvas");
+          canvas.className = "studio-canvas";
+          canvas.width = 700;
+          canvas.height = 250;
+          const ctx = canvas.getContext("2d");
+          const metaBar = document.createElement("div");
+          metaBar.className = "studio-meta-bar";
+          let playing = false;
+          let rafId = 0;
+
+          const drawRobot = () => {
+            const sim = doc.data;
+            const w = canvas.width, h = canvas.height;
+            ctx.fillStyle = "#090b10"; ctx.fillRect(0, 0, w, h);
+            // Floor
+            const floorY = h - 32;
+            ctx.strokeStyle = "rgba(148,163,184,0.28)";
+            ctx.beginPath(); ctx.moveTo(20, floorY); ctx.lineTo(w - 20, floorY); ctx.stroke();
+
+            const bx = 220, by = floorY;
+            const [l1, l2] = sim.linkLengths || [90, 75];
+            const j1 = ((sim.jointsDeg?.[1] ?? -35) * Math.PI) / 180;
+            const j2 = ((sim.jointsDeg?.[2] ?? 55) * Math.PI) / 180;
+            const x1 = bx + Math.cos(j1) * l1;
+            const y1 = by + Math.sin(j1) * l1;
+            const x2 = x1 + Math.cos(j1 + j2) * l2;
+            const y2 = y1 + Math.sin(j1 + j2) * l2;
+
+            // Target marker
+            const tx = bx + (sim.targetPos?.[0] ?? 130);
+            const ty = floorY - (sim.targetPos?.[1] ?? 40);
+            ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(tx, ty, 12, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = "#f59e0b"; ctx.font = "11px ui-monospace, monospace";
+            ctx.fillText("TARGET", tx - 22, ty - 16);
+
+            // Payload box
+            const ox = sim.grasped ? x2 : bx + (sim.objectPos?.[0] ?? 125);
+            const oy = sim.grasped ? y2 + 12 : floorY - 12;
+            ctx.fillStyle = sim.grasped ? "#22c55e" : "#38bdf8";
+            ctx.fillRect(ox - 11, oy - 11, 22, 22);
+
+            // Robot base & links
+            ctx.fillStyle = "#334155"; ctx.fillRect(bx - 26, by - 14, 52, 14);
+            ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 10; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(bx, by - 10); ctx.lineTo(x1, y1); ctx.stroke();
+            ctx.strokeStyle = "#818cf8"; ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            // Joints & gripper
+            for (const [jx, jy] of [[bx, by - 10], [x1, y1], [x2, y2]]) {
+              ctx.fillStyle = "#f8fafc"; ctx.beginPath(); ctx.arc(jx, jy, 6, 0, Math.PI * 2); ctx.fill();
+            }
+            const jaw = sim.gripperClosed ? 5 : 13;
+            ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x2 - jaw, y2); ctx.lineTo(x2 - jaw, y2 + 16);
+            ctx.moveTo(x2 + jaw, y2); ctx.lineTo(x2 + jaw, y2 + 16);
+            ctx.stroke();
+
+            metaBar.textContent = `${sim.robotModel} · EE=(${(x2 - bx).toFixed(0)}, ${(floorY - y2).toFixed(0)}) · gripper=${sim.gripperClosed ? "CLOSED" : "OPEN"} · grasped=${sim.grasped} · t=${(sim.simTimeSec || 0).toFixed(1)}s`;
+          };
+
+          const sliders = document.createElement("div");
+          sliders.className = "studio-sliders";
+          const mkSlider = (label, idx, min, max) => {
+            const lab = document.createElement("label");
+            const inp = document.createElement("input");
+            inp.type = "range"; inp.min = min; inp.max = max; inp.value = String(doc.data.jointsDeg?.[idx] ?? 0);
+            const val = document.createElement("span"); val.textContent = `${inp.value}°`;
+            inp.oninput = () => {
+              doc.data.jointsDeg[idx] = Number(inp.value);
+              val.textContent = `${inp.value}°`;
+              drawRobot();
+            };
+            inp.onchange = () => commitData(doc.data, `Adjusted ${label} to ${inp.value}°`);
+            lab.append(label, inp, val);
+            return { lab, inp, val };
+          };
+          const s1 = mkSlider("Shoulder", 1, -135, 10);
+          const s2 = mkSlider("Elbow", 2, -110, 145);
+          sliders.append(s1.lab, s2.lab);
+
+          const btnPlay = document.createElement("button");
+          btnPlay.type = "button"; btnPlay.className = "st-btn primary"; btnPlay.textContent = "▶ Play";
+          const tick = () => {
+            if (!playing) return;
+            doc.data.simTimeSec = Number(((doc.data.simTimeSec || 0) + 0.05).toFixed(2));
+            const t = doc.data.simTimeSec;
+            doc.data.jointsDeg[1] = Math.round(-45 + Math.sin(t * 1.4) * 28);
+            doc.data.jointsDeg[2] = Math.round(62 + Math.cos(t * 1.4) * 32);
+            s1.inp.value = String(doc.data.jointsDeg[1]); s1.val.textContent = `${doc.data.jointsDeg[1]}°`;
+            s2.inp.value = String(doc.data.jointsDeg[2]); s2.val.textContent = `${doc.data.jointsDeg[2]}°`;
+            drawRobot();
+            rafId = requestAnimationFrame(tick);
+          };
+          btnPlay.onclick = () => {
+            playing = !playing;
+            btnPlay.textContent = playing ? "⏸ Pause" : "▶ Play";
+            if (playing) tick();
+            else commitData(doc.data, `Paused simulation at t=${doc.data.simTimeSec}s`);
+          };
+          activeStudioCleanups.push(() => { playing = false; cancelAnimationFrame(rafId); });
+
+          const btnGrasp = document.createElement("button");
+          btnGrasp.type = "button"; btnGrasp.className = "st-btn"; btnGrasp.textContent = doc.data.gripperClosed ? "Release" : "Grasp";
+          btnGrasp.onclick = async () => {
+            doc.data.gripperClosed = !doc.data.gripperClosed;
+            doc.data.grasped = doc.data.gripperClosed;
+            btnGrasp.textContent = doc.data.gripperClosed ? "Release" : "Grasp";
+            drawRobot();
+            await commitData(doc.data, doc.data.gripperClosed ? "Closed gripper" : "Opened gripper");
+          };
+          toolbar.append(btnPlay, btnGrasp);
+          addDeleteBtn();
+          stage.append(canvas, sliders, metaBar);
+          drawRobot();
+        }
+
+        // ── 3. Web Audio 16-Step Music DAW ──
+        else if (doc.kind === "music") {
+          let playing = false;
+          let stepIdx = 0;
+          let timerId = null;
+          let audioCtx = null;
+          const grid = document.createElement("div");
+          grid.className = "daw-grid";
+          const metaBar = document.createElement("div");
+          metaBar.className = "studio-meta-bar";
+
+          const playVoice = (tr, step) => {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            const now = audioCtx.currentTime;
+            const gain = audioCtx.createGain();
+            gain.connect(audioCtx.destination);
+            if (tr.instrument === "kick") {
+              const osc = audioCtx.createOscillator();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(145, now);
+              osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+              gain.gain.setValueAtTime(0.45, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+              osc.connect(gain); osc.start(now); osc.stop(now + 0.19);
+            } else if (tr.instrument === "hihat") {
+              const bufSize = Math.floor(audioCtx.sampleRate * 0.05);
+              const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+              const ch = buf.getChannelData(0);
+              for (let i = 0; i < bufSize; i++) ch[i] = Math.random() * 2 - 1;
+              const src = audioCtx.createBufferSource();
+              src.buffer = buf;
+              const hp = audioCtx.createBiquadFilter();
+              hp.type = "highpass"; hp.frequency.value = 6500;
+              gain.gain.setValueAtTime(0.18, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+              src.connect(hp); hp.connect(gain); src.start(now);
+            } else {
+              const osc = audioCtx.createOscillator();
+              osc.type = tr.instrument === "bass" ? "triangle" : "sawtooth";
+              const hz = tr.noteHz?.[step] || (tr.instrument === "bass" ? 110 : 261.6);
+              osc.frequency.setValueAtTime(hz, now);
+              const lp = audioCtx.createBiquadFilter();
+              lp.type = "lowpass"; lp.frequency.value = tr.instrument === "bass" ? 420 : 1850;
+              gain.gain.setValueAtTime(tr.instrument === "bass" ? 0.28 : 0.16, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+              osc.connect(lp); lp.connect(gain); osc.start(now); osc.stop(now + 0.23);
+            }
+          };
+
+          const renderGrid = () => {
+            grid.innerHTML = "";
+            for (const tr of doc.data.tracks || []) {
+              const row = document.createElement("div");
+              row.className = "daw-row";
+              const lab = document.createElement("div");
+              lab.className = "daw-label";
+              lab.textContent = tr.name;
+              row.appendChild(lab);
+              for (let s = 0; s < 16; s++) {
+                const cell = document.createElement("button");
+                cell.type = "button";
+                cell.className = `daw-step ${s % 4 === 0 ? "beat" : ""} ${tr.steps[s] ? "on" : ""} ${playing && s === stepIdx ? "now" : ""}`;
+                if (tr.steps[s]) cell.style.background = tr.color || "#38bdf8";
+                cell.onclick = async () => {
+                  tr.steps[s] = !tr.steps[s];
+                  renderGrid();
+                  if (tr.steps[s]) try { playVoice(tr, s); } catch {}
+                  await commitData(doc.data, `Toggled ${tr.name} step ${s + 1}`);
+                };
+                row.appendChild(cell);
+              }
+              grid.appendChild(row);
+            }
+            metaBar.textContent = `Web Audio Synth Engine · ${doc.data.bpm} BPM · Scale: ${doc.data.scale || "A minor"} · Click any pad to compose live`;
+          };
+
+          const stopAudio = () => {
+            playing = false;
+            if (timerId) { clearInterval(timerId); timerId = null; }
+            btnPlay.textContent = "▶ Play";
+            renderGrid();
+          };
+          const startAudio = () => {
+            if (timerId) clearInterval(timerId);
+            playing = true;
+            btnPlay.textContent = "⏹ Stop";
+            const ms = Math.max(70, Math.round((60 / Math.max(60, doc.data.bpm || 120) / 4) * 1000));
+            const fireStep = () => {
+              for (const tr of doc.data.tracks || []) {
+                if (tr.steps[stepIdx]) try { playVoice(tr, stepIdx); } catch {}
+              }
+              renderGrid();
+              stepIdx = (stepIdx + 1) % 16;
+            };
+            fireStep();
+            timerId = setInterval(fireStep, ms);
+          };
+          activeStudioCleanups.push(() => { if (timerId) clearInterval(timerId); });
+
+          const btnPlay = document.createElement("button");
+          btnPlay.type = "button"; btnPlay.className = "st-btn primary"; btnPlay.textContent = "▶ Play";
+          btnPlay.onclick = () => (playing ? stopAudio() : startAudio());
+
+          const bpmInput = document.createElement("input");
+          bpmInput.type = "range"; bpmInput.min = "70"; bpmInput.max = "180"; bpmInput.value = String(doc.data.bpm || 120);
+          bpmInput.style.width = "88px";
+          const bpmVal = document.createElement("span");
+          bpmVal.style.fontSize = "11.5px"; bpmVal.style.color = "var(--text-muted)";
+          bpmVal.textContent = `${doc.data.bpm} BPM`;
+          bpmInput.oninput = () => {
+            doc.data.bpm = Number(bpmInput.value);
+            bpmVal.textContent = `${doc.data.bpm} BPM`;
+            metaBar.textContent = `Web Audio Synth Engine · ${doc.data.bpm} BPM · Scale: ${doc.data.scale || "A minor"} · Click any pad to compose live`;
+            if (playing) startAudio();
+          };
+          bpmInput.onchange = () => commitData(doc.data, `Set BPM to ${doc.data.bpm}`);
+
+          toolbar.append(btnPlay, bpmInput, bpmVal);
+          addDeleteBtn();
+          stage.append(grid, metaBar);
+          renderGrid();
+        }
+
+        // ── 4. Multi-Track Video Timeline Editor ──
+        else if (doc.kind === "video") {
+          const canvas = document.createElement("canvas");
+          canvas.className = "studio-canvas";
+          canvas.width = 700;
+          canvas.height = 240;
+          const ctx = canvas.getContext("2d");
+          let curSec = 0;
+          let playing = false;
+          let lastTs = 0;
+          let rafId = 0;
+          const tracksEl = document.createElement("div");
+          tracksEl.className = "vid-tracks";
+          const scrub = document.createElement("input");
+          scrub.type = "range"; scrub.min = "0"; scrub.step = "0.05";
+          scrub.style.width = "100%"; scrub.style.marginTop = "8px";
+          const metaBar = document.createElement("div");
+          metaBar.className = "studio-meta-bar";
+
+          const drawFrame = () => {
+            const vid = doc.data;
+            const dur = Math.max(1, vid.durationSec || 12);
+            scrub.max = String(dur); scrub.value = String(curSec.toFixed(2));
+            const w = canvas.width, h = canvas.height;
+            const active = (vid.clips || []).filter((c) => curSec >= c.startSec && curSec <= c.startSec + c.durationSec);
+            const bgClip = active.find((c) => c.track === "visual");
+            ctx.fillStyle = bgClip?.bgColor || "#090b10";
+            ctx.fillRect(0, 0, w, h);
+
+            // Animated visual layer
+            if (bgClip) {
+              const prog = (curSec - bgClip.startSec) / Math.max(0.1, bgClip.durationSec);
+              ctx.save();
+              ctx.translate(w / 2, h / 2);
+              const sc = bgClip.motion === "zoom" ? 0.9 + prog * 0.28 : bgClip.motion === "pulse" ? 1 + Math.sin(prog * Math.PI * 4) * 0.08 : 1;
+              ctx.scale(sc, sc);
+              ctx.strokeStyle = (bgClip.fgColor || "#38bdf8") + "55";
+              ctx.lineWidth = 2;
+              for (let r = 30; r <= 120; r += 30) {
+                ctx.beginPath();
+                ctx.arc(Math.sin(prog * 6) * 20, Math.cos(prog * 6) * 12, r, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+              ctx.restore();
+            }
+            // Active text overlay
+            const txtClip = active.find((c) => c.track === "text") || bgClip;
+            if (txtClip) {
+              ctx.fillStyle = txtClip.fgColor || "#ffffff";
+              ctx.font = "700 24px -apple-system, BlinkMacSystemFont, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText(txtClip.label, w / 2, h / 2 + 8);
+              ctx.textAlign = "left";
+            }
+            ctx.fillStyle = "rgba(255,255,255,0.55)";
+            ctx.font = "11px ui-monospace, monospace";
+            ctx.fillText(`TC ${curSec.toFixed(2)}s / ${dur.toFixed(1)}s · ${vid.fps || 30}fps`, 12, h - 12);
+
+            // Render timeline tracks
+            tracksEl.innerHTML = "";
+            for (const trackName of ["visual", "text", "fx"]) {
+              const row = document.createElement("div");
+              row.className = "vid-track-row";
+              for (const c of (vid.clips || []).filter((x) => x.track === trackName)) {
+                const bar = document.createElement("div");
+                bar.className = "vid-clip-bar";
+                bar.style.left = `${(c.startSec / dur) * 100}%`;
+                bar.style.width = `${Math.max(4, (c.durationSec / dur) * 100)}%`;
+                bar.style.background = c.track === "text" ? "#3b82f655" : c.bgColor || "#1e293b";
+                bar.style.color = "#f8fafc";
+                bar.textContent = `${trackName.toUpperCase()}: ${c.label}`;
+                row.appendChild(bar);
+              }
+              const ph = document.createElement("div");
+              ph.className = "vid-playhead";
+              ph.style.left = `${(curSec / dur) * 100}%`;
+              row.appendChild(ph);
+              tracksEl.appendChild(row);
+            }
+            metaBar.textContent = `${(vid.clips || []).length} timeline clips · ${vid.resolution?.[0] || 1280}×${vid.resolution?.[1] || 720} · ${dur}s`;
+          };
+
+          scrub.oninput = () => { curSec = Number(scrub.value); drawFrame(); };
+          const tickVid = (ts) => {
+            if (!playing) return;
+            if (!lastTs) lastTs = ts;
+            const dt = (ts - lastTs) / 1000;
+            lastTs = ts;
+            curSec = (curSec + dt) % Math.max(1, doc.data.durationSec || 12);
+            drawFrame();
+            rafId = requestAnimationFrame(tickVid);
+          };
+          activeStudioCleanups.push(() => { playing = false; cancelAnimationFrame(rafId); });
+
+          const btnPlay = document.createElement("button");
+          btnPlay.type = "button"; btnPlay.className = "st-btn primary"; btnPlay.textContent = "▶ Play";
+          btnPlay.onclick = () => {
+            playing = !playing; lastTs = 0;
+            btnPlay.textContent = playing ? "⏸ Pause" : "▶ Play";
+            if (playing) rafId = requestAnimationFrame(tickVid);
+          };
+          const btnAddClip = document.createElement("button");
+          btnAddClip.type = "button"; btnAddClip.className = "st-btn"; btnAddClip.textContent = "+ Add Clip";
+          btnAddClip.onclick = async () => {
+            const next = JSON.parse(JSON.stringify(doc.data));
+            const startSec = next.durationSec || 0;
+            const n = Math.floor(next.clips.length / 2) + 1;
+            next.clips.push(
+              { id: `v_${Date.now()}`, track: "visual", label: `Scene ${n}`, startSec, durationSec: 3, bgColor: "#172554", fgColor: "#38bdf8", motion: "zoom" },
+              { id: `t_${Date.now() + 1}`, track: "text", label: `Scene ${n}: Live Motion`, startSec: startSec + 0.2, durationSec: 2.6, bgColor: "transparent", fgColor: "#ffffff", motion: "pulse" },
+            );
+            next.durationSec = startSec + 3;
+            await commitData(next, `Added Scene ${n} clip`);
+            drawFrame();
+          };
+          toolbar.append(btnPlay, btnAddClip);
+          addDeleteBtn();
+          stage.append(canvas, scrub, tracksEl, metaBar);
+          drawFrame();
+        }
+
+        // ── 5. Navigable 3D World ──
+        else if (doc.kind === "3d-world") {
+          const cam = { yaw: 0.72, pitch: 0.48, zoom: 0.92 };
+          const canvas = document.createElement("canvas");
+          canvas.className = "studio-canvas";
+          canvas.width = 700;
+          canvas.height = 270;
+          const ctx = canvas.getContext("2d");
+          const metaBar = document.createElement("div");
+          metaBar.className = "studio-meta-bar";
+          let simOn = false;
+          let rafId = 0;
+
+          const drawWorld = () => {
+            const w = canvas.width, h = canvas.height;
+            ctx.fillStyle = "#080b12"; ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = "rgba(56,189,248,0.14)"; ctx.lineWidth = 1;
+            for (let g = -120; g <= 120; g += 24) {
+              const a = project3D(g, 0, -120, cam.yaw, cam.pitch, cam.zoom, w, h);
+              const b = project3D(g, 0, 120, cam.yaw, cam.pitch, cam.zoom, w, h);
+              ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+              const c = project3D(-120, 0, g, cam.yaw, cam.pitch, cam.zoom, w, h);
+              const d = project3D(120, 0, g, cam.yaw, cam.pitch, cam.zoom, w, h);
+              ctx.beginPath(); ctx.moveTo(c.sx, c.sy); ctx.lineTo(d.sx, d.sy); ctx.stroke();
+            }
+            const ents = (doc.data?.entities || []).slice().sort((a, b) => {
+              const da = project3D(a.pos[0], a.pos[1], a.pos[2], cam.yaw, cam.pitch, cam.zoom, w, h).depth;
+              const db = project3D(b.pos[0], b.pos[1], b.pos[2], cam.yaw, cam.pitch, cam.zoom, w, h).depth;
+              return db - da;
+            });
+            for (const e of ents) {
+              const [px, py, pz] = e.pos;
+              const [sx, sy, sz] = e.size || [16, 16, 16];
+              const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+              const verts = [
+                [-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],
+                [-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz],
+              ].map(([dx, dy, dz]) => project3D(px + dx, py + dy, pz + dz, cam.yaw, cam.pitch, cam.zoom, w, h));
+              ctx.strokeStyle = e.color || "#38bdf8";
+              ctx.fillStyle = (e.color || "#38bdf8") + "3b";
+              ctx.lineWidth = 1.5;
+              for (const f of [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]]) {
+                ctx.beginPath();
+                ctx.moveTo(verts[f[0]].sx, verts[f[0]].sy);
+                for (let k = 1; k < 4; k++) ctx.lineTo(verts[f[k]].sx, verts[f[k]].sy);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+              }
+              const top = project3D(px, py + hy + 6, pz, cam.yaw, cam.pitch, cam.zoom, w, h);
+              ctx.fillStyle = "#f1f5f9"; ctx.font = "11px ui-monospace, monospace";
+              ctx.fillText(e.name, top.sx - 18, top.sy);
+            }
+            metaBar.textContent = `${doc.data?.worldName || doc.title} · ${(doc.data?.entities || []).length} live entities · t=${(doc.data?.simTimeSec || 0).toFixed(1)}s · Drag to orbit`;
+          };
+
+          attachOrbitDrag(canvas, cam, drawWorld);
+          const tickWorld = () => {
+            if (!simOn) return;
+            doc.data.simTimeSec = Number(((doc.data.simTimeSec || 0) + 0.05).toFixed(2));
+            for (const e of doc.data.entities || []) {
+              if (e.vel) {
+                e.pos[0] += e.vel[0] * 0.08;
+                e.pos[2] += e.vel[2] * 0.08;
+                if (Math.abs(e.pos[0]) > 95) e.vel[0] *= -1;
+                if (Math.abs(e.pos[2]) > 95) e.vel[2] *= -1;
+              }
+            }
+            drawWorld();
+            rafId = requestAnimationFrame(tickWorld);
+          };
+          activeStudioCleanups.push(() => { simOn = false; cancelAnimationFrame(rafId); });
+
+          const btnSim = document.createElement("button");
+          btnSim.type = "button"; btnSim.className = "st-btn primary"; btnSim.textContent = "▶ Simulate";
+          btnSim.onclick = () => {
+            simOn = !simOn;
+            btnSim.textContent = simOn ? "⏸ Pause" : "▶ Simulate";
+            if (simOn) rafId = requestAnimationFrame(tickWorld);
+            else commitData(doc.data, `Paused 3D world at t=${doc.data.simTimeSec}s`);
+          };
+          const btnSpawn = document.createElement("button");
+          btnSpawn.type = "button"; btnSpawn.className = "st-btn"; btnSpawn.textContent = "+ Spawn Robot";
+          btnSpawn.onclick = async () => {
+            const next = JSON.parse(JSON.stringify(doc.data));
+            const n = next.entities.length + 1;
+            next.entities.push({
+              id: `e_${n}`, name: `Robot-${n}`, kind: "robot",
+              pos: [((n * 31) % 100) - 50, 9, ((n * 23) % 80) - 40],
+              vel: [6, 0, -5], size: [12, 18, 12], color: "#38bdf8",
+            });
+            await commitData(next, `Spawned Robot-${n} in 3D world`);
+            drawWorld();
+          };
+          toolbar.append(btnSim, btnSpawn);
+          addDeleteBtn();
+          stage.append(canvas, metaBar);
+          drawWorld();
+        }
+
+        // ── 6. Unified Deterministic OS Workspace (Slack + GitHub + Cursor) ──
+        else {
+          let activeTab = "slack";
+          const tabs = document.createElement("div");
+          tabs.className = "os-tabs";
+          const pane = document.createElement("div");
+          pane.className = "os-pane";
+          const metaBar = document.createElement("div");
+          metaBar.className = "studio-meta-bar";
+
+          const renderOs = () => {
+            const ws = doc.data || {};
+            tabs.innerHTML = "";
+            for (const [k, label] of [["slack", "💬 Slack"], ["github", "🐙 GitHub"], ["cursor", "📝 Cursor"], ["proof", "⚡ Proof Plan"]]) {
+              const b = document.createElement("button");
+              b.type = "button";
+              b.className = `os-tab ${activeTab === k ? "active" : ""}`;
+              b.textContent = label;
+              b.onclick = () => { activeTab = k; renderOs(); };
+              tabs.appendChild(b);
+            }
+            if (activeTab === "slack") {
+              const msgs = ws.slack?.messages || [];
+              pane.textContent = msgs.map((m) => `[#${m.channel}] @${m.author}: ${m.text}`).join("\n") || "(No messages)";
+            } else if (activeTab === "github") {
+              const iss = (ws.github?.issues || []).map((i) => `ISSUE #${i.id} [${i.status}] ${i.title}`).join("\n");
+              const prs = (ws.github?.pullRequests || []).map((p) => `PR #${p.id} [${p.status}] ${p.title} (${p.branch})`).join("\n");
+              pane.textContent = `${iss}\n${prs}`.trim() || "(No issues/PRs)";
+            } else if (activeTab === "cursor") {
+              const files = Object.entries(ws.cursor?.files || {});
+              pane.textContent = files.map(([fn, body]) => `=== ${fn} ===\n${body}`).join("\n\n") || "(No files)";
+            } else {
+              pane.textContent = doc._proofSummary || "Click 'Run Proof Plan' above to run DICK-Proof's undiscounted Soft–Hard Causal Proof Planner on this OS workspace.";
+            }
+            const fid = ws.fidelity || { fidelityTier: "micro_deterministic", measuredStepUs: 0.33 };
+            metaBar.textContent = `Fidelity: ${fid.fidelityTier || fid.tier || "micro_deterministic"} · ~${fid.measuredStepUs || 0.33}µs/step · Parity: GUI === API === MCP · step=${ws.stepCount || 0}`;
+          };
+
+          const btnProof = document.createElement("button");
+          btnProof.type = "button"; btnProof.className = "st-btn primary"; btnProof.textContent = "Run Proof Plan";
+          btnProof.onclick = async () => {
+            if (!IS_SERVER) return;
+            btnProof.textContent = "Planning…";
+            try {
+              const r = await fetch("/api/proof/plan", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ goal: "Fix checkout bug in Cursor, open PR in GitHub, and notify Slack #engineering" }),
+              });
+              const j = await r.json();
+              doc._proofSummary = j?.report?.markdownSummary || JSON.stringify(j, null, 2);
+              activeTab = "proof";
+              renderOs();
+            } finally {
+              btnProof.textContent = "Run Proof Plan";
+            }
+          };
+          toolbar.append(btnProof);
+          addDeleteBtn();
+          stage.append(tabs, pane, metaBar);
+          renderOs();
+        }
+
+        return card;
       }
 
       // ─── Export Current Chat (JSON or Markdown) ───
@@ -2028,6 +3193,71 @@
 
       document.getElementById("btnExportJson").onclick = () => downloadExport("json");
       document.getElementById("btnExportMd").onclick = () => downloadExport("md");
+
+      // ─── Studio Sidebar (+ New / Open / Delete) ───
+      const studioAddMenu = document.getElementById("studioAddMenu");
+      document.getElementById("btnStudioAdd").onclick = (e) => {
+        e.stopPropagation();
+        modelMenu.classList.remove("open");
+        effortMenu.classList.remove("open");
+        studioAddMenu.classList.toggle("open");
+      };
+      document.addEventListener("click", () => studioAddMenu.classList.remove("open"));
+
+      studioAddMenu.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-new-studio]");
+        if (!btn) return;
+        const kind = btn.dataset.newStudio;
+        studioAddMenu.classList.remove("open");
+        if (!IS_SERVER) return;
+        const r = await fetch("/api/studio/docs", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ kind, actor: "user" }),
+        });
+        if (!r.ok) return;
+        const j = await r.json();
+        if (j?.doc) {
+          upsertStudioDoc(j.doc);
+          const chat = currentChat();
+          chat.messages.push({
+            id: ++msgSeq,
+            role: "assistant",
+            variant: currentSpec().name,
+            effort: activeEffort,
+            elapsedMs: 1.0,
+            text: `Opened interactive **${j.doc.title}** (\`${j.doc.kind}\`) in your workspace. Interact directly above or tell me in chat how you want to edit it.`,
+            toolCalls: [{ ok: true, tool: `open_${kind.replace(/-/g, "_")}`, args: { kind }, data: { doc: j.doc }, durationMs: 1 }],
+          });
+          renderChat();
+          await persistChats();
+        }
+      });
+
+      document.getElementById("studioList").addEventListener("click", async (e) => {
+        const delBtn = e.target.closest("[data-del-studio]");
+        if (delBtn) {
+          await deleteStudioDocServer(delBtn.dataset.delStudio);
+          renderChat();
+          return;
+        }
+        const openBtn = e.target.closest("[data-open-studio]");
+        if (!openBtn) return;
+        const doc = studioDocs.find((d) => d.id === openBtn.dataset.openStudio);
+        if (!doc) return;
+        const chat = currentChat();
+        chat.messages.push({
+          id: ++msgSeq,
+          role: "assistant",
+          variant: currentSpec().name,
+          effort: activeEffort,
+          elapsedMs: 0.5,
+          text: `Focused open Studio document **${doc.title}** (\`${doc.kind}\`, v${doc.version}).`,
+          toolCalls: [{ ok: true, tool: "focus_studio_document", args: { docId: doc.id }, data: { doc }, durationMs: 0 }],
+        });
+        renderChat();
+        await persistChats();
+      });
 
       document.getElementById("thread").addEventListener("click", async (e) => {
         const btn = e.target.closest("[data-copy-code]");

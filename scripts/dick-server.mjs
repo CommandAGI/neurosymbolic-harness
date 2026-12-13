@@ -38,6 +38,7 @@ import {
   SoftHardProofPlanner,
   SpreadingActivationMemory,
   StructuralCausalModel,
+  StudioDocumentStore,
   ToolRegistry,
   UnifiedWorkspaceWorld,
   buildGroundedFactHypothesis,
@@ -49,7 +50,6 @@ import {
   parseBeliefAssertion,
   parseNaturalQuestion,
   parsePolarOrRelationalQuery,
-  registerCommandAgiResourceStubs,
   resolveTopicCoreference,
   runParallelVerifierEnsemble,
   synthesizeElectronDesktopApp,
@@ -95,8 +95,12 @@ if (!Array.isArray(state.chats) || state.chats.length === 0) {
 }
 if (!Array.isArray(state.computers)) state.computers = [];
 if (!Array.isArray(state.learnedAliases)) state.learnedAliases = [];
+if (!Array.isArray(state.studioDocs)) state.studioDocs = [];
+
+const studio = new StudioDocumentStore(state.studioDocs);
 
 function saveState() {
+  state.studioDocs = studio.exportAll();
   state.updatedAt = new Date().toISOString();
   writeJsonAtomic(statePath, state);
 }
@@ -1064,8 +1068,252 @@ registry.register({
   },
 });
 
-// Register extensible CommandAGI resource tools (CAD, simulations, robots, companies)
-registerCommandAgiResourceStubs(registry);
+// ─── Live CommandAGI Interaction Studio Tools (3D CAD, Robot Sim, Music DAW, Video Editor, 3D Worlds, OS Workspaces) ─
+
+registry.register({
+  name: "create_cad_file",
+  category: "cad",
+  description: "Create a live interactive parametric 3D CAD document (.3d.tsx) embedded directly in the chat workspace.",
+  parameters: {
+    name: { type: "string", description: "Title of the 3D CAD assembly (e.g. 'Planetary Gearbox')", required: true },
+    spec: { type: "string", description: "Optional design specification (e.g. 'gearbox', 'robot gripper', 'drone')" },
+  },
+  async execute(args) {
+    const title = String(args.name || args.title || "Parametric Assembly");
+    const spec = String(args.spec || title);
+    const doc = studio.create({ kind: "3d-cad", title, spec, actor: "DICK" });
+    saveState();
+    return {
+      ok: true,
+      tool: "create_cad_file",
+      args,
+      data: { doc, message: `Created interactive 3D CAD document "${doc.title}" (${doc.data.parts.length} parts, .3d.tsx ready).` },
+      durationMs: 0,
+    };
+  },
+});
+
+registry.register({
+  name: "create_simulation",
+  category: "simulation",
+  description: "Create a live interactive multi-DOF robot physics simulation document embedded in chat.",
+  parameters: {
+    name: { type: "string", description: "Simulation title (e.g. '6-DOF Pick-and-Place Arm')", required: true },
+    spec: { type: "string", description: "Optional simulation spec" },
+  },
+  async execute(args) {
+    const title = String(args.name || args.title || "Robot Manipulation Sim");
+    const doc = studio.create({ kind: "robot-sim", title, spec: String(args.spec || title), actor: "DICK" });
+    saveState();
+    return {
+      ok: true,
+      tool: "create_simulation",
+      args,
+      data: { doc, message: `Created interactive robot simulation "${doc.title}".` },
+      durationMs: 0,
+    };
+  },
+});
+
+registry.register({
+  name: "spawn_sim_robot",
+  category: "robotics",
+  description: "Spawn a simulated robot into an open 3D world or create a new robot simulation workspace.",
+  parameters: {
+    robotModel: { type: "string", description: "Robot model (e.g. 'DeskAssistant-002', 'Quadruped-01')", required: true },
+    docId: { type: "string", description: "Optional 3D world document ID to spawn the robot into" },
+  },
+  async execute(args) {
+    const model = String(args.robotModel || args.name || "DeskAssistant-002");
+    const worldDoc = (args.docId ? studio.get(String(args.docId)) : studio.list().find((d) => d.kind === "3d-world")) || null;
+    if (worldDoc && worldDoc.kind === "3d-world") {
+      const res = studio.applyNaturalEdit(worldDoc.id, `spawn robot ${model}`);
+      saveState();
+      return { ok: res.ok, tool: "spawn_sim_robot", args, data: { doc: res.doc, message: res.summary }, durationMs: 0 };
+    }
+    const doc = studio.create({ kind: "robot-sim", title: `${model} Simulation`, spec: model, actor: "DICK" });
+    saveState();
+    return { ok: true, tool: "spawn_sim_robot", args, data: { doc, message: `Spawned interactive simulation for "${model}".` }, durationMs: 0 };
+  },
+});
+
+registry.register({
+  name: "create_sim_company",
+  category: "company",
+  description: "Create a simulated company inside a live 3D world and/or unified OS workspace (Slack + GitHub + Cursor).",
+  parameters: {
+    name: { type: "string", description: "Company name (e.g. 'CommandAGI Robotics Lab')", required: true },
+  },
+  async execute(args) {
+    const name = String(args.name || "Simulated Tech Co");
+    const doc = studio.create({ kind: "3d-world", title: `${name} — 3D World`, spec: name, actor: "DICK" });
+    saveState();
+    return {
+      ok: true,
+      tool: "create_sim_company",
+      args,
+      data: { doc, message: `Created interactive 3D world for company "${name}" (${doc.data.entities.length} entities).` },
+      durationMs: 0,
+    };
+  },
+});
+
+registry.register({
+  name: "create_music_project",
+  category: "audio",
+  description: "Create a live interactive 16-step Web Audio synthesizer & drum DAW project embedded in chat.",
+  parameters: {
+    title: { type: "string", description: "Track title (e.g. 'Neon Synthwave Beat')" },
+    spec: { type: "string", description: "Style or BPM hint (e.g. '128 bpm synthwave')" },
+  },
+  async execute(args) {
+    const title = String(args.title || args.name || "DICK Synthwave Studio");
+    const doc = studio.create({ kind: "music", title, spec: String(args.spec || title), actor: "DICK" });
+    saveState();
+    return {
+      ok: true,
+      tool: "create_music_project",
+      args,
+      data: { doc, message: `Created live Web Audio DAW "${doc.title}" at ${doc.data.bpm} BPM (${doc.data.tracks.length} tracks).` },
+      durationMs: 0,
+    };
+  },
+});
+
+registry.register({
+  name: "create_video_project",
+  category: "video",
+  description: "Create a live interactive multi-track motion video timeline editor embedded in chat.",
+  parameters: {
+    title: { type: "string", description: "Video title (e.g. 'DICK Frontier Launch Film')" },
+    spec: { type: "string", description: "Optional scene spec" },
+  },
+  async execute(args) {
+    const title = String(args.title || args.name || "DICK Frontier Launch Video");
+    const doc = studio.create({ kind: "video", title, spec: String(args.spec || title), actor: "DICK" });
+    saveState();
+    return {
+      ok: true,
+      tool: "create_video_project",
+      args,
+      data: { doc, message: `Created interactive video timeline "${doc.title}" (${doc.data.durationSec}s, ${doc.data.clips.length} clips).` },
+      durationMs: 0,
+    };
+  },
+});
+
+registry.register({
+  name: "create_3d_world",
+  category: "simulation",
+  description: "Create a live interactive 3D navigable world with buildings, autonomous robots, vehicles, and sensors.",
+  parameters: {
+    title: { type: "string", description: "World name (e.g. 'Autonomous Factory Campus')" },
+    spec: { type: "string", description: "Optional world description" },
+  },
+  async execute(args) {
+    const title = String(args.title || args.name || "CommandAGI 3D World");
+    const doc = studio.create({ kind: "3d-world", title, spec: String(args.spec || title), actor: "DICK" });
+    saveState();
+    return {
+      ok: true,
+      tool: "create_3d_world",
+      args,
+      data: { doc, message: `Created navigable 3D world "${doc.title}" (${doc.data.entities.length} entities).` },
+      durationMs: 0,
+    };
+  },
+});
+
+registry.register({
+  name: "create_os_workspace",
+  category: "compute",
+  description: "Create a live deterministic <1µs unified OS workspace (Slack + GitHub + Cursor with GUI===API===MCP parity).",
+  parameters: {
+    title: { type: "string", description: "Workspace title" },
+  },
+  async execute(args) {
+    const title = String(args.title || args.name || "Unified OS Workspace (Slack + GitHub + Cursor)");
+    const doc = studio.create({ kind: "os-workspace", title, actor: "DICK" });
+    saveState();
+    return {
+      ok: true,
+      tool: "create_os_workspace",
+      args,
+      data: { doc, message: `Created deterministic OS workspace "${doc.title}" (0.33µs micro_deterministic).` },
+      durationMs: 0,
+    };
+  },
+});
+
+registry.register({
+  name: "edit_studio_document",
+  category: "studio",
+  description: "Collaboratively edit an open Studio document (3D CAD, robot sim, music DAW, video timeline, 3D world, OS workspace) using natural language.",
+  parameters: {
+    docId: { type: "string", description: "Document ID (defaults to most recently updated open Studio document)" },
+    instruction: { type: "string", description: "Natural-language edit instruction (e.g. 'add a cyan gear', 'set tempo to 140 bpm', 'grasp target')", required: true },
+  },
+  async execute(args) {
+    const targetDoc = (args.docId ? studio.get(String(args.docId)) : studio.list()[0]) || null;
+    if (!targetDoc) {
+      return { ok: false, tool: "edit_studio_document", args, error: "No open Studio document to edit. Create a 3D CAD, robot sim, music, video, or 3D world document first.", durationMs: 0 };
+    }
+    const res = studio.applyNaturalEdit(targetDoc.id, String(args.instruction || ""));
+    if (res.ok) saveState();
+    return {
+      ok: res.ok,
+      tool: "edit_studio_document",
+      args,
+      data: { doc: res.doc || targetDoc, message: res.summary },
+      error: res.ok ? undefined : res.summary,
+      durationMs: 0,
+    };
+  },
+});
+
+registry.register({
+  name: "list_studio_documents",
+  category: "studio",
+  description: "List all open interactive documents in the DICK Interaction Studio workspace.",
+  parameters: {},
+  async execute(args) {
+    const docs = studio.list();
+    return {
+      ok: true,
+      tool: "list_studio_documents",
+      args,
+      data: {
+        count: docs.length,
+        docs: docs.map((d) => ({ id: d.id, kind: d.kind, title: d.title, version: d.version, updatedAt: d.updatedAt })),
+      },
+      durationMs: 0,
+    };
+  },
+});
+
+registry.register({
+  name: "delete_studio_document",
+  category: "studio",
+  description: "Delete an open document from the DICK Interaction Studio workspace.",
+  parameters: {
+    docId: { type: "string", description: "Document ID (defaults to most recently updated open Studio document)" },
+  },
+  async execute(args) {
+    const targetDoc = (args.docId ? studio.get(String(args.docId)) : studio.list()[0]) || null;
+    if (!targetDoc) {
+      return { ok: false, tool: "delete_studio_document", args, error: "No open Studio document found to delete.", durationMs: 0 };
+    }
+    studio.delete(targetDoc.id);
+    saveState();
+    return {
+      ok: true,
+      tool: "delete_studio_document",
+      args,
+      data: { deletedId: targetDoc.id, title: targetDoc.title, kind: targetDoc.kind, remainingCount: studio.list().length },
+      durationMs: 0,
+    };
+  },
+});
 
 // ─── Local CommandAGI Knowledge Graph Mounts (Public Data Only) ──────────────
 
@@ -2370,8 +2618,62 @@ const server = http.createServer(async (req, res) => {
           template: c.template,
           place: c.place,
         })),
+        studioDocs: studio.list(),
         updatedAt: state.updatedAt,
       });
+    }
+
+    // ─── DICK Interaction Studio REST CRUD API ───────────────────────────────
+    if (p === "/api/studio/docs" && m === "GET") {
+      return sendJson(res, 200, { count: studio.list().length, docs: studio.list() });
+    }
+
+    if (p === "/api/studio/docs" && m === "POST") {
+      const body = await readBody(req);
+      const validKinds = new Set(["3d-cad", "robot-sim", "music", "video", "3d-world", "os-workspace"]);
+      const kind = validKinds.has(body.kind) ? body.kind : "3d-cad";
+      const doc = studio.create({
+        kind,
+        title: typeof body.title === "string" ? body.title : undefined,
+        spec: typeof body.spec === "string" ? body.spec : undefined,
+        actor: body.actor === "DICK" ? "DICK" : "user",
+      });
+      saveState();
+      return sendJson(res, 201, { ok: true, doc });
+    }
+
+    const studioDocMatch = /^\/api\/studio\/docs\/([^/]+)$/.exec(p);
+    if (studioDocMatch) {
+      const docId = decodeURIComponent(studioDocMatch[1]);
+      if (m === "GET") {
+        const doc = studio.get(docId);
+        if (!doc) return sendJson(res, 404, { error: "Studio document not found" });
+        return sendJson(res, 200, { ok: true, doc });
+      }
+      if (m === "PATCH") {
+        const body = await readBody(req);
+        if (typeof body.instruction === "string" && body.instruction.trim()) {
+          const r = studio.applyNaturalEdit(docId, body.instruction.trim());
+          if (!r.ok) return sendJson(res, 400, { ok: false, error: r.summary });
+          saveState();
+          return sendJson(res, 200, { ok: true, doc: r.doc, summary: r.summary });
+        }
+        const doc = studio.patch(docId, {
+          title: typeof body.title === "string" ? body.title : undefined,
+          data: body.data,
+          summary: typeof body.summary === "string" ? body.summary : undefined,
+          actor: body.actor === "DICK" ? "DICK" : "user",
+        });
+        if (!doc) return sendJson(res, 404, { error: "Studio document not found" });
+        saveState();
+        return sendJson(res, 200, { ok: true, doc });
+      }
+      if (m === "DELETE") {
+        const ok = studio.delete(docId);
+        if (!ok) return sendJson(res, 404, { error: "Studio document not found" });
+        saveState();
+        return sendJson(res, 200, { ok: true, deletedId: docId, remainingCount: studio.list().length });
+      }
     }
 
     if (p === "/api/chats" && m === "POST") {

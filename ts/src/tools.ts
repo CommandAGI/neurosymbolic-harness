@@ -6,7 +6,7 @@
  * tool calls that DICK invokes through one ontology rather than bespoke UI chrome.
  */
 
-export type ToolCategory = "compute" | "cad" | "simulation" | "world" | "custom";
+export type ToolCategory = "compute" | "cad" | "simulation" | "world" | "robotics" | "company" | "audio" | "video" | "studio" | "custom";
 
 export interface ToolDefinition {
   name: string;
