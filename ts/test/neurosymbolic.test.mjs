@@ -13,6 +13,10 @@ import {
   materializeToPython,
   materializeToTypeScript,
   parseSentenceToTree,
+  WorkingMemory,
+  ConceptGraph,
+  analyzeUploadedFiles,
+  ComputaCoClient,
 } from "../dist/index.js";
 
 describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
@@ -379,5 +383,67 @@ describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
     assert.equal(vid.output?.kind, "frame");
     assert.ok(vid.output?.payload.velocity > 0.2);
     assert.ok(vid.output?.payload.predictedLuma > 0.6);
+  });
+
+  it("solves working-memory algebra (C=1, B=3, B/C=?), concept graph queries (what is blue), file analysis, and ComputaCo VM closed-loop actions", async () => {
+    const wm = new WorkingMemory();
+    const r1 = wm.trySolve("C=1, B=3, B/C=?");
+    assert.ok(r1?.handled);
+    assert.equal(r1.value, 3);
+    assert.equal(wm.trySolve("B * 10 + C")?.value, 31);
+    assert.equal(wm.trySolve("solve 2x + 5 = 17")?.value, 6);
+    assert.ok(Math.abs(Number(wm.trySolve("100 km to miles")?.value) - 62.1371) < 0.01);
+    assert.equal(wm.trySolve("mean of 4, 8, 15, 16, 23, 42")?.value, 18);
+
+    const cg = new ConceptGraph();
+    const blue = cg.tryAnswer("what is blue");
+    assert.ok(blue?.handled);
+    assert.match(blue.answer, /450.*495 nm/i);
+    assert.ok(cg.tryAnswer("is blue a color?")?.answer.startsWith("Yes"));
+    assert.ok(cg.tryLearnFact("remember that blorptron is a quantum toaster")?.handled);
+    assert.match(cg.tryAnswer("what is blorptron")?.answer ?? "", /quantum toaster/i);
+
+    const fRes = analyzeUploadedFiles(
+      [
+        { name: "metrics.csv", mimeType: "text/csv", size: 64, text: "item,cost\na,10\nb,20\nc,30" },
+        {
+          name: "sky.png",
+          mimeType: "image/png",
+          size: 4096,
+          image: { width: 800, height: 600, dominantColorName: "blue", dominantRgb: [30, 120, 230], meanBrightness: 0.55 },
+        },
+      ],
+      "analyze these files",
+    );
+    assert.ok(fRes?.handled);
+    assert.match(fRes.answer, /sum=60/);
+    assert.match(fRes.answer, /Dominant color: \*\*blue\*\*/);
+
+    const mockFetch = async (url, init) => {
+      const u = String(url);
+      if (u.endsWith("/v1/environments") && init?.method === "POST") {
+        return new Response(JSON.stringify({ id: "env_123", place: { kind: "lightning" }, boot_ms: 42 }), { status: 201 });
+      }
+      if (u.includes("/agents") && init?.method === "POST" && !u.endsWith("/step")) {
+        return new Response(JSON.stringify({ id: "ag_1", token: "cwa_test_tok" }), { status: 201 });
+      }
+      if (u.includes("/scene")) {
+        return new Response(JSON.stringify({ elements: [{ interaction: "shell:launch:editor", role: "button", center: [120, 740] }] }), { status: 200 });
+      }
+      if (u.endsWith("/step")) {
+        return new Response(JSON.stringify({ outcomes: [{ success: true, value: { window: "editor" } }] }), { status: 200 });
+      }
+      if (u.includes("/render")) {
+        return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+    const cc = new ComputaCoClient({ apiKey: "cw_test", fetchImpl: mockFetch });
+    const vm = await cc.spinUpVm({ template: "agent-desktop" });
+    assert.equal(vm.environmentId, "env_123");
+    const actRes = await cc.actWithHarness(vm, createVariant("large"), "Click Text Editor");
+    assert.equal(actRes.executedActions.length, 1);
+    assert.equal(actRes.executedActions[0].op, "click");
+    assert.equal(actRes.screenshotPng?.[0], 0x89);
   });
 });

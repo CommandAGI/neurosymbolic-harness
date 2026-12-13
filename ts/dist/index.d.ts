@@ -17,4 +17,6 @@ export { WorldDynamicsModel, coarsenGraph, decodeMotifMatch, matchMotifs, planCo
 export { NeurosymbolicHarness, createNeurosymbolicHarness, type BackstopHandler, type DecideOptions, type DecisionTrace, type HarnessSnapshot, type LatencyBreakdownMs, type NeurosymbolicDecision, type NeurosymbolicHarnessOptions, } from "./harness.js";
 export { VARIANT_SPECS, createVariant, type HarnessVariantName, } from "./variants.js";
 export { inspectArchitecture, materializeToPython, materializeToTypeScript, type ArchitectureReport, type MaterializeOptions, } from "./materialize.js";
+export { ConceptGraph, WorkingMemory, analyzeUploadedFiles, classifyRgbColorName, evaluateMathExpression, type ConceptNode, type ReasoningStep, type SymbolicResult, type UploadedFilePayload, } from "./cognition.js";
+export { ComputaCoClient, type ComputaCoClientOptions, type ComputaCoSceneElement, type ComputaCoVmActionResult, type ComputaCoVmSession, } from "./computaco.js";
 //# sourceMappingURL=index.d.ts.map

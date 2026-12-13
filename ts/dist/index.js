@@ -17,4 +17,6 @@ export { WorldDynamicsModel, coarsenGraph, decodeMotifMatch, matchMotifs, planCo
 export { NeurosymbolicHarness, createNeurosymbolicHarness, } from "./harness.js";
 export { VARIANT_SPECS, createVariant, } from "./variants.js";
 export { inspectArchitecture, materializeToPython, materializeToTypeScript, } from "./materialize.js";
+export { ConceptGraph, WorkingMemory, analyzeUploadedFiles, classifyRgbColorName, evaluateMathExpression, } from "./cognition.js";
+export { ComputaCoClient, } from "./computaco.js";
 //# sourceMappingURL=index.js.map

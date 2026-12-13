@@ -124,3 +124,23 @@ export {
   type ArchitectureReport,
   type MaterializeOptions,
 } from "./materialize.js";
+
+export {
+  ConceptGraph,
+  WorkingMemory,
+  analyzeUploadedFiles,
+  classifyRgbColorName,
+  evaluateMathExpression,
+  type ConceptNode,
+  type ReasoningStep,
+  type SymbolicResult,
+  type UploadedFilePayload,
+} from "./cognition.js";
+
+export {
+  ComputaCoClient,
+  type ComputaCoClientOptions,
+  type ComputaCoSceneElement,
+  type ComputaCoVmActionResult,
+  type ComputaCoVmSession,
+} from "./computaco.js";
