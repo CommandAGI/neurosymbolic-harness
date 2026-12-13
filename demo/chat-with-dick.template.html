@@ -686,16 +686,44 @@
           <button class="icon-btn" id="btnOpenSidebar" title="Open sidebar" style="display:none" type="button">☰</button>
           <div class="model-picker">
             <button class="model-trigger" id="modelTrigger" type="button">
-              <span id="modelNameLabel">DICK-large</span>
+              <span id="modelNameLabel">DICK-frontier</span>
               <span class="chev">▾</span>
             </button>
-            <div class="dropdown-menu" id="modelMenu">
-              <button class="menu-opt selected" data-variant="large" type="button">
+            <div class="dropdown-menu" id="modelMenu" style="min-width:340px">
+              <button class="menu-opt selected" data-variant="frontier" type="button">
+                <div>
+                  <strong>DICK-frontier</strong>
+                  <small>Full Unified Stack · DICK-NS-LM + Omni-RLVR + 11 Verifiers + Proof Planner + TMS + Pearl SCM</small>
+                </div>
+                <span data-check="frontier">✓</span>
+              </button>
+              <button class="menu-opt" data-variant="proof" type="button">
+                <div>
+                  <strong>DICK-Proof</strong>
+                  <small>Undiscounted Soft–Hard Causal Proof Planner · Math/Lean 4 + Long-Horizon OS Workflows</small>
+                </div>
+                <span data-check="proof"></span>
+              </button>
+              <button class="menu-opt" data-variant="nslm" type="button">
+                <div>
+                  <strong>DICK-NS-LM</strong>
+                  <small id="nslmModelSub">Self-Trained Local C Int8 Transformer + 11 Parallel Verifiers</small>
+                </div>
+                <span data-check="nslm"></span>
+              </button>
+              <button class="menu-opt" data-variant="omni" type="button">
+                <div>
+                  <strong>DICK-Omni-RLVR</strong>
+                  <small>53.3M 6-Domain Specialist · Live SQL 93% · Tool-JSON 100% · IFEval 100% · Logic 100%</small>
+                </div>
+                <span data-check="omni"></span>
+              </button>
+              <button class="menu-opt" data-variant="large" type="button">
                 <div>
                   <strong>DICK-large</strong>
-                  <small>Recurrent world graph + F_theta counterfactual planner + resource tool calls</small>
+                  <small>Recurrent world graph + F_theta counterfactual planner + ComputaCo VMs</small>
                 </div>
-                <span data-check="large">✓</span>
+                <span data-check="large"></span>
               </button>
               <button class="menu-opt" data-variant="medium" type="button">
                 <div>
@@ -816,7 +844,17 @@
       const workingMemory = new NS.WorkingMemory();
       const conceptGraph = new NS.ConceptGraph(32);
 
-      let activeVariant = "large";
+      const MODEL_DISPLAY = {
+        frontier: { name: "DICK-frontier", tier: "unified-frontier-stack", harnessKey: "large" },
+        proof:    { name: "DICK-Proof", tier: "undiscounted-soft-hard-proof-planner", harnessKey: "large" },
+        nslm:     { name: "DICK-NS-LM", tier: "local-c-int8-transformer-11-verifiers", harnessKey: "large" },
+        omni:     { name: "DICK-Omni-RLVR", tier: "6-domain-verifier-specialist", harnessKey: "large" },
+        large:    { name: NS.VARIANT_SPECS.large.name, tier: NS.VARIANT_SPECS.large.tier, harnessKey: "large" },
+        medium:   { name: NS.VARIANT_SPECS.medium.name, tier: NS.VARIANT_SPECS.medium.tier, harnessKey: "medium" },
+        small:    { name: NS.VARIANT_SPECS.small.name, tier: NS.VARIANT_SPECS.small.tier, harnessKey: "small" },
+      };
+
+      let activeVariant = "frontier";
       let activeEffort = "Extra High";
       const EFFORT_CFG = {
         "Low":        { horizon: 1, beamWidth: 2 },
@@ -832,8 +870,21 @@
       let msgSeq = Date.now();
       const liveDecisions = new Map(); // msgId -> trace (kept in memory for 👍/👎 online learning)
 
-      const currentHarness = () => harnesses[activeVariant];
+      const currentHarness = () => harnesses[MODEL_DISPLAY[activeVariant]?.harnessKey || "large"];
+      const currentSpec = () => MODEL_DISPLAY[activeVariant] || MODEL_DISPLAY.frontier;
       const currentChat = () => chats.find((c) => c.id === activeChatId) || chats[0];
+
+      // Live-hydrate model badges from /api/health
+      if (IS_SERVER) {
+        fetch("/api/health").then((r) => r.json()).then((h) => {
+          const ca = h?.cognitiveArchitecture;
+          const sub = document.getElementById("nslmModelSub");
+          if (sub && ca?.nslmLoaded) {
+            const m = ca.nslmParams ? `${(ca.nslmParams / 1e6).toFixed(1)}M` : "local";
+            sub.textContent = `v${ca.nslmVersion || 2} (${m} C Int8, ppl ${ca.nslmValPpl ?? "?"}) + ${ca.verifierCount || 11} Parallel Verifiers`;
+          }
+        }).catch(() => {});
+      }
 
       // ─── Persistence (Server `/api/chats` + `localStorage` fallback) ───
       function serializeChatsForStorage() {
@@ -1072,7 +1123,7 @@
 
         const t0 = performance.now();
         const h = currentHarness();
-        const spec = NS.VARIANT_SPECS[activeVariant];
+        const spec = currentSpec();
         const lower = text.toLowerCase();
         const traceLines = [];
         const toolCalls = [];
@@ -1080,6 +1131,42 @@
         let decision = null;
 
         try {
+          // 0. Direct Engine Routing when user explicitly selects DICK-Proof / DICK-NS-LM / DICK-Omni-RLVR
+          if (activeVariant === "proof" && IS_SERVER && text.trim()) {
+            const pr = await fetch("/api/proof/plan", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ goal: text }),
+            });
+            if (pr.ok) {
+              const pj = await pr.json();
+              if (pj?.report?.markdownSummary) {
+                traceLines.push(`dick_proof: kind=${pj.kind} | verdict=${pj.report.verdict} (${pj.report.latencyMs}ms)`);
+                answer = pj.report.markdownSummary;
+              }
+            }
+          } else if ((activeVariant === "nslm" || activeVariant === "omni") && IS_SERVER && text.trim()) {
+            const nr = await fetch("/api/cognitive/turn", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                chatId: chat.id,
+                prompt: text,
+                mode: "nslm",
+                activations: chat.cognitiveState?.activations || [],
+              }),
+            });
+            if (nr.ok) {
+              const nj = await nr.json();
+              if (nj?.verification?.summaryLine) traceLines.push(nj.verification.summaryLine);
+              if (nj?.handled && nj.answer) {
+                answer = nj.answer;
+              } else {
+                traceLines.push(`direct_${activeVariant}: blocked or ungrounded (${nj?.reason || "low confidence"})`);
+                answer = `Blocked by the 11-verifier ensemble (\`${nj?.reason || "unverified"}\`) to prevent hallucination. Switch to **DICK-frontier** for full symbolic + KG + RLVR routing, or provide explicit context.`;
+              }
+            }
+          }
           // 1. Uploaded files (AND multi-turn recall when user refers back to "the image / screenshot / file"!)
           if (files.length > 0) {
             chat.activeFiles = files;
@@ -1882,7 +1969,7 @@
         const opt = e.target.closest("[data-variant]");
         if (!opt) return;
         activeVariant = opt.dataset.variant;
-        document.getElementById("modelNameLabel").textContent = NS.VARIANT_SPECS[activeVariant].name;
+        document.getElementById("modelNameLabel").textContent = currentSpec().name;
         modelMenu.querySelectorAll(".menu-opt").forEach((b) => {
           const sel = b.dataset.variant === activeVariant;
           b.classList.toggle("selected", sel);

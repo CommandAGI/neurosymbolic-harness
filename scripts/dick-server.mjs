@@ -35,10 +35,13 @@ import {
   LowRankTypedAssociator,
   MetacognitiveTracker,
   ProbabilisticLogicTMS,
+  SoftHardProofPlanner,
   SpreadingActivationMemory,
   StructuralCausalModel,
   ToolRegistry,
+  UnifiedWorkspaceWorld,
   buildGroundedFactHypothesis,
+  compileContractFromTraces,
   createVariant,
   damerauLevenshtein,
   emptyProjectState,
@@ -189,6 +192,8 @@ let lastVerificationReport = null;
 // Per-chat live cognitive memory (Spreading Activation + TMS Beliefs + Pearl SCM)
 const cognitiveSessions = new Map();
 const metacognition = new MetacognitiveTracker();
+const proofPlanner = new SoftHardProofPlanner();
+const workspaceWorld = new UnifiedWorkspaceWorld();
 
 function getCognitiveSession(chatId) {
   const key = String(chatId || "default");
@@ -1717,6 +1722,9 @@ const server = http.createServer(async (req, res) => {
           logicTmsReady: true,
           causalScmReady: true,
           spreadingWsdReady: kgVersion >= 2,
+          proofPlannerReady: true,
+          proofLemmaCount: proofPlanner.listLemmas().length,
+          envFidelity: workspaceWorld.getFidelityMetadata(),
           parallelVerifiersReady: true,
           verifierCount: 11,
           nslmVersion,
@@ -1802,6 +1810,63 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, report: lastVerificationReport });
     }
 
+    if (p === "/api/proof/plan" && m === "POST") {
+      const body = await readBody(req);
+      const goal = String(body.goal || body.prompt || "").trim();
+      const kind = String(body.kind || "auto");
+      const isOsWorkflow =
+        kind === "os_workflow" ||
+        (kind === "auto" && /\b(slack|github|cursor|pull\s+request|\bpr\b|workflow|incident|issue\s*#?42)\b/i.test(goal));
+      if (isOsWorkflow) {
+        const modality = body.modality === "api" || body.modality === "mcp" ? body.modality : "gui";
+        const report = proofPlanner.proveWorkflowGoal(goal || "Resolve incident #42 across Cursor, GitHub, and Slack", new UnifiedWorkspaceWorld(), {
+          modality,
+          gamma: Number(body.gamma || 0.9),
+          horizonMultiplier: Number(body.horizonMultiplier || 1),
+        });
+        metacognition.record("proof_planner_os", report.verdict === "HARD_VERIFIED", report.latencyMs);
+        return sendJson(res, 200, { ok: true, kind: "os_workflow", report });
+      }
+      const report = proofPlanner.proveMathGoal(goal);
+      metacognition.record("proof_planner_math", report.verdict !== "OPEN_OBLIGATION", report.latencyMs);
+      return sendJson(res, 200, { ok: true, kind: "math", report });
+    }
+
+    if (p === "/api/env/world" && m === "GET") {
+      return sendJson(res, 200, {
+        ok: true,
+        state: workspaceWorld.getState(),
+        fidelity: workspaceWorld.getFidelityMetadata(),
+        verification: workspaceWorld.verifyIncidentWorkflowDiff(),
+      });
+    }
+
+    if (p === "/api/env/act" && m === "POST") {
+      const body = await readBody(req);
+      if (body.reset) {
+        workspaceWorld.restore(UnifiedWorkspaceWorld.createSeededCompanyWorld());
+        return sendJson(res, 200, { ok: true, reset: true, fidelity: workspaceWorld.getFidelityMetadata() });
+      }
+      const result = workspaceWorld.act({
+        app: body.app,
+        modality: body.modality || "gui",
+        op: body.op,
+        args: body.args || {},
+      });
+      return sendJson(res, result.ok ? 200 : 400, {
+        ...result,
+        verification: workspaceWorld.verifyIncidentWorkflowDiff(),
+        fidelity: workspaceWorld.getFidelityMetadata(),
+      });
+    }
+
+    if (p === "/api/env/compile-traces" && m === "POST") {
+      const body = await readBody(req);
+      const traces = Array.isArray(body.traces) ? body.traces : [];
+      const spec = compileContractFromTraces(traces);
+      return sendJson(res, 200, { ok: true, spec });
+    }
+
     if (p === "/api/verify" && m === "POST") {
       const body = await readBody(req);
       const prompt = String(body.prompt || "").trim();
@@ -1867,6 +1932,35 @@ const server = http.createServer(async (req, res) => {
       const mode = String(body.mode || "symbolic"); // "symbolic" (pre-KG) | "nslm" (grounded open-ended fallback)
 
       if (mode === "symbolic") {
+        // 0. Undiscounted Soft-Hard Causal Proof Planner (Math Proofs + Long-Horizon Slack/GitHub/Cursor Workflows!)
+        const isMathProofQ =
+          /^(?:prove|disprove|formalize|explore\s+(?:the\s+)?proof|build\s+a\s+proof)\b/i.test(text) ||
+          /\b(riemann\s+hypothesis|infinitely\s+many\s+primes|am[\s-]*gm\s+inequality|n\^?2\s*\+\s*n\s*\+\s*41)\b/i.test(text);
+        const isOsProofQ =
+          /\b(plan\s+(?:a\s+)?(?:long[\s-]*horizon\s+)?workflow|proof[\s-]*plan|resolve\s+incident|slack.*github.*cursor|cursor.*github.*slack)\b/i.test(text);
+        if (isOsProofQ) {
+          const rep = proofPlanner.proveWorkflowGoal(text, new UnifiedWorkspaceWorld(), { modality: "gui" });
+          metacognition.record("proof_planner_os", rep.verdict === "HARD_VERIFIED", rep.latencyMs);
+          return sendJson(res, 200, {
+            handled: true,
+            strategy: "soft_hard_proof_planner_os",
+            answer: rep.markdownSummary,
+            proofReport: rep,
+            activations: sess.spreading.exportState(),
+          });
+        }
+        if (isMathProofQ) {
+          const rep = proofPlanner.proveMathGoal(text);
+          metacognition.record("proof_planner_math", rep.verdict !== "OPEN_OBLIGATION", rep.latencyMs);
+          return sendJson(res, 200, {
+            handled: true,
+            strategy: "soft_hard_proof_planner_math",
+            answer: rep.markdownSummary,
+            proofReport: rep,
+            activations: sess.spreading.exportState(),
+          });
+        }
+
         // 1. TMS Belief Assertions ("remember that Tweety is a bird", "actually Tweety is a penguin")
         const beliefParsed = parseBeliefAssertion(text);
         if (beliefParsed) {

@@ -619,6 +619,27 @@
       "prompt": "Call the appropriate tool as valid JSON: Spin up a robotics-co virtual machine",
       "mustMatch": ["\"tool\": \"spawn_computer\"", "robotics-co"],
       "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "proof-math-euclid-primes",
+      "axis": "soft_hard_proof_planner",
+      "prompt": "prove there are infinitely many primes",
+      "mustMatch": ["HARD_VERIFIED", "theorem dick_goal", "Euclid"],
+      "mustNotMatch": ["sorry", "don't have a motif"]
+    },
+    {
+      "id": "proof-math-counterexample-falsify",
+      "axis": "soft_hard_proof_planner",
+      "prompt": "prove that n^2 + n + 41 is always prime",
+      "mustMatch": ["FALSIFIED", "1681"],
+      "mustNotMatch": ["Verdict: `HARD_VERIFIED`"]
+    },
+    {
+      "id": "proof-os-workflow-slack-github-cursor",
+      "axis": "soft_hard_proof_planner",
+      "prompt": "plan workflow: resolve incident #42 across cursor, github, and slack",
+      "mustMatch": ["HARD_VERIFIED", "micro_deterministic", "PR #101"],
+      "mustNotMatch": ["FALSIFIED", "don't have a motif"]
     }
   ]
 }

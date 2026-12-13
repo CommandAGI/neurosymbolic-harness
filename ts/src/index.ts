@@ -247,3 +247,29 @@ export {
   type VerifiedCandidate,
   type VerifierCheckResult,
 } from "./verifiers.js";
+
+export {
+  UnifiedWorkspaceWorld,
+  compileContractFromTraces,
+  type CompiledActionContract,
+  type CompiledEnvironmentSpec,
+  type FidelityTier,
+  type GitHubIssue,
+  type GitHubPullRequest,
+  type InteractionModality,
+  type RecordedInteractionTrace,
+  type SimulationFidelityMetadata,
+  type SlackMessage,
+  type UnifiedWorkspaceState,
+  type WorkspaceAction,
+  type WorkspaceStepResult,
+} from "./env-contracts.js";
+
+export {
+  SoftHardProofPlanner,
+  type CachedProofLemma,
+  type MathProofReport,
+  type ObligationStatus,
+  type ProofNode,
+  type WorkflowProofReport,
+} from "./proof-planner.js";

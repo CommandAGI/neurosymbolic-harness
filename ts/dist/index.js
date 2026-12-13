@@ -30,4 +30,6 @@ export { SpreadingActivationMemory, } from "./spreading-activation.js";
 export { MetacognitiveTracker, damerauLevenshtein, fuzzyGroundCodingPrompt, synthesizeElectronDesktopApp, } from "./program-synth.js";
 export { BpeTokenizer } from "./bpe-tokenizer.js";
 export { buildGroundedFactHypothesis, classifyQuestionType, extractBioFacts, runParallelVerifierEnsemble, } from "./verifiers.js";
+export { UnifiedWorkspaceWorld, compileContractFromTraces, } from "./env-contracts.js";
+export { SoftHardProofPlanner, } from "./proof-planner.js";
 //# sourceMappingURL=index.js.map

@@ -30,4 +30,6 @@ export { SpreadingActivationMemory, type DisambiguatedSenseResult, type WordSens
 export { MetacognitiveTracker, damerauLevenshtein, fuzzyGroundCodingPrompt, synthesizeElectronDesktopApp, type FuzzyGroundResult, type StrategyStats, } from "./program-synth.js";
 export { BpeTokenizer } from "./bpe-tokenizer.js";
 export { buildGroundedFactHypothesis, classifyQuestionType, extractBioFacts, runParallelVerifierEnsemble, type CandidateInput, type CodeExecutionResult, type ExtractedBioFact, type GroundedDoc, type ParallelCodeExecutor, type ParallelVerificationReport, type QuestionType, type VerifiedCandidate, type VerifierCheckResult, } from "./verifiers.js";
+export { UnifiedWorkspaceWorld, compileContractFromTraces, type CompiledActionContract, type CompiledEnvironmentSpec, type FidelityTier, type GitHubIssue, type GitHubPullRequest, type InteractionModality, type RecordedInteractionTrace, type SimulationFidelityMetadata, type SlackMessage, type UnifiedWorkspaceState, type WorkspaceAction, type WorkspaceStepResult, } from "./env-contracts.js";
+export { SoftHardProofPlanner, type CachedProofLemma, type MathProofReport, type ObligationStatus, type ProofNode, type WorkflowProofReport, } from "./proof-planner.js";
 //# sourceMappingURL=index.d.ts.map
