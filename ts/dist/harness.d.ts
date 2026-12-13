@@ -1,31 +1,12 @@
 /**
- * Unified `NeurosymbolicHarness` — Omni-Input, Omni-Output, Low-Rank Graph Execution.
- *
- * Replaces narrow single-modality harnesses with one clean pipeline:
- *
- *   Any Input (image tensor wall, saccade graph, token string, formal parse tree,
- *              UX graph, world/device graph, or multi-modal bundle)
- *        │
- *        ▼  1. Omni-Modal Input Encoding (`encodeOmniInput`)
- *   Sparse Typed Attributed OmniGraph G = (V, E, tau_V, tau_E, X_V, X_E)
- *        │
- *        ▼  2. Neural Subsymbolic Association (`LowRankTypedAssociator`)
- *   Factorized O(|E|*d*r) message passing + cross-modal `neural_assoc` edges
- *        │
- *        ▼  3. Neurosymbolic Motif Matching + Graph Coarsening (`SubgraphLibrary`)
- *   Compact Coarse Supergraph G_coarse (collapses effective rank of search space)
- *        │
- *        ▼  4. Coarse Symbolic Planning + Omni-Modal Output Decoding
- *   Action | Tool | Saccade | Tensor | Tokens | Graph | Plan (+ optional neural backstop)
- *        │
- *        ▼  5. Online Learning (`learn` / `induceFromTrace`)
- *   Updates neural association factors + motif prototypes + induces new symbolic motifs
+ * Unified `NeurosymbolicHarness` — Persistent Recurrent World Graph, Sub-Quadratic Low-Rank
+ * Neural Association, Counterfactual Multi-Step Planning, and Autonomous Causal Induction.
  */
 import { type OmniInput } from "./encoders.js";
-import { OmniGraph, type EffectiveRankStats } from "./graph.js";
+import { OmniGraph, type EffectiveRankStats, type GraphDelta } from "./graph.js";
 import { SubgraphLibrary, type Motif, type MotifOutputTemplate, type OutputModality, type SerializedSubgraphLibrary } from "./library.js";
-import { LowRankTypedAssociator, type NeuralBackend, type NeuralConfig, type SerializedAssociator } from "./neural.js";
-import { type CoarseSupergraph, type DecodedOutput, type MotifMatch } from "./planner.js";
+import { LowRankTypedAssociator, type FlopBreakdown, type NeuralBackend, type NeuralConfig, type SerializedAssociator } from "./neural.js";
+import { WorldDynamicsModel, type CoarseMetrics, type CoarseSupergraph, type CounterfactualPlan, type DecodedOutput, type MotifMatch } from "./planner.js";
 export interface BackstopHandler {
     (ctx: {
         input: OmniGraph | OmniInput;
@@ -43,42 +24,58 @@ export interface NeurosymbolicHarnessOptions {
     backend?: NeuralBackend;
     /** Minimum score before escalating to `backstop` (default 0.45). */
     confidenceThreshold?: number;
-    /** Optional external neural/VLM/LLM backstop when no library motif is confident enough. */
     backstop?: BackstopHandler;
-    /** Maximum planned coarse steps per decide() call (default 1). */
+    /** Maximum planned steps per single-step decide() call (default 1). */
     maxPlanSteps?: number;
+    /** Enable persistent recurrent world graph across steps (default false; true in `large`). */
+    persistentWorld?: boolean;
+    /** Default multi-step lookahead horizon (default 1; 4 in `large`). */
+    defaultHorizon?: number;
+    /** Default beam width for multi-step counterfactual planning (default 4). */
+    beamWidth?: number;
+    /** Autonomously induce reusable motifs when backstop succeeds in `learn()` (default true). */
+    autoInduce?: boolean;
 }
 export interface DecideOptions {
     outputModes?: OutputModality[];
     maxSteps?: number;
     minScore?: number;
-    /** Include full fine graph + coarse supergraph in telemetry (default false to keep responses light). */
+    /** Optional goal predicate: triggers multi-step counterfactual beam search over F_theta! */
+    goalPredicate?: (graph: OmniGraph) => boolean;
+    horizon?: number;
+    beamWidth?: number;
     includeGraphs?: boolean;
 }
+export interface LatencyBreakdownMs {
+    encode: number;
+    propagate: number;
+    associate: number;
+    match: number;
+    coarsen: number;
+    plan: number;
+    total: number;
+}
 export interface NeurosymbolicDecision {
-    /** Primary decoded omni-modal output (or null if nothing matched and no backstop answered). */
     output: DecodedOutput | null;
-    /** All selected outputs when `maxSteps > 1` (or single-element list `[output]`). */
     outputs: DecodedOutput[];
-    /** Whether the decision came from the fast neurosymbolic library or escalated to the neural backstop. */
     source: "neurosymbolic" | "backstop" | "none";
-    /** Confidence score in [0, 1]. */
     confidence: number;
-    /** Latency of the full encode -> associate -> match -> coarsen -> plan pipeline in ms. */
     latencyMs: number;
-    /** Fine-graph sparsity & coarse-supergraph effective rank reduction stats. */
+    latencyBreakdownMs: LatencyBreakdownMs;
     telemetry: {
         fine: EffectiveRankStats;
-        coarse: CoarseSupergraph["rankMetrics"];
+        coarse: CoarseMetrics;
+        flops: FlopBreakdown;
         associationsAdded: number;
         matchedMotifs: Array<{
             motifId: string;
             motifName: string;
             outputKind: OutputModality;
             score: number;
+            uncertainty: number;
         }>;
     };
-    /** Internal trace handle you can pass straight into `harness.learn(decision.trace, reward)`. */
+    plan?: CounterfactualPlan;
     trace: DecisionTrace;
     graph?: OmniGraph;
     coarse?: CoarseSupergraph;
@@ -86,16 +83,23 @@ export interface NeurosymbolicDecision {
 export interface DecisionTrace {
     graph: OmniGraph;
     embeddings: Map<string, Float32Array>;
+    source: "neurosymbolic" | "backstop" | "none";
+    /** Only populated when `source === "neurosymbolic"` so credit assignment never miscredits a backstop step! */
+    executedMatch: MotifMatch | null;
     topMatch: MotifMatch | null;
     output: DecodedOutput | null;
     step: number;
 }
 export interface HarnessSnapshot {
-    version: 1;
+    version: 2;
     id: string;
     name: string;
     step: number;
     confidenceThreshold: number;
+    persistentWorld: boolean;
+    defaultHorizon: number;
+    beamWidth: number;
+    autoInduce: boolean;
     associator: SerializedAssociator;
     library: SerializedSubgraphLibrary;
 }
@@ -104,46 +108,65 @@ export declare class NeurosymbolicHarness {
     readonly name: string;
     readonly associator: LowRankTypedAssociator;
     readonly library: SubgraphLibrary;
+    readonly dynamics: WorldDynamicsModel;
     readonly backend?: NeuralBackend;
     readonly confidenceThreshold: number;
     readonly backstop?: BackstopHandler;
     readonly maxPlanSteps: number;
+    readonly persistentWorld: boolean;
+    readonly defaultHorizon: number;
+    readonly beamWidth: number;
+    readonly autoInduce: boolean;
+    private _worldState;
     private _step;
     constructor(opts?: NeurosymbolicHarnessOptions);
     get stepCount(): number;
-    /**
-     * Run the full omni-modal neurosymbolic decision pipeline on ANY input structure.
-     */
+    get worldState(): OmniGraph | null;
+    /** Incrementally update the persistent recurrent world graph with new observations/deltas. */
+    observeDelta(delta: GraphDelta): OmniGraph;
+    resetWorld(): void;
     decide(input: OmniGraph | OmniInput, opts?: DecideOptions): Promise<NeurosymbolicDecision>;
+    /** Convenience entry point for multi-step goal-conditioned counterfactual planning. */
+    plan(input: OmniGraph | OmniInput, goalPredicate: (graph: OmniGraph) => boolean, opts?: {
+        horizon?: number;
+        beamWidth?: number;
+        outputModes?: OutputModality[];
+    }): Promise<CounterfactualPlan>;
     /**
-     * Online neurosymbolic learning from outcome feedback:
-     *  - Updates the matched motif's utility & neural prototype embedding.
-     *  - Updates the low-rank neural associator `(assocP, assocQ)` on cross-modal edges in the trace.
-     *  - Optionally induces a brand-new symbolic motif when `induce` is provided (e.g. after backstop success).
+     * Online neurosymbolic learning with STRICT CREDIT ASSIGNMENT & AUTONOMOUS CAUSAL INDUCTION:
+     *  - When `trace.source === "neurosymbolic"`: updates ONLY `trace.executedMatch` + its `neural_assoc` edges.
+     *  - When `trace.source === "backstop"`: NEVER falsely credits `trace.topMatch`! Instead, if `success`
+     *    and `autoInduce`, autonomously extracts the causally relevant subgraph (via `extractCausalSubgraph`
+     *    from `trace.graph`, `trace.output`, and optional `graphAfter`) and consolidates it into a reusable motif!
      */
     learn(trace: DecisionTrace, feedback: {
         success: boolean;
         reward?: number;
         lr?: number;
-        /** When supplied (e.g. a backstop or expert demonstration succeeded), induce a new reusable motif. */
+        /** Post-execution world graph (enables autonomous effect inference during causal induction!). */
+        graphAfter?: OmniGraph | null;
+        /** Explicitly provide activeNodeIds/output to override autonomous causal extraction. */
         induce?: {
             activeNodeIds: string[];
             output: MotifOutputTemplate;
             name?: string;
             domain?: string;
         };
+        /** Set false to disable autonomous backstop-to-motif consolidation on this step. */
+        autoInduce?: boolean;
     }): {
         updatedMotif: Motif | null;
         inducedMotif?: {
             motif: Motif;
             merged: boolean;
         };
+        creditedSource: DecisionTrace["source"];
     };
-    /** Directly induce a reusable motif from an explicit input + expert output demonstration. */
     induceFromDemonstration(params: {
         input: OmniGraph | OmniInput;
-        activeNodeIds: string[];
+        activeNodeIds?: string[];
         output: MotifOutputTemplate;
+        graphAfter?: OmniGraph | null;
         name?: string;
         domain?: string;
         reward?: number;
@@ -152,7 +175,7 @@ export declare class NeurosymbolicHarness {
         merged: boolean;
     }>;
     snapshot(): HarnessSnapshot;
-    static restore(snap: HarnessSnapshot, opts?: {
+    static restore(snap: HarnessSnapshot | Record<string, any>, opts?: {
         backend?: NeuralBackend;
         backstop?: BackstopHandler;
     }): NeurosymbolicHarness;

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   NeurosymbolicHarness,
   OmniGraph,
+  createVariant,
   fromImageTensor,
   fromParseTree,
   fromSaccadeGraph,
@@ -29,14 +30,17 @@ describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
     const imgGraph = fromImageTensor({ height: H, width: W, channels: C, data: pixels, patchSize: 1, pyramidLevels: 2 });
     const stats = imgGraph.effectiveRankStats();
     assert.ok(stats.nodeCount > 64, "includes quadtree pyramid super-regions");
-    assert.ok(stats.sparseSpeedupFactor > 10, `expected >10x sparse reduction, got ${stats.sparseSpeedupFactor}`);
+    assert.ok(stats.sparseEdgeReduction > 10, `expected >10x sparse edge reduction, got ${stats.sparseEdgeReduction}`);
+    assert.ok(stats.spectralEffectiveRank >= 1, `expected valid spectral effective rank, got ${stats.spectralEffectiveRank}`);
 
     // 1. Pure vision input with no query -> active-vision saccade toward most salient patch
     const h = new NeurosymbolicHarness();
     const sacDec = await h.decide({ image: { height: H, width: W, channels: C, data: pixels, pyramidLevels: 1 } });
     assert.equal(sacDec.source, "neurosymbolic");
     assert.equal(sacDec.output?.kind, "saccade");
-    assert.ok(sacDec.telemetry.coarse.effectiveRankReduction > 10);
+    assert.ok(sacDec.telemetry.coarse.graphNodeCompressionRatio > 1);
+    assert.ok(sacDec.telemetry.flops.totalFlops > 0);
+    assert.ok(sacDec.telemetry.flops.totalFlops < sacDec.telemetry.flops.denseAttentionReferenceFlops);
 
     // 2. Query embedding matching the red target patch vector -> direct localized click action
     const targetNode = imgGraph.getNode("p_6_2");
@@ -220,20 +224,110 @@ describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
     const report = inspectArchitecture(h);
     assert.equal(report.motifsTotal, 14);
     assert.ok(report.handAuthoredConstants > 0);
-    assert.ok(report.learnedParameters > 0);
+    assert.ok(report.initializedUntrainedParameters > 0);
+    assert.equal(report.empiricallyTrainedParameters, 0, "untrained model must report 0 empirically trained params");
     assert.ok(report.guardExpressionsTotal > 0);
 
     const tsOut = await materializeToTypeScript(h, {
       moduleTitle: "TensorCode Process Graph",
       semanticNamer: (m) => ({ fnName: `proc_${m.id}` }),
     });
+    assert.ok(tsOut.code.includes("export function checkProcGuiClickTarget("), "emits compiled native if-else guard checker");
     assert.ok(tsOut.code.includes("export function procGuiClickTarget()"));
     assert.ok(tsOut.code.includes("export const EMBEDDED_ASSOCIATOR ="));
     assert.equal(tsOut.functions.length, 14);
 
     const pyOut = await materializeToPython(h);
+    assert.ok(pyOut.code.includes("def check_click_associated_gui_control(bindings: dict) -> bool:"));
     assert.ok(pyOut.code.includes("def click_associated_gui_control() -> dict:"));
     assert.ok(pyOut.code.includes("def create_materialized_harness() -> NeurosymbolicHarness:"));
+  });
+
+  it("solves multi-step compositional workflows via WorldDynamicsModel counterfactual beam search", async () => {
+    const large = createVariant("large");
+    // Unfilled form: submit button cannot fire until Search/Email field hasValue=true!
+    const ux = {
+      nodes: [
+        { id: "inp_email", role: "textbox", label: "Email field", value: "", bounds: { x: 100, y: 100, width: 220, height: 32 } },
+        { id: "btn_submit", role: "button", label: "Submit", bounds: { x: 180, y: 150, width: 100, height: 32 } },
+      ],
+    };
+    const plan = await large.plan(
+      { sentence: 'Type "alice@example.com" into the Email field', ux },
+      (g) => Boolean(g.getNode("ux:btn_submit")?.attrs.submitted === true),
+      { horizon: 4, beamWidth: 4 },
+    );
+    assert.equal(plan.goalSatisfied, true);
+    assert.equal(plan.steps.length, 2);
+    assert.equal(plan.steps[0].payload.kind, "type");
+    assert.equal(plan.steps[0].payload.text, "alice@example.com");
+    assert.equal(plan.steps[1].payload.kind, "click");
+    assert.equal(plan.steps[1].payload.target.label, "Submit");
+  });
+
+  it("fixes backstop credit assignment, performs autonomous causal induction, and tracks parameter provenance across variants", async () => {
+    // 1. Provenance check: small has 0 neural params; medium starts with 0 empirically trained params
+    const smallRep = inspectArchitecture(createVariant("small"));
+    assert.equal(smallRep.initializedUntrainedParameters, 0);
+    assert.equal(smallRep.empiricallyTrainedParameters, 0);
+
+    // 2. Backstop step must NOT credit topMatch; instead it autonomously induces a reusable motif!
+    let backstopCalls = 0;
+    const medium = createVariant("medium", {
+      confidenceThreshold: 0.99, // force escalation to backstop on novel domain
+      backstop: () => {
+        backstopCalls++;
+        return {
+          kind: "tool",
+          payload: { tool: "calibrate_lidar", target: { label: "lidar_front", interaction: "dev_lidar" } },
+          motifId: "backstop",
+          motifName: "External Oracle",
+          score: 0.95,
+          symbolicScore: 0,
+          neuralScore: 0.95,
+          uncertainty: 0.1,
+          boundNodes: {},
+          readoutFlops: 0,
+        };
+      },
+    });
+    const beforeMotifs = medium.library.size;
+    const dec = await medium.decide({
+      sentence: "Calibrate lidar_front",
+      world: { devices: [{ id: "dev_lidar", name: "lidar_front", type: "sensor_device", description: "Front lidar" }] },
+    });
+    assert.equal(dec.source, "backstop");
+    assert.equal(backstopCalls, 1);
+
+    // Autonomous causal induction (ZERO manual activeNodeIds supplied!)
+    const afterGraph = dec.trace.graph.clone();
+    afterGraph.applyDelta({ upsertNodes: [{ id: "wld:dev_lidar", attrs: { calibrated: true } }] });
+    const learned = medium.learn(dec.trace, { success: true, reward: 1.0, graphAfter: afterGraph });
+    assert.equal(learned.creditedSource, "backstop");
+    assert.equal(learned.updatedMotif, null, "must NOT miscredit an unexecuted library motif on backstop steps");
+    assert.ok(learned.inducedMotif, "must autonomously extract causal subgraph & induce new motif");
+    assert.equal(medium.library.size, beforeMotifs + 1);
+    assert.ok((learned.inducedMotif.motif.effects?.length ?? 0) >= 1, "autonomously inferred state effect calibrated=true");
+
+    // Provenance now reflects empirical updates!
+    const afterRep = inspectArchitecture(medium);
+    assert.ok(afterRep.empiricallyTrainedParameters > 0);
+    assert.equal(afterRep.motifsInduced, 1);
+    assert.ok(afterRep.inducedSymbolicStructures > 0);
+
+    // 3. Sub-quadratic ANN retrieval prunes candidates when target graph > 48 nodes
+    const manyUx = Array.from({ length: 160 }, (_, i) => ({
+      id: `el_${i}`,
+      role: "button",
+      label: i === 123 ? "Confirm Order" : `Distractor ${i}`,
+      bounds: { x: (i % 10) * 100, y: Math.floor(i / 10) * 40, width: 80, height: 30 },
+    }));
+    const annDec = await createVariant("medium").decide({ sentence: "Click Confirm Order", ux: { nodes: manyUx } });
+    assert.equal(annDec.output?.payload.target.label, "Confirm Order");
+    assert.ok(
+      annDec.telemetry.flops.annCandidatesEvaluated < annDec.telemetry.flops.exhaustivePairsWouldBe,
+      `expected ANN pruning (${annDec.telemetry.flops.annCandidatesEvaluated} < ${annDec.telemetry.flops.exhaustivePairsWouldBe})`,
+    );
   });
 
   it("handles text completion, multi-turn conversation, robot kinematic control, and vision next-frame prediction", async () => {

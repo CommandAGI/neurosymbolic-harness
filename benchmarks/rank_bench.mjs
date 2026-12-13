@@ -1,57 +1,62 @@
 /**
- * Effective-Rank Compression & Latency Benchmark for @commandagi/neurosymbolic-harness.
- * Demonstrates how sparse typed graphs + motif coarsening reduce O(N^2) dense attention
- * to sub-millisecond low-rank inference across image walls, saccade graphs, tokens, and parse trees.
+ * Honest Compute, Spectral Effective Rank, FLOPs, Memory & Latency Benchmark.
+ * Reports distinct, apples-to-apples quantities:
+ *   - Roy-Vetterli spectral effective rank (fine vs coarse)
+ *   - Graph node compression ratio (|V_fine| / |V_coarse|)
+ *   - Exact counted FLOPs vs dense self-attention reference (2 * |V|^2 * d)
+ *   - ANN candidates evaluated vs exhaustive pairs
+ *   - Measured memory & end-to-end latency breakdown
  */
-import { NeurosymbolicHarness, fromImageTensor } from "../ts/dist/index.js";
+import { createVariant, fromImageTensor } from "../ts/dist/index.js";
 
 async function runBench() {
-  const h = new NeurosymbolicHarness({ neural: { dim: 32, rank: 8, hops: 2 } });
+  const h = createVariant("medium", { neural: { dim: 32, rank: 8, hops: 2 } });
 
-  // 1. 16x16 image tensor wall (256 fine patches + quadtree pyramid = 341 nodes -> N^2 = 116,281 dense pairs!)
+  // 1. 16x16 image tensor wall (341 nodes w/ 3-level quadtree)
   const H = 16, W = 16, C = 3;
   const img = new Float32Array(H * W * C).fill(0.08);
   const hot = (11 * W + 13) * C;
   img[hot] = 0.96; img[hot + 1] = 0.15; img[hot + 2] = 0.05;
   const imgG = fromImageTensor({ height: H, width: W, channels: C, data: img, pyramidLevels: 3 });
   const qVec = imgG.getNode("p_13_11").vec;
-
-  const t0 = performance.now();
   const imgDec = await h.decide({ image: { height: H, width: W, channels: C, data: img, pyramidLevels: 3 }, queryEmbedding: qVec });
-  const t1 = performance.now();
 
-  // 2. Formally parsed sentence + 40-node GUI UX graph
-  const uxNodes = Array.from({ length: 40 }, (_, i) => ({
+  // 2. Parsed sentence + 160-node UX graph (triggers multi-probe LSH ANN pruning)
+  const uxNodes = Array.from({ length: 160 }, (_, i) => ({
     id: `el_${i}`,
-    role: i === 27 ? "button" : i % 3 === 0 ? "textbox" : "button",
-    label: i === 27 ? "Deploy Production" : `Control ${i}`,
-    bounds: { x: (i % 8) * 140, y: Math.floor(i / 8) * 60, width: 120, height: 40 },
+    role: i === 127 ? "button" : i % 3 === 0 ? "textbox" : "button",
+    label: i === 127 ? "Deploy Production" : `Control ${i}`,
+    bounds: { x: (i % 10) * 120, y: Math.floor(i / 10) * 50, width: 100, height: 36 },
   }));
-  const t2 = performance.now();
   const guiDec = await h.decide({ sentence: "Click the Deploy Production button", ux: { nodes: uxNodes } });
-  const t3 = performance.now();
 
-  console.log("=== @commandagi/neurosymbolic-harness Rank & Latency Benchmark ===");
+  console.log("=== @commandagi/neurosymbolic-harness Honest Compute & Spectral Rank Report ===");
   console.table([
     {
-      scenario: "16x16 Image Tensor Wall + Query",
-      fineNodes: imgDec.telemetry.fine.nodeCount,
-      densePairs_N2: imgDec.telemetry.fine.densePairs,
-      sparseEdges: imgDec.telemetry.fine.edgeCount,
-      coarseSupernodes: imgDec.telemetry.coarse.coarseNodes,
-      effectiveRankReduction: `${imgDec.telemetry.coarse.effectiveRankReduction}x`,
-      latencyMs: Number((t1 - t0).toFixed(2)),
-      output: `${imgDec.output?.kind}:${imgDec.output?.payload?.kind ?? ""}`,
+      scenario: "16x16 Image Wall + Query",
+      fineNodes: imgDec.telemetry.coarse.fineNodes,
+      coarseNodes: imgDec.telemetry.coarse.coarseNodes,
+      nodeCompression: `${imgDec.telemetry.coarse.graphNodeCompressionRatio}x`,
+      fineSpectralRank: imgDec.telemetry.coarse.fineSpectralEffectiveRank,
+      coarseSpectralRank: imgDec.telemetry.coarse.coarseSpectralEffectiveRank,
+      totalFlops: imgDec.telemetry.flops.totalFlops,
+      denseRefFlops: imgDec.telemetry.flops.denseAttentionReferenceFlops,
+      annVsExh: `${imgDec.telemetry.flops.annCandidatesEvaluated}/${imgDec.telemetry.flops.exhaustivePairsWouldBe}`,
+      memKB: Number((imgDec.telemetry.fine.estimatedMemoryBytes / 1024).toFixed(1)),
+      latencyMs: imgDec.latencyMs,
     },
     {
-      scenario: "Parsed Sentence + 40-Node UX Graph",
-      fineNodes: guiDec.telemetry.fine.nodeCount,
-      densePairs_N2: guiDec.telemetry.fine.densePairs,
-      sparseEdges: guiDec.telemetry.fine.edgeCount,
-      coarseSupernodes: guiDec.telemetry.coarse.coarseNodes,
-      effectiveRankReduction: `${guiDec.telemetry.coarse.effectiveRankReduction}x`,
-      latencyMs: Number((t3 - t2).toFixed(2)),
-      output: `${guiDec.output?.kind}:${guiDec.output?.payload?.kind ?? ""}`,
+      scenario: "Sentence + 160-Node UX (ANN)",
+      fineNodes: guiDec.telemetry.coarse.fineNodes,
+      coarseNodes: guiDec.telemetry.coarse.coarseNodes,
+      nodeCompression: `${guiDec.telemetry.coarse.graphNodeCompressionRatio}x`,
+      fineSpectralRank: guiDec.telemetry.coarse.fineSpectralEffectiveRank,
+      coarseSpectralRank: guiDec.telemetry.coarse.coarseSpectralEffectiveRank,
+      totalFlops: guiDec.telemetry.flops.totalFlops,
+      denseRefFlops: guiDec.telemetry.flops.denseAttentionReferenceFlops,
+      annVsExh: `${guiDec.telemetry.flops.annCandidatesEvaluated}/${guiDec.telemetry.flops.exhaustivePairsWouldBe}`,
+      memKB: Number((guiDec.telemetry.fine.estimatedMemoryBytes / 1024).toFixed(1)),
+      latencyMs: guiDec.latencyMs,
     },
   ]);
 }

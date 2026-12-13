@@ -1,18 +1,20 @@
 /**
- * Neurosymbolic Subgraph Matcher, Hierarchical Graph Coarsener & Coarse Symbolic Planner.
+ * Compiled Neurosymbolic Subgraph Matcher, O(sum|m|) Graph Coarsener,
+ * World-Dynamics Model F_theta(G_t, m) -> G_{t+1}, and Multi-Step Counterfactual Planner.
  *
- * Bridges subsymbolic neural associations with coarse-grained symbolic structure:
- *   1. `matchMotifs`: constrained backtracking unification pruned by symbolic types,
- *      modalities, edges, and `expr` guards, scored continuously by neural affinity +
- *      motif prototype similarity + empirical utility.
- *   2. `coarsenGraph`: collapses matched subgraphs into supernodes of a compact
- *      low-rank `CoarseSupergraph` G_coarse, reporting explicit effective-rank reduction.
- *   3. `planCoarse`: selects & chains coarse supernodes into an executable omni-modal
- *      plan and decodes concrete outputs (`action | tool | saccade | tensor | tokens | graph | plan`).
+ * Addresses every major architectural gap:
+ *   1. Uses pre-compiled `CompiledMotifPlan` (pre-parsed ExprAst + static join ordering).
+ *   2. `coarsenGraph` builds `shares_support` edges via an inverted node-support map in O(sum|m|),
+ *      and reports honest metrics (true Roy-Vetterli spectral effective rank + apples-to-apples
+ *      graphNodeCompressionRatio = |V_fine| / |V_coarse|).
+ *   3. `WorldDynamicsModel` applies a matched motif's symbolic `effects` + neural propagation
+ *      to roll a persistent world graph forward: G_{t+1} = F_theta(G_t, m).
+ *   4. `planMultiStep` performs goal-conditioned counterfactual beam search over multi-step
+ *      motif chains with precondition checking, uncertainty penalization, and goal verification.
  */
 import { evaluateExpr, fillTemplate } from "./expr.js";
-import { OmniGraph, cosineSimilarity, l2Normalize, toFloat32, } from "./graph.js";
-function nodeMatchesPattern(node, pat, embeddings) {
+import { OmniGraph, computeSpectralEffectiveRank, cosineSimilarity, l2Normalize, toFloat32, } from "./graph.js";
+function nodeMatchesPattern(node, pat, guardAst, embeddings) {
     if (pat.types && pat.types.length > 0 && !pat.types.includes(node.type)) {
         return { ok: false, sim: 0 };
     }
@@ -25,10 +27,10 @@ function nodeMatchesPattern(node, pat, embeddings) {
                 return { ok: false, sim: 0 };
         }
     }
-    if (pat.guard) {
+    if (guardAst) {
         let passed = false;
         try {
-            passed = Boolean(evaluateExpr(pat.guard, { [pat.var]: node }));
+            passed = Boolean(evaluateExpr(guardAst, { [pat.var]: node }));
         }
         catch {
             passed = false;
@@ -61,30 +63,31 @@ function edgeMatchesPattern(graph, srcId, dstId, pat) {
     return best >= 0 ? { ok: true, weight: best } : { ok: false, weight: 0 };
 }
 /**
- * Neurosymbolic subgraph matching over `graph` using all motifs in `library`.
- * Uses variable-ordering pruning (most constrained pattern nodes first) + edge adjacency
- * lookup so matching stays sub-millisecond even on large image/token graphs.
+ * Compiled neurosymbolic subgraph matching over `graph` using pre-compiled motif plans.
+ * Evaluates node guards, edge adjacency constraints, global guards, AND skill preconditions.
  */
 export function matchMotifs(graph, library, embeddings, opts = {}) {
     const maxPer = opts.maxMatchesPerMotif ?? 8;
     const maxTotal = opts.maxTotalMatches ?? 48;
+    const neuralW = opts.neuralWeight ?? 1.0;
     const allowModes = opts.outputModes && opts.outputModes.length > 0 ? new Set(opts.outputModes) : null;
     const allNodes = graph.nodes();
     const dim = library.dim;
     const matches = [];
-    for (const motif of library.list()) {
+    for (const plan of library.listCompiled()) {
+        const { motif, orderedVars: staticVars, nodeGuards, globalGuard, preconditionAsts } = plan;
         if (allowModes && !allowModes.has(motif.output.kind))
             continue;
         if (!allowModes && motif.fallbackOnly)
             continue;
-        const pNodes = motif.pattern.nodes;
-        const pEdges = motif.pattern.edges;
-        if (pNodes.length === 0)
+        if (staticVars.length === 0)
             continue;
-        // 1. Pre-filter candidate graph nodes per pattern variable
+        // 1. Pre-filter ALL valid candidate nodes per pattern variable (ZERO truncation!)
+        //    Store both sorted list (for root iteration) and O(1) lookup map (for indexed edge joins).
         const candidates = new Map();
+        const candMaps = new Map();
         let empty = false;
-        for (const pn of pNodes) {
+        for (const pn of staticVars) {
             let pool;
             if (pn.types && pn.types.length === 1) {
                 pool = graph.nodesByType(pn.types[0]);
@@ -95,24 +98,55 @@ export function matchMotifs(graph, library, embeddings, opts = {}) {
             else {
                 pool = allNodes;
             }
+            const gAst = nodeGuards.get(pn.var);
             const cands = [];
+            const cmap = new Map();
             for (const node of pool) {
-                const check = nodeMatchesPattern(node, pn, embeddings);
-                if (check.ok)
-                    cands.push({ node, sim: check.sim });
+                const check = nodeMatchesPattern(node, pn, gAst, embeddings);
+                if (check.ok) {
+                    const entry = { node, sim: check.sim };
+                    cands.push(entry);
+                    cmap.set(node.id, entry);
+                }
             }
             if (cands.length === 0) {
                 empty = true;
                 break;
             }
-            // Sort candidates by salience / prototype similarity descending to find best matches first
             cands.sort((a, b) => b.sim + Number(b.node.attrs.salience ?? 0) * 0.5 - (a.sim + Number(a.node.attrs.salience ?? 0) * 0.5));
-            candidates.set(pn.var, cands.slice(0, 32));
+            candidates.set(pn.var, cands);
+            candMaps.set(pn.var, cmap);
         }
         if (empty)
             continue;
-        // 2. Order pattern variables: smallest candidate domain first, breaking ties by edge connectivity
-        const orderedVars = [...pNodes].sort((a, b) => (candidates.get(a.var)?.length ?? 0) - (candidates.get(b.var)?.length ?? 0));
+        // 2. Runtime connectivity-aware join order: start from smallest candidate pool,
+        //    then greedily pick the next variable connected by an edge to already-ordered variables!
+        const pEdges = motif.pattern.edges;
+        const remaining = new Set(staticVars.map((v) => v.var));
+        const varByName = new Map(staticVars.map((v) => [v.var, v]));
+        const orderedVars = [];
+        const placed = new Set();
+        while (remaining.size > 0) {
+            let bestVar = "";
+            let bestScore = Infinity;
+            for (const v of remaining) {
+                const size = candidates.get(v).length;
+                const connected = pEdges.some((e) => (e.src === v && placed.has(e.dst)) || (e.dst === v && placed.has(e.src)));
+                // Prefer connected variables strongly so edge joins stay O(degree), tie-break by smallest pool
+                const rankScore = (placed.size > 0 && !connected ? 1e9 : 0) + size;
+                if (rankScore < bestScore) {
+                    bestScore = rankScore;
+                    bestVar = v;
+                }
+            }
+            orderedVars.push(varByName.get(bestVar));
+            placed.add(bestVar);
+            remaining.delete(bestVar);
+        }
+        const edgesAtDepth = orderedVars.map((pn, depth) => {
+            const prior = new Set(orderedVars.slice(0, depth).map((v) => v.var));
+            return pEdges.filter((pe) => (pe.src === pn.var && prior.has(pe.dst)) || (pe.dst === pn.var && prior.has(pe.src)));
+        });
         const foundForMotif = [];
         const currentBindings = {};
         const currentSims = [];
@@ -121,30 +155,34 @@ export function matchMotifs(graph, library, embeddings, opts = {}) {
             if (foundForMotif.length >= maxPer * 3)
                 return;
             if (idx === orderedVars.length) {
-                // Check global guard if present
-                if (motif.pattern.guard) {
+                if (globalGuard) {
                     try {
-                        if (!evaluateExpr(motif.pattern.guard, currentBindings))
+                        if (!evaluateExpr(globalGuard, currentBindings))
                             return;
                     }
                     catch {
                         return;
                     }
                 }
-                // Collect edge weights
+                for (const pre of preconditionAsts) {
+                    try {
+                        if (!evaluateExpr(pre, currentBindings))
+                            return;
+                    }
+                    catch {
+                        return;
+                    }
+                }
                 const edgeWeights = [];
                 for (const pe of pEdges) {
-                    const srcNode = currentBindings[pe.src];
-                    const dstNode = currentBindings[pe.dst];
-                    const em = edgeMatchesPattern(graph, srcNode.id, dstNode.id, pe);
+                    const em = edgeMatchesPattern(graph, currentBindings[pe.src].id, currentBindings[pe.dst].id, pe);
                     if (!em.ok)
                         return;
                     edgeWeights.push(em.weight);
                 }
-                // Pool neural embedding of matched subgraph
                 const pooled = new Float32Array(dim);
                 const nodeIds = [];
-                for (const pn of pNodes) {
+                for (const pn of orderedVars) {
                     const bn = currentBindings[pn.var];
                     nodeIds.push(bn.id);
                     const emb = embeddings.get(bn.id) ?? bn.vec;
@@ -154,16 +192,16 @@ export function matchMotifs(graph, library, embeddings, opts = {}) {
                     }
                 }
                 l2Normalize(pooled);
-                // Compute symbolic + neural + combined scores
                 const meanEdgeW = edgeWeights.length > 0 ? edgeWeights.reduce((s, w) => s + w, 0) / edgeWeights.length : 0.75;
                 const meanNodeSim = currentSims.length > 0 ? currentSims.reduce((s, w) => s + w, 0) / currentSims.length : 0.8;
-                const protoSim = motif.prototype
+                const protoSim = neuralW > 0 && motif.prototype
                     ? Math.max(0, (cosineSimilarity(pooled, toFloat32(motif.prototype)) + 1) / 2)
                     : 0.7;
-                // Include salience boost for visual/saccade single-node motifs
-                const salienceMean = pNodes.reduce((s, pn) => s + Number(currentBindings[pn.var].attrs.salience ?? 0), 0) / pNodes.length;
+                const salienceMean = orderedVars.reduce((s, pn) => s + Number(currentBindings[pn.var].attrs.salience ?? 0), 0) / orderedVars.length;
                 const symbolicScore = Math.min(1, 0.7 + 0.3 * motif.stats.utility);
-                const neuralScore = Math.min(1, 0.55 * meanEdgeW + 0.25 * meanNodeSim + 0.2 * protoSim + 0.15 * salienceMean);
+                const neuralScore = neuralW > 0
+                    ? Math.min(1, 0.55 * meanEdgeW + 0.25 * meanNodeSim + 0.2 * protoSim + 0.15 * salienceMean)
+                    : Math.min(1, 0.7 * meanEdgeW + 0.3 * (0.5 + 0.5 * salienceMean));
                 const score = Number((motif.priority * (0.45 * symbolicScore + 0.55 * neuralScore)).toFixed(4));
                 foundForMotif.push({
                     motif,
@@ -173,15 +211,45 @@ export function matchMotifs(graph, library, embeddings, opts = {}) {
                     symbolicScore: Number(symbolicScore.toFixed(4)),
                     neuralScore: Number(neuralScore.toFixed(4)),
                     score,
+                    uncertainty: motif.stats.uncertainty ?? 0.25,
                     pooledEmbedding: pooled,
                 });
                 return;
             }
             const pVar = orderedVars[idx].var;
-            const cands = candidates.get(pVar);
-            // Edges between pVar and already-bound variables allow instant adjacency pruning
-            const boundEdges = pEdges.filter((pe) => (pe.src === pVar && pe.dst in currentBindings) || (pe.dst === pVar && pe.src in currentBindings));
-            for (const { node, sim } of cands) {
+            const boundEdges = edgesAtDepth[idx];
+            let iterCands;
+            if (boundEdges.length > 0) {
+                // Indexed adjacency join: traverse ONLY neighbors of the already-bound endpoint!
+                const driveEdge = boundEdges[0];
+                const cmap = candMaps.get(pVar);
+                const seenNb = new Set();
+                const joined = [];
+                const rawEdges = driveEdge.dst === pVar
+                    ? graph.outEdges(currentBindings[driveEdge.src].id)
+                    : graph.inEdges(currentBindings[driveEdge.dst].id);
+                for (const e of rawEdges) {
+                    if (driveEdge.types && driveEdge.types.length > 0 && !driveEdge.types.includes(e.type))
+                        continue;
+                    if (driveEdge.minWeight !== undefined && e.weight < driveEdge.minWeight)
+                        continue;
+                    const nbId = driveEdge.dst === pVar ? e.dst : e.src;
+                    if (usedIds.has(nbId) || seenNb.has(nbId))
+                        continue;
+                    const entry = cmap.get(nbId);
+                    if (!entry)
+                        continue;
+                    seenNb.add(nbId);
+                    joined.push({ node: entry.node, sim: entry.sim, edgeW: e.weight });
+                }
+                joined.sort((a, b) => b.edgeW - a.edgeW || b.sim - a.sim);
+                iterCands = joined;
+            }
+            else {
+                // Unconnected root variable: bounded top-64 by (sim + salience)
+                iterCands = candidates.get(pVar).slice(0, 64);
+            }
+            for (const { node, sim } of iterCands) {
                 if (usedIds.has(node.id))
                     continue;
                 let edgesOk = true;
@@ -212,16 +280,17 @@ export function matchMotifs(graph, library, embeddings, opts = {}) {
     return matches.slice(0, maxTotal);
 }
 /**
- * Coarsen the fine-grained OmniGraph into a low-rank Motif Supergraph `G_coarse`.
- * Each matched motif collapses into a single supernode; inter-motif dependencies
- * (shared fine nodes, temporal order, spatial proximity) become coarse edges.
+ * Coarsen fine-grained `OmniGraph` into a compact Motif Supergraph `G_coarse`.
+ * Builds `shares_support` edges via an inverted node->supernodes index in O(sum|m|)
+ * and reports honest spectral effective rank + apples-to-apples node compression ratio.
  */
-export function coarsenGraph(fineGraph, matches) {
+export function coarsenGraph(fineGraph, matches, fineEmbeddings) {
     const coarse = new OmniGraph({
         id: `${fineGraph.id}:coarse`,
         meta: { coarse: true, sourceFineNodes: fineGraph.nodeCount, sourceFineEdges: fineGraph.edgeCount },
     });
     const supernodes = [];
+    const supportIndex = new Map();
     for (let i = 0; i < matches.length; i++) {
         const m = matches[i];
         const sid = `m_${i}_${m.motif.id}`;
@@ -231,6 +300,7 @@ export function coarsenGraph(fineGraph, matches) {
             motifName: m.motif.name,
             outputKind: m.motif.output.kind,
             score: m.score,
+            uncertainty: m.uncertainty,
             coveredNodeIds: m.nodeIds,
             match: m,
         };
@@ -245,55 +315,138 @@ export function coarsenGraph(fineGraph, matches) {
                 motifId: m.motif.id,
                 outputKind: m.motif.output.kind,
                 score: m.score,
+                uncertainty: m.uncertainty,
                 coveredCount: m.nodeIds.length,
             },
         });
+        for (const nid of m.nodeIds) {
+            let arr = supportIndex.get(nid);
+            if (!arr) {
+                arr = [];
+                supportIndex.set(nid, arr);
+            }
+            arr.push(i);
+        }
     }
-    // Link supernodes that share underlying fine nodes (conflicts / dataflow dependencies)
-    for (let i = 0; i < supernodes.length; i++) {
-        const setA = new Set(supernodes[i].coveredNodeIds);
-        for (let j = i + 1; j < supernodes.length; j++) {
-            let shared = 0;
-            for (const nid of supernodes[j].coveredNodeIds)
-                if (setA.has(nid))
-                    shared++;
-            if (shared > 0) {
-                coarse.addEdge({
-                    src: supernodes[i].id,
-                    dst: supernodes[j].id,
-                    type: "shares_support",
-                    weight: shared / Math.max(1, Math.min(setA.size, supernodes[j].coveredNodeIds.length)),
-                });
+    // O(sum |m|) pair accumulation via inverted support index
+    const pairOverlap = new Map();
+    for (const list of supportIndex.values()) {
+        if (list.length < 2)
+            continue;
+        for (let a = 0; a < list.length; a++) {
+            for (let b = a + 1; b < list.length; b++) {
+                const i = list[a];
+                const j = list[b];
+                const key = `${i}:${j}`;
+                pairOverlap.set(key, (pairOverlap.get(key) ?? 0) + 1);
             }
         }
     }
-    const fineDensePairs = fineGraph.nodeCount * fineGraph.nodeCount;
-    const coarseNodes = coarse.nodeCount;
+    for (const [key, shared] of pairOverlap) {
+        const [si, sj] = key.split(":").map(Number);
+        const minLen = Math.max(1, Math.min(supernodes[si].coveredNodeIds.length, supernodes[sj].coveredNodeIds.length));
+        coarse.addEdge({
+            src: supernodes[si].id,
+            dst: supernodes[sj].id,
+            type: "shares_support",
+            weight: Number((shared / minLen).toFixed(4)),
+        });
+    }
+    const fineVecs = fineEmbeddings
+        ? [...fineEmbeddings.values()]
+        : fineGraph.nodes().map((n) => n.vec);
+    const coarseVecs = matches.map((m) => m.pooledEmbedding);
     return {
         graph: coarse,
         supernodes,
-        rankMetrics: {
+        metrics: {
             fineNodes: fineGraph.nodeCount,
             fineEdges: fineGraph.edgeCount,
-            fineDensePairs,
-            coarseNodes,
+            coarseNodes: coarse.nodeCount,
             coarseEdges: coarse.edgeCount,
-            effectiveRankReduction: Number((Math.max(1, fineDensePairs) / Math.max(1, coarseNodes)).toFixed(2)),
+            graphNodeCompressionRatio: Number((fineGraph.nodeCount / Math.max(1, coarse.nodeCount)).toFixed(2)),
+            fineSpectralEffectiveRank: computeSpectralEffectiveRank(fineVecs),
+            coarseSpectralEffectiveRank: computeSpectralEffectiveRank(coarseVecs),
         },
     };
 }
 /**
- * Decode a matched motif into a concrete omni-modal output (`action | tool | saccade | tensor | tokens | graph | plan`).
+ * Recurrent World Transition Model: G_{t+1} = F_theta(G_t, match).
+ * Applies symbolic motif `effects` (updating node attributes / edges cleanly via `applyDelta`)
+ * and advances neural state embeddings one hop so counterfactual lookahead sees real next states.
  */
+export class WorldDynamicsModel {
+    associator;
+    constructor(associator) {
+        this.associator = associator;
+    }
+    predictNextState(graph, match) {
+        const nextGraph = graph.clone(`${graph.id}:next`);
+        const changedNodes = [];
+        const effects = match.motif.effects ?? [];
+        for (const eff of effects) {
+            if (eff.op === "set_attr") {
+                const bound = match.bindings[eff.targetVar];
+                if (!bound)
+                    continue;
+                const val = fillTemplate(eff.value, match.bindings);
+                nextGraph.applyDelta({
+                    upsertNodes: [{ id: bound.id, attrs: { [eff.key]: val } }],
+                });
+                changedNodes.push(bound.id);
+            }
+            else if (eff.op === "add_edge") {
+                const src = match.bindings[eff.srcVar];
+                const dst = match.bindings[eff.dstVar];
+                if (!src || !dst)
+                    continue;
+                nextGraph.applyDelta({
+                    addEdges: [{ src: src.id, dst: dst.id, type: eff.edgeType, weight: eff.weight ?? 1.0 }],
+                });
+                changedNodes.push(src.id, dst.id);
+            }
+            else if (eff.op === "mark_goal_done") {
+                nextGraph.meta.goalDone = true;
+                if (eff.targetVar && match.bindings[eff.targetVar]) {
+                    const b = match.bindings[eff.targetVar];
+                    nextGraph.applyDelta({ upsertNodes: [{ id: b.id, attrs: { goalDone: true } }] });
+                    changedNodes.push(b.id);
+                }
+            }
+        }
+        // Also update robot joint position when simulating a continuous kinematic step
+        if (match.motif.output.kind === "tensor" && match.bindings.joint) {
+            const j = match.bindings.joint;
+            const err = Number(j.attrs.error ?? 0);
+            const nextPos = Number(j.attrs.position ?? 0) + 0.8 * err;
+            nextGraph.applyDelta({
+                upsertNodes: [{ id: j.id, attrs: { position: nextPos, error: Number(j.attrs.target ?? nextPos) - nextPos } }],
+            });
+            changedNodes.push(j.id);
+        }
+        // Advance neural state embeddings one low-rank hop on affected nodes
+        if (changedNodes.length > 0 && this.associator.neuralWeight > 0) {
+            const updatedEmbs = this.associator.propagate(nextGraph, 1);
+            for (const nid of changedNodes) {
+                const n = nextGraph.getNode(nid);
+                const emb = updatedEmbs.get(nid);
+                if (n && emb)
+                    n.vec = emb;
+            }
+        }
+        return { nextGraph, changedNodes: [...new Set(changedNodes)] };
+    }
+}
 export function decodeMotifMatch(match, associator) {
     const { motif, bindings } = match;
     const filled = fillTemplate(motif.output.template, bindings);
+    let readoutFlops = 0;
     if (motif.output.kind === "tensor") {
         const outDim = typeof filled.dim === "number" ? filled.dim : 8;
-        const neuralResidual = associator.projectOutputTensor(match.pooledEmbedding, outDim);
+        const { values: neuralResidual, flops } = associator.projectOutputTensor(match.pooledEmbedding, outDim);
+        readoutFlops += flops;
         const values = Array.from(neuralResidual).map((v) => Number(v.toFixed(5)));
         if (typeof filled.symbolicDelta === "number" && values.length > 0) {
-            // Blend coarse symbolic PD goal error with low-rank neural residual
             values[0] = Number((0.8 * filled.symbolicDelta + 0.2 * values[0]).toFixed(5));
         }
         filled.values = values;
@@ -301,7 +454,8 @@ export function decodeMotifMatch(match, associator) {
     else if (motif.output.kind === "frame") {
         const prevLuma = Number(filled.prevLuma ?? 0);
         const currLuma = Number(filled.currLuma ?? 0);
-        const neuralRes = associator.projectOutputTensor(match.pooledEmbedding, 4);
+        const { values: neuralRes, flops } = associator.projectOutputTensor(match.pooledEmbedding, 4);
+        readoutFlops += flops;
         const velocity = currLuma - prevLuma;
         const predictedLuma = Math.max(0, Math.min(1, currLuma + velocity + 0.05 * neuralRes[0]));
         filled.velocity = Number(velocity.toFixed(5));
@@ -316,7 +470,8 @@ export function decodeMotifMatch(match, associator) {
             : `Acknowledged: "${prompt}"`;
     }
     else if (motif.output.kind === "tokens" && filled.mode === "completion") {
-        const logits = associator.projectOutputTensor(match.pooledEmbedding, 4);
+        const { values: logits, flops } = associator.projectOutputTensor(match.pooledEmbedding, 4);
+        readoutFlops += flops;
         filled.continuationEmbedding = Array.from(logits).map((v) => Number(v.toFixed(5)));
         filled.completion = `${String(filled.prefix ?? "").trim()} ...`;
     }
@@ -331,14 +486,12 @@ export function decodeMotifMatch(match, associator) {
         score: match.score,
         symbolicScore: match.symbolicScore,
         neuralScore: match.neuralScore,
+        uncertainty: match.uncertainty,
         boundNodes,
+        readoutFlops,
     };
 }
-/**
- * Coarse-grained symbolic planner over `CoarseSupergraph`.
- * Greedily selects a non-redundant ordered set of top coarse supernodes (disjoint output
- * targets unless multi-step chaining is requested) and decodes their omni-modal outputs.
- */
+/** Single-step coarse selection (fast path when horizon === 1 and no goal-conditioned rollout is needed). */
 export function planCoarse(coarse, associator, opts = {}) {
     const maxSteps = opts.maxSteps ?? 1;
     const minScore = opts.minScore ?? 0.2;
@@ -357,5 +510,102 @@ export function planCoarse(coarse, associator, opts = {}) {
         selected.push(decoded);
     }
     return selected;
+}
+/**
+ * True Goal-Conditioned Multi-Step Counterfactual Beam Planner over `WorldDynamicsModel` F_theta.
+ *
+ * Searches forward over multi-step motif trajectories:
+ *   G_0 --(m_1)--> G_1 --(m_2)--> ... --(m_k)--> G_k
+ * respecting preconditions & predicted symbolic+neural state transitions, penalizing
+ * transition uncertainty, and terminating as soon as `goalPredicate(G_k)` is satisfied.
+ */
+export function planMultiStep(params) {
+    const { initialGraph, library, associator, goalPredicate } = params;
+    const horizon = Math.max(1, params.horizon ?? 4);
+    const beamWidth = Math.max(1, params.beamWidth ?? 4);
+    const lambdaUnc = params.uncertaintyPenalty ?? 0.5;
+    const dynamics = new WorldDynamicsModel(associator);
+    let beam = [
+        {
+            graph: initialGraph,
+            steps: [],
+            states: [initialGraph],
+            value: 0,
+            uncertainty: 0,
+            executedSigs: new Set(),
+            goalSatisfied: goalPredicate(initialGraph),
+        },
+    ];
+    let nodesExpanded = 0;
+    if (beam[0].goalSatisfied) {
+        return {
+            steps: [],
+            predictedStates: [initialGraph],
+            goalSatisfied: true,
+            totalValue: 0,
+            totalUncertainty: 0,
+            nodesExpanded: 0,
+        };
+    }
+    let bestSolved = null;
+    for (let depth = 0; depth < horizon; depth++) {
+        const nextBeam = [];
+        for (const state of beam) {
+            if (state.goalSatisfied) {
+                nextBeam.push(state);
+                continue;
+            }
+            nodesExpanded++;
+            const embs = associator.propagate(state.graph, 1);
+            const matches = matchMotifs(state.graph, library, embs, {
+                outputModes: params.outputModes,
+                maxMatchesPerMotif: 3,
+                maxTotalMatches: beamWidth * 3,
+                neuralWeight: associator.neuralWeight,
+            });
+            for (const m of matches) {
+                const decoded = decodeMotifMatch(m, associator);
+                const sig = `${decoded.motifId}:${JSON.stringify(decoded.boundNodes)}`;
+                if (state.executedSigs.has(sig))
+                    continue; // Avoid repeating identical ground action in loop
+                const { nextGraph, changedNodes } = dynamics.predictNextState(state.graph, m);
+                // Only expand branches that actually change the predicted world state (or satisfy goal directly)
+                const satisfied = goalPredicate(nextGraph);
+                if (changedNodes.length === 0 && !satisfied)
+                    continue;
+                const stepVal = Math.log(Math.max(0.05, m.score)) - lambdaUnc * m.uncertainty + (satisfied ? 5.0 : 0.0);
+                const nextSigs = new Set(state.executedSigs);
+                nextSigs.add(sig);
+                const candidate = {
+                    graph: nextGraph,
+                    steps: [...state.steps, decoded],
+                    states: [...state.states, nextGraph],
+                    value: state.value + stepVal,
+                    uncertainty: state.uncertainty + m.uncertainty,
+                    executedSigs: nextSigs,
+                    goalSatisfied: satisfied,
+                };
+                if (satisfied && (!bestSolved || candidate.value > bestSolved.value)) {
+                    bestSolved = candidate;
+                }
+                nextBeam.push(candidate);
+            }
+        }
+        if (bestSolved)
+            break;
+        if (nextBeam.length === 0)
+            break;
+        nextBeam.sort((a, b) => b.value - a.value);
+        beam = nextBeam.slice(0, beamWidth);
+    }
+    const winner = bestSolved ?? beam[0];
+    return {
+        steps: winner.steps,
+        predictedStates: winner.states,
+        goalSatisfied: winner.goalSatisfied,
+        totalValue: Number(winner.value.toFixed(4)),
+        totalUncertainty: Number(winner.uncertainty.toFixed(4)),
+        nodesExpanded,
+    };
 }
 //# sourceMappingURL=planner.js.map

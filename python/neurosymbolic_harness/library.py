@@ -16,7 +16,9 @@ def create_builtin_motifs(dim: int = 32) -> list[dict[str, Any]]:
             "failures": 0,
             "avgReward": utility,
             "utility": utility,
+            "uncertainty": round(1.0 - utility * 0.6, 3),
             "origin": "builtin",
+            "prototypeUpdatedByExperience": False,
             "createdAt": 0,
             "updatedAt": 0,
         }
@@ -45,6 +47,12 @@ def create_builtin_motifs(dim: int = 32) -> list[dict[str, Any]]:
                     {"src": "field_np", "dst": "target", "types": ["neural_assoc"], "minWeight": 0.35},
                 ],
             },
+            "preconditions": ["eq(target.attrs.enabled, true)"],
+            "effects": [
+                {"op": "set_attr", "targetVar": "target", "key": "value", "value": "{val.label}"},
+                {"op": "set_attr", "targetVar": "target", "key": "hasValue", "value": True},
+            ],
+            "termination": "eq(target.attrs.hasValue, true)",
             "output": {
                 "kind": "action",
                 "template": {
@@ -77,6 +85,12 @@ def create_builtin_motifs(dim: int = 32) -> list[dict[str, Any]]:
                     {"src": "obj", "dst": "target", "types": ["neural_assoc"], "minWeight": 0.35},
                 ],
             },
+            "preconditions": ["eq(target.attrs.enabled, true)"],
+            "effects": [
+                {"op": "set_attr", "targetVar": "target", "key": "clicked", "value": True},
+                {"op": "set_attr", "targetVar": "target", "key": "activated", "value": True},
+            ],
+            "termination": "eq(target.attrs.clicked, true)",
             "output": {
                 "kind": "action",
                 "template": {
@@ -102,6 +116,13 @@ def create_builtin_motifs(dim: int = 32) -> list[dict[str, Any]]:
                 ],
                 "edges": [{"src": "field", "dst": "btn", "types": ["ux_near"]}],
             },
+            "preconditions": ["eq(field.attrs.hasValue, true)", "eq(btn.attrs.enabled, true)"],
+            "effects": [
+                {"op": "set_attr", "targetVar": "btn", "key": "submitted", "value": True},
+                {"op": "set_attr", "targetVar": "field", "key": "submitted", "value": True},
+                {"op": "mark_goal_done", "targetVar": "btn"},
+            ],
+            "termination": "eq(btn.attrs.submitted, true)",
             "output": {
                 "kind": "action",
                 "template": {"kind": "click", "x": "{btn.spatial.x}", "y": "{btn.spatial.y}", "target": {"interaction": "{btn.attrs.interaction}", "label": "{btn.label}"}},
@@ -385,13 +406,16 @@ class SubgraphLibrary:
         else:
             st["failures"] += 1
         st["avgReward"] = (1.0 - alpha) * st["avgReward"] + alpha * r
-        sr = (st["successes"] + 1) / (st["successes"] + st["failures"] + 2)
+        total = st["successes"] + st["failures"] + 2
+        sr = (st["successes"] + 1) / total
         st["utility"] = max(0.05, min(1.0, 0.6 * sr + 0.4 * max(0.0, min(1.0, (st["avgReward"] + 1.0) / 2.0))))
+        st["uncertainty"] = round(((sr * (1.0 - sr)) / (total + 1)) ** 0.5, 4)
         st["updatedAt"] = int(time.time() * 1000)
         if observed_embedding is not None and success:
             prev = m.get("prototype") or [0.0] * self.dim
             nxt = [(1.0 - alpha) * (prev[i] if i < len(prev) else 0.0) + alpha * (observed_embedding[i] if i < len(observed_embedding) else 0.0) for i in range(self.dim)]
             m["prototype"] = l2_normalize(nxt)
+            st["prototypeUpdatedByExperience"] = True
         return m
 
     def induce_motif(
@@ -505,7 +529,9 @@ class SubgraphLibrary:
                 "failures": init_fail,
                 "avgReward": reward,
                 "utility": init_util,
+                "uncertainty": 0.25,
                 "origin": "induced",
+                "prototypeUpdatedByExperience": True,
                 "createdAt": now,
                 "updatedAt": now,
             },

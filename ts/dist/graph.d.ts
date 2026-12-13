@@ -76,13 +76,51 @@ export interface EffectiveRankStats {
     densePairs: number;
     /** Sparsity ratio: |E| / max(1, N^2). */
     edgeDensity: number;
-    /** Effective search-space compression ratio: max(1, N^2) / max(1, |E|). */
-    sparseSpeedupFactor: number;
+    /** Honest ratio of dense pairs to actual sparse edges: max(1, N^2) / max(1, |E|). */
+    sparseEdgeReduction: number;
+    /** True spectral effective rank (Roy & Vetterli 2007): exp(H(sigma / sum(sigma))) of node embedding matrix. */
+    spectralEffectiveRank: number;
+    /** Estimated in-memory byte footprint of node embeddings and graph structure. */
+    estimatedMemoryBytes: number;
     avgDegree: number;
     modalities: ModalityKind[];
     nodeTypes: Record<string, number>;
     edgeTypes: Record<string, number>;
 }
+export interface GraphDelta {
+    upsertNodes?: Array<{
+        id: string;
+        type?: string;
+        modality?: ModalityKind;
+        label?: string;
+        attrs?: Record<string, unknown>;
+        vec?: Float32Array | readonly number[];
+        spatial?: SpatialCoords;
+        t?: number;
+    }>;
+    removeNodeIds?: string[];
+    addEdges?: Array<{
+        id?: string;
+        src: string;
+        dst: string;
+        type: string;
+        weight?: number;
+        attrs?: Record<string, unknown>;
+        vec?: Float32Array | readonly number[];
+    }>;
+    removeEdges?: Array<{
+        src: string;
+        dst: string;
+        type?: string;
+    }>;
+}
+/**
+ * Compute the true spectral effective rank (Roy & Vetterli, 2007) of a set of vectors:
+ *   erank(X) = exp( -sum_i p_i ln(p_i) ),  where p_i = sigma_i / sum_j sigma_j
+ * Uses cyclic Jacobi eigendecomposition on the compact d x d Gram matrix G = X^T X.
+ * Runs in O(N d^2 + d^3) — sub-millisecond for d <= 64.
+ */
+export declare function computeSpectralEffectiveRank(vectors: readonly (Float32Array | undefined)[], maxDim?: number): number;
 /** Convert any numeric array or typed array into a Float32Array copy. */
 export declare function toFloat32(v: Float32Array | readonly number[] | undefined | null): Float32Array | undefined;
 /** Deterministic FNV-1a hash used for reproducible feature hashing when external neural encoders are absent. */
@@ -144,6 +182,8 @@ export declare class OmniGraph {
         id?: string;
     }): OmniGraph;
     clone(id?: string): OmniGraph;
+    /** Incrementally apply a `GraphDelta` (for persistent recurrent world graphs without full rebuilds). */
+    applyDelta(delta: GraphDelta): this;
     effectiveRankStats(): EffectiveRankStats;
     toJSON(): SerializedOmniGraph;
     static fromJSON(raw: SerializedOmniGraph): OmniGraph;

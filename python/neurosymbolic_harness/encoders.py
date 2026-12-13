@@ -255,17 +255,25 @@ def from_saccade_graph(
         dt = float(b.get("t", i + 1)) - float(a.get("t", i))
         g.add_edge(ids[i], ids[i + 1], "saccade_next", weight=1.0, vec=[dx, dy, ds, dt], attrs={"dx": dx, "dy": dy, "dscale": ds, "dt": dt})
 
+    max_k = 4
     for i in range(len(fixations)):
-        for j in range(i + 1, len(fixations)):
-            a, b = fixations[i], fixations[j]
+        a = fixations[i]
+        nearby: list[tuple[float, int]] = []
+        for j in range(len(fixations)):
+            if i == j:
+                continue
+            b = fixations[j]
             dist = math.hypot(float(b["x"]) - float(a["x"]), float(b["y"]) - float(a["y"]))
             if dist <= radius:
-                dx = (float(b["x"]) - float(a["x"])) / norm_w
-                dy = (float(b["y"]) - float(a["y"])) / norm_h
-                w = max(0.1, 1.0 - dist / max(1e-6, radius))
-                etype = "return_fixation" if (j - i > 1 and dist <= radius * 0.4) else "saccade_near"
-                g.add_edge(ids[i], ids[j], etype, weight=w, vec=[dx, dy, 0.0, float(j - i)])
-                g.add_edge(ids[j], ids[i], etype, weight=w, vec=[-dx, -dy, 0.0, float(i - j)])
+                nearby.append((dist, j))
+        nearby.sort(key=lambda pair: pair[0])
+        for dist, j in nearby[:max_k]:
+            b = fixations[j]
+            dx = (float(b["x"]) - float(a["x"])) / norm_w
+            dy = (float(b["y"]) - float(a["y"])) / norm_h
+            w = max(0.1, 1.0 - dist / max(1e-6, radius))
+            etype = "return_fixation" if (abs(j - i) > 1 and dist <= radius * 0.4) else "saccade_near"
+            g.add_edge(ids[i], ids[j], etype, weight=w, vec=[dx, dy, 0.0, float(j - i)])
 
     for e in edges or ():
         if g.has_node(e["src"]) and g.has_node(e["dst"]):
@@ -491,19 +499,25 @@ def from_ux_graph(ux: dict[str, Any], *, dim: int = 32, graph_id: str = "ux") ->
         if p and g.has_node(p):
             g.add_edge(p, ids[i], "ux_contains", weight=1.0)
     nodes = g.nodes()
+    max_ux_k = 4
     for i in range(len(nodes)):
         a = nodes[i]
         if not a.spatial:
             continue
-        for j in range(i + 1, len(nodes)):
+        nearby_ux: list[tuple[float, GraphNode]] = []
+        for j in range(len(nodes)):
+            if i == j:
+                continue
             b = nodes[j]
             if not b.spatial:
                 continue
             dist = math.hypot(b.spatial["x"] - a.spatial["x"], b.spatial["y"] - a.spatial["y"])
             if dist <= 260:
-                w = max(0.1, 1.0 - dist / 260.0)
-                g.add_edge(a.id, b.id, "ux_near", weight=w)
-                g.add_edge(b.id, a.id, "ux_near", weight=w)
+                nearby_ux.append((dist, b))
+        nearby_ux.sort(key=lambda pair: pair[0])
+        for dist, b in nearby_ux[:max_ux_k]:
+            w = max(0.1, 1.0 - dist / 260.0)
+            g.add_edge(a.id, b.id, "ux_near", weight=w)
     return g
 
 

@@ -336,32 +336,31 @@ export function fromSaccadeGraph(input: SaccadeGraphInput, id = "saccade"): Omni
     });
   }
 
-  // Spatial proximity & return-fixation edges
+  // Sparse k-NN spatial proximity & return-fixation edges (O(k * |V|) edges, never quadratic)
+  const maxSpatialK = 4;
   for (let i = 0; i < fixations.length; i++) {
-    for (let j = i + 1; j < fixations.length; j++) {
-      const a = fixations[i];
+    const a = fixations[i];
+    const nearby: Array<{ j: number; dist: number }> = [];
+    for (let j = 0; j < fixations.length; j++) {
+      if (i === j) continue;
       const b = fixations[j];
       const dist = Math.hypot(b.x - a.x, b.y - a.y);
-      if (dist <= radius) {
-        const dx = (b.x - a.x) / normW;
-        const dy = (b.y - a.y) / normH;
-        const simWeight = Math.max(0.1, 1 - dist / Math.max(1e-6, radius));
-        const etype = j - i > 1 && dist <= radius * 0.4 ? "return_fixation" : "saccade_near";
-        g.addEdge({
-          src: ids[i],
-          dst: ids[j],
-          type: etype,
-          weight: simWeight,
-          vec: Float32Array.from([dx, dy, 0, j - i]),
-        });
-        g.addEdge({
-          src: ids[j],
-          dst: ids[i],
-          type: etype,
-          weight: simWeight,
-          vec: Float32Array.from([-dx, -dy, 0, i - j]),
-        });
-      }
+      if (dist <= radius) nearby.push({ j, dist });
+    }
+    nearby.sort((u, v) => u.dist - v.dist);
+    for (const { j, dist } of nearby.slice(0, maxSpatialK)) {
+      const b = fixations[j];
+      const dx = (b.x - a.x) / normW;
+      const dy = (b.y - a.y) / normH;
+      const simWeight = Math.max(0.1, 1 - dist / Math.max(1e-6, radius));
+      const etype = Math.abs(j - i) > 1 && dist <= radius * 0.4 ? "return_fixation" : "saccade_near";
+      g.addEdge({
+        src: ids[i],
+        dst: ids[j],
+        type: etype,
+        weight: simWeight,
+        vec: Float32Array.from([dx, dy, 0, j - i]),
+      });
     }
   }
 
@@ -820,19 +819,24 @@ export function fromUxGraph(
       g.addEdge({ src: p, dst: ids[i], type: "ux_contains", weight: 1.0 });
     }
   }
-  // Connect spatially proximate UI controls (e.g. input field -> adjacent submit button)
+  // Sparse k-NN spatially proximate UI controls (e.g. input field -> adjacent submit button),
+  // strictly O(k * |V|) edges instead of O(|V|^2) all-pairs.
   const nodes = g.nodes();
+  const maxUxK = 4;
   for (let i = 0; i < nodes.length; i++) {
     const a = nodes[i];
     if (!a.spatial) continue;
-    for (let j = i + 1; j < nodes.length; j++) {
+    const nearby: Array<{ b: (typeof nodes)[number]; dist: number }> = [];
+    for (let j = 0; j < nodes.length; j++) {
+      if (i === j) continue;
       const b = nodes[j];
       if (!b.spatial) continue;
       const dist = Math.hypot(b.spatial.x - a.spatial.x, b.spatial.y - a.spatial.y);
-      if (dist <= 260) {
-        g.addEdge({ src: a.id, dst: b.id, type: "ux_near", weight: Math.max(0.1, 1 - dist / 260) });
-        g.addEdge({ src: b.id, dst: a.id, type: "ux_near", weight: Math.max(0.1, 1 - dist / 260) });
-      }
+      if (dist <= 260) nearby.push({ b, dist });
+    }
+    nearby.sort((u, v) => u.dist - v.dist);
+    for (const { b, dist } of nearby.slice(0, maxUxK)) {
+      g.addEdge({ src: a.id, dst: b.id, type: "ux_near", weight: Math.max(0.1, 1 - dist / 260) });
     }
   }
 

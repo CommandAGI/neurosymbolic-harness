@@ -12,12 +12,14 @@
 export {
   OmniGraph,
   composeGraphs,
+  computeSpectralEffectiveRank,
   cosineSimilarity,
   hashString,
   hashTextEmbedding,
   l2Normalize,
   toFloat32,
   type EffectiveRankStats,
+  type GraphDelta,
   type GraphEdge,
   type GraphNode,
   type ModalityKind,
@@ -56,17 +58,24 @@ export {
 } from "./encoders.js";
 
 export {
+  LowRankAnnIndex,
   LowRankTypedAssociator,
   fitVectorDim,
+  type FlopBreakdown,
   type NeuralBackend,
   type NeuralConfig,
+  type NeuralProvenance,
   type SerializedAssociator,
 } from "./neural.js";
 
 export {
   SubgraphLibrary,
+  compileMotifPlan,
   createBuiltinMotifs,
+  extractCausalSubgraph,
+  type CompiledMotifPlan,
   type Motif,
+  type MotifEffect,
   type MotifOutputTemplate,
   type MotifPatternEdge,
   type MotifPatternNode,
@@ -76,12 +85,16 @@ export {
 } from "./library.js";
 
 export {
+  WorldDynamicsModel,
   coarsenGraph,
   decodeMotifMatch,
   matchMotifs,
   planCoarse,
+  planMultiStep,
+  type CoarseMetrics,
   type CoarseSupergraph,
   type CoarseSupernode,
+  type CounterfactualPlan,
   type DecodedOutput,
   type MotifMatch,
 } from "./planner.js";
@@ -93,9 +106,16 @@ export {
   type DecideOptions,
   type DecisionTrace,
   type HarnessSnapshot,
+  type LatencyBreakdownMs,
   type NeurosymbolicDecision,
   type NeurosymbolicHarnessOptions,
 } from "./harness.js";
+
+export {
+  VARIANT_SPECS,
+  createVariant,
+  type HarnessVariantName,
+} from "./variants.js";
 
 export {
   inspectArchitecture,

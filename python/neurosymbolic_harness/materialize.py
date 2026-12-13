@@ -16,7 +16,7 @@ from .harness import NeurosymbolicHarness
 def inspect_architecture(harness: NeurosymbolicHarness) -> dict[str, Any]:
     snap = harness.snapshot()
     motifs = harness.library.list()
-    builtin = induced = p_nodes = p_edges = guards = hand_consts = induced_proto = 0
+    builtin = induced = p_nodes = p_edges = guards = preconditions = effects = hand_consts = emp_proto = mod_exp = ind_struct = 0
     domains: dict[str, int] = {}
     outputs: dict[str, int] = {}
 
@@ -26,6 +26,8 @@ def inspect_architecture(harness: NeurosymbolicHarness) -> dict[str, Any]:
         outputs[ok] = outputs.get(ok, 0) + 1
         p_nodes += len(m["pattern"]["nodes"])
         p_edges += len(m["pattern"]["edges"])
+        preconditions += len(m.get("preconditions") or ())
+        effects += len(m.get("effects") or ())
         if m["pattern"].get("guard"):
             guards += 1
         for pn in m["pattern"]["nodes"]:
@@ -37,17 +39,43 @@ def inspect_architecture(harness: NeurosymbolicHarness) -> dict[str, Any]:
             if pe.get("minWeight") is not None:
                 hand_consts += 1
         hand_consts += 1
+        plen = len(m.get("prototype") or ())
         if m["stats"]["origin"] == "induced":
             induced += 1
-            induced_proto += len(m.get("prototype") or ())
+            ind_struct += 1 + len(m["pattern"]["nodes"]) + len(m["pattern"]["edges"]) + len(m.get("effects") or ())
+            emp_proto += plen
+            mod_exp += 1
         else:
             builtin += 1
-            hand_consts += len(m.get("prototype") or ())
+            if m["stats"].get("prototypeUpdatedByExperience"):
+                emp_proto += plen
+                mod_exp += 1
+            else:
+                hand_consts += plen
 
     assoc = snap["associator"]
+    prov = assoc.get("provenance") or {"assocUpdates": 0, "readoutUpdates": 0, "edgeFactorUpdates": 0}
+    neural_enabled = float(assoc.get("neuralWeight", 1.0)) > 0
     ef = assoc.get("edgeFactors") or {}
     ef_params = sum(len(v["u"]) + len(v["v"]) for v in ef.values())
-    learned = len(assoc["assocP"]) + len(assoc["assocQ"]) + len(assoc["readoutW"]) + ef_params + induced_proto
+    assoc_params = len(assoc["assocP"]) + len(assoc["assocQ"])
+    readout_params = len(assoc["readoutW"])
+
+    init_untrained = 0
+    emp_trained = emp_proto
+    if neural_enabled:
+        if prov.get("assocUpdates", 0) > 0:
+            emp_trained += assoc_params
+        else:
+            init_untrained += assoc_params
+        if prov.get("readoutUpdates", 0) > 0:
+            emp_trained += readout_params
+        else:
+            init_untrained += readout_params
+        if prov.get("edgeFactorUpdates", 0) > 0:
+            emp_trained += ef_params
+        else:
+            init_untrained += ef_params
 
     return {
         "id": harness.id,
@@ -58,8 +86,22 @@ def inspect_architecture(harness: NeurosymbolicHarness) -> dict[str, Any]:
         "patternNodesTotal": p_nodes,
         "patternEdgesTotal": p_edges,
         "guardExpressionsTotal": guards,
+        "preconditionsTotal": preconditions,
+        "effectsTotal": effects,
         "handAuthoredConstants": hand_consts,
-        "learnedParameters": learned,
+        "initializedUntrainedParameters": init_untrained,
+        "empiricallyTrainedParameters": emp_trained,
+        "inducedSymbolicStructures": ind_struct,
+        "provenance": {
+            "neuralEnabled": neural_enabled,
+            "assocUpdates": int(prov.get("assocUpdates", 0)),
+            "readoutUpdates": int(prov.get("readoutUpdates", 0)),
+            "edgeFactorUpdates": int(prov.get("edgeFactorUpdates", 0)),
+            "motifsModifiedByExperience": mod_exp,
+            "motifsAutonomouslyInduced": induced,
+            "persistentWorld": harness.persistent_world,
+            "defaultHorizon": harness.default_horizon,
+        },
         "embeddingDim": assoc["dim"],
         "associatorRank": assoc["rank"],
         "edgeFactorCount": len(ef),
@@ -93,7 +135,7 @@ def materialize_to_python(
         f'"""Materialized Neurosymbolic Process Codebase — {module_title or harness.name} ({harness.id})',
         "",
         f"Motifs: {report['motifsTotal']} ({report['motifsBuiltin']} builtin, {report['motifsInduced']} induced)",
-        f"Hand-Authored Constants: {report['handAuthoredConstants']} | Learned Parameters: {report['learnedParameters']}",
+        f"Hand-Authored Constants: {report['handAuthoredConstants']} | Untrained Init: {report['initializedUntrainedParameters']} | Empirically Trained: {report['empiricallyTrainedParameters']}",
         '"""',
         "from __future__ import annotations",
         "from neurosymbolic_harness import LowRankTypedAssociator, NeurosymbolicHarness, SubgraphLibrary",
@@ -116,6 +158,18 @@ def materialize_to_python(
         calls.append(f"{fn}()")
         doc = named.get("doc") or m.get("description") or f"Process motif ({m['domain']} -> {m['output']['kind']})"
         proto = [round(float(x), 5) for x in (m.get("prototype") or ())]
+        # Emit compiled native Python guard predicate alongside motif specification
+        guard_lines = [f"def check_{fn}(bindings: dict) -> bool:"]
+        for pn in m["pattern"]["nodes"]:
+            v = pn["var"]
+            guard_lines.append(f"    if {v!r} not in bindings: return False")
+            if pn.get("types"):
+                guard_lines.append(f"    if bindings[{v!r}].type not in {tuple(pn['types'])!r}: return False")
+            if pn.get("modalities"):
+                guard_lines.append(f"    if bindings[{v!r}].modality not in {tuple(pn['modalities'])!r}: return False")
+        guard_lines.append("    return True")
+        guard_lines.append("")
+        lines.extend(guard_lines)
         lines.extend([
             f"def {fn}() -> dict:",
             f'    """{doc}"""',

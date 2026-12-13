@@ -48,6 +48,64 @@ def cosine_similarity(a: Sequence[float] | None, b: Sequence[float] | None) -> f
     return dot / denom if denom > 1e-8 else 0.0
 
 
+def compute_spectral_effective_rank(vectors: Sequence[Sequence[float] | None], max_dim: int = 32) -> float:
+    """True spectral effective rank (Roy & Vetterli 2007): exp(H(sigma / sum(sigma))) via Jacobi eigendecomposition."""
+    valid = [v for v in vectors if v]
+    if not valid:
+        return 0.0
+    if len(valid) == 1:
+        return 1.0
+    d = min(max_dim, len(valid[0]))
+    g = [[0.0] * d for _ in range(d)]
+    for v in valid:
+        n = min(d, len(v))
+        for i in range(n):
+            vi = float(v[i])
+            if vi == 0.0:
+                continue
+            row = g[i]
+            for j in range(i, n):
+                row[j] += vi * float(v[j])
+    for i in range(d):
+        for j in range(i):
+            g[i][j] = g[j][i]
+
+    for _ in range(12):
+        off = 0.0
+        for p in range(d - 1):
+            for q in range(p + 1, d):
+                gpq = g[p][q]
+                off += gpq * gpq
+                if abs(gpq) < 1e-10:
+                    continue
+                gpp, gqq = g[p][p], g[q][q]
+                tau = (gqq - gpp) / (2.0 * gpq)
+                t = (1.0 / (tau + math.sqrt(1.0 + tau * tau))) if tau >= 0 else (-1.0 / (-tau + math.sqrt(1.0 + tau * tau)))
+                c = 1.0 / math.sqrt(1.0 + t * t)
+                s = t * c
+                g[p][p] = gpp - t * gpq
+                g[q][q] = gqq + t * gpq
+                g[p][q] = 0.0
+                g[q][p] = 0.0
+                for r in range(d):
+                    if r == p or r == q:
+                        continue
+                    grp, grq = g[r][p], g[r][q]
+                    nrp = c * grp - s * grq
+                    nrq = s * grp + c * grq
+                    g[r][p] = g[p][r] = nrp
+                    g[r][q] = g[q][r] = nrq
+        if off < 1e-12:
+            break
+
+    sigmas = [math.sqrt(g[i][i]) for i in range(d) if g[i][i] > 1e-12]
+    total = sum(sigmas)
+    if total <= 1e-12:
+        return 0.0
+    entropy = -sum((s / total) * math.log(s / total) for s in sigmas if s / total > 1e-12)
+    return round(math.exp(entropy), 4)
+
+
 def hash_text_embedding(text: str, dim: int = 32) -> list[float]:
     """Deterministic word + char-3gram hashing matching TypeScript ``hashTextEmbedding``."""
     out = [0.0] * dim
@@ -267,20 +325,77 @@ class OmniGraph:
                 sub.add_edge(e.src, e.dst, e.type, id=e.id, weight=e.weight, attrs=copy.deepcopy(e.attrs), vec=e.vec)
         return sub
 
+    def clone(self, graph_id: str | None = None) -> OmniGraph:
+        g = OmniGraph(graph_id=graph_id or self.id, meta=copy.deepcopy(self.meta))
+        for n in self._nodes.values():
+            g.add_node(n.id, n.type, modality=n.modality, label=n.label, attrs=copy.deepcopy(n.attrs), vec=n.vec, spatial=n.spatial, t=n.t)
+        for e in self._edges.values():
+            g.add_edge(e.src, e.dst, e.type, id=e.id, weight=e.weight, attrs=copy.deepcopy(e.attrs), vec=e.vec)
+        return g
+
+    def apply_delta(self, delta: dict[str, Any]) -> OmniGraph:
+        for rid in delta.get("removeNodeIds") or ():
+            prev = self._nodes.pop(rid, None)
+            if not prev:
+                continue
+            self._by_type.get(prev.type, set()).discard(rid)
+            self._by_modality.get(prev.modality, set()).discard(rid)
+            for e in list(self._out.get(rid, ())) + list(self._in.get(rid, ())):
+                self._edges.pop(e.id, None)
+                if e.src in self._out:
+                    self._out[e.src] = [x for x in self._out[e.src] if x.id != e.id]
+                if e.dst in self._in:
+                    self._in[e.dst] = [x for x in self._in[e.dst] if x.id != e.id]
+            self._out.pop(rid, None)
+            self._in.pop(rid, None)
+        for rem in delta.get("removeEdges") or ():
+            for e in list(self._out.get(rem["src"], ())):
+                if e.dst == rem["dst"] and (not rem.get("type") or e.type == rem["type"]):
+                    self._edges.pop(e.id, None)
+                    self._out[e.src] = [x for x in self._out[e.src] if x.id != e.id]
+                    self._in[e.dst] = [x for x in self._in[e.dst] if x.id != e.id]
+        for u in delta.get("upsertNodes") or ():
+            ex = self._nodes.get(u["id"])
+            if ex:
+                self.add_node(
+                    ex.id,
+                    u.get("type", ex.type),
+                    modality=u.get("modality", ex.modality),
+                    label=u["label"] if "label" in u else ex.label,
+                    attrs={**ex.attrs, **(u.get("attrs") or {})},
+                    vec=u["vec"] if "vec" in u else ex.vec,
+                    spatial={**(ex.spatial or {}), **u["spatial"]} if u.get("spatial") else ex.spatial,
+                    t=u["t"] if "t" in u else ex.t,
+                )
+            else:
+                self.add_node(u["id"], u.get("type", "entity"), modality=u.get("modality", "custom"), label=u.get("label"), attrs=u.get("attrs"), vec=u.get("vec"), spatial=u.get("spatial"), t=u.get("t"))
+        for e in delta.get("addEdges") or ():
+            if e["src"] in self._nodes and e["dst"] in self._nodes:
+                self.add_edge(e["src"], e["dst"], e["type"], weight=e.get("weight", 1.0), attrs=e.get("attrs"), vec=e.get("vec"))
+        return self
+
     def effective_rank_stats(self) -> dict[str, Any]:
         n = len(self._nodes)
         m = len(self._edges)
         dense = n * n
         edge_types: dict[str, int] = {}
+        mem = 0
+        vecs = []
+        for nd in self._nodes.values():
+            vecs.append(nd.vec)
+            mem += 96 + (len(nd.vec) * 4 if nd.vec else 0)
         for e in self._edges.values():
             edge_types[e.type] = edge_types.get(e.type, 0) + 1
+            mem += 64 + (len(e.vec) * 4 if e.vec else 0)
         return {
             "nodeCount": n,
             "edgeCount": m,
             "densePairs": dense,
-            "edgeDensity": (m / dense) if dense > 0 else 0.0,
-            "sparseSpeedupFactor": (dense / m) if m > 0 else 1.0,
-            "avgDegree": (m / n) if n > 0 else 0.0,
+            "edgeDensity": round((m / dense) if dense > 0 else 0.0, 6),
+            "sparseEdgeReduction": round((dense / m) if m > 0 else 1.0, 2),
+            "spectralEffectiveRank": compute_spectral_effective_rank(vecs),
+            "estimatedMemoryBytes": mem,
+            "avgDegree": round((m / n) if n > 0 else 0.0, 3),
             "modalities": sorted(self._by_modality.keys()),
             "nodeTypes": {k: len(v) for k, v in self._by_type.items()},
             "edgeTypes": edge_types,

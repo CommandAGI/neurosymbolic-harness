@@ -1,40 +1,27 @@
 /**
- * Unified `NeurosymbolicHarness` — Omni-Input, Omni-Output, Low-Rank Graph Execution.
- *
- * Replaces narrow single-modality harnesses with one clean pipeline:
- *
- *   Any Input (image tensor wall, saccade graph, token string, formal parse tree,
- *              UX graph, world/device graph, or multi-modal bundle)
- *        │
- *        ▼  1. Omni-Modal Input Encoding (`encodeOmniInput`)
- *   Sparse Typed Attributed OmniGraph G = (V, E, tau_V, tau_E, X_V, X_E)
- *        │
- *        ▼  2. Neural Subsymbolic Association (`LowRankTypedAssociator`)
- *   Factorized O(|E|*d*r) message passing + cross-modal `neural_assoc` edges
- *        │
- *        ▼  3. Neurosymbolic Motif Matching + Graph Coarsening (`SubgraphLibrary`)
- *   Compact Coarse Supergraph G_coarse (collapses effective rank of search space)
- *        │
- *        ▼  4. Coarse Symbolic Planning + Omni-Modal Output Decoding
- *   Action | Tool | Saccade | Tensor | Tokens | Graph | Plan (+ optional neural backstop)
- *        │
- *        ▼  5. Online Learning (`learn` / `induceFromTrace`)
- *   Updates neural association factors + motif prototypes + induces new symbolic motifs
+ * Unified `NeurosymbolicHarness` — Persistent Recurrent World Graph, Sub-Quadratic Low-Rank
+ * Neural Association, Counterfactual Multi-Step Planning, and Autonomous Causal Induction.
  */
 import { encodeOmniInput } from "./encoders.js";
-import { OmniGraph } from "./graph.js";
-import { SubgraphLibrary, } from "./library.js";
+import { OmniGraph, composeGraphs } from "./graph.js";
+import { SubgraphLibrary, extractCausalSubgraph, } from "./library.js";
 import { LowRankTypedAssociator, } from "./neural.js";
-import { coarsenGraph, matchMotifs, planCoarse, } from "./planner.js";
+import { WorldDynamicsModel, coarsenGraph, matchMotifs, planCoarse, planMultiStep, } from "./planner.js";
 export class NeurosymbolicHarness {
     id;
     name;
     associator;
     library;
+    dynamics;
     backend;
     confidenceThreshold;
     backstop;
     maxPlanSteps;
+    persistentWorld;
+    defaultHorizon;
+    beamWidth;
+    autoInduce;
+    _worldState = null;
     _step = 0;
     constructor(opts = {}) {
         this.id = opts.id ?? "neurosymbolic-1.0";
@@ -54,23 +41,40 @@ export class NeurosymbolicHarness {
                 : opts.library
                     ? SubgraphLibrary.fromJSON(opts.library)
                     : new SubgraphLibrary({ dim });
+        this.dynamics = new WorldDynamicsModel(this.associator);
         this.backend = opts.backend;
         this.confidenceThreshold = opts.confidenceThreshold ?? 0.45;
         this.backstop = opts.backstop;
         this.maxPlanSteps = opts.maxPlanSteps ?? 1;
+        this.persistentWorld = opts.persistentWorld ?? false;
+        this.defaultHorizon = opts.defaultHorizon ?? 1;
+        this.beamWidth = opts.beamWidth ?? 4;
+        this.autoInduce = opts.autoInduce ?? true;
     }
     get stepCount() {
         return this._step;
     }
-    /**
-     * Run the full omni-modal neurosymbolic decision pipeline on ANY input structure.
-     */
+    get worldState() {
+        return this._worldState;
+    }
+    /** Incrementally update the persistent recurrent world graph with new observations/deltas. */
+    observeDelta(delta) {
+        if (!this._worldState)
+            this._worldState = new OmniGraph({ id: `${this.id}:world` });
+        return this._worldState.applyDelta(delta);
+    }
+    resetWorld() {
+        this._worldState = null;
+    }
     async decide(input, opts = {}) {
-        const t0 = performance.now();
+        const tStart = performance.now();
         const dim = this.associator.dim;
-        // 1. Lift any raw modality or multi-modal bundle into one typed attributed OmniGraph
-        const graph = encodeOmniInput(input, { dim });
-        // Optional external node embeddings
+        // 1. Encode input (and optionally fuse with persistent recurrent world state)
+        const tEnc0 = performance.now();
+        const encoded = encodeOmniInput(input, { dim });
+        const graph = this.persistentWorld && this._worldState
+            ? composeGraphs([{ graph: this._worldState.clone() }, { graph: encoded }], { id: "omni_recurrent" })
+            : encoded;
         if (this.backend?.embedNode) {
             for (const node of graph.nodes()) {
                 const ext = await this.backend.embedNode(node);
@@ -78,27 +82,74 @@ export class NeurosymbolicHarness {
                     node.vec = ext instanceof Float32Array ? ext : Float32Array.from(ext);
             }
         }
-        // 2. Low-rank sparse typed message passing + cross-modal neural association discovery
-        const embeddings = this.associator.propagate(graph);
-        const associationsAdded = await this.associator.discoverAssociations(graph, embeddings, {
+        const tEnc = performance.now() - tEnc0;
+        // 2. Sparse low-rank typed message passing
+        const tProp0 = performance.now();
+        const prop1 = this.associator.propagateWithStats(graph);
+        let messagePassingFlops = prop1.flops;
+        const tProp1 = performance.now() - tProp0;
+        // 3. Sub-quadratic LSH ANN + lexical cross-modal association discovery
+        const tAssoc0 = performance.now();
+        const assocStats = await this.associator.discoverAssociations(graph, prop1.embeddings, {
             backend: this.backend,
         });
-        // One refinement hop over newly discovered cross-modal `neural_assoc` edges
-        const refined = associationsAdded > 0 ? this.associator.propagate(graph, 1) : embeddings;
-        // 3. Neurosymbolic motif matching + hierarchical coarsening into G_coarse
+        const tAssoc = performance.now() - tAssoc0;
+        // 1 incremental refinement hop ONLY along newly added cross-modal `neural_assoc` edges
+        const tRef0 = performance.now();
+        let refined = prop1.embeddings;
+        if (assocStats.added > 0 && this.associator.neuralWeight > 0) {
+            const prop2 = this.associator.propagateWithStats(graph, 1, {
+                initialEmbeddings: prop1.embeddings,
+                onlyEdgeTypes: new Set(["neural_assoc"]),
+            });
+            refined = prop2.embeddings;
+            messagePassingFlops += prop2.flops;
+        }
+        const tProp = tProp1 + (performance.now() - tRef0);
+        // 4. Compiled neurosymbolic motif matching
+        const tMatch0 = performance.now();
         const outputModes = opts.outputModes ??
             (!(input instanceof OmniGraph) && Array.isArray(input.outputModes)
                 ? input.outputModes
                 : undefined);
-        const matches = matchMotifs(graph, this.library, refined, { outputModes });
-        const coarse = coarsenGraph(graph, matches);
-        // 4. Coarse-grained symbolic planning & omni-modal output decoding
-        const maxSteps = opts.maxSteps ?? this.maxPlanSteps;
-        const minScore = opts.minScore ?? 0.2;
-        let outputs = planCoarse(coarse, this.associator, { maxSteps, minScore });
+        const matches = matchMotifs(graph, this.library, refined, {
+            outputModes,
+            neuralWeight: this.associator.neuralWeight,
+        });
+        const tMatch = performance.now() - tMatch0;
+        // 5. O(sum|m|) graph coarsening + real spectral effective rank
+        const tCoarse0 = performance.now();
+        const coarse = coarsenGraph(graph, matches, refined);
+        const tCoarse = performance.now() - tCoarse0;
+        // 6. Planning: goal-conditioned counterfactual multi-step search OR fast coarse selection
+        const tPlan0 = performance.now();
+        let cfPlan;
+        let outputs;
+        const horizon = opts.horizon ?? this.defaultHorizon;
+        if (opts.goalPredicate) {
+            cfPlan = planMultiStep({
+                initialGraph: graph,
+                library: this.library,
+                associator: this.associator,
+                goalPredicate: opts.goalPredicate,
+                horizon: Math.max(2, horizon),
+                beamWidth: opts.beamWidth ?? this.beamWidth,
+                outputModes,
+            });
+            outputs = cfPlan.steps.length > 0 ? cfPlan.steps : planCoarse(coarse, this.associator, { maxSteps: opts.maxSteps ?? this.maxPlanSteps, minScore: opts.minScore ?? 0.2 });
+        }
+        else {
+            outputs = planCoarse(coarse, this.associator, {
+                maxSteps: opts.maxSteps ?? this.maxPlanSteps,
+                minScore: opts.minScore ?? 0.2,
+            });
+        }
         let source = outputs.length > 0 ? "neurosymbolic" : "none";
         let primary = outputs[0] ?? null;
-        // 5. Optional neural/VLM backstop escalation if below confidence threshold
+        let executedMatch = source === "neurosymbolic" && primary
+            ? (matches.find((m) => m.motif.id === primary.motifId) ?? matches[0] ?? null)
+            : null;
+        // 7. Optional backstop escalation if below confidence threshold
         if ((!primary || primary.score < this.confidenceThreshold) && this.backstop) {
             const fallback = await this.backstop({
                 input,
@@ -110,13 +161,35 @@ export class NeurosymbolicHarness {
                 primary = fallback;
                 outputs = [fallback];
                 source = "backstop";
+                executedMatch = null; // Strict credit assignment: backstop acted, NOT a library motif!
             }
         }
+        const tPlan = performance.now() - tPlan0;
+        // Advance persistent world state via F_theta when enabled
+        if (this.persistentWorld) {
+            this._worldState = executedMatch ? this.dynamics.predictNextState(graph, executedMatch).nextGraph : graph.clone();
+        }
+        const readoutFlops = outputs.reduce((s, o) => s + (o.readoutFlops ?? 0), 0);
+        const totalFlops = messagePassingFlops + assocStats.projectionFlops + assocStats.associationFlops + readoutFlops;
+        const fineStats = graph.effectiveRankStats();
+        const flops = {
+            messagePassingFlops,
+            projectionFlops: assocStats.projectionFlops,
+            associationFlops: assocStats.associationFlops,
+            readoutFlops,
+            totalFlops,
+            // Standard single-layer dense self-attention FLOPs: Q,K,V,O (8*N*d^2) + QK^T & AV (4*N^2*d)
+            denseAttentionReferenceFlops: 4 * fineStats.nodeCount * fineStats.nodeCount * dim + 8 * fineStats.nodeCount * dim * dim,
+            annCandidatesEvaluated: assocStats.candidatesEvaluated,
+            exhaustivePairsWouldBe: assocStats.exhaustivePairs,
+        };
         const step = ++this._step;
-        const latencyMs = Number((performance.now() - t0).toFixed(3));
+        const totalMs = Number((performance.now() - tStart).toFixed(3));
         const trace = {
             graph,
             embeddings: refined,
+            source,
+            executedMatch,
             topMatch: matches[0] ?? null,
             output: primary,
             step,
@@ -126,41 +199,70 @@ export class NeurosymbolicHarness {
             outputs,
             source,
             confidence: primary?.score ?? 0,
-            latencyMs,
+            latencyMs: totalMs,
+            latencyBreakdownMs: {
+                encode: Number(tEnc.toFixed(3)),
+                propagate: Number(tProp.toFixed(3)),
+                associate: Number(tAssoc.toFixed(3)),
+                match: Number(tMatch.toFixed(3)),
+                coarsen: Number(tCoarse.toFixed(3)),
+                plan: Number(tPlan.toFixed(3)),
+                total: totalMs,
+            },
             telemetry: {
-                fine: graph.effectiveRankStats(),
-                coarse: coarse.rankMetrics,
-                associationsAdded,
+                fine: fineStats,
+                coarse: coarse.metrics,
+                flops,
+                associationsAdded: assocStats.added,
                 matchedMotifs: matches.slice(0, 8).map((m) => ({
                     motifId: m.motif.id,
                     motifName: m.motif.name,
                     outputKind: m.motif.output.kind,
                     score: m.score,
+                    uncertainty: m.uncertainty,
                 })),
             },
+            ...(cfPlan ? { plan: cfPlan } : {}),
             trace,
             ...(opts.includeGraphs ? { graph, coarse } : {}),
         };
     }
+    /** Convenience entry point for multi-step goal-conditioned counterfactual planning. */
+    async plan(input, goalPredicate, opts = {}) {
+        const dec = await this.decide(input, {
+            goalPredicate,
+            horizon: opts.horizon ?? Math.max(3, this.defaultHorizon),
+            beamWidth: opts.beamWidth ?? this.beamWidth,
+            outputModes: opts.outputModes,
+        });
+        return (dec.plan ?? {
+            steps: dec.outputs,
+            predictedStates: [dec.trace.graph],
+            goalSatisfied: goalPredicate(dec.trace.graph),
+            totalValue: dec.confidence,
+            totalUncertainty: 0,
+            nodesExpanded: 1,
+        });
+    }
     /**
-     * Online neurosymbolic learning from outcome feedback:
-     *  - Updates the matched motif's utility & neural prototype embedding.
-     *  - Updates the low-rank neural associator `(assocP, assocQ)` on cross-modal edges in the trace.
-     *  - Optionally induces a brand-new symbolic motif when `induce` is provided (e.g. after backstop success).
+     * Online neurosymbolic learning with STRICT CREDIT ASSIGNMENT & AUTONOMOUS CAUSAL INDUCTION:
+     *  - When `trace.source === "neurosymbolic"`: updates ONLY `trace.executedMatch` + its `neural_assoc` edges.
+     *  - When `trace.source === "backstop"`: NEVER falsely credits `trace.topMatch`! Instead, if `success`
+     *    and `autoInduce`, autonomously extracts the causally relevant subgraph (via `extractCausalSubgraph`
+     *    from `trace.graph`, `trace.output`, and optional `graphAfter`) and consolidates it into a reusable motif!
      */
     learn(trace, feedback) {
         const reward = feedback.reward ?? (feedback.success ? 1.0 : -0.75);
         const lr = feedback.lr ?? 0.06;
-        // 1. Update matched motif prototype + empirical utility
+        // 1. Credit ONLY the actually executed neurosymbolic motif (never miscredit a backstop step!)
         let updatedMotif = null;
-        if (trace.topMatch) {
-            updatedMotif = this.library.recordOutcome(trace.topMatch.motif.id, {
+        if (trace.source === "neurosymbolic" && trace.executedMatch) {
+            updatedMotif = this.library.recordOutcome(trace.executedMatch.motif.id, {
                 success: feedback.success,
                 reward,
-                observedEmbedding: trace.topMatch.pooledEmbedding,
+                observedEmbedding: trace.executedMatch.pooledEmbedding,
             });
-            // 2. Update low-rank neural associator on every cross-modal `neural_assoc` edge in the matched subgraph
-            const boundSet = new Set(trace.topMatch.nodeIds);
+            const boundSet = new Set(trace.executedMatch.nodeIds);
             for (const e of trace.graph.edges()) {
                 if (e.type !== "neural_assoc")
                     continue;
@@ -172,9 +274,9 @@ export class NeurosymbolicHarness {
                     this.associator.updateAssociationPair(a, b, reward, lr);
             }
         }
-        // 3. Optionally induce a brand-new reusable symbolic+neural motif into the library
+        // 2. Explicit OR autonomous causal subgraph induction (e.g. consolidating a successful backstop!)
         let inducedMotif;
-        if (feedback.induce && feedback.success) {
+        if (feedback.success && feedback.induce) {
             inducedMotif = this.library.induceMotif({
                 graph: trace.graph,
                 activeNodeIds: feedback.induce.activeNodeIds,
@@ -185,19 +287,66 @@ export class NeurosymbolicHarness {
                 reward,
             });
         }
-        return { updatedMotif, ...(inducedMotif ? { inducedMotif } : {}) };
+        else if (feedback.success &&
+            trace.source === "backstop" &&
+            trace.output &&
+            (feedback.autoInduce ?? this.autoInduce)) {
+            const { activeNodeIds, inferredEffects } = extractCausalSubgraph({
+                graphBefore: trace.graph,
+                output: { kind: trace.output.kind, payload: trace.output.payload },
+                graphAfter: feedback.graphAfter,
+            });
+            if (activeNodeIds.length > 0) {
+                // Also reinforce neural association across any causal bridge in the extracted subgraph
+                const activeSet = new Set(activeNodeIds);
+                for (const e of trace.graph.edges()) {
+                    if (e.type === "neural_assoc" && activeSet.has(e.src) && activeSet.has(e.dst)) {
+                        const a = trace.embeddings.get(e.src);
+                        const b = trace.embeddings.get(e.dst);
+                        if (a && b)
+                            this.associator.updateAssociationPair(a, b, reward, lr);
+                    }
+                }
+                inducedMotif = this.library.induceMotif({
+                    graph: trace.graph,
+                    activeNodeIds,
+                    output: { kind: trace.output.kind, template: structuredClone(trace.output.payload) },
+                    embeddings: trace.embeddings,
+                    effects: inferredEffects,
+                    name: `Consolidated ${trace.output.kind} skill`,
+                    domain: "consolidated",
+                    reward,
+                });
+            }
+        }
+        return {
+            updatedMotif,
+            ...(inducedMotif ? { inducedMotif } : {}),
+            creditedSource: trace.source,
+        };
     }
-    /** Directly induce a reusable motif from an explicit input + expert output demonstration. */
     async induceFromDemonstration(params) {
         const graph = encodeOmniInput(params.input, { dim: this.associator.dim });
-        const embeddings = this.associator.propagate(graph);
-        await this.associator.discoverAssociations(graph, embeddings, { backend: this.backend });
-        const refined = this.associator.propagate(graph, 1);
+        const prop = this.associator.propagateWithStats(graph);
+        await this.associator.discoverAssociations(graph, prop.embeddings, { backend: this.backend });
+        const refined = this.associator.neuralWeight > 0 ? this.associator.propagate(graph, 1) : prop.embeddings;
+        let activeNodeIds = params.activeNodeIds;
+        let inferredEffects = undefined;
+        if (!activeNodeIds || activeNodeIds.length === 0) {
+            const causal = extractCausalSubgraph({
+                graphBefore: graph,
+                output: { kind: params.output.kind, payload: params.output.template },
+                graphAfter: params.graphAfter,
+            });
+            activeNodeIds = causal.activeNodeIds;
+            inferredEffects = causal.inferredEffects;
+        }
         return this.library.induceMotif({
             graph,
-            activeNodeIds: params.activeNodeIds,
+            activeNodeIds,
             output: params.output,
             embeddings: refined,
+            effects: inferredEffects,
             name: params.name,
             domain: params.domain,
             reward: params.reward ?? 1.0,
@@ -205,11 +354,15 @@ export class NeurosymbolicHarness {
     }
     snapshot() {
         return {
-            version: 1,
+            version: 2,
             id: this.id,
             name: this.name,
             step: this._step,
             confidenceThreshold: this.confidenceThreshold,
+            persistentWorld: this.persistentWorld,
+            defaultHorizon: this.defaultHorizon,
+            beamWidth: this.beamWidth,
+            autoInduce: this.autoInduce,
             associator: this.associator.toJSON(),
             library: this.library.toJSON(),
         };
@@ -219,6 +372,10 @@ export class NeurosymbolicHarness {
             id: snap.id,
             name: snap.name,
             confidenceThreshold: snap.confidenceThreshold,
+            persistentWorld: snap.persistentWorld ?? false,
+            defaultHorizon: snap.defaultHorizon ?? 1,
+            beamWidth: snap.beamWidth ?? 4,
+            autoInduce: snap.autoInduce ?? true,
             associator: LowRankTypedAssociator.fromJSON(snap.associator),
             library: SubgraphLibrary.fromJSON(snap.library),
             backend: opts.backend,
@@ -234,6 +391,10 @@ export class NeurosymbolicHarness {
             id: overrides.id ?? snap.id,
             name: overrides.name ?? snap.name,
             confidenceThreshold: overrides.confidenceThreshold ?? snap.confidenceThreshold,
+            persistentWorld: overrides.persistentWorld ?? snap.persistentWorld,
+            defaultHorizon: overrides.defaultHorizon ?? snap.defaultHorizon,
+            beamWidth: overrides.beamWidth ?? snap.beamWidth,
+            autoInduce: overrides.autoInduce ?? snap.autoInduce,
         }, { backend: overrides.backend ?? this.backend, backstop: overrides.backstop ?? this.backstop });
     }
 }

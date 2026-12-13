@@ -1,16 +1,16 @@
 /**
- * Graph-to-Code Materializer (`materializeToTypeScript` / `materializeToPython`)
- * & Architectural Telemetry Inspector (`inspectArchitecture`).
+ * Graph-to-Code Compiler (`materializeToTypeScript` / `materializeToPython`)
+ * & Provenance-Aware Architectural Telemetry Inspector (`inspectArchitecture`).
  *
- * Compiles a `NeurosymbolicHarness` (its coarse-grained symbolic motif graph +
- * embedded low-rank neural constants) into standalone, human-readable TypeScript
- * or Python source code where every motif materializes as a semantically named
- * function with explicit conditional guards and embedded numerical constants.
- *
- * Supports an optional `semanticNamer` hook (e.g. an LLM pass during offline
- * compilation) that assigns crisp, domain-meaningful function & variable names
- * to induced subgraphs so the resulting codebase literally spells out the
- * cognitive/process structure it executes.
+ * Key upgrades:
+ *   1. **Honest Parameter Provenance:** `inspectArchitecture()` strictly separates:
+ *        - `handAuthoredConstants` (priorities, thresholds, untouched builtin prototypes)
+ *        - `initializedUntrainedParameters` (allocated neural matrices with 0 training updates)
+ *        - `empiricallyTrainedParameters` (ONLY parameters that actually received gradient/EMA updates!)
+ *        - `inducedSymbolicStructures` (autonomously abstracted motifs, nodes, edges, effects)
+ *   2. **Real Structural Compilation (not just JSON serialization):**
+ *        Compiles every motif's symbolic node checks, edge constraints, and `expr` guards
+ *        into native, readable `if (...)` TypeScript / Python functions alongside embedded constants!
  */
 import { type NeurosymbolicHarness } from "./harness.js";
 import { type Motif } from "./library.js";
@@ -23,10 +23,26 @@ export interface ArchitectureReport {
     patternNodesTotal: number;
     patternEdgesTotal: number;
     guardExpressionsTotal: number;
-    /** Distinct hand-authored / builtin numerical constants (motif priorities, thresholds, builtin prototypes). */
+    preconditionsTotal: number;
+    effectsTotal: number;
+    /** Hand-authored numerical constants (priorities, thresholds, untouched builtin prototypes). */
     handAuthoredConstants: number;
-    /** Learned numerical parameters (low-rank associator P, Q, edge factors U_r/V_r, readout W, induced prototypes). */
-    learnedParameters: number;
+    /** Allocated neural parameters that have NOT yet received any empirical training update. */
+    initializedUntrainedParameters: number;
+    /** Numerical parameters that HAVE actually been updated by empirical learning / gradient steps. */
+    empiricallyTrainedParameters: number;
+    /** Count of autonomously induced symbolic structures (motifs + pattern nodes + pattern edges + effects). */
+    inducedSymbolicStructures: number;
+    provenance: {
+        neuralEnabled: boolean;
+        assocUpdates: number;
+        readoutUpdates: number;
+        edgeFactorUpdates: number;
+        motifsModifiedByExperience: number;
+        motifsAutonomouslyInduced: number;
+        persistentWorld: boolean;
+        defaultHorizon: number;
+    };
     embeddingDim: number;
     associatorRank: number;
     edgeFactorCount: number;
@@ -35,7 +51,6 @@ export interface ArchitectureReport {
     snapshotBytes: number;
 }
 export interface MaterializeOptions {
-    /** Optional semantic namer (e.g. LLM-assigned cognitive process names for induced motifs). */
     semanticNamer?: (motif: Motif) => {
         fnName?: string;
         doc?: string;
@@ -43,14 +58,14 @@ export interface MaterializeOptions {
         fnName?: string;
         doc?: string;
     }>;
-    /** Module header comment / model variant label. */
     moduleTitle?: string;
 }
 export declare function inspectArchitecture(harness: NeurosymbolicHarness): ArchitectureReport;
 /**
- * Materialize a `NeurosymbolicHarness` into standalone, human-readable TypeScript code.
- * Every motif becomes a semantically named function with embedded numerical constants,
- * explicit structural specification, and an executable `createMaterializedHarness()` entry point.
+ * Compile a `NeurosymbolicHarness` into standalone TypeScript with BOTH:
+ *  - Compiled native `if (...)` symbolic guard checkers (`check<Motif>(bindings)`)
+ *  - Embedded numerical prototype & low-rank association constants
+ *  - Executable `createMaterializedHarness()` and `run()` entry points
  */
 export declare function materializeToTypeScript(harness: NeurosymbolicHarness, opts?: MaterializeOptions): Promise<{
     code: string;
@@ -58,8 +73,8 @@ export declare function materializeToTypeScript(harness: NeurosymbolicHarness, o
     functions: string[];
 }>;
 /**
- * Materialize a `NeurosymbolicHarness` into standalone, human-readable Python code.
- * Every motif becomes a semantically named Python function with embedded numerical constants.
+ * Compile a `NeurosymbolicHarness` into standalone Python with compiled native `if` guard
+ * functions + embedded numerical constants.
  */
 export declare function materializeToPython(harness: NeurosymbolicHarness, opts?: MaterializeOptions): Promise<{
     code: string;

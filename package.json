@@ -41,6 +41,7 @@
     "test:ts": "npm run build && node --test ts/test/*.test.mjs",
     "test:py": "PYTHONPATH=python python3 -m pytest python/tests -q",
     "bench": "npm run build && node benchmarks/rank_bench.mjs",
+    "eval": "npm run build && node benchmarks/compositional_eval.mjs",
     "test": "npm run test:ts && npm run test:py"
   },
   "devDependencies": {

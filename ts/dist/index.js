@@ -8,12 +8,13 @@
  *   - Pre-provided + learnable symbolic `SubgraphLibrary` with online motif induction
  *   - Hierarchical graph coarsening & coarse-grained symbolic planner
  */
-export { OmniGraph, composeGraphs, cosineSimilarity, hashString, hashTextEmbedding, l2Normalize, toFloat32, } from "./graph.js";
+export { OmniGraph, composeGraphs, computeSpectralEffectiveRank, cosineSimilarity, hashString, hashTextEmbedding, l2Normalize, toFloat32, } from "./graph.js";
 export { evaluateExpr, fillTemplate, parseExpr, resolvePath } from "./expr.js";
 export { encodeOmniInput, fromConversation, fromImageTensor, fromKinematicGraph, fromParseTree, fromSaccadeGraph, fromTokenString, fromUxGraph, fromVideoFrames, fromWorldState, parseSentenceToTree, } from "./encoders.js";
-export { LowRankTypedAssociator, fitVectorDim, } from "./neural.js";
-export { SubgraphLibrary, createBuiltinMotifs, } from "./library.js";
-export { coarsenGraph, decodeMotifMatch, matchMotifs, planCoarse, } from "./planner.js";
+export { LowRankAnnIndex, LowRankTypedAssociator, fitVectorDim, } from "./neural.js";
+export { SubgraphLibrary, compileMotifPlan, createBuiltinMotifs, extractCausalSubgraph, } from "./library.js";
+export { WorldDynamicsModel, coarsenGraph, decodeMotifMatch, matchMotifs, planCoarse, planMultiStep, } from "./planner.js";
 export { NeurosymbolicHarness, createNeurosymbolicHarness, } from "./harness.js";
+export { VARIANT_SPECS, createVariant, } from "./variants.js";
 export { inspectArchitecture, materializeToPython, materializeToTypeScript, } from "./materialize.js";
 //# sourceMappingURL=index.js.map

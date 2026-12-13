@@ -13,16 +13,34 @@
  * (`prune`), and portable JSON serialization shared verbatim between TypeScript and Python.
  */
 
+import { parseExpr, type ExprAst } from "./expr.js";
 import {
   OmniGraph,
   cosineSimilarity,
   hashTextEmbedding,
   l2Normalize,
   toFloat32,
+  type GraphNode,
   type ModalityKind,
 } from "./graph.js";
 
 export type OutputModality = "action" | "tool" | "saccade" | "tensor" | "tokens" | "dialogue" | "frame" | "graph" | "plan";
+
+/** Symbolic state transition effect applied by `WorldDynamicsModel` F_theta(G_t, m) -> G_{t+1}. */
+export type MotifEffect =
+  | { op: "set_attr"; targetVar: string; key: string; value: unknown }
+  | { op: "add_edge"; srcVar: string; dstVar: string; edgeType: string; weight?: number }
+  | { op: "mark_goal_done"; targetVar?: string };
+
+export interface CompiledMotifPlan {
+  motif: Motif;
+  orderedVars: MotifPatternNode[];
+  nodeGuards: Map<string, ExprAst>;
+  globalGuard?: ExprAst;
+  preconditionAsts: ExprAst[];
+  /** For each ordered variable index i, pattern edges connecting var[i] to already-bound vars[0..i-1]. */
+  edgesAtDepth: MotifPatternEdge[][];
+}
 
 export interface MotifPatternNode {
   /** Pattern slot name (used in edge refs, guards, and `{slot.path}` templates). */
@@ -64,7 +82,13 @@ export interface MotifStats {
   failures: number;
   avgReward: number;
   utility: number;
+  /** Calibrated transition uncertainty in [0, 1] (decreases with consistent successes). */
+  uncertainty: number;
   origin: "builtin" | "induced" | "imported";
+  /** Explicit provenance flag: true once this motif's neural prototype has been updated from experience. */
+  prototypeUpdatedByExperience: boolean;
+  /** True when an induced motif passed out-of-sample / perturbation generalization validation. */
+  validated?: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -80,6 +104,12 @@ export interface Motif {
     /** Global symbolic guard evaluated across all bound pattern variables. */
     guard?: string;
   };
+  /** Optional initiation preconditions evaluated over the bound state before executing this skill. */
+  preconditions?: string[];
+  /** Expected symbolic state-transition effects on the persistent world graph G_t -> G_{t+1}. */
+  effects?: MotifEffect[];
+  /** Optional termination condition expression evaluated on G_{t+1}. */
+  termination?: string;
   output: MotifOutputTemplate;
   /** Learnable neural prototype embedding of the matched motif's pooled representation. */
   prototype?: number[];
@@ -104,7 +134,9 @@ export function createBuiltinMotifs(dim = 32): Motif[] {
     failures: 0,
     avgReward: utility,
     utility,
+    uncertainty: Number((1 - utility * 0.6).toFixed(3)),
     origin: "builtin",
+    prototypeUpdatedByExperience: false,
     createdAt: now,
     updatedAt: now,
   });
@@ -138,6 +170,12 @@ export function createBuiltinMotifs(dim = 32): Motif[] {
           { src: "field_np", dst: "target", types: ["neural_assoc"], minWeight: 0.35 },
         ],
       },
+      preconditions: ["eq(target.attrs.enabled, true)"],
+      effects: [
+        { op: "set_attr", targetVar: "target", key: "value", value: "{val.label}" },
+        { op: "set_attr", targetVar: "target", key: "hasValue", value: true },
+      ],
+      termination: "eq(target.attrs.hasValue, true)",
       output: {
         kind: "action",
         template: {
@@ -179,6 +217,12 @@ export function createBuiltinMotifs(dim = 32): Motif[] {
           { src: "obj", dst: "target", types: ["neural_assoc"], minWeight: 0.35 },
         ],
       },
+      preconditions: ["eq(target.attrs.enabled, true)"],
+      effects: [
+        { op: "set_attr", targetVar: "target", key: "clicked", value: true },
+        { op: "set_attr", targetVar: "target", key: "activated", value: true },
+      ],
+      termination: "eq(target.attrs.clicked, true)",
       output: {
         kind: "action",
         template: {
@@ -213,6 +257,13 @@ export function createBuiltinMotifs(dim = 32): Motif[] {
         ],
         edges: [{ src: "field", dst: "btn", types: ["ux_near"] }],
       },
+      preconditions: ["eq(field.attrs.hasValue, true)", "eq(btn.attrs.enabled, true)"],
+      effects: [
+        { op: "set_attr", targetVar: "btn", key: "submitted", value: true },
+        { op: "set_attr", targetVar: "field", key: "submitted", value: true },
+        { op: "mark_goal_done", targetVar: "btn" },
+      ],
+      termination: "eq(btn.attrs.submitted, true)",
       output: {
         kind: "action",
         template: {
@@ -244,6 +295,8 @@ export function createBuiltinMotifs(dim = 32): Motif[] {
           { src: "obj", dst: "tool", types: ["neural_assoc"], minWeight: 0.35 },
         ],
       },
+      effects: [{ op: "set_attr", targetVar: "tool", key: "invoked", value: true }],
+      termination: "eq(tool.attrs.invoked, true)",
       output: {
         kind: "tool",
         template: {
@@ -524,20 +577,180 @@ export function createBuiltinMotifs(dim = 32): Motif[] {
   ];
 }
 
+/** Compile a motif's symbolic guards, preconditions, and join ordering ONCE for fast runtime execution. */
+export function compileMotifPlan(motif: Motif): CompiledMotifPlan {
+  const nodeGuards = new Map<string, ExprAst>();
+  for (const pn of motif.pattern.nodes) {
+    if (pn.guard) nodeGuards.set(pn.var, parseExpr(pn.guard));
+  }
+  const globalGuard = motif.pattern.guard ? parseExpr(motif.pattern.guard) : undefined;
+  const preconditionAsts = (motif.preconditions ?? []).map((p) => parseExpr(p));
+
+  // Heuristic static join order: most-constrained nodes (explicit type, guard, high edge degree) first
+  const degree = new Map<string, number>();
+  for (const pe of motif.pattern.edges) {
+    degree.set(pe.src, (degree.get(pe.src) ?? 0) + 1);
+    degree.set(pe.dst, (degree.get(pe.dst) ?? 0) + 1);
+  }
+  const specificity = (pn: MotifPatternNode) =>
+    (pn.types?.length === 1 ? 4 : 0) +
+    (pn.guard ? 3 : 0) +
+    (pn.attrEq ? 3 : 0) +
+    (pn.modalities?.length === 1 ? 2 : 0) +
+    (degree.get(pn.var) ?? 0);
+
+  const orderedVars = [...motif.pattern.nodes].sort((a, b) => specificity(b) - specificity(a));
+  const edgesAtDepth: MotifPatternEdge[][] = [];
+  const boundSoFar = new Set<string>();
+  for (const pn of orderedVars) {
+    edgesAtDepth.push(
+      motif.pattern.edges.filter(
+        (pe) => (pe.src === pn.var && boundSoFar.has(pe.dst)) || (pe.dst === pn.var && boundSoFar.has(pe.src)),
+      ),
+    );
+    boundSoFar.add(pn.var);
+  }
+
+  return { motif, orderedVars, nodeGuards, globalGuard, preconditionAsts, edgesAtDepth };
+}
+
+/**
+ * Autonomously discover the causally relevant subgraph in `graphBefore` that explains an
+ * executed `output` (and optional post-state `graphAfter`) without needing manually supplied node IDs!
+ */
+export function extractCausalSubgraph(params: {
+  graphBefore: OmniGraph;
+  output: { kind: OutputModality; payload: Record<string, unknown> };
+  graphAfter?: OmniGraph | null;
+  maxNodes?: number;
+}): { activeNodeIds: string[]; inferredEffects: MotifEffect[] } {
+  const { graphBefore, output, graphAfter } = params;
+  const maxNodes = params.maxNodes ?? 6;
+  const payload = output.payload ?? {};
+  const anchors: GraphNode[] = [];
+
+  // 1. Identify changed nodes between graphBefore and graphAfter (strongest causal signal!)
+  const inferredEffects: MotifEffect[] = [];
+  const changedIds = new Set<string>();
+  if (graphAfter) {
+    for (const afterNode of graphAfter.nodes()) {
+      const beforeNode = graphBefore.getNode(afterNode.id);
+      if (!beforeNode) continue;
+      for (const [k, v] of Object.entries(afterNode.attrs)) {
+        if (JSON.stringify(beforeNode.attrs[k]) !== JSON.stringify(v)) {
+          changedIds.add(afterNode.id);
+        }
+      }
+    }
+    for (const cid of changedIds) {
+      const bn = graphBefore.getNode(cid);
+      if (bn) anchors.push(bn);
+    }
+  }
+
+  // 2. Match target nodes referenced by the executed output (interaction, tool name, spatial coords, label)
+  const targetObj = (payload.target && typeof payload.target === "object" ? payload.target : {}) as Record<string, unknown>;
+  const targetInteraction = targetObj.interaction ?? payload.interaction ?? payload.toolId;
+  const targetTool = payload.tool;
+  const targetLabel = targetObj.label ?? payload.label;
+  const targetX = typeof payload.x === "number" ? payload.x : null;
+  const targetY = typeof payload.y === "number" ? payload.y : null;
+
+  for (const n of graphBefore.nodes()) {
+    if (anchors.some((a) => a.id === n.id)) continue;
+    if (targetInteraction && (n.id === targetInteraction || n.attrs.interaction === targetInteraction)) {
+      anchors.push(n);
+      continue;
+    }
+    if (targetTool && (n.attrs.name === targetTool || n.label === targetTool)) {
+      anchors.push(n);
+      continue;
+    }
+    if (targetLabel && n.label && String(n.label).toLowerCase() === String(targetLabel).toLowerCase()) {
+      anchors.push(n);
+      continue;
+    }
+    if (targetX !== null && targetY !== null && n.spatial) {
+      if (Math.hypot(n.spatial.x - targetX, n.spatial.y - targetY) <= 24) {
+        anchors.push(n);
+      }
+    }
+  }
+
+  // 3. Walk backward along high-signal edges (`neural_assoc`, `syn_*`, `ux_near`, `targets_goal`, `temporal_next`)
+  const selected = new Set<string>(anchors.map((a) => a.id));
+  const queue = [...anchors.map((a) => a.id)];
+  const causalEdgeTypes = new Set([
+    "neural_assoc",
+    "syn_obj",
+    "syn_verb",
+    "syn_value",
+    "syn_target",
+    "syn_prep_obj",
+    "syn_pp",
+    "ux_near",
+    "targets_goal",
+    "temporal_next",
+  ]);
+  while (queue.length > 0 && selected.size < maxNodes) {
+    const curId = queue.shift()!;
+    const incoming = graphBefore
+      .inEdges(curId)
+      .filter((e) => causalEdgeTypes.has(e.type))
+      .sort((a, b) => b.weight - a.weight);
+    for (const e of incoming) {
+      if (selected.size >= maxNodes) break;
+      if (!selected.has(e.src)) {
+        selected.add(e.src);
+        queue.push(e.src);
+      }
+    }
+    // If we reached a parse_vp node, also pull in its direct verb + value children for a complete predicate motif!
+    const curNode = graphBefore.getNode(curId);
+    if (curNode?.type === "parse_vp") {
+      for (const e of graphBefore.outEdges(curId)) {
+        if (selected.size >= maxNodes) break;
+        if ((e.type === "syn_verb" || e.type === "syn_value") && !selected.has(e.dst)) {
+          selected.add(e.dst);
+        }
+      }
+    }
+  }
+
+  // 4. Infer symbolic effects on selected nodes when graphAfter is available
+  const activeNodeIds = [...selected];
+  if (graphAfter) {
+    const idToVar = new Map(activeNodeIds.map((id, i) => [id, `n${i}`]));
+    for (const nid of activeNodeIds) {
+      const beforeNode = graphBefore.getNode(nid);
+      const afterNode = graphAfter.getNode(nid);
+      if (!beforeNode || !afterNode) continue;
+      for (const [k, v] of Object.entries(afterNode.attrs)) {
+        if (JSON.stringify(beforeNode.attrs[k]) !== JSON.stringify(v)) {
+          inferredEffects.push({ op: "set_attr", targetVar: idToVar.get(nid)!, key: k, value: v });
+        }
+      }
+    }
+  }
+
+  return { activeNodeIds, inferredEffects };
+}
+
 export class SubgraphLibrary {
   readonly dim: number;
   private readonly _motifs = new Map<string, Motif>();
+  private readonly _compiled = new Map<string, CompiledMotifPlan>();
   private _inducedSeq = 0;
 
   constructor(opts: { dim?: number; motifs?: Motif[]; includeBuiltins?: boolean } = {}) {
     this.dim = opts.dim ?? 32;
     if (opts.includeBuiltins !== false) {
       for (const m of createBuiltinMotifs(this.dim)) {
-        this._motifs.set(m.id, structuredClone(m));
+        this.add(m);
       }
     }
     for (const m of opts.motifs ?? []) {
-      this._motifs.set(m.id, structuredClone(m));
+      this.add(m);
     }
   }
 
@@ -549,17 +762,32 @@ export class SubgraphLibrary {
     return [...this._motifs.values()];
   }
 
+  listCompiled(): CompiledMotifPlan[] {
+    return [...this._compiled.values()];
+  }
+
   get(id: string): Motif | undefined {
     return this._motifs.get(id);
   }
 
+  getCompiled(id: string): CompiledMotifPlan | undefined {
+    return this._compiled.get(id);
+  }
+
   add(motif: Motif): Motif {
     const copy = structuredClone(motif);
+    // Normalize provenance defaults for older serialized libraries
+    if (copy.stats.uncertainty === undefined) copy.stats.uncertainty = Number((1 - copy.stats.utility * 0.6).toFixed(3));
+    if (copy.stats.prototypeUpdatedByExperience === undefined) {
+      copy.stats.prototypeUpdatedByExperience = copy.stats.origin === "induced";
+    }
     this._motifs.set(copy.id, copy);
+    this._compiled.set(copy.id, compileMotifPlan(copy));
     return copy;
   }
 
   remove(id: string): boolean {
+    this._compiled.delete(id);
     return this._motifs.delete(id);
   }
 
@@ -579,9 +807,11 @@ export class SubgraphLibrary {
     if (opts.success) m.stats.successes += 1;
     else m.stats.failures += 1;
     m.stats.avgReward = (1 - alpha) * m.stats.avgReward + alpha * reward;
-    // Laplace-smoothed success rate blended with reward
-    const successRate = (m.stats.successes + 1) / (m.stats.successes + m.stats.failures + 2);
+    // Laplace-smoothed success rate blended with reward + calibrated Beta-variance uncertainty
+    const total = m.stats.successes + m.stats.failures + 2;
+    const successRate = (m.stats.successes + 1) / total;
     m.stats.utility = Math.max(0.05, Math.min(1.0, 0.6 * successRate + 0.4 * Math.max(0, Math.min(1, (m.stats.avgReward + 1) / 2))));
+    m.stats.uncertainty = Number(Math.sqrt((successRate * (1 - successRate)) / (total + 1)).toFixed(4));
     m.stats.updatedAt = Date.now();
 
     if (opts.observedEmbedding && opts.success) {
@@ -591,6 +821,7 @@ export class SubgraphLibrary {
         next[i] = (1 - alpha) * (prev[i] ?? 0) + alpha * (opts.observedEmbedding[i] ?? 0);
       }
       m.prototype = Array.from(l2Normalize(next));
+      m.stats.prototypeUpdatedByExperience = true;
     }
     return m;
   }
@@ -610,10 +841,14 @@ export class SubgraphLibrary {
     activeNodeIds: string[];
     output: MotifOutputTemplate;
     embeddings?: Map<string, Float32Array>;
+    effects?: MotifEffect[];
+    preconditions?: string[];
+    termination?: string;
     name?: string;
     domain?: string;
     reward?: number;
     priority?: number;
+    validated?: boolean;
   }): { motif: Motif; merged: boolean } {
     const sub = params.graph.inducedSubgraph(params.activeNodeIds);
     const subNodes = sub.nodes();
@@ -657,6 +892,10 @@ export class SubgraphLibrary {
           if (n.attrs.interaction && val === n.attrs.interaction) {
             parameterizedVars.add(v);
             return `{${v}.attrs.interaction}`;
+          }
+          if (n.attrs.id && val === n.attrs.id) {
+            parameterizedVars.add(v);
+            return `{${v}.attrs.id}`;
           }
         }
         return val;
@@ -736,6 +975,9 @@ export class SubgraphLibrary {
       domain: params.domain ?? "learned",
       priority: params.priority ?? 0.92,
       pattern: { nodes: patternNodes, edges: patternEdges },
+      ...(params.preconditions?.length ? { preconditions: params.preconditions } : {}),
+      ...(params.effects?.length ? { effects: params.effects } : {}),
+      ...(params.termination ? { termination: params.termination } : {}),
       output: parameterizedOutput,
       prototype: Array.from(protoVec),
       stats: {
@@ -744,13 +986,16 @@ export class SubgraphLibrary {
         failures: initFailures,
         avgReward: reward,
         utility: initUtility,
+        uncertainty: 0.25,
         origin: "induced",
+        prototypeUpdatedByExperience: true,
+        validated: params.validated ?? false,
         createdAt: now,
         updatedAt: now,
       },
     };
-    this._motifs.set(motif.id, motif);
-    return { motif, merged: false };
+    this.add(motif);
+    return { motif: this._motifs.get(motif.id)!, merged: false };
   }
 
   /** Remove low-utility/drifting induced motifs that repeatedly failed. */

@@ -8,6 +8,7 @@ import subprocess
 from neurosymbolic_harness import (
     NeurosymbolicHarness,
     OmniGraph,
+    create_variant,
     from_image_tensor,
     from_parse_tree,
     from_saccade_graph,
@@ -26,7 +27,8 @@ def test_image_tensor_wall_saccade_and_localization():
     g = from_image_tensor(pixels, height=h, width=w, channels=c, pyramid_levels=2)
     stats = g.effective_rank_stats()
     assert stats["nodeCount"] > 64
-    assert stats["sparseSpeedupFactor"] > 10
+    assert stats["sparseEdgeReduction"] > 10
+    assert stats["spectralEffectiveRank"] >= 1.0
 
     harness = NeurosymbolicHarness()
     sac = harness.decide({"image": {"data": pixels, "height": h, "width": w, "channels": c, "pyramidLevels": 1}})
@@ -138,7 +140,8 @@ def test_materialize_to_executable_python_module():
     rep = inspect_architecture(h)
     assert rep["motifsTotal"] == 14
     assert rep["handAuthoredConstants"] > 0
-    assert rep["learnedParameters"] > 0
+    assert rep["initializedUntrainedParameters"] > 0
+    assert rep["empiricallyTrainedParameters"] == 0
 
     mat = materialize_to_python(h, module_title="Compiled Cognitive Codebase")
     ns: dict = {}
@@ -182,5 +185,30 @@ def test_text_completion_conversation_robot_control_and_video_next_frame():
     })
     assert vid["output"]["kind"] == "frame"
     assert vid["output"]["payload"]["predictedLuma"] > 0.6
+
+
+def test_variants_provenance_and_multistep_counterfactual_planning():
+    small = create_variant("small")
+    s_rep = inspect_architecture(small)
+    assert s_rep["initializedUntrainedParameters"] == 0
+    assert s_rep["empiricallyTrainedParameters"] == 0
+
+    large = create_variant("large")
+    ux = {
+        "nodes": [
+            {"id": "inp_email", "role": "textbox", "label": "Email field", "value": "", "bounds": {"x": 100, "y": 100, "width": 220, "height": 32}},
+            {"id": "btn_submit", "role": "button", "label": "Submit", "bounds": {"x": 180, "y": 150, "width": 100, "height": 32}},
+        ]
+    }
+    dec = large.decide(
+        {"sentence": 'Type "bob@example.com" into the Email field', "ux": ux},
+        goal_predicate=lambda g: bool((g.get_node("ux:btn_submit") and g.get_node("ux:btn_submit").attrs.get("submitted") is True)),
+        horizon=4,
+    )
+    assert dec["plan"]["goalSatisfied"] is True
+    assert len(dec["plan"]["steps"]) == 2
+    assert dec["plan"]["steps"][0]["payload"]["kind"] == "type"
+    assert dec["plan"]["steps"][1]["payload"]["kind"] == "click"
+
 
 

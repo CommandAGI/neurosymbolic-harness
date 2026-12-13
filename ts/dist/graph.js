@@ -12,6 +12,95 @@
  * Sparse typed neighborhoods + motif coarsening collapse the search space's effective
  * rank from O(|V|^2) dense all-pairs interactions down to O(|E| + |M|).
  */
+/**
+ * Compute the true spectral effective rank (Roy & Vetterli, 2007) of a set of vectors:
+ *   erank(X) = exp( -sum_i p_i ln(p_i) ),  where p_i = sigma_i / sum_j sigma_j
+ * Uses cyclic Jacobi eigendecomposition on the compact d x d Gram matrix G = X^T X.
+ * Runs in O(N d^2 + d^3) — sub-millisecond for d <= 64.
+ */
+export function computeSpectralEffectiveRank(vectors, maxDim = 32) {
+    const valid = vectors.filter((v) => Boolean(v && v.length > 0));
+    if (valid.length === 0)
+        return 0;
+    if (valid.length === 1)
+        return 1;
+    const d = Math.min(maxDim, valid[0].length);
+    // Build symmetric d x d Gram matrix G = X^T X
+    const G = new Float64Array(d * d);
+    for (const v of valid) {
+        const n = Math.min(d, v.length);
+        for (let i = 0; i < n; i++) {
+            const vi = v[i];
+            if (vi === 0)
+                continue;
+            const row = i * d;
+            for (let j = i; j < n; j++) {
+                G[row + j] += vi * v[j];
+            }
+        }
+    }
+    for (let i = 0; i < d; i++) {
+        for (let j = 0; j < i; j++)
+            G[i * d + j] = G[j * d + i];
+    }
+    // Cyclic Jacobi rotations to diagonalize symmetric positive-semidefinite G
+    const maxSweeps = 12;
+    for (let sweep = 0; sweep < maxSweeps; sweep++) {
+        let offNorm = 0;
+        for (let p = 0; p < d - 1; p++) {
+            for (let q = p + 1; q < d; q++) {
+                const gpq = G[p * d + q];
+                offNorm += gpq * gpq;
+                if (Math.abs(gpq) < 1e-10)
+                    continue;
+                const gpp = G[p * d + p];
+                const gqq = G[q * d + q];
+                const tau = (gqq - gpp) / (2 * gpq);
+                const t = tau >= 0 ? 1 / (tau + Math.sqrt(1 + tau * tau)) : -1 / (-tau + Math.sqrt(1 + tau * tau));
+                const c = 1 / Math.sqrt(1 + t * t);
+                const s = t * c;
+                G[p * d + p] = gpp - t * gpq;
+                G[q * d + q] = gqq + t * gpq;
+                G[p * d + q] = 0;
+                G[q * d + p] = 0;
+                for (let r = 0; r < d; r++) {
+                    if (r === p || r === q)
+                        continue;
+                    const grp = G[r * d + p];
+                    const grq = G[r * d + q];
+                    const nrp = c * grp - s * grq;
+                    const nrq = s * grp + c * grq;
+                    G[r * d + p] = nrp;
+                    G[p * d + r] = nrp;
+                    G[r * d + q] = nrq;
+                    G[q * d + r] = nrq;
+                }
+            }
+        }
+        if (offNorm < 1e-12)
+            break;
+    }
+    // Singular values sigma_i = sqrt(max(0, lambda_i))
+    const sigmas = [];
+    let sumSigma = 0;
+    for (let i = 0; i < d; i++) {
+        const lam = G[i * d + i];
+        if (lam > 1e-12) {
+            const s = Math.sqrt(lam);
+            sigmas.push(s);
+            sumSigma += s;
+        }
+    }
+    if (sumSigma <= 1e-12)
+        return 0;
+    let entropy = 0;
+    for (const s of sigmas) {
+        const p = s / sumSigma;
+        if (p > 1e-12)
+            entropy -= p * Math.log(p);
+    }
+    return Number(Math.exp(entropy).toFixed(4));
+}
 /** Convert any numeric array or typed array into a Float32Array copy. */
 export function toFloat32(v) {
     if (!v)
@@ -237,25 +326,102 @@ export class OmniGraph {
             g.addEdge({ ...e, attrs: structuredClone(e.attrs) });
         return g;
     }
+    /** Incrementally apply a `GraphDelta` (for persistent recurrent world graphs without full rebuilds). */
+    applyDelta(delta) {
+        for (const rid of delta.removeNodeIds ?? []) {
+            const prev = this._nodes.get(rid);
+            if (!prev)
+                continue;
+            this._byType.get(prev.type)?.delete(rid);
+            this._byModality.get(prev.modality)?.delete(rid);
+            this._nodes.delete(rid);
+            for (const e of [...(this._out.get(rid) ?? []), ...(this._in.get(rid) ?? [])]) {
+                this._edges.delete(e.id);
+                const outArr = this._out.get(e.src);
+                if (outArr)
+                    this._out.set(e.src, outArr.filter((x) => x.id !== e.id));
+                const inArr = this._in.get(e.dst);
+                if (inArr)
+                    this._in.set(e.dst, inArr.filter((x) => x.id !== e.id));
+            }
+            this._out.delete(rid);
+            this._in.delete(rid);
+        }
+        for (const rem of delta.removeEdges ?? []) {
+            const outs = this._out.get(rem.src);
+            if (!outs)
+                continue;
+            for (const e of [...outs]) {
+                if (e.dst === rem.dst && (!rem.type || e.type === rem.type)) {
+                    this._edges.delete(e.id);
+                    this._out.set(e.src, (this._out.get(e.src) ?? []).filter((x) => x.id !== e.id));
+                    this._in.set(e.dst, (this._in.get(e.dst) ?? []).filter((x) => x.id !== e.id));
+                }
+            }
+        }
+        for (const u of delta.upsertNodes ?? []) {
+            const existing = this._nodes.get(u.id);
+            if (existing) {
+                this.addNode({
+                    id: existing.id,
+                    type: u.type ?? existing.type,
+                    modality: u.modality ?? existing.modality,
+                    label: u.label !== undefined ? u.label : existing.label,
+                    attrs: { ...existing.attrs, ...(u.attrs ?? {}) },
+                    vec: u.vec !== undefined ? u.vec : existing.vec,
+                    spatial: u.spatial !== undefined ? { ...(existing.spatial ?? { x: 0, y: 0 }), ...u.spatial } : existing.spatial,
+                    t: u.t !== undefined ? u.t : existing.t,
+                });
+            }
+            else {
+                this.addNode({
+                    id: u.id,
+                    type: u.type ?? "entity",
+                    modality: u.modality ?? "custom",
+                    label: u.label,
+                    attrs: u.attrs,
+                    vec: u.vec,
+                    spatial: u.spatial,
+                    t: u.t,
+                });
+            }
+        }
+        for (const e of delta.addEdges ?? []) {
+            if (this._nodes.has(e.src) && this._nodes.has(e.dst)) {
+                this.addEdge(e);
+            }
+        }
+        return this;
+    }
     effectiveRankStats() {
         const nodeCount = this._nodes.size;
         const edgeCount = this._edges.size;
         const densePairs = nodeCount * nodeCount;
         const edgeDensity = densePairs > 0 ? edgeCount / densePairs : 0;
-        const sparseSpeedupFactor = edgeCount > 0 ? densePairs / edgeCount : 1;
+        const sparseEdgeReduction = edgeCount > 0 ? densePairs / edgeCount : 1;
         const nodeTypes = {};
         for (const [k, s] of this._byType)
             nodeTypes[k] = s.size;
         const edgeTypes = {};
-        for (const e of this._edges.values())
+        let memBytes = 0;
+        const vecs = [];
+        for (const n of this._nodes.values()) {
+            vecs.push(n.vec);
+            memBytes += 96 + (n.vec ? n.vec.byteLength : 0);
+        }
+        for (const e of this._edges.values()) {
             edgeTypes[e.type] = (edgeTypes[e.type] ?? 0) + 1;
+            memBytes += 64 + (e.vec ? e.vec.byteLength : 0);
+        }
         return {
             nodeCount,
             edgeCount,
             densePairs,
-            edgeDensity,
-            sparseSpeedupFactor,
-            avgDegree: nodeCount > 0 ? edgeCount / nodeCount : 0,
+            edgeDensity: Number(edgeDensity.toFixed(6)),
+            sparseEdgeReduction: Number(sparseEdgeReduction.toFixed(2)),
+            spectralEffectiveRank: computeSpectralEffectiveRank(vecs),
+            estimatedMemoryBytes: memBytes,
+            avgDegree: nodeCount > 0 ? Number((edgeCount / nodeCount).toFixed(3)) : 0,
             modalities: [...this._byModality.keys()],
             nodeTypes,
             edgeTypes,

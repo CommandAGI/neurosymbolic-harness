@@ -8,12 +8,13 @@
  *   - Pre-provided + learnable symbolic `SubgraphLibrary` with online motif induction
  *   - Hierarchical graph coarsening & coarse-grained symbolic planner
  */
-export { OmniGraph, composeGraphs, cosineSimilarity, hashString, hashTextEmbedding, l2Normalize, toFloat32, type EffectiveRankStats, type GraphEdge, type GraphNode, type ModalityKind, type SerializedGraphEdge, type SerializedGraphNode, type SerializedOmniGraph, type SpatialCoords, } from "./graph.js";
+export { OmniGraph, composeGraphs, computeSpectralEffectiveRank, cosineSimilarity, hashString, hashTextEmbedding, l2Normalize, toFloat32, type EffectiveRankStats, type GraphDelta, type GraphEdge, type GraphNode, type ModalityKind, type SerializedGraphEdge, type SerializedGraphNode, type SerializedOmniGraph, type SpatialCoords, } from "./graph.js";
 export { evaluateExpr, fillTemplate, parseExpr, resolvePath, type ExprAst } from "./expr.js";
 export { encodeOmniInput, fromConversation, fromImageTensor, fromKinematicGraph, fromParseTree, fromSaccadeGraph, fromTokenString, fromUxGraph, fromVideoFrames, fromWorldState, parseSentenceToTree, type DialogueTurnInput, type ImageTensorInput, type KinematicGraphInput, type OmniInput, type ParseTreeNode, type RobotJointInput, type SaccadeFixation, type SaccadeGraphInput, type TokenNodeInput, type UxNodeInput, type VideoFramesInput, type WorldToolOrDevice, } from "./encoders.js";
-export { LowRankTypedAssociator, fitVectorDim, type NeuralBackend, type NeuralConfig, type SerializedAssociator, } from "./neural.js";
-export { SubgraphLibrary, createBuiltinMotifs, type Motif, type MotifOutputTemplate, type MotifPatternEdge, type MotifPatternNode, type MotifStats, type OutputModality, type SerializedSubgraphLibrary, } from "./library.js";
-export { coarsenGraph, decodeMotifMatch, matchMotifs, planCoarse, type CoarseSupergraph, type CoarseSupernode, type DecodedOutput, type MotifMatch, } from "./planner.js";
-export { NeurosymbolicHarness, createNeurosymbolicHarness, type BackstopHandler, type DecideOptions, type DecisionTrace, type HarnessSnapshot, type NeurosymbolicDecision, type NeurosymbolicHarnessOptions, } from "./harness.js";
+export { LowRankAnnIndex, LowRankTypedAssociator, fitVectorDim, type FlopBreakdown, type NeuralBackend, type NeuralConfig, type NeuralProvenance, type SerializedAssociator, } from "./neural.js";
+export { SubgraphLibrary, compileMotifPlan, createBuiltinMotifs, extractCausalSubgraph, type CompiledMotifPlan, type Motif, type MotifEffect, type MotifOutputTemplate, type MotifPatternEdge, type MotifPatternNode, type MotifStats, type OutputModality, type SerializedSubgraphLibrary, } from "./library.js";
+export { WorldDynamicsModel, coarsenGraph, decodeMotifMatch, matchMotifs, planCoarse, planMultiStep, type CoarseMetrics, type CoarseSupergraph, type CoarseSupernode, type CounterfactualPlan, type DecodedOutput, type MotifMatch, } from "./planner.js";
+export { NeurosymbolicHarness, createNeurosymbolicHarness, type BackstopHandler, type DecideOptions, type DecisionTrace, type HarnessSnapshot, type LatencyBreakdownMs, type NeurosymbolicDecision, type NeurosymbolicHarnessOptions, } from "./harness.js";
+export { VARIANT_SPECS, createVariant, type HarnessVariantName, } from "./variants.js";
 export { inspectArchitecture, materializeToPython, materializeToTypeScript, type ArchitectureReport, type MaterializeOptions, } from "./materialize.js";
 //# sourceMappingURL=index.d.ts.map

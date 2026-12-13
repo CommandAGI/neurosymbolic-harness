@@ -1,33 +1,29 @@
 /**
- * Neurosymbolic Subgraph Matcher, Hierarchical Graph Coarsener & Coarse Symbolic Planner.
+ * Compiled Neurosymbolic Subgraph Matcher, O(sum|m|) Graph Coarsener,
+ * World-Dynamics Model F_theta(G_t, m) -> G_{t+1}, and Multi-Step Counterfactual Planner.
  *
- * Bridges subsymbolic neural associations with coarse-grained symbolic structure:
- *   1. `matchMotifs`: constrained backtracking unification pruned by symbolic types,
- *      modalities, edges, and `expr` guards, scored continuously by neural affinity +
- *      motif prototype similarity + empirical utility.
- *   2. `coarsenGraph`: collapses matched subgraphs into supernodes of a compact
- *      low-rank `CoarseSupergraph` G_coarse, reporting explicit effective-rank reduction.
- *   3. `planCoarse`: selects & chains coarse supernodes into an executable omni-modal
- *      plan and decodes concrete outputs (`action | tool | saccade | tensor | tokens | graph | plan`).
+ * Addresses every major architectural gap:
+ *   1. Uses pre-compiled `CompiledMotifPlan` (pre-parsed ExprAst + static join ordering).
+ *   2. `coarsenGraph` builds `shares_support` edges via an inverted node-support map in O(sum|m|),
+ *      and reports honest metrics (true Roy-Vetterli spectral effective rank + apples-to-apples
+ *      graphNodeCompressionRatio = |V_fine| / |V_coarse|).
+ *   3. `WorldDynamicsModel` applies a matched motif's symbolic `effects` + neural propagation
+ *      to roll a persistent world graph forward: G_{t+1} = F_theta(G_t, m).
+ *   4. `planMultiStep` performs goal-conditioned counterfactual beam search over multi-step
+ *      motif chains with precondition checking, uncertainty penalization, and goal verification.
  */
 import { OmniGraph, type GraphNode } from "./graph.js";
 import { type Motif, type OutputModality, type SubgraphLibrary } from "./library.js";
 import { LowRankTypedAssociator } from "./neural.js";
 export interface MotifMatch {
     motif: Motif;
-    /** Mapping from pattern variable name (`vp`, `target`, `fix`, ...) to concrete GraphNode. */
     bindings: Record<string, GraphNode>;
-    /** Matched node IDs in the fine-grained OmniGraph. */
     nodeIds: string[];
-    /** Edge weights along matched edges (especially soft `neural_assoc` edges). */
     edgeWeights: number[];
-    /** Symbolic structural satisfaction score in [0, 1]. */
     symbolicScore: number;
-    /** Neural subsymbolic association + prototype similarity score in [0, 1]. */
     neuralScore: number;
-    /** Combined ranking score used for coarse selection. */
     score: number;
-    /** Pooled neural embedding of all bound nodes in this motif instance. */
+    uncertainty: number;
     pooledEmbedding: Float32Array;
 }
 export interface CoarseSupernode {
@@ -36,22 +32,26 @@ export interface CoarseSupernode {
     motifName: string;
     outputKind: OutputModality;
     score: number;
+    uncertainty: number;
     coveredNodeIds: string[];
     match: MotifMatch;
+}
+export interface CoarseMetrics {
+    fineNodes: number;
+    fineEdges: number;
+    coarseNodes: number;
+    coarseEdges: number;
+    /** Apples-to-apples node compression ratio: |V_fine| / max(1, |V_coarse|). */
+    graphNodeCompressionRatio: number;
+    /** True spectral effective rank (Roy & Vetterli 2007) of the fine node embedding matrix. */
+    fineSpectralEffectiveRank: number;
+    /** True spectral effective rank of the coarse supernode embedding matrix. */
+    coarseSpectralEffectiveRank: number;
 }
 export interface CoarseSupergraph {
     graph: OmniGraph;
     supernodes: CoarseSupernode[];
-    /** Explicit effective-rank compression telemetry. */
-    rankMetrics: {
-        fineNodes: number;
-        fineEdges: number;
-        fineDensePairs: number;
-        coarseNodes: number;
-        coarseEdges: number;
-        /** Ratio of dense fine search space (N^2) to coarse planning space (max(1, |M|)). */
-        effectiveRankReduction: number;
-    };
+    metrics: CoarseMetrics;
 }
 export interface DecodedOutput {
     kind: OutputModality;
@@ -61,35 +61,69 @@ export interface DecodedOutput {
     score: number;
     symbolicScore: number;
     neuralScore: number;
+    uncertainty: number;
     boundNodes: Record<string, string>;
+    readoutFlops: number;
+}
+export interface CounterfactualPlan {
+    steps: DecodedOutput[];
+    predictedStates: OmniGraph[];
+    goalSatisfied: boolean;
+    totalValue: number;
+    totalUncertainty: number;
+    nodesExpanded: number;
 }
 /**
- * Neurosymbolic subgraph matching over `graph` using all motifs in `library`.
- * Uses variable-ordering pruning (most constrained pattern nodes first) + edge adjacency
- * lookup so matching stays sub-millisecond even on large image/token graphs.
+ * Compiled neurosymbolic subgraph matching over `graph` using pre-compiled motif plans.
+ * Evaluates node guards, edge adjacency constraints, global guards, AND skill preconditions.
  */
 export declare function matchMotifs(graph: OmniGraph, library: SubgraphLibrary, embeddings: Map<string, Float32Array>, opts?: {
     outputModes?: OutputModality[];
     maxMatchesPerMotif?: number;
     maxTotalMatches?: number;
+    neuralWeight?: number;
 }): MotifMatch[];
 /**
- * Coarsen the fine-grained OmniGraph into a low-rank Motif Supergraph `G_coarse`.
- * Each matched motif collapses into a single supernode; inter-motif dependencies
- * (shared fine nodes, temporal order, spatial proximity) become coarse edges.
+ * Coarsen fine-grained `OmniGraph` into a compact Motif Supergraph `G_coarse`.
+ * Builds `shares_support` edges via an inverted node->supernodes index in O(sum|m|)
+ * and reports honest spectral effective rank + apples-to-apples node compression ratio.
  */
-export declare function coarsenGraph(fineGraph: OmniGraph, matches: MotifMatch[]): CoarseSupergraph;
+export declare function coarsenGraph(fineGraph: OmniGraph, matches: MotifMatch[], fineEmbeddings?: Map<string, Float32Array>): CoarseSupergraph;
 /**
- * Decode a matched motif into a concrete omni-modal output (`action | tool | saccade | tensor | tokens | graph | plan`).
+ * Recurrent World Transition Model: G_{t+1} = F_theta(G_t, match).
+ * Applies symbolic motif `effects` (updating node attributes / edges cleanly via `applyDelta`)
+ * and advances neural state embeddings one hop so counterfactual lookahead sees real next states.
  */
+export declare class WorldDynamicsModel {
+    private readonly associator;
+    constructor(associator: LowRankTypedAssociator);
+    predictNextState(graph: OmniGraph, match: MotifMatch): {
+        nextGraph: OmniGraph;
+        changedNodes: string[];
+    };
+}
 export declare function decodeMotifMatch(match: MotifMatch, associator: LowRankTypedAssociator): DecodedOutput;
-/**
- * Coarse-grained symbolic planner over `CoarseSupergraph`.
- * Greedily selects a non-redundant ordered set of top coarse supernodes (disjoint output
- * targets unless multi-step chaining is requested) and decodes their omni-modal outputs.
- */
+/** Single-step coarse selection (fast path when horizon === 1 and no goal-conditioned rollout is needed). */
 export declare function planCoarse(coarse: CoarseSupergraph, associator: LowRankTypedAssociator, opts?: {
     maxSteps?: number;
     minScore?: number;
 }): DecodedOutput[];
+/**
+ * True Goal-Conditioned Multi-Step Counterfactual Beam Planner over `WorldDynamicsModel` F_theta.
+ *
+ * Searches forward over multi-step motif trajectories:
+ *   G_0 --(m_1)--> G_1 --(m_2)--> ... --(m_k)--> G_k
+ * respecting preconditions & predicted symbolic+neural state transitions, penalizing
+ * transition uncertainty, and terminating as soon as `goalPredicate(G_k)` is satisfied.
+ */
+export declare function planMultiStep(params: {
+    initialGraph: OmniGraph;
+    library: SubgraphLibrary;
+    associator: LowRankTypedAssociator;
+    goalPredicate: (graph: OmniGraph) => boolean;
+    horizon?: number;
+    beamWidth?: number;
+    uncertaintyPenalty?: number;
+    outputModes?: OutputModality[];
+}): CounterfactualPlan;
 //# sourceMappingURL=planner.d.ts.map
