@@ -10,7 +10,9 @@ __pycache__/
 demo/.dick-state.json
 demo/.dick-config.json
 demo/.vision-ocr
+demo/.dick-lm
 demo/artifacts/*.sqlite
 demo/artifacts/*.bin
+demo/artifacts/*.pt
 demo/artifacts/dick_vocab_v1.json
 demo/artifacts/dick_vocab_v2.json

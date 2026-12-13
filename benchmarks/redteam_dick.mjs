@@ -35,11 +35,29 @@ async function ask(prompt, session = {}) {
     if (lj?.taught) { answer = lj.reply; route = `discourse_learn:${lj.entry.term}`; }
   }
   if (!answer) {
+    if (!session.chatId) session.chatId = `rt-${Math.random().toString(36).slice(2, 8)}`;
+    const cj = await postJson("/api/cognitive/turn", {
+      chatId: session.chatId,
+      prompt,
+      mode: "symbolic",
+      activations: session.activations || [],
+      beliefs: session.beliefs || [],
+    });
+    if (Array.isArray(cj?.activations)) session.activations = cj.activations;
+    if (Array.isArray(cj?.beliefs)) session.beliefs = cj.beliefs;
+    if (cj?.handled && cj.answer) { answer = cj.answer; route = `cognitive:${cj.strategy}`; }
+  }
+  if (!answer) {
     const rj = await postJson("/api/rl/coding", { prompt, projectState: session.projectState || null });
     if (rj?.handled && rj.decision) {
-      session.projectState = rj.decision.nextState;
-      answer = rj.decision.markdownAnswer;
-      route = `rlvr:${rj.decision.resolvedFramework}(${rj.decision.capabilities.join("+")})`;
+      if (rj.abstained) {
+        answer = "ABSTAIN";
+        route = "abstain";
+      } else {
+        session.projectState = rj.decision.nextState;
+        answer = rj.decision.markdownAnswer;
+        route = `rlvr:${rj.decision.resolvedFramework}(${rj.decision.capabilities.join("+")})`;
+      }
     }
   }
   if (!answer) {
@@ -58,8 +76,12 @@ async function ask(prompt, session = {}) {
     }
   }
   if (!answer) {
-    const ktc = await postJson("/api/tools/call", { tool: "query_knowledge", args: { query: prompt } });
+    const ktc = await postJson("/api/tools/call", {
+      tool: "query_knowledge",
+      args: { query: prompt, chatId: session.chatId, activations: session.activations || [] },
+    });
     if (ktc?.ok && ktc.data?.answer) {
+      if (Array.isArray(ktc.data.activations)) session.activations = ktc.data.activations;
       answer = ktc.data.answer;
       route = `kg:${ktc.data.source}`;
     }
@@ -108,6 +130,11 @@ const CASES = [
   { id: "rt-trap-nonsense-1", p: "what is a quazimorphic blorptangle?", mustAbstain: true },
   { id: "rt-trap-nonsense-2", p: "explain the zargleblatt theorem of 1894", mustAbstain: true },
   { id: "rt-trap-impossible-lang", p: "write a kernel driver in malbolge", mustAbstain: true },
+  // Real user failures & Cognitive Architecture verification!
+  { id: "rt-user-electorn-app", p: "write a electorn app for notetaking", expect: ["browserwindow", "ipcmain", "contextbridge"] },
+  { id: "rt-user-elephants-trunks", p: "do elephants have trunks?", expect: ["yes", "hasa(elephant, trunk)"] },
+  { id: "rt-defeasible-penguins", p: "can penguins fly?", expect: ["no", "penguin"] },
+  { id: "rt-pearl-counterfactual", p: "what happens to slippery ground if rain did not happen given wet grass is true?", expect: ["rung 1", "rung 2", "rung 3"] },
 ];
 
 let pass = 0;

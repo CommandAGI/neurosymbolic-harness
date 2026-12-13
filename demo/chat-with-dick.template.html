@@ -841,6 +841,9 @@
           id: c.id,
           title: c.title,
           createdAt: c.createdAt,
+          activeTopic: c.activeTopic || null,
+          projectState: c.projectState || null,
+          cognitiveState: c.cognitiveState || null,
           messages: (c.messages || []).map((m) => ({
             id: m.id,
             role: m.role,
@@ -1267,7 +1270,8 @@
             }
           }
 
-          // 4. Conversational discourse teaching ("NN means neural network", "X stands for Y", "remember that X is Y")
+          // 4. Unified Neurosymbolic Cognitive Kernel:
+          //    4a. Conversational discourse teaching ("NN means neural network", "X stands for Y")
           if (!answer && IS_SERVER) {
             try {
               const lr = await fetch("/api/discourse/learn", {
@@ -1285,6 +1289,35 @@
               }
             } catch {}
           }
+
+          //    4a-ii. Unified Symbolic Logic + Doyle TMS Belief Revision + Pearl 3-Rung Causal SCM + Polar/Relational Proofs
+          if (!answer && IS_SERVER) {
+            try {
+              const cr = await fetch("/api/cognitive/turn", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  chatId: chat.id,
+                  prompt: text,
+                  mode: "symbolic",
+                  activations: chat.cognitiveState?.activations || [],
+                  beliefs: chat.cognitiveState?.beliefs || [],
+                }),
+              });
+              if (cr.ok) {
+                const cj = await cr.json();
+                if (!chat.cognitiveState) chat.cognitiveState = {};
+                if (Array.isArray(cj.activations)) chat.cognitiveState.activations = cj.activations;
+                if (Array.isArray(cj.beliefs)) chat.cognitiveState.beliefs = cj.beliefs;
+                if (cj.handled && cj.answer) {
+                  decision = await h.decide({ sentence: text });
+                  traceLines.push(`cognitive_kernel: strategy=${cj.strategy}`);
+                  answer = cj.answer;
+                }
+              }
+            } catch {}
+          }
+
           if (!answer) {
             const learned = conceptGraph.tryLearnFact(text);
             if (learned?.handled) {
@@ -1294,7 +1327,7 @@
             }
           }
 
-          // 4b. State-Verified RLVR v3 Multi-Domain & Multi-Turn Compositional Coding + ML + RL + Systems Policy
+          // 4b. State-Verified RLVR v3 + Fuzzy Symbol-Grounded Program IR (Electron Desktop + 14 Web/ML/Systems Stacks)
           if (!answer && IS_SERVER) {
             try {
               const rr = await fetch("/api/rl/coding", {
@@ -1310,13 +1343,16 @@
                 if (rj?.substitutions?.length) {
                   traceLines.push(`alias_expand: ${rj.substitutions.map((s) => `${s.from} -> ${s.to}`).join(", ")}`);
                 }
+                if (rj?.grounded?.corrections?.length) {
+                  traceLines.push(`fuzzy_ground: ${rj.grounded.corrections.map((c) => `${c.from} -> ${c.to} (d=${c.distance})`).join(", ")}`);
+                }
                 if (rj?.handled && rj.decision) {
                   const d = rj.decision;
-                  chat.projectState = d.nextState;
-                  chat.activeTopic = d.resolvedFramework;
+                  if (d.nextState) chat.projectState = d.nextState;
+                  if (d.resolvedFramework && d.frameworkAction !== "abstain_unsupported") chat.activeTopic = d.resolvedFramework;
                   decision = await h.decide({ sentence: text });
                   traceLines.push(
-                    `rlvr_coding_v3: fw=${d.resolvedFramework} (action=${d.frameworkAction}, p=${d.frameworkConfidence}) | entity=${d.entity} | caps=[${d.capabilities.join(", ")}] | files=${Object.keys(d.files || {}).length}`,
+                    `coding_ir_rlvr: fw=${d.resolvedFramework} (action=${d.frameworkAction}, p=${d.frameworkConfidence}) | entity=${d.entity} | caps=[${(d.capabilities || []).join(", ")}] | files=${Object.keys(d.files || {}).length}`,
                   );
                   answer = d.markdownAnswer;
                 }
@@ -1373,16 +1409,24 @@
             !answer &&
             IS_SERVER &&
             !(/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(kgLower)) &&
-            (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(kgLower) ||
+            (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what(?:'s|s|\s+is|\s+are|\s+was|\s+can|\s+does|\s+causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(kgLower) ||
               kgLower.split(/\s+/).length <= 3)
           ) {
-            const ktc = await callTool("query_knowledge", { query: kgQueryText });
+            const ktc = await callTool("query_knowledge", {
+              query: kgQueryText,
+              chatId: chat.id,
+              activations: chat.cognitiveState?.activations || [],
+            });
             if (ktc.ok && ktc.data?.answer) {
               toolCalls.push(ktc);
               if (ktc.data.concept && typeof ktc.data.concept === "string") {
                 chat.activeTopic = ktc.data.concept;
               }
-              traceLines.push(`tool: query_knowledge("${kgQueryText}") -> ${ktc.data.source}`);
+              if (Array.isArray(ktc.data.activations)) {
+                if (!chat.cognitiveState) chat.cognitiveState = {};
+                chat.cognitiveState.activations = ktc.data.activations;
+              }
+              traceLines.push(`tool: query_knowledge("${kgQueryText}") -> ${ktc.data.source}${ktc.data.disambiguated ? " [WSD]" : ""}`);
               answer = ktc.data.answer;
             }
           }
@@ -1407,6 +1451,38 @@
               `• Empirically trained parameters: ${rep.empiricallyTrainedParameters}\n` +
               `• Untrained initialized weights: ${rep.initializedUntrainedParameters}\n` +
               `• Concept graph nodes: ${conceptGraph.size} · Bound working-memory vars: ${Object.keys(workingMemory.vars).length}`;
+          }
+
+          // 6b. Graph-Conditioned Neural-Symbolic Generative Decoder (`DICK-NS-LM`, 100% local GB10-trained, anti-hallucination gated!)
+          if (
+            !answer &&
+            IS_SERVER &&
+            !(/^(hi|hello|hey|yo|sup|good\s+(morning|afternoon|evening)|what can you do|help|capabilities)\b/i.test(lower))
+          ) {
+            try {
+              const nr = await fetch("/api/cognitive/turn", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  chatId: chat.id,
+                  prompt: text,
+                  mode: "nslm",
+                  activations: chat.cognitiveState?.activations || [],
+                }),
+              });
+              if (nr.ok) {
+                const nj = await nr.json();
+                if (nj?.handled && nj.answer) {
+                  if (!chat.cognitiveState) chat.cognitiveState = {};
+                  if (Array.isArray(nj.activations)) chat.cognitiveState.activations = nj.activations;
+                  decision = await h.decide({ sentence: text });
+                  traceLines.push(
+                    `dick_nslm_25m: ${nj.nslm?.tokensGenerated ?? 0} toks in ${nj.nslm?.latencyMs ?? 0}ms (${nj.nslm?.tokPerSec ?? 0} tok/s, local C int8)`,
+                  );
+                  answer = nj.answer;
+                }
+              }
+            } catch {}
           }
 
           // 7. Conversational fallback

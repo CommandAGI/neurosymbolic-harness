@@ -93,6 +93,20 @@ Evaluates 8 held-out OOD tasks spanning 1-step GUI grounding, 80-fixation subsym
 
 ---
 
+## Unified Neurosymbolic Cognitive Architecture
+
+Beyond low-rank GNN motif matching and $F_\theta$ counterfactual planning, `@commandagi/neurosymbolic-harness` integrates five bidirectionally coupled neurosymbolic cognitive engines (zero external LLM calls):
+
+| Subsystem | Module | Computational Primitive |
+| --- | --- | --- |
+| **Probabilistic Defeasible Logic & Doyle TMS** | `ts/src/logic-tms.ts` | Robinson backward Horn-clause chaining + ProbLog Noisy-OR probability aggregation + Reiter/McCarthy non-monotonic exception overrides (`NotCapableOf(penguin, fly)` beats inherited `CapableOf(bird, fly)`) + dependency-directed belief revision (retracting derived `CapableOf(Tweety, fly)` when learning `Tweety is a penguin`) |
+| **Pearl 3-Rung Structural Causal Model** | `ts/src/causal.ts` | Exact Bayesian inference across Rung 1 (Association `P(Y\|E)`), Rung 2 (Intervention `P(Y\|do(X=x))` via graph mutilation), and Rung 3 (Counterfactuals `P(Y_x\|E)` via Abduction → Action → Prediction) + live `"X causes Y"` learning |
+| **ACT-R Spreading-Activation Memory & Multi-Sense WSD** | `ts/src/spreading-activation.ts` | Decaying activation radiating across `206,978` WordNet 3.1 senses & `1,056,883` typed KG triples (`dick_knowledge_v2.sqlite`) coupled with neural embedding resonance so ambiguous queries (`"what's a trunk"`) resolve to elephant proboscis vs tree stem vs car luggage compartment based on live discourse memory |
+| **Fuzzy Symbol-Grounded Program IR + RLVR v3** | `ts/src/program-synth.ts`, `ts/src/rl-policy.ts` | Damerau-Levenshtein typo grounding (`"electorn"` → `"electron"`), honest out-of-scope target gating (never forcing unsupported frameworks into Next.js), multi-file Electron Desktop + 14-stack Web/ML/Systems synthesis, and Wake-Sleep `MetacognitiveTracker` telemetry |
+| **Graph-Conditioned Neural-Symbolic LM (`DICK-NS-LM`)** | `scripts/dick-lm-infer.c`, `ts/src/bpe-tokenizer.ts` | Self-trained 25M-parameter GQA/RoPE/SwiGLU Int8 Transformer conditioned on verified `<\|ctx\|>` KG proofs & active spreading-activation senses, executed natively in C with an anti-hallucination grounding gate |
+
+---
+
 ## Dual Runtime, One Wire Format
 
 - **TypeScript / ESM** (`@commandagi/neurosymbolic-harness`): zero runtime dependencies; runs in Node.js, browsers, and **Cloudflare Workers** edge isolates.

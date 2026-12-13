@@ -59,7 +59,25 @@ async function runPrompt(prompt, session = {}) {
     }
   }
 
-  // 2. State-Verified RLVR v3 Multi-Domain & Multi-Turn Coding + ML + RL + Systems Policy
+  // 1c. Unified Neurosymbolic Cognitive Kernel (TMS Belief Revision + Pearl 3-Rung SCM + Defeasible Logic)
+  if (!answer) {
+    if (!session.chatId) session.chatId = `eval-${Math.random().toString(36).slice(2, 8)}`;
+    const cj = await postJson("/api/cognitive/turn", {
+      chatId: session.chatId,
+      prompt,
+      mode: "symbolic",
+      activations: session.activations || [],
+      beliefs: session.beliefs || [],
+    });
+    if (Array.isArray(cj?.activations)) session.activations = cj.activations;
+    if (Array.isArray(cj?.beliefs)) session.beliefs = cj.beliefs;
+    if (cj?.handled && cj.answer) {
+      answer = cj.answer;
+      route = `cognitive:${cj.strategy}`;
+    }
+  }
+
+  // 2. State-Verified RLVR v3 + Fuzzy Symbol-Grounded Program IR (Electron Desktop + 14 Web/ML/Systems Stacks)
   if (!answer) {
     const rj = await postJson("/api/rl/coding", {
       prompt,
@@ -67,10 +85,15 @@ async function runPrompt(prompt, session = {}) {
       activeTopic: session.activeTopic || null,
     });
     if (rj?.handled && rj.decision) {
-      session.projectState = rj.decision.nextState;
-      session.activeTopic = rj.decision.resolvedFramework;
-      answer = rj.decision.markdownAnswer;
-      route = `rlvr_coding:${rj.decision.resolvedFramework}(${rj.decision.capabilities.join("+")})`;
+      if (rj.abstained) {
+        answer = rj.decision.markdownAnswer;
+        route = "abstain";
+      } else {
+        session.projectState = rj.decision.nextState;
+        session.activeTopic = rj.decision.resolvedFramework;
+        answer = rj.decision.markdownAnswer;
+        route = `rlvr_coding:${rj.decision.resolvedFramework}(${rj.decision.capabilities.join("+")})`;
+      }
     }
   }
 
@@ -106,12 +129,17 @@ async function runPrompt(prompt, session = {}) {
   if (
     !answer &&
     !/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(kgLo) &&
-    (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(kgLo) ||
+    (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what(?:'s|s|\s+is|\s+are|\s+was|\s+can|\s+does|\s+causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(kgLo) ||
       kgLo.split(/\s+/).length <= 3)
   ) {
-    const ktc = await postJson("/api/tools/call", { tool: "query_knowledge", args: { query: kgQ } });
+    if (!session.chatId) session.chatId = `eval-${Math.random().toString(36).slice(2, 8)}`;
+    const ktc = await postJson("/api/tools/call", {
+      tool: "query_knowledge",
+      args: { query: kgQ, chatId: session.chatId, activations: session.activations || [] },
+    });
     if (ktc?.ok && ktc.data?.answer) {
       if (ktc.data.concept && typeof ktc.data.concept === "string") session.activeTopic = ktc.data.concept;
+      if (Array.isArray(ktc.data.activations)) session.activations = ktc.data.activations;
       answer = ktc.data.answer;
       route = `kg:${ktc.data.source}`;
     }
@@ -290,6 +318,16 @@ async function main() {
         const words = (r.nearest || []).map((x) => x.word);
         pass = words.includes("pydantic") && words.includes("uvicorn");
         preview = `v${r.version} nearest=[${words.slice(0, 5).join(", ")}]`;
+      } else if (c.toolCheck === "nslm_live_c_int8") {
+        const r = await postJson("/api/nslm/generate", {
+          context: "",
+          prompt: "write a python function to reverse a string",
+          maxNew: 48,
+          temperature: 0.1,
+          topK: 10,
+        });
+        pass = Boolean(r?.ok && /def\s+\w+/.test(r.text || "") && r.tokensGenerated > 4);
+        preview = `${r.tokPerSec ?? 0} tok/s | ${(r.text || r.error || "").replace(/\s+/g, " ").slice(0, 56)}`;
       }
       entry = {
         id: c.id,

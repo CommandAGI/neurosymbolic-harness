@@ -458,6 +458,113 @@
       "id": "semantics-v2-fastapi",
       "axis": "live_tools_and_vision",
       "toolCheck": "semantics_v2_fastapi"
+    },
+    {
+      "id": "cog-fuzzy-electron-notetaking",
+      "axis": "cognitive_program_ir",
+      "prompt": "write a electorn app for notetaking",
+      "mustMatch": ["BrowserWindow", "ipcMain", "contextBridge", "notes.json"],
+      "mustNotMatch": ["NextResponse", "**Electorn**", "Hello World"]
+    },
+    {
+      "id": "cog-elephant-clean-prose",
+      "axis": "cognitive_wsd_and_kg",
+      "prompt": "what is an elephant",
+      "mustMatch": ["elephant"],
+      "mustNotMatch": ["weighed  and stood", "don't have a motif"]
+    },
+    {
+      "id": "cog-wsd-elephant-trunk",
+      "axis": "cognitive_wsd_and_kg",
+      "turns": [
+        "what is an elephant",
+        "what's a trunk"
+      ],
+      "mustMatch": ["snout", "elephant"],
+      "mustNotMatch": ["usually covered with bark", "don't have a motif"]
+    },
+    {
+      "id": "cog-wsd-tree-trunk",
+      "axis": "cognitive_wsd_and_kg",
+      "turns": [
+        "what is a tree",
+        "what's a trunk"
+      ],
+      "mustMatch": ["main stem of a tree", "tree"],
+      "mustNotMatch": ["don't have a motif", "contextual sense via active memory: elephant"]
+    },
+    {
+      "id": "cog-logic-elephants-have-trunks",
+      "axis": "cognitive_logic_tms",
+      "prompt": "do elephants have trunks?",
+      "mustMatch": ["Yes", "HasA(elephant, trunk)"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "cog-logic-penguins-fly-exception",
+      "axis": "cognitive_logic_tms",
+      "prompt": "can penguins fly?",
+      "mustMatch": ["No", "penguin"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "cog-logic-whales-not-fish",
+      "axis": "cognitive_logic_tms",
+      "prompt": "are whales fish?",
+      "mustMatch": ["No", "whale"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "cog-logic-whale-mammal",
+      "axis": "cognitive_logic_tms",
+      "prompt": "is a whale a mammal?",
+      "mustMatch": ["Yes", "mammal"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "cog-tms-tweety-belief-revision",
+      "axis": "cognitive_logic_tms",
+      "turns": [
+        "remember that Tweety is a bird",
+        "can Tweety fly?",
+        "actually Tweety is a penguin",
+        "can Tweety fly?"
+      ],
+      "mustMatch": ["No", "tweety"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "cog-pearl-counterfactual",
+      "axis": "cognitive_causal_scm",
+      "prompt": "what happens to slippery ground if rain did not happen given wet grass is true?",
+      "mustMatch": ["Rung 1", "Rung 2", "Rung 3"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "cog-pearl-live-causal-learn",
+      "axis": "cognitive_causal_scm",
+      "turns": [
+        "overheating causes throttling",
+        "what happens to throttling if overheating happens?"
+      ],
+      "mustMatch": ["throttling", "overheating"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "cog-user-exact-elephant-dialogue",
+      "axis": "cognitive_wsd_and_kg",
+      "turns": [
+        "what is an elephant",
+        "what's a trunk",
+        "do elephants have trunks"
+      ],
+      "mustMatch": ["Yes", "HasA(elephant, trunk)"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "cog-nslm-live-c-int8",
+      "axis": "cognitive_nslm_decoder",
+      "toolCheck": "nslm_live_c_int8"
     }
   ]
 }

@@ -26,18 +26,27 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
+  BpeTokenizer,
   CodingRlPolicyRuntime,
   ComputaCoClient,
   DiscourseMemory,
   GuiRlPolicyRuntime,
   LearnedTokenEmbeddings,
   LowRankTypedAssociator,
+  MetacognitiveTracker,
+  ProbabilisticLogicTMS,
+  SpreadingActivationMemory,
+  StructuralCausalModel,
   ToolRegistry,
   createVariant,
   emptyProjectState,
+  fuzzyGroundCodingPrompt,
+  parseBeliefAssertion,
   parseNaturalQuestion,
+  parsePolarOrRelationalQuery,
   registerCommandAgiResourceStubs,
   resolveTopicCoreference,
+  synthesizeElectronDesktopApp,
 } from "../ts/dist/index.js";
 
 const execFileAsync = promisify(execFile);
@@ -156,7 +165,137 @@ let trainedRules = [];
 let inducedMotifs = [];
 let inducedEmbeddingMean = null;
 let kgDb = null;
-let kgCounts = { concepts: 0, triples: 0, rules: 0, codeMotifs: 0 };
+let kgVersion = 0;
+let kgCounts = { concepts: 0, senses: 0, triples: 0, rules: 0, codeMotifs: 0 };
+let nslmTokenizer = null;
+let nslmReport = null;
+const nslmBinPath = path.join(artifactsDir, "dick_nslm_v1.bin");
+const nslmExecPath = path.join(root, "demo/.dick-lm");
+
+// Per-chat live cognitive memory (Spreading Activation + TMS Beliefs + Pearl SCM)
+const cognitiveSessions = new Map();
+const metacognition = new MetacognitiveTracker();
+
+function getCognitiveSession(chatId) {
+  const key = String(chatId || "default");
+  let sess = cognitiveSessions.get(key);
+  if (!sess) {
+    sess = {
+      tms: new ProbabilisticLogicTMS(),
+      scm: new StructuralCausalModel(),
+      spreading: new SpreadingActivationMemory(0.72, 90),
+    };
+    // Hydrate from persisted chat if present
+    const savedChat = state.chats.find((c) => String(c.id) === key);
+    if (savedChat?.cognitiveState) {
+      if (Array.isArray(savedChat.cognitiveState.activations)) {
+        sess.spreading.loadState(savedChat.cognitiveState.activations);
+      }
+      if (Array.isArray(savedChat.cognitiveState.beliefs)) {
+        sess.tms.loadBeliefs(savedChat.cognitiveState.beliefs);
+      }
+    }
+    cognitiveSessions.set(key, sess);
+  }
+  return sess;
+}
+
+function saveCognitiveSession(chatId, sess) {
+  const key = String(chatId || "default");
+  const savedChat = state.chats.find((c) => String(c.id) === key);
+  if (savedChat) {
+    savedChat.cognitiveState = {
+      activations: sess.spreading.exportState(),
+      beliefs: sess.tms.exportBeliefs(),
+    };
+    saveState();
+  }
+}
+
+const kgAdapter = {
+  queryTriples(src, rel, dst, limit = 20) {
+    if (!kgDb) return [];
+    const s = String(src || "").toLowerCase();
+    const d = dst ? String(dst).toLowerCase() : null;
+    try {
+      if (rel && d) {
+        return kgDb
+          .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? AND rel = ? AND dst = ? ORDER BY weight DESC LIMIT ?")
+          .all(s, rel, d, limit);
+      }
+      if (rel) {
+        return kgDb
+          .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? AND rel = ? ORDER BY weight DESC LIMIT ?")
+          .all(s, rel, limit);
+      }
+      if (d) {
+        return kgDb
+          .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? AND dst = ? ORDER BY weight DESC LIMIT ?")
+          .all(s, d, limit);
+      }
+      return kgDb
+        .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? ORDER BY weight DESC LIMIT ?")
+        .all(s, limit);
+    } catch {
+      return [];
+    }
+  },
+  queryRules(headRel, limit = 5) {
+    if (!kgDb) return [];
+    try {
+      return kgDb
+        .prepare("SELECT head_rel, r1, r2, pca_conf, human_readable FROM rules WHERE head_rel = ? ORDER BY pca_conf DESC LIMIT ?")
+        .all(headRel, limit);
+    } catch {
+      return [];
+    }
+  },
+};
+
+function queryWordSenses(lemma) {
+  if (!kgDb || kgVersion < 2) return [];
+  try {
+    return kgDb
+      .prepare(
+        "SELECT synset_id AS synsetId, lemma, pos, gloss, hypernyms, holonyms, context_bag AS contextBag, sense_rank AS senseRank FROM senses WHERE lemma = ? ORDER BY sense_rank ASC LIMIT 16",
+      )
+      .all(String(lemma || "").toLowerCase());
+  } catch {
+    return [];
+  }
+}
+
+async function runNslmGenerate({ context = "", prompt = "", maxNew = 110, temperature = 0.25, topK = 24 }) {
+  if (!nslmTokenizer || !fs.existsSync(nslmBinPath) || !fs.existsSync(nslmExecPath)) return null;
+  const fullPrompt = context
+    ? `<|bos|><|ctx|>\n${context.slice(0, 900)}\n<|user|>\n${prompt}\n<|assistant|>\n`
+    : `<|bos|><|user|>\n${prompt}\n<|assistant|>\n`;
+  const ids = nslmTokenizer.encode(fullPrompt).slice(-380);
+  if (!ids.length) return null;
+  const endId = nslmTokenizer.tokenToId("<|end|>");
+  const t0 = performance.now();
+  const { stdout } = await execFileAsync(
+    nslmExecPath,
+    [nslmBinPath, String(maxNew), String(temperature), String(topK), String(endId >= 0 ? endId : 4), ...ids.map(String)],
+    { timeout: 15000, maxBuffer: 256 * 1024 },
+  );
+  const latencyMs = Number((performance.now() - t0).toFixed(1));
+  const outIds = stdout
+    .trim()
+    .split(/\s+/)
+    .map((s) => Number(s))
+    .filter((n) => Number.isInteger(n) && n >= 0 && n !== endId);
+  const text = nslmTokenizer
+    .decode(outIds)
+    .replace(/<\|(?:bos|ctx|user|assistant|end|pad)\|>/g, "")
+    .trim();
+  return {
+    text,
+    tokensGenerated: outIds.length,
+    latencyMs,
+    tokPerSec: latencyMs > 0 ? Number(((outIds.length / latencyMs) * 1000).toFixed(1)) : 0,
+  };
+}
 
 try {
   const vocabPath = path.join(artifactsDir, "dick_vocab_v1.json");
@@ -239,15 +378,34 @@ try {
     inducedMotifs = Array.isArray(parsed.motifs) ? parsed.motifs : [];
     inducedEmbeddingMean = Array.isArray(parsed.embeddingMean) ? Float32Array.from(parsed.embeddingMean) : null;
   }
-  const sqlitePath = path.join(artifactsDir, "dick_knowledge_v1.sqlite");
+  // Prefer Multi-Sense Clean KG v2 (`dick_knowledge_v2.sqlite`), fall back to v1
+  const sqliteV2Path = path.join(artifactsDir, "dick_knowledge_v2.sqlite");
+  const sqliteV1Path = path.join(artifactsDir, "dick_knowledge_v1.sqlite");
+  const sqlitePath = fs.existsSync(sqliteV2Path) ? sqliteV2Path : sqliteV1Path;
   if (fs.existsSync(sqlitePath)) {
     kgDb = new DatabaseSync(sqlitePath, { readOnly: true });
+    kgVersion = sqlitePath === sqliteV2Path ? 2 : 1;
+    let senseCount = 0;
+    if (kgVersion >= 2) {
+      try {
+        senseCount = Number(kgDb.prepare("SELECT COUNT(*) AS c FROM senses").get().c);
+      } catch {}
+    }
     kgCounts = {
       concepts: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM concepts").get().c),
+      senses: senseCount,
       triples: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM triples").get().c),
       rules: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM rules").get().c),
       codeMotifs: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM code_motifs").get().c),
     };
+  }
+  const nslmTokPath = path.join(artifactsDir, "dick_nslm_tokenizer.json");
+  if (fs.existsSync(nslmTokPath)) {
+    nslmTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(nslmTokPath, "utf8")));
+  }
+  const nslmRepPath = path.join(artifactsDir, "dick_nslm_report.json");
+  if (fs.existsSync(nslmRepPath)) {
+    nslmReport = JSON.parse(fs.readFileSync(nslmRepPath, "utf8"));
   }
 } catch (err) {
   console.warn("[warn] Failed loading some trained artifacts:", err?.message || err);
@@ -1024,7 +1182,7 @@ registry.register({
         }
       }
 
-      // Acronym / Indirect / Direct Definition Lookup ("do you know what a NN is now?", "what does CNN stand for?", "what is tensorflow")
+      // Acronym / Indirect / Direct Definition Lookup ("do you know what a NN is now?", "what does CNN stand for?", "what is tensorflow", "what's a trunk")
       const resolvedTopic =
         parsedQ.topic ||
         lower
@@ -1032,8 +1190,51 @@ registry.register({
           .trim();
 
       if (resolvedTopic.length >= 2) {
+        const sess = getCognitiveSession(args.chatId);
+        if (Array.isArray(args.activations) && args.activations.length > 0) {
+          sess.spreading.loadState(args.activations);
+        }
+        // Contextual Multi-Sense Word-Sense Disambiguation (ACT-R Spreading Activation + Neural Embeddings!)
+        const senses = queryWordSenses(resolvedTopic);
+        if (senses.length > 1) {
+          const wsd = sess.spreading.disambiguate(resolvedTopic, senses, learnedEmbeddingsV2 || learnedEmbeddings);
+          if (wsd && wsd.usedContext) {
+            const c = wsd.chosen;
+            const altLine = wsd.alternatives.length
+              ? `\n\n*Other senses of "${resolvedTopic}":* ` +
+                wsd.alternatives.slice(0, 2).map((a) => `(${a.pos}.) ${a.gloss}`).join(" · ")
+              : "";
+            const rels = kgAdapter.queryTriples(resolvedTopic, undefined, undefined, 6).filter((r) => r.rel !== "RelatedTo");
+            const relLine = rels.length
+              ? "\n\n**Knowledge graph relations:** " + rels.map((r) => `\`${r.rel}\` → ${r.dst}`).join(" · ")
+              : "";
+            sess.spreading.activate([resolvedTopic, ...c.holonyms.split(/\s+/), ...c.hypernyms.split(/\s+/)], kgAdapter, 0.85);
+            saveCognitiveSession(args.chatId, sess);
+            metacognition.record("spreading_wsd", true, 1);
+            return {
+              ok: true,
+              tool: "query_knowledge",
+              args,
+              data: {
+                source: "Multi-Sense WordNet 3.1 + ACT-R Spreading-Activation WSD",
+                concept: resolvedTopic,
+                synsetId: c.synsetId,
+                disambiguated: true,
+                activeContextTerms: wsd.activeContextTerms,
+                activations: sess.spreading.exportState(),
+                answer:
+                  `**${resolvedTopic}** *(${c.pos}., contextual sense via active memory: ${wsd.activeContextTerms.slice(0, 4).join(", ")})* — ` +
+                  `${c.gloss}.${relLine}${altLine}`,
+              },
+              durationMs: 0,
+            };
+          }
+        }
+
         const found = await lookupConceptOrWiki(resolvedTopic);
         if (found) {
+          sess.spreading.activate([resolvedTopic, found.name.toLowerCase()], kgAdapter, 1.0);
+          saveCognitiveSession(args.chatId, sess);
           const relSummary = found.rels.length
             ? "\n\n**Knowledge graph relations:** " + found.rels.map((r) => `\`${r.rel}\` → ${r.dst}`).join(" · ")
             : "";
@@ -1044,6 +1245,7 @@ registry.register({
             : found.aliasHit && found.aliasHit.displayTerm.toLowerCase() === resolvedTopic.toLowerCase()
               ? `**${found.aliasHit.displayTerm}** stands for **${found.aliasHit.expansion}** *(${found.category})* — `
               : `**${found.name}** *(${found.category})* — `;
+          metacognition.record("kg_lookup", true, 1);
           return {
             ok: true,
             tool: "query_knowledge",
@@ -1052,6 +1254,7 @@ registry.register({
               source: found.source,
               concept: found.name,
               relations: found.rels,
+              activations: sess.spreading.exportState(),
               answer: `${prefix}${found.definition}${relSummary}`,
             },
             durationMs: 0,
@@ -1255,9 +1458,11 @@ const server = http.createServer(async (req, res) => {
             }
           : null,
         knowledgeGraphs: {
+          version: kgVersion,
           geonamesPlaces: totalPlacesLoaded,
           commandAgiLibraries: libraryEntries.length,
           unifiedConcepts: kgCounts.concepts,
+          wordnetSenses: kgCounts.senses,
           unifiedTriples: kgCounts.triples,
           minedSymbolicRules: kgCounts.rules,
           mbppCodeMotifs: kgCounts.codeMotifs,
@@ -1265,6 +1470,15 @@ const server = http.createServer(async (req, res) => {
           rlvrConsolidatedGuiMotifs: consolidatedGuiMotifs.length,
           minedAcronyms: discourse.acronymCount,
           userLearnedAliases: discourse.userAliasCount,
+        },
+        cognitiveArchitecture: {
+          logicTmsReady: true,
+          causalScmReady: true,
+          spreadingWsdReady: kgVersion >= 2,
+          nslmLoaded: Boolean(nslmTokenizer && fs.existsSync(nslmBinPath) && fs.existsSync(nslmExecPath)),
+          nslmParams: nslmReport?.parameterCount ?? 0,
+          nslmValPpl: nslmReport?.history?.at(-1)?.valPpl ?? null,
+          metacognition: metacognition.snapshot(),
         },
         rlvrPolicies: {
           version: rlvrCodingV3Report ? 3 : rlvrCodingV2Report ? 2 : 1,
@@ -1331,7 +1545,199 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (p === "/api/metacognition" && m === "GET") {
+      return sendJson(res, 200, { ok: true, strategies: metacognition.snapshot(), nslmReport });
+    }
+
+    if (p === "/api/nslm/generate" && m === "POST") {
+      const body = await readBody(req);
+      const t0 = performance.now();
+      const out = await runNslmGenerate({
+        context: String(body.context || ""),
+        prompt: String(body.prompt || ""),
+        maxNew: Math.min(200, Math.max(8, Number(body.maxNew || 100))),
+        temperature: Math.min(1.2, Math.max(0.0, Number(body.temperature ?? 0.25))),
+        topK: Math.min(64, Math.max(1, Number(body.topK || 24))),
+      });
+      if (!out) {
+        return sendJson(res, 503, { ok: false, error: "DICK-NS-LM weights or binary not loaded yet" });
+      }
+      metacognition.record("nslm_decoder", Boolean(out.text), performance.now() - t0);
+      return sendJson(res, 200, { ok: true, ...out });
+    }
+
+    /**
+     * Unified Bidirectional Neurosymbolic Cognitive Cycle (`POST /api/cognitive/turn`):
+     *   1. TMS Belief Assertions & Dependency-Directed Contradiction Revision
+     *   2. Pearl 3-Rung Structural Causal Model (Observe / do(X=x) / Counterfactual)
+     *   3. Probabilistic Defeasible Logic (ProbLog Noisy-OR + Reiter Exception Override + KG)
+     *   4. Graph-Conditioned Neural-Symbolic Generative Decoder (`DICK-NS-LM`, when `allowNslm: true`)
+     */
+    if (p === "/api/cognitive/turn" && m === "POST") {
+      const t0 = performance.now();
+      const body = await readBody(req);
+      const text = String(body.prompt || "").trim();
+      const chatId = body.chatId ?? "default";
+      const sess = getCognitiveSession(chatId);
+      if (Array.isArray(body.activations) && body.activations.length > 0) {
+        sess.spreading.loadState(body.activations);
+      }
+      if (Array.isArray(body.beliefs) && body.beliefs.length > 0) {
+        sess.tms.loadBeliefs(body.beliefs);
+      }
+      const mode = String(body.mode || "symbolic"); // "symbolic" (pre-KG) | "nslm" (grounded open-ended fallback)
+
+      if (mode === "symbolic") {
+        // 1. TMS Belief Assertions ("remember that Tweety is a bird", "actually Tweety is a penguin")
+        const beliefParsed = parseBeliefAssertion(text);
+        if (beliefParsed) {
+          const rev = sess.tms.assertBelief(beliefParsed.subj, beliefParsed.rel, beliefParsed.obj, {
+            negated: beliefParsed.negated,
+            probability: 0.98,
+            source: "user",
+            kg: kgAdapter,
+          });
+          sess.spreading.activate([beliefParsed.subj, beliefParsed.obj], kgAdapter, 1.0);
+          saveCognitiveSession(chatId, sess);
+          metacognition.record("logic_tms", true, performance.now() - t0);
+          return sendJson(res, 200, {
+            handled: true,
+            strategy: "logic_tms_belief_revision",
+            answer: rev.summary,
+            revision: rev,
+            activations: sess.spreading.exportState(),
+            beliefs: sess.tms.exportBeliefs(),
+          });
+        }
+
+        // 2. Live Causal Statement Learning ("overheating causes throttling")
+        const causalLearn = sess.scm.tryLearnCausalStatement(text);
+        if (causalLearn) {
+          sess.spreading.activate([causalLearn.cause, causalLearn.effect], kgAdapter, 0.9);
+          saveCognitiveSession(chatId, sess);
+          metacognition.record("causal_scm", true, performance.now() - t0);
+          return sendJson(res, 200, {
+            handled: true,
+            strategy: "causal_scm_learn",
+            answer: causalLearn.reply,
+            activations: sess.spreading.exportState(),
+          });
+        }
+
+        // 3. Pearl 3-Rung Causal Query (Counterfactuals / Do-Calculus Interventions / Causal Chains)
+        const causalAns = sess.scm.tryAnswerCausalQuery(text, kgAdapter);
+        if (causalAns) {
+          sess.spreading.activate(text.toLowerCase().match(/[a-z]{3,}/g) || [], kgAdapter, 0.5);
+          saveCognitiveSession(chatId, sess);
+          metacognition.record("causal_scm", true, performance.now() - t0);
+          return sendJson(res, 200, {
+            handled: true,
+            strategy: "causal_scm_query",
+            answer: causalAns.answer,
+            detail: causalAns.detail,
+            activations: sess.spreading.exportState(),
+          });
+        }
+
+        // 4. General Probabilistic Defeasible Logic & Polar/Relational QA ("do elephants have trunks?", "can penguins fly?", "can Tweety fly?", "are whales fish?")
+        const polarQ = parsePolarOrRelationalQuery(text);
+        if (polarQ) {
+          if (polarQ.kind === "polar" && polarQ.obj) {
+            let proof = sess.tms.prove(polarQ.subj, polarQ.rel, polarQ.obj, kgAdapter);
+            if (proof.verdict === "unknown" && polarQ.altRel) {
+              proof = sess.tms.prove(polarQ.subj, polarQ.altRel, polarQ.obj, kgAdapter);
+            }
+            if (proof.verdict !== "unknown") {
+              sess.spreading.activate([polarQ.subj, polarQ.obj], kgAdapter, 0.9);
+              saveCognitiveSession(chatId, sess);
+              metacognition.record("logic_tms", true, performance.now() - t0);
+              return sendJson(res, 200, {
+                handled: true,
+                strategy: "logic_tms_proof",
+                answer: proof.explanation,
+                proof,
+                activations: sess.spreading.exportState(),
+              });
+            }
+          } else if (polarQ.kind === "open_obj") {
+            const edges = kgAdapter.queryTriples(polarQ.subj, polarQ.rel, undefined, 10);
+            if (edges.length > 0) {
+              const items = [...new Set(edges.map((e) => e.dst))].slice(0, 8);
+              sess.spreading.activate([polarQ.subj, ...items.slice(0, 4)], kgAdapter, 0.85);
+              saveCognitiveSession(chatId, sess);
+              metacognition.record("logic_tms", true, performance.now() - t0);
+              return sendJson(res, 200, {
+                handled: true,
+                strategy: "logic_kg_open_relation",
+                answer: `**${polarQ.subj}** — \`${polarQ.rel}\`: ${items.map((x) => `**${x}**`).join(", ")}.`,
+                items,
+                activations: sess.spreading.exportState(),
+              });
+            }
+          }
+        }
+
+        return sendJson(res, 200, { handled: false, activations: sess.spreading.exportState() });
+      }
+
+      // mode === "nslm": Graph-Conditioned Neural-Symbolic Generative Decoder (anti-hallucination gated!)
+      if (mode === "nslm") {
+        const toks = (text.toLowerCase().match(/[a-z][a-z0-9_-]{2,}/g) || []).filter((w) => !MOTIF_STOPWORDS.has(w));
+        const emb = learnedEmbeddingsV2 || learnedEmbeddings;
+        let groundedHits = 0;
+        const ctxLines = [];
+        for (const t of toks.slice(0, 5)) {
+          if (kgDb) {
+            const row = kgDb.prepare("SELECT name, definition FROM concepts WHERE key = ?").get(t);
+            if (row) {
+              groundedHits++;
+              ctxLines.push(`${row.name}: ${String(row.definition || "").slice(0, 180)}`);
+              const rels = kgAdapter.queryTriples(t, undefined, undefined, 4).filter((r) => r.rel !== "RelatedTo");
+              if (rels.length) ctxLines.push(`Relations(${t}): ${rels.map((r) => `${r.rel}->${r.dst}`).join(", ")}`);
+              continue;
+            }
+          }
+          if (emb && emb.hasToken(t)) groundedHits++;
+        }
+        // Strict anti-hallucination gate: require >= 50% of substantive tokens to be grounded in KG or learned vocab!
+        const groundedRatio = toks.length > 0 ? groundedHits / toks.length : 0;
+        if (toks.length === 0 || groundedRatio < 0.5) {
+          return sendJson(res, 200, {
+            handled: false,
+            reason: "ungrounded_abstention",
+            groundedRatio: Number(groundedRatio.toFixed(2)),
+          });
+        }
+        const activeMem = sess.spreading.topActive(6).map((x) => x.term);
+        if (activeMem.length) ctxLines.push(`Active context: ${activeMem.join(", ")}`);
+        const out = await runNslmGenerate({
+          context: ctxLines.join(" | "),
+          prompt: text,
+          maxNew: 96,
+          temperature: 0.22,
+          topK: 20,
+        });
+        if (out && out.text && out.text.length >= 12) {
+          sess.spreading.activate(toks.slice(0, 4), kgAdapter, 0.5);
+          saveCognitiveSession(chatId, sess);
+          metacognition.record("nslm_decoder", true, out.latencyMs);
+          return sendJson(res, 200, {
+            handled: true,
+            strategy: "nslm_graph_conditioned",
+            answer: out.text,
+            nslm: out,
+            activations: sess.spreading.exportState(),
+          });
+        }
+        metacognition.record("nslm_decoder", false, performance.now() - t0);
+        return sendJson(res, 200, { handled: false, reason: "nslm_unavailable_or_empty" });
+      }
+
+      return sendJson(res, 200, { handled: false });
+    }
+
     if (p === "/api/rl/coding" && m === "POST") {
+      const t0 = performance.now();
       if (!codingRlPolicy) return sendJson(res, 200, { handled: false, reason: "rl_policy_not_loaded" });
       const body = await readBody(req);
       const rawPrompt = String(body.prompt || "").trim();
@@ -1346,12 +1752,78 @@ const server = http.createServer(async (req, res) => {
         : emptyProjectState();
       const coref = resolveTopicCoreference(rawPrompt, body.activeTopic || null, priorState.framework !== "none");
       const { expanded, substitutions } = discourse.expandAliasesInPrompt(coref.resolved);
-      if (!codingRlPolicy.isCodingOrEditIntent(expanded, priorState)) {
-        return sendJson(res, 200, { handled: false, expanded, substitutions, coref });
+
+      // 1. Damerau-Levenshtein Fuzzy Symbol Grounding ("electorn" -> "electron", "notetaking" -> "note") + Unknown-Target Honesty Gate!
+      const grounded = fuzzyGroundCodingPrompt(expanded);
+      const isCodingLike =
+        codingRlPolicy.isCodingOrEditIntent(grounded.correctedPrompt, priorState) ||
+        /\b(write|create|build|make|implement|generate|code)\b.*\b(app|application|program|script|tool|desktop|api|server)\b/i.test(
+          grounded.correctedPrompt,
+        );
+
+      if (isCodingLike && grounded.detectedUnknownTarget) {
+        metacognition.record("program_ir_honesty_gate", true, performance.now() - t0);
+        return sendJson(res, 200, {
+          handled: true,
+          abstained: true,
+          expanded,
+          grounded,
+          substitutions,
+          coref,
+          decision: {
+            frameworkAction: "abstain_unsupported",
+            resolvedFramework: grounded.detectedUnknownTarget,
+            frameworkConfidence: 0.99,
+            entity: "app",
+            capabilities: [],
+            files: {},
+            nextState: priorState,
+            markdownAnswer:
+              `I recognized **${grounded.detectedUnknownTarget}** as your target framework/language, which is outside my verified compositional IR compilers ` +
+              `(currently **Electron Desktop**, **Next.js**, **Express**, **FastAPI**, **Flask**, **React**, **TensorFlow**, **PyTorch**, **scikit-learn**, **NumPy/Pandas**, **Go**, **Rust**, **SQL**, **Bash**, and **Python**).\n\n` +
+              `Rather than silently emitting a wrong framework, I can either build it in one of those supported stacks or **spawn a ComputaCo computer** to write and run **${grounded.detectedUnknownTarget}** live.`,
+          },
+        });
+      }
+
+      if (isCodingLike && grounded.detectedKnownTarget === "electron") {
+        const electronApp = synthesizeElectronDesktopApp(grounded.correctedPrompt, grounded.corrections);
+        const corrNote = grounded.corrections.length
+          ? `*(Symbol grounding corrected ${grounded.corrections.map((c) => `\`${c.from}\` → \`${c.to}\``).join(", ")})*\n\n`
+          : "";
+        metacognition.record("program_ir_electron", true, performance.now() - t0);
+        return sendJson(res, 200, {
+          handled: true,
+          expanded: grounded.correctedPrompt,
+          grounded,
+          substitutions,
+          coref,
+          decision: {
+            frameworkAction: "init_electron",
+            resolvedFramework: "electron",
+            frameworkConfidence: 0.98,
+            entity: electronApp.entity,
+            capabilities: ["desktop_window", "ipc_crud", "local_json_persistence", "frontend_ui"],
+            files: electronApp.files,
+            nextState: {
+              framework: "electron",
+              entity: electronApp.entity,
+              plural: electronApp.plural,
+              fields: ["title", "content"],
+              capabilities: ["crud_api", "frontend_ui", "sqlite_db"],
+            },
+            markdownAnswer: `${corrNote}${electronApp.markdownAnswer}`,
+          },
+        });
+      }
+
+      if (!codingRlPolicy.isCodingOrEditIntent(grounded.correctedPrompt, priorState)) {
+        return sendJson(res, 200, { handled: false, expanded: grounded.correctedPrompt, grounded, substitutions, coref });
       }
       const emb = codingRlUsesV2Emb ? learnedEmbeddingsV2 : learnedEmbeddings;
-      const decision = codingRlPolicy.decide(expanded, priorState, emb);
-      return sendJson(res, 200, { handled: Boolean(decision), expanded, substitutions, coref, decision });
+      const decision = codingRlPolicy.decide(grounded.correctedPrompt, priorState, emb);
+      metacognition.record("rlvr_coding", Boolean(decision), performance.now() - t0);
+      return sendJson(res, 200, { handled: Boolean(decision), expanded: grounded.correctedPrompt, grounded, substitutions, coref, decision });
     }
 
     if (p === "/api/rl/gui" && m === "POST") {

@@ -194,3 +194,40 @@ export {
   type SerializedGuiPolicy,
   type SerializedRlPolicyBundle,
 } from "./rl-policy.js";
+
+export {
+  ProbabilisticLogicTMS,
+  parseBeliefAssertion,
+  parsePolarOrRelationalQuery,
+  type Belief,
+  type BeliefJustification,
+  type BeliefRevisionReport,
+  type KgRuleRow,
+  type KgTripleEdge,
+  type KnowledgeGraphAdapter,
+  type ProofPath,
+  type ProofResult,
+} from "./logic-tms.js";
+
+export {
+  StructuralCausalModel,
+  type CausalNode,
+  type CounterfactualResult,
+} from "./causal.js";
+
+export {
+  SpreadingActivationMemory,
+  type DisambiguatedSenseResult,
+  type WordSenseCandidate,
+} from "./spreading-activation.js";
+
+export {
+  MetacognitiveTracker,
+  damerauLevenshtein,
+  fuzzyGroundCodingPrompt,
+  synthesizeElectronDesktopApp,
+  type FuzzyGroundResult,
+  type StrategyStats,
+} from "./program-synth.js";
+
+export { BpeTokenizer } from "./bpe-tokenizer.js";

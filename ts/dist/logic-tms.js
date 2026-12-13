@@ -1,0 +1,483 @@
+/**
+ * Probabilistic Computational Logic, Defeasible Non-Monotonic Reasoning & Truth Maintenance System (TMS)
+ *
+ * Unifies:
+ *   - Robinson Resolution / Backward Horn-Clause Chaining
+ *   - De Raedt ProbLog Noisy-OR Probabilistic Proof Aggregation
+ *   - Reiter Default Logic / McCarthy Non-Monotonic Exception Override (subclass exceptions beat superclass defaults!)
+ *   - Doyle Truth Maintenance System (TMS): provenance justifications + dependency-directed contradiction resolution
+ *
+ * Operates seamlessly over BOTH live conversational beliefs AND any large external KnowledgeGraphAdapter
+ * (such as our 900k-triple multi-sense SQLite KG v2 + AMIE mined Horn rules).
+ */
+const NEG_REL_MAP = {
+    CapableOf: "NotCapableOf",
+    HasA: "NotHasA",
+    IsA: "NotIsA",
+    HasProperty: "NotHasProperty",
+    Desires: "NotDesires",
+};
+const DUAL_REL_MAP = {
+    HasA: "PartOf",
+    PartOf: "HasA",
+};
+function singularize(word) {
+    const w = word.trim().toLowerCase().replace(/^(?:a|an|the)\s+/, "").trim();
+    const irregular = {
+        mice: "mouse", geese: "goose", teeth: "tooth", feet: "foot", people: "person",
+        children: "child", men: "man", women: "woman", wolves: "wolf", leaves: "leaf",
+        knives: "knife", fish: "fish", sheep: "sheep", deer: "deer", species: "species",
+        tusks: "tusks",
+    };
+    if (w in irregular)
+        return irregular[w];
+    if (w.endsWith("ies") && w.length > 4)
+        return `${w.slice(0, -3)}y`;
+    if (w.endsWith("es") && /(ch|sh|x|z|s)es$/.test(w))
+        return w.slice(0, -2);
+    if (w.endsWith("s") && !w.endsWith("ss") && !w.endsWith("us") && w.length > 3)
+        return w.slice(0, -1);
+    return w;
+}
+function weightToProb(weight) {
+    // Smooth monotonic map from ConceptNet/WordNet weight (1.0 .. 5.0+) to calibrated probability (0.72 .. 0.98)
+    return Math.min(0.98, 1 - Math.exp(-0.9 * Math.max(0.5, weight)));
+}
+function noisyOr(probs) {
+    let prod = 1.0;
+    for (const p of probs)
+        prod *= 1 - Math.max(0, Math.min(0.999, p));
+    return Number((1 - prod).toFixed(4));
+}
+export class ProbabilisticLogicTMS {
+    beliefs = new Map();
+    keyOf(subj, rel, obj, negated) {
+        return `${negated ? "!" : ""}${subj.toLowerCase()}|${rel}|${obj.toLowerCase()}`;
+    }
+    getActiveBeliefs() {
+        return [...this.beliefs.values()].filter((b) => b.active);
+    }
+    exportBeliefs() {
+        return [...this.beliefs.values()];
+    }
+    loadBeliefs(list) {
+        if (!Array.isArray(list))
+            return;
+        for (const b of list) {
+            if (b?.id)
+                this.beliefs.set(b.id, { ...b });
+        }
+    }
+    /**
+     * Assert a belief into the Truth Maintenance System (TMS), perform forward taxonomic
+     * propagation (defeasible defaults), detect contradictions, and execute dependency-directed
+     * belief revision (retracting invalidated defaults and their downstream consequences!).
+     */
+    assertBelief(rawSubj, rel, rawObj, options = {}) {
+        const subj = singularize(rawSubj);
+        const obj = singularize(rawObj);
+        const negated = Boolean(options.negated);
+        const prob = options.probability ?? 0.95;
+        const defeasible = Boolean(options.defeasible);
+        const source = options.source ?? "user";
+        const id = this.keyOf(subj, rel, obj, negated);
+        const belief = {
+            id,
+            subj,
+            rel,
+            obj,
+            negated,
+            probability: prob,
+            defeasible,
+            active: true,
+            source,
+            justifications: [{ kind: source === "user" ? "user" : "kg", premiseIds: [] }],
+        };
+        this.beliefs.set(id, belief);
+        const retracted = [];
+        const derived = [];
+        // 1. Direct contradiction check: retract opposite polarity belief + any beliefs depending on it!
+        const oppId = this.keyOf(subj, rel, obj, !negated);
+        const opp = this.beliefs.get(oppId);
+        if (opp && opp.active) {
+            this.retractCascade(opp, `contradicted by direct assertion ${negated ? "¬" : ""}${rel}(${subj}, ${obj})`, retracted);
+        }
+        // 2. If user asserted `IsA(subj, cls)`, derive defeasible properties from `cls` AND check exceptions!
+        if (rel === "IsA" && !negated && options.kg) {
+            const kg = options.kg;
+            // Check explicit negative exceptions of `cls` (e.g. penguin -> NotCapableOf(penguin, fly))!
+            for (const [posRel, negRel] of Object.entries(NEG_REL_MAP)) {
+                const exceptions = kg.queryTriples(obj, negRel, undefined, 10);
+                for (const ex of exceptions) {
+                    // Retract any active defeasible positive belief on `subj` contradicted by this more specific subclass exception!
+                    const posId = this.keyOf(subj, posRel, ex.dst, false);
+                    const existingPos = this.beliefs.get(posId);
+                    if (existingPos && existingPos.active && existingPos.defeasible) {
+                        this.retractCascade(existingPos, `overridden by more specific subclass exception ${negRel}(${obj}, ${ex.dst}) via IsA(${subj}, ${obj})`, retracted);
+                    }
+                    // Record the specific negative belief for `subj`
+                    const negId = this.keyOf(subj, posRel, ex.dst, true);
+                    const negB = {
+                        id: negId,
+                        subj,
+                        rel: posRel,
+                        obj: ex.dst,
+                        negated: true,
+                        probability: weightToProb(ex.weight),
+                        defeasible: false,
+                        active: true,
+                        source: `tms-exception:${obj}`,
+                        justifications: [{ kind: "derived_isa", premiseIds: [id], rule: `IsA(${subj}, ${obj}) ∧ ${negRel}(${obj}, ${ex.dst})` }],
+                    };
+                    this.beliefs.set(negId, negB);
+                    derived.push(negB);
+                }
+            }
+            // Derive defeasible defaults from `cls` (e.g. bird -> CapableOf(bird, fly)) ONLY if not blocked by an active negation!
+            for (const posRel of ["CapableOf", "HasA", "AtLocation", "IsA"]) {
+                const props = kg.queryTriples(obj, posRel, undefined, 6);
+                for (const pr of props) {
+                    const blockedNeg = this.beliefs.get(this.keyOf(subj, posRel, pr.dst, true));
+                    if (blockedNeg && blockedNeg.active)
+                        continue;
+                    const dId = this.keyOf(subj, posRel, pr.dst, false);
+                    if (this.beliefs.get(dId)?.active)
+                        continue;
+                    const dB = {
+                        id: dId,
+                        subj,
+                        rel: posRel,
+                        obj: pr.dst,
+                        negated: false,
+                        probability: Number((weightToProb(pr.weight) * 0.9).toFixed(4)),
+                        defeasible: true,
+                        active: true,
+                        source: `tms-default:${obj}`,
+                        justifications: [{ kind: "derived_isa", premiseIds: [id], rule: `IsA(${subj}, ${obj}) ∧ ${posRel}(${obj}, ${pr.dst})` }],
+                    };
+                    this.beliefs.set(dId, dB);
+                    derived.push(dB);
+                }
+            }
+        }
+        const parts = [`Recorded belief **${negated ? "¬" : ""}${rel}(${subj}, ${obj})** (p=${prob.toFixed(2)}).`];
+        if (retracted.length > 0) {
+            parts.push(`**TMS Belief Revision (contradiction resolved):** retracted ${retracted
+                .map((r) => `\`${r.negated ? "¬" : ""}${r.rel}(${r.subj}, ${r.obj})\` (${r.retractedReason})`)
+                .join("; ")}.`);
+        }
+        if (derived.length > 0) {
+            parts.push(`**Inferred:** ${derived
+                .slice(0, 4)
+                .map((d) => `\`${d.negated ? "¬" : ""}${d.rel}(${d.subj}, ${d.obj})\``)
+                .join(", ")}.`);
+        }
+        return { asserted: belief, derived, retracted, summary: parts.join(" ") };
+    }
+    retractCascade(target, reason, acc) {
+        if (!target.active)
+            return;
+        target.active = false;
+        target.retractedReason = reason;
+        acc.push(target);
+        // Dependency-directed backtracking: retract any active belief whose ONLY justifications relied on `target.id`
+        for (const b of this.beliefs.values()) {
+            if (!b.active)
+                continue;
+            const stillSupported = b.justifications.some((j) => j.premiseIds.length === 0 || j.premiseIds.every((pid) => pid !== target.id && this.beliefs.get(pid)?.active !== false));
+            if (!stillSupported) {
+                this.retractCascade(b, `premise ${target.id} retracted`, acc);
+            }
+        }
+    }
+    /**
+     * Probabilistic + Defeasible Multi-Hop Backward Chainer over TMS Beliefs + External KG + AMIE Horn Rules.
+     */
+    prove(rawSubj, rel, rawObj, kg) {
+        const subj = singularize(rawSubj);
+        const obj = singularize(rawObj);
+        const objRaw = rawObj.trim().toLowerCase().replace(/^(?:a|an|the)\s+/, "");
+        const objVariants = [...new Set([obj, objRaw])];
+        const posProofs = [];
+        const negProofs = [];
+        // 1. Check live TMS beliefs FIRST (specificity 4 = user/TMS direct or exception!)
+        for (const ov of objVariants) {
+            const bPos = this.beliefs.get(this.keyOf(subj, rel, ov, false));
+            if (bPos?.active) {
+                posProofs.push({
+                    truth: true,
+                    probability: bPos.probability,
+                    steps: [`TMS(${bPos.source}): ${rel}(${subj}, ${ov})`],
+                    specificity: bPos.defeasible ? 2 : 4,
+                });
+            }
+            const bNeg = this.beliefs.get(this.keyOf(subj, rel, ov, true));
+            if (bNeg?.active) {
+                negProofs.push({
+                    truth: false,
+                    probability: bNeg.probability,
+                    steps: [`TMS(${bNeg.source}): ¬${rel}(${subj}, ${ov})`],
+                    isExceptionOverride: true,
+                    specificity: 4,
+                });
+            }
+        }
+        if (kg) {
+            const negRel = NEG_REL_MAP[rel];
+            // 2. Direct positive & negative KG edges (specificity 3 for positive, 4 for direct negative exception!)
+            for (const ov of objVariants) {
+                for (const e of kg.queryTriples(subj, rel, ov, 5)) {
+                    posProofs.push({
+                        truth: true,
+                        probability: weightToProb(e.weight),
+                        steps: [`${e.rel}(${e.src}, ${e.dst}) [${e.source}]`],
+                        specificity: 3,
+                    });
+                }
+                // Dual edge: HasA(elephant, trunk) <-> PartOf(trunk, elephant)
+                const dual = DUAL_REL_MAP[rel];
+                if (dual) {
+                    for (const e of kg.queryTriples(ov, dual, subj, 5)) {
+                        posProofs.push({
+                            truth: true,
+                            probability: weightToProb(e.weight),
+                            steps: [`${e.rel}(${e.src}, ${e.dst}) ⇒ ${rel}(${subj}, ${ov}) [${e.source}]`],
+                            specificity: 3,
+                        });
+                    }
+                }
+                // Direct negative exception in KG: NotCapableOf(penguin, fly), NotIsA(whale, fish)
+                // Specificity 3 (same level as direct positive on same subject, strictly higher than inherited 2!)
+                if (negRel) {
+                    for (const e of kg.queryTriples(subj, negRel, ov, 5)) {
+                        negProofs.push({
+                            truth: false,
+                            probability: weightToProb(e.weight),
+                            steps: [`${e.rel}(${e.src}, ${e.dst}) [${e.source}]`],
+                            isExceptionOverride: true,
+                            specificity: 3,
+                        });
+                    }
+                }
+                // Direct Antonym / DistinctFrom contradiction for IsA
+                if (rel === "IsA") {
+                    for (const e of kg.queryTriples(subj, "DistinctFrom", ov, 3)) {
+                        negProofs.push({
+                            truth: false,
+                            probability: weightToProb(e.weight),
+                            steps: [`DistinctFrom(${e.src}, ${e.dst}) [${e.source}]`],
+                            isExceptionOverride: true,
+                            specificity: 3,
+                        });
+                    }
+                }
+            }
+            // Also check TMS IsA beliefs for subj (e.g. user said "Tweety is a penguin")
+            const isaTargets = new Set();
+            for (const b of this.getActiveBeliefs()) {
+                if (b.subj === subj && b.rel === "IsA" && !b.negated)
+                    isaTargets.add(b.obj);
+            }
+            for (const e of kg.queryTriples(subj, "IsA", undefined, 12)) {
+                isaTargets.add(e.dst);
+            }
+            // 3. Taxonomic 1-hop & 2-hop inheritance via IsA(subj, parent)
+            //    (also checks parent negative exceptions like IsA(Tweety, penguin) ∧ NotCapableOf(penguin, fly)!)
+            for (const parent of isaTargets) {
+                if (rel === "IsA" && objVariants.includes(parent)) {
+                    posProofs.push({
+                        truth: true,
+                        probability: 0.94,
+                        steps: [`IsA(${subj}, ${parent})`],
+                        specificity: 3,
+                    });
+                }
+                for (const ov of objVariants) {
+                    if (negRel) {
+                        for (const ex of kg.queryTriples(parent, negRel, ov, 3)) {
+                            negProofs.push({
+                                truth: false,
+                                probability: Number((0.95 * weightToProb(ex.weight)).toFixed(4)),
+                                steps: [`IsA(${subj}, ${parent}) ∧ ${negRel}(${parent}, ${ov}) [${ex.source}]`],
+                                isExceptionOverride: true,
+                                specificity: 3,
+                            });
+                        }
+                    }
+                    for (const pe of kg.queryTriples(parent, rel, ov, 3)) {
+                        posProofs.push({
+                            truth: true,
+                            probability: Number((0.88 * weightToProb(pe.weight)).toFixed(4)),
+                            steps: [`IsA(${subj}, ${parent}) ∧ ${rel}(${parent}, ${ov}) ⇒ ${rel}(${subj}, ${ov}) [defeasible inheritance]`],
+                            specificity: 2,
+                        });
+                    }
+                }
+                // Check 2-hop taxonomy (e.g. IsA(poodle, dog) ∧ IsA(dog, mammal) ⇒ IsA(poodle, mammal))
+                if (rel === "IsA") {
+                    for (const gp of kg.queryTriples(parent, "IsA", undefined, 8)) {
+                        if (objVariants.includes(gp.dst)) {
+                            posProofs.push({
+                                truth: true,
+                                probability: 0.86,
+                                steps: [`IsA(${subj}, ${parent}) ∧ IsA(${parent}, ${gp.dst}) ⇒ IsA(${subj}, ${gp.dst})`],
+                                specificity: 2,
+                            });
+                        }
+                    }
+                }
+            }
+            // 4. Mined AMIE 2-hop Horn rules
+            if (kg.queryRules) {
+                for (const rule of kg.queryRules(rel, 5)) {
+                    const hop1 = kg.queryTriples(subj, rule.r1, undefined, 10);
+                    for (const h1 of hop1) {
+                        for (const ov of objVariants) {
+                            const hop2 = kg.queryTriples(h1.dst, rule.r2, ov, 3);
+                            for (const h2 of hop2) {
+                                posProofs.push({
+                                    truth: true,
+                                    probability: Number((rule.pca_conf * weightToProb(h1.weight) * weightToProb(h2.weight)).toFixed(4)),
+                                    steps: [`${rule.r1}(${subj}, ${h1.dst}) ∧ ${rule.r2}(${h1.dst}, ${ov}) ⇒ ${rel}(${subj}, ${ov}) [AMIE conf=${rule.pca_conf.toFixed(2)}]`],
+                                    specificity: 1,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // 5. Defeasible Non-Monotonic Resolution:
+        //    - Strictly higher specificity ALWAYS wins (subclass exception spec=3 beats superclass default spec=2!).
+        //    - At equal specificity (e.g. noisy crowdsourced ConceptNet edges on same subject), calibrated probability decides!
+        const maxNegSpec = negProofs.reduce((m, p) => Math.max(m, p.specificity), 0);
+        const maxPosSpec = posProofs.reduce((m, p) => Math.max(m, p.specificity), 0);
+        const pNegAll = negProofs.length > 0 ? noisyOr(negProofs.map((p) => p.probability)) : 0;
+        const pPosAll = posProofs.length > 0 ? noisyOr(posProofs.map((p) => p.probability)) : 0;
+        if (negProofs.length > 0 &&
+            (maxNegSpec > maxPosSpec || (maxNegSpec === maxPosSpec && pNegAll >= pPosAll))) {
+            const pNeg = pNegAll;
+            const overridden = posProofs.filter((p) => p.specificity < maxNegSpec);
+            const bestNeg = negProofs.sort((a, b) => b.specificity - a.specificity || b.probability - a.probability)[0];
+            const overrideNote = overridden.length > 0
+                ? `\n• *Non-monotonic exception override:* supersedes inherited default \`${overridden[0].steps[0]}\`.`
+                : "";
+            return {
+                subj,
+                rel,
+                obj,
+                verdict: "no",
+                probability: pNeg,
+                proofs: negProofs,
+                overriddenDefaults: overridden,
+                explanation: `**No** *(p=${pNeg.toFixed(2)}, probabilistic defeasible logic)* — **${subj}** does not satisfy \`${rel}(${subj}, ${obj})\`.\n` +
+                    `• Proof: \`${bestNeg.steps[0]}\`${overrideNote}`,
+            };
+        }
+        if (posProofs.length > 0) {
+            const pPos = pPosAll;
+            const sorted = posProofs.sort((a, b) => b.specificity - a.specificity || b.probability - a.probability);
+            return {
+                subj,
+                rel,
+                obj,
+                verdict: "yes",
+                probability: pPos,
+                proofs: sorted,
+                overriddenDefaults: [],
+                explanation: `**Yes** *(p=${pPos.toFixed(2)}, ${sorted.length} proof path${sorted.length > 1 ? "s" : ""})* — **${subj}** satisfies \`${rel}(${subj}, ${obj})\`.\n` +
+                    sorted
+                        .slice(0, 3)
+                        .map((p) => `• \`${p.steps[0]}\``)
+                        .join("\n"),
+            };
+        }
+        return {
+            subj,
+            rel,
+            obj,
+            verdict: "unknown",
+            probability: 0,
+            proofs: [],
+            overriddenDefaults: [],
+            explanation: "",
+        };
+    }
+}
+/**
+ * Parse natural English polar ("do elephants have trunks?", "can penguins fly?", "are whales fish?")
+ * and open relational questions ("what do elephants have?") into formal logic queries.
+ */
+export function parsePolarOrRelationalQuery(text) {
+    const s = text.trim().replace(/[?!.]+$/, "").trim();
+    // 1. "do/does <subj> have <obj>?" -> HasA(subj, obj)
+    const hasM = /^(?:do|does)\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32}?)\s+have\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32})$/i.exec(s);
+    if (hasM)
+        return { kind: "polar", subj: singularize(hasM[1]), rel: "HasA", obj: singularize(hasM[2]) };
+    // 2. "can <subj> <verb/obj>?" -> CapableOf(subj, obj)
+    const canM = /^can\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32}?)\s+([a-z][a-z\s-]{1,28})$/i.exec(s);
+    if (canM && !/^(you|i|we|they)\b/i.test(canM[1].trim())) {
+        return { kind: "polar", subj: singularize(canM[1]), rel: "CapableOf", obj: canM[2].trim().toLowerCase() };
+    }
+    // 3. "is/are <subj> part of <obj>?" -> PartOf(subj, obj)
+    const partM = /^(?:is|are)\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32}?)\s+(?:a\s+)?part\s+of\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32})$/i.exec(s);
+    if (partM)
+        return { kind: "polar", subj: singularize(partM[1]), rel: "PartOf", obj: singularize(partM[2]) };
+    // 4. "is/are <subj> [a/an] <obj>?" -> IsA (with HasProperty fallback when no article, e.g. "is fire hot?", "is ice cold?")
+    const isaM = /^(?:is|are)\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32}?)\s+(a\s+|an\s+)?([a-z0-9\s-]{2,32})$/i.exec(s);
+    if (isaM && !/\b(prime|even|odd|bigger|larger|smaller|older|younger|equal)\b/i.test(isaM[3])) {
+        const hasArticle = Boolean(isaM[2]);
+        return {
+            kind: "polar",
+            subj: singularize(isaM[1]),
+            rel: hasArticle ? "IsA" : "HasProperty",
+            altRel: hasArticle ? "HasProperty" : "IsA",
+            obj: singularize(isaM[3]),
+        };
+    }
+    // 5. "does/do <subj> cause <obj>?" -> Causes(subj, obj)
+    const causeM = /^(?:do|does)\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32}?)\s+cause\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32})$/i.exec(s);
+    if (causeM)
+        return { kind: "polar", subj: singularize(causeM[1]), rel: "Causes", obj: causeM[2].trim().toLowerCase() };
+    // 5b. "do/does <subj> <verb>?" -> CapableOf(subj, verb) (e.g. "do dogs bark?", "do birds fly?")
+    const doVerbM = /^(?:do|does)\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,28}?)\s+([a-z]{3,22})$/i.exec(s);
+    if (doVerbM &&
+        !/^(you|i|we|they|it|this|that)\b/i.test(doVerbM[1].trim()) &&
+        !/^(know|have|mean|stand|work|exist|cost)$/i.test(doVerbM[2].trim())) {
+        return { kind: "polar", subj: singularize(doVerbM[1]), rel: "CapableOf", obj: doVerbM[2].trim().toLowerCase() };
+    }
+    // 6. "what do/does <subj> have?" -> open HasA
+    const whatHaveM = /^what\s+(?:do|does)\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32}?)\s+have$/i.exec(s);
+    if (whatHaveM)
+        return { kind: "open_obj", subj: singularize(whatHaveM[1]), rel: "HasA" };
+    return null;
+}
+/**
+ * Parse natural user belief assertions into TMS triples:
+ *   "remember that Tweety is a bird" / "actually Tweety is a penguin" / "elephants have trunks"
+ */
+export function parseBeliefAssertion(text) {
+    const s = text.trim().replace(/[.!]+$/, "").trim();
+    if (s.endsWith("?") || /^(what|who|where|when|why|how|do|does|is|are|can)\b/i.test(s))
+        return null;
+    const isaAssert = /^(?:remember\s+(?:that\s+)?|actually,?\s+|suppose\s+(?:that\s+)?|assume\s+(?:that\s+)?)([A-Za-z][A-Za-z0-9_-]{1,28})\s+is\s+(not\s+)?(?:a\s+|an\s+)?([A-Za-z][A-Za-z0-9\s-]{1,28})$/i.exec(s);
+    if (isaAssert) {
+        return {
+            subj: singularize(isaAssert[1]),
+            rel: "IsA",
+            obj: singularize(isaAssert[3]),
+            negated: Boolean(isaAssert[2]),
+        };
+    }
+    const canAssert = /^(?:remember\s+(?:that\s+)?|actually,?\s+)([A-Za-z][A-Za-z0-9_-]{1,28})\s+(can|cannot|can't)\s+([a-z][a-z\s-]{1,28})$/i.exec(s);
+    if (canAssert) {
+        return {
+            subj: singularize(canAssert[1]),
+            rel: "CapableOf",
+            obj: canAssert[3].trim().toLowerCase(),
+            negated: canAssert[2].toLowerCase() !== "can",
+        };
+    }
+    return null;
+}
+//# sourceMappingURL=logic-tms.js.map

@@ -1,0 +1,123 @@
+{
+  "completedAt": "2026-12-13T16:04:43Z",
+  "device": "cuda",
+  "parameterCount": 27402752,
+  "vocabSize": 8192,
+  "totalTokensTrained": 42598400,
+  "elapsedSec": 759.7,
+  "binarySizeMB": 27.62,
+  "history": [
+    {
+      "step": 1,
+      "tokens": 16384,
+      "trainLoss": 9.127,
+      "valLoss": 9.1151,
+      "valPpl": 9091.78
+    },
+    {
+      "step": 200,
+      "tokens": 3276800,
+      "trainLoss": 4.5213,
+      "valLoss": 4.4162,
+      "valPpl": 82.78
+    },
+    {
+      "step": 400,
+      "tokens": 6553600,
+      "trainLoss": 3.4058,
+      "valLoss": 3.3603,
+      "valPpl": 28.8
+    },
+    {
+      "step": 600,
+      "tokens": 9830400,
+      "trainLoss": 2.5974,
+      "valLoss": 2.7588,
+      "valPpl": 15.78
+    },
+    {
+      "step": 800,
+      "tokens": 13107200,
+      "trainLoss": 2.5695,
+      "valLoss": 2.5526,
+      "valPpl": 12.84
+    },
+    {
+      "step": 1000,
+      "tokens": 16384000,
+      "trainLoss": 2.2349,
+      "valLoss": 2.3721,
+      "valPpl": 10.72
+    },
+    {
+      "step": 1200,
+      "tokens": 19660800,
+      "trainLoss": 2.151,
+      "valLoss": 2.329,
+      "valPpl": 10.27
+    },
+    {
+      "step": 1400,
+      "tokens": 22937600,
+      "trainLoss": 2.1285,
+      "valLoss": 2.2115,
+      "valPpl": 9.13
+    },
+    {
+      "step": 1600,
+      "tokens": 26214400,
+      "trainLoss": 2.0786,
+      "valLoss": 2.1308,
+      "valPpl": 8.42
+    },
+    {
+      "step": 1800,
+      "tokens": 29491200,
+      "trainLoss": 2.0764,
+      "valLoss": 2.1229,
+      "valPpl": 8.35
+    },
+    {
+      "step": 2000,
+      "tokens": 32768000,
+      "trainLoss": 2.033,
+      "valLoss": 2.0604,
+      "valPpl": 7.85
+    },
+    {
+      "step": 2200,
+      "tokens": 36044800,
+      "trainLoss": 1.9227,
+      "valLoss": 2.0398,
+      "valPpl": 7.69
+    },
+    {
+      "step": 2400,
+      "tokens": 39321600,
+      "trainLoss": 1.8776,
+      "valLoss": 2.0213,
+      "valPpl": 7.55
+    },
+    {
+      "step": 2600,
+      "tokens": 42598400,
+      "trainLoss": 1.6879,
+      "valLoss": 2.0066,
+      "valPpl": 7.44
+    }
+  ],
+  "samples": [
+    {
+      "prompt": "<|bos|><|ctx|>\nproof: elephant HasA trunk; context: elephant; sense: trunk = a long flexible snout as of an elephant\n<|user|>\nexplain what an elephant trunk is used for\n<|assistant|>\n",
+      "generation": "All these birds are known to have trunk, but they are usually used for."
+    },
+    {
+      "prompt": "<|bos|><|user|>\nwrite a python function to check if a number is prime\n<|assistant|>\n",
+      "generation": "def is_prime(num):\n    if num <= 1:\n        return False\n    for i in range(2, num//2 + 1):\n        if num % i == 0:\n            return False\n    return True\n\nif __name__ == '__main__':\n    num = 5\n    num = 5\n    print(is_prime(num))"
+    },
+    {
+      "prompt": "<|bos|><|user|>\nwhat is the difference between supervised and unsupervised learning?\n<|assistant|>\n",
+      "generation": "The difference between supervised and unsupervised learning is that supervised learning is a complex and concise feature. It is a type of artificial neural network, which is a feature for supervised learning. In supervised, supervised learning is a type of neural network that is used to model supervised learning and inference."
+    }
+  ]
+}
