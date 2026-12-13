@@ -1687,7 +1687,7 @@ const server = http.createServer(async (req, res) => {
           causalScmReady: true,
           spreadingWsdReady: kgVersion >= 2,
           parallelVerifiersReady: true,
-          verifierCount: 7,
+          verifierCount: 11,
           nslmVersion,
           nslmLoaded: Boolean(nslmTokenizer && fs.existsSync(nslmBinPath) && fs.existsSync(nslmExecPath)),
           nslmParams: nslmReport?.parameterCount ?? 0,
@@ -1789,6 +1789,7 @@ const server = http.createServer(async (req, res) => {
         kg: kgAdapter,
         embeddings: learnedEmbeddingsV2 || learnedEmbeddings,
         codeExecutor: parallelCodeExecutor,
+        knownTools: registry.list().map((t) => t.name),
       });
       lastVerificationReport = report;
       return sendJson(res, 200, { ok: true, report });
@@ -2046,6 +2047,7 @@ const server = http.createServer(async (req, res) => {
           kg: kgAdapter,
           embeddings: emb,
           codeExecutor: parallelCodeExecutor,
+          knownTools: registry.list().map((t) => t.name),
           minAcceptScore: 0.62,
         });
         lastVerificationReport = report;

@@ -159,6 +159,52 @@ const CASES = [
     ],
     expectAccepted: false,
   },
+  {
+    id: "v8-json-schema-select-valid",
+    prompt: "return valid JSON with keys name and role",
+    docs: [],
+    candidates: [
+      { source: "broken_json", text: "{name: 'Alice', role: 'admin'" },
+      { source: "missing_key", text: '{"name": "Alice"}' },
+      { source: "valid_json", text: '{"name": "Alice", "role": "admin"}' },
+    ],
+    expectAccepted: true,
+    expectWinner: "valid_json",
+  },
+  {
+    id: "v9-regex-email-select-valid",
+    prompt: "write a regex to validate an email address",
+    docs: [],
+    candidates: [
+      { source: "broken_rx", text: "```regex\n[a-z+(\n```" },
+      { source: "bad_rx", text: "```regex\n^\\d+$\n```" },
+      { source: "good_rx", text: "```regex\n^[\\w.-]+@[\\w.-]+\\.[a-zA-Z]{2,}$\n```" },
+    ],
+    expectAccepted: true,
+    expectWinner: "good_rx",
+  },
+  {
+    id: "v10-ifeval-bullets-and-wordcap",
+    prompt: "summarize gravity in 3 bullet points under 25 words without using the word apple",
+    docs: [],
+    candidates: [
+      { source: "too_few_and_apple", text: "- Gravity pulls an apple down.\n- Planets orbit stars." },
+      { source: "compliant", text: "- Gravity attracts masses.\n- Planets orbit stars.\n- Acceleration scales with mass." },
+    ],
+    expectAccepted: true,
+    expectWinner: "compliant",
+  },
+  {
+    id: "v11-physics-unit-conversion",
+    prompt: "convert 100 C to Fahrenheit",
+    docs: [],
+    candidates: [
+      { source: "wrong_unit", text: "100 C = 180 F." },
+      { source: "right_unit", text: "100 C = 212 F." },
+    ],
+    expectAccepted: true,
+    expectWinner: "right_unit",
+  },
 ];
 
 let pass = 0;

@@ -91,6 +91,7 @@ export declare function runParallelVerifierEnsemble(params: {
     kg?: KnowledgeGraphAdapter | null;
     embeddings?: LearnedTokenEmbeddings | null;
     codeExecutor?: ParallelCodeExecutor | null;
+    knownTools?: string[];
     minAcceptScore?: number;
 }): Promise<ParallelVerificationReport>;
 //# sourceMappingURL=verifiers.d.ts.map

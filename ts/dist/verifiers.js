@@ -470,15 +470,211 @@ function verifyCoherenceAndRelevance(candidate, prompt, docs, embeddings) {
         violations,
     };
 }
-// ─── Main Parallel Verifier Ensemble Entrypoint ───────────────────────────────
+// ─── V8: Structured JSON & Tool-Call Schema Verifier ──────────────────────────
+function verifyJsonAndToolSchema(candidate, prompt, knownTools) {
+    const wantsJson = /\b(valid\s+json|as\s+json|in\s+json|json\s+format|json\s+object|return\s+json)\b/i.test(prompt);
+    const fenceJson = /```json\s*\n([\s\S]*?)```/i.exec(candidate);
+    const looksLikeJson = /^\s*[\[{][\s\S]*[\]}]\s*$/.test(candidate.trim());
+    if (!wantsJson && !fenceJson && !looksLikeJson) {
+        return { verifier: "json_and_tool_schema", passed: true, critical: false, score: 1.0, weight: 0.5, detail: "not a JSON/tool prompt", violations: [] };
+    }
+    const raw = fenceJson ? fenceJson[1].trim() : candidate.trim();
+    const violations = [];
+    let parsed = null;
+    try {
+        parsed = JSON.parse(raw);
+    }
+    catch {
+        // Try extracting first {...} block
+        const objM = /\{[\s\S]*\}/.exec(raw);
+        if (objM) {
+            try {
+                parsed = JSON.parse(objM[0]);
+            }
+            catch {
+                violations.push("invalid_json_syntax");
+            }
+        }
+        else {
+            violations.push("invalid_json_syntax");
+        }
+    }
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const obj = parsed;
+        // Check explicit required keys mentioned in prompt: e.g. `keys "name" and "age"` or `keys name, age`
+        const reqKeysM = /\bwith\s+keys?\s+([a-z0-9_,"'\s-]+?)(?:[.?!]|$)/i.exec(prompt);
+        if (reqKeysM) {
+            const keys = (reqKeysM[1].match(/[a-z_][a-z0-9_]*/gi) ?? []).filter((k) => !["and", "or", "the", "a", "with", "keys"].includes(k.toLowerCase()));
+            for (const k of keys) {
+                if (!(k in obj))
+                    violations.push(`missing_json_key:${k}`);
+            }
+        }
+        // Check tool-call schema if candidate emits `{"tool": "...", "args": {...}}`
+        if (typeof obj.tool === "string" && knownTools && knownTools.length > 0 && !knownTools.includes(obj.tool)) {
+            violations.push(`unknown_tool:${obj.tool}`);
+        }
+    }
+    const passed = violations.length === 0;
+    return {
+        verifier: "json_and_tool_schema",
+        passed,
+        critical: wantsJson || Boolean(fenceJson),
+        score: passed ? 1.0 : 0.0,
+        weight: 2.2,
+        detail: passed ? "valid JSON & schema compliant" : violations.join(", "),
+        violations,
+    };
+}
+// ─── V9: SQL Syntax & Regex Compilation Verifier ──────────────────────────────
+function verifySqlAndRegex(candidate, prompt) {
+    const wantsSql = /\b(sql\s+query|write\s+(?:a\s+)?sql|select\s+.+\s+from|create\s+table)\b/i.test(prompt);
+    const wantsRegex = /\b(regex|regular\s+expression)\b/i.test(prompt);
+    if (!wantsSql && !wantsRegex) {
+        return { verifier: "sql_and_regex", passed: true, critical: false, score: 1.0, weight: 0.4, detail: "not SQL/regex", violations: [] };
+    }
+    const violations = [];
+    if (wantsSql) {
+        const hasSqlKw = /\b(SELECT|INSERT|UPDATE|DELETE|CREATE\s+TABLE|WITH)\b/i.test(candidate);
+        if (!hasSqlKw)
+            violations.push("missing_sql_statement");
+        // Balanced parens check
+        const open = (candidate.match(/\(/g) ?? []).length;
+        const close = (candidate.match(/\)/g) ?? []).length;
+        if (open !== close)
+            violations.push("unbalanced_sql_parens");
+    }
+    if (wantsRegex) {
+        const rxFence = /```(?:regex|re|text|js|python)?\s*\n([^\n]+)\n```/i.exec(candidate);
+        const rxSlash = /\/([^/\n]{2,120})\/[gimsuy]*/.exec(candidate);
+        const rxRaw = rxFence ? rxFence[1].trim() : rxSlash ? rxSlash[1] : "";
+        if (!rxRaw) {
+            violations.push("missing_regex_pattern");
+        }
+        else {
+            try {
+                const compiled = new RegExp(rxRaw);
+                if (/\bemail\b/i.test(prompt)) {
+                    if (!compiled.test("alice@example.com") || compiled.test("not-an-email")) {
+                        violations.push("email_regex_failed_test_cases");
+                    }
+                }
+            }
+            catch {
+                violations.push("invalid_regex_syntax");
+            }
+        }
+    }
+    const passed = violations.length === 0;
+    return {
+        verifier: "sql_and_regex",
+        passed,
+        critical: true,
+        score: passed ? 1.0 : 0.0,
+        weight: 2.2,
+        detail: passed ? "SQL/regex syntax & test checks passed" : violations.join(", "),
+        violations,
+    };
+}
+// ─── V10: Programmatic Instruction-Following Constraints (IFEval-Style) ───────
+function verifyInstructionConstraints(candidate, prompt) {
+    const violations = [];
+    let checked = 0;
+    // 1. Exact bullet-point count ("in 3 bullet points", "list 5 bullets")
+    const bulletM = /\b(?:in\s+|exactly\s+|list\s+)?(\d{1,2})\s+bullet(?:\s+points?)?\b/i.exec(prompt);
+    if (bulletM) {
+        checked++;
+        const target = Number(bulletM[1]);
+        const bullets = candidate.split(/\r?\n/).filter((l) => /^\s*(?:[-*•]|\d+[.)])\s+\S/.test(l));
+        if (bullets.length !== target)
+            violations.push(`bullet_count:${bullets.length}!=${target}`);
+    }
+    // 2. Maximum word count ("under 30 words", "at most 50 words", "in fewer than 20 words")
+    const maxWordsM = /\b(?:under|at\s+most|fewer\s+than|max(?:imum)?(?:\s+of)?)\s+(\d{1,4})\s+words?\b/i.exec(prompt);
+    if (maxWordsM) {
+        checked++;
+        const maxW = Number(maxWordsM[1]);
+        const wc = (candidate.trim().match(/\S+/g) ?? []).length;
+        if (wc > maxW)
+            violations.push(`word_count:${wc}>${maxW}`);
+    }
+    // 3. Forbidden word constraint ("without using the word X", "do not include the word X")
+    const forbidM = /\b(?:without\s+using|do\s+not\s+(?:use|include))\s+(?:the\s+word\s+)?["'`]?([a-z]{2,24})["'`]?/i.exec(prompt);
+    if (forbidM) {
+        checked++;
+        const bad = forbidM[1].toLowerCase();
+        if (new RegExp(`\\b${bad}\\b`, "i").test(candidate))
+            violations.push(`used_forbidden_word:${bad}`);
+    }
+    // 4. Markdown table requirement ("as a markdown table")
+    if (/\bmarkdown\s+table\b/i.test(prompt)) {
+        checked++;
+        if (!/\|.+\|\s*\n\s*\|[\s:-]+\|/.test(candidate))
+            violations.push("missing_markdown_table");
+    }
+    if (checked === 0) {
+        return { verifier: "instruction_constraints", passed: true, critical: false, score: 1.0, weight: 0.4, detail: "no explicit format constraints", violations: [] };
+    }
+    const passed = violations.length === 0;
+    return {
+        verifier: "instruction_constraints",
+        passed,
+        critical: true,
+        score: passed ? 1.0 : Math.max(0, 1 - violations.length / checked),
+        weight: 2.2,
+        detail: passed ? `all ${checked} IFEval constraint(s) satisfied` : violations.join(", "),
+        violations,
+    };
+}
+// ─── V11: Physics & Dimensional Unit Conversion Verifier ──────────────────────
+function verifyPhysicsAndUnits(candidate) {
+    const violations = [];
+    let checked = 0;
+    // Check Celsius <-> Fahrenheit conversions ("100 C = 212 F")
+    const cfMatches = [...candidate.matchAll(/(-?\d+(?:\.\d+)?)\s*°?\s*(?:c|celsius)\s*(?:=|is)\s*(-?\d+(?:\.\d+)?)\s*°?\s*(?:f|fahrenheit)\b/gi)];
+    for (const m of cfMatches) {
+        checked++;
+        const c = Number(m[1]);
+        const claimedF = Number(m[2]);
+        const expectedF = (c * 9) / 5 + 32;
+        if (Math.abs(claimedF - expectedF) > 0.6) {
+            violations.push(`wrong_temp_conversion:${c}C!=${claimedF}F(expected ${expectedF.toFixed(1)}F)`);
+        }
+    }
+    // Check km <-> miles conversions ("100 km = 62.1 mi")
+    const kmMiMatches = [...candidate.matchAll(/(\d+(?:\.\d+)?)\s*(?:km|kilometers?)\s*(?:=|is|≈)\s*(\d+(?:\.\d+)?)\s*(?:mi|miles?)\b/gi)];
+    for (const m of kmMiMatches) {
+        checked++;
+        const km = Number(m[1]);
+        const claimedMi = Number(m[2]);
+        const expectedMi = km * 0.621371;
+        if (Math.abs(claimedMi - expectedMi) > Math.max(0.5, expectedMi * 0.03)) {
+            violations.push(`wrong_unit_conversion:${km}km!=${claimedMi}mi(expected ${expectedMi.toFixed(1)}mi)`);
+        }
+    }
+    if (checked === 0) {
+        return { verifier: "physics_and_units", passed: true, critical: false, score: 1.0, weight: 0.4, detail: "no unit equations", violations: [] };
+    }
+    const passed = violations.length === 0;
+    return {
+        verifier: "physics_and_units",
+        passed,
+        critical: true,
+        score: passed ? 1.0 : 0.0,
+        weight: 2.0,
+        detail: passed ? `verified ${checked} physical unit conversion(s)` : violations.join(", "),
+        violations,
+    };
+}
+// ─── Main Parallel Verifier Ensemble Entrypoint (11 Orthogonal Verifiers!) ───
 export async function runParallelVerifierEnsemble(params) {
     const t0 = performance.now();
     const qType = classifyQuestionType(params.prompt);
     const minAccept = params.minAcceptScore ?? 0.62;
-    // Evaluate ALL candidates concurrently, and run ALL 7 verifiers per candidate concurrently!
+    // Evaluate ALL candidates concurrently, and run ALL 11 domain-spanning verifiers per candidate concurrently!
     const verifiedList = await Promise.all(params.candidates.map(async (cand, idx) => {
         const ct0 = performance.now();
-        const [v1, v2, v3, v4, v5, v6, v7] = await Promise.all([
+        const [v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11] = await Promise.all([
             Promise.resolve(verifyFactualGrounding(cand.text, params.prompt, params.docs, qType)),
             Promise.resolve(verifyAnswerTypeAlignment(cand.text, qType)),
             Promise.resolve(verifyBiographicalSpan(cand.text, params.docs, qType)),
@@ -486,8 +682,12 @@ export async function runParallelVerifierEnsemble(params) {
             Promise.resolve(verifyMathExpressions(cand.text)),
             verifyCodeSandbox(cand.text, qType, params.codeExecutor),
             Promise.resolve(verifyCoherenceAndRelevance(cand.text, params.prompt, params.docs, params.embeddings)),
+            Promise.resolve(verifyJsonAndToolSchema(cand.text, params.prompt, params.knownTools)),
+            Promise.resolve(verifySqlAndRegex(cand.text, params.prompt)),
+            Promise.resolve(verifyInstructionConstraints(cand.text, params.prompt)),
+            Promise.resolve(verifyPhysicsAndUnits(cand.text)),
         ]);
-        const verifiers = [v1, v2, v3, v4, v5, v6, v7];
+        const verifiers = [v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11];
         const criticalFailures = verifiers
             .filter((v) => v.critical && !v.passed)
             .map((v) => `${v.verifier}: ${v.detail}`);
@@ -517,8 +717,8 @@ export async function runParallelVerifierEnsemble(params) {
     const totalLatencyMs = Number((performance.now() - t0).toFixed(2));
     const passedCount = verifiedList.filter((c) => c.passedCritical && c.totalScore >= minAccept).length;
     const summaryLine = accepted && best
-        ? `parallel_verifiers: ${passedCount}/${verifiedList.length} passed 7 verifiers | winner=${best.source} (score=${best.totalScore}, ${totalLatencyMs}ms)`
-        : `parallel_verifiers: 0/${verifiedList.length} passed (${totalLatencyMs}ms) — blocked unverified hallucination [${best?.criticalFailures.join(" ; ") || "low confidence"}]`;
+        ? `parallel_verifiers: ${passedCount}/${verifiedList.length} passed 11 verifiers | winner=${best.source} (score=${best.totalScore}, ${totalLatencyMs}ms)`
+        : `parallel_verifiers: 0/${verifiedList.length} passed 11 verifiers (${totalLatencyMs}ms) — blocked unverified hallucination [${best?.criticalFailures.join(" ; ") || "low confidence"}]`;
     return {
         accepted,
         winner: accepted ? best : null,
