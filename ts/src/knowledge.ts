@@ -32,6 +32,7 @@ export const EXTENDED_CONCEPTS: Array<Omit<ConceptNode, "origin" | "vec">> = [
   { id: "sci:entropy", name: "entropy", aliases: ["thermodynamics"], category: "physics", definition: "Entropy measures the number of microscopic configurations consistent with a macroscopic state (S = k_B ln Ω). The Second Law of Thermodynamics states total entropy of an isolated system never decreases." },
   { id: "sci:sound", name: "sound", category: "physics", definition: "Sound is a mechanical longitudinal pressure wave propagating through a medium (~343 m/s in dry air at 20 °C)." },
   { id: "sci:sun", name: "sun", aliases: ["the sun"], category: "astronomy", definition: "The Sun is a G-type main-sequence star at the center of our Solar System (~149.6 million km from Earth), fusing hydrogen into helium in its core." },
+  { id: "sci:solarsystem", name: "solar system", aliases: ["planets", "how many planets", "how many planets are in the solar system"], category: "astronomy", definition: "The Solar System has 8 recognized planets orbiting the Sun: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune." },
   { id: "sci:moon", name: "moon", aliases: ["the moon"], category: "astronomy", definition: "The Moon is Earth's sole natural satellite (~384,400 km away, orbital period 27.3 days), driving ocean tides through its gravitational pull." },
   { id: "sci:mars", name: "mars", category: "astronomy", definition: "Mars is the fourth planet from the Sun, known as the Red Planet due to iron oxide dust on its surface, with a thin CO₂ atmosphere and ~0.38g surface gravity." },
   { id: "sci:blackhole", name: "black hole", aliases: ["black holes"], category: "astronomy", definition: "A black hole is a region of spacetime where gravity is so strong that nothing—not even light—can escape beyond its event horizon (Schwarzschild radius r_s = 2GM/c²)." },
@@ -168,8 +169,8 @@ function detectLanguage(lower: string): ProgLang {
   if (/\bjavascript\b|\bjs\b|\bnode\b/.test(lower)) return "javascript";
   if (/\brust\b/.test(lower)) return "rust";
   if (/\bgolang\b|\bin\s+go\b|\bgo\s+(program|code|function|script)\b/.test(lower)) return "go";
-  if (/\bc\+\+\b|\bcpp\b/.test(lower)) return "cpp";
-  if (/\bin\s+c\b|\bc\s+(program|code|function)\b/.test(lower)) return "c";
+  if (/\bc\+\+(?![a-z0-9_])|\bcpp\b/.test(lower)) return "cpp";
+  if (/\bin\s+c(?![a-z0-9_+])|\bc\s+(program|code|function)\b/.test(lower)) return "c";
   if (/\bjava\b/.test(lower)) return "java";
   if (/\bbash\b|\bshell\b|\bsh\b/.test(lower)) return "bash";
   if (/\bhtml\b|\bwebpage\b|\bweb\s+page\b/.test(lower)) return "html";
@@ -185,7 +186,7 @@ export function tryGenerateCode(rawInput: string): SymbolicResult | null {
   const text = rawInput.trim();
   const lower = text.toLowerCase();
   const isCodeIntent =
-    /\b(write|create|make|generate|code|implement|show\s+me|give\s+me)\b/.test(lower) &&
+    /\b(write|create|make|generate|code|implement|print|show\s+me|give\s+me|python|javascript|typescript|rust|go|c\+\+|bash|sql)\b/.test(lower) &&
     /\b(program|code|script|function|class|app|server|page|query|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http|json|csv)\b/.test(lower);
   const directSnippet = /^(hello\s*world|fizzbuzz|fibonacci|quicksort|binary\s*search)\s*(program|code|in\s+\w+)?$/i.test(lower);
 
@@ -193,6 +194,24 @@ export function tryGenerateCode(rawInput: string): SymbolicResult | null {
 
   const lang = detectLanguage(lower);
   const steps: ReasoningStep[] = [{ op: "eval", detail: `synthesize_code(lang=${lang})` }];
+
+  // 0. Read / parse JSON or CSV file
+  if (/\b(read|load|parse)\b.*\bjson\b/.test(lower)) {
+    const code =
+      lang === "javascript" || lang === "typescript"
+        ? `import fs from "node:fs";\n\nconst data = JSON.parse(fs.readFileSync("data.json", "utf8"));\nconsole.log(data);`
+        : `import json\nfrom pathlib import Path\n\nwith Path("data.json").open("r", encoding="utf-8") as f:\n    data = json.load(f)\n\nprint(data)`;
+    const usedLang = lang === "javascript" || lang === "typescript" ? lang : "python";
+    return { handled: true, answer: wrapCode(usedLang, code, `Read and parse a **JSON** file in **${usedLang}**:`), steps, confidence: 0.96 };
+  }
+  if (/\b(read|load|parse)\b.*\bcsv\b/.test(lower)) {
+    const code =
+      lang === "javascript" || lang === "typescript"
+        ? `import fs from "node:fs";\n\nconst lines = fs.readFileSync("data.csv", "utf8").trim().split(/\\r?\\n/);\nconst [header, ...rows] = lines.map((l) => l.split(","));\nconsole.log({ header, rowCount: rows.length });`
+        : `import csv\nfrom pathlib import Path\n\nwith Path("data.csv").open("r", encoding="utf-8", newline="") as f:\n    rows = list(csv.DictReader(f))\n\nprint(f"Loaded {len(rows)} rows")`;
+    const usedLang = lang === "javascript" || lang === "typescript" ? lang : "python";
+    return { handled: true, answer: wrapCode(usedLang, code, `Read and parse a **CSV** file in **${usedLang}**:`), steps, confidence: 0.96 };
+  }
 
   // 1. Hello World
   if (/hello\s*world/.test(lower)) {

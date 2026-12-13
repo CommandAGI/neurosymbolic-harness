@@ -39,8 +39,9 @@ export declare class WorkingMemory {
      *   - `let x = 5; y = 2x + 1; y^2`
      *   - `solve 2x + 5 = 17`
      *   - `15% of 240`
-     *   - `100 km to miles` / `72 F to C`
+     *   - `100 km to miles` / `72 F to C` / `how many seconds in 2 hours?`
      *   - `mean of 4, 8, 15, 16, 23, 42`
+     *   - Simple arithmetic word problems (`if I have 5 apples and buy 3 more, how many?`)
      */
     trySolve(rawInput: string): SymbolicResult | null;
 }
@@ -67,6 +68,8 @@ export declare class ConceptGraph {
     tryLearnFact(text: string): SymbolicResult | null;
     /** Query the concept graph via exact lookup, category listing, comparison, or embedding similarity. */
     tryAnswer(rawInput: string): SymbolicResult | null;
+    /** Extract every known concept node mentioned inside an arbitrary multi-sentence prompt. */
+    extractMentionedConcepts(rawInput: string, limit?: number): ConceptNode[];
 }
 export interface UploadedFilePayload {
     name: string;
@@ -85,6 +88,13 @@ export interface UploadedFilePayload {
             x: number;
             y: number;
         };
+        palette?: Array<{
+            name: string;
+            rgb: [number, number, number];
+            share: number;
+        }>;
+        edgeDensity?: number;
+        looksLikeUiScreenshot?: boolean;
     };
 }
 export declare function classifyRgbColorName(r: number, g: number, b: number): string;

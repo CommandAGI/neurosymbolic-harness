@@ -322,6 +322,196 @@ registry.register({
 // Register extensible CommandAGI resource tools (CAD, simulations, robots, companies)
 registerCommandAgiResourceStubs(registry);
 
+// ─── Local CommandAGI Knowledge Graph Mounts (Public Data Only) ──────────────
+
+const commandAgiRoot = path.resolve(root, "../../..");
+const gazetteerPath = path.join(commandAgiRoot, "working/home+user-commandagi+assets/matrix/gazetteer/places.json");
+const publicLibsDir = path.join(commandAgiRoot, "working/home+user-commandagi+libraries");
+
+const placesByName = new Map();
+const placesByCountry = new Map();
+let totalPlacesLoaded = 0;
+
+if (fs.existsSync(gazetteerPath)) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(gazetteerPath, "utf8"));
+    for (const row of raw.places || []) {
+      const [name, ascii, region, country, lat, lon, pop] = row;
+      const rec = { name, ascii: ascii || name, region: region || "", country: country || "", lat, lon, population: Number(pop || 0) };
+      totalPlacesLoaded++;
+      for (const k of [String(name).toLowerCase(), String(ascii || "").toLowerCase()]) {
+        if (!k) continue;
+        const prev = placesByName.get(k);
+        if (!prev || rec.population > prev.population) placesByName.set(k, rec);
+      }
+      const ck = String(country || "").toLowerCase();
+      if (ck) {
+        let arr = placesByCountry.get(ck);
+        if (!arr) { arr = []; placesByCountry.set(ck, arr); }
+        arr.push(rec);
+      }
+    }
+    for (const arr of placesByCountry.values()) arr.sort((a, b) => b.population - a.population);
+  } catch {}
+}
+
+const libraryEntries = [];
+if (fs.existsSync(publicLibsDir)) {
+  try {
+    for (const name of fs.readdirSync(publicLibsDir)) {
+      const readme = path.join(publicLibsDir, name, "README.md");
+      if (fs.existsSync(readme)) {
+        const text = fs.readFileSync(readme, "utf8").trim();
+        const firstLines = text.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).slice(0, 3).join(" ").slice(0, 320);
+        libraryEntries.push({ id: `lib:${name}`, name, summary: firstLines || `${name} library`, path: readme });
+      }
+    }
+  } catch {}
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+registry.register({
+  name: "query_knowledge",
+  category: "world",
+  description: "Query CommandAGI's local public knowledge graphs (30k+ GeoNames cities, CommandAGI domain libraries) and Wikipedia REST summary API for grounded factual lookup.",
+  parameters: {
+    query: { type: "string", description: "Entity, city, distance query, or factual question", required: true },
+  },
+  async execute(args) {
+    const raw = String(args.query || "").trim();
+    const lower = raw.toLowerCase().replace(/[?!.]+$/, "").trim();
+
+    // 1. Distance between two cities (GeoNames KG)
+    const distM = /(?:distance\s+(?:from|between)\s+)([a-z\s.-]+?)\s+(?:to|and)\s+([a-z\s.-]+)$/i.exec(lower);
+    if (distM && totalPlacesLoaded > 0) {
+      const a = placesByName.get(distM[1].trim());
+      const b = placesByName.get(distM[2].trim());
+      if (a && b) {
+        const km = haversineKm(a.lat, a.lon, b.lat, b.lon);
+        const mi = km * 0.621371;
+        return {
+          ok: true,
+          tool: "query_knowledge",
+          args,
+          data: {
+            source: "CommandAGI GeoNames Gazetteer (cities15000)",
+            from: a,
+            to: b,
+            distanceKm: Math.round(km),
+            distanceMiles: Math.round(mi),
+            answer: `Great-circle distance from **${a.name}, ${a.country}** to **${b.name}, ${b.country}**: **${Math.round(km).toLocaleString()} km** (${Math.round(mi).toLocaleString()} miles).`,
+          },
+          durationMs: 0,
+        };
+      }
+    }
+
+    // 2. Largest cities in <country> (GeoNames KG)
+    const topCitiesM = /(?:largest|biggest|top)\s+cities\s+in\s+([a-z\s.-]+)$/i.exec(lower);
+    if (topCitiesM && totalPlacesLoaded > 0) {
+      const ck = topCitiesM[1].trim();
+      const arr = placesByCountry.get(ck);
+      if (arr?.length) {
+        const top = arr.slice(0, 8);
+        return {
+          ok: true,
+          tool: "query_knowledge",
+          args,
+          data: {
+            source: "CommandAGI GeoNames Gazetteer (cities15000)",
+            country: top[0].country,
+            cities: top,
+            answer: `Largest cities in **${top[0].country}** (GeoNames):\n` +
+              top.map((c, i) => `${i + 1}. **${c.name}** — pop. ${c.population.toLocaleString()}`).join("\n"),
+          },
+          durationMs: 0,
+        };
+      }
+    }
+
+    // 3. City lookup: "population of Tokyo", "where is Kyoto", or bare city name
+    const cityQ =
+      /^(?:what\s+is\s+the\s+)?(?:population\s+of|where\s+is|coordinates\s+of|info\s+(?:on|about))\s+([a-z\s.-]+)$/i.exec(lower)?.[1]?.trim() ||
+      lower;
+    if (totalPlacesLoaded > 0 && placesByName.has(cityQ)) {
+      const c = placesByName.get(cityQ);
+      return {
+        ok: true,
+        tool: "query_knowledge",
+        args,
+        data: {
+          source: "CommandAGI GeoNames Gazetteer (cities15000)",
+          place: c,
+          answer: `**${c.name}**${c.region ? `, ${c.region}` : ""}, **${c.country}** — population **${c.population.toLocaleString()}** (lat \`${c.lat}\`, lon \`${c.lon}\`).`,
+        },
+        durationMs: 0,
+      };
+    }
+
+    // 4. CommandAGI public libraries lookup
+    const libHit = libraryEntries.find((e) => lower.includes(e.name.replace(/-/g, " ")) || lower.includes(e.name));
+    if (libHit) {
+      return {
+        ok: true,
+        tool: "query_knowledge",
+        args,
+        data: {
+          source: "CommandAGI Public Libraries",
+          library: libHit.name,
+          answer: `CommandAGI library **${libHit.name}**: ${libHit.summary}`,
+        },
+        durationMs: 0,
+      };
+    }
+
+    // 5. Grounded Wikipedia REST Summary API (structured encyclopedic lookup — zero LLM!)
+    const topic = lower
+      .replace(/^(?:what\s+is|what's|who\s+is|who\s+was|where\s+is|explain|define|tell\s+me\s+about)\s+(?:a\s+|an\s+|the\s+)?/i, "")
+      .trim();
+    if (topic.length >= 2 && topic.split(/\s+/).length <= 5) {
+      try {
+        const title = encodeURIComponent(topic.replace(/\s+/g, "_"));
+        const wr = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}`, {
+          headers: { "user-agent": "CommandAGI-NeurosymbolicHarness/0.1 (MIT open source)" },
+        });
+        if (wr.ok) {
+          const wj = await wr.json();
+          if (wj?.extract && wj.type !== "disambiguation") {
+            return {
+              ok: true,
+              tool: "query_knowledge",
+              args,
+              data: {
+                source: "Wikipedia REST Summary",
+                title: wj.title,
+                url: wj.content_urls?.desktop?.page || null,
+                answer: `**${wj.title}**: ${wj.extract}`,
+              },
+              durationMs: 0,
+            };
+          }
+        }
+      } catch {}
+    }
+
+    return {
+      ok: false,
+      tool: "query_knowledge",
+      args,
+      error: `No matching record in CommandAGI local KGs (${totalPlacesLoaded.toLocaleString()} GeoNames places, ${libraryEntries.length} libraries) or Wikipedia summary for "${raw}".`,
+      durationMs: 0,
+    };
+  },
+});
+
 // ─── Export Helpers ──────────────────────────────────────────────────────────
 
 function chatToMarkdown(chat) {
@@ -409,6 +599,10 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         chatCount: state.chats.length,
         activeComputers: state.computers.length,
+        knowledgeGraphs: {
+          geonamesPlaces: totalPlacesLoaded,
+          commandAgiLibraries: libraryEntries.length,
+        },
         tools: registry.list().map((t) => t.name),
       });
     }

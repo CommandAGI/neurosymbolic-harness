@@ -431,7 +431,7 @@ describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
     );
     assert.ok(fRes?.handled);
     assert.match(fRes.answer, /sum=60/);
-    assert.match(fRes.answer, /Dominant color: \*\*blue\*\*/);
+    assert.match(fRes.answer, /Mean color: \*\*blue\*\*/);
 
     const mockFetch = async (url, init) => {
       const u = String(url);

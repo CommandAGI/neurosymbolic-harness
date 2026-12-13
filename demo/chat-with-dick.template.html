@@ -963,8 +963,9 @@
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, sw, sh);
             const data = ctx.getImageData(0, 0, sw, sh).data;
-            let rSum = 0, gSum = 0, bSum = 0, lumSum = 0;
+            let rSum = 0, gSum = 0, bSum = 0, lumSum = 0, sharpEdges = 0;
             const rgbFloat = new Float32Array(sw * sh * 3);
+            const colorCounts = new Map();
             let bestContrast = -1, bestX = Math.round(w / 2), bestY = Math.round(h / 2);
 
             for (let y = 0; y < sh; y++) {
@@ -974,11 +975,19 @@
                 rSum += r; gSum += g; bSum += b;
                 const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
                 lumSum += lum;
+                const cname = NS.classifyRgbColorName(r, g, b);
+                const prev = colorCounts.get(cname) || { count: 0, r: 0, g: 0, b: 0 };
+                prev.count++; prev.r += r; prev.g += g; prev.b += b;
+                colorCounts.set(cname, prev);
                 const fi = (y * sw + x) * 3;
                 rgbFloat[fi] = r / 255; rgbFloat[fi + 1] = g / 255; rgbFloat[fi + 2] = b / 255;
                 if (x > 0 && y > 0) {
                   const li = (y * sw + (x - 1)) * 4;
-                  const diff = Math.abs(r - data[li]) + Math.abs(g - data[li + 1]) + Math.abs(b - data[li + 2]);
+                  const ti = ((y - 1) * sw + x) * 4;
+                  const diffH = Math.abs(r - data[li]) + Math.abs(g - data[li + 1]) + Math.abs(b - data[li + 2]);
+                  const diffV = Math.abs(r - data[ti]) + Math.abs(g - data[ti + 1]) + Math.abs(b - data[ti + 2]);
+                  const diff = Math.max(diffH, diffV);
+                  if (diff > 95) sharpEdges++;
                   if (diff > bestContrast) {
                     bestContrast = diff;
                     bestX = Math.round((x / sw) * w);
@@ -989,12 +998,24 @@
             }
             const n = sw * sh;
             const mr = Math.round(rSum / n), mg = Math.round(gSum / n), mb = Math.round(bSum / n);
+            const palette = [...colorCounts.entries()]
+              .sort((a, b) => b[1].count - a[1].count)
+              .slice(0, 3)
+              .map(([name, st]) => ({
+                name,
+                rgb: [Math.round(st.r / st.count), Math.round(st.g / st.count), Math.round(st.b / st.count)],
+                share: st.count / n,
+              }));
+            const edgeDensity = sharpEdges / Math.max(1, (sw - 1) * (sh - 1));
             resolve({
               width: w,
               height: h,
               dominantColorName: NS.classifyRgbColorName(mr, mg, mb),
               dominantRgb: [mr, mg, mb],
+              palette,
               meanBrightness: lumSum / n,
+              edgeDensity,
+              looksLikeUiScreenshot: edgeDensity > 0.22 || (w >= 1400 && h >= 800 && Math.abs(w / h - 1.54) < 0.25),
               salientPoint: { x: bestX, y: bestY },
               rgbWall: { width: sw, height: sh, channels: 3, data: rgbFloat },
             });
@@ -1056,9 +1077,19 @@
         let decision = null;
 
         try {
-          // 1. Uploaded files
+          // 1. Uploaded files (AND multi-turn recall when user refers back to "the image / screenshot / file"!)
           if (files.length > 0) {
-            const firstImg = files.find((f) => f.image?.rgbWall);
+            chat.activeFiles = files;
+          }
+          const refersToPreviousFile =
+            files.length === 0 &&
+            (chat.activeFiles?.length ?? 0) > 0 &&
+            /\b(image|picture|photo|screenshot|file|csv|json|document|attachment|it)\b/i.test(lower) &&
+            /\b(what|see|in|color|size|dimension|resolution|describe|read|analyze|summarize|find|count|show)\b/i.test(lower);
+          const activeFilesForTurn = files.length > 0 ? files : refersToPreviousFile ? chat.activeFiles : [];
+
+          if (activeFilesForTurn.length > 0) {
+            const firstImg = activeFilesForTurn.find((f) => f.image?.rgbWall);
             if (firstImg) {
               decision = await h.decide({
                 image: { ...firstImg.image.rgbWall, patchSize: 4, pyramidLevels: 1 },
@@ -1066,7 +1097,7 @@
               });
               traceLines.push(`encoded image_tensor (${firstImg.image.width}x${firstImg.image.height}) -> ${decision.telemetry.fine.nodeCount} graph nodes`);
             }
-            const fRes = NS.analyzeUploadedFiles(files, text);
+            const fRes = NS.analyzeUploadedFiles(activeFilesForTurn, text);
             if (fRes) {
               fRes.steps.forEach((s) => traceLines.push(`${s.op}: ${s.detail}`));
               answer = fRes.answer;
@@ -1207,6 +1238,22 @@
             }
           }
 
+          // 5b. Server-side CommandAGI Knowledge Graphs (30k+ GeoNames cities, CommandAGI libraries) + Wikipedia REST tool
+          if (
+            !answer &&
+            IS_SERVER &&
+            !(/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(lower)) &&
+            (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+is|who\s+(?:is|was)|what\s+(?:is|are|was)|tell\s+me\s+about|define|explain)\b/i.test(lower) ||
+              lower.split(/\s+/).length <= 3)
+          ) {
+            const ktc = await callTool("query_knowledge", { query: text });
+            if (ktc.ok && ktc.data?.answer) {
+              toolCalls.push(ktc);
+              traceLines.push(`tool: query_knowledge("${text}") -> ${ktc.data.source}`);
+              answer = ktc.data.answer;
+            }
+          }
+
           // 6. Architecture & provenance introspection
           if (!answer && /(architecture|provenance|parameters|how many (params|weights|motifs)|model card)/i.test(lower)) {
             const rep = NS.inspectArchitecture(h);
@@ -1237,7 +1284,17 @@
                 `• **File & image upload (\`+\` or drag & drop):** inspect images, CSV tables, JSON, and code\n` +
                 `• **Resource tool calls:** \`spawn a computer\`, \`click Text Editor\`, \`type "hello"\`, \`take a screenshot\`, \`terminate computer\`, \`list tools\``;
             } else {
-              answer = `I don't have a motif or concept for "${text}" yet. Teach me with \`remember that ... is ...\`, ask \`list tools\`, or tell me to **spawn a computer** to work on it.`;
+              // Multi-concept graph retrieval: surface what DICK's knowledge graph DOES hold + be transparent about scope
+              const mentioned = conceptGraph.extractMentionedConcepts(text, 5);
+              if (mentioned.length > 0) {
+                traceLines.push(`concept_graph: matched ${mentioned.length} concepts (${mentioned.map((c) => c.name).join(", ")})`);
+                answer =
+                  `I found **${mentioned.length}** related concept(s) in my local symbolic graph:\n\n` +
+                  mentioned.map((c) => `• **${c.name}** (${c.category}): ${c.definition}`).join("\n\n") +
+                  `\n\n*Scope note:* generating open-ended essays or multi-paragraph critiques beyond my local symbolic graph & CommandAGI KGs requires a larger pretrained/induced knowledge base (which we'll train on \`gb10\`), or you can ask me to **spawn a computer** to research it live.`;
+              } else {
+                answer = `I don't have a motif or knowledge-graph entry for that yet. You can teach me with \`remember that ... is ...\`, ask \`list tools\`, or tell me to **spawn a computer** to work on it.`;
+              }
             }
           }
         } catch (err) {

@@ -253,8 +253,10 @@ export function evaluateMathExpression(raw: string, env: Record<string, number> 
   return value;
 }
 
+const BLOCKED_VAR_NAMES = new Set(["__proto__", "constructor", "prototype", "toString", "valueOf"]);
+
 export class WorkingMemory {
-  readonly vars: Record<string, number> = {};
+  readonly vars: Record<string, number> = Object.create(null);
   readonly facts = new Map<string, string>();
 
   clear(): void {
@@ -268,13 +270,54 @@ export class WorkingMemory {
    *   - `let x = 5; y = 2x + 1; y^2`
    *   - `solve 2x + 5 = 17`
    *   - `15% of 240`
-   *   - `100 km to miles` / `72 F to C`
+   *   - `100 km to miles` / `72 F to C` / `how many seconds in 2 hours?`
    *   - `mean of 4, 8, 15, 16, 23, 42`
+   *   - Simple arithmetic word problems (`if I have 5 apples and buy 3 more, how many?`)
    */
   trySolve(rawInput: string): SymbolicResult | null {
     const text = rawInput.trim();
     if (!text) return null;
     const steps: ReasoningStep[] = [];
+
+    // A0. "how many <toUnit> in <val> <fromUnit>?"
+    const howManyUnit = /^how\s+many\s+([A-Za-z]+)\s+(?:are\s+)?in\s+(?:a\s+|an\s+|(-?\d+(?:\.\d+)?)\s+)([A-Za-z]+)\??$/i.exec(text);
+    if (howManyUnit) {
+      const toKey = howManyUnit[1].toLowerCase();
+      const val = howManyUnit[2] ? Number(howManyUnit[2]) : 1;
+      const fromKey = howManyUnit[3].toLowerCase();
+      const uFrom = UNIT_FACTORS[fromKey];
+      const uTo = UNIT_FACTORS[toKey];
+      if (uFrom && uTo && uFrom.dim === uTo.dim) {
+        const res = (val * uFrom.toBase) / uTo.toBase;
+        steps.push({ op: "convert", detail: `${val} ${uFrom.label} -> ${formatNumber(res)} ${uTo.label}` });
+        return {
+          handled: true,
+          value: res,
+          answer: `There are **${formatNumber(res)} ${uTo.label}** in ${val} ${uFrom.label}.`,
+          steps,
+          confidence: 0.99,
+        };
+      }
+    }
+
+    // A1. Simple arithmetic word problem ("if I have 5 apples and buy/get/add/find 3 more", "eat/lose/give away/spend 2")
+    const wordAddSub =
+      /(?:have|had|start(?:ed)?\s+with|there\s+are)\s+(\d+(?:\.\d+)?)\s+[a-z\s]{1,24}?(?:and\s+)?(buy|bought|get|got|add|added|find|found|gain|gained|receive|received|eat|ate|lose|lost|spend|spent|give\s+away|gave\s+away|remove|removed|subtract|take\s+away)\s+(\d+(?:\.\d+)?)/i.exec(text);
+    if (wordAddSub) {
+      const a = Number(wordAddSub[1]);
+      const verb = wordAddSub[2].toLowerCase();
+      const b = Number(wordAddSub[3]);
+      const isSub = /^(eat|ate|lose|lost|spend|spent|give|gave|remove|subtract|take)/.test(verb);
+      const res = isSub ? a - b : a + b;
+      steps.push({ op: "eval", detail: `${a} ${isSub ? "-" : "+"} ${b} = ${formatNumber(res)}` });
+      return {
+        handled: true,
+        value: res,
+        answer: `**${formatNumber(res)}** (\`${a} ${isSub ? "-" : "+"} ${b} = ${formatNumber(res)}\`)`,
+        steps,
+        confidence: 0.94,
+      };
+    }
 
     // A. Unit conversion: "100 km to miles", "72 F in C", "convert 5 GB to MB"
     const unitMatch = /^(?:convert\s+|what\s+is\s+)?(-?\d+(?:\.\d+)?)\s*°?\s*([A-Za-z]+)\s+(?:to|in|into)\s+°?\s*([A-Za-z]+)\??$/i.exec(text);
@@ -383,6 +426,10 @@ export class WorkingMemory {
         const assign = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(clause);
         if (assign) {
           const [, varName, rhs] = assign;
+          if (BLOCKED_VAR_NAMES.has(varName)) {
+            allParsed = false;
+            break;
+          }
           try {
             const v = evaluateMathExpression(rhs, localVars);
             localVars[varName] = v;
@@ -418,7 +465,15 @@ export class WorkingMemory {
           const v = evaluateMathExpression(clause, localVars);
           lastEval = { expr: clause, value: v };
           steps.push({ op: "eval", detail: `${clause} = ${formatNumber(v)}` });
-        } catch {
+        } catch (err) {
+          if (err instanceof Error && err.message === "Division by zero") {
+            return {
+              handled: true,
+              answer: `**Undefined** — division by zero in \`${clause}\`.`,
+              steps: [...steps, { op: "eval", detail: `${clause} -> Division by zero` }],
+              confidence: 0.99,
+            };
+          }
           allParsed = false;
           break;
         }
@@ -865,6 +920,30 @@ export class ConceptGraph {
 
     return null;
   }
+
+  /** Extract every known concept node mentioned inside an arbitrary multi-sentence prompt. */
+  extractMentionedConcepts(rawInput: string, limit = 6): ConceptNode[] {
+    const lower = rawInput.toLowerCase();
+    const hits: ConceptNode[] = [];
+    const seen = new Set<string>();
+    for (const c of this.concepts.values()) {
+      const terms = [c.name, ...(c.aliases ?? [])];
+      for (const term of terms) {
+        const t = term.toLowerCase().trim();
+        if (t.length < 3) continue;
+        const escaped = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (new RegExp(`\\b${escaped}\\b`, "i").test(lower)) {
+          if (!seen.has(c.id)) {
+            seen.add(c.id);
+            hits.push(c);
+          }
+          break;
+        }
+      }
+      if (hits.length >= limit) break;
+    }
+    return hits;
+  }
 }
 
 // ─── 3. Omni-Modal Uploaded File Analyzer ────────────────────────────────────
@@ -883,28 +962,47 @@ export interface UploadedFilePayload {
     dominantRgb: [number, number, number];
     meanBrightness: number;
     salientPoint?: { x: number; y: number };
+    palette?: Array<{ name: string; rgb: [number, number, number]; share: number }>;
+    edgeDensity?: number;
+    looksLikeUiScreenshot?: boolean;
   };
 }
 
 export function classifyRgbColorName(r: number, g: number, b: number): string {
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const lum = (max + min) / 2;
-  if (max < 42) return "black";
-  if (min > 215) return "white";
-  if (max - min < 22) return lum > 130 ? "light gray" : "dark gray";
-  if (r >= g && r >= b) {
-    if (g > 180 && b < 90) return "yellow";
-    if (g > 100 && b < 90) return "orange";
-    if (b > 140) return "magenta / purple";
-    return "red";
+  // Proper HSL conversion so desaturated warm tones (like RGB 146,115,96 = taupe/brown)
+  // are never misclassified as pure red!
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const d = max - min;
+  const l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+
+  if (l < 0.14) return "black";
+  if (l > 0.88 && s < 0.25) return "white";
+  if (s < 0.12) return l > 0.65 ? "light gray" : l > 0.35 ? "gray" : "dark gray";
+
+  let h = 0;
+  if (d > 0) {
+    if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+    else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+    else h = ((rn - gn) / d + 4) * 60;
   }
-  if (g >= r && g >= b) {
-    if (b > 160 && r < 100) return "cyan / teal";
-    return "green";
+
+  // Low-to-moderate saturation warm hues (red-orange-yellow) are brown / tan / beige
+  if ((h < 48 || h >= 345) && s < 0.42) {
+    return l > 0.62 ? "tan / beige" : l > 0.32 ? "warm brown / taupe" : "dark brown";
   }
-  if (r > 130) return "purple / violet";
-  return "blue";
+  if (h < 15 || h >= 345) return l > 0.7 ? "pink" : l < 0.3 ? "dark red / maroon" : "red";
+  if (h < 42) return l < 0.42 ? "brown" : "orange";
+  if (h < 68) return l < 0.42 ? "olive" : "yellow";
+  if (h < 165) return l < 0.32 ? "dark green" : "green";
+  if (h < 200) return "cyan / teal";
+  if (h < 258) return l < 0.32 ? "navy blue" : l > 0.7 ? "light blue" : "blue";
+  if (h < 298) return "purple / violet";
+  return l > 0.65 ? "pink" : "magenta";
 }
 
 export function analyzeUploadedFiles(files: UploadedFilePayload[], query: string): SymbolicResult | null {
@@ -917,12 +1015,26 @@ export function analyzeUploadedFiles(files: UploadedFilePayload[], query: string
     // 1. Image attachment
     if (f.image) {
       const im = f.image;
+      const aspect = im.height > 0 ? (im.width / im.height).toFixed(2) : "?";
+      const orient = im.width > im.height ? "landscape" : im.width < im.height ? "portrait" : "square";
+      const paletteLine = im.palette?.length
+        ? `\n• Top color palette: ${im.palette.map((p) => `**${p.name}** (${Math.round(p.share * 100)}%)`).join(", ")}`
+        : "";
+      const structureLine =
+        im.edgeDensity !== undefined
+          ? `\n• Visual structure: edge density \`${(im.edgeDensity * 100).toFixed(1)}%\`${im.looksLikeUiScreenshot ? " (sharp high-contrast transitions — consistent with a desktop/UI screenshot)" : " (smooth tonal gradients — consistent with a photo or artwork)"}`
+          : "";
+      const asksSemanticContent = /(what('s| is) in|describe|read|ocr|who is|what object|what does it say)/i.test(lowerQ);
+      const honestNote = asksSemanticContent
+        ? `\n\n*Honest limitation:* local pixel-tensor analysis measures geometry, color palette, luminance, and visual salience without an external vision-language model — it cannot name fine-grained objects or run OCR locally until a vision encoder backbone is attached (or trained on gb10).`
+        : "";
       steps.push({ op: "file", detail: `image_tensor("${f.name}", ${im.width}x${im.height}, dominant=${im.dominantColorName})` });
       sections.push(
-        `**${f.name}** (${im.width}×${im.height} px, ${(f.size / 1024).toFixed(1)} KB)\n` +
-          `• Dominant color: **${im.dominantColorName}** — mean RGB \`(${im.dominantRgb.join(", ")})\`\n` +
-          `• Mean luminance: \`${(im.meanBrightness * 100).toFixed(1)}%\`` +
-          (im.salientPoint ? `\n• Highest-contrast salient region: \`(${im.salientPoint.x}, ${im.salientPoint.y})\`` : ""),
+        `**${f.name}** (${im.width}×${im.height} px, ${orient} ${aspect}:1, ${(f.size / 1024).toFixed(1)} KB)\n` +
+          `• Mean color: **${im.dominantColorName}** — RGB \`(${im.dominantRgb.join(", ")})\`${paletteLine}\n` +
+          `• Mean luminance: \`${(im.meanBrightness * 100).toFixed(1)}%\`${structureLine}` +
+          (im.salientPoint ? `\n• Highest-contrast salient region: \`(${im.salientPoint.x}, ${im.salientPoint.y})\`` : "") +
+          honestNote,
       );
       continue;
     }
