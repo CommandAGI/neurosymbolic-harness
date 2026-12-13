@@ -5,5 +5,5 @@
  */
 export { ChatWorkspaceManager, appendChecklistItems, clear3dTsxElements, format3dPartJsx, inferFileSurfaceKind, insert3dTsxElements, parse3dTsx, parseChecklist, parseVseDocument, parseWorldDocument, removeLast3dTsxElement, toggleChecklistLine, } from "./workspace.js";
 export { runWorkspaceAgentTurn, } from "./agent-loop.js";
-export { ARTIFACT_KINDS, BackgroundSubagentOrchestrator, createBlankArtifact, getBlankContentForArtifact, } from "./subagents.js";
+export { ARTIFACT_KINDS, BackgroundSubagentOrchestrator, buildDomainSlideDeck, createBlankArtifact, extractTopicFromPrompt, getBlankContentForArtifact, } from "./subagents.js";
 //# sourceMappingURL=node.js.map

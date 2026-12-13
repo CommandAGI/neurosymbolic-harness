@@ -8,6 +8,7 @@
  *   -> Surface every touched file cleanly to the UI.
  */
 import { ChatWorkspaceManager } from "./workspace.js";
+import { type ResearchedFact } from "./subagents.js";
 export interface AgentStepRecord {
     tool: string;
     args: Record<string, unknown>;
@@ -30,5 +31,6 @@ export declare function runWorkspaceAgentTurn(params: {
     chatId: string | number;
     prompt: string;
     activeFile?: string | null;
+    researchFn?: (topic: string) => ResearchedFact[];
 }): Promise<WorkspaceAgentTurnResult>;
 //# sourceMappingURL=agent-loop.d.ts.map

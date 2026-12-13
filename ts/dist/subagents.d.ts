@@ -63,7 +63,12 @@ export declare function getBlankContentForArtifact(kind: ArtifactKind | string, 
  */
 export declare function createBlankArtifact(workspaces: ChatWorkspaceManager, chatId: string | number, kind: ArtifactKind | string, requestedName?: string, actor?: "user" | "DICK"): WorkspaceFileMeta;
 export type SubagentStatus = "queued" | "running" | "done" | "error";
-export type MissionDomain = "robotics-hardware" | "saas-software" | "product-launch" | "general-venture";
+export type MissionDomain = "robotics-hardware" | "saas-software" | "sports-entertainment" | "product-launch" | "research-topic" | "general-venture";
+export interface ResearchedFact {
+    name: string;
+    definition: string;
+    relations?: string[];
+}
 export interface BackgroundSubagentStep {
     label: string;
     at: string;
@@ -107,13 +112,23 @@ export interface SpawnMissionTeamResult {
     agents: BackgroundSubagentRun[];
     done: Promise<BackgroundSubagentRun[]>;
 }
+/**
+ * Cleanly extract the real domain subject from prompts like:
+ *   - "spin up subagents to research about baseball and then make it" -> "Baseball"
+ *   - "make a pitch deck for a baseball team" -> "Baseball Team"
+ *   - "start a small robotics hardware business" -> "Small Robotics Hardware"
+ */
+export declare function extractTopicFromPrompt(raw: string): string;
+export declare function buildDomainSlideDeck(rawTopic: string, facts?: ResearchedFact[], focusOverride?: string): SlideDeckDocument;
 export declare class BackgroundSubagentOrchestrator {
     private readonly workspaces;
     private readonly stepDelayMs;
+    private readonly researchFn?;
     private readonly runsByChat;
     private readonly listeners;
     constructor(workspaces: ChatWorkspaceManager, options?: {
         stepDelayMs?: number;
+        researchFn?: (topic: string) => ResearchedFact[];
     });
     /**
      * Detect high-level multi-workstream mission prompts that benefit from parallel background subagents.

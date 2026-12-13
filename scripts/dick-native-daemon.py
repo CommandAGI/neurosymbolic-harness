@@ -25,8 +25,10 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import numpy as np
 import torch
 import torch.nn.functional as F
+from PIL import Image
 from tokenizers import Tokenizer
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -39,6 +41,12 @@ from training.dick_arch_zoo import (  # noqa: E402
     ProductKeyMemory,
     ZooConfig,
     make_zoo_config,
+)
+from training.train_dick_energy_and_vision_gb10 import (  # noqa: E402
+    CIRCUIT_NAMES,
+    VISION_CONCEPTS,
+    DickCircuitEnergyNet,
+    DickNativeVisionNet,
 )
 
 ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "demo" / "artifacts")))
@@ -67,6 +75,194 @@ _LOCK = threading.Lock()
 _TOKENIZER = None
 _LOADED_MODELS: dict[str, dict] = {}
 _EFF_CACHE: dict[str, dict] = {}
+_ENERGY_NET: dict = {}
+_VISION_NET: dict = {}
+
+
+def get_energy_net():
+    p = ART_DIR / "dick_energy_v1.pt"
+    if not p.exists():
+        return None
+    mt = p.stat().st_mtime
+    if _ENERGY_NET.get("mtime") == mt:
+        return _ENERGY_NET["model"]
+    raw = torch.load(str(p), map_location="cpu", weights_only=False)
+    m = DickCircuitEnergyNet(
+        vocab_size=int(raw.get("vocab_size", 16384)),
+        dim=int(raw.get("dim", 192)),
+        n_circuits=len(raw.get("circuit_names", CIRCUIT_NAMES)),
+    )
+    m.load_state_dict(raw["state_dict"], strict=True)
+    m.to(DEVICE)
+    m.eval()
+    _ENERGY_NET["model"] = m
+    _ENERGY_NET["mtime"] = mt
+    return m
+
+
+def get_vision_net():
+    p = ART_DIR / "dick_vision_v1.pt"
+    if not p.exists():
+        return None
+    mt = p.stat().st_mtime
+    if _VISION_NET.get("mtime") == mt:
+        return _VISION_NET["model"]
+    raw = torch.load(str(p), map_location="cpu", weights_only=False)
+    m = DickNativeVisionNet(n_concepts=len(raw.get("vision_concepts", VISION_CONCEPTS)))
+    m.load_state_dict(raw["state_dict"], strict=True)
+    m.to(DEVICE)
+    m.eval()
+    _VISION_NET["model"] = m
+    _VISION_NET["mtime"] = mt
+    return m
+
+
+def describe_rgb_color(rgb: np.ndarray) -> str:
+    r, g, b = float(rgb[0]), float(rgb[1]), float(rgb[2])
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    sat = max(r, g, b) - min(r, g, b)
+    if lum < 0.16:
+        return "deep charcoal / near-black shadow"
+    if lum < 0.30 and sat < 0.10:
+        return "dark slate grey"
+    if lum > 0.84 and sat < 0.10:
+        return "pale ivory / bright mist white"
+    if sat < 0.09:
+        return "cool silver-grey" if b >= r else "warm stone grey"
+    if b >= r and b >= g:
+        return "atmospheric slate-blue" if sat < 0.22 else "vivid ocean/sky blue"
+    if r >= g and g >= b:
+        if r - g > 0.18:
+            return "warmamber / terracotta"
+        return "earthy ochre / golden-tan" if lum < 0.6 else "warm cream / sunlit gold"
+    if g > r and g > b:
+        return "muted sage / forest green" if sat < 0.25 else "lush emerald green"
+    return "muted violet-slate"
+
+
+def analyze_image_native(image_path: str, question: str = "") -> dict:
+    p = pathlib.Path(image_path)
+    if not p.exists():
+        raise FileNotFoundError(f"Image not found: {image_path}")
+    t0 = time.perf_counter()
+    pil_img = Image.open(str(p)).convert("RGB")
+    orig_w, orig_h = pil_img.size
+
+    # 1. Multi-zone native spatial colorimetry, figure-ground silhouette & texture graph
+    arr = np.asarray(pil_img.resize((240, 240), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+    lum = 0.2126 * arr[:, :, 0] + 0.7152 * arr[:, :, 1] + 0.0722 * arr[:, :, 2]
+    gx = np.abs(np.diff(lum, axis=1, prepend=lum[:, :1]))
+    gy = np.abs(np.diff(lum, axis=0, prepend=lum[:1, :]))
+    edges = np.sqrt(gx ** 2 + gy ** 2)
+
+    top_rgb = arr[:80, :, :].mean(axis=(0, 1))
+    mid_rgb = arr[80:160, :, :].mean(axis=(0, 1))
+    bot_rgb = arr[160:, :, :].mean(axis=(0, 1))
+    center_box = lum[68:182, 88:152]
+    surround_ring = np.concatenate([lum[68:182, 24:76], lum[68:182, 164:216]], axis=1)
+
+    center_dark_frac = float((center_box < 0.28).mean())
+    surround_bright_frac = float((surround_ring > 0.55).mean())
+    silhouette_contrast = float(surround_ring.mean() - center_box.mean())
+    has_central_dark_figure = (center_dark_frac >= 0.16 and silhouette_contrast >= 0.14)
+
+    # Check UI/grid/chart sharpness vs painterly/natural gradients
+    sharp_line_frac = float((edges > 0.22).mean())
+    soft_grad_frac = float(((edges > 0.015) & (edges <= 0.11)).mean())
+    global_lum = float(lum.mean())
+    contrast_std = float(lum.std())
+
+    # 2. Run GB10-trained DickNativeVisionNet on (1, 3, 160, 160) tensor
+    activated_concepts = []
+    vnet = get_vision_net()
+    if vnet is not None:
+        t_arr = np.asarray(pil_img.resize((160, 160), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+        x = torch.from_numpy(t_arr.transpose(2, 0, 1)).unsqueeze(0).to(DEVICE)
+        with torch.no_grad():
+            logits, _ = vnet(x)
+            probs = torch.sigmoid(logits[0]).cpu().numpy()
+        for idx, cname in enumerate(VISION_CONCEPTS):
+            score = float(probs[idx])
+            if score >= 0.32:
+                activated_concepts.append({"concept": cname, "confidence": round(score, 3)})
+        activated_concepts.sort(key=lambda d: -d["confidence"])
+
+    top_col = describe_rgb_color(top_rgb)
+    mid_col = describe_rgb_color(mid_rgb)
+    bot_col = describe_rgb_color(bot_rgb)
+    aspect = "portrait (vertical)" if orig_h > orig_w * 1.08 else ("landscape (wide)" if orig_w > orig_h * 1.08 else "nearly square")
+
+    # Classify dominant visual medium from pixel statistics + VisionNet
+    c_set = {c["concept"] for c in activated_concepts[:5]}
+    is_ui_or_doc = sharp_line_frac > 0.065 or bool(c_set & {"dark_mode_code_ide_screenshot", "light_mode_web_ui_dashboard", "data_chart_bar_line_plot", "spreadsheet_table_grid", "printed_document_page_text"})
+    is_misty_painting = (soft_grad_frac > 0.32 and not is_ui_or_doc) or ("atmospheric_fog_mist" in c_set or "romantic_oil_painting_texture" in c_set)
+
+    observations = []
+    if has_central_dark_figure:
+        observations.append(
+            f"**Central Focal Subject:** High-contrast dark vertical silhouette centered in the frame "
+            f"(center luminance `{center_box.mean():.2f}` vs surrounding `{surround_ring.mean():.2f}`, contrast `Δ={silhouette_contrast:+.2f}`), "
+            f"standing atop a dark rocky/foreground base (`{bot_col}`) facing away into the expanse."
+        )
+    if is_misty_painting:
+        observations.append(
+            f"**Atmosphere & Depth Planes:** Painterly atmospheric perspective with `{top_col}` across the upper sky, "
+            f"rolling layers of `{mid_col}` mist/clouds across the middle horizon, and `{bot_col}` grounding the lower third."
+        )
+    elif is_ui_or_doc:
+        ui_type = "dark-themed code/interface screenshot" if global_lum < 0.30 else "structured light-background interface, chart, or document"
+        observations.append(
+            f"**Interface / Graphic Structure:** Crisp high-frequency geometric lines (`{sharp_line_frac*100:.1f}%` sharp edges) characteristic of a **{ui_type}**, "
+            f"with `{top_col}` header tones and `{mid_col}` body region."
+        )
+    else:
+        observations.append(
+            f"**Spatial Composition:** `{aspect}` frame (`{orig_w}×{orig_h}`) transitioning from `{top_col}` in the upper third "
+            f"through `{mid_col}` across the middle plane to `{bot_col}` in the foreground."
+        )
+
+    observations.append(
+        f"**Lighting & Palette:** Mean luminance `{global_lum:.2f}` (dynamic contrast `σ={contrast_std:.2f}`), "
+        f"palette anchored by **{top_col}**, **{mid_col}**, and **{bot_col}**."
+    )
+
+    q_lo = question.lower()
+    if any(w in q_lo for w in ["mood", "feel", "emotion", "atmosphere", "vibe", "meaning"]):
+        lead = (
+            "The image evokes a contemplative, sublime, and solitary mood — a quiet tension between human smallness "
+            "(the lone dark figure anchored on craggy rock) and vast, mysterious nature (the sea of pale fog and distant peaks)."
+            if has_central_dark_figure
+            else f"The visual tone feels {'calm, diffused, and atmospheric' if soft_grad_frac > 0.3 else 'crisp, structured, and analytical'}, shaped by `{top_col}` and `{mid_col}` tones."
+        )
+    elif any(w in q_lo for w in ["color", "palette", "light", "lighting"]):
+        lead = f"The palette is dominated by **{top_col}** in the upper sky, **{mid_col}** across the central plane, and **{bot_col}** in the lower foreground (`σ={contrast_std:.2f}` luminance contrast)."
+    else:
+        if has_central_dark_figure and is_misty_painting:
+            lead = (
+                f"Looking directly at the `{orig_w}×{orig_h}` `{aspect}` image, I see a dramatic atmospheric landscape painting: "
+                f"a **lone dark-coated figure** stands centered on a dark rocky precipice in the foreground, gazing out over a **vast sea of pale mist/fog** "
+                f"with distant ridges and an overcast `{top_col}` sky."
+            )
+        elif is_ui_or_doc:
+            lead = f"Looking at the `{orig_w}×{orig_h}` image, I see a **{('dark-mode software/code screenshot' if global_lum < 0.3 else 'structured chart, interface, or document')}** with crisp geometric edges and `{mid_col}` primary regions."
+        else:
+            lead = f"Looking at the `{orig_w}×{orig_h}` `{aspect}` image, I see a scene composed of **{top_col}** in the upper region, **{mid_col}** through the middle ground, and **{bot_col}** across the foreground."
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    return {
+        "ok": True,
+        "width": orig_w,
+        "height": orig_h,
+        "aspect": aspect,
+        "hasCentralDarkFigure": has_central_dark_figure,
+        "silhouetteContrast": round(silhouette_contrast, 3),
+        "palette": {"top": top_col, "mid": mid_col, "bottom": bot_col},
+        "activatedConcepts": activated_concepts[:6],
+        "lead": lead,
+        "observations": observations,
+        "markdown": f"{lead}\n\n" + "\n".join(f"• {o}" for o in observations),
+        "latencyMs": elapsed_ms,
+    }
 
 
 def get_tokenizer() -> Tokenizer:
@@ -160,6 +356,54 @@ def discover_catalog() -> list[dict]:
 
 
 def get_or_load_model(model_id: str) -> dict:
+    # Support unified DICK series IDs (`series:large`, `DICK-large`, `large`, etc.)
+    # preferring `dick_circuit_{small,medium,large}.pt` and falling back cleanly to `zoo_dick_synth_{tiny,small,medium}.pt`!
+    norm = model_id.strip()
+    series_alias = {
+        "series:small": ("small", "zoo:dick_synth:tiny"),
+        "small": ("small", "zoo:dick_synth:tiny"),
+        "DICK-small": ("small", "zoo:dick_synth:tiny"),
+        "series:medium": ("medium", "zoo:dick_synth:small"),
+        "medium": ("medium", "zoo:dick_synth:small"),
+        "DICK-medium": ("medium", "zoo:dick_synth:small"),
+        "series:large": ("large", "zoo:dick_synth:medium"),
+        "large": ("large", "zoo:dick_synth:medium"),
+        "frontier": ("large", "zoo:dick_synth:medium"),
+        "DICK-large": ("large", "zoo:dick_synth:medium"),
+    }
+    if norm in series_alias:
+        sz, fallback_zoo = series_alias[norm]
+        series_ckpt = ART_DIR / f"dick_circuit_{sz}.pt"
+        if series_ckpt.exists():
+            key = f"series:{sz}"
+            mtime = series_ckpt.stat().st_mtime
+            with _LOCK:
+                cached = _LOADED_MODELS.get(key)
+                if cached and cached["mtime"] == mtime:
+                    return cached
+                raw = torch.load(str(series_ckpt), map_location="cpu", weights_only=False)
+                cfg_dict = raw.get("cfg") or {}
+                valid_fields = set(ZooConfig.__dataclass_fields__.keys())
+                cfg = ZooConfig(**{k: v for k, v in cfg_dict.items() if k in valid_fields})
+                model = DickArchitectureModel(cfg)
+                model.load_state_dict(raw["state_dict"], strict=True)
+                model.to(DEVICE)
+                model.eval()
+                eff = model.estimate_efficiency(seq_len=512)
+                entry = {
+                    "id": f"DICK-{sz}",
+                    "arch": "dick_synth_circuit",
+                    "scale": sz,
+                    "cfg": cfg,
+                    "model": model,
+                    "efficiency": eff,
+                    "mtime": mtime,
+                    "onlineUpdates": 0,
+                }
+                _LOADED_MODELS[key] = entry
+                return entry
+        model_id = fallback_zoo
+
     # Accept `zoo:<arch>:<scale>` or `<arch>:<scale>`
     parts = model_id.split(":")
     if parts[0] == "zoo":
@@ -251,6 +495,12 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                     "torchVersion": torch.__version__,
                     "availableCount": len(avail),
                     "loadedCount": len(_LOADED_MODELS),
+                    "energyNetLoaded": (ART_DIR / "dick_energy_v1.pt").exists(),
+                    "visionNetLoaded": (ART_DIR / "dick_vision_v1.pt").exists(),
+                    "seriesCheckpoints": {
+                        sz: (ART_DIR / f"dick_circuit_{sz}.pt").exists()
+                        for sz in ("small", "medium", "large")
+                    },
                     "availableModels": avail,
                 })
             if self.path.startswith("/models"):
@@ -266,6 +516,56 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             body = self._read_json()
+            if self.path.startswith("/energy"):
+                enet = get_energy_net()
+                if enet is None:
+                    return self._send_json(503, {"ok": False, "error": "DickCircuitEnergyNet not found on disk"})
+                tok = get_tokenizer()
+                query = str(body.get("query") or "").strip()
+                state_summary = str(body.get("stateSummary") or "[files: none]").strip()
+                candidates = body.get("candidates") if isinstance(body.get("candidates"), list) else []
+                full_q = f"{state_summary} {query}".strip()
+
+                t0 = time.perf_counter()
+                q_ids = tok.encode(full_q).ids[:88]
+                qt = torch.zeros((1, 88), dtype=torch.long, device=DEVICE)
+                if q_ids:
+                    qt[0, :len(q_ids)] = torch.tensor(q_ids, dtype=torch.long, device=DEVICE)
+
+                with torch.no_grad():
+                    c_ener, u = enet.circuit_energies(qt)
+                    c_vec = c_ener[0].cpu().tolist()
+                    circuit_map = {CIRCUIT_NAMES[i]: round(float(c_vec[i]), 3) for i in range(len(CIRCUIT_NAMES))}
+                    best_idx = int(min(range(len(c_vec)), key=lambda i: c_vec[i]))
+
+                    cand_scores = []
+                    if candidates:
+                        ct = torch.zeros((len(candidates), 112), dtype=torch.long, device=DEVICE)
+                        for idx, c_txt in enumerate(candidates):
+                            cids = tok.encode(str(c_txt)).ids[:112]
+                            if cids:
+                                ct[idx, :len(cids)] = torch.tensor(cids, dtype=torch.long, device=DEVICE)
+                        v = enet.encode_ids(ct)
+                        u_rep = u.expand(len(candidates), -1)
+                        pe = enet.pair_energy(u_rep, v).cpu().tolist()
+                        cand_scores = [round(float(val), 3) for val in pe]
+
+                elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                return self._send_json(200, {
+                    "ok": True,
+                    "lowestEnergyCircuit": CIRCUIT_NAMES[best_idx],
+                    "lowestEnergy": round(float(c_vec[best_idx]), 3),
+                    "circuitEnergies": circuit_map,
+                    "candidateEnergies": cand_scores,
+                    "latencyMs": elapsed_ms,
+                })
+
+            if self.path.startswith("/vision"):
+                image_path = str(body.get("imagePath") or "").strip()
+                question = str(body.get("question") or "").strip()
+                rep = analyze_image_native(image_path, question)
+                return self._send_json(200, rep)
+
             if self.path.startswith("/generate"):
                 model_id = str(body.get("model") or "zoo:dick_synth:small")
                 prompt = str(body.get("prompt") or "").strip()

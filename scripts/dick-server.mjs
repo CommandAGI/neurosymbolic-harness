@@ -29,6 +29,7 @@ import {
   BpeTokenizer,
   CodingRlPolicyRuntime,
   ComputaCoClient,
+  ConceptGraph,
   DiscourseMemory,
   GuiRlPolicyRuntime,
   LearnedTokenEmbeddings,
@@ -41,6 +42,7 @@ import {
   StudioDocumentStore,
   ToolRegistry,
   UnifiedWorkspaceWorld,
+  WorkingMemory,
   buildGroundedFactHypothesis,
   compileContractFromTraces,
   createVariant,
@@ -60,7 +62,9 @@ import {
   ARTIFACT_KINDS,
   BackgroundSubagentOrchestrator,
   ChatWorkspaceManager,
+  buildDomainSlideDeck,
   createBlankArtifact,
+  extractTopicFromPrompt,
   runWorkspaceAgentTurn,
 } from "../ts/dist/node.js";
 
@@ -73,7 +77,16 @@ const statePath = path.join(root, "demo/.dick-state.json");
 const configPath = path.join(root, "demo/.dick-config.json");
 const workspacesRoot = process.env.DICK_WORKSPACES_DIR || path.join(root, "demo/.workspaces");
 const workspaces = new ChatWorkspaceManager(workspacesRoot);
-const subagents = new BackgroundSubagentOrchestrator(workspaces);
+const subagents = new BackgroundSubagentOrchestrator(workspaces, {
+  researchFn: (topic) => researchFactsForTopic(topic),
+});
+const serverConceptGraph = new ConceptGraph(32);
+const chatWorkingMemories = new Map(); // chatId -> WorkingMemory
+function getWorkingMemory(chatId) {
+  const k = String(chatId || "default");
+  if (!chatWorkingMemories.has(k)) chatWorkingMemories.set(k, new WorkingMemory());
+  return chatWorkingMemories.get(k);
+}
 const sseClients = new Map(); // chatId -> Set<ServerResponse>
 
 function broadcastWorkspaceEvent(chatId, ev) {
@@ -365,13 +378,117 @@ function queryWordSenses(lemma) {
   }
 }
 
-async function runNslmGenerate({ context = "", prompt = "", maxNew = 110, temperature = 0.25, topK = 24, seed = 0, binPath = null, tokenizer = null }) {
+function researchFactsForTopic(topic) {
+  if (!kgDb) return [];
+  const raw = String(topic || "").trim().toLowerCase();
+  if (!raw) return [];
+  const docs = retrieveGroundedDocs(`what is ${raw}`, []);
+  return docs
+    .filter((d) => d.source !== "wordnet-3.1" && d.definition.length >= 40)
+    .slice(0, 4)
+    .map((d) => ({
+      name: d.name,
+      definition: d.definition,
+      relations: (d.relations || []).map((r) => `${r.rel} ${r.dst}`),
+    }));
+}
+
+async function queryNeuralEnergy({ query, stateSummary = "[files: none]", candidates = [] }) {
+  try {
+    const up = await ensureNativeDaemon();
+    if (!up) return null;
+    const r = await fetch(`${NATIVE_DAEMON_URL}/energy`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query, stateSummary, candidates }),
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
+async function queryNativeVision({ imagePath, question = "" }) {
+  try {
+    const up = await ensureNativeDaemon();
+    if (!up) return null;
+    const r = await fetch(`${NATIVE_DAEMON_URL}/vision`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ imagePath, question }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
+const NATIVE_OUTPUT_SLOP_RE =
+  /\b(i\s+(?:do\s+not|don'?t)\s+have\s+access|i'?m\s+sorry,\s+(?:but\s+)?i\s+(?:can'?t|cannot|don'?t\s+have|am\s+not\s+sure)|i\s+cannot\s+provide\s+information|in\s+the\s+context\s+of\s+the\s+text|text\s+material|make\s+it\s+more\s+concise\s+and\s+(?:engaging|concise)|cost\s+of\s+the\s+bat\s+and\s+the\s+ball)\b/i;
+const NATIVE_RECIPE_DRIFT_RE =
+  /\b(in\s+a\s+large\s+bowl|whisk\s+together|add\s+the\s+oil\s+to\s+the\s+skillet|preheat\s+the\s+oven|tablespoons?\s+of|unsweetened\s+cocoa)\b/i;
+
+function isCoherentNativeGeneration(prompt, text) {
+  const s = String(text || "").trim();
+  if (s.length < 10) return false;
+  if (NATIVE_OUTPUT_SLOP_RE.test(s)) return false;
+  const asksCooking = /\b(cook|recipe|bake|dinner|lunch|breakfast|meal|ingredients?|kitchen|skillet|oven|soup|salad|sauce)\b/i.test(prompt);
+  if (!asksCooking && NATIVE_RECIPE_DRIFT_RE.test(s)) return false;
+  return true;
+}
+
+async function queryUnifiedSeriesWeights({ variant = "large", effort = "Extra High", prompt = "", history = [], maxNew = 140, temperature = 0.12 }) {
+  try {
+    const up = await ensureNativeDaemon();
+    if (!up) return null;
+    const sizeKey = variant === "small" ? "series:small" : variant === "medium" ? "series:medium" : "series:large";
+    // Match each variant's trained stochastic-depth loop regime (`small`=2, `medium`=3, `large`=4)
+    const loopMap =
+      variant === "small"
+        ? { Low: 1, Medium: 2, High: 2, "Extra High": 3 }
+        : variant === "medium"
+          ? { Low: 1, Medium: 2, High: 3, "Extra High": 4 }
+          : { Low: 2, Medium: 3, High: 4, "Extra High": 5 };
+    const r = await fetch(`${NATIVE_DAEMON_URL}/generate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        model: sizeKey,
+        prompt,
+        history,
+        maxNew,
+        temperature,
+        topK: 16,
+        nLoops: loopMap[effort] || (variant === "small" ? 2 : variant === "medium" ? 3 : 4),
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
+async function runNslmGenerate({ context = "", prompt = "", history = [], maxNew = 110, temperature = 0.25, topK = 24, seed = 0, binPath = null, tokenizer = null }) {
   const activeBin = binPath || nslmBinPath;
   const activeTok = tokenizer || nslmTokenizer;
   if (!activeTok || !fs.existsSync(activeBin) || !fs.existsSync(nslmExecPath)) return null;
+  const priorTurns = [];
+  for (const h of (history || []).slice(-4)) {
+    const txt = String(h?.text || "").trim();
+    if (!txt || txt === prompt.trim()) continue;
+    if (h.role === "user") priorTurns.push(`<|user|>\n${txt.slice(0, 260)}`);
+    else if (h.role === "assistant") priorTurns.push(`<|assistant|>\n${txt.slice(0, 280)}<|end|>`);
+  }
+  const histBlock = priorTurns.length ? `${priorTurns.join("\n")}\n` : "";
   const fullPrompt = context
-    ? `<|bos|><|ctx|>\n${context.slice(0, 900)}\n<|user|>\n${prompt}\n<|assistant|>\n`
-    : `<|bos|><|user|>\n${prompt}\n<|assistant|>\n`;
+    ? `<|bos|><|ctx|>\n${context.slice(0, 800)}\n${histBlock}<|user|>\n${prompt}\n<|assistant|>\n`
+    : `<|bos|>${histBlock}<|user|>\n${prompt}\n<|assistant|>\n`;
   const ids = activeTok.encode(fullPrompt).slice(-700);
   if (!ids.length) return null;
   const endId = activeTok.tokenToId("<|end|>");
@@ -1763,7 +1880,39 @@ registry.register({
         const searchTerm = aliasHit ? aliasHit.expansion : clean;
         const k = searchTerm.toLowerCase();
 
+        function singularizeTerm(w) {
+          if (w.length > 4 && w.endsWith("ies")) return `${w.slice(0, -3)}y`;
+          if (w.length > 4 && w.endsWith("ves")) return `${w.slice(0, -3)}f`;
+          if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") && !w.endsWith("us") && !w.endsWith("is")) return w.slice(0, -1);
+          return w;
+        }
+
         let hit = kgDb ? kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(k) : null;
+        if (!hit && kgDb) {
+          const singK = singularizeTerm(k);
+          if (singK !== k) hit = kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(singK);
+        }
+        // Modifier + Head-Noun Verified Decomposition ("ocean tides" -> modifier="ocean", head="tide"; accept ONLY if head's definition explicitly mentions modifier!)
+        if (!hit && kgDb) {
+          const words = k.split(/\s+/).filter(Boolean);
+          if (words.length >= 2 && words.length <= 3) {
+            const headRaw = words[words.length - 1];
+            const headSing = singularizeTerm(headRaw);
+            const modifiers = words.slice(0, -1).filter((w) => w.length >= 3);
+            for (const candHead of [headSing, headRaw]) {
+              const candRow =
+                kgDb.prepare("SELECT * FROM concepts WHERE key = ? AND source = 'wikipedia-simple' LIMIT 1").get(candHead) ||
+                kgDb.prepare("SELECT * FROM concepts WHERE key = ? AND source != 'wordnet-3.1' LIMIT 1").get(candHead);
+              if (candRow && modifiers.length > 0) {
+                const defLo = `${candRow.name} ${candRow.definition}`.toLowerCase();
+                if (modifiers.every((mod) => defLo.includes(singularizeTerm(mod)) || defLo.includes(mod))) {
+                  hit = candRow;
+                  break;
+                }
+              }
+            }
+          }
+        }
         if (!hit && kgDb && k.split(/\s+/).length <= 5) {
           const ftsQ = k.replace(/[^a-z0-9\s]/g, " ").trim().split(/\s+/).filter((w) => w.length > 1).join(" AND ");
           if (ftsQ) {
@@ -1874,11 +2023,15 @@ registry.register({
         }
       }
 
-      // Acronym / Indirect / Direct Definition Lookup ("do you know what a NN is now?", "what does CNN stand for?", "what is tensorflow", "what's a trunk")
+      // Acronym / Indirect / Direct Definition & Mechanism Lookup ("what causes ocean tides?", "do you know what a NN is now?", "what is mitochondria?", "who was Ada Lovelace?")
       const resolvedTopic =
         parsedQ.topic ||
         lower
-          .replace(/^(?:what\s+is|what's|whats|who\s+is|who\s+was|where\s+is|explain|define|describe|tell\s+me\s+about)\s+(?:a\s+|an\s+|the\s+)?/i, "")
+          .replace(
+            /^(?:what\s+(?:is|are|was|were|causes|drives|creates|makes)|what's|whats|who\s+(?:is|was|were)|where\s+(?:is|are)|how\s+(?:do|does)\s+|explain|define|describe|tell\s+me\s+about)\s+(?:a\s+|an\s+|the\s+)?/i,
+            "",
+          )
+          .replace(/\s+(?:work|happen|occur|form)$/i, "")
           .trim();
 
       const isExplanatoryOrOpen = /^(?:why\s+(?:is|are|do|does|did)|what\s+happens\s+if|how\s+about|can\s+you\s+(?:help|draft|write|make|summarize))\b/i.test(lower);
@@ -2481,6 +2634,542 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, nr.status, nj);
     }
 
+    // ─── Unified DICK Model Series Energy-Guided Turn Engine (`POST /api/chat/turn`) ───
+    if (p === "/api/chat/turn" && m === "POST") {
+      const t0 = performance.now();
+      const body = await readBody(req);
+      const chatId = body.chatId ?? "default";
+      const variant = ["small", "medium", "large"].includes(body.variant) ? body.variant : "large";
+      const effort = typeof body.effort === "string" ? body.effort : "Extra High";
+      const rawText = String(body.prompt || "").trim();
+      const activeFile = typeof body.activeFile === "string" ? body.activeFile : null;
+      const history = Array.isArray(body.history) ? body.history : [];
+      const incomingFiles = Array.isArray(body.files) ? body.files : [];
+      const sess = getCognitiveSession(chatId);
+      const wm = getWorkingMemory(chatId);
+
+      const traceLines = [];
+      const toolCalls = [];
+      let touchedFiles = [];
+      let focusedFile = null;
+      let spawnedSubagents = [];
+
+      // 0. Persist any newly uploaded files directly into this thread's workspace directory
+      const newlyUploadedImages = [];
+      const newlyUploadedTextFiles = [];
+      for (const f of incomingFiles) {
+        if (!f || !f.name) continue;
+        try {
+          if (typeof f.dataUrl === "string" && f.dataUrl.includes(",")) {
+            const b64 = f.dataUrl.split(",")[1];
+            const meta = workspaces.writeFile(chatId, f.name, Buffer.from(b64, "base64"), "user", `Uploaded ${f.name}`);
+            touchedFiles.push(meta.path);
+            if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(meta.path)) newlyUploadedImages.push(meta.path);
+          } else if (typeof f.textContent === "string") {
+            const meta = workspaces.writeFile(chatId, f.name, f.textContent, "user", `Uploaded ${f.name}`);
+            touchedFiles.push(meta.path);
+            newlyUploadedTextFiles.push({ path: meta.path, content: f.textContent });
+          }
+        } catch {}
+      }
+
+      const wsFiles = workspaces.listFiles(chatId);
+      const wsImages = wsFiles.filter((f) => /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.path));
+      const prevAssistant = [...history].reverse().find((h) => h.role === "assistant");
+      const prevTouched = prevAssistant?.touchedFiles || [];
+      const stateSummary =
+        `[files: ${wsFiles.length ? wsFiles.map((f) => f.path).slice(0, 6).join(", ") : "none"}]` +
+        (wsImages.length ? " [has_image: true]" : "");
+
+      // 1. Evaluate Neural Path Energy E_theta(x, S_t) in <2 ms
+      const energyRep = rawText ? await queryNeuralEnergy({ query: rawText, stateSummary }) : null;
+      const topNeuralCircuit = energyRep?.lowestEnergyCircuit || "conversation_affect";
+      const cEnergies = energyRep?.circuitEnergies || {};
+      if (energyRep?.ok) {
+        traceLines.push(
+          `energy_pathfinder(DICK-${variant}): min_circuit=${topNeuralCircuit} (E=${energyRep.lowestEnergy}) · ${energyRep.latencyMs}ms`,
+        );
+      }
+
+      const lo = rawText.toLowerCase();
+
+      // ── Path A: Native Pixel Vision Circuit (Immediate Upload OR Workspace Image Follow-Up!) ──
+      const asksVisual =
+        newlyUploadedImages.length > 0 ||
+        (wsImages.length > 0 &&
+          (topNeuralCircuit === "vision_inspect" ||
+            /\b(image|picture|photo|painting|screenshot|diagram|chart|foreground|background|color|colors|palette|mood|atmosphere|who\s+is\s+standing|what\s+do\s+you\s+see|what\s+is\s+in\s+(?:it|this|the))\b/i.test(
+              lo,
+            )));
+      if (asksVisual && wsImages.length > 0) {
+        const targetImgRel = newlyUploadedImages[0] || wsImages[wsImages.length - 1].path;
+        const absImg = path.join(workspaces.getWorkspaceDir(chatId), targetImgRel);
+        const vis = await queryNativeVision({ imagePath: absImg, question: rawText || "what do you see?" });
+        if (vis?.ok) {
+          traceLines.push(
+            `native_vision_circuit: ${targetImgRel} (${vis.width}x${vis.height}) · concepts=[${(vis.activatedConcepts || []).map((c) => `${c.concept}:${c.confidence}`).join(", ")}] · ${vis.latencyMs}ms`,
+          );
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: "vision_inspect",
+            answer: vis.markdown,
+            traceLines,
+            touchedFiles: touchedFiles.length ? touchedFiles : [targetImgRel],
+            focusedFile: targetImgRel,
+            files: workspaces.listFiles(chatId),
+          });
+        }
+      }
+
+      // Non-image newly uploaded text/CSV/code file analysis
+      if (newlyUploadedTextFiles.length > 0) {
+        const tf = newlyUploadedTextFiles[0];
+        const lines = tf.content.split("\n");
+        const preview = lines.slice(0, 14).join("\n");
+        traceLines.push(`workspace_file_ingest: ${tf.path} (${lines.length} lines)`);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "workspace_file_inspect",
+          answer:
+            `Saved \`${tf.path}\` (${lines.length} lines, ${tf.content.length.toLocaleString()} chars) to this thread's workspace and opened it in the right surface.\n\n` +
+            `\`\`\`\n${preview.slice(0, 700)}\n\`\`\`\n\n` +
+            (rawText ? `Tell me how you'd like \`${tf.path}\` edited, analyzed, or executed.` : `Ask me anything about \`${tf.path}\` or co-edit it directly on the right.`),
+          traceLines,
+          touchedFiles,
+          focusedFile: tf.path,
+          files: workspaces.listFiles(chatId),
+        });
+      }
+
+      // ── Path B: Conversational Repair & Self-Aware Workspace Pushback Circuit ──
+      const isRepairPushback =
+        /\b(?:not\s+quite(?=[,.\s!?]|$)|not\s+(?:quite\s+|really\s+)?what\s+i\s+(?:wanted|meant|asked|had\s+in\s+mind)|missed\s+the\s+(?:point|mark)|that'?s\s+(?:not\s+right|wrong|off)|wrong\s+(?:thing|angle|topic)|why\s+did\s+you\s+(?:make|create|write|build)|undo\s+that|redo\s+(?:it|that)|what\s+did\s+you\s+just\s+(?:make|create|write|build))/i.test(
+          lo,
+        );
+
+      if (isRepairPushback) {
+        // Check if the user ALSO included a new topic/angle right inside the pushback ("not quite, focus it on minor league youth baseball sponsorships instead")
+        const focusM = /\b(?:instead\s+(?:focus(?:\s+it)?\s+on|make\s+it\s+about)|focus(?:\s+it)?\s+on|make\s+it\s+about|change\s+it\s+to|rewrite\s+(?:it\s+)?(?:to\s+focus\s+on|for|about|around))\s+([a-z0-9][a-z0-9\s,'-]{2,70})/i.exec(
+          rawText,
+        );
+        const existingSlideFile = wsFiles.find((f) => f.path.endsWith(".slides.json"));
+        if (focusM && existingSlideFile) {
+          const newFocus = focusM[1]
+            .replace(/\s+\b(?:instead|please|now|right\s+now|for\s+me)\s*[.!?]*$/i, "")
+            .trim();
+          const facts = researchFactsForTopic(newFocus);
+          const updatedDeck = buildDomainSlideDeck(newFocus, facts, newFocus);
+          workspaces.writeFile(chatId, existingSlideFile.path, `${JSON.stringify(updatedDeck, null, 2)}\n`, "DICK", `Rewrote ${existingSlideFile.path} around ${newFocus}`);
+          traceLines.push(`repair_pushback -> rewrote ${existingSlideFile.path} for "${newFocus}"`);
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: "repair_pushback_executed",
+            answer:
+              `Got it — I rewrote \`${existingSlideFile.path}\` directly around **${updatedDeck.title}** (${updatedDeck.slides.length} slides):\n\n` +
+              updatedDeck.slides.map((s, i) => `${i + 1}. **${s.title}** — *${s.subtitle}*`).join("\n") +
+              `\n\nCheck it on the right and tell me if any slide still needs tuning.`,
+            traceLines,
+            touchedFiles: [existingSlideFile.path],
+            focusedFile: existingSlideFile.path,
+            files: workspaces.listFiles(chatId),
+          });
+        }
+
+        const recentArtifacts = prevTouched.length ? prevTouched : wsFiles.map((f) => f.path).slice(0, 6);
+        const runs = subagents.listRuns(chatId);
+        traceLines.push(`repair_pushback: workspace_aware (${recentArtifacts.length} artifacts, ${runs.length} subagents)`);
+        const fileListStr = recentArtifacts.length ? recentArtifacts.map((pName) => `\`${pName}\``).join(", ") : "the previous response";
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "repair_pushback",
+          answer:
+            /\bwhat\s+did\s+you\s+just\s+(?:make|create|write|build)\b/i.test(lo)
+              ? `In this thread's workspace I currently have: ${fileListStr}. Click any file in the right drawer to inspect or edit it, or tell me what to change or delete.`
+              : `Fair catch — I overreached or took the wrong angle on ${fileListStr}.\n\n` +
+                `Tell me what you actually wanted instead (for example: *"just populate \`${existingSlideFile?.path || "deck.slides.json"}\` focused on [your exact angle] and delete the extra files"*), and I'll fix this workspace right now.`,
+          traceLines,
+          files: workspaces.listFiles(chatId),
+        });
+      }
+
+      // ── Path C: Episodic Multi-Turn Recall & Coreference ──
+      const episodic = resolveEpisodicMemory(rawText, history);
+      const effectiveText = episodic.wasResolved ? episodic.resolvedPrompt : rawText;
+      if (episodic.directAnswer) {
+        traceLines.push(`episodic_memory: ${episodic.route}`);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "episodic_memory",
+          answer: episodic.directAnswer,
+          traceLines,
+          files: wsFiles,
+        });
+      }
+
+      // ── Path D: Workspace Artifact Authoring Loop (`.slides.json`, `.3d.tsx`, `.vse.json`, `.eda.json`, `.world.json`, `checklist.md`, `.py`) ──
+      const wsTurn = await runWorkspaceAgentTurn({
+        workspaces,
+        chatId,
+        prompt: effectiveText,
+        activeFile,
+        researchFn: researchFactsForTopic,
+      });
+      if (wsTurn.handled) {
+        traceLines.push(...(wsTurn.traceLines || []));
+        for (const st of wsTurn.steps || []) traceLines.push(`step: ${st.tool} -> ${st.summary}`);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "workspace_agent",
+          answer: wsTurn.answer,
+          traceLines,
+          touchedFiles: wsTurn.touchedFiles,
+          focusedFile: wsTurn.focusedFile || wsTurn.touchedFiles?.[0] || null,
+          files: workspaces.listFiles(chatId),
+        });
+      }
+
+      // ── Path E: ComputaCo VM & Tool Registry Circuit ──
+      if (/\b(list|what|show)\b.*\btools\b/i.test(lo)) {
+        const tools = registry.list();
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "tool_registry",
+          answer: `Registered tools (${tools.length}):\n\n` + tools.map((t) => `• \`${t.name}\` (${t.category}) — ${t.description}`).join("\n"),
+          traceLines: [...traceLines, "tool_registry: list"],
+        });
+      }
+      if (/\b(spawn|spin\s*up|boot|launch|start|create|connect)\b.*\b(computer|vm|machine|desktop|container)\b/i.test(lo)) {
+        const tplM = /\b(agent-desktop|company-2026|robotics-co|lantern-media|browser)\b/i.exec(lo);
+        const tc = await registry.call("spawn_computer", { template: tplM ? tplM[1].toLowerCase() : "agent-desktop" });
+        toolCalls.push(tc);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "computaco_vm",
+          answer: tc.ok ? `Spawned ComputaCo VM \`${tc.data.computerId}\` (\`${tc.data.template}\`). Interact directly in the window above or minimize it anytime.` : `Error: ${tc.error}`,
+          toolCalls,
+          traceLines: [...traceLines, "computaco: spawn_computer"],
+        });
+      }
+      if (/\b(terminate|stop|kill|destroy|shut\s*down)\b.*\b(computer|vm|machine|all\s+computers)\b/i.test(lo)) {
+        const tc = await registry.call("terminate_computer", /\ball\b/i.test(lo) ? { computerId: "all" } : {});
+        toolCalls.push(tc);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "computaco_vm",
+          answer: tc.ok ? `Terminated computer \`${JSON.stringify(tc.data?.terminated)}\`.` : `Error: ${tc.error}`,
+          toolCalls,
+          traceLines: [...traceLines, "computaco: terminate_computer"],
+        });
+      }
+      if (state.computers.length > 0 && /^(click|open|press|tap|type|enter)\b/i.test(lo) && !/\b(program|code|function|script|slide|deck)\b/i.test(lo)) {
+        const tc = await registry.call("act_computer", { instruction: rawText, variant });
+        toolCalls.push(tc);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "computaco_vm",
+          answer: tc.ok ? `Executed **${rawText}** on \`${tc.data?.computerId}\`.` : `Error: ${tc.error}`,
+          toolCalls,
+          traceLines: [...traceLines, "computaco: act_computer"],
+        });
+      }
+
+      // ── Path F: Formal Proof Planner, TMS Logic, Pearl Causal SCM, Working Memory & General Cognition ──
+      const isMathProofQ =
+        /^(?:prove|disprove|formalize|explore\s+(?:the\s+)?proof|build\s+a\s+proof)\b/i.test(effectiveText) ||
+        /\b(riemann\s+hypothesis|infinitely\s+many\s+primes|am[\s-]*gm\s+inequality|n\^?2\s*\+\s*n\s*\+\s*41)\b/i.test(effectiveText);
+      const isOsProofQ =
+        /\b(plan\s+(?:a\s+)?(?:long[\s-]*horizon\s+)?workflow|proof[\s-]*plan|resolve\s+incident|slack.*github.*cursor|cursor.*github.*slack)\b/i.test(effectiveText);
+      if (isOsProofQ) {
+        const rep = proofPlanner.proveWorkflowGoal(effectiveText, new UnifiedWorkspaceWorld(), { modality: "gui" });
+        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "proof_planner_os", answer: rep.markdownSummary, traceLines: [...traceLines, `proof_os: ${rep.verdict}`] });
+      }
+      if (isMathProofQ) {
+        const rep = proofPlanner.proveMathGoal(effectiveText);
+        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "proof_planner_math", answer: rep.markdownSummary, traceLines: [...traceLines, `proof_math: ${rep.verdict}`] });
+      }
+
+      const beliefParsed = parseBeliefAssertion(effectiveText);
+      if (beliefParsed) {
+        const rev = sess.tms.assertBelief(beliefParsed.subj, beliefParsed.rel, beliefParsed.obj, { negated: beliefParsed.negated, probability: 0.98, source: "user", kg: kgAdapter });
+        sess.spreading.activate([beliefParsed.subj, beliefParsed.obj], kgAdapter, 1.0);
+        saveCognitiveSession(chatId, sess);
+        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "logic_tms", answer: rev.summary, traceLines: [...traceLines, "tms: belief_revision"] });
+      }
+      const causalLearn = sess.scm.tryLearnCausalStatement(effectiveText);
+      if (causalLearn) {
+        saveCognitiveSession(chatId, sess);
+        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "causal_scm", answer: causalLearn.reply, traceLines: [...traceLines, "scm: learn"] });
+      }
+      const causalAns = sess.scm.tryAnswerCausalQuery(effectiveText, kgAdapter);
+      if (causalAns) {
+        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "causal_scm", answer: causalAns.answer, traceLines: [...traceLines, "scm: query"] });
+      }
+      const polarQ = parsePolarOrRelationalQuery(effectiveText);
+      if (polarQ?.kind === "polar" && polarQ.obj) {
+        let proof = sess.tms.prove(polarQ.subj, polarQ.rel, polarQ.obj, kgAdapter);
+        if (proof.verdict === "unknown" && polarQ.altRel) proof = sess.tms.prove(polarQ.subj, polarQ.altRel, polarQ.obj, kgAdapter);
+        if (proof.verdict !== "unknown") {
+          return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "logic_tms_proof", answer: proof.explanation, traceLines: [...traceLines, `tms_proof: ${proof.verdict}`] });
+        }
+      }
+
+      // Multi-entity grounded recall ("what do you know about cats and dogs" / "those animals")
+      if (
+        kgDb &&
+        /\b(what\s+do\s+you\s+know\s+about|tell\s+me\s+(?:what\s+you\s+know\s+)?about)\b/i.test(effectiveText) &&
+        episodic.resolvedEntities.length >= 1 &&
+        episodic.resolvedEntities.length <= 4
+      ) {
+        const summaries = [];
+        for (const ent of episodic.resolvedEntities) {
+          const sing = ent.length > 3 && ent.endsWith("s") && !ent.endsWith("ss") ? ent.slice(0, -1) : ent;
+          const row =
+            kgDb.prepare("SELECT key, name, definition FROM concepts WHERE key = ? AND source = 'wikipedia-simple' LIMIT 1").get(sing) ||
+            kgDb.prepare("SELECT key, name, definition FROM concepts WHERE key = ? AND source != 'wordnet-3.1' LIMIT 1").get(sing) ||
+            kgDb.prepare("SELECT key, name, definition FROM concepts WHERE key = ? AND source != 'wordnet-3.1' LIMIT 1").get(ent);
+          if (row?.definition) {
+            summaries.push(`• **${row.name}:** ${String(row.definition).slice(0, 320)}`);
+          }
+        }
+        if (summaries.length > 0) {
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: "multi_entity_knowledge",
+            answer: `${episodic.wasResolved ? `*(Referring to **${episodic.resolvedEntities.join(", ")}**)*\n\n` : ""}${summaries.join("\n\n")}`,
+            traceLines: [...traceLines, "episodic_multi_entity_kg"],
+          });
+        }
+      }
+
+      // General Cognition (Interpersonal Empathy, Capability Overview, Subagent Research Missions, Word Problems, Summarization, Office/Everyday)
+      const gen = tryGeneralCognition(effectiveText);
+      if (gen?.handled) {
+        if (gen.workspaceFile) {
+          const meta = workspaces.writeFile(chatId, gen.workspaceFile.path, gen.workspaceFile.content, "DICK", gen.workspaceFile.summary);
+          touchedFiles.push(meta.path);
+          focusedFile = meta.path;
+        }
+        if (gen.launchSubagentMission) {
+          const spawned = subagents.spawnMissionTeam(chatId, gen.launchSubagentMission);
+          spawnedSubagents = spawned.agents;
+        }
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: gen.route,
+          answer: gen.answer,
+          traceLines: [...traceLines, `circuit: ${gen.route}`],
+          touchedFiles,
+          focusedFile,
+          subagents: spawnedSubagents,
+          files: workspaces.listFiles(chatId),
+        });
+      }
+
+      // Symbolic Working Memory Algebra & Arithmetic
+      const wmRes = wm.trySolve(effectiveText);
+      if (wmRes?.handled) {
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "working_memory",
+          answer: wmRes.answer,
+          traceLines: [...traceLines, "circuit: working_memory"],
+        });
+      }
+
+      // Compositional Coding RLVR & Electron IR
+      if (codingRlPolicy) {
+        const savedChat = state.chats.find((c) => String(c.id) === String(chatId));
+        const priorState = savedChat?.projectState || emptyProjectState();
+        const grounded = fuzzyGroundCodingPrompt(effectiveText);
+        if (grounded.detectedKnownTarget === "electron" && codingRlPolicy.isCodingOrEditIntent(grounded.correctedPrompt, priorState)) {
+          const eApp = synthesizeElectronDesktopApp(grounded.correctedPrompt, grounded.corrections);
+          for (const [fn, content] of Object.entries(eApp.files || {})) {
+            const meta = workspaces.writeFile(chatId, fn, String(content), "DICK", `Synthesized ${fn}`);
+            touchedFiles.push(meta.path);
+          }
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: "coding_ir_electron",
+            answer: eApp.markdownAnswer,
+            traceLines: [...traceLines, "circuit: coding_ir_electron"],
+            touchedFiles,
+            focusedFile: touchedFiles[0] || null,
+            files: workspaces.listFiles(chatId),
+          });
+        }
+        if (!grounded.detectedUnknownTarget && codingRlPolicy.isCodingOrEditIntent(grounded.correctedPrompt, priorState)) {
+          const emb = codingRlUsesV2Emb ? learnedEmbeddingsV2 : learnedEmbeddings;
+          const dec = codingRlPolicy.decide(grounded.correctedPrompt, priorState, emb);
+          if (dec?.markdownAnswer) {
+            for (const [fn, content] of Object.entries(dec.files || {})) {
+              const meta = workspaces.writeFile(chatId, fn, String(content), "DICK", `Synthesized ${fn}`);
+              touchedFiles.push(meta.path);
+            }
+            return sendJson(res, 200, {
+              ok: true,
+              variant: `DICK-${variant}`,
+              circuit: `coding_ir_${dec.resolvedFramework}`,
+              answer: dec.markdownAnswer,
+              projectState: dec.nextState,
+              activeTopic: dec.resolvedFramework,
+              traceLines: [...traceLines, `circuit: coding_ir(${dec.resolvedFramework})`],
+              touchedFiles,
+              focusedFile: touchedFiles[0] || null,
+              files: workspaces.listFiles(chatId),
+            });
+          }
+        }
+      }
+
+      const cgRes = serverConceptGraph.tryAnswer(effectiveText);
+      if (cgRes?.handled) {
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "concept_graph",
+          answer: cgRes.answer,
+          traceLines: [...traceLines, "circuit: concept_graph"],
+        });
+      }
+
+      // ── Path G: Joint Pairwise Energy-Gated Knowledge Circuit + Direct Native `DICK-{small|medium|large}` Circuit Weights ──
+      const isFirstPersonAffectOrGreeting =
+        /^(hi|hello|hey|yo|sup|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you)\b/i.test(lo) ||
+        /\b(why\s+am\s+i|i\s+(?:feel|am\s+feeling|keep\s+feeling)|my\s+life|my\s+mood)\b/i.test(lo);
+
+      if (!isFirstPersonAffectOrGreeting) {
+        const motifHit = matchInducedMotif(effectiveText);
+        if (motifHit && motifHit.frame !== "code_synthesis" && motifHit.frame !== "procedural_howto") {
+          const eCheck = await queryNeuralEnergy({ query: effectiveText, stateSummary, candidates: [motifHit.motif.response] });
+          if (!eCheck?.ok || (eCheck.candidateEnergies?.[0] ?? -1) < 0.5) {
+            return sendJson(res, 200, {
+              ok: true,
+              variant: `DICK-${variant}`,
+              circuit: `motif:${motifHit.motif.id}`,
+              answer: motifHit.motif.response,
+              traceLines: [...traceLines, `motif: ${motifHit.motif.id}`],
+            });
+          }
+        }
+
+        const ktc = await registry.call("query_knowledge", { query: effectiveText, chatId, activations: sess.spreading.exportState() });
+        if (ktc.ok && ktc.data?.answer) {
+          // Joint Pairwise Energy Check E_theta(x, S_t, c) + Topic-Alignment Invariant (physically blocks lexical traps like "sad"->"Setting" or "see"->"Eye"!)
+          const ePair = await queryNeuralEnergy({
+            query: effectiveText,
+            stateSummary,
+            candidates: [String(ktc.data.answer).slice(0, 360)],
+          });
+          const pairE = ePair?.candidateEnergies?.[0] ?? -2.0;
+          const conceptTitle = String(ktc.data.concept || ktc.data.subject || ktc.data.a || "").toLowerCase();
+          const queryWords = effectiveText.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3);
+          const titleAligned =
+            !conceptTitle ||
+            queryWords.some((w) => conceptTitle.includes(w.slice(0, Math.max(3, w.length - 1))) || w.includes(conceptTitle));
+          traceLines.push(`kg_energy_check: source=${ktc.data.source} · concept="${conceptTitle}" · E_pair=${pairE} · aligned=${titleAligned}`);
+          if (pairE < 0.5 && titleAligned) {
+            return sendJson(res, 200, {
+              ok: true,
+              variant: `DICK-${variant}`,
+              circuit: "energy_verified_knowledge",
+              answer: ktc.data.answer,
+              traceLines,
+            });
+          }
+        }
+      }
+
+      // Greets cleanly and warmly
+      if (/^(hi|hello|hey|yo|sup|good\s+(?:morning|afternoon|evening))[!?.]*$/i.test(lo)) {
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "greeting",
+          answer: `Hey! Running on **DICK-${variant}**. What's on your mind — want to talk something through, drop an image in, co-build a deck/3D scene/spreadsheet, or spin up background research subagents?`,
+          traceLines: [...traceLines, `greeting: DICK-${variant}`],
+        });
+      }
+
+      // Direct Native `DICK-{small|medium|large}` Circuit Model Forward Pass with Energy-Minimizing Rollout Selection & Slop Barrier!
+      let chosenNative = null;
+      let bestNativeEnergy = Infinity;
+      for (const temp of [0.06, 0.25]) {
+        const candOut = await queryUnifiedSeriesWeights({
+          variant,
+          effort,
+          prompt: effectiveText,
+          history,
+          maxNew: 150,
+          temperature: temp,
+        });
+        if (candOut?.ok && isCoherentNativeGeneration(effectiveText, candOut.text)) {
+          const eScore = await queryNeuralEnergy({
+            query: effectiveText,
+            stateSummary,
+            candidates: [candOut.text.slice(0, 340)],
+          });
+          const candE = eScore?.candidateEnergies?.[0] ?? 0;
+          if (candE < bestNativeEnergy) {
+            bestNativeEnergy = candE;
+            chosenNative = candOut;
+          }
+          if (candE < -4.0) break; // Already deep inside a low-energy basin!
+        }
+      }
+
+      // If `small` drifted on a hard out-of-distribution phrasing, allow higher-capacity native `large` circuit weights before falling back
+      if (!chosenNative && variant !== "large") {
+        const upOut = await queryUnifiedSeriesWeights({
+          variant: "large",
+          effort,
+          prompt: effectiveText,
+          history,
+          maxNew: 150,
+          temperature: 0.08,
+        });
+        if (upOut?.ok && isCoherentNativeGeneration(effectiveText, upOut.text)) {
+          chosenNative = upOut;
+        }
+      }
+
+      if (chosenNative) {
+        const eff = chosenNative.efficiency || {};
+        const tel = chosenNative.telemetry || {};
+        traceLines.push(
+          `native_circuit_weights: ${chosenNative.model} (${chosenNative.device}) · params=${((eff.totalParams || 0) / 1e6).toFixed(1)}M · E=${Number.isFinite(bestNativeEnergy) ? bestNativeEnergy.toFixed(2) : "ok"} · loops=${tel.loops ?? 3} · ${chosenNative.tokPerSec} tok/s`,
+        );
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "native_circuit_weights",
+          answer: chosenNative.text,
+          traceLines,
+        });
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        variant: `DICK-${variant}`,
+        circuit: "conversational_fallback",
+        answer: `I'm here with you — could you share a little more detail on what angle you want to explore, or tell me if you'd like me to research it and draft an artifact in this workspace?`,
+        traceLines,
+      });
+    }
+
     if (p === "/api/nslm/generate" && m === "POST") {
       const body = await readBody(req);
       const t0 = performance.now();
@@ -2757,8 +3446,20 @@ const server = http.createServer(async (req, res) => {
           });
         }
 
-        // 1. Multi-Word N-Gram + Typo-Tolerant + BM25 FTS5 Grounded KG Retrieval!
-        const docs = retrieveGroundedDocs(text, activeMem);
+        // 1. Multi-Word N-Gram + Typo-Tolerant + BM25 FTS5 Grounded KG Retrieval — GATED BY NEURAL ENERGY BARRIER!
+        let docs = retrieveGroundedDocs(text, activeMem);
+        if (docs.length > 0) {
+          const eCheck = await queryNeuralEnergy({
+            query: text,
+            stateSummary: "[files: none]",
+            candidates: docs.map((d) => `${d.name}: ${d.definition.slice(0, 300)}`),
+          });
+          if (eCheck?.ok && Array.isArray(eCheck.candidateEnergies)) {
+            // Joint Pairwise Energy Barrier E_theta(x, S_t, doc) < 0.5:
+            // Passes genuine encyclopedic entities (E ~ -8.0) while blocking lexical traps ("sad"->"Setting" E=+13.8, "see"->"Eye" E=+12.4)!
+            docs = docs.filter((_, idx) => (eCheck.candidateEnergies[idx] ?? 0) < 0.5);
+          }
+        }
         let groundedHits = docs.length > 0 ? Math.min(toks.length, docs.length * 2) : 0;
         for (const t of toks) {
           if (emb && emb.hasToken(t)) groundedHits++;
@@ -2806,6 +3507,7 @@ const server = http.createServer(async (req, res) => {
             runNslmGenerate({
               context: cfg.useCtx ? contextStr : "",
               prompt: repairedPrompt,
+              history,
               maxNew: cfg.maxNew,
               temperature: cfg.temperature,
               topK: cfg.topK,
@@ -3187,6 +3889,7 @@ const server = http.createServer(async (req, res) => {
         chatId,
         prompt: String(body.prompt || ""),
         activeFile: typeof body.activeFile === "string" ? body.activeFile : null,
+        researchFn: researchFactsForTopic,
       });
       return sendJson(res, 200, { ...out, files: workspaces.listFiles(chatId) });
     }

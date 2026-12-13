@@ -38,7 +38,9 @@ export {
 export {
   ARTIFACT_KINDS,
   BackgroundSubagentOrchestrator,
+  buildDomainSlideDeck,
   createBlankArtifact,
+  extractTopicFromPrompt,
   getBlankContentForArtifact,
   type ArtifactKind,
   type BackgroundSubagentRun,
@@ -49,6 +51,7 @@ export {
   type EdaNet,
   type EdaPin,
   type MissionDomain,
+  type ResearchedFact,
   type SlideDeckDocument,
   type SlideItem,
   type SpawnMissionTeamResult,

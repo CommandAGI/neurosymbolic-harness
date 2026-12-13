@@ -344,7 +344,19 @@ export function createBlankArtifact(
 
 export type SubagentStatus = "queued" | "running" | "done" | "error";
 
-export type MissionDomain = "robotics-hardware" | "saas-software" | "product-launch" | "general-venture";
+export type MissionDomain =
+  | "robotics-hardware"
+  | "saas-software"
+  | "sports-entertainment"
+  | "product-launch"
+  | "research-topic"
+  | "general-venture";
+
+export interface ResearchedFact {
+  name: string;
+  definition: string;
+  relations?: string[];
+}
 
 export interface BackgroundSubagentStep {
   label: string;
@@ -397,6 +409,7 @@ export interface SpawnMissionTeamResult {
 
 interface MissionContext {
   mission: string;
+  topic: string;
   domain: MissionDomain;
   ventureName: string;
   productLabel: string;
@@ -404,55 +417,331 @@ interface MissionContext {
   targetCustomer: string;
   pricePoint: number;
   unitCost: number;
+  facts: ResearchedFact[];
 }
 
 function titleCase(str: string): string {
   return str
     .split(/\s+/)
     .filter(Boolean)
-    .map((w) => (w.length <= 3 && /^(ai|b2b|b2c|eda|cad|iot|pcb|ros|sdk|api|gtm|saas|ev)$/i.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
+    .map((w) => (w.length <= 3 && /^(ai|b2b|b2c|eda|cad|iot|pcb|ros|sdk|api|gtm|saas|ev|mlb|nfl|nba)$/i.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
     .join(" ");
 }
 
-function classifyMission(mission: string): MissionContext {
-  const clean = String(mission || "").trim();
-  const lo = clean.toLowerCase();
+const META_SCAFFOLD_STOP = new Set([
+  "spin", "up", "spawn", "launch", "run", "start", "use", "have", "ask", "tell",
+  "subagent", "subagents", "agent", "agents", "background", "team", "workers",
+  "research", "investigate", "study", "explore", "look", "into", "about", "on", "for",
+  "and", "then", "make", "build", "create", "draft", "write", "put", "together",
+  "it", "them", "this", "that", "one", "please", "can", "you", "help", "me",
+  "pitch", "deck", "presentation", "slides", "slide", "spreadsheet", "plan",
+]);
 
-  let domain: MissionDomain = "general-venture";
-  if (/\b(robot|robotics|hardware|drone|actuator|gripper|pcb|sensor|embedded|mechanical|manufacturing|wearable|device|electronics|prototype)\b/.test(lo)) {
-    domain = "robotics-hardware";
-  } else if (/\b(saas|software|startup|platform|app|api|cloud|developer|devtools|ai\s+(?:agent|copilot|startup|tool)|fintech|marketplace)\b/.test(lo)) {
-    domain = "saas-software";
-  } else if (/\b(launch|campaign|go[\s-]*to[\s-]*market|gtm|release|brand|store|product\s+launch|consumer)\b/.test(lo)) {
-    domain = "product-launch";
-  }
+/**
+ * Cleanly extract the real domain subject from prompts like:
+ *   - "spin up subagents to research about baseball and then make it" -> "Baseball"
+ *   - "make a pitch deck for a baseball team" -> "Baseball Team"
+ *   - "start a small robotics hardware business" -> "Small Robotics Hardware"
+ */
+export function extractTopicFromPrompt(raw: string): string {
+  const clean = String(raw || "").trim();
+  const namedM = /\b(?:called|named)\s+["']?([A-Za-z0-9][A-Za-z0-9\s-]{1,32})["']?/i.exec(clean);
+  if (namedM) return titleCase(namedM[1].trim());
 
-  const namedM = /\b(?:called|named)\s+["']?([A-Za-z0-9][A-Za-z0-9\s-]{1,28})["']?/i.exec(clean);
-  let ventureName = namedM ? namedM[1].trim() : "";
-  if (!ventureName) {
-    const stripped = clean
-      .replace(/^(?:please\s+)?(?:help\s+me\s+)?(?:start|launch|build|create|plan|design|spin\s+up|run)\s+(?:a|an|my|our|the)?\s*/i, "")
-      .replace(/\b(business|company|startup|venture|prototype|project|plan)\b/gi, "")
-      .replace(/[^a-zA-Z0-9\s-]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    const words = stripped.split(" ").filter(Boolean).slice(0, 3);
-    if (words.length > 0) {
-      ventureName = `${titleCase(words.join(" "))} Labs`;
-    } else if (domain === "robotics-hardware") {
-      ventureName = "Kinetix Robotics";
-    } else if (domain === "saas-software") {
-      ventureName = "Strata Cloud";
-    } else if (domain === "product-launch") {
-      ventureName = "Helios Launch Co";
-    } else {
-      ventureName = "Frontier Venture";
+  // Explicit "research/about/for <topic> [and then ...]" pattern
+  const aboutM =
+    /\b(?:research(?:\s+about|\s+on|\s+into)?|investigate|about|for|around)\s+(?:a|an|the|my|our)?\s*([A-Za-z0-9][A-Za-z0-9\s'-]{1,46}?)(?=\s+(?:and\s+then|and\s+(?:make|build|create|draft|write|put)|in\s+deck|using\b|with\s+subagents)|[?.!,;]|$)/i.exec(
+      clean,
+    );
+  if (aboutM) {
+    const candWords = aboutM[1]
+      .trim()
+      .split(/\s+/)
+      .filter((w) => !META_SCAFFOLD_STOP.has(w.toLowerCase()));
+    if (candWords.length > 0) {
+      return titleCase(candWords.slice(0, 5).join(" "));
     }
   }
 
+  const strippedWords = clean
+    .replace(/[^a-zA-Z0-9\s'-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !META_SCAFFOLD_STOP.has(w.toLowerCase()) && !/^(a|an|the|my|our|to|of|in|with|business|company|startup|venture|project)$/i.test(w));
+
+  if (strippedWords.length > 0) {
+    return titleCase(strippedWords.slice(0, 4).join(" "));
+  }
+  return "Core Project";
+}
+
+export function buildDomainSlideDeck(
+  rawTopic: string,
+  facts: ResearchedFact[] = [],
+  focusOverride?: string,
+): SlideDeckDocument {
+  const topic = titleCase(extractTopicFromPrompt(rawTopic));
+  const lo = `${rawTopic} ${focusOverride || ""}`.toLowerCase();
+  const isSports = /\b(baseball|basketball|soccer|football|hockey|tennis|club|franchise|team|league|stadium|ballpark|athletic|sports?)\b/.test(lo);
+  const isRobotics = /\b(robot|robotics|hardware|drone|actuator|gripper|pcb|sensor|embedded|manufacturing)\b/.test(lo);
+
+  const factBullets = facts
+    .slice(0, 3)
+    .map((f) => {
+      const firstSent = f.definition.split(/(?<=[.!?])\s+/)[0] || f.definition;
+      return `${f.name}: ${firstSent.slice(0, 140)}`;
+    });
+
+  if (isSports) {
+    const focusNote = focusOverride ? ` (${titleCase(focusOverride)})` : "";
+    return {
+      title: `${topic}${focusNote} — Franchise & Partnership Deck`,
+      theme: "light",
+      slides: [
+        {
+          id: "slide-1",
+          title: `${topic}${focusNote}`,
+          subtitle: "Building a Winning On-Field Roster, Electric Ballpark Culture & Year-Round Community Franchise",
+          bullets: [
+            `Identity: Competitive ${topic.toLowerCase()} program anchored by high-energy home-game entertainment`,
+            "Fanbase: Families, local youth leagues, corporate hospitality groups & regional broadcast viewers",
+            ...(factBullets[0] ? [factBullets[0]] : ["Season Goal: Pack the ballpark while developing standout athletic talent"]),
+          ],
+          notes: "Open with team identity, home ballpark atmosphere, and regional pride.",
+        },
+        {
+          id: "slide-2",
+          title: "The Opportunity & Fan Demand",
+          subtitle: "Live regional sports deliver unmatched community loyalty and sponsor visibility",
+          bullets: [
+            "Accessible family & group ticket tiers ($14–$45) outperform big-arena pricing by 3–4x",
+            "70+ gameday activations across spring/summer plus offseason clinics keep year-round engagement",
+            ...(factBullets[1] ? [factBullets[1]] : ["Strong local youth baseball & softball participation fuels organic attendance"]),
+          ],
+          notes: "Highlight attendance demographics and local market appetite.",
+        },
+        {
+          id: "slide-3",
+          title: "Roster, Coaching & Player Development",
+          subtitle: "Analytics-informed scouting, pitching/hitting biomechanics & youth academy pipeline",
+          bullets: [
+            "25-player active roster balanced across veteran leadership and high-upside prospects",
+            "Data-driven bullpen & batting cage tracking (exit velocity, spin rate, strike-zone discipline)",
+            "Youth Academy & summer camps connecting local athletes directly with coaching staff",
+          ],
+          notes: "Show how player development builds both wins and community roots.",
+        },
+        {
+          id: "slide-4",
+          title: "Ballpark Experience & Gameday Operations",
+          subtitle: "Every home game engineered as a festival, not just nine innings",
+          bullets: [
+            "Themed promotion nights, local craft food & concessions, and interactive kids' bullpen zone",
+            "Outfield wall signage, scoreboard features, between-inning on-field sponsor contests",
+            "Live streaming & social highlight clips reaching fans beyond stadium capacity",
+          ],
+          notes: "Walk through a fan's journey from gate entry to the 9th inning.",
+        },
+        {
+          id: "slide-5",
+          title: "Franchise Economics & Revenue Mix",
+          subtitle: "Diversified 4-pillar revenue engine across gate, ballpark F&B, merch & corporate partners",
+          bullets: [
+            "Ticket Sales & Season Memberships (40%): Single-game, flex packs, and dugout club suites",
+            "Sponsorships & Naming Rights (30%): Outfield signage, jersey patches, broadcast & theme nights",
+            "Concessions, Apparel & Youth Camps (30%): High-margin caps/jerseys, F&B, and clinic tuition",
+          ],
+          notes: "Reference financial-model.csv for full game-by-game projections.",
+        },
+        {
+          id: "slide-6",
+          title: "Season Roadmap & Partnership Tiers",
+          subtitle: "Founding Sponsor, Dugout Club & Community Youth Partner packages now open",
+          bullets: [
+            "Pre-Season (Months 1–2): Roster camp, schedule drop, season-ticket drive & jersey reveal",
+            "Opening Day & Mid-Season (Months 3–5): Sold-out home opener, corporate nights & All-Star showcase",
+            "Postseason & Offseason (Month 6+): Playoff push, community impact report & multi-year renewals",
+          ],
+          notes: "Close with specific Founding Partner / Investor action items.",
+        },
+      ],
+    };
+  }
+
+  if (isRobotics) {
+    return {
+      title: `${topic} — Pitch Deck`,
+      theme: "light",
+      slides: [
+        {
+          id: "slide-1",
+          title: topic,
+          subtitle: "Modular Autonomous Hardware with Verifiable Closed-Loop Control",
+          bullets: [
+            "Turnkey tabletop-to-factory robotic manipulation & sensing platform",
+            "Target Market: Mid-market light manufacturing, lab automation & logistics",
+            ...(factBullets[0] ? [factBullets[0]] : ["66% hardware gross margin ($4,800 ASP / $1,650 BOM)"]),
+          ],
+          notes: "Open with live hardware demo and immediate labor/throughput bottleneck.",
+        },
+        {
+          id: "slide-2",
+          title: "The Bottleneck",
+          subtitle: "Legacy industrial cells cost $80k+ and take months of integrator programming",
+          bullets: [
+            "High-mix facilities cannot justify rigid six-figure automation cells",
+            "Manual repetitive handling creates quality drift and injury risk",
+            "Existing cobots still lack fast vision-guided task adaptation",
+          ],
+          notes: "Contrast 3-month integrator projects with 30-minute deployment.",
+        },
+        {
+          id: "slide-3",
+          title: "Hardware & Control Architecture",
+          subtitle: "CNC aluminum actuators + STM32H7 FOC controller + closed-loop vision",
+          bullets: [
+            "Off-the-shelf brushless actuators + custom FOC driver PCB (controller.eda.json)",
+            "Sub-millimeter repeatability verified over 48-hour thermal soak tests",
+            "Inspectable 3D kinematic assembly live in prototype.3d.tsx",
+          ],
+          notes: "Walk through prototype.3d.tsx and controller.eda.json.",
+        },
+        {
+          id: "slide-4",
+          title: "Unit Economics & Go-To-Market",
+          subtitle: "Hardware margin Day 1 + optional fleet telemetry subscription",
+          bullets: [
+            "Unit ASP: $4,800 · Direct BOM & Assembly: $1,650 (66% gross margin)",
+            "Customer ROI payback under 3.5 months on single-shift operation",
+            "6-month EVT-to-pilot cashflow forecast in financial-model.csv",
+          ],
+          notes: "Highlight capital-efficient small-batch DFM.",
+        },
+        {
+          id: "slide-5",
+          title: "90-Day EVT-to-Pilot Roadmap",
+          subtitle: "From 5 in-house EVT units to paid customer factory pilots",
+          bullets: [
+            "Days 1–30: Lock Rev-A BOM, CNC chassis & PCB bring-up",
+            "Days 31–60: Ship 3 paid design-partner pilot cells & log telemetry",
+            "Days 61–90: DVT cost-down & repeatable batch production",
+          ],
+          notes: "Close with pilot commitments and funding milestone.",
+        },
+      ],
+    };
+  }
+
+  // General / Research-Grounded Domain Deck (incorporates real KG facts directly!)
+  return {
+    title: `${topic} — Presentation Deck`,
+    theme: "light",
+    slides: [
+      {
+        id: "slide-1",
+        title: topic,
+        subtitle: focusOverride ? titleCase(focusOverride) : `Strategic Overview, Core Architecture & Execution Plan`,
+        bullets: factBullets.length > 0
+          ? factBullets
+          : [
+              `Core focus and value proposition for ${topic}`,
+              "Grounded market & domain fundamentals",
+              "Actionable 90-day execution roadmap",
+            ],
+        notes: `Introduce ${topic} clearly with grounded domain context.`,
+      },
+      {
+        id: "slide-2",
+        title: `Why ${topic} Matters Now`,
+        subtitle: "Key drivers, unmet needs, and structural tailwinds",
+        bullets: [
+          `Growing demand for high-quality, verifiable solutions in ${topic.toLowerCase()}`,
+          "Clear opportunity to differentiate through focused execution and community/user trust",
+          ...(facts[0]?.relations?.length ? [`Domain structure: ${facts[0].relations.slice(0, 3).join(" · ")}`] : ["Measurable near-term milestones with low upfront overhead"]),
+        ],
+        notes: "Frame the core problem and timing.",
+      },
+      {
+        id: "slide-3",
+        title: "Core Architecture & Approach",
+        subtitle: `How ${topic} operates end-to-end`,
+        bullets: [
+          `Pillar 1: Strong foundational product/program design tailored to ${topic.toLowerCase()}`,
+          "Pillar 2: Transparent metrics, feedback loops, and continuous quality improvement",
+          "Pillar 3: Repeatable distribution and stakeholder partnerships",
+        ],
+        notes: "Walk through concrete mechanics and differentiators.",
+      },
+      {
+        id: "slide-4",
+        title: "Economics, Metrics & Sustainability",
+        subtitle: "Balanced cost structure and scalable growth levers",
+        bullets: [
+          "Lean initial operating footprint prioritized around high-impact activities",
+          "Multiple complementary revenue / value channels modeled in spreadsheet",
+          "Clear unit-level tracking of acquisition, retention, and margin",
+        ],
+        notes: "Tie directly to workspace spreadsheet numbers.",
+      },
+      {
+        id: "slide-5",
+        title: "90-Day Execution Roadmap",
+        subtitle: "Concrete milestones from launch to sustained momentum",
+        bullets: [
+          `Phase 1 (Days 1–30): Finalize ${topic.toLowerCase()} core assets & initial partner outreach`,
+          "Phase 2 (Days 31–60): Launch pilot cohort and measure real-world engagement",
+          "Phase 3 (Days 61–90): Expand capacity, partnerships, and next-quarter targets",
+        ],
+        notes: "End with clear next decision and owner.",
+      },
+    ],
+  };
+}
+
+function classifyMission(mission: string, facts: ResearchedFact[] = []): MissionContext {
+  const clean = String(mission || "").trim();
+  const lo = clean.toLowerCase();
+  const topic = extractTopicFromPrompt(clean);
+
+  let domain: MissionDomain = "general-venture";
+  if (/\b(baseball|basketball|soccer|football|hockey|tennis|club|franchise|team|league|stadium|ballpark|athletic|sports?)\b/.test(lo)) {
+    domain = "sports-entertainment";
+  } else if (/\b(robot|robotics|hardware|drone|actuator|gripper|pcb|sensor|embedded|mechanical|manufacturing|wearable|device|electronics|prototype)\b/.test(lo)) {
+    domain = "robotics-hardware";
+  } else if (/\b(saas|software|platform|app|api|cloud|developer|devtools|ai\s+(?:agent|copilot|startup|tool)|fintech|marketplace)\b/.test(lo)) {
+    domain = "saas-software";
+  } else if (/\b(launch|campaign|go[\s-]*to[\s-]*market|gtm|release|brand|store|product\s+launch|consumer)\b/.test(lo)) {
+    domain = "product-launch";
+  } else if (/\b(research|investigate|study|analyze|history|science)\b/.test(lo) && !/\b(business|startup|company)\b/.test(lo)) {
+    domain = "research-topic";
+  }
+
+  const ventureName =
+    domain === "sports-entertainment"
+      ? /\b(team|club|franchise)\b/i.test(topic) ? topic : `${topic} Club`
+      : domain === "research-topic"
+        ? topic
+        : /\b(labs|robotics|cloud|co|inc|studio|team|club)\b/i.test(topic)
+          ? topic
+          : `${topic} Labs`;
+
+  if (domain === "sports-entertainment") {
+    return {
+      mission: clean,
+      topic,
+      domain,
+      ventureName,
+      productLabel: `${topic} Gameday, Roster & Community Franchise`,
+      tagline: "Competitive athletics, electric home-venue entertainment, and local youth development",
+      targetCustomer: "Local fans, families, youth leagues, and regional corporate sponsors",
+      pricePoint: 28, // avg ticket + per-cap F&B/merch
+      unitCost: 11,
+      facts,
+    };
+  }
   if (domain === "robotics-hardware") {
     return {
       mission: clean,
+      topic,
       domain,
       ventureName,
       productLabel: "Modular Autonomous Actuator & Manipulator Platform",
@@ -460,46 +749,80 @@ function classifyMission(mission: string): MissionContext {
       targetCustomer: "Mid-market light manufacturing, lab automation, and logistics integrators",
       pricePoint: 4800,
       unitCost: 1650,
+      facts,
     };
   }
   if (domain === "saas-software") {
     return {
       mission: clean,
+      topic,
       domain,
       ventureName,
-      productLabel: "Autonomous Workflow & Telemetry Platform",
+      productLabel: `${topic} Workflow & Telemetry Platform`,
       tagline: "Ship reliable automation workflows with real-time verification and auditability",
       targetCustomer: "Operations, engineering, and product teams at 20–500 person companies",
       pricePoint: 299,
       unitCost: 34,
+      facts,
     };
   }
   if (domain === "product-launch") {
     return {
       mission: clean,
+      topic,
       domain,
       ventureName,
-      productLabel: "Flagship v1.0 Product Release",
+      productLabel: `${topic} Flagship Release`,
       tagline: "Coordinated category launch across waitlist, creators, press, and direct storefront",
       targetCustomer: "Early adopters, prosumer buyers, and B2B pilot partners",
       pricePoint: 490,
       unitCost: 145,
+      facts,
     };
   }
   return {
     mission: clean,
+    topic,
     domain,
     ventureName,
-    productLabel: "Core Flagship Offering",
-    tagline: "Lean, customer-validated execution from zero to initial recurring revenue",
-    targetCustomer: "High-intent early design partners with immediate operational pain",
-    pricePoint: 1200,
-    unitCost: 320,
+    productLabel: `${topic} Program & Strategy`,
+    tagline: `Research-grounded strategy, economics, and interactive presentation for ${topic}`,
+    targetCustomer: `Core audience, partners, and stakeholders in ${topic.toLowerCase()}`,
+    pricePoint: 450,
+    unitCost: 135,
+    facts,
   };
 }
 
 function generateBusinessPlan(ctx: MissionContext): string {
   const grossMarginPct = Math.round(((ctx.pricePoint - ctx.unitCost) / ctx.pricePoint) * 100);
+  const researchBlock = ctx.facts.length
+    ? `\n## Grounded Domain Research (${ctx.topic})\n` +
+      ctx.facts
+        .slice(0, 4)
+        .map((f) => `- **${f.name}:** ${f.definition.slice(0, 280)}${f.relations?.length ? ` *(${f.relations.slice(0, 3).join(", ")})*` : ""}`)
+        .join("\n") +
+      "\n"
+    : "";
+
+  if (ctx.domain === "sports-entertainment") {
+    return `# ${ctx.ventureName} — Research & Franchise Strategy
+${researchBlock}
+## 1. Franchise Identity & Vision
+**${ctx.ventureName}** combines competitive ${ctx.topic.toLowerCase()} operations, player development, and accessible family ballpark entertainment for ${ctx.targetCustomer}.
+
+## 2. Gameday & Revenue Pillars
+- **Ticket & Membership Tiers:** Single-game seats ($14–$35), family 4-packs, and season dugout memberships.
+- **Corporate Sponsorships:** Outfield wall signage, scoreboard features, jersey patches, and promotional theme nights.
+- **Ballpark Concessions, Merch & Youth Clinics:** High-margin team caps/jerseys, local F&B partners, and summer youth camps.
+
+## 3. Season Execution Milestones
+1. **Pre-Season:** Finalize 25-player roster, coaching staff, ballpark ops checklist (\`launch-checklist.md\`), and sponsor deck.
+2. **Home Opener & Regular Season:** Execute 36+ home-game entertainment schedule and track gate/sponsorship cashflow in \`financial-model.csv\`.
+3. **Postseason & Community Academy:** Host regional youth tournament and renew multi-year founding sponsors.
+`;
+  }
+
   const sectionOps =
     ctx.domain === "robotics-hardware"
       ? `- **BOM & DFM:** Lock 3-axis CNC aluminum base, brushless actuator modules, and dual-channel FOC controller PCB (\`controller.eda.json\`).
@@ -509,35 +832,44 @@ function generateBusinessPlan(ctx: MissionContext): string {
         ? `- **Core Architecture:** Multi-tenant API + real-time event stream + role-based audit logs with sub-200ms p95 latency.
 - **Design Partners:** Onboard 5 founding teams on 60-day design-partner agreements converting to annual contracts at $3.5k–$12k ACV.
 - **Security & Trust:** SOC 2 Type I readiness checklist, SSO/SAML, and automated nightly backup verification.`
-        : `- **Launch Engine:** 30-day waitlist build, 15 seeded creator demos, live interactive product tour, and Day-1 Product Hunt + direct email drop.
-- **Fulfillment & Support:** Pre-staged onboarding playbook, SLA < 2h first response during launch week, and automated telemetry funnel.
-- **Retention Loop:** Weekly cohort review of activation, referral velocity, and NPS feedback.`;
+        : `- **Execution Engine:** Focused milestone plan tailored to **${ctx.topic}**, pairing clear positioning with rapid real-world validation.
+- **Stakeholder Engagement:** Direct outreach, interactive presentation walkthrough, and structured feedback tracking.
+- **Iteration Loop:** Weekly review of core metrics, costs, and quality.`;
 
-  return `# ${ctx.ventureName} — Business Plan
+  return `# ${ctx.ventureName} — Strategy & Research Brief
 
-> **Mission:** ${ctx.mission}
+> **Topic:** ${ctx.topic}
 > **Offering:** ${ctx.productLabel}
 > **Tagline:** ${ctx.tagline}
-
+${researchBlock}
 ## 1. Executive Summary
-${ctx.ventureName} delivers **${ctx.productLabel}** for ${ctx.targetCustomer}. By combining rapid iteration with verifiable unit economics (**$${ctx.pricePoint.toLocaleString()}** ASP, **$${ctx.unitCost.toLocaleString()}** direct unit cost, **${grossMarginPct}%** gross margin), the venture reaches initial pilot revenue in Quarter 1 and scales cleanly through Quarter 4.
+${ctx.ventureName} delivers **${ctx.productLabel}** for ${ctx.targetCustomer}. With modeled unit economics (**$${ctx.pricePoint.toLocaleString()}** unit revenue, **$${ctx.unitCost.toLocaleString()}** direct cost, **${grossMarginPct}%** gross margin), the plan prioritizes concrete deliverables and sustainable growth.
 
-## 2. Target Customer & Value Proposition
-- **Ideal Customer Profile (ICP):** ${ctx.targetCustomer}
-- **Core Pain Solved:** Replaces slow, brittle manual workflows and high integration overhead with a turnkey, modular system deployable in days rather than quarters.
-- **Differentiator:** Open, inspectable architecture paired with clear ROI payback under 4 months.
+## 2. Target Audience & Value Proposition
+- **Primary Audience:** ${ctx.targetCustomer}
+- **Core Value:** Purpose-built around **${ctx.topic}** fundamentals rather than generic boilerplate.
 
-## 3. Go-To-Market & Execution Plan
+## 3. Execution Plan
 ${sectionOps}
-
-## 4. 90-Day Milestones
-1. **Days 1–30 (Validate & Prototype):** Complete core prototype (\`prototype.3d.tsx\`), publish landing page (\`landing.html\`), and book 20 ICP discovery interviews.
-2. **Days 31–60 (Design Partners):** Deliver first 5 pilot deployments, instrument telemetry, and refine pricing tiers in \`financial-model.csv\`.
-3. **Days 61–90 (Repeatable Launch):** Convert pilots to paid commitments, finalize investor pitch (\`pitch-deck.slides.json\`), and close initial seed/pre-seed or revenue-funded scale ramp.
 `;
 }
 
 function generateFinancialModelCsv(ctx: MissionContext): string {
+  if (ctx.domain === "sports-entertainment") {
+    const attendances = [1800, 2200, 2650, 3100, 3400, 3800]; // monthly fan attendance across home stands
+    const sponsorMonthly = [18000, 22000, 28000, 32000, 35000, 40000];
+    const teamOpex = [42000, 44000, 46000, 48000, 49000, 52000];
+    const rows: string[] = ["Month,Attendance,GateAndMerch_USD,Sponsorships_USD,TeamAndBallparkOpEx,NetCashflow"];
+    for (let i = 0; i < 6; i++) {
+      const r = i + 2;
+      const att = attendances[i];
+      const gateMerch = att * ctx.pricePoint;
+      rows.push(`M${i + 1},${att},${gateMerch},${sponsorMonthly[i]},${teamOpex[i]},=C${r}+D${r}-E${r}`);
+    }
+    rows.push(`Total,=SUM(B2:B7),=SUM(C2:C7),=SUM(D2:D7),=SUM(E2:E7),=SUM(F2:F7)`);
+    rows.push(`Monthly Avg,=AVG(B2:B7),=AVG(C2:C7),=AVG(D2:D7),=AVG(E2:E7),=AVG(F2:F7)`);
+    return `${rows.join("\n")}\n`;
+  }
   const unitPlan =
     ctx.domain === "robotics-hardware"
       ? [2, 4, 7, 11, 16, 22]
@@ -591,6 +923,23 @@ function generateLaunchChecklist(ctx: MissionContext): string {
 }
 
 function generatePrototype3dTsx(ctx: MissionContext): string {
+  if (ctx.domain === "sports-entertainment") {
+    return `// CommandAGI 3D Scene — ${ctx.ventureName} Ballpark & Diamond Layout
+export default () => (
+  <assembly name=${JSON.stringify(`${ctx.ventureName} Ballpark`)}>
+    <cylinder id="outfield_turf" name="Outfield Grass" position={[0, -18, 0]} size={[92, 4, 92]} color="#16a34a" />
+    <box id="infield_dirt" name="Infield Diamond" position={[0, -15, 10]} size={[42, 3, 42]} color="#c28552" />
+    <cylinder id="pitcher_mound" name="Pitcher Mound" position={[0, -12, 10]} size={[10, 4, 10]} color="#b4713e" />
+    <box id="home_plate" name="Home Plate" position={[0, -12, 28]} size={[5, 2, 5]} color="#f8fafc" />
+    <box id="first_base" name="First Base" position={[18, -12, 10]} size={[5, 2, 5]} color="#f8fafc" />
+    <box id="second_base" name="Second Base" position={[0, -12, -8]} size={[5, 2, 5]} color="#f8fafc" />
+    <box id="third_base" name="Third Base" position={[-18, -12, 10]} size={[5, 2, 5]} color="#f8fafc" />
+    <torus id="outfield_wall" name="Stadium Bowl" position={[0, -6, 0]} size={[96, 12, 12]} color="#1e3a8a" />
+    <box id="scoreboard" name="Centerfield Scoreboard" position={[0, 14, -46]} size={[34, 16, 4]} color="#0f172a" />
+  </assembly>
+);
+`;
+  }
   if (ctx.domain === "robotics-hardware") {
     return `// CommandAGI 3D Scene — ${ctx.ventureName} EVT-1 Prototype
 export default () => (
@@ -744,68 +1093,8 @@ function generateLaunchReelVse(ctx: MissionContext): string {
 }
 
 function generatePitchDeck(ctx: MissionContext): string {
-  const grossMarginPct = Math.round(((ctx.pricePoint - ctx.unitCost) / ctx.pricePoint) * 100);
-  const deck: SlideDeckDocument = {
-    title: `${ctx.ventureName} — Pitch Deck`,
-    theme: "light",
-    slides: [
-      {
-        id: "slide-1",
-        title: ctx.ventureName,
-        subtitle: ctx.tagline,
-        bullets: [
-          ctx.productLabel,
-          `Target Market: ${ctx.targetCustomer}`,
-          "Seed / Launch Overview",
-        ],
-        notes: "Open with the core customer pain and why now.",
-      },
-      {
-        id: "slide-2",
-        title: "The Problem",
-        subtitle: "Legacy workflows are slow, brittle, and expensive to integrate",
-        bullets: [
-          "Long deployment cycles stall operational ROI for months",
-          "Disconnected tooling creates manual handoffs and silent errors",
-          "Teams lack verifiable closed-loop visibility across execution",
-        ],
-        notes: "Anchor with a concrete customer story.",
-      },
-      {
-        id: "slide-3",
-        title: "Our Solution",
-        subtitle: ctx.productLabel,
-        bullets: [
-          "Modular, drop-in architecture built for rapid commissioning",
-          "Built-in verification and live telemetry out of the box",
-          "Scales from single-team pilot to multi-site deployment seamlessly",
-        ],
-        notes: "Walk through live prototype.3d.tsx and landing.html.",
-      },
-      {
-        id: "slide-4",
-        title: "Unit Economics & Pricing",
-        subtitle: `${grossMarginPct}% target gross margin from Day 1`,
-        bullets: [
-          `Average Selling Price: $${ctx.pricePoint.toLocaleString()} per unit / account`,
-          `Direct COGS: $${ctx.unitCost.toLocaleString()} with volume cost-down roadmap`,
-          "Full 6-month forecast & cashflow live in financial-model.csv",
-        ],
-        notes: "Highlight payback period under 4 months.",
-      },
-      {
-        id: "slide-5",
-        title: "90-Day Roadmap & Ask",
-        subtitle: "From EVT / Beta to repeatable customer revenue",
-        bullets: [
-          "Month 1: Prototype validation + 20 ICP discovery interviews",
-          "Month 2: 5 paid design-partner pilot deployments",
-          "Month 3: General launch and scale-up hires",
-        ],
-        notes: "Close with clear next step for partners and investors.",
-      },
-    ],
-  };
+  const deck = buildDomainSlideDeck(ctx.topic, ctx.facts);
+  deck.title = `${ctx.ventureName} — Pitch Deck`;
   return `${JSON.stringify(deck, null, 2)}\n`;
 }
 
@@ -909,12 +1198,17 @@ interface AgentPlan {
 export class BackgroundSubagentOrchestrator {
   private readonly workspaces: ChatWorkspaceManager;
   private readonly stepDelayMs: number;
+  private readonly researchFn?: (topic: string) => ResearchedFact[];
   private readonly runsByChat = new Map<string, BackgroundSubagentRun[]>();
   private readonly listeners = new Set<(ev: SubagentEvent) => void>();
 
-  constructor(workspaces: ChatWorkspaceManager, options: { stepDelayMs?: number } = {}) {
+  constructor(
+    workspaces: ChatWorkspaceManager,
+    options: { stepDelayMs?: number; researchFn?: (topic: string) => ResearchedFact[] } = {},
+  ) {
     this.workspaces = workspaces;
     this.stepDelayMs = typeof options.stepDelayMs === "number" && options.stepDelayMs >= 0 ? options.stepDelayMs : 850;
+    this.researchFn = options.researchFn;
   }
 
   /**
@@ -1001,30 +1295,40 @@ export class BackgroundSubagentOrchestrator {
   ): SpawnMissionTeamResult {
     const chatKey = String(chatId || "default");
     const missionId = `mission-${crypto.randomBytes(3).toString("hex")}`;
-    const ctx = classifyMission(mission);
+    const rawTopic = extractTopicFromPrompt(mission);
+    let researched: ResearchedFact[] = [];
+    if (this.researchFn) {
+      try {
+        researched = this.researchFn(rawTopic) || [];
+      } catch {}
+    }
+    const ctx = classifyMission(mission, researched);
+    const existingFiles = this.workspaces.listFiles(chatKey);
+    const existingSlides = existingFiles.find((f) => f.path.endsWith(".slides.json"));
+    const targetDeckPath = existingSlides ? existingSlides.path : "pitch-deck.slides.json";
     const now = new Date().toISOString();
 
     const plans: AgentPlan[] = [
       {
-        role: "Strategy & Market Researcher",
-        specialty: "Business plan & pitch narrative",
+        role: "Domain & Knowledge Researcher",
+        specialty: `KG research & strategy for ${ctx.topic}`,
         startDelayMs: Math.round(this.stepDelayMs * 0.15),
         tasks: [
-          { stepLabel: `Sizing ICP & positioning for ${ctx.ventureName}` },
+          { stepLabel: `Researching ${ctx.topic} (${researched.length} grounded concepts)` },
           {
-            stepLabel: "Drafting executive business plan",
+            stepLabel: `Drafting ${ctx.topic} research & strategy brief`,
             write: () => ({
               path: "business-plan.md",
               content: generateBusinessPlan(ctx),
-              summary: `Drafted ${ctx.ventureName} business plan`,
+              summary: `Drafted ${ctx.ventureName} research & strategy brief`,
             }),
           },
           {
-            stepLabel: "Compiling 5-slide investor & launch deck",
+            stepLabel: `Authoring ${ctx.topic} presentation in ${targetDeckPath}`,
             write: () => ({
-              path: "pitch-deck.slides.json",
+              path: targetDeckPath,
               content: generatePitchDeck(ctx),
-              summary: `Created ${ctx.ventureName} pitch deck`,
+              summary: `Authored ${ctx.ventureName} presentation in ${targetDeckPath}`,
             }),
           },
         ],

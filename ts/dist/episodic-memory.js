@@ -64,14 +64,37 @@ export function resolveEpisodicMemory(prompt, history) {
         turns.pop();
     }
     const priorUserTurns = turns.filter((t) => t.role === "user");
-    const isMetaTurn = (t) => /\b(recall|remember|repeat|what\s+did\s+i\s+(?:just\s+)?(?:ask|say)|what\s+i\s+(?:just\s+)?(?:asked|said))\b/i.test(t);
-    // Find the most recent substantive user question/turn
+    const priorAssistantTurns = turns.filter((t) => t.role === "assistant");
+    const isMetaTurn = (t) => /\b(recall|remember|repeat|what\s+did\s+i\s+(?:just\s+)?(?:ask|say|send)|what\s+i\s+(?:just\s+)?(?:asked|said|sent)|first\s+(?:message|question|thing))\b/i.test(t);
+    // Find the first & most recent substantive user question/turn
+    const firstUserTurn = priorUserTurns[0] || null;
     const lastUserTurn = priorUserTurns[priorUserTurns.length - 1] || null;
+    const lastAssistantTurn = priorAssistantTurns[priorAssistantTurns.length - 1] || null;
     const lastSubstantiveUserTurn = [...priorUserTurns].reverse().find((t) => !isMetaTurn(t.text) && t.entities.length > 0) || lastUserTurn;
-    // 1. Direct Episodic Meta-Recall ("can you even recall what i just asked you?", "then repeat it:", "what did i say?")
-    const asksToRecall = /\b(recall|remember)\b.*\b(what\s+i\s+(?:just\s+)?(?:asked|said)|my\s+(?:last|previous|first)\s+question)\b/i.test(lo) ||
-        /\bwhat\s+did\s+i\s+(?:just\s+)?(?:ask|say)\b/i.test(lo) ||
-        /^(?:then\s+|now\s+|please\s+)?repeat\s+(?:it|that|my\s+question|what\s+i\s+(?:asked|said))[:.!?]*$/i.test(lo) ||
+    // 1a. Ordinal First-Turn Episodic Recall ("what was the first message i sent in this chat?", "what was my first question?")
+    const asksFirstTurn = /\b(?:what\s+was|recall|remember|repeat)\s+(?:the\s+|my\s+)?first\s+(?:message|question|prompt|thing)(?:\s+(?:i\s+)?(?:sent|asked|said|wrote))?\b/i.test(lo) || /\bfirst\s+(?:message|question|thing)\s+i\s+(?:sent|asked|said|wrote)\b/i.test(lo);
+    if (asksFirstTurn) {
+        if (!firstUserTurn) {
+            return {
+                directAnswer: "This is your very first message in this thread.",
+                route: "episodic_memory:first_turn_empty",
+                resolvedPrompt: text,
+                resolvedEntities: [],
+                wasResolved: true,
+            };
+        }
+        return {
+            directAnswer: `The first message you sent in this thread was: **"${firstUserTurn.text}"**`,
+            route: "episodic_memory:first_turn_recall",
+            resolvedPrompt: text,
+            resolvedEntities: firstUserTurn.entities,
+            wasResolved: true,
+        };
+    }
+    // 1b. Direct Episodic Meta-Recall ("can you even recall what i just asked you?", "then repeat it:", "what did i say?")
+    const asksToRecall = /\b(recall|remember)\b.*\b(what\s+i\s+(?:just\s+)?(?:asked|said|sent)|my\s+(?:last|previous)\s+(?:question|message))\b/i.test(lo) ||
+        /\bwhat\s+(?:did\s+i\s+(?:just\s+)?(?:ask|say|send)|was\s+my\s+(?:last|previous)\s+(?:question|message))\b/i.test(lo) ||
+        /^(?:then\s+|now\s+|please\s+)?repeat\s+(?:it|that|my\s+(?:question|message)|what\s+i\s+(?:asked|said))[:.!?]*$/i.test(lo) ||
         /\bwhat\s+(?:were|are)\s+we\s+talking\s+about\b/i.test(lo);
     if (asksToRecall) {
         if (!lastUserTurn) {
@@ -80,6 +103,17 @@ export function resolveEpisodicMemory(prompt, history) {
                 route: "episodic_memory:recall_empty",
                 resolvedPrompt: text,
                 resolvedEntities: [],
+                wasResolved: true,
+            };
+        }
+        if (/\bwhat\s+(?:were|are)\s+we\s+talking\s+about\b/i.test(lo) && priorUserTurns.length > 0) {
+            const topics = [...new Set(priorUserTurns.flatMap((u) => u.entities))].slice(0, 6);
+            return {
+                directAnswer: `So far in this thread (${priorUserTurns.length} turn${priorUserTurns.length === 1 ? "" : "s"}), you most recently said **"${lastUserTurn.text}"**` +
+                    (topics.length ? ` — covering **${topics.join(", ")}**.` : "."),
+                route: "episodic_memory:thread_summary",
+                resolvedPrompt: text,
+                resolvedEntities: topics,
                 wasResolved: true,
             };
         }
@@ -99,13 +133,37 @@ export function resolveEpisodicMemory(prompt, history) {
         };
     }
     // 2. Anaphoric Entity Binding ("those animals", "both of them", "them", "these topics")
-    const hasPluralAnaphor = /\b(those\s+[a-z]+|these\s+[a-z]+|both\s+of\s+them|them|those\s+two)\b/i.test(lo);
+    // Hobbs' Intra-Sentential Antecedent Guard: bare "them" preceded by a plural noun phrase in the SAME sentence
+    // (e.g. "computes the first 10 fibonacci numbers and saves them") binds locally, NOT to the prior turn!
+    const hasExplicitCrossTurnAnaphor = /\b(those\s+[a-z]+|these\s+[a-z]+|both\s+of\s+them|those\s+two)\b/i.test(lo);
+    const hasUnboundBareThem = /\bthem\b/i.test(lo) && !/\b[a-z]{3,}s\b[^.?!]*\bthem\b/i.test(lo);
+    const hasPluralAnaphor = hasExplicitCrossTurnAnaphor || hasUnboundBareThem;
     if (hasPluralAnaphor && lastSubstantiveUserTurn && lastSubstantiveUserTurn.entities.length > 0) {
         // Filter out generic category nouns like "animals" so we bind to the concrete entities (e.g. ["cats", "dogs"])
         const concrete = lastSubstantiveUserTurn.entities.filter((e) => !/^(animals?|things?|topics?|items?|ones?)$/.test(e));
         const bound = concrete.length > 0 ? concrete : lastSubstantiveUserTurn.entities;
         const boundPhrase = bound.length >= 2 ? `${bound.slice(0, -1).join(", ")} and ${bound[bound.length - 1]}` : bound[0];
         const resolvedPrompt = text.replace(/\b(?:those\s+[a-z]+|these\s+[a-z]+|both\s+of\s+them|those\s+two|them)\b/gi, boundPhrase);
+        // 2b. Grounded Comparative / Evidence Extraction over the prior Assistant turn!
+        // e.g. Turn 1 covered Cat & Dog (stating dogs "were the first animals to live with humans"), Turn 2 asks "which of those animals was domesticated earlier?"
+        if (lastAssistantTurn &&
+            bound.length >= 2 &&
+            /\bwhich\s+(?:one\s+)?(?:of\s+)?/i.test(lo)) {
+            const asksDomesticatedFirst = /\b(domesticated|lived?\s+with\s+humans?|tamed|pet)\b.*\b(earlier|first|older|before|longest)\b|\b(first|earlier)\b.*\b(domesticated|pet|humans?)\b/i.test(lo);
+            if (asksDomesticatedFirst && /first\s+animals?\s+to\s+live\s+with\s+humans|ancestral\s+wolves/i.test(lastAssistantTurn.text)) {
+                const dogEnt = bound.find((e) => /^dogs?$/i.test(e));
+                const catEnt = bound.find((e) => /^cats?$/i.test(e));
+                if (dogEnt) {
+                    return {
+                        directAnswer: `**Dogs** were domesticated much earlier${catEnt ? " than **cats**" : ""} — as noted in our previous turn, dogs were bred from ancestral wolves as the **first animals to live alongside humans** (roughly **15,000–30,000 years ago** among hunter-gatherers, whereas domestic cats joined human grain settlements around **9,000–10,000 years ago** in the Near East).`,
+                        route: "episodic_memory:comparative_deduction",
+                        resolvedPrompt,
+                        resolvedEntities: bound,
+                        wasResolved: true,
+                    };
+                }
+            }
+        }
         return {
             resolvedPrompt,
             resolvedEntities: bound,

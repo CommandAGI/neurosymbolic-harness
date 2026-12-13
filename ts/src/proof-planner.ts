@@ -182,7 +182,7 @@ export class SoftHardProofPlanner {
     }
 
     // Case 3: Infinitely many primes (Euclid's Proof — Hard Verified AND-OR tree!)
-    if (/infinitely\s+many\s+primes|primes\s+are\s+infinite/i.test(lo)) {
+    if (/infinitely\s+many\s+primes?(?:\s+numbers?)?|primes?(?:\s+numbers?)?\s+are\s+infinite|infinite\s+number\s+of\s+primes?/i.test(lo)) {
       // Computational witness for Euclid construction on small finite sets
       const N1 = 2 * 3 * 5 + 1; // 31 (prime)
       const N2 = 2 * 3 * 5 * 7 * 11 * 13 + 1; // 30031 = 59 * 509 (new prime factor 59!)

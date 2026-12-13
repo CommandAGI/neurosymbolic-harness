@@ -1,0 +1,50 @@
+{
+  "updatedAt": "2026-12-13T21:58:58Z",
+  "results": [
+    {
+      "series": "DICK-large",
+      "checkpoint": "dick_circuit_large.pt",
+      "efficiency": {
+        "totalParams": 40891539,
+        "nonEmbParams": 31454355,
+        "pkmSlotParams": 9437184,
+        "effectiveLayers": 12,
+        "flopsPerToken": 114611584,
+        "stateCacheKB_T512": 3240.0
+      },
+      "curve": [
+        {
+          "step": 825,
+          "tokens": 11404800,
+          "ppl": 35.27,
+          "tokPerSec": 26066
+        },
+        {
+          "step": 1650,
+          "tokens": 22809600,
+          "ppl": 21.38,
+          "tokPerSec": 26133
+        },
+        {
+          "step": 2475,
+          "tokens": 34214400,
+          "ppl": 16.79,
+          "tokPerSec": 26073
+        },
+        {
+          "step": 3300,
+          "tokens": 45619200,
+          "ppl": 15.21,
+          "tokPerSec": 26070
+        }
+      ],
+      "probes": {
+        "why am i so sad all the time?": "Feeling persistently sad usually isn't a random flaw \u2014 it's often your mind and body signaling prolonged stress, emotional exhaustion, isolation, disrupted sleep, or feeling stuck without agency. If it's been heavy for weeks, talking with someone you trust or a clinician helps a lot, and right now we can talk through what's",
+        "what can you do": "I can talk through ideas or life with you, answer science, history, and engineering questions directly, inspect images you drop into the thread, write and run code, prove math theorems, control ComputaCo VMs, and co-edit workspace files with you \u2014 including presentations (`.slides.json`), spreadsheets (`.",
+        "What is mitochondria?": "Angelondria (, , ; ) is a country in the United States. It is in the north-east of the country. The capital city is the city of Otto. Key properties: IsA country, PartOf europe, IsA asian country.",
+        "explain what gradient descent does in two sentences.": "Gradient descent iteratively adjusts a model's parameters in the direction opposite to the loss function's gradient so prediction error decreases step by step. The learning rate controls how large each update step is toward a local minimum.",
+        "what is the average temperature of a warm cup of coffee?": "A freshly brewed cup of coffee is typically served around 160\u2013185 \u00b0F (71\u201385 \u00b0C), and most people find it comfortably warm to drink between 130 and 155 \u00b0F (54\u201368 \u00b0C)."
+      }
+    }
+  ]
+}

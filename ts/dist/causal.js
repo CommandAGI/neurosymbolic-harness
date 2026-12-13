@@ -241,24 +241,48 @@ export class StructuralCausalModel {
         }
         return paths;
     }
-    /** Parse natural causal statements ("X causes Y", "if X then Y") to expand the live SCM! */
+    /** Parse single OR compound natural causal statements ("X causes Y", "rain causes wet pavement, and sprinklers also cause wet pavement") to expand the live SCM! */
     tryLearnCausalStatement(text) {
         const s = text.trim().replace(/[.!]+$/, "").trim();
-        if (s.endsWith("?") || /^(what|who|why|how|do|does|would|if\s+we)\b/i.test(s))
+        if (s.endsWith("?") || /^(what|who|why|how|do|does|would|if\s+(?:we|it))\b/i.test(s))
             return null;
-        const m = /^([a-z][a-z0-9\s-]{1,30}?)\s+causes?\s+([a-z][a-z0-9\s-]{1,30})$/i.exec(s);
-        if (!m)
+        const normalizeConcept = (raw) => {
+            let c = raw
+                .trim()
+                .toLowerCase()
+                .replace(/^(?:a|an|the)\s+/, "")
+                .replace(/\b(?:also|can|often|usually|directly|typically)\b/g, " ")
+                .replace(/\s+/g, " ")
+                .trim();
+            // Singularize regular plural head nouns ("sprinklers" -> "sprinkler") while preserving "-ss" ("grass")
+            if (c.length > 4 && c.endsWith("s") && !c.endsWith("ss") && !c.endsWith("us") && !c.endsWith("is")) {
+                c = c.slice(0, -1);
+            }
+            return c;
+        };
+        const clauses = s.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*;\s*/i).map((x) => x.trim()).filter(Boolean);
+        const learned = [];
+        for (const cl of clauses) {
+            const m = /^([a-z][a-z0-9\s-]{1,34}?)\s+(?:also\s+|can\s+|directly\s+)?causes?\s+([a-z][a-z0-9\s-]{1,34})$/i.exec(cl);
+            if (!m)
+                return null; // Require every clause in a causal assertion to be a valid causal relation
+            const cause = normalizeConcept(m[1]);
+            const effect = normalizeConcept(m[2]);
+            if (!cause || !effect)
+                return null;
+            this.addCausalEdge(cause, effect, 0.94, 0.03);
+            learned.push({ cause, effect });
+        }
+        if (learned.length === 0)
             return null;
-        const cause = m[1].trim().toLowerCase();
-        const effect = m[2].trim().toLowerCase();
-        this.addCausalEdge(cause, effect, 0.88, 0.25);
+        const edgeList = learned.map((e) => `**\`${e.cause} → ${e.effect}\`**`).join(", ");
         return {
-            cause,
-            effect,
-            reply: `Added causal mechanism **\`${cause} → ${effect}\`** to my Structural Causal Model (supports \`do(${cause})\` interventions and counterfactuals).`,
+            cause: learned[0].cause,
+            effect: learned[0].effect,
+            reply: `Added ${learned.length > 1 ? `${learned.length} causal mechanisms` : "causal mechanism"} ${edgeList} to my Structural Causal Model (supports \`do()\` interventions and Pearl Rung-3 counterfactuals).`,
         };
     }
-    /** Answer natural intervention & counterfactual queries ("what happens if we intervene on rain=0 given wet grass=1?"). */
+    /** Answer natural intervention & counterfactual queries ("what happens if we intervene on rain=0 given wet grass=1?", "if it rained and the sprinkler was off, and the pavement is wet, would the pavement still be wet if it hadn't rained?"). */
     tryAnswerCausalQuery(text, kg) {
         const s = text.trim().replace(/[?!.]+$/, "").trim();
         // Pattern 1: "what happens to <Y> if <X> is turned off / set to 0 / does not happen" (or "if <X> happens")
@@ -273,6 +297,66 @@ export class StructuralCausalModel {
             if (this.nodes.has(y) && this.nodes.has(x)) {
                 const res = this.counterfactual(y, obs, { [x]: xVal });
                 return { handled: true, answer: res.explanation };
+            }
+        }
+        // Pattern 1b: Compositional Multi-Clause Natural Counterfactual Binder over active SCM nodes!
+        // e.g. "if it rained and the sprinkler was off, and the pavement is wet, would the pavement still be wet if it hadn't rained?"
+        if (this.nodes.size >= 2 && /\bwould\b/i.test(s) && /\bif\b/i.test(s)) {
+            const nodeNames = [...this.nodes.keys()];
+            const matchesNode = (clause, nodeName) => {
+                const cl = clause.toLowerCase();
+                if (cl.includes(nodeName))
+                    return true;
+                const toks = nodeName.split(/\s+/).filter((w) => w.length >= 3);
+                if (toks.length === 1) {
+                    // Match inflected verb/plural stem ("rain" -> "rained"/"raining", "sprinkler" -> "sprinklers")
+                    const stem = toks[0].slice(0, Math.max(3, toks[0].length - 1));
+                    return new RegExp(`\\b${stem}[a-z]{0,4}\\b`, "i").test(cl);
+                }
+                // Multi-word node like "wet pavement" -> matches "pavement is wet" or "pavement still be wet"!
+                return toks.every((t) => new RegExp(`\\b${t}[a-z]{0,3}\\b`, "i").test(cl));
+            };
+            const isNegatedClause = (clause) => /\b(?:[a-z]+n't|not|off|false|0|no|never|without|stopped|absent)\b/i.test(clause);
+            // Split into antecedent observation (before "would") and counterfactual question ("would <query> if <cf_intervention>")
+            const wouldIdx = s.toLowerCase().indexOf("would ");
+            if (wouldIdx >= 0) {
+                const obsPart = s.slice(0, wouldIdx).trim();
+                const cfPart = s.slice(wouldIdx).trim();
+                const cfSplit = /^would\s+(.+?)\s+if\s+(.+)$/i.exec(cfPart);
+                if (cfSplit) {
+                    const queryClause = cfSplit[1];
+                    const interventionClause = cfSplit[2];
+                    // Prefer multi-word effect nodes first when matching queryClause
+                    const sortedNodes = [...nodeNames].sort((a, b) => b.length - a.length);
+                    const queryVar = sortedNodes.find((n) => matchesNode(queryClause, n));
+                    const intVar = sortedNodes.find((n) => n !== queryVar && matchesNode(interventionClause, n));
+                    if (queryVar && intVar) {
+                        const intVal = isNegatedClause(interventionClause) ? 0 : 1;
+                        const observed = {};
+                        if (obsPart) {
+                            const obsClauses = obsPart
+                                .replace(/^if\s+/i, "")
+                                .split(/\s*,\s*(?:and\s+)?|\s+and\s+/i)
+                                .map((c) => c.trim())
+                                .filter(Boolean);
+                            for (const oc of obsClauses) {
+                                const hitNode = sortedNodes.find((n) => matchesNode(oc, n));
+                                if (hitNode)
+                                    observed[hitNode] = isNegatedClause(oc) ? 0 : 1;
+                            }
+                        }
+                        const res = this.counterfactual(queryVar, observed, { [intVar]: intVal });
+                        const verdictWord = res.probCounterfactual <= 0.15
+                            ? `**No** — under counterfactual \`do(${intVar}=${intVal})\`, **${queryVar}** drops to \`P = ${res.probCounterfactual.toFixed(2)}\` (since alternative causes were not active in the observed world).`
+                            : res.probCounterfactual >= 0.80
+                                ? `**Yes** — under counterfactual \`do(${intVar}=${intVal})\`, **${queryVar}** still holds with \`P = ${res.probCounterfactual.toFixed(2)}\`.`
+                                : `**Uncertain (\`P = ${res.probCounterfactual.toFixed(2)}\`)** — counterfactual probability depends on unobserved alternative causes.`;
+                        return {
+                            handled: true,
+                            answer: `${verdictWord}\n\n${res.explanation}`,
+                        };
+                    }
+                }
             }
         }
         // Pattern 2: "what happens if <X> happens?" -> list downstream causal effects from SCM + KG

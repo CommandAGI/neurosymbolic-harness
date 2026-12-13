@@ -49,13 +49,13 @@ export declare class StructuralCausalModel {
     counterfactual(rawQueryVar: string, observed: Record<string, 0 | 1>, intervention: Record<string, 0 | 1>): CounterfactualResult;
     /** Trace causal chain(s) from cause -> effect across BOTH local SCM and SQLite ConceptNet `Causes` edges! */
     traceCausalChain(rawCause: string, rawEffect: string, kg?: KnowledgeGraphAdapter | null): string[];
-    /** Parse natural causal statements ("X causes Y", "if X then Y") to expand the live SCM! */
+    /** Parse single OR compound natural causal statements ("X causes Y", "rain causes wet pavement, and sprinklers also cause wet pavement") to expand the live SCM! */
     tryLearnCausalStatement(text: string): {
         cause: string;
         effect: string;
         reply: string;
     } | null;
-    /** Answer natural intervention & counterfactual queries ("what happens if we intervene on rain=0 given wet grass=1?"). */
+    /** Answer natural intervention & counterfactual queries ("what happens if we intervene on rain=0 given wet grass=1?", "if it rained and the sprinkler was off, and the pavement is wet, would the pavement still be wet if it hadn't rained?"). */
     tryAnswerCausalQuery(text: string, kg?: KnowledgeGraphAdapter | null): {
         handled: true;
         answer: string;

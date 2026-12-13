@@ -25,5 +25,7 @@ export declare function trySummarizeText(prompt: string): GeneralCognitionResult
 export declare function tryOfficeAndEverydayTasks(prompt: string): GeneralCognitionResult | null;
 export declare function tryEverydayScienceAndEngineering(prompt: string): GeneralCognitionResult | null;
 export declare function tryConversationalAndMissionGateway(prompt: string): GeneralCognitionResult | null;
+export declare function unwrapDiscourseIdioms(prompt: string): string;
+export declare function tryPragmaticAndTradeoffReasoning(rawPrompt: string): GeneralCognitionResult | null;
 export declare function tryGeneralCognition(prompt: string): GeneralCognitionResult | null;
 //# sourceMappingURL=general-cognition.d.ts.map

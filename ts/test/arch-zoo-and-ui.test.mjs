@@ -8,30 +8,16 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "../..");
 
-test("Chat UI exposes all 36 model variants (7 Neurosymbolic + 24 Native Zoo + 5 C Int8) and Pure Native toggle", () => {
+test("Chat UI presents a single unified DICK model series (DICK-large, DICK-medium, DICK-small) with zero split-mode clutter", () => {
   const htmlPath = path.join(root, "demo/chat-with-dick.html");
   assert.ok(fs.existsSync(htmlPath), "Built demo/chat-with-dick.html must exist");
   const html = fs.readFileSync(htmlPath, "utf8");
 
-  assert.match(html, /id="btnPureNative"/);
-  for (const arch of [
-    "dick_synth",
-    "hybrid_deltanet",
-    "deltanet",
-    "ut_loop_flop",
-    "ut_loop_param",
-    "mod_router",
-    "pkm_memory",
-    "transformer",
-  ]) {
-    assert.ok(html.includes(arch), `Missing Native Architecture Lab model '${arch}' in chat UI`);
-  }
-  for (const cbin of ["cbin:nslm_v4", "cbin:nslm_v3", "cbin:omni_v1", "cbin:nslm_v2", "cbin:nslm_v1"]) {
-    assert.ok(html.includes(cbin), `Missing self-trained C Int8 checkpoint '${cbin}' in chat UI`);
-  }
-  for (const ns of ["frontier", "proof", "nslm", "omni", "large", "medium", "small"]) {
-    assert.ok(html.includes(`${ns}:`), `Missing neurosymbolic/symbolic model '${ns}' in chat UI`);
-  }
+  assert.ok(html.includes("DICK-large"), "Missing DICK-large in unified UI");
+  assert.ok(html.includes("DICK-medium"), "Missing DICK-medium in unified UI");
+  assert.ok(html.includes("DICK-small"), "Missing DICK-small in unified UI");
+  assert.ok(html.includes("/api/chat/turn"), "UI must route through unified /api/chat/turn engine");
+  assert.ok(!html.includes('id="btnPureNative"'), "Split-mode Pure Native toggle must not clutter unified UI");
 });
 
 test("Native PyTorch Architecture Zoo enforces zero future-token causal leakage and contractive loop scaling", () => {

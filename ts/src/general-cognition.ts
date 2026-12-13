@@ -32,17 +32,71 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
-  // Runway / burn / savings division: "if i have $50,000 saved and spend $4,200 per month, how many months..."
-  const runwayM =
-    /(?:have|with|saved|cash|balance|budget)\s+(?:of\s+)?(\$?[\d,]+(?:\.\d+)?[kmb]?)\b[\s\S]*?(?:spend|burn|cost|pay|expense|use)s?\s+(?:of\s+|about\s+)?(\$?[\d,]+(?:\.\d+)?[kmb]?)\s*(?:per|a|\/|each)\s*(month|week|day|year|hour)/i.exec(
+  // Runway / burn / savings + optional MRR & MoM growth simulation!
+  // Covers:
+  //   - "if i have $50,000 saved and spend $4,200 per month, how many months..."
+  //   - "we have $1.8M in the bank, $210k monthly burn, and $65k MRR growing 8% MoM. what is our net burn and runway?"
+  const cashM =
+    /(?:(?:have|with|saved|cash|balance|budget)\s+(?:of\s+|around\s+)?(\$[\d,]+(?:\.\d+)?[kmb]?|\d[\d,]*(?:\.\d+)?[kmb]))|((?:\$[\d,]+(?:\.\d+)?[kmb]?|\d[\d,]*(?:\.\d+)?[kmb])\s+(?:in\s+(?:the\s+)?bank|cash(?:\s+on\s+hand)?|saved|in\s+savings|balance))/i.exec(
       prompt,
     );
-  if (runwayM) {
-    const total = parseMoneyOrNum(runwayM[1]);
-    const rate = parseMoneyOrNum(runwayM[2]);
-    const unit = runwayM[3].toLowerCase();
-    if (Number.isFinite(total) && Number.isFinite(rate) && rate > 0) {
-      const exact = total / rate;
+  const burnM =
+    /(?:(?:spend|burn|cost|pay|expense|use)s?\s+(?:of\s+|about\s+|is\s+)?(\$?[\d,]+(?:\.\d+)?[kmb]?)\s*(?:per|a|\/|each)\s*(month|week|day|year|hour))|(?:(\$?[\d,]+(?:\.\d+)?[kmb]?)\s+(?:monthly|weekly|annual|yearly|daily)\s+(?:gross\s+)?(?:burn|spend|expenses?))|(?:(?:monthly|weekly|annual|yearly)\s+(?:gross\s+)?(?:burn|spend|expenses?)\s+(?:of\s+|is\s+|at\s+)?(\$?[\d,]+(?:\.\d+)?[kmb]?))/i.exec(
+      prompt,
+    );
+  if (cashM && burnM && /\b(runway|burn|months?|weeks?|years?|last|survive)\b/i.test(lo)) {
+    const rawCash = (cashM[1] || cashM[2] || "").trim().split(/\s+/)[0];
+    const rawBurn = (burnM[1] || burnM[3] || burnM[4] || "").trim();
+    const unit = (burnM[2] || (/weekly/i.test(burnM[0]) ? "week" : /annual|yearly/i.test(burnM[0]) ? "year" : /daily/i.test(burnM[0]) ? "day" : "month")).toLowerCase();
+    const total = parseMoneyOrNum(rawCash);
+    const grossRate = parseMoneyOrNum(rawBurn);
+
+    const mrrM = /(?:(\$?[\d,]+(?:\.\d+)?[kmb]?)\s*(?:in\s+)?(?:mrr|monthly\s+(?:recurring\s+)?revenue))|(?:(?:mrr|monthly\s+(?:recurring\s+)?revenue)\s+(?:of\s+|is\s+|at\s+)?(\$?[\d,]+(?:\.\d+)?[kmb]?))/i.exec(
+      prompt,
+    );
+    const momM = /\bgrowing\s+(?:at\s+|by\s+)?(\d+(?:\.\d+)?)%\s*(?:mom|month[\s-]*over[\s-]*month|\/mo|per\s+month)/i.exec(prompt);
+    const mrr0 = mrrM ? parseMoneyOrNum((mrrM[1] || mrrM[2] || "").trim()) : 0;
+    const momPct = momM ? Number(momM[1]) / 100 : 0;
+
+    if (Number.isFinite(total) && total > 0 && Number.isFinite(grossRate) && grossRate > 0) {
+      if (mrr0 > 0 && unit === "month") {
+        const netBurn0 = Math.max(0, grossRate - mrr0);
+        const staticRunway = netBurn0 > 0 ? total / netBurn0 : Infinity;
+        let simNote = "";
+        if (momPct > 0) {
+          let cash = total;
+          let mrr = mrr0;
+          let month = 0;
+          let breakevenMonth: number | null = null;
+          let minCash = total;
+          while (month < 120 && cash > 0) {
+            month++;
+            const net = grossRate - mrr;
+            if (net <= 0 && breakevenMonth === null) {
+              breakevenMonth = month;
+              break;
+            }
+            cash -= net;
+            if (cash < minCash) minCash = cash;
+            mrr *= 1 + momPct;
+          }
+          simNote =
+            breakevenMonth !== null
+              ? `\n• **Compounding ${(momPct * 100).toFixed(1)}% MoM trajectory:** You reach **cash-flow breakeven (default-alive) in Month ${breakevenMonth}** (when MRR hits **$${Math.round(mrr).toLocaleString()}/mo** ≥ $${grossRate.toLocaleString()} gross burn) with **$${Math.round(Math.max(0, cash)).toLocaleString()}** still in the bank!`
+              : `\n• **Compounding ${(momPct * 100).toFixed(1)}% MoM runway:** Cash lasts **${(month - 1 + Math.max(0, (cash + (grossRate - mrr / (1 + momPct))) / Math.max(1, grossRate - mrr / (1 + momPct)))).toFixed(1)} months** before hitting $0.`;
+        }
+        return {
+          handled: true,
+          route: "general:financial_word_problem",
+          answer:
+            `With **$${total.toLocaleString()}** in the bank, **$${grossRate.toLocaleString()}/mo** gross burn, and **$${mrr0.toLocaleString()}/mo** current MRR:\n\n` +
+            `• **Current Month-1 Net Burn:** **$${netBurn0.toLocaleString()}/mo** (\`$${grossRate.toLocaleString()} − $${mrr0.toLocaleString()}\`)\n` +
+            `• **Static Net-Burn Runway (0% growth):** **${Number.isFinite(staticRunway) ? `${staticRunway.toFixed(2)} months` : "Default-alive (MRR ≥ burn)"}**` +
+            simNote,
+        };
+      }
+
+      const exact = total / grossRate;
       const whole = Math.floor(exact);
       const frac = exact - whole;
       const subUnit =
@@ -57,9 +111,9 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
         handled: true,
         route: "general:financial_word_problem",
         answer:
-          `With **$${total.toLocaleString()}** and a burn rate of **$${rate.toLocaleString()}/${unit}**, you have:\n\n` +
+          `With **$${total.toLocaleString()}** and a burn rate of **$${grossRate.toLocaleString()}/${unit}**, you have:\n\n` +
           `• **${exact.toFixed(2)} ${unit}s** of runway *(about **${whole} ${unit}${whole === 1 ? "" : "s"} and ${subUnit}**)*\n` +
-          `• Calculation: \`${total.toLocaleString()} ÷ ${rate.toLocaleString()} = ${exact.toFixed(4)}\`\n\n` +
+          `• Calculation: \`${total.toLocaleString()} ÷ ${grossRate.toLocaleString()} = ${exact.toFixed(4)}\`\n\n` +
           `*(Tip: keeping a 20% buffer for unexpected costs puts your conservative runway around **${(exact * 0.8).toFixed(1)} ${unit}s**.)*`,
       };
     }
@@ -160,7 +214,9 @@ export function tryOfficeAndEverydayTasks(prompt: string): GeneralCognitionResul
     const toM = /\bto\s+(?:an?\s+|my\s+)?([a-z][a-z\s-]{2,28}?)(?:\s+(?:asking|about|regarding|to|for)|[?.!]|$)/i.exec(prompt);
     const recipient = toM ? toM[1].trim() : "recipient";
     const askM = /\b(?:asking\s+(?:for|about|to)|about|regarding)\s+([^?.!\n]{4,90})/i.exec(prompt);
-    const ask = askM ? askM[1].trim() : "a brief intro conversation";
+    const rawAsk = askM ? askM[1].trim() : "a brief intro conversation";
+    const hasTimingInAsk = /\b(next\s+week|this\s+week|tomorrow|monday|tuesday|wednesday|thursday|friday)\b/i.test(rawAsk);
+    const ask = rawAsk;
     const isInvestor = /investor|vc|angel|partner/i.test(recipient);
     const subject = isInvestor
       ? `Quick intro — ${ask.replace(/^a\s+/i, "")}`
@@ -174,7 +230,7 @@ export function tryOfficeAndEverydayTasks(prompt: string): GeneralCognitionResul
         `**Subject:** ${subject}\n\n` +
         `Hi [Name],\n\n` +
         `I hope your week is going well. ${isInvestor ? "I've been following your work closely and am building something directly in your thesis area." : "I'm reaching out with a quick note."}\n\n` +
-        `Would you have time for ${ask.startsWith("a ") || ask.startsWith("an ") ? ask : `a ${ask}`} next week? I'll keep it focused and share a brief overview beforehand so it's easy to evaluate.\n\n` +
+        `Would you have time for ${ask.startsWith("a ") || ask.startsWith("an ") ? ask : `a ${ask}`}${hasTimingInAsk ? "" : " next week"}? I'll keep it focused and share a brief overview beforehand so it's easy to evaluate.\n\n` +
         `Best regards,\n` +
         `[Your Name]\n\n` +
         `Want me to tailor this with specific metrics or save it as \`outreach-email.md\` in this thread's workspace?`,
@@ -326,6 +382,16 @@ export function tryEverydayScienceAndEngineering(prompt: string): GeneralCogniti
 export function tryConversationalAndMissionGateway(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.trim().toLowerCase();
 
+  // Warm conversational gratitude / acknowledgment ("thanks, that actually helps put it in perspective", "thank you so much")
+  if (/^(?:thanks?|thank\s+you|thx|appreciate\s+(?:it|that)|that\s+(?:really\s+|actually\s+)?helps)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "general:warm_acknowledgment",
+      answer:
+        `Glad that helped! Whenever you're ready for the next small step — whether talking something else through, sketching a plan, or building something together — I'm right here.`,
+    };
+  }
+
   // Open invitation to chat naturally
   if (/^(?:how\s+about\s+we\s+(?:have\s+a\s+)?chat|let'?s\s+(?:have\s+a\s+)?(?:chat|talk)|wanna\s+chat|want\s+to\s+talk|can\s+we\s+talk|talk\s+to\s+me)\b/i.test(lo)) {
     return {
@@ -336,30 +402,86 @@ export function tryConversationalAndMissionGateway(prompt: string): GeneralCogni
     };
   }
 
-  // Explicit request to start a business / project AND spin up background agents!
+  // Explicit request to start a business / project OR research a topic AND spin up background agents!
   if (
-    /\b(spin\s*up|launch|start|run)\b.*\b(background\s+agents?|subagents?|agents?|team)\b/i.test(lo) ||
+    /\b(spin\s*up|launch|start|run|use|have)\b.*\b(background\s+agents?|subagents?|team\s+of\s+agents?)\b/i.test(lo) ||
     (/\b(help\s+me\s+start|start\s+a|launch\s+a|spin\s+up\s+a)\b.*\b(business|company|startup|venture)\b/i.test(lo) &&
       /\b(agent|agents|plan|build|do\s+it|go|background)\b/i.test(lo))
   ) {
     const mission = prompt.trim();
+    const aboutM = /\b(?:research(?:\s+about|\s+on|\s+into)?|investigate|about|for|around)\s+(?:a|an|the)?\s*([a-z0-9][a-z0-9\s'-]{1,40}?)(?=\s+(?:and\s+then|and\s+(?:make|build|create))|[?.!,]|$)/i.exec(mission);
+    const subjectLabel = aboutM ? aboutM[1].trim() : "your mission";
     return {
       handled: true,
       route: "general:spawn_subagent_mission",
       launchSubagentMission: mission,
       answer:
-        `I've spun up a **background team** in the right sidebar to start building this out inside this thread's workspace while we keep talking here:\n\n` +
-        `• **Strategy & Market Researcher** → drafting \`business-plan.md\` & positioning\n` +
-        `• **Financial Modeler** → building \`financial-model.csv\` with unit economics & runway\n` +
-        `• **Product & 3D Architect** → laying out \`prototype.3d.tsx\` & \`launch-checklist.md\`\n` +
-        `• **Web & Pitch Builder** → creating \`landing.html\` & \`pitch-deck.slides.json\`\n\n` +
-        `Watch their progress on the right whenever you like — meanwhile, tell me who your very first customer is and what pain they'd pay to solve this month.`,
+        `I've spun up **4 parallel background subagents** in the right sidebar focused on **${subjectLabel}** while we keep talking here:\n\n` +
+        `• **Domain & Knowledge Researcher** → pulling grounded facts on **${subjectLabel}** & drafting \`business-plan.md\` + presentation slides\n` +
+        `• **Financial Modeler** → building a domain-tailored forecast in \`financial-model.csv\` with live \`=SUM\`/\`=AVG\` formulas\n` +
+        `• **Spatial & Media Architect** → building a tailored 3D scene (\`prototype.3d.tsx\`) & timeline/ops checklist\n` +
+        `• **Web & Launch Builder** → publishing \`landing.html\`\n\n` +
+        `Open the right drawer anytime to inspect or co-edit the files as they land — and tell me if you want any section angled differently.`,
     };
   }
 
-  // Talking about life, feeling stuck in a job, wanting to start a business / hardware company
+  // Interpersonal affective / emotional support ("why am i so sad all the time?", "i feel lonely", "i'm overwhelmed")
+  const affectM = /\b(?:why\s+(?:am\s+i|do\s+i\s+(?:keep\s+)?feel(?:ing)?)|i(?:'m|\s+am|\s+feel|\s+have\s+been\s+feeling))\s+(?:so\s+|really\s+|very\s+|always\s+|constantly\s+|kind\s+of\s+)?(sad|depressed|lonely|alone|empty|numb|anxious|overwhelmed|exhausted|hopeless|lost|down|heartbroken|unmotivated)\b/i.exec(
+    prompt,
+  );
+  if (affectM) {
+    const feeling = affectM[1].toLowerCase();
+    const asksWhy = /^why\b/i.test(lo);
+    return {
+      handled: true,
+      route: "general:interpersonal_empathy",
+      answer: asksWhy
+        ? `Feeling **${feeling}** persistently is genuinely heavy, and asking *why* is an important step — it's almost never a personal defect. Usually persistent ${feeling === "sad" || feeling === "depressed" ? "sadness or low mood" : `feelings of being ${feeling}`} come from a few overlapping pressures:\n\n` +
+          `• **Chronic depletion or unrecovered stress:** Carrying high cognitive or emotional load for months without real restoration flattens your brain's reward and mood circuits.\n` +
+          `• **Disconnection or carrying things alone:** Even surrounded by tasks or people, lacking spaces where you feel genuinely understood drains mood fast.\n` +
+          `• **Physiological baseline:** Disrupted sleep architecture, low sunlight/movement, or nutritional/thyroid shifts quietly amplify emotional heaviness.\n\n` +
+          `If it's been lasting for weeks, talking with a doctor or therapist alongside someone you trust really helps. Right here, though — has something specific shifted recently, or has it been a slow build-up over time?`
+        : `I'm really sorry you're feeling **${feeling}** right now. You don't have to carry it silently or have it all figured out immediately — do you want to talk through what's been weighing on you most today, or take things one small step at a time together?`,
+    };
+  }
+
+  // Capability self-description ("what can you do", "what are you capable of", "who are you")
+  if (/^(?:what\s+can\s+you\s+do|what\s+are\s+you\s+capable\s+of|what\s+do\s+you\s+do|who\s+are\s+you|how\s+can\s+you\s+help(?:\s+me)?)[?!.]*$/i.test(lo)) {
+    return {
+      handled: true,
+      route: "general:capability_overview",
+      answer:
+        `I'm **DICK** — an energy-guided neurosymbolic intelligence running locally across **DICK-small**, **DICK-medium**, and **DICK-large**. Here's what we can do together right in this thread:\n\n` +
+        `• **Talk & Think Through Anything:** Natural multi-turn conversation, brainstorming, science & engineering QA, causal counterfactuals, and formal theorem/workflow proofs.\n` +
+        `• **See & Analyze Images:** Drop any painting, photo, chart, or screenshot into the chat and ask *what do you see?* or follow-up visual questions.\n` +
+        `• **Co-Build Live Workspace Artifacts:** Presentations (\`.slides.json\`), formula spreadsheets (\`.csv\`), 3D assemblies (\`.3d.tsx\`), physics worlds (\`.world.json\`), EDA circuits (\`.eda.json\`), video timelines (\`.vse.json\`), notes, checklists, and runnable code.\n` +
+        `• **Parallel Research Subagents & Live VMs:** Spin up 4 background specialists to research a topic and populate workspace files in parallel, or spawn an interactive ComputaCo VM inline.`,
+    };
+  }
+
+  // Talking about life, feeling stuck in a job, burnout / low-energy recovery, wanting to start a business / hardware company
   if (
-    /\b(stuck\s+in\s+(?:my\s+)?(?:job|career|life)|hate\s+my\s+job|burnt\s+out|burned\s+out|thinking\s+about\s+starting|want\s+to\s+start\s+a)\b/i.test(
+    /\b(nothing\s+i\s+(?:work\s+on|do)\s+matters|burn(?:ing|ed|t)\s+out|climbing\s+out\s+of\s+(?:a\s+)?rut|(?:in|out\s+of)\s+a\s+rut|barely\s+have\s+energy|no\s+energy\s+to|zero\s+motivation)\b/i.test(
+      lo,
+    )
+  ) {
+    const asksHowToStart = /\b(how\s+do\s+i|where\s+do\s+i\s+start|start\s+climbing|climb\s+out|what\s+should\s+i\s+do|steps?)\b/i.test(lo);
+    return {
+      handled: true,
+      route: "general:burnout_and_rut_recovery",
+      answer: asksHowToStart
+        ? `When your tank is near empty, trying to "willpower" through a massive plan backfires — the goal is **rebuilding momentum at near-zero activation cost**:\n\n` +
+          `1. **Physiological floor first (10 min):** Step outside into daylight, drink water, and get one full night without screens in bed. An exhausted nervous system reads *everything* as pointless.\n` +
+          `2. **Shrink the unit of work to one closed loop (15 min):** Pick a single tiny, concrete task with a visible finish line (delete 1 dead obligation, fix 1 small bug, clear 1 surface) and **stop when it's done** so your brain re-learns that effort → completion.\n` +
+          `3. **Cut one silent drain today:** Say no to or pause one recurring task that consumes energy without creating real value.\n\n` +
+          `Want to pick **one tiny 15-minute thing** together right now — or drop everything onto a quick \`checklist.md\` here so it's out of your head?`
+        : `That "nothing matters" flatness is a classic signature of **burnout and reward-circuit depletion**, not proof that your work actually lacks value. When you push hard for too long without recovery or visible feedback loops, your brain blunts motivation to force you to conserve energy.\n\n` +
+          `What have you been pouring your energy into lately — is it sheer volume, working in isolation, or building something where feedback takes too long to show up?`,
+    };
+  }
+
+  if (
+    /\b(stuck\s+in\s+(?:my\s+)?(?:job|career|life)|hate\s+my\s+job|thinking\s+about\s+starting|want\s+to\s+start\s+a)\b/i.test(
       lo,
     )
   ) {
@@ -382,11 +504,105 @@ export function tryConversationalAndMissionGateway(prompt: string): GeneralCogni
   return null;
 }
 
+// ─── 6. Idiom-Invariant Pragmatic & Multi-Criteria Decision Reasoning ─────────
+
+export function unwrapDiscourseIdioms(prompt: string): string {
+  return prompt
+    .trim()
+    .replace(/^(?:do\s+you\s+see|can\s+you\s+see)\s+(why|how)\b/i, "$1")
+    .replace(/^(?:can\s+you|could\s+you|please)?\s*(?:shed|throw|cast)\s+(?:some\s+|a\s+little\s+)?light\s+on\s+/i, "")
+    .replace(/^(?:walk\s+me\s+through|help\s+me\s+think\s+through|unpack)\s+/i, "")
+    .trim();
+}
+
+export function tryPragmaticAndTradeoffReasoning(rawPrompt: string): GeneralCognitionResult | null {
+  const unwrapped = unwrapDiscourseIdioms(rawPrompt);
+  const lo = unwrapped.toLowerCase();
+
+  // 1. Multi-Criteria Architecture / Strategy Tradeoff ("microservices vs monolith for a 4-person startup", "arguing about A vs B")
+  if (/\b(microservices?)\b[\s\S]*?\b(monoliths?)\b|\b(monoliths?)\b[\s\S]*?\b(microservices?)\b/i.test(lo)) {
+    const teamM = /\b(\d+)[\s-]*(?:person|people|engineer|dev|developer)\b/i.exec(lo);
+    const teamLabel = teamM ? `${teamM[1]}-person team` : "small startup team";
+    return {
+      handled: true,
+      route: "general:tradeoff_monolith_vs_microservices",
+      answer:
+        `For a **${teamLabel}**, start with a **well-structured modular monolith** — almost never microservices:\n\n` +
+        `• **Coordination & cognitive tax:** With a ${teamLabel}, microservices multiply CI/CD pipelines, network retries, distributed tracing, auth propagation, and cross-service schema migrations — turning a 10-minute refactor into a 3-PR deployment dance.\n` +
+        `• **Product velocity matters most early:** Before product-market fit, your domain boundaries are still moving every week. Moving module boundaries inside one repo/type-system is nearly free; moving RPC boundaries across services is expensive.\n` +
+        `• **Clean escape hatch:** Enforce strict internal module boundaries (no cross-module DB table reaches) inside one deployable unit now, and extract **only** the single workload that genuinely demands independent scaling or a different runtime (e.g. heavy GPU/worker jobs) once real traffic proves it.`,
+    };
+  }
+
+  // General "arguing about / deciding between A vs B ... what should we do"
+  const tradeoffM =
+    /\b(?:arguing\s+about|deciding\s+between|torn\s+between|choose\s+between|choosing\s+between|should\s+we\s+(?:use|pick|go\s+with))\s+([a-z0-9][a-z0-9\s.+/#-]{1,32}?)\s+(?:vs\.?|versus|or)\s+([a-z0-9][a-z0-9\s.+/#-]{1,32}?)(?:\s+(?:for|in|at|on)\s+([^,?.!]{2,45}))?(?:[,?.!]|$)/i.exec(
+      unwrapped,
+    );
+  if (tradeoffM) {
+    const optA = tradeoffM[1].trim();
+    const optB = tradeoffM[2].trim();
+    const ctx = tradeoffM[3]?.trim() || "your current constraints";
+    return {
+      handled: true,
+      route: "general:multi_criteria_tradeoff",
+      answer:
+        `To break a deadlock between **${optA}** and **${optB}** for **${ctx}**, evaluate them on three concrete axes rather than abstract preference:\n\n` +
+        `1. **Iteration speed & operational overhead (next 90 days):** Pick whichever lets your current team ship and debug end-to-end changes with fewer moving parts.\n` +
+        `2. **Reversibility (two-way vs. one-way door):** If starting with the simpler option still lets you migrate later along clean interfaces, default to the lower-complexity option today.\n` +
+        `3. **1-day spike over 1-week debate:** Timebox a half-day prototype against your real bottleneck workload and let measured latency/ergonomics settle the argument.`,
+    };
+  }
+
+  // 2. Startup / product failure mechanisms ("why startups fail when founders stop talking to users")
+  if (/\bstartups?\s+fail\b[\s\S]*?\b(?:users?|customers?)\b|\bstop\s+talking\s+to\s+(?:users?|customers?)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "general:causal_startup_feedback_loop",
+      answer:
+        `When founders stop talking directly to users, they cut the **primary error-correction feedback loop** of the company:\n\n` +
+        `• **Proxy drift:** Internal debates replace real demand signals — the team starts optimizing architecture, polish, or imagined edge cases nobody is willing to pay for.\n` +
+        `• **Silent churn & missed friction:** Users rarely file detailed bug reports when onboarding confuses them; they just leave. Direct conversations expose the exact workflow friction analytics miss.\n` +
+        `• **Compounding runway loss:** Even a 5° error in problem definition, left uncorrected for 4–6 months of heads-down building, burns prime runway on the wrong product.`,
+    };
+  }
+
+  // 3. Prioritization under overload ("how to prioritize features when everything feels urgent")
+  if (/\bprioritiz(?:e|ing)\b[\s\S]*?\b(?:urgent|features?|tasks?|everything|roadmap|backlog)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "general:prioritization_protocol",
+      answer:
+        `When everything feels urgent, urgency itself stops being a signal. Use a ruthless **3-filter triage** to cut through the noise:\n\n` +
+        `1. **Separate existential blockers from loud requests:** Ask *"What breaks retention, revenue, or core usability this week if we do nothing?"* Everything else leaves the P0 column.\n` +
+        `2. **Rank by \`(User Impact × Confidence) ÷ Days to Ship\`:** A high-impact fix you can ship in 1 day beats a speculative 3-week feature every time.\n` +
+        `3. **Enforce \`WIP = 1\` per builder:** Running 5 "urgent" features in parallel makes all 5 ship late. Lock one top item, ship it to real users, measure, then pull the next.`,
+    };
+  }
+
+  // 4. Personal habit / backlog / reading-list overload ("i keep falling behind on my reading list, any practical advice?")
+  if (/\b(falling\s+behind|behind\s+on)\b[\s\S]*?\b(reading\s+list|books?|backlog|courses?|inbox|learning|goals?)\b/i.test(lo)) {
+    const target = /reading|books?/i.test(lo) ? "reading list" : "backlog";
+    return {
+      handled: true,
+      route: "general:backlog_triage_advice",
+      answer:
+        `Falling behind on a **${target}** usually happens because saving an item takes 2 seconds while finishing one takes hours — so the queue is structurally guaranteed to outgrow your time:\n\n` +
+        `• **Declare guilt-free backlog bankruptcy:** Move everything into an *"Archive / Someday"* bucket and keep **at most 2 active items** visible.\n` +
+        `• **Drop lukewarm items early:** Give a book or article 15–20 pages; if it isn't actively pulling you forward or solving a live problem you have right now, quit it immediately.\n` +
+        `• **Anchor 20 minutes to an existing cue:** Tie reading to morning coffee or winding down offline at night rather than waiting for "free time" that never appears.`,
+    };
+  }
+
+  return null;
+}
+
 export function tryGeneralCognition(prompt: string): GeneralCognitionResult | null {
   return (
     trySummarizeText(prompt) ||
     trySolveWordProblem(prompt) ||
     tryConversationalAndMissionGateway(prompt) ||
+    tryPragmaticAndTradeoffReasoning(prompt) ||
     tryOfficeAndEverydayTasks(prompt) ||
     tryEverydayScienceAndEngineering(prompt)
   );

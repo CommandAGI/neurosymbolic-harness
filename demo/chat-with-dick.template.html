@@ -1964,18 +1964,13 @@
 
           <div class="model-picker">
             <button class="model-trigger" id="modelTrigger" type="button">
-              <span id="modelNameLabel">DICK-frontier</span>
+              <span id="modelNameLabel">DICK-large</span>
               <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
             </button>
             <div class="dropdown-menu" id="modelMenu"></div>
           </div>
-
-          <button class="pure-pill" id="btnPureNative" type="button" title="Bypass all handcrafted heuristics, KG retrieval, and external tools — test raw from-scratch model weights directly">
-            <span class="pure-dot"></span>
-            <span id="pureNativeLabel">Neurosymbolic + Tools</span>
-          </button>
         </div>
 
         <div class="topbar-right">
@@ -2288,147 +2283,54 @@
       const conceptGraph = new NS.ConceptGraph(32);
 
       const MODEL_DISPLAY = {
-        frontier: { name: "DICK-frontier", tier: "unified-frontier-stack", harnessKey: "large", category: "neurosymbolic", shortDesc: "Unified Stack · Workspace Agent + Subagents + RLVR + 11 Verifiers + Proof Planner + NSLM v4" },
-        proof:    { name: "DICK-Proof", tier: "undiscounted-soft-hard-proof-planner", harnessKey: "large", category: "neurosymbolic", shortDesc: "Undiscounted Soft–Hard Causal Proof Planner · Math/Lean 4 + OS Workflows" },
-        nslm:     { name: "DICK-NS-LM (Verified)", tier: "local-c-int8-transformer-11-verifiers", harnessKey: "large", category: "neurosymbolic", shortDesc: "88.1M Local C Int8 v4 + Grounded KG + 11 Parallel Verifiers" },
-        omni:     { name: "DICK-Omni-RLVR (Verified)", tier: "6-domain-verifier-specialist", harnessKey: "large", category: "neurosymbolic", shortDesc: "53.3M 6-Domain Specialist · SQL · Tool-JSON · IFEval · Logic" },
-        large:    { name: NS.VARIANT_SPECS.large.name, tier: NS.VARIANT_SPECS.large.tier, harnessKey: "large", category: "neurosymbolic", shortDesc: "Recurrent world graph + counterfactual planner + ComputaCo VMs" },
-        medium:   { name: NS.VARIANT_SPECS.medium.name, tier: NS.VARIANT_SPECS.medium.tier, harnessKey: "medium", category: "neurosymbolic", shortDesc: "Low-rank GNN + LSH ANN + autonomous motif induction" },
-        small:    { name: NS.VARIANT_SPECS.small.name, tier: NS.VARIANT_SPECS.small.tier, harnessKey: "small", category: "neurosymbolic", shortDesc: "Pure symbolic graph matching · 0 neural weights" },
+        large: {
+          id: "large",
+          name: "DICK-large",
+          tier: "unified-energy-circuit-large",
+          harnessKey: "large",
+          shortDesc: "Flagship 40.9M Energy-Guided Circuit Model · 16,384 PKM Memory Slots · Recurrent k=4..6 · Native Vision & Subagents",
+        },
+        medium: {
+          id: "medium",
+          name: "DICK-medium",
+          tier: "unified-energy-circuit-medium",
+          harnessKey: "medium",
+          shortDesc: "Balanced 21.4M Energy-Guided Circuit Model · 9,216 PKM Memory Slots · Recurrent k=3 · Native Vision & Workspace",
+        },
+        small: {
+          id: "small",
+          name: "DICK-small",
+          tier: "unified-energy-circuit-small",
+          harnessKey: "small",
+          shortDesc: "Fast 11.8M Compact Circuit Model · 4,096 PKM Memory Slots · Recurrent k=2 · Ultra-Low-Latency Local Execution",
+        },
       };
 
-      // Pre-seed static fallback entries for all 8 native discovery architectures x 3 scales + 5 C Int8 checkpoints
-      // so every model appears even offline (`file://`), then hydrate live metrics/availability from `GET /api/models`!
-      const STATIC_ZOO_ARCHS = [
-        ["dick_synth", "DICK-Synth", "Empirically Synthesized Native Architecture"],
-        ["hybrid_deltanet", "DICK-Hybrid-DeltaNet", "3:1 Chunked Gated Delta-Rule SSM + Global GQA · 75% KV Reduction"],
-        ["deltanet", "DICK-DeltaNet", "Pure O(1)-State Widrow-Hoff Fast-Weight SSM"],
-        ["ut_loop_flop", "DICK-UT-Loop (FLOP-Matched)", "Weight-Tied Recurrent Depth · Dynamic Test-Time Loops"],
-        ["ut_loop_param", "DICK-UT-Loop (Param-Matched)", "Widened Weight-Tied Recurrent Depth · Dynamic Test-Time Loops"],
-        ["mod_router", "DICK-MoD (Causal Dynamic Depth)", "Causal Per-Token 50% Mixture-of-Depths Routing"],
-        ["pkm_memory", "DICK-PKM (Continual Memory)", "O(sqrt(M)) 4,096-Slot Product-Key Memory · Localized Plasticity"],
-        ["transformer", "Baseline-Transformer", "Matched-Compute Llama-3 Dense Flash GQA + RoPE + SwiGLU Control"],
-      ];
-      for (const sc of ["medium", "small", "tiny"]) {
-        for (const [arch, title, desc] of STATIC_ZOO_ARCHS) {
-          const id = `zoo:${arch}:${sc}`;
-          MODEL_DISPLAY[id] = {
-            id, arch, scale: sc, name: `${title} (${sc})`, tier: `native-${arch}-${sc}`,
-            harnessKey: "large", category: "native_zoo", shortDesc: desc, available: false, pureNativeDefault: true,
-          };
-        }
-      }
-      for (const [cid, cname, cdesc] of [
-        ["cbin:nslm_v4", "DICK-NS-LM v4 (88.1M C Int8)", "Pure Native 88.1M From-Scratch Checkpoint · PPL 16.13"],
-        ["cbin:nslm_v3", "DICK-NS-LM v3 (88.1M C Int8)", "Pure Native 88.1M Generalist SFT Checkpoint"],
-        ["cbin:omni_v1", "DICK-Omni-RLVR (53.3M C Int8)", "Pure Native 53.3M 6-Domain Verifier-Trained Checkpoint"],
-        ["cbin:nslm_v2", "DICK-NS-LM v2 (53.3M C Int8)", "Pure Native 53.3M Intermediate Scaling Checkpoint"],
-        ["cbin:nslm_v1", "DICK-NS-LM v1 (27.4M C Int8)", "Pure Native 27.4M Small Scaling Checkpoint"],
-      ]) {
-        MODEL_DISPLAY[cid] = {
-          id: cid, name: cname, tier: cid, harnessKey: "large", category: "native_cbin",
-          shortDesc: cdesc, available: IS_SERVER, pureNativeDefault: true,
-        };
-      }
-
-      let activeVariant = "frontier";
+      let activeVariant = "large";
       let activeEffort = "Extra High";
-      let pureNativeMode = false;
-      let activeZooScaleFilter = "small"; // "all" | "medium" | "small" | "tiny"
-
-      function isPureNativeLocked(variantId) {
-        return String(variantId || "").startsWith("zoo:") || String(variantId || "").startsWith("cbin:");
-      }
-      function isPureNativeEffective() {
-        return pureNativeMode || isPureNativeLocked(activeVariant);
-      }
-      function syncPureNativePill() {
-        const btn = document.getElementById("btnPureNative");
-        const lbl = document.getElementById("pureNativeLabel");
-        if (!btn || !lbl) return;
-        const eff = isPureNativeEffective();
-        const locked = isPureNativeLocked(activeVariant);
-        btn.classList.toggle("active", eff);
-        lbl.textContent = eff ? (locked ? "Pure Native Weights" : "Pure Native (Forced)") : "Neurosymbolic + Tools";
-      }
 
       function renderModelMenu() {
         const menu = document.getElementById("modelMenu");
         if (!menu) return;
-        const nsIds = ["frontier", "proof", "nslm", "omni", "large", "medium", "small"];
-        const zooIds = Object.keys(MODEL_DISPLAY).filter((k) => k.startsWith("zoo:") && (activeZooScaleFilter === "all" || MODEL_DISPLAY[k].scale === activeZooScaleFilter));
-        const cbinIds = Object.keys(MODEL_DISPLAY).filter((k) => k.startsWith("cbin:"));
-
-        const renderOpt = (id) => {
-          const m = MODEL_DISPLAY[id];
-          if (!m) return "";
-          const sel = id === activeVariant ? "selected" : "";
-          let badge = "";
-          let statsLine = "";
-          if (m.category === "native_zoo") {
-            badge = m.available
-              ? `<span class="model-badge ready">READY</span>`
-              : `<span class="model-badge pending">GB10</span>`;
-            const parts = [];
-            if (m.efficiency?.totalParams) parts.push(`${(m.efficiency.totalParams / 1e6).toFixed(1)}M params`);
-            if (m.efficiency?.flopsPerToken) parts.push(`${(m.efficiency.flopsPerToken / 1e6).toFixed(0)}M FLOPs/tok`);
-            if (m.efficiency?.stateCacheKB_T512 != null) parts.push(`${m.efficiency.stateCacheKB_T512}KB state`);
-            if (m.metrics?.finalPplId != null) parts.push(`PPL ${m.metrics.finalPplId}`);
-            if (m.metrics?.oodExtrapMean != null) parts.push(`OOD ${(m.metrics.oodExtrapMean * 100).toFixed(0)}%`);
-            if (parts.length) statsLine = `<div style="font-family:var(--mono);font-size:10px;color:var(--ink-whisper);margin-top:2px">${escapeHtml(parts.join(" · "))}</div>`;
-          } else if (m.category === "native_cbin") {
-            badge = m.available ? `<span class="model-badge ready">INT8</span>` : "";
-          }
-          return `
-            <button class="menu-opt ${sel}" data-variant="${escapeHtml(id)}" type="button">
-              <div style="min-width:0;flex:1">
-                <strong>${escapeHtml(m.name)}${badge}</strong>
-                <small>${escapeHtml(m.shortDesc || "")}</small>
-                ${statsLine}
-              </div>
-              <span class="menu-check" data-check="${escapeHtml(id)}">${id === activeVariant ? ICONS.check : ""}</span>
-            </button>
-          `;
-        };
-
-        menu.innerHTML = `
-          <div class="menu-sec-head"><span>Neurosymbolic &amp; Symbolic Regimes</span><span>7 systems</span></div>
-          ${nsIds.map(renderOpt).join("")}
-          <div class="menu-sec-head">
-            <span>Native Architecture Lab (Pure PyTorch)</span>
-            <span class="scale-tabs">
-              ${["small", "tiny", "medium", "all"].map((sc) => `<button type="button" class="scale-tab ${activeZooScaleFilter === sc ? "active" : ""}" data-zoo-scale="${sc}">${sc}</button>`).join("")}
-            </span>
-          </div>
-          ${zooIds.map(renderOpt).join("")}
-          <div class="menu-sec-head"><span>Self-Trained C Int8 Checkpoints (Pure SIMD)</span><span>${cbinIds.length} bins</span></div>
-          ${cbinIds.map(renderOpt).join("")}
-        `;
-      }
-
-      async function refreshModelsCatalog() {
-        if (!IS_SERVER) return;
-        try {
-          const r = await fetch("/api/models");
-          if (!r.ok) return;
-          const j = await r.json();
-          for (const item of [...(j.neurosymbolic || []), ...(j.nativeZoo || []), ...(j.nativeCbin || [])]) {
-            MODEL_DISPLAY[item.id] = { ...(MODEL_DISPLAY[item.id] || {}), ...item, harnessKey: MODEL_DISPLAY[item.id]?.harnessKey || "large" };
-          }
-          // Auto-select a scale filter that has ready checkpoints if current filter has none
-          const hasSmall = (j.nativeZoo || []).some((z) => z.scale === "small" && z.available);
-          const hasMedium = (j.nativeZoo || []).some((z) => z.scale === "medium" && z.available);
-          const hasTiny = (j.nativeZoo || []).some((z) => z.scale === "tiny" && z.available);
-          if (hasMedium) activeZooScaleFilter = "medium";
-          else if (hasSmall) activeZooScaleFilter = "small";
-          else if (hasTiny) activeZooScaleFilter = "tiny";
-          renderModelMenu();
-          syncPureNativePill();
-        } catch {}
+        const seriesIds = ["large", "medium", "small"];
+        menu.innerHTML = seriesIds
+          .map((id) => {
+            const m = MODEL_DISPLAY[id];
+            const sel = id === activeVariant ? "selected" : "";
+            return `
+              <button class="menu-opt ${sel}" data-variant="${escapeHtml(id)}" type="button">
+                <div style="min-width:0;flex:1">
+                  <strong>${escapeHtml(m.name)}</strong>
+                  <small>${escapeHtml(m.shortDesc)}</small>
+                </div>
+                <span class="menu-check" data-check="${escapeHtml(id)}">${id === activeVariant ? ICONS.check : ""}</span>
+              </button>
+            `;
+          })
+          .join("");
       }
 
       renderModelMenu();
-      syncPureNativePill();
       syncMenuChecks();
 
       const EFFORT_CFG = {
@@ -2461,21 +2363,8 @@
       applyTheme(savedTheme === "dark" ? "dark" : "light");
 
       const currentHarness = () => harnesses[MODEL_DISPLAY[activeVariant]?.harnessKey || "large"];
-      const currentSpec = () => MODEL_DISPLAY[activeVariant] || MODEL_DISPLAY.frontier;
+      const currentSpec = () => MODEL_DISPLAY[activeVariant] || MODEL_DISPLAY.large;
       const currentChat = () => chats.find((c) => c.id === activeChatId) || chats[0];
-
-      // Hydrate live health badge & full 36-model catalog
-      if (IS_SERVER) {
-        refreshModelsCatalog();
-        fetch("/api/health").then((r) => r.json()).then((h) => {
-          const ca = h?.cognitiveArchitecture;
-          if (ca?.nslmLoaded && MODEL_DISPLAY.nslm) {
-            const m = ca.nslmParams ? `${(ca.nslmParams / 1e6).toFixed(1)}M` : "local";
-            MODEL_DISPLAY.nslm.shortDesc = `v${ca.nslmVersion || "4"} (${m} C Int8) + ${ca.verifierCount || 11} Parallel Verifiers`;
-            renderModelMenu();
-          }
-        }).catch(() => {});
-      }
 
       function escapeHtml(s) {
         return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -4101,286 +3990,66 @@
         let decision = null;
 
         try {
-          // -1. PURE NATIVE WEIGHTS MODE (Zero External LLMs, Zero Handcrafted Heuristics, Zero KG/Tool Scaffolding!)
-          if (isPureNativeEffective() && text) {
-            const teachMatch = /^\/teach\s+(.+?)\s*=>\s*(.+)$/i.exec(text);
-            if (teachMatch && IS_SERVER && activeVariant.startsWith("zoo:")) {
-              const tr = await fetch("/api/native/teach", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ model: activeVariant, prompt: teachMatch[1].trim(), target: teachMatch[2].trim(), steps: 28 }),
-              });
-              const tj = await tr.json();
-              if (tj?.ok) {
-                traceLines.push(`continual_teach: ${tj.plasticityMode} · updated ${tj.updatedParams.toLocaleString()}/${tj.totalParams.toLocaleString()} params · loss ${tj.initLoss} -> ${tj.finalLoss} (${tj.latencyMs}ms)`);
-                answer =
-                  `**Online Continual Update Complete** (\`${tj.plasticityMode}\`)\n\n` +
-                  `• **Plastic Parameters Updated:** \`${tj.updatedParams.toLocaleString()}\` / \`${tj.totalParams.toLocaleString()}\`\n` +
-                  `• **Loss Trajectory:** \`${tj.initLoss}\` → \`${tj.finalLoss}\` in \`${tj.latencyMs} ms\`\n` +
-                  `• **Immediate Greedy Recall Probe:** ${tj.probeRecall || "(empty)"}`;
-              } else {
-                answer = `Continual teach error: ${tj?.error || "failed"}`;
-              }
-            } else if (activeVariant === "small" || activeVariant === "medium" || activeVariant === "large") {
-              decision = await h.decide({ sentence: text }, EFFORT_CFG[activeEffort]);
-              traceLines.push(`pure_native_browser_graph: ${spec.name} · 0 server heuristics`);
-              answer =
-                `**[Pure Native ${spec.name} Forward Trace — Zero Heuristics]**\n\n` +
-                `• **Top Action / Motif:** \`${decision?.action?.type || "none"}\` (score \`${(decision?.confidence ?? 0).toFixed(3)}\`)\n` +
-                `• **Graph Nodes / Spectral Rank:** \`${decision?.trace?.nodeCount ?? 0}\` nodes · rank \`${(decision?.trace?.effectiveRank ?? 0).toFixed(2)}\`\n` +
-                `• **Tip:** Select any **Native Architecture Lab (\`zoo:*\`)** or **C Int8 (\`cbin:*\`)** model in the top-left menu to chat directly with raw from-scratch neural weights.`;
-            } else if (IS_SERVER) {
-              const effortToLoops = { "Low": 1, "Medium": 2, "High": 4, "Extra High": 6 };
-              const nr = await fetch("/api/native/generate", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({
-                  model: activeVariant,
-                  prompt: text,
-                  history: chat.messages.slice(-8).map((m) => ({ role: m.role, text: m.text || "" })),
-                  maxNew: 140,
-                  temperature: 0.28,
-                  topK: 28,
-                  nLoops: effortToLoops[activeEffort] || 3,
-                }),
-              });
-              const nj = await nr.json();
-              if (nj?.ok) {
-                const eff = nj.efficiency || {};
-                const tel = nj.telemetry || {};
-                const mech = [
-                  `pure_native_weights: ${nj.model} (${nj.device}) · 0 heuristics · 0 KG · 0 external LLMs`,
-                  `params=${((eff.totalParams || 0) / 1e6).toFixed(2)}M · FLOPs/tok=${((eff.flopsPerToken || 0) / 1e6).toFixed(1)}M · state@512=${eff.stateCacheKB_T512 ?? "?"}KB · depth=${tel.effective_depth ?? eff.effectiveLayers ?? "?"} (loops=${tel.loops ?? 1})`,
-                  `speed=${nj.tokPerSec} tok/s (${nj.tokensGenerated} toks in ${nj.latencyMs}ms)` +
-                    (tel.mod_active_frac != null ? ` · MoD_active=${(tel.mod_active_frac * 100).toFixed(1)}%` : "") +
-                    (tel.alpha_mean != null ? ` · DeltaNet(α=${tel.alpha_mean.toFixed(3)}, β=${tel.beta_mean.toFixed(3)})` : "") +
-                    (tel.pkm_gate != null ? ` · PKM_gate=${tel.pkm_gate.toFixed(3)}` : ""),
-                ];
-                traceLines.push(...mech);
-                answer = nj.text || "*(Model emitted `<|end|>` immediately on this prompt)*";
-              } else {
-                answer = `**Native Checkpoint Status:** ${nj?.error || "Model unavailable."}\n\n*(Tip: GB10 checkpoints sync automatically into the dropdown with a green \`READY\` badge as each training run completes. You can also test \`DICK-NS-LM v4 (88.1M C Int8)\` or any \`READY\` zoo checkpoint right now!)*`;
-              }
-            }
-          }
-
-          // 0. Direct Engine Modes (DICK-Proof / DICK-NS-LM / DICK-Omni-RLVR)
-          if (!answer && activeVariant === "proof" && IS_SERVER && text) {
-            const pr = await fetch("/api/proof/plan", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ goal: text }),
-            });
-            if (pr.ok) {
-              const pj = await pr.json();
-              if (pj?.report?.markdownSummary) {
-                traceLines.push(`dick_proof: ${pj.kind} -> ${pj.report.verdict} (${pj.report.latencyMs}ms)`);
-                answer = pj.report.markdownSummary;
-              }
-            }
-          } else if ((activeVariant === "nslm" || activeVariant === "omni") && IS_SERVER && text) {
-            const nr = await fetch("/api/cognitive/turn", {
+          if (IS_SERVER) {
+            // Single Unified DICK Model Series Turn Engine (`POST /api/chat/turn`)
+            const priorHistory = chat.messages
+              .slice(0, -1)
+              .slice(-14)
+              .map((m) => ({ role: m.role, text: m.text || "", touchedFiles: m.touchedFiles }));
+            const tr = await fetch("/api/chat/turn", {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
                 chatId: chat.id,
+                variant: activeVariant,
+                effort: activeEffort,
                 prompt: text,
-                mode: "nslm",
-                history: chat.messages.slice(-12).map((m) => ({ role: m.role, text: m.text || "" })),
-                activations: chat.cognitiveState?.activations || [],
+                activeFile: focusedFilePath,
+                history: priorHistory,
+                files: files.map((f) => ({
+                  name: f.name,
+                  mimeType: f.mimeType,
+                  size: f.size,
+                  dataUrl: f.previewUrl || undefined,
+                  textContent: f.text || undefined,
+                })),
               }),
             });
-            if (nr.ok) {
-              const nj = await nr.json();
-              if (nj?.verification?.summaryLine) traceLines.push(nj.verification.summaryLine);
-              answer = nj?.handled && nj.answer
-                ? nj.answer
-                : `Blocked by the 11-verifier ensemble (\`${nj?.reason || "unverified"}\`) to prevent hallucination. Switch to **DICK-frontier** for full workspace + KG + symbolic routing.`;
-            }
-          }
-
-          // 1. Per-Chat Vanilla-File Workspace Agent Loop & Background Subagent Missions
-          if (!answer && IS_SERVER && text) {
-            const wr = await fetch(`/api/workspaces/${encodeURIComponent(chat.id)}/agent-turn`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ prompt: text, activeFile: focusedFilePath }),
-            });
-            if (wr.ok) {
-              const wj = await wr.json();
-              if (wj?.handled) {
-                answer = wj.answer;
-                touchedFiles = wj.touchedFiles || [];
-                focusedToOpen = wj.focusedFile || touchedFiles[0] || null;
-                if (Array.isArray(wj.traceLines)) traceLines.push(...wj.traceLines);
-                for (const st of wj.steps || []) traceLines.push(`step: ${st.tool} -> ${st.summary}`);
-                workspaceFiles = wj.files || workspaceFiles;
-                if (Array.isArray(wj.subagents) && wj.subagents.length > 0) {
-                  spawnedSubagents = true;
-                  for (const ag of wj.subagents) upsertSubagent(ag);
-                }
+            const tj = await tr.json();
+            if (tj?.ok) {
+              answer = tj.answer || "";
+              if (Array.isArray(tj.traceLines)) traceLines.push(...tj.traceLines);
+              if (Array.isArray(tj.toolCalls)) toolCalls.push(...tj.toolCalls);
+              if (Array.isArray(tj.touchedFiles) && tj.touchedFiles.length > 0) {
+                touchedFiles = tj.touchedFiles;
+                focusedToOpen = tj.focusedFile || tj.touchedFiles[0];
+              }
+              if (Array.isArray(tj.files)) workspaceFiles = tj.files;
+              else await refreshWorkspaceFiles(chat.id);
+              if (tj.projectState) chat.projectState = tj.projectState;
+              if (tj.activeTopic) chat.activeTopic = tj.activeTopic;
+              if (Array.isArray(tj.subagents) && tj.subagents.length > 0) {
+                spawnedSubagents = true;
+                for (const ag of tj.subagents) upsertSubagent(ag);
                 renderActivityPane();
               }
+            } else {
+              answer = `Error: ${tj?.error || "Turn failed"}`;
             }
-          }
-
-          // 2. ComputaCo VM & Resource Tool Calls
-          const wantsListTools = /\b(list|what|show)\b.*\btools\b/i.test(lower);
-          const wantsSpawnComputer = /\b(spawn|spin\s*up|boot|launch|start|create|connect)\b.*\b(computer|vm|machine|desktop|environment|container)\b/i.test(lower);
-          const wantsTerminateComputer = /\b(terminate|stop|kill|destroy|shut\s*down|delete|close)\b.*\b(computer|vm|machine|environment|all\s+computers)\b/i.test(lower);
-          const wantsListComputers = /\b(list|show|what)\b.*\b(computers|vms|machines|environments)\b/i.test(lower);
-          const wantsScreenshot = /\b(screenshot|render|show\s+(?:the\s+)?screen)\b/i.test(lower);
-          const wantsComputerAction = activeComputersCount > 0 && /^(click|open|press|tap|type|write|enter|launch|select)\b/i.test(lower) && !/\b(program|code|function|script)\b/i.test(lower);
-
-          if (!answer && wantsListTools && IS_SERVER) {
-            const tr = await fetch("/api/tools").then((r) => r.json());
-            answer = `Registered tools (${tr.tools.length}):\n\n` + tr.tools.map((t) => `• \`${t.name}\` (${t.category}) — ${t.description}`).join("\n");
-          } else if (!answer && wantsSpawnComputer) {
-            const tplM = /\b(agent-desktop|company-2026|robotics-co|lantern-media|browser)\b/i.exec(lower);
-            const tc = await callTool("spawn_computer", { template: tplM ? tplM[1].toLowerCase() : "agent-desktop" });
-            toolCalls.push(tc);
-            answer = tc.ok ? `Spawned ComputaCo VM \`${tc.data.computerId}\` (\`${tc.data.template}\`). Interact directly in the window above or minimize it anytime.` : `Error: ${tc.error}`;
-          } else if (!answer && wantsTerminateComputer) {
-            const tc = await callTool("terminate_computer", /\ball\b/i.test(lower) ? { computerId: "all" } : {});
-            toolCalls.push(tc);
-            answer = tc.ok ? `Terminated computer \`${JSON.stringify(tc.data?.terminated)}\`.` : tc.error;
-          } else if (!answer && wantsListComputers) {
-            const tc = await callTool("list_computers", {});
-            toolCalls.push(tc);
-            const list = tc.data?.activeLocalSessions || [];
-            answer = list.length ? list.map((c) => `• \`${c.computerId}\` (${c.template})`).join("\n") : "No active VMs.";
-          } else if (!answer && wantsScreenshot) {
-            const tc = await callTool("screenshot_computer", {});
-            toolCalls.push(tc);
-            answer = tc.ok ? `Captured screen from \`${tc.data?.computerId}\`.` : tc.error;
-          } else if (!answer && wantsComputerAction) {
-            const tc = await callTool("act_computer", { instruction: text, variant: activeVariant });
-            toolCalls.push(tc);
-            answer = tc.ok ? `Executed **${text}** on \`${tc.data?.computerId}\`.` : tc.error;
-          }
-
-          // 3. Uploaded file inspection
-          if (!answer && files.length > 0) {
-            const fRes = NS.analyzeUploadedFiles(files, text);
-            if (fRes) {
-              answer = `${fRes.answer}\n\nSaved to this thread's working directory.`;
-              touchedFiles = files.map((f) => f.name);
-              focusedToOpen = files[0].name;
-            }
-          }
-
-          // 4. Cognitive Logic / Working Memory / Coding RLVR / Concept Graph / Motifs / KG / NSLM
-          if (!answer && IS_SERVER && text) {
-            const pr = await fetch("/api/cognitive/turn", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({
-                chatId: chat.id,
-                prompt: text,
-                history: chat.messages.slice(-12).map((m) => ({ role: m.role, text: m.text || "" })),
-                activations: chat.cognitiveState?.activations || [],
-              }),
-            });
-            if (pr.ok) {
-              const pj = await pr.json();
-              if (pj?.handled && pj.answer) {
-                answer = pj.answer;
-                if (pj.route) traceLines.push(`cognitive: ${pj.route}`);
-                if (Array.isArray(pj.activations)) {
-                  chat.cognitiveState = { ...(chat.cognitiveState || {}), activations: pj.activations };
-                }
-                if (Array.isArray(pj.touchedFiles) && pj.touchedFiles.length > 0) {
-                  touchedFiles = pj.touchedFiles;
-                  focusedToOpen = pj.focusedFile || pj.touchedFiles[0];
-                  await refreshWorkspaceFiles(chat.id);
-                }
-                if (Array.isArray(pj.mission?.agents) && pj.mission.agents.length > 0) {
-                  spawnedSubagents = true;
-                  for (const ag of pj.mission.agents) upsertSubagent(ag);
-                  renderActivityPane();
-                }
-              }
-            }
-          }
-
-          if (!answer && text) {
+          } else {
+            // Offline `file://` standalone browser fallback
             const wm = workingMemory.trySolve(text);
-            if (wm?.handled) { answer = wm.answer; traceLines.push("working_memory"); }
-          }
-
-          if (!answer && IS_SERVER && text) {
-            const rr = await fetch("/api/rl/coding", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({
-                chatId: chat.id,
-                prompt: text,
-                activeTopic: chat.activeTopic || null,
-                projectState: chat.projectState || null,
-              }),
-            });
-            if (rr.ok) {
-              const rj = await rr.json();
-              if (rj?.handled && rj.decision?.markdownAnswer) {
-                answer = rj.decision.markdownAnswer;
-                chat.projectState = rj.decision.nextState;
-                chat.activeTopic = rj.decision.resolvedFramework;
-                if (Array.isArray(rj.touchedFiles) && rj.touchedFiles.length > 0) {
-                  touchedFiles = rj.touchedFiles;
-                  focusedToOpen = rj.touchedFiles[0];
-                  await refreshWorkspaceFiles(chat.id);
-                }
-                traceLines.push(`coding_ir: ${rj.decision.resolvedFramework}`);
-              }
+            const cg = !wm?.handled ? conceptGraph.tryAnswer(text) : null;
+            if (wm?.handled) {
+              answer = wm.answer;
+              traceLines.push("offline: working_memory");
+            } else if (cg?.handled) {
+              answer = cg.answer;
+              traceLines.push("offline: concept_graph");
+            } else {
+              decision = await h.decide({ sentence: text || "hello" }, EFFORT_CFG[activeEffort]);
+              answer = `Running offline in **${spec.name}**. Launch \`node scripts/dick-server.mjs\` for full workspace artifacts, native vision, and circuit inference.`;
             }
-          }
-
-          if (!answer && text) {
-            const cg = conceptGraph.tryAnswer(text);
-            if (cg?.handled) { answer = cg.answer; traceLines.push("concept_graph"); }
-          }
-
-          if (!answer && IS_SERVER && text && !/^(hi|hello|hey|yo|sup|help)\b/i.test(lower)) {
-            const mj = await fetch("/api/motifs/match", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ prompt: text }),
-            }).then((r) => r.json()).catch(() => null);
-            if (mj?.matched && mj.hit && mj.hit.frame !== "code_synthesis" && mj.hit.frame !== "procedural_howto") {
-              answer = mj.hit.motif.response;
-              traceLines.push(`cegis: ${mj.hit.motif.id}`);
-            }
-          }
-
-          if (!answer && IS_SERVER && text && !/^(hi|hello|hey|yo|sup|help)\b/i.test(lower)) {
-            const ktc = await callTool("query_knowledge", { query: text, chatId: chat.id, activations: chat.cognitiveState?.activations || [] });
-            if (ktc.ok && ktc.data?.answer) {
-              answer = ktc.data.answer;
-              traceLines.push(`kg: ${ktc.data.source}`);
-            }
-          }
-
-          if (!answer && IS_SERVER && text && !/^(hi|hello|hey|yo|sup|help)\b/i.test(lower)) {
-            const nj = await fetch("/api/cognitive/turn", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({
-                chatId: chat.id,
-                prompt: text,
-                mode: "nslm",
-                history: chat.messages.slice(-12).map((m) => ({ role: m.role, text: m.text || "" })),
-                activations: chat.cognitiveState?.activations || [],
-              }),
-            }).then((r) => r.json()).catch(() => null);
-            if (nj?.verification?.summaryLine) traceLines.push(nj.verification.summaryLine);
-            if (nj?.handled && nj.answer) answer = nj.answer;
-          }
-
-          if (!answer) {
-            decision = await h.decide({ sentence: text || "hello" }, EFFORT_CFG[activeEffort]);
-            answer = /^(hi|hello|hey|yo|sup)\b/i.test(lower)
-              ? `Ready in **${spec.name}**. Use **+ Artifact** in the top-right to open an empty 3D scene, spreadsheet, deck, EDA circuit, or VM — or give me a full mission to run with background subagents.`
-              : `No grounded match for that yet. You can create an artifact from **+ Artifact**, ask me to launch a mission with background subagents, prove a theorem, or spawn a live ComputaCo VM.`;
           }
         } catch (err) {
           answer = `Error: ${err?.message || String(err)}`;
@@ -4716,38 +4385,22 @@
       const artifactMenu = document.getElementById("artifactMenu");
       const closeMenus = () => { modelMenu.classList.remove("open"); effortMenu.classList.remove("open"); artifactMenu.classList.remove("open"); };
 
-      document.getElementById("modelTrigger").onclick = async (e) => {
+      document.getElementById("modelTrigger").onclick = (e) => {
         e.stopPropagation();
         const was = modelMenu.classList.contains("open");
         closeMenus();
-        if (!was) {
-          modelMenu.classList.add("open");
-          refreshModelsCatalog();
-        }
-      };
-      document.getElementById("btnPureNative").onclick = () => {
-        if (isPureNativeLocked(activeVariant)) return; // Native Zoo & C-Bin models are always 100% pure native!
-        pureNativeMode = !pureNativeMode;
-        syncPureNativePill();
+        if (!was) modelMenu.classList.add("open");
       };
       document.getElementById("effortTrigger").onclick = (e) => { e.stopPropagation(); const was = effortMenu.classList.contains("open"); closeMenus(); if (!was) effortMenu.classList.add("open"); };
       document.getElementById("btnArtifactMenu").onclick = (e) => { e.stopPropagation(); const was = artifactMenu.classList.contains("open"); closeMenus(); if (!was) artifactMenu.classList.add("open"); };
       document.addEventListener("click", closeMenus);
 
       modelMenu.addEventListener("click", (e) => {
-        const scaleBtn = e.target.closest("[data-zoo-scale]");
-        if (scaleBtn) {
-          e.stopPropagation();
-          activeZooScaleFilter = scaleBtn.dataset.zooScale;
-          renderModelMenu();
-          return;
-        }
         const opt = e.target.closest("[data-variant]");
         if (!opt) return;
         activeVariant = opt.dataset.variant;
         document.getElementById("modelNameLabel").textContent = currentSpec().name;
         renderModelMenu();
-        syncPureNativePill();
         syncMenuChecks();
         closeMenus();
       });

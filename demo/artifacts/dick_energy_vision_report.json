@@ -1,0 +1,32 @@
+{
+  "updatedAt": "2026-12-13T21:30:50Z",
+  "energyNet": {
+    "params": 3960589,
+    "circuitAcc": 1.0,
+    "trapRejectAcc": 1.0,
+    "audit": [
+      {
+        "query": "[files: none] why am i so sad all the time?",
+        "selectedCircuit": "conversation_affect",
+        "E_good": -14.083,
+        "E_trap": 13.798
+      },
+      {
+        "query": "[files: Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpeg] [has_image: true] what do you see in the image?",
+        "selectedCircuit": "vision_inspect",
+        "E_good": -7.159,
+        "E_trap": 12.349
+      },
+      {
+        "query": "[files: deck.slides.json] make a pitch deck for a baseball team",
+        "selectedCircuit": "workspace_slides",
+        "E_good": -11.851,
+        "E_trap": -10.004
+      }
+    ]
+  },
+  "visionNet": {
+    "params": 1366002,
+    "bitAcc": 1.0
+  }
+}

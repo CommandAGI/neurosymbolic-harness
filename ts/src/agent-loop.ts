@@ -22,6 +22,13 @@ import {
   type VseClip,
   type WorldEntity,
 } from "./workspace.js";
+import {
+  buildDomainSlideDeck,
+  extractTopicFromPrompt,
+  type EdaDocument,
+  type ResearchedFact,
+  type SlideDeckDocument,
+} from "./subagents.js";
 
 export interface AgentStepRecord {
   tool: string;
@@ -142,15 +149,39 @@ function synthesize3dPartsFromDescription(prompt: string, existingCount: number)
     ];
   }
 
-  if (/\b(robot\s*arm|manipulator|gripper)\b/.test(lo)) {
-    return [
-      { id: `base_${existingCount + 1}`, name: "Base Mount", shape: "cylinder", pos: [0, -20, 0], size: [34, 12, 34], rot: [0, 0, 0], color: "#475569" },
-      { id: `shoulder_${existingCount + 2}`, name: "Shoulder Link", shape: "box", pos: [0, 2, 0], size: [12, 36, 12], rot: [0, 0, 0], color: "#38bdf8" },
-      { id: `elbow_${existingCount + 3}`, name: "Elbow Joint", shape: "sphere", pos: [0, 22, 0], size: [13, 13, 13], rot: [0, 0, 0], color: "#e2e8f0" },
-      { id: `forearm_${existingCount + 4}`, name: "Forearm", shape: "box", pos: [20, 26, 0], size: [36, 9, 9], rot: [0, 0, 0], color: "#818cf8" },
-      { id: `finger_l_${existingCount + 5}`, name: "Gripper L", shape: "box", pos: [42, 26, 6], size: [12, 5, 3], rot: [0, 0, 0], color: "#22c55e" },
-      { id: `finger_r_${existingCount + 6}`, name: "Gripper R", shape: "box", pos: [42, 26, -6], size: [12, 5, 3], rot: [0, 0, 0], color: "#22c55e" },
-    ];
+  if (/\b(robot(?:ic)?\s*arm|6[\s-]*dof|manipulator|gripper|workcell)\b/.test(lo)) {
+    const parts: Parsed3DPart[] = [];
+    let k = existingCount;
+    if (/\b(table|optical\s+table|bench|workcell|cell)\b/.test(lo)) {
+      parts.push({
+        id: `optical_table_${++k}`,
+        name: "Optical Table",
+        shape: "box",
+        pos: [0, -28, 0],
+        size: [112, 8, 76],
+        rot: [0, 0, 0],
+        color: "#334155",
+      });
+    }
+    parts.push(
+      { id: `base_${++k}`, name: "Base Pedestal", shape: "cylinder", pos: [0, -20, 0], size: [32, 10, 32], rot: [0, 0, 0], color: "#475569" },
+      { id: `turret_${++k}`, name: "J1 Waist Turret", shape: "cylinder", pos: [0, -11, 0], size: [22, 8, 22], rot: [0, 0, 0], color: "#64748b" },
+      { id: `shoulder_${++k}`, name: "J2 Shoulder Link", shape: "box", pos: [0, 6, 0], size: [12, 32, 12], rot: [0, 0, 0], color: "#38bdf8" },
+      { id: `elbow_${++k}`, name: "J3 Elbow Joint", shape: "sphere", pos: [0, 24, 0], size: [14, 14, 14], rot: [0, 0, 0], color: "#e2e8f0" },
+      { id: `forearm_${++k}`, name: "J4 Forearm", shape: "box", pos: [20, 26, 0], size: [34, 9, 9], rot: [0, 0, 0], color: "#818cf8" },
+      { id: `wrist_${++k}`, name: "J5/J6 Wrist Roll", shape: "cylinder", pos: [38, 26, 0], size: [8, 8, 8], rot: [0, 0, 1.57], color: "#cbd5e1" },
+      { id: `finger_l_${++k}`, name: "Gripper L", shape: "box", pos: [45, 26, 5], size: [11, 4, 3], rot: [0, 0, 0], color: "#22c55e" },
+      { id: `finger_r_${++k}`, name: "Gripper R", shape: "box", pos: [45, 26, -5], size: [11, 4, 3], rot: [0, 0, 0], color: "#22c55e" },
+    );
+    if (/\b(light\s+curtains?|safety\s+curtains?|safety\s+pillars?|fence)\b/.test(lo)) {
+      parts.push(
+        { id: `curtain_fl_${++k}`, name: "Safety Curtain FL", shape: "cylinder", pos: [-50, -2, 32], size: [5, 44, 5], rot: [0, 0, 0], color: "#facc15" },
+        { id: `curtain_fr_${++k}`, name: "Safety Curtain FR", shape: "cylinder", pos: [50, -2, 32], size: [5, 44, 5], rot: [0, 0, 0], color: "#facc15" },
+        { id: `curtain_rl_${++k}`, name: "Safety Curtain RL", shape: "cylinder", pos: [-50, -2, -32], size: [5, 44, 5], rot: [0, 0, 0], color: "#facc15" },
+        { id: `curtain_rr_${++k}`, name: "Safety Curtain RR", shape: "cylinder", pos: [50, -2, -32], size: [5, 44, 5], rot: [0, 0, 0], color: "#facc15" },
+      );
+    }
+    return parts;
   }
 
   // Generic shape(s) mentioned in the prompt (supports multiple shapes in one sentence!)
@@ -198,8 +229,9 @@ export async function runWorkspaceAgentTurn(params: {
   chatId: string | number;
   prompt: string;
   activeFile?: string | null;
+  researchFn?: (topic: string) => ResearchedFact[];
 }): Promise<WorkspaceAgentTurnResult> {
-  const { workspaces, chatId, prompt, activeFile } = params;
+  const { workspaces, chatId, prompt, activeFile, researchFn } = params;
   const text = prompt.trim();
   const lo = text.toLowerCase();
   const files = workspaces.listFiles(chatId);
@@ -285,21 +317,29 @@ export async function runWorkspaceAgentTurn(params: {
   }
 
   // ── 2. Explicit Empty Blank Document Creation ──
-  if (/\b(create|new|open|make)\b.*\b(empty|blank)\b.*\b(3d|scene|cad|vse|video|timeline|world|note|notes|checklist|script|html)\b/i.test(lo)) {
+  if (/\b(create|new|open|make)\b.*\b(empty|blank)\b.*\b(3d|scene|cad|vse|video|timeline|world|note|notes|checklist|script|html|slides?|deck|presentation|sheet|spreadsheet|csv|eda|circuit|board|doc|document)\b/i.test(lo)) {
     const kind = /vse|video|timeline/.test(lo)
       ? "vse"
-      : /world/.test(lo)
-        ? "world"
-        : /checklist/.test(lo)
-          ? "checklist"
-          : /note/.test(lo)
-            ? "note"
-            : /html/.test(lo)
-              ? "html"
-              : /script|python|\.py/.test(lo)
-                ? "script"
-                : "3d";
-    const meta = workspaces.createBlank(chatId, kind, undefined, "DICK");
+      : /slides?|deck|presentation/.test(lo)
+        ? "slides"
+        : /sheet|spreadsheet|csv/.test(lo)
+          ? "sheet"
+          : /eda|circuit|board/.test(lo)
+            ? "eda"
+            : /doc|document/.test(lo)
+              ? "doc"
+              : /world/.test(lo)
+                ? "world"
+                : /checklist/.test(lo)
+                  ? "checklist"
+                  : /note/.test(lo)
+                    ? "note"
+                    : /html/.test(lo)
+                      ? "html"
+                      : /script|python|\.py/.test(lo)
+                        ? "script"
+                        : "3d";
+    const meta = workspaces.createBlank(chatId, kind as any, undefined, "DICK");
     steps.push({ tool: "fs_write", args: { path: meta.path, blank: true }, ok: true, summary: `Created empty ${kind} file ${meta.path}`, path: meta.path });
     return {
       handled: true,
@@ -307,6 +347,104 @@ export async function runWorkspaceAgentTurn(params: {
       steps,
       touchedFiles: [meta.path],
       focusedFile: meta.path,
+      traceLines,
+    };
+  }
+
+  // ── 2b. Presentation / Pitch Deck (`.slides.json`) Authoring & Multi-Turn Co-Editing ──
+  // Skip if user explicitly asked to spin up background subagents so the subagent orchestrator runs!
+  const asksSubagents = /\b(subagents?|background\s+agents?|team\s+of\s+agents?)\b/i.test(lo);
+  const activeSlides = files.find((f) => f.path.endsWith(".slides.json"))?.path ?? null;
+  const wantsSlidesAction =
+    !asksSubagents &&
+    (/\b(\.slides\.json|pitch\s*deck|slide\s*deck|presentation|slides?)\b/i.test(lo) &&
+      /\b(make|create|build|draft|write|generate|populate|edit|update|change|add|remove|delete|rewrite|focus|tailor)\b/i.test(lo));
+
+  if (wantsSlidesAction) {
+    const target = activeSlides || "deck.slides.json";
+    const existingRaw = workspaces.readFile(chatId, target)?.content;
+    let existingDeck: SlideDeckDocument | null = null;
+    if (existingRaw) {
+      try { existingDeck = JSON.parse(existingRaw); } catch {}
+    }
+    const isAddSingleSlide =
+      existingDeck &&
+      Array.isArray(existingDeck.slides) &&
+      existingDeck.slides.some((s) => s.title && s.title.trim().length > 0) &&
+      /\badd\s+(?:a\s+|an\s+|new\s+)?slide\b/i.test(lo);
+
+    let deck: SlideDeckDocument;
+    if (isAddSingleSlide && existingDeck) {
+      const slideTopic = extractTopicFromPrompt(text.replace(/^.*?\badd\s+(?:a\s+|an\s+|new\s+)?slide\b/i, ""));
+      const facts = researchFn ? (researchFn(slideTopic) || []) : [];
+      deck = existingDeck;
+      deck.slides.push({
+        id: `slide-${deck.slides.length + 1}`,
+        title: slideTopic,
+        subtitle: `Key takeaways & execution details for ${slideTopic}`,
+        bullets: facts.length > 0
+          ? facts.slice(0, 3).map((f) => `${f.name}: ${(f.definition.split(/(?<=[.!?])\s+/)[0] || f.definition).slice(0, 140)}`)
+          : [
+              `Primary objectives and scope for ${slideTopic.toLowerCase()}`,
+              "Concrete operational levers and timeline milestones",
+              "Success metrics and immediate next actions",
+            ],
+        notes: `Added slide covering ${slideTopic}.`,
+      });
+    } else {
+      const topic = extractTopicFromPrompt(text);
+      const facts = researchFn ? (researchFn(topic) || []) : [];
+      deck = buildDomainSlideDeck(text, facts);
+    }
+
+    workspaces.writeFile(chatId, target, `${JSON.stringify(deck, null, 2)}\n`, "DICK", `Authored ${deck.slides.length}-slide deck in ${target}`);
+    touched.add(target);
+    steps.push({
+      tool: "slides_author",
+      args: { path: target, slides: deck.slides.length, title: deck.title },
+      ok: true,
+      summary: `Authored ${deck.slides.length} slides in ${target}`,
+      path: target,
+    });
+    const outline = deck.slides.map((s, i) => `${i + 1}. **${s.title}** — *${s.subtitle}*`).join("\n");
+    return {
+      handled: true,
+      answer:
+        `Built **${deck.title}** (${deck.slides.length} slides) in \`${target}\` and opened it in the right glass surface:\n\n` +
+        `${outline}\n\n` +
+        `Click through the slides on the right to edit any title, bullet, or speaker note directly — or tell me what angle you'd like adjusted.`,
+      steps,
+      touchedFiles: [target],
+      focusedFile: target,
+      traceLines,
+    };
+  }
+
+  // ── 2c. Circuit / EDA Schematic (`.eda.json`) Authoring ──
+  const activeEda = files.find((f) => f.path.endsWith(".eda.json"))?.path ?? null;
+  if (!asksSubagents && (/\b(\.eda\.json|schematic|pcb\s+layout|circuit\s+board)\b/i.test(lo) || (Boolean(activeEda) && /\b(add|place|wire|connect|lay\s*out)\b.*\b(mcu|resistor|capacitor|sensor|driver|regulator|board|circuit)\b/i.test(lo)))) {
+    const target = activeEda || "board.eda.json";
+    const eda: EdaDocument = {
+      name: `${extractTopicFromPrompt(text)} Rev A`,
+      gridMm: 2.54,
+      components: [
+        { id: "u1", designator: "U1", kind: "ic", label: "RP2040 MCU", value: "133MHz", x: 220, y: 110, width: 116, height: 96, pins: [{ number: "1", name: "VDD", side: "left" }, { number: "2", name: "GND", side: "left" }, { number: "3", name: "SDA", side: "right" }, { number: "4", name: "PWM", side: "right" }] },
+        { id: "u2", designator: "U2", kind: "regulator", label: "LDO 3V3", value: "AP2112", x: 42, y: 96, width: 104, height: 64, pins: [{ number: "1", name: "VIN", side: "left" }, { number: "2", name: "VOUT", side: "right" }] },
+        { id: "s1", designator: "S1", kind: "sensor", label: "I2C Sensor", value: "BME280", x: 420, y: 96, width: 108, height: 64, pins: [{ number: "1", name: "VDD", side: "left" }, { number: "2", name: "SDA", side: "left" }] },
+      ],
+      nets: [
+        { id: "n1", name: "3V3", color: "#c96b43", nodes: [{ componentId: "u2", pin: "2" }, { componentId: "u1", pin: "1" }, { componentId: "s1", pin: "1" }] },
+        { id: "n2", name: "I2C_SDA", color: "#2d7ab8", nodes: [{ componentId: "u1", pin: "3" }, { componentId: "s1", pin: "2" }] },
+      ],
+    };
+    workspaces.writeFile(chatId, target, `${JSON.stringify(eda, null, 2)}\n`, "DICK", `Laid out schematic ${target}`);
+    steps.push({ tool: "eda_author", args: { path: target, components: eda.components.length, nets: eda.nets.length }, ok: true, summary: `Laid out ${eda.components.length} components in ${target}`, path: target });
+    return {
+      handled: true,
+      answer: `Laid out **${eda.name}** (${eda.components.length} components, ${eda.nets.length} nets) in \`${target}\`. Inspect or add parts directly in the EDA surface.`,
+      steps,
+      touchedFiles: [target],
+      focusedFile: target,
       traceLines,
     };
   }
@@ -601,7 +739,93 @@ export async function runWorkspaceAgentTurn(params: {
   }
 
   // ── 8. Write & Run Real Code / HTML File in This Chat's Working Directory ──
+  const wantsPythonWorkspaceRun =
+    /\b(?:write|create|build|run|execute)\b[\s\S]*?\b(?:python\s+(?:script|program|code)|script\s+in\s+(?:this\s+)?workspace)\b/i.test(text);
   const saveFileM = /\b(?:write|create|save|put|build)\b.*?\b(?:in|to|as|file)\s+["'`]?([a-zA-Z0-9_./-]+\.(?:py|js|mjs|html|css|json|csv|txt|md))["'`]?/i.exec(text);
+
+  if (wantsPythonWorkspaceRun) {
+    const explicitPyM = /\b([a-zA-Z0-9_.-]+\.py)\b/.exec(text);
+    const outJsonM = /\b(?:saves?|writes?|outputs?|dumps?)\b[\s\S]*?\b(?:to|into|as)\s+["'`]?([a-zA-Z0-9_.-]+\.(?:json|csv|txt))["'`]?/i.exec(text);
+    const outFile = outJsonM ? outJsonM[1] : null;
+    const countM = /\bfirst\s+(\d+)\b/i.exec(lo);
+    const nVal = countM ? Math.min(1000, Math.max(1, Number(countM[1]))) : 12;
+    const fn = explicitPyM ? explicitPyM[1] : /fib/i.test(lo) ? "compute_fib.py" : /prime/i.test(lo) ? "compute_primes.py" : "script.py";
+
+    let pyCode = "";
+    if (/fib/i.test(lo)) {
+      pyCode =
+        `import json\n\n` +
+        `def fib(n: int) -> list[int]:\n` +
+        `    a, b, out = 0, 1, []\n` +
+        `    for _ in range(n):\n` +
+        `        out.append(a)\n` +
+        `        a, b = b, a + b\n` +
+        `    return out\n\n` +
+        `if __name__ == "__main__":\n` +
+        `    seq = fib(${nVal})\n` +
+        (outFile
+          ? `    with open(${JSON.stringify(outFile)}, "w", encoding="utf-8") as f:\n` +
+            `        json.dump({"count": ${nVal}, "fibonacci": seq}, f, indent=2)\n` +
+            `    print(f"Computed first {len(seq)} Fibonacci numbers -> saved to ${outFile}:", seq)\n`
+          : `    print(f"First {len(seq)} Fibonacci numbers:", seq)\n`);
+    } else if (/prime|sieve/i.test(lo)) {
+      pyCode =
+        `import json\n\n` +
+        `def primes_up_to(limit: int) -> list[int]:\n` +
+        `    sieve = [True] * (limit + 1)\n` +
+        `    sieve[0:2] = [False, False]\n` +
+        `    for p in range(2, int(limit ** 0.5) + 1):\n` +
+        `        if sieve[p]:\n` +
+        `            sieve[p*p:limit+1:p] = [False] * len(range(p*p, limit + 1, p))\n` +
+        `    return [i for i, ok in enumerate(sieve) if ok]\n\n` +
+        `if __name__ == "__main__":\n` +
+        `    ps = primes_up_to(${Math.max(50, nVal)})\n` +
+        (outFile
+          ? `    with open(${JSON.stringify(outFile)}, "w", encoding="utf-8") as f:\n        json.dump(ps, f, indent=2)\n`
+          : "") +
+        `    print(f"Found {len(ps)} primes:", ps)\n`;
+    } else {
+      pyCode =
+        `import json\n\n` +
+        `if __name__ == "__main__":\n` +
+        (outFile
+          ? `    payload = {"status": "ok", "task": ${JSON.stringify(text.slice(0, 80))}}\n` +
+            `    with open(${JSON.stringify(outFile)}, "w", encoding="utf-8") as f:\n        json.dump(payload, f, indent=2)\n` +
+            `    print("Saved output to ${outFile}:", payload)\n`
+          : `    print("Executed workspace script ${fn} cleanly.")\n`);
+    }
+
+    workspaces.writeFile(chatId, fn, pyCode, "DICK", `Wrote ${fn}`);
+    touched.add(fn);
+    steps.push({ tool: "fs_write", args: { path: fn }, ok: true, summary: `Wrote ${fn}`, path: fn });
+
+    const cmd = `python3 ${JSON.stringify(fn)}`;
+    const r = await workspaces.runCommand(chatId, cmd);
+    steps.push({
+      tool: "run_shell",
+      args: { command: cmd },
+      ok: r.ok,
+      summary: r.ok ? `Verified exit 0 (${r.durationMs}ms)` : `Exit ${r.exitCode}`,
+      stdout: r.stdout,
+      stderr: r.stderr,
+      path: fn,
+    });
+    if (outFile && workspaces.readFile(chatId, outFile)) {
+      touched.add(outFile);
+    }
+    const runNote = r.ok
+      ? `\n\nExecuted \`${cmd}\` (${r.durationMs} ms):\n\`\`\`\n${r.stdout.trim()}\n\`\`\``
+      : `\n\nExecution error:\n\`\`\`\n${r.stderr.trim()}\n\`\`\``;
+    return {
+      handled: true,
+      answer: `Wrote and ran \`${fn}\`${outFile ? ` (producing \`${outFile}\`)` : ""} in this thread's workspace.${runNote}`,
+      steps,
+      touchedFiles: [...touched],
+      focusedFile: outFile && touched.has(outFile) ? outFile : fn,
+      traceLines,
+    };
+  }
+
   if (saveFileM) {
     const fn = saveFileM[1];
     let content = "";
