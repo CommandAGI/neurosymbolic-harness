@@ -1,0 +1,68 @@
+{
+  "schema_version": "0.1",
+  "id": "E-FIXED-CORE-01",
+  "hypothesis": "At a frozen learned cognitive controller parameter budget, admitting verified executable operators, cross-resolution bridges, unseen test-time packs, and Wake-Compile-Sleep macros monotonically increases held-out & OOD task success compared with raw text retrieval or scratch neural generation.",
+  "status": "completed",
+  "code_revision": "a08431e",
+  "baseline_ids": [
+    "B0",
+    "B1",
+    "B3",
+    "B4",
+    "B5_base",
+    "B5_injected",
+    "B6",
+    "B7"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:65c8293eb6fc2cff0a8d78653f0201604d145cf51b1172f8fa9a237711c714b7",
+  "evaluation_manifest": "sha256:04af27796ad97b623824cf7681b18dfe11c8065d46e4bfb2845d243d47ae4de0",
+  "hardware": "NVIDIA GB10",
+  "mode": "hybrid",
+  "config": {
+    "paired_seeds": [
+      1337,
+      2345,
+      3456
+    ],
+    "frozen_controller_params": 8240716,
+    "decontaminated_family_split": true,
+    "max_train_ood_4gram_jaccard": 0.0,
+    "purged_probe_overlaps": 0
+  },
+  "resources": {
+    "learned_params": 8240716,
+    "library_bytes": 19472,
+    "train_tokens": 1327680,
+    "wall_ms": 505.01,
+    "peak_bytes": 2547703808,
+    "energy_j": null,
+    "inference_flops_estimated": 472402886656,
+    "tool_calls": 0,
+    "bytes_read": 19472
+  },
+  "metrics": {
+    "b0_symbolic_only_success": 0.5,
+    "b1_scratch_neural_only_success": 0.0,
+    "b3_raw_retrieval_success": 0.0,
+    "b4_frozen_ctrl_raw_facts_success": 0.24479,
+    "b5_base_executable_success": 0.60417,
+    "b5_injected_unseen_pack_overall_success": 0.84896,
+    "b5_injected_unseen_pack_only_success": 0.78333,
+    "b6_with_induced_macros_success": 0.84896,
+    "b6_controller_passes": 76.0,
+    "b5_controller_passes": 76.0,
+    "b7_local_adapter_success": 0.84896,
+    "false_accepted_proofs": 0
+  },
+  "artifact_refs": [
+    "demo/artifacts/dick_controller_v1.pt",
+    "demo/artifacts/structural_experiments/structural_experiments_gb10_report.json"
+  ],
+  "limitations": [
+    "energy_j is null because unprivileged container/user space lacks hardware power rail counters.",
+    "B1 scratch neural LM (21.43M params) has strong natural fluency on everyday text but 0% exact numerical/proof verification without executable solvers.",
+    "Zero-shot routing on unseen test-time packs relies on shared SI unit and typed port vocabulary in signature cards."
+  ],
+  "decision": "retain"
+}

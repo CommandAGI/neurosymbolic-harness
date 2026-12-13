@@ -48,6 +48,19 @@ from training.train_dick_energy_and_vision_gb10 import (  # noqa: E402
     DickCircuitEnergyNet,
     DickNativeVisionNet,
 )
+from training.dick_cognitive_controller import (  # noqa: E402
+    VERIF_REQUIREMENT_CLASSES,
+    DickCognitiveControllerNet,
+    extract_card_struct_features,
+    extract_state_num_features,
+    format_card_text,
+    format_state_text,
+)
+from training.dick_structural_vision import (  # noqa: E402
+    SCENE_ATTRIBUTES,
+    SPATIAL_RELATIONS,
+    DickStructuralVisionNet,
+)
 
 ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "demo" / "artifacts")))
 HOST = os.environ.get("DICK_NATIVE_HOST", "127.0.0.1")
@@ -77,6 +90,49 @@ _LOADED_MODELS: dict[str, dict] = {}
 _EFF_CACHE: dict[str, dict] = {}
 _ENERGY_NET: dict = {}
 _VISION_NET: dict = {}
+_CONTROLLER_NET: dict = {}
+_STRUCT_VISION_NET: dict = {}
+
+
+def get_controller_net():
+    p = ART_DIR / "dick_controller_v1.pt"
+    if not p.exists():
+        return None
+    mt = p.stat().st_mtime
+    if _CONTROLLER_NET.get("mtime") == mt:
+        return _CONTROLLER_NET["model"]
+    raw = torch.load(str(p), map_location="cpu", weights_only=False)
+    m = DickCognitiveControllerNet(
+        vocab_size=int(raw.get("vocab_size", 16384)),
+        dim=int(raw.get("dim", 256)),
+        n_heads=int(raw.get("n_heads", 4)),
+    )
+    m.load_state_dict(raw["state_dict"], strict=True)
+    m.to(DEVICE)
+    m.eval()
+    _CONTROLLER_NET["model"] = m
+    _CONTROLLER_NET["mtime"] = mt
+    return m
+
+
+def get_structural_vision_net():
+    p = ART_DIR / "dick_structural_vision_v1.pt"
+    if not p.exists():
+        return None
+    mt = p.stat().st_mtime
+    if _STRUCT_VISION_NET.get("mtime") == mt:
+        return _STRUCT_VISION_NET["model"]
+    raw = torch.load(str(p), map_location="cpu", weights_only=False)
+    m = DickStructuralVisionNet(
+        n_scene_attrs=len(raw.get("scene_attributes", SCENE_ATTRIBUTES)),
+        n_relations=len(raw.get("spatial_relations", SPATIAL_RELATIONS)),
+    )
+    m.load_state_dict(raw["state_dict"], strict=True)
+    m.to(DEVICE)
+    m.eval()
+    _STRUCT_VISION_NET["model"] = m
+    _STRUCT_VISION_NET["mtime"] = mt
+    return m
 
 
 def get_energy_net():
@@ -248,6 +304,55 @@ def analyze_image_native(image_path: str, question: str = "") -> dict:
         else:
             lead = f"Looking at the `{orig_w}×{orig_h}` `{aspect}` image, I see a scene composed of **{top_col}** in the upper region, **{mid_col}** through the middle ground, and **{bot_col}** across the foreground."
 
+    # 3. Run decontaminated 2D-spatial DickStructuralVisionNet if available
+    structural_vision = None
+    svnet = get_structural_vision_net()
+    if svnet is not None:
+        sv_arr = np.asarray(pil_img.resize((192, 192), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+        sv_x = torch.from_numpy(sv_arr.transpose(2, 0, 1)).unsqueeze(0).to(DEVICE)
+        with torch.no_grad():
+            sv_out = svnet(sv_x, calibrate=True)
+            sv_probs = torch.sigmoid(sv_out["scene_attr_logits"][0]).cpu().numpy()
+            sv_cnt = int(sv_out["count_logits"][0].argmax().item())
+            sv_occ = torch.sigmoid(sv_out["cell_obj_logits"][0]).cpu().numpy()
+            sv_rgb = sv_out["cell_rgb"][0].cpu().numpy()
+            active_cells = []
+            for c_idx in range(36):
+                if float(sv_occ[c_idx]) >= 0.48:
+                    active_cells.append({
+                        "cell": c_idx,
+                        "row": c_idx // 6,
+                        "col": c_idx % 6,
+                        "prob": round(float(sv_occ[c_idx]), 3),
+                        "color": describe_rgb_color(sv_rgb[c_idx]),
+                    })
+            active_cells.sort(key=lambda d: -d["prob"])
+            pair_rels = []
+            if len(active_cells) >= 2:
+                ca, cb = active_cells[0]["cell"], active_cells[1]["cell"]
+                r_log = svnet.predict_pair_relations(
+                    sv_out["tokens"],
+                    torch.tensor([ca], device=DEVICE),
+                    torch.tensor([cb], device=DEVICE),
+                    calibrate=True,
+                )[0]
+                r_p = torch.sigmoid(r_log).cpu().numpy()
+                for r_i, r_name in enumerate(SPATIAL_RELATIONS):
+                    if float(r_p[r_i]) >= 0.5:
+                        pair_rels.append(f"cell({ca},{active_cells[0]['color']}) {r_name} cell({cb},{active_cells[1]['color']}) [{r_p[r_i]:.2f}]")
+            structural_vision = {
+                "calibrated": True,
+                "predictedObjectCount": sv_cnt,
+                "sceneAttributes": {
+                    SCENE_ATTRIBUTES[i]: round(float(sv_probs[i]), 3)
+                    for i in range(len(SCENE_ATTRIBUTES))
+                    if float(sv_probs[i]) >= 0.35
+                },
+                "activeGridCells": active_cells[:6],
+                "pairwiseRelations": pair_rels,
+                "flopsEstimated": svnet.estimate_forward_flops(),
+            }
+
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     return {
         "ok": True,
@@ -258,6 +363,7 @@ def analyze_image_native(image_path: str, question: str = "") -> dict:
         "silhouetteContrast": round(silhouette_contrast, 3),
         "palette": {"top": top_col, "mid": mid_col, "bottom": bot_col},
         "activatedConcepts": activated_concepts[:6],
+        "structuralVision": structural_vision,
         "lead": lead,
         "observations": observations,
         "markdown": f"{lead}\n\n" + "\n".join(f"• {o}" for o in observations),
@@ -497,6 +603,8 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                     "loadedCount": len(_LOADED_MODELS),
                     "energyNetLoaded": (ART_DIR / "dick_energy_v1.pt").exists(),
                     "visionNetLoaded": (ART_DIR / "dick_vision_v1.pt").exists(),
+                    "cognitiveControllerLoaded": (ART_DIR / "dick_controller_v1.pt").exists(),
+                    "structuralVisionLoaded": (ART_DIR / "dick_structural_vision_v1.pt").exists(),
                     "seriesCheckpoints": {
                         sz: (ART_DIR / f"dick_circuit_{sz}.pt").exists()
                         for sz in ("small", "medium", "large")
@@ -516,6 +624,90 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             body = self._read_json()
+            if self.path.startswith("/controller/score"):
+                cnet = get_controller_net()
+                if cnet is None:
+                    return self._send_json(503, {"ok": False, "error": "DickCognitiveControllerNet (dick_controller_v1.pt) not found on disk"})
+                tok = get_tokenizer()
+                state_view = body.get("state") if isinstance(body.get("state"), dict) else {}
+                cards = body.get("cards") if isinstance(body.get("cards"), list) else []
+                bound_keys = set(body.get("boundKeys") or [])
+                unit_conflict = bool(body.get("unitConflict", False))
+                missing_req = bool(body.get("missingRequired", False))
+                if not cards:
+                    return self._send_json(200, {
+                        "ok": True,
+                        "calibratedEnergyThreshold": round(float(cnet.calibrated_threshold.item()), 4),
+                        "controllerFlops": 0,
+                        "controllerWallMs": 0.0,
+                        "scores": [],
+                    })
+
+                t0 = time.perf_counter()
+                s_str = format_state_text(state_view)
+                s_enc_ids = tok.encode(s_str).ids[:72]
+                m_cnt = len(cards)
+                st_ids = torch.zeros((m_cnt, 72), dtype=torch.long, device=DEVICE)
+                if s_enc_ids:
+                    row_t = torch.tensor(s_enc_ids, dtype=torch.long, device=DEVICE)
+                    st_ids[:, :len(s_enc_ids)] = row_t.unsqueeze(0).expand(m_cnt, -1)
+
+                cd_ids = torch.zeros((m_cnt, 112), dtype=torch.long, device=DEVICE)
+                c_structs = []
+                for idx, c_obj in enumerate(cards):
+                    c_ids_list = tok.encode(format_card_text(c_obj)).ids[:112]
+                    if c_ids_list:
+                        cd_ids[idx, :len(c_ids_list)] = torch.tensor(c_ids_list, dtype=torch.long, device=DEVICE)
+                    c_structs.append(
+                        extract_card_struct_features(
+                            state_view, c_obj, bound_keys,
+                            unit_conflict=unit_conflict, missing_required=missing_req,
+                        )
+                    )
+
+                s_num_t = torch.tensor(
+                    [extract_state_num_features(state_view)] * m_cnt, dtype=torch.float32, device=DEVICE
+                )
+                c_str_t = torch.tensor(c_structs, dtype=torch.float32, device=DEVICE)
+
+                with torch.no_grad():
+                    out = cnet.forward_pairs(st_ids, s_num_t, cd_ids, c_str_t, apply_calibration=True)
+                    e_list = out["energy_compat"].cpu().tolist()
+                    p_list = out["calibrated_prob"].cpu().tolist()
+                    ig_list = out["info_gain"].cpu().tolist()
+                    lc_list = out["pred_log_cost"].cpu().tolist()
+                    u_list = out["epistemic_uncertainty"].cpu().tolist()
+                    v_idx_list = out["verif_logits"].argmax(dim=-1).cpu().tolist()
+
+                scores = []
+                import math as _math
+                for idx, c_obj in enumerate(cards):
+                    pred_ms = max(0.0, _math.expm1(float(lc_list[idx])))
+                    ec = float(e_list[idx])
+                    ig = float(ig_list[idx])
+                    unc = float(u_list[idx])
+                    util = -ec + 1.2 * ig - 0.08 * _math.log1p(pred_ms) - 0.9 * unc
+                    scores.append({
+                        "candidateId": c_obj.get("id", f"cand_{idx}"),
+                        "energyCompat": round(ec, 4),
+                        "calibratedProb": round(float(p_list[idx]), 4),
+                        "expectedInfoGain": round(ig, 4),
+                        "predictedCostMs": round(pred_ms, 2),
+                        "epistemicUncertainty": round(unc, 4),
+                        "verificationRequirement": VERIF_REQUIREMENT_CLASSES[int(v_idx_list[idx])],
+                        "utilityScore": round(util, 4),
+                    })
+                scores.sort(key=lambda d: -d["utilityScore"])
+                wall_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                flops = cnet.estimate_scoring_flops(max(1, len(s_enc_ids)), m_cnt, 112)
+                return self._send_json(200, {
+                    "ok": True,
+                    "calibratedEnergyThreshold": round(float(cnet.calibrated_threshold.item()), 4),
+                    "controllerFlops": flops,
+                    "controllerWallMs": wall_ms,
+                    "scores": scores,
+                })
+
             if self.path.startswith("/energy"):
                 enet = get_energy_net()
                 if enet is None:

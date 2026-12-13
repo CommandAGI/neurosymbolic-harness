@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DICK abstraction bridge",
+  "description": "Draft structural contract. Validation does not establish semantic correctness or permission to execute. Candidate revisions may use draft identifiers; admitted objects require real immutable hashes and separate admission checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "ref": {
+      "type": "object",
+      "required": [
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "admission": {
+      "enum": [
+        "candidate",
+        "quarantined",
+        "admitted",
+        "deprecated",
+        "revoked"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "context",
+        "assumptions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "valid_from": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "jurisdiction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "locator",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "proof",
+              "measurement",
+              "source",
+              "test",
+              "hypothesis",
+              "counterexample"
+            ]
+          },
+          "locator": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "unchecked",
+              "checked",
+              "failed",
+              "superseded"
+            ]
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "checker": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "bridge_kind": {
+      "enum": [
+        "exact",
+        "bounded_analytic",
+        "numerical_surrogate",
+        "learned_grounding",
+        "learned_causal",
+        "procedural",
+        "semantic",
+        "hypothesis"
+      ]
+    },
+    "source_model": {
+      "type": "object",
+      "required": [
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "target_model": {
+      "type": "object",
+      "required": [
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "projection": {
+      "type": "string",
+      "minLength": 1
+    },
+    "intervention_map": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "refinement": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "invertibility": {
+      "enum": [
+        "invertible",
+        "many_to_one",
+        "partial",
+        "unknown"
+      ]
+    },
+    "guard": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "validation": {
+      "type": "object",
+      "required": [
+        "metric",
+        "target",
+        "observed",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observed": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "planned",
+            "passed",
+            "failed",
+            "inconclusive"
+          ]
+        },
+        "coverage": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "failure_policy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cost_profile": {
+      "type": "object",
+      "required": [
+        "status",
+        "wall_ms",
+        "reference_wall_ms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "unmeasured",
+            "measured"
+          ]
+        },
+        "wall_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reference_wall_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hardware": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "ref",
+    "title",
+    "admission",
+    "scope",
+    "evidence",
+    "dependencies",
+    "bridge_kind",
+    "source_model",
+    "target_model",
+    "projection",
+    "intervention_map",
+    "refinement",
+    "invertibility",
+    "guard",
+    "validation",
+    "failure_policy",
+    "cost_profile"
+  ]
+}

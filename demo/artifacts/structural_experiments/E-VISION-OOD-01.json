@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "id": "E-VISION-OOD-01",
+  "hypothesis": "A 2D-position-aware spatial self-attention vision network trained from scratch generalizes spatial relational binding and medium/lighting grounding across held-out object topologies, unfamiliar UI families, held-out 3D lighting, and real photographs, while honestly revealing zero-shot shape/count degradation.",
+  "status": "completed",
+  "code_revision": "HEAD",
+  "baseline_ids": [
+    "dick_vision_v1_same_dist_synthetic",
+    "dick_structural_vision_v1_decontaminated_5regime"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:train_seed_202601_base_3shapes_uiA_left3D",
+  "evaluation_manifest": "sha256:5regime_heldout_real_photos_5ui_right3D_5shapes_swapped_pairs",
+  "hardware": "NVIDIA GB10",
+  "mode": "neural_only",
+  "config": {
+    "img_size": 192,
+    "train_samples": 10000,
+    "dev_samples": 1200,
+    "real_eval_images": 27
+  },
+  "resources": {
+    "learned_params": 3611103,
+    "library_bytes": 0,
+    "train_tokens": 360000,
+    "wall_ms": 229809.97,
+    "peak_bytes": 12635738112,
+    "energy_j": null,
+    "inference_flops_estimated": 865566720
+  },
+  "metrics": {
+    "r1_real_photo_medium_acc": 0.7778,
+    "r1_real_photo_dhash_collisions": 0,
+    "r1_real_photo_ece": 0.10831,
+    "r2_unfamiliar_ui_medium_acc": 0.7417,
+    "r2_unfamiliar_ui_waveform_acc": 0.6,
+    "r3_rendered_3d_recognition_acc": 1.0,
+    "r3_rendered_3d_depth_order_acc": 0.8728,
+    "r4_heldout_shapes_grid_f1": 0.9708,
+    "r4_heldout_shapes_color_mae": 0.0298,
+    "r4_heldout_shapes_exact_count_acc": 0.825,
+    "r5_compositional_predicate_acc": 0.9644,
+    "r5_swapped_pair_strict_consistency": 0.6813,
+    "r5_relational_ece": 0.02574
+  },
+  "artifact_refs": [
+    "demo/artifacts/dick_structural_vision_v1.pt",
+    "demo/artifacts/structural_experiments/E-VISION-OOD-01.json"
+  ],
+  "limitations": [
+    "Trained from scratch on 10,000 192x192 scenes without external web-scale image pretraining; fine-grained open-vocabulary species/landmark naming is out of scope.",
+    "Exact discrete object counting degrades under heavy partial occlusion (5-6 overlapping bodies) compared with pairwise spatial relations."
+  ],
+  "decision": "retain"
+}

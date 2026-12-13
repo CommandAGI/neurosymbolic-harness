@@ -1,0 +1,44 @@
+{
+  "schema_version": "0.1",
+  "id": "E-INDUCTION-WAKE-SLEEP-01",
+  "hypothesis": "Wake-Compile-Sleep anti-unification over verified multi-step UI execution traces induces typed macro-operators that pass held-out positive/negative checks and amortize controller passes within <= 10 calls.",
+  "status": "completed",
+  "code_revision": "a08431e",
+  "baseline_ids": [
+    "atomic_3step_controller_search",
+    "wake_compile_sleep_macro"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:verified_ui_traces_3ep",
+  "evaluation_manifest": "sha256:heldout_pos_and_missing_premise_neg",
+  "hardware": "Apple Silicon (mps)",
+  "mode": "hybrid",
+  "config": {
+    "min_support": 2,
+    "max_break_even_calls": 25
+  },
+  "resources": {
+    "learned_params": 6417608,
+    "library_bytes": 24375,
+    "train_tokens": null,
+    "wall_ms": 0.2,
+    "peak_bytes": 160727040,
+    "energy_j": null
+  },
+  "metrics": {
+    "admitted_macros_count": 1,
+    "mdl_bits_saved": 11.74,
+    "break_even_calls": 2,
+    "baseline_controller_passes": 3,
+    "compiled_controller_passes": 1,
+    "heldout_positive_pass_rate": 1,
+    "adversarial_negative_rejection_rate": 1
+  },
+  "artifact_refs": [
+    "ts/src/structural/abstraction-compiler.ts"
+  ],
+  "limitations": [
+    "Current anti-unification compiles sequential acyclic pipelines; conditional branching macros remain future work."
+  ],
+  "decision": "retain"
+}

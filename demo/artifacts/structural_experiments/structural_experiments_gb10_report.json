@@ -1,0 +1,746 @@
+{
+  "hardware": "NVIDIA GB10",
+  "total_wall_ms": 221890.67,
+  "peak_bytes": 2547703808,
+  "controller_learned_params": 8240716,
+  "split_manifest": {
+    "counts": {
+      "train": 13830,
+      "dev": 3040,
+      "public_test": 3004,
+      "sealed_ood_test": 1620
+    },
+    "unique_families": {
+      "train": 12,
+      "dev": 11,
+      "public_test": 11,
+      "sealed_ood_test": 3
+    },
+    "split_sha256": {
+      "train": "65c8293eb6fc2cff0a8d78653f0201604d145cf51b1172f8fa9a237711c714b7",
+      "dev": "57cafa24e0a4f357069e2450ef4447d1f0ada2b529e7b4266a9b7eb749201475",
+      "public_test": "9a94ebf7e1f35d66686941b7567d2762d7db93a4ccec54bff77e05122cc3cf35",
+      "sealed_ood_test": "04af27796ad97b623824cf7681b18dfe11c8065d46e4bfb2845d243d47ae4de0"
+    },
+    "purged_near_duplicates_count": 0,
+    "zero_family_overlap_verified": true,
+    "zero_template_overlap_verified": true,
+    "heldout_science_excluded_from_train_dev_pub": true,
+    "max_4gram_jaccard_train_vs_sealed_ood": 0.0
+  },
+  "seed_reports": [
+    {
+      "seed": 1337,
+      "train_wall_ms": 69281.86,
+      "calib_scale": 1.22403,
+      "calib_bias": -7.77608,
+      "calibrated_threshold": 1.0,
+      "dev_pre_calibration_ece": 0.14272,
+      "dev_post_calibration_ece": 0.04799,
+      "dev_metrics": {
+        "ece": 0.04799,
+        "brier": 0.06106,
+        "auroc": 0.95837,
+        "auprc": 0.90003,
+        "fpr_at_95_tpr": 0.29283,
+        "selective_risk_80pct_cov": 0.03577,
+        "selective_risk_90pct_cov": 0.04057,
+        "verif_req_accuracy": 0.85526,
+        "info_gain_rmse": 0.3149,
+        "log_cost_rmse": 0.27792,
+        "abstention_specificity_at_tau": 0.94937,
+        "epistemic_trap_high_uncertainty_rate": 1.0,
+        "mean_energy_pos": -5.4647,
+        "mean_energy_neg": 3.0948
+      },
+      "public_test_uncalibrated_ece": 0.08473,
+      "public_test_calibrated": {
+        "ece": 0.06741,
+        "brier": 0.0686,
+        "auroc": 0.9568,
+        "auprc": 0.90186,
+        "fpr_at_95_tpr": 0.30677,
+        "selective_risk_80pct_cov": 0.04494,
+        "selective_risk_90pct_cov": 0.04477,
+        "verif_req_accuracy": 0.88349,
+        "info_gain_rmse": 0.27206,
+        "log_cost_rmse": 0.28051,
+        "abstention_specificity_at_tau": 0.94816,
+        "epistemic_trap_high_uncertainty_rate": 1.0,
+        "mean_energy_pos": -8.6396,
+        "mean_energy_neg": 3.0951
+      },
+      "sealed_ood_uncalibrated_ece": 0.09337,
+      "sealed_ood_calibrated": {
+        "ece": 0.1134,
+        "brier": 0.04601,
+        "auroc": 1.0,
+        "auprc": 1.0,
+        "fpr_at_95_tpr": 0.0,
+        "selective_risk_80pct_cov": 0.00849,
+        "selective_risk_90pct_cov": 0.01715,
+        "verif_req_accuracy": 0.92346,
+        "info_gain_rmse": 0.17776,
+        "log_cost_rmse": 0.9179,
+        "abstention_specificity_at_tau": 0.87426,
+        "epistemic_trap_high_uncertainty_rate": 1.0,
+        "mean_energy_pos": -7.2,
+        "mean_energy_neg": 2.4834
+      }
+    },
+    {
+      "seed": 2345,
+      "train_wall_ms": 68809.5,
+      "calib_scale": 0.85121,
+      "calib_bias": -4.78309,
+      "calibrated_threshold": 1.0,
+      "dev_pre_calibration_ece": 0.13451,
+      "dev_post_calibration_ece": 0.04445,
+      "dev_metrics": {
+        "ece": 0.04445,
+        "brier": 0.06516,
+        "auroc": 0.91633,
+        "auprc": 0.86974,
+        "fpr_at_95_tpr": 0.6,
+        "selective_risk_80pct_cov": 0.03289,
+        "selective_risk_90pct_cov": 0.04971,
+        "verif_req_accuracy": 0.85526,
+        "info_gain_rmse": 0.30168,
+        "log_cost_rmse": 0.26316,
+        "abstention_specificity_at_tau": 0.95992,
+        "epistemic_trap_high_uncertainty_rate": 1.0,
+        "mean_energy_pos": -3.0965,
+        "mean_energy_neg": 2.79
+      },
+      "public_test_uncalibrated_ece": 0.11287,
+      "public_test_calibrated": {
+        "ece": 0.05276,
+        "brier": 0.05483,
+        "auroc": 0.95021,
+        "auprc": 0.90421,
+        "fpr_at_95_tpr": 0.33762,
+        "selective_risk_80pct_cov": 0.03329,
+        "selective_risk_90pct_cov": 0.04366,
+        "verif_req_accuracy": 0.86551,
+        "info_gain_rmse": 0.28033,
+        "log_cost_rmse": 0.27234,
+        "abstention_specificity_at_tau": 0.9473,
+        "epistemic_trap_high_uncertainty_rate": 1.0,
+        "mean_energy_pos": -4.9087,
+        "mean_energy_neg": 2.7386
+      },
+      "sealed_ood_uncalibrated_ece": 0.09052,
+      "sealed_ood_calibrated": {
+        "ece": 0.10577,
+        "brier": 0.05539,
+        "auroc": 0.97726,
+        "auprc": 0.87719,
+        "fpr_at_95_tpr": 0.04559,
+        "selective_risk_80pct_cov": 0.04861,
+        "selective_risk_90pct_cov": 0.0487,
+        "verif_req_accuracy": 0.91975,
+        "info_gain_rmse": 0.20945,
+        "log_cost_rmse": 0.51663,
+        "abstention_specificity_at_tau": 0.88235,
+        "epistemic_trap_high_uncertainty_rate": 1.0,
+        "mean_energy_pos": -5.3122,
+        "mean_energy_neg": 2.4213
+      }
+    },
+    {
+      "seed": 3456,
+      "train_wall_ms": 68711.31,
+      "calib_scale": 1.41398,
+      "calib_bias": -7.93029,
+      "calibrated_threshold": -1.55,
+      "dev_pre_calibration_ece": 0.14304,
+      "dev_post_calibration_ece": 0.03352,
+      "dev_metrics": {
+        "ece": 0.03352,
+        "brier": 0.02454,
+        "auroc": 0.99244,
+        "auprc": 0.97795,
+        "fpr_at_95_tpr": 0.07426,
+        "selective_risk_80pct_cov": 0.0,
+        "selective_risk_90pct_cov": 0.00073,
+        "verif_req_accuracy": 0.85493,
+        "info_gain_rmse": 0.28572,
+        "log_cost_rmse": 0.37732,
+        "abstention_specificity_at_tau": 1.0,
+        "epistemic_trap_high_uncertainty_rate": 1.0,
+        "mean_energy_pos": -6.5247,
+        "mean_energy_neg": 4.7731
+      },
+      "public_test_uncalibrated_ece": 0.09409,
+      "public_test_calibrated": {
+        "ece": 0.06194,
+        "brier": 0.05968,
+        "auroc": 0.97843,
+        "auprc": 0.93169,
+        "fpr_at_95_tpr": 0.08612,
+        "selective_risk_80pct_cov": 0.01248,
+        "selective_risk_90pct_cov": 0.0222,
+        "verif_req_accuracy": 0.88316,
+        "info_gain_rmse": 0.25391,
+        "log_cost_rmse": 0.36826,
+        "abstention_specificity_at_tau": 0.98715,
+        "epistemic_trap_high_uncertainty_rate": 1.0,
+        "mean_energy_pos": -10.0536,
+        "mean_energy_neg": 4.6386
+      },
+      "sealed_ood_uncalibrated_ece": 0.05288,
+      "sealed_ood_calibrated": {
+        "ece": 0.03323,
+        "brier": 0.00853,
+        "auroc": 1.0,
+        "auprc": 1.0,
+        "fpr_at_95_tpr": 0.0,
+        "selective_risk_80pct_cov": 0.0,
+        "selective_risk_90pct_cov": 0.00137,
+        "verif_req_accuracy": 0.99012,
+        "info_gain_rmse": 0.17461,
+        "log_cost_rmse": 0.31779,
+        "abstention_specificity_at_tau": 0.99779,
+        "epistemic_trap_high_uncertainty_rate": 1.0,
+        "mean_energy_pos": -9.1044,
+        "mean_energy_neg": 4.5811
+      }
+    }
+  ],
+  "fixed_core_ladder": {
+    "B0": {
+      "learned_params": 0,
+      "library_bytes": 13840,
+      "overall_success_mean": 0.5,
+      "overall_success_std": 0.0,
+      "overall_success_ci95_low": 0.5,
+      "overall_success_ci95_high": 0.5,
+      "unseen_injected_pack_mean": 0.0,
+      "epistemic_guard_mean": 1.0,
+      "false_accepted_proofs": 0,
+      "mean_controller_passes": 0.0,
+      "mean_inference_flops": 0,
+      "mean_wall_ms": 0.05,
+      "per_seed": [
+        {
+          "seed": 1337,
+          "learned_params": 0,
+          "library_bytes": 13840,
+          "overall_success": 0.5,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 0,
+          "inference_flops_estimated": 0,
+          "wall_ms": 0.03
+        },
+        {
+          "seed": 2345,
+          "learned_params": 0,
+          "library_bytes": 13840,
+          "overall_success": 0.5,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 0,
+          "inference_flops_estimated": 0,
+          "wall_ms": 0.06
+        },
+        {
+          "seed": 3456,
+          "learned_params": 0,
+          "library_bytes": 13840,
+          "overall_success": 0.5,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 0,
+          "inference_flops_estimated": 0,
+          "wall_ms": 0.06
+        }
+      ]
+    },
+    "B1": {
+      "learned_params": 21431552,
+      "library_bytes": 0,
+      "overall_success_mean": 0.0,
+      "overall_success_std": 0.0,
+      "overall_success_ci95_low": 0.0,
+      "overall_success_ci95_high": 0.0,
+      "unseen_injected_pack_mean": 0.0,
+      "epistemic_guard_mean": 0.0,
+      "false_accepted_proofs": 0,
+      "mean_controller_passes": 0.0,
+      "mean_inference_flops": 131675455488,
+      "mean_wall_ms": 0.01,
+      "per_seed": [
+        {
+          "seed": 1337,
+          "learned_params": 21431552,
+          "library_bytes": 0,
+          "overall_success": 0.0,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 0.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 0,
+          "inference_flops_estimated": 131675455488,
+          "wall_ms": 0.01
+        },
+        {
+          "seed": 2345,
+          "learned_params": 21431552,
+          "library_bytes": 0,
+          "overall_success": 0.0,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 0.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 0,
+          "inference_flops_estimated": 131675455488,
+          "wall_ms": 0.01
+        },
+        {
+          "seed": 3456,
+          "learned_params": 21431552,
+          "library_bytes": 0,
+          "overall_success": 0.0,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 0.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 0,
+          "inference_flops_estimated": 131675455488,
+          "wall_ms": 0.01
+        }
+      ]
+    },
+    "B3": {
+      "learned_params": 21431552,
+      "library_bytes": 13840,
+      "overall_success_mean": 0.0,
+      "overall_success_std": 0.0,
+      "overall_success_ci95_low": 0.0,
+      "overall_success_ci95_high": 0.0,
+      "unseen_injected_pack_mean": 0.0,
+      "epistemic_guard_mean": 0.0,
+      "false_accepted_proofs": 0,
+      "mean_controller_passes": 0.0,
+      "mean_inference_flops": 175567273984,
+      "mean_wall_ms": 0.01,
+      "per_seed": [
+        {
+          "seed": 1337,
+          "learned_params": 21431552,
+          "library_bytes": 13840,
+          "overall_success": 0.0,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 0.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 0,
+          "inference_flops_estimated": 175567273984,
+          "wall_ms": 0.01
+        },
+        {
+          "seed": 2345,
+          "learned_params": 21431552,
+          "library_bytes": 13840,
+          "overall_success": 0.0,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 0.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 0,
+          "inference_flops_estimated": 175567273984,
+          "wall_ms": 0.01
+        },
+        {
+          "seed": 3456,
+          "learned_params": 21431552,
+          "library_bytes": 13840,
+          "overall_success": 0.0,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 0.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 0,
+          "inference_flops_estimated": 175567273984,
+          "wall_ms": 0.01
+        }
+      ]
+    },
+    "B4": {
+      "learned_params": 8240716,
+      "library_bytes": 13840,
+      "overall_success_mean": 0.24479,
+      "overall_success_std": 0.00736,
+      "overall_success_ci95_low": 0.23646,
+      "overall_success_ci95_high": 0.25313,
+      "unseen_injected_pack_mean": 0.0,
+      "epistemic_guard_mean": 0.97917,
+      "false_accepted_proofs": 0,
+      "mean_controller_passes": 64.0,
+      "mean_inference_flops": 284461891584,
+      "mean_wall_ms": 415.61,
+      "per_seed": [
+        {
+          "seed": 1337,
+          "learned_params": 8240716,
+          "library_bytes": 13840,
+          "overall_success": 0.25,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 64,
+          "inference_flops_estimated": 284461891584,
+          "wall_ms": 293.5
+        },
+        {
+          "seed": 2345,
+          "learned_params": 8240716,
+          "library_bytes": 13840,
+          "overall_success": 0.25,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 64,
+          "inference_flops_estimated": 284461891584,
+          "wall_ms": 553.15
+        },
+        {
+          "seed": 3456,
+          "learned_params": 8240716,
+          "library_bytes": 13840,
+          "overall_success": 0.23438,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 0.9375,
+          "false_accepted_proofs": 0,
+          "controller_passes": 64,
+          "inference_flops_estimated": 284461891584,
+          "wall_ms": 400.19
+        }
+      ]
+    },
+    "B5_base": {
+      "learned_params": 8240716,
+      "library_bytes": 13840,
+      "overall_success_mean": 0.60417,
+      "overall_success_std": 0.01949,
+      "overall_success_ci95_low": 0.58211,
+      "overall_success_ci95_high": 0.62622,
+      "unseen_injected_pack_mean": 0.0,
+      "epistemic_guard_mean": 0.97917,
+      "false_accepted_proofs": 0,
+      "mean_controller_passes": 76.0,
+      "mean_inference_flops": 337798496256,
+      "mean_wall_ms": 399.54,
+      "per_seed": [
+        {
+          "seed": 1337,
+          "learned_params": 8240716,
+          "library_bytes": 13840,
+          "overall_success": 0.625,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 337798496256,
+          "wall_ms": 276.91
+        },
+        {
+          "seed": 2345,
+          "learned_params": 8240716,
+          "library_bytes": 13840,
+          "overall_success": 0.57812,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 337798496256,
+          "wall_ms": 553.21
+        },
+        {
+          "seed": 3456,
+          "learned_params": 8240716,
+          "library_bytes": 13840,
+          "overall_success": 0.60938,
+          "unseen_injected_pack_success": 0.0,
+          "epistemic_guard_success": 0.9375,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 337798496256,
+          "wall_ms": 368.5
+        }
+      ]
+    },
+    "B5_injected": {
+      "learned_params": 8240716,
+      "library_bytes": 18412,
+      "overall_success_mean": 0.84896,
+      "overall_success_std": 0.08494,
+      "overall_success_ci95_low": 0.75284,
+      "overall_success_ci95_high": 0.94508,
+      "unseen_injected_pack_mean": 0.78333,
+      "epistemic_guard_mean": 0.97917,
+      "false_accepted_proofs": 0,
+      "mean_controller_passes": 76.0,
+      "mean_inference_flops": 445482008576,
+      "mean_wall_ms": 498.91,
+      "per_seed": [
+        {
+          "seed": 1337,
+          "learned_params": 8240716,
+          "library_bytes": 18412,
+          "overall_success": 0.9375,
+          "unseen_injected_pack_success": 1.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 445482008576,
+          "wall_ms": 406.43
+        },
+        {
+          "seed": 2345,
+          "learned_params": 8240716,
+          "library_bytes": 18412,
+          "overall_success": 0.73438,
+          "unseen_injected_pack_success": 0.5,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 445482008576,
+          "wall_ms": 551.21
+        },
+        {
+          "seed": 3456,
+          "learned_params": 8240716,
+          "library_bytes": 18412,
+          "overall_success": 0.875,
+          "unseen_injected_pack_success": 0.85,
+          "epistemic_guard_success": 0.9375,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 445482008576,
+          "wall_ms": 539.1
+        }
+      ]
+    },
+    "B6": {
+      "learned_params": 8240716,
+      "library_bytes": 19472,
+      "overall_success_mean": 0.84896,
+      "overall_success_std": 0.08494,
+      "overall_success_ci95_low": 0.75284,
+      "overall_success_ci95_high": 0.94508,
+      "unseen_injected_pack_mean": 0.78333,
+      "epistemic_guard_mean": 0.97917,
+      "false_accepted_proofs": 0,
+      "mean_controller_passes": 76.0,
+      "mean_inference_flops": 472402886656,
+      "mean_wall_ms": 505.01,
+      "per_seed": [
+        {
+          "seed": 1337,
+          "learned_params": 8240716,
+          "library_bytes": 19472,
+          "overall_success": 0.9375,
+          "unseen_injected_pack_success": 1.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 472402886656,
+          "wall_ms": 481.54
+        },
+        {
+          "seed": 2345,
+          "learned_params": 8240716,
+          "library_bytes": 19472,
+          "overall_success": 0.73438,
+          "unseen_injected_pack_success": 0.5,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 472402886656,
+          "wall_ms": 537.8
+        },
+        {
+          "seed": 3456,
+          "learned_params": 8240716,
+          "library_bytes": 19472,
+          "overall_success": 0.875,
+          "unseen_injected_pack_success": 0.85,
+          "epistemic_guard_success": 0.9375,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 472402886656,
+          "wall_ms": 495.68
+        }
+      ]
+    },
+    "B7": {
+      "learned_params": 8240732,
+      "library_bytes": 19472,
+      "overall_success_mean": 0.84896,
+      "overall_success_std": 0.08494,
+      "overall_success_ci95_low": 0.75284,
+      "overall_success_ci95_high": 0.94508,
+      "unseen_injected_pack_mean": 0.78333,
+      "epistemic_guard_mean": 0.97917,
+      "false_accepted_proofs": 0,
+      "mean_controller_passes": 76.0,
+      "mean_inference_flops": 472402886656,
+      "mean_wall_ms": 538.59,
+      "per_seed": [
+        {
+          "seed": 1337,
+          "learned_params": 8240732,
+          "library_bytes": 19472,
+          "overall_success": 0.9375,
+          "unseen_injected_pack_success": 1.0,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 472402886656,
+          "wall_ms": 583.7
+        },
+        {
+          "seed": 2345,
+          "learned_params": 8240732,
+          "library_bytes": 19472,
+          "overall_success": 0.73438,
+          "unseen_injected_pack_success": 0.5,
+          "epistemic_guard_success": 1.0,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 472402886656,
+          "wall_ms": 477.91
+        },
+        {
+          "seed": 3456,
+          "learned_params": 8240732,
+          "library_bytes": 19472,
+          "overall_success": 0.875,
+          "unseen_injected_pack_success": 0.85,
+          "epistemic_guard_success": 0.9375,
+          "false_accepted_proofs": 0,
+          "controller_passes": 76,
+          "inference_flops_estimated": 472402886656,
+          "wall_ms": 554.15
+        }
+      ]
+    }
+  },
+  "experiments": {
+    "E-FIXED-CORE-01": {
+      "schema_version": "0.1",
+      "id": "E-FIXED-CORE-01",
+      "hypothesis": "At a frozen learned cognitive controller parameter budget, admitting verified executable operators, cross-resolution bridges, unseen test-time packs, and Wake-Compile-Sleep macros monotonically increases held-out & OOD task success compared with raw text retrieval or scratch neural generation.",
+      "status": "completed",
+      "code_revision": "a08431e",
+      "baseline_ids": [
+        "B0",
+        "B1",
+        "B3",
+        "B4",
+        "B5_base",
+        "B5_injected",
+        "B6",
+        "B7"
+      ],
+      "seed": 1337,
+      "data_manifest": "sha256:65c8293eb6fc2cff0a8d78653f0201604d145cf51b1172f8fa9a237711c714b7",
+      "evaluation_manifest": "sha256:04af27796ad97b623824cf7681b18dfe11c8065d46e4bfb2845d243d47ae4de0",
+      "hardware": "NVIDIA GB10",
+      "mode": "hybrid",
+      "config": {
+        "paired_seeds": [
+          1337,
+          2345,
+          3456
+        ],
+        "frozen_controller_params": 8240716,
+        "decontaminated_family_split": true,
+        "max_train_ood_4gram_jaccard": 0.0,
+        "purged_probe_overlaps": 0
+      },
+      "resources": {
+        "learned_params": 8240716,
+        "library_bytes": 19472,
+        "train_tokens": 1327680,
+        "wall_ms": 505.01,
+        "peak_bytes": 2547703808,
+        "energy_j": null,
+        "inference_flops_estimated": 472402886656,
+        "tool_calls": 0,
+        "bytes_read": 19472
+      },
+      "metrics": {
+        "b0_symbolic_only_success": 0.5,
+        "b1_scratch_neural_only_success": 0.0,
+        "b3_raw_retrieval_success": 0.0,
+        "b4_frozen_ctrl_raw_facts_success": 0.24479,
+        "b5_base_executable_success": 0.60417,
+        "b5_injected_unseen_pack_overall_success": 0.84896,
+        "b5_injected_unseen_pack_only_success": 0.78333,
+        "b6_with_induced_macros_success": 0.84896,
+        "b6_controller_passes": 76.0,
+        "b5_controller_passes": 76.0,
+        "b7_local_adapter_success": 0.84896,
+        "false_accepted_proofs": 0
+      },
+      "artifact_refs": [
+        "demo/artifacts/dick_controller_v1.pt",
+        "demo/artifacts/structural_experiments/structural_experiments_gb10_report.json"
+      ],
+      "limitations": [
+        "energy_j is null because unprivileged container/user space lacks hardware power rail counters.",
+        "B1 scratch neural LM (21.43M params) has strong natural fluency on everyday text but 0% exact numerical/proof verification without executable solvers.",
+        "Zero-shot routing on unseen test-time packs relies on shared SI unit and typed port vocabulary in signature cards."
+      ],
+      "decision": "retain"
+    },
+    "E-CALIBRATION-01": {
+      "schema_version": "0.1",
+      "id": "E-CALIBRATION-01",
+      "hypothesis": "Post-hoc dev-set affine energy calibration and a separate epistemic-uncertainty head reduce ECE and catch missing-premise/dimensional-mismatch traps where semantic domain similarity alone would fail-open.",
+      "status": "completed",
+      "code_revision": "a08431e",
+      "baseline_ids": [
+        "uncalibrated_raw_energy",
+        "calibrated_affine_plus_epistemic_head"
+      ],
+      "seed": 1337,
+      "data_manifest": "sha256:57cafa24e0a4f357069e2450ef4447d1f0ada2b529e7b4266a9b7eb749201475",
+      "evaluation_manifest": "sha256:04af27796ad97b623824cf7681b18dfe11c8065d46e4bfb2845d243d47ae4de0",
+      "hardware": "NVIDIA GB10",
+      "mode": "hybrid",
+      "config": {
+        "n_bins": 15,
+        "paired_seeds": [
+          1337,
+          2345,
+          3456
+        ]
+      },
+      "resources": {
+        "learned_params": 8240716,
+        "library_bytes": 19472,
+        "train_tokens": 1327680,
+        "wall_ms": 221890.67,
+        "peak_bytes": 2547703808,
+        "energy_j": null
+      },
+      "metrics": {
+        "public_test_ece_uncalibrated": 0.08473,
+        "public_test_ece_calibrated_3seed_mean": 0.0607,
+        "sealed_ood_ece_uncalibrated": 0.09337,
+        "sealed_ood_ece_calibrated_3seed_mean": 0.08413,
+        "sealed_ood_auroc_3seed_mean": 0.99242,
+        "sealed_ood_abstention_specificity_3seed_mean": 0.91813,
+        "epistemic_trap_detection_rate_3seed_mean": 1.0
+      },
+      "artifact_refs": [
+        "demo/artifacts/dick_controller_v1.pt"
+      ],
+      "limitations": [
+        "Affine energy calibration improves calibration within typed signature distributions; extreme out-of-vocabulary formalisms still rely on fail-closed port/verifier guards."
+      ],
+      "decision": "retain"
+    }
+  }
+}

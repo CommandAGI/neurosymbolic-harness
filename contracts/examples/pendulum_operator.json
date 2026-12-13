@@ -1,0 +1,91 @@
+{
+  "schema_version": "0.1",
+  "ref": {
+    "id": "mechanics.pendulum.small-angle-period",
+    "revision": "draft:0.1"
+  },
+  "title": "Small-angle period operator",
+  "admission": "candidate",
+  "scope": {
+    "context": "ideal classical mechanics",
+    "assumptions": [
+      "point mass",
+      "massless rigid link",
+      "uniform positive gravitational acceleration",
+      "no friction or driving",
+      "nonzero amplitude within calibrated guard"
+    ]
+  },
+  "evidence": [
+    {
+      "kind": "source",
+      "locator": "docs/03_ARCHITECTURE_AND_IR.md §3.6; standard ideal-pendulum model (formal import not yet performed)",
+      "status": "unchecked",
+      "notes": "Illustrative draft; not independently checked for admission."
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "mechanics.pendulum.ideal-dynamics",
+      "revision": "draft:0.1"
+    }
+  ],
+  "input": [
+    {
+      "name": "length",
+      "type": "Quantity[Length]",
+      "unit": "m",
+      "constraints": [
+        "length > 0"
+      ]
+    },
+    {
+      "name": "gravity",
+      "type": "Quantity[Acceleration]",
+      "unit": "m/s^2",
+      "constraints": [
+        "gravity > 0"
+      ]
+    },
+    {
+      "name": "amplitude",
+      "type": "Quantity[Angle]",
+      "unit": "rad",
+      "constraints": [
+        "0 < abs(amplitude) <= pi/12 (candidate guard)"
+      ]
+    }
+  ],
+  "output": [
+    {
+      "name": "period",
+      "type": "Quantity[Time]",
+      "unit": "s"
+    }
+  ],
+  "preconditions": [
+    "all quantities finite",
+    "all model assumptions established",
+    "guard validation report available for requested tolerance"
+  ],
+  "postconditions": [
+    "period > 0",
+    "return approximation status and evidence"
+  ],
+  "effects": [],
+  "implementation": {
+    "kind": "pure_ir",
+    "binding": "planned: 2*pi*sqrt(length/gravity)",
+    "ready": false
+  },
+  "failure_modes": [
+    "invalid quantities",
+    "unknown assumptions",
+    "out of calibrated regime"
+  ],
+  "budget": {
+    "wall_ms": 100,
+    "max_steps": 100,
+    "max_tool_calls": 0
+  }
+}

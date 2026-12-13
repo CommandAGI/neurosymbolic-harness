@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DICK experiment record",
+  "description": "Draft structural contract. Validation does not establish semantic correctness or permission to execute. Candidate revisions may use draft identifiers; admitted objects require real immutable hashes and separate admission checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hypothesis": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "planned",
+        "running",
+        "completed",
+        "failed",
+        "inconclusive"
+      ]
+    },
+    "code_revision": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "baseline_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "seed": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "data_manifest": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "evaluation_manifest": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hardware": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mode": {
+      "enum": [
+        "symbolic_only",
+        "neural_only",
+        "retrieval_only",
+        "hybrid",
+        "tool_enabled",
+        "oracle"
+      ]
+    },
+    "config": {
+      "type": "object"
+    },
+    "resources": {
+      "type": "object",
+      "required": [
+        "learned_params",
+        "library_bytes",
+        "train_tokens",
+        "wall_ms",
+        "peak_bytes",
+        "energy_j"
+      ],
+      "properties": {
+        "learned_params": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "library_bytes": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "train_tokens": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wall_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "peak_bytes": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "energy_j": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "train_flops_estimated": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "inference_flops_estimated": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tool_calls": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bytes_read": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "artifact_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "decision": {
+      "enum": [
+        "pending",
+        "retain",
+        "reject",
+        "revise",
+        "inconclusive"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "hypothesis",
+    "status",
+    "code_revision",
+    "baseline_ids",
+    "seed",
+    "data_manifest",
+    "evaluation_manifest",
+    "hardware",
+    "mode",
+    "config",
+    "resources",
+    "metrics",
+    "artifact_refs",
+    "limitations",
+    "decision"
+  ]
+}

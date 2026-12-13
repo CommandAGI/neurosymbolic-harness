@@ -1,0 +1,28 @@
+id,domain,source,url,candidate_content,import_semantics,verification_and_license_status
+SRC01,formal,Lean/mathlib,https://mathlib.org/,"theorem declarations, definitions, dependencies",versioned proof refs + independent checker,checked project page; verify exact version/license
+SRC02,formal,Metamath,https://us.metamath.org/,formal proof database,proof certificate and dependency mapping,candidate; verify license/version
+SRC03,formal/SMT,SMT-LIB,https://smt-lib.org/,theories and benchmark format,typed formula + checkable solver witness,candidate; benchmark license and leakage review
+SRC04,units,QUDT,https://qudt.org/,unit/dimension vocabulary,canonical units and conversion records,candidate; verify license/version
+SRC05,physics,NIST CODATA,https://physics.nist.gov/cuu/Constants/,physical constants and uncertainties,"quantity records with version, uncertainty",candidate; verify source conditions
+SRC06,physics,OpenStax,https://openstax.org/,curated educational formulas and model assumptions,"source-linked candidate equations, independent verification",candidate; verify book license/attribution
+SRC07,physics/solvers,SciPy,https://scipy.org/,numerical methods,versioned reference solver adapter,candidate; verify licenses and numerics
+SRC08,math/solvers,SymPy,https://www.sympy.org/,symbolic algebra,typed solver and exact check adapters,"candidate; verify licenses, assumptions"
+SRC09,programs,Rosetta Code,https://rosettacode.org/,algorithm examples,candidate executable skills and tests,"candidate; review each source/license, no benchmark leakage"
+SRC10,lexical,Princeton WordNet,https://wordnet.princeton.edu/,"synsets, lexical relations",sense IDs and scoped relations,candidate; verify license/version
+SRC11,factual,Wikidata,https://www.wikidata.org/wiki/Wikidata:Licensing,structured statements and qualifiers,contextual claim graph; references and ranks,checked licensing page: structured data CC0; verify namespace and upstream conditions
+SRC12,semantic,ConceptNet,https://conceptnet.io/,semantic relations,"candidate common-sense associations, not axioms",candidate; inspect relation quality/licenses
+SRC13,chemistry,PubChem,https://pubchem.ncbi.nlm.nih.gov/,"chemical IDs, structures and properties",molecular graph + scoped empirical claim,candidate; check contributor/source-specific terms
+SRC14,chemistry,ChEBI,https://www.ebi.ac.uk/chebi/,chemical ontology,typed entity identifiers and taxonomy,candidate; verify license/version
+SRC15,biology,UniProt,https://www.uniprot.org/,protein sequences and annotations,species/context + evidence types,candidate; verify license/version
+SRC16,biology,Reactome,https://reactome.org/,pathways and reaction networks,versioned reaction/causal candidate graph,candidate; verify license/version
+SRC17,biology,SBML,https://sbml.org/,computational model exchange,typed species/rates/events and reference solver,checked format site; verify model-specific licenses
+SRC18,biology,BioModels,https://www.ebi.ac.uk/biomodels/,published computational models,SBML import with validation reports,candidate; verify model-specific terms
+SRC19,technology,OpenAPI,https://www.openapis.org/,API schemas,"typed tool contracts, permission effects",candidate; schema does not grant access
+SRC20,technology,Language Server Protocol,https://microsoft.github.io/language-server-protocol/,symbol/reference/diagnostic interface,source-linked repository graph,candidate; verify version/license
+SRC21,technology,JSON Schema,https://json-schema.org/,structural data contracts,record validation; semantic checker separate,candidate; verify implementation/license
+SRC22,engineering,Modelica,https://modelica.org/,component-based physical models,equation/port model adapter,candidate; inspect library licenses
+SRC23,robotics,LeRobot,https://github.com/huggingface/lerobot,dataset and policy tooling,versioned trajectory adapter,candidate; inspect data licenses and split provenance
+SRC24,computer use,ComputaCo / CommandAGI,https://computaco.ai/,structured and visual environment observations,sandbox adapter and independent state verifier,candidate; inspect live API permissions and versions
+SRC25,embodiment,embodied-computer-world,https://github.com/CommandAGI/embodied-computer-world,robot/environment simulation,typed sensor/action and contact-driven transduction,earlier README inspected; validate physics and code/license
+SRC26,social/historical,official public primary sources,https://www.govinfo.gov/,public law and government records (US example),time/jurisdiction-qualified contextual claims,"candidate; do not generalize jurisdiction, verify version"
+SRC27,music,MusicXML,https://www.musicxml.com/,score representation,typed note/time/dynamics; physical performance separate,candidate; score copyrights and format/license review

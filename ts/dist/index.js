@@ -35,4 +35,5 @@ export { SoftHardProofPlanner, } from "./proof-planner.js";
 export { StudioDocumentStore, renderCadToTsx, } from "./studio.js";
 export { tryConversationalAndMissionGateway, tryEverydayScienceAndEngineering, tryGeneralCognition, tryOfficeAndEverydayTasks, trySolveWordProblem, trySummarizeText, } from "./general-cognition.js";
 export { extractSalientEntities, resolveEpisodicMemory, } from "./episodic-memory.js";
+export * from "./structural/index.js";
 //# sourceMappingURL=index.js.map

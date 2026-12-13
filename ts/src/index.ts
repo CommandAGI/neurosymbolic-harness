@@ -307,3 +307,5 @@ export {
   type EpisodicResolution,
   type EpisodicTurn,
 } from "./episodic-memory.js";
+
+export * from "./structural/index.js";

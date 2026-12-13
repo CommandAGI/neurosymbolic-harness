@@ -1,0 +1,15 @@
+id,hypothesis,baselines,factor,controls,evaluation,metrics,dependency,status
+E00,baseline,B0/B1/B2,current repo native and symbolic,pinned current state; same hardware,existing suite + independent smoke,reproducibility; failure log,P0-01,planned
+E01,H1,B0/B3/B4/B5,executable graph vs raw retrieval,"same source exposure, tools and task accuracy",new algebra and workflow compositions,cost at matched success,P2-03,planned
+E02,H2,B3/B4/B5,knowledge injection,"fixed learned budget, same data exposure",held-out algebra/physics/GUI,sample efficiency and transfer,P3-01,planned
+E03,H3,B8 vs analytic/learned/adaptive bridge,causal abstraction,"equal error tolerance, measured cost","new interventions, OOD regimes","error, coverage, p95 latency",P2-02,planned
+E04,H4,B4/B5/B6,fixed-core library growth,"frozen checkpoint, identical tools, sealed tasks",novel operators/compositions,success vs added bytes and acquisition cost,P3-03,planned
+E05,H4,B5/B6/B7,induction vs imported only vs adaptation,same experience and search budget,unseen task composition,"reuse, transfer, cost",P3-02,planned
+E06,H5,B1/B2,native architecture ablation,iso-param / iso-FLOP / iso-token separately,"language, memory, reasoning held-out","quality, training, actual decode",P4-01,planned
+E07,H5,full-prefix vs incremental,stateful runtime,same weights and prompts,"sequence lengths, branch/reset","token parity, peak bytes, latency",P4-02,planned
+E08,H6,PKM/dictionary/adapters/dense replay,continual memory,matched acquisition and memory/time,new/old facts and skills,forgetting vs acquisition,P3-01,planned
+E09,H7,explicit index vs learned sparse graph,routing representation,equal candidate access and budget,"distractors, new graph relations","recall, task success, cost",P3-01,planned
+E10,verification,independent checker variants,adversarial integrity,same positive/negative cases,"false certificates, poison, invalid actions","false acceptance, recovery, denied effects",P1-03,planned
+E11,grounding,structured/pixel/oracle separated,computer perception,identical task/environment per track,new apps/themes/resolutions,"grounding, task success, privilege audit",P5-02,planned
+E12,embodiment,hand controller/learned/oracle separated,physical interaction,same robot and allowed observations,"new objects, contact conditions","physical violations, transfer, success",P5-02,planned
+E13,deployment,local native vs hybrid,offline runtime,same pack and declared modes,"blocked network, cold/warm cache","success, first action, peak bytes",P6-01,planned

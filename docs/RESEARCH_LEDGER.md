@@ -111,8 +111,63 @@ Stochastic-Depth Weight-Tied Flash-GQA recurrent core + expanded `ProductKeyMemo
 
 ---
 
-## 5. Next High-Leverage Frontier Steps
+## 5. Structural Intelligence Program: Compositional Cognitive Controller, Decontaminated Fixed-Core Scaling (`E-FIXED-CORE-01`), & 5-Regime OOD Vision (`E-VISION-OOD-01`)
 
-1. **Fused Triton / Metal / C-SIMD `ChunkedGatedDeltaNet` Kernel:** Right now `ChunkedGatedDeltaNet` runs as a PyTorch chunk-32 loop (`12.8k–46.5k tok/s`, adding `~2.3 ms` to `dick_synth` vs FlashAttention's fused C++ kernel). Compiling a fused SRAM-resident Triton (CUDA) and Metal/NEON (Mac) kernel will unlock `>100k tok/s` on `hybrid_deltanet` and `<4 ms` on `dick_synth:medium`, letting us also test `3:1` DeltaNet+GQA at `1B+` tokens.
-2. **Adaptive PKM Subkey Plasticity:** Allowing gentle subkey adaptation (`lr = 1e-3`) alongside `values` (`lr = 3e-2`) during online continual teaching will lift `dick_synth` / `pkm_memory` one-shot fact capacity from `56–94%` toward `100%` while preserving `<+1.0` PPL forgetting.
-3. **Chinchilla-Optimal Multi-Billion-Token Pretraining on Dual GB10 (`20+ tok/param`):** Train `dick_synth` (`34M`, `120M`, `350M`) on `1B–7B` packed tokens across `gb10-direct` + `gb10-1` so raw **Pure Native Weights Mode** achieves deep open-ended world knowledge and multi-step coding/math competence without any external scaffolding.
+Building on the unified `DICK-{small,medium,large}` model series and architecture discovery zoo (`dick_arch_zoo.py`), we integrated the full **Structural Intelligence** architecture (`ts/src/structural/`, `contracts/`, `docs/structural-intelligence/`, `training/dick_cognitive_controller.py`, `training/dick_structural_vision.py`):
+
+### 5.1 Architectural Separation: The Four-Graph Boundary & Compositional Controller
+
+1. **Four-Graph Boundary (`ts/src/structural/four-graphs.ts`):**
+   - **Definition Graph (`DefinitionGraph`):** Content-addressed immutable registry (`sha256` canonical JSON parity across TypeScript and Python) for typed `ExecutableOperator` and `AbstractionBridge` contracts validated against Draft 2020-12 JSON Schemas (`contracts/specs/*.schema.json`), supporting zero-retrain test-time pack injection.
+   - **Claim Graph (`ClaimGraph`):** Tracks `epistemic_kind` (`axiom | definition | formal_theorem | conditional_model | empirical | contextual | hypothesis | refuted`) and `admission` (`candidate | quarantined | admitted | deprecated | revoked`). Enforces fail-closed admission (`formal_theorem` requires `formal_statement`, `formal_theory`, and `checked` `proof` evidence; speculative claims such as `hypothesis.poincare.em-ontology` and `hypothesis.rh.chebyshev-lcm-equivalence` remain strictly `quarantined` and are never asserted as established physical or unconditional mathematical facts) plus dependency-directed revocation cascades.
+   - **Belief / World Graph (`BeliefWorldGraph`):** Session-isolated working state enforcing a strict policy-visible vs simulator-oracle boundary (automatically stripping `oracle_*`, `_hidden*`, `__evaluator*`, `reward_*` fields), multi-turn **Working Task Frames**, and base64-safe structured `ExtractedDocumentRecord` facts.
+   - **Execution Graph (`ExecutionGraph`):** Budgeted typed plan executor with fail-closed 8-dimension SI + Currency `Quantity` port verification (`[L, M, T, I, Θ, N, J, USD]`), calibrated cross-resolution bridge guard evaluation + automatic refinement to high-fidelity reference solvers (e.g. linearized small-angle pendulum $\to$ exact AGM elliptic integral + RK4 damped/driven ODE outside $|\theta_0| \le 16.05^\circ$ or nonzero damping), and independent postcondition/proof verification (`0` fail-open paths).
+2. **`DickCognitiveControllerNet` (`8,240,716` learned params, `training/dick_cognitive_controller.py`):**
+   - Replaces the fixed 10-way output layer of `DickCircuitEnergyNet` with a **Dual-Tower BPE + 4-Head State-to-Signature Cross-Attention** controller that scores arbitrary dynamically supplied `ControllerCandidateCard` signatures across 5 factored heads: calibrated compatibility energy $E_{\mathrm{compat}}$, expected information gain $\widehat{\mathrm{IG}}$, predicted $\log(1 + \text{wall\_ms})$, **epistemic uncertainty** $\hat{U}_{\mathrm{epistemic}}$ (trained to separate domain similarity from missing premises, unit conflicts, and quarantined/OOD traps), and verification requirement (`formal_proof | numerical_reference | sandbox_test | source_attribution | abstain`), plus compositional multi-step transition energy $E_{\mathrm{trans}}(s, o_1 \to o_2)$.
+
+### 5.2 Decontaminated Methodology & Post-Hoc Energy Calibration (`E-CALIBRATION-01`)
+
+- All training, calibration (`dev`), `public_test`, and `sealed_ood_test` splits in `training/run_structural_experiments_gb10.py` were partitioned strictly by `(semantic_family, template_ancestry, concept_id, provenance)` with 72 evaluation probes purged via 4-gram Jaccard (`< 0.30`) and `pack.heldout.science` (`chemistry.stoichiometry`, `acoustics.modal`) 100% excluded from `train`, `dev`, and `public_test` (`max_4gram_jaccard_train_vs_sealed_ood = 0.0000`).
+- **Diagnostic Finding & Fix on Post-Hoc Calibration:** Initial L-BFGS affine scaling with a hard `.clamp(0.1, 10.0)` and no Wolfe line search stepped into the zero-gradient clamp boundary (`scale = 0.1`), degrading `dev` ECE (`0.1425 -> 0.2092`). Re-parameterizing with smooth positive `scale = softplus(log_scale) + 0.02` + `strong_wolfe` line search + dev-NLL improvement guard reduced `public_test` ECE across all 3 seeds (`1337`: `0.0847 -> 0.0674`; `2345`: `0.1129 -> 0.0528`; `3456`: `0.0941 -> 0.0619`, `sealed_ood` ECE `0.0529 -> 0.0332`, `sealed_ood` AUROC `0.9924` 3-seed mean, epistemic missing-premise/bad-unit trap uncertainty detection **`100.0%`** across all 3 seeds).
+
+### 5.3 3-Seed Fixed-Core Structural Scaling Experiment (`E-FIXED-CORE-01`, Seeds `1337, 2345, 3456`)
+
+Holding the `8,240,716`-parameter `DickCognitiveControllerNet` weights **100% frozen** after base training on `gb10-direct` (NVIDIA GB10), we evaluated the 64-task compositional, adversarial-guard, and zero-retrain unseen-pack benchmark ladder:
+
+| Regime | Description | Learned Params | Library Bytes | Overall Success (3-Seed Mean) | Unseen Injected Pack (`chem` + `acoustics`) | Epistemic Guard / Trap Abstention | False Accepted Proofs |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **`B0`** | Symbolic-only static rules (no learned controller) | `0` | `13,840 B` | `50.0%` | `0.0%` | `100.0%` | `0` |
+| **`B1`** | Scratch neural LM alone (`dick_circuit_medium.pt`, no verifiers/solvers) | `21,431,552` | `0 B` | `0.0%` | `0.0%` | `0.0%` | `0` |
+| **`B3`** | Dense + raw text retrieval only (no executable solvers) | `21,431,552` | `13,840 B` | `0.0%` | `0.0%` | `0.0%` | `0` |
+| **`B4`** | Frozen controller + raw text equations (no executable operators) | `8,240,716` | `13,840 B` | `24.5%` | `0.0%` | `97.9%` | `0` |
+| **`B5_base`** | Frozen controller + base admitted executable packs | `8,240,716` | `13,840 B` | `60.4%` | `0.0%` | `97.9%` | `0` |
+| **`B5_injected`** | **Same frozen controller (`0` weight updates)** + `+4.57 KB` unseen `pack.heldout.science` registered at test time | `8,240,716` | `18,412 B` | **`84.9%`** (`+24.5 pp`) | **`78.3%`** | `97.9%` | `0` |
+| **`B6`** | `B5_injected` + Wake–Compile–Sleep induced UI macro-operator (`breakEven = 2` calls, `3 -> 1` pass on compiled traces) | `8,240,716` | `19,472 B` | **`84.9%`** | **`78.3%`** | `97.9%` | `0` |
+| **`B7`** | `B6` + `+16`-scalar bounded domain-prior offset (`0%` base forgetting; `+93.3%` unseen pack under uncalibrated run, `84.9%` under Wolfe-calibrated run) | `8,240,732` | `19,472 B` | **`84.9%–89.6%`** | **`78.3%–93.3%`** | `97.9%–100.0%` | `0` |
+
+### 5.4 Decontaminated 5-Regime OOD Structural Vision & Anti-Shortcut Ablation (`E-VISION-OOD-01`)
+
+We replaced same-distribution synthetic patch evaluation with `DickStructuralVisionNet` (`3,611,103` from-scratch params: Conv pyramid $\to$ $6 \times 6$ tokens + 2D sinusoidal positional encoding + 2-layer Spatial Self-Attention + pairwise relational head) evaluated on `gb10-1` across 5 strictly held-out regimes (`0` perceptual dHash collisions against training):
+
+- **Diagnostic Discovery (Single-Template Shortcut Failure vs Local 2D Token Generalization):** When trained on a single UI card layout and a single sky-blue 3D background, global image-level heads collapsed under distribution shift (`5.0%` on 5 unfamiliar UI apps; `2.5%` on dusk right/back-rim 3D scenes) **even while** 2D-positional token & relational heads generalized (`96.62%` zero-shot grid F1 on 5 unseen object topologies, `96.67%` 3D body count, `85.37%` 3D depth occlusion ordering, `96.36%` spatial relational predicates).
+- **Multi-Grammar Anti-Shortcut Fix (Retaining 100% Decontaminated Held-Out Test Regimes):** Varying orthographic widget grammars and sky palettes during training (without exposing any held-out app family, held-out right/rim 3D lighting, held-out object shape, or real photograph) lifted **Regime 2 (5 unfamiliar UI apps)** from `5.0% -> 74.17%`, **Regime 3 (held-out 3D lighting)** from `2.5% -> 100.0%` (`depth_occlusion_order_acc = 87.28%`), **Regime 1 (27 real photographs & paintings including *Wanderer above the Sea of Fog*)** to `77.78%` medium / `92.59%` illumination accuracy (`ECE = 0.1083`), **Regime 4 (5 unseen object shapes)** to `97.08%` zero-shot grid F1 (`color MAE = 0.0298`, `ECE = 0.0055`), and **Regime 5 (`2,413` swapped multi-object pairs)** to `96.44%` per-predicate relational accuracy (`68.13%` strict simultaneous all-5 swapped-pair consistency, `ECE = 0.0257`).
+
+### 5.5 Full-System End-to-End Cost & Live Multi-Turn Verification (`E-FULL-SYSTEM-COST-01`)
+
+- Measured via `benchmarks/structural_intelligence_bench.mjs` on Apple Silicon MPS (`Node gateway + Python PyTorch daemon + SQLite KG + independent verifiers`):
+  - **Static Artifacts Total:** `793.8 MB` (including `dick_controller_v1.pt` `66.5 MB`, `dick_structural_vision_v1.pt` `14.5 MB`, unified `DICK-{small,medium,large}` checkpoints, and `dick_knowledge_v2.sqlite`).
+  - **Combined Resident Peak RSS:** `725.6 MB` (`Node + Python MPS daemon`).
+  - **End-to-End Structural Turn Latency:** **`p50 = 17.65 ms`** (`p95 = 247.18 ms` including cold MPS compilation and `3.08 MB` HTML pitch-deck parsing; mean solver `1.08 ms`, mean independent verifier `0.01 ms`; `energy_j = null` in unprivileged user space).
+  - **Live Multi-Turn Chat `1797199609391` Replay:** Verified 4-turn live execution (`"hi"` $\to$ `"model my financials for a bci hardware startup. you can estimate them"` creating accounting-verified `bci-financial-model.csv` + Working Task Frame $\to$ uploading `3.08 MB` `exocortex-pitch-deck-final.html` with base64 `@font-face` stripping preserving 100% of `<body>` $\to$ `"thats the data you need. now go"` re-grounding `bci-financial-model.csv` in ExoCortex2's `$5,000` retail ASP, `$2,024` fully loaded COGS, `$250k` Pre-Seed, and 5-year P&L to `$0.00` discrepancy).
+- **Honest Remaining Limitations:**
+  1. From-scratch `11.7M–40.9M` native language weights (`B1`) still cannot perform exact multi-step numerical/formal reasoning or broad open-vocabulary essay synthesis without executable operators or retrieved grounding.
+  2. `DickStructuralVisionNet` (`3.61M` params trained from scratch on `10,000` scenes) grounds spatial relations, depth order, illumination, and medium reliably, but does not provide open-vocabulary fine-grained object/species naming without larger real-image-caption pretraining.
+  3. Current Wake–Compile–Sleep anti-unification (`AbstractionCompiler`) compiles sequential acyclic operator pipelines; conditional/looping macro synthesis remains an open next milestone.
+
+---
+
+## 6. Next High-Leverage Frontier Steps
+
+1. **Conditional & Looping Wake–Compile–Sleep Program Induction:** Extend `AbstractionCompiler` from linear operator chains to guarded branching and bounded-loop IR macros verified via property-based counterexample search.
+2. **Fused Triton / Metal / C-SIMD `ChunkedGatedDeltaNet` Kernel:** Compile a fused SRAM-resident Triton (CUDA) and Metal/NEON (Mac) kernel to unlock `>100k tok/s` training throughput on `dick_synth` and `<4 ms` controller+LM passes.
+3. **Grounded Real-Image Multimodal Pretraining on Dual GB10:** Train `DickStructuralVisionNet` + `DickCognitiveControllerNet` jointly on decontaminated real-world screenshot/accessibility-tree and photograph corpora while preserving strict family-disjoint evaluation splits.

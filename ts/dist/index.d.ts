@@ -35,4 +35,5 @@ export { SoftHardProofPlanner, type CachedProofLemma, type MathProofReport, type
 export { StudioDocumentStore, renderCadToTsx, type CadDocData, type CadPrimitive, type MusicDocData, type MusicTrack, type RobotSimData, type StudioDocKind, type StudioDocument, type StudioRevision, type VideoClip, type VideoDocData, type World3DData, type WorldEntity3D, } from "./studio.js";
 export { tryConversationalAndMissionGateway, tryEverydayScienceAndEngineering, tryGeneralCognition, tryOfficeAndEverydayTasks, trySolveWordProblem, trySummarizeText, type GeneralCognitionResult, } from "./general-cognition.js";
 export { extractSalientEntities, resolveEpisodicMemory, type EpisodicResolution, type EpisodicTurn, } from "./episodic-memory.js";
+export * from "./structural/index.js";
 //# sourceMappingURL=index.d.ts.map

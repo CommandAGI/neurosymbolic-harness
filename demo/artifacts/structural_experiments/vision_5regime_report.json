@@ -1,0 +1,164 @@
+{
+  "train_info": {
+    "train_wall_ms": 210544.41,
+    "attr_temp": 0.8046,
+    "dev_pre_calibration_ece": 0.00074,
+    "dev_post_calibration_ece": 0.00049
+  },
+  "regimes": {
+    "regime_1_real_photos_and_art": {
+      "n_real_images": 27,
+      "near_duplicate_train_collisions": 0,
+      "medium_discrimination_acc": 0.7778,
+      "luminance_polarity_acc": 0.7778,
+      "illumination_cast_acc": 0.9259,
+      "ece": 0.10831,
+      "sample_predictions": [
+        {
+          "file": "painting_wanderer_sea_of_fog.jpeg",
+          "natural_prob": 0.4,
+          "mist_prob": 0.013,
+          "central_subject_prob": 1.0,
+          "ui_prob": 0.0
+        },
+        {
+          "file": "photo_og_madeyay.jpg",
+          "natural_prob": 0.0,
+          "mist_prob": 0.0,
+          "central_subject_prob": 1.0,
+          "ui_prob": 0.0
+        },
+        {
+          "file": "photo_portrait_00_home+user-abena-asante.jpg",
+          "natural_prob": 1.0,
+          "mist_prob": 0.0,
+          "central_subject_prob": 0.0,
+          "ui_prob": 0.0
+        },
+        {
+          "file": "photo_portrait_01_home+user-ahmed-hanafy.jpg",
+          "natural_prob": 0.998,
+          "mist_prob": 0.964,
+          "central_subject_prob": 0.003,
+          "ui_prob": 0.0
+        },
+        {
+          "file": "photo_portrait_02_home+user-andre-whitfield.jpg",
+          "natural_prob": 1.0,
+          "mist_prob": 0.0,
+          "central_subject_prob": 0.708,
+          "ui_prob": 0.0
+        },
+        {
+          "file": "photo_portrait_03_home+user-arash-ghaffari.jpg",
+          "natural_prob": 1.0,
+          "mist_prob": 0.0,
+          "central_subject_prob": 1.0,
+          "ui_prob": 0.0
+        }
+      ]
+    },
+    "regime_2_unfamiliar_ui_apps": {
+      "n_images": 240,
+      "held_out_app_families": [
+        "kanban_4col",
+        "split_terminal_debugger",
+        "medical_ecg_monitor",
+        "order_book_candlestick",
+        "node_shader_graph"
+      ],
+      "ui_medium_detection_acc": 0.7417,
+      "theme_polarity_acc": 0.7292,
+      "waveform_chart_structure_acc": 0.6,
+      "ece": 0.30675
+    },
+    "regime_3_rendered_3d_scenes": {
+      "n_images": 240,
+      "scene_3d_recognition_acc": 1.0,
+      "cast_shadow_cue_acc": 1.0,
+      "exact_body_count_acc": 1.0,
+      "body_count_mae": 0.0,
+      "depth_occlusion_order_acc": 0.8728
+    },
+    "regime_4_held_out_object_families": {
+      "n_images": 240,
+      "held_out_shapes": [
+        "hexagonal_nut",
+        "crescent_arch",
+        "plus_cross",
+        "annular_ring",
+        "five_point_star"
+      ],
+      "zero_shot_grid_f1": 0.9708,
+      "zero_shot_grid_iou": 0.9433,
+      "zero_shot_color_binding_mae": 0.0298,
+      "zero_shot_exact_count_acc": 0.825,
+      "zero_shot_count_mae": 0.175,
+      "grid_occupancy_ece": 0.00551
+    },
+    "regime_5_compositional_spatial_scenes": {
+      "n_images": 300,
+      "n_swapped_object_pairs": 2413,
+      "per_predicate_relational_acc": 0.9644,
+      "strict_swapped_pair_all5_consistency_acc": 0.6813,
+      "multi_object_exact_count_acc": 0.81,
+      "multi_object_count_mae": 0.19,
+      "relational_ece": 0.02574
+    }
+  },
+  "experiment": {
+    "schema_version": "0.1",
+    "id": "E-VISION-OOD-01",
+    "hypothesis": "A 2D-position-aware spatial self-attention vision network trained from scratch generalizes spatial relational binding and medium/lighting grounding across held-out object topologies, unfamiliar UI families, held-out 3D lighting, and real photographs, while honestly revealing zero-shot shape/count degradation.",
+    "status": "completed",
+    "code_revision": "HEAD",
+    "baseline_ids": [
+      "dick_vision_v1_same_dist_synthetic",
+      "dick_structural_vision_v1_decontaminated_5regime"
+    ],
+    "seed": 1337,
+    "data_manifest": "sha256:train_seed_202601_base_3shapes_uiA_left3D",
+    "evaluation_manifest": "sha256:5regime_heldout_real_photos_5ui_right3D_5shapes_swapped_pairs",
+    "hardware": "NVIDIA GB10",
+    "mode": "neural_only",
+    "config": {
+      "img_size": 192,
+      "train_samples": 10000,
+      "dev_samples": 1200,
+      "real_eval_images": 27
+    },
+    "resources": {
+      "learned_params": 3611103,
+      "library_bytes": 0,
+      "train_tokens": 360000,
+      "wall_ms": 229809.97,
+      "peak_bytes": 12635738112,
+      "energy_j": null,
+      "inference_flops_estimated": 865566720
+    },
+    "metrics": {
+      "r1_real_photo_medium_acc": 0.7778,
+      "r1_real_photo_dhash_collisions": 0,
+      "r1_real_photo_ece": 0.10831,
+      "r2_unfamiliar_ui_medium_acc": 0.7417,
+      "r2_unfamiliar_ui_waveform_acc": 0.6,
+      "r3_rendered_3d_recognition_acc": 1.0,
+      "r3_rendered_3d_depth_order_acc": 0.8728,
+      "r4_heldout_shapes_grid_f1": 0.9708,
+      "r4_heldout_shapes_color_mae": 0.0298,
+      "r4_heldout_shapes_exact_count_acc": 0.825,
+      "r5_compositional_predicate_acc": 0.9644,
+      "r5_swapped_pair_strict_consistency": 0.6813,
+      "r5_relational_ece": 0.02574
+    },
+    "artifact_refs": [
+      "demo/artifacts/dick_structural_vision_v1.pt",
+      "demo/artifacts/structural_experiments/E-VISION-OOD-01.json"
+    ],
+    "limitations": [
+      "Trained from scratch on 10,000 192x192 scenes without external web-scale image pretraining; fine-grained open-vocabulary species/landmark naming is out of scope.",
+      "Exact discrete object counting degrades under heavy partial occlusion (5-6 overlapping bodies) compared with pairwise spatial relations."
+    ],
+    "decision": "retain"
+  }
+}

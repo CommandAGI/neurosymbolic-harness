@@ -3927,12 +3927,19 @@
             }).catch(() => {});
           }
         } else {
-          entry.text = (await file.text()).slice(0, 200_000);
+          const fullText = await file.text();
+          // Strip huge embedded base64 fonts/images FIRST for chat turn & localStorage payload
+          // so multi-MB HTML pitch decks preserve 100% of <body> slides, tables, and numbers!
+          const sanitizedText = fullText
+            .replace(/data:[a-zA-Z0-9/+.-]+;base64,[A-Za-z0-9+/=\s]{64,}/g, "[DATA_URI_OMITTED]")
+            .slice(0, 600_000);
+          entry.text = sanitizedText;
           if (IS_SERVER) {
+            const wsPayload = fullText.length <= 12_000_000 ? fullText : sanitizedText;
             await fetch(`/api/workspaces/${encodeURIComponent(activeChatId)}/files`, {
               method: "PUT",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ path: file.name, content: entry.text, actor: "user" }),
+              body: JSON.stringify({ path: file.name, content: wsPayload, actor: "user" }),
             }).catch(() => {});
           }
         }

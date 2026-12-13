@@ -1,0 +1,71 @@
+{
+  "schema_version": "0.1",
+  "ref": {
+    "id": "mechanics.bridge.pendulum.linearized",
+    "revision": "draft:0.1"
+  },
+  "title": "Ideal pendulum → small-angle oscillator",
+  "admission": "candidate",
+  "scope": {
+    "context": "ideal classical mechanics",
+    "assumptions": [
+      "point mass",
+      "massless rigid link",
+      "uniform positive gravitational acceleration",
+      "no friction or driving",
+      "amplitude guard to be calibrated"
+    ]
+  },
+  "evidence": [
+    {
+      "kind": "source",
+      "locator": "docs/03_ARCHITECTURE_AND_IR.md §3.6; standard ideal-pendulum model (formal import not yet performed)",
+      "status": "unchecked",
+      "notes": "Illustrative draft; not independently checked for admission."
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "mechanics.pendulum.ideal-dynamics",
+      "revision": "draft:0.1"
+    },
+    {
+      "id": "mechanics.pendulum.small-angle-period",
+      "revision": "draft:0.1"
+    }
+  ],
+  "bridge_kind": "bounded_analytic",
+  "source_model": {
+    "id": "mechanics.pendulum.nonlinear",
+    "revision": "draft:0.1"
+  },
+  "target_model": {
+    "id": "mechanics.oscillator.linear",
+    "revision": "draft:0.1"
+  },
+  "projection": "Retain length, gravity, initial angle/angular velocity; replace sin(theta) by theta in the dynamics only within validated domain.",
+  "intervention_map": "Map changes to L, g and initial state with identical units; reject damping/driving interventions.",
+  "refinement": "Switch to nonlinear ODE or elliptic-integral period; retain original input evidence.",
+  "invertibility": "partial",
+  "guard": [
+    "L > 0",
+    "g > 0",
+    "0 < abs(initial amplitude) <= pi/12 (candidate)",
+    "validated error bound must be <= requested period error tolerance; proposed validation target is 0.005, not yet established"
+  ],
+  "validation": {
+    "metric": "absolute relative period error vs independent elliptic-integral or converged ODE reference",
+    "target": 0.005,
+    "observed": null,
+    "status": "planned",
+    "coverage": null,
+    "notes": "Target 0.5%; test grid and OOD before admission."
+  },
+  "failure_policy": "Use reference model or return unknown/out_of_budget. Never silently use outside guard.",
+  "cost_profile": {
+    "status": "unmeasured",
+    "wall_ms": null,
+    "reference_wall_ms": null,
+    "hardware": null
+  }
+}

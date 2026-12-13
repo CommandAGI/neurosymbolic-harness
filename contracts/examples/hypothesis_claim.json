@@ -1,0 +1,32 @@
+{
+  "schema_version": "0.1",
+  "ref": {
+    "id": "hypothesis.poincare.em-ontology",
+    "revision": "draft:0.1"
+  },
+  "title": "Physical identification of electromagnetic space with the Poincare sphere",
+  "admission": "quarantined",
+  "scope": {
+    "context": "speculative mathematical physics",
+    "assumptions": [
+      "selected quotient geometry and metric",
+      "specified Maxwell field construction"
+    ]
+  },
+  "evidence": [
+    {
+      "kind": "source",
+      "locator": "sources/poincare-electromagnetism.pdf pp. 1, 3, 5, 27",
+      "status": "unchecked",
+      "notes": "Reference to supplied argument; no physical validation or proof audit performed."
+    }
+  ],
+  "dependencies": [],
+  "epistemic_kind": "hypothesis",
+  "statement": "The supplied paper proposes identifying this mathematically constructed electromagnetic geometry with physical space; universal physical identification is not established by the existence of the solution.",
+  "formal_statement": null,
+  "formal_theory": null,
+  "confidence": null,
+  "source_license": null,
+  "contradicts": []
+}

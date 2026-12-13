@@ -1,0 +1,52 @@
+{
+  "schema_version": "0.1",
+  "id": "E-FIXED-CORE-01",
+  "hypothesis": "At fixed controller checkpoint and permitted evidence, executable operator library improves held-out compositional success at equal task cost compared with raw retrieval.",
+  "status": "planned",
+  "code_revision": null,
+  "baseline_ids": [
+    "B3",
+    "B4",
+    "B5",
+    "B6"
+  ],
+  "seed": null,
+  "data_manifest": null,
+  "evaluation_manifest": null,
+  "hardware": null,
+  "mode": "hybrid",
+  "config": {
+    "proposed_core_params": 30000000,
+    "proposed_seeds": [
+      1337,
+      2345,
+      3456
+    ],
+    "test_split": "sealed, to be generated independently",
+    "library_stages": [
+      "empty",
+      "raw-facts",
+      "executable",
+      "induced"
+    ]
+  },
+  "resources": {
+    "learned_params": null,
+    "library_bytes": null,
+    "train_tokens": null,
+    "wall_ms": null,
+    "peak_bytes": null,
+    "energy_j": null
+  },
+  "metrics": {
+    "heldout_success": null,
+    "p95_task_ms": null,
+    "false_accepted_proofs": null
+  },
+  "artifact_refs": [],
+  "limitations": [
+    "All values are planned targets or null; no run performed.",
+    "Must equalize tools and source exposure; report total storage and acquisition cost."
+  ],
+  "decision": "pending"
+}

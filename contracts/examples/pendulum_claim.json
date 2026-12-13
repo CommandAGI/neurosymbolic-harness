@@ -1,0 +1,34 @@
+{
+  "schema_version": "0.1",
+  "ref": {
+    "id": "mechanics.pendulum.ideal-dynamics",
+    "revision": "draft:0.1"
+  },
+  "title": "Ideal simple-pendulum equation",
+  "admission": "candidate",
+  "scope": {
+    "context": "ideal classical mechanics",
+    "assumptions": [
+      "point mass",
+      "massless rigid link",
+      "uniform positive gravitational acceleration",
+      "no friction or driving"
+    ]
+  },
+  "evidence": [
+    {
+      "kind": "source",
+      "locator": "docs/03_ARCHITECTURE_AND_IR.md §3.6; standard ideal-pendulum model (formal import not yet performed)",
+      "status": "unchecked",
+      "notes": "Illustrative draft; not independently checked for admission."
+    }
+  ],
+  "dependencies": [],
+  "epistemic_kind": "conditional_model",
+  "statement": "theta_ddot = -(g/L) sin(theta) under stated assumptions; L > 0 and g > 0.",
+  "formal_statement": null,
+  "formal_theory": null,
+  "confidence": null,
+  "source_license": null,
+  "contradicts": []
+}

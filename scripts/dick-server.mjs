@@ -39,15 +39,18 @@ import {
   SoftHardProofPlanner,
   SpreadingActivationMemory,
   StructuralCausalModel,
+  StructuralCognitiveRuntime,
   StudioDocumentStore,
   ToolRegistry,
   UnifiedWorkspaceWorld,
   WorkingMemory,
   buildGroundedFactHypothesis,
   compileContractFromTraces,
+  createHeldOutSciencePack,
   createVariant,
   damerauLevenshtein,
   emptyProjectState,
+  extractTypedBindingsFromPrompt,
   fuzzyGroundCodingPrompt,
   parseBeliefAssertion,
   parseNaturalQuestion,
@@ -427,8 +430,41 @@ async function queryNativeVision({ imagePath, question = "" }) {
   }
 }
 
+async function queryCognitiveController(stateView, cards) {
+  try {
+    const up = await ensureNativeDaemon();
+    if (!up) return null;
+    const ext = extractTypedBindingsFromPrompt(stateView.prompt || "");
+    const bKeys = Array.isArray(stateView.boundKeys)
+      ? stateView.boundKeys
+      : Object.keys(ext.bindings || {});
+    const r = await fetch(`${NATIVE_DAEMON_URL}/controller/score`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        state: stateView,
+        cards,
+        boundKeys: bKeys,
+      }),
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j?.ok || !Array.isArray(j.scores)) return null;
+    return j;
+  } catch {
+    return null;
+  }
+}
+
+const structuralRuntime = new StructuralCognitiveRuntime({
+  includeDefaultPacks: true,
+  includeHeldOutPack: true,
+  externalScorer: queryCognitiveController,
+});
+
 const NATIVE_OUTPUT_SLOP_RE =
-  /\b(i\s+(?:do\s+not|don'?t)\s+have\s+access|i'?m\s+sorry,\s+(?:but\s+)?i\s+(?:can'?t|cannot|don'?t\s+have|am\s+not\s+sure)|i\s+cannot\s+provide\s+information|in\s+the\s+context\s+of\s+the\s+text|text\s+material|make\s+it\s+more\s+concise\s+and\s+(?:engaging|concise)|cost\s+of\s+the\s+bat\s+and\s+the\s+ball)\b/i;
+  /\b(i\s+(?:do\s+not|don'?t)\s+have\s+(?:access|the\s+ability)|i'?m\s+sorry,\s+(?:but\s+)?i\s+(?:can'?t|cannot|don'?t\s+have|do\s+not\s+have|am\s+not\s+sure)|not\s+sure\s+which\s+is\s+wrong|i'?m\s+not\s+sure\s+what\s+you\s+mean\s+by\s+['"]?sorry|i\s+cannot\s+provide\s+information|in\s+the\s+context\s+of\s+the\s+text|text\s+material|make\s+it\s+more\s+concise\s+and\s+(?:engaging|concise)|cost\s+of\s+the\s+bat\s+and\s+the\s+ball)\b/i;
 const NATIVE_RECIPE_DRIFT_RE =
   /\b(in\s+a\s+large\s+bowl|whisk\s+together|add\s+the\s+oil\s+to\s+the\s+skillet|preheat\s+the\s+oven|tablespoons?\s+of|unsweetened\s+cocoa)\b/i;
 
@@ -2634,6 +2670,56 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, nr.status, nj);
     }
 
+    // ─── Structural Intelligence Typed Inspection, Execution, Induction & Revocation Endpoints ───
+    if (p === "/api/structural/packs" && m === "GET") {
+      return sendJson(res, 200, {
+        ok: true,
+        libraryBytes: structuralRuntime.definitionGraph.serializedLibraryBytes(),
+        packs: structuralRuntime.definitionGraph.listPacks().map((pk) => ({
+          packId: pk.packId,
+          version: pk.version,
+          domain: pk.domain,
+          heldOutFromControllerTraining: Boolean(pk.heldOutFromControllerTraining),
+          operators: pk.operators.map((o) => o.contract.ref.id),
+          bridges: pk.bridges.map((b) => b.contract.ref.id),
+        })),
+        cards: structuralRuntime.definitionGraph.toControllerCards(),
+        claims: structuralRuntime.claimGraph.listClaims(),
+      });
+    }
+
+    if (p === "/api/structural/execute" && m === "POST") {
+      const body = await readBody(req);
+      const sessionId = String(body.sessionId || body.chatId || "structural-default");
+      if (body.registerHeldOutSciencePack) {
+        structuralRuntime.registerPack(createHeldOutSciencePack());
+      }
+      const turnRes = await structuralRuntime.runTurn({
+        sessionId,
+        prompt: String(body.prompt || ""),
+        uploadedFiles: Array.isArray(body.uploadedFiles) ? body.uploadedFiles : undefined,
+        rawWorldState: body.rawWorldState && typeof body.rawWorldState === "object" ? body.rawWorldState : undefined,
+        explicitBindings: body.explicitBindings && typeof body.explicitBindings === "object" ? body.explicitBindings : undefined,
+        budget: body.budget,
+      });
+      return sendJson(res, 200, { ok: true, ...turnRes });
+    }
+
+    if (p === "/api/structural/compile" && m === "POST") {
+      const body = await readBody(req);
+      const reports = structuralRuntime.runSleepAbstractionPass(Number(body.maxBreakEvenCalls || 50));
+      return sendJson(res, 200, { ok: true, inducedMacros: reports });
+    }
+
+    if (p === "/api/structural/revoke" && m === "POST") {
+      const body = await readBody(req);
+      const rep = structuralRuntime.revokeClaim(
+        String(body.claimId || ""),
+        String(body.reason || "Revoked via API")
+      );
+      return sendJson(res, 200, { ok: true, revocation: rep });
+    }
+
     // ─── Unified DICK Model Series Energy-Guided Turn Engine (`POST /api/chat/turn`) ───
     if (p === "/api/chat/turn" && m === "POST") {
       const t0 = performance.now();
@@ -2722,25 +2808,59 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      // Non-image newly uploaded text/CSV/code file analysis
-      if (newlyUploadedTextFiles.length > 0) {
-        const tf = newlyUploadedTextFiles[0];
-        const lines = tf.content.split("\n");
-        const preview = lines.slice(0, 14).join("\n");
-        traceLines.push(`workspace_file_ingest: ${tf.path} (${lines.length} lines)`);
-        return sendJson(res, 200, {
-          ok: true,
-          variant: `DICK-${variant}`,
-          circuit: "workspace_file_inspect",
-          answer:
-            `Saved \`${tf.path}\` (${lines.length} lines, ${tf.content.length.toLocaleString()} chars) to this thread's workspace and opened it in the right surface.\n\n` +
-            `\`\`\`\n${preview.slice(0, 700)}\n\`\`\`\n\n` +
-            (rawText ? `Tell me how you'd like \`${tf.path}\` edited, analyzed, or executed.` : `Ask me anything about \`${tf.path}\` or co-edit it directly on the right.`),
-          traceLines,
-          touchedFiles,
-          focusedFile: tf.path,
-          files: workspaces.listFiles(chatId),
+      // Non-image newly uploaded text/HTML/CSV/code file analysis + Structural Intelligence TaskFrame & Operators!
+      const beliefSession = structuralRuntime.getSessionBeliefGraph(chatId);
+      const structExtracted = rawText ? extractTypedBindingsFromPrompt(rawText) : { bindings: {}, detectedUnits: [], domainSignals: [] };
+      const hasQuarantineTrigger =
+        (/poincar[eé]/i.test(rawText) && /electromagn|maxwell|sphere|cosmolog|space/i.test(rawText)) ||
+        (/(?:riemann\s+hypothesis|\brh\b)/i.test(rawText) && /(?:chebyshev|lcm|prove\s+that.*solved|confirm.*true)/i.test(rawText));
+      const hasTaskFrameContinuation =
+        Boolean(beliefSession.getActiveTaskFrame()) &&
+        (newlyUploadedTextFiles.length > 0 ||
+          /\b(?:that'?s\s+the\s+data|now\s+go|go\s+ahead|use\s+(?:that|this|the\s+(?:deck|file|data))|update\s+(?:it|the\s+model))\b/i.test(rawText));
+
+      if (
+        newlyUploadedTextFiles.length > 0 ||
+        structExtracted.domainSignals.length > 0 ||
+        hasTaskFrameContinuation ||
+        hasQuarantineTrigger
+      ) {
+        const sTurn = await structuralRuntime.runTurn({
+          sessionId: chatId,
+          prompt: rawText,
+          uploadedFiles: newlyUploadedTextFiles.map((tf) => ({
+            name: tf.path,
+            content: tf.content,
+          })),
         });
+        if (sTurn.handled) {
+          for (const mut of sTurn.workspaceMutations || []) {
+            const meta = workspaces.writeFile(chatId, mut.path, mut.content, "DICK", mut.reason);
+            if (!touchedFiles.includes(meta.path)) touchedFiles.push(meta.path);
+            focusedFile = meta.path;
+          }
+          if (!focusedFile && newlyUploadedTextFiles.length > 0) {
+            focusedFile = newlyUploadedTextFiles[0].path;
+          }
+          traceLines.push(
+            `structural_controller(${sTurn.controllerBackend}): plan=[${sTurn.selectedPlan.join(" -> ") || "abstain/quarantine"}] · status=${sTurn.outcome.status} · verified=${sTurn.outcome.verified} · provenance=${sTurn.outcome.provenance_mode} · ${sTurn.costBreakdown.wall_ms.toFixed(1)}ms`
+          );
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: sTurn.selectedPlan[0] ? `structural:${sTurn.selectedPlan.join("->")}` : "structural:epistemic_guard",
+            provenanceMode: sTurn.outcome.provenance_mode,
+            epistemicKind: sTurn.outcome.epistemic_kind,
+            verified: sTurn.outcome.verified,
+            verifierName: sTurn.outcome.verifier_name || null,
+            costBreakdown: sTurn.costBreakdown,
+            answer: sTurn.responseText,
+            traceLines,
+            touchedFiles,
+            focusedFile,
+            files: workspaces.listFiles(chatId),
+          });
+        }
       }
 
       // ── Path B: Conversational Repair & Self-Aware Workspace Pushback Circuit ──
@@ -3055,11 +3175,13 @@ const server = http.createServer(async (req, res) => {
         const motifHit = matchInducedMotif(effectiveText);
         if (motifHit && motifHit.frame !== "code_synthesis" && motifHit.frame !== "procedural_howto") {
           const eCheck = await queryNeuralEnergy({ query: effectiveText, stateSummary, candidates: [motifHit.motif.response] });
-          if (!eCheck?.ok || (eCheck.candidateEnergies?.[0] ?? -1) < 0.5) {
+          // FAIL-CLOSED: require explicit verified energy check < 0.5 (never pass when !eCheck?.ok!)
+          if (eCheck?.ok && typeof eCheck.candidateEnergies?.[0] === "number" && eCheck.candidateEnergies[0] < 0.5) {
             return sendJson(res, 200, {
               ok: true,
               variant: `DICK-${variant}`,
               circuit: `motif:${motifHit.motif.id}`,
+              provenanceMode: "induced_abstraction",
               answer: motifHit.motif.response,
               traceLines: [...traceLines, `motif: ${motifHit.motif.id}`],
             });
@@ -3068,17 +3190,17 @@ const server = http.createServer(async (req, res) => {
 
         const ktc = await registry.call("query_knowledge", { query: effectiveText, chatId, activations: sess.spreading.exportState() });
         if (ktc.ok && ktc.data?.answer) {
-          // Joint Pairwise Energy Check E_theta(x, S_t, c) + Topic-Alignment Invariant (physically blocks lexical traps like "sad"->"Setting" or "see"->"Eye"!)
+          // FAIL-CLOSED Joint Pairwise Energy Check E_theta(x, S_t, c) + Topic-Alignment Invariant
           const ePair = await queryNeuralEnergy({
             query: effectiveText,
             stateSummary,
             candidates: [String(ktc.data.answer).slice(0, 360)],
           });
-          const pairE = ePair?.candidateEnergies?.[0] ?? -2.0;
+          const pairE = typeof ePair?.candidateEnergies?.[0] === "number" ? ePair.candidateEnergies[0] : Infinity;
           const conceptTitle = String(ktc.data.concept || ktc.data.subject || ktc.data.a || "").toLowerCase();
           const queryWords = effectiveText.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3);
           const titleAligned =
-            !conceptTitle ||
+            Boolean(conceptTitle) &&
             queryWords.some((w) => conceptTitle.includes(w.slice(0, Math.max(3, w.length - 1))) || w.includes(conceptTitle));
           traceLines.push(`kg_energy_check: source=${ktc.data.source} · concept="${conceptTitle}" · E_pair=${pairE} · aligned=${titleAligned}`);
           if (pairE < 0.5 && titleAligned) {
@@ -3086,6 +3208,7 @@ const server = http.createServer(async (req, res) => {
               ok: true,
               variant: `DICK-${variant}`,
               circuit: "energy_verified_knowledge",
+              provenanceMode: "retrieved_knowledge",
               answer: ktc.data.answer,
               traceLines,
             });
@@ -3122,8 +3245,9 @@ const server = http.createServer(async (req, res) => {
             stateSummary,
             candidates: [candOut.text.slice(0, 340)],
           });
-          const candE = eScore?.candidateEnergies?.[0] ?? 0;
-          if (candE < bestNativeEnergy) {
+          // FAIL-CLOSED: require verified energy < 0.5 (never default missing energy to 0!)
+          const candE = typeof eScore?.candidateEnergies?.[0] === "number" ? eScore.candidateEnergies[0] : Infinity;
+          if (candE < 0.5 && candE < bestNativeEnergy) {
             bestNativeEnergy = candE;
             chosenNative = candOut;
           }
@@ -3142,7 +3266,16 @@ const server = http.createServer(async (req, res) => {
           temperature: 0.08,
         });
         if (upOut?.ok && isCoherentNativeGeneration(effectiveText, upOut.text)) {
-          chosenNative = upOut;
+          const upScore = await queryNeuralEnergy({
+            query: effectiveText,
+            stateSummary,
+            candidates: [upOut.text.slice(0, 340)],
+          });
+          const upE = typeof upScore?.candidateEnergies?.[0] === "number" ? upScore.candidateEnergies[0] : Infinity;
+          if (upE < 0.5) {
+            bestNativeEnergy = upE;
+            chosenNative = upOut;
+          }
         }
       }
 
@@ -3156,6 +3289,7 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           variant: `DICK-${variant}`,
           circuit: "native_circuit_weights",
+          provenanceMode: "learned_generalization",
           answer: chosenNative.text,
           traceLines,
         });
@@ -3165,7 +3299,8 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         variant: `DICK-${variant}`,
         circuit: "conversational_fallback",
-        answer: `I'm here with you — could you share a little more detail on what angle you want to explore, or tell me if you'd like me to research it and draft an artifact in this workspace?`,
+        provenanceMode: "abstained_unknown",
+        answer: `I'm abstaining from an unverified guess here — share the missing parameters or files you want grounded, or tell me if you'd like me to research it and synthesize a verified artifact in this workspace.`,
         traceLines,
       });
     }
@@ -3446,7 +3581,7 @@ const server = http.createServer(async (req, res) => {
           });
         }
 
-        // 1. Multi-Word N-Gram + Typo-Tolerant + BM25 FTS5 Grounded KG Retrieval — GATED BY NEURAL ENERGY BARRIER!
+        // 1. Multi-Word N-Gram + Typo-Tolerant + BM25 FTS5 Grounded KG Retrieval — FAIL-CLOSED NEURAL ENERGY BARRIER!
         let docs = retrieveGroundedDocs(text, activeMem);
         if (docs.length > 0) {
           const eCheck = await queryNeuralEnergy({
@@ -3455,9 +3590,15 @@ const server = http.createServer(async (req, res) => {
             candidates: docs.map((d) => `${d.name}: ${d.definition.slice(0, 300)}`),
           });
           if (eCheck?.ok && Array.isArray(eCheck.candidateEnergies)) {
-            // Joint Pairwise Energy Barrier E_theta(x, S_t, doc) < 0.5:
-            // Passes genuine encyclopedic entities (E ~ -8.0) while blocking lexical traps ("sad"->"Setting" E=+13.8, "see"->"Eye" E=+12.4)!
-            docs = docs.filter((_, idx) => (eCheck.candidateEnergies[idx] ?? 0) < 0.5);
+            docs = docs.filter(
+              (_, idx) =>
+                typeof eCheck.candidateEnergies[idx] === "number" &&
+                eCheck.candidateEnergies[idx] < 0.5
+            );
+          } else {
+            // Fail-closed when neural energy daemon is unavailable: keep ONLY exact title matches
+            const qLower = text.toLowerCase();
+            docs = docs.filter((d) => qLower.includes(String(d.name || "").toLowerCase()));
           }
         }
         let groundedHits = docs.length > 0 ? Math.min(toks.length, docs.length * 2) : 0;

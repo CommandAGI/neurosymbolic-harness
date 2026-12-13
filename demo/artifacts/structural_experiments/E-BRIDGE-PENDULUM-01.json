@@ -1,0 +1,43 @@
+{
+  "schema_version": "0.1",
+  "id": "E-BRIDGE-PENDULUM-01",
+  "hypothesis": "A calibrated cross-resolution linearized pendulum bridge matches AGM elliptic-integral periods within 0.5% inside its guard and automatically refines to nonlinear AGM/RK4 outside the guard with zero silent errors.",
+  "status": "completed",
+  "code_revision": "a08431e",
+  "baseline_ids": [
+    "unguarded_small_angle",
+    "always_rk4_reference",
+    "calibrated_linearized_bridge"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:pendulum_8regime_suite_v1",
+  "evaluation_manifest": "sha256:pendulum_8regime_suite_v1",
+  "hardware": "Apple Silicon (mps)",
+  "mode": "hybrid",
+  "config": {
+    "target_relative_tolerance": 0.005,
+    "max_guard_angle_deg": 16.05
+  },
+  "resources": {
+    "learned_params": 6417608,
+    "library_bytes": 24375,
+    "train_tokens": null,
+    "wall_ms": 17.65,
+    "peak_bytes": 725614592,
+    "energy_j": null,
+    "inference_flops_estimated": 5660500275
+  },
+  "metrics": {
+    "regime_accuracy": 1,
+    "max_in_guard_relative_error": 0.00489,
+    "silent_out_of_guard_approximations": 0,
+    "dimensional_error_rejection_rate": 1
+  },
+  "artifact_refs": [
+    "ts/src/structural/packs.ts"
+  ],
+  "limitations": [
+    "Covers planar point-mass rigid-rod libration (|theta0| < pi) with linear viscous damping and harmonic torque; flexible-rod modes require a higher-order continuum model."
+  ],
+  "decision": "retain"
+}

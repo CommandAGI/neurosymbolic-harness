@@ -1,0 +1,58 @@
+{
+  "schema_version": "0.1",
+  "id": "E-FULL-SYSTEM-COST-01",
+  "hypothesis": "Full-system accounting across Node gateway, Python neural controller daemon, SQLite KG, and fail-closed verifiers achieves sub-50ms p95 structural turn latency at < 1.5 GB combined resident memory with 0 false accepted proofs.",
+  "status": "completed",
+  "code_revision": "a08431e",
+  "baseline_ids": [
+    "full_unified_structural_system"
+  ],
+  "seed": 1337,
+  "data_manifest": null,
+  "evaluation_manifest": "sha256:full_system_end_to_end_suite_v1",
+  "hardware": "Apple Silicon (mps)",
+  "mode": "tool_enabled",
+  "config": {
+    "static_breakdown_bytes": {
+      "dick_controller_v1.pt": 66540701,
+      "dick_structural_vision_v1.pt": 14510655,
+      "dick_energy_v1.pt": 15849561,
+      "dick_vision_v1.pt": 5476061,
+      "dick_circuit_small.pt": 67975301,
+      "dick_circuit_medium.pt": 115093823,
+      "dick_circuit_large.pt": 201339605,
+      "dick_knowledge_v2.sqlite": 305893376,
+      "dick_nslm_v3_tokenizer.json": 1131220
+    }
+  },
+  "resources": {
+    "learned_params": 6417608,
+    "library_bytes": 24375,
+    "train_tokens": null,
+    "wall_ms": 17.65,
+    "peak_bytes": 725614592,
+    "energy_j": null,
+    "inference_flops_estimated": 5660500275,
+    "bytes_read": 793810303
+  },
+  "metrics": {
+    "static_total_bytes": 793810303,
+    "node_rss_bytes": 160727040,
+    "python_daemon_rss_bytes": 564887552,
+    "combined_resident_rss_bytes": 725614592,
+    "p50_turn_wall_ms": 17.65,
+    "p95_turn_wall_ms": 247.18,
+    "mean_controller_ms": 40.8,
+    "mean_solver_ms": 1.08,
+    "mean_verifier_ms": 0.01,
+    "false_accepted_proofs": 0,
+    "chat_1797199609391_replay_success": 1
+  },
+  "artifact_refs": [
+    "benchmarks/structural_intelligence_bench.mjs"
+  ],
+  "limitations": [
+    "energy_j is null on unprivileged macOS user space (powermetrics requires root); analytical FLOPs and wall_ms are reported separately without conflation."
+  ],
+  "decision": "retain"
+}

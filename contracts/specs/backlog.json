@@ -1,0 +1,226 @@
+{
+  "revision": "0.1",
+  "status": "proposed",
+  "notes": "Dependencies are gate dependencies, not scheduling promises. All tasks planned. Revise against actual checkout and resources.",
+  "work_packages": [
+    {
+      "id": "P0-01",
+      "phase": "P0",
+      "owner": "W6",
+      "title": "Capture baseline and seal independent tests",
+      "depends_on": [],
+      "implementation": "Inventory checkout, runs, data/checkpoints and reproduce a small baseline; preregister evaluation",
+      "acceptance": "Versioned baseline, raw artifacts, test split hash; report blockers",
+      "risk_control": "Do not interrupt live jobs",
+      "status": "planned"
+    },
+    {
+      "id": "P1-01",
+      "phase": "P1",
+      "owner": "W1",
+      "title": "Canonical IR and reference identity",
+      "depends_on": [
+        "P0-01"
+      ],
+      "implementation": "Typed values/AST, units, effects, errors, budgets and hash format",
+      "acceptance": "Golden TS/Python parity and negative tests",
+      "risk_control": "Preserve existing wire formats through adapters",
+      "status": "planned"
+    },
+    {
+      "id": "P1-02",
+      "phase": "P1",
+      "owner": "W2",
+      "title": "Versioned claim registry",
+      "depends_on": [
+        "P1-01"
+      ],
+      "implementation": "Content store, evidence, scope, conflicts, dependency revision and quarantine",
+      "acceptance": "Atomic import/retract, contradiction and invalidation tests",
+      "risk_control": "No unlicensed source or arbitrary code execution",
+      "status": "planned"
+    },
+    {
+      "id": "P1-03",
+      "phase": "P1",
+      "owner": "W6",
+      "title": "Verifier and execution isolation",
+      "depends_on": [
+        "P1-01"
+      ],
+      "implementation": "Exact goal checking, proof/measurement adapters, capability authorization and sealed evaluator",
+      "acceptance": "Reject invalid proofs, policy oracle leaks and unauthorized effects",
+      "risk_control": "Independent evaluator, no circular ground truth",
+      "status": "planned"
+    },
+    {
+      "id": "P2-01",
+      "phase": "P2",
+      "owner": "W2",
+      "title": "Formal algebra pack",
+      "depends_on": [
+        "P1-02",
+        "P1-03"
+      ],
+      "implementation": "Real exact operations and formal theorem refs with independent checks",
+      "acceptance": "Correct novel typed expressions, wrong assumptions and proofs rejected",
+      "risk_control": "No unchecked theorem promotion",
+      "status": "planned"
+    },
+    {
+      "id": "P2-02",
+      "phase": "P2",
+      "owner": "W3",
+      "title": "Pendulum and oscillator bridges",
+      "depends_on": [
+        "P1-01",
+        "P1-02",
+        "P1-03"
+      ],
+      "implementation": "Reference solver, analytic approximation, guard and fallback",
+      "acceptance": "Preregistered error/coverage tests, measured cost",
+      "risk_control": "No claims beyond ideal model",
+      "status": "planned"
+    },
+    {
+      "id": "P2-03",
+      "phase": "P2",
+      "owner": "W7",
+      "title": "Sandbox computer workflow",
+      "depends_on": [
+        "P1-01",
+        "P1-03"
+      ],
+      "implementation": "Observation-to-plan and independent end-state check",
+      "acceptance": "Held-out UI layouts, recovery, no privileged policy data",
+      "risk_control": "Sandbox only; effects allowlisted",
+      "status": "planned"
+    },
+    {
+      "id": "P3-01",
+      "phase": "P3",
+      "owner": "W4",
+      "title": "Typed small controller",
+      "depends_on": [
+        "P2-01",
+        "P2-02",
+        "P2-03"
+      ],
+      "implementation": "Train candidate ranking and argument binding at multiple budgets",
+      "acceptance": "Paired deterministic/dense controls; raw and hybrid reports",
+      "risk_control": "Equal data and tool access",
+      "status": "planned"
+    },
+    {
+      "id": "P3-02",
+      "phase": "P3",
+      "owner": "W4",
+      "title": "Abstraction compiler",
+      "depends_on": [
+        "P3-01",
+        "P1-02"
+      ],
+      "implementation": "Mine typed reusable procedure, validate and promote/revoke",
+      "acceptance": "Novel composition transfer and actual amortized savings or negative result",
+      "risk_control": "No benchmark template memorization",
+      "status": "planned"
+    },
+    {
+      "id": "P3-03",
+      "phase": "P3",
+      "owner": "W6",
+      "title": "Fixed-core scaling confirmation",
+      "depends_on": [
+        "P3-02",
+        "P0-01"
+      ],
+      "implementation": "Frozen checkpoint, pack-size stages, paired independent tests",
+      "acceptance": "Intervals, total storage/compute, acquisition and failures",
+      "risk_control": "No sealed evaluation tuning",
+      "status": "planned"
+    },
+    {
+      "id": "P4-01",
+      "phase": "P4",
+      "owner": "W5",
+      "title": "Native recurrence correctness",
+      "depends_on": [
+        "P0-01"
+      ],
+      "implementation": "Exact sequential delta reference, chunk error, causal/gradient checks",
+      "acceptance": "Reproducible parity or quantified approximation failure",
+      "risk_control": "Do not assume reported correctness",
+      "status": "planned"
+    },
+    {
+      "id": "P4-02",
+      "phase": "P4",
+      "owner": "W5",
+      "title": "Incremental native decode",
+      "depends_on": [
+        "P4-01"
+      ],
+      "implementation": "State/KV cache, branching/reset and actual batch-1 decode",
+      "acceptance": "Prefix equivalence, memory/latency curves",
+      "risk_control": "No hidden recompute claims",
+      "status": "planned"
+    },
+    {
+      "id": "P4-03",
+      "phase": "P4",
+      "owner": "W5",
+      "title": "Kernel and graph profiling",
+      "depends_on": [
+        "P4-02",
+        "P1-01"
+      ],
+      "implementation": "Reference vs optimized kernels; graph/index hot paths",
+      "acceptance": "Quality-matched measured cost improvement or negative result",
+      "risk_control": "Do not equate train tok/s with inference",
+      "status": "planned"
+    },
+    {
+      "id": "P5-01",
+      "phase": "P5",
+      "owner": "W2",
+      "title": "Broaden knowledge packs",
+      "depends_on": [
+        "P2-01",
+        "P2-02"
+      ],
+      "implementation": "Source registry, tested chemistry, language, code and selected biology packs",
+      "acceptance": "Version/license and semantic correctness; usable executable coverage",
+      "risk_control": "No unsupported universal truth",
+      "status": "planned"
+    },
+    {
+      "id": "P5-02",
+      "phase": "P5",
+      "owner": "W7",
+      "title": "Pixel and physical embodiment",
+      "depends_on": [
+        "P2-03",
+        "P2-02"
+      ],
+      "implementation": "Pixel-only and contact-driven adapters, perception and transducers",
+      "acceptance": "No privilege leak, validated physical interactions; real transfer where available",
+      "risk_control": "No actual robot actions without authority",
+      "status": "planned"
+    },
+    {
+      "id": "P6-01",
+      "phase": "P6",
+      "owner": "W8",
+      "title": "Offline deployment and reproducibility",
+      "depends_on": [
+        "P3-03",
+        "P4-03",
+        "P1-03"
+      ],
+      "implementation": "Local service/SDK, versioned packs and checkpoints, security and rollback",
+      "acceptance": "Clean offline run and reproducible manifest; disclosed limitations",
+      "risk_control": "No unauthorized network or release",
+      "status": "planned"
+    }
+  ]
+}
