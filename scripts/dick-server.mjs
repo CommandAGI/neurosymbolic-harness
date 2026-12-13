@@ -173,9 +173,13 @@ let kgCounts = { concepts: 0, senses: 0, triples: 0, rules: 0, codeMotifs: 0 };
 let nslmTokenizer = null;
 let nslmReport = null;
 let nslmVersion = 1;
+const nslmV3BinPath = path.join(artifactsDir, "dick_nslm_v3.bin");
 const nslmV2BinPath = path.join(artifactsDir, "dick_nslm_v2.bin");
 const nslmV1BinPath = path.join(artifactsDir, "dick_nslm_v1.bin");
-let nslmBinPath = fs.existsSync(nslmV2BinPath) ? nslmV2BinPath : nslmV1BinPath;
+let nslmBinPath = fs.existsSync(nslmV3BinPath) ? nslmV3BinPath : fs.existsSync(nslmV2BinPath) ? nslmV2BinPath : nslmV1BinPath;
+const codemathBinPath = path.join(artifactsDir, "dick_codemath_v1.bin");
+let codemathTokenizer = null;
+let codemathReport = null;
 const nslmExecPath = path.join(root, "demo/.dick-lm");
 let lastVerificationReport = null;
 
@@ -272,22 +276,24 @@ function queryWordSenses(lemma) {
   }
 }
 
-async function runNslmGenerate({ context = "", prompt = "", maxNew = 110, temperature = 0.25, topK = 24, seed = 0 }) {
-  if (!nslmTokenizer || !fs.existsSync(nslmBinPath) || !fs.existsSync(nslmExecPath)) return null;
+async function runNslmGenerate({ context = "", prompt = "", maxNew = 110, temperature = 0.25, topK = 24, seed = 0, binPath = null, tokenizer = null }) {
+  const activeBin = binPath || nslmBinPath;
+  const activeTok = tokenizer || nslmTokenizer;
+  if (!activeTok || !fs.existsSync(activeBin) || !fs.existsSync(nslmExecPath)) return null;
   const fullPrompt = context
     ? `<|bos|><|ctx|>\n${context.slice(0, 900)}\n<|user|>\n${prompt}\n<|assistant|>\n`
     : `<|bos|><|user|>\n${prompt}\n<|assistant|>\n`;
-  const ids = nslmTokenizer.encode(fullPrompt).slice(-380);
+  const ids = activeTok.encode(fullPrompt).slice(-700);
   if (!ids.length) return null;
-  const endId = nslmTokenizer.tokenToId("<|end|>");
+  const endId = activeTok.tokenToId("<|end|>");
   const t0 = performance.now();
   const { stdout } = await execFileAsync(
     nslmExecPath,
-    [nslmBinPath, String(maxNew), String(temperature), String(topK), String(endId >= 0 ? endId : 4), ...ids.map(String)],
+    [activeBin, String(maxNew), String(temperature), String(topK), String(endId >= 0 ? endId : 4), ...ids.map(String)],
     {
       timeout: 15000,
       maxBuffer: 256 * 1024,
-      env: seed ? { ...process.env, DICK_LM_SEED: String(seed) } : process.env,
+      env: seed ? { ...process.env, DICK_LM_SEED: String(seed), DICK_LM_THREADS: "2" } : process.env,
     },
   );
   const latencyMs = Number((performance.now() - t0).toFixed(1));
@@ -296,7 +302,7 @@ async function runNslmGenerate({ context = "", prompt = "", maxNew = 110, temper
     .split(/\s+/)
     .map((s) => Number(s))
     .filter((n) => Number.isInteger(n) && n >= 0 && n !== endId);
-  const text = nslmTokenizer
+  const text = activeTok
     .decode(outIds)
     .replace(/<\|(?:bos|ctx|user|assistant|end|pad)\|>/g, "")
     .trim();
@@ -579,12 +585,19 @@ try {
       codeMotifs: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM code_motifs").get().c),
     };
   }
-  // Prefer DICK-NS-LM v2 (53M RLVR-trained) when present, fallback cleanly to v1
+  // Prefer DICK-NS-LM v3 (125M) -> v2 (53.3M) -> v1 (27.4M), PLUS mount CodeMath RLVR Specialist when present!
+  const nslmV3TokPath = path.join(artifactsDir, "dick_nslm_v3_tokenizer.json");
+  const nslmV3RepPath = path.join(artifactsDir, "dick_nslm_v3_report.json");
   const nslmV2TokPath = path.join(artifactsDir, "dick_nslm_v2_tokenizer.json");
   const nslmV2RepPath = path.join(artifactsDir, "dick_nslm_v2_report.json");
   const nslmV1TokPath = path.join(artifactsDir, "dick_nslm_tokenizer.json");
   const nslmV1RepPath = path.join(artifactsDir, "dick_nslm_report.json");
-  if (fs.existsSync(nslmV2BinPath) && fs.existsSync(nslmV2TokPath)) {
+  if (fs.existsSync(nslmV3BinPath) && fs.existsSync(nslmV3TokPath)) {
+    nslmBinPath = nslmV3BinPath;
+    nslmVersion = 3;
+    nslmTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(nslmV3TokPath, "utf8")));
+    if (fs.existsSync(nslmV3RepPath)) nslmReport = JSON.parse(fs.readFileSync(nslmV3RepPath, "utf8"));
+  } else if (fs.existsSync(nslmV2BinPath) && fs.existsSync(nslmV2TokPath)) {
     nslmBinPath = nslmV2BinPath;
     nslmVersion = 2;
     nslmTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(nslmV2TokPath, "utf8")));
@@ -598,6 +611,12 @@ try {
     if (fs.existsSync(nslmV1RepPath)) {
       nslmReport = JSON.parse(fs.readFileSync(nslmV1RepPath, "utf8"));
     }
+  }
+  const cmTokPath = path.join(artifactsDir, "dick_codemath_v1_tokenizer.json");
+  const cmRepPath = path.join(artifactsDir, "dick_codemath_v1_report.json");
+  if (fs.existsSync(codemathBinPath) && fs.existsSync(cmTokPath)) {
+    codemathTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(cmTokPath, "utf8")));
+    if (fs.existsSync(cmRepPath)) codemathReport = JSON.parse(fs.readFileSync(cmRepPath, "utf8"));
   }
 } catch (err) {
   console.warn("[warn] Failed loading some trained artifacts:", err?.message || err);
@@ -1673,6 +1692,8 @@ const server = http.createServer(async (req, res) => {
           nslmLoaded: Boolean(nslmTokenizer && fs.existsSync(nslmBinPath) && fs.existsSync(nslmExecPath)),
           nslmParams: nslmReport?.parameterCount ?? 0,
           nslmValPpl: nslmReport?.sftHistory?.at(-1)?.valPpl ?? nslmReport?.history?.at(-1)?.valPpl ?? null,
+          codemathSpecialistLoaded: Boolean(codemathTokenizer && fs.existsSync(codemathBinPath)),
+          codemathParams: codemathReport?.parameterCount ?? 0,
           metacognition: metacognition.snapshot(),
         },
         rlvrPolicies: {
@@ -1953,24 +1974,36 @@ const server = http.createServer(async (req, res) => {
         const ctxLines = docs.slice(0, 2).map((d) => `${d.name}: ${d.definition.slice(0, 380)}`);
         const contextStr = ctxLines.join("\n");
 
-        // 2. Spawn N=4 parallel DICK-NS-LM worker processes across calibrated temperatures & distinct RNG seeds!
-        const workerConfigs = [
-          { temperature: 0.0, topK: 1, seed: 101 },
-          { temperature: 0.12, topK: 12, seed: 202 },
-          { temperature: 0.24, topK: 20, seed: 303 },
-          { temperature: 0.36, topK: 28, seed: 404 },
+        // 2. Spawn parallel DICK-NS-LM worker processes (Generalist + RLVR CodeMath Specialist when coding/math!)
+        const isCodeOrMathPrompt = /\b(python|javascript|typescript|function|code|def\b|algorithm|calculate|solve|how\s+many|equation|math|prime|sort|fibonacci|factorial|reverse|palindrome)\b/i.test(
+          repairedPrompt,
+        );
+        const workerSpecs = [
+          { label: `dick_nslm_v${nslmVersion}_w0`, temperature: 0.0, topK: 1, seed: 101, maxNew: isCodeOrMathPrompt ? 160 : 96, binPath: nslmBinPath, tokenizer: nslmTokenizer, useCtx: !isCodeOrMathPrompt },
+          { label: `dick_nslm_v${nslmVersion}_w1`, temperature: 0.14, topK: 14, seed: 202, maxNew: isCodeOrMathPrompt ? 160 : 96, binPath: nslmBinPath, tokenizer: nslmTokenizer, useCtx: !isCodeOrMathPrompt },
+          { label: `dick_nslm_v${nslmVersion}_w2`, temperature: 0.28, topK: 24, seed: 303, maxNew: isCodeOrMathPrompt ? 160 : 96, binPath: nslmBinPath, tokenizer: nslmTokenizer, useCtx: !isCodeOrMathPrompt },
+          { label: `dick_nslm_v${nslmVersion}_w3`, temperature: 0.40, topK: 32, seed: 404, maxNew: isCodeOrMathPrompt ? 160 : 96, binPath: nslmBinPath, tokenizer: nslmTokenizer, useCtx: !isCodeOrMathPrompt },
         ];
+        if (isCodeOrMathPrompt && codemathTokenizer && fs.existsSync(codemathBinPath)) {
+          workerSpecs.push(
+            { label: "dick_codemath_rlvr_w0", temperature: 0.0, topK: 1, seed: 505, maxNew: 176, binPath: codemathBinPath, tokenizer: codemathTokenizer, useCtx: false },
+            { label: "dick_codemath_rlvr_w1", temperature: 0.25, topK: 24, seed: 606, maxNew: 176, binPath: codemathBinPath, tokenizer: codemathTokenizer, useCtx: false },
+            { label: "dick_codemath_rlvr_w2", temperature: 0.45, topK: 32, seed: 707, maxNew: 176, binPath: codemathBinPath, tokenizer: codemathTokenizer, useCtx: false },
+          );
+        }
         const parallelGens = await Promise.all(
-          workerConfigs.map((cfg, idx) =>
+          workerSpecs.map((cfg) =>
             runNslmGenerate({
-              context: contextStr,
+              context: cfg.useCtx ? contextStr : "",
               prompt: repairedPrompt,
-              maxNew: 96,
+              maxNew: cfg.maxNew,
               temperature: cfg.temperature,
               topK: cfg.topK,
               seed: cfg.seed,
+              binPath: cfg.binPath,
+              tokenizer: cfg.tokenizer,
             })
-              .then((resGen) => (resGen && resGen.text ? { idx, cfg, resGen } : null))
+              .then((resGen) => (resGen && resGen.text ? { cfg, resGen } : null))
               .catch(() => null),
           ),
         );
@@ -1983,7 +2016,7 @@ const server = http.createServer(async (req, res) => {
           if (norm.length < 6 || seenTexts.has(norm)) continue;
           seenTexts.add(norm);
           candidates.push({
-            source: `dick_nslm_v${nslmVersion}_w${g.idx}(T=${g.cfg.temperature})`,
+            source: `${g.cfg.label}(T=${g.cfg.temperature})`,
             text: norm,
             meta: {
               tokensGenerated: g.resGen.tokensGenerated,
