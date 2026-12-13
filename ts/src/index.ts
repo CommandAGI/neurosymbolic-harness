@@ -163,3 +163,24 @@ export {
   LearnedTokenEmbeddings,
   type LearnedVocabJson,
 } from "./learned-embeddings.js";
+
+export {
+  CodingRlPolicyRuntime,
+  GuiRlPolicyRuntime,
+  emptyProjectState,
+  extractEntityFromPrompt,
+  fnv1a32,
+  hashSubwordVec,
+  pluralizeNoun,
+  projectStateFeatureVec,
+  synthesizeCompositionalApp,
+  type CodingCapability,
+  type CodingFramework,
+  type CodingPolicyDecision,
+  type CodingProjectState,
+  type GuiPolicyElement,
+  type GuiPolicyStepDecision,
+  type SerializedCodingPolicy,
+  type SerializedGuiPolicy,
+  type SerializedRlPolicyBundle,
+} from "./rl-policy.js";

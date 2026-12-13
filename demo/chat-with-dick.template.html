@@ -1228,6 +1228,31 @@
             }
           }
 
+          // 4b. State-Verified RL (RLVR / GRPO) Multi-Turn Compositional Coding Policy
+          //     Maintains persistent per-chat `chat.projectState` so follow-ups like
+          //     "make it offer a simpler note taking crud api and a note app frontend" inherit framework & extend the app!
+          if (!answer && IS_SERVER) {
+            try {
+              const rr = await fetch("/api/rl/coding", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ prompt: text, projectState: chat.projectState || null }),
+              });
+              if (rr.ok) {
+                const rj = await rr.json();
+                if (rj?.handled && rj.decision) {
+                  const d = rj.decision;
+                  chat.projectState = d.nextState;
+                  decision = await h.decide({ sentence: text });
+                  traceLines.push(
+                    `rlvr_coding: fw=${d.resolvedFramework} (action=${d.frameworkAction}, p=${d.frameworkConfidence}) | entity=${d.entity} | caps=[${d.capabilities.join(", ")}] | files=${Object.keys(d.files || {}).length}`,
+                  );
+                  answer = d.markdownAnswer;
+                }
+              }
+            } catch {}
+          }
+
           // 5. Concept graph, code generation (11 langs), geography, number theory, syllogisms
           if (!answer) {
             const concept = conceptGraph.tryAnswer(text);

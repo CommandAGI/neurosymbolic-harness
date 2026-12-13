@@ -22,4 +22,5 @@ export { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode, } from "
 export { ComputaCoClient, } from "./computaco.js";
 export { ToolRegistry, registerCommandAgiResourceStubs, } from "./tools.js";
 export { LearnedTokenEmbeddings, } from "./learned-embeddings.js";
+export { CodingRlPolicyRuntime, GuiRlPolicyRuntime, emptyProjectState, extractEntityFromPrompt, fnv1a32, hashSubwordVec, pluralizeNoun, projectStateFeatureVec, synthesizeCompositionalApp, } from "./rl-policy.js";
 //# sourceMappingURL=index.js.map

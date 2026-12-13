@@ -1,0 +1,177 @@
+{
+  "completedAt": "2026-12-13T02:56:57Z",
+  "device": "cuda",
+  "codingParameterCount": 60555,
+  "guiParameterCount": 1155,
+  "codingProgression": [
+    {
+      "scaleEpisodes": 500,
+      "elapsedSec": 0.47,
+      "trainMeanReward": 0.208,
+      "trainExactRate": 0.0056,
+      "oodEvalCount": 400,
+      "oodExactPassRate": 0.065,
+      "oodMultiturnPassRate": 0.1218,
+      "sandboxVerifiedPassed": 0,
+      "sandboxVerifiedTotal": 0
+    },
+    {
+      "scaleEpisodes": 5000,
+      "elapsedSec": 0.79,
+      "trainMeanReward": 0.5334,
+      "trainExactRate": 0.1427,
+      "oodEvalCount": 400,
+      "oodExactPassRate": 0.3925,
+      "oodMultiturnPassRate": 0.2885,
+      "sandboxVerifiedPassed": 0,
+      "sandboxVerifiedTotal": 0
+    },
+    {
+      "scaleEpisodes": 25000,
+      "elapsedSec": 4.74,
+      "trainMeanReward": 0.7262,
+      "trainExactRate": 0.4417,
+      "oodEvalCount": 400,
+      "oodExactPassRate": 0.9875,
+      "oodMultiturnPassRate": 1.0,
+      "sandboxVerifiedPassed": 32,
+      "sandboxVerifiedTotal": 33
+    }
+  ],
+  "guiProgression": [
+    {
+      "scaleEpisodes": 500,
+      "elapsedSec": 1.37,
+      "trainPassRate": 0.03,
+      "oodEvalCount": 400,
+      "oodPassRate": 0.27,
+      "oodMeanSteps": 2.19,
+      "consolidatedMotifs": 2
+    },
+    {
+      "scaleEpisodes": 2500,
+      "elapsedSec": 5.2,
+      "trainPassRate": 0.7067,
+      "oodEvalCount": 400,
+      "oodPassRate": 1.0,
+      "oodMeanSteps": 2.85,
+      "consolidatedMotifs": 5
+    },
+    {
+      "scaleEpisodes": 10000,
+      "elapsedSec": 11.14,
+      "trainPassRate": 1.0,
+      "oodEvalCount": 400,
+      "oodPassRate": 1.0,
+      "oodMeanSteps": 2.85,
+      "consolidatedMotifs": 5
+    }
+  ],
+  "consolidatedGuiMotifs": [
+    {
+      "id": "rl:gui:app_launch_edit",
+      "domain": "computer_use",
+      "taskFamily": "app_launch_edit",
+      "verifiedSteps": [
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "icon",
+          "action": "click"
+        },
+        {
+          "role": "textarea",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 4,
+      "source": "rlvr-grpo-10000"
+    },
+    {
+      "id": "rl:gui:crud_app_create",
+      "domain": "computer_use",
+      "taskFamily": "crud_app_create",
+      "verifiedSteps": [
+        {
+          "role": "textarea",
+          "action": "type"
+        },
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-grpo-10000"
+    },
+    {
+      "id": "rl:gui:filter_export",
+      "domain": "computer_use",
+      "taskFamily": "filter_export",
+      "verifiedSteps": [
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 2,
+      "source": "rlvr-grpo-10000"
+    },
+    {
+      "id": "rl:gui:form_submit",
+      "domain": "computer_use",
+      "taskFamily": "form_submit",
+      "verifiedSteps": [
+        {
+          "role": "input",
+          "action": "type"
+        },
+        {
+          "role": "checkbox",
+          "action": "click"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-grpo-10000"
+    },
+    {
+      "id": "rl:gui:settings_toggle",
+      "domain": "computer_use",
+      "taskFamily": "settings_toggle",
+      "verifiedSteps": [
+        {
+          "role": "tab",
+          "action": "click"
+        },
+        {
+          "role": "checkbox",
+          "action": "click"
+        },
+        {
+          "role": "button",
+          "action": "click"
+        }
+      ],
+      "meanSteps": 3,
+      "source": "rlvr-grpo-10000"
+    }
+  ]
+}

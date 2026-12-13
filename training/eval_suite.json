@@ -170,6 +170,60 @@
       "prompt": "All humans are mortal. Socrates is a human. Is Socrates mortal?",
       "mustMatch": ["Yes", "Socrates"],
       "mustNotMatch": []
+    },
+    {
+      "id": "rl-multiturn-nextjs-note-crud",
+      "axis": "rlvr_multiturn_coding",
+      "turns": [
+        "write a nextjs hello world server",
+        "make it offer a simpler note taking crud api and a note app frontend"
+      ],
+      "mustMatch": ["NextResponse", "/api/notes", "export async function POST", "export async function PUT", "export async function DELETE", "\"use client\""],
+      "mustNotMatch": ["def main()", "An API (Application Programming Interface)"]
+    },
+    {
+      "id": "rl-multiturn-add-search-sqlite",
+      "axis": "rlvr_multiturn_coding",
+      "turns": [
+        "write a nextjs hello world server",
+        "make it offer a simpler note taking crud api and a note app frontend",
+        "now add search filter and sqlite persistence to it"
+      ],
+      "mustMatch": ["DatabaseSync", "CREATE TABLE IF NOT EXISTS notes", "searchParams.get(\"q\")", "Search notes"],
+      "mustNotMatch": ["def main()"]
+    },
+    {
+      "id": "rl-ood-fastapi-recipe",
+      "axis": "rlvr_multiturn_coding",
+      "prompt": "build a fastapi recipe crud api and recipe app frontend",
+      "mustMatch": ["FastAPI", "/api/recipes", "@app.post", "@app.delete", "static/index.html"],
+      "mustNotMatch": ["NextResponse"]
+    },
+    {
+      "id": "rl-ood-express-bookmark-sqlite",
+      "axis": "rlvr_multiturn_coding",
+      "prompt": "write an express bookmark crud api with sqlite database persistence",
+      "mustMatch": ["express", "/api/bookmarks", "DatabaseSync", "CREATE TABLE IF NOT EXISTS bookmarks"],
+      "mustNotMatch": ["FastAPI"]
+    },
+    {
+      "id": "rl-ood-flask-expense-search",
+      "axis": "rlvr_multiturn_coding",
+      "prompt": "build a flask expense crud api, frontend ui, and search filter",
+      "mustMatch": ["Flask", "/api/expenses", "request.args.get(\"q\"", "static/index.html"],
+      "mustNotMatch": ["NextResponse"]
+    },
+    {
+      "id": "rl-gui-ood-recipe-crud",
+      "axis": "rlvr_computer_use_gui",
+      "guiScenario": "ood_recipe_crud",
+      "instruction": "Create a new recipe with title \"Pasta\", content \"Boil water\", and click Add Recipe"
+    },
+    {
+      "id": "rl-gui-ood-privacy-settings",
+      "axis": "rlvr_computer_use_gui",
+      "guiScenario": "ood_privacy_settings",
+      "instruction": "Open the Privacy tab, enable Zero Retention, and click Save Changes"
     }
   ]
 }

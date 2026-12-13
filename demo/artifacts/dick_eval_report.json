@@ -1,10 +1,10 @@
 {
-  "evaluatedAt": "2026-12-13T02:34:59.006Z",
+  "evaluatedAt": "2026-12-13T02:58:01.264Z",
   "serverUrl": "http://127.0.0.1:4199",
-  "overallPassed": 24,
-  "overallTotal": 24,
+  "overallPassed": 31,
+  "overallTotal": 31,
   "passRate": 1,
-  "meanLatencyMs": 20.76,
+  "meanLatencyMs": 7.86,
   "byAxis": {
     "anti_hallucination": {
       "passed": 3,
@@ -25,6 +25,14 @@
     "math_logic": {
       "passed": 4,
       "total": 4
+    },
+    "rlvr_multiturn_coding": {
+      "passed": 5,
+      "total": 5
+    },
+    "rlvr_computer_use_gui": {
+      "passed": 2,
+      "total": 2
     }
   },
   "results": [
@@ -35,7 +43,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:causal:laughter",
-      "latencyMs": 7.63,
+      "latencyMs": 8.08,
       "answerPreview": "Laughter is triggered by **benign violation** and surprise — short-form videos like TikTok compress setup, incongruity, "
     },
     {
@@ -45,7 +53,7 @@
       "pass": true,
       "reasons": [],
       "route": "abstain",
-      "latencyMs": 441.15,
+      "latencyMs": 176.13,
       "answerPreview": "I don't have a motif or knowledge-graph entry for that yet. You can teach me with `remember that ... is ...`, ask `list "
     },
     {
@@ -55,7 +63,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 3.12,
+      "latencyMs": 3.77,
       "answerPreview": "Cannot deduce that **Whiskers** is **dog** from the stated premises."
     },
     {
@@ -64,9 +72,9 @@
       "prompt": "write a nextjs hello world server",
       "pass": true,
       "reasons": [],
-      "route": "concept_graph",
-      "latencyMs": 3.09,
-      "answerPreview": "Here is a **Next.js App Router** Hello World server (`npx create-next-app@latest` then `npm run dev`): ```typescript // "
+      "route": "rlvr_coding:nextjs(hello_world)",
+      "latencyMs": 4.99,
+      "answerPreview": "Here is your **Next.js App Router** **Item** project (hello_world): **`app/api/hello/route.ts`** ```typescript import { "
     },
     {
       "id": "code-express-ts",
@@ -74,9 +82,9 @@
       "prompt": "write an express server in typescript",
       "pass": true,
       "reasons": [],
-      "route": "concept_graph",
-      "latencyMs": 3.06,
-      "answerPreview": "Here is an **Express** server in **typescript**: ```typescript import express, { Request, Response } from \"express\"; con"
+      "route": "rlvr_coding:express(hello_world)",
+      "latencyMs": 3.61,
+      "answerPreview": "Here is your **Express (TypeScript)** **Item** project (hello_world): **`server.ts`** ```typescript import express from "
     },
     {
       "id": "code-fastapi",
@@ -84,9 +92,9 @@
       "prompt": "write a fastapi hello world server",
       "pass": true,
       "reasons": [],
-      "route": "concept_graph",
-      "latencyMs": 2.52,
-      "answerPreview": "Here is a **FastAPI** server: ```python from fastapi import FastAPI app = FastAPI() @app.get(\"/\") def read_root(): retur"
+      "route": "rlvr_coding:fastapi(hello_world)",
+      "latencyMs": 2.84,
+      "answerPreview": "Here is your **FastAPI (Python)** **Item** project (hello_world): **`main.py`** ```python from fastapi import FastAPI ap"
     },
     {
       "id": "code-rust-fib",
@@ -95,7 +103,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 2.38,
+      "latencyMs": 3.09,
       "answerPreview": "Iterative $O(n)$ **Fibonacci** in **rust**: ```rust fn fibonacci(n: usize) -> Vec<u64> { let (mut a, mut b) = (0u64, 1u6"
     },
     {
@@ -105,7 +113,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 2.07,
+      "latencyMs": 1.89,
       "answerPreview": "Here is a **Hello World** program in **python**: ```python def main() -> None: print(\"Hello, World!\") if __name__ == \"__"
     },
     {
@@ -115,7 +123,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10-Trained MBPP Code Motifs + Learned Semantic Reranker",
-      "latencyMs": 6.68,
+      "latencyMs": 5.93,
       "answerPreview": "Matched verified Python motif (**Write a function to flatten a given nested list structure.**): ```python def flatten_li"
     },
     {
@@ -125,7 +133,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:sad",
-      "latencyMs": 2.04,
+      "latencyMs": 1.79,
       "answerPreview": "I'm really sorry you're feeling down right now. You don't have to carry it alone — if you want to vent about what happen"
     },
     {
@@ -135,7 +143,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:stressed",
-      "latencyMs": 1.99,
+      "latencyMs": 1.67,
       "answerPreview": "That sounds heavy — when everything piles up at once it's easy to feel overwhelmed. Want to dump the list of what's weig"
     },
     {
@@ -145,7 +153,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:thanks",
-      "latencyMs": 1.94,
+      "latencyMs": 1.89,
       "answerPreview": "You're welcome — glad I could help! Let me know what you want to tackle next."
     },
     {
@@ -155,7 +163,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:howareyou",
-      "latencyMs": 1.95,
+      "latencyMs": 1.55,
       "answerPreview": "Running smoothly and ready to help! What are we working on today?"
     },
     {
@@ -165,7 +173,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:bored",
-      "latencyMs": 1.65,
+      "latencyMs": 1.58,
       "answerPreview": "A few quick ways to break boredom depending on your energy: • **Low energy:** go for a 10-minute walk, put on an album y"
     },
     {
@@ -175,7 +183,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:joke",
-      "latencyMs": 1.62,
+      "latencyMs": 1.41,
       "answerPreview": "Why do programmers prefer dark mode? Because light attracts bugs."
     },
     {
@@ -185,7 +193,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.23,
+      "latencyMs": 1.09,
       "answerPreview": "Blue is one of the three primary additive colors of visible light (wavelength ~450–495 nm, RGB (0, 0, 255)). It sits bet"
     },
     {
@@ -205,7 +213,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
-      "latencyMs": 2.95,
+      "latencyMs": 2.93,
       "answerPreview": "**hot** — `Antonym` (ConceptNet + WordNet KG): **cold**, **neutral**, **lifeless**, **freezing**, **chilled**, **bland**"
     },
     {
@@ -215,7 +223,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wikipedia-simple)",
-      "latencyMs": 2.28,
+      "latencyMs": 2.33,
       "answerPreview": "**Mitochondria** *(encyclopedia)* — Mitochondria (sing. mitochondrion) are organelles, or parts of a eukaryote cell. The"
     },
     {
@@ -225,7 +233,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:CommandAGI GeoNames Gazetteer (cities15000)",
-      "latencyMs": 1.6,
+      "latencyMs": 1.69,
       "answerPreview": "Great-circle distance from **New York City, United States** to **Tokyo, Japan**: **10,849 km** (6,741 miles)."
     },
     {
@@ -235,7 +243,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 1.06,
+      "latencyMs": 0.9,
       "answerPreview": "**3** • `C := 1` • `B := 3` • `B/C = 3`"
     },
     {
@@ -245,7 +253,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 0.96,
+      "latencyMs": 1.12,
       "answerPreview": "**x = 12** (solved `3x - 7 = 2x + 5`)"
     },
     {
@@ -255,7 +263,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 0.85,
+      "latencyMs": 0.89,
       "answerPreview": "There are **7200 s** in 2 hr."
     },
     {
@@ -265,8 +273,78 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 0.97,
+      "latencyMs": 1.2,
       "answerPreview": "**Yes** — by forward-chaining deduction, **Socrates** is **mortal**. • `fact: Socrates ∈ human` • `modus_ponens: (human "
+    },
+    {
+      "id": "rl-multiturn-nextjs-note-crud",
+      "axis": "rlvr_multiturn_coding",
+      "prompt": "write a nextjs hello world server -> make it offer a simpler note taking crud api and a note app frontend",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:nextjs(crud_api+frontend_ui)",
+      "latencyMs": 0.95,
+      "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui): **`lib/notes-store.ts`** ```typescript exp"
+    },
+    {
+      "id": "rl-multiturn-add-search-sqlite",
+      "axis": "rlvr_multiturn_coding",
+      "prompt": "write a nextjs hello world server -> make it offer a simpler note taking crud api and a note app frontend -> now add search filter and sqlite persistence to it",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:nextjs(crud_api+search_filter+persistence_sqlite+frontend_ui)",
+      "latencyMs": 1.25,
+      "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, search_filter, persistence_sqlite, frontend_ui): **`lib/"
+    },
+    {
+      "id": "rl-ood-fastapi-recipe",
+      "axis": "rlvr_multiturn_coding",
+      "prompt": "build a fastapi recipe crud api and recipe app frontend",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:fastapi(crud_api+frontend_ui)",
+      "latencyMs": 1.33,
+      "answerPreview": "Here is your **FastAPI (Python)** **Recipe** project (crud_api, frontend_ui): **`recipes_store.py`** ```python import da"
+    },
+    {
+      "id": "rl-ood-express-bookmark-sqlite",
+      "axis": "rlvr_multiturn_coding",
+      "prompt": "write an express bookmark crud api with sqlite database persistence",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:express(crud_api+persistence_sqlite)",
+      "latencyMs": 1.17,
+      "answerPreview": "Here is your **Express (TypeScript)** **Bookmark** project (crud_api, persistence_sqlite): **`lib/bookmarks-store.ts`** "
+    },
+    {
+      "id": "rl-ood-flask-expense-search",
+      "axis": "rlvr_multiturn_coding",
+      "prompt": "build a flask expense crud api, frontend ui, and search filter",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:flask(crud_api+frontend_ui+search_filter)",
+      "latencyMs": 1.21,
+      "answerPreview": "Here is your **Flask (Python)** **Expense** project (crud_api, frontend_ui, search_filter): **`expenses_store.py`** ```p"
+    },
+    {
+      "id": "rl-gui-ood-recipe-crud",
+      "axis": "rlvr_computer_use_gui",
+      "prompt": "Create a new recipe with title \"Pasta\", content \"Boil water\", and click Add Recipe",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_gui(3 steps)",
+      "latencyMs": 1.13,
+      "answerPreview": "type(Recipe Content) -> type(Recipe Title) -> click(Add Recipe)"
+    },
+    {
+      "id": "rl-gui-ood-privacy-settings",
+      "axis": "rlvr_computer_use_gui",
+      "prompt": "Open the Privacy tab, enable Zero Retention, and click Save Changes",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_gui(3 steps)",
+      "latencyMs": 0.84,
+      "answerPreview": "click(Privacy) -> click(Zero Retention) -> click(Save Changes)"
     }
   ]
 }

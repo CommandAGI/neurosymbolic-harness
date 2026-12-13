@@ -23,11 +23,14 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import {
+  CodingRlPolicyRuntime,
   ComputaCoClient,
+  GuiRlPolicyRuntime,
   LearnedTokenEmbeddings,
   LowRankTypedAssociator,
   ToolRegistry,
   createVariant,
+  emptyProjectState,
   registerCommandAgiResourceStubs,
 } from "../ts/dist/index.js";
 
@@ -130,6 +133,10 @@ let learnedEmbeddings = null;
 let trainedAssociator = null;
 let trainingReport = null;
 let cegisReport = null;
+let rlvrReport = null;
+let codingRlPolicy = null;
+let guiRlPolicy = null;
+let consolidatedGuiMotifs = [];
 let trainedRules = [];
 let inducedMotifs = [];
 let inducedEmbeddingMean = null;
@@ -160,6 +167,17 @@ try {
   const cegisPath = path.join(artifactsDir, "dick_cegis_scale_report.json");
   if (fs.existsSync(cegisPath)) {
     cegisReport = JSON.parse(fs.readFileSync(cegisPath, "utf8"));
+  }
+  const rlvrRepPath = path.join(artifactsDir, "dick_rlvr_report.json");
+  if (fs.existsSync(rlvrRepPath)) {
+    rlvrReport = JSON.parse(fs.readFileSync(rlvrRepPath, "utf8"));
+  }
+  const rlPolicyPath = path.join(artifactsDir, "dick_rl_policy_v1.json");
+  if (fs.existsSync(rlPolicyPath)) {
+    const bundle = JSON.parse(fs.readFileSync(rlPolicyPath, "utf8"));
+    codingRlPolicy = new CodingRlPolicyRuntime(bundle);
+    guiRlPolicy = new GuiRlPolicyRuntime(bundle);
+    consolidatedGuiMotifs = Array.isArray(bundle.consolidatedGuiMotifs) ? bundle.consolidatedGuiMotifs : [];
   }
   const inducedPath = path.join(artifactsDir, "dick_induced_motifs_v1.json");
   if (fs.existsSync(inducedPath)) {
@@ -1013,9 +1031,53 @@ const server = http.createServer(async (req, res) => {
           minedSymbolicRules: kgCounts.rules,
           mbppCodeMotifs: kgCounts.codeMotifs,
           cegisInducedMotifs: inducedMotifs.length,
+          rlvrConsolidatedGuiMotifs: consolidatedGuiMotifs.length,
+        },
+        rlvrPolicies: {
+          codingLoaded: Boolean(codingRlPolicy),
+          guiLoaded: Boolean(guiRlPolicy),
+          codingParams: rlvrReport?.codingParameterCount ?? 0,
+          guiParams: rlvrReport?.guiParameterCount ?? 0,
         },
         tools: registry.list().map((t) => t.name),
       });
+    }
+
+    if (p === "/api/rlvr-report" && m === "GET") {
+      return sendJson(res, 200, rlvrReport || { status: "not_trained_yet" });
+    }
+
+    if (p === "/api/rl/coding" && m === "POST") {
+      if (!codingRlPolicy) return sendJson(res, 200, { handled: false, reason: "rl_policy_not_loaded" });
+      const body = await readBody(req);
+      const prompt = String(body.prompt || "").trim();
+      const priorState = body.projectState && typeof body.projectState === "object"
+        ? {
+            framework: body.projectState.framework || "none",
+            entity: body.projectState.entity || "",
+            plural: body.projectState.plural || "",
+            fields: Array.isArray(body.projectState.fields) ? body.projectState.fields : ["title", "content"],
+            capabilities: Array.isArray(body.projectState.capabilities) ? body.projectState.capabilities : [],
+          }
+        : emptyProjectState();
+      if (!codingRlPolicy.isCodingOrEditIntent(prompt, priorState)) {
+        return sendJson(res, 200, { handled: false });
+      }
+      const decision = codingRlPolicy.decide(prompt, priorState, learnedEmbeddings);
+      return sendJson(res, 200, { handled: Boolean(decision), decision });
+    }
+
+    if (p === "/api/rl/gui" && m === "POST") {
+      if (!guiRlPolicy) return sendJson(res, 200, { handled: false, reason: "rl_policy_not_loaded" });
+      const body = await readBody(req);
+      const decision = guiRlPolicy.selectAction(
+        String(body.instruction || ""),
+        Array.isArray(body.elements) ? body.elements : [],
+        Number(body.stepCount || 0),
+        Number(body.maxSteps || 6),
+        learnedEmbeddings,
+      );
+      return sendJson(res, 200, { handled: Boolean(decision), decision });
     }
 
     if (p === "/api/semantics" && m === "GET") {
