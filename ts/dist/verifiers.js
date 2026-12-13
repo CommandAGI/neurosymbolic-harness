@@ -337,34 +337,34 @@ function extractCodeSnippet(candidate, qType) {
     }
     return null;
 }
-function inferPythonUnitTests(code) {
+function inferPythonUnitTests(code, prompt) {
     const fnM = /def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(code);
     if (!fnM)
         return { harness: "", count: 0 };
     const fn = fnM[1];
-    const lo = fn.toLowerCase();
+    const sig = `${fn} ${prompt}`.toLowerCase();
     const tests = [];
-    if (lo.includes("prime")) {
+    if (sig.includes("prime")) {
         tests.push(`assert ${fn}(2) == True`, `assert ${fn}(17) == True`, `assert ${fn}(1) == False`, `assert ${fn}(9) == False`);
     }
-    else if (lo.includes("reverse")) {
+    else if (sig.includes("reverse")) {
         tests.push(`assert ${fn}("abc") == "cba"`, `assert ${fn}("") == ""`, `assert ${fn}("hello") == "olleh"`);
     }
-    else if (lo.includes("palindrome")) {
+    else if (sig.includes("palindrome")) {
         tests.push(`assert ${fn}("racecar") == True`, `assert ${fn}("hello") == False`);
     }
-    else if (lo.includes("factorial")) {
+    else if (sig.includes("factorial")) {
         tests.push(`assert ${fn}(0) == 1`, `assert ${fn}(5) == 120`);
     }
-    else if (lo.includes("fib")) {
+    else if (sig.includes("fib")) {
         tests.push(`assert ${fn}(0) in (0, [])`, `assert ${fn}(5) in (5, [0, 1, 1, 2, 3], [0, 1, 1, 2, 3, 5])`);
     }
-    else if (lo.includes("gcd")) {
+    else if (sig.includes("gcd")) {
         tests.push(`assert ${fn}(48, 18) == 6`, `assert ${fn}(7, 13) == 1`);
     }
     return { harness: tests.join("\n"), count: tests.length };
 }
-async function verifyCodeSandbox(candidate, qType, executor) {
+async function verifyCodeSandbox(candidate, prompt, qType, executor) {
     const snip = extractCodeSnippet(candidate, qType);
     if (!snip) {
         const expectsCode = qType === "code_python" || qType === "code_js";
@@ -381,7 +381,7 @@ async function verifyCodeSandbox(candidate, qType, executor) {
     if (!executor) {
         return { verifier: "code_sandbox", passed: true, critical: false, score: 0.7, weight: 1.0, detail: "static check only (no sandbox executor)", violations: [] };
     }
-    const inferred = snip.language === "python" ? inferPythonUnitTests(snip.code) : { harness: "", count: 0 };
+    const inferred = snip.language === "python" ? inferPythonUnitTests(snip.code, prompt) : { harness: "", count: 0 };
     const res = await executor(snip.language, snip.code, inferred.harness);
     if (res.ok) {
         return {
@@ -680,7 +680,7 @@ export async function runParallelVerifierEnsemble(params) {
             Promise.resolve(verifyBiographicalSpan(cand.text, params.docs, qType)),
             Promise.resolve(verifyLogicTmsConsistency(cand.text, params.tms, params.kg)),
             Promise.resolve(verifyMathExpressions(cand.text)),
-            verifyCodeSandbox(cand.text, qType, params.codeExecutor),
+            verifyCodeSandbox(cand.text, params.prompt, qType, params.codeExecutor),
             Promise.resolve(verifyCoherenceAndRelevance(cand.text, params.prompt, params.docs, params.embeddings)),
             Promise.resolve(verifyJsonAndToolSchema(cand.text, params.prompt, params.knownTools)),
             Promise.resolve(verifySqlAndRegex(cand.text, params.prompt)),

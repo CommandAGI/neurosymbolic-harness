@@ -180,6 +180,9 @@ let nslmBinPath = fs.existsSync(nslmV3BinPath) ? nslmV3BinPath : fs.existsSync(n
 const codemathBinPath = path.join(artifactsDir, "dick_codemath_v1.bin");
 let codemathTokenizer = null;
 let codemathReport = null;
+const omniBinPath = path.join(artifactsDir, "dick_omni_v1.bin");
+let omniTokenizer = null;
+let omniReport = null;
 const nslmExecPath = path.join(root, "demo/.dick-lm");
 let lastVerificationReport = null;
 
@@ -456,14 +459,36 @@ async function parallelCodeExecutor(language, code, testHarness) {
     fs.writeFileSync(filePath, fullSrc, "utf8");
     const cmd = isPy ? "python3" : process.execPath;
 
-    // First verify syntax cleanly (fast compile check)
+    // First verify syntax + AST unbound-name check cleanly (catches `def foo(n): return res`!)
     let syntaxOk = true;
     if (isPy) {
+      const astChecker = [
+        "import ast, builtins, sys",
+        "src = open(sys.argv[1]).read()",
+        "tree = ast.parse(src)",
+        "defined = set(dir(builtins))",
+        "for n in ast.walk(tree):",
+        "  if isinstance(n, (ast.Import, ast.ImportFrom)):",
+        "    for a in n.names: defined.add(a.asname or a.name.split('.')[0])",
+        "  elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):",
+        "    defined.add(n.name)",
+        "    if hasattr(n, 'args'):",
+        "      for a in n.args.args + n.args.kwonlyargs: defined.add(a.arg)",
+        "      if n.args.vararg: defined.add(n.args.vararg.arg)",
+        "      if n.args.kwarg: defined.add(n.args.kwarg.arg)",
+        "  elif isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store): defined.add(n.id)",
+        "  elif isinstance(n, ast.ExceptHandler) and n.name: defined.add(n.name)",
+        "  elif isinstance(n, ast.comprehension):",
+        "    for t in ast.walk(n.target):",
+        "      if isinstance(t, ast.Name): defined.add(t.id)",
+        "unbound = sorted({n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in defined})",
+        "if unbound: sys.stderr.write('UnboundNameError: ' + ', '.join(unbound)); sys.exit(3)",
+      ].join("\n");
       try {
-        await execFileAsync("python3", ["-m", "py_compile", filePath], { timeout: 1500 });
+        await execFileAsync("python3", ["-c", astChecker, filePath], { timeout: 1500 });
       } catch (err) {
-        syntaxOk = false;
-        return { ok: false, syntaxOk: false, testsPassed: 0, testsTotal: 1, stdout: "", error: String(err?.stderr || err?.message).slice(0, 300) };
+        syntaxOk = err?.code !== 3 ? false : true;
+        return { ok: false, syntaxOk, testsPassed: 0, testsTotal: 1, stdout: "", error: String(err?.stderr || err?.message).slice(0, 300) };
       }
     }
     const { stdout } = await execFileAsync(cmd, [filePath], { timeout: 2200, maxBuffer: 128 * 1024, cwd: tmpDir });
@@ -617,6 +642,12 @@ try {
   if (fs.existsSync(codemathBinPath) && fs.existsSync(cmTokPath)) {
     codemathTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(cmTokPath, "utf8")));
     if (fs.existsSync(cmRepPath)) codemathReport = JSON.parse(fs.readFileSync(cmRepPath, "utf8"));
+  }
+  const omniTokPath = path.join(artifactsDir, "dick_omni_v1_tokenizer.json");
+  const omniRepPath = path.join(artifactsDir, "dick_omni_v1_report.json");
+  if (fs.existsSync(omniBinPath) && fs.existsSync(omniTokPath)) {
+    omniTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(omniTokPath, "utf8")));
+    if (fs.existsSync(omniRepPath)) omniReport = JSON.parse(fs.readFileSync(omniRepPath, "utf8"));
   }
 } catch (err) {
   console.warn("[warn] Failed loading some trained artifacts:", err?.message || err);
@@ -1694,6 +1725,8 @@ const server = http.createServer(async (req, res) => {
           nslmValPpl: nslmReport?.sftHistory?.at(-1)?.valPpl ?? nslmReport?.history?.at(-1)?.valPpl ?? null,
           codemathSpecialistLoaded: Boolean(codemathTokenizer && fs.existsSync(codemathBinPath)),
           codemathParams: codemathReport?.parameterCount ?? 0,
+          omniSpecialistLoaded: Boolean(omniTokenizer && fs.existsSync(omniBinPath)),
+          omniParams: omniReport?.parameterCount ?? 0,
           metacognition: metacognition.snapshot(),
         },
         rlvrPolicies: {
@@ -1990,6 +2023,15 @@ const server = http.createServer(async (req, res) => {
             { label: "dick_codemath_rlvr_w0", temperature: 0.0, topK: 1, seed: 505, maxNew: 176, binPath: codemathBinPath, tokenizer: codemathTokenizer, useCtx: false },
             { label: "dick_codemath_rlvr_w1", temperature: 0.25, topK: 24, seed: 606, maxNew: 176, binPath: codemathBinPath, tokenizer: codemathTokenizer, useCtx: false },
             { label: "dick_codemath_rlvr_w2", temperature: 0.45, topK: 32, seed: 707, maxNew: 176, binPath: codemathBinPath, tokenizer: codemathTokenizer, useCtx: false },
+          );
+        }
+        const isOmniStructuredPrompt = /\b(sql|select|json|tool|bullet|words|without\s+using|table|fahrenheit|celsius|physics|science|gui|click|syllogism)\b/i.test(
+          repairedPrompt,
+        );
+        if (isOmniStructuredPrompt && omniTokenizer && fs.existsSync(omniBinPath)) {
+          workerSpecs.push(
+            { label: "dick_omni_rlvr_w0", temperature: 0.0, topK: 1, seed: 808, maxNew: 120, binPath: omniBinPath, tokenizer: omniTokenizer, useCtx: true },
+            { label: "dick_omni_rlvr_w1", temperature: 0.2, topK: 18, seed: 909, maxNew: 120, binPath: omniBinPath, tokenizer: omniTokenizer, useCtx: true },
           );
         }
         const parallelGens = await Promise.all(
