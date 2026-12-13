@@ -1,0 +1,1655 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DICK — Chat</title>
+  <style>
+    :root {
+      --bg: #212121;
+      --sidebar: #171717;
+      --surface: #2f2f2f;
+      --surface-hover: #383838;
+      --surface-alt: #262626;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text: #ececec;
+      --text-muted: #b4b4b4;
+      --text-dim: #8e8e8e;
+      --green: #10a37f;
+      --green-soft: rgba(16, 163, 127, 0.14);
+      --amber: #eab308;
+      --amber-soft: rgba(234, 179, 8, 0.14);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.15);
+      --rose: #f87171;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* ─── Left Sidebar (ChatGPT style) ─── */
+    .sidebar {
+      width: 260px;
+      background: var(--sidebar);
+      display: flex;
+      flex-direction: column;
+      padding: 10px 10px 12px;
+      flex-shrink: 0;
+      border-right: 1px solid rgba(255,255,255,0.06);
+      transition: margin-left 0.18s ease;
+    }
+    .sidebar.collapsed { margin-left: -260px; }
+
+    .sb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .icon-btn:hover { background: var(--surface); color: var(--text); }
+
+    .new-chat-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s;
+      margin-bottom: 14px;
+    }
+    .new-chat-btn:hover { background: var(--surface); }
+
+    .sb-section {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      padding: 6px 10px 4px;
+      letter-spacing: 0.02em;
+    }
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .chat-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border: none;
+      background: transparent;
+      text-align: left;
+    }
+    .chat-item:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+    .chat-item.active { background: var(--surface); color: var(--text); }
+
+    .sb-footer {
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding-top: 10px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sb-stat {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.03);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .sb-stat strong { color: var(--text); font-weight: 600; }
+    .sb-stat .mono { font-family: var(--mono); font-size: 11px; color: var(--green); }
+
+    /* ─── Main Chat Stage ─── */
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      position: relative;
+    }
+
+    .topbar {
+      height: 54px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 20;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Model dropdown (ChatGPT style) */
+    .model-picker { position: relative; }
+    .model-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .model-trigger:hover { background: var(--surface); }
+    .model-trigger .ver { color: var(--text-muted); font-weight: 400; font-size: 15px; }
+    .model-trigger .chev { color: var(--text-dim); font-size: 12px; margin-left: 2px; }
+
+    .model-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      width: 340px;
+      background: #2b2b2b;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .model-menu.open { display: flex; }
+    .model-opt {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+    }
+    .model-opt:hover { background: rgba(255,255,255,0.06); }
+    .model-opt.selected { background: rgba(255,255,255,0.09); }
+    .model-opt strong { display: block; font-size: 14px; font-weight: 600; }
+    .model-opt small { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+    .model-opt .check { color: var(--text); font-size: 14px; margin-top: 2px; }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .pill-btn:hover { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+    .pill-btn.active { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+
+    /* Center scroll container */
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 20px;
+    }
+    .chat-scroll.empty {
+      justify-content: center;
+      padding-bottom: 90px;
+    }
+
+    .welcome {
+      width: 100%;
+      max-width: 740px;
+      text-align: center;
+      margin-bottom: 26px;
+    }
+    .welcome h1 {
+      margin: 0 0 8px;
+      font-size: 29px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .welcome p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-dim);
+    }
+
+    .starter-grid {
+      width: 100%;
+      max-width: 740px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    @media (max-width: 640px) { .starter-grid { grid-template-columns: 1fr; } }
+    .starter-card {
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.02);
+      color: var(--text-muted);
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .starter-card:hover {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    .starter-card strong { display: block; color: var(--text); font-weight: 500; margin-bottom: 2px; font-size: 13.5px; }
+
+    /* Messages stream (ChatGPT exact feel) */
+    .thread {
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      padding: 18px 0 36px;
+    }
+
+    .turn-user {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .turn-user .bubble {
+      background: var(--surface);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 20px;
+      max-width: 75%;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 15px;
+    }
+
+    .turn-ai {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .ai-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #ececec;
+      color: #171717;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      flex-shrink: 0;
+      margin-top: 2px;
+      font-family: Georgia, serif;
+    }
+    .ai-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Collapsible "Thought for X ms" neurosymbolic trace accordion */
+    .thought-details {
+      margin-bottom: 8px;
+    }
+    .thought-details summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-dim);
+      cursor: pointer;
+      user-select: none;
+      padding: 2px 0;
+    }
+    .thought-details summary::-webkit-details-marker { display: none; }
+    .thought-details summary:hover { color: var(--text-muted); }
+    .thought-panel {
+      margin-top: 8px;
+      padding: 10px 13px;
+      border-left: 2px solid var(--border-strong);
+      color: var(--text-muted);
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .thought-panel code {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      background: rgba(255,255,255,0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--text);
+    }
+    .thought-pre {
+      margin: 4px 0 0;
+      background: #171717;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #d4d4d4;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .ai-prose {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .ai-prose code {
+      font-family: var(--mono);
+      font-size: 13px;
+      background: rgba(255,255,255,0.08);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .ai-plan {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ai-plan-step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: rgba(255,255,255,0.07);
+      color: var(--text-muted);
+    }
+    .tag.green { background: var(--green-soft); color: var(--green); }
+    .tag.violet { background: var(--violet-soft); color: var(--violet); }
+    .tag.amber { background: var(--amber-soft); color: var(--amber); }
+
+    .ai-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 8px;
+    }
+    .act-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .act-btn:hover { background: var(--surface); color: var(--text); }
+    .act-btn.done { color: var(--green); }
+    .act-btn.teach { color: var(--amber); }
+
+    .teach-inline {
+      margin-top: 10px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--surface-alt);
+      border: 1px solid rgba(234, 179, 8, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .teach-inline .row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .teach-inline input {
+      background: var(--sidebar);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 5px 9px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .teach-inline button {
+      border: none;
+      background: #ececec;
+      color: #171717;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* ─── ChatGPT Pill Composer ─── */
+    .composer-wrap {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 20px 14px;
+      flex-shrink: 0;
+    }
+    .composer-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 10px 12px 10px 18px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    }
+    .composer-box:focus-within { border-color: var(--border-strong); }
+    .composer-box textarea {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.5;
+      resize: none;
+      outline: none;
+      max-height: 180px;
+      padding: 4px 0;
+    }
+    .composer-box textarea::placeholder { color: var(--text-dim); }
+    .send-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: #ffffff;
+      color: #171717;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 16px;
+      font-weight: 700;
+      transition: opacity 0.12s, transform 0.1s;
+    }
+    .send-btn:hover { opacity: 0.88; }
+    .send-btn:disabled { opacity: 0.28; cursor: default; }
+    .disclaimer {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-dim);
+      margin-top: 8px;
+    }
+
+    /* ─── Right Collapsible Inspector Drawer ─── */
+    .drawer {
+      width: 400px;
+      background: var(--sidebar);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+      transition: margin-right 0.18s ease;
+    }
+    .drawer.closed { margin-right: -400px; }
+
+    .drawer-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      padding: 0 8px;
+      height: 54px;
+      align-items: center;
+      gap: 2px;
+    }
+    .dtab {
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .dtab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+    .dtab.active { color: var(--text); background: var(--surface); }
+
+    .dpane {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .dpane.active { display: flex; }
+
+    .dcard {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .dcard h4 {
+      margin: 0 0 8px;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mini-input {
+      width: 100%;
+      background: var(--sidebar);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .mini-input.pulse, .mini-btn.pulse, .dev-pill.pulse {
+      border-color: var(--green) !important;
+      box-shadow: 0 0 0 2px rgba(16, 163, 127, 0.35);
+    }
+    .mini-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .mini-btn.done { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+
+    .dev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .dev-pill {
+      background: var(--sidebar);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 11.5px;
+    }
+    .dev-pill strong { display: block; font-family: var(--mono); font-size: 11.5px; }
+    .dev-pill span { color: var(--text-dim); font-size: 10.5px; }
+
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat {
+      background: var(--sidebar);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    .stat .k { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; }
+    .stat .v { font-family: var(--mono); font-size: 16px; font-weight: 600; margin-top: 2px; }
+    .stat .s { font-size: 10.5px; color: var(--text-dim); }
+
+    .code-pre {
+      margin: 0;
+      background: #121212;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.45;
+      color: #d6d6d6;
+      overflow: auto;
+      white-space: pre;
+      min-height: 360px;
+      flex: 1;
+    }
+
+    @media (max-width: 900px) {
+      .sidebar { position: absolute; z-index: 40; height: 100%; }
+      .drawer { position: absolute; right: 0; z-index: 40; height: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Left ChatGPT-style Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-top">
+        <button class="icon-btn" id="btnToggleSidebar" title="Close sidebar">☰</button>
+        <button class="icon-btn" id="btnNewChatIcon" title="New chat">✎</button>
+      </div>
+      <button class="new-chat-btn" id="btnNewChat">
+        <span>＋</span>
+        <span>New chat</span>
+      </button>
+
+      <div class="sb-section">Today</div>
+      <div class="chat-list" id="chatList"></div>
+
+      <div class="sb-footer">
+        <div class="sb-stat" id="sbModelCard"></div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Stage -->
+    <main class="stage">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="btnOpenSidebar" title="Open sidebar" style="display:none">☰</button>
+          <div class="model-picker">
+            <button class="model-trigger" id="modelTrigger" type="button">
+              <span id="modelNameLabel">DICK-large</span>
+              <span class="ver" id="modelTierLabel">Recurrent</span>
+              <span class="chev">▾</span>
+            </button>
+            <div class="model-menu" id="modelMenu">
+              <button class="model-opt selected" data-variant="large" type="button">
+                <div>
+                  <strong>DICK-large</strong>
+                  <small>Persistent recurrent world graph + F_theta multi-step counterfactual beam search</small>
+                </div>
+                <span class="check" data-check="large">✓</span>
+              </button>
+              <button class="model-opt" data-variant="medium" type="button">
+                <div>
+                  <strong>DICK-medium</strong>
+                  <small>Low-rank GNN + multi-probe LSH ANN + autonomous causal motif induction</small>
+                </div>
+                <span class="check" data-check="medium"></span>
+              </button>
+              <button class="model-opt" data-variant="small" type="button">
+                <div>
+                  <strong>DICK-small</strong>
+                  <small>Pure symbolic graph matcher · 0 neural parameters · 100% deterministic</small>
+                </div>
+                <span class="check" data-check="small"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button class="pill-btn" id="btnResetWorld" type="button" title="Reset sandbox & persistent world">Reset World</button>
+          <button class="pill-btn" id="btnToggleDrawer" type="button">Inspector</button>
+        </div>
+      </header>
+
+      <!-- Scrollable Empty Welcome OR Chat Stream -->
+      <div class="chat-scroll empty" id="chatScroll">
+        <div class="welcome" id="welcomeBlock">
+          <h1>What can DICK help with?</h1>
+          <p id="welcomeSub">Running <code>DICK-large</code> locally in your browser · Zero external LLM calls · Real <code>@commandagi/neurosymbolic-harness</code></p>
+          <div class="starter-grid">
+            <button class="starter-card" data-prompt='Type "ops@computaco.ai" into the Contact Email field and submit'>
+              <strong>Multi-step counterfactual plan</strong>
+              Fill Contact Email and submit via F_theta(G_t, m)
+            </button>
+            <button class="starter-card" data-prompt='Locate checkout badge in the saccade field'>
+              <strong>Subsymbolic visual saccade (80 fixations)</strong>
+              Compare DICK-small (fails) vs DICK-medium (LSH ANN)
+            </button>
+            <button class="starter-card" data-prompt='Reset therm_unit_A'>
+              <strong>Teach DICK a brand-new skill live</strong>
+              Induce a motif once, then transfer zero-shot to therm_unit_Z
+            </button>
+            <button class="starter-card" data-prompt='Inspect your architecture and parameter provenance'>
+              <strong>Inspect live parameter provenance</strong>
+              Hand-authored constants vs untrained vs empirically trained
+            </button>
+          </div>
+        </div>
+
+        <div class="thread" id="thread" style="display:none"></div>
+      </div>
+
+      <!-- ChatGPT Pill Composer -->
+      <div class="composer-wrap">
+        <form class="composer-box" id="composer">
+          <textarea id="input" rows="1" placeholder="Message DICK"></textarea>
+          <button class="send-btn" id="sendBtn" type="submit" disabled title="Send">↑</button>
+        </form>
+        <div class="disclaimer">
+          DICK runs 100% locally in your browser via <code>@commandagi/neurosymbolic-harness</code>. No external LLM is called — inspect any step's OmniGraph, FLOPs, or compiled source code.
+        </div>
+      </div>
+    </main>
+
+    <!-- Collapsible Right Inspector Drawer (closed by default for clean ChatGPT feel, toggleable in 1 click) -->
+    <aside class="drawer closed" id="drawer">
+      <div class="drawer-tabs" id="drawerTabs">
+        <button class="dtab active" data-dtab="sandbox" type="button">Sandbox</button>
+        <button class="dtab" data-dtab="graph" type="button">OmniGraph</button>
+        <button class="dtab" data-dtab="stats" type="button">Provenance</button>
+        <button class="dtab" data-dtab="code" type="button">Code</button>
+      </div>
+
+      <div class="dpane active" id="dpane-sandbox">
+        <div class="dcard">
+          <h4><span>GUI Surface (UX Graph)</span><span class="tag" id="uxStatusTag">idle</span></h4>
+          <label style="font-size:11px;color:var(--text-dim)">Contact Email</label>
+          <input class="mini-input" id="uxEmail" placeholder="empty" />
+          <label style="font-size:11px;color:var(--text-dim)">Report Title</label>
+          <input class="mini-input" id="uxTitle" placeholder="empty" />
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="mini-btn" id="uxSubmit" type="button">Submit Request</button>
+            <button class="mini-btn" id="uxExport" type="button">Export CSV</button>
+            <button class="mini-btn" id="uxCancel" type="button">Cancel</button>
+          </div>
+        </div>
+        <div class="dcard">
+          <h4><span>World Devices &amp; Tools</span><span class="tag" id="worldStatusTag">5</span></h4>
+          <div class="dev-grid" id="deviceGrid"></div>
+        </div>
+        <div class="dcard">
+          <h4><span>Saccade Field (80 Fixations)</span><span class="tag" id="sacStatusTag">(640, 420)</span></h4>
+          <svg id="saccadeSvg" viewBox="0 0 1000 640" width="100%" height="150" style="display:block;border-radius:8px"></svg>
+        </div>
+      </div>
+
+      <div class="dpane" id="dpane-graph">
+        <div class="dcard">
+          <h4><span>Last Decision OmniGraph</span><span class="tag" id="graphStatsTag">0 nodes</span></h4>
+          <svg id="graphSvg" viewBox="0 0 360 320" width="100%" height="300" style="display:block;border-radius:8px"></svg>
+        </div>
+        <div class="dcard">
+          <h4><span>Matched Motifs</span></h4>
+          <div id="matchedMotifsList" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-muted)">Send a message to inspect matched motifs.</div>
+        </div>
+      </div>
+
+      <div class="dpane" id="dpane-stats">
+        <div class="dcard">
+          <h4><span>Parameter Provenance</span><span class="tag green">Honest</span></h4>
+          <div class="stat-grid" id="provGrid"></div>
+        </div>
+        <div class="dcard">
+          <h4><span>Last Step Compute</span><span class="tag violet" id="flopsTag">—</span></h4>
+          <div class="stat-grid" id="computeGrid"></div>
+        </div>
+      </div>
+
+      <div class="dpane" id="dpane-code">
+        <div class="dcard" style="display:flex;flex-direction:column;gap:8px;flex:1">
+          <h4>
+            <span>Materialized Source</span>
+            <span style="display:flex;gap:5px">
+              <button class="mini-btn" id="btnCodeTs" type="button" style="padding:3px 7px;font-size:11px">TS</button>
+              <button class="mini-btn" id="btnCodePy" type="button" style="padding:3px 7px;font-size:11px">Py</button>
+              <button class="mini-btn" id="btnCopyCode" type="button" style="padding:3px 7px;font-size:11px">Copy</button>
+            </span>
+          </h4>
+          <pre class="code-pre" id="codeView"></pre>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Real bundled @commandagi/neurosymbolic-harness runtime -->
+  <script>
+    "use strict";var NeurosymbolicHarnessLib=(()=>{var kt=Object.defineProperty;var Ht=Object.getOwnPropertyDescriptor;var Kt=Object.getOwnPropertyNames;var Qt=Object.prototype.hasOwnProperty;var Zt=(o,t)=>{for(var e in t)kt(o,e,{get:t[e],enumerable:!0})},Xt=(o,t,e,s)=>{if(t&&typeof t=="object"||typeof t=="function")for(let n of Kt(t))!Qt.call(o,n)&&n!==e&&kt(o,n,{get:()=>t[n],enumerable:!(s=Ht(t,n))||s.enumerable});return o};var Yt=o=>Xt(kt({},"__esModule",{value:!0}),o);var ae={};Zt(ae,{LowRankAnnIndex:()=>ct,LowRankTypedAssociator:()=>Z,NeurosymbolicHarness:()=>st,OmniGraph:()=>R,SubgraphLibrary:()=>X,VARIANT_SPECS:()=>It,WorldDynamicsModel:()=>ot,coarsenGraph:()=>bt,compileMotifPlan:()=>jt,composeGraphs:()=>rt,computeSpectralEffectiveRank:()=>nt,cosineSimilarity:()=>Q,createBuiltinMotifs:()=>Pt,createNeurosymbolicHarness:()=>Dt,createVariant:()=>Ut,decodeMotifMatch:()=>xt,encodeOmniInput:()=>at,evaluateExpr:()=>Y,extractCausalSubgraph:()=>lt,fillTemplate:()=>et,fitVectorDim:()=>dt,fromConversation:()=>Tt,fromImageTensor:()=>yt,fromKinematicGraph:()=>Ft,fromParseTree:()=>gt,fromSaccadeGraph:()=>$t,fromTokenString:()=>Nt,fromUxGraph:()=>At,fromVideoFrames:()=>Ct,fromWorldState:()=>Et,hashString:()=>tt,hashTextEmbedding:()=>L,inspectArchitecture:()=>wt,l2Normalize:()=>q,matchMotifs:()=>ut,materializeToPython:()=>Jt,materializeToTypeScript:()=>Bt,parseExpr:()=>J,parseSentenceToTree:()=>Mt,planCoarse:()=>pt,planMultiStep:()=>vt,resolvePath:()=>it,toFloat32:()=>B});function nt(o,t=32){let e=o.filter(a=>!!(a&&a.length>0));if(e.length===0)return 0;if(e.length===1)return 1;let s=Math.min(t,e[0].length),n=new Float64Array(s*s);for(let a of e){let l=Math.min(s,a.length);for(let u=0;u<l;u++){let p=a[u];if(p===0)continue;let h=u*s;for(let y=u;y<l;y++)n[h+y]+=p*a[y]}}for(let a=0;a<s;a++)for(let l=0;l<a;l++)n[a*s+l]=n[l*s+a];let r=12;for(let a=0;a<r;a++){let l=0;for(let u=0;u<s-1;u++)for(let p=u+1;p<s;p++){let h=n[u*s+p];if(l+=h*h,Math.abs(h)<1e-10)continue;let y=n[u*s+u],g=n[p*s+p],w=(g-y)/(2*h),x=w>=0?1/(w+Math.sqrt(1+w*w)):-1/(-w+Math.sqrt(1+w*w)),T=1/Math.sqrt(1+x*x),v=x*T;n[u*s+u]=y-x*h,n[p*s+p]=g+x*h,n[u*s+p]=0,n[p*s+u]=0;for(let m=0;m<s;m++){if(m===u||m===p)continue;let f=n[m*s+u],b=n[m*s+p],S=T*f-v*b,k=v*f+T*b;n[m*s+u]=S,n[u*s+m]=S,n[m*s+p]=k,n[p*s+m]=k}}if(l<1e-12)break}let i=[],d=0;for(let a=0;a<s;a++){let l=n[a*s+a];if(l>1e-12){let u=Math.sqrt(l);i.push(u),d+=u}}if(d<=1e-12)return 0;let c=0;for(let a of i){let l=a/d;l>1e-12&&(c-=l*Math.log(l))}return Number(Math.exp(c).toFixed(4))}function B(o){if(o)return o instanceof Float32Array?new Float32Array(o):Float32Array.from(o)}function tt(o,t=2166136261){let e=t>>>0;for(let s=0;s<o.length;s++)e^=o.charCodeAt(s),e=Math.imul(e,16777619)>>>0;return e>>>0}function L(o,t=32){let e=new Float32Array(t),s=String(o??"").toLowerCase().replace(/[^a-z0-9\s_-]+/g," ").trim();if(!s)return e;let n=s.split(/[\s_-]+/).filter(Boolean);for(let r of n){let i=tt(`w:${r}`);e[i%t]+=(i&1?1:-1)*1.5;let d=tt(`w2:${r}`,-624069552);e[d%t]+=(d&1?1:-1)*1;let c=`^${r}$`;for(let a=0;a<=c.length-3;a++){let l=c.slice(a,a+3),u=tt(`g:${l}`);e[u%t]+=(u&1?1:-1)*.45}}return q(e)}function q(o){let t=0;for(let s=0;s<o.length;s++)t+=o[s]*o[s];let e=Math.sqrt(t);if(e>1e-8)for(let s=0;s<o.length;s++)o[s]/=e;return o}function Q(o,t){if(!o||!t||o.length===0||t.length===0)return 0;let e=Math.min(o.length,t.length),s=0,n=0,r=0;for(let d=0;d<e;d++)s+=o[d]*t[d],n+=o[d]*o[d],r+=t[d]*t[d];let i=Math.sqrt(n)*Math.sqrt(r);return i>1e-8?s/i:0}var R=class o{id;meta;_nodes=new Map;_edges=new Map;_out=new Map;_in=new Map;_byType=new Map;_byModality=new Map;_edgeSeq=0;constructor(t={}){this.id=t.id??"graph",this.meta={...t.meta??{}}}get nodeCount(){return this._nodes.size}get edgeCount(){return this._edges.size}addNode(t){let e={id:t.id,type:t.type,modality:t.modality??"custom",...t.label!==void 0?{label:t.label}:{},attrs:{...t.attrs??{}},...t.vec?{vec:B(t.vec)}:{},...t.spatial?{spatial:{...t.spatial}}:{},...t.t!==void 0?{t:t.t}:{}},s=this._nodes.get(e.id);s&&(this._byType.get(s.type)?.delete(e.id),this._byModality.get(s.modality)?.delete(e.id)),this._nodes.set(e.id,e),this._out.has(e.id)||this._out.set(e.id,[]),this._in.has(e.id)||this._in.set(e.id,[]);let n=this._byType.get(e.type);n||(n=new Set,this._byType.set(e.type,n)),n.add(e.id);let r=this._byModality.get(e.modality);return r||(r=new Set,this._byModality.set(e.modality,r)),r.add(e.id),e}addEdge(t){if(!this._nodes.has(t.src))throw new Error(`OmniGraph.addEdge: missing src node "${t.src}"`);if(!this._nodes.has(t.dst))throw new Error(`OmniGraph.addEdge: missing dst node "${t.dst}"`);let e=t.id??`e_${++this._edgeSeq}`,s={id:e,src:t.src,dst:t.dst,type:t.type,weight:t.weight??1,attrs:{...t.attrs??{}},...t.vec?{vec:B(t.vec)}:{}};return this._edges.set(e,s),this._out.get(s.src).push(s),this._in.get(s.dst).push(s),s}hasNode(t){return this._nodes.has(t)}getNode(t){return this._nodes.get(t)}nodes(){return[...this._nodes.values()]}edges(){return[...this._edges.values()]}outEdges(t,e){let s=this._out.get(t)??[];return e?s.filter(n=>n.type===e):s}inEdges(t,e){let s=this._in.get(t)??[];return e?s.filter(n=>n.type===e):s}nodesByType(t){let e=this._byType.get(t);if(!e)return[];let s=[];for(let n of e){let r=this._nodes.get(n);r&&s.push(r)}return s}nodesByModality(t){let e=this._byModality.get(t);if(!e)return[];let s=[];for(let n of e){let r=this._nodes.get(n);r&&s.push(r)}return s}inducedSubgraph(t,e={}){let s=new Set(t),n=e.expandHops??0;for(let i=0;i<n;i++)for(let d of[...s]){for(let c of this.outEdges(d))s.add(c.dst);for(let c of this.inEdges(d))s.add(c.src)}let r=new o({id:e.id??`${this.id}:sub`,meta:{...this.meta}});for(let i of s){let d=this._nodes.get(i);d&&r.addNode(d)}for(let i of this._edges.values())s.has(i.src)&&s.has(i.dst)&&r.addEdge(i);return r}clone(t){let e=new o({id:t??this.id,meta:structuredClone(this.meta)});for(let s of this._nodes.values())e.addNode({...s,attrs:structuredClone(s.attrs)});for(let s of this._edges.values())e.addEdge({...s,attrs:structuredClone(s.attrs)});return e}applyDelta(t){for(let e of t.removeNodeIds??[]){let s=this._nodes.get(e);if(s){this._byType.get(s.type)?.delete(e),this._byModality.get(s.modality)?.delete(e),this._nodes.delete(e);for(let n of[...this._out.get(e)??[],...this._in.get(e)??[]]){this._edges.delete(n.id);let r=this._out.get(n.src);r&&this._out.set(n.src,r.filter(d=>d.id!==n.id));let i=this._in.get(n.dst);i&&this._in.set(n.dst,i.filter(d=>d.id!==n.id))}this._out.delete(e),this._in.delete(e)}}for(let e of t.removeEdges??[]){let s=this._out.get(e.src);if(s)for(let n of[...s])n.dst===e.dst&&(!e.type||n.type===e.type)&&(this._edges.delete(n.id),this._out.set(n.src,(this._out.get(n.src)??[]).filter(r=>r.id!==n.id)),this._in.set(n.dst,(this._in.get(n.dst)??[]).filter(r=>r.id!==n.id)))}for(let e of t.upsertNodes??[]){let s=this._nodes.get(e.id);s?this.addNode({id:s.id,type:e.type??s.type,modality:e.modality??s.modality,label:e.label!==void 0?e.label:s.label,attrs:{...s.attrs,...e.attrs??{}},vec:e.vec!==void 0?e.vec:s.vec,spatial:e.spatial!==void 0?{...s.spatial??{x:0,y:0},...e.spatial}:s.spatial,t:e.t!==void 0?e.t:s.t}):this.addNode({id:e.id,type:e.type??"entity",modality:e.modality??"custom",label:e.label,attrs:e.attrs,vec:e.vec,spatial:e.spatial,t:e.t})}for(let e of t.addEdges??[])this._nodes.has(e.src)&&this._nodes.has(e.dst)&&this.addEdge(e);return this}effectiveRankStats(){let t=this._nodes.size,e=this._edges.size,s=t*t,n=s>0?e/s:0,r=e>0?s/e:1,i={};for(let[l,u]of this._byType)i[l]=u.size;let d={},c=0,a=[];for(let l of this._nodes.values())a.push(l.vec),c+=96+(l.vec?l.vec.byteLength:0);for(let l of this._edges.values())d[l.type]=(d[l.type]??0)+1,c+=64+(l.vec?l.vec.byteLength:0);return{nodeCount:t,edgeCount:e,densePairs:s,edgeDensity:Number(n.toFixed(6)),sparseEdgeReduction:Number(r.toFixed(2)),spectralEffectiveRank:nt(a),estimatedMemoryBytes:c,avgDegree:t>0?Number((e/t).toFixed(3)):0,modalities:[...this._byModality.keys()],nodeTypes:i,edgeTypes:d}}toJSON(){return{version:1,id:this.id,meta:structuredClone(this.meta),nodes:this.nodes().map(t=>({id:t.id,type:t.type,modality:t.modality,...t.label!==void 0?{label:t.label}:{},...Object.keys(t.attrs).length?{attrs:structuredClone(t.attrs)}:{},...t.vec?{vec:Array.from(t.vec)}:{},...t.spatial?{spatial:{...t.spatial}}:{},...t.t!==void 0?{t:t.t}:{}})),edges:this.edges().map(t=>({id:t.id,src:t.src,dst:t.dst,type:t.type,weight:t.weight,...Object.keys(t.attrs).length?{attrs:structuredClone(t.attrs)}:{},...t.vec?{vec:Array.from(t.vec)}:{}}))}}static fromJSON(t){let e=new o({id:t.id,meta:t.meta});for(let s of t.nodes??[])e.addNode({id:s.id,type:s.type,modality:s.modality,label:s.label,attrs:s.attrs,vec:s.vec,spatial:s.spatial,t:s.t});for(let s of t.edges??[])e.addEdge({id:s.id,src:s.src,dst:s.dst,type:s.type,weight:s.weight,attrs:s.attrs,vec:s.vec});return e}};function rt(o,t={}){let e=new R({id:t.id??"omni",meta:{...t.meta??{}}});for(let s of o){let n=s.prefix?`${s.prefix}:`:"";for(let[r,i]of Object.entries(s.graph.meta))r in e.meta||(e.meta[r]=structuredClone(i));for(let r of s.graph.nodes()){let i=n&&!r.id.startsWith(n)?`${n}${r.id}`:r.id;e.addNode({...r,id:i,attrs:structuredClone(r.attrs)})}for(let r of s.graph.edges()){let i=n&&!r.src.startsWith(n)?`${n}${r.src}`:r.src,d=n&&!r.dst.startsWith(n)?`${n}${r.dst}`:r.dst;e.addEdge({src:i,dst:d,type:r.type,weight:r.weight,attrs:structuredClone(r.attrs),vec:r.vec})}}return e}function te(o){let t=[],e=0;for(;e<o.length;){let s=o[e];if(/\s/.test(s)){e++;continue}if("(),[]".includes(s)){t.push({t:"sym",v:s}),e++;continue}if(s==='"'||s==="'"){let n=s;e++;let r="";for(;e<o.length&&o[e]!==n;){if(o[e]==="\\"&&e+1<o.length){e++;let i=o[e];r+=i==="n"?`
+`:i==="t"?"	":i}else r+=o[e];e++}if(o[e]!==n)throw new Error(`Unterminated string in expression: ${o}`);e++,t.push({t:"str",v:r});continue}if(/[0-9]/.test(s)||s==="-"&&/[0-9]/.test(o[e+1]??"")){let n=e+1;for(;n<o.length&&/[0-9.eE+-]/.test(o[n]);)n++;let r=Number(o.slice(e,n));if(!Number.isFinite(r))throw new Error(`Invalid number in expression: ${o.slice(e,n)}`);t.push({t:"num",v:r}),e=n;continue}if(/[A-Za-z_]/.test(s)){let n=e+1;for(;n<o.length&&/[A-Za-z0-9_.-]/.test(o[n]);)n++;t.push({t:"id",v:o.slice(e,n)}),e=n;continue}throw new Error(`Unexpected character "${s}" in expression: ${o}`)}return t}var St=new Map;function J(o){let t=St.get(o);if(t)return t;let e=te(o),s=0,n=()=>e[s],r=()=>e[s++];function i(){let c=r();if(!c)throw new Error(`Unexpected end of expression: ${o}`);if(c.t==="num"||c.t==="str")return{kind:"lit",value:c.v};if(c.t==="sym"&&c.v==="["){let a=[];if(n()?.t==="sym"&&n()?.v==="]")return r(),{kind:"list",items:a};for(;;){a.push(i());let l=r();if(l?.t==="sym"&&l.v==="]")break;if(!(l?.t==="sym"&&l.v===","))throw new Error(`Expected "," or "]" in list: ${o}`)}return{kind:"list",items:a}}if(c.t==="id"){if(c.v==="true")return{kind:"lit",value:!0};if(c.v==="false")return{kind:"lit",value:!1};if(c.v==="null")return{kind:"lit",value:null};if(n()?.t==="sym"&&n()?.v==="("){r();let a=[];if(n()?.t==="sym"&&n()?.v===")")return r(),{kind:"call",op:c.v,args:a};for(;;){a.push(i());let l=r();if(l?.t==="sym"&&l.v===")")break;if(!(l?.t==="sym"&&l.v===","))throw new Error(`Expected "," or ")" in call ${c.v}: ${o}`)}return{kind:"call",op:c.v,args:a}}return{kind:"ref",path:c.v.split(".")}}throw new Error(`Unexpected token in expression: ${o}`)}let d=i();if(s<e.length)throw new Error(`Trailing tokens in expression: ${o}`);return St.size<2048&&St.set(o,d),d}function it(o,t){let e=t;for(let s of o){if(e==null||typeof e!="object")return;e=e[s]}return e}var qt={eq:(o,t)=>o===t||typeof o=="string"&&typeof t=="string"&&o.toLowerCase()===t.toLowerCase(),strict_eq:(o,t)=>o===t,neq:(o,t)=>!qt.eq(o,t),lt:(o,t)=>Number(o)<Number(t),le:(o,t)=>Number(o)<=Number(t),gt:(o,t)=>Number(o)>Number(t),ge:(o,t)=>Number(o)>=Number(t),and:(...o)=>o.every(Boolean),or:(...o)=>o.some(Boolean),not:o=>!o,if:(o,t,e)=>o?t:e,add:(o,t)=>Number(o)+Number(t),sub:(o,t)=>Number(o)-Number(t),mul:(o,t)=>Number(o)*Number(t),div:(o,t)=>Number(t)===0?0:Number(o)/Number(t),min:(...o)=>Math.min(...o.map(Number)),max:(...o)=>Math.max(...o.map(Number)),abs:o=>Math.abs(Number(o)),round:(o,t=0)=>{let e=10**Number(t);return Math.round(Number(o)*e)/e},lower:o=>String(o??"").toLowerCase(),upper:o=>String(o??"").toUpperCase(),trim:o=>String(o??"").trim(),contains:(o,t)=>Array.isArray(o)?o.includes(t):String(o??"").toLowerCase().includes(String(t??"").toLowerCase()),in:(o,t)=>Array.isArray(t)&&t.some(e=>typeof e=="string"&&typeof o=="string"?e.toLowerCase()===o.toLowerCase():e===o),starts:(o,t)=>String(o??"").toLowerCase().startsWith(String(t??"").toLowerCase()),ends:(o,t)=>String(o??"").toLowerCase().endsWith(String(t??"").toLowerCase()),concat:(...o)=>o.map(t=>String(t??"")).join(""),len:o=>Array.isArray(o)||typeof o=="string"?o.length:0,exists:o=>o!=null&&o!=="",coalesce:(...o)=>o.find(t=>t!=null&&t!=="")};function Y(o,t){let e=typeof o=="string"?J(o):o;switch(e.kind){case"lit":return e.value;case"ref":return it(e.path,t);case"list":return e.items.map(s=>Y(s,t));case"call":{let s=qt[e.op];if(!s)throw new Error(`Unknown symbolic expression operator: ${e.op}`);let n=e.args.map(r=>Y(r,t));return s(...n)}}}function et(o,t){if(typeof o=="string"){let e=/^\{([A-Za-z_][A-Za-z0-9_.-]*)\}$/.exec(o);return e?it(e[1].split("."),t):o.replace(/\{([A-Za-z_][A-Za-z0-9_.-]*)\}/g,(s,n)=>{let r=it(String(n).split("."),t);return r==null?"":typeof r=="string"?r:JSON.stringify(r)})}if(Array.isArray(o))return o.map(e=>et(e,t));if(o&&typeof o=="object"){let e={};for(let[s,n]of Object.entries(o)){let r=et(n,t);r!==void 0&&(e[s]=r)}return e}return o}function yt(o,t="image"){let{height:e,width:s,channels:n,data:r}=o,i=Math.max(1,Math.floor(o.patchSize??1)),d=o.dim??32,c=Math.max(1,Math.ceil(e/i)),a=Math.max(1,Math.ceil(s/i)),l=new R({id:t,meta:{modality:"image",width:s,height:e,channels:n,gridWidth:a,gridHeight:c,patchSize:i}}),u=0,p=Math.min(r.length,256);for(let f=0;f<p;f++)Math.abs(r[f])>u&&(u=Math.abs(r[f]));let h=u>1.5?255:1,y=[],g=[];for(let f=0;f<c;f++){y[f]=[],g[f]=[];for(let b=0;b<a;b++){let S=f*i,k=b*i,$=Math.min(e,S+i),A=Math.min(s,k+i),E=Math.max(1,($-S)*(A-k)),N=new Float32Array(n),O=new Float32Array(n);for(let M=S;M<$;M++)for(let j=k;j<A;j++){let D=(M*s+j)*n;for(let U=0;U<n;U++){let z=(r[D+U]??0)/h;N[U]+=z,O[U]+=z*z}}let W=0,_=0;for(let M=0;M<n;M++){N[M]/=E;let j=Math.max(0,O[M]/E-N[M]*N[M]);_+=j,W+=N[M]*N[M]}let C=n>=3?.299*N[0]+.587*N[1]+.114*N[2]:N[0]??0,V=a>1?b/(a-1):.5,P=c>1?f/(c-1):.5,F=new Float32Array(d);if(n===d)F.set(N);else{for(let M=0;M<Math.min(n,d);M++)F[M]=N[M];if(n<d){let M=Math.min(n,Math.max(0,d-6));M+0<d&&(F[M+0]=Math.sqrt(_/Math.max(1,n))),M+1<d&&(F[M+1]=C),M+2<d&&(F[M+2]=Math.sin(V*Math.PI)),M+3<d&&(F[M+3]=Math.cos(V*Math.PI)),M+4<d&&(F[M+4]=Math.sin(P*Math.PI)),M+5<d&&(F[M+5]=Math.cos(P*Math.PI))}}y[f][b]=q(F),g[f][b]=C,l.addNode({id:`p_${b}_${f}`,type:"image_patch",modality:"image",label:`patch(${b},${f})`,vec:y[f][b],spatial:{x:(k+A)/2,y:(S+$)/2,w:A-k,h:$-S,scale:i},attrs:{gx:b,gy:f,luma:C,variance:_/Math.max(1,n),energy:Math.sqrt(W/Math.max(1,n)),salience:0}})}}let w=[[1,0,"spatial_right"],[0,1,"spatial_down"]];o.connectDiagonals&&w.push([1,1,"spatial_diag"],[-1,1,"spatial_diag"]);for(let f=0;f<c;f++)for(let b=0;b<a;b++){let S=l.getNode(`p_${b}_${f}`),k=0,$=0;for(let[E,N]of[[-1,0],[1,0],[0,-1],[0,1]]){let O=b+E,W=f+N;O>=0&&O<a&&W>=0&&W<c&&(k+=Math.abs(g[f][b]-g[W][O]),$++)}let A=$>0?k/$:0;S.attrs.salience=Math.min(1,A*2.5+Number(S.attrs.variance??0)*2+Number(S.attrs.energy??0)*.25);for(let[E,N,O]of w){let W=b+E,_=f+N;W>=0&&W<a&&_>=0&&_<c&&(l.addEdge({src:`p_${b}_${f}`,dst:`p_${W}_${_}`,type:O,weight:1,vec:Float32Array.from([E/a,N/c])}),l.addEdge({src:`p_${W}_${_}`,dst:`p_${b}_${f}`,type:O==="spatial_right"?"spatial_left":O==="spatial_down"?"spatial_up":O,weight:1,vec:Float32Array.from([-E/a,-N/c])}))}}let x=Math.max(0,Math.floor(o.pyramidLevels??1)),T=a,v=c,m="p";for(let f=1;f<=x&&(T>1||v>1);f++){let b=Math.max(1,Math.ceil(T/2)),S=Math.max(1,Math.ceil(v/2)),k=`q${f}`;for(let $=0;$<S;$++)for(let A=0;A<b;A++){let E=[],N=new Float32Array(d),O=0,W=0,_=0;for(let P=0;P<2;P++)for(let F=0;F<2;F++){let M=A*2+F,j=$*2+P;if(M<T&&j<v){let D=`${m}_${M}_${j}`,U=l.getNode(D);if(U){if(E.push(D),U.vec)for(let z=0;z<Math.min(d,U.vec.length);z++)N[z]+=U.vec[z];O+=U.spatial?.x??0,W+=U.spatial?.y??0,_=Math.max(_,Number(U.attrs.salience??0))}}}let C=`${k}_${A}_${$}`,V=Math.max(1,E.length);l.addNode({id:C,type:"image_region",modality:"image",label:`region_L${f}(${A},${$})`,vec:q(N),spatial:{x:O/V,y:W/V,scale:i*2**f},attrs:{level:f,gx:A,gy:$,salience:_,childCount:E.length}});for(let P of E)l.addEdge({src:C,dst:P,type:"contains",weight:1}),l.addEdge({src:P,dst:C,type:"part_of",weight:1})}T=b,v=S,m=k}return l}function $t(o,t="saccade"){let e=o.fixations??[],s=o.viewport?.width??1,n=o.viewport?.height??1,r=e.some(p=>Math.abs(p.x)>2||Math.abs(p.y)>2),i=r?Math.max(s,1e3):1,d=r?Math.max(n,1e3):1,c=o.spatialRadius??(r?180:.25),a=new R({id:t,meta:{modality:"saccade",fixationCount:e.length,viewport:o.viewport??null}}),l=[];for(let p=0;p<e.length;p++){let h=e[p],y=h.id??`fix_${p}`;l.push(y);let g=q(B(h.embedding)??new Float32Array(32));a.addNode({id:y,type:"saccade_fixation",modality:"saccade",label:h.label??`fixation_${p}`,vec:g,spatial:{x:h.x,y:h.y,scale:h.scale??1},t:h.t??p,attrs:{index:p,salience:h.salience??.5,visited:h.visited??!0,...h.attrs??{}}})}for(let p=0;p+1<e.length;p++){let h=e[p],y=e[p+1],g=(y.x-h.x)/i,w=(y.y-h.y)/d,x=(y.scale??1)-(h.scale??1),T=(y.t??p+1)-(h.t??p);a.addEdge({src:l[p],dst:l[p+1],type:"saccade_next",weight:1,vec:Float32Array.from([g,w,x,T]),attrs:{dx:g,dy:w,dscale:x,dt:T}})}let u=4;for(let p=0;p<e.length;p++){let h=e[p],y=[];for(let g=0;g<e.length;g++){if(p===g)continue;let w=e[g],x=Math.hypot(w.x-h.x,w.y-h.y);x<=c&&y.push({j:g,dist:x})}y.sort((g,w)=>g.dist-w.dist);for(let{j:g,dist:w}of y.slice(0,u)){let x=e[g],T=(x.x-h.x)/i,v=(x.y-h.y)/d,m=Math.max(.1,1-w/Math.max(1e-6,c)),f=Math.abs(g-p)>1&&w<=c*.4?"return_fixation":"saccade_near";a.addEdge({src:l[p],dst:l[g],type:f,weight:m,vec:Float32Array.from([T,v,0,g-p])})}}for(let p of o.edges??[])a.hasNode(p.src)&&a.hasNode(p.dst)&&a.addEdge({src:p.src,dst:p.dst,type:p.type??"saccade_link",weight:p.weight??1});return a}function Nt(o,t={}){let e=t.dim??32,s=t.skipStrides??[2,4],n=typeof o=="string"?o.trim().split(/\s+/).filter(Boolean).map(d=>({text:d})):o.map(d=>typeof d=="string"?{text:d}:d),r=new R({id:t.id??"tokens",meta:{modality:"tokens",length:n.length,text:n.map(d=>d.text).join(" ")}}),i=[];for(let d=0;d<n.length;d++){let c=n[d],a=c.id??`tok_${d}`;i.push(a);let l=c.embedding?q(B(c.embedding)):L(c.text,e);r.addNode({id:a,type:"token",modality:"tokens",label:c.text,vec:l,t:d,attrs:{index:d,text:c.text,lower:c.text.toLowerCase(),...c.pos?{pos:c.pos}:{},...c.attrs??{}}})}for(let d=0;d+1<i.length;d++)r.addEdge({src:i[d],dst:i[d+1],type:"next",weight:1}),r.addEdge({src:i[d+1],dst:i[d],type:"prev",weight:.8});for(let d of s)for(let c=0;c+d<i.length;c++)r.addEdge({src:i[c],dst:i[c+d],type:`skip_${d}`,weight:1/d});return r}var ee=new Set(["the","a","an","this","that","my","our","any"]),Lt=new Set(["into","in","on","to","from","with","at","for","of","by","under","over"]),zt=new Set(["click","press","tap","open","launch","select","choose","submit","save","close","type","enter","write","fill","input","scroll","drag","focus","look","foveate","find","locate","inspect","run","call","invoke","execute","deploy","move","grasp","set"]);function Mt(o,t){let e=[],s=/"([^"]*)"|'([^']*)'|([^\s,;]+)/g,n;for(;(n=s.exec(o))!==null;)n[1]!==void 0?e.push({text:n[1],quoted:!0}):n[2]!==void 0?e.push({text:n[2],quoted:!0}):n[3]!==void 0&&e.push({text:n[3].replace(/[.!?]+$/,""),quoted:!1});if(!e.length)return{type:"S",label:"",children:[]};let r=0,i=x=>`${x}_${++r}`,d=x=>t?.[x]??t?.[x.toLowerCase()],c=(x,T)=>{let v=x.map(S=>S.text).join(" "),m=[],f=[];for(let S=0;S<x.length;S++){let k=x[S],$=k.text.toLowerCase();k.quoted?(m.push({id:i("lit"),type:"LIT",label:k.text,role:"literal",embedding:d(k.text),attrs:{text:k.text,quoted:!0}}),f.push(k.text)):ee.has($)&&S===0&&x.length>1?m.push({id:i("det"),type:"DET",label:k.text,role:"det",embedding:d(k.text),attrs:{text:k.text}}):S===x.length-1?(m.push({id:i("n"),type:"N",label:k.text,role:"head",embedding:d(k.text),attrs:{text:k.text}}),f.push(k.text)):(m.push({id:i("mod"),type:"MOD",label:k.text,role:"mod",embedding:d(k.text),attrs:{text:k.text}}),f.push(k.text))}let b=f.join(" ")||v;return{id:i("np"),type:"NP",label:b,role:T,attrs:{phrase:b,rawPhrase:v},children:m}},a=0;e.length>1&&!zt.has(e[0].text.toLowerCase())&&zt.has(e[1].text.toLowerCase())&&(a=1);let l=[];a>0&&l.push(c(e.slice(0,a),"subj"));let u=e[a],p=[{id:i("v"),type:"V",label:u.text.toLowerCase(),role:"verb",embedding:d(u.text),attrs:{text:u.text,lemma:u.text.toLowerCase()}}],h=e.slice(a+1),y=[],g=null,w=[];for(let x of h)!x.quoted&&Lt.has(x.text.toLowerCase())&&w.length>0?(y.push({prep:g,tokens:w}),g=x.text.toLowerCase(),w=[]):!x.quoted&&Lt.has(x.text.toLowerCase())&&g===null&&w.length===0?g=x.text.toLowerCase():w.push(x);(w.length>0||g!==null)&&y.push({prep:g,tokens:w});for(let x of y)if(x.prep===null)x.tokens.length===1&&x.tokens[0].quoted?p.push({id:i("lit"),type:"LIT",label:x.tokens[0].text,role:"value",embedding:d(x.tokens[0].text),attrs:{text:x.tokens[0].text,quoted:!0}}):x.tokens.length>0&&p.push(c(x.tokens,"obj"));else{let T=[{id:i("p"),type:"P",label:x.prep,role:"prep",embedding:d(x.prep),attrs:{text:x.prep}}];if(x.tokens.length>0){let v=x.prep==="into"||x.prep==="on"||x.prep==="at"||x.prep==="to"?"target":"prep_obj";T.push(c(x.tokens,v))}p.push({id:i("pp"),type:"PP",label:`${x.prep} ${x.tokens.map(v=>v.text).join(" ")}`.trim(),role:"pp",attrs:{prep:x.prep},children:T})}return l.push({id:i("vp"),type:"VP",label:o.trim(),role:"predicate",children:p}),{id:"parse_root",type:"S",label:o.trim(),role:"root",attrs:{sentence:o.trim()},children:l}}function gt(o,t={}){let e=t.dim??32,s=typeof o=="string"?Mt(o,t.tokenEmbeddings):o,n=new R({id:t.id??"parse_tree",meta:{modality:"parse_tree",rootLabel:s.label}}),r=0;function i(d,c){let a=d.id??`pt_${++r}`,l=[];for(let p of d.children??[]){let h=i(p,c+1);l.push({...h,role:p.role})}let u;if(d.embedding)u=q(B(d.embedding));else if(l.length>0){u=new Float32Array(e);let p=L(d.label,e);for(let h=0;h<e;h++)u[h]=p[h]*.5;for(let h of l)for(let y=0;y<Math.min(e,h.vec.length);y++)u[y]+=h.vec[y]/l.length;u=q(u)}else u=L(d.label,e);n.addNode({id:a,type:`parse_${d.type.toLowerCase()}`,modality:"parse_tree",label:d.label,vec:u,attrs:{category:d.type,role:d.role??null,depth:c,...d.attrs??{}}});for(let p=0;p<l.length;p++){let h=l[p];n.addEdge({src:a,dst:h.id,type:h.role?`syn_${h.role}`:"syn_child",weight:1}),n.addEdge({src:h.id,dst:a,type:"syn_parent",weight:.7}),p+1<l.length&&n.addEdge({src:h.id,dst:l[p+1].id,type:"syn_sibling",weight:.6})}return{id:a,vec:u}}return i(s,0),n}function At(o,t={}){let e=t.dim??32,s=o.nodes??o.elements??o.items??[],n=new R({id:t.id??"ux",meta:{modality:"ux",app:o.app??null,window:o.window??null,count:s.length}}),r=[];for(let c=0;c<s.length;c++){let a=s[c],l=a.id??a.interaction??`ux_${c}`;r.push(l);let u=String(a.label??a.name??a.text??a.interaction??"").trim(),p=String(a.role??"element").toLowerCase(),h=a.bounds??(a.box?{x:a.box[0],y:a.box[1],w:a.box[2],h:a.box[3]}:void 0),y=h?h.width??h.w??0:0,g=h?h.height??h.h??0:0,w=h?h.x+y/2:0,x=h?h.y+g/2:0,T=a.embedding?q(B(a.embedding)):L(`${u} ${p}`,e),v=["input","textbox","textarea","searchbox","field","edit","combobox"].includes(p),m=["button","link","menuitem","tab","checkbox","submit"].includes(p),f=v?"ux_input":m?"ux_control":"ux_node";n.addNode({id:l,type:f,modality:"ux",label:u,vec:T,...h?{spatial:{x:w,y:x,w:y,h:g}}:{},attrs:{role:p,interaction:a.interaction??l,value:a.value??"",enabled:a.enabled!==!1,focused:!!a.focused,hasValue:!!(a.value&&String(a.value).length>0),...a.attrs??{}}})}for(let c=0;c<s.length;c++){let a=s[c].parent;a&&n.hasNode(a)&&n.addEdge({src:a,dst:r[c],type:"ux_contains",weight:1})}let i=n.nodes(),d=4;for(let c=0;c<i.length;c++){let a=i[c];if(!a.spatial)continue;let l=[];for(let u=0;u<i.length;u++){if(c===u)continue;let p=i[u];if(!p.spatial)continue;let h=Math.hypot(p.spatial.x-a.spatial.x,p.spatial.y-a.spatial.y);h<=260&&l.push({b:p,dist:h})}l.sort((u,p)=>u.dist-p.dist);for(let{b:u,dist:p}of l.slice(0,d))n.addEdge({src:a.id,dst:u.id,type:"ux_near",weight:Math.max(.1,1-p/260)})}return n}function Et(o,t={}){let e=t.dim??32,s=new R({id:t.id??"world",meta:{modality:"world"}}),n=(r,i,d)=>{for(let c of r??[]){let a=c.embedding?q(B(c.embedding)):L(`${c.name} ${c.description??""}`,e);s.addNode({id:c.id,type:c.type??i,modality:d,label:c.name,vec:a,attrs:{name:c.name,description:c.description??"",params:c.params??[],...c.attrs??{}}})}};n(o.tools,"tool","world"),n(o.devices,"device","world"),n(o.entities,"entity","world");for(let r of o.relations??[])s.hasNode(r.src)&&s.hasNode(r.dst)&&s.addEdge({src:r.src,dst:r.dst,type:r.type,weight:r.weight??1});return s}function Tt(o,t={}){let e=t.dim??32,s=new R({id:t.id??"dialogue",meta:{modality:"dialogue",turnCount:o.length}}),n=[];for(let r=0;r<o.length;r++){let i=o[r],d=i.id??`turn_${r}`;n.push(d);let c=i.embedding?q(B(i.embedding)):L(i.text,e),a=r===o.length-1,l=i.text.trim().endsWith("?")||/^(what|who|where|when|why|how|can|is|are|do|does)\b/i.test(i.text.trim());s.addNode({id:d,type:"dialogue_turn",modality:"dialogue",label:i.text,vec:c,t:i.t??r,attrs:{role:i.role,text:i.text,index:r,isLatest:a,isQuestion:l,...i.attrs??{}}}),r>0&&s.addEdge({src:n[r-1],dst:d,type:"reply_to",weight:1})}return s}function Ft(o,t={}){let e=t.dim??32,s=new R({id:t.id??"robot",meta:{modality:"motor",controlMode:o.controlMode??"position_delta",jointCount:o.joints.length}});for(let n=0;n<o.joints.length;n++){let r=o.joints[n],i=r.target!==void 0?r.target-r.position:0,d=r.embedding?q(B(r.embedding)):q(Float32Array.from([r.position,r.velocity??0,r.target??r.position,i,n/Math.max(1,o.joints.length),...new Array(Math.max(0,e-5)).fill(0)]));s.addNode({id:r.id,type:"robot_joint",modality:"motor",label:r.name??r.id,vec:d,attrs:{index:n,position:r.position,velocity:r.velocity??0,target:r.target??r.position,error:i,limits:r.limits??null,controlMode:o.controlMode??"position_delta"}})}for(let n of o.joints)n.parent&&s.hasNode(n.parent)&&(s.addEdge({src:n.parent,dst:n.id,type:"kinematic_child",weight:1}),s.addEdge({src:n.id,dst:n.parent,type:"kinematic_parent",weight:.8}));if(o.goalPose&&o.goalPose.length>0){let n=o.endEffectorPose??new Array(o.goalPose.length).fill(0),r=o.goalPose.map((i,d)=>i-(n[d]??0));s.addNode({id:"goal_pose",type:"robot_goal",modality:"motor",label:"goal_pose",vec:q(Float32Array.from(r)),attrs:{goalPose:[...o.goalPose],endEffectorPose:[...n],poseDelta:r}});for(let i of o.joints)s.addEdge({src:i.id,dst:"goal_pose",type:"targets_goal",weight:1})}return s}function Ct(o,t="video"){let e=o.frames??[],s=o.dim??32,n=new R({id:t,meta:{modality:"video",frameCount:e.length,width:e[0]?.width??0,height:e[0]?.height??0,channels:e[0]?.channels??0}});if(e.length===0)return n;let r=e.map((i,d)=>yt({...i,dim:s,pyramidLevels:0},`f${d}`));for(let i=0;i<r.length;i++){let d=r[i],c=i===r.length-1;for(let a of d.nodes()){let l=`t${i}_${a.id}`;n.addNode({...a,id:l,type:c?"video_patch_latest":"video_patch",modality:"video",t:i,attrs:{...a.attrs,frameIndex:i,isLatest:c,patchKey:a.id}})}for(let a of d.edges())n.addEdge({src:`t${i}_${a.src}`,dst:`t${i}_${a.dst}`,type:a.type,weight:a.weight,vec:a.vec})}for(let i=0;i+1<r.length;i++){let d=r[i],c=r[i+1];for(let a of d.nodes()){let l=c.getNode(a.id);if(!l)continue;let u=Number(l.attrs.luma??0)-Number(a.attrs.luma??0),p=a.vec??new Float32Array(s),h=l.vec??new Float32Array(s),y=new Float32Array(Math.min(p.length,h.length));for(let g=0;g<y.length;g++)y[g]=h[g]-p[g];n.addEdge({src:`t${i}_${a.id}`,dst:`t${i+1}_${l.id}`,type:"temporal_next",weight:1,vec:y,attrs:{dluma:u,prevLuma:a.attrs.luma??0,currLuma:l.attrs.luma??0}})}}return n}function at(o,t={}){if(o instanceof R)return o;let e=t.dim??32,s=[];if(o.graph&&s.push({graph:o.graph}),o.image&&s.push({prefix:"img",graph:yt({...o.image,dim:e})}),o.video){let n="frames"in o.video?{...o.video,dim:e}:{frames:o.video,dim:e};s.push({prefix:"vid",graph:Ct(n)})}if(o.saccades){let n=Array.isArray(o.saccades)?{fixations:o.saccades}:o.saccades;s.push({prefix:"sac",graph:$t(n)})}if(o.tokens!==void 0&&s.push({prefix:"tok",graph:Nt(o.tokens,{dim:e})}),o.conversation&&o.conversation.length>0&&s.push({prefix:"dlg",graph:Tt(o.conversation,{dim:e})}),o.robot&&s.push({prefix:"rob",graph:Ft(o.robot,{dim:e})}),o.parseTree?s.push({prefix:"syn",graph:gt(o.parseTree,{dim:e})}):(o.sentence||o.goal)&&s.push({prefix:"syn",graph:gt(o.sentence??o.goal,{dim:e})}),o.ux&&s.push({prefix:"ux",graph:At(o.ux,{dim:e})}),o.world&&s.push({prefix:"wld",graph:Et(o.world,{dim:e})}),o.queryEmbedding){let n=new R({id:"query",meta:{modality:"custom"}});n.addNode({id:"node",type:"query",modality:"custom",label:o.queryLabel??o.goal??o.sentence??"query",vec:q(B(o.queryEmbedding)),attrs:{label:o.queryLabel??o.goal??""}}),s.push({prefix:"qry",graph:n})}return s.length===0?new R({id:"empty",meta:o.meta}):s.length===1&&!s[0].prefix?s[0].graph:rt(s,{id:"omni",meta:o.meta})}function Wt(o){let t=o>>>0||2654435769;return()=>(t^=t<<13,t^=t>>>17,t^=t<<5,(t>>>0)/4294967295*2-1)}function oe(o){return o/(1+Math.exp(-Math.max(-20,Math.min(20,o))))}function se(o){let t=o.length,e=0;for(let i=0;i<t;i++)e+=o[i];e/=t;let s=0;for(let i=0;i<t;i++){let d=o[i]-e;s+=d*d}let n=1/Math.sqrt(s/t+1e-5),r=new Float32Array(t);for(let i=0;i<t;i++)r[i]=(o[i]-e)*n;return r}function dt(o,t,e){if(!o||o.length===0)return e?L(e,t):new Float32Array(t);if(o.length===t)return q(new Float32Array(o));let s=new Float32Array(t);if(o.length<t)s.set(o);else for(let n=0;n<o.length;n++){let r=n%t,i=n*2654435761>>>31?-1:1;s[r]+=i*o[n]}return q(s)}var ct=class{rank;numTables;bits;planes;tables;tokenIndex=new Map;items=[];constructor(t,e={}){this.rank=t,this.numTables=e.numTables??4,this.bits=e.bits??5;let s=Wt(e.seed??1337);this.planes=[],this.tables=[];for(let n=0;n<this.numTables;n++){let r=new Float32Array(this.bits*t);for(let i=0;i<r.length;i++)r[i]=s();this.planes.push(r),this.tables.push(new Map)}}hashProjected(t,e){let s=this.planes[t],n=0,r=0,i=1/0;for(let d=0;d<this.bits;d++){let c=0,a=d*this.rank;for(let u=0;u<this.rank;u++)c+=s[a+u]*e[u];c>=0&&(n|=1<<d);let l=Math.abs(c);l<i&&(i=l,r=d)}return{code:n,weakestBit:r}}add(t,e,s){let n=this.items.length;this.items.push({node:t,raw:e,proj:s});for(let i=0;i<this.numTables;i++){let{code:d}=this.hashProjected(i,s),c=this.tables[i].get(d);c||(c=[],this.tables[i].set(d,c)),c.push(n)}let r=String(t.label??"").toLowerCase();if(r)for(let i of r.split(/[^a-z0-9]+/).filter(d=>d.length>1)){let d=this.tokenIndex.get(i);d||(d=[],this.tokenIndex.set(i,d)),d.push(n)}}queryCandidates(t,e,s=48){if(this.items.length<=s)return this.items;let n=new Set,r=[],i=d=>{n.has(d)||(n.add(d),r.push(this.items[d]))};if(e){for(let d of e.toLowerCase().split(/[^a-z0-9]+/).filter(c=>c.length>1))for(let c of this.tokenIndex.get(d)??[])if(i(c),r.length>=s)return r}for(let d=0;d<this.numTables;d++){let{code:c,weakestBit:a}=this.hashProjected(d,t);for(let l of[c,c^1<<a])for(let u of this.tables[d].get(l)??[])if(i(u),r.length>=s)return r}return r}},Z=class o{dim;rank;hops;assocThreshold;topKAssoc;neuralWeight;assocP;assocQ;readoutDim=8;readoutW;edgeFactors=new Map;seed;provenance={assocUpdates:0,readoutUpdates:0,edgeFactorUpdates:0};constructor(t={}){this.dim=t.dim??32,this.rank=Math.min(this.dim,t.rank??8),this.hops=t.hops??2,this.assocThreshold=t.assocThreshold??.35,this.topKAssoc=t.topKAssoc??3,this.neuralWeight=t.neuralWeight??1,this.seed=t.seed??42;let e=Wt(this.seed),s=1/Math.sqrt(this.dim);this.assocP=new Float32Array(this.rank*this.dim),this.assocQ=new Float32Array(this.rank*this.dim);for(let n=0;n<this.rank;n++)for(let r=0;r<this.dim;r++){let i=r%this.rank===n?.5:0;this.assocP[n*this.dim+r]=i+e()*s*.25,this.assocQ[n*this.dim+r]=i+e()*s*.25}this.readoutW=new Float32Array(this.readoutDim*this.dim);for(let n=0;n<this.readoutW.length;n++)this.readoutW[n]=e()*s}factorForEdgeType(t){let e=this.edgeFactors.get(t);if(e)return e;let s=Wt(tt(t,this.seed)),n=1/Math.sqrt(this.dim*this.rank),r=new Float32Array(this.dim*this.rank),i=new Float32Array(this.rank*this.dim);for(let d=0;d<r.length;d++)r[d]=s()*n;for(let d=0;d<i.length;d++)i[d]=s()*n;return e={u:r,v:i},this.edgeFactors.set(t,e),e}projectRank(t,e){let s=this.dim,n=this.rank,r=new Float32Array(n);for(let i=0;i<n;i++){let d=0,c=i*s;for(let a=0;a<s;a++)d+=t[c+a]*(e[a]??0);r[i]=d}return q(r)}propagateWithStats(t,e,s={}){let n=this.dim,r=this.rank,i=this.neuralWeight===0?0:e??this.hops,d=new Map;for(let l of t.nodes())d.set(l.id,s.initialEmbeddings?.get(l.id)??dt(l.vec,n,l.label??l.type));if(i<=0)return{embeddings:d,flops:0};let c=0,a=s.onlyEdgeTypes;for(let l=0;l<i;l++){let u=new Map,p=new Map;for(let h of t.nodes()){let y=d.get(h.id),g=a?t.inEdges(h.id).filter(f=>a.has(f.type)):t.inEdges(h.id);if(g.length===0){u.set(h.id,y);continue}let w=new Map,x=0;for(let f of g){let b=d.get(f.src);if(!b)continue;let{v:S}=this.factorForEdgeType(f.type),k=`${f.type}\0${f.src}`,$=p.get(k);if(!$){$=new Float32Array(r);for(let N=0;N<r;N++){let O=0,W=N*n;for(let _=0;_<n;_++)O+=S[W+_]*b[_];$[N]=O}p.set(k,$),c+=2*n*r}let A=f.weight;x+=Math.abs(A);let E=w.get(f.type);E||(E=new Float32Array(r),w.set(f.type,E));for(let N=0;N<r;N++)E[N]+=A*$[N];c+=2*r}let T=new Float32Array(n);for(let[f,b]of w.entries()){let{u:S}=this.factorForEdgeType(f);for(let k=0;k<n;k++){let $=0,A=k*r;for(let E=0;E<r;E++)$+=S[A+E]*b[E];T[k]+=$}c+=2*n*r}let v=x>1e-6?1/x:1,m=new Float32Array(n);for(let f=0;f<n;f++)m[f]=y[f]+.35*oe(T[f]*v);u.set(h.id,q(se(m)))}d=u}return{embeddings:d,flops:c}}propagate(t,e){return this.propagateWithStats(t,e).embeddings}scorePairVectors(t,e){if(this.neuralWeight===0)return 0;let s=this.projectRank(this.assocP,t),n=this.projectRank(this.assocQ,e),r=0;for(let d=0;d<this.rank;d++)r+=s[d]*n[d];let i=Q(t,e);return this.neuralWeight*(.55*i+.45*r)}async discoverAssociations(t,e,s={}){let n=s.threshold??this.assocThreshold,r=s.topK??this.topKAssoc,i=s.maxCandidates??48,d=t.nodes();if(d.length<2)return{added:0,projectionFlops:0,associationFlops:0,candidatesEvaluated:0,exhaustivePairs:0};let c=new Set(["parse_tree","tokens","custom","dialogue"]),a=new Set(["ux","saccade","image","video","world","skill","motor"]),l=new Set(["parse_s","parse_vp","parse_pp","parse_det","parse_p"]),u=d.filter(v=>c.has(v.modality)&&!l.has(v.type)),p=d.filter(v=>a.has(v.modality)),h=u.length*p.length;if(u.length===0||p.length===0)return{added:0,projectionFlops:0,associationFlops:0,candidatesEvaluated:0,exhaustivePairs:0};let y=0,g=0,w=0,x=new ct(this.rank,{seed:this.seed+7});for(let v of p){let m=e.get(v.id)??dt(v.vec,this.dim,v.label),f=this.neuralWeight>0?this.projectRank(this.assocQ,m):new Float32Array(this.rank);this.neuralWeight>0&&(y+=2*this.dim*this.rank),x.add(v,m,f)}let T=0;for(let v of u){let m=e.get(v.id)??dt(v.vec,this.dim,v.label),f=this.neuralWeight>0?this.projectRank(this.assocP,m):new Float32Array(this.rank);this.neuralWeight>0&&(y+=2*this.dim*this.rank);let b=String(v.label??"").toLowerCase().trim(),S=x.queryCandidates(f,b,i),k=[];for(let $ of S){if(v.id===$.node.id)continue;w++;let A=0;if(this.neuralWeight>0){let N=0;for(let W=0;W<this.rank;W++)N+=f[W]*$.proj[W];let O=Q(m,$.raw);g+=2*(this.rank+this.dim),A=this.neuralWeight*(.55*O+.45*N)}if(s.backend?.scorePair){let N=await s.backend.scorePair(v,$.node);typeof N=="number"&&Number.isFinite(N)&&(A=.35*A+.65*N)}let E=String($.node.label??"").toLowerCase().trim();if(b&&E)if(b===E)A=Math.max(A,.96);else if(E.includes(b)||b.includes(E))A=Math.min(1,Math.max(A+.32,this.neuralWeight===0?.65:0));else{let N=b.split(/[\s_-]+/).filter(_=>_.length>1),O=new Set(E.split(/[\s_-]+/).filter(_=>_.length>1)),W=N.filter(_=>O.has(_)).length;if(W>0&&N.length>0){let _=W/N.length;A=Math.min(1,Math.max(A+.25*_,this.neuralWeight===0?.45*_:0))}}A>=n&&k.push({dst:$.node,score:A})}k.sort(($,A)=>A.score-$.score);for(let{dst:$,score:A}of k.slice(0,r))t.addEdge({src:v.id,dst:$.id,type:"neural_assoc",weight:Number(A.toFixed(4)),attrs:{subsymbolic:this.neuralWeight>0,score:Number(A.toFixed(4))}}),T++}return{added:T,projectionFlops:y,associationFlops:g,candidatesEvaluated:w,exhaustivePairs:h}}projectOutputTensor(t,e=this.readoutDim){let s=this.dim,n=new Float32Array(e);for(let r=0;r<e;r++){let i=0,d=r%this.readoutDim*s;for(let c=0;c<s;c++)i+=this.readoutW[d+c]*(t[c]??0);n[r]=Math.tanh(i)}return{values:n,flops:2*e*s}}updateAssociationPair(t,e,s,n=.05){if(this.neuralWeight===0)return;let r=this.dim,i=this.rank,d=n*Math.max(-1,Math.min(1,s));if(Math.abs(d)<1e-6)return;let c=new Float32Array(i),a=new Float32Array(i);for(let l=0;l<i;l++){let u=l*r,p=0,h=0;for(let y=0;y<r;y++)p+=this.assocP[u+y]*(t[y]??0),h+=this.assocQ[u+y]*(e[y]??0);c[l]=p,a[l]=h}for(let l=0;l<i;l++){let u=l*r;for(let p=0;p<r;p++)this.assocP[u+p]+=d*a[l]*(t[p]??0),this.assocQ[u+p]+=d*c[l]*(e[p]??0)}this.provenance.assocUpdates+=1}updateReadout(t,e,s=.05){if(this.neuralWeight===0)return 0;let n=this.dim,r=Math.min(this.readoutDim,e.length),{values:i}=this.projectOutputTensor(t,r),d=0;for(let c=0;c<r;c++){let a=e[c]-i[c];d+=a*a;let l=1-i[c]*i[c],u=s*a*l,p=c*n;for(let h=0;h<n;h++)this.readoutW[p+h]+=u*(t[h]??0)}return this.provenance.readoutUpdates+=1,r>0?d/r:0}toJSON(){let t={};for(let[e,s]of this.edgeFactors)t[e]={u:Array.from(s.u),v:Array.from(s.v)};return{version:2,dim:this.dim,rank:this.rank,hops:this.hops,assocThreshold:this.assocThreshold,topKAssoc:this.topKAssoc,neuralWeight:this.neuralWeight,assocP:Array.from(this.assocP),assocQ:Array.from(this.assocQ),readoutW:Array.from(this.readoutW),readoutDim:this.readoutDim,edgeFactors:t,provenance:{...this.provenance}}}static fromJSON(t){let e=new o({dim:t.dim,rank:t.rank,hops:t.hops,assocThreshold:t.assocThreshold,topKAssoc:t.topKAssoc,neuralWeight:t.neuralWeight??1});e.assocP=Float32Array.from(t.assocP),e.assocQ=Float32Array.from(t.assocQ),e.readoutDim=t.readoutDim,e.readoutW=Float32Array.from(t.readoutW);for(let[s,n]of Object.entries(t.edgeFactors??{})){let r=n;e.edgeFactors.set(s,{u:Float32Array.from(r.u),v:Float32Array.from(r.v)})}return t.provenance&&(e.provenance.assocUpdates=Number(t.provenance.assocUpdates??0),e.provenance.readoutUpdates=Number(t.provenance.readoutUpdates??0),e.provenance.edgeFactorUpdates=Number(t.provenance.edgeFactorUpdates??0)),e}};function Pt(o=32){let e=(s=.7)=>({matches:0,successes:0,failures:0,avgReward:s,utility:s,uncertainty:Number((1-s*.6).toFixed(3)),origin:"builtin",prototypeUpdatedByExperience:!1,createdAt:0,updatedAt:0});return[{id:"gui-type-into-field",name:"Type Text Into Associated GUI Field",description:"Matches a parsed type/enter/fill command with literal value and prepositional target associated with a UX input.",domain:"gui",priority:.94,pattern:{nodes:[{var:"vp",types:["parse_vp"],modalities:["parse_tree"]},{var:"verb",types:["parse_v"],modalities:["parse_tree"],guard:'in(verb.label, ["type","enter","write","fill","input","set"])'},{var:"val",types:["parse_lit","parse_np"],modalities:["parse_tree"]},{var:"pp",types:["parse_pp"],modalities:["parse_tree"]},{var:"field_np",types:["parse_np"],modalities:["parse_tree"]},{var:"target",modalities:["ux"],guard:"eq(target.attrs.enabled, true)"}],edges:[{src:"vp",dst:"verb",types:["syn_verb"]},{src:"vp",dst:"val",types:["syn_value","syn_obj"]},{src:"vp",dst:"pp",types:["syn_pp"]},{src:"pp",dst:"field_np",types:["syn_target","syn_prep_obj"]},{src:"field_np",dst:"target",types:["neural_assoc"],minWeight:.35}]},preconditions:["eq(target.attrs.enabled, true)"],effects:[{op:"set_attr",targetVar:"target",key:"value",value:"{val.label}"},{op:"set_attr",targetVar:"target",key:"hasValue",value:!0}],termination:"eq(target.attrs.hasValue, true)",output:{kind:"action",template:{kind:"type",text:"{val.label}",x:"{target.spatial.x}",y:"{target.spatial.y}",target:{interaction:"{target.attrs.interaction}",label:"{target.label}",role:"{target.attrs.role}"}}},prototype:Array.from(L("type enter text input field gui",o)),stats:e(.88)},{id:"gui-click-target",name:"Click Associated GUI Control",description:"Matches a parsed click/open/select verb-object phrase associated with an enabled UX control.",domain:"gui",priority:.9,pattern:{nodes:[{var:"vp",types:["parse_vp"],modalities:["parse_tree"]},{var:"verb",types:["parse_v"],modalities:["parse_tree"],guard:'in(verb.label, ["click","press","tap","open","launch","select","choose","submit","save","close","focus"])'},{var:"obj",types:["parse_np"],modalities:["parse_tree"]},{var:"target",modalities:["ux"],guard:"eq(target.attrs.enabled, true)"}],edges:[{src:"vp",dst:"verb",types:["syn_verb"]},{src:"vp",dst:"obj",types:["syn_obj"]},{src:"obj",dst:"target",types:["neural_assoc"],minWeight:.35}]},preconditions:["eq(target.attrs.enabled, true)"],effects:[{op:"set_attr",targetVar:"target",key:"clicked",value:!0},{op:"set_attr",targetVar:"target",key:"activated",value:!0}],termination:"eq(target.attrs.clicked, true)",output:{kind:"action",template:{kind:"click",x:"{target.spatial.x}",y:"{target.spatial.y}",target:{interaction:"{target.attrs.interaction}",label:"{target.label}",role:"{target.attrs.role}"}}},prototype:Array.from(L("click press open select button gui",o)),stats:e(.86)},{id:"gui-submit-filled-form",name:"Submit Filled Form",description:"Coarse GUI motif: an already-filled input adjacent to an enabled Submit/Save/Send button.",domain:"gui",priority:.65,pattern:{nodes:[{var:"field",types:["ux_input"],modalities:["ux"],guard:"eq(field.attrs.hasValue, true)"},{var:"btn",types:["ux_control"],modalities:["ux"],guard:'and(eq(btn.attrs.enabled, true), or(contains(btn.label, "submit"), contains(btn.label, "save"), contains(btn.label, "send"), contains(btn.label, "confirm")))'}],edges:[{src:"field",dst:"btn",types:["ux_near"]}]},preconditions:["eq(field.attrs.hasValue, true)","eq(btn.attrs.enabled, true)"],effects:[{op:"set_attr",targetVar:"btn",key:"submitted",value:!0},{op:"set_attr",targetVar:"field",key:"submitted",value:!0},{op:"mark_goal_done",targetVar:"btn"}],termination:"eq(btn.attrs.submitted, true)",output:{kind:"action",template:{kind:"click",x:"{btn.spatial.x}",y:"{btn.spatial.y}",target:{interaction:"{btn.attrs.interaction}",label:"{btn.label}"}}},prototype:Array.from(L("submit save send form button",o)),stats:e(.72)},{id:"parse-tree-tool-call",name:"Invoke Associated World Tool / Device",description:"Matches a formally parsed verb-object phrase associated with a CommandAGI tool or device node.",domain:"tool",priority:.91,pattern:{nodes:[{var:"vp",types:["parse_vp"],modalities:["parse_tree"]},{var:"verb",types:["parse_v"],modalities:["parse_tree"]},{var:"obj",types:["parse_np"],modalities:["parse_tree"]},{var:"tool",types:["tool","device"],modalities:["world"]}],edges:[{src:"vp",dst:"verb",types:["syn_verb"]},{src:"vp",dst:"obj",types:["syn_obj"]},{src:"obj",dst:"tool",types:["neural_assoc"],minWeight:.35}]},effects:[{op:"set_attr",targetVar:"tool",key:"invoked",value:!0}],termination:"eq(tool.attrs.invoked, true)",output:{kind:"tool",template:{tool:"{tool.attrs.name}",toolId:"{tool.id}",args:{verb:"{verb.label}",target:"{obj.label}"}}},prototype:Array.from(L("run invoke execute tool device world",o)),stats:e(.85)},{id:"saccade-to-action",name:"Act On Associated Saccade Fixation",description:"Grounds a parsed phrase or query embedding directly onto a foveated saccade fixation without requiring a UX tree.",domain:"saccade",priority:.87,pattern:{nodes:[{var:"anchor",types:["parse_np","query","token"],modalities:["parse_tree","custom","tokens"]},{var:"fix",types:["saccade_fixation"],modalities:["saccade"]}],edges:[{src:"anchor",dst:"fix",types:["neural_assoc"],minWeight:.38}]},output:{kind:"action",template:{kind:"click",x:"{fix.spatial.x}",y:"{fix.spatial.y}",scale:"{fix.spatial.scale}",target:{label:"{fix.label}",fixationId:"{fix.id}"}}},prototype:Array.from(L("saccade fixation gaze visual target click",o)),stats:e(.82)},{id:"image-patch-localize",name:"Localize Query In Image Tensor Wall",description:"Grounds a query embedding or parsed phrase onto the best-associated spatial patch in a solid wall of image tensors.",domain:"vision",priority:.84,pattern:{nodes:[{var:"anchor",types:["query","parse_np","token"],modalities:["custom","parse_tree","tokens"]},{var:"patch",types:["image_patch","image_region"],modalities:["image"]}],edges:[{src:"anchor",dst:"patch",types:["neural_assoc"],minWeight:.35}]},output:{kind:"action",template:{kind:"click",x:"{patch.spatial.x}",y:"{patch.spatial.y}",target:{label:"{patch.label}",patchId:"{patch.id}",gx:"{patch.attrs.gx}",gy:"{patch.attrs.gy}"}}},prototype:Array.from(L("image tensor patch localize spatial region",o)),stats:e(.8)},{id:"saccade-foveate-salient",name:"Active-Vision Saccade To Salient Region",description:"Directs the next foveated saccade toward the highest-salience visual patch or unvisited peripheral fixation.",domain:"saccade",priority:.52,pattern:{nodes:[{var:"region",types:["image_patch","image_region","saccade_fixation"],modalities:["image","saccade"],guard:"gt(region.attrs.salience, 0.15)"}],edges:[]},output:{kind:"saccade",template:{x:"{region.spatial.x}",y:"{region.spatial.y}",scale:"{region.spatial.scale}",salience:"{region.attrs.salience}",sourceNode:"{region.id}"}},prototype:Array.from(L("foveate saccade salient visual patch look",o)),stats:e(.68)},{id:"token-sequence-command",name:"Extract Command Pair From Token String Graph",description:"Matches an action token followed by an argument token in a 1D token-embedding string graph.",domain:"language",priority:.62,pattern:{nodes:[{var:"head",types:["token"],modalities:["tokens"],guard:'in(head.attrs.lower, ["click","open","run","find","summarize","reply","emit","say","go","select"])'},{var:"arg",types:["token"],modalities:["tokens"]}],edges:[{src:"head",dst:"arg",types:["next"]}]},output:{kind:"tokens",template:{tokens:["{head.label}","{arg.label}"],text:"{head.label} {arg.label}"}},prototype:Array.from(L("token sequence command emit reply",o)),stats:e(.7)},{id:"graph-rewrite-associate",name:"Cross-Modal Grounding Graph Rewrite",description:"Emits a structured graph delta linking an abstract language/query node to its grounded perceptual/world target.",domain:"omni",priority:.5,fallbackOnly:!0,pattern:{nodes:[{var:"src",modalities:["parse_tree","tokens","custom"]},{var:"dst",modalities:["ux","saccade","image","world","motor"]}],edges:[{src:"src",dst:"dst",types:["neural_assoc"],minWeight:.35}]},output:{kind:"graph",template:{addEdges:[{src:"{src.id}",dst:"{dst.id}",type:"grounded_in"}]}},prototype:Array.from(L("graph rewrite ground link association",o)),stats:e(.65)},{id:"dialogue-respond",name:"Conversational Dialogue Turn Response",description:"Matches the latest user turn in a multi-turn conversation graph and produces a grounded conversational response.",domain:"dialogue",priority:.85,pattern:{nodes:[{var:"turn",types:["dialogue_turn"],modalities:["dialogue"],guard:'and(eq(turn.attrs.role, "user"), eq(turn.attrs.isLatest, true))'}],edges:[]},output:{kind:"dialogue",template:{role:"assistant",inReplyTo:"{turn.id}",isQuestion:"{turn.attrs.isQuestion}",prompt:"{turn.attrs.text}"}},prototype:Array.from(L("conversation dialogue chat reply assistant answer",o)),stats:e(.8)},{id:"robot-kinematic-control",name:"Robot Kinematic Joint & Goal Control",description:"Matches a robot joint targeting a goal pose and emits continuous joint delta/velocity control combining symbolic PD error with low-rank neural residual.",domain:"control",priority:.89,pattern:{nodes:[{var:"joint",types:["robot_joint"],modalities:["motor"]},{var:"goal",types:["robot_goal"],modalities:["motor"]}],edges:[{src:"joint",dst:"goal",types:["targets_goal"]}]},output:{kind:"tensor",template:{controlMode:"{joint.attrs.controlMode}",jointId:"{joint.id}",symbolicDelta:"{joint.attrs.error}",poseDelta:"{goal.attrs.poseDelta}",dim:8}},prototype:Array.from(L("robot joint kinematic motor torque velocity control",o)),stats:e(.84)},{id:"vision-next-frame-predict",name:"Vision Next-Frame Patch Predictor",description:"Matches consecutive spatio-temporal video frame patches linked by temporal_next and extrapolates the next-frame tensor via temporal velocity + neural residual.",domain:"vision",priority:.88,pattern:{nodes:[{var:"prev",types:["video_patch"],modalities:["video"]},{var:"curr",types:["video_patch_latest"],modalities:["video"]}],edges:[{src:"prev",dst:"curr",types:["temporal_next"]}]},output:{kind:"frame",template:{patchKey:"{curr.attrs.patchKey}",gx:"{curr.attrs.gx}",gy:"{curr.attrs.gy}",prevLuma:"{prev.attrs.luma}",currLuma:"{curr.attrs.luma}"}},prototype:Array.from(L("video vision next frame predict motion patch",o)),stats:e(.82)},{id:"text-completion-continue",name:"Text Completion Next-Token Continuation",description:"Matches any trailing token pair in a 1D token-embedding string graph to emit a next-token continuation & context vector.",domain:"language",priority:.56,pattern:{nodes:[{var:"prev",types:["token"],modalities:["tokens"]},{var:"last",types:["token"],modalities:["tokens"]}],edges:[{src:"prev",dst:"last",types:["next"]}]},output:{kind:"tokens",template:{mode:"completion",prefix:"{prev.label} {last.label}",anchorToken:"{last.label}"}},prototype:Array.from(L("text completion next token continue language",o)),stats:e(.68)},{id:"continuous-control-readout",name:"Continuous Neural Control Tensor Readout",description:"Pools active perceptual/motor subgraph embeddings through the neural readout head to emit a continuous control vector.",domain:"control",priority:.48,fallbackOnly:!0,pattern:{nodes:[{var:"state",modalities:["motor","image","saccade","world","ux"]}],edges:[]},output:{kind:"tensor",template:{sourceNode:"{state.id}",dim:8}},prototype:Array.from(L("continuous control motor tensor readout",o)),stats:e(.65)}]}function jt(o){let t=new Map;for(let a of o.pattern.nodes)a.guard&&t.set(a.var,J(a.guard));let e=o.pattern.guard?J(o.pattern.guard):void 0,s=(o.preconditions??[]).map(a=>J(a)),n=new Map;for(let a of o.pattern.edges)n.set(a.src,(n.get(a.src)??0)+1),n.set(a.dst,(n.get(a.dst)??0)+1);let r=a=>(a.types?.length===1?4:0)+(a.guard?3:0)+(a.attrEq?3:0)+(a.modalities?.length===1?2:0)+(n.get(a.var)??0),i=[...o.pattern.nodes].sort((a,l)=>r(l)-r(a)),d=[],c=new Set;for(let a of i)d.push(o.pattern.edges.filter(l=>l.src===a.var&&c.has(l.dst)||l.dst===a.var&&c.has(l.src))),c.add(a.var);return{motif:o,orderedVars:i,nodeGuards:t,globalGuard:e,preconditionAsts:s,edgesAtDepth:d}}function lt(o){let{graphBefore:t,output:e,graphAfter:s}=o,n=o.maxNodes??6,r=e.payload??{},i=[],d=[],c=new Set;if(s){for(let v of s.nodes()){let m=t.getNode(v.id);if(m)for(let[f,b]of Object.entries(v.attrs))JSON.stringify(m.attrs[f])!==JSON.stringify(b)&&c.add(v.id)}for(let v of c){let m=t.getNode(v);m&&i.push(m)}}let a=r.target&&typeof r.target=="object"?r.target:{},l=a.interaction??r.interaction??r.toolId,u=r.tool,p=a.label??r.label,h=typeof r.x=="number"?r.x:null,y=typeof r.y=="number"?r.y:null;for(let v of t.nodes())if(!i.some(m=>m.id===v.id)){if(l&&(v.id===l||v.attrs.interaction===l)){i.push(v);continue}if(u&&(v.attrs.name===u||v.label===u)){i.push(v);continue}if(p&&v.label&&String(v.label).toLowerCase()===String(p).toLowerCase()){i.push(v);continue}h!==null&&y!==null&&v.spatial&&Math.hypot(v.spatial.x-h,v.spatial.y-y)<=24&&i.push(v)}let g=new Set(i.map(v=>v.id)),w=[...i.map(v=>v.id)],x=new Set(["neural_assoc","syn_obj","syn_verb","syn_value","syn_target","syn_prep_obj","syn_pp","ux_near","targets_goal","temporal_next"]);for(;w.length>0&&g.size<n;){let v=w.shift(),m=t.inEdges(v).filter(b=>x.has(b.type)).sort((b,S)=>S.weight-b.weight);for(let b of m){if(g.size>=n)break;g.has(b.src)||(g.add(b.src),w.push(b.src))}if(t.getNode(v)?.type==="parse_vp")for(let b of t.outEdges(v)){if(g.size>=n)break;(b.type==="syn_verb"||b.type==="syn_value")&&!g.has(b.dst)&&g.add(b.dst)}}let T=[...g];if(s){let v=new Map(T.map((m,f)=>[m,`n${f}`]));for(let m of T){let f=t.getNode(m),b=s.getNode(m);if(!(!f||!b))for(let[S,k]of Object.entries(b.attrs))JSON.stringify(f.attrs[S])!==JSON.stringify(k)&&d.push({op:"set_attr",targetVar:v.get(m),key:S,value:k})}}return{activeNodeIds:T,inferredEffects:d}}var X=class o{dim;_motifs=new Map;_compiled=new Map;_inducedSeq=0;constructor(t={}){if(this.dim=t.dim??32,t.includeBuiltins!==!1)for(let e of Pt(this.dim))this.add(e);for(let e of t.motifs??[])this.add(e)}get size(){return this._motifs.size}list(){return[...this._motifs.values()]}listCompiled(){return[...this._compiled.values()]}get(t){return this._motifs.get(t)}getCompiled(t){return this._compiled.get(t)}add(t){let e=structuredClone(t);return e.stats.uncertainty===void 0&&(e.stats.uncertainty=Number((1-e.stats.utility*.6).toFixed(3))),e.stats.prototypeUpdatedByExperience===void 0&&(e.stats.prototypeUpdatedByExperience=e.stats.origin==="induced"),this._motifs.set(e.id,e),this._compiled.set(e.id,jt(e)),e}remove(t){return this._compiled.delete(t),this._motifs.delete(t)}recordOutcome(t,e){let s=this._motifs.get(t);if(!s)return null;let n=e.reward??(e.success?1:-.5),r=e.alpha??.2;s.stats.matches+=1,e.success?s.stats.successes+=1:s.stats.failures+=1,s.stats.avgReward=(1-r)*s.stats.avgReward+r*n;let i=s.stats.successes+s.stats.failures+2,d=(s.stats.successes+1)/i;if(s.stats.utility=Math.max(.05,Math.min(1,.6*d+.4*Math.max(0,Math.min(1,(s.stats.avgReward+1)/2)))),s.stats.uncertainty=Number(Math.sqrt(d*(1-d)/(i+1)).toFixed(4)),s.stats.updatedAt=Date.now(),e.observedEmbedding&&e.success){let c=B(s.prototype)??new Float32Array(this.dim),a=new Float32Array(this.dim);for(let l=0;l<this.dim;l++)a[l]=(1-r)*(c[l]??0)+r*(e.observedEmbedding[l]??0);s.prototype=Array.from(q(a)),s.stats.prototypeUpdatedByExperience=!0}return s}induceMotif(t){let e=t.graph.inducedSubgraph(t.activeNodeIds),s=e.nodes();if(s.length===0)throw new Error("SubgraphLibrary.induceMotif: activeNodeIds matched no nodes in graph");let n=new Map,r=new Float32Array(this.dim);for(let m=0;m<s.length;m++){let f=s[m];n.set(f.id,`n${m}`);let b=t.embeddings?.get(f.id)??f.vec;if(b)for(let S=0;S<Math.min(this.dim,b.length);S++)r[S]+=b[S]}let i=e.edges().map(m=>({src:n.get(m.src),dst:n.get(m.dst),types:[m.type],...m.type==="neural_assoc"?{minWeight:Math.max(.25,m.weight*.65)}:{}})),d=new Set,c=m=>{if(typeof m=="string"){for(let f of s){let b=n.get(f.id);if(f.label&&m===f.label)return d.add(b),`{${b}.label}`;if(m===f.id)return d.add(b),`{${b}.id}`;if(f.attrs.interaction&&m===f.attrs.interaction)return d.add(b),`{${b}.attrs.interaction}`;if(f.attrs.id&&m===f.attrs.id)return d.add(b),`{${b}.attrs.id}`}return m}if(typeof m=="number"){for(let f of s){let b=n.get(f.id);if(f.spatial&&Math.abs(m-f.spatial.x)<1e-4)return d.add(b),`{${b}.spatial.x}`;if(f.spatial&&Math.abs(m-f.spatial.y)<1e-4)return d.add(b),`{${b}.spatial.y}`}return m}if(Array.isArray(m))return m.map(c);if(m&&typeof m=="object"){let f={};for(let[b,S]of Object.entries(m))f[b]=c(S);return f}return m},a={kind:t.output.kind,template:c(t.output.template),...t.output.witness?{witness:t.output.witness}:{}},l=s.map(m=>{let f=n.get(m.id),b=t.embeddings?.get(m.id)??m.vec,S=d.has(f);return{var:f,types:[m.type],modalities:[m.modality],...!S&&b?{prototype:Array.from(q(new Float32Array(b.slice(0,this.dim)))),minSim:.25}:{}}}),u=q(r),p=this.structuralSignature(l,i,a.kind);for(let m of this._motifs.values()){if(m.stats.origin!=="induced")continue;if(this.structuralSignature(m.pattern.nodes,m.pattern.edges,m.output.kind)===p&&Q(B(m.prototype),u)>=.88)return this.recordOutcome(m.id,{success:(t.reward??1)>0,reward:t.reward??1,observedEmbedding:u}),{motif:m,merged:!0}}let h=Date.now(),y=`induced_${++this._inducedSeq}_${h.toString(36)}`,g=t.reward??1,w=g>0?1:0,x=g>0?0:1,T=Math.max(.05,Math.min(1,.6*((w+1)/(w+x+2))+.4*Math.max(0,Math.min(1,(g+1)/2)))),v={id:y,name:t.name??`Induced ${a.kind} motif #${this._inducedSeq}`,domain:t.domain??"learned",priority:t.priority??.92,pattern:{nodes:l,edges:i},...t.preconditions?.length?{preconditions:t.preconditions}:{},...t.effects?.length?{effects:t.effects}:{},...t.termination?{termination:t.termination}:{},output:a,prototype:Array.from(u),stats:{matches:1,successes:w,failures:x,avgReward:g,utility:T,uncertainty:.25,origin:"induced",prototypeUpdatedByExperience:!0,validated:t.validated??!1,createdAt:h,updatedAt:h}};return this.add(v),{motif:this._motifs.get(v.id),merged:!1}}prune(t={}){let e=t.minUtility??.25,s=t.minTrials??5,n=[];for(let r of this._motifs.values())!t.includeBuiltins&&r.stats.origin==="builtin"||r.stats.matches>=s&&r.stats.utility<e&&(this._motifs.delete(r.id),n.push(r.id));return n}structuralSignature(t,e,s){let n=t.map(i=>`${(i.modalities??[]).join("|")}:${(i.types??[]).join("|")}`).sort().join(","),r=e.map(i=>`${(i.types??[]).join("|")}`).sort().join(",");return`${s}::${n}::${r}`}toJSON(){return{version:1,dim:this.dim,motifs:this.list().map(t=>structuredClone(t))}}static fromJSON(t){return new o({dim:t.dim??32,motifs:t.motifs??[],includeBuiltins:!1})}};function ne(o,t,e,s){if(t.types&&t.types.length>0&&!t.types.includes(o.type))return{ok:!1,sim:0};if(t.modalities&&t.modalities.length>0&&!t.modalities.includes(o.modality))return{ok:!1,sim:0};if(t.attrEq){for(let[r,i]of Object.entries(t.attrEq))if(o.attrs[r]!==i)return{ok:!1,sim:0}}if(e){let r=!1;try{r=!!Y(e,{[t.var]:o})}catch{r=!1}if(!r)return{ok:!1,sim:0}}let n=1;if(t.prototype&&t.prototype.length>0){let r=s.get(o.id)??o.vec;if(n=Math.max(0,Q(r,B(t.prototype))),n<(t.minSim??.3))return{ok:!1,sim:n}}return{ok:!0,sim:n}}function Rt(o,t,e,s){let n=o.outEdges(t),r=-1;for(let i of n)i.dst===e&&(s.types&&s.types.length>0&&!s.types.includes(i.type)||s.minWeight!==void 0&&i.weight<s.minWeight||i.weight>r&&(r=i.weight));return r>=0?{ok:!0,weight:r}:{ok:!1,weight:0}}function ut(o,t,e,s={}){let n=s.maxMatchesPerMotif??8,r=s.maxTotalMatches??48,i=s.neuralWeight??1,d=s.outputModes&&s.outputModes.length>0?new Set(s.outputModes):null,c=o.nodes(),a=t.dim,l=[];for(let u of t.listCompiled()){let{motif:p,orderedVars:h,nodeGuards:y,globalGuard:g,preconditionAsts:w}=u;if(d&&!d.has(p.output.kind)||!d&&p.fallbackOnly||h.length===0)continue;let x=new Map,T=new Map,v=!1;for(let _ of h){let C;_.types&&_.types.length===1?C=o.nodesByType(_.types[0]):_.modalities&&_.modalities.length===1?C=o.nodesByModality(_.modalities[0]):C=c;let V=y.get(_.var),P=[],F=new Map;for(let M of C){let j=ne(M,_,V,e);if(j.ok){let D={node:M,sim:j.sim};P.push(D),F.set(M.id,D)}}if(P.length===0){v=!0;break}P.sort((M,j)=>j.sim+Number(j.node.attrs.salience??0)*.5-(M.sim+Number(M.node.attrs.salience??0)*.5)),x.set(_.var,P),T.set(_.var,F)}if(v)continue;let m=p.pattern.edges,f=new Set(h.map(_=>_.var)),b=new Map(h.map(_=>[_.var,_])),S=[],k=new Set;for(;f.size>0;){let _="",C=1/0;for(let V of f){let P=x.get(V).length,F=m.some(j=>j.src===V&&k.has(j.dst)||j.dst===V&&k.has(j.src)),M=(k.size>0&&!F?1e9:0)+P;M<C&&(C=M,_=V)}S.push(b.get(_)),k.add(_),f.delete(_)}let $=S.map((_,C)=>{let V=new Set(S.slice(0,C).map(P=>P.var));return m.filter(P=>P.src===_.var&&V.has(P.dst)||P.dst===_.var&&V.has(P.src))}),A=[],E={},N=[],O=new Set,W=_=>{if(A.length>=n*3)return;if(_===S.length){if(g)try{if(!Y(g,E))return}catch{return}for(let H of w)try{if(!Y(H,E))return}catch{return}let F=[];for(let H of m){let K=Rt(o,E[H.src].id,E[H.dst].id,H);if(!K.ok)return;F.push(K.weight)}let M=new Float32Array(a),j=[];for(let H of S){let K=E[H.var];j.push(K.id);let _t=e.get(K.id)??K.vec;if(_t)for(let mt=0;mt<Math.min(a,_t.length);mt++)M[mt]+=_t[mt]}q(M);let D=F.length>0?F.reduce((H,K)=>H+K,0)/F.length:.75,U=N.length>0?N.reduce((H,K)=>H+K,0)/N.length:.8,z=i>0&&p.prototype?Math.max(0,(Q(M,B(p.prototype))+1)/2):.7,I=S.reduce((H,K)=>H+Number(E[K.var].attrs.salience??0),0)/S.length,G=Math.min(1,.7+.3*p.stats.utility),Ot=i>0?Math.min(1,.55*D+.25*U+.2*z+.15*I):Math.min(1,.7*D+.3*(.5+.5*I)),Gt=Number((p.priority*(.45*G+.55*Ot)).toFixed(4));A.push({motif:p,bindings:{...E},nodeIds:j,edgeWeights:F,symbolicScore:Number(G.toFixed(4)),neuralScore:Number(Ot.toFixed(4)),score:Gt,uncertainty:p.stats.uncertainty??.25,pooledEmbedding:M});return}let C=S[_].var,V=$[_],P;if(V.length>0){let F=V[0],M=T.get(C),j=new Set,D=[],U=F.dst===C?o.outEdges(E[F.src].id):o.inEdges(E[F.dst].id);for(let z of U){if(F.types&&F.types.length>0&&!F.types.includes(z.type)||F.minWeight!==void 0&&z.weight<F.minWeight)continue;let I=F.dst===C?z.dst:z.src;if(O.has(I)||j.has(I))continue;let G=M.get(I);G&&(j.add(I),D.push({node:G.node,sim:G.sim,edgeW:z.weight}))}D.sort((z,I)=>I.edgeW-z.edgeW||I.sim-z.sim),P=D}else P=x.get(C).slice(0,64);for(let{node:F,sim:M}of P){if(O.has(F.id))continue;let j=!0;for(let D of V){let U=D.src===C?F.id:E[D.src].id,z=D.dst===C?F.id:E[D.dst].id;if(!Rt(o,U,z,D).ok){j=!1;break}}j&&(E[C]=F,O.add(F.id),N.push(M),W(_+1),N.pop(),O.delete(F.id),delete E[C])}};W(0),A.sort((_,C)=>C.score-_.score),l.push(...A.slice(0,n))}return l.sort((u,p)=>p.score-u.score),l.slice(0,r)}function bt(o,t,e){let s=new R({id:`${o.id}:coarse`,meta:{coarse:!0,sourceFineNodes:o.nodeCount,sourceFineEdges:o.edgeCount}}),n=[],r=new Map;for(let a=0;a<t.length;a++){let l=t[a],u=`m_${a}_${l.motif.id}`,p={id:u,motifId:l.motif.id,motifName:l.motif.name,outputKind:l.motif.output.kind,score:l.score,uncertainty:l.uncertainty,coveredNodeIds:l.nodeIds,match:l};n.push(p),s.addNode({id:u,type:`motif:${l.motif.domain}`,modality:"custom",label:l.motif.name,vec:l.pooledEmbedding,attrs:{motifId:l.motif.id,outputKind:l.motif.output.kind,score:l.score,uncertainty:l.uncertainty,coveredCount:l.nodeIds.length}});for(let h of l.nodeIds){let y=r.get(h);y||(y=[],r.set(h,y)),y.push(a)}}let i=new Map;for(let a of r.values())if(!(a.length<2))for(let l=0;l<a.length;l++)for(let u=l+1;u<a.length;u++){let p=a[l],h=a[u],y=`${p}:${h}`;i.set(y,(i.get(y)??0)+1)}for(let[a,l]of i){let[u,p]=a.split(":").map(Number),h=Math.max(1,Math.min(n[u].coveredNodeIds.length,n[p].coveredNodeIds.length));s.addEdge({src:n[u].id,dst:n[p].id,type:"shares_support",weight:Number((l/h).toFixed(4))})}let d=e?[...e.values()]:o.nodes().map(a=>a.vec),c=t.map(a=>a.pooledEmbedding);return{graph:s,supernodes:n,metrics:{fineNodes:o.nodeCount,fineEdges:o.edgeCount,coarseNodes:s.nodeCount,coarseEdges:s.edgeCount,graphNodeCompressionRatio:Number((o.nodeCount/Math.max(1,s.nodeCount)).toFixed(2)),fineSpectralEffectiveRank:nt(d),coarseSpectralEffectiveRank:nt(c)}}}var ot=class{associator;constructor(t){this.associator=t}predictNextState(t,e){let s=t.clone(`${t.id}:next`),n=[],r=e.motif.effects??[];for(let i of r)if(i.op==="set_attr"){let d=e.bindings[i.targetVar];if(!d)continue;let c=et(i.value,e.bindings);s.applyDelta({upsertNodes:[{id:d.id,attrs:{[i.key]:c}}]}),n.push(d.id)}else if(i.op==="add_edge"){let d=e.bindings[i.srcVar],c=e.bindings[i.dstVar];if(!d||!c)continue;s.applyDelta({addEdges:[{src:d.id,dst:c.id,type:i.edgeType,weight:i.weight??1}]}),n.push(d.id,c.id)}else if(i.op==="mark_goal_done"&&(s.meta.goalDone=!0,i.targetVar&&e.bindings[i.targetVar])){let d=e.bindings[i.targetVar];s.applyDelta({upsertNodes:[{id:d.id,attrs:{goalDone:!0}}]}),n.push(d.id)}if(e.motif.output.kind==="tensor"&&e.bindings.joint){let i=e.bindings.joint,d=Number(i.attrs.error??0),c=Number(i.attrs.position??0)+.8*d;s.applyDelta({upsertNodes:[{id:i.id,attrs:{position:c,error:Number(i.attrs.target??c)-c}}]}),n.push(i.id)}if(n.length>0&&this.associator.neuralWeight>0){let i=this.associator.propagate(s,1);for(let d of n){let c=s.getNode(d),a=i.get(d);c&&a&&(c.vec=a)}}return{nextGraph:s,changedNodes:[...new Set(n)]}}};function xt(o,t){let{motif:e,bindings:s}=o,n=et(e.output.template,s),r=0;if(e.output.kind==="tensor"){let d=typeof n.dim=="number"?n.dim:8,{values:c,flops:a}=t.projectOutputTensor(o.pooledEmbedding,d);r+=a;let l=Array.from(c).map(u=>Number(u.toFixed(5)));typeof n.symbolicDelta=="number"&&l.length>0&&(l[0]=Number((.8*n.symbolicDelta+.2*l[0]).toFixed(5))),n.values=l}else if(e.output.kind==="frame"){let d=Number(n.prevLuma??0),c=Number(n.currLuma??0),{values:a,flops:l}=t.projectOutputTensor(o.pooledEmbedding,4);r+=l;let u=c-d,p=Math.max(0,Math.min(1,c+u+.05*a[0]));n.velocity=Number(u.toFixed(5)),n.predictedLuma=Number(p.toFixed(5)),n.neuralResidual=Array.from(a).map(h=>Number(h.toFixed(5)))}else if(e.output.kind==="dialogue"){let d=String(n.prompt??"").trim(),c=!!n.isQuestion;n.text=c?`Grounded response to "${d}" (motif=${e.id}, confidence=${o.score})`:`Acknowledged: "${d}"`}else if(e.output.kind==="tokens"&&n.mode==="completion"){let{values:d,flops:c}=t.projectOutputTensor(o.pooledEmbedding,4);r+=c,n.continuationEmbedding=Array.from(d).map(a=>Number(a.toFixed(5))),n.completion=`${String(n.prefix??"").trim()} ...`}let i={};for(let[d,c]of Object.entries(s))i[d]=c.id;return{kind:e.output.kind,payload:n,motifId:e.id,motifName:e.name,score:o.score,symbolicScore:o.symbolicScore,neuralScore:o.neuralScore,uncertainty:o.uncertainty,boundNodes:i,readoutFlops:r}}function pt(o,t,e={}){let s=e.maxSteps??1,n=e.minScore??.2,r=[],i=new Set;for(let d of o.supernodes){if(r.length>=s)break;if(d.score<n)continue;let c=xt(d.match,t),a=`${c.kind}:${JSON.stringify(c.payload)}`;i.has(a)||(i.add(a),r.push(c))}return r}function vt(o){let{initialGraph:t,library:e,associator:s,goalPredicate:n}=o,r=Math.max(1,o.horizon??4),i=Math.max(1,o.beamWidth??4),d=o.uncertaintyPenalty??.5,c=new ot(s),a=[{graph:t,steps:[],states:[t],value:0,uncertainty:0,executedSigs:new Set,goalSatisfied:n(t)}],l=0;if(a[0].goalSatisfied)return{steps:[],predictedStates:[t],goalSatisfied:!0,totalValue:0,totalUncertainty:0,nodesExpanded:0};let u=null;for(let h=0;h<r;h++){let y=[];for(let g of a){if(g.goalSatisfied){y.push(g);continue}l++;let w=s.propagate(g.graph,1),x=ut(g.graph,e,w,{outputModes:o.outputModes,maxMatchesPerMotif:3,maxTotalMatches:i*3,neuralWeight:s.neuralWeight});for(let T of x){let v=xt(T,s),m=`${v.motifId}:${JSON.stringify(v.boundNodes)}`;if(g.executedSigs.has(m))continue;let{nextGraph:f,changedNodes:b}=c.predictNextState(g.graph,T),S=n(f);if(b.length===0&&!S)continue;let k=Math.log(Math.max(.05,T.score))-d*T.uncertainty+(S?5:0),$=new Set(g.executedSigs);$.add(m);let A={graph:f,steps:[...g.steps,v],states:[...g.states,f],value:g.value+k,uncertainty:g.uncertainty+T.uncertainty,executedSigs:$,goalSatisfied:S};S&&(!u||A.value>u.value)&&(u=A),y.push(A)}}if(u||y.length===0)break;y.sort((g,w)=>w.value-g.value),a=y.slice(0,i)}let p=u??a[0];return{steps:p.steps,predictedStates:p.states,goalSatisfied:p.goalSatisfied,totalValue:Number(p.value.toFixed(4)),totalUncertainty:Number(p.uncertainty.toFixed(4)),nodesExpanded:l}}var st=class o{id;name;associator;library;dynamics;backend;confidenceThreshold;backstop;maxPlanSteps;persistentWorld;defaultHorizon;beamWidth;autoInduce;_worldState=null;_step=0;constructor(t={}){this.id=t.id??"neurosymbolic-1.0",this.name=t.name??"Unified Neurosymbolic Harness";let e=t.associator&&"dim"in t.associator?t.associator.dim:t.neural?.dim??(t.library&&"dim"in t.library?t.library.dim:32);this.associator=t.associator instanceof Z?t.associator:t.associator?Z.fromJSON(t.associator):new Z({...t.neural,dim:e}),this.library=t.library instanceof X?t.library:t.library?X.fromJSON(t.library):new X({dim:e}),this.dynamics=new ot(this.associator),this.backend=t.backend,this.confidenceThreshold=t.confidenceThreshold??.45,this.backstop=t.backstop,this.maxPlanSteps=t.maxPlanSteps??1,this.persistentWorld=t.persistentWorld??!1,this.defaultHorizon=t.defaultHorizon??1,this.beamWidth=t.beamWidth??4,this.autoInduce=t.autoInduce??!0}get stepCount(){return this._step}get worldState(){return this._worldState}observeDelta(t){return this._worldState||(this._worldState=new R({id:`${this.id}:world`})),this._worldState.applyDelta(t)}resetWorld(){this._worldState=null}async decide(t,e={}){let s=performance.now(),n=this.associator.dim,r=performance.now(),i=at(t,{dim:n}),d=this.persistentWorld&&this._worldState?rt([{graph:this._worldState.clone()},{graph:i}],{id:"omni_recurrent"}):i;if(this.backend?.embedNode)for(let I of d.nodes()){let G=await this.backend.embedNode(I);G&&(I.vec=G instanceof Float32Array?G:Float32Array.from(G))}let c=performance.now()-r,a=performance.now(),l=this.associator.propagateWithStats(d),u=l.flops,p=performance.now()-a,h=performance.now(),y=await this.associator.discoverAssociations(d,l.embeddings,{backend:this.backend}),g=performance.now()-h,w=performance.now(),x=l.embeddings;if(y.added>0&&this.associator.neuralWeight>0){let I=this.associator.propagateWithStats(d,1,{initialEmbeddings:l.embeddings,onlyEdgeTypes:new Set(["neural_assoc"])});x=I.embeddings,u+=I.flops}let T=p+(performance.now()-w),v=performance.now(),m=e.outputModes??(!(t instanceof R)&&Array.isArray(t.outputModes)?t.outputModes:void 0),f=ut(d,this.library,x,{outputModes:m,neuralWeight:this.associator.neuralWeight}),b=performance.now()-v,S=performance.now(),k=bt(d,f,x),$=performance.now()-S,A=performance.now(),E,N,O=e.horizon??this.defaultHorizon;e.goalPredicate?(E=vt({initialGraph:d,library:this.library,associator:this.associator,goalPredicate:e.goalPredicate,horizon:Math.max(2,O),beamWidth:e.beamWidth??this.beamWidth,outputModes:m}),N=E.steps.length>0?E.steps:pt(k,this.associator,{maxSteps:e.maxSteps??this.maxPlanSteps,minScore:e.minScore??.2})):N=pt(k,this.associator,{maxSteps:e.maxSteps??this.maxPlanSteps,minScore:e.minScore??.2});let W=N.length>0?"neurosymbolic":"none",_=N[0]??null,C=W==="neurosymbolic"&&_?f.find(I=>I.motif.id===_.motifId)??f[0]??null:null;if((!_||_.score<this.confidenceThreshold)&&this.backstop){let I=await this.backstop({input:t,graph:d,coarse:k,bestScore:_?.score??0});I&&(_=I,N=[I],W="backstop",C=null)}let V=performance.now()-A;this.persistentWorld&&(this._worldState=C?this.dynamics.predictNextState(d,C).nextGraph:d.clone());let P=N.reduce((I,G)=>I+(G.readoutFlops??0),0),F=u+y.projectionFlops+y.associationFlops+P,M=d.effectiveRankStats(),j={messagePassingFlops:u,projectionFlops:y.projectionFlops,associationFlops:y.associationFlops,readoutFlops:P,totalFlops:F,denseAttentionReferenceFlops:4*M.nodeCount*M.nodeCount*n+8*M.nodeCount*n*n,annCandidatesEvaluated:y.candidatesEvaluated,exhaustivePairsWouldBe:y.exhaustivePairs},D=++this._step,U=Number((performance.now()-s).toFixed(3)),z={graph:d,embeddings:x,source:W,executedMatch:C,topMatch:f[0]??null,output:_,step:D};return{output:_,outputs:N,source:W,confidence:_?.score??0,latencyMs:U,latencyBreakdownMs:{encode:Number(c.toFixed(3)),propagate:Number(T.toFixed(3)),associate:Number(g.toFixed(3)),match:Number(b.toFixed(3)),coarsen:Number($.toFixed(3)),plan:Number(V.toFixed(3)),total:U},telemetry:{fine:M,coarse:k.metrics,flops:j,associationsAdded:y.added,matchedMotifs:f.slice(0,8).map(I=>({motifId:I.motif.id,motifName:I.motif.name,outputKind:I.motif.output.kind,score:I.score,uncertainty:I.uncertainty}))},...E?{plan:E}:{},trace:z,...e.includeGraphs?{graph:d,coarse:k}:{}}}async plan(t,e,s={}){let n=await this.decide(t,{goalPredicate:e,horizon:s.horizon??Math.max(3,this.defaultHorizon),beamWidth:s.beamWidth??this.beamWidth,outputModes:s.outputModes});return n.plan??{steps:n.outputs,predictedStates:[n.trace.graph],goalSatisfied:e(n.trace.graph),totalValue:n.confidence,totalUncertainty:0,nodesExpanded:1}}learn(t,e){let s=e.reward??(e.success?1:-.75),n=e.lr??.06,r=null;if(t.source==="neurosymbolic"&&t.executedMatch){r=this.library.recordOutcome(t.executedMatch.motif.id,{success:e.success,reward:s,observedEmbedding:t.executedMatch.pooledEmbedding});let d=new Set(t.executedMatch.nodeIds);for(let c of t.graph.edges()){if(c.type!=="neural_assoc"||!d.has(c.src)||!d.has(c.dst))continue;let a=t.embeddings.get(c.src),l=t.embeddings.get(c.dst);a&&l&&this.associator.updateAssociationPair(a,l,s,n)}}let i;if(e.success&&e.induce)i=this.library.induceMotif({graph:t.graph,activeNodeIds:e.induce.activeNodeIds,output:e.induce.output,embeddings:t.embeddings,name:e.induce.name,domain:e.induce.domain,reward:s});else if(e.success&&t.source==="backstop"&&t.output&&(e.autoInduce??this.autoInduce)){let{activeNodeIds:d,inferredEffects:c}=lt({graphBefore:t.graph,output:{kind:t.output.kind,payload:t.output.payload},graphAfter:e.graphAfter});if(d.length>0){let a=new Set(d);for(let l of t.graph.edges())if(l.type==="neural_assoc"&&a.has(l.src)&&a.has(l.dst)){let u=t.embeddings.get(l.src),p=t.embeddings.get(l.dst);u&&p&&this.associator.updateAssociationPair(u,p,s,n)}i=this.library.induceMotif({graph:t.graph,activeNodeIds:d,output:{kind:t.output.kind,template:structuredClone(t.output.payload)},embeddings:t.embeddings,effects:c,name:`Consolidated ${t.output.kind} skill`,domain:"consolidated",reward:s})}}return{updatedMotif:r,...i?{inducedMotif:i}:{},creditedSource:t.source}}async induceFromDemonstration(t){let e=at(t.input,{dim:this.associator.dim}),s=this.associator.propagateWithStats(e);await this.associator.discoverAssociations(e,s.embeddings,{backend:this.backend});let n=this.associator.neuralWeight>0?this.associator.propagate(e,1):s.embeddings,r=t.activeNodeIds,i;if(!r||r.length===0){let d=lt({graphBefore:e,output:{kind:t.output.kind,payload:t.output.template},graphAfter:t.graphAfter});r=d.activeNodeIds,i=d.inferredEffects}return this.library.induceMotif({graph:e,activeNodeIds:r,output:t.output,embeddings:n,effects:i,name:t.name,domain:t.domain,reward:t.reward??1})}snapshot(){return{version:2,id:this.id,name:this.name,step:this._step,confidenceThreshold:this.confidenceThreshold,persistentWorld:this.persistentWorld,defaultHorizon:this.defaultHorizon,beamWidth:this.beamWidth,autoInduce:this.autoInduce,associator:this.associator.toJSON(),library:this.library.toJSON()}}static restore(t,e={}){let s=new o({id:t.id,name:t.name,confidenceThreshold:t.confidenceThreshold,persistentWorld:t.persistentWorld??!1,defaultHorizon:t.defaultHorizon??1,beamWidth:t.beamWidth??4,autoInduce:t.autoInduce??!0,associator:Z.fromJSON(t.associator),library:X.fromJSON(t.library),backend:e.backend,backstop:e.backstop});return s._step=t.step??0,s}clone(t={}){let e=this.snapshot();return o.restore({...e,id:t.id??e.id,name:t.name??e.name,confidenceThreshold:t.confidenceThreshold??e.confidenceThreshold,persistentWorld:t.persistentWorld??e.persistentWorld,defaultHorizon:t.defaultHorizon??e.defaultHorizon,beamWidth:t.beamWidth??e.beamWidth,autoInduce:t.autoInduce??e.autoInduce},{backend:t.backend??this.backend,backstop:t.backstop??this.backstop})}};function Dt(o){return new st(o)}var It={small:{id:"dick-small-1.0",name:"DICK-small (Symbolic)",tier:"symbolic",description:"Predominantly symbolic architecture: deterministic graph matching, compiled conditional guards, explicit preconditions/effects, zero trained neural weights.",options:{id:"dick-small-1.0",name:"DICK-small (Symbolic)",neural:{dim:32,rank:4,hops:0,neuralWeight:0,assocThreshold:.45},confidenceThreshold:.45,persistentWorld:!1,defaultHorizon:1,autoInduce:!1}},medium:{id:"dick-medium-1.0",name:"DICK-medium (Neurosymbolic)",tier:"neurosymbolic",description:"Low-rank neural subsymbolic association over sparse typed graphs + learnable motif prototypes + autonomous causal subgraph induction + continuous readout heads.",options:{id:"dick-medium-1.0",name:"DICK-medium (Neurosymbolic)",neural:{dim:32,rank:8,hops:2,neuralWeight:1,assocThreshold:.35},confidenceThreshold:.45,persistentWorld:!1,defaultHorizon:1,autoInduce:!0}},large:{id:"dick-large-1.0",name:"DICK-large (Recurrent World-Model)",tier:"recurrent-world-model",description:"Persistent recurrent multimodal world graph + world dynamics F_theta(G_t, a_t) + counterfactual multi-step beam planning + continual causal motif consolidation.",options:{id:"dick-large-1.0",name:"DICK-large (Recurrent World-Model)",neural:{dim:48,rank:12,hops:2,neuralWeight:1,assocThreshold:.35},confidenceThreshold:.45,persistentWorld:!0,defaultHorizon:4,beamWidth:4,autoInduce:!0}}};function Ut(o,t={}){let e=It[o];return new st({...e.options,...t,neural:{...e.options.neural??{},...t.neural??{}}})}function wt(o){let t=o.snapshot(),e=o.library.list(),s=0,n=0,r=0,i=0,d=0,c=0,a=0,l=0,u=0,p=0,h=0,y={},g={};for(let $ of e){y[$.domain]=(y[$.domain]??0)+1,g[$.output.kind]=(g[$.output.kind]??0)+1,r+=$.pattern.nodes.length,i+=$.pattern.edges.length,c+=($.preconditions??[]).length,a+=($.effects??[]).length,$.pattern.guard&&(d+=1);for(let N of $.pattern.nodes)N.guard&&(d+=1),N.minSim!==void 0&&(l+=1);for(let N of $.pattern.edges)N.minWeight!==void 0&&(l+=1);l+=1;let A=$.prototype?.length??0,E=!!$.stats.prototypeUpdatedByExperience;$.stats.origin==="induced"?(n+=1,h+=1+$.pattern.nodes.length+$.pattern.edges.length+($.effects??[]).length,u+=A,p+=1):(s+=1,E?(u+=A,p+=1):l+=A)}let w=t.associator,x=w.provenance??{assocUpdates:0,readoutUpdates:0,edgeFactorUpdates:0},T=(w.neuralWeight??1)>0,v=Object.keys(w.edgeFactors??{}),m=v.reduce(($,A)=>$+w.edgeFactors[A].u.length+w.edgeFactors[A].v.length,0),f=w.assocP.length+w.assocQ.length,b=w.readoutW.length,S=0,k=u;return T&&(x.assocUpdates>0?k+=f:S+=f,x.readoutUpdates>0?k+=b:S+=b,x.edgeFactorUpdates>0?k+=m:S+=m),{id:o.id,name:o.name,motifsTotal:e.length,motifsBuiltin:s,motifsInduced:n,patternNodesTotal:r,patternEdgesTotal:i,guardExpressionsTotal:d,preconditionsTotal:c,effectsTotal:a,handAuthoredConstants:l,initializedUntrainedParameters:S,empiricallyTrainedParameters:k,inducedSymbolicStructures:h,provenance:{neuralEnabled:T,assocUpdates:x.assocUpdates,readoutUpdates:x.readoutUpdates,edgeFactorUpdates:x.edgeFactorUpdates,motifsModifiedByExperience:p,motifsAutonomouslyInduced:n,persistentWorld:o.persistentWorld,defaultHorizon:o.defaultHorizon},embeddingDim:w.dim,associatorRank:w.rank,edgeFactorCount:v.length,domains:y,outputModalities:g,snapshotBytes:JSON.stringify(t).length}}function ht(o){switch(o.kind){case"lit":return JSON.stringify(o.value);case"ref":return`(${o.path.map((t,e)=>e===0?t:`?.${t}`).join("")})`;case"list":return`[${o.items.map(ht).join(", ")}]`;case"call":{let t=o.args.map(ht);switch(o.op){case"eq":return`(String(${t[0]} ?? "").toLowerCase() === String(${t[1]} ?? "").toLowerCase() || ${t[0]} === ${t[1]})`;case"neq":return`!(${t[0]} === ${t[1]})`;case"gt":return`(Number(${t[0]}) > Number(${t[1]}))`;case"ge":return`(Number(${t[0]}) >= Number(${t[1]}))`;case"lt":return`(Number(${t[0]}) < Number(${t[1]}))`;case"le":return`(Number(${t[0]}) <= Number(${t[1]}))`;case"and":return`(${t.join(" && ")})`;case"or":return`(${t.join(" || ")})`;case"not":return`!(${t[0]})`;case"in":return`${t[1]}.some((v: unknown) => String(v).toLowerCase() === String(${t[0]} ?? "").toLowerCase())`;case"contains":return`String(${t[0]} ?? "").toLowerCase().includes(String(${t[1]} ?? "").toLowerCase())`;default:return"true"}}}}function ft(o){switch(o.kind){case"lit":return o.value===!0?"True":o.value===!1?"False":o.value===null?"None":JSON.stringify(o.value);case"ref":{let[t,...e]=o.path;return e.reduce((s,n)=>`(_get(${s}, ${JSON.stringify(n)}))`,t)}case"list":return`[${o.items.map(ft).join(", ")}]`;case"call":{let t=o.args.map(ft);switch(o.op){case"eq":return`(${t[0]} == ${t[1]} or str(${t[0]} or "").lower() == str(${t[1]} or "").lower())`;case"neq":return`(${t[0]} != ${t[1]})`;case"gt":return`(float(${t[0]} or 0) > float(${t[1]} or 0))`;case"ge":return`(float(${t[0]} or 0) >= float(${t[1]} or 0))`;case"lt":return`(float(${t[0]} or 0) < float(${t[1]} or 0))`;case"le":return`(float(${t[0]} or 0) <= float(${t[1]} or 0))`;case"and":return`(${t.join(" and ")})`;case"or":return`(${t.join(" or ")})`;case"not":return`(not (${t[0]}))`;case"in":return`(str(${t[0]} or "").lower() in [str(x).lower() for x in ${t[1]}])`;case"contains":return`(str(${t[1]} or "").lower() in str(${t[0]} or "").lower())`;default:return"True"}}}}function re(o){let t=o.replace(/[^A-Za-z0-9]+/g," ").trim().split(/\s+/).filter(Boolean);if(!t.length)return"processMotif";let e=t.map((s,n)=>n===0?s.toLowerCase():s[0].toUpperCase()+s.slice(1).toLowerCase()).join("");return/^[0-9]/.test(e)?`m_${e}`:e}function ie(o){let e=o.replace(/[^A-Za-z0-9]+/g," ").trim().split(/\s+/).filter(Boolean).map(s=>s.toLowerCase()).join("_")||"process_motif";return/^[0-9]/.test(e)?`m_${e}`:e}function Vt(o){return o?`[${o.map(t=>Number(t.toFixed(5))).join(", ")}]`:"[]"}async function Bt(o,t={}){let e=wt(o),s=o.snapshot(),n=o.library.list(),r=new Set,i=[],d=l=>{let u=l,p=2;for(;r.has(u);)u=`${l}${p++}`;return r.add(u),u},c=["/**",` * Compiled Neurosymbolic Codebase \u2014 ${t.moduleTitle??o.name} (${o.id})`," *"," * Architecture & Parameter Provenance:",` *   Motifs:               ${e.motifsTotal} (${e.motifsBuiltin} builtin, ${e.motifsInduced} induced)`,` *   Pattern Graph:        ${e.patternNodesTotal} nodes, ${e.patternEdgesTotal} edges, ${e.guardExpressionsTotal} compiled guards, ${e.effectsTotal} effects`,` *   Hand-Authored Consts: ${e.handAuthoredConstants}`,` *   Untrained Init Params:${e.initializedUntrainedParameters}`,` *   Empirically Trained:  ${e.empiricallyTrainedParameters} (assocUpdates=${e.provenance.assocUpdates}, readoutUpdates=${e.provenance.readoutUpdates})`," */",'import { NeurosymbolicHarness, SubgraphLibrary, LowRankTypedAssociator, type GraphNode, type Motif, type OmniInput, type OmniGraph } from "@commandagi/neurosymbolic-harness";',"","export const ARCHITECTURE_REPORT = "+JSON.stringify(e,null,2)+" as const;","",`export const EMBEDDED_ASSOCIATOR = ${JSON.stringify(s.associator)} as const;`,""],a=[];for(let l of n){let u=t.semanticNamer?await t.semanticNamer(l):{},p=d(re(u.fnName??l.name??l.id)),h=`check${p[0].toUpperCase()}${p.slice(1)}`,y=u.doc??l.description??`Process motif (${l.domain} -> ${l.output.kind}, origin=${l.stats.origin})`;i.push(p),a.push(`${p}()`),c.push(`/** Compiled symbolic guard & precondition predicate for: ${y} */`),c.push(`export function ${h}(bindings: Record<string, GraphNode>): boolean {`);for(let g of l.pattern.nodes)c.push(`  const ${g.var} = bindings[${JSON.stringify(g.var)}];`),c.push(`  if (!${g.var}) return false;`),g.types?.length&&c.push(`  if (!${JSON.stringify(g.types)}.includes(${g.var}.type)) return false;`),g.modalities?.length&&c.push(`  if (!${JSON.stringify(g.modalities)}.includes(${g.var}.modality)) return false;`),g.guard&&c.push(`  if (!(${ht(J(g.guard))})) return false;`);for(let g of l.preconditions??[])c.push(`  if (!(${ht(J(g))})) return false;`);l.pattern.guard&&c.push(`  if (!(${ht(J(l.pattern.guard))})) return false;`),c.push("  return true;"),c.push("}"),c.push(""),c.push(`/** ${y} */`),c.push(`export function ${p}(): Motif {`),c.push(`  const PROTOTYPE_CONST = ${Vt(l.prototype)};`),c.push("  return {"),c.push(`    id: ${JSON.stringify(l.id)},`),c.push(`    name: ${JSON.stringify(l.name)},`),l.description&&c.push(`    description: ${JSON.stringify(l.description)},`),c.push(`    domain: ${JSON.stringify(l.domain)},`),c.push(`    priority: ${l.priority},`),l.fallbackOnly&&c.push("    fallbackOnly: true,"),l.preconditions?.length&&c.push(`    preconditions: ${JSON.stringify(l.preconditions)},`),l.effects?.length&&c.push(`    effects: ${JSON.stringify(l.effects)},`),l.termination&&c.push(`    termination: ${JSON.stringify(l.termination)},`),c.push(`    pattern: ${JSON.stringify(l.pattern)},`),c.push(`    output: ${JSON.stringify(l.output)},`),c.push("    prototype: PROTOTYPE_CONST,"),c.push(`    stats: ${JSON.stringify(l.stats)},`),c.push("  };"),c.push("}"),c.push("")}return c.push("export function createMaterializedHarness(): NeurosymbolicHarness {"),c.push(`  const motifs: Motif[] = [${a.join(", ")}];`),c.push(`  const library = new SubgraphLibrary({ dim: ${e.embeddingDim}, motifs, includeBuiltins: false });`),c.push("  const associator = LowRankTypedAssociator.fromJSON(EMBEDDED_ASSOCIATOR as any);"),c.push(`  return new NeurosymbolicHarness({ id: ${JSON.stringify(o.id)}, name: ${JSON.stringify(o.name)}, confidenceThreshold: ${o.confidenceThreshold}, persistentWorld: ${o.persistentWorld}, defaultHorizon: ${o.defaultHorizon}, library, associator });`),c.push("}"),c.push(""),c.push("export async function run(input: OmniGraph | OmniInput) {"),c.push("  return createMaterializedHarness().decide(input);"),c.push("}"),c.push(""),{code:c.join(`
+`),report:e,functions:i}}async function Jt(o,t={}){let e=wt(o),s=o.snapshot(),n=o.library.list(),r=new Set,i=[],d=u=>{let p=u,h=2;for(;r.has(p);)p=`${u}_${h++}`;return r.add(p),p},c=u=>JSON.stringify(u).replace(/\btrue\b/g,"True").replace(/\bfalse\b/g,"False").replace(/\bnull\b/g,"None"),a=[`"""Compiled Neurosymbolic Codebase \u2014 ${t.moduleTitle??o.name} (${o.id})`,"",`Motifs: ${e.motifsTotal} (${e.motifsBuiltin} builtin, ${e.motifsInduced} induced)`,`Hand-Authored Constants: ${e.handAuthoredConstants} | Untrained Init: ${e.initializedUntrainedParameters} | Empirically Trained: ${e.empiricallyTrainedParameters}`,'"""',"from __future__ import annotations","from neurosymbolic_harness import LowRankTypedAssociator, NeurosymbolicHarness, SubgraphLibrary","","def _get(obj, key):","    if obj is None:","        return None","    return obj.get(key) if isinstance(obj, dict) else getattr(obj, key, None)","",`ARCHITECTURE_REPORT = ${c(e)}`,`EMBEDDED_ASSOCIATOR = ${c(s.associator)}`,""],l=[];for(let u of n){let p=t.semanticNamer?await t.semanticNamer(u):{},h=d(ie(p.fnName??u.name??u.id)),y=`check_${h}`,g=p.doc??u.description??`Process motif (${u.domain} -> ${u.output.kind})`;i.push(h),l.push(`${h}()`),a.push(`def ${y}(bindings: dict) -> bool:`),a.push(`    """Compiled symbolic guard & precondition predicate for: ${g}"""`);for(let w of u.pattern.nodes)a.push(`    ${w.var} = bindings.get(${JSON.stringify(w.var)})`),a.push(`    if ${w.var} is None: return False`),w.types?.length&&a.push(`    if _get(${w.var}, "type") not in ${c(w.types)}: return False`),w.modalities?.length&&a.push(`    if _get(${w.var}, "modality") not in ${c(w.modalities)}: return False`),w.guard&&a.push(`    if not (${ft(J(w.guard))}): return False`);for(let w of u.preconditions??[])a.push(`    if not (${ft(J(w))}): return False`);u.pattern.guard&&a.push(`    if not (${ft(J(u.pattern.guard))}): return False`),a.push("    return True"),a.push(""),a.push(`def ${h}() -> dict:`),a.push(`    """${g}"""`),a.push(`    prototype_const = ${Vt(u.prototype)}`),a.push("    return {"),a.push(`        "id": ${c(u.id)},`),a.push(`        "name": ${c(u.name)},`),u.description&&a.push(`        "description": ${c(u.description)},`),a.push(`        "domain": ${c(u.domain)},`),a.push(`        "priority": ${u.priority},`),u.fallbackOnly&&a.push('        "fallbackOnly": True,'),u.preconditions?.length&&a.push(`        "preconditions": ${c(u.preconditions)},`),u.effects?.length&&a.push(`        "effects": ${c(u.effects)},`),u.termination&&a.push(`        "termination": ${c(u.termination)},`),a.push(`        "pattern": ${c(u.pattern)},`),a.push(`        "output": ${c(u.output)},`),a.push('        "prototype": prototype_const,'),a.push(`        "stats": ${c(u.stats)},`),a.push("    }"),a.push("")}return a.push("def create_materialized_harness() -> NeurosymbolicHarness:"),a.push(`    motifs = [${l.join(", ")}]`),a.push(`    library = SubgraphLibrary(dim=${e.embeddingDim}, motifs=motifs, include_builtins=False)`),a.push("    associator = LowRankTypedAssociator.from_json(EMBEDDED_ASSOCIATOR)"),a.push(`    return NeurosymbolicHarness(harness_id=${c(o.id)}, name=${c(o.name)}, confidence_threshold=${o.confidenceThreshold}, library=library, associator=associator)`),a.push(""),a.push("def run(inp):"),a.push("    return create_materialized_harness().decide(inp)"),a.push(""),{code:a.join(`
+`),report:e,functions:i}}return Yt(ae);})();
+
+  </script>
+
+  <script>
+    (function () {
+      const NS = window.NeurosymbolicHarnessLib;
+      if (!NS) {
+        document.body.innerHTML = "<pre style='color:#f87171;padding:24px'>Failed to load NeurosymbolicHarnessLib bundle.</pre>";
+        return;
+      }
+
+      const harnesses = {
+        small: NS.createVariant("small"),
+        medium: NS.createVariant("medium"),
+        large: NS.createVariant("large"),
+      };
+      let activeVariant = "large";
+      let codeLang = "ts";
+      let lastDecision = null;
+      let lastTrace = null;
+      let lastSaccadeHit = null;
+      let chats = [{ id: 1, title: "New chat", messages: [] }];
+      let activeChatId = 1;
+      let msgSeq = 0;
+
+      function currentHarness() { return harnesses[activeVariant]; }
+      function currentChat() { return chats.find((c) => c.id === activeChatId) || chats[0]; }
+
+      function makeConceptVec(idx, dim = 32) {
+        const v = new Float32Array(dim);
+        v[idx % dim] = 0.9;
+        v[(idx + 7) % dim] = 0.43;
+        return v;
+      }
+
+      function makeInitialSandbox() {
+        return {
+          ux: { email: "", title: "", submitted: false, exported: false, lastClicked: null },
+          devices: [
+            { id: "dev_therm_a", name: "therm_unit_A", type: "thermal_sensor", description: "Bay A thermal sensor", status: "nominal" },
+            { id: "dev_therm_z", name: "therm_unit_Z", type: "thermal_sensor", description: "Bay Z thermal sensor", status: "nominal" },
+            { id: "dev_fan_a", name: "fan_unit_A", type: "cooling_fan", description: "Bay A cooling fan", status: "running" },
+          ],
+          tools: [
+            { id: "tool_deploy", name: "deploy_worker", description: "Deploy edge worker bundle", status: "ready" },
+            { id: "tool_logs", name: "inspect_logs", description: "Read recent worker logs", status: "ready" },
+          ],
+          saccades: [
+            ...Array.from({ length: 79 }, (_, i) => ({
+              id: `bg_${i}`,
+              x: (i % 10) * 92 + 46,
+              y: Math.floor(i / 10) * 74 + 42,
+              scale: 1,
+              t: i,
+              embedding: NS.hashTextEmbedding(`distractor_patch_${i}`, 32),
+              label: `region_${i}`,
+            })),
+            { id: "hit_checkout", x: 640, y: 420, scale: 2, t: 80, embedding: makeConceptVec(5, 32), label: "unlabeled_icon_80" },
+          ],
+        };
+      }
+      let sandbox = makeInitialSandbox();
+
+      function buildUxInput() {
+        return {
+          app: "ComputaCo Console",
+          nodes: [
+            { id: "f_email", role: "textbox", label: "Contact Email", value: sandbox.ux.email, bounds: { x: 100, y: 100, width: 220, height: 32 } },
+            { id: "f_title", role: "textbox", label: "Report Title", value: sandbox.ux.title, bounds: { x: 100, y: 145, width: 220, height: 32 } },
+            { id: "b_sub", role: "button", label: "Submit Request", bounds: { x: 180, y: 195, width: 140, height: 32 }, attrs: { submitted: sandbox.ux.submitted } },
+            { id: "b_export", role: "button", label: "Export CSV", bounds: { x: 340, y: 195, width: 110, height: 32 } },
+            { id: "b_cancel", role: "button", label: "Cancel", bounds: { x: 470, y: 195, width: 90, height: 32 } },
+          ],
+        };
+      }
+
+      function buildWorldInput() {
+        return {
+          devices: sandbox.devices.map((d) => ({ id: d.id, name: d.name, type: d.type, description: d.description, attrs: { status: d.status } })),
+          tools: sandbox.tools.map((t) => ({ id: t.id, name: t.name, description: t.description, attrs: { status: t.status } })),
+        };
+      }
+
+      // Deterministic symbolic arithmetic evaluator
+      function tryArithmetic(text) {
+        const cleaned = text.replace(/^(calculate|compute|eval|evaluate|what is|solve)\s+/i, "").replace(/\?+$/, "").trim();
+        if (!/^[\d\s+\-*/().^]+$/.test(cleaned) || !/\d/.test(cleaned)) return null;
+        const tokens = cleaned.match(/\d+(?:\.\d+)?|[+\-*/^()]/g);
+        if (!tokens) return null;
+        let pos = 0;
+        const peek = () => tokens[pos];
+        const eat = (e) => { if (e && tokens[pos] !== e) throw new Error(`Expected ${e}`); return tokens[pos++]; };
+        const expr = () => { let l = term(); while (peek() === "+" || peek() === "-") l = eat() === "+" ? l + term() : l - term(); return l; };
+        const term = () => { let l = pow(); while (peek() === "*" || peek() === "/") { const op = eat(); const r = pow(); if (op === "/" && r === 0) throw new Error("Division by zero"); l = op === "*" ? l * r : l / r; } return l; };
+        const pow = () => { let b = unary(); if (peek() === "^") { eat(); b = Math.pow(b, pow()); } return b; };
+        const unary = () => { if (peek() === "-") { eat(); return -unary(); } if (peek() === "+") { eat(); return unary(); } if (peek() === "(") { eat("("); const v = expr(); eat(")"); return v; } const n = Number(eat()); if (!Number.isFinite(n)) throw new Error("Bad number"); return n; };
+        try {
+          const val = expr();
+          if (pos !== tokens.length) return null;
+          return { expr: cleaned, value: val };
+        } catch (err) {
+          return { expr: cleaned, error: err.message };
+        }
+      }
+
+      function applyOutputToSandbox(out) {
+        if (!out) return;
+        const p = out.payload || {};
+        if (out.kind === "action") {
+          if (p.kind === "type") {
+            const lbl = String(p.target?.label || "").toLowerCase();
+            if (lbl.includes("email")) { sandbox.ux.email = String(p.text ?? ""); pulse("uxEmail"); }
+            else if (lbl.includes("title") || lbl.includes("report")) { sandbox.ux.title = String(p.text ?? ""); pulse("uxTitle"); }
+            document.getElementById("uxStatusTag").textContent = `typed`;
+          } else if (p.kind === "click") {
+            const lbl = String(p.target?.label || "").toLowerCase();
+            if (lbl.includes("submit")) { sandbox.ux.submitted = true; pulse("uxSubmit"); }
+            else if (lbl.includes("export")) { sandbox.ux.exported = true; pulse("uxExport"); }
+            else if (lbl.includes("cancel")) { pulse("uxCancel"); }
+            if (typeof p.x === "number" && typeof p.y === "number" && !p.target?.label) {
+              lastSaccadeHit = { x: p.x, y: p.y };
+            }
+            document.getElementById("uxStatusTag").textContent = `clicked`;
+          }
+        } else if (out.kind === "tool") {
+          const tn = String(p.tool || "");
+          const tgt = String(p.target?.label || "");
+          for (const d of sandbox.devices) {
+            if (d.name === tgt || d.id === p.target?.interaction) d.status = tn.includes("reset") ? "reset ✓" : `${tn} ✓`;
+          }
+          for (const t of sandbox.tools) {
+            if (t.name === tn) t.status = "invoked ✓";
+          }
+          document.getElementById("worldStatusTag").textContent = tn;
+        } else if (out.kind === "saccade" && typeof p.x === "number") {
+          lastSaccadeHit = { x: p.x, y: p.y };
+        }
+      }
+
+      function pulse(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove("pulse");
+        void el.offsetWidth;
+        el.classList.add("pulse");
+        setTimeout(() => el.classList.remove("pulse"), 1300);
+      }
+
+      // ─── Send & Run Real Neurosymbolic Inference ───
+      async function sendMessage(raw) {
+        const text = raw.trim();
+        if (!text) return;
+        const chat = currentChat();
+        if (chat.messages.length === 0) {
+          chat.title = text.length > 34 ? text.slice(0, 34) + "…" : text;
+        }
+        chat.messages.push({ id: ++msgSeq, role: "user", text });
+        renderChat();
+
+        const h = currentHarness();
+        const spec = NS.VARIANT_SPECS[activeVariant];
+        const lower = text.toLowerCase();
+        let replyObj;
+
+        // 1. Architecture / provenance introspection
+        if (/(architecture|provenance|parameters|how many (params|weights|motifs)|model card)/i.test(lower)) {
+          const rep = NS.inspectArchitecture(h);
+          const dec = await h.decide({ conversation: chat.messages.filter(m => m.role === "user").slice(-4).map(m => ({ role: "user", text: m.text })) });
+          lastDecision = dec; lastTrace = dec.trace;
+          replyObj = {
+            id: ++msgSeq,
+            role: "assistant",
+            variant: spec.name,
+            text:
+              `Here is my live architectural provenance for **${spec.name}** (${spec.tier}):\n\n` +
+              `• Motifs: ${rep.motifsTotal} total (${rep.motifsBuiltin} built-in, ${rep.motifsInduced} autonomously induced)\n` +
+              `• Hand-authored constants: ${rep.handAuthoredConstants}\n` +
+              `• Untrained initialized neural weights: ${rep.initializedUntrainedParameters}\n` +
+              `• Empirically trained parameters: ${rep.empiricallyTrainedParameters}\n` +
+              `• Induced symbolic structures: ${rep.inducedSymbolicStructures}\n` +
+              `• Persistent recurrent world graph: ${rep.provenance.persistentWorld ? "enabled" : "disabled"} (horizon ${rep.provenance.defaultHorizon})\n` +
+              `• Wire snapshot size: ${(rep.snapshotBytes / 1024).toFixed(1)} KB`,
+            decision: dec,
+            extraPayload: rep,
+          };
+        }
+        // 2. Symbolic arithmetic
+        else if (tryArithmetic(text)) {
+          const m = tryArithmetic(text);
+          const dec = await h.decide({ tokens: text });
+          lastDecision = dec; lastTrace = dec.trace;
+          replyObj = {
+            id: ++msgSeq,
+            role: "assistant",
+            variant: spec.name,
+            text: m.error
+              ? `Arithmetic error on \`${m.expr}\`: ${m.error}.`
+              : `\`${m.expr}\` = **${m.value}**\n\nEvaluated deterministically via symbolic recursive-descent parser (0 LLM calls).`,
+            decision: dec,
+          };
+        }
+        // 3. Subsymbolic 80-fixation saccade visual grounding
+        else if (/(saccade|checkout badge|locate.*badge|visual field|foveat)/i.test(lower)) {
+          const dec = await h.decide({
+            saccades: sandbox.saccades,
+            queryEmbedding: makeConceptVec(5, 32),
+            queryLabel: "checkout_badge",
+          });
+          lastDecision = dec; lastTrace = dec.trace;
+          applyOutputToSandbox(dec.output);
+          const hit = dec.output?.kind === "action" && dec.output?.payload?.x === 640 && dec.output?.payload?.y === 420;
+          replyObj = {
+            id: ++msgSeq,
+            role: "assistant",
+            variant: spec.name,
+            text: hit
+              ? `Localized the unlabeled \`checkout_badge\` target across 80 visual fixations at **(640, 420)** using low-rank LSH ANN — with zero lexical overlap between the query label and the fixation node.`
+              : `I could not localize \`checkout_badge\` (returned ${dec.output?.kind || "none"} at (${dec.output?.payload?.x ?? "?"}, ${dec.output?.payload?.y ?? "?"})).\n\n` +
+                (activeVariant === "small"
+                  ? `This is an expected architectural boundary: **DICK-small** runs with \`neuralWeight = 0\` (pure symbolic), so it cannot match subsymbolic visual embeddings without shared keywords. Switch to **DICK-medium** or **DICK-large** in the top-left menu and try again.`
+                  : `Inspect the OmniGraph drawer to see the candidate associations.`),
+            decision: dec,
+            allowTeach: !hit,
+          };
+        }
+        // 4. Multi-step compositional workflow (Type -> Submit via F_theta)
+        else if (/(and\s+submit|then\s+submit|fill.*submit|plan.*submit)/i.test(lower)) {
+          const cleanSentence = text.replace(/\s+(and|then)\s+submit.*$/i, "").trim();
+          const goalPredicate = (g) => g.getNode("ux:b_sub")?.attrs?.submitted === true;
+          const dec = await h.decide(
+            { sentence: cleanSentence, ux: buildUxInput() },
+            activeVariant === "large" ? { goalPredicate, horizon: 4, beamWidth: 4 } : {},
+          );
+          lastDecision = dec; lastTrace = dec.trace;
+          if (dec.plan?.goalSatisfied) {
+            for (const step of dec.plan.steps) applyOutputToSandbox(step);
+            replyObj = {
+              id: ++msgSeq,
+              role: "assistant",
+              variant: spec.name,
+              text: `Planned and executed a **${dec.plan.steps.length}-step counterfactual trajectory** using \`WorldDynamicsModel\` ($G_{t+1} = F_\\theta(G_t, m)$), expanding ${dec.plan.nodesExpanded} candidate world states until \`ux:b_sub.submitted === true\`. Open the **Inspector → Sandbox** to see the updated form.`,
+              decision: dec,
+            };
+          } else {
+            applyOutputToSandbox(dec.output);
+            replyObj = {
+              id: ++msgSeq,
+              role: "assistant",
+              variant: spec.name,
+              text: `Executed only 1 reactive step (\`${dec.output?.payload?.kind || "none"}\`), leaving the 2-step submission goal unsatisfied (\`ux:b_sub.submitted === false\`).\n\nThis is an honest ablation difference: only **DICK-large** enables counterfactual multi-step beam search over $F_\\theta(G_t, m)$. Switch to **DICK-large** in the top-left dropdown and re-run to watch it plan both steps.`,
+              decision: dec,
+            };
+          }
+        }
+        // 5. Imperative GUI / World / Sensor command
+        else if (/^(click|press|tap|type|enter|write|run|execute|call|invoke|reset|calibrate|open|select|submit|export)\b/i.test(lower)) {
+          const dec = await h.decide({
+            sentence: text,
+            ux: buildUxInput(),
+            world: buildWorldInput(),
+          });
+          lastDecision = dec; lastTrace = dec.trace;
+          const novelSensor = /\b(reset|calibrate)\s+(therm_unit_\w+|fan_unit_\w+)/i.exec(text);
+          const solvedByTool = dec.output?.kind === "tool" && dec.output?.payload?.tool;
+          if (dec.output && dec.source === "neurosymbolic" && (!novelSensor || solvedByTool)) {
+            applyOutputToSandbox(dec.output);
+          }
+
+          let reply;
+          if (novelSensor && !solvedByTool) {
+            reply = `I don't have a motif for \`${novelSensor[1]} ${novelSensor[2]}\` yet (best candidate score: ${dec.confidence.toFixed(2)}).\n\nClick **Teach skill** below to demonstrate \`${novelSensor[1].toLowerCase()}_sensor\` once — I will autonomously extract the causal subgraph + state effect, induce a reusable parameterized motif, compile a new \`if (...)\` guard function in **Inspector → Code**, and generalize zero-shot when you ask \`Reset therm_unit_Z\`.`;
+          } else if (dec.output?.kind === "action") {
+            const p = dec.output.payload;
+            reply = `Executed GUI \`${p.kind}\` on **${p.target?.label || "target"}**${p.text ? ` with \`"${p.text}"\`` : ""} via motif \`${dec.output.motifName}\`.`;
+          } else if (dec.output?.kind === "tool") {
+            const p = dec.output.payload;
+            reply = `Invoked world tool \`${p.tool}\`${p.target?.label ? ` on **${p.target.label}**` : ""} via motif \`${dec.output.motifName}\` (zero test-time oracle).`;
+          } else {
+            reply = `No matching motif reached confidence threshold for "${text}". You can click **Teach skill** below to induce a new motif from this graph.`;
+          }
+          replyObj = {
+            id: ++msgSeq,
+            role: "assistant",
+            variant: spec.name,
+            text: reply,
+            decision: dec,
+            allowTeach: true,
+            suggestedTeach: novelSensor ? { tool: `${novelSensor[1].toLowerCase()}_sensor`, target: novelSensor[2] } : null,
+          };
+        }
+        // 6. General conversation
+        else {
+          const conv = chat.messages.slice(-6).map((m) => ({ role: m.role, text: m.text }));
+          const dec = await h.decide({ conversation: conv, world: buildWorldInput() });
+          lastDecision = dec; lastTrace = dec.trace;
+          const arch = NS.inspectArchitecture(h);
+          let reply;
+          if (/(hello|hi|hey|who are you|what are you|what can you do|help)/i.test(lower)) {
+            reply =
+              `Hi — I'm **${spec.name}** (${spec.tier}), running 100% locally in your browser via \`@commandagi/neurosymbolic-harness\` with zero external LLM calls.\n\n` +
+              `Right now my runtime contains **${arch.motifsTotal} motifs** (${arch.motifsInduced} autonomously induced), **${arch.empiricallyTrainedParameters} empirically trained parameters**, and **${arch.initializedUntrainedParameters} untrained initialized weights**.\n\n` +
+              `Things you can actually test right here:\n` +
+              `• **GUI control:** \`Click the Export CSV button\`\n` +
+              `• **2-step counterfactual planning:** \`Type "ops@computaco.ai" into the Contact Email field and submit\`\n` +
+              `• **Subsymbolic visual saccades:** \`Locate checkout badge in the saccade field\`\n` +
+              `• **Live autonomous motif induction:** \`Reset therm_unit_A\` → click **Teach skill** → \`Reset therm_unit_Z\`\n` +
+              `• **Symbolic math:** \`Calculate (42 * 17) + 99\`\n` +
+              `• Open **Inspector** (top-right) to watch the live GUI/World Sandbox, OmniGraph, FLOPs vs Dense Attention, and compiled TypeScript/Python source code.`;
+          } else if (/(world|sandbox|status|devices|sensors|form)/i.test(lower)) {
+            const devs = sandbox.devices.map((d) => `\`${d.name}\` (${d.status})`).join(", ");
+            reply = `Current live sandbox state:\n• Contact Email: \`${sandbox.ux.email || "(empty)"}\`\n• Submitted: \`${sandbox.ux.submitted}\` · Exported CSV: \`${sandbox.ux.exported}\`\n• Devices: ${devs}`;
+          } else {
+            reply =
+              `I encoded your message into a **${dec.telemetry.fine.nodeCount}-node dialogue + world OmniGraph** (Roy–Vetterli spectral effective rank \`${dec.telemetry.fine.spectralEffectiveRank.toFixed(2)}\`, \`${dec.latencyMs.toFixed(2)} ms\`) and matched \`${dec.output?.motifName || "none"}\`.\n\n` +
+              `Because I do not secretly delegate to an external LLM, freeform chit-chat stays honestly grounded in my symbolic motifs + low-rank neural associator. Try giving me a GUI action, a 2-step goal, a tool call, a math expression, a saccade query, or teaching me a new skill!`;
+          }
+          replyObj = {
+            id: ++msgSeq,
+            role: "assistant",
+            variant: spec.name,
+            text: reply,
+            decision: dec,
+            allowTeach: true,
+          };
+        }
+
+        chat.messages.push(replyObj);
+        renderChat();
+        renderInspector();
+      }
+
+      // ─── Autonomous Causal Motif Induction ("Teach skill") ───
+      function teachSkill(msg, toolName, targetLabel) {
+        const trace = msg.decision?.trace;
+        if (!trace?.graph) return;
+        const h = currentHarness();
+        const dev = sandbox.devices.find((d) => d.name.toLowerCase() === targetLabel.toLowerCase());
+        const expertOutput = {
+          kind: "tool",
+          payload: { tool: toolName, target: { label: targetLabel, interaction: dev ? dev.id : targetLabel } },
+          motifId: "backstop",
+          motifName: "Human Teacher",
+          score: 0.95,
+          symbolicScore: 0,
+          neuralScore: 0.95,
+          uncertainty: 0.1,
+          boundNodes: {},
+          readoutFlops: 0,
+        };
+        const taughtTrace = { ...trace, source: "backstop", executedMatch: null, output: expertOutput };
+        const afterG = trace.graph.clone();
+        if (dev && afterG.hasNode(`wld:${dev.id}`)) {
+          afterG.applyDelta({ upsertNodes: [{ id: `wld:${dev.id}`, attrs: { reset: true, taught: true } }] });
+        }
+        const res = h.learn(taughtTrace, { success: true, reward: 1.0, graphAfter: afterG });
+        applyOutputToSandbox(expertOutput);
+        msg.teachResult = res.inducedMotif
+          ? `Induced motif ${res.inducedMotif.motif.id} (${res.inducedMotif.motif.pattern.nodes.length} nodes, ${res.inducedMotif.motif.effects?.length ?? 0} effects). Try "Reset therm_unit_Z" now or open Inspector → Code!`
+          : `Updated associator (credited: ${res.creditedSource}).`;
+        renderChat();
+        renderInspector();
+      }
+
+      // ─── Render Chat & Sidebar ───
+      function formatProse(text) {
+        return escapeHtml(text)
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/`([^`]+)`/g, "<code>$1</code>");
+      }
+
+      function renderChat() {
+        const chat = currentChat();
+        const scroll = document.getElementById("chatScroll");
+        const welcome = document.getElementById("welcomeBlock");
+        const thread = document.getElementById("thread");
+
+        // Sidebar list
+        const listEl = document.getElementById("chatList");
+        listEl.innerHTML = chats
+          .map((c) => `<button class="chat-item ${c.id === activeChatId ? "active" : ""}" data-chat="${c.id}" type="button">${escapeHtml(c.title)}</button>`)
+          .join("");
+
+        if (chat.messages.length === 0) {
+          scroll.classList.add("empty");
+          welcome.style.display = "block";
+          thread.style.display = "none";
+          return;
+        }
+
+        scroll.classList.remove("empty");
+        welcome.style.display = "none";
+        thread.style.display = "flex";
+        thread.innerHTML = "";
+
+        for (const m of chat.messages) {
+          if (m.role === "user") {
+            const div = document.createElement("div");
+            div.className = "turn-user";
+            div.innerHTML = `<div class="bubble">${escapeHtml(m.text)}</div>`;
+            thread.appendChild(div);
+            continue;
+          }
+
+          const wrap = document.createElement("div");
+          wrap.className = "turn-ai";
+          const body = document.createElement("div");
+          body.className = "ai-body";
+
+          // Collapsible "Thought for X ms" neurosymbolic trace
+          if (m.decision) {
+            const f = m.decision.telemetry.flops;
+            const c = m.decision.telemetry.coarse;
+            const pct = f.denseAttentionReferenceFlops > 0 ? ((f.totalFlops / f.denseAttentionReferenceFlops) * 100).toFixed(1) : "0.0";
+            const det = document.createElement("details");
+            det.className = "thought-details";
+            det.innerHTML = `
+              <summary>Thought for ${m.decision.latencyMs.toFixed(1)} ms · ${escapeHtml(m.variant)} · ${pct}% dense FLOPs ▾</summary>
+              <div class="thought-panel">
+                <div><strong>Motif:</strong> <code>${escapeHtml(m.decision.output?.motifName || "none")}</code> (${escapeHtml(m.decision.output?.kind || "none")}, score <code>${m.decision.confidence.toFixed(2)}</code>)</div>
+                <div><strong>Graph compression:</strong> <code>${c.fineNodes}</code> fine &rarr; <code>${c.coarseNodes}</code> coarse (${c.graphNodeCompressionRatio.toFixed(1)}x) · Spectral effective rank: <code>${c.fineSpectralEffectiveRank.toFixed(2)} &rarr; ${c.coarseSpectralEffectiveRank.toFixed(2)}</code></div>
+                <div><strong>Compute:</strong> <code>${f.totalFlops.toLocaleString()}</code> FLOPs vs <code>${f.denseAttentionReferenceFlops.toLocaleString()}</code> dense attention · ANN pairs: <code>${f.annCandidatesEvaluated}/${f.exhaustivePairsWouldBe}</code></div>
+                ${m.decision.output?.payload ? `<pre class="thought-pre">${escapeHtml(JSON.stringify(m.extraPayload || m.decision.output.payload, null, 2))}</pre>` : ""}
+              </div>
+            `;
+            body.appendChild(det);
+          }
+
+          const prose = document.createElement("div");
+          prose.className = "ai-prose";
+          prose.innerHTML = formatProse(m.text);
+          body.appendChild(prose);
+
+          if (m.decision?.plan && m.decision.plan.steps?.length > 1) {
+            const planEl = document.createElement("div");
+            planEl.className = "ai-plan";
+            m.decision.plan.steps.forEach((s, idx) => {
+              const row = document.createElement("div");
+              row.className = "ai-plan-step";
+              row.innerHTML = `<span class="tag violet">Step ${idx + 1}</span><span>${escapeHtml(s.motifName)} &rarr; ${escapeHtml(JSON.stringify(s.payload))}</span>`;
+              planEl.appendChild(row);
+            });
+            body.appendChild(planEl);
+          }
+
+          // Subtle ChatGPT-style action bar
+          const actions = document.createElement("div");
+          actions.className = "ai-actions";
+
+          const btnCopy = document.createElement("button");
+          btnCopy.className = "act-btn";
+          btnCopy.textContent = "Copy";
+          btnCopy.onclick = async () => {
+            await navigator.clipboard?.writeText(m.text);
+            btnCopy.textContent = "Copied";
+            setTimeout(() => (btnCopy.textContent = "Copy"), 1200);
+          };
+          actions.appendChild(btnCopy);
+
+          if (m.decision?.trace) {
+            const btnUp = document.createElement("button");
+            btnUp.className = `act-btn ${m.feedback === "up" ? "done" : ""}`;
+            btnUp.textContent = m.feedback === "up" ? "👍 Learned" : "👍";
+            btnUp.title = "Reward (+1) — updates motif utility & low-rank neural weights";
+            btnUp.onclick = () => {
+              if (m.feedback) return;
+              currentHarness().learn(m.decision.trace, { success: true, reward: 1.0 });
+              m.feedback = "up";
+              renderChat();
+              renderInspector();
+            };
+
+            const btnDown = document.createElement("button");
+            btnDown.className = `act-btn ${m.feedback === "down" ? "done" : ""}`;
+            btnDown.textContent = m.feedback === "down" ? "👎 Penalized" : "👎";
+            btnDown.title = "Penalize (-0.5) — updates motif utility & uncertainty";
+            btnDown.onclick = () => {
+              if (m.feedback) return;
+              currentHarness().learn(m.decision.trace, { success: false, reward: -0.5 });
+              m.feedback = "down";
+              renderChat();
+              renderInspector();
+            };
+
+            actions.appendChild(btnUp);
+            actions.appendChild(btnDown);
+
+            if (m.allowTeach) {
+              const btnTeach = document.createElement("button");
+              btnTeach.className = "act-btn teach";
+              btnTeach.textContent = "✦ Teach skill";
+              btnTeach.onclick = () => {
+                m.showTeach = !m.showTeach;
+                renderChat();
+              };
+              actions.appendChild(btnTeach);
+            }
+          }
+          body.appendChild(actions);
+
+          if (m.showTeach) {
+            const box = document.createElement("div");
+            box.className = "teach-inline";
+            const defTool = m.suggestedTeach?.tool || "reset_sensor";
+            const defTarget = m.suggestedTeach?.target || "therm_unit_A";
+            box.innerHTML = `
+              <div style="color:var(--amber)">Demonstrate expert tool call (autonomous causal subgraph extraction + motif induction):</div>
+              <div class="row">
+                <span style="color:var(--text-dim)">tool</span>
+                <input id="tt-${m.id}" value="${escapeHtml(defTool)}" style="width:140px" />
+                <span style="color:var(--text-dim)">target</span>
+                <input id="tg-${m.id}" value="${escapeHtml(defTarget)}" style="width:130px" />
+                <button id="tgo-${m.id}" type="button">Induce Motif</button>
+              </div>
+              ${m.teachResult ? `<div style="color:var(--green)">✓ ${escapeHtml(m.teachResult)}</div>` : ""}
+            `;
+            body.appendChild(box);
+            setTimeout(() => {
+              const btn = document.getElementById(`tgo-${m.id}`);
+              if (btn) {
+                btn.onclick = () => {
+                  const tn = document.getElementById(`tt-${m.id}`).value.trim();
+                  const tg = document.getElementById(`tg-${m.id}`).value.trim();
+                  teachSkill(m, tn, tg);
+                };
+              }
+            }, 0);
+          } else if (m.teachResult) {
+            const note = document.createElement("div");
+            note.style.cssText = "margin-top:6px;font-size:12px;color:var(--green)";
+            note.textContent = "✓ " + m.teachResult;
+            body.appendChild(note);
+          }
+
+          wrap.innerHTML = `<div class="ai-avatar">D</div>`;
+          wrap.appendChild(body);
+          thread.appendChild(wrap);
+        }
+
+        scroll.scrollTop = scroll.scrollHeight;
+      }
+
+      // ─── Render Sidebar Card & Inspector Drawer ───
+      function renderInspector() {
+        const spec = NS.VARIANT_SPECS[activeVariant];
+        const rep = NS.inspectArchitecture(currentHarness());
+
+        document.getElementById("modelNameLabel").textContent = spec.name;
+        document.getElementById("modelTierLabel").textContent = spec.tier;
+        document.getElementById("welcomeSub").innerHTML =
+          `Running <code>${spec.name}</code> locally in your browser · Zero external LLM calls · <code>${rep.motifsTotal}</code> motifs · <code>${rep.empiricallyTrainedParameters}</code> trained params`;
+
+        document.getElementById("sbModelCard").innerHTML = `
+          <strong>${spec.name}</strong> · ${escapeHtml(spec.tier)}<br/>
+          Motifs: <b>${rep.motifsTotal}</b> (${rep.motifsInduced} induced)<br/>
+          Trained: <span class="mono">${rep.empiricallyTrainedParameters}</span> · Init: ${rep.initializedUntrainedParameters}
+        `;
+
+        // Sandbox
+        const emailEl = document.getElementById("uxEmail");
+        const titleEl = document.getElementById("uxTitle");
+        if (document.activeElement !== emailEl) emailEl.value = sandbox.ux.email;
+        if (document.activeElement !== titleEl) titleEl.value = sandbox.ux.title;
+        document.getElementById("uxSubmit").classList.toggle("done", sandbox.ux.submitted);
+        document.getElementById("uxSubmit").textContent = sandbox.ux.submitted ? "Submit Request ✓" : "Submit Request";
+        document.getElementById("uxExport").classList.toggle("done", sandbox.ux.exported);
+        document.getElementById("uxExport").textContent = sandbox.ux.exported ? "Export CSV ✓" : "Export CSV";
+
+        document.getElementById("deviceGrid").innerHTML = [...sandbox.devices, ...sandbox.tools]
+          .map((item) => `<div class="dev-pill ${String(item.status).includes("✓") ? "pulse" : ""}"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.status)}</span></div>`)
+          .join("");
+
+        const sacSvg = document.getElementById("saccadeSvg");
+        const dots = sandbox.saccades
+          .map((s) => `<circle cx="${s.x}" cy="${s.y}" r="${s.id === "hit_checkout" ? 11 : 4.5}" fill="${s.id === "hit_checkout" ? "#a78bfa" : "#3a3a3a"}" />`)
+          .join("");
+        const hitSvg = lastSaccadeHit
+          ? `<circle cx="${lastSaccadeHit.x}" cy="${lastSaccadeHit.y}" r="26" fill="none" stroke="#10a37f" stroke-width="4" stroke-dasharray="7 4" />`
+          : "";
+        sacSvg.innerHTML = `<rect width="1000" height="640" fill="#121212"/>${dots}${hitSvg}`;
+        if (lastSaccadeHit) document.getElementById("sacStatusTag").textContent = `hit (${lastSaccadeHit.x},${lastSaccadeHit.y})`;
+
+        // Graph SVG
+        const gSvg = document.getElementById("graphSvg");
+        const g = lastTrace?.graph;
+        if (!g) {
+          gSvg.innerHTML = `<rect width="360" height="320" fill="#121212"/><text x="180" y="160" text-anchor="middle" fill="#666" font-size="12" font-family="sans-serif">Send a message to view live OmniGraph</text>`;
+        } else {
+          const allNodes = g.nodes();
+          const allEdges = g.edges();
+          document.getElementById("graphStatsTag").textContent = `${allNodes.length}n · ${allEdges.length}e`;
+          const matchedIds = new Set(lastTrace?.executedMatch?.nodeIds || lastTrace?.topMatch?.nodeIds || []);
+          const shown = [
+            ...allNodes.filter((n) => matchedIds.has(n.id)),
+            ...allNodes.filter((n) => !matchedIds.has(n.id) && !n.id.includes("bg_")),
+            ...allNodes.filter((n) => !matchedIds.has(n.id) && n.id.includes("bg_")),
+          ].slice(0, 28);
+          const shownSet = new Set(shown.map((n) => n.id));
+          const cols = [[], [], []];
+          shown.forEach((n) => cols[n.modality === "ux" ? 1 : n.modality === "world" || n.modality === "saccade" ? 2 : 0].push(n));
+          const pos = new Map();
+          const xs = [55, 180, 300];
+          cols.forEach((arr, ci) => {
+            const step = 285 / Math.max(1, arr.length + 1);
+            arr.forEach((n, i) => pos.set(n.id, { x: xs[ci], y: 16 + step * (i + 1) }));
+          });
+          const colColor = (m) => (m === "ux" ? "#10a37f" : m === "world" ? "#eab308" : m === "saccade" ? "#a78bfa" : "#60a5fa");
+          const eSvg = allEdges
+            .filter((e) => shownSet.has(e.src) && shownSet.has(e.dst))
+            .slice(0, 75)
+            .map((e) => {
+              const a = pos.get(e.src), b = pos.get(e.dst), isA = e.type === "neural_assoc";
+              return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${isA ? "#eab308" : "#333"}" stroke-width="${isA ? 2 : 1}" stroke-dasharray="${isA ? "4 2" : "none"}" />`;
+            })
+            .join("");
+          const nSvg = shown
+            .map((n) => {
+              const p = pos.get(n.id), hit = matchedIds.has(n.id);
+              return `<circle cx="${p.x}" cy="${p.y}" r="${hit ? 7 : 4.5}" fill="${colColor(n.modality)}" stroke="${hit ? "#fff" : "none"}" stroke-width="${hit ? 1.8 : 0}" />` +
+                `<text x="${p.x + 9}" y="${p.y + 3}" fill="${hit ? "#ececec" : "#888"}" font-size="9" font-family="monospace">${escapeHtml((n.label || n.type).slice(0, 12))}</text>`;
+            })
+            .join("");
+          gSvg.innerHTML = `<rect width="360" height="320" fill="#121212"/>${eSvg}${nSvg}`;
+
+          const matched = lastDecision?.telemetry?.matchedMotifs || [];
+          document.getElementById("matchedMotifsList").innerHTML = matched.length
+            ? matched.map((m) => `<div style="display:flex;justify-content:space-between;padding:5px 8px;background:var(--sidebar);border-radius:7px"><span>${escapeHtml(m.motifName)}</span><span class="tag">${m.score.toFixed(2)}</span></div>`).join("")
+            : `<span style="color:var(--text-dim)">No motif matched on the last step.</span>`;
+        }
+
+        // Provenance & compute
+        document.getElementById("provGrid").innerHTML = `
+          <div class="stat"><div class="k">Hand Constants</div><div class="v">${rep.handAuthoredConstants}</div><div class="s">${rep.motifsBuiltin} built-in</div></div>
+          <div class="stat"><div class="k">Trained Params</div><div class="v" style="color:var(--green)">${rep.empiricallyTrainedParameters}</div><div class="s">empirical updates</div></div>
+          <div class="stat"><div class="k">Untrained Init</div><div class="v" style="color:var(--amber)">${rep.initializedUntrainedParameters}</div><div class="s">d=${rep.embeddingDim}, r=${rep.associatorRank}</div></div>
+          <div class="stat"><div class="k">Induced Structs</div><div class="v" style="color:var(--violet)">${rep.inducedSymbolicStructures}</div><div class="s">${rep.motifsInduced} induced</div></div>
+        `;
+        if (lastDecision) {
+          const f = lastDecision.telemetry.flops, c = lastDecision.telemetry.coarse;
+          const pct = f.denseAttentionReferenceFlops > 0 ? ((f.totalFlops / f.denseAttentionReferenceFlops) * 100).toFixed(1) : "0.0";
+          document.getElementById("flopsTag").textContent = `${pct}% dense`;
+          document.getElementById("computeGrid").innerHTML = `
+            <div class="stat"><div class="k">Spectral Rank</div><div class="v">${c.fineSpectralEffectiveRank.toFixed(2)}&rarr;${c.coarseSpectralEffectiveRank.toFixed(2)}</div><div class="s">Roy–Vetterli</div></div>
+            <div class="stat"><div class="k">Compression</div><div class="v">${c.graphNodeCompressionRatio.toFixed(1)}x</div><div class="s">${c.fineNodes}&rarr;${c.coarseNodes}</div></div>
+            <div class="stat"><div class="k">ANN Pairs</div><div class="v">${f.annCandidatesEvaluated}/${f.exhaustivePairsWouldBe}</div><div class="s">LSH pruned</div></div>
+            <div class="stat"><div class="k">Latency</div><div class="v">${lastDecision.latencyMs.toFixed(1)} ms</div><div class="s">${f.totalFlops.toLocaleString()} FLOPs</div></div>
+          `;
+        }
+
+        // Compiled code
+        const mat = codeLang === "ts" ? NS.materializeToTypeScript(currentHarness()) : NS.materializeToPython(currentHarness());
+        document.getElementById("codeView").textContent = mat.code;
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      // ─── Events ───
+      const inputEl = document.getElementById("input");
+      const sendBtn = document.getElementById("sendBtn");
+
+      function syncSendBtn() {
+        sendBtn.disabled = inputEl.value.trim().length === 0;
+        inputEl.style.height = "auto";
+        inputEl.style.height = Math.min(180, inputEl.scrollHeight) + "px";
+      }
+      inputEl.addEventListener("input", syncSendBtn);
+
+      document.getElementById("composer").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const v = inputEl.value;
+        inputEl.value = "";
+        syncSendBtn();
+        sendMessage(v);
+      });
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (inputEl.value.trim()) {
+            const v = inputEl.value;
+            inputEl.value = "";
+            syncSendBtn();
+            sendMessage(v);
+          }
+        }
+      });
+
+      // Model dropdown
+      const modelMenu = document.getElementById("modelMenu");
+      document.getElementById("modelTrigger").addEventListener("click", (e) => {
+        e.stopPropagation();
+        modelMenu.classList.toggle("open");
+      });
+      document.addEventListener("click", () => modelMenu.classList.remove("open"));
+      modelMenu.addEventListener("click", (e) => {
+        const opt = e.target.closest("[data-variant]");
+        if (!opt) return;
+        activeVariant = opt.dataset.variant;
+        document.querySelectorAll(".model-opt").forEach((b) => {
+          const isSel = b.dataset.variant === activeVariant;
+          b.classList.toggle("selected", isSel);
+          b.querySelector(".check").textContent = isSel ? "✓" : "";
+        });
+        modelMenu.classList.remove("open");
+        renderInspector();
+      });
+
+      // Sidebar toggle & new chat
+      const sidebar = document.getElementById("sidebar");
+      const openSbBtn = document.getElementById("btnOpenSidebar");
+      document.getElementById("btnToggleSidebar").onclick = () => {
+        sidebar.classList.add("collapsed");
+        openSbBtn.style.display = "grid";
+      };
+      openSbBtn.onclick = () => {
+        sidebar.classList.remove("collapsed");
+        openSbBtn.style.display = "none";
+      };
+      function newChat() {
+        const id = Date.now();
+        chats.unshift({ id, title: "New chat", messages: [] });
+        activeChatId = id;
+        renderChat();
+      }
+      document.getElementById("btnNewChat").onclick = newChat;
+      document.getElementById("btnNewChatIcon").onclick = newChat;
+      document.getElementById("chatList").addEventListener("click", (e) => {
+        const item = e.target.closest("[data-chat]");
+        if (!item) return;
+        activeChatId = Number(item.dataset.chat);
+        renderChat();
+      });
+
+      // Drawer toggle & tabs
+      const drawer = document.getElementById("drawer");
+      const drawerBtn = document.getElementById("btnToggleDrawer");
+      drawerBtn.onclick = () => {
+        const closed = drawer.classList.toggle("closed");
+        drawerBtn.classList.toggle("active", !closed);
+      };
+      document.getElementById("drawerTabs").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-dtab]");
+        if (!btn) return;
+        const tab = btn.dataset.dtab;
+        document.querySelectorAll(".dtab").forEach((b) => b.classList.toggle("active", b.dataset.dtab === tab));
+        document.querySelectorAll(".dpane").forEach((p) => p.classList.toggle("active", p.id === `dpane-${tab}`));
+      });
+
+      document.getElementById("btnCodeTs").onclick = () => { codeLang = "ts"; renderInspector(); };
+      document.getElementById("btnCodePy").onclick = () => { codeLang = "py"; renderInspector(); };
+      document.getElementById("btnCopyCode").onclick = async () => {
+        await navigator.clipboard?.writeText(document.getElementById("codeView").textContent || "");
+        document.getElementById("btnCopyCode").textContent = "Copied";
+        setTimeout(() => (document.getElementById("btnCopyCode").textContent = "Copy"), 1200);
+      };
+
+      document.getElementById("btnResetWorld").onclick = () => {
+        sandbox = makeInitialSandbox();
+        lastSaccadeHit = null;
+        Object.values(harnesses).forEach((h) => h.resetWorld());
+        renderInspector();
+      };
+
+      document.getElementById("uxEmail").addEventListener("input", (e) => (sandbox.ux.email = e.target.value));
+      document.getElementById("uxTitle").addEventListener("input", (e) => (sandbox.ux.title = e.target.value));
+      document.getElementById("uxSubmit").onclick = () => { sandbox.ux.submitted = !sandbox.ux.submitted; renderInspector(); };
+      document.getElementById("uxExport").onclick = () => { sandbox.ux.exported = !sandbox.ux.exported; renderInspector(); };
+
+      document.querySelectorAll(".starter-card").forEach((card) => {
+        card.addEventListener("click", () => sendMessage(card.dataset.prompt));
+      });
+
+      renderChat();
+      renderInspector();
+      inputEl.focus();
+    })();
+  </script>
+</body>
+</html>
