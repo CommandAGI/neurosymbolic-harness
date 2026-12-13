@@ -189,6 +189,11 @@ int main(int argc, char **argv) {
     }
     Model m;
     load_model(argv[1], &m);
+    const char *seed_env = getenv("DICK_LM_SEED");
+    if (seed_env && seed_env[0]) {
+        uint64_t s = (uint64_t)strtoull(seed_env, NULL, 10);
+        if (s != 0) rng_state = s ^ 0x9e3779b97f4a7c15ULL;
+    }
     int max_new = atoi(argv[2]);
     float temp = (float)atof(argv[3]);
     int top_k = atoi(argv[4]);

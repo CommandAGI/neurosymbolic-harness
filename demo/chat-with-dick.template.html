@@ -1453,7 +1453,7 @@
               `• Concept graph nodes: ${conceptGraph.size} · Bound working-memory vars: ${Object.keys(workingMemory.vars).length}`;
           }
 
-          // 6b. Graph-Conditioned Neural-Symbolic Generative Decoder (`DICK-NS-LM`, 100% local GB10-trained, anti-hallucination gated!)
+          // 6b. Parallel Best-of-N DICK-NS-LM + 7-Verifier System-2 Ensemble (100% local C int8 + parallel verifiers!)
           if (
             !answer &&
             IS_SERVER &&
@@ -1472,13 +1472,21 @@
               });
               if (nr.ok) {
                 const nj = await nr.json();
+                if (nj?.verification?.summaryLine) {
+                  traceLines.push(nj.verification.summaryLine);
+                }
+                if (nj?.verification?.retrievedDocs?.length) {
+                  traceLines.push(`kg_retrieval: [${nj.verification.retrievedDocs.join(", ")}]`);
+                }
                 if (nj?.handled && nj.answer) {
                   if (!chat.cognitiveState) chat.cognitiveState = {};
                   if (Array.isArray(nj.activations)) chat.cognitiveState.activations = nj.activations;
                   decision = await h.decide({ sentence: text });
-                  traceLines.push(
-                    `dick_nslm_25m: ${nj.nslm?.tokensGenerated ?? 0} toks in ${nj.nslm?.latencyMs ?? 0}ms (${nj.nslm?.tokPerSec ?? 0} tok/s, local C int8)`,
-                  );
+                  if (nj.verification?.verifiers) {
+                    for (const v of nj.verification.verifiers) {
+                      traceLines.push(`  [${v.passed ? "PASS" : "FAIL"}] ${v.verifier} (${v.score}): ${v.detail}`);
+                    }
+                  }
                   answer = nj.answer;
                 }
               }

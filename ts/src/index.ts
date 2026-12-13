@@ -231,3 +231,19 @@ export {
 } from "./program-synth.js";
 
 export { BpeTokenizer } from "./bpe-tokenizer.js";
+
+export {
+  buildGroundedFactHypothesis,
+  classifyQuestionType,
+  extractBioFacts,
+  runParallelVerifierEnsemble,
+  type CandidateInput,
+  type CodeExecutionResult,
+  type ExtractedBioFact,
+  type GroundedDoc,
+  type ParallelCodeExecutor,
+  type ParallelVerificationReport,
+  type QuestionType,
+  type VerifiedCandidate,
+  type VerifierCheckResult,
+} from "./verifiers.js";

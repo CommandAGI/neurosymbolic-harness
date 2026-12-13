@@ -151,6 +151,22 @@ async function runPrompt(prompt, session = {}) {
     route = `cegis:${cegisPreMatch.motif.id}`;
   }
 
+  // 6b. Parallel Best-of-N DICK-NS-LM + 7-Verifier System-2 Ensemble
+  if (!answer && !/^(hi|hello|hey|yo|sup|good\s+(morning|afternoon|evening)|what can you do|help)\b/i.test(lower)) {
+    if (!session.chatId) session.chatId = `eval-${Math.random().toString(36).slice(2, 8)}`;
+    const nj = await postJson("/api/cognitive/turn", {
+      chatId: session.chatId,
+      prompt,
+      mode: "nslm",
+      activations: session.activations || [],
+    });
+    if (nj?.handled && nj.answer) {
+      if (Array.isArray(nj.activations)) session.activations = nj.activations;
+      answer = nj.answer;
+      route = `verified:${nj.verification?.winnerSource || nj.strategy}`;
+    }
+  }
+
   // 7. Honest abstention
   if (!answer) {
     const mentioned = cg.extractMentionedConcepts(prompt, 5);
@@ -328,6 +344,23 @@ async function main() {
         });
         pass = Boolean(r?.ok && /def\s+\w+/.test(r.text || "") && r.tokensGenerated > 4);
         preview = `${r.tokPerSec ?? 0} tok/s | ${(r.text || r.error || "").replace(/\s+/g, " ").slice(0, 56)}`;
+      } else if (c.toolCheck === "parallel_verifiers_api") {
+        const r = await postJson("/api/verify", {
+          prompt: "when did george washington die",
+          candidates: [
+            { source: "bad_temp", text: "A small cube with 1.2% of the total temperature." },
+            { source: "bad_year", text: "George Washington died in 2013 at Marie Lake." },
+            { source: "good_fact", text: "George Washington died on December 14, 1799." },
+          ],
+        });
+        const rep = r?.report;
+        pass = Boolean(
+          rep?.accepted &&
+            rep?.winner?.source === "good_fact" &&
+            rep.candidates.find((x) => x.source === "bad_temp")?.passedCritical === false &&
+            rep.candidates.find((x) => x.source === "bad_year")?.passedCritical === false,
+        );
+        preview = rep?.summaryLine || JSON.stringify(r).slice(0, 60);
       }
       entry = {
         id: c.id,

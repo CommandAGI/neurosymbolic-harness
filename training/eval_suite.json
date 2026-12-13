@@ -565,6 +565,39 @@
       "id": "cog-nslm-live-c-int8",
       "axis": "cognitive_nslm_decoder",
       "toolCheck": "nslm_live_c_int8"
+    },
+    {
+      "id": "verifier-george-washington-death",
+      "axis": "parallel_verifiers",
+      "prompt": "when did george washington die",
+      "mustMatch": ["George Washington", "December 14, 1799"],
+      "mustNotMatch": ["cube", "temperature", "Marie Lake", "2013"]
+    },
+    {
+      "id": "verifier-americas-first-preident-typo",
+      "axis": "parallel_verifiers",
+      "prompt": "no i asked about the death of america's first preident",
+      "mustMatch": ["George Washington", "December 14, 1799"],
+      "mustNotMatch": ["Marie Lake", "2013", "Abraham Lincoln"]
+    },
+    {
+      "id": "verifier-albert-einstein-birth",
+      "axis": "parallel_verifiers",
+      "prompt": "when was albert einstein born",
+      "mustMatch": ["Albert Einstein", "14 March 1879"],
+      "mustNotMatch": ["Los Angeles", "1875"]
+    },
+    {
+      "id": "verifier-marie-curie-death",
+      "axis": "parallel_verifiers",
+      "prompt": "when did marie curie die",
+      "mustMatch": ["4 July 1934"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "verifier-api-7-check-ensemble",
+      "axis": "parallel_verifiers",
+      "toolCheck": "parallel_verifiers_api"
     }
   ]
 }

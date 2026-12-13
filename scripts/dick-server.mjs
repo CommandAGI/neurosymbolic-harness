@@ -38,7 +38,9 @@ import {
   SpreadingActivationMemory,
   StructuralCausalModel,
   ToolRegistry,
+  buildGroundedFactHypothesis,
   createVariant,
+  damerauLevenshtein,
   emptyProjectState,
   fuzzyGroundCodingPrompt,
   parseBeliefAssertion,
@@ -46,6 +48,7 @@ import {
   parsePolarOrRelationalQuery,
   registerCommandAgiResourceStubs,
   resolveTopicCoreference,
+  runParallelVerifierEnsemble,
   synthesizeElectronDesktopApp,
 } from "../ts/dist/index.js";
 
@@ -169,8 +172,12 @@ let kgVersion = 0;
 let kgCounts = { concepts: 0, senses: 0, triples: 0, rules: 0, codeMotifs: 0 };
 let nslmTokenizer = null;
 let nslmReport = null;
-const nslmBinPath = path.join(artifactsDir, "dick_nslm_v1.bin");
+let nslmVersion = 1;
+const nslmV2BinPath = path.join(artifactsDir, "dick_nslm_v2.bin");
+const nslmV1BinPath = path.join(artifactsDir, "dick_nslm_v1.bin");
+let nslmBinPath = fs.existsSync(nslmV2BinPath) ? nslmV2BinPath : nslmV1BinPath;
 const nslmExecPath = path.join(root, "demo/.dick-lm");
+let lastVerificationReport = null;
 
 // Per-chat live cognitive memory (Spreading Activation + TMS Beliefs + Pearl SCM)
 const cognitiveSessions = new Map();
@@ -265,7 +272,7 @@ function queryWordSenses(lemma) {
   }
 }
 
-async function runNslmGenerate({ context = "", prompt = "", maxNew = 110, temperature = 0.25, topK = 24 }) {
+async function runNslmGenerate({ context = "", prompt = "", maxNew = 110, temperature = 0.25, topK = 24, seed = 0 }) {
   if (!nslmTokenizer || !fs.existsSync(nslmBinPath) || !fs.existsSync(nslmExecPath)) return null;
   const fullPrompt = context
     ? `<|bos|><|ctx|>\n${context.slice(0, 900)}\n<|user|>\n${prompt}\n<|assistant|>\n`
@@ -277,7 +284,11 @@ async function runNslmGenerate({ context = "", prompt = "", maxNew = 110, temper
   const { stdout } = await execFileAsync(
     nslmExecPath,
     [nslmBinPath, String(maxNew), String(temperature), String(topK), String(endId >= 0 ? endId : 4), ...ids.map(String)],
-    { timeout: 15000, maxBuffer: 256 * 1024 },
+    {
+      timeout: 15000,
+      maxBuffer: 256 * 1024,
+      env: seed ? { ...process.env, DICK_LM_SEED: String(seed) } : process.env,
+    },
   );
   const latencyMs = Number((performance.now() - t0).toFixed(1));
   const outIds = stdout
@@ -295,6 +306,175 @@ async function runNslmGenerate({ context = "", prompt = "", maxNew = 110, temper
     latencyMs,
     tokPerSec: latencyMs > 0 ? Number(((outIds.length / latencyMs) * 1000).toFixed(1)) : 0,
   };
+}
+
+// ─── Multi-Word + Typo-Tolerant + BM25 FTS5 Grounded KG Retriever ────────────
+
+const COMMON_ROLE_TYPOS = [
+  "president", "washington", "george", "lincoln", "abraham", "einstein", "albert",
+  "scientist", "inventor", "founder", "capital", "country", "america", "american",
+  "united", "states", "elephant", "penguin", "python", "javascript", "function",
+];
+
+function repairPromptTyposForRetrieval(text) {
+  let s = String(text || "")
+    .replace(/\bamerica'?s\b/gi, "united states")
+    .replace(/\bu\.s\.a?\.?\b/gi, "united states");
+  return s.replace(/\b[a-z]{5,14}\b/gi, (tok) => {
+    const lo = tok.toLowerCase();
+    if (COMMON_ROLE_TYPOS.includes(lo)) return tok;
+    if (kgDb && kgDb.prepare("SELECT 1 FROM concepts WHERE key = ?").get(lo)) return tok;
+    let best = null;
+    let bestDist = 2;
+    for (const target of COMMON_ROLE_TYPOS) {
+      if (Math.abs(target.length - lo.length) > 1) continue;
+      const d = damerauLevenshtein(lo, target);
+      if (d === 1 && d < bestDist) {
+        bestDist = d;
+        best = target;
+      }
+    }
+    return best || tok;
+  });
+}
+
+function retrieveGroundedDocs(rawPrompt, activeMem = []) {
+  if (!kgDb) return [];
+  const repaired = repairPromptTyposForRetrieval(rawPrompt);
+  const cleanLo = repaired.toLowerCase().replace(/[^a-z0-9\s'-]/g, " ");
+  const words = cleanLo.split(/\s+/).filter(Boolean);
+  const seenKeys = new Set();
+  const docs = [];
+
+  const pushRow = (row) => {
+    if (!row || seenKeys.has(row.key)) return;
+    seenKeys.add(row.key);
+    const rels = kgAdapter
+      .queryTriples(row.key, undefined, undefined, 5)
+      .filter((r) => r.rel !== "RelatedTo")
+      .map((r) => ({ rel: r.rel, dst: r.dst }));
+    docs.push({
+      key: row.key,
+      name: row.name,
+      definition: String(row.definition || ""),
+      source: row.source || "kg",
+      relations: rels,
+    });
+  };
+
+  // 1. Multi-word exact n-gram entities (4-gram -> 3-gram -> 2-gram, e.g. "george washington")
+  for (let n = 4; n >= 2; n--) {
+    for (let i = 0; i <= words.length - n; i++) {
+      const phrase = words.slice(i, i + n).join(" ");
+      if (phrase.length < 5) continue;
+      const row = kgDb
+        .prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20")
+        .get(phrase);
+      if (row) pushRow(row);
+      if (docs.length >= 3) break;
+    }
+    if (docs.length >= 3) break;
+  }
+
+  // 2. Role/descriptive phrase lookup via FTS5 + exact definition match (e.g. "first president" -> George Washington!)
+  const rolePhraseM = /\b((?:first|second|third|fourth|fifth|1st|2nd|3rd)\s+(?:president|prime\s+minister|king|queen|emperor|person|woman|man)|president\s+of\s+the\s+united\s+states)\b/i.exec(
+    repaired,
+  );
+  if (rolePhraseM) {
+    const rp = rolePhraseM[1].toLowerCase().replace(/\s+/g, " ");
+    const hasUs = /\b(united\s+states|america|american)\b/i.test(repaired);
+    const strictPattern = hasUs && rp.includes("president") ? `%was the ${rp} of the united states%` : `%was the ${rp}%`;
+    const broadPattern = hasUs && rp.includes("president") ? `%${rp} of the united states%` : `%the ${rp}%`;
+    try {
+      const exactRoleRows = kgDb
+        .prepare(
+          "SELECT c.key, c.name, c.definition, c.source FROM concepts_fts f JOIN concepts c ON c.key = f.key WHERE concepts_fts MATCH ? AND lower(c.definition) LIKE ? ORDER BY CASE WHEN substr(lower(c.definition), 1, 165) LIKE ? THEN 0 WHEN lower(c.definition) LIKE ? THEN 1 ELSE 2 END, c.popularity DESC LIMIT 3",
+        )
+        .all(`"${rp}"`, broadPattern, strictPattern, strictPattern);
+      // Prepend exact role matches so biographical span extraction picks George Washington ahead of generic country docs!
+      for (const r of exactRoleRows.reverse()) {
+        if (!seenKeys.has(r.key)) {
+          seenKeys.add(r.key);
+          const rels = kgAdapter
+            .queryTriples(r.key, undefined, undefined, 5)
+            .filter((x) => x.rel !== "RelatedTo")
+            .map((x) => ({ rel: x.rel, dst: x.dst }));
+          docs.unshift({ key: r.key, name: r.name, definition: String(r.definition || ""), source: r.source || "kg", relations: rels });
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Single-word exact concepts & BM25 FTS5 fallback for remaining substantive terms
+  const contentToks = words.filter((w) => w.length >= 3 && !MOTIF_STOPWORDS.has(w) && !/^(died|die|death|born|birth|asked|about|actually|really|please)$/.test(w));
+  if (docs.length === 0 && contentToks.length >= 2) {
+    try {
+      const ftsQ = contentToks.slice(0, 4).join(" AND ");
+      const rows = kgDb
+        .prepare(
+          "SELECT c.key, c.name, c.definition, c.source FROM concepts_fts f JOIN concepts c ON c.key = f.key WHERE concepts_fts MATCH ? ORDER BY bm25(concepts_fts) ASC LIMIT 3",
+        )
+        .all(ftsQ);
+      for (const r of rows) pushRow(r);
+    } catch {}
+  }
+  for (const w of contentToks.slice(0, 4)) {
+    if (docs.length >= 4) break;
+    const row = kgDb
+      .prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20")
+      .get(w);
+    if (row) pushRow(row);
+  }
+  // Also pull active conversational memory entity if prompt is a follow-up ("when did he die?")
+  if (docs.length === 0 && activeMem.length > 0 && /\b(he|she|they|him|her|his|its|it)\b/i.test(rawPrompt)) {
+    for (const term of activeMem.slice(0, 3)) {
+      const row = kgDb.prepare("SELECT key, name, definition, source FROM concepts WHERE key = ?").get(term);
+      if (row) {
+        pushRow(row);
+        break;
+      }
+    }
+  }
+  return docs;
+}
+
+// ─── Isolated Parallel Code Sandbox Executor (for V6 Code Verifier) ──────────
+
+async function parallelCodeExecutor(language, code, testHarness) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dick-v6-"));
+  try {
+    const isPy = language === "python";
+    const ext = isPy ? "py" : "mjs";
+    const fullSrc = testHarness ? `${code}\n\n${testHarness}\n` : `${code}\n`;
+    const filePath = path.join(tmpDir, `cand.${ext}`);
+    fs.writeFileSync(filePath, fullSrc, "utf8");
+    const cmd = isPy ? "python3" : process.execPath;
+
+    // First verify syntax cleanly (fast compile check)
+    let syntaxOk = true;
+    if (isPy) {
+      try {
+        await execFileAsync("python3", ["-m", "py_compile", filePath], { timeout: 1500 });
+      } catch (err) {
+        syntaxOk = false;
+        return { ok: false, syntaxOk: false, testsPassed: 0, testsTotal: 1, stdout: "", error: String(err?.stderr || err?.message).slice(0, 300) };
+      }
+    }
+    const { stdout } = await execFileAsync(cmd, [filePath], { timeout: 2200, maxBuffer: 128 * 1024, cwd: tmpDir });
+    const count = testHarness ? testHarness.split("\n").filter((l) => l.trim()).length : 1;
+    return { ok: true, syntaxOk, testsPassed: count, testsTotal: count, stdout: stdout.slice(0, 500) };
+  } catch (err) {
+    return {
+      ok: false,
+      syntaxOk: true,
+      testsPassed: 0,
+      testsTotal: 1,
+      stdout: "",
+      error: String(err?.stderr || err?.message || err).slice(0, 300),
+    };
+  } finally {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  }
 }
 
 try {
@@ -399,13 +579,25 @@ try {
       codeMotifs: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM code_motifs").get().c),
     };
   }
-  const nslmTokPath = path.join(artifactsDir, "dick_nslm_tokenizer.json");
-  if (fs.existsSync(nslmTokPath)) {
-    nslmTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(nslmTokPath, "utf8")));
-  }
-  const nslmRepPath = path.join(artifactsDir, "dick_nslm_report.json");
-  if (fs.existsSync(nslmRepPath)) {
-    nslmReport = JSON.parse(fs.readFileSync(nslmRepPath, "utf8"));
+  // Prefer DICK-NS-LM v2 (53M RLVR-trained) when present, fallback cleanly to v1
+  const nslmV2TokPath = path.join(artifactsDir, "dick_nslm_v2_tokenizer.json");
+  const nslmV2RepPath = path.join(artifactsDir, "dick_nslm_v2_report.json");
+  const nslmV1TokPath = path.join(artifactsDir, "dick_nslm_tokenizer.json");
+  const nslmV1RepPath = path.join(artifactsDir, "dick_nslm_report.json");
+  if (fs.existsSync(nslmV2BinPath) && fs.existsSync(nslmV2TokPath)) {
+    nslmBinPath = nslmV2BinPath;
+    nslmVersion = 2;
+    nslmTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(nslmV2TokPath, "utf8")));
+    if (fs.existsSync(nslmV2RepPath)) nslmReport = JSON.parse(fs.readFileSync(nslmV2RepPath, "utf8"));
+  } else {
+    nslmBinPath = nslmV1BinPath;
+    nslmVersion = 1;
+    if (fs.existsSync(nslmV1TokPath)) {
+      nslmTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(nslmV1TokPath, "utf8")));
+    }
+    if (fs.existsSync(nslmV1RepPath)) {
+      nslmReport = JSON.parse(fs.readFileSync(nslmV1RepPath, "utf8"));
+    }
   }
 } catch (err) {
   console.warn("[warn] Failed loading some trained artifacts:", err?.message || err);
@@ -1475,9 +1667,12 @@ const server = http.createServer(async (req, res) => {
           logicTmsReady: true,
           causalScmReady: true,
           spreadingWsdReady: kgVersion >= 2,
+          parallelVerifiersReady: true,
+          verifierCount: 7,
+          nslmVersion,
           nslmLoaded: Boolean(nslmTokenizer && fs.existsSync(nslmBinPath) && fs.existsSync(nslmExecPath)),
           nslmParams: nslmReport?.parameterCount ?? 0,
-          nslmValPpl: nslmReport?.history?.at(-1)?.valPpl ?? null,
+          nslmValPpl: nslmReport?.sftHistory?.at(-1)?.valPpl ?? nslmReport?.history?.at(-1)?.valPpl ?? null,
           metacognition: metacognition.snapshot(),
         },
         rlvrPolicies: {
@@ -1547,6 +1742,35 @@ const server = http.createServer(async (req, res) => {
 
     if (p === "/api/metacognition" && m === "GET") {
       return sendJson(res, 200, { ok: true, strategies: metacognition.snapshot(), nslmReport });
+    }
+
+    if (p === "/api/verifiers/last" && m === "GET") {
+      return sendJson(res, 200, { ok: true, report: lastVerificationReport });
+    }
+
+    if (p === "/api/verify" && m === "POST") {
+      const body = await readBody(req);
+      const prompt = String(body.prompt || "").trim();
+      const candidates = Array.isArray(body.candidates)
+        ? body.candidates.map((c, i) =>
+            typeof c === "string"
+              ? { source: `cand_${i}`, text: c }
+              : { source: String(c.source || `cand_${i}`), text: String(c.text || "") },
+          )
+        : [];
+      const docs = Array.isArray(body.docs) ? body.docs : retrieveGroundedDocs(prompt, []);
+      const sess = getCognitiveSession(body.chatId || "verify");
+      const report = await runParallelVerifierEnsemble({
+        prompt,
+        candidates,
+        docs,
+        tms: sess.tms,
+        kg: kgAdapter,
+        embeddings: learnedEmbeddingsV2 || learnedEmbeddings,
+        codeExecutor: parallelCodeExecutor,
+      });
+      lastVerificationReport = report;
+      return sendJson(res, 200, { ok: true, report });
     }
 
     if (p === "/api/nslm/generate" && m === "POST") {
@@ -1680,57 +1904,163 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { handled: false, activations: sess.spreading.exportState() });
       }
 
-      // mode === "nslm": Graph-Conditioned Neural-Symbolic Generative Decoder (anti-hallucination gated!)
+      // mode === "nslm": Multi-Word KG Retrieval + Parallel Best-of-N DICK-NS-LM + 7-Verifier Ensemble!
       if (mode === "nslm") {
-        const toks = (text.toLowerCase().match(/[a-z][a-z0-9_-]{2,}/g) || []).filter((w) => !MOTIF_STOPWORDS.has(w));
+        const repairedPrompt = repairPromptTyposForRetrieval(text);
+        const codingCheck = fuzzyGroundCodingPrompt(repairedPrompt);
+        if (codingCheck.detectedUnknownTarget) {
+          return sendJson(res, 200, {
+            handled: false,
+            reason: "unsupported_coding_target",
+            target: codingCheck.detectedUnknownTarget,
+          });
+        }
+        const toks = (repairedPrompt.toLowerCase().match(/[a-z][a-z0-9_-]{2,}/g) || []).filter((w) => !MOTIF_STOPWORDS.has(w));
         const emb = learnedEmbeddingsV2 || learnedEmbeddings;
-        let groundedHits = 0;
-        const ctxLines = [];
-        for (const t of toks.slice(0, 5)) {
-          if (kgDb) {
-            const row = kgDb.prepare("SELECT name, definition FROM concepts WHERE key = ?").get(t);
-            if (row) {
-              groundedHits++;
-              ctxLines.push(`${row.name}: ${String(row.definition || "").slice(0, 180)}`);
-              const rels = kgAdapter.queryTriples(t, undefined, undefined, 4).filter((r) => r.rel !== "RelatedTo");
-              if (rels.length) ctxLines.push(`Relations(${t}): ${rels.map((r) => `${r.rel}->${r.dst}`).join(", ")}`);
-              continue;
-            }
-          }
+        const activeMem = sess.spreading.topActive(6).map((x) => x.term);
+
+        // Distinctive OOV hallucination trap detector (e.g. "zargleblatt", "quazimorphic", "blorptangle"):
+        // If prompt asks about a distinctive long word absent from BOTH our 217k KG AND 36k learned vocab, abstain!
+        const unknownDistinctive = toks.filter((t) => {
+          if (t.length < 6) return false;
+          if (emb && emb.hasToken(t)) return false;
+          if (kgDb && kgDb.prepare("SELECT 1 FROM concepts WHERE key = ?").get(t)) return false;
+          return true;
+        });
+        if (unknownDistinctive.length > 0) {
+          return sendJson(res, 200, {
+            handled: false,
+            reason: "ungrounded_oov_entity",
+            unknownTokens: unknownDistinctive,
+          });
+        }
+
+        // 1. Multi-Word N-Gram + Typo-Tolerant + BM25 FTS5 Grounded KG Retrieval!
+        const docs = retrieveGroundedDocs(text, activeMem);
+        let groundedHits = docs.length > 0 ? Math.min(toks.length, docs.length * 2) : 0;
+        for (const t of toks) {
           if (emb && emb.hasToken(t)) groundedHits++;
         }
-        // Strict anti-hallucination gate: require >= 50% of substantive tokens to be grounded in KG or learned vocab!
-        const groundedRatio = toks.length > 0 ? groundedHits / toks.length : 0;
-        if (toks.length === 0 || groundedRatio < 0.5) {
+        const groundedRatio = toks.length > 0 ? Math.min(1, groundedHits / toks.length) : 0;
+        if (toks.length === 0 || (docs.length === 0 && groundedRatio < 0.5)) {
           return sendJson(res, 200, {
             handled: false,
             reason: "ungrounded_abstention",
             groundedRatio: Number(groundedRatio.toFixed(2)),
           });
         }
-        const activeMem = sess.spreading.topActive(6).map((x) => x.term);
-        if (activeMem.length) ctxLines.push(`Active context: ${activeMem.join(", ")}`);
-        const out = await runNslmGenerate({
-          context: ctxLines.join(" | "),
-          prompt: text,
-          maxNew: 96,
-          temperature: 0.22,
-          topK: 20,
+
+        const ctxLines = docs.map((d) => {
+          const rels = d.relations?.length ? ` [${d.relations.slice(0, 3).map((r) => `${r.rel}->${r.dst}`).join(", ")}]` : "";
+          return `${d.name}: ${d.definition.slice(0, 260)}${rels}`;
         });
-        if (out && out.text && out.text.length >= 12) {
-          sess.spreading.activate(toks.slice(0, 4), kgAdapter, 0.5);
+        if (activeMem.length) ctxLines.push(`Active context: ${activeMem.join(", ")}`);
+        const contextStr = ctxLines.join("\n");
+
+        // 2. Spawn N=4 parallel DICK-NS-LM worker processes across distinct temperatures & RNG seeds!
+        const workerConfigs = [
+          { temperature: 0.05, topK: 8, seed: 101 },
+          { temperature: 0.25, topK: 20, seed: 202 },
+          { temperature: 0.45, topK: 32, seed: 303 },
+          { temperature: 0.62, topK: 40, seed: 404 },
+        ];
+        const parallelGens = await Promise.all(
+          workerConfigs.map((cfg, idx) =>
+            runNslmGenerate({
+              context: contextStr,
+              prompt: repairedPrompt,
+              maxNew: 96,
+              temperature: cfg.temperature,
+              topK: cfg.topK,
+              seed: cfg.seed,
+            })
+              .then((resGen) => (resGen && resGen.text ? { idx, cfg, resGen } : null))
+              .catch(() => null),
+          ),
+        );
+
+        const candidates = [];
+        const seenTexts = new Set();
+        for (const g of parallelGens) {
+          if (!g || !g.resGen.text) continue;
+          const norm = g.resGen.text.trim();
+          if (norm.length < 6 || seenTexts.has(norm)) continue;
+          seenTexts.add(norm);
+          candidates.push({
+            source: `dick_nslm_v${nslmVersion}_w${g.idx}(T=${g.cfg.temperature})`,
+            text: norm,
+            meta: {
+              tokensGenerated: g.resGen.tokensGenerated,
+              latencyMs: g.resGen.latencyMs,
+              tokPerSec: g.resGen.tokPerSec,
+            },
+          });
+        }
+
+        // Also enter verified KG biographical/factual span into the SAME parallel verifier competition!
+        const kgHyp = buildGroundedFactHypothesis(repairedPrompt, docs);
+        if (kgHyp && !seenTexts.has(kgHyp.text)) {
+          candidates.push(kgHyp);
+        }
+
+        if (candidates.length === 0) {
+          metacognition.record("parallel_verifiers", false, performance.now() - t0);
+          return sendJson(res, 200, { handled: false, reason: "no_candidates_generated" });
+        }
+
+        // 3. Run ALL 7 Orthogonal Verifiers in PARALLEL across ALL candidates!
+        const report = await runParallelVerifierEnsemble({
+          prompt: repairedPrompt,
+          candidates,
+          docs,
+          tms: sess.tms,
+          kg: kgAdapter,
+          embeddings: emb,
+          codeExecutor: parallelCodeExecutor,
+          minAcceptScore: 0.62,
+        });
+        lastVerificationReport = report;
+
+        if (report.accepted && report.winner) {
+          const w = report.winner;
+          sess.spreading.activate(
+            [...docs.map((d) => d.key), ...toks.slice(0, 3)],
+            kgAdapter,
+            0.7,
+          );
           saveCognitiveSession(chatId, sess);
-          metacognition.record("nslm_decoder", true, out.latencyMs);
+          metacognition.record("parallel_verifiers", true, report.totalLatencyMs);
           return sendJson(res, 200, {
             handled: true,
-            strategy: "nslm_graph_conditioned",
-            answer: out.text,
-            nslm: out,
+            strategy: `verified_best_of_${candidates.length}:${w.source}`,
+            answer: w.text,
+            nslm: w.meta || null,
+            verification: {
+              summaryLine: report.summaryLine,
+              winnerScore: w.totalScore,
+              winnerSource: w.source,
+              candidatesEvaluated: report.candidates.length,
+              candidatesPassed: report.candidates.filter((c) => c.passedCritical && c.totalScore >= 0.62).length,
+              totalLatencyMs: report.totalLatencyMs,
+              verifiers: w.verifiers.map((v) => ({ verifier: v.verifier, passed: v.passed, score: v.score, detail: v.detail })),
+              retrievedDocs: docs.map((d) => d.name),
+            },
             activations: sess.spreading.exportState(),
           });
         }
-        metacognition.record("nslm_decoder", false, performance.now() - t0);
-        return sendJson(res, 200, { handled: false, reason: "nslm_unavailable_or_empty" });
+
+        // ALL candidates failed critical verification -> block unverified hallucination!
+        metacognition.record("parallel_verifiers", false, report.totalLatencyMs);
+        return sendJson(res, 200, {
+          handled: false,
+          reason: "blocked_by_parallel_verifiers",
+          verification: {
+            summaryLine: report.summaryLine,
+            candidatesEvaluated: report.candidates.length,
+            criticalFailures: report.candidates.slice(0, 3).map((c) => ({ source: c.source, score: c.totalScore, failures: c.criticalFailures })),
+            retrievedDocs: docs.map((d) => d.name),
+          },
+        });
       }
 
       return sendJson(res, 200, { handled: false });
@@ -1757,7 +2087,7 @@ const server = http.createServer(async (req, res) => {
       const grounded = fuzzyGroundCodingPrompt(expanded);
       const isCodingLike =
         codingRlPolicy.isCodingOrEditIntent(grounded.correctedPrompt, priorState) ||
-        /\b(write|create|build|make|implement|generate|code)\b.*\b(app|application|program|script|tool|desktop|api|server)\b/i.test(
+        /\b(write|create|build|make|implement|generate|code)\b.*\b(app|application|program|script|tool|desktop|api|server|driver|kernel|compiler|library|module|package|game|bot)\b/i.test(
           grounded.correctedPrompt,
         );
 

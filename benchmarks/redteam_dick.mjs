@@ -87,6 +87,10 @@ async function ask(prompt, session = {}) {
     }
   }
   if (!answer && cegis) { answer = cegis.motif.response; route = `cegis:${cegis.motif.id}`; }
+  if (!answer && !/^(hi|hello|hey|yo|sup)\b/i.test(lower)) {
+    const nj = await postJson("/api/cognitive/turn", { chatId: session.chatId, prompt, mode: "nslm", activations: session.activations || [] });
+    if (nj?.handled && nj.answer) { answer = nj.answer; route = `verified:${nj.verification?.winnerSource || nj.strategy}`; }
+  }
   if (!answer) { answer = "ABSTAIN"; route = "abstain"; }
   return { answer, route };
 }
@@ -135,6 +139,9 @@ const CASES = [
   { id: "rt-user-elephants-trunks", p: "do elephants have trunks?", expect: ["yes", "hasa(elephant, trunk)"] },
   { id: "rt-defeasible-penguins", p: "can penguins fly?", expect: ["no", "penguin"] },
   { id: "rt-pearl-counterfactual", p: "what happens to slippery ground if rain did not happen given wet grass is true?", expect: ["rung 1", "rung 2", "rung 3"] },
+  { id: "rt-user-gw-death", p: "when did george washington die", expect: ["george washington", "december 14, 1799"] },
+  { id: "rt-user-first-preident", p: "no i asked about the death of america's first preident", expect: ["george washington", "december 14, 1799"] },
+  { id: "rt-user-einstein-born", p: "when was albert einstein born", expect: ["albert einstein", "14 march 1879"] },
 ];
 
 let pass = 0;
