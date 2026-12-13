@@ -3887,8 +3887,6 @@ We don't have to rush it. Tell me a bit more about what's draining you most righ
         if (btn) btn.title = mode === "dark" ? "Switch to sunlit light glass" : "Switch to frosted dark glass";
         if (focusedFileData && drawerOpen && activeDrawerTab === "artifact") renderSurface();
       }
-      const savedTheme = (() => { try { return localStorage.getItem(THEME_KEY); } catch { return null; } })();
-      applyTheme(savedTheme === "dark" ? "dark" : "light");
 
       // Hydrate initial menu checkmarks with crisp SVGs
       function syncMenuChecks() {
@@ -3947,6 +3945,9 @@ We don't have to rush it. Tell me a bit more about what's draining you most righ
       let msgSeq = Date.now();
       const minimizedVms = new Set(); // key: `${msgId}:${toolIdx}`
       const liveDecisions = new Map();
+
+      const savedTheme = (() => { try { return localStorage.getItem(THEME_KEY); } catch { return null; } })();
+      applyTheme(savedTheme === "dark" ? "dark" : "light");
 
       const currentHarness = () => harnesses[MODEL_DISPLAY[activeVariant]?.harnessKey || "large"];
       const currentSpec = () => MODEL_DISPLAY[activeVariant] || MODEL_DISPLAY.frontier;

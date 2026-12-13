@@ -2208,8 +2208,6 @@
         if (btn) btn.title = mode === "dark" ? "Switch to sunlit light glass" : "Switch to frosted dark glass";
         if (focusedFileData && drawerOpen && activeDrawerTab === "artifact") renderSurface();
       }
-      const savedTheme = (() => { try { return localStorage.getItem(THEME_KEY); } catch { return null; } })();
-      applyTheme(savedTheme === "dark" ? "dark" : "light");
 
       // Hydrate initial menu checkmarks with crisp SVGs
       function syncMenuChecks() {
@@ -2268,6 +2266,9 @@
       let msgSeq = Date.now();
       const minimizedVms = new Set(); // key: `${msgId}:${toolIdx}`
       const liveDecisions = new Map();
+
+      const savedTheme = (() => { try { return localStorage.getItem(THEME_KEY); } catch { return null; } })();
+      applyTheme(savedTheme === "dark" ? "dark" : "light");
 
       const currentHarness = () => harnesses[MODEL_DISPLAY[activeVariant]?.harnessKey || "large"];
       const currentSpec = () => MODEL_DISPLAY[activeVariant] || MODEL_DISPLAY.frontier;
