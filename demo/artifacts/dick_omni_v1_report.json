@@ -1,0 +1,80 @@
+{
+  "completedAt": "2026-12-13T17:16:00Z",
+  "parameterCount": 53343360,
+  "binarySizeMB": 53.67,
+  "elapsedSec": 447.9,
+  "preRlvrMetrics": {
+    "physics_units": {
+      "n": 15,
+      "passRate": 0.6667,
+      "meanReward": 0.5667
+    },
+    "science": {
+      "n": 38,
+      "passRate": 0.6316,
+      "meanReward": 0.5211
+    },
+    "sql_exec": {
+      "n": 45,
+      "passRate": 0.9333,
+      "meanReward": 0.9211
+    },
+    "gui_plan": {
+      "n": 24,
+      "passRate": 1.0,
+      "meanReward": 1.0
+    },
+    "ifeval": {
+      "n": 35,
+      "passRate": 1.0,
+      "meanReward": 1.0
+    },
+    "tool_json": {
+      "n": 40,
+      "passRate": 1.0,
+      "meanReward": 1.0
+    },
+    "formal_logic": {
+      "n": 35,
+      "passRate": 1.0,
+      "meanReward": 1.0
+    }
+  },
+  "postRlvrMetrics": {
+    "physics_units": {
+      "n": 15,
+      "passRate": 0.4,
+      "meanReward": 0.22
+    },
+    "science": {
+      "n": 38,
+      "passRate": 0.6053,
+      "meanReward": 0.4868
+    },
+    "sql_exec": {
+      "n": 45,
+      "passRate": 0.9333,
+      "meanReward": 0.9056
+    },
+    "gui_plan": {
+      "n": 24,
+      "passRate": 1.0,
+      "meanReward": 1.0
+    },
+    "ifeval": {
+      "n": 35,
+      "passRate": 1.0,
+      "meanReward": 1.0
+    },
+    "tool_json": {
+      "n": 40,
+      "passRate": 1.0,
+      "meanReward": 1.0
+    },
+    "formal_logic": {
+      "n": 35,
+      "passRate": 1.0,
+      "meanReward": 1.0
+    }
+  }
+}

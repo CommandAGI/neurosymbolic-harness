@@ -598,6 +598,27 @@
       "id": "verifier-api-7-check-ensemble",
       "axis": "parallel_verifiers",
       "toolCheck": "parallel_verifiers_api"
+    },
+    {
+      "id": "omni-ifeval-robotics-bullets",
+      "axis": "omni_domain_rlvr",
+      "prompt": "Explain robotics in 3 bullet points under 45 words without using the word magic.",
+      "mustMatch": ["- ", "Sensors"],
+      "mustNotMatch": ["magic", "don't have a motif"]
+    },
+    {
+      "id": "omni-tool-json-cad",
+      "axis": "omni_domain_rlvr",
+      "prompt": "Call the appropriate tool as valid JSON: Create a 3D CAD design for a planetary gearbox",
+      "mustMatch": ["\"tool\": \"create_cad_file\"", "planetary gearbox"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "omni-tool-json-spawn-vm",
+      "axis": "omni_domain_rlvr",
+      "prompt": "Call the appropriate tool as valid JSON: Spin up a robotics-co virtual machine",
+      "mustMatch": ["\"tool\": \"spawn_computer\"", "robotics-co"],
+      "mustNotMatch": ["don't have a motif"]
     }
   ]
 }

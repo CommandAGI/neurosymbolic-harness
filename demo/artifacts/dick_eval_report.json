@@ -1,10 +1,10 @@
 {
-  "evaluatedAt": "2026-12-13T16:33:52.747Z",
+  "evaluatedAt": "2026-12-13T17:18:18.706Z",
   "serverUrl": "http://127.0.0.1:4199",
-  "overallPassed": 80,
-  "overallTotal": 80,
+  "overallPassed": 83,
+  "overallTotal": 83,
   "passRate": 1,
-  "meanLatencyMs": 32.99,
+  "meanLatencyMs": 78.67,
   "byAxis": {
     "anti_hallucination": {
       "passed": 3,
@@ -73,6 +73,10 @@
     "parallel_verifiers": {
       "passed": 5,
       "total": 5
+    },
+    "omni_domain_rlvr": {
+      "passed": 3,
+      "total": 3
     }
   },
   "results": [
@@ -83,7 +87,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:causal:laughter",
-      "latencyMs": 10.3,
+      "latencyMs": 11.53,
       "answerPreview": "Laughter is triggered by **benign violation** and surprise — short-form videos like TikTok compress setup, incongruity, "
     },
     {
@@ -93,7 +97,7 @@
       "pass": true,
       "reasons": [],
       "route": "abstain",
-      "latencyMs": 258.39,
+      "latencyMs": 2304,
       "answerPreview": "I don't have a motif or knowledge-graph entry for that yet. You can teach me with `remember that ... is ...`, ask `list "
     },
     {
@@ -103,7 +107,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 7.01,
+      "latencyMs": 7.85,
       "answerPreview": "Cannot deduce that **Whiskers** is **dog** from the stated premises."
     },
     {
@@ -113,7 +117,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(hello_world)",
-      "latencyMs": 9.03,
+      "latencyMs": 10.91,
       "answerPreview": "Here is your **Next.js App Router** **Item** project (hello_world): **`app/api/hello/route.ts`** ```typescript import { "
     },
     {
@@ -123,7 +127,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:express(hello_world)",
-      "latencyMs": 5.6,
+      "latencyMs": 6.47,
       "answerPreview": "Here is your **Express (TypeScript)** **Item** project (hello_world): **`server.ts`** ```typescript import express from "
     },
     {
@@ -133,7 +137,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:fastapi(hello_world)",
-      "latencyMs": 4.83,
+      "latencyMs": 5.14,
       "answerPreview": "Here is your **FastAPI (Python)** **Item** project (hello_world): **`main.py`** ```python from fastapi import FastAPI ap"
     },
     {
@@ -143,7 +147,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 4.08,
+      "latencyMs": 3.88,
       "answerPreview": "Iterative $O(n)$ **Fibonacci** in **rust**: ```rust fn fibonacci(n: usize) -> Vec<u64> { let (mut a, mut b) = (0u64, 1u6"
     },
     {
@@ -153,7 +157,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 2.97,
+      "latencyMs": 2.98,
       "answerPreview": "Here is a **Hello World** program in **python**: ```python def main() -> None: print(\"Hello, World!\") if __name__ == \"__"
     },
     {
@@ -163,7 +167,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10-Trained MBPP Code Motifs + Learned Semantic Reranker",
-      "latencyMs": 6.95,
+      "latencyMs": 5.07,
       "answerPreview": "Matched verified Python motif (**Write a function to flatten a given nested list structure.**): ```python def flatten_li"
     },
     {
@@ -173,7 +177,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:sad",
-      "latencyMs": 2.77,
+      "latencyMs": 2.94,
       "answerPreview": "I'm really sorry you're feeling down right now. You don't have to carry it alone — if you want to vent about what happen"
     },
     {
@@ -183,7 +187,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:stressed",
-      "latencyMs": 2.65,
+      "latencyMs": 2.46,
       "answerPreview": "That sounds heavy — when everything piles up at once it's easy to feel overwhelmed. Want to dump the list of what's weig"
     },
     {
@@ -193,7 +197,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:thanks",
-      "latencyMs": 2.45,
+      "latencyMs": 2.53,
       "answerPreview": "You're welcome — glad I could help! Let me know what you want to tackle next."
     },
     {
@@ -203,7 +207,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:howareyou",
-      "latencyMs": 2.37,
+      "latencyMs": 2.25,
       "answerPreview": "Running smoothly and ready to help! What are we working on today?"
     },
     {
@@ -213,7 +217,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:bored",
-      "latencyMs": 2.34,
+      "latencyMs": 2.28,
       "answerPreview": "A few quick ways to break boredom depending on your energy: • **Low energy:** go for a 10-minute walk, put on an album y"
     },
     {
@@ -233,7 +237,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.83,
+      "latencyMs": 1.84,
       "answerPreview": "Blue is one of the three primary additive colors of visible light (wavelength ~450–495 nm, RGB (0, 0, 255)). It sits bet"
     },
     {
@@ -243,7 +247,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
-      "latencyMs": 3.75,
+      "latencyMs": 3.94,
       "answerPreview": "**2-hop symbolic deduction (mined Horn rules):** • `IsA(poodle, dog) ∧ AtLocation(dog, back yard) ⇒ AtLocation(poodle, b"
     },
     {
@@ -253,7 +257,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
-      "latencyMs": 3.67,
+      "latencyMs": 4.06,
       "answerPreview": "**hot** — `Antonym` (ConceptNet + WordNet KG): **cold**, **bland**, **chilled**, **freezing**, **lifeless**, **neutral**"
     },
     {
@@ -263,7 +267,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wikipedia-simple)",
-      "latencyMs": 3.11,
+      "latencyMs": 3.37,
       "answerPreview": "**Mitochondria** *(encyclopedia)* — Mitochondria (sing. mitochondrion) are organelles, or parts of a eukaryote cell. The"
     },
     {
@@ -273,7 +277,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:CommandAGI GeoNames Gazetteer (cities15000)",
-      "latencyMs": 3.03,
+      "latencyMs": 3.07,
       "answerPreview": "Great-circle distance from **New York City, United States** to **Tokyo, Japan**: **10,849 km** (6,741 miles)."
     },
     {
@@ -283,7 +287,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 1,
+      "latencyMs": 0.97,
       "answerPreview": "**3** • `C := 1` • `B := 3` • `B/C = 3`"
     },
     {
@@ -293,7 +297,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 0.95,
+      "latencyMs": 0.97,
       "answerPreview": "**x = 12** (solved `3x - 7 = 2x + 5`)"
     },
     {
@@ -303,7 +307,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 0.82,
+      "latencyMs": 0.88,
       "answerPreview": "There are **7200 s** in 2 hr."
     },
     {
@@ -313,7 +317,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.83,
+      "latencyMs": 1.89,
       "answerPreview": "**Yes** — by forward-chaining deduction, **Socrates** is **mortal**. • `fact: Socrates ∈ human` • `modus_ponens: (human "
     },
     {
@@ -323,7 +327,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(crud_api+frontend_ui)",
-      "latencyMs": 1.94,
+      "latencyMs": 1.93,
       "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui): **`lib/notes-store.ts`** ```typescript exp"
     },
     {
@@ -333,7 +337,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(crud_api+frontend_ui+search_filter+persistence_sqlite)",
-      "latencyMs": 2.63,
+      "latencyMs": 2.66,
       "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui, search_filter, persistence_sqlite): **`lib/"
     },
     {
@@ -343,7 +347,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:fastapi(crud_api+frontend_ui)",
-      "latencyMs": 1.68,
+      "latencyMs": 1.78,
       "answerPreview": "Here is your **FastAPI (Python)** **Recipe** project (crud_api, frontend_ui): **`recipes_store.py`** ```python import da"
     },
     {
@@ -353,7 +357,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:express(crud_api+persistence_sqlite)",
-      "latencyMs": 2.1,
+      "latencyMs": 1.88,
       "answerPreview": "Here is your **Express (TypeScript)** **Bookmark** project (crud_api, persistence_sqlite): **`lib/bookmarks-store.ts`** "
     },
     {
@@ -363,7 +367,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:flask(crud_api+frontend_ui+search_filter)",
-      "latencyMs": 1.97,
+      "latencyMs": 1.89,
       "answerPreview": "Here is your **Flask (Python)** **Expense** project (crud_api, frontend_ui, search_filter): **`expenses_store.py`** ```p"
     },
     {
@@ -373,7 +377,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 1.01,
+      "latencyMs": 0.96,
       "answerPreview": "type(Recipe Title) -> type(Recipe Content) -> click(Add Recipe)"
     },
     {
@@ -393,7 +397,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.66,
+      "latencyMs": 0.69,
       "answerPreview": "click(Purge Cache) -> click(Understand Risk) -> click(Confirm Action)"
     },
     {
@@ -403,7 +407,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.68,
+      "latencyMs": 0.62,
       "answerPreview": "click(Shell Console) -> type(Command Input) -> click(Run Command)"
     },
     {
@@ -413,7 +417,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:Wikipedia REST Summary",
-      "latencyMs": 55.48,
+      "latencyMs": 49.3,
       "answerPreview": "**TensorFlow** *(encyclopedia)* — TensorFlow is a software library for machine learning and artificial intelligence. It "
     },
     {
@@ -423,7 +427,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wordnet-3.1)",
-      "latencyMs": 6.89,
+      "latencyMs": 3.47,
       "answerPreview": "Yes — **NN** stands for **neural network**: A parameterized composition of linear transformations and nonlinear activati"
     },
     {
@@ -433,7 +437,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:user-taught",
-      "latencyMs": 4.05,
+      "latencyMs": 3.4,
       "answerPreview": "Yes — **ZQX** stands for **quantum flux capacitor**: ZQX stands for quantum flux capacitor."
     },
     {
@@ -443,7 +447,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:core-technical-ontology",
-      "latencyMs": 4.87,
+      "latencyMs": 4.57,
       "answerPreview": "**GRPO** stands for **group relative policy optimization** *(acronym)* — A critic-free policy-gradient algorithm that no"
     },
     {
@@ -453,7 +457,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.49,
+      "latencyMs": 1.55,
       "answerPreview": "DNA (deoxyribonucleic acid) is a double-helix polymer of nucleotides (A, T, C, G) that encodes hereditary genetic inform"
     },
     {
@@ -463,7 +467,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
-      "latencyMs": 52.26,
+      "latencyMs": 56.13,
       "answerPreview": "**PyTorch** vs **TensorFlow** *(learned semantic similarity: `0.00`)*: • **PyTorch** *(encyclopedia)*: PyTorch is an ope"
     },
     {
@@ -473,7 +477,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
-      "latencyMs": 9.75,
+      "latencyMs": 6.33,
       "answerPreview": "**Transmission Control Protocol** vs **User Datagram Protocol** *(learned semantic similarity: `0.83`)*: • **Transmissio"
     },
     {
@@ -483,7 +487,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp)",
-      "latencyMs": 2.48,
+      "latencyMs": 2.95,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
     },
     {
@@ -493,7 +497,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp)",
-      "latencyMs": 1.98,
+      "latencyMs": 2.29,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
     },
     {
@@ -503,7 +507,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(frontend_ui+ml_cnn+ml_regularization)",
-      "latencyMs": 3.41,
+      "latencyMs": 3.58,
       "answerPreview": "Here is your **PyTorch Convolutional Neural Network (CNN)** (frontend_ui, ml_cnn, ml_regularization): **`cnn_pytorch.py`"
     },
     {
@@ -513,7 +517,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp+ml_regularization)",
-      "latencyMs": 1.53,
+      "latencyMs": 1.66,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp, ml_regularization): **`neural_network_tensorflow.py`**"
     },
     {
@@ -523,7 +527,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(ml_mlp+ml_regularization)",
-      "latencyMs": 2.18,
+      "latencyMs": 2.17,
       "answerPreview": "Here is your **PyTorch Neural Network (MLP)** (ml_mlp, ml_regularization): **`neural_network_pytorch.py`** ```python imp"
     },
     {
@@ -533,7 +537,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(ml_transformer+ml_train_eval)",
-      "latencyMs": 1.64,
+      "latencyMs": 1.68,
       "answerPreview": "Here is your **PyTorch Multi-Head Self-Attention Transformer** (ml_transformer, ml_train_eval): **`transformer_pytorch.p"
     },
     {
@@ -543,7 +547,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:numpy(ml_mlp+ml_train_eval)",
-      "latencyMs": 1.54,
+      "latencyMs": 1.56,
       "answerPreview": "Here is your **Pure NumPy Neural Network (Forward + Backprop from Scratch)** (ml_mlp, ml_train_eval): **`neural_network_"
     },
     {
@@ -553,7 +557,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:sklearn(ml_mlp+ml_train_eval)",
-      "latencyMs": 1.63,
+      "latencyMs": 1.66,
       "answerPreview": "Here is your **scikit-learn MLP Classifier Pipeline** (ml_mlp, ml_train_eval): **`classifier_sklearn.py`** ```python fro"
     },
     {
@@ -563,7 +567,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pandas(data_or_cli)",
-      "latencyMs": 1.62,
+      "latencyMs": 1.6,
       "answerPreview": "Here is your **Pandas Data Cleaning & GroupBy Aggregation Pipeline** (data_or_cli): **`pipeline_pandas.py`** ```python i"
     },
     {
@@ -573,7 +577,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(crud_api+frontend_ui+dockerfile+unit_tests)",
-      "latencyMs": 2.38,
+      "latencyMs": 2.17,
       "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui, dockerfile, unit_tests): **`lib/notes-store"
     },
     {
@@ -583,7 +587,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(ml_gnn)",
-      "latencyMs": 1.54,
+      "latencyMs": 1.51,
       "answerPreview": "Here is your **PyTorch Message-Passing Graph Neural Network (GNN)** (ml_gnn): **`gnn_pytorch.py`** ```python import torc"
     },
     {
@@ -593,7 +597,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(ml_rl_agent)",
-      "latencyMs": 1.65,
+      "latencyMs": 1.71,
       "answerPreview": "Here is your **PyTorch Reinforcement Learning Policy Gradient Agent (GRPO)** (ml_rl_agent): **`rl_grpo_pytorch.py`** ```"
     },
     {
@@ -603,7 +607,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:go(crud_api)",
-      "latencyMs": 1.64,
+      "latencyMs": 1.74,
       "answerPreview": "Here is your **Go HTTP Bookmark CRUD Server** (crud_api): **`main.go`** ```go package main import ( \"encoding/json\" \"net"
     },
     {
@@ -613,7 +617,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:rust(data_or_cli)",
-      "latencyMs": 1.7,
+      "latencyMs": 1.6,
       "answerPreview": "Here is your **Rust CLI Tool (recipes)** (data_or_cli): **`src/main.rs`** ```rust use std::env; #[derive(Debug)] struct "
     },
     {
@@ -623,7 +627,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:sql(data_or_cli)",
-      "latencyMs": 1.55,
+      "latencyMs": 1.59,
       "answerPreview": "Here is your **SQL Schema & Window-Function Analytics (expenses)** (data_or_cli): **`expenses_analytics.sql`** ```sql CR"
     },
     {
@@ -633,7 +637,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:react(frontend_ui)",
-      "latencyMs": 1.63,
+      "latencyMs": 1.66,
       "answerPreview": "Here is your **React Interactive Habit Component** (frontend_ui): **`HabitList.tsx`** ```tsx import { useState } from \"r"
     },
     {
@@ -643,7 +647,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:bash(data_or_cli)",
-      "latencyMs": 1.52,
+      "latencyMs": 1.62,
       "answerPreview": "Here is your **Bash Automation & Backup Script** (data_or_cli): **`backup.sh`** ```bash #!/usr/bin/env bash set -euo pip"
     },
     {
@@ -653,7 +657,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
-      "latencyMs": 105.64,
+      "latencyMs": 104.28,
       "answerPreview": "**TensorFlow** vs **PyTorch** *(learned semantic similarity: `0.00`)*: • **TensorFlow** *(encyclopedia)*: TensorFlow is "
     },
     {
@@ -663,7 +667,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp)",
-      "latencyMs": 51.68,
+      "latencyMs": 52.22,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
     },
     {
@@ -673,7 +677,7 @@
       "pass": true,
       "reasons": [],
       "route": "tool:verify_code_py",
-      "latencyMs": 21.12,
+      "latencyMs": 18.85,
       "answerPreview": "stdout=55"
     },
     {
@@ -683,7 +687,7 @@
       "pass": true,
       "reasons": [],
       "route": "tool:verify_code_js",
-      "latencyMs": 25.83,
+      "latencyMs": 27.59,
       "answerPreview": "stdout=10"
     },
     {
@@ -693,7 +697,7 @@
       "pass": true,
       "reasons": [],
       "route": "tool:semantics_v2_fastapi",
-      "latencyMs": 4.67,
+      "latencyMs": 4.7,
       "answerPreview": "v2 nearest=[pydantic, uvicorn, werkzeug, crud, jinja]"
     },
     {
@@ -703,7 +707,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:electron(desktop_window+ipc_crud+local_json_persistence+frontend_ui)",
-      "latencyMs": 2.33,
+      "latencyMs": 2.45,
       "answerPreview": "*(Symbol grounding corrected `electorn` → `electron`)* Here is a complete **Electron Desktop Note App** with secure `con"
     },
     {
@@ -713,7 +717,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wikipedia-simple)",
-      "latencyMs": 3.15,
+      "latencyMs": 3.38,
       "answerPreview": "**Elephant** *(encyclopedia)* — Elephants are large grey animals with big ears, long noses and white tusks. They are the"
     },
     {
@@ -723,7 +727,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:Multi-Sense WordNet 3.1 + ACT-R Spreading-Activation WSD",
-      "latencyMs": 3.74,
+      "latencyMs": 3.98,
       "answerPreview": "**trunk** *(n., contextual sense via active memory: elephant, circus, mammal, tusks)* — a long flexible snout as of an e"
     },
     {
@@ -733,7 +737,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:Multi-Sense WordNet 3.1 + ACT-R Spreading-Activation WSD",
-      "latencyMs": 4.92,
+      "latencyMs": 7.72,
       "answerPreview": "**trunk** *(n., contextual sense via active memory: tree, grow, grow leaves, forest)* — the main stem of a tree; usually"
     },
     {
@@ -743,7 +747,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 2.13,
+      "latencyMs": 2.18,
       "answerPreview": "**Yes** *(p=1.00, 2 proof paths)* — **elephant** satisfies `HasA(elephant, trunk)`. • `HasA(elephant, trunk) [curated-de"
     },
     {
@@ -753,7 +757,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 3.16,
+      "latencyMs": 3.77,
       "answerPreview": "**No** *(p=0.98, probabilistic defeasible logic)* — **penguin** does not satisfy `CapableOf(penguin, fly)`. • Proof: `No"
     },
     {
@@ -763,7 +767,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 2.79,
+      "latencyMs": 3.41,
       "answerPreview": "**No** *(p=0.98, probabilistic defeasible logic)* — **whale** does not satisfy `IsA(whale, fish)`. • Proof: `NotIsA(whal"
     },
     {
@@ -773,7 +777,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 1.95,
+      "latencyMs": 2.25,
       "answerPreview": "**Yes** *(p=1.00, 2 proof paths)* — **whale** satisfies `IsA(whale, mammal)`. • `IsA(whale, mammal) [curated-defeasible]"
     },
     {
@@ -783,7 +787,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 3.03,
+      "latencyMs": 2.79,
       "answerPreview": "**No** *(p=1.00, probabilistic defeasible logic)* — **tweety** does not satisfy `CapableOf(tweety, fly)`. • Proof: `TMS("
     },
     {
@@ -793,7 +797,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:causal_scm_query",
-      "latencyMs": 5.44,
+      "latencyMs": 7.06,
       "answerPreview": "**Pearl Structural Causal Analysis** for **slippery ground**: • Rung 1 (Observed `wet grass=1`): `P(slippery ground=1 | "
     },
     {
@@ -803,7 +807,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:causal_scm_query",
-      "latencyMs": 1.14,
+      "latencyMs": 1.3,
       "answerPreview": "**Pearl Structural Causal Analysis** for **throttling**: • Rung 1 (Observed `none`): `P(throttling=1 | E) = 0.24` • Rung"
     },
     {
@@ -813,7 +817,7 @@
       "pass": true,
       "reasons": [],
       "route": "cognitive:logic_tms_proof",
-      "latencyMs": 3.54,
+      "latencyMs": 3.72,
       "answerPreview": "**Yes** *(p=1.00, 2 proof paths)* — **elephant** satisfies `HasA(elephant, trunk)`. • `HasA(elephant, trunk) [curated-de"
     },
     {
@@ -823,8 +827,8 @@
       "pass": true,
       "reasons": [],
       "route": "tool:nslm_live_c_int8",
-      "latencyMs": 85.14,
-      "answerPreview": "177.1 tok/s | ```python def reverse(s): return (res) ```"
+      "latencyMs": 85.85,
+      "answerPreview": "176.7 tok/s | ```python def reverse(s): return (res) ```"
     },
     {
       "id": "verifier-george-washington-death",
@@ -833,7 +837,7 @@
       "pass": true,
       "reasons": [],
       "route": "verified:kg_grounded_biographical_span",
-      "latencyMs": 464.37,
+      "latencyMs": 493.95,
       "answerPreview": "**George Washington** died on **December 14, 1799** (born February 22, 1732). George Washington was the first president "
     },
     {
@@ -843,7 +847,7 @@
       "pass": true,
       "reasons": [],
       "route": "verified:kg_grounded_biographical_span",
-      "latencyMs": 597.72,
+      "latencyMs": 638.78,
       "answerPreview": "**George Washington** died on **December 14, 1799** (born February 22, 1732). George Washington was the first president "
     },
     {
@@ -853,7 +857,7 @@
       "pass": true,
       "reasons": [],
       "route": "verified:kg_grounded_biographical_span",
-      "latencyMs": 298.03,
+      "latencyMs": 306.03,
       "answerPreview": "**Albert Einstein** was born on **14 March 1879** (died 18 April 1955). Albert Einstein was a German-born American scien"
     },
     {
@@ -863,7 +867,7 @@
       "pass": true,
       "reasons": [],
       "route": "verified:dick_nslm_v2_w0(T=0)",
-      "latencyMs": 423.29,
+      "latencyMs": 444.02,
       "answerPreview": "Maria Salomea Skłodowska–Curie (Marie Curie) (7 November 1867 – 4 July 1934) was a Polish physicist, chemist and feminis"
     },
     {
@@ -873,8 +877,38 @@
       "pass": true,
       "reasons": [],
       "route": "tool:parallel_verifiers_api",
-      "latencyMs": 0.83,
-      "answerPreview": "parallel_verifiers: 1/3 passed 7 verifiers | winner=good_fact (score=0.9899, 0.14ms)"
+      "latencyMs": 0.86,
+      "answerPreview": "parallel_verifiers: 1/3 passed 11 verifiers | winner=good_fact (score=0.9911, 0.17ms)"
+    },
+    {
+      "id": "omni-ifeval-robotics-bullets",
+      "axis": "omni_domain_rlvr",
+      "prompt": "Explain robotics in 3 bullet points under 45 words without using the word magic.",
+      "pass": true,
+      "reasons": [],
+      "route": "verified:dick_omni_rlvr_w0(T=0)",
+      "latencyMs": 344.05,
+      "answerPreview": "- Actuators generate controlled physical motion. - Sensors measure joint angles and forces. - Planners compute collision"
+    },
+    {
+      "id": "omni-tool-json-cad",
+      "axis": "omni_domain_rlvr",
+      "prompt": "Call the appropriate tool as valid JSON: Create a 3D CAD design for a planetary gearbox",
+      "pass": true,
+      "reasons": [],
+      "route": "verified:dick_omni_rlvr_w0(T=0)",
+      "latencyMs": 681.09,
+      "answerPreview": "{\"tool\": \"create_cad_file\", \"args\": {\"path\": \"design.3d.tsx\", \"spec\": \"planetary gearbox\"}}"
+    },
+    {
+      "id": "omni-tool-json-spawn-vm",
+      "axis": "omni_domain_rlvr",
+      "prompt": "Call the appropriate tool as valid JSON: Spin up a robotics-co virtual machine",
+      "pass": true,
+      "reasons": [],
+      "route": "verified:dick_omni_rlvr_w0(T=0)",
+      "latencyMs": 718.7,
+      "answerPreview": "{\"tool\": \"spawn_computer\", \"args\": {\"template\": \"robotics-co\"}}"
     }
   ]
 }

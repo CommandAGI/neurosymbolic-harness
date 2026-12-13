@@ -1975,12 +1975,15 @@ const server = http.createServer(async (req, res) => {
         const activeMem = sess.spreading.topActive(6).map((x) => x.term);
 
         // Distinctive OOV hallucination trap detector (e.g. "zargleblatt", "quazimorphic", "blorptangle"):
-        // If prompt asks about a distinctive long word absent from BOTH our 217k KG AND 36k learned vocab, abstain!
+        // Check each sub-part of hyphenated/underscored identifiers (e.g. "robotics-co" -> ["robotics", "co"])!
         const unknownDistinctive = toks.filter((t) => {
-          if (t.length < 6) return false;
-          if (emb && emb.hasToken(t)) return false;
-          if (kgDb && kgDb.prepare("SELECT 1 FROM concepts WHERE key = ?").get(t)) return false;
-          return true;
+          const parts = t.split(/[-_]+/).filter((p) => p.length >= 6);
+          if (parts.length === 0) return false;
+          return parts.some((p) => {
+            if (emb && emb.hasToken(p)) return false;
+            if (kgDb && kgDb.prepare("SELECT 1 FROM concepts WHERE key = ?").get(p)) return false;
+            return true;
+          });
         });
         if (unknownDistinctive.length > 0) {
           return sendJson(res, 200, {
@@ -2030,8 +2033,8 @@ const server = http.createServer(async (req, res) => {
         );
         if (isOmniStructuredPrompt && omniTokenizer && fs.existsSync(omniBinPath)) {
           workerSpecs.push(
-            { label: "dick_omni_rlvr_w0", temperature: 0.0, topK: 1, seed: 808, maxNew: 120, binPath: omniBinPath, tokenizer: omniTokenizer, useCtx: true },
-            { label: "dick_omni_rlvr_w1", temperature: 0.2, topK: 18, seed: 909, maxNew: 120, binPath: omniBinPath, tokenizer: omniTokenizer, useCtx: true },
+            { label: "dick_omni_rlvr_w0", temperature: 0.0, topK: 1, seed: 808, maxNew: 120, binPath: omniBinPath, tokenizer: omniTokenizer, useCtx: false },
+            { label: "dick_omni_rlvr_w1", temperature: 0.2, topK: 18, seed: 909, maxNew: 120, binPath: omniBinPath, tokenizer: omniTokenizer, useCtx: false },
           );
         }
         const parallelGens = await Promise.all(

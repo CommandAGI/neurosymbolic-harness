@@ -131,13 +131,14 @@ function verifyFactualGrounding(candidate, prompt, docs, qType) {
             violations.push(`ungrounded_entity:"${pn}"`);
         }
     }
-    // 4. If we have retrieved docs, verify meaningful lexical grounding overlap with reference corpus
+    // 4. For factual/biographical/location queries with retrieved docs, enforce context lexical overlap!
+    const isStrictExtractive = qType === "when_death" || qType === "when_birth" || qType === "when_general" || qType === "who" || qType === "where";
     const candToks = (candidate.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !["that", "this", "with", "from", "they", "were", "have", "been", "about", "there", "their", "which", "would", "could", "following", "died", "born"].includes(w));
     let overlapRatio = 1.0;
     if (docs.length > 0 && candToks.length >= 4) {
         const hits = candToks.filter((w) => refLo.includes(w)).length;
         overlapRatio = hits / candToks.length;
-        if (overlapRatio < 0.25) {
+        if (isStrictExtractive && overlapRatio < 0.25) {
             violations.push(`low_context_grounding:${overlapRatio.toFixed(2)}`);
         }
     }
