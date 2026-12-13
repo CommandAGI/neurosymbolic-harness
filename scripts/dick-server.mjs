@@ -324,7 +324,7 @@ registerCommandAgiResourceStubs(registry);
 
 // ─── Local CommandAGI Knowledge Graph Mounts (Public Data Only) ──────────────
 
-const commandAgiRoot = path.resolve(root, "../../..");
+const commandAgiRoot = process.env.COMMANDAGI_ROOT || path.resolve(root, "../../../..");
 const gazetteerPath = path.join(commandAgiRoot, "working/home+user-commandagi+assets/matrix/gazetteer/places.json");
 const publicLibsDir = path.join(commandAgiRoot, "working/home+user-commandagi+libraries");
 
