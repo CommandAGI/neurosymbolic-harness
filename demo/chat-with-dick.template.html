@@ -455,13 +455,16 @@
       position: absolute;
       top: calc(100% + 8px);
       left: 0;
-      width: 348px;
+      width: 432px;
+      max-width: calc(100vw - 28px);
+      max-height: min(74vh, 640px);
+      overflow-y: auto;
       background: var(--glass-menu);
       backdrop-filter: blur(44px) saturate(140%);
       -webkit-backdrop-filter: blur(44px) saturate(140%);
       border: 1px solid var(--hairline-strong);
       border-radius: 16px;
-      padding: 6px;
+      padding: 8px;
       box-shadow: var(--shadow-menu);
       display: none;
       flex-direction: column;
@@ -469,7 +472,88 @@
       z-index: 80;
     }
     .dropdown-menu.open { display: flex; }
-    .dropdown-menu.up-right { top: auto; bottom: calc(100% + 10px); left: auto; right: 0; width: 224px; }
+    .dropdown-menu.up-right { top: auto; bottom: calc(100% + 10px); left: auto; right: 0; width: 224px; max-height: none; }
+    .menu-sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-whisper);
+      border-top: 1px solid var(--hairline);
+      margin-top: 4px;
+    }
+    .menu-sec-head:first-child { border-top: none; margin-top: 0; padding-top: 4px; }
+    .scale-tabs {
+      display: inline-flex;
+      gap: 3px;
+      background: var(--glass);
+      border: 1px solid var(--hairline);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .scale-tab {
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 10px;
+      font-weight: 550;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      text-transform: lowercase;
+    }
+    .scale-tab.active { background: var(--accent-soft); color: var(--accent); }
+    .model-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-family: var(--mono);
+      font-weight: 600;
+      margin-left: 6px;
+      vertical-align: middle;
+      border: 1px solid var(--hairline);
+      background: var(--glass);
+      color: var(--ink-soft);
+    }
+    .model-badge.ready { color: var(--ok); border-color: rgba(45, 138, 97, 0.35); background: rgba(45, 138, 97, 0.08); }
+    .model-badge.pending { color: var(--ink-whisper); opacity: 0.8; }
+    .pure-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--hairline);
+      background: var(--glass);
+      color: var(--ink-soft);
+      font-size: 11.5px;
+      font-weight: 530;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .pure-pill:hover { background: var(--glass-strong); color: var(--ink); }
+    .pure-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .pure-pill .pure-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.55;
+    }
+    .pure-pill.active .pure-dot { opacity: 1; }
 
     .artifact-menu {
       position: absolute;
@@ -1885,37 +1969,13 @@
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
             </button>
-            <div class="dropdown-menu" id="modelMenu">
-              <button class="menu-opt selected" data-variant="frontier" type="button">
-                <div><strong>DICK-frontier</strong><small>Unified Stack · Workspace Agent + v3.1 RLVR + Omni-RLVR + 11 Verifiers + Proof Planner</small></div>
-                <span class="menu-check" data-check="frontier"></span>
-              </button>
-              <button class="menu-opt" data-variant="proof" type="button">
-                <div><strong>DICK-Proof</strong><small>Undiscounted Soft–Hard Causal Proof Planner · Math/Lean 4 + OS Workflows</small></div>
-                <span class="menu-check" data-check="proof"></span>
-              </button>
-              <button class="menu-opt" data-variant="nslm" type="button">
-                <div><strong>DICK-NS-LM</strong><small id="nslmModelSub">88.1M Local C Int8 Transformer + 11 Parallel Verifiers</small></div>
-                <span class="menu-check" data-check="nslm"></span>
-              </button>
-              <button class="menu-opt" data-variant="omni" type="button">
-                <div><strong>DICK-Omni-RLVR</strong><small>53.3M 6-Domain Specialist · Live SQL 93% · Tool-JSON 100% · IFEval 100%</small></div>
-                <span class="menu-check" data-check="omni"></span>
-              </button>
-              <button class="menu-opt" data-variant="large" type="button">
-                <div><strong>DICK-large</strong><small>Recurrent world graph + counterfactual planner + ComputaCo VMs</small></div>
-                <span class="menu-check" data-check="large"></span>
-              </button>
-              <button class="menu-opt" data-variant="medium" type="button">
-                <div><strong>DICK-medium</strong><small>Low-rank GNN + LSH ANN + autonomous motif induction</small></div>
-                <span class="menu-check" data-check="medium"></span>
-              </button>
-              <button class="menu-opt" data-variant="small" type="button">
-                <div><strong>DICK-small</strong><small>Pure symbolic graph matching · 0 neural weights</small></div>
-                <span class="menu-check" data-check="small"></span>
-              </button>
-            </div>
+            <div class="dropdown-menu" id="modelMenu"></div>
           </div>
+
+          <button class="pure-pill" id="btnPureNative" type="button" title="Bypass all handcrafted heuristics, KG retrieval, and external tools — test raw from-scratch model weights directly">
+            <span class="pure-dot"></span>
+            <span id="pureNativeLabel">Neurosymbolic + Tools</span>
+          </button>
         </div>
 
         <div class="topbar-right">
@@ -2228,17 +2288,147 @@
       const conceptGraph = new NS.ConceptGraph(32);
 
       const MODEL_DISPLAY = {
-        frontier: { name: "DICK-frontier", tier: "unified-frontier-stack", harnessKey: "large" },
-        proof:    { name: "DICK-Proof", tier: "undiscounted-soft-hard-proof-planner", harnessKey: "large" },
-        nslm:     { name: "DICK-NS-LM", tier: "local-c-int8-transformer-11-verifiers", harnessKey: "large" },
-        omni:     { name: "DICK-Omni-RLVR", tier: "6-domain-verifier-specialist", harnessKey: "large" },
-        large:    { name: NS.VARIANT_SPECS.large.name, tier: NS.VARIANT_SPECS.large.tier, harnessKey: "large" },
-        medium:   { name: NS.VARIANT_SPECS.medium.name, tier: NS.VARIANT_SPECS.medium.tier, harnessKey: "medium" },
-        small:    { name: NS.VARIANT_SPECS.small.name, tier: NS.VARIANT_SPECS.small.tier, harnessKey: "small" },
+        frontier: { name: "DICK-frontier", tier: "unified-frontier-stack", harnessKey: "large", category: "neurosymbolic", shortDesc: "Unified Stack · Workspace Agent + Subagents + RLVR + 11 Verifiers + Proof Planner + NSLM v4" },
+        proof:    { name: "DICK-Proof", tier: "undiscounted-soft-hard-proof-planner", harnessKey: "large", category: "neurosymbolic", shortDesc: "Undiscounted Soft–Hard Causal Proof Planner · Math/Lean 4 + OS Workflows" },
+        nslm:     { name: "DICK-NS-LM (Verified)", tier: "local-c-int8-transformer-11-verifiers", harnessKey: "large", category: "neurosymbolic", shortDesc: "88.1M Local C Int8 v4 + Grounded KG + 11 Parallel Verifiers" },
+        omni:     { name: "DICK-Omni-RLVR (Verified)", tier: "6-domain-verifier-specialist", harnessKey: "large", category: "neurosymbolic", shortDesc: "53.3M 6-Domain Specialist · SQL · Tool-JSON · IFEval · Logic" },
+        large:    { name: NS.VARIANT_SPECS.large.name, tier: NS.VARIANT_SPECS.large.tier, harnessKey: "large", category: "neurosymbolic", shortDesc: "Recurrent world graph + counterfactual planner + ComputaCo VMs" },
+        medium:   { name: NS.VARIANT_SPECS.medium.name, tier: NS.VARIANT_SPECS.medium.tier, harnessKey: "medium", category: "neurosymbolic", shortDesc: "Low-rank GNN + LSH ANN + autonomous motif induction" },
+        small:    { name: NS.VARIANT_SPECS.small.name, tier: NS.VARIANT_SPECS.small.tier, harnessKey: "small", category: "neurosymbolic", shortDesc: "Pure symbolic graph matching · 0 neural weights" },
       };
+
+      // Pre-seed static fallback entries for all 8 native discovery architectures x 3 scales + 5 C Int8 checkpoints
+      // so every model appears even offline (`file://`), then hydrate live metrics/availability from `GET /api/models`!
+      const STATIC_ZOO_ARCHS = [
+        ["dick_synth", "DICK-Synth", "Empirically Synthesized Native Architecture"],
+        ["hybrid_deltanet", "DICK-Hybrid-DeltaNet", "3:1 Chunked Gated Delta-Rule SSM + Global GQA · 75% KV Reduction"],
+        ["deltanet", "DICK-DeltaNet", "Pure O(1)-State Widrow-Hoff Fast-Weight SSM"],
+        ["ut_loop_flop", "DICK-UT-Loop (FLOP-Matched)", "Weight-Tied Recurrent Depth · Dynamic Test-Time Loops"],
+        ["ut_loop_param", "DICK-UT-Loop (Param-Matched)", "Widened Weight-Tied Recurrent Depth · Dynamic Test-Time Loops"],
+        ["mod_router", "DICK-MoD (Causal Dynamic Depth)", "Causal Per-Token 50% Mixture-of-Depths Routing"],
+        ["pkm_memory", "DICK-PKM (Continual Memory)", "O(sqrt(M)) 4,096-Slot Product-Key Memory · Localized Plasticity"],
+        ["transformer", "Baseline-Transformer", "Matched-Compute Llama-3 Dense Flash GQA + RoPE + SwiGLU Control"],
+      ];
+      for (const sc of ["medium", "small", "tiny"]) {
+        for (const [arch, title, desc] of STATIC_ZOO_ARCHS) {
+          const id = `zoo:${arch}:${sc}`;
+          MODEL_DISPLAY[id] = {
+            id, arch, scale: sc, name: `${title} (${sc})`, tier: `native-${arch}-${sc}`,
+            harnessKey: "large", category: "native_zoo", shortDesc: desc, available: false, pureNativeDefault: true,
+          };
+        }
+      }
+      for (const [cid, cname, cdesc] of [
+        ["cbin:nslm_v4", "DICK-NS-LM v4 (88.1M C Int8)", "Pure Native 88.1M From-Scratch Checkpoint · PPL 16.13"],
+        ["cbin:nslm_v3", "DICK-NS-LM v3 (88.1M C Int8)", "Pure Native 88.1M Generalist SFT Checkpoint"],
+        ["cbin:omni_v1", "DICK-Omni-RLVR (53.3M C Int8)", "Pure Native 53.3M 6-Domain Verifier-Trained Checkpoint"],
+        ["cbin:nslm_v2", "DICK-NS-LM v2 (53.3M C Int8)", "Pure Native 53.3M Intermediate Scaling Checkpoint"],
+        ["cbin:nslm_v1", "DICK-NS-LM v1 (27.4M C Int8)", "Pure Native 27.4M Small Scaling Checkpoint"],
+      ]) {
+        MODEL_DISPLAY[cid] = {
+          id: cid, name: cname, tier: cid, harnessKey: "large", category: "native_cbin",
+          shortDesc: cdesc, available: IS_SERVER, pureNativeDefault: true,
+        };
+      }
 
       let activeVariant = "frontier";
       let activeEffort = "Extra High";
+      let pureNativeMode = false;
+      let activeZooScaleFilter = "small"; // "all" | "medium" | "small" | "tiny"
+
+      function isPureNativeLocked(variantId) {
+        return String(variantId || "").startsWith("zoo:") || String(variantId || "").startsWith("cbin:");
+      }
+      function isPureNativeEffective() {
+        return pureNativeMode || isPureNativeLocked(activeVariant);
+      }
+      function syncPureNativePill() {
+        const btn = document.getElementById("btnPureNative");
+        const lbl = document.getElementById("pureNativeLabel");
+        if (!btn || !lbl) return;
+        const eff = isPureNativeEffective();
+        const locked = isPureNativeLocked(activeVariant);
+        btn.classList.toggle("active", eff);
+        lbl.textContent = eff ? (locked ? "Pure Native Weights" : "Pure Native (Forced)") : "Neurosymbolic + Tools";
+      }
+
+      function renderModelMenu() {
+        const menu = document.getElementById("modelMenu");
+        if (!menu) return;
+        const nsIds = ["frontier", "proof", "nslm", "omni", "large", "medium", "small"];
+        const zooIds = Object.keys(MODEL_DISPLAY).filter((k) => k.startsWith("zoo:") && (activeZooScaleFilter === "all" || MODEL_DISPLAY[k].scale === activeZooScaleFilter));
+        const cbinIds = Object.keys(MODEL_DISPLAY).filter((k) => k.startsWith("cbin:"));
+
+        const renderOpt = (id) => {
+          const m = MODEL_DISPLAY[id];
+          if (!m) return "";
+          const sel = id === activeVariant ? "selected" : "";
+          let badge = "";
+          let statsLine = "";
+          if (m.category === "native_zoo") {
+            badge = m.available
+              ? `<span class="model-badge ready">READY</span>`
+              : `<span class="model-badge pending">GB10</span>`;
+            const parts = [];
+            if (m.efficiency?.totalParams) parts.push(`${(m.efficiency.totalParams / 1e6).toFixed(1)}M params`);
+            if (m.efficiency?.flopsPerToken) parts.push(`${(m.efficiency.flopsPerToken / 1e6).toFixed(0)}M FLOPs/tok`);
+            if (m.efficiency?.stateCacheKB_T512 != null) parts.push(`${m.efficiency.stateCacheKB_T512}KB state`);
+            if (m.metrics?.finalPplId != null) parts.push(`PPL ${m.metrics.finalPplId}`);
+            if (m.metrics?.oodExtrapMean != null) parts.push(`OOD ${(m.metrics.oodExtrapMean * 100).toFixed(0)}%`);
+            if (parts.length) statsLine = `<div style="font-family:var(--mono);font-size:10px;color:var(--ink-whisper);margin-top:2px">${escapeHtml(parts.join(" · "))}</div>`;
+          } else if (m.category === "native_cbin") {
+            badge = m.available ? `<span class="model-badge ready">INT8</span>` : "";
+          }
+          return `
+            <button class="menu-opt ${sel}" data-variant="${escapeHtml(id)}" type="button">
+              <div style="min-width:0;flex:1">
+                <strong>${escapeHtml(m.name)}${badge}</strong>
+                <small>${escapeHtml(m.shortDesc || "")}</small>
+                ${statsLine}
+              </div>
+              <span class="menu-check" data-check="${escapeHtml(id)}">${id === activeVariant ? ICONS.check : ""}</span>
+            </button>
+          `;
+        };
+
+        menu.innerHTML = `
+          <div class="menu-sec-head"><span>Neurosymbolic &amp; Symbolic Regimes</span><span>7 systems</span></div>
+          ${nsIds.map(renderOpt).join("")}
+          <div class="menu-sec-head">
+            <span>Native Architecture Lab (Pure PyTorch)</span>
+            <span class="scale-tabs">
+              ${["small", "tiny", "medium", "all"].map((sc) => `<button type="button" class="scale-tab ${activeZooScaleFilter === sc ? "active" : ""}" data-zoo-scale="${sc}">${sc}</button>`).join("")}
+            </span>
+          </div>
+          ${zooIds.map(renderOpt).join("")}
+          <div class="menu-sec-head"><span>Self-Trained C Int8 Checkpoints (Pure SIMD)</span><span>${cbinIds.length} bins</span></div>
+          ${cbinIds.map(renderOpt).join("")}
+        `;
+      }
+
+      async function refreshModelsCatalog() {
+        if (!IS_SERVER) return;
+        try {
+          const r = await fetch("/api/models");
+          if (!r.ok) return;
+          const j = await r.json();
+          for (const item of [...(j.neurosymbolic || []), ...(j.nativeZoo || []), ...(j.nativeCbin || [])]) {
+            MODEL_DISPLAY[item.id] = { ...(MODEL_DISPLAY[item.id] || {}), ...item, harnessKey: MODEL_DISPLAY[item.id]?.harnessKey || "large" };
+          }
+          // Auto-select a scale filter that has ready checkpoints if current filter has none
+          const hasSmall = (j.nativeZoo || []).some((z) => z.scale === "small" && z.available);
+          const hasMedium = (j.nativeZoo || []).some((z) => z.scale === "medium" && z.available);
+          const hasTiny = (j.nativeZoo || []).some((z) => z.scale === "tiny" && z.available);
+          if (hasMedium) activeZooScaleFilter = "medium";
+          else if (hasSmall) activeZooScaleFilter = "small";
+          else if (hasTiny) activeZooScaleFilter = "tiny";
+          renderModelMenu();
+          syncPureNativePill();
+        } catch {}
+      }
+
+      renderModelMenu();
+      syncPureNativePill();
       syncMenuChecks();
 
       const EFFORT_CFG = {
@@ -2274,14 +2464,15 @@
       const currentSpec = () => MODEL_DISPLAY[activeVariant] || MODEL_DISPLAY.frontier;
       const currentChat = () => chats.find((c) => c.id === activeChatId) || chats[0];
 
-      // Hydrate live health badge
+      // Hydrate live health badge & full 36-model catalog
       if (IS_SERVER) {
+        refreshModelsCatalog();
         fetch("/api/health").then((r) => r.json()).then((h) => {
           const ca = h?.cognitiveArchitecture;
-          const sub = document.getElementById("nslmModelSub");
-          if (sub && ca?.nslmLoaded) {
+          if (ca?.nslmLoaded && MODEL_DISPLAY.nslm) {
             const m = ca.nslmParams ? `${(ca.nslmParams / 1e6).toFixed(1)}M` : "local";
-            sub.textContent = `v${ca.nslmVersion || "3.1"} (${m} C Int8) + ${ca.verifierCount || 11} Parallel Verifiers`;
+            MODEL_DISPLAY.nslm.shortDesc = `v${ca.nslmVersion || "4"} (${m} C Int8) + ${ca.verifierCount || 11} Parallel Verifiers`;
+            renderModelMenu();
           }
         }).catch(() => {});
       }
@@ -3910,8 +4101,71 @@
         let decision = null;
 
         try {
+          // -1. PURE NATIVE WEIGHTS MODE (Zero External LLMs, Zero Handcrafted Heuristics, Zero KG/Tool Scaffolding!)
+          if (isPureNativeEffective() && text) {
+            const teachMatch = /^\/teach\s+(.+?)\s*=>\s*(.+)$/i.exec(text);
+            if (teachMatch && IS_SERVER && activeVariant.startsWith("zoo:")) {
+              const tr = await fetch("/api/native/teach", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ model: activeVariant, prompt: teachMatch[1].trim(), target: teachMatch[2].trim(), steps: 28 }),
+              });
+              const tj = await tr.json();
+              if (tj?.ok) {
+                traceLines.push(`continual_teach: ${tj.plasticityMode} · updated ${tj.updatedParams.toLocaleString()}/${tj.totalParams.toLocaleString()} params · loss ${tj.initLoss} -> ${tj.finalLoss} (${tj.latencyMs}ms)`);
+                answer =
+                  `**Online Continual Update Complete** (\`${tj.plasticityMode}\`)\n\n` +
+                  `• **Plastic Parameters Updated:** \`${tj.updatedParams.toLocaleString()}\` / \`${tj.totalParams.toLocaleString()}\`\n` +
+                  `• **Loss Trajectory:** \`${tj.initLoss}\` → \`${tj.finalLoss}\` in \`${tj.latencyMs} ms\`\n` +
+                  `• **Immediate Greedy Recall Probe:** ${tj.probeRecall || "(empty)"}`;
+              } else {
+                answer = `Continual teach error: ${tj?.error || "failed"}`;
+              }
+            } else if (activeVariant === "small" || activeVariant === "medium" || activeVariant === "large") {
+              decision = await h.decide({ sentence: text }, EFFORT_CFG[activeEffort]);
+              traceLines.push(`pure_native_browser_graph: ${spec.name} · 0 server heuristics`);
+              answer =
+                `**[Pure Native ${spec.name} Forward Trace — Zero Heuristics]**\n\n` +
+                `• **Top Action / Motif:** \`${decision?.action?.type || "none"}\` (score \`${(decision?.confidence ?? 0).toFixed(3)}\`)\n` +
+                `• **Graph Nodes / Spectral Rank:** \`${decision?.trace?.nodeCount ?? 0}\` nodes · rank \`${(decision?.trace?.effectiveRank ?? 0).toFixed(2)}\`\n` +
+                `• **Tip:** Select any **Native Architecture Lab (\`zoo:*\`)** or **C Int8 (\`cbin:*\`)** model in the top-left menu to chat directly with raw from-scratch neural weights.`;
+            } else if (IS_SERVER) {
+              const effortToLoops = { "Low": 1, "Medium": 2, "High": 4, "Extra High": 6 };
+              const nr = await fetch("/api/native/generate", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  model: activeVariant,
+                  prompt: text,
+                  history: chat.messages.slice(-8).map((m) => ({ role: m.role, text: m.text || "" })),
+                  maxNew: 140,
+                  temperature: 0.28,
+                  topK: 28,
+                  nLoops: effortToLoops[activeEffort] || 3,
+                }),
+              });
+              const nj = await nr.json();
+              if (nj?.ok) {
+                const eff = nj.efficiency || {};
+                const tel = nj.telemetry || {};
+                const mech = [
+                  `pure_native_weights: ${nj.model} (${nj.device}) · 0 heuristics · 0 KG · 0 external LLMs`,
+                  `params=${((eff.totalParams || 0) / 1e6).toFixed(2)}M · FLOPs/tok=${((eff.flopsPerToken || 0) / 1e6).toFixed(1)}M · state@512=${eff.stateCacheKB_T512 ?? "?"}KB · depth=${tel.effective_depth ?? eff.effectiveLayers ?? "?"} (loops=${tel.loops ?? 1})`,
+                  `speed=${nj.tokPerSec} tok/s (${nj.tokensGenerated} toks in ${nj.latencyMs}ms)` +
+                    (tel.mod_active_frac != null ? ` · MoD_active=${(tel.mod_active_frac * 100).toFixed(1)}%` : "") +
+                    (tel.alpha_mean != null ? ` · DeltaNet(α=${tel.alpha_mean.toFixed(3)}, β=${tel.beta_mean.toFixed(3)})` : "") +
+                    (tel.pkm_gate != null ? ` · PKM_gate=${tel.pkm_gate.toFixed(3)}` : ""),
+                ];
+                traceLines.push(...mech);
+                answer = nj.text || "*(Model emitted `<|end|>` immediately on this prompt)*";
+              } else {
+                answer = `**Native Checkpoint Status:** ${nj?.error || "Model unavailable."}\n\n*(Tip: GB10 checkpoints sync automatically into the dropdown with a green \`READY\` badge as each training run completes. You can also test \`DICK-NS-LM v4 (88.1M C Int8)\` or any \`READY\` zoo checkpoint right now!)*`;
+              }
+            }
+          }
+
           // 0. Direct Engine Modes (DICK-Proof / DICK-NS-LM / DICK-Omni-RLVR)
-          if (activeVariant === "proof" && IS_SERVER && text) {
+          if (!answer && activeVariant === "proof" && IS_SERVER && text) {
             const pr = await fetch("/api/proof/plan", {
               method: "POST",
               headers: { "content-type": "application/json" },
@@ -4462,17 +4716,38 @@
       const artifactMenu = document.getElementById("artifactMenu");
       const closeMenus = () => { modelMenu.classList.remove("open"); effortMenu.classList.remove("open"); artifactMenu.classList.remove("open"); };
 
-      document.getElementById("modelTrigger").onclick = (e) => { e.stopPropagation(); const was = modelMenu.classList.contains("open"); closeMenus(); if (!was) modelMenu.classList.add("open"); };
+      document.getElementById("modelTrigger").onclick = async (e) => {
+        e.stopPropagation();
+        const was = modelMenu.classList.contains("open");
+        closeMenus();
+        if (!was) {
+          modelMenu.classList.add("open");
+          refreshModelsCatalog();
+        }
+      };
+      document.getElementById("btnPureNative").onclick = () => {
+        if (isPureNativeLocked(activeVariant)) return; // Native Zoo & C-Bin models are always 100% pure native!
+        pureNativeMode = !pureNativeMode;
+        syncPureNativePill();
+      };
       document.getElementById("effortTrigger").onclick = (e) => { e.stopPropagation(); const was = effortMenu.classList.contains("open"); closeMenus(); if (!was) effortMenu.classList.add("open"); };
       document.getElementById("btnArtifactMenu").onclick = (e) => { e.stopPropagation(); const was = artifactMenu.classList.contains("open"); closeMenus(); if (!was) artifactMenu.classList.add("open"); };
       document.addEventListener("click", closeMenus);
 
       modelMenu.addEventListener("click", (e) => {
+        const scaleBtn = e.target.closest("[data-zoo-scale]");
+        if (scaleBtn) {
+          e.stopPropagation();
+          activeZooScaleFilter = scaleBtn.dataset.zooScale;
+          renderModelMenu();
+          return;
+        }
         const opt = e.target.closest("[data-variant]");
         if (!opt) return;
         activeVariant = opt.dataset.variant;
         document.getElementById("modelNameLabel").textContent = currentSpec().name;
-        modelMenu.querySelectorAll(".menu-opt").forEach((b) => b.classList.toggle("selected", b.dataset.variant === activeVariant));
+        renderModelMenu();
+        syncPureNativePill();
         syncMenuChecks();
         closeMenus();
       });

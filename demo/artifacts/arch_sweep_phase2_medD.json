@@ -1,0 +1,95 @@
+{
+  "updatedAt": "2026-12-13T21:07:35Z",
+  "tag": "phase2_medD",
+  "results": [
+    {
+      "arch": "deltanet",
+      "scale": "medium",
+      "checkpoint": "zoo_deltanet_medium.pt",
+      "efficiency": {
+        "totalParams": 61367832,
+        "nonEmbParams": 51930648,
+        "pkmSlotParams": 0,
+        "effectiveLayers": 12,
+        "flopsPerToken": 125042688,
+        "stateCacheKB_T512": 864.0
+      },
+      "learningCurve": [
+        {
+          "step": 250,
+          "tokens": 2304000,
+          "trainPetaFlops": 0.8643,
+          "wallSec": 178.0,
+          "tokPerSec": 12945.0,
+          "trainCe": 5.1707,
+          "pplId": 150.42,
+          "pplOod": 465.84
+        },
+        {
+          "step": 500,
+          "tokens": 4608000,
+          "trainPetaFlops": 1.7286,
+          "wallSec": 357.6,
+          "tokPerSec": 12887.0,
+          "trainCe": 4.4861,
+          "pplId": 88.82,
+          "pplOod": 303.16
+        },
+        {
+          "step": 750,
+          "tokens": 6912000,
+          "trainPetaFlops": 2.5929,
+          "wallSec": 537.3,
+          "tokPerSec": 12865.0,
+          "trainCe": 4.4509,
+          "pplId": 67.17,
+          "pplOod": 239.43
+        },
+        {
+          "step": 1000,
+          "tokens": 9216000,
+          "trainPetaFlops": 3.4572,
+          "wallSec": 716.9,
+          "tokPerSec": 12855.0,
+          "trainCe": 3.7825,
+          "pplId": 58.04,
+          "pplOod": 217.62
+        },
+        {
+          "step": 1250,
+          "tokens": 11520000,
+          "trainPetaFlops": 4.3215,
+          "wallSec": 896.6,
+          "tokPerSec": 12848.0,
+          "trainCe": 4.1338,
+          "pplId": 53.82,
+          "pplOod": 201.05
+        }
+      ],
+      "finalPplId": 53.82,
+      "finalPplOod": 201.05,
+      "trainTokPerSec": 12848.0,
+      "trainPetaFlops": 4.3215,
+      "fwd256Ms": 30.9,
+      "reasoning": {
+        "id_hop2": 0.1875,
+        "id_var2": 0.125,
+        "id_mem_short": 0.0,
+        "ood_hop3": 0.0625,
+        "ood_hop4": 0.1875,
+        "ood_var4": 0.0625,
+        "ood_mem_long": 0.0625,
+        "id_mean": 0.1042,
+        "ood_mean": 0.0938
+      },
+      "continualLearning": {
+        "plasticityMode": "dense_weight_finetune",
+        "newFactAcc": 1.0,
+        "pplBefore": 55.6,
+        "pplAfter": 972.88,
+        "forgettingDeltaPpl": 917.28
+      },
+      "testTimeLoopScaling": {}
+    }
+  ]
+}

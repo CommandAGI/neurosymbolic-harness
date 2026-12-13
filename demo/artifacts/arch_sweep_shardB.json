@@ -1,0 +1,854 @@
+{
+  "updatedAt": "2026-12-13T20:22:04Z",
+  "tag": "shardB",
+  "results": [
+    {
+      "arch": "ut_loop_flop",
+      "scale": "tiny",
+      "checkpoint": "zoo_ut_loop_flop_tiny.pt",
+      "efficiency": {
+        "totalParams": 8265025,
+        "nonEmbParams": 3546433,
+        "pkmSlotParams": 0,
+        "effectiveLayers": 6,
+        "flopsPerToken": 22708224,
+        "stateCacheKB_T512": 864.0
+      },
+      "learningCurve": [
+        {
+          "step": 250,
+          "tokens": 2304000,
+          "trainPetaFlops": 0.157,
+          "wallSec": 19.4,
+          "tokPerSec": 119001.0,
+          "trainCe": 5.1299,
+          "pplId": 146.17,
+          "pplOod": 415.99
+        },
+        {
+          "step": 500,
+          "tokens": 4608000,
+          "trainPetaFlops": 0.3139,
+          "wallSec": 38.4,
+          "tokPerSec": 119961.0,
+          "trainCe": 5.1312,
+          "pplId": 89.41,
+          "pplOod": 260.45
+        },
+        {
+          "step": 750,
+          "tokens": 6912000,
+          "trainPetaFlops": 0.4709,
+          "wallSec": 57.5,
+          "tokPerSec": 120181.0,
+          "trainCe": 4.3048,
+          "pplId": 71.29,
+          "pplOod": 225.13
+        },
+        {
+          "step": 1000,
+          "tokens": 9216000,
+          "trainPetaFlops": 0.6278,
+          "wallSec": 76.6,
+          "tokPerSec": 120265.0,
+          "trainCe": 4.2759,
+          "pplId": 65.55,
+          "pplOod": 218.66
+        }
+      ],
+      "finalPplId": 65.55,
+      "finalPplOod": 218.66,
+      "trainTokPerSec": 120265.0,
+      "trainPetaFlops": 0.6278,
+      "fwd256Ms": 2.18,
+      "reasoning": {
+        "id_hop2": 0.0625,
+        "id_var2": 0.0,
+        "id_mem_short": 0.125,
+        "ood_hop3": 0.0625,
+        "ood_hop4": 0.125,
+        "ood_var4": 0.0,
+        "ood_mem_long": 0.0,
+        "id_mean": 0.0625,
+        "ood_mean": 0.0469
+      },
+      "continualLearning": {
+        "plasticityMode": "dense_weight_finetune",
+        "newFactAcc": 1.0,
+        "pplBefore": 66.53,
+        "pplAfter": 101.39,
+        "forgettingDeltaPpl": 34.86
+      },
+      "testTimeLoopScaling": {
+        "k=1": {
+          "pplId": 116.2,
+          "idMean": 0.1111,
+          "oodMean": 0.1458,
+          "oodHop3": 0.1667,
+          "fwd256Ms": 1.49
+        },
+        "k=2": {
+          "pplId": 101.23,
+          "idMean": 0.0555,
+          "oodMean": 0.1041,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 2.15
+        },
+        "k=3": {
+          "pplId": 108.23,
+          "idMean": 0.0556,
+          "oodMean": 0.0625,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 2.79
+        },
+        "k=4": {
+          "pplId": 128.39,
+          "idMean": 0.0556,
+          "oodMean": 0.0833,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 3.43
+        },
+        "k=6": {
+          "pplId": 219.07,
+          "idMean": 0.1111,
+          "oodMean": 0.0833,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 4.71
+        }
+      }
+    },
+    {
+      "arch": "ut_loop_param",
+      "scale": "tiny",
+      "checkpoint": "zoo_ut_loop_param_tiny.pt",
+      "efficiency": {
+        "totalParams": 12592897,
+        "nonEmbParams": 6301441,
+        "pkmSlotParams": 0,
+        "effectiveLayers": 6,
+        "flopsPerToken": 34996224,
+        "stateCacheKB_T512": 1152.0
+      },
+      "learningCurve": [
+        {
+          "step": 250,
+          "tokens": 2304000,
+          "trainPetaFlops": 0.2419,
+          "wallSec": 24.3,
+          "tokPerSec": 94849.0,
+          "trainCe": 5.3605,
+          "pplId": 134.09,
+          "pplOod": 380.09
+        },
+        {
+          "step": 500,
+          "tokens": 4608000,
+          "trainPetaFlops": 0.4838,
+          "wallSec": 48.7,
+          "tokPerSec": 94682.0,
+          "trainCe": 4.4679,
+          "pplId": 78.34,
+          "pplOod": 260.47
+        },
+        {
+          "step": 750,
+          "tokens": 6912000,
+          "trainPetaFlops": 0.7257,
+          "wallSec": 73.0,
+          "tokPerSec": 94645.0,
+          "trainCe": 4.2961,
+          "pplId": 61.53,
+          "pplOod": 211.96
+        },
+        {
+          "step": 1000,
+          "tokens": 9216000,
+          "trainPetaFlops": 0.9676,
+          "wallSec": 97.4,
+          "tokPerSec": 94614.0,
+          "trainCe": 4.171,
+          "pplId": 56.59,
+          "pplOod": 194.04
+        }
+      ],
+      "finalPplId": 56.59,
+      "finalPplOod": 194.04,
+      "trainTokPerSec": 94614.0,
+      "trainPetaFlops": 0.9676,
+      "fwd256Ms": 2.16,
+      "reasoning": {
+        "id_hop2": 0.125,
+        "id_var2": 0.0625,
+        "id_mem_short": 0.0625,
+        "ood_hop3": 0.125,
+        "ood_hop4": 0.0,
+        "ood_var4": 0.0,
+        "ood_mem_long": 0.0,
+        "id_mean": 0.0833,
+        "ood_mean": 0.0312
+      },
+      "continualLearning": {
+        "plasticityMode": "dense_weight_finetune",
+        "newFactAcc": 1.0,
+        "pplBefore": 58.57,
+        "pplAfter": 79.65,
+        "forgettingDeltaPpl": 21.08
+      },
+      "testTimeLoopScaling": {
+        "k=1": {
+          "pplId": 99.67,
+          "idMean": 0.0555,
+          "oodMean": 0.0833,
+          "oodHop3": 0.0,
+          "fwd256Ms": 1.47
+        },
+        "k=2": {
+          "pplId": 89.14,
+          "idMean": 0.0833,
+          "oodMean": 0.0416,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 2.1
+        },
+        "k=3": {
+          "pplId": 92.48,
+          "idMean": 0.0833,
+          "oodMean": 0.0416,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 2.74
+        },
+        "k=4": {
+          "pplId": 101.59,
+          "idMean": 0.0833,
+          "oodMean": 0.0416,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 3.37
+        },
+        "k=6": {
+          "pplId": 130.93,
+          "idMean": 0.1111,
+          "oodMean": 0.0416,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 4.64
+        }
+      }
+    },
+    {
+      "arch": "pkm_memory",
+      "scale": "tiny",
+      "checkpoint": "zoo_pkm_memory_tiny.pt",
+      "efficiency": {
+        "totalParams": 11150560,
+        "nonEmbParams": 6431968,
+        "pkmSlotParams": 1179648,
+        "effectiveLayers": 6,
+        "flopsPerToken": 22426112,
+        "stateCacheKB_T512": 864.0
+      },
+      "learningCurve": [
+        {
+          "step": 250,
+          "tokens": 2304000,
+          "trainPetaFlops": 0.155,
+          "wallSec": 21.0,
+          "tokPerSec": 109699.0,
+          "trainCe": 4.9643,
+          "pplId": 158.32,
+          "pplOod": 424.62
+        },
+        {
+          "step": 500,
+          "tokens": 4608000,
+          "trainPetaFlops": 0.31,
+          "wallSec": 41.6,
+          "tokPerSec": 110835.0,
+          "trainCe": 4.2746,
+          "pplId": 90.27,
+          "pplOod": 267.28
+        },
+        {
+          "step": 750,
+          "tokens": 6912000,
+          "trainPetaFlops": 0.465,
+          "wallSec": 62.1,
+          "tokPerSec": 111324.0,
+          "trainCe": 4.3812,
+          "pplId": 69.26,
+          "pplOod": 216.91
+        },
+        {
+          "step": 1000,
+          "tokens": 9216000,
+          "trainPetaFlops": 0.62,
+          "wallSec": 82.6,
+          "tokPerSec": 111621.0,
+          "trainCe": 4.4818,
+          "pplId": 63.45,
+          "pplOod": 203.46
+        }
+      ],
+      "finalPplId": 63.45,
+      "finalPplOod": 203.46,
+      "trainTokPerSec": 111621.0,
+      "trainPetaFlops": 0.62,
+      "fwd256Ms": 2.56,
+      "reasoning": {
+        "id_hop2": 0.0,
+        "id_var2": 0.0625,
+        "id_mem_short": 0.0,
+        "ood_hop3": 0.1875,
+        "ood_hop4": 0.0,
+        "ood_var4": 0.1875,
+        "ood_mem_long": 0.0,
+        "id_mean": 0.0208,
+        "ood_mean": 0.0938
+      },
+      "continualLearning": {
+        "plasticityMode": "localized_pkm_slots",
+        "newFactAcc": 0.9375,
+        "pplBefore": 65.59,
+        "pplAfter": 68.36,
+        "forgettingDeltaPpl": 2.77
+      },
+      "testTimeLoopScaling": {}
+    },
+    {
+      "arch": "dick_synth",
+      "scale": "tiny",
+      "checkpoint": "zoo_dick_synth_tiny.pt",
+      "efficiency": {
+        "totalParams": 11151227,
+        "nonEmbParams": 6432635,
+        "pkmSlotParams": 2359296,
+        "effectiveLayers": 6,
+        "flopsPerToken": 20175360,
+        "stateCacheKB_T512": 369.0
+      },
+      "learningCurve": [
+        {
+          "step": 250,
+          "tokens": 2304000,
+          "trainPetaFlops": 0.1395,
+          "wallSec": 47.0,
+          "tokPerSec": 48991.0,
+          "trainCe": 5.248,
+          "pplId": 167.03,
+          "pplOod": 446.59
+        },
+        {
+          "step": 500,
+          "tokens": 4608000,
+          "trainPetaFlops": 0.2789,
+          "wallSec": 93.2,
+          "tokPerSec": 49423.0,
+          "trainCe": 4.7027,
+          "pplId": 101.32,
+          "pplOod": 325.82
+        },
+        {
+          "step": 750,
+          "tokens": 6912000,
+          "trainPetaFlops": 0.4184,
+          "wallSec": 139.2,
+          "tokPerSec": 49640.0,
+          "trainCe": 4.4075,
+          "pplId": 82.73,
+          "pplOod": 266.11
+        },
+        {
+          "step": 1000,
+          "tokens": 9216000,
+          "trainPetaFlops": 0.5578,
+          "wallSec": 185.1,
+          "tokPerSec": 49791.0,
+          "trainCe": 4.3892,
+          "pplId": 77.21,
+          "pplOod": 252.67
+        }
+      ],
+      "finalPplId": 77.21,
+      "finalPplOod": 252.67,
+      "trainTokPerSec": 49791.0,
+      "trainPetaFlops": 0.5578,
+      "fwd256Ms": 10.37,
+      "reasoning": {
+        "id_hop2": 0.0,
+        "id_var2": 0.0,
+        "id_mem_short": 0.0625,
+        "ood_hop3": 0.0,
+        "ood_hop4": 0.0,
+        "ood_var4": 0.0,
+        "ood_mem_long": 0.0,
+        "id_mean": 0.0208,
+        "ood_mean": 0.0
+      },
+      "continualLearning": {
+        "plasticityMode": "localized_pkm_slots",
+        "newFactAcc": 0.25,
+        "pplBefore": 79.95,
+        "pplAfter": 85.02,
+        "forgettingDeltaPpl": 5.07
+      },
+      "testTimeLoopScaling": {
+        "k=1": {
+          "pplId": 127.14,
+          "idMean": 0.0,
+          "oodMean": 0.0,
+          "oodHop3": 0.0,
+          "fwd256Ms": 6.95
+        },
+        "k=2": {
+          "pplId": 120.63,
+          "idMean": 0.0,
+          "oodMean": 0.0,
+          "oodHop3": 0.0,
+          "fwd256Ms": 10.33
+        },
+        "k=3": {
+          "pplId": 124.24,
+          "idMean": 0.0278,
+          "oodMean": 0.0208,
+          "oodHop3": 0.0,
+          "fwd256Ms": 13.72
+        },
+        "k=4": {
+          "pplId": 134.68,
+          "idMean": 0.0,
+          "oodMean": 0.0208,
+          "oodHop3": 0.0,
+          "fwd256Ms": 17.09
+        },
+        "k=6": {
+          "pplId": 172.44,
+          "idMean": 0.0278,
+          "oodMean": 0.0416,
+          "oodHop3": 0.0,
+          "fwd256Ms": 23.76
+        }
+      }
+    },
+    {
+      "arch": "ut_loop_flop",
+      "scale": "small",
+      "checkpoint": "zoo_ut_loop_flop_small.pt",
+      "efficiency": {
+        "totalParams": 15051745,
+        "nonEmbParams": 7973857,
+        "pkmSlotParams": 0,
+        "effectiveLayers": 8,
+        "flopsPerToken": 51314688,
+        "stateCacheKB_T512": 1728.0
+      },
+      "learningCurve": [
+        {
+          "step": 250,
+          "tokens": 2304000,
+          "trainPetaFlops": 0.3547,
+          "wallSec": 34.8,
+          "tokPerSec": 66262.0,
+          "trainCe": 5.3456,
+          "pplId": 145.75,
+          "pplOod": 407.26
+        },
+        {
+          "step": 500,
+          "tokens": 4608000,
+          "trainPetaFlops": 0.7094,
+          "wallSec": 69.8,
+          "tokPerSec": 66046.0,
+          "trainCe": 4.4188,
+          "pplId": 83.72,
+          "pplOod": 263.45
+        },
+        {
+          "step": 750,
+          "tokens": 6912000,
+          "trainPetaFlops": 1.0641,
+          "wallSec": 104.7,
+          "tokPerSec": 65999.0,
+          "trainCe": 4.1325,
+          "pplId": 65.87,
+          "pplOod": 208.46
+        },
+        {
+          "step": 1000,
+          "tokens": 9216000,
+          "trainPetaFlops": 1.4187,
+          "wallSec": 139.7,
+          "tokPerSec": 65983.0,
+          "trainCe": 4.3099,
+          "pplId": 60.12,
+          "pplOod": 194.28
+        }
+      ],
+      "finalPplId": 60.12,
+      "finalPplOod": 194.28,
+      "trainTokPerSec": 65983.0,
+      "trainPetaFlops": 1.4187,
+      "fwd256Ms": 2.88,
+      "reasoning": {
+        "id_hop2": 0.125,
+        "id_var2": 0.1875,
+        "id_mem_short": 0.0625,
+        "ood_hop3": 0.25,
+        "ood_hop4": 0.0625,
+        "ood_var4": 0.0,
+        "ood_mem_long": 0.0,
+        "id_mean": 0.125,
+        "ood_mean": 0.0781
+      },
+      "continualLearning": {
+        "plasticityMode": "dense_weight_finetune",
+        "newFactAcc": 0.75,
+        "pplBefore": 61.55,
+        "pplAfter": 115.3,
+        "forgettingDeltaPpl": 53.75
+      },
+      "testTimeLoopScaling": {
+        "k=1": {
+          "pplId": 127.32,
+          "idMean": 0.0833,
+          "oodMean": 0.0625,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 1.55
+        },
+        "k=2": {
+          "pplId": 98.8,
+          "idMean": 0.0833,
+          "oodMean": 0.0833,
+          "oodHop3": 0.25,
+          "fwd256Ms": 2.18
+        },
+        "k=3": {
+          "pplId": 92.85,
+          "idMean": 0.0556,
+          "oodMean": 0.0833,
+          "oodHop3": 0.25,
+          "fwd256Ms": 2.82
+        },
+        "k=4": {
+          "pplId": 95.06,
+          "idMean": 0.0278,
+          "oodMean": 0.0833,
+          "oodHop3": 0.25,
+          "fwd256Ms": 3.48
+        },
+        "k=6": {
+          "pplId": 110.79,
+          "idMean": 0.0278,
+          "oodMean": 0.0625,
+          "oodHop3": 0.25,
+          "fwd256Ms": 4.77
+        }
+      }
+    },
+    {
+      "arch": "ut_loop_param",
+      "scale": "small",
+      "checkpoint": "zoo_ut_loop_param_small.pt",
+      "efficiency": {
+        "totalParams": 23607937,
+        "nonEmbParams": 14170753,
+        "pkmSlotParams": 0,
+        "effectiveLayers": 8,
+        "flopsPerToken": 82575360,
+        "stateCacheKB_T512": 2304.0
+      },
+      "learningCurve": [
+        {
+          "step": 250,
+          "tokens": 2304000,
+          "trainPetaFlops": 0.5708,
+          "wallSec": 47.5,
+          "tokPerSec": 48546.0,
+          "trainCe": 5.2307,
+          "pplId": 155.32,
+          "pplOod": 435.23
+        },
+        {
+          "step": 500,
+          "tokens": 4608000,
+          "trainPetaFlops": 1.1415,
+          "wallSec": 95.2,
+          "tokPerSec": 48403.0,
+          "trainCe": 4.8154,
+          "pplId": 89.4,
+          "pplOod": 295.0
+        },
+        {
+          "step": 750,
+          "tokens": 6912000,
+          "trainPetaFlops": 1.7123,
+          "wallSec": 142.9,
+          "tokPerSec": 48368.0,
+          "trainCe": 4.5038,
+          "pplId": 70.49,
+          "pplOod": 229.1
+        },
+        {
+          "step": 1000,
+          "tokens": 9216000,
+          "trainPetaFlops": 2.283,
+          "wallSec": 190.7,
+          "tokPerSec": 48340.0,
+          "trainCe": 4.3842,
+          "pplId": 63.88,
+          "pplOod": 207.17
+        }
+      ],
+      "finalPplId": 63.88,
+      "finalPplOod": 207.17,
+      "trainTokPerSec": 48340.0,
+      "trainPetaFlops": 2.283,
+      "fwd256Ms": 2.96,
+      "reasoning": {
+        "id_hop2": 0.0,
+        "id_var2": 0.0625,
+        "id_mem_short": 0.0,
+        "ood_hop3": 0.0625,
+        "ood_hop4": 0.1875,
+        "ood_var4": 0.0,
+        "ood_mem_long": 0.0,
+        "id_mean": 0.0208,
+        "ood_mean": 0.0625
+      },
+      "continualLearning": {
+        "plasticityMode": "dense_weight_finetune",
+        "newFactAcc": 1.0,
+        "pplBefore": 66.47,
+        "pplAfter": 324.58,
+        "forgettingDeltaPpl": 258.11
+      },
+      "testTimeLoopScaling": {
+        "k=1": {
+          "pplId": 139.59,
+          "idMean": 0.0278,
+          "oodMean": 0.0625,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 1.82
+        },
+        "k=2": {
+          "pplId": 106.28,
+          "idMean": 0.0278,
+          "oodMean": 0.0416,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 2.24
+        },
+        "k=3": {
+          "pplId": 100.87,
+          "idMean": 0.0,
+          "oodMean": 0.0416,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 2.78
+        },
+        "k=4": {
+          "pplId": 102.59,
+          "idMean": 0.0,
+          "oodMean": 0.0625,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 3.43
+        },
+        "k=6": {
+          "pplId": 110.3,
+          "idMean": 0.0555,
+          "oodMean": 0.0625,
+          "oodHop3": 0.1667,
+          "fwd256Ms": 4.7
+        }
+      }
+    },
+    {
+      "arch": "pkm_memory",
+      "scale": "small",
+      "checkpoint": "zoo_pkm_memory_small.pt",
+      "efficiency": {
+        "totalParams": 24625936,
+        "nonEmbParams": 17548048,
+        "pkmSlotParams": 1769472,
+        "effectiveLayers": 8,
+        "flopsPerToken": 50638592,
+        "stateCacheKB_T512": 1728.0
+      },
+      "learningCurve": [
+        {
+          "step": 250,
+          "tokens": 2304000,
+          "trainPetaFlops": 0.35,
+          "wallSec": 36.7,
+          "tokPerSec": 62769.0,
+          "trainCe": 4.9999,
+          "pplId": 173.1,
+          "pplOod": 461.17
+        },
+        {
+          "step": 500,
+          "tokens": 4608000,
+          "trainPetaFlops": 0.7,
+          "wallSec": 73.2,
+          "tokPerSec": 62950.0,
+          "trainCe": 4.6925,
+          "pplId": 96.7,
+          "pplOod": 286.65
+        },
+        {
+          "step": 750,
+          "tokens": 6912000,
+          "trainPetaFlops": 1.05,
+          "wallSec": 109.6,
+          "tokPerSec": 63075.0,
+          "trainCe": 4.1705,
+          "pplId": 74.01,
+          "pplOod": 224.08
+        },
+        {
+          "step": 1000,
+          "tokens": 9216000,
+          "trainPetaFlops": 1.4001,
+          "wallSec": 145.9,
+          "tokPerSec": 63177.0,
+          "trainCe": 4.3685,
+          "pplId": 66.54,
+          "pplOod": 202.76
+        }
+      ],
+      "finalPplId": 66.54,
+      "finalPplOod": 202.76,
+      "trainTokPerSec": 63177.0,
+      "trainPetaFlops": 1.4001,
+      "fwd256Ms": 3.35,
+      "reasoning": {
+        "id_hop2": 0.25,
+        "id_var2": 0.125,
+        "id_mem_short": 0.0625,
+        "ood_hop3": 0.25,
+        "ood_hop4": 0.125,
+        "ood_var4": 0.125,
+        "ood_mem_long": 0.0,
+        "id_mean": 0.1458,
+        "ood_mean": 0.125
+      },
+      "continualLearning": {
+        "plasticityMode": "localized_pkm_slots",
+        "newFactAcc": 0.4375,
+        "pplBefore": 68.41,
+        "pplAfter": 69.49,
+        "forgettingDeltaPpl": 1.08
+      },
+      "testTimeLoopScaling": {}
+    },
+    {
+      "arch": "dick_synth",
+      "scale": "small",
+      "checkpoint": "zoo_dick_synth_small.pt",
+      "efficiency": {
+        "totalParams": 19729451,
+        "nonEmbParams": 12651563,
+        "pkmSlotParams": 3538944,
+        "effectiveLayers": 8,
+        "flopsPerToken": 44960768,
+        "stateCacheKB_T512": 783.0
+      },
+      "learningCurve": [
+        {
+          "step": 250,
+          "tokens": 2304000,
+          "trainPetaFlops": 0.3108,
+          "wallSec": 79.1,
+          "tokPerSec": 29110.0,
+          "trainCe": 4.7984,
+          "pplId": 186.32,
+          "pplOod": 489.51
+        },
+        {
+          "step": 500,
+          "tokens": 4608000,
+          "trainPetaFlops": 0.6215,
+          "wallSec": 157.8,
+          "tokPerSec": 29206.0,
+          "trainCe": 4.7269,
+          "pplId": 113.76,
+          "pplOod": 328.31
+        },
+        {
+          "step": 750,
+          "tokens": 6912000,
+          "trainPetaFlops": 0.9323,
+          "wallSec": 236.0,
+          "tokPerSec": 29288.0,
+          "trainCe": 4.4906,
+          "pplId": 92.61,
+          "pplOod": 278.69
+        },
+        {
+          "step": 1000,
+          "tokens": 9216000,
+          "trainPetaFlops": 1.2431,
+          "wallSec": 314.9,
+          "tokPerSec": 29264.0,
+          "trainCe": 4.5446,
+          "pplId": 85.75,
+          "pplOod": 263.45
+        }
+      ],
+      "finalPplId": 85.75,
+      "finalPplOod": 263.45,
+      "trainTokPerSec": 29264.0,
+      "trainPetaFlops": 1.2431,
+      "fwd256Ms": 14.11,
+      "reasoning": {
+        "id_hop2": 0.0625,
+        "id_var2": 0.0,
+        "id_mem_short": 0.0,
+        "ood_hop3": 0.125,
+        "ood_hop4": 0.0625,
+        "ood_var4": 0.0,
+        "ood_mem_long": 0.0,
+        "id_mean": 0.0208,
+        "ood_mean": 0.0469
+      },
+      "continualLearning": {
+        "plasticityMode": "localized_pkm_slots",
+        "newFactAcc": 0.25,
+        "pplBefore": 89.01,
+        "pplAfter": 95.29,
+        "forgettingDeltaPpl": 6.28
+      },
+      "testTimeLoopScaling": {
+        "k=1": {
+          "pplId": 147.94,
+          "idMean": 0.0278,
+          "oodMean": 0.0416,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 7.13
+        },
+        "k=2": {
+          "pplId": 135.41,
+          "idMean": 0.0278,
+          "oodMean": 0.0625,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 10.62
+        },
+        "k=3": {
+          "pplId": 132.72,
+          "idMean": 0.0278,
+          "oodMean": 0.0625,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 14.08
+        },
+        "k=4": {
+          "pplId": 135.41,
+          "idMean": 0.0278,
+          "oodMean": 0.0625,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 17.5
+        },
+        "k=6": {
+          "pplId": 149.54,
+          "idMean": 0.0278,
+          "oodMean": 0.0625,
+          "oodHop3": 0.0833,
+          "fwd256Ms": 24.32
+        }
+      }
+    }
+  ]
+}

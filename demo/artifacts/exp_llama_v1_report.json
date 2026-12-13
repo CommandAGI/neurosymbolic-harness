@@ -1,0 +1,185 @@
+{
+  "arch": "llama",
+  "completedAt": "2026-12-13T19:53:06Z",
+  "params": {
+    "total": 51918912,
+    "non_embedding": 42481728,
+    "embedding": 9437184
+  },
+  "cfg": {
+    "vocab_size": 16384,
+    "dim": 576,
+    "n_layers": 12,
+    "n_heads": 9,
+    "n_kv_heads": 3,
+    "d_ff": 1536,
+    "max_seq": 512
+  },
+  "elapsedSec": 483.6,
+  "tokensTrained": 17203200,
+  "history": [
+    {
+      "step": 1,
+      "tokens": 12288,
+      "tokPerSec": 409.0,
+      "trainCe": 9.8095,
+      "valLoss": 9.7998,
+      "valPpl": 18030.96,
+      "meanLoops": 12.0,
+      "unseenMemoryReasoningAcc": 0.0,
+      "unseenMemoryReasoningPassed": "0/48",
+      "byType": {
+        "recall_q": "0/10",
+        "bind_pair": "0/13",
+        "multihop_3": "0/13",
+        "var_track": "0/12"
+      },
+      "fwd256Ms": 4.7
+    },
+    {
+      "step": 200,
+      "tokens": 2457600,
+      "tokPerSec": 25683.0,
+      "trainCe": 5.7733,
+      "valLoss": 6.2884,
+      "valPpl": 538.31,
+      "meanLoops": 12.0,
+      "unseenMemoryReasoningAcc": 0.0208,
+      "unseenMemoryReasoningPassed": "1/48",
+      "byType": {
+        "recall_q": "1/10",
+        "bind_pair": "0/13",
+        "multihop_3": "0/13",
+        "var_track": "0/12"
+      },
+      "fwd256Ms": 4.34
+    },
+    {
+      "step": 400,
+      "tokens": 4915200,
+      "tokPerSec": 30729.0,
+      "trainCe": 4.878,
+      "valLoss": 5.7706,
+      "valPpl": 320.74,
+      "meanLoops": 12.0,
+      "unseenMemoryReasoningAcc": 0.1042,
+      "unseenMemoryReasoningPassed": "5/48",
+      "byType": {
+        "recall_q": "4/10",
+        "bind_pair": "0/13",
+        "multihop_3": "0/13",
+        "var_track": "1/12"
+      },
+      "fwd256Ms": 4.45
+    },
+    {
+      "step": 600,
+      "tokens": 7372800,
+      "tokPerSec": 32899.0,
+      "trainCe": 4.5483,
+      "valLoss": 5.4643,
+      "valPpl": 236.11,
+      "meanLoops": 12.0,
+      "unseenMemoryReasoningAcc": 0.0208,
+      "unseenMemoryReasoningPassed": "1/48",
+      "byType": {
+        "recall_q": "0/10",
+        "bind_pair": "0/13",
+        "multihop_3": "1/13",
+        "var_track": "0/12"
+      },
+      "fwd256Ms": 4.37
+    },
+    {
+      "step": 800,
+      "tokens": 9830400,
+      "tokPerSec": 34084.0,
+      "trainCe": 3.8168,
+      "valLoss": 5.2434,
+      "valPpl": 189.31,
+      "meanLoops": 12.0,
+      "unseenMemoryReasoningAcc": 0.2292,
+      "unseenMemoryReasoningPassed": "11/48",
+      "byType": {
+        "recall_q": "10/10",
+        "bind_pair": "0/13",
+        "multihop_3": "1/13",
+        "var_track": "0/12"
+      },
+      "fwd256Ms": 4.37
+    },
+    {
+      "step": 1000,
+      "tokens": 12288000,
+      "tokPerSec": 34847.0,
+      "trainCe": 3.8564,
+      "valLoss": 5.0672,
+      "valPpl": 158.73,
+      "meanLoops": 12.0,
+      "unseenMemoryReasoningAcc": 0.25,
+      "unseenMemoryReasoningPassed": "12/48",
+      "byType": {
+        "recall_q": "10/10",
+        "bind_pair": "0/13",
+        "multihop_3": "2/13",
+        "var_track": "0/12"
+      },
+      "fwd256Ms": 4.46
+    },
+    {
+      "step": 1200,
+      "tokens": 14745600,
+      "tokPerSec": 35360.0,
+      "trainCe": 3.6725,
+      "valLoss": 4.9555,
+      "valPpl": 141.96,
+      "meanLoops": 12.0,
+      "unseenMemoryReasoningAcc": 0.2708,
+      "unseenMemoryReasoningPassed": "13/48",
+      "byType": {
+        "recall_q": "10/10",
+        "bind_pair": "0/13",
+        "multihop_3": "2/13",
+        "var_track": "1/12"
+      },
+      "fwd256Ms": 4.47
+    },
+    {
+      "step": 1400,
+      "tokens": 17203200,
+      "tokPerSec": 35741.0,
+      "trainCe": 3.91,
+      "valLoss": 4.9136,
+      "valPpl": 136.13,
+      "meanLoops": 12.0,
+      "unseenMemoryReasoningAcc": 0.3333,
+      "unseenMemoryReasoningPassed": "16/48",
+      "byType": {
+        "recall_q": "10/10",
+        "bind_pair": "2/13",
+        "multihop_3": "3/13",
+        "var_track": "1/12"
+      },
+      "fwd256Ms": 4.37
+    }
+  ],
+  "final": {
+    "step": 1400,
+    "tokens": 17203200,
+    "tokPerSec": 35741.0,
+    "trainCe": 3.91,
+    "valLoss": 4.9136,
+    "valPpl": 136.13,
+    "meanLoops": 12.0,
+    "unseenMemoryReasoningAcc": 0.3333,
+    "unseenMemoryReasoningPassed": "16/48",
+    "byType": {
+      "recall_q": "10/10",
+      "bind_pair": "2/13",
+      "multihop_3": "3/13",
+      "var_track": "1/12"
+    },
+    "fwd256Ms": 4.37
+  },
+  "testTimeScaling": {}
+}
