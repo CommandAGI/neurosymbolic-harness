@@ -60,6 +60,7 @@ export declare class ConceptGraph {
     private readonly aliasIndex;
     readonly dim: number;
     constructor(dim?: number);
+    getByName(name: string): ConceptNode | null;
     get size(): number;
     add(concept: Omit<ConceptNode, "vec">): ConceptNode;
     /** Learn a new fact from natural language like `remember that X is Y` or `define X as Y`. */

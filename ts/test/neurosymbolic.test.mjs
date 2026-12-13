@@ -403,6 +403,20 @@ describe("Unified Omni-Modal NeurosymbolicHarness (TypeScript)", () => {
     assert.ok(cg.tryLearnFact("remember that blorptron is a quantum toaster")?.handled);
     assert.match(cg.tryAnswer("what is blorptron")?.answer ?? "", /quantum toaster/i);
 
+    // Basic knowledge, code generation, number theory, color mixing, capitals, syllogisms
+    const hw = cg.tryAnswer("write a hello world program");
+    assert.ok(hw?.handled);
+    assert.match(hw.answer, /Hello, World!/);
+    const rustFib = cg.tryAnswer("write fibonacci in rust");
+    assert.ok(rustFib?.handled);
+    assert.match(rustFib.answer, /fn fibonacci/);
+    assert.match(cg.tryAnswer("capital of france")?.answer ?? "", /Paris/);
+    assert.match(cg.tryAnswer("what do red and blue make?")?.answer ?? "", /purple/i);
+    assert.equal(cg.tryAnswer("is 97 prime?")?.value, true);
+    assert.match(cg.tryAnswer("factors of 360")?.answer ?? "", /2 × 2 × 2 × 3 × 3 × 5/);
+    assert.equal(cg.tryAnswer("All humans are mortal. Socrates is a human. Is Socrates mortal?")?.value, true);
+    assert.match(cg.tryAnswer("compare python and typescript")?.answer ?? "", /TypeScript/);
+
     const fRes = analyzeUploadedFiles(
       [
         { name: "metrics.csv", mimeType: "text/csv", size: 64, text: "item,cost\na,10\nb,20\nc,30" },

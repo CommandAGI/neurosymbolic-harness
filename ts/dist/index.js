@@ -18,5 +18,6 @@ export { NeurosymbolicHarness, createNeurosymbolicHarness, } from "./harness.js"
 export { VARIANT_SPECS, createVariant, } from "./variants.js";
 export { inspectArchitecture, materializeToPython, materializeToTypeScript, } from "./materialize.js";
 export { ConceptGraph, WorkingMemory, analyzeUploadedFiles, classifyRgbColorName, evaluateMathExpression, } from "./cognition.js";
+export { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode, } from "./knowledge.js";
 export { ComputaCoClient, } from "./computaco.js";
 //# sourceMappingURL=index.js.map

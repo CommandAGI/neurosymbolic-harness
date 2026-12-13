@@ -15,6 +15,7 @@
  */
 
 import { cosineSimilarity, hashTextEmbedding } from "./graph.js";
+import { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode } from "./knowledge.js";
 
 // ─── 1. Working Memory & Symbolic Algebra / Math / Units / Logic ─────────────
 
@@ -723,6 +724,14 @@ export class ConceptGraph {
     for (const c of BUILTIN_CONCEPTS) {
       this.add({ ...c, origin: "builtin" });
     }
+    for (const c of EXTENDED_CONCEPTS) {
+      this.add({ ...c, origin: "builtin" });
+    }
+  }
+
+  getByName(name: string): ConceptNode | null {
+    const id = this.aliasIndex.get(name.toLowerCase().trim());
+    return id ? (this.concepts.get(id) ?? null) : null;
   }
 
   get size(): number {
@@ -770,6 +779,12 @@ export class ConceptGraph {
   tryAnswer(rawInput: string): SymbolicResult | null {
     const text = rawInput.trim();
     const lower = text.toLowerCase().replace(/[?!.]+$/, "").trim();
+
+    // 0. Compositional code generation, geography/capitals, color mixing, number theory, string tools, syllogisms
+    const codeHit = tryGenerateCode(text);
+    if (codeHit) return codeHit;
+    const toolHit = tryBasicKnowledgeAndTools(text, (k) => this.getByName(k));
+    if (toolHit) return toolHit;
 
     // 1. Category listing: "list colors", "what colors do you know"
     const listMatch = /^(?:list|name|show|what\s+are\s+(?:some|the))\s+(colors|colours|concepts|facts|physics|platforms)/i.exec(lower);

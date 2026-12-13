@@ -18,5 +18,6 @@ export { NeurosymbolicHarness, createNeurosymbolicHarness, type BackstopHandler,
 export { VARIANT_SPECS, createVariant, type HarnessVariantName, } from "./variants.js";
 export { inspectArchitecture, materializeToPython, materializeToTypeScript, type ArchitectureReport, type MaterializeOptions, } from "./materialize.js";
 export { ConceptGraph, WorkingMemory, analyzeUploadedFiles, classifyRgbColorName, evaluateMathExpression, type ConceptNode, type ReasoningStep, type SymbolicResult, type UploadedFilePayload, } from "./cognition.js";
+export { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode, } from "./knowledge.js";
 export { ComputaCoClient, type ComputaCoClientOptions, type ComputaCoSceneElement, type ComputaCoVmActionResult, type ComputaCoVmSession, } from "./computaco.js";
 //# sourceMappingURL=index.d.ts.map

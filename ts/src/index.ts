@@ -138,6 +138,12 @@ export {
 } from "./cognition.js";
 
 export {
+  EXTENDED_CONCEPTS,
+  tryBasicKnowledgeAndTools,
+  tryGenerateCode,
+} from "./knowledge.js";
+
+export {
   ComputaCoClient,
   type ComputaCoClientOptions,
   type ComputaCoSceneElement,
