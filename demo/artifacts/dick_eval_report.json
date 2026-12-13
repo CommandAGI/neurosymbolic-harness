@@ -1,0 +1,272 @@
+{
+  "evaluatedAt": "2026-12-13T02:34:59.006Z",
+  "serverUrl": "http://127.0.0.1:4199",
+  "overallPassed": 24,
+  "overallTotal": 24,
+  "passRate": 1,
+  "meanLatencyMs": 20.76,
+  "byAxis": {
+    "anti_hallucination": {
+      "passed": 3,
+      "total": 3
+    },
+    "code_constraint_fidelity": {
+      "passed": 6,
+      "total": 6
+    },
+    "pragmatic_dialogue": {
+      "passed": 6,
+      "total": 6
+    },
+    "commonsense_kg": {
+      "passed": 5,
+      "total": 5
+    },
+    "math_logic": {
+      "passed": 4,
+      "total": 4
+    }
+  },
+  "results": [
+    {
+      "id": "anti-hal-tiktok",
+      "axis": "anti_hallucination",
+      "prompt": "why do i laugh so hard when i watch tiktok",
+      "pass": true,
+      "reasons": [],
+      "route": "cegis:seed:causal:laughter",
+      "latencyMs": 7.63,
+      "answerPreview": "Laughter is triggered by **benign violation** and surprise — short-form videos like TikTok compress setup, incongruity, "
+    },
+    {
+      "id": "anti-hal-nonsense",
+      "axis": "anti_hallucination",
+      "prompt": "what is a florbazoid snarkletron",
+      "pass": true,
+      "reasons": [],
+      "route": "abstain",
+      "latencyMs": 441.15,
+      "answerPreview": "I don't have a motif or knowledge-graph entry for that yet. You can teach me with `remember that ... is ...`, ask `list "
+    },
+    {
+      "id": "anti-hal-false-syllogism",
+      "axis": "anti_hallucination",
+      "prompt": "All dogs are mammals. Whiskers is a mammal. Is Whiskers a dog?",
+      "pass": true,
+      "reasons": [],
+      "route": "concept_graph",
+      "latencyMs": 3.12,
+      "answerPreview": "Cannot deduce that **Whiskers** is **dog** from the stated premises."
+    },
+    {
+      "id": "code-nextjs-server",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write a nextjs hello world server",
+      "pass": true,
+      "reasons": [],
+      "route": "concept_graph",
+      "latencyMs": 3.09,
+      "answerPreview": "Here is a **Next.js App Router** Hello World server (`npx create-next-app@latest` then `npm run dev`): ```typescript // "
+    },
+    {
+      "id": "code-express-ts",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write an express server in typescript",
+      "pass": true,
+      "reasons": [],
+      "route": "concept_graph",
+      "latencyMs": 3.06,
+      "answerPreview": "Here is an **Express** server in **typescript**: ```typescript import express, { Request, Response } from \"express\"; con"
+    },
+    {
+      "id": "code-fastapi",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write a fastapi hello world server",
+      "pass": true,
+      "reasons": [],
+      "route": "concept_graph",
+      "latencyMs": 2.52,
+      "answerPreview": "Here is a **FastAPI** server: ```python from fastapi import FastAPI app = FastAPI() @app.get(\"/\") def read_root(): retur"
+    },
+    {
+      "id": "code-rust-fib",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write fibonacci in rust",
+      "pass": true,
+      "reasons": [],
+      "route": "concept_graph",
+      "latencyMs": 2.38,
+      "answerPreview": "Iterative $O(n)$ **Fibonacci** in **rust**: ```rust fn fibonacci(n: usize) -> Vec<u64> { let (mut a, mut b) = (0u64, 1u6"
+    },
+    {
+      "id": "code-python-hw",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write a hello world program",
+      "pass": true,
+      "reasons": [],
+      "route": "concept_graph",
+      "latencyMs": 2.07,
+      "answerPreview": "Here is a **Hello World** program in **python**: ```python def main() -> None: print(\"Hello, World!\") if __name__ == \"__"
+    },
+    {
+      "id": "code-mbpp-flatten",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write a python function to flatten a nested list",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:GB10-Trained MBPP Code Motifs + Learned Semantic Reranker",
+      "latencyMs": 6.68,
+      "answerPreview": "Matched verified Python motif (**Write a function to flatten a given nested list structure.**): ```python def flatten_li"
+    },
+    {
+      "id": "pragmatic-sad",
+      "axis": "pragmatic_dialogue",
+      "prompt": "im sad",
+      "pass": true,
+      "reasons": [],
+      "route": "cegis:seed:affective:sad",
+      "latencyMs": 2.04,
+      "answerPreview": "I'm really sorry you're feeling down right now. You don't have to carry it alone — if you want to vent about what happen"
+    },
+    {
+      "id": "pragmatic-stressed",
+      "axis": "pragmatic_dialogue",
+      "prompt": "i am feeling really stressed and overwhelmed",
+      "pass": true,
+      "reasons": [],
+      "route": "cegis:seed:affective:stressed",
+      "latencyMs": 1.99,
+      "answerPreview": "That sounds heavy — when everything piles up at once it's easy to feel overwhelmed. Want to dump the list of what's weig"
+    },
+    {
+      "id": "pragmatic-thanks",
+      "axis": "pragmatic_dialogue",
+      "prompt": "thank you so much!",
+      "pass": true,
+      "reasons": [],
+      "route": "cegis:seed:social:thanks",
+      "latencyMs": 1.94,
+      "answerPreview": "You're welcome — glad I could help! Let me know what you want to tackle next."
+    },
+    {
+      "id": "pragmatic-how-are-you",
+      "axis": "pragmatic_dialogue",
+      "prompt": "how are you doing today?",
+      "pass": true,
+      "reasons": [],
+      "route": "cegis:seed:social:howareyou",
+      "latencyMs": 1.95,
+      "answerPreview": "Running smoothly and ready to help! What are we working on today?"
+    },
+    {
+      "id": "pragmatic-bored",
+      "axis": "pragmatic_dialogue",
+      "prompt": "im bored what should i do",
+      "pass": true,
+      "reasons": [],
+      "route": "cegis:seed:affective:bored",
+      "latencyMs": 1.65,
+      "answerPreview": "A few quick ways to break boredom depending on your energy: • **Low energy:** go for a 10-minute walk, put on an album y"
+    },
+    {
+      "id": "pragmatic-joke",
+      "axis": "pragmatic_dialogue",
+      "prompt": "tell me a joke",
+      "pass": true,
+      "reasons": [],
+      "route": "cegis:seed:social:joke",
+      "latencyMs": 1.62,
+      "answerPreview": "Why do programmers prefer dark mode? Because light attracts bugs."
+    },
+    {
+      "id": "kg-blue",
+      "axis": "commonsense_kg",
+      "prompt": "what is blue",
+      "pass": true,
+      "reasons": [],
+      "route": "concept_graph",
+      "latencyMs": 1.23,
+      "answerPreview": "Blue is one of the three primary additive colors of visible light (wavelength ~450–495 nm, RGB (0, 0, 255)). It sits bet"
+    },
+    {
+      "id": "kg-poodle-2hop",
+      "axis": "commonsense_kg",
+      "prompt": "where is a poodle",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
+      "latencyMs": 3.45,
+      "answerPreview": "**2-hop symbolic deduction (mined Horn rules):** • `IsA(poodle, dog) ∧ AtLocation(dog, leash) ⇒ AtLocation(poodle, leash"
+    },
+    {
+      "id": "kg-antonym-hot",
+      "axis": "commonsense_kg",
+      "prompt": "what is the opposite of hot",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
+      "latencyMs": 2.95,
+      "answerPreview": "**hot** — `Antonym` (ConceptNet + WordNet KG): **cold**, **neutral**, **lifeless**, **freezing**, **chilled**, **bland**"
+    },
+    {
+      "id": "kg-mitochondria",
+      "axis": "commonsense_kg",
+      "prompt": "what is mitochondria",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:GB10 Unified KG (wikipedia-simple)",
+      "latencyMs": 2.28,
+      "answerPreview": "**Mitochondria** *(encyclopedia)* — Mitochondria (sing. mitochondrion) are organelles, or parts of a eukaryote cell. The"
+    },
+    {
+      "id": "kg-distance-ny-tokyo",
+      "axis": "commonsense_kg",
+      "prompt": "distance from New York to Tokyo",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:CommandAGI GeoNames Gazetteer (cities15000)",
+      "latencyMs": 1.6,
+      "answerPreview": "Great-circle distance from **New York City, United States** to **Tokyo, Japan**: **10,849 km** (6,741 miles)."
+    },
+    {
+      "id": "math-wm-ratio",
+      "axis": "math_logic",
+      "prompt": "C=1, B=3, B/C=?",
+      "pass": true,
+      "reasons": [],
+      "route": "working_memory",
+      "latencyMs": 1.06,
+      "answerPreview": "**3** • `C := 1` • `B := 3` • `B/C = 3`"
+    },
+    {
+      "id": "math-linear",
+      "axis": "math_logic",
+      "prompt": "solve 3x - 7 = 2x + 5",
+      "pass": true,
+      "reasons": [],
+      "route": "working_memory",
+      "latencyMs": 0.96,
+      "answerPreview": "**x = 12** (solved `3x - 7 = 2x + 5`)"
+    },
+    {
+      "id": "math-units",
+      "axis": "math_logic",
+      "prompt": "how many seconds in 2 hours?",
+      "pass": true,
+      "reasons": [],
+      "route": "working_memory",
+      "latencyMs": 0.85,
+      "answerPreview": "There are **7200 s** in 2 hr."
+    },
+    {
+      "id": "math-syllogism",
+      "axis": "math_logic",
+      "prompt": "All humans are mortal. Socrates is a human. Is Socrates mortal?",
+      "pass": true,
+      "reasons": [],
+      "route": "concept_graph",
+      "latencyMs": 0.97,
+      "answerPreview": "**Yes** — by forward-chaining deduction, **Socrates** is **mortal**. • `fact: Socrates ∈ human` • `modus_ponens: (human "
+    }
+  ]
+}

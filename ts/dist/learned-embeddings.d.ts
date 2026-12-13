@@ -24,6 +24,11 @@ export declare class LearnedTokenEmbeddings {
     hasToken(tok: string): boolean;
     /** Embed arbitrary text via IDF-weighted dequantized GPU-trained token vectors (fallback to hash for OOV). */
     embedText(text: string): Float32Array;
+    /**
+     * Embed text with All-but-the-Top per-token mean centering & unit-norm projection
+     * (exact mathematical match to `discover_motifs_cegis.py` isotropic motif space!).
+     */
+    embedTextCentered(text: string, meanVector?: Float32Array | number[]): Float32Array;
     /** Compute cosine similarity between two texts in the GPU-trained embedding space. */
     similarity(a: string, b: string): number;
     /** Return top-K nearest vocabulary words to a query text (great for inspecting learned semantics!). */

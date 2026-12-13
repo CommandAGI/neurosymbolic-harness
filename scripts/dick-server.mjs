@@ -129,7 +129,10 @@ const artifactsDir = process.env.DICK_ARTIFACTS_DIR || path.join(root, "demo/art
 let learnedEmbeddings = null;
 let trainedAssociator = null;
 let trainingReport = null;
+let cegisReport = null;
 let trainedRules = [];
+let inducedMotifs = [];
+let inducedEmbeddingMean = null;
 let kgDb = null;
 let kgCounts = { concepts: 0, triples: 0, rules: 0, codeMotifs: 0 };
 
@@ -154,6 +157,16 @@ try {
   if (fs.existsSync(repPath)) {
     trainingReport = JSON.parse(fs.readFileSync(repPath, "utf8"));
   }
+  const cegisPath = path.join(artifactsDir, "dick_cegis_scale_report.json");
+  if (fs.existsSync(cegisPath)) {
+    cegisReport = JSON.parse(fs.readFileSync(cegisPath, "utf8"));
+  }
+  const inducedPath = path.join(artifactsDir, "dick_induced_motifs_v1.json");
+  if (fs.existsSync(inducedPath)) {
+    const parsed = JSON.parse(fs.readFileSync(inducedPath, "utf8"));
+    inducedMotifs = Array.isArray(parsed.motifs) ? parsed.motifs : [];
+    inducedEmbeddingMean = Array.isArray(parsed.embeddingMean) ? Float32Array.from(parsed.embeddingMean) : null;
+  }
   const sqlitePath = path.join(artifactsDir, "dick_knowledge_v1.sqlite");
   if (fs.existsSync(sqlitePath)) {
     kgDb = new DatabaseSync(sqlitePath, { readOnly: true });
@@ -166,6 +179,116 @@ try {
   }
 } catch (err) {
   console.warn("[warn] Failed loading some trained artifacts:", err?.message || err);
+}
+
+// ─── CEGIS Induced Motif Matcher (Exact Frame + Constraint + Isotropic Cosine) ─
+
+const MOTIF_STOPWORDS = new Set([
+  "the", "a", "an", "of", "in", "on", "at", "to", "for", "with", "by", "from",
+  "as", "is", "are", "was", "were", "be", "been", "being", "that", "this",
+  "it", "its", "and", "or", "but", "if", "then", "so", "than", "too", "very",
+  "can", "will", "just", "into", "over", "also", "about", "which", "who",
+  "me", "my", "you", "your", "please", "could", "would", "should", "have", "has",
+  "what", "where", "when", "why", "how", "whom", "whose", "does", "did", "do",
+  "given", "following", "these", "those", "there", "their", "them", "they",
+  "tell", "give", "make", "using", "use", "used", "one", "two", "some", "any",
+  "many", "much", "more", "most", "best", "good", "new", "first", "last", "all",
+  "out", "up", "down", "not", "no", "yes", "reference", "text", "below", "above",
+]);
+
+const MOTIF_FRAME_RULES = [
+  ["affective_emotional", /\b(i'?m|i am|feel|feeling)\s+(?:so\s+|really\s+|very\s+|kind of\s+)?(sad|depressed|lonely|anxious|stressed|overwhelmed|angry|upset|tired|exhausted|happy|excited|grateful|bored|confused|scared|worried|heartbroken|frustrated)\b|\bcheer me up\b|\bfeeling down\b/i],
+  ["social_pragmatic", /^(thanks?|thank you|thx|cheers|how are you|how'?s it going|what'?s up|good morning|good night|good evening|goodbye|bye|see you|tell me a joke|make me laugh|that'?s awesome|cool|nice|lol|haha)\b/i],
+  ["causal_why", /^why\s+(do|does|did|is|are|can|would|should)\b/i],
+  ["procedural_howto", /^(how\s+(?:do|can|to|should|would)\b|steps\s+to\b|guide\s+to\b)/i],
+  ["code_synthesis", /\b(write|create|build|implement|code|generate|fix|debug)\b.*\b(code|program|script|function|class|server|api|app|component|sql|query|regex|html|css|python|javascript|typescript|nextjs|react|rust|go|java|c\+\+|php|ruby|bash)\b/i],
+  ["brainstorm_advice", /\b(brainstorm|ideas?\s+for|suggest|recommend|advice|tips\s+for|what\s+should\s+i\s+do|help\s+me\s+(?:plan|decide|choose|think))\b/i],
+  ["compare_contrast", /\b(difference\s+between|compare|pros\s+and\s+cons|versus|\bvs\.?\b)\b/i],
+  ["transform_summarize", /\b(summarize|rewrite|paraphrase|translate|explain\s+like\s+i'?m\s+5|eli5|simplify|proofread|bullet\s+points)\b/i],
+  ["factual_qa", /^(what|who|where|when|which|name|list|define|explain|describe)\b/i],
+];
+
+const MOTIF_FRAMEWORK_TOKENS = [
+  "python", "javascript", "typescript", "rust", "golang", "go", "java", "cpp", "c++", "php", "ruby", "swift", "kotlin", "bash", "sql", "html", "css",
+  "nextjs", "next.js", "react", "vue", "svelte", "angular", "express", "fastapi", "flask", "django", "pytorch", "docker", "kubernetes", "micropython",
+];
+
+function classifyPromptFrame(prompt) {
+  const s = String(prompt || "").trim();
+  for (const [name, re] of MOTIF_FRAME_RULES) {
+    if (re.test(s)) return name;
+  }
+  return "general_dialogue";
+}
+
+function extractPromptConstraints(prompt) {
+  const lo = String(prompt || "").toLowerCase();
+  const found = new Set();
+  for (const fw of MOTIF_FRAMEWORK_TOKENS) {
+    const esc = fw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`(?<![a-z0-9_])${esc}(?![a-z0-9_])`, "i").test(lo)) {
+      found.add(fw === "next.js" ? "nextjs" : fw === "c++" ? "cpp" : fw);
+    }
+  }
+  return [...found].sort();
+}
+
+function matchInducedMotif(prompt, minScore = 0.56) {
+  if (!inducedMotifs.length) return null;
+  const frame = classifyPromptFrame(prompt);
+  const constraints = extractPromptConstraints(prompt);
+  const rawToks = String(prompt || "").toLowerCase().match(/[a-z0-9_+#]+/g) || [];
+  const toks = new Set(rawToks.filter((w) => !MOTIF_STOPWORDS.has(w)));
+  const pVec = learnedEmbeddings ? learnedEmbeddings.embedTextCentered(prompt, inducedEmbeddingMean) : null;
+
+  let best = null;
+  let bestScore = 0;
+  let bestCos = 0;
+  let bestKwOverlap = 0;
+
+  for (const m of inducedMotifs) {
+    if (m.frame !== frame) continue;
+    const mCons = new Set(m.constraints || []);
+    if (constraints.length > 0) {
+      if (mCons.size === 0 && frame === "code_synthesis") continue;
+      if (mCons.size > 0 && !constraints.every((c) => mCons.has(c))) continue;
+    }
+
+    const kwList = Array.isArray(m.keywords) ? m.keywords : [];
+    const kwSet = new Set(kwList);
+    let hits = 0;
+    for (const t of rawToks) {
+      if (kwSet.has(t)) hits++;
+    }
+    // Require at least 1 explicit guard keyword hit to guarantee zero spurious firing!
+    if (hits === 0) continue;
+    const kwOverlap = Math.min(1, hits / Math.max(1, Math.min(toks.size || rawToks.length, 2)));
+
+    let cos = 0;
+    if (pVec && Array.isArray(m.prototype) && m.prototype.length === pVec.length) {
+      for (let d = 0; d < pVec.length; d++) cos += pVec[d] * m.prototype[d];
+    }
+    const isSeed = String(m.source || "") === "curated-pragmatic-seed";
+    const score = (isSeed ? 0.50 * Math.max(0, cos) + 0.50 * kwOverlap : 0.65 * Math.max(0, cos) + 0.35 * kwOverlap);
+    if (score > bestScore) {
+      bestScore = score;
+      bestCos = cos;
+      bestKwOverlap = kwOverlap;
+      best = m;
+    }
+  }
+
+  if (best && bestScore >= minScore) {
+    return {
+      motif: best,
+      frame,
+      constraints,
+      score: Number(bestScore.toFixed(4)),
+      cosine: Number(bestCos.toFixed(4)),
+      keywordOverlap: Number(bestKwOverlap.toFixed(4)),
+    };
+  }
+  return null;
 }
 
 const serverHarnesses = {
@@ -525,8 +648,10 @@ registry.register({
 
     // 4. Unified GB10-Trained Knowledge Graph (WordNet + ConceptNet 5.7 + Simple Wikipedia + OpenAlex + AMIE Horn Rules!)
     if (kgDb) {
-      // 4a. Check MBPP verified Python code motifs if user asked for Python code
-      if (/\b(python|code|function|script|write|implement)\b/i.test(lower)) {
+      // 4a. Check MBPP verified Python code motifs ONLY if no non-Python framework/language constraint was requested!
+      const promptConstraints = extractPromptConstraints(raw);
+      const allowPythonMbpp = promptConstraints.length === 0 || (promptConstraints.length === 1 && promptConstraints[0] === "python");
+      if (allowPythonMbpp && /\b(python|code|function|script|write|implement)\b/i.test(lower)) {
         const keywords = lower
           .replace(/[^a-z0-9\s]/g, " ")
           .split(/\s+/)
@@ -742,6 +867,46 @@ registry.register({
   },
 });
 
+registry.register({
+  name: "match_motif",
+  category: "world",
+  description: "Match a user prompt against GB10 CEGIS-induced symbolic + isotropic neurosymbolic motifs with strict frame & constraint gating.",
+  parameters: {
+    prompt: { type: "string", description: "User prompt to match against induced motifs", required: true },
+  },
+  async execute(args) {
+    const prompt = String(args.prompt || "").trim();
+    const hit = matchInducedMotif(prompt);
+    if (!hit) {
+      return {
+        ok: false,
+        tool: "match_motif",
+        args,
+        error: `No induced motif cleared frame+constraint+semantic threshold for "${prompt}".`,
+        durationMs: 0,
+      };
+    }
+    return {
+      ok: true,
+      tool: "match_motif",
+      args,
+      data: {
+        source: `CEGIS Induced Motif (${hit.motif.source})`,
+        motifId: hit.motif.id,
+        motifName: hit.motif.name,
+        frame: hit.frame,
+        constraints: hit.constraints,
+        score: hit.score,
+        cosine: hit.cosine,
+        keywordOverlap: hit.keywordOverlap,
+        support: hit.motif.support,
+        answer: hit.motif.response,
+      },
+      durationMs: 0,
+    };
+  },
+});
+
 // ─── Export Helpers ──────────────────────────────────────────────────────────
 
 function chatToMarkdown(chat) {
@@ -847,6 +1012,7 @@ const server = http.createServer(async (req, res) => {
           unifiedTriples: kgCounts.triples,
           minedSymbolicRules: kgCounts.rules,
           mbppCodeMotifs: kgCounts.codeMotifs,
+          cegisInducedMotifs: inducedMotifs.length,
         },
         tools: registry.list().map((t) => t.name),
       });
@@ -860,6 +1026,16 @@ const server = http.createServer(async (req, res) => {
 
     if (p === "/api/training-report" && m === "GET") {
       return sendJson(res, 200, trainingReport || { status: "not_trained_yet" });
+    }
+
+    if (p === "/api/cegis-report" && m === "GET") {
+      return sendJson(res, 200, cegisReport || { status: "not_run_yet" });
+    }
+
+    if (p === "/api/motifs/match" && m === "POST") {
+      const body = await readBody(req);
+      const hit = matchInducedMotif(String(body.prompt || ""));
+      return sendJson(res, 200, { matched: Boolean(hit), hit });
     }
 
     if (p === "/api/chats" && m === "GET") {

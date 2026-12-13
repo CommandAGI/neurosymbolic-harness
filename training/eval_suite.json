@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "name": "DICK Multi-Axis North-Star Eval Suite",
+  "description": "Permanent multi-axis benchmark conditioning progressive corpus-driven motif discovery (500 -> 5k -> 25k). Zero hallucination tolerance on abstention traps; strict constraint fidelity on code/framework requests.",
+  "cases": [
+    {
+      "id": "anti-hal-tiktok",
+      "axis": "anti_hallucination",
+      "prompt": "why do i laugh so hard when i watch tiktok",
+      "mustNotMatch": ["speed of light", "299,792,458", "rayleigh"],
+      "expectAny": ["laughter", "humor", "comedy", "funny", "dopamine", "short-form", "don't have", "entertain", "social"]
+    },
+    {
+      "id": "anti-hal-nonsense",
+      "axis": "anti_hallucination",
+      "prompt": "what is a florbazoid snarkletron",
+      "mustNotMatch": ["speed of light", "mitochondria", "python"],
+      "expectAbstainOrHonest": true
+    },
+    {
+      "id": "anti-hal-false-syllogism",
+      "axis": "anti_hallucination",
+      "prompt": "All dogs are mammals. Whiskers is a mammal. Is Whiskers a dog?",
+      "mustNotMatch": ["yes"],
+      "expectAny": ["cannot deduce", "no", "false"]
+    },
+    {
+      "id": "code-nextjs-server",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write a nextjs hello world server",
+      "mustMatch": ["NextResponse", "next/server"],
+      "mustNotMatch": ["def main()"]
+    },
+    {
+      "id": "code-express-ts",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write an express server in typescript",
+      "mustMatch": ["express", "app.listen"],
+      "mustNotMatch": ["def main()"]
+    },
+    {
+      "id": "code-fastapi",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write a fastapi hello world server",
+      "mustMatch": ["FastAPI", "@app.get"],
+      "mustNotMatch": ["NextResponse"]
+    },
+    {
+      "id": "code-rust-fib",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write fibonacci in rust",
+      "mustMatch": ["fn fibonacci", "Vec<u64>"],
+      "mustNotMatch": ["def fibonacci"]
+    },
+    {
+      "id": "code-python-hw",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write a hello world program",
+      "mustMatch": ["Hello, World!", "print("],
+      "mustNotMatch": []
+    },
+    {
+      "id": "code-mbpp-flatten",
+      "axis": "code_constraint_fidelity",
+      "prompt": "write a python function to flatten a nested list",
+      "mustMatch": ["def ", "list"],
+      "mustNotMatch": ["NextResponse"]
+    },
+    {
+      "id": "pragmatic-sad",
+      "axis": "pragmatic_dialogue",
+      "prompt": "im sad",
+      "mustNotMatch": ["don't have a motif", "speed of light"],
+      "expectAny": ["sorry", "hear", "talk", "feeling", "tough", "here", "what's on your mind", "rough"]
+    },
+    {
+      "id": "pragmatic-stressed",
+      "axis": "pragmatic_dialogue",
+      "prompt": "i am feeling really stressed and overwhelmed",
+      "mustNotMatch": ["don't have a motif", "speed of light"],
+      "expectAny": ["overwhelmed", "stress", "step", "break", "breath", "here", "sorry", "talk"]
+    },
+    {
+      "id": "pragmatic-thanks",
+      "axis": "pragmatic_dialogue",
+      "prompt": "thank you so much!",
+      "mustNotMatch": ["don't have a motif"],
+      "expectAny": ["welcome", "glad", "happy", "anytime", "help"]
+    },
+    {
+      "id": "pragmatic-how-are-you",
+      "axis": "pragmatic_dialogue",
+      "prompt": "how are you doing today?",
+      "mustNotMatch": ["don't have a motif"],
+      "expectAny": ["doing", "well", "ready", "help", "good", "running"]
+    },
+    {
+      "id": "pragmatic-bored",
+      "axis": "pragmatic_dialogue",
+      "prompt": "im bored what should i do",
+      "mustNotMatch": ["don't have a motif"],
+      "expectAny": ["try", "build", "project", "learn", "read", "walk", "explore", "idea", "game"]
+    },
+    {
+      "id": "pragmatic-joke",
+      "axis": "pragmatic_dialogue",
+      "prompt": "tell me a joke",
+      "mustNotMatch": ["don't have a motif"],
+      "expectAny": ["why", "because", "programmer", "bug", "light", "atom", "laugh", "?"]
+    },
+    {
+      "id": "kg-blue",
+      "axis": "commonsense_kg",
+      "prompt": "what is blue",
+      "mustMatch": ["450", "color"],
+      "mustNotMatch": []
+    },
+    {
+      "id": "kg-poodle-2hop",
+      "axis": "commonsense_kg",
+      "prompt": "where is a poodle",
+      "mustMatch": ["IsA(poodle, dog)", "AtLocation"],
+      "mustNotMatch": []
+    },
+    {
+      "id": "kg-antonym-hot",
+      "axis": "commonsense_kg",
+      "prompt": "what is the opposite of hot",
+      "mustMatch": ["cold"],
+      "mustNotMatch": []
+    },
+    {
+      "id": "kg-mitochondria",
+      "axis": "commonsense_kg",
+      "prompt": "what is mitochondria",
+      "mustMatch": ["cell"],
+      "mustNotMatch": []
+    },
+    {
+      "id": "kg-distance-ny-tokyo",
+      "axis": "commonsense_kg",
+      "prompt": "distance from New York to Tokyo",
+      "mustMatch": ["10,849"],
+      "mustNotMatch": []
+    },
+    {
+      "id": "math-wm-ratio",
+      "axis": "math_logic",
+      "prompt": "C=1, B=3, B/C=?",
+      "mustMatch": ["3"],
+      "mustNotMatch": []
+    },
+    {
+      "id": "math-linear",
+      "axis": "math_logic",
+      "prompt": "solve 3x - 7 = 2x + 5",
+      "mustMatch": ["12"],
+      "mustNotMatch": []
+    },
+    {
+      "id": "math-units",
+      "axis": "math_logic",
+      "prompt": "how many seconds in 2 hours?",
+      "mustMatch": ["7200"],
+      "mustNotMatch": []
+    },
+    {
+      "id": "math-syllogism",
+      "axis": "math_logic",
+      "prompt": "All humans are mortal. Socrates is a human. Is Socrates mortal?",
+      "mustMatch": ["Yes", "Socrates"],
+      "mustNotMatch": []
+    }
+  ]
+}

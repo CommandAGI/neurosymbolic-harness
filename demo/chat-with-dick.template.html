@@ -1238,6 +1238,31 @@
             }
           }
 
+          // 5a. GB10 CEGIS-induced pragmatic / affective / social / causal motifs (strict frame + constraint + isotropic cosine)
+          let cegisPreMatch = null;
+          if (!answer && IS_SERVER && !(/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(lower))) {
+            try {
+              const mr = await fetch("/api/motifs/match", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ prompt: text }),
+              });
+              if (mr.ok) {
+                const mj = await mr.json();
+                if (mj?.matched && mj.hit) {
+                  cegisPreMatch = mj.hit;
+                  if (mj.hit.frame !== "code_synthesis" && mj.hit.frame !== "procedural_howto") {
+                    decision = await h.decide({ sentence: text });
+                    traceLines.push(
+                      `cegis_motif: ${mj.hit.motif.id} (frame=${mj.hit.frame}, score=${mj.hit.score}, cos=${mj.hit.cosine}, kw=${mj.hit.keywordOverlap})`,
+                    );
+                    answer = mj.hit.motif.response;
+                  }
+                }
+              }
+            } catch {}
+          }
+
           // 5b. Server-side GB10 Unified KG (WordNet + ConceptNet 5.7 + Wikipedia + OpenAlex + AMIE Rules + MBPP + GeoNames)
           if (
             !answer &&
@@ -1252,6 +1277,15 @@
               traceLines.push(`tool: query_knowledge("${text}") -> ${ktc.data.source}`);
               answer = ktc.data.answer;
             }
+          }
+
+          // 5c. CEGIS-induced code & procedural motifs (when exact synthesizer + MBPP did not handle)
+          if (!answer && cegisPreMatch) {
+            decision = await h.decide({ sentence: text });
+            traceLines.push(
+              `cegis_motif: ${cegisPreMatch.motif.id} (frame=${cegisPreMatch.frame}, constraints=${JSON.stringify(cegisPreMatch.constraints)}, score=${cegisPreMatch.score})`,
+            );
+            answer = cegisPreMatch.motif.response;
           }
 
           // 6. Architecture & provenance introspection

@@ -148,28 +148,45 @@ const COLOR_MIXES = {
     "green+red": "yellow (in additive RGB light) or brown (in subtractive pigment)",
     "blue+white": "light blue / sky blue",
 };
-function detectLanguage(lower) {
+function detectFramework(lower) {
+    if (/\bnext\.?js\b|\bnextjs\b/.test(lower))
+        return "nextjs";
+    if (/\breact\b/.test(lower))
+        return "react";
+    if (/\bexpress(?:\.js)?\b/.test(lower))
+        return "express";
+    if (/\bfastapi\b/.test(lower))
+        return "fastapi";
+    if (/\bflask\b/.test(lower))
+        return "flask";
+    return null;
+}
+function detectLanguage(lower, framework) {
     if (/\btypescript\b|\bts\b/.test(lower))
-        return "typescript";
+        return { lang: "typescript", explicit: true };
     if (/\bjavascript\b|\bjs\b|\bnode\b/.test(lower))
-        return "javascript";
+        return { lang: "javascript", explicit: true };
     if (/\brust\b/.test(lower))
-        return "rust";
+        return { lang: "rust", explicit: true };
     if (/\bgolang\b|\bin\s+go\b|\bgo\s+(program|code|function|script)\b/.test(lower))
-        return "go";
+        return { lang: "go", explicit: true };
     if (/\bc\+\+(?![a-z0-9_])|\bcpp\b/.test(lower))
-        return "cpp";
+        return { lang: "cpp", explicit: true };
     if (/\bin\s+c(?![a-z0-9_+])|\bc\s+(program|code|function)\b/.test(lower))
-        return "c";
+        return { lang: "c", explicit: true };
     if (/\bjava\b/.test(lower))
-        return "java";
+        return { lang: "java", explicit: true };
     if (/\bbash\b|\bshell\b|\bsh\b/.test(lower))
-        return "bash";
+        return { lang: "bash", explicit: true };
     if (/\bhtml\b|\bwebpage\b|\bweb\s+page\b/.test(lower))
-        return "html";
+        return { lang: "html", explicit: true };
     if (/\bsql\b/.test(lower))
-        return "sql";
-    return "python";
+        return { lang: "sql", explicit: true };
+    if (/\bpython\b|\bpy\b/.test(lower))
+        return { lang: "python", explicit: true };
+    if (framework === "nextjs" || framework === "react" || framework === "express")
+        return { lang: "typescript", explicit: false };
+    return { lang: "python", explicit: false };
 }
 function wrapCode(lang, code, note) {
     return `${note ? note + "\n\n" : ""}\`\`\`${lang}\n${code.trim()}\n\`\`\``;
@@ -177,13 +194,43 @@ function wrapCode(lang, code, note) {
 export function tryGenerateCode(rawInput) {
     const text = rawInput.trim();
     const lower = text.toLowerCase();
-    const isCodeIntent = /\b(write|create|make|generate|code|implement|print|show\s+me|give\s+me|python|javascript|typescript|rust|go|c\+\+|bash|sql)\b/.test(lower) &&
-        /\b(program|code|script|function|class|app|server|page|query|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http|json|csv)\b/.test(lower);
+    const framework = detectFramework(lower);
+    const { lang } = detectLanguage(lower, framework);
+    const isCodeIntent = /\b(write|create|make|generate|code|implement|print|build|show\s+me|give\s+me|python|javascript|typescript|rust|go|c\+\+|bash|sql|nextjs|next\.js|react|express|fastapi|flask)\b/.test(lower) &&
+        /\b(program|code|script|function|class|app|server|api|route|component|endpoint|page|query|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http|json|csv)\b/.test(lower);
     const directSnippet = /^(hello\s*world|fizzbuzz|fibonacci|quicksort|binary\s*search)\s*(program|code|in\s+\w+)?$/i.test(lower);
     if (!isCodeIntent && !directSnippet)
         return null;
-    const lang = detectLanguage(lower);
-    const steps = [{ op: "eval", detail: `synthesize_code(lang=${lang})` }];
+    const steps = [{ op: "eval", detail: `synthesize_code(lang=${lang}, framework=${framework ?? "none"})` }];
+    const customMsg = /["']([^"']+)["']/.exec(text)?.[1] ?? "Hello, World!";
+    // Framework-constrained synthesis FIRST (never drop framework constraint to fall back to Python!)
+    if (framework === "nextjs") {
+        const code = `// app/api/hello/route.ts (Next.js App Router API endpoint)\nimport { NextResponse } from "next/server";\n\nexport async function GET() {\n  return NextResponse.json({ message: "${customMsg}" });\n}\n\n// app/page.tsx (Server Component)\nexport default function HomePage() {\n  return (\n    <main style={{ padding: "2rem", fontFamily: "sans-serif" }}>\n      <h1>${customMsg}</h1>\n      <p>Next.js App Router server running on http://localhost:3000</p>\n    </main>\n  );\n}`;
+        return {
+            handled: true,
+            answer: wrapCode("typescript", code, `Here is a **Next.js App Router** Hello World server (\`npx create-next-app@latest\` then \`npm run dev\`):`),
+            steps,
+            confidence: 0.98,
+        };
+    }
+    if (framework === "express") {
+        const code = lang === "typescript"
+            ? `import express, { Request, Response } from "express";\n\nconst app = express();\napp.use(express.json());\n\napp.get("/", (_req: Request, res: Response) => {\n  res.json({ message: "${customMsg}" });\n});\n\napp.listen(3000, () => console.log("Express server listening on http://localhost:3000"));`
+            : `import express from "express";\n\nconst app = express();\napp.use(express.json());\n\napp.get("/", (_req, res) => res.json({ message: "${customMsg}" }));\n\napp.listen(3000, () => console.log("Express server listening on http://localhost:3000"));`;
+        return { handled: true, answer: wrapCode(lang, code, `Here is an **Express** server in **${lang}**:`), steps, confidence: 0.98 };
+    }
+    if (framework === "fastapi") {
+        const code = `from fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get("/")\ndef read_root():\n    return {"message": "${customMsg}"}\n\n# Run: uvicorn main:app --reload --port 8000`;
+        return { handled: true, answer: wrapCode("python", code, `Here is a **FastAPI** server:`), steps, confidence: 0.98 };
+    }
+    if (framework === "flask") {
+        const code = `from flask import Flask, jsonify\n\napp = Flask(__name__)\n\n@app.get("/")\ndef hello():\n    return jsonify(message="${customMsg}")\n\nif __name__ == "__main__":\n    app.run(host="127.0.0.1", port=5000, debug=True)`;
+        return { handled: true, answer: wrapCode("python", code, `Here is a **Flask** server:`), steps, confidence: 0.98 };
+    }
+    if (framework === "react") {
+        const code = `import { useState } from "react";\n\nexport default function Counter() {\n  const [count, setCount] = useState(0);\n  return (\n    <div style={{ padding: 24 }}>\n      <h1>${customMsg}</h1>\n      <button onClick={() => setCount((c) => c + 1)}>Count: {count}</button>\n    </div>\n  );\n}`;
+        return { handled: true, answer: wrapCode("tsx", code, `Here is a **React** component:`), steps, confidence: 0.97 };
+    }
     // 0. Read / parse JSON or CSV file
     if (/\b(read|load|parse)\b.*\bjson\b/.test(lower)) {
         const code = lang === "javascript" || lang === "typescript"
@@ -199,9 +246,18 @@ export function tryGenerateCode(rawInput) {
         const usedLang = lang === "javascript" || lang === "typescript" ? lang : "python";
         return { handled: true, answer: wrapCode(usedLang, code, `Read and parse a **CSV** file in **${usedLang}**:`), steps, confidence: 0.96 };
     }
+    // 0.5 HTTP / Web Server BEFORE plain Hello World so "hello world server" emits a server, not print()!
+    if (/\b(http|web\s*server|server)\b/.test(lower)) {
+        const code = lang === "javascript" || lang === "typescript"
+            ? `import http from "node:http";\n\nconst server = http.createServer((req, res) => {\n  res.writeHead(200, { "content-type": "application/json" });\n  res.end(JSON.stringify({ ok: true, message: "${customMsg}", path: req.url }));\n});\n\nserver.listen(8080, () => console.log("Listening on http://localhost:8080"));`
+            : lang === "go"
+                ? `package main\n\nimport (\n\t"fmt"\n\t"net/http"\n)\n\nfunc main() {\n\thttp.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {\n\t\tfmt.Fprintln(w, "${customMsg}")\n\t})\n\thttp.ListenAndServe(":8080", nil)\n}`
+                : `from http.server import BaseHTTPRequestHandler, HTTPServer\nimport json\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        self.send_response(200)\n        self.send_header("Content-Type", "application/json")\n        self.end_headers()\n        self.wfile.write(json.dumps({"ok": True, "message": "${customMsg}", "path": self.path}).encode())\n\nHTTPServer(("127.0.0.1", 8080), Handler).serve_forever()`;
+        const usedLang = lang === "javascript" || lang === "typescript" || lang === "go" ? lang : "python";
+        return { handled: true, answer: wrapCode(usedLang, code, `Minimal **HTTP server** in **${usedLang}**:`), steps, confidence: 0.97 };
+    }
     // 1. Hello World
     if (/hello\s*world/.test(lower)) {
-        const customMsg = /["']([^"']+)["']/.exec(text)?.[1] ?? "Hello, World!";
         const snippets = {
             python: `def main() -> None:\n    print("${customMsg}")\n\nif __name__ == "__main__":\n    main()`,
             javascript: `console.log("${customMsg}");`,

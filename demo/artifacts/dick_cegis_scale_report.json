@@ -1,0 +1,57 @@
+{
+  "completedAt": "2026-12-13T02:32:48Z",
+  "device": "cuda",
+  "totalCorpusPrompts": 50543,
+  "heldoutValPrompts": 2000,
+  "finalMotifCount": 49,
+  "byFrame": {
+    "affective_emotional": 3,
+    "social_pragmatic": 7,
+    "causal_why": 4,
+    "code_synthesis": 25,
+    "transform_summarize": 5,
+    "procedural_howto": 1,
+    "brainstorm_advice": 4
+  },
+  "progression": [
+    {
+      "scalePrompts": 500,
+      "elapsedSec": 0.47,
+      "motifsBefore": 7,
+      "motifsAdded": 10,
+      "motifsTotal": 17,
+      "trainCoverageBefore": 0.006,
+      "trainCoverageAfter": 0.17,
+      "heldoutValPrompts": 2000,
+      "heldoutCoverage": 0.1635,
+      "heldoutSemanticPrecision": 0.7339,
+      "heldoutMeanRespCosine": 0.5246
+    },
+    {
+      "scalePrompts": 5000,
+      "elapsedSec": 1.08,
+      "motifsBefore": 17,
+      "motifsAdded": 11,
+      "motifsTotal": 28,
+      "trainCoverageBefore": 0.1604,
+      "trainCoverageAfter": 0.1922,
+      "heldoutValPrompts": 2000,
+      "heldoutCoverage": 0.1905,
+      "heldoutSemanticPrecision": 0.7507,
+      "heldoutMeanRespCosine": 0.5242
+    },
+    {
+      "scalePrompts": 25000,
+      "elapsedSec": 4.75,
+      "motifsBefore": 28,
+      "motifsAdded": 21,
+      "motifsTotal": 49,
+      "trainCoverageBefore": 0.1835,
+      "trainCoverageAfter": 0.2198,
+      "heldoutValPrompts": 2000,
+      "heldoutCoverage": 0.223,
+      "heldoutSemanticPrecision": 0.7646,
+      "heldoutMeanRespCosine": 0.544
+    }
+  ]
+}

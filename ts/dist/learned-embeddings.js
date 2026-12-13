@@ -57,6 +57,40 @@ export class LearnedTokenEmbeddings {
         }
         return l2Normalize(acc);
     }
+    /**
+     * Embed text with All-but-the-Top per-token mean centering & unit-norm projection
+     * (exact mathematical match to `discover_motifs_cegis.py` isotropic motif space!).
+     */
+    embedTextCentered(text, meanVector) {
+        const dim = this.dim;
+        const acc = new Float32Array(dim);
+        const toks = (text.toLowerCase().match(TOKEN_RE) ?? []).slice(0, 24);
+        let matched = 0;
+        for (const tok of toks) {
+            const id = this.tokToId.get(tok);
+            if (id === undefined || id === 0)
+                continue;
+            const w = this.idf.get(tok) ?? 1.0;
+            const scale = this.scales[id] / 127.0;
+            const offset = id * dim;
+            let normSq = 0;
+            const centered = new Float32Array(dim);
+            for (let d = 0; d < dim; d++) {
+                const v = this.weightsInt8[offset + d] * scale - (meanVector ? meanVector[d] : 0);
+                centered[d] = v;
+                normSq += v * v;
+            }
+            const invNorm = normSq > 1e-12 ? 1.0 / Math.sqrt(normSq) : 1.0;
+            for (let d = 0; d < dim; d++) {
+                acc[d] += centered[d] * invNorm * w;
+            }
+            matched++;
+        }
+        if (matched === 0) {
+            return new Float32Array(dim); // Zero vector for pure OOV — prevents false similarity!
+        }
+        return l2Normalize(acc);
+    }
     /** Compute cosine similarity between two texts in the GPU-trained embedding space. */
     similarity(a, b) {
         const va = this.embedText(a);

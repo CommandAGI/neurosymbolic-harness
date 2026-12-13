@@ -895,19 +895,28 @@ export class ConceptGraph {
     }
 
     // Semantic embedding + token overlap search ONLY when user actually asked a definitional/why question
+    // Strict whole-word boundary matching (never substring-match 1-letter aliases like "c" inside "watch"!)
     if (qMatch || /^why\s+/.test(lower)) {
       const qVec = hashTextEmbedding(lookupKey, this.dim);
       const qWords = new Set(lookupKey.split(/[^a-z0-9]+/).filter((w) => w.length > 2));
-      let best: { c: ConceptNode; score: number } | null = null;
+      let best: { c: ConceptNode; score: number; matchedLexical: boolean } | null = null;
       for (const c of this.concepts.values()) {
-        let score = cosineSimilarity(qVec, c.vec) * 0.6;
-        if (qWords.has(c.name.toLowerCase())) score += 0.5;
+        let lexScore = 0;
+        if (c.name.length >= 3 && qWords.has(c.name.toLowerCase())) lexScore += 0.6;
         for (const a of c.aliases ?? []) {
-          if (lower.includes(a.toLowerCase())) score += 0.45;
+          const al = a.toLowerCase().trim();
+          if (al.length < 3) continue; // Never fuzzy-match 1-2 char symbols like "c" or "e"
+          const escaped = al.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (new RegExp(`\\b${escaped}\\b`, "i").test(lower)) {
+            lexScore = Math.max(lexScore, al.includes(" ") ? 0.75 : 0.55);
+          }
         }
-        if (!best || score > best.score) best = { c, score };
+        // Require genuine lexical overlap with concept name/alias so unrelated "why ..." prompts never hallucinate!
+        if (lexScore <= 0) continue;
+        const score = cosineSimilarity(qVec, c.vec) * 0.45 + lexScore;
+        if (!best || score > best.score) best = { c, score, matchedLexical: true };
       }
-      if (best && best.score >= 0.48) {
+      if (best && best.matchedLexical && best.score >= 0.72) {
         const c = best.c;
         return {
           handled: true,
