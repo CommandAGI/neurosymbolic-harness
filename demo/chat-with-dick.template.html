@@ -3928,7 +3928,13 @@
             const nr = await fetch("/api/cognitive/turn", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ chatId: chat.id, prompt: text, mode: "nslm", activations: chat.cognitiveState?.activations || [] }),
+              body: JSON.stringify({
+                chatId: chat.id,
+                prompt: text,
+                mode: "nslm",
+                history: chat.messages.slice(-12).map((m) => ({ role: m.role, text: m.text || "" })),
+                activations: chat.cognitiveState?.activations || [],
+              }),
             });
             if (nr.ok) {
               const nj = await nr.json();
@@ -4014,7 +4020,12 @@
             const pr = await fetch("/api/cognitive/turn", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ chatId: chat.id, prompt: text, activations: chat.cognitiveState?.activations || [] }),
+              body: JSON.stringify({
+                chatId: chat.id,
+                prompt: text,
+                history: chat.messages.slice(-12).map((m) => ({ role: m.role, text: m.text || "" })),
+                activations: chat.cognitiveState?.activations || [],
+              }),
             });
             if (pr.ok) {
               const pj = await pr.json();
@@ -4099,7 +4110,13 @@
             const nj = await fetch("/api/cognitive/turn", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ chatId: chat.id, prompt: text, mode: "nslm", activations: chat.cognitiveState?.activations || [] }),
+              body: JSON.stringify({
+                chatId: chat.id,
+                prompt: text,
+                mode: "nslm",
+                history: chat.messages.slice(-12).map((m) => ({ role: m.role, text: m.text || "" })),
+                activations: chat.cognitiveState?.activations || [],
+              }),
             }).then((r) => r.json()).catch(() => null);
             if (nj?.verification?.summaryLine) traceLines.push(nj.verification.summaryLine);
             if (nj?.handled && nj.answer) answer = nj.answer;

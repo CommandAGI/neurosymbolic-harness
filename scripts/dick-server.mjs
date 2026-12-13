@@ -50,6 +50,7 @@ import {
   parseBeliefAssertion,
   parseNaturalQuestion,
   parsePolarOrRelationalQuery,
+  resolveEpisodicMemory,
   resolveTopicCoreference,
   runParallelVerifierEnsemble,
   synthesizeElectronDesktopApp,
@@ -455,13 +456,23 @@ function retrieveGroundedDocs(rawPrompt, activeMem = []) {
   }
 
   // 3. Single-word exact concepts & BM25 FTS5 fallback for remaining substantive terms
-  const contentToks = words.filter((w) => w.length >= 3 && !MOTIF_STOPWORDS.has(w) && !/^(died|die|death|born|birth|asked|about|actually|really|please)$/.test(w));
+  // Strictly exclude meta-dialogue verbs/stopwords ("know", "repeat", "even", "recall", "just", "animals")
+  // AND avoid injecting raw WordNet glosses unless the user explicitly asked for a definition!
+  const META_RETRIEVAL_SKIP = new Set([
+    "died", "die", "death", "born", "birth", "asked", "ask", "about", "actually", "really", "please",
+    "know", "knew", "known", "repeat", "repeats", "recall", "remember", "even", "just", "only",
+    "tell", "told", "say", "said", "think", "thought", "mean", "means", "then", "than", "those",
+    "these", "their", "them", "they", "what", "when", "where", "which", "your", "yourself", "make",
+    "give", "take", "want", "need", "chat", "talk", "animals", "animal", "things", "thing", "stuff",
+  ]);
+  const asksDef = /^(?:define|definition\s+of|what\s+is|what's|what\s+does)\b/i.test(rawPrompt.trim());
+  const contentToks = words.filter((w) => w.length >= 3 && !MOTIF_STOPWORDS.has(w) && !META_RETRIEVAL_SKIP.has(w));
   if (docs.length === 0 && contentToks.length >= 2) {
     try {
       const ftsQ = contentToks.slice(0, 4).join(" AND ");
       const rows = kgDb
         .prepare(
-          "SELECT c.key, c.name, c.definition, c.source FROM concepts_fts f JOIN concepts c ON c.key = f.key WHERE concepts_fts MATCH ? ORDER BY bm25(concepts_fts) ASC LIMIT 3",
+          "SELECT c.key, c.name, c.definition, c.source FROM concepts_fts f JOIN concepts c ON c.key = f.key WHERE concepts_fts MATCH ? AND c.source != 'wordnet-3.1' ORDER BY bm25(concepts_fts) ASC LIMIT 3",
         )
         .all(ftsQ);
       for (const r of rows) pushRow(r);
@@ -469,10 +480,17 @@ function retrieveGroundedDocs(rawPrompt, activeMem = []) {
   }
   for (const w of contentToks.slice(0, 4)) {
     if (docs.length >= 4) break;
-    const row = kgDb
-      .prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20")
-      .get(w);
-    if (row) pushRow(row);
+    const singular = w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w;
+    for (const keyCand of w === singular ? [w] : [w, singular]) {
+      const row = kgDb
+        .prepare(
+          asksDef
+            ? "SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20 ORDER BY CASE WHEN source = 'wikipedia-simple' THEN 0 WHEN source = 'wordnet-3.1' THEN 2 ELSE 1 END LIMIT 1"
+            : "SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20 AND source != 'wordnet-3.1' LIMIT 1",
+        )
+        .get(keyCand);
+      if (row) { pushRow(row); break; }
+    }
   }
   // Also pull active conversational memory entity if prompt is a follow-up ("when did he die?")
   if (docs.length === 0 && activeMem.length > 0 && /\b(he|she|they|him|her|his|its|it)\b/i.test(rawPrompt)) {
@@ -2247,8 +2265,58 @@ const server = http.createServer(async (req, res) => {
         sess.tms.loadBeliefs(body.beliefs);
       }
       const mode = String(body.mode || "symbolic"); // "symbolic" (pre-KG) | "nslm" (grounded open-ended fallback)
+      const history = Array.isArray(body.history) ? body.history : [];
+      const episodic = resolveEpisodicMemory(text, history);
+      const effectiveText = episodic.wasResolved ? episodic.resolvedPrompt : text;
 
       if (mode === "symbolic") {
+        // 0a. Native Episodic Working Memory Meta-Recall (never amnesiac, never WordNet-poisoned!)
+        if (episodic.directAnswer) {
+          metacognition.record(episodic.route || "episodic_memory", true, performance.now() - t0);
+          return sendJson(res, 200, {
+            handled: true,
+            route: episodic.route,
+            strategy: episodic.route,
+            answer: episodic.directAnswer,
+            activations: sess.spreading.exportState(),
+          });
+        }
+
+        // 0b. Multi-Entity Grounded Synthesis ("what do you know about cats and dogs", "those animals")
+        if (
+          kgDb &&
+          /\b(what\s+do\s+you\s+know\s+about|tell\s+me\s+(?:what\s+you\s+know\s+)?about|what\s+about)\b/i.test(effectiveText) &&
+          episodic.resolvedEntities.length >= 1 &&
+          episodic.resolvedEntities.length <= 4
+        ) {
+          const summaries = [];
+          for (const ent of episodic.resolvedEntities) {
+            const sing = ent.length > 3 && ent.endsWith("s") && !ent.endsWith("ss") ? ent.slice(0, -1) : ent;
+            const row =
+              kgDb.prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND source = 'wikipedia-simple' LIMIT 1").get(sing) ||
+              kgDb.prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND source != 'wordnet-3.1' LIMIT 1").get(sing) ||
+              kgDb.prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND source != 'wordnet-3.1' LIMIT 1").get(ent);
+            if (row && row.definition) {
+              const rels = kgAdapter
+                .queryTriples(row.key, undefined, undefined, 4)
+                .filter((r) => r.rel !== "RelatedTo")
+                .map((r) => `\`${r.rel}\` → ${r.dst}`);
+              summaries.push(`• **${row.name}:** ${String(row.definition).slice(0, 320)}${rels.length ? ` *(${rels.join(", ")})*` : ""}`);
+            }
+          }
+          if (summaries.length > 0) {
+            sess.spreading.activate(episodic.resolvedEntities, kgAdapter, 0.9);
+            saveCognitiveSession(chatId, sess);
+            metacognition.record("episodic_multi_entity_kg", true, performance.now() - t0);
+            return sendJson(res, 200, {
+              handled: true,
+              route: "episodic_multi_entity_kg",
+              strategy: "episodic_multi_entity_kg",
+              answer: `${episodic.wasResolved ? `*(Resolved "${text}" → **${episodic.resolvedEntities.join(", ")}**)*\n\n` : ""}${summaries.join("\n\n")}`,
+              activations: sess.spreading.exportState(),
+            });
+          }
+        }
         // 0. Undiscounted Soft-Hard Causal Proof Planner (Math Proofs + Long-Horizon Slack/GitHub/Cursor Workflows!)
         const isMathProofQ =
           /^(?:prove|disprove|formalize|explore\s+(?:the\s+)?proof|build\s+a\s+proof)\b/i.test(text) ||

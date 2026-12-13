@@ -34,4 +34,5 @@ export { UnifiedWorkspaceWorld, compileContractFromTraces, } from "./env-contrac
 export { SoftHardProofPlanner, } from "./proof-planner.js";
 export { StudioDocumentStore, renderCadToTsx, } from "./studio.js";
 export { tryConversationalAndMissionGateway, tryEverydayScienceAndEngineering, tryGeneralCognition, tryOfficeAndEverydayTasks, trySolveWordProblem, trySummarizeText, } from "./general-cognition.js";
+export { extractSalientEntities, resolveEpisodicMemory, } from "./episodic-memory.js";
 //# sourceMappingURL=index.js.map

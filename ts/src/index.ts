@@ -300,3 +300,10 @@ export {
   trySummarizeText,
   type GeneralCognitionResult,
 } from "./general-cognition.js";
+
+export {
+  extractSalientEntities,
+  resolveEpisodicMemory,
+  type EpisodicResolution,
+  type EpisodicTurn,
+} from "./episodic-memory.js";

@@ -252,7 +252,7 @@ function verifyFactualGrounding(
 
 // ─── V2: Question-Answer Type Alignment Verifier ──────────────────────────────
 
-function verifyAnswerTypeAlignment(candidate: string, qType: QuestionType): VerifierCheckResult {
+function verifyAnswerTypeAlignment(candidate: string, qType: QuestionType, userPrompt = ""): VerifierCheckResult {
   const lo = candidate.toLowerCase();
   const violations: string[] = [];
 
@@ -279,11 +279,21 @@ function verifyAnswerTypeAlignment(candidate: string, qType: QuestionType): Veri
     if (lo.length < 4) violations.push("empty_yes_no_response");
   }
 
+  // Dictionary-gloss parroting guard: reject raw WordNet glosses ("the fact of being aware...; \"he is in the know\"")
+  // when the user did NOT ask for a word definition!
+  const asksForWordDef = /^(?:define|definition\s+of|what\s+does\s+\S+\s+mean)\b/i.test(userPrompt.trim());
+  const looksLikeWordNetGloss =
+    /;\s*"[^"]{6,}"/.test(candidate) ||
+    /^(?:the\s+(?:fact|act|state|quality)\s+of\s+|an?\s+(?:event|act|instance)\s+that\s+)/i.test(candidate.trim());
+  if (!asksForWordDef && looksLikeWordNetGloss) {
+    violations.push("wordnet_gloss_parrot");
+  }
+
   const passed = violations.length === 0;
   return {
     verifier: "answer_type_alignment",
     passed,
-    critical: qType !== "general" && qType !== "who" && qType !== "where",
+    critical: violations.includes("wordnet_gloss_parrot") || (qType !== "general" && qType !== "who" && qType !== "where"),
     score: passed ? 1.0 : 0.0,
     weight: 2.0,
     detail: passed ? `aligned with ${qType}` : violations.join(", "),
@@ -816,7 +826,7 @@ export async function runParallelVerifierEnsemble(params: {
       const ct0 = performance.now();
       const [v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11] = await Promise.all([
         Promise.resolve(verifyFactualGrounding(cand.text, params.prompt, params.docs, qType)),
-        Promise.resolve(verifyAnswerTypeAlignment(cand.text, qType)),
+        Promise.resolve(verifyAnswerTypeAlignment(cand.text, qType, params.prompt)),
         Promise.resolve(verifyBiographicalSpan(cand.text, params.docs, qType)),
         Promise.resolve(verifyLogicTmsConsistency(cand.text, params.tms, params.kg)),
         Promise.resolve(verifyMathExpressions(cand.text)),
