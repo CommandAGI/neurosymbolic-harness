@@ -1950,19 +1950,15 @@ const server = http.createServer(async (req, res) => {
           });
         }
 
-        const ctxLines = docs.map((d) => {
-          const rels = d.relations?.length ? ` [${d.relations.slice(0, 3).map((r) => `${r.rel}->${r.dst}`).join(", ")}]` : "";
-          return `${d.name}: ${d.definition.slice(0, 260)}${rels}`;
-        });
-        if (activeMem.length) ctxLines.push(`Active context: ${activeMem.join(", ")}`);
+        const ctxLines = docs.slice(0, 2).map((d) => `${d.name}: ${d.definition.slice(0, 380)}`);
         const contextStr = ctxLines.join("\n");
 
-        // 2. Spawn N=4 parallel DICK-NS-LM worker processes across distinct temperatures & RNG seeds!
+        // 2. Spawn N=4 parallel DICK-NS-LM worker processes across calibrated temperatures & distinct RNG seeds!
         const workerConfigs = [
-          { temperature: 0.05, topK: 8, seed: 101 },
-          { temperature: 0.25, topK: 20, seed: 202 },
-          { temperature: 0.45, topK: 32, seed: 303 },
-          { temperature: 0.62, topK: 40, seed: 404 },
+          { temperature: 0.0, topK: 1, seed: 101 },
+          { temperature: 0.12, topK: 12, seed: 202 },
+          { temperature: 0.24, topK: 20, seed: 303 },
+          { temperature: 0.36, topK: 28, seed: 404 },
         ];
         const parallelGens = await Promise.all(
           workerConfigs.map((cfg, idx) =>

@@ -432,13 +432,27 @@ function verifyCoherenceAndRelevance(candidate, prompt, docs, embeddings) {
             violations.push(`low_lexical_diversity:${uniqueRatio.toFixed(2)}`);
         }
     }
-    // Neural semantic relevance cosine similarity
+    // Neural semantic relevance cosine similarity + OOV garbled-word detector!
     let semSim = 0.65;
     if (embeddings) {
-        const refText = `${prompt} ${docs.slice(0, 2).map((d) => `${d.name} ${d.definition.slice(0, 160)}`).join(" ")}`;
+        const refText = `${prompt} ${docs.slice(0, 2).map((d) => `${d.name} ${d.definition.slice(0, 220)}`).join(" ")}`;
+        const refLo = refText.toLowerCase();
         semSim = Math.max(0, embeddings.similarity(refText, trimmed));
         if (semSim < 0.14 && !/```/.test(trimmed)) {
             violations.push(`semantic_drift(cos=${semSim.toFixed(2)})`);
+        }
+        if (!/```/.test(trimmed)) {
+            const alphaWords = trimmed.match(/[A-Za-z]{4,}/g) ?? [];
+            if (alphaWords.length >= 4) {
+                const garbled = alphaWords.filter((w) => {
+                    const lo = w.toLowerCase();
+                    return !embeddings.hasToken(lo) && !refLo.includes(lo);
+                });
+                const garbledRatio = garbled.length / alphaWords.length;
+                if (garbled.length >= 2 && garbledRatio >= 0.2) {
+                    violations.push(`garbled_oov_tokens(${garbled.slice(0, 3).join(",")})`);
+                }
+            }
         }
     }
     const passed = violations.length === 0;
@@ -446,7 +460,10 @@ function verifyCoherenceAndRelevance(candidate, prompt, docs, embeddings) {
     return {
         verifier: "coherence_and_relevance",
         passed,
-        critical: violations.some((v) => v.startsWith("repetition_loop") || v.startsWith("semantic_drift") || v === "too_short"),
+        critical: violations.some((v) => v.startsWith("repetition_loop") ||
+            v.startsWith("semantic_drift") ||
+            v.startsWith("garbled_oov_tokens") ||
+            v === "too_short"),
         score: Number(score.toFixed(3)),
         weight: 1.8,
         detail: passed ? `coherent (neural cos=${semSim.toFixed(2)})` : violations.join(", "),

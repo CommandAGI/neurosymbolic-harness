@@ -1,0 +1,151 @@
+{
+  "completedAt": "2026-12-13T16:31:40Z",
+  "device": "cuda",
+  "parameterCount": 53343360,
+  "vocabSize": 12288,
+  "cfg": {
+    "vocab_size": 12288,
+    "dim": 640,
+    "n_layers": 10,
+    "n_heads": 10,
+    "n_kv_heads": 5,
+    "d_ff": 1728,
+    "max_seq": 512
+  },
+  "elapsedSec": 1110.3,
+  "binarySizeMB": 53.67,
+  "pretrainHistory": [
+    {
+      "step": 1,
+      "loss": 9.5456
+    },
+    {
+      "step": 300,
+      "loss": 4.9615
+    },
+    {
+      "step": 600,
+      "loss": 3.9376
+    }
+  ],
+  "sftHistory": [
+    {
+      "step": 1,
+      "trainLoss": 6.8056,
+      "valLoss": 5.8544,
+      "valPpl": 348.77
+    },
+    {
+      "step": 275,
+      "trainLoss": 2.1776,
+      "valLoss": 2.0374,
+      "valPpl": 7.67
+    },
+    {
+      "step": 550,
+      "trainLoss": 1.739,
+      "valLoss": 1.7773,
+      "valPpl": 5.91
+    },
+    {
+      "step": 825,
+      "trainLoss": 1.3513,
+      "valLoss": 1.6382,
+      "valPpl": 5.15
+    },
+    {
+      "step": 1100,
+      "trainLoss": 1.3782,
+      "valLoss": 1.5462,
+      "valPpl": 4.69
+    },
+    {
+      "step": 1375,
+      "trainLoss": 1.5673,
+      "valLoss": 1.47,
+      "valPpl": 4.35
+    },
+    {
+      "step": 1600,
+      "trainLoss": 1.3586,
+      "valLoss": 1.4822,
+      "valPpl": 4.4
+    }
+  ],
+  "grpoHistory": [
+    {
+      "step": 90,
+      "domain": "math",
+      "meanReward": 0.075,
+      "maxReward": 1.0
+    },
+    {
+      "step": 100,
+      "domain": "python_code",
+      "meanReward": -0.05,
+      "maxReward": 0.15
+    }
+  ],
+  "preRlvrVerifierMetrics": {
+    "math": {
+      "n": 28,
+      "meanReward": -0.2054,
+      "passRate": 0.0357
+    },
+    "reading_comp": {
+      "n": 41,
+      "meanReward": 0.7963,
+      "passRate": 0.9024
+    },
+    "logic": {
+      "n": 14,
+      "meanReward": 1.0,
+      "passRate": 1.0
+    },
+    "python_code": {
+      "n": 37,
+      "meanReward": 0.0527,
+      "passRate": 0.0
+    }
+  },
+  "postRlvrVerifierMetrics": {
+    "math": {
+      "n": 28,
+      "meanReward": -0.2054,
+      "passRate": 0.0357
+    },
+    "reading_comp": {
+      "n": 41,
+      "meanReward": 0.9,
+      "passRate": 1.0
+    },
+    "logic": {
+      "n": 14,
+      "meanReward": 1.0,
+      "passRate": 1.0
+    },
+    "python_code": {
+      "n": 37,
+      "meanReward": 0.1284,
+      "passRate": 0.0
+    }
+  },
+  "samples": [
+    {
+      "prompt": "<|bos|><|ctx|>\nGeorge Washington: George Washington (February 22, 1732 \u2013 December 14, 1799) was the first president of the United States from 1789 to 1797.\n<|user|>\nwhen did george washington die?\n<|assistant|>\n",
+      "generation": "George Washington (February 22, 1732 \u2013 December 14, 1799) was the first president of the United States from 1789 to 1797."
+    },
+    {
+      "prompt": "<|bos|><|ctx|>\nGeorge Washington: George Washington (February 22, 1732 \u2013 December 14, 1799) was the first president of the United States from 1789 to 1797.\n<|user|>\nwho was america's first president and when did he die?\n<|assistant|>\n",
+      "generation": "George Washington (February 22, 1732 \u2013 December 14, 1799) was the first president of the United States from 1789 to 1797."
+    },
+    {
+      "prompt": "<|bos|><|user|>\nWrite a python function to check if a number is prime.\n<|assistant|>\n",
+      "generation": "```python\ndef is(n) :\r\n    return (res)\n```"
+    },
+    {
+      "prompt": "<|bos|><|ctx|>\nproof: penguin NotCapableOf fly\n<|user|>\ncan penguins fly?\n<|assistant|>\n",
+      "generation": "Yes \u2014 penguins can"
+    }
+  ]
+}

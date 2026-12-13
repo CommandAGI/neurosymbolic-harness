@@ -72,7 +72,7 @@ static void load_model(const char *path, Model *m) {
     }
     char magic[8];
     read_exact(f, magic, 8);
-    if (memcmp(magic, "DICKNSLM", 8) != 0) {
+    if (memcmp(magic, "DICKNSLM", 8) != 0 && memcmp(magic, "DKLM", 4) != 0) {
         fprintf(stderr, "Bad magic in %s\n", path);
         exit(1);
     }
