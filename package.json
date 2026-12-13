@@ -43,6 +43,7 @@
     "bench": "npm run build && node benchmarks/rank_bench.mjs",
     "eval": "npm run build && node benchmarks/compositional_eval.mjs",
     "demo:build": "npm run build && node scripts/build-chat-demo.mjs",
+    "demo:serve": "npm run demo:build && node scripts/dick-server.mjs",
     "test": "npm run test:ts && npm run test:py"
   },
   "devDependencies": {

@@ -150,3 +150,11 @@ export {
   type ComputaCoVmActionResult,
   type ComputaCoVmSession,
 } from "./computaco.js";
+
+export {
+  ToolRegistry,
+  registerCommandAgiResourceStubs,
+  type ToolCategory,
+  type ToolDefinition,
+  type ToolExecutionResult,
+} from "./tools.js";

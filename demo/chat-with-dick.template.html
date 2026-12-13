@@ -9,7 +9,6 @@
       --bg: #212121;
       --sidebar: #171717;
       --pill: #2c2c2e;
-      --pill-hover: #363638;
       --surface: #2f2f2f;
       --border: rgba(255, 255, 255, 0.1);
       --border-strong: rgba(255, 255, 255, 0.18);
@@ -45,7 +44,6 @@
       position: relative;
     }
 
-    /* Full-window drag & drop overlay */
     .drop-overlay {
       position: fixed;
       inset: 0;
@@ -134,9 +132,18 @@
       flex-direction: column;
       gap: 2px;
     }
-    .chat-item {
-      padding: 8px 10px;
+    .chat-row {
+      display: flex;
+      align-items: center;
       border-radius: 8px;
+      transition: background 0.12s;
+    }
+    .chat-row:hover { background: rgba(255, 255, 255, 0.05); }
+    .chat-row.active { background: var(--surface); }
+    .chat-item {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
       font-size: 13.5px;
       color: var(--text-muted);
       cursor: pointer;
@@ -147,42 +154,40 @@
       background: transparent;
       text-align: left;
     }
-    .chat-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
-    .chat-item.active { background: var(--surface); color: var(--text); }
+    .chat-row.active .chat-item, .chat-row:hover .chat-item { color: var(--text); }
+    .chat-del {
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 4px 8px;
+      font-size: 13px;
+      opacity: 0;
+      transition: opacity 0.12s, color 0.12s;
+    }
+    .chat-row:hover .chat-del { opacity: 1; }
+    .chat-del:hover { color: var(--rose); }
 
     .sb-footer {
       border-top: 1px solid rgba(255, 255, 255, 0.08);
       padding-top: 10px;
       margin-top: 8px;
       display: flex;
-      flex-direction: column;
       gap: 6px;
     }
-    .vm-status-btn {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 9px 11px;
-      border-radius: 10px;
+    .exp-btn {
+      flex: 1;
+      padding: 7px 9px;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
-      color: var(--text);
-      font-size: 13px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
       cursor: pointer;
-      text-align: left;
-      transition: background 0.12s, border-color 0.12s;
+      text-align: center;
+      transition: background 0.12s, color 0.12s;
     }
-    .vm-status-btn:hover { background: var(--surface); border-color: var(--border-strong); }
-    .vm-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #666;
-      flex-shrink: 0;
-    }
-    .vm-dot.connected { background: var(--green); box-shadow: 0 0 8px rgba(16, 163, 127, 0.6); }
+    .exp-btn:hover { background: var(--surface); color: var(--text); }
 
     /* ─── Main Stage ─── */
     .stage {
@@ -263,29 +268,6 @@
     .menu-opt.selected { background: rgba(255, 255, 255, 0.1); }
     .menu-opt strong { display: block; font-size: 14px; font-weight: 600; }
     .menu-opt small { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
-
-    .active-vm-chip {
-      display: none;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      background: var(--green-soft);
-      border: 1px solid rgba(16, 163, 127, 0.4);
-      color: #6ee7b7;
-      font-size: 12.5px;
-    }
-    .active-vm-chip.visible { display: inline-flex; }
-    .active-vm-chip button {
-      border: none;
-      background: rgba(0, 0, 0, 0.25);
-      color: #ececec;
-      border-radius: 999px;
-      padding: 2px 8px;
-      font-size: 11px;
-      cursor: pointer;
-    }
-    .active-vm-chip button:hover { background: rgba(248, 113, 113, 0.35); }
 
     /* ─── Scrollable Chat Column ─── */
     .chat-scroll {
@@ -407,6 +389,53 @@
       white-space: pre-wrap;
     }
 
+    /* Inline ChatGPT-style Tool Call Card */
+    .tool-call-card {
+      margin: 8px 0 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #1a1a1d;
+      overflow: hidden;
+    }
+    .tool-call-card summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      user-select: none;
+    }
+    .tool-call-card summary::-webkit-details-marker { display: none; }
+    .tool-call-card summary:hover { background: rgba(255, 255, 255, 0.03); color: var(--text); }
+    .tool-badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+    }
+    .tool-badge.ok { background: var(--green-soft); color: #6ee7b7; }
+    .tool-badge.err { background: rgba(248, 113, 113, 0.16); color: var(--rose); }
+    .tool-call-body {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #cfcfd4;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      background: #131316;
+    }
+    .tool-screen {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-top: 1px solid var(--border);
+      background: #0c0c0e;
+    }
+
     .ai-prose {
       white-space: pre-wrap;
       word-break: break-word;
@@ -445,7 +474,7 @@
       padding: 2px 6px;
       border-radius: 6px;
     }
-    .code-copy:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+    .code-copy:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
     .code-block pre {
       margin: 0;
       padding: 12px 14px;
@@ -455,32 +484,6 @@
       line-height: 1.5;
       color: #e6e6e6;
       white-space: pre;
-    }
-
-    /* Inline live ComputaCo VM screen card */
-    .vm-card {
-      margin-top: 12px;
-      border-radius: 14px;
-      overflow: hidden;
-      border: 1px solid var(--border-strong);
-      background: #141416;
-    }
-    .vm-card-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
-      background: #1c1c20;
-      border-bottom: 1px solid var(--border);
-      font-size: 12px;
-      color: var(--text-muted);
-      font-family: var(--mono);
-    }
-    .vm-card img {
-      display: block;
-      width: 100%;
-      height: auto;
-      background: #0d0d0f;
     }
 
     .ai-actions {
@@ -502,7 +505,7 @@
     .act-btn:hover { background: var(--surface); color: var(--text); }
     .act-btn.done { color: var(--green); }
 
-    /* ─── EXACT ChatGPT Composer Bar (matches user screenshot) ─── */
+    /* ─── EXACT ChatGPT Composer Bar ─── */
     .composer-wrap {
       width: 100%;
       max-width: 780px;
@@ -522,7 +525,6 @@
     }
     .composer-shell:focus-within { border-color: rgba(255, 255, 255, 0.2); }
 
-    /* Attachment preview strip inside composer */
     .attach-strip {
       display: none;
       flex-wrap: wrap;
@@ -531,7 +533,6 @@
     }
     .attach-strip.has-files { display: flex; }
     .attach-chip {
-      position: relative;
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -549,10 +550,7 @@
       border-radius: 7px;
       flex-shrink: 0;
     }
-    .attach-chip .meta {
-      overflow: hidden;
-      min-width: 0;
-    }
+    .attach-chip .meta { overflow: hidden; min-width: 0; }
     .attach-chip .name {
       display: block;
       white-space: nowrap;
@@ -562,11 +560,7 @@
       font-weight: 500;
       font-size: 12px;
     }
-    .attach-chip .size {
-      display: block;
-      font-size: 11px;
-      color: var(--text-dim);
-    }
+    .attach-chip .size { display: block; font-size: 11px; color: var(--text-dim); }
     .attach-chip .rm {
       border: none;
       background: rgba(255, 255, 255, 0.12);
@@ -575,7 +569,6 @@
       height: 18px;
       border-radius: 50%;
       font-size: 12px;
-      line-height: 1;
       cursor: pointer;
       display: grid;
       place-items: center;
@@ -583,13 +576,8 @@
     }
     .attach-chip .rm:hover { background: rgba(248, 113, 113, 0.6); }
 
-    .composer-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .plus-btn {
+    .composer-row { display: flex; align-items: center; gap: 8px; }
+    .plus-btn, .mic-btn {
       width: 36px;
       height: 36px;
       border-radius: 50%;
@@ -600,9 +588,11 @@
       place-items: center;
       cursor: pointer;
       flex-shrink: 0;
-      transition: background 0.12s;
+      transition: background 0.12s, color 0.12s;
     }
-    .plus-btn:hover { background: rgba(255, 255, 255, 0.08); }
+    .mic-btn { color: var(--text-muted); }
+    .plus-btn:hover, .mic-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+    .mic-btn.recording { color: var(--rose); background: rgba(248, 113, 113, 0.15); }
 
     .composer-row textarea {
       flex: 1;
@@ -630,27 +620,9 @@
       border-radius: 999px;
       cursor: pointer;
       white-space: nowrap;
-      transition: background 0.12s, color 0.12s;
     }
     .effort-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
 
-    .mic-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: background 0.12s, color 0.12s;
-    }
-    .mic-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
-    .mic-btn.recording { color: var(--rose); background: rgba(248, 113, 113, 0.15); }
-
-    /* Signature blue circular action button from screenshot */
     .action-orb {
       width: 38px;
       height: 38px;
@@ -673,67 +645,6 @@
       color: var(--text-dim);
       margin-top: 8px;
     }
-
-    /* ─── ComputaCo VM Connection Modal ─── */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 90;
-      padding: 20px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: 100%;
-      max-width: 460px;
-      background: #232326;
-      border: 1px solid var(--border-strong);
-      border-radius: 18px;
-      padding: 22px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-    }
-    .modal h2 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
-    .modal p { margin: 0 0 16px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
-    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
-    .field label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
-    .field input {
-      background: #161618;
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 9px 12px;
-      color: var(--text);
-      font-family: var(--mono);
-      font-size: 13px;
-      outline: none;
-    }
-    .field input:focus { border-color: var(--blue); }
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 16px;
-    }
-    .m-btn {
-      padding: 8px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--text);
-      font-size: 13.5px;
-      cursor: pointer;
-    }
-    .m-btn:hover { background: var(--surface); }
-    .m-btn.primary {
-      background: var(--blue);
-      border-color: var(--blue);
-      color: #fff;
-      font-weight: 600;
-    }
-    .m-btn.primary:hover { background: var(--blue-hover); }
-    .modal-status { font-size: 12px; margin-top: 8px; min-height: 18px; }
 
     @media (max-width: 760px) {
       .sidebar { position: absolute; z-index: 40; height: 100%; }
@@ -763,13 +674,8 @@
       <div class="chat-list" id="chatList"></div>
 
       <div class="sb-footer">
-        <button class="vm-status-btn" id="btnOpenVmModal" type="button">
-          <span style="display:flex;align-items:center;gap:8px">
-            <span class="vm-dot" id="vmDot"></span>
-            <span id="vmBtnLabel">Connect ComputaCo VMs</span>
-          </span>
-          <span style="color:var(--text-dim);font-size:12px">⚙</span>
-        </button>
+        <button class="exp-btn" id="btnExportJson" type="button" title="Export current chat as JSON">Export JSON</button>
+        <button class="exp-btn" id="btnExportMd" type="button" title="Export current chat as Markdown">Export MD</button>
       </div>
     </aside>
 
@@ -787,7 +693,7 @@
               <button class="menu-opt selected" data-variant="large" type="button">
                 <div>
                   <strong>DICK-large</strong>
-                  <small>Recurrent world graph + F_theta counterfactual planner + ComputaCo VM control</small>
+                  <small>Recurrent world graph + F_theta counterfactual planner + resource tool calls</small>
                 </div>
                 <span data-check="large">✓</span>
               </button>
@@ -808,13 +714,7 @@
             </div>
           </div>
         </div>
-
-        <div class="topbar-right">
-          <div class="active-vm-chip" id="activeVmChip">
-            <span id="activeVmLabel">● VM running</span>
-            <button id="btnStopVm" type="button">Stop</button>
-          </div>
-        </div>
+        <div class="topbar-right"></div>
       </header>
 
       <div class="chat-scroll empty" id="chatScroll">
@@ -841,22 +741,22 @@
             <textarea id="input" rows="1" placeholder="Ask DICK"></textarea>
 
             <div class="effort-wrap">
-              <button class="effort-btn" id="effortTrigger" type="button" title="Reasoning & VM effort">Extra High</button>
+              <button class="effort-btn" id="effortTrigger" type="button" title="Reasoning effort">Extra High</button>
               <div class="dropdown-menu up-right" id="effortMenu">
                 <button class="menu-opt" data-effort="Low" type="button">
-                  <div><strong>Low</strong><small>Fast 1-hop symbolic &amp; shallow beam</small></div>
+                  <div><strong>Low</strong><small>Fast 1-hop symbolic</small></div>
                   <span data-echeck="Low"></span>
                 </button>
                 <button class="menu-opt" data-effort="Medium" type="button">
-                  <div><strong>Medium</strong><small>Balanced 2-hop GNN + beam width 4</small></div>
+                  <div><strong>Medium</strong><small>Balanced 2-hop GNN</small></div>
                   <span data-echeck="Medium"></span>
                 </button>
                 <button class="menu-opt" data-effort="High" type="button">
-                  <div><strong>High</strong><small>Deep counterfactual planning (horizon 4)</small></div>
+                  <div><strong>High</strong><small>Deep counterfactual search</small></div>
                   <span data-echeck="High"></span>
                 </button>
                 <button class="menu-opt selected" data-effort="Extra High" type="button">
-                  <div><strong>Extra High</strong><small>Maximum horizon, beam search &amp; VM verification</small></div>
+                  <div><strong>Extra High</strong><small>Maximum horizon &amp; verification</small></div>
                   <span data-echeck="Extra High">✓</span>
                 </button>
               </div>
@@ -885,32 +785,10 @@
           </div>
         </form>
         <div class="disclaimer">
-          DICK runs locally via <code>@commandagi/neurosymbolic-harness</code> and spins up real ComputaCo VMs on demand.
+          DICK runs locally via <code>@commandagi/neurosymbolic-harness</code> and manages computers &amp; world resources via tool calls.
         </div>
       </div>
     </main>
-  </div>
-
-  <!-- ComputaCo VM Settings Modal -->
-  <div class="modal-backdrop" id="vmModal">
-    <div class="modal">
-      <h2>ComputaCo VMs</h2>
-      <p>Connect your ComputaCo API key so DICK can boot real virtual machines on demand, observe live screens, execute GUI/keyboard actions, and render frames right inside chat.</p>
-      <div class="field">
-        <label for="ccBaseUrl">ComputaCo API URL</label>
-        <input id="ccBaseUrl" value="https://computaco.ai" />
-      </div>
-      <div class="field">
-        <label for="ccApiKey">API Key (<code>cw_...</code>)</label>
-        <input id="ccApiKey" type="password" placeholder="cw_live_..." />
-      </div>
-      <div class="modal-status" id="vmModalStatus"></div>
-      <div class="modal-actions">
-        <button class="m-btn" id="btnCancelVmModal" type="button">Close</button>
-        <button class="m-btn" id="btnTestVm" type="button">Test connection</button>
-        <button class="m-btn primary" id="btnSaveVm" type="button">Save</button>
-      </div>
-    </div>
   </div>
 
   <!-- Real bundled @commandagi/neurosymbolic-harness runtime -->
@@ -925,6 +803,9 @@
         document.body.innerHTML = "<pre style='color:#f87171;padding:24px'>Failed to load @commandagi/neurosymbolic-harness bundle.</pre>";
         return;
       }
+
+      const IS_SERVER = location.protocol === "http:" || location.protocol === "https:";
+      const LS_KEY = "dick_persisted_state_v1";
 
       // ─── Core Runtime Instances ───
       const harnesses = {
@@ -944,22 +825,105 @@
         "Extra High": { horizon: 6, beamWidth: 8 },
       };
 
-      // ComputaCo VM client state (persisted in localStorage)
-      let ccBaseUrl = localStorage.getItem("dick_cc_base") || "https://computaco.ai";
-      let ccApiKey = localStorage.getItem("dick_cc_key") || "";
-      let computaco = new NS.ComputaCoClient({ baseUrl: ccBaseUrl, apiKey: ccApiKey || undefined });
-      let activeVm = null;
-
-      // Chat & attachment state
-      let chats = [{ id: 1, title: "New chat", messages: [] }];
+      let chats = [{ id: 1, title: "New chat", createdAt: new Date().toISOString(), messages: [] }];
       let activeChatId = 1;
-      let pendingFiles = []; // { id, name, mimeType, size, text?, previewUrl?, image? }
-      let msgSeq = 0;
+      let activeComputersCount = 0;
+      let pendingFiles = [];
+      let msgSeq = Date.now();
+      const liveDecisions = new Map(); // msgId -> trace (kept in memory for 👍/👎 online learning)
 
       const currentHarness = () => harnesses[activeVariant];
       const currentChat = () => chats.find((c) => c.id === activeChatId) || chats[0];
 
-      // ─── Real File Ingestion (Images -> RGBA pixel stats, CSV/JSON/Code/Text -> UTF-8) ───
+      // ─── Persistence (Server `/api/chats` + `localStorage` fallback) ───
+      function serializeChatsForStorage() {
+        return chats.map((c) => ({
+          id: c.id,
+          title: c.title,
+          createdAt: c.createdAt,
+          messages: (c.messages || []).map((m) => ({
+            id: m.id,
+            role: m.role,
+            text: m.text,
+            variant: m.variant,
+            effort: m.effort,
+            elapsedMs: m.elapsedMs,
+            traceLines: m.traceLines,
+            feedback: m.feedback,
+            toolCalls: m.toolCalls,
+            files: (m.files || []).map((f) => ({
+              name: f.name,
+              mimeType: f.mimeType,
+              size: f.size,
+              previewUrl: f.previewUrl && f.previewUrl.length < 300_000 ? f.previewUrl : undefined,
+            })),
+          })),
+        }));
+      }
+
+      async function persistChats() {
+        const payload = { chats: serializeChatsForStorage(), activeChatId };
+        try {
+          localStorage.setItem(LS_KEY, JSON.stringify(payload));
+        } catch {}
+        if (IS_SERVER) {
+          try {
+            await fetch("/api/chats", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+          } catch {}
+        }
+      }
+
+      async function hydrateChats() {
+        let loaded = null;
+        if (IS_SERVER) {
+          try {
+            const r = await fetch("/api/chats", { cache: "no-store" });
+            if (r.ok) {
+              loaded = await r.json();
+              activeComputersCount = (loaded.computers || []).length;
+            }
+          } catch {}
+        }
+        if (!loaded) {
+          try {
+            const raw = localStorage.getItem(LS_KEY);
+            if (raw) loaded = JSON.parse(raw);
+          } catch {}
+        }
+        if (loaded && Array.isArray(loaded.chats) && loaded.chats.length > 0) {
+          chats = loaded.chats;
+          activeChatId = loaded.activeChatId || chats[0].id;
+        }
+        renderChat();
+      }
+
+      // ─── Unified Tool Call Execution (ComputaCo VMs + CommandAGI Resources) ───
+      async function callTool(tool, args = {}) {
+        if (!IS_SERVER) {
+          return {
+            ok: false,
+            tool,
+            args,
+            error: "Start the local DICK server (`npm run demo:serve`) so DICK can execute live ComputaCo VM & resource tool calls.",
+            durationMs: 0,
+          };
+        }
+        const r = await fetch("/api/tools/call", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ tool, args }),
+        });
+        const data = await r.json();
+        if (tool === "spawn_computer" && data.ok) activeComputersCount++;
+        if (tool === "terminate_computer" && data.ok) activeComputersCount = Math.max(0, activeComputersCount - 1);
+        return data;
+      }
+
+      // ─── File Upload Ingestion ───
       async function ingestFile(file) {
         const entry = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -967,28 +931,22 @@
           mimeType: file.type || "application/octet-stream",
           size: file.size,
         };
-
         if (file.type.startsWith("image/")) {
-          const dataUrl = await readAsDataURL(file);
+          const dataUrl = await new Promise((res, rej) => {
+            const fr = new FileReader();
+            fr.onload = () => res(String(fr.result));
+            fr.onerror = rej;
+            fr.readAsDataURL(file);
+          });
           entry.previewUrl = dataUrl;
           entry.image = await analyzeImageDataUrl(dataUrl);
         } else if (
           file.type.startsWith("text/") ||
           /\.(txt|md|csv|tsv|json|js|mjs|cjs|ts|tsx|jsx|py|html|css|sql|yaml|yml|xml|log|sh)$/i.test(file.name)
         ) {
-          const rawText = await file.text();
-          entry.text = rawText.slice(0, 200_000);
+          entry.text = (await file.text()).slice(0, 200_000);
         }
         return entry;
-      }
-
-      function readAsDataURL(file) {
-        return new Promise((resolve, reject) => {
-          const r = new FileReader();
-          r.onload = () => resolve(String(r.result));
-          r.onerror = reject;
-          r.readAsDataURL(file);
-        });
       }
 
       function analyzeImageDataUrl(dataUrl) {
@@ -997,7 +955,6 @@
           img.onload = () => {
             const w = img.naturalWidth || img.width;
             const h = img.naturalHeight || img.height;
-            // Downsample to 32x32 for fast, real RGBA pixel-tensor analysis
             const sw = Math.min(32, Math.max(4, w));
             const sh = Math.min(32, Math.max(4, h));
             const canvas = document.createElement("canvas");
@@ -1008,8 +965,7 @@
             const data = ctx.getImageData(0, 0, sw, sh).data;
             let rSum = 0, gSum = 0, bSum = 0, lumSum = 0;
             const rgbFloat = new Float32Array(sw * sh * 3);
-            let bestContrast = -1;
-            let bestX = Math.round(w / 2), bestY = Math.round(h / 2);
+            let bestContrast = -1, bestX = Math.round(w / 2), bestY = Math.round(h / 2);
 
             for (let y = 0; y < sh; y++) {
               for (let x = 0; x < sw; x++) {
@@ -1021,8 +977,8 @@
                 const fi = (y * sw + x) * 3;
                 rgbFloat[fi] = r / 255; rgbFloat[fi + 1] = g / 255; rgbFloat[fi + 2] = b / 255;
                 if (x > 0 && y > 0) {
-                  const leftIdx = (y * sw + (x - 1)) * 4;
-                  const diff = Math.abs(r - data[leftIdx]) + Math.abs(g - data[leftIdx + 1]) + Math.abs(b - data[leftIdx + 2]);
+                  const li = (y * sw + (x - 1)) * 4;
+                  const diff = Math.abs(r - data[li]) + Math.abs(g - data[li + 1]) + Math.abs(b - data[li + 2]);
                   if (diff > bestContrast) {
                     bestContrast = diff;
                     bestX = Math.round((x / sw) * w);
@@ -1050,8 +1006,7 @@
 
       async function addFiles(fileList) {
         for (const file of Array.from(fileList || [])) {
-          const parsed = await ingestFile(file);
-          pendingFiles.push(parsed);
+          pendingFiles.push(await ingestFile(file));
         }
         renderAttachStrip();
         syncComposerState();
@@ -1074,7 +1029,7 @@
           .join("");
       }
 
-      // ─── Core Unified Inference Pipeline ───
+      // ─── Unified Turn Execution ───
       async function sendMessage(rawText) {
         const text = rawText.trim();
         const files = pendingFiles.splice(0, pendingFiles.length);
@@ -1089,19 +1044,19 @@
         }
         chat.messages.push({ id: ++msgSeq, role: "user", text, files });
         renderChat();
+        await persistChats();
 
         const t0 = performance.now();
         const h = currentHarness();
         const spec = NS.VARIANT_SPECS[activeVariant];
         const lower = text.toLowerCase();
         const traceLines = [];
+        const toolCalls = [];
         let answer = "";
-        let vmFrameUrl = null;
-        let vmMeta = null;
         let decision = null;
 
         try {
-          // 1. Uploaded file(s): feed real image tensor / text into OmniGraph + analyzer
+          // 1. Uploaded files
           if (files.length > 0) {
             const firstImg = files.find((f) => f.image?.rgbWall);
             if (firstImg) {
@@ -1115,7 +1070,6 @@
             if (fRes) {
               fRes.steps.forEach((s) => traceLines.push(`${s.op}: ${s.detail}`));
               answer = fRes.answer;
-              // If user also asked a math/concept question alongside the file, append it
               const extraMath = text ? workingMemory.trySolve(text) : null;
               if (extraMath) {
                 extraMath.steps.forEach((s) => traceLines.push(`${s.op}: ${s.detail}`));
@@ -1124,80 +1078,106 @@
             }
           }
 
-          // 2. ComputaCo VM lifecycle & real machine execution
-          const wantsBootVm = /\b(spin\s*up|boot|launch|start|create)\b.*\b(vm|machine|computer|desktop|environment|sandbox|container)\b/i.test(lower);
-          const wantsStopVm = /\b(stop|kill|destroy|shut\s*down|terminate|close)\b.*\b(vm|machine|computer|environment)\b/i.test(lower);
-          const wantsListTemplates = /\b(list|show|what)\b.*\b(templates|vm\s+templates)\b/i.test(lower);
+          // 2. Resource Tool Calls (ComputaCo computers + CommandAGI CAD/sim/robot/company tools!)
+          const wantsListTools = /\b(list|what|show)\b.*\btools\b/i.test(lower);
+          const wantsSpawnComputer = /\b(spawn|spin\s*up|boot|launch|start|create|connect)\b.*\b(computer|vm|machine|desktop|environment|container)\b/i.test(lower);
+          const wantsTerminateComputer = /\b(terminate|stop|kill|destroy|shut\s*down|delete|close)\b.*\b(computer|vm|machine|environment|all\s+computers)\b/i.test(lower);
+          const wantsListComputers = /\b(list|show|what)\b.*\b(computers|vms|machines|environments)\b/i.test(lower);
+          const wantsListTemplates = /\b(list|show|what)\b.*\b(templates)\b/i.test(lower);
           const wantsScreenshot = /\b(screenshot|render|show\s+(?:the\s+)?screen|what'?s\s+on\s+(?:the\s+)?screen)\b/i.test(lower);
-          const wantsVmGuiAction =
-            activeVm &&
-            /^(click|open|press|tap|type|write|enter|launch|select|close)\b/i.test(lower);
+          const wantsCad = /\b(create|make|edit)\b.*\b(cad|\.3d\.tsx|3d\s+model|part)\b/i.test(lower);
+          const wantsSim = /\b(create|start|spin\s*up)\b.*\b(simulation|sim\s+world)\b/i.test(lower);
+          const wantsSimRobot = /\b(spawn|add)\b.*\b(robot)\b/i.test(lower);
+          const wantsSimCompany = /\b(create|spawn|found)\b.*\b(company|organization)\b/i.test(lower);
+          const wantsComputerAction =
+            activeComputersCount > 0 &&
+            /^(click|open|press|tap|type|write|enter|launch|select)\b/i.test(lower) &&
+            !/\b(program|code|function|script|hello\s*world|fibonacci|fizzbuzz)\b/i.test(lower);
 
-          if (!answer && wantsStopVm) {
-            if (!activeVm) {
-              answer = "No ComputaCo VM is currently running.";
-            } else {
-              const id = activeVm.environmentId;
-              await computaco.destroyVm(activeVm);
-              traceLines.push(`vm: DELETE /v1/environments/${id}`);
-              activeVm = null;
-              syncVmUi();
-              answer = `Stopped and deleted ComputaCo VM \`${id}\`.`;
-            }
+          if (!answer && wantsListTools && IS_SERVER) {
+            const tr = await fetch("/api/tools").then((r) => r.json());
+            traceLines.push(`tools: GET /api/tools -> ${tr.tools.length} registered tools`);
+            answer = `Registered resource tools (${tr.tools.length}):\n\n` +
+              tr.tools.map((t) => `• \`${t.name}\` (${t.category}) — ${t.description}`).join("\n");
+          } else if (!answer && wantsTerminateComputer) {
+            const targetId = /\ball\b/i.test(lower) ? "all" : undefined;
+            const tc = await callTool("terminate_computer", targetId ? { computerId: "all" } : {});
+            toolCalls.push(tc);
+            traceLines.push(`tool: terminate_computer -> ${tc.ok ? "ok" : tc.error}`);
+            answer = tc.ok
+              ? `Terminated computer \`${JSON.stringify(tc.data?.terminated)}\`.`
+              : `Could not terminate computer: ${tc.error}`;
+          } else if (!answer && wantsListComputers) {
+            const tc = await callTool("list_computers", {});
+            toolCalls.push(tc);
+            const list = tc.data?.activeLocalSessions || [];
+            answer = tc.ok
+              ? list.length
+                ? `Active computers (${list.length}):\n` + list.map((c) => `• \`${c.computerId}\` (${c.template} on ${c.place})`).join("\n")
+                : "No computers are currently running. Ask me to spawn a computer anytime."
+              : `Error listing computers: ${tc.error}`;
           } else if (!answer && wantsListTemplates) {
-            if (!ccApiKey) {
-              answer = "Connect your ComputaCo API key (bottom-left **Connect ComputaCo VMs**) to list templates and boot live VMs.";
-              openVmModal();
-            } else {
-              const list = await computaco.listTemplates();
-              traceLines.push(`vm: GET /v1/templates -> ${list.length} templates`);
-              answer = list.length
-                ? `Available ComputaCo VM templates (${list.length}):\n` + list.slice(0, 18).map((t) => `• \`${t.id}\`${t.description ? ` — ${t.description}` : ""}`).join("\n")
-                : "No templates returned.";
-            }
-          } else if (!answer && (wantsBootVm || wantsScreenshot || wantsVmGuiAction)) {
-            if (!ccApiKey) {
-              answer = "To spin up and control real ComputaCo VMs on demand, enter your ComputaCo API key in **Connect ComputaCo VMs** (opened for you).";
-              openVmModal();
-            } else {
-              // Auto-boot a real ComputaCo VM on demand if none is active!
-              if (!activeVm || wantsBootVm) {
-                const tplMatch = /\b(agent-desktop|company-2026|robotics-co|lantern-media|browser)\b/i.exec(lower);
-                const template = tplMatch ? tplMatch[1].toLowerCase() : "agent-desktop";
-                activeVm = await computaco.spinUpVm({ template });
-                syncVmUi();
-                traceLines.push(`vm: POST /v1/environments (${template}) -> ${activeVm.environmentId} on ${activeVm.place} (${activeVm.bootMs ?? "?"} ms)`);
-              }
+            const tc = await callTool("list_computer_templates", {});
+            toolCalls.push(tc);
+            const list = tc.data?.templates || [];
+            answer = tc.ok
+              ? `Available ComputaCo templates (${list.length}):\n` + list.slice(0, 18).map((t) => `• \`${t.id}\`${t.description ? ` — ${t.description}` : ""}`).join("\n")
+              : `Error listing templates: ${tc.error}`;
+          } else if (!answer && wantsSpawnComputer) {
+            const tplMatch = /\b(agent-desktop|company-2026|robotics-co|lantern-media|browser)\b/i.exec(lower);
+            const template = tplMatch ? tplMatch[1].toLowerCase() : "agent-desktop";
+            const tc = await callTool("spawn_computer", { template });
+            toolCalls.push(tc);
+            traceLines.push(`tool: spawn_computer(template="${template}") -> ${tc.ok ? tc.data?.computerId : tc.error}`);
 
-              // Check if the user also requested an action in the same prompt (e.g. "spin up a VM and open the text editor")
-              const followAction = /\band\s+((?:open|click|type|launch|write)\b.+)$/i.exec(text);
-              const actionInstruction = wantsVmGuiAction ? text : followAction ? followAction[1] : null;
-
-              if (actionInstruction) {
-                const act = await computaco.actWithHarness(activeVm, h, actionInstruction);
-                decision = act.decision;
-                traceLines.push(`vm: observed ${act.sceneElementCount} live UX elements -> neurosymbolic motif "${act.decision.output?.motifName ?? "none"}"`);
-                traceLines.push(`vm: executed ${act.executedActions.length} action(s): ${JSON.stringify(act.executedActions)}`);
-                if (act.screenshotPng) {
-                  vmFrameUrl = URL.createObjectURL(new Blob([act.screenshotPng], { type: "image/png" }));
-                }
-                vmMeta = `${activeVm.template} · ${activeVm.environmentId} · ${activeVm.place}`;
-                answer = act.executedActions.length > 0
-                  ? `Executed **${actionInstruction}** on live ComputaCo VM \`${activeVm.environmentId}\` (${activeVm.place}).`
-                  : `Observed ${act.sceneElementCount} elements on VM \`${activeVm.environmentId}\`, but no executable pointer/keyboard action matched "${actionInstruction}".`;
-              } else {
-                const png = await computaco.renderScreen(activeVm);
-                vmFrameUrl = URL.createObjectURL(new Blob([png], { type: "image/png" }));
-                vmMeta = `${activeVm.template} · ${activeVm.environmentId} · ${activeVm.place} · ${activeVm.bootMs ?? "?"} ms`;
-                traceLines.push(`vm: GET /render -> ${png.byteLength} bytes PNG`);
-                answer = wantsBootVm
-                  ? `Spun up ComputaCo VM \`${activeVm.environmentId}\` (\`${activeVm.template}\` on **${activeVm.place}**, booted in ${activeVm.bootMs ?? "?"} ms). You can now tell me things like **"Click Text Editor"** or **"Type 'hello world'"**.`
-                  : `Live frame from ComputaCo VM \`${activeVm.environmentId}\`:`;
-              }
+            // If user chained an action ("spawn a computer and click Text Editor"), invoke act_computer too!
+            const chained = /\band\s+((?:open|click|type|launch|write)\b.+)$/i.exec(text);
+            if (tc.ok && chained) {
+              const tc2 = await callTool("act_computer", {
+                computerId: tc.data.computerId,
+                instruction: chained[1],
+                variant: activeVariant,
+              });
+              toolCalls.push(tc2);
+              traceLines.push(`tool: act_computer("${chained[1]}") -> ${tc2.ok ? "ok" : tc2.error}`);
+              answer = tc2.ok
+                ? `Spawned computer \`${tc.data.computerId}\` (\`${template}\` on **${tc.data.place}**) and executed **${chained[1]}**.`
+                : `Spawned computer \`${tc.data.computerId}\`, then \`act_computer\` returned: ${tc2.error}`;
+            } else {
+              answer = tc.ok
+                ? `Spawned ComputaCo computer \`${tc.data.computerId}\` (\`${template}\` on **${tc.data.place}**, booted in ${tc.data.bootMs ?? "?"} ms). You can tell me to click apps, type text, take a screenshot, or terminate it.`
+                : `Could not spawn computer: ${tc.error}`;
             }
+          } else if (!answer && wantsScreenshot) {
+            const tc = await callTool("screenshot_computer", {});
+            toolCalls.push(tc);
+            answer = tc.ok ? `Captured live screen from computer \`${tc.data?.computerId}\`.` : `${tc.error}`;
+          } else if (!answer && wantsComputerAction) {
+            const tc = await callTool("act_computer", { instruction: text, variant: activeVariant });
+            toolCalls.push(tc);
+            traceLines.push(`tool: act_computer("${text}") -> ${tc.ok ? "ok" : tc.error}`);
+            answer = tc.ok
+              ? `Executed **${text}** on computer \`${tc.data?.computerId}\` (observed ${tc.data?.sceneElementCount} UX elements, motif \`${tc.data?.matchedMotif ?? "none"}\`).`
+              : `Tool error: ${tc.error}`;
+          } else if (!answer && wantsCad) {
+            const tc = await callTool("create_cad_file", { path: "design.3d.tsx", spec: text });
+            toolCalls.push(tc);
+            answer = tc.ok ? `Created CAD file.` : tc.error;
+          } else if (!answer && wantsSimRobot) {
+            const tc = await callTool("spawn_sim_robot", { simulationId: "default", model: text });
+            toolCalls.push(tc);
+            answer = tc.ok ? `Spawned robot in simulation.` : tc.error;
+          } else if (!answer && wantsSimCompany) {
+            const tc = await callTool("create_sim_company", { name: text, charter: text });
+            toolCalls.push(tc);
+            answer = tc.ok ? `Created simulated company.` : tc.error;
+          } else if (!answer && wantsSim) {
+            const tc = await callTool("create_simulation", { name: text });
+            toolCalls.push(tc);
+            answer = tc.ok ? `Created simulation.` : tc.error;
           }
 
-          // 3. Working-memory symbolic algebra / equations / units / stats (`C=1, B=3, B/C=?`, `2x+5=17`, `100 km to miles`)
+          // 3. Working-memory algebra, linear equations, units, stats (`C=1, B=3, B/C=?`, `2x+5=17`)
           if (!answer) {
             const sym = workingMemory.trySolve(text);
             if (sym?.handled) {
@@ -1207,7 +1187,7 @@
             }
           }
 
-          // 4. Fact learning into ConceptGraph (`remember that ...`, `define X as Y`)
+          // 4. Fact learning (`remember that X is Y`)
           if (!answer) {
             const learned = conceptGraph.tryLearnFact(text);
             if (learned?.handled) {
@@ -1217,7 +1197,7 @@
             }
           }
 
-          // 5. Concept & Knowledge Graph lookup (`what is blue`, `is blue a color?`, `why is the sky blue`, `list colors`)
+          // 5. Concept graph, code generation (11 langs), geography, number theory, syllogisms
           if (!answer) {
             const concept = conceptGraph.tryAnswer(text);
             if (concept?.handled) {
@@ -1227,10 +1207,10 @@
             }
           }
 
-          // 6. Architecture & parameter provenance introspection
+          // 6. Architecture & provenance introspection
           if (!answer && /(architecture|provenance|parameters|how many (params|weights|motifs)|model card)/i.test(lower)) {
             const rep = NS.inspectArchitecture(h);
-            traceLines.push(`introspect: ${spec.name} (${rep.motifsTotal} motifs, ${rep.empiricallyTrainedParameters} trained, ${rep.initializedUntrainedParameters} init)`);
+            traceLines.push(`introspect: ${spec.name}`);
             answer =
               `**${spec.name}** (${spec.tier}, effort: ${activeEffort})\n` +
               `• Motifs: ${rep.motifsTotal} (${rep.motifsBuiltin} built-in, ${rep.motifsInduced} induced)\n` +
@@ -1240,23 +1220,24 @@
               `• Concept graph nodes: ${conceptGraph.size} · Bound working-memory vars: ${Object.keys(workingMemory.vars).length}`;
           }
 
-          // 7. Conversational & general fallback via OmniGraph
+          // 7. Conversational fallback
           if (!answer) {
             const conv = chat.messages.slice(-6).map((m) => ({ role: m.role, text: m.text || "[attachment]" }));
             decision = await h.decide({ conversation: conv }, EFFORT_CFG[activeEffort]);
-            traceLines.push(`omnigraph: ${decision.telemetry.fine.nodeCount} nodes, spectral rank ${decision.telemetry.fine.spectralEffectiveRank.toFixed(2)}, motif "${decision.output?.motifName ?? "none"}"`);
+            traceLines.push(`omnigraph: ${decision.telemetry.fine.nodeCount} nodes, spectral rank ${decision.telemetry.fine.spectralEffectiveRank.toFixed(2)}`);
 
             if (/^(hi|hello|hey|yo|sup|good\s+(morning|afternoon|evening))\b/i.test(lower)) {
-              answer = `Hey! I'm **${spec.name}**. Ask me math & algebra (\`C=1, B=3, B/C=?\`, \`2x + 5 = 17\`), unit conversions, concept questions (\`what is blue?\`), drop in files/images to analyze, teach me facts (\`remember that ...\`), or tell me to **spin up a ComputaCo VM** to run real computer tasks.`;
+              answer = `Hey! I'm **${spec.name}**. Ask me math & algebra (\`C=1, B=3, B/C=?\`), code (\`write a hello world program\`), general knowledge (\`what is blue?\`, \`capital of france\`), drop in files/images, or tell me to **spawn a computer** (or \`list tools\`).`;
             } else if (/(what can you do|help|capabilities)/i.test(lower)) {
               answer =
-                `I'm **${spec.name}** running locally on \`@commandagi/neurosymbolic-harness\` (zero hidden LLM calls):\n\n` +
-                `• **Symbolic math, algebra & working memory:** \`C=1, B=3, B/C=?\`, \`solve 2x + 5 = 17\`, \`100 km to miles\`, \`mean of 4, 8, 15, 16, 23, 42\`\n` +
-                `• **Concept graph & memory:** \`what is blue?\`, \`is blue a color?\`, \`remember that foo is bar\`\n` +
-                `• **File & image upload (\`+\` or drag & drop):** inspect images (dominant color, resolution, salience), CSV tables (column stats), JSON schemas, and code/text files\n` +
-                `• **Real ComputaCo VMs on demand:** \`spin up a computer\`, \`open the text editor\`, \`type "hello"\`, \`take a screenshot\`, \`stop vm\``;
+                `I'm **${spec.name}** running on \`@commandagi/neurosymbolic-harness\` (zero hidden LLM calls):\n\n` +
+                `• **Math, algebra & working memory:** \`C=1, B=3, B/C=?\`, \`solve 2x + 5 = 17\`, \`100 km to miles\`, \`is 97 prime?\`, \`factors of 360\`\n` +
+                `• **Code synthesis (11 languages):** \`write a hello world program\`, \`write fibonacci in rust\`, \`fizzbuzz\`, \`binary search\`\n` +
+                `• **Basic knowledge, logic & memory:** \`what is blue?\`, \`capital of japan\`, \`All humans are mortal. Socrates is human. Is Socrates mortal?\`, \`remember that foo is bar\`\n` +
+                `• **File & image upload (\`+\` or drag & drop):** inspect images, CSV tables, JSON, and code\n` +
+                `• **Resource tool calls:** \`spawn a computer\`, \`click Text Editor\`, \`type "hello"\`, \`take a screenshot\`, \`terminate computer\`, \`list tools\``;
             } else {
-              answer = `I don't have a symbolic concept or motif for "${text}" yet. You can teach me directly (e.g. \`remember that ${text.replace(/^what\s+is\s+/i, "").replace(/\?$/, "")} is ...\`), upload a file for me to inspect, or tell me to **spin up a ComputaCo VM** to look it up or run code.`;
+              answer = `I don't have a motif or concept for "${text}" yet. Teach me with \`remember that ... is ...\`, ask \`list tools\`, or tell me to **spawn a computer** to work on it.`;
             }
           }
         } catch (err) {
@@ -1265,24 +1246,24 @@
         }
 
         const elapsedMs = performance.now() - t0;
+        const aiMsgId = ++msgSeq;
+        if (decision?.trace) liveDecisions.set(aiMsgId, decision.trace);
         chat.messages.push({
-          id: ++msgSeq,
+          id: aiMsgId,
           role: "assistant",
           variant: spec.name,
           effort: activeEffort,
           elapsedMs,
           text: answer,
           traceLines,
-          vmFrameUrl,
-          vmMeta,
-          decision,
+          toolCalls: toolCalls.length ? toolCalls : undefined,
         });
         renderChat();
+        await persistChats();
       }
 
       // ─── Render UI ───
       function formatProse(text) {
-        // Split fenced ```lang ... ``` blocks first so code is rendered cleanly with a Copy button
         const parts = String(text).split(/```(\w*)\n([\s\S]*?)```/g);
         let html = "";
         for (let i = 0; i < parts.length; i++) {
@@ -1312,10 +1293,15 @@
         const thread = document.getElementById("thread");
 
         document.getElementById("chatList").innerHTML = chats
-          .map((c) => `<button class="chat-item ${c.id === activeChatId ? "active" : ""}" data-chat="${c.id}" type="button">${escapeHtml(c.title)}</button>`)
+          .map((c) => `
+            <div class="chat-row ${c.id === activeChatId ? "active" : ""}">
+              <button class="chat-item" data-chat="${c.id}" type="button">${escapeHtml(c.title || "New chat")}</button>
+              <button class="chat-del" data-del-chat="${c.id}" type="button" title="Delete chat">×</button>
+            </div>
+          `)
           .join("");
 
-        if (chat.messages.length === 0) {
+        if (!chat.messages || chat.messages.length === 0) {
           scroll.classList.add("empty");
           welcome.style.display = "block";
           thread.style.display = "none";
@@ -1370,29 +1356,43 @@
             const det = document.createElement("details");
             det.className = "thought-details";
             det.innerHTML = `
-              <summary>Thought for ${m.elapsedMs.toFixed(1)} ms · ${escapeHtml(m.variant)} (${escapeHtml(m.effort)}) ▾</summary>
+              <summary>Thought for ${(m.elapsedMs ?? 0).toFixed(1)} ms · ${escapeHtml(m.variant || "DICK")} (${escapeHtml(m.effort || "Extra High")}) ▾</summary>
               <div class="thought-panel">${escapeHtml(m.traceLines.join("\n"))}</div>
             `;
             body.appendChild(det);
           }
 
+          // Render any tool calls inline (spawn_computer, act_computer, terminate_computer, etc.)
+          if (m.toolCalls?.length) {
+            for (const tc of m.toolCalls) {
+              const card = document.createElement("details");
+              card.className = "tool-call-card";
+              const argsPreview = JSON.stringify(tc.args || {});
+              card.innerHTML = `
+                <summary>
+                  <span>⚙ ${escapeHtml(tc.tool)}(${escapeHtml(argsPreview === "{}" ? "" : argsPreview)})</span>
+                  <span class="tool-badge ${tc.ok ? "ok" : "err"}">${tc.ok ? `ok · ${tc.durationMs ?? 0} ms` : "error"}</span>
+                </summary>
+                <div class="tool-call-body">${escapeHtml(JSON.stringify(tc.ok ? tc.data : { error: tc.error }, null, 2))}</div>
+              `;
+              body.appendChild(card);
+              if (tc.imageBase64) {
+                const img = document.createElement("img");
+                img.className = "tool-screen";
+                img.style.borderRadius = "12px";
+                img.style.marginBottom = "10px";
+                img.style.border = "1px solid var(--border-strong)";
+                img.src = `data:${tc.imageMimeType || "image/png"};base64,${tc.imageBase64}`;
+                img.alt = `${tc.tool} live frame`;
+                body.appendChild(img);
+              }
+            }
+          }
+
           const prose = document.createElement("div");
           prose.className = "ai-prose";
-          prose.innerHTML = formatProse(m.text);
+          prose.innerHTML = formatProse(m.text || "");
           body.appendChild(prose);
-
-          if (m.vmFrameUrl) {
-            const card = document.createElement("div");
-            card.className = "vm-card";
-            card.innerHTML = `
-              <div class="vm-card-bar">
-                <span>ComputaCo VM · ${escapeHtml(m.vmMeta || "")}</span>
-                <span style="color:var(--green)">● live</span>
-              </div>
-              <img src="${m.vmFrameUrl}" alt="ComputaCo VM screen" />
-            `;
-            body.appendChild(card);
-          }
 
           const actions = document.createElement("div");
           actions.className = "ai-actions";
@@ -1400,32 +1400,33 @@
           btnCopy.className = "act-btn";
           btnCopy.textContent = "Copy";
           btnCopy.onclick = async () => {
-            await navigator.clipboard?.writeText(m.text);
+            await navigator.clipboard?.writeText(m.text || "");
             btnCopy.textContent = "Copied";
             setTimeout(() => (btnCopy.textContent = "Copy"), 1100);
           };
           actions.appendChild(btnCopy);
 
-          if (m.decision?.trace) {
+          const trace = liveDecisions.get(m.id);
+          if (trace) {
             const btnUp = document.createElement("button");
             btnUp.className = `act-btn ${m.feedback === "up" ? "done" : ""}`;
-            btnUp.textContent = m.feedback === "up" ? "👍" : "👍";
-            btnUp.title = "Good response (online learn +1)";
-            btnUp.onclick = () => {
+            btnUp.textContent = "👍";
+            btnUp.onclick = async () => {
               if (m.feedback) return;
-              currentHarness().learn(m.decision.trace, { success: true, reward: 1.0 });
+              currentHarness().learn(trace, { success: true, reward: 1.0 });
               m.feedback = "up";
               renderChat();
+              await persistChats();
             };
             const btnDown = document.createElement("button");
             btnDown.className = `act-btn ${m.feedback === "down" ? "done" : ""}`;
             btnDown.textContent = "👎";
-            btnDown.title = "Bad response (online learn -0.5)";
-            btnDown.onclick = () => {
+            btnDown.onclick = async () => {
               if (m.feedback) return;
-              currentHarness().learn(m.decision.trace, { success: false, reward: -0.5 });
+              currentHarness().learn(trace, { success: false, reward: -0.5 });
               m.feedback = "down";
               renderChat();
+              await persistChats();
             };
             actions.appendChild(btnUp);
             actions.appendChild(btnDown);
@@ -1439,27 +1440,31 @@
         scroll.scrollTop = scroll.scrollHeight;
       }
 
-      function syncVmUi() {
-        const dot = document.getElementById("vmDot");
-        const lbl = document.getElementById("vmBtnLabel");
-        const chip = document.getElementById("activeVmChip");
-        const chipLbl = document.getElementById("activeVmLabel");
-        dot.classList.toggle("connected", Boolean(ccApiKey));
-        if (activeVm) {
-          lbl.textContent = `VM: ${activeVm.template}`;
-          chip.classList.add("visible");
-          chipLbl.textContent = `● ${activeVm.template} (${activeVm.place})`;
-        } else {
-          lbl.textContent = ccApiKey ? "ComputaCo connected" : "Connect ComputaCo VMs";
-          chip.classList.remove("visible");
+      // ─── Export Current Chat (JSON or Markdown) ───
+      function downloadExport(fmt) {
+        const chat = currentChat();
+        if (IS_SERVER) {
+          window.open(`/api/chats/${encodeURIComponent(chat.id)}/export?format=${fmt}`, "_blank");
+          return;
         }
-      }
-
-      function openVmModal() {
-        document.getElementById("ccBaseUrl").value = ccBaseUrl;
-        document.getElementById("ccApiKey").value = ccApiKey;
-        document.getElementById("vmModalStatus").textContent = "";
-        document.getElementById("vmModal").classList.add("open");
+        let content, mime, ext;
+        if (fmt === "md") {
+          const lines = [`# ${chat.title || "DICK Chat"}`, ""];
+          for (const m of chat.messages || []) {
+            lines.push(m.role === "user" ? "## User" : `## ${m.variant || "DICK"}`, m.text || "", "");
+          }
+          content = lines.join("\n");
+          mime = "text/markdown";
+          ext = "md";
+        } else {
+          content = JSON.stringify(chat, null, 2);
+          mime = "application/json";
+          ext = "json";
+        }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+        a.download = `dick-chat-${chat.id}.${ext}`;
+        a.click();
       }
 
       function escapeHtml(s) {
@@ -1499,7 +1504,6 @@
         }
       });
 
-      // File upload (+ button, remove chip, drag & drop, clipboard paste!)
       const fileInput = document.getElementById("fileInput");
       document.getElementById("btnAttach").onclick = () => fileInput.click();
       fileInput.addEventListener("change", () => {
@@ -1522,7 +1526,7 @@
           dropOverlay.classList.add("visible");
         }
       });
-      window.addEventListener("dragover", (e) => { e.preventDefault(); });
+      window.addEventListener("dragover", (e) => e.preventDefault());
       window.addEventListener("dragleave", () => {
         dragDepth = Math.max(0, dragDepth - 1);
         if (dragDepth === 0) dropOverlay.classList.remove("visible");
@@ -1541,7 +1545,6 @@
         }
       });
 
-      // Voice dictation (Web Speech API)
       const micBtn = document.getElementById("btnMic");
       let recognition = null;
       micBtn.onclick = () => {
@@ -1575,7 +1578,6 @@
         recognition.start();
       };
 
-      // Model & Effort dropdowns
       const modelMenu = document.getElementById("modelMenu");
       const effortMenu = document.getElementById("effortMenu");
       document.getElementById("modelTrigger").onclick = (e) => {
@@ -1619,71 +1621,43 @@
         effortMenu.classList.remove("open");
       });
 
-      // Sidebar
       const sidebar = document.getElementById("sidebar");
       const openSb = document.getElementById("btnOpenSidebar");
       document.getElementById("btnCloseSidebar").onclick = () => { sidebar.classList.add("collapsed"); openSb.style.display = "grid"; };
       openSb.onclick = () => { sidebar.classList.remove("collapsed"); openSb.style.display = "none"; };
 
-      function startNewChat() {
+      async function startNewChat() {
         const id = Date.now();
-        chats.unshift({ id, title: "New chat", messages: [] });
+        chats.unshift({ id, title: "New chat", createdAt: new Date().toISOString(), messages: [] });
         activeChatId = id;
         workingMemory.clear();
         renderChat();
+        await persistChats();
         inputEl.focus();
       }
       document.getElementById("btnNewChat").onclick = startNewChat;
       document.getElementById("btnNewChatTop").onclick = startNewChat;
-      document.getElementById("chatList").addEventListener("click", (e) => {
+
+      document.getElementById("chatList").addEventListener("click", async (e) => {
+        const del = e.target.closest("[data-del-chat]");
+        if (del) {
+          const id = Number(del.dataset.delChat);
+          chats = chats.filter((c) => c.id !== id);
+          if (chats.length === 0) chats = [{ id: Date.now(), title: "New chat", createdAt: new Date().toISOString(), messages: [] }];
+          if (activeChatId === id) activeChatId = chats[0].id;
+          renderChat();
+          await persistChats();
+          return;
+        }
         const item = e.target.closest("[data-chat]");
         if (!item) return;
         activeChatId = Number(item.dataset.chat);
         renderChat();
+        await persistChats();
       });
 
-      // ComputaCo Modal
-      document.getElementById("btnOpenVmModal").onclick = openVmModal;
-      document.getElementById("btnCancelVmModal").onclick = () => document.getElementById("vmModal").classList.remove("open");
-      document.getElementById("vmModal").addEventListener("click", (e) => {
-        if (e.target.id === "vmModal") document.getElementById("vmModal").classList.remove("open");
-      });
-      document.getElementById("btnSaveVm").onclick = () => {
-        ccBaseUrl = document.getElementById("ccBaseUrl").value.trim().replace(/\/$/, "") || "https://computaco.ai";
-        ccApiKey = document.getElementById("ccApiKey").value.trim();
-        localStorage.setItem("dick_cc_base", ccBaseUrl);
-        localStorage.setItem("dick_cc_key", ccApiKey);
-        computaco = new NS.ComputaCoClient({ baseUrl: ccBaseUrl, apiKey: ccApiKey || undefined });
-        syncVmUi();
-        document.getElementById("vmModal").classList.remove("open");
-      };
-      document.getElementById("btnTestVm").onclick = async () => {
-        const st = document.getElementById("vmModalStatus");
-        st.style.color = "var(--text-muted)";
-        st.textContent = "Testing connection…";
-        try {
-          const tmp = new NS.ComputaCoClient({
-            baseUrl: document.getElementById("ccBaseUrl").value.trim() || "https://computaco.ai",
-            apiKey: document.getElementById("ccApiKey").value.trim() || undefined,
-          });
-          const health = await tmp.health();
-          const tpls = tmp.apiKey ? await tmp.listTemplates() : [];
-          st.style.color = "var(--green)";
-          st.textContent = tmp.apiKey
-            ? `Connected (${health?.engine?.version || "ok"}) · ${tpls.length} templates ready`
-            : `API reachable (${health?.engine?.version || "ok"}) · add API key to boot VMs`;
-        } catch (err) {
-          st.style.color = "var(--rose)";
-          st.textContent = err?.message || String(err);
-        }
-      };
-
-      document.getElementById("btnStopVm").onclick = async () => {
-        if (!activeVm) return;
-        try { await computaco.destroyVm(activeVm); } catch {}
-        activeVm = null;
-        syncVmUi();
-      };
+      document.getElementById("btnExportJson").onclick = () => downloadExport("json");
+      document.getElementById("btnExportMd").onclick = () => downloadExport("md");
 
       document.getElementById("thread").addEventListener("click", async (e) => {
         const btn = e.target.closest("[data-copy-code]");
@@ -1695,8 +1669,7 @@
         setTimeout(() => (btn.textContent = "Copy code"), 1100);
       });
 
-      syncVmUi();
-      renderChat();
+      hydrateChats();
       syncComposerState();
       inputEl.focus();
     })();

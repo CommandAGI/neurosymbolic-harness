@@ -20,4 +20,5 @@ export { inspectArchitecture, materializeToPython, materializeToTypeScript, type
 export { ConceptGraph, WorkingMemory, analyzeUploadedFiles, classifyRgbColorName, evaluateMathExpression, type ConceptNode, type ReasoningStep, type SymbolicResult, type UploadedFilePayload, } from "./cognition.js";
 export { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode, } from "./knowledge.js";
 export { ComputaCoClient, type ComputaCoClientOptions, type ComputaCoSceneElement, type ComputaCoVmActionResult, type ComputaCoVmSession, } from "./computaco.js";
+export { ToolRegistry, registerCommandAgiResourceStubs, type ToolCategory, type ToolDefinition, type ToolExecutionResult, } from "./tools.js";
 //# sourceMappingURL=index.d.ts.map

@@ -20,4 +20,5 @@ export { inspectArchitecture, materializeToPython, materializeToTypeScript, } fr
 export { ConceptGraph, WorkingMemory, analyzeUploadedFiles, classifyRgbColorName, evaluateMathExpression, } from "./cognition.js";
 export { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode, } from "./knowledge.js";
 export { ComputaCoClient, } from "./computaco.js";
+export { ToolRegistry, registerCommandAgiResourceStubs, } from "./tools.js";
 //# sourceMappingURL=index.js.map

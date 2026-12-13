@@ -7,3 +7,5 @@ __pycache__/
 /build/
 .venv/
 .DS_Store
+demo/.dick-state.json
+demo/.dick-config.json
