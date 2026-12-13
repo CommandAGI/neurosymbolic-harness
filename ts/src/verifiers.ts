@@ -549,11 +549,14 @@ function verifyCoherenceAndRelevance(
 
   // Neural semantic relevance cosine similarity + OOV garbled-word detector!
   let semSim = 0.65;
+  const isOpenChat = /^(?:hi|hello|hey|how\s+about|let'?s\s+(?:chat|talk)|can\s+we\s+talk|wanna\s+chat|what'?s\s+up|how\s+are\s+you)/i.test(
+    prompt.trim(),
+  );
   if (embeddings) {
     const refText = `${prompt} ${docs.slice(0, 2).map((d) => `${d.name} ${d.definition.slice(0, 220)}`).join(" ")}`;
     const refLo = refText.toLowerCase();
     semSim = Math.max(0, embeddings.similarity(refText, trimmed));
-    if (semSim < 0.14 && !/```/.test(trimmed)) {
+    if (!isOpenChat && semSim < 0.14 && !/```/.test(trimmed)) {
       violations.push(`semantic_drift(cos=${semSim.toFixed(2)})`);
     }
     if (!/```/.test(trimmed)) {

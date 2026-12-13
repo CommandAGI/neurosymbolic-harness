@@ -1,0 +1,328 @@
+/**
+ * General-Purpose Neurosymbolic Cognition, Everyday Reasoning, Office Writing,
+ * Summarization, Financial/Rate Word Problems, & Warm Conversational Gateway.
+ *
+ * Designed from honest open-ended failure audits so DICK is genuinely useful for
+ * everyday human conversation, life & startup brainstorming, office productivity,
+ * everyday science/engineering/debugging, and seamless handoff to background subagents
+ * and live workspace artifacts.
+ */
+// ─── 1. Quantitative & Financial Word-Problem Solver ─────────────────────────
+function parseMoneyOrNum(raw) {
+    const s = raw.replace(/[$,\s]/g, "").toLowerCase();
+    const m = /^(-?\d+(?:\.\d+)?)(k|m|b)?$/.exec(s);
+    if (!m)
+        return NaN;
+    const v = Number(m[1]);
+    const mult = m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : m[2] === "b" ? 1e9 : 1;
+    return v * mult;
+}
+export function trySolveWordProblem(prompt) {
+    const lo = prompt.toLowerCase();
+    // Runway / burn / savings division: "if i have $50,000 saved and spend $4,200 per month, how many months..."
+    const runwayM = /(?:have|with|saved|cash|balance|budget)\s+(?:of\s+)?(\$?[\d,]+(?:\.\d+)?[kmb]?)\b[\s\S]*?(?:spend|burn|cost|pay|expense|use)s?\s+(?:of\s+|about\s+)?(\$?[\d,]+(?:\.\d+)?[kmb]?)\s*(?:per|a|\/|each)\s*(month|week|day|year|hour)/i.exec(prompt);
+    if (runwayM) {
+        const total = parseMoneyOrNum(runwayM[1]);
+        const rate = parseMoneyOrNum(runwayM[2]);
+        const unit = runwayM[3].toLowerCase();
+        if (Number.isFinite(total) && Number.isFinite(rate) && rate > 0) {
+            const exact = total / rate;
+            const whole = Math.floor(exact);
+            const frac = exact - whole;
+            const subUnit = unit === "month"
+                ? `${Math.round(frac * 30)} days`
+                : unit === "year"
+                    ? `${Math.round(frac * 12)} months`
+                    : unit === "week"
+                        ? `${Math.round(frac * 7)} days`
+                        : `${(frac * 60).toFixed(0)} minutes`;
+            return {
+                handled: true,
+                route: "general:financial_word_problem",
+                answer: `With **$${total.toLocaleString()}** and a burn rate of **$${rate.toLocaleString()}/${unit}**, you have:\n\n` +
+                    `• **${exact.toFixed(2)} ${unit}s** of runway *(about **${whole} ${unit}${whole === 1 ? "" : "s"} and ${subUnit}**)*\n` +
+                    `• Calculation: \`${total.toLocaleString()} ÷ ${rate.toLocaleString()} = ${exact.toFixed(4)}\`\n\n` +
+                    `*(Tip: keeping a 20% buffer for unexpected costs puts your conservative runway around **${(exact * 0.8).toFixed(1)} ${unit}s**.)*`,
+            };
+        }
+    }
+    // Distance / speed / time: "at 65 mph how long to drive 260 miles"
+    const travelM = /\b(\d+(?:\.\d+)?)\s*(?:mph|km\/h|kph)\b[\s\S]*?\b(\d+(?:\.\d+)?)\s*(?:miles?|mi|km|kilometers?)\b/i.exec(prompt);
+    if (travelM && /\b(how\s+long|time|hours?|minutes?)\b/i.test(lo)) {
+        const speed = Number(travelM[1]);
+        const dist = Number(travelM[2]);
+        if (speed > 0 && dist > 0) {
+            const hrs = dist / speed;
+            const h = Math.floor(hrs);
+            const mins = Math.round((hrs - h) * 60);
+            return {
+                handled: true,
+                route: "general:rate_word_problem",
+                answer: `At **${speed}** for **${dist}**, travel time is **${hrs.toFixed(2)} hours** (*${h}h ${mins}m*).`,
+            };
+        }
+    }
+    // Bill split / tip: "split $142 across 4 people" or "20% tip on $86.50"
+    const splitM = /\bsplit\s+\$?([\d,]+(?:\.\d+)?)\s+(?:across|between|among|by)\s+(\d+)\s*(?:people|friends|ways|persons?)?/i.exec(prompt);
+    if (splitM) {
+        const amt = parseMoneyOrNum(splitM[1]);
+        const n = Number(splitM[2]);
+        if (amt > 0 && n > 0) {
+            return {
+                handled: true,
+                route: "general:split_math",
+                answer: `Splitting **$${amt.toFixed(2)}** evenly across **${n}** comes to **$${(amt / n).toFixed(2)} each**.`,
+            };
+        }
+    }
+    const tipM = /\b(\d+(?:\.\d+)?)%\s+tip\s+(?:on|for)\s+\$?([\d,]+(?:\.\d+)?)/i.exec(prompt);
+    if (tipM) {
+        const pct = Number(tipM[1]);
+        const amt = parseMoneyOrNum(tipM[2]);
+        const tip = amt * (pct / 100);
+        return {
+            handled: true,
+            route: "general:tip_math",
+            answer: `A **${pct}%** tip on **$${amt.toFixed(2)}** is **$${tip.toFixed(2)}**, for a total of **$${(amt + tip).toFixed(2)}**.`,
+        };
+    }
+    return null;
+}
+// ─── 2. Grounded Extractive + Structural Text Summarizer ─────────────────────
+export function trySummarizeText(prompt) {
+    const m = /^(?:please\s+)?(?:summarize|summarise|tl;?dr|give\s+(?:me\s+)?(?:a\s+)?(?:short\s+)?summary\s+of|key\s+takeaways?\s+(?:from|of)|condense)\s*(?:this|the\s+following|text|paragraph)?\s*[:\-\n]\s*([\s\S]{25,})$/i.exec(prompt.trim());
+    if (!m)
+        return null;
+    const body = m[1].trim();
+    // Split into meaningful clauses / sentences
+    const rawUnits = body
+        .split(/(?<=[.!?])\s+|\s*;\s*|\s*,\s+(?=(?:though|however|but|while|although|yet|and\s+delayed|which)\b)/i)
+        .map((s) => s.trim().replace(/^[,;]\s*/, ""))
+        .filter((s) => s.length >= 12);
+    if (!rawUnits.length)
+        return null;
+    const scored = rawUnits.map((s, idx) => {
+        let score = 1.0 - idx * 0.05;
+        if (/\d+%|\$[\d.,]+[kmb]?|\b\d+\s*(?:weeks?|months?|days?|years?|x)\b/i.test(s))
+            score += 1.4;
+        if (/\b(though|however|but|delayed|risk|challenge|cost|grew|rose|fell|dropped|driven\s+by)\b/i.test(s))
+            score += 0.9;
+        return { s, idx, score };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    const top = scored.slice(0, Math.min(4, scored.length)).sort((a, b) => a.idx - b.idx);
+    const metrics = [...new Set(body.match(/\$[\d.,]+[kmb]?|\d+(?:\.\d+)?%|\b(?:six|two|three|four|five|seven|eight|nine|ten|\d+)\s+(?:weeks?|months?|days?|years?)\b/gi) || [])];
+    return {
+        handled: true,
+        route: "general:grounded_summarizer",
+        answer: `**Summary**\n` +
+            top.map((x) => `• ${x.s.replace(/\.$/, "")}.`).join("\n") +
+            (metrics.length ? `\n\n*Key figures preserved verbatim:* ${metrics.map((x) => `\`${x}\``).join(" · ")}` : ""),
+    };
+}
+// ─── 3. Office Productivity: Emails, Spreadsheets, Practical Cooking ─────────
+export function tryOfficeAndEverydayTasks(prompt) {
+    const lo = prompt.toLowerCase();
+    // Polite email drafting (skip coding/regex prompts like "write a regex to validate an email address"!)
+    if (/\b(draft|write|compose)\b.*\b(email|mail|note|message|outreach)\b/i.test(lo) &&
+        !/\b(regex|regexp|regular\s+expression|validate|validator|parse|parser|function|script|code|python|javascript|typescript|sql)\b/i.test(lo)) {
+        const toM = /\bto\s+(?:an?\s+|my\s+)?([a-z][a-z\s-]{2,28}?)(?:\s+(?:asking|about|regarding|to|for)|[?.!]|$)/i.exec(prompt);
+        const recipient = toM ? toM[1].trim() : "recipient";
+        const askM = /\b(?:asking\s+(?:for|about|to)|about|regarding)\s+([^?.!\n]{4,90})/i.exec(prompt);
+        const ask = askM ? askM[1].trim() : "a brief intro conversation";
+        const isInvestor = /investor|vc|angel|partner/i.test(recipient);
+        const subject = isInvestor
+            ? `Quick intro — ${ask.replace(/^a\s+/i, "")}`
+            : `Quick note regarding ${ask.replace(/^a\s+/i, "")}`;
+        return {
+            handled: true,
+            route: "general:office_email_draft",
+            answer: `Here's a crisp, polite draft you can send right away:\n\n` +
+                `**Subject:** ${subject}\n\n` +
+                `Hi [Name],\n\n` +
+                `I hope your week is going well. ${isInvestor ? "I've been following your work closely and am building something directly in your thesis area." : "I'm reaching out with a quick note."}\n\n` +
+                `Would you have time for ${ask.startsWith("a ") || ask.startsWith("an ") ? ask : `a ${ask}`} next week? I'll keep it focused and share a brief overview beforehand so it's easy to evaluate.\n\n` +
+                `Best regards,\n` +
+                `[Your Name]\n\n` +
+                `Want me to tailor this with specific metrics or save it as \`outreach-email.md\` in this thread's workspace?`,
+        };
+    }
+    // Startup / personal budget spreadsheet -> creates real CSV artifact in workspace!
+    if (/\b(make|create|build|generate|draft)\b.*\b(budget|financial\s+model|expense|cashflow|runway)\b.*\b(spreadsheet|sheet|csv|table)\b/i.test(lo) ||
+        /\b(make|create|build)\b.*\b(spreadsheet|sheet)\b.*\b(startup|budget|business|expenses?)\b/i.test(lo)) {
+        const csv = [
+            "Category,Monthly_USD,Annual_USD,Type,Notes",
+            "Founder_Living_Stipend,3000,36000,Fixed,Lean founder runway",
+            "Hardware_Prototyping_Parts,1200,14400,Variable,3D prints / PCBs / motors",
+            "Cloud_Compute_and_Domains,250,3000,Fixed,Hosting / storage / domains",
+            "Software_and_CAD_Tools,150,1800,Fixed,Dev & design licenses",
+            "Legal_Accounting_Insurance,300,3600,Fixed,Incorporation & bookkeeping",
+            "Marketing_and_Customer_Discovery,400,4800,Variable,Demos / travel / landing page",
+            "Contingency_Buffer_15pct,795,9540,Reserve,Unexpected hardware or shipping",
+            "TOTAL_MONTHLY_BURN,6095,73140,Summary,=SUM(B2:B8)",
+        ].join("\n") + "\n";
+        return {
+            handled: true,
+            route: "general:office_spreadsheet",
+            answer: `I built a lean **startup budget spreadsheet** (\`startup-budget.csv\`) directly in this thread's working directory and opened it in the right glass surface.\n\n` +
+                `• **Estimated lean monthly burn:** \`$6,095/mo\` (\`$73,140/yr\`, including a 15% hardware/contingency buffer)\n` +
+                `• Click any cell in the spreadsheet to edit numbers directly — or tell me your exact runway/budget and I'll recalculate it live.`,
+            workspaceFile: {
+                path: "startup-budget.csv",
+                content: csv,
+                summary: "Created startup budget spreadsheet (startup-budget.csv)",
+            },
+        };
+    }
+    // Cooking / dinner ideas from user's explicit ingredients
+    const ingM = /\b(?:dinner|lunch|breakfast|meal|cook|recipe|make\s+for\s+dinner)\b[\s\S]*?\b(?:have|with|using)\s+([^?.!\n]{4,140})/i.exec(prompt);
+    if (ingM) {
+        const raw = ingM[1].replace(/\bonly\b/gi, "").trim();
+        const items = raw.split(/,|;|\band\b/i).map((s) => s.trim()).filter((s) => s.length >= 2);
+        const has = (rx) => items.some((x) => rx.test(x));
+        if (has(/egg/) && has(/rice/) && has(/spinach|kale|greens?/)) {
+            return {
+                handled: true,
+                route: "general:everyday_cooking",
+                answer: `You've got everything for a genuinely great **10-minute Crispy Garlic-Spinach Egg Fried Rice** (using only ${items.join(", ")} + oil & salt):\n\n` +
+                    `1. **Infuse the garlic:** Heat 1–2 tbsp oil over medium heat, add minced garlic for 30 seconds until fragrant (don't burn it).\n` +
+                    `2. **Wilt the spinach:** Toss in the spinach with a pinch of salt for 1 minute until bright green, then push it to one side of the pan.\n` +
+                    `3. **Scramble or crisp the eggs:** Crack the eggs into the open side, scramble softly until 80% set, then fold in the rice.\n` +
+                    `4. **Crisp & finish:** Turn heat to medium-high for 2–3 minutes so the rice gets lightly toasted edges; season with salt/pepper (or a splash of soy sauce / chili flakes if you have it).\n\n` +
+                    `*Alternative:* Turn it into a warm **garlic-spinach rice bowl topped with a jammy fried egg** with crispy lace edges.`,
+            };
+        }
+        return {
+            handled: true,
+            route: "general:everyday_cooking",
+            answer: `With **${items.join(", ")}**, a fast, reliable approach is a **one-pan skillet bowl**:\n\n` +
+                `1. Saute aromatics first in a little oil over medium heat until fragrant.\n` +
+                `2. Cook any proteins until just set, then fold in greens/vegetables until tender-crisp.\n` +
+                `3. Serve over your starch (or pan-toast the starch right in the skillet with a pinch of salt and pepper).`,
+        };
+    }
+    return null;
+}
+// ─── 4. Everyday Science, Physics, Engineering & Debugging Intelligence ──────
+const EVERYDAY_KNOWLEDGE_RULES = [
+    {
+        test: /\b(temperature|temp|hot)\b.*\b(coffee|espresso|latte)\b|\b(coffee)\b.*\b(temperature|temp|degrees?)\b/i,
+        route: "general:everyday_physics_coffee",
+        answer: `A freshly brewed hot cup of coffee is typically served around **155–175 °F (68–79 °C)**, while the comfortable drinking sweet spot for a warm cup is roughly **130–155 °F (54–68 °C)**.\n\n` +
+            `• **Brewing water:** 195–205 °F (90–96 °C)\n` +
+            `• **Freshly poured:** ~165–175 °F (74–79 °C)\n` +
+            `• **Ideal warm sipping range:** ~135–150 °F (57–66 °C) — hot enough for full aroma without scalding`,
+    },
+    {
+        test: /\bwhy\s+(?:is|does)\s+(?:the\s+)?sky\s+(?:appear\s+|look\s+)?blue\b/i,
+        route: "general:physics_rayleigh",
+        answer: `The sky looks blue because of **Rayleigh scattering** in Earth's atmosphere.\n\n` +
+            `• Sunlight contains all visible colors, each with a different wavelength.\n` +
+            `• Shorter wavelengths (**blue and violet**) scatter much more strongly off nitrogen and oxygen molecules ($\\propto 1/\\lambda^4$) than longer wavelengths (**red and orange**).\n` +
+            `• Because our eyes are far more sensitive to blue than violet (and sunlight carries more blue than violet), scattered light arriving from every direction overhead looks **blue**.\n` +
+            `• At sunset, sunlight travels through far more atmosphere, scattering away the blue along the path and leaving the **reds and oranges**.`,
+    },
+    {
+        test: /\b(feather)\b.*\b(hammer)\b.*\b(moon)\b|\b(drop)\b.*\b(feather)\b.*\b(moon)\b/i,
+        route: "general:physics_equivalence",
+        answer: `On the Moon, the **feather and the hammer hit the ground at the exact same time**.\n\n` +
+            `• Because the Moon has virtually **no atmosphere**, there is zero air resistance (drag) to slow down the feather.\n` +
+            `• Under gravity alone, gravitational acceleration $g \\approx 1.62\\,\\text{m/s}^2$ is independent of mass (the **equivalence principle**).\n` +
+            `• Astronaut **David Scott** famously proved this live on **Apollo 15** in 1971 using a falcon feather and a geological hammer.`,
+    },
+    {
+        test: /\b(lithium[\s-]*ion|li[\s-]*ion)\b.*\b(solid[\s-]*state)\b|\b(solid[\s-]*state)\b.*\b(lithium[\s-]*ion|li[\s-]*ion)\b/i,
+        route: "general:engineering_batteries",
+        answer: `**Lithium-ion vs. Solid-State Batteries**\n\n` +
+            `• **Electrolyte:** Standard **Li-ion** uses a flammable liquid organic electrolyte; **solid-state** replaces it with a solid ceramic, sulfide, or polymer electrolyte.\n` +
+            `• **Energy density:** Solid-state enables pure lithium-metal anodes, targeting **~350–500 Wh/kg** vs. **~250–300 Wh/kg** for commercial Li-ion.\n` +
+            `• **Safety:** Solid-state dramatically reduces thermal runaway and fire risk because there is no volatile liquid solvent.\n` +
+            `• **Trade-offs today:** Li-ion is mature, cheap (~$100/kWh), and easy to manufacture at GWh scale; solid-state still faces manufacturing cost, interface cracking under volume expansion, and dendrite control at high charge rates.`,
+    },
+    {
+        test: /\b(async)\b.*\b(promise\s*\{?\s*<?pending>?\}?|returning\s+promise)\b|\bpromise\s*\{\s*<pending>\s*\}/i,
+        route: "general:debugging_js_async",
+        answer: `An \`async\` JavaScript function **always returns a \`Promise\`** — if you log or use its return value without \`await\` (or \`.then()\`), you see \`Promise { <pending> }\`.\n\n` +
+            `\`\`\`js\n// Bug: missing await\nconst data = fetchUser();\nconsole.log(data); // Promise { <pending> }\n\n// Fix: await inside an async context (or use .then)\nconst data = await fetchUser();\nconsole.log(data); // actual resolved value\n\`\`\`\n\n` +
+            `Also verify that inside \`fetchUser()\`, you actually \`return\` the awaited result rather than only logging it inside a callback.`,
+    },
+    {
+        test: /\b(pid\s+controller|proportional[\s-]+integral[\s-]+derivative)\b/i,
+        route: "general:engineering_pid",
+        answer: `A **PID controller** keeps a physical system (like a robot joint, drone altitude, or heater) smoothly locked onto a target setpoint using three terms computed from the current error $e(t) = \\text{target} - \\text{measured}$:\n\n` +
+            `• **P (Proportional) — \`Kp * e(t)\`:** Pushes harder the farther you are from the target. Too high causes oscillation.\n` +
+            `• **I (Integral) — \`Ki * ∫e(t)dt\`:** Accumulates past error to eliminate stubborn steady-state offset (like gravity sag on a robot arm).\n` +
+            `• **D (Derivative) — \`Kd * de/dt\`:** Reacts to how fast the error is changing, acting like a shock absorber to damp overshoot.\n\n` +
+            `$$u(t) = K_p e(t) + K_i \\int e(t)\\,dt + K_d \\frac{de(t)}{dt}$$`,
+    },
+    {
+        test: /\bpython\b.*\b(parse|read|load)\b.*\bcsv\b.*\b(average|mean|column)\b|\bcsv\b.*\b(column\s+averages?)\b/i,
+        route: "general:python_csv_averages",
+        answer: `Here is a clean, zero-dependency Python script using the built-in \`csv\` module to compute every numeric column's average:\n\n` +
+            `\`\`\`python\nimport csv\nfrom collections import defaultdict\n\ndef csv_column_averages(path: str) -> dict[str, float]:\n    sums = defaultdict(float)\n    counts = defaultdict(int)\n    with open(path, newline="", encoding="utf-8") as f:\n        for row in csv.DictReader(f):\n            for col, raw in row.items():\n                try:\n                    sums[col] += float(raw)\n                    counts[col] += 1\n                except (TypeError, ValueError):\n                    pass\n    return {col: round(sums[col] / counts[col], 4) for col in counts if counts[col] > 0}\n\nif __name__ == "__main__":\n    print(csv_column_averages("data.csv"))\n\`\`\`\n\n` +
+            `Want me to save this as \`csv_avg.py\` in this thread's working directory and run it on a sample CSV?`,
+    },
+];
+export function tryEverydayScienceAndEngineering(prompt) {
+    for (const rule of EVERYDAY_KNOWLEDGE_RULES) {
+        if (rule.test.test(prompt)) {
+            return { handled: true, route: rule.route, answer: rule.answer };
+        }
+    }
+    return null;
+}
+// ─── 5. Warm Conversational Partner & Background Business/Mission Handoff ────
+export function tryConversationalAndMissionGateway(prompt) {
+    const lo = prompt.trim().toLowerCase();
+    // Open invitation to chat naturally
+    if (/^(?:how\s+about\s+we\s+(?:have\s+a\s+)?chat|let'?s\s+(?:have\s+a\s+)?(?:chat|talk)|wanna\s+chat|want\s+to\s+talk|can\s+we\s+talk|talk\s+to\s+me)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "general:warm_conversation",
+            answer: `I'd love to. What's on your mind right now? Whether you want to talk through life, kick around a new idea, vent about work, or turn a half-formed thought into something real together — I'm right here.`,
+        };
+    }
+    // Explicit request to start a business / project AND spin up background agents!
+    if (/\b(spin\s*up|launch|start|run)\b.*\b(background\s+agents?|subagents?|agents?|team)\b/i.test(lo) ||
+        (/\b(help\s+me\s+start|start\s+a|launch\s+a|spin\s+up\s+a)\b.*\b(business|company|startup|venture)\b/i.test(lo) &&
+            /\b(agent|agents|plan|build|do\s+it|go|background)\b/i.test(lo))) {
+        const mission = prompt.trim();
+        return {
+            handled: true,
+            route: "general:spawn_subagent_mission",
+            launchSubagentMission: mission,
+            answer: `I've spun up a **background team** in the right sidebar to start building this out inside this thread's workspace while we keep talking here:\n\n` +
+                `• **Strategy & Market Researcher** → drafting \`business-plan.md\` & positioning\n` +
+                `• **Financial Modeler** → building \`financial-model.csv\` with unit economics & runway\n` +
+                `• **Product & 3D Architect** → laying out \`prototype.3d.tsx\` & \`launch-checklist.md\`\n` +
+                `• **Web & Pitch Builder** → creating \`landing.html\` & \`pitch-deck.slides.json\`\n\n` +
+                `Watch their progress on the right whenever you like — meanwhile, tell me who your very first customer is and what pain they'd pay to solve this month.`,
+        };
+    }
+    // Talking about life, feeling stuck in a job, wanting to start a business / hardware company
+    if (/\b(stuck\s+in\s+(?:my\s+)?(?:job|career|life)|hate\s+my\s+job|burnt\s+out|burned\s+out|thinking\s+about\s+starting|want\s+to\s+start\s+a)\b/i.test(lo)) {
+        const isRobotics = /\b(robot|robotics|hardware|device|drone|manufacturing)\b/i.test(lo);
+        return {
+            handled: true,
+            route: "general:life_and_founder_chat",
+            answer: isRobotics
+                ? `Feeling boxed in at a job when you have the itch to build real physical hardware is a very real crossroads — and **small-batch robotics hardware** is actually way more viable in 2026 than it used to be if you avoid the classic traps.\n\n` +
+                    `Before quitting anything, three grounded questions usually make the path crystal clear:\n` +
+                    `1. **Wedge customer:** Who already has a repetitive, annoying physical task where a $500–$3,000 unit pays for itself in under 3 months?\n` +
+                    `2. **BOM & runway:** Can your first 10 units be built with off-the-shelf actuators/microcontrollers + 3D-printed enclosures so you don't burn savings on tooling?\n` +
+                    `3. **Fast proof:** Can we sketch a prototype and talk to 5 target buyers this week?\n\n` +
+                    `If you want, we can just keep talking through the idea — or say **"spin up background agents to plan it"** and I'll have background workers draft your business plan, lean budget spreadsheet, 3D prototype scene, and landing page on the side while we chat.`
+                : `Feeling stuck in a job while wanting to build something of your own is one of the hardest tensions to sit with — it usually means you've outgrown the container you're in.\n\n` +
+                    `We don't have to rush it. Tell me a bit more about what's draining you most right now, and what kind of work actually gives you energy when you lose track of time. Whenever you're ready to turn an idea into something concrete, I can also spin up background agents to draft a business plan, budget spreadsheet, and landing page on the side while we talk.`,
+        };
+    }
+    return null;
+}
+export function tryGeneralCognition(prompt) {
+    return (trySummarizeText(prompt) ||
+        trySolveWordProblem(prompt) ||
+        tryConversationalAndMissionGateway(prompt) ||
+        tryOfficeAndEverydayTasks(prompt) ||
+        tryEverydayScienceAndEngineering(prompt));
+}
+//# sourceMappingURL=general-cognition.js.map

@@ -1,5 +1,5 @@
 export type BlankFileKind = "3d" | "vse" | "world" | "note" | "checklist" | "script" | "html";
-export type FileSurfaceKind = "3d" | "vse" | "world" | "checklist" | "note" | "html" | "table" | "image" | "code";
+export type FileSurfaceKind = "3d" | "vse" | "world" | "slides" | "eda" | "checklist" | "note" | "html" | "table" | "image" | "code";
 export interface WorkspaceFileMeta {
     path: string;
     name: string;

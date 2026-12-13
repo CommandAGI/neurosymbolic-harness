@@ -26,6 +26,10 @@ export function inferFileSurfaceKind(relPath, sampleContent) {
         return "vse";
     if (lo.endsWith(".world.json") || lo.endsWith(".sim.json"))
         return "world";
+    if (lo.endsWith(".slides.json"))
+        return "slides";
+    if (lo.endsWith(".eda.json"))
+        return "eda";
     if (/checklist/i.test(lo) && lo.endsWith(".md"))
         return "checklist";
     if (lo.endsWith(".md") && sampleContent && /^\s*-\s+\[[ xX]\]/m.test(sampleContent))

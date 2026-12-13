@@ -290,3 +290,13 @@ export {
   type World3DData,
   type WorldEntity3D,
 } from "./studio.js";
+
+export {
+  tryConversationalAndMissionGateway,
+  tryEverydayScienceAndEngineering,
+  tryGeneralCognition,
+  tryOfficeAndEverydayTasks,
+  trySolveWordProblem,
+  trySummarizeText,
+  type GeneralCognitionResult,
+} from "./general-cognition.js";

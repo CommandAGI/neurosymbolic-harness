@@ -670,6 +670,16 @@
       "id": "workspace-write-run-python-cwd",
       "axis": "workspace_agent",
       "toolCheck": "workspace_write_run_py"
+    },
+    {
+      "id": "general-everyday-coffee-runway-summarize",
+      "axis": "general_usability",
+      "toolCheck": "general_usability_suite"
+    },
+    {
+      "id": "subagents-launch-robotics-business-team",
+      "axis": "background_subagents",
+      "toolCheck": "subagent_mission_team"
     }
   ]
 }

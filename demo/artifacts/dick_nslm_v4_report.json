@@ -1,0 +1,90 @@
+{
+  "completedAt": "2026-12-13T18:36:14Z",
+  "parameterCount": 88099584,
+  "binarySizeMB": 88.55,
+  "elapsedSec": 636.0,
+  "history": [
+    {
+      "step": 0,
+      "valLoss": 2.8211,
+      "valPpl": 16.8
+    },
+    {
+      "step": 1,
+      "trainLoss": 2.473,
+      "valLoss": 2.8977,
+      "valPpl": 18.13
+    },
+    {
+      "step": 200,
+      "trainLoss": 2.1407,
+      "valLoss": 3.0063,
+      "valPpl": 20.21
+    },
+    {
+      "step": 400,
+      "trainLoss": 2.4375,
+      "valLoss": 2.9746,
+      "valPpl": 19.58
+    },
+    {
+      "step": 600,
+      "trainLoss": 1.9468,
+      "valLoss": 2.9542,
+      "valPpl": 19.19
+    },
+    {
+      "step": 800,
+      "trainLoss": 2.1459,
+      "valLoss": 2.9021,
+      "valPpl": 18.21
+    },
+    {
+      "step": 1000,
+      "trainLoss": 2.4093,
+      "valLoss": 2.8602,
+      "valPpl": 17.46
+    },
+    {
+      "step": 1200,
+      "trainLoss": 2.0972,
+      "valLoss": 2.8201,
+      "valPpl": 16.78
+    },
+    {
+      "step": 1400,
+      "trainLoss": 1.6594,
+      "valLoss": 2.7923,
+      "valPpl": 16.32
+    },
+    {
+      "step": 1600,
+      "trainLoss": 2.3092,
+      "valLoss": 2.7808,
+      "valPpl": 16.13
+    }
+  ],
+  "finalValPpl": 16.13,
+  "samples": [
+    {
+      "prompt": "how about we have a chat",
+      "generation": "A chat is a great way to make sure our conversation has a lot of important information and resources.  It's also a good idea, but it can be helpful to get started with the conversation.  The chat is designed for making sure we're working on a project that requires some time and effort, but it can be helpful to get started with the conversation."
+    },
+    {
+      "prompt": "what is the average temperature of a warm cup of coffee?",
+      "generation": "The average temperature of a warm cup of coffee is approximately 8.5\u00b0F (2.4\u00b0C)."
+    },
+    {
+      "prompt": "why is the sky blue?",
+      "generation": "The sky is blue because it is the only way to get a light on the Earth. The sun is green because of the amount of sunlight in the sky, and the colors are not in use yet."
+    },
+    {
+      "prompt": "can you draft a short polite email to an investor asking for a 15-minute intro call?",
+      "generation": "I'm sorry, but I can help you with that. Can you tell me a bit about it and how it works?"
+    },
+    {
+      "prompt": "when did george washington die?",
+      "generation": "George Washington (February 22, 1732 \u2013 December 14, 1799) was the first president of the United States."
+    }
+  ]
+}

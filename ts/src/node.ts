@@ -34,3 +34,24 @@ export {
   type AgentStepRecord,
   type WorkspaceAgentTurnResult,
 } from "./agent-loop.js";
+
+export {
+  ARTIFACT_KINDS,
+  BackgroundSubagentOrchestrator,
+  createBlankArtifact,
+  getBlankContentForArtifact,
+  type ArtifactKind,
+  type BackgroundSubagentRun,
+  type BackgroundSubagentStep,
+  type BlankArtifactContent,
+  type EdaComponent,
+  type EdaDocument,
+  type EdaNet,
+  type EdaPin,
+  type MissionDomain,
+  type SlideDeckDocument,
+  type SlideItem,
+  type SpawnMissionTeamResult,
+  type SubagentEvent,
+  type SubagentStatus,
+} from "./subagents.js";

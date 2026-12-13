@@ -33,4 +33,5 @@ export { buildGroundedFactHypothesis, classifyQuestionType, extractBioFacts, run
 export { UnifiedWorkspaceWorld, compileContractFromTraces, } from "./env-contracts.js";
 export { SoftHardProofPlanner, } from "./proof-planner.js";
 export { StudioDocumentStore, renderCadToTsx, } from "./studio.js";
+export { tryConversationalAndMissionGateway, tryEverydayScienceAndEngineering, tryGeneralCognition, tryOfficeAndEverydayTasks, trySolveWordProblem, trySummarizeText, } from "./general-cognition.js";
 //# sourceMappingURL=index.js.map

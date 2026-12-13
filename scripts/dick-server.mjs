@@ -53,8 +53,15 @@ import {
   resolveTopicCoreference,
   runParallelVerifierEnsemble,
   synthesizeElectronDesktopApp,
+  tryGeneralCognition,
 } from "../ts/dist/index.js";
-import { ChatWorkspaceManager, runWorkspaceAgentTurn } from "../ts/dist/node.js";
+import {
+  ARTIFACT_KINDS,
+  BackgroundSubagentOrchestrator,
+  ChatWorkspaceManager,
+  createBlankArtifact,
+  runWorkspaceAgentTurn,
+} from "../ts/dist/node.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -65,16 +72,20 @@ const statePath = path.join(root, "demo/.dick-state.json");
 const configPath = path.join(root, "demo/.dick-config.json");
 const workspacesRoot = process.env.DICK_WORKSPACES_DIR || path.join(root, "demo/.workspaces");
 const workspaces = new ChatWorkspaceManager(workspacesRoot);
+const subagents = new BackgroundSubagentOrchestrator(workspaces);
 const sseClients = new Map(); // chatId -> Set<ServerResponse>
 
-workspaces.onChange((ev) => {
-  const set = sseClients.get(String(ev.chatId));
+function broadcastWorkspaceEvent(chatId, ev) {
+  const set = sseClients.get(String(chatId));
   if (!set || set.size === 0) return;
   const payload = `data: ${JSON.stringify(ev)}\n\n`;
   for (const res of set) {
     try { res.write(payload); } catch {}
   }
-});
+}
+
+workspaces.onChange((ev) => broadcastWorkspaceEvent(ev.chatId, ev));
+subagents.onEvent((ev) => broadcastWorkspaceEvent(ev.chatId, ev));
 
 const PORT = Number(process.env.PORT || 4199);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -193,12 +204,12 @@ let kgCounts = { concepts: 0, senses: 0, triples: 0, rules: 0, codeMotifs: 0 };
 let nslmTokenizer = null;
 let nslmReport = null;
 let nslmVersion = 1;
-const nslmV31BinPath = path.join(artifactsDir, "dick_nslm_v31.bin");
+const nslmV4BinPath = path.join(artifactsDir, "dick_nslm_v4.bin");
 const nslmV3BinPath = path.join(artifactsDir, "dick_nslm_v3.bin");
 const nslmV2BinPath = path.join(artifactsDir, "dick_nslm_v2.bin");
 const nslmV1BinPath = path.join(artifactsDir, "dick_nslm_v1.bin");
-let nslmBinPath = fs.existsSync(nslmV31BinPath)
-  ? nslmV31BinPath
+let nslmBinPath = fs.existsSync(nslmV4BinPath)
+  ? nslmV4BinPath
   : fs.existsSync(nslmV3BinPath)
     ? nslmV3BinPath
     : fs.existsSync(nslmV2BinPath)
@@ -639,19 +650,19 @@ try {
       codeMotifs: Number(kgDb.prepare("SELECT COUNT(*) AS c FROM code_motifs").get().c),
     };
   }
-  // Prefer DICK-NS-LM v3.1 (88.1M Workspace+Code+QA RLVR) -> v3 (88.1M SFT) -> v2 (53.3M) -> v1 (27.4M)
-  const nslmV31RepPath = path.join(artifactsDir, "dick_nslm_v31_report.json");
+  // Prefer DICK-NS-LM v4 (88.1M Balanced Chat+Office+Commonsense+Code+Math) -> v3 (88.1M SFT) -> v2 (53.3M) -> v1 (27.4M)
+  const nslmV4RepPath = path.join(artifactsDir, "dick_nslm_v4_report.json");
   const nslmV3TokPath = path.join(artifactsDir, "dick_nslm_v3_tokenizer.json");
   const nslmV3RepPath = path.join(artifactsDir, "dick_nslm_v3_report.json");
   const nslmV2TokPath = path.join(artifactsDir, "dick_nslm_v2_tokenizer.json");
   const nslmV2RepPath = path.join(artifactsDir, "dick_nslm_v2_report.json");
   const nslmV1TokPath = path.join(artifactsDir, "dick_nslm_tokenizer.json");
   const nslmV1RepPath = path.join(artifactsDir, "dick_nslm_report.json");
-  if (fs.existsSync(nslmV31BinPath) && fs.existsSync(nslmV3TokPath)) {
-    nslmBinPath = nslmV31BinPath;
-    nslmVersion = "3.1";
+  if (fs.existsSync(nslmV4BinPath) && fs.existsSync(nslmV3TokPath)) {
+    nslmBinPath = nslmV4BinPath;
+    nslmVersion = 4;
     nslmTokenizer = new BpeTokenizer(JSON.parse(fs.readFileSync(nslmV3TokPath, "utf8")));
-    if (fs.existsSync(nslmV31RepPath)) nslmReport = JSON.parse(fs.readFileSync(nslmV31RepPath, "utf8"));
+    if (fs.existsSync(nslmV4RepPath)) nslmReport = JSON.parse(fs.readFileSync(nslmV4RepPath, "utf8"));
   } else if (fs.existsSync(nslmV3BinPath) && fs.existsSync(nslmV3TokPath)) {
     nslmBinPath = nslmV3BinPath;
     nslmVersion = 3;
@@ -1505,21 +1516,29 @@ registry.register({
               .prepare("SELECT prompt, code FROM code_fts WHERE code_fts MATCH ? LIMIT 8")
               .all(keywords.join(" AND "));
             let minSim = 0.25;
+            let usedOrFallback = false;
             if (rows.length === 0 && keywords.length > 1) {
               rows = kgDb
                 .prepare("SELECT prompt, code FROM code_fts WHERE code_fts MATCH ? LIMIT 12")
                 .all(keywords.join(" OR "));
-              minSim = 0.58;
+              minSim = 0.68;
+              usedOrFallback = true;
             }
             if (rows.length > 0) {
               const ranked = rows
+                .filter((r) => {
+                  if (!usedOrFallback) return true;
+                  const rp = String(r.prompt || "").toLowerCase();
+                  const hits = keywords.filter((kw) => rp.includes(kw)).length;
+                  return hits >= Math.min(2, keywords.length);
+                })
                 .map((r) => ({
                   ...r,
                   sim: learnedEmbeddings ? learnedEmbeddings.similarity(raw, r.prompt) : 0.5,
                 }))
                 .sort((a, b) => b.sim - a.sim);
               const best = ranked[0];
-              if (best.sim >= minSim) {
+              if (best && best.sim >= minSim) {
                 return {
                   ok: true,
                   tool: "query_knowledge",
@@ -1619,14 +1638,24 @@ registry.register({
           if (ftsQ) {
             try {
               const cands = kgDb
-                .prepare("SELECT c.* FROM concepts_fts f JOIN concepts c ON c.key = f.key WHERE concepts_fts MATCH ? LIMIT 10")
-                .all(ftsQ);
+                .prepare("SELECT c.* FROM concepts_fts f JOIN concepts c ON c.key = f.key WHERE concepts_fts MATCH ? LIMIT 14")
+                .all(ftsQ)
+                .filter((c) => {
+                  // Reject noisy academic paper/book titles and unrelated articles that only mention the term in body text!
+                  if (c.key === k) return true;
+                  const nameLo = String(c.name || "").toLowerCase();
+                  if (!nameLo.includes(k) && !k.includes(nameLo)) return false;
+                  if (c.name.length > Math.max(k.length * 1.9, k.length + 16)) return false;
+                  if (/^(?:nanoarchitectures|advanced|handbook|proceedings|journal|review\s+of)\b/i.test(c.name)) return false;
+                  return true;
+                });
               if (cands.length > 0) {
                 hit = cands
                   .map((c) => ({
                     c,
                     score:
-                      (c.key === k ? 2.5 : 0) +
+                      (c.key === k ? 3.0 : 0) +
+                      (c.source === "wikipedia-simple" ? 0.6 : c.source === "openalex-concepts" ? 0.35 : 0) +
                       (learnedEmbeddings ? learnedEmbeddings.similarity(k, `${c.name} ${c.definition}`) : 0.4) +
                       Math.log1p(c.popularity || 0) * 0.03,
                   }))
@@ -1665,7 +1694,18 @@ registry.register({
               headers: { "user-agent": "CommandAGI-NeurosymbolicHarness/0.1 (MIT open source)" },
             });
             if (wr.ok) {
-              const wj = await wr.json();
+              let wj = await wr.json();
+              if (wj?.type === "disambiguation") {
+                for (const suffix of ["_(software)", "_(computing)", "_(technology)"]) {
+                  const wr2 = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}${encodeURIComponent(suffix)}`, {
+                    headers: { "user-agent": "CommandAGI-NeurosymbolicHarness/0.1 (MIT open source)" },
+                  });
+                  if (wr2.ok) {
+                    const cand = await wr2.json();
+                    if (cand?.extract && cand.type !== "disambiguation") { wj = cand; break; }
+                  }
+                }
+              }
               if (wj?.extract && wj.type !== "disambiguation") {
                 return {
                   name: wj.title,
@@ -1710,7 +1750,8 @@ registry.register({
           .replace(/^(?:what\s+is|what's|whats|who\s+is|who\s+was|where\s+is|explain|define|describe|tell\s+me\s+about)\s+(?:a\s+|an\s+|the\s+)?/i, "")
           .trim();
 
-      if (resolvedTopic.length >= 2) {
+      const isExplanatoryOrOpen = /^(?:why\s+(?:is|are|do|does|did)|what\s+happens\s+if|how\s+about|can\s+you\s+(?:help|draft|write|make|summarize))\b/i.test(lower);
+      if (resolvedTopic.length >= 2 && !isExplanatoryOrOpen) {
         const sess = getCognitiveSession(args.chatId);
         if (Array.isArray(args.activations) && args.activations.length > 0) {
           sess.spreading.loadState(args.activations);
@@ -1784,8 +1825,10 @@ registry.register({
       }
     }
 
-    // 5. CommandAGI public libraries lookup
-    const libHit = libraryEntries.find((e) => lower.includes(e.name.replace(/-/g, " ")) || lower.includes(e.name));
+    // 5. CommandAGI public libraries lookup (only when user explicitly mentions library / CommandAGI!)
+    const libHit = /\b(library|libraries|commandagi)\b/i.test(lower)
+      ? libraryEntries.find((e) => lower.includes(e.name.replace(/-/g, " ")) || lower.includes(e.name))
+      : null;
     if (libHit) {
       return {
         ok: true,
@@ -2324,6 +2367,37 @@ const server = http.createServer(async (req, res) => {
           }
         }
 
+        // 5. General Neurosymbolic Cognition (Summarizer, Financial Word Problems, Office Writing/Spreadsheets, Everyday Science/Engineering, Warm Conversation & Subagent Missions)
+        const gen = tryGeneralCognition(text);
+        if (gen?.handled) {
+          const touchedFiles = [];
+          if (gen.workspaceFile) {
+            const meta = workspaces.writeFile(chatId, gen.workspaceFile.path, gen.workspaceFile.content, "DICK", gen.workspaceFile.summary);
+            touchedFiles.push(meta.path);
+          }
+          let mission = null;
+          if (gen.launchSubagentMission) {
+            const spawned = subagents.spawnMissionTeam(chatId, gen.launchSubagentMission);
+            mission = {
+              missionId: spawned.missionId,
+              domain: spawned.domain,
+              agents: spawned.agents,
+            };
+          }
+          metacognition.record(gen.route, true, performance.now() - t0);
+          return sendJson(res, 200, {
+            handled: true,
+            route: gen.route,
+            strategy: gen.route,
+            answer: gen.answer,
+            touchedFiles,
+            focusedFile: touchedFiles[0] || null,
+            launchSubagentMission: gen.launchSubagentMission || null,
+            mission,
+            activations: sess.spreading.exportState(),
+          });
+        }
+
         return sendJson(res, 200, { handled: false, activations: sess.spreading.exportState() });
       }
 
@@ -2343,8 +2417,9 @@ const server = http.createServer(async (req, res) => {
         const activeMem = sess.spreading.topActive(6).map((x) => x.term);
 
         // Distinctive OOV hallucination trap detector (e.g. "zargleblatt", "quazimorphic", "blorptangle"):
-        // Check each sub-part of hyphenated/underscored identifiers (e.g. "robotics-co" -> ["robotics", "co"])!
-        const unknownDistinctive = toks.filter((t) => {
+        // Bypass on user-pasted text to summarize/edit/draft so real prose/tickers/abbreviations aren't treated as nonsense!
+        const hasPastedUserProse = /:\s*\S{12,}|\b(summarize|summarise|tldr|rewrite|proofread|draft|email|memo)\b/i.test(text);
+        const unknownDistinctive = hasPastedUserProse ? [] : toks.filter((t) => {
           const parts = t.split(/[-_]+/).filter((p) => p.length >= 6);
           if (parts.length === 0) return false;
           return parts.some((p) => {
@@ -2726,11 +2801,46 @@ const server = http.createServer(async (req, res) => {
     if (wsBlankMatch && m === "POST") {
       const chatId = decodeURIComponent(wsBlankMatch[1]);
       const body = await readBody(req);
-      const valid = new Set(["3d", "vse", "world", "note", "checklist", "script", "html"]);
+      const valid = new Set(ARTIFACT_KINDS);
       const kind = valid.has(body.kind) ? body.kind : "note";
-      const file = workspaces.createBlank(chatId, kind, typeof body.name === "string" ? body.name : undefined, body.actor === "DICK" ? "DICK" : "user");
+      const file = createBlankArtifact(
+        workspaces,
+        chatId,
+        kind,
+        typeof body.name === "string" ? body.name : undefined,
+        body.actor === "DICK" ? "DICK" : "user",
+      );
       const full = workspaces.readFile(chatId, file.path);
       return sendJson(res, 201, { ok: true, file, content: full?.content ?? "", files: workspaces.listFiles(chatId) });
+    }
+
+    const wsSubagentsMatch = /^\/api\/workspaces\/([^/]+)\/subagents$/.exec(p);
+    if (wsSubagentsMatch) {
+      const chatId = decodeURIComponent(wsSubagentsMatch[1]);
+      if (m === "GET") {
+        const runs = subagents.listRuns(chatId);
+        return sendJson(res, 200, {
+          ok: true,
+          chatId,
+          activeCount: subagents.activeCount(chatId),
+          subagents: runs,
+          runs,
+          agents: runs,
+        });
+      }
+      if (m === "POST") {
+        const body = await readBody(req);
+        const mission = String(body.mission || body.prompt || "Launch workspace venture").trim();
+        const spawned = subagents.spawnMissionTeam(chatId, mission);
+        return sendJson(res, 201, {
+          ok: true,
+          missionId: spawned.missionId,
+          domain: spawned.domain,
+          subagents: spawned.agents,
+          runs: spawned.agents,
+          agents: spawned.agents,
+        });
+      }
     }
 
     const wsRunMatch = /^\/api\/workspaces\/([^/]+)\/run$/.exec(p);

@@ -25,6 +25,8 @@ export type FileSurfaceKind =
   | "3d"
   | "vse"
   | "world"
+  | "slides"
+  | "eda"
   | "checklist"
   | "note"
   | "html"
@@ -124,6 +126,8 @@ export function inferFileSurfaceKind(relPath: string, sampleContent?: string): F
   if (lo.endsWith(".3d.tsx") || lo.endsWith(".3d.jsx") || lo.endsWith(".3d.json")) return "3d";
   if (lo.endsWith(".vse.json")) return "vse";
   if (lo.endsWith(".world.json") || lo.endsWith(".sim.json")) return "world";
+  if (lo.endsWith(".slides.json")) return "slides";
+  if (lo.endsWith(".eda.json")) return "eda";
   if (/checklist/i.test(lo) && lo.endsWith(".md")) return "checklist";
   if (lo.endsWith(".md") && sampleContent && /^\s*-\s+\[[ xX]\]/m.test(sampleContent)) return "checklist";
   if (lo.endsWith(".md") || lo.endsWith(".txt")) return "note";

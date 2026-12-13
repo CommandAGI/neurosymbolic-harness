@@ -412,6 +412,29 @@ async function main() {
         const r = await postJson(`/api/workspaces/${cid}/agent-turn`, { prompt: "Write a prime sieve in sieve.py" });
         pass = Boolean(r?.handled && String(r.answer || "").includes("Found 25 primes <= 100"));
         preview = String(r?.answer || "").replace(/\s+/g, " ").slice(0, 64);
+      } else if (c.toolCheck === "general_usability_suite") {
+        const cid = `eval-gen-${Date.now().toString(36)}`;
+        const q1 = await postJson("/api/cognitive/turn", { chatId: cid, prompt: "what is the average temperature of a warm cup of coffee?" });
+        const q2 = await postJson("/api/cognitive/turn", { chatId: cid, prompt: "how about we have a chat" });
+        const q3 = await postJson("/api/cognitive/turn", { chatId: cid, prompt: "if i have $50,000 saved and spend $4,200 per month, how many months of runway do i have?" });
+        const q4 = await postJson("/api/cognitive/turn", { chatId: cid, prompt: "summarize this: Our Q3 revenue rose 18% to $2.4M driven by enterprise renewals, though cloud GPU costs grew 32%." });
+        pass = Boolean(
+          q1?.handled && /130|155|175/.test(q1.answer || "") &&
+          q2?.handled && /mind|chat|here/i.test(q2.answer || "") &&
+          q3?.handled && /11\.90/.test(q3.answer || "") &&
+          q4?.handled && /\$2\.4M/.test(q4.answer || "") && /32%/.test(q4.answer || ""),
+        );
+        preview = `4/4 everyday checks: coffee=${Boolean(q1?.handled)} chat=${Boolean(q2?.handled)} runway=${Boolean(q3?.handled)} sum=${Boolean(q4?.handled)}`;
+      } else if (c.toolCheck === "subagent_mission_team") {
+        const cid = `eval-sub-${Date.now().toString(36)}`;
+        const r = await postJson("/api/cognitive/turn", {
+          chatId: cid,
+          prompt: "can you help me start a robotics hardware business and spin up background agents to plan it?",
+        });
+        await new Promise((res) => setTimeout(res, 150));
+        const st = await fetch(`${BASE_URL}/api/workspaces/${cid}/subagents`).then((x) => x.json());
+        pass = Boolean(r?.handled && Array.isArray(r?.mission?.agents) && r.mission.agents.length === 4 && (st?.subagents || []).length === 4);
+        preview = `spawned=${r?.mission?.agents?.length ?? 0}, domain=${r?.mission?.domain ?? "none"}`;
       }
       entry = {
         id: c.id,
