@@ -363,6 +363,101 @@
       "prompt": "write a pandas data cleaning and groupby aggregation pipeline",
       "mustMatch": ["import pandas as pd", "fillna", "groupby"],
       "mustNotMatch": ["import torch"]
+    },
+    {
+      "id": "rl-v3-docker-tests",
+      "axis": "rlvr_systems_and_devops",
+      "turns": [
+        "write a nextjs hello world server",
+        "make it offer a simpler note taking crud api and a note app frontend",
+        "now dockerize it and add unit tests"
+      ],
+      "mustMatch": ["FROM node:22-alpine", "tests/notes.test.ts", "NextResponse", "\"use client\""],
+      "mustNotMatch": ["def main()"]
+    },
+    {
+      "id": "rl-v3-pytorch-gnn",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "write a graph neural network gnn in pytorch",
+      "mustMatch": ["class GraphConvLayer", "GNNClassifier", "import torch"],
+      "mustNotMatch": ["import tensorflow"]
+    },
+    {
+      "id": "rl-v3-pytorch-rl-grpo",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "build a reinforcement learning policy gradient agent in pytorch",
+      "mustMatch": ["def grpo_step", "class PolicyNet", "Categorical"],
+      "mustNotMatch": ["import tensorflow"]
+    },
+    {
+      "id": "rl-v3-go-crud",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "write a go http bookmark crud api server",
+      "mustMatch": ["package main", "http.HandleFunc", "/api/bookmarks"],
+      "mustNotMatch": ["import torch"]
+    },
+    {
+      "id": "rl-v3-rust-cli",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "write a rust cli tool to manage recipes",
+      "mustMatch": ["fn main()", "struct Recipe"],
+      "mustNotMatch": ["import torch"]
+    },
+    {
+      "id": "rl-v3-sql-analytics",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "write a sql analytics query with window functions for expenses",
+      "mustMatch": ["CREATE TABLE IF NOT EXISTS expenses", "ROW_NUMBER() OVER"],
+      "mustNotMatch": ["import torch"]
+    },
+    {
+      "id": "rl-v3-react-component",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "build a react interactive habit list component with add and delete",
+      "mustMatch": ["export function HabitList", "useState"],
+      "mustNotMatch": ["import torch"]
+    },
+    {
+      "id": "rl-v3-bash-backup",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "write a bash backup and log rotation script",
+      "mustMatch": ["#!/usr/bin/env bash", "tar -czf"],
+      "mustNotMatch": ["import torch"]
+    },
+    {
+      "id": "coref-tf-compare-pt",
+      "axis": "discourse_and_acronyms",
+      "turns": [
+        "what is tensorflow",
+        "how does it compare to pytorch?"
+      ],
+      "mustMatch": ["TensorFlow", "PyTorch"],
+      "mustNotMatch": ["don't have a motif"]
+    },
+    {
+      "id": "coref-tf-build-nn",
+      "axis": "discourse_and_acronyms",
+      "turns": [
+        "what is tensorflow",
+        "can you make a neural network in it?"
+      ],
+      "mustMatch": ["import tensorflow as tf", "keras.Sequential"],
+      "mustNotMatch": ["don't have a motif", "import torch"]
+    },
+    {
+      "id": "tool-verify-code-py",
+      "axis": "live_tools_and_vision",
+      "toolCheck": "verify_code_py"
+    },
+    {
+      "id": "tool-verify-code-js",
+      "axis": "live_tools_and_vision",
+      "toolCheck": "verify_code_js"
+    },
+    {
+      "id": "semantics-v2-fastapi",
+      "axis": "live_tools_and_vision",
+      "toolCheck": "semantics_v2_fastapi"
     }
   ]
 }

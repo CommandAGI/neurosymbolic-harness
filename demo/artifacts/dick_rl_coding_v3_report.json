@@ -1,0 +1,44 @@
+{
+  "version": 3,
+  "trainedAt": "2026-12-13T03:22:10Z",
+  "device": "cuda",
+  "parameterCount": 111585,
+  "progression": [
+    {
+      "scaleEpisodes": 500,
+      "elapsedSec": 0.49,
+      "oodExactPassRate": 0.0,
+      "oodWebPassRate": 0.0,
+      "oodMlPassRate": 0.0,
+      "oodSystemsPassRate": 0.0,
+      "oodMultiturnPassRate": 0.0
+    },
+    {
+      "scaleEpisodes": 5000,
+      "elapsedSec": 0.98,
+      "oodExactPassRate": 0.2367,
+      "oodWebPassRate": 0.0718,
+      "oodMlPassRate": 0.4978,
+      "oodSystemsPassRate": 0.075,
+      "oodMultiturnPassRate": 0.0526
+    },
+    {
+      "scaleEpisodes": 25000,
+      "elapsedSec": 4.8,
+      "oodExactPassRate": 0.745,
+      "oodWebPassRate": 0.7703,
+      "oodMlPassRate": 0.5455,
+      "oodSystemsPassRate": 1.0,
+      "oodMultiturnPassRate": 0.4812
+    },
+    {
+      "scaleEpisodes": 80000,
+      "elapsedSec": 15.99,
+      "oodExactPassRate": 0.9733,
+      "oodWebPassRate": 0.9569,
+      "oodMlPassRate": 0.9784,
+      "oodSystemsPassRate": 0.9875,
+      "oodMultiturnPassRate": 1.0
+    }
+  ]
+}

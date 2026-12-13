@@ -15,7 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConceptGraph, WorkingMemory } from "../ts/dist/index.js";
+import { ConceptGraph, WorkingMemory, resolveTopicCoreference } from "../ts/dist/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -59,11 +59,16 @@ async function runPrompt(prompt, session = {}) {
     }
   }
 
-  // 2. State-Verified RLVR v2 Multi-Domain & Multi-Turn Coding + ML + Data Policy
+  // 2. State-Verified RLVR v3 Multi-Domain & Multi-Turn Coding + ML + RL + Systems Policy
   if (!answer) {
-    const rj = await postJson("/api/rl/coding", { prompt, projectState: session.projectState || null });
+    const rj = await postJson("/api/rl/coding", {
+      prompt,
+      projectState: session.projectState || null,
+      activeTopic: session.activeTopic || null,
+    });
     if (rj?.handled && rj.decision) {
       session.projectState = rj.decision.nextState;
+      session.activeTopic = rj.decision.resolvedFramework;
       answer = rj.decision.markdownAnswer;
       route = `rlvr_coding:${rj.decision.resolvedFramework}(${rj.decision.capabilities.join("+")})`;
     }
@@ -91,15 +96,22 @@ async function runPrompt(prompt, session = {}) {
     }
   }
 
-  // 5. Server GB10 Unified KG + Acronyms + Concept Comparator
+  // 5. Server GB10 Unified KG + Acronyms + Concept Comparator + Coreference
+  let kgQ = prompt;
+  if (!answer && session.activeTopic && /\bit\b/i.test(lower)) {
+    const cr = resolveTopicCoreference(prompt, session.activeTopic, Boolean(session.projectState?.framework && session.projectState.framework !== "none"));
+    if (cr.replaced) kgQ = cr.resolved;
+  }
+  const kgLo = kgQ.toLowerCase();
   if (
     !answer &&
-    !/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(lower) &&
-    (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(lower) ||
-      lower.split(/\s+/).length <= 3)
+    !/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(kgLo) &&
+    (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(kgLo) ||
+      kgLo.split(/\s+/).length <= 3)
   ) {
-    const ktc = await postJson("/api/tools/call", { tool: "query_knowledge", args: { query: prompt } });
+    const ktc = await postJson("/api/tools/call", { tool: "query_knowledge", args: { query: kgQ } });
     if (ktc?.ok && ktc.data?.answer) {
+      if (ktc.data.concept && typeof ktc.data.concept === "string") session.activeTopic = ktc.data.concept;
       answer = ktc.data.answer;
       route = `kg:${ktc.data.source}`;
     }
@@ -260,7 +272,36 @@ async function main() {
 
   for (const c of suite.cases) {
     let entry;
-    if (c.guiScenario) {
+    if (c.toolCheck) {
+      const t0 = performance.now();
+      let pass = false;
+      let preview = "";
+      let route = `tool:${c.toolCheck}`;
+      if (c.toolCheck === "verify_code_py") {
+        const r = await postJson("/api/tools/call", { tool: "verify_code", args: { language: "python", code: "print(sum(i*i for i in range(1, 6)))" } });
+        pass = Boolean(r?.ok && String(r.data?.stdout || "").trim() === "55");
+        preview = `stdout=${String(r.data?.stdout || r.error).trim()}`;
+      } else if (c.toolCheck === "verify_code_js") {
+        const r = await postJson("/api/tools/call", { tool: "verify_code", args: { language: "javascript", code: "console.log([1,2,3,4].reduce((a,b)=>a+b,0));" } });
+        pass = Boolean(r?.ok && String(r.data?.stdout || "").trim() === "10");
+        preview = `stdout=${String(r.data?.stdout || r.error).trim()}`;
+      } else if (c.toolCheck === "semantics_v2_fastapi") {
+        const r = await fetch(`${BASE_URL}/api/semantics?q=fastapi`).then((x) => x.json());
+        const words = (r.nearest || []).map((x) => x.word);
+        pass = words.includes("pydantic") && words.includes("uvicorn");
+        preview = `v${r.version} nearest=[${words.slice(0, 5).join(", ")}]`;
+      }
+      entry = {
+        id: c.id,
+        axis: c.axis,
+        prompt: c.toolCheck,
+        pass,
+        reasons: pass ? [] : [`${c.toolCheck} failed: ${preview}`],
+        route,
+        latencyMs: Number((performance.now() - t0).toFixed(2)),
+        answerPreview: preview,
+      };
+    } else if (c.guiScenario) {
       const g = await runGuiScenario(c);
       entry = { id: c.id, axis: c.axis, prompt: c.instruction, ...g };
     } else if (Array.isArray(c.turns) && c.turns.length > 0) {

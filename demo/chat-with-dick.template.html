@@ -1208,6 +1208,55 @@
             answer = tc.ok ? `Created simulation.` : tc.error;
           }
 
+          // 2b. Native macOS Vision OCR for follow-up image questions ("what is in the image?", "read the text")
+          if (!answer && IS_SERVER && /\b(what(?:'s|\s+is)\s+in\s+(?:the|this)\s+(?:image|screenshot|picture|photo)|read\s+(?:the\s+)?text|ocr|describe\s+(?:the|this)\s+(?:image|screenshot))\b/i.test(lower)) {
+            let imgUrl = attached.find((f) => f.previewUrl)?.previewUrl || null;
+            if (!imgUrl) {
+              for (let mi = chat.messages.length - 1; mi >= 0; mi--) {
+                const found = chat.messages[mi]?.files?.find((f) => f.previewUrl);
+                if (found?.previewUrl) { imgUrl = found.previewUrl; break; }
+              }
+            }
+            if (imgUrl) {
+              try {
+                const or = await fetch("/api/vision/ocr", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ imageDataUrl: imgUrl }),
+                });
+                const oj = await or.json();
+                if (oj?.ok) {
+                  traceLines.push(`vision_ocr: ${oj.width}x${oj.height}, ${oj.lineCount} text lines (Apple Vision local)`);
+                  const highConf = (oj.lines || []).filter((l) => l.confidence >= 0.45);
+                  answer =
+                    highConf.length > 0
+                      ? `Local **Apple Vision OCR** (\`${oj.width}×${oj.height}px\`) detected **${highConf.length}** text element(s) in the image:\n\n` +
+                        highConf.map((l) => `• \`${l.text}\` *(conf ${Math.round(l.confidence * 100)}%, pos ${Math.round(l.x * 100)}%, ${Math.round(l.y * 100)}%)*`).join("\n")
+                      : `Analyzed image (\`${oj.width}×${oj.height}px\`) with local Apple Vision OCR — no readable text lines detected (likely a photo, illustration, or icon-only graphic).`;
+                }
+              } catch {}
+            }
+          }
+
+          // 2c. Live sandbox execution ("run it", "test it", "verify that code")
+          if (!answer && IS_SERVER && /^(?:run\s+it|test\s+it|verify\s+(?:it|that\s+code)|execute\s+it)[!.]*$/i.test(lower)) {
+            let lastCode = null;
+            let lastLang = "python";
+            for (let mi = chat.messages.length - 1; mi >= 0; mi--) {
+              const mText = chat.messages[mi]?.text || "";
+              const mCode = /```(python|javascript|js|mjs)\n([\s\S]*?)```/i.exec(mText);
+              if (mCode) { lastLang = mCode[1].toLowerCase(); lastCode = mCode[2]; break; }
+            }
+            if (lastCode) {
+              const tc = await callTool("verify_code", { language: lastLang.startsWith("py") ? "python" : "javascript", code: lastCode });
+              toolCalls.push(tc);
+              traceLines.push(`tool: verify_code(${lastLang}) -> ${tc.ok ? "exit 0" : "error"} (${tc.durationMs}ms)`);
+              answer = tc.ok
+                ? `Verified in sandbox (**exit 0**, \`${tc.durationMs} ms\`):\n\`\`\`text\n${tc.data?.stdout || "(no stdout)"}\n\`\`\``
+                : `Sandbox execution returned an error:\n\`\`\`text\n${tc.error}\n\`\`\``;
+            }
+          }
+
           // 3. Working-memory algebra, linear equations, units, stats (`C=1, B=3, B/C=?`, `2x+5=17`)
           if (!answer) {
             const sym = workingMemory.trySolve(text);
@@ -1245,25 +1294,29 @@
             }
           }
 
-          // 4b. State-Verified RLVR v2 Multi-Domain & Multi-Turn Compositional Coding + ML + Data Policy
+          // 4b. State-Verified RLVR v3 Multi-Domain & Multi-Turn Compositional Coding + ML + RL + Systems Policy
           if (!answer && IS_SERVER) {
             try {
               const rr = await fetch("/api/rl/coding", {
                 method: "POST",
                 headers: { "content-type": "application/json" },
-                body: JSON.stringify({ prompt: text, projectState: chat.projectState || null }),
+                body: JSON.stringify({ prompt: text, projectState: chat.projectState || null, activeTopic: chat.activeTopic || null }),
               });
               if (rr.ok) {
                 const rj = await rr.json();
+                if (rj?.coref?.replaced) {
+                  traceLines.push(`coref: "${text}" -> "${rj.coref.resolved}" (activeTopic="${chat.activeTopic}")`);
+                }
                 if (rj?.substitutions?.length) {
                   traceLines.push(`alias_expand: ${rj.substitutions.map((s) => `${s.from} -> ${s.to}`).join(", ")}`);
                 }
                 if (rj?.handled && rj.decision) {
                   const d = rj.decision;
                   chat.projectState = d.nextState;
+                  chat.activeTopic = d.resolvedFramework;
                   decision = await h.decide({ sentence: text });
                   traceLines.push(
-                    `rlvr_coding_v2: fw=${d.resolvedFramework} (action=${d.frameworkAction}, p=${d.frameworkConfidence}) | entity=${d.entity} | caps=[${d.capabilities.join(", ")}] | files=${Object.keys(d.files || {}).length}`,
+                    `rlvr_coding_v3: fw=${d.resolvedFramework} (action=${d.frameworkAction}, p=${d.frameworkConfidence}) | entity=${d.entity} | caps=[${d.capabilities.join(", ")}] | files=${Object.keys(d.files || {}).length}`,
                   );
                   answer = d.markdownAnswer;
                 }
@@ -1306,18 +1359,30 @@
             } catch {}
           }
 
-          // 5b. Server-side GB10 Unified KG + Acronyms + Concept Comparator + AMIE Rules + MBPP + GeoNames
+          // 5b. Server-side GB10 Unified KG + Acronyms + Concept Comparator + Coreference + AMIE Rules + MBPP + GeoNames
+          let kgQueryText = text;
+          if (!answer && IS_SERVER && chat.activeTopic && /\bit\b/i.test(lower)) {
+            const cr = NS.resolveTopicCoreference(text, chat.activeTopic, Boolean(chat.projectState?.framework && chat.projectState.framework !== "none"));
+            if (cr.replaced) {
+              kgQueryText = cr.resolved;
+              traceLines.push(`coref: "${text}" -> "${kgQueryText}"`);
+            }
+          }
+          const kgLower = kgQueryText.toLowerCase();
           if (
             !answer &&
             IS_SERVER &&
-            !(/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(lower)) &&
-            (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(lower) ||
-              lower.split(/\s+/).length <= 3)
+            !(/^(hi|hello|hey|yo|sup|what can you do|help)\b/i.test(kgLower)) &&
+            (/\b(population\s+of|distance\s+(?:from|between)|largest\s+cities|where\s+(?:is|are|do\s+you\s+find)|who\s+(?:is|was)|what\s+(?:is|are|was|can|does|causes)|do\s+you\s+know|have\s+you\s+heard|stand\s+for|difference\s+between|compare|versus|\bvs\.?\b|how\s+(?:does|do)\s+.+\s+work|tell\s+me\s+about|define|explain|used\s+for|made\s+of|opposite\s+of|antonym|python|function|script|code|write|implement)\b/i.test(kgLower) ||
+              kgLower.split(/\s+/).length <= 3)
           ) {
-            const ktc = await callTool("query_knowledge", { query: text });
+            const ktc = await callTool("query_knowledge", { query: kgQueryText });
             if (ktc.ok && ktc.data?.answer) {
               toolCalls.push(ktc);
-              traceLines.push(`tool: query_knowledge("${text}") -> ${ktc.data.source}`);
+              if (ktc.data.concept && typeof ktc.data.concept === "string") {
+                chat.activeTopic = ktc.data.concept;
+              }
+              traceLines.push(`tool: query_knowledge("${kgQueryText}") -> ${ktc.data.source}`);
               answer = ktc.data.answer;
             }
           }

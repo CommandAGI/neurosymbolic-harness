@@ -11,8 +11,8 @@
  *      directly executable over `ComputaCoSceneElement[]` / GUI trees.
  */
 import type { LearnedTokenEmbeddings } from "./learned-embeddings.js";
-export type CodingFramework = "none" | "nextjs" | "express" | "fastapi" | "flask" | "tensorflow" | "pytorch" | "numpy" | "sklearn" | "pandas";
-export type CodingCapability = "hello_world" | "crud_api" | "frontend_ui" | "search_filter" | "persistence_sqlite" | "auth_token" | "ml_mlp" | "ml_cnn" | "ml_rnn" | "ml_transformer" | "ml_autoencoder" | "ml_regularization" | "ml_train_eval" | "data_pipeline";
+export type CodingFramework = "none" | "nextjs" | "express" | "fastapi" | "flask" | "react" | "tensorflow" | "pytorch" | "numpy" | "sklearn" | "pandas" | "sql" | "go" | "rust" | "bash";
+export type CodingCapability = "hello_world" | "crud_api" | "frontend_ui" | "search_filter" | "persistence_sqlite" | "auth_token" | "dockerfile" | "unit_tests" | "ml_mlp" | "ml_cnn" | "ml_rnn" | "ml_transformer" | "ml_autoencoder" | "ml_gnn" | "ml_rl_agent" | "ml_regularization" | "ml_train_eval" | "data_pipeline" | "data_or_cli";
 export interface CodingProjectState {
     framework: CodingFramework;
     entity: string;
@@ -93,7 +93,7 @@ export declare function extractEntityFromPrompt(prompt: string, fallbackEntity?:
     fields: string[];
 };
 export declare function emptyProjectState(): CodingProjectState;
-export declare function projectStateFeatureVec(state: CodingProjectState, isV2?: boolean): number[];
+export declare function projectStateFeatureVec(state: CodingProjectState, policyFrameworks?: string[], policyCapabilities?: CodingCapability[]): number[];
 export declare function synthesizeCompositionalApp(framework: Exclude<CodingFramework, "none">, entity: string, plural: string, fields: string[], capabilities: CodingCapability[]): {
     files: Record<string, string>;
     markdownAnswer: string;
@@ -101,7 +101,6 @@ export declare function synthesizeCompositionalApp(framework: Exclude<CodingFram
 export declare class CodingRlPolicyRuntime {
     private readonly policy;
     private readonly meanVec;
-    private readonly isV2;
     constructor(bundle: SerializedRlPolicyBundle);
     /** Detect whether a prompt is a Web/ML/Data coding or multi-turn project-edit request. */
     isCodingOrEditIntent(prompt: string, priorState: CodingProjectState): boolean;

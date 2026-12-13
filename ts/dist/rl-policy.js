@@ -39,7 +39,15 @@ const ALL_CAPS_V2 = [
     "ml_train_eval",
     "data_pipeline",
 ];
-const ML_ARCH_CAPS = new Set(["ml_mlp", "ml_cnn", "ml_rnn", "ml_transformer", "ml_autoencoder"]);
+const ML_ARCH_CAPS = new Set([
+    "ml_mlp",
+    "ml_cnn",
+    "ml_rnn",
+    "ml_transformer",
+    "ml_autoencoder",
+    "ml_gnn",
+    "ml_rl_agent",
+]);
 const KNOWN_ENTITIES = [
     ["note", "notes", ["title", "content"]],
     ["todo", "todos", ["title", "done"]],
@@ -189,9 +197,11 @@ export function extractEntityFromPrompt(prompt, fallbackEntity = "") {
 export function emptyProjectState() {
     return { framework: "none", entity: "", plural: "", fields: ["title", "content"], capabilities: [] };
 }
-export function projectStateFeatureVec(state, isV2 = true) {
-    const fws = isV2 ? ALL_CONCRETE_FWS : ALL_CONCRETE_FWS.slice(0, 5);
-    const caps = isV2 ? ALL_CAPS_V2 : ALL_CAPS_V2.slice(0, 6);
+export function projectStateFeatureVec(state, policyFrameworks, policyCapabilities) {
+    const fws = policyFrameworks
+        ? ["none", ...policyFrameworks.filter((f) => f !== "inherit")]
+        : ALL_CONCRETE_FWS;
+    const caps = policyCapabilities ?? ALL_CAPS_V2;
     const fwOh = fws.map((f) => (state.framework === f ? 1.0 : 0.0));
     const capSet = new Set(state.capabilities);
     const capOh = caps.map((c) => (capSet.has(c) ? 1.0 : 0.0));
@@ -276,6 +286,84 @@ if __name__ == "__main__":
     x = tf.random.normal((32, 32, 64))
     y = tf.random.uniform((32,), maxval=10, dtype=tf.int32)
     model.fit(x, y, epochs=5, batch_size=8)`;
+        }
+        else if (capSet.has("ml_gnn")) {
+            title = "PyTorch Message-Passing Graph Neural Network (GNN)";
+            files["gnn_pytorch.py"] = `import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class GraphConvLayer(nn.Module):
+    def __init__(self, in_dim: int, out_dim: int):
+        super().__init__()
+        self.self_lin = nn.Linear(in_dim, out_dim)
+        self.msg_lin = nn.Linear(in_dim, out_dim)
+
+    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
+        deg = adj.sum(dim=-1, keepdim=True).clamp(min=1.0)
+        agg = (adj @ x) / deg
+        return F.gelu(self.self_lin(x) + self.msg_lin(agg))
+
+class GNNClassifier(nn.Module):
+    def __init__(self, in_dim: int = 16, hidden: int = 64, num_classes: int = 4):
+        super().__init__()
+        self.g1 = GraphConvLayer(in_dim, hidden)
+        self.g2 = GraphConvLayer(hidden, hidden)${hasReg ? "\n        self.dropout = nn.Dropout(0.2)" : ""}
+        self.head = nn.Linear(hidden, num_classes)
+
+    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
+        h = self.g1(x, adj)${hasReg ? "\n        h = self.dropout(h)" : ""}
+        h = self.g2(h, adj)
+        return self.head(h)
+
+if __name__ == "__main__":
+    model = GNNClassifier()
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-2)
+    x = torch.randn(12, 16)
+    adj = (torch.rand(12, 12) > 0.65).float()
+    adj = ((adj + adj.T) > 0).float()
+    y = torch.randint(0, 4, (12,))
+    for epoch in range(10):
+        opt.zero_grad()
+        loss = nn.CrossEntropyLoss()(model(x, adj), y)
+        loss.backward()
+        opt.step()
+    print(f"GNN final loss={loss.item():.4f}")`;
+        }
+        else if (capSet.has("ml_rl_agent")) {
+            title = "PyTorch Reinforcement Learning Policy Gradient Agent (GRPO)";
+            files["rl_grpo_pytorch.py"] = `import torch
+import torch.nn as nn
+
+class PolicyNet(nn.Module):
+    def __init__(self, obs_dim: int = 8, hidden: int = 64, act_dim: int = 4):
+        super().__init__()
+        self.net = nn.Sequential(nn.Linear(obs_dim, hidden), nn.GELU(), nn.Linear(hidden, act_dim))
+
+    def forward(self, obs: torch.Tensor) -> torch.Tensor:
+        return self.net(obs)
+
+def grpo_step(policy: PolicyNet, opt: torch.optim.Optimizer, obs: torch.Tensor, group_size: int = 8) -> float:
+    logits = policy(obs)  # (B, A)
+    dist = torch.distributions.Categorical(logits=logits)
+    actions = dist.sample((group_size,))  # (G, B)
+    # Verifiable deterministic reward: target action equals argmax of obs[:4]
+    target = obs[:, :4].argmax(dim=-1).unsqueeze(0)
+    rewards = (actions == target).float()
+    adv = (rewards - rewards.mean(dim=0, keepdim=True)) / rewards.std(dim=0, keepdim=True).clamp(min=1e-4)
+    loss = -(adv.detach() * dist.log_prob(actions)).mean()
+    opt.zero_grad()
+    loss.backward()
+    opt.step()
+    return float(rewards.mean().item())
+
+if __name__ == "__main__":
+    policy = PolicyNet()
+    opt = torch.optim.AdamW(policy.parameters(), lr=1e-2)
+    for step in range(40):
+        obs = torch.randn(32, 8)
+        r = grpo_step(policy, opt, obs)
+    print(f"GRPO mean verified reward={r:.3f}")`;
         }
         else if (capSet.has("ml_autoencoder")) {
             title = "TensorFlow / Keras Autoencoder";
@@ -411,6 +499,84 @@ if __name__ == "__main__":
         opt.step()
         print(f"epoch={epoch+1} loss={loss.item():.4f}")`;
         }
+        else if (capSet.has("ml_gnn")) {
+            title = "PyTorch Message-Passing Graph Neural Network (GNN)";
+            files["gnn_pytorch.py"] = `import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class GraphConvLayer(nn.Module):
+    def __init__(self, in_dim: int, out_dim: int):
+        super().__init__()
+        self.self_lin = nn.Linear(in_dim, out_dim)
+        self.msg_lin = nn.Linear(in_dim, out_dim)
+
+    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
+        deg = adj.sum(dim=-1, keepdim=True).clamp(min=1.0)
+        agg = (adj @ x) / deg
+        return F.gelu(self.self_lin(x) + self.msg_lin(agg))
+
+class GNNClassifier(nn.Module):
+    def __init__(self, in_dim: int = 16, hidden: int = 64, num_classes: int = 4):
+        super().__init__()
+        self.g1 = GraphConvLayer(in_dim, hidden)
+        self.g2 = GraphConvLayer(hidden, hidden)${hasReg ? "\n        self.dropout = nn.Dropout(0.2)" : ""}
+        self.head = nn.Linear(hidden, num_classes)
+
+    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
+        h = self.g1(x, adj)${hasReg ? "\n        h = self.dropout(h)" : ""}
+        h = self.g2(h, adj)
+        return self.head(h)
+
+if __name__ == "__main__":
+    model = GNNClassifier()
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-2)
+    x = torch.randn(12, 16)
+    adj = (torch.rand(12, 12) > 0.65).float()
+    adj = ((adj + adj.T) > 0).float()
+    y = torch.randint(0, 4, (12,))
+    for epoch in range(10):
+        opt.zero_grad()
+        loss = nn.CrossEntropyLoss()(model(x, adj), y)
+        loss.backward()
+        opt.step()
+    print(f"GNN final loss={loss.item():.4f}")`;
+        }
+        else if (capSet.has("ml_rl_agent")) {
+            title = "PyTorch Reinforcement Learning Policy Gradient Agent (GRPO)";
+            files["rl_grpo_pytorch.py"] = `import torch
+import torch.nn as nn
+
+class PolicyNet(nn.Module):
+    def __init__(self, obs_dim: int = 8, hidden: int = 64, act_dim: int = 4):
+        super().__init__()
+        self.net = nn.Sequential(nn.Linear(obs_dim, hidden), nn.GELU(), nn.Linear(hidden, act_dim))
+
+    def forward(self, obs: torch.Tensor) -> torch.Tensor:
+        return self.net(obs)
+
+def grpo_step(policy: PolicyNet, opt: torch.optim.Optimizer, obs: torch.Tensor, group_size: int = 8) -> float:
+    logits = policy(obs)  # (B, A)
+    dist = torch.distributions.Categorical(logits=logits)
+    actions = dist.sample((group_size,))  # (G, B)
+    # Verifiable deterministic reward: target action equals argmax of obs[:4]
+    target = obs[:, :4].argmax(dim=-1).unsqueeze(0)
+    rewards = (actions == target).float()
+    adv = (rewards - rewards.mean(dim=0, keepdim=True)) / rewards.std(dim=0, keepdim=True).clamp(min=1e-4)
+    loss = -(adv.detach() * dist.log_prob(actions)).mean()
+    opt.zero_grad()
+    loss.backward()
+    opt.step()
+    return float(rewards.mean().item())
+
+if __name__ == "__main__":
+    policy = PolicyNet()
+    opt = torch.optim.AdamW(policy.parameters(), lr=1e-2)
+    for step in range(40):
+        obs = torch.randn(32, 8)
+        r = grpo_step(policy, opt, obs)
+    print(f"GRPO mean verified reward={r:.3f}")`;
+        }
         else if (capSet.has("ml_autoencoder")) {
             title = "PyTorch Autoencoder";
             files["autoencoder_pytorch.py"] = `import torch
@@ -526,7 +692,194 @@ summary = clean.groupby("group", as_index=False).agg(
 )
 print(summary)`;
     }
-    const blocks = Object.entries(files).map(([fname, code]) => `**\`${fname}\`**\n\`\`\`python\n${code}\n\`\`\``);
+    if (capSet.has("unit_tests")) {
+        const mainFile = Object.keys(files)[0] || "model.py";
+        files["test_model.py"] = `import ast, pathlib\n\ndef test_module_parses():\n    src = pathlib.Path("${mainFile}").read_text(encoding="utf-8")\n    ast.parse(src)\n`;
+    }
+    if (capSet.has("dockerfile")) {
+        const mainFile = Object.keys(files)[0] || "model.py";
+        files["Dockerfile"] = `FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN pip install --no-cache-dir ${framework === "tensorflow" ? "tensorflow" : framework === "pytorch" ? "torch" : framework === "sklearn" ? "scikit-learn" : framework === "pandas" ? "pandas" : "numpy"}\nCMD ["python", "${mainFile}"]`;
+    }
+    const blocks = Object.entries(files).map(([fname, code]) => {
+        const lang = fname === "Dockerfile" ? "dockerfile" : "python";
+        return `**\`${fname}\`**\n\`\`\`${lang}\n${code}\n\`\`\``;
+    });
+    return {
+        files,
+        markdownAnswer: `Here is your **${title}** (${[...capSet].join(", ")}):\n\n` + blocks.join("\n\n"),
+    };
+}
+function synthesizeSystemsOrComponentProject(framework, entity, plural, fields, capabilities) {
+    const f1 = fields[0] || "title";
+    const f2 = fields[1] || "content";
+    const entCap = entity.charAt(0).toUpperCase() + entity.slice(1);
+    const capSet = new Set(capabilities);
+    const files = {};
+    let title = "";
+    if (framework === "react") {
+        title = `React Interactive ${entCap} Component`;
+        files[`${entCap}List.tsx`] = `import { useState } from "react";
+
+type ${entCap} = { id: number; ${f1}: string; ${f2}: string };
+
+export function ${entCap}List() {
+  const [items, setItems] = useState<${entCap}[]>([]);
+  const [${f1}, setF1] = useState("");
+  const [${f2}, setF2] = useState("");
+
+  function addItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (!${f1}.trim()) return;
+    setItems((prev) => [{ id: Date.now(), ${f1}: ${f1}.trim(), ${f2}: ${f2}.trim() }, ...prev]);
+    setF1("");
+    setF2("");
+  }
+
+  return (
+    <section style={{ maxWidth: 560, margin: "24px auto", fontFamily: "system-ui" }}>
+      <h2>${entCap}s ({items.length})</h2>
+      <form onSubmit={addItem} style={{ display: "grid", gap: 8, marginBottom: 16 }}>
+        <input placeholder="${f1}" value={${f1}} onChange={(e) => setF1(e.target.value)} required />
+        <input placeholder="${f2}" value={${f2}} onChange={(e) => setF2(e.target.value)} />
+        <button type="submit">Add ${entCap}</button>
+      </form>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            <strong>{item.${f1}}</strong> — {item.${f2}}{" "}
+            <button onClick={() => setItems((prev) => prev.filter((x) => x.id !== item.id))}>Delete</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}`;
+    }
+    else if (framework === "sql") {
+        title = `SQL Schema & Window-Function Analytics (${plural})`;
+        files[`${plural}_analytics.sql`] = `CREATE TABLE IF NOT EXISTS ${plural} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ${f1} TEXT NOT NULL,
+  ${f2} TEXT NOT NULL,
+  score REAL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+WITH ranked AS (
+  SELECT
+    id,
+    ${f1},
+    ${f2},
+    score,
+    ROW_NUMBER() OVER (ORDER BY score DESC, created_at DESC) AS rank_num,
+    AVG(score) OVER () AS avg_score
+  FROM ${plural}
+)
+SELECT * FROM ranked WHERE rank_num <= 20;`;
+    }
+    else if (framework === "go") {
+        title = capSet.has("crud_api") ? `Go HTTP ${entCap} CRUD Server` : "Go HTTP Server";
+        files["main.go"] = capSet.has("crud_api")
+            ? `package main
+
+import (
+\t"encoding/json"
+\t"net/http"
+\t"sync"
+)
+
+type ${entCap} struct {
+\tID int \`json:"id"\`
+\t${f1.charAt(0).toUpperCase() + f1.slice(1)} string \`json:"${f1}"\`
+\t${f2.charAt(0).toUpperCase() + f2.slice(1)} string \`json:"${f2}"\`
+}
+
+var (
+\tmu sync.Mutex
+\titems []${entCap}
+\tnextID = 1
+)
+
+func main() {
+\thttp.HandleFunc("/api/${plural}", func(w http.ResponseWriter, r *http.Request) {
+\t\tw.Header().Set("Content-Type", "application/json")
+\t\tmu.Lock()
+\t\tdefer mu.Unlock()
+\t\tswitch r.Method {
+\t\tcase http.MethodGet:
+\t\t\tjson.NewEncoder(w).Encode(items)
+\t\tcase http.MethodPost:
+\t\t\tvar it ${entCap}
+\t\t\tif err := json.NewDecoder(r.Body).Decode(&it); err != nil {
+\t\t\t\thttp.Error(w, err.Error(), http.StatusBadRequest)
+\t\t\t\treturn
+\t\t\t}
+\t\t\tit.ID = nextID
+\t\t\tnextID++
+\t\t\titems = append(items, it)
+\t\t\tw.WriteHeader(http.StatusCreated)
+\t\t\tjson.NewEncoder(w).Encode(it)
+\t\t}
+\t})
+\thttp.ListenAndServe(":8080", nil)
+}`
+            : `package main
+
+import (
+\t"fmt"
+\t"net/http"
+)
+
+func main() {
+\thttp.HandleFunc("/api/hello", func(w http.ResponseWriter, _ *http.Request) {
+\t\tfmt.Fprintln(w, \`{"message":"Hello, World!"}\`)
+\t})
+\thttp.ListenAndServe(":8080", nil)
+}`;
+    }
+    else if (framework === "rust") {
+        title = `Rust CLI Tool (${plural})`;
+        files["src/main.rs"] = `use std::env;
+
+#[derive(Debug)]
+struct ${entCap} {
+    id: usize,
+    ${f1}: String,
+}
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.is_empty() {
+        eprintln!("Usage: ${plural}-cli <${f1}>...");
+        return;
+    }
+    let items: Vec<${entCap}> = args
+        .into_iter()
+        .enumerate()
+        .map(|(i, v)| ${entCap} { id: i + 1, ${f1}: v })
+        .collect();
+    for item in &items {
+        println!("[{}] {}", item.id, item.${f1});
+    }
+}`;
+    }
+    else {
+        title = "Bash Automation & Backup Script";
+        files["backup.sh"] = `#!/usr/bin/env bash
+set -euo pipefail
+
+SRC="\${1:-./data}"
+DEST="\${2:-./backups}"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$DEST"
+ARCHIVE="$DEST/backup-$STAMP.tar.gz"
+tar -czf "$ARCHIVE" "$SRC"
+sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+echo "Created verified backup: $ARCHIVE"`;
+    }
+    const langMap = { react: "tsx", sql: "sql", go: "go", rust: "rust", bash: "bash" };
+    const lang = langMap[framework] || "text";
+    const blocks = Object.entries(files).map(([fname, code]) => `**\`${fname}\`**\n\`\`\`${lang}\n${code}\n\`\`\``);
     return {
         files,
         markdownAnswer: `Here is your **${title}** (${[...capSet].join(", ")}):\n\n` + blocks.join("\n\n"),
@@ -539,6 +892,9 @@ export function synthesizeCompositionalApp(framework, entity, plural, fields, ca
         framework === "sklearn" ||
         framework === "pandas") {
         return synthesizeMlOrDataProject(framework, capabilities);
+    }
+    if (framework === "react" || framework === "sql" || framework === "go" || framework === "rust" || framework === "bash") {
+        return synthesizeSystemsOrComponentProject(framework, entity, plural, fields, capabilities);
     }
     const f1 = fields[0] || "title";
     const f2 = fields[1] || "content";
@@ -945,9 +1301,21 @@ load();
 </script></body></html>`;
         }
     }
+    if (capSet.has("dockerfile")) {
+        files["Dockerfile"] =
+            framework === "nextjs" || framework === "express"
+                ? `FROM node:22-alpine\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci\nCOPY . .\n${framework === "nextjs" ? "RUN npm run build\nEXPOSE 3000\nCMD [\"npm\", \"start\"]" : "EXPOSE 3000\nCMD [\"node\", \"server.ts\"]"}`
+                : `FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN pip install --no-cache-dir ${framework === "fastapi" ? "fastapi uvicorn" : "flask"}\nEXPOSE 3000\nCMD ${framework === "fastapi" ? '["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "3000"]' : '["python", "app.py"]'}`;
+    }
+    if (capSet.has("unit_tests")) {
+        files[framework === "nextjs" || framework === "express" ? `tests/${plural}.test.ts` : `tests/test_${plural}.py`] =
+            framework === "nextjs" || framework === "express"
+                ? `import assert from "node:assert/strict";\nimport test from "node:test";\nimport { create${entCap}, list${entCap}s, update${entCap}, delete${entCap} } from "../lib/${plural}-store";\n\ntest("${plural} CRUD roundtrip", () => {\n  const created = create${entCap}({ ${f1}: "Alpha", ${f2}: "Body" });\n  assert.equal(list${entCap}s().length, 1);\n  const updated = update${entCap}(created.id, { ${f1}: "Beta" });\n  assert.equal(updated?.${f1}, "Beta");\n  assert.equal(delete${entCap}(created.id), true);\n  assert.equal(list${entCap}s().length, 0);\n});`
+                : `from ${plural}_store import ${entCap}Store\n\ndef test_${plural}_crud_roundtrip():\n    store = ${entCap}Store()\n    created = store.create({"${f1}": "Alpha", "${f2}": "Body"})\n    assert len(store.list()) == 1\n    updated = store.update(created["id"], {"${f1}": "Beta"})\n    assert updated["${f1}"] == "Beta"\n    assert store.delete(created["id"]) is True\n    assert len(store.list()) == 0`;
+    }
     const fwTitle = framework === "nextjs" ? "Next.js App Router" : framework === "express" ? "Express (TypeScript)" : framework === "fastapi" ? "FastAPI (Python)" : "Flask (Python)";
     const blocks = Object.entries(files).map(([fname, code]) => {
-        const lang = fname.endsWith(".py") ? "python" : fname.endsWith(".html") ? "html" : fname.endsWith(".tsx") ? "tsx" : "typescript";
+        const lang = fname === "Dockerfile" ? "dockerfile" : fname.endsWith(".py") ? "python" : fname.endsWith(".html") ? "html" : fname.endsWith(".tsx") ? "tsx" : "typescript";
         return `**\`${fname}\`**\n\`\`\`${lang}\n${code}\n\`\`\``;
     });
     return {
@@ -958,13 +1326,11 @@ load();
 export class CodingRlPolicyRuntime {
     policy;
     meanVec;
-    isV2;
     constructor(bundle) {
         if (!bundle.codingPolicy)
             throw new Error("Missing codingPolicy in RL bundle");
         this.policy = bundle.codingPolicy;
         this.meanVec = Float32Array.from(bundle.embeddingMean);
-        this.isV2 = (this.policy.version ?? 1) >= 2 || this.policy.frameworks.length > 6;
     }
     /** Detect whether a prompt is a Web/ML/Data coding or multi-turn project-edit request. */
     isCodingOrEditIntent(prompt, priorState) {
@@ -973,19 +1339,19 @@ export class CodingRlPolicyRuntime {
         if (/^(what\s+is|what's|who\s+is|define|explain\s+what|do\s+you\s+know|what\s+does|compare|difference\s+between)\b/i.test(lo)) {
             return false;
         }
-        const hasBuildVerb = /\b(write|create|build|make|turn|upgrade|extend|update|add|switch|offer|implement|convert|port|rewrite|protect|train|show\s+me\s+how\s+to|give\s+me)\b/i.test(lo);
-        const hasDomainNoun = /\b(nextjs|next\.js|express|fastapi|flask|crud|rest\s+api|api|backend|frontend|web\s+ui|server|sqlite|bearer|auth|search\s+filter|app|tensorflow|keras|pytorch|torch|numpy|sklearn|scikit-learn|pandas|neural\s+net(?:work)?s?|mlp|cnn|convolutional|rnn|lstm|transformer|autoencoder|dropout|batch\s*norm|training\s+loop|dataframe|\btf\b)\b/i.test(lo);
+        const hasBuildVerb = /\b(write|create|build|make|turn|upgrade|extend|update|add|switch|offer|implement|convert|port|rewrite|protect|train|dockerize|show\s+me\s+how\s+to|give\s+me)\b/i.test(lo);
+        const hasDomainNoun = /\b(nextjs|next\.js|express|fastapi|flask|react\b.{0,40}\bcomponent|crud|rest\s+api|api|backend|frontend|web\s+ui|server|sqlite|bearer|auth|search\s+filter|dockerfile|docker|unit\s+tests?|pytest|app|tensorflow|keras|pytorch|torch|numpy|sklearn|scikit-learn|pandas|neural\s+net(?:work)?s?|mlp|cnn|convolutional|rnn|lstm|transformer|autoencoder|gnn|graph\s+neural|reinforcement\s+learning|grpo|policy\s+gradient|dropout|batch\s*norm|training\s+loop|dataframe|sql\s+(?:analytics|schema|query)|go\s+http|rust\s+cli|bash\s+(?:backup|automation|script)|\btf\b)\b/i.test(lo);
         if (hasBuildVerb && hasDomainNoun)
             return true;
         if (priorState.framework !== "none" &&
-            /\b(make it|turn it|update it|upgrade it|extend it|now add|add a|add dropout|add batch|switch it|convert it|port it|rewrite it|persist it|protect it|change it)\b/i.test(lo)) {
+            /\b(make it|turn it|update it|upgrade it|extend it|now add|add a|add dropout|add batch|add unit|dockerize|switch it|convert it|port it|rewrite it|persist it|protect it|change it)\b/i.test(lo)) {
             return true;
         }
         return false;
     }
     decide(prompt, priorState, embeddings) {
         const sem = embeddings ? embeddings.embedTextCentered(prompt, this.meanVec) : new Float32Array(64);
-        const ctx = projectStateFeatureVec(priorState, this.isV2);
+        const ctx = projectStateFeatureVec(priorState, this.policy.frameworks, this.policy.capabilities);
         const subDim = Math.max(64, this.policy.inDim - 64 - ctx.length);
         const sub = hashSubwordVec(prompt, subDim);
         const x = new Float32Array(this.policy.inDim);
@@ -1029,7 +1395,7 @@ export class CodingRlPolicyRuntime {
                 capabilities.push(cap);
         }
         // Additive & cross-framework porting state-delta preservation
-        const isAdditive = /\b(add|also|plus|persist|protect|include)\b/i.test(prompt) && !/\b(remove|drop|without|strip|instead)\b/i.test(prompt);
+        const isAdditive = /\b(add|also|plus|persist|protect|include|dockerize)\b/i.test(prompt) && !/\b(remove|drop|without|strip|instead)\b/i.test(prompt);
         const isPorting = /\b(convert|port|rewrite)\s+(?:it|this)\s+(?:to|in)\b/i.test(prompt);
         if (priorState.framework !== "none" && ((fwAction === "inherit" && isAdditive) || isPorting)) {
             const hasNewArch = capabilities.some((c) => ML_ARCH_CAPS.has(c));

@@ -16,12 +16,15 @@
  *        - Extensible CommandAGI resource tools (`create_cad_file`, `create_simulation`,
  *          `spawn_sim_robot`, `create_sim_company`).
  */
+import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import {
   CodingRlPolicyRuntime,
   ComputaCoClient,
@@ -34,7 +37,10 @@ import {
   emptyProjectState,
   parseNaturalQuestion,
   registerCommandAgiResourceStubs,
+  resolveTopicCoreference,
 } from "../ts/dist/index.js";
+
+const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -132,14 +138,17 @@ async function ensureComputaCoClient() {
 // ─── Mount GB10-Trained Artifacts (Embeddings + Associator + Unified SQLite KG) ─
 
 const artifactsDir = process.env.DICK_ARTIFACTS_DIR || path.join(root, "demo/artifacts");
-let learnedEmbeddings = null;
+let learnedEmbeddings = null; // v1 (32,768 vocab — matches v1 CEGIS & v2 GUI artifacts)
+let learnedEmbeddingsV2 = null; // v2 (35,966 Tech+ML-enriched vocab — matches RLVR v3 & /api/semantics)
 let trainedAssociator = null;
 let trainingReport = null;
 let cegisReport = null;
 let rlvrReport = null;
 let rlvrCodingV2Report = null;
+let rlvrCodingV3Report = null;
 let rlvrGuiV2Report = null;
 let codingRlPolicy = null;
+let codingRlUsesV2Emb = false;
 let guiRlPolicy = null;
 let consolidatedGuiMotifs = [];
 let discourse = new DiscourseMemory();
@@ -156,6 +165,14 @@ try {
     learnedEmbeddings = new LearnedTokenEmbeddings(
       JSON.parse(fs.readFileSync(vocabPath, "utf8")),
       fs.readFileSync(embBinPath),
+    );
+  }
+  const vocabV2Path = path.join(artifactsDir, "dick_vocab_v2.json");
+  const embV2BinPath = path.join(artifactsDir, "dick_embeddings_v2.bin");
+  if (fs.existsSync(vocabV2Path) && fs.existsSync(embV2BinPath)) {
+    learnedEmbeddingsV2 = new LearnedTokenEmbeddings(
+      JSON.parse(fs.readFileSync(vocabV2Path, "utf8")),
+      fs.readFileSync(embV2BinPath),
     );
   }
   const assocPath = path.join(artifactsDir, "dick_associator_v1.json");
@@ -185,11 +202,18 @@ try {
   if (fs.existsSync(rlvrRepPath)) {
     rlvrReport = JSON.parse(fs.readFileSync(rlvrRepPath, "utf8"));
   }
-  // Prefer RLVR v2 policies (Coding+ML+Data v2 from gb10-direct + 12-workflow GUI v2 from gb10-1), fallback to v1
+  // Prefer RLVR v3 Coding (14 stacks x 18 ops trained on Tech+ML v2 embeddings), fallback to v2/v1
+  const rlCodingV3Path = path.join(artifactsDir, "dick_rl_coding_v3.json");
+  const rlCodingV3RepPath = path.join(artifactsDir, "dick_rl_coding_v3_report.json");
+  if (fs.existsSync(rlCodingV3RepPath)) rlvrCodingV3Report = JSON.parse(fs.readFileSync(rlCodingV3RepPath, "utf8"));
+  if (fs.existsSync(rlCodingV3Path)) {
+    codingRlPolicy = new CodingRlPolicyRuntime(JSON.parse(fs.readFileSync(rlCodingV3Path, "utf8")));
+    codingRlUsesV2Emb = Boolean(learnedEmbeddingsV2);
+  }
   const rlCodingV2Path = path.join(artifactsDir, "dick_rl_coding_v2.json");
   const rlCodingV2RepPath = path.join(artifactsDir, "dick_rl_coding_v2_report.json");
   if (fs.existsSync(rlCodingV2RepPath)) rlvrCodingV2Report = JSON.parse(fs.readFileSync(rlCodingV2RepPath, "utf8"));
-  if (fs.existsSync(rlCodingV2Path)) {
+  if (!codingRlPolicy && fs.existsSync(rlCodingV2Path)) {
     codingRlPolicy = new CodingRlPolicyRuntime(JSON.parse(fs.readFileSync(rlCodingV2Path, "utf8")));
   }
   const rlGuiV2Path = path.join(artifactsDir, "dick_rl_gui_v2.json");
@@ -454,7 +478,22 @@ registry.register({
       saveState();
     }
     const vName = args.variant === "small" || args.variant === "medium" ? args.variant : "large";
-    const res = await cc.actWithHarness(vm, serverHarnesses[vName], String(args.instruction || ""));
+    const instruction = String(args.instruction || "");
+    const res = await cc.actWithHarness(vm, serverHarnesses[vName], instruction);
+    let rlvrGuiSuggestion = null;
+    if (guiRlPolicy && Array.isArray(res.sceneElements) && res.sceneElements.length > 0) {
+      rlvrGuiSuggestion = guiRlPolicy.selectAction(
+        instruction,
+        res.sceneElements.map((e, idx) => ({
+          id: String(e.id || `el_${idx}`),
+          role: String(e.role || "button").toLowerCase(),
+          label: String(e.label || e.text || ""),
+        })),
+        0,
+        9,
+        learnedEmbeddings,
+      );
+    }
     const imageBase64 = res.screenshotPng ? Buffer.from(res.screenshotPng).toString("base64") : undefined;
     return {
       ok: true,
@@ -466,6 +505,9 @@ registry.register({
         place: vm.place,
         sceneElementCount: res.sceneElementCount,
         matchedMotif: res.decision.output?.motifName ?? null,
+        rlvrGuiSuggestion: rlvrGuiSuggestion
+          ? { action: rlvrGuiSuggestion.action, target: rlvrGuiSuggestion.element.label, probability: rlvrGuiSuggestion.probability }
+          : null,
         executedActions: res.executedActions,
         outcomes: res.outcomes,
       },
@@ -573,6 +615,47 @@ registry.register({
     state.computers = state.computers.filter((c) => c.environmentId !== vm.environmentId);
     saveState();
     return { ok: true, tool: "terminate_computer", args, data: { terminated: vm.environmentId, template: vm.template }, durationMs: 0 };
+  },
+});
+
+registry.register({
+  name: "verify_code",
+  category: "compute",
+  description: "Execute and verify a Python or JavaScript/Node snippet in an isolated temporary directory with a 5-second timeout.",
+  parameters: {
+    language: { type: "string", description: "python | javascript", required: true },
+    code: { type: "string", description: "Source code to execute and verify", required: true },
+  },
+  async execute(args) {
+    const lang = String(args.language || "python").toLowerCase();
+    const code = String(args.code || "");
+    if (!code.trim()) return { ok: false, tool: "verify_code", args, error: "Empty code", durationMs: 0 };
+    const t0 = performance.now();
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dick-verify-"));
+    try {
+      const ext = lang.startsWith("py") ? "py" : "mjs";
+      const filePath = path.join(tmpDir, `check.${ext}`);
+      fs.writeFileSync(filePath, code, "utf8");
+      const cmd = ext === "py" ? "python3" : process.execPath;
+      const { stdout, stderr } = await execFileAsync(cmd, [filePath], { timeout: 5000, maxBuffer: 256 * 1024, cwd: tmpDir });
+      return {
+        ok: true,
+        tool: "verify_code",
+        args: { language: lang, lines: code.split("\n").length },
+        data: { exitCode: 0, stdout: stdout.slice(0, 2000), stderr: stderr.slice(0, 1000) },
+        durationMs: Math.round(performance.now() - t0),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        tool: "verify_code",
+        args: { language: lang, lines: code.split("\n").length },
+        error: String(err?.stderr || err?.message || err).slice(0, 1000),
+        durationMs: Math.round(performance.now() - t0),
+      };
+    } finally {
+      try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+    }
   },
 });
 
@@ -1184,18 +1267,41 @@ const server = http.createServer(async (req, res) => {
           userLearnedAliases: discourse.userAliasCount,
         },
         rlvrPolicies: {
-          version: rlvrCodingV2Report ? 2 : 1,
+          version: rlvrCodingV3Report ? 3 : rlvrCodingV2Report ? 2 : 1,
           codingLoaded: Boolean(codingRlPolicy),
           guiLoaded: Boolean(guiRlPolicy),
-          codingParams: rlvrCodingV2Report?.parameterCount ?? rlvrReport?.codingParameterCount ?? 0,
+          codingParams: rlvrCodingV3Report?.parameterCount ?? rlvrCodingV2Report?.parameterCount ?? rlvrReport?.codingParameterCount ?? 0,
           guiParams: rlvrGuiV2Report?.parameterCount ?? rlvrReport?.guiParameterCount ?? 0,
+          embeddingsV2Vocab: learnedEmbeddingsV2?.vocabSize ?? 0,
+          visionOcrReady: fs.existsSync(path.join(root, "demo/.vision-ocr")),
         },
         tools: registry.list().map((t) => t.name),
       });
     }
 
+    if (p === "/api/vision/ocr" && m === "POST") {
+      const ocrBin = path.join(root, "demo/.vision-ocr");
+      if (!fs.existsSync(ocrBin)) return sendJson(res, 501, { ok: false, error: "Local macOS Vision OCR binary not compiled" });
+      const body = await readBody(req);
+      let b64 = String(body.imageBase64 || "");
+      const dataUrl = String(body.imageDataUrl || "");
+      if (!b64 && dataUrl.includes(",")) b64 = dataUrl.split(",")[1];
+      if (!b64) return sendJson(res, 400, { ok: false, error: "Missing imageBase64 or imageDataUrl" });
+      const tmpPath = path.join(os.tmpdir(), `dick-ocr-${Date.now()}-${crypto.randomBytes(3).toString("hex")}.png`);
+      try {
+        fs.writeFileSync(tmpPath, Buffer.from(b64, "base64"));
+        const { stdout } = await execFileAsync(ocrBin, [tmpPath], { timeout: 8000 });
+        return sendJson(res, 200, { ok: true, ...JSON.parse(stdout) });
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: err?.message || String(err) });
+      } finally {
+        try { fs.unlinkSync(tmpPath); } catch {}
+      }
+    }
+
     if (p === "/api/rlvr-report" && m === "GET") {
       return sendJson(res, 200, {
+        v3Coding: rlvrCodingV3Report,
         v2Coding: rlvrCodingV2Report,
         v2Gui: rlvrGuiV2Report,
         v1: rlvrReport,
@@ -1217,9 +1323,11 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/discourse/expand" && m === "POST") {
       const body = await readBody(req);
       const text = String(body.text || "").trim();
+      const coref = resolveTopicCoreference(text, body.activeTopic || null, Boolean(body.hasActiveProject));
       return sendJson(res, 200, {
-        ...discourse.expandAliasesInPrompt(text),
-        parsedQuestion: parseNaturalQuestion(text),
+        coref,
+        ...discourse.expandAliasesInPrompt(coref.resolved),
+        parsedQuestion: parseNaturalQuestion(coref.resolved),
       });
     }
 
@@ -1227,7 +1335,6 @@ const server = http.createServer(async (req, res) => {
       if (!codingRlPolicy) return sendJson(res, 200, { handled: false, reason: "rl_policy_not_loaded" });
       const body = await readBody(req);
       const rawPrompt = String(body.prompt || "").trim();
-      const { expanded, substitutions } = discourse.expandAliasesInPrompt(rawPrompt);
       const priorState = body.projectState && typeof body.projectState === "object"
         ? {
             framework: body.projectState.framework || "none",
@@ -1237,11 +1344,14 @@ const server = http.createServer(async (req, res) => {
             capabilities: Array.isArray(body.projectState.capabilities) ? body.projectState.capabilities : [],
           }
         : emptyProjectState();
+      const coref = resolveTopicCoreference(rawPrompt, body.activeTopic || null, priorState.framework !== "none");
+      const { expanded, substitutions } = discourse.expandAliasesInPrompt(coref.resolved);
       if (!codingRlPolicy.isCodingOrEditIntent(expanded, priorState)) {
-        return sendJson(res, 200, { handled: false, expanded, substitutions });
+        return sendJson(res, 200, { handled: false, expanded, substitutions, coref });
       }
-      const decision = codingRlPolicy.decide(expanded, priorState, learnedEmbeddings);
-      return sendJson(res, 200, { handled: Boolean(decision), expanded, substitutions, decision });
+      const emb = codingRlUsesV2Emb ? learnedEmbeddingsV2 : learnedEmbeddings;
+      const decision = codingRlPolicy.decide(expanded, priorState, emb);
+      return sendJson(res, 200, { handled: Boolean(decision), expanded, substitutions, coref, decision });
     }
 
     if (p === "/api/rl/gui" && m === "POST") {
@@ -1259,8 +1369,9 @@ const server = http.createServer(async (req, res) => {
 
     if (p === "/api/semantics" && m === "GET") {
       const q = url.searchParams.get("q") || "";
-      if (!learnedEmbeddings) return sendJson(res, 404, { error: "Learned embeddings not loaded yet" });
-      return sendJson(res, 200, { query: q, nearest: learnedEmbeddings.nearestWords(q, 10) });
+      const emb = learnedEmbeddingsV2 || learnedEmbeddings;
+      if (!emb) return sendJson(res, 404, { error: "Learned embeddings not loaded yet" });
+      return sendJson(res, 200, { query: q, version: learnedEmbeddingsV2 ? 2 : 1, nearest: emb.nearestWords(q, 10) });
     }
 
     if (p === "/api/training-report" && m === "GET") {

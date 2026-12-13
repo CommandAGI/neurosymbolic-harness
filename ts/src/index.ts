@@ -167,6 +167,7 @@ export {
 export {
   DiscourseMemory,
   parseNaturalQuestion,
+  resolveTopicCoreference,
   type AcronymRecord,
   type DiscourseTeachingResult,
   type LearnedAliasEntry,

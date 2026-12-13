@@ -292,3 +292,43 @@ export function parseNaturalQuestion(text: string): ParsedQuestion {
 
   return { kind: "none" };
 }
+
+/**
+ * Resolve conversational coreference ("it", "that") against the chat's active topic when
+ * the user follows up on a previous question (e.g. Turn 1: "what is tensorflow" ->
+ * Turn 2: "how does it compare to pytorch?" or "can you make a neural network in it?").
+ *
+ * Intentionally does NOT rewrite "make it offer..." when a coding project state is already active
+ * and the user is mutating that project rather than naming a framework!
+ */
+export function resolveTopicCoreference(
+  text: string,
+  activeTopic: string | null | undefined,
+  hasActiveProject = false,
+): { resolved: string; replaced: boolean } {
+  const topic = String(activeTopic || "").trim();
+  if (!topic) return { resolved: text, replaced: false };
+  const s = text.trim();
+
+  // 1. "how does it compare to Y?" / "compare it to Y" / "compare it with Y"
+  const cmpIt = /^(?:how\s+does\s+|can\s+you\s+)?(?:compare\s+it\s+(?:to|with|against|vs\.?)|it\s+compare\s+(?:to|with))\s+(.+?)\??$/i.exec(s);
+  if (cmpIt) {
+    return { resolved: `compare ${topic} vs ${cmpIt[1].trim()}`, replaced: true };
+  }
+  const howCmp = /^how\s+does\s+it\s+compare\s+(?:to|with)\s+(.+?)\??$/i.exec(s);
+  if (howCmp) {
+    return { resolved: `compare ${topic} vs ${howCmp[1].trim()}`, replaced: true };
+  }
+
+  // 2. "how does it work?" / "explain how it works"
+  if (/^(?:explain\s+)?how\s+does\s+it\s+work\??$/i.test(s) || /^explain\s+how\s+it\s+works\??$/i.test(s)) {
+    return { resolved: `how does ${topic} work`, replaced: true };
+  }
+
+  // 3. "can you make/build/write a <X> in it?" / "using it" (when topic is a framework/language like TensorFlow/PyTorch/Rust!)
+  if (!hasActiveProject && /\b(in|using|with)\s+it\b/i.test(s)) {
+    return { resolved: s.replace(/\b(in|using|with)\s+it\b/gi, `$1 ${topic}`), replaced: true };
+  }
+
+  return { resolved: text, replaced: false };
+}

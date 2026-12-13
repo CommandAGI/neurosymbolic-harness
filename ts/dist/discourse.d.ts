@@ -87,4 +87,16 @@ export declare class DiscourseMemory {
  * wrappers like "do you know what a NN is now?", "what does CNN stand for?", and "compare X vs Y".
  */
 export declare function parseNaturalQuestion(text: string): ParsedQuestion;
+/**
+ * Resolve conversational coreference ("it", "that") against the chat's active topic when
+ * the user follows up on a previous question (e.g. Turn 1: "what is tensorflow" ->
+ * Turn 2: "how does it compare to pytorch?" or "can you make a neural network in it?").
+ *
+ * Intentionally does NOT rewrite "make it offer..." when a coding project state is already active
+ * and the user is mutating that project rather than naming a framework!
+ */
+export declare function resolveTopicCoreference(text: string, activeTopic: string | null | undefined, hasActiveProject?: boolean): {
+    resolved: string;
+    replaced: boolean;
+};
 //# sourceMappingURL=discourse.d.ts.map

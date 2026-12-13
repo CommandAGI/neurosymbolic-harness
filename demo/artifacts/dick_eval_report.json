@@ -1,10 +1,10 @@
 {
-  "evaluatedAt": "2026-12-13T03:18:29.392Z",
+  "evaluatedAt": "2026-12-13T03:26:57.743Z",
   "serverUrl": "http://127.0.0.1:4199",
-  "overallPassed": 49,
-  "overallTotal": 49,
+  "overallPassed": 62,
+  "overallTotal": 62,
   "passRate": 1,
-  "meanLatencyMs": 10.5,
+  "meanLatencyMs": 11.2,
   "byAxis": {
     "anti_hallucination": {
       "passed": 3,
@@ -35,12 +35,20 @@
       "total": 4
     },
     "discourse_and_acronyms": {
-      "passed": 7,
-      "total": 7
-    },
-    "rlvr_ml_and_data": {
       "passed": 9,
       "total": 9
+    },
+    "rlvr_ml_and_data": {
+      "passed": 11,
+      "total": 11
+    },
+    "rlvr_systems_and_devops": {
+      "passed": 6,
+      "total": 6
+    },
+    "live_tools_and_vision": {
+      "passed": 3,
+      "total": 3
     }
   },
   "results": [
@@ -51,7 +59,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:causal:laughter",
-      "latencyMs": 9.12,
+      "latencyMs": 9.31,
       "answerPreview": "Laughter is triggered by **benign violation** and surprise — short-form videos like TikTok compress setup, incongruity, "
     },
     {
@@ -61,7 +69,7 @@
       "pass": true,
       "reasons": [],
       "route": "abstain",
-      "latencyMs": 272.25,
+      "latencyMs": 243.88,
       "answerPreview": "I don't have a motif or knowledge-graph entry for that yet. You can teach me with `remember that ... is ...`, ask `list "
     },
     {
@@ -71,7 +79,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 6.88,
+      "latencyMs": 4.07,
       "answerPreview": "Cannot deduce that **Whiskers** is **dog** from the stated premises."
     },
     {
@@ -81,7 +89,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(hello_world)",
-      "latencyMs": 8.91,
+      "latencyMs": 4.62,
       "answerPreview": "Here is your **Next.js App Router** **Item** project (hello_world): **`app/api/hello/route.ts`** ```typescript import { "
     },
     {
@@ -91,7 +99,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:express(hello_world)",
-      "latencyMs": 5.29,
+      "latencyMs": 3.2,
       "answerPreview": "Here is your **Express (TypeScript)** **Item** project (hello_world): **`server.ts`** ```typescript import express from "
     },
     {
@@ -101,7 +109,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:fastapi(hello_world)",
-      "latencyMs": 4.25,
+      "latencyMs": 2.72,
       "answerPreview": "Here is your **FastAPI (Python)** **Item** project (hello_world): **`main.py`** ```python from fastapi import FastAPI ap"
     },
     {
@@ -111,7 +119,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 3.95,
+      "latencyMs": 2.39,
       "answerPreview": "Iterative $O(n)$ **Fibonacci** in **rust**: ```rust fn fibonacci(n: usize) -> Vec<u64> { let (mut a, mut b) = (0u64, 1u6"
     },
     {
@@ -121,7 +129,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 2.49,
+      "latencyMs": 2.73,
       "answerPreview": "Here is a **Hello World** program in **python**: ```python def main() -> None: print(\"Hello, World!\") if __name__ == \"__"
     },
     {
@@ -131,7 +139,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10-Trained MBPP Code Motifs + Learned Semantic Reranker",
-      "latencyMs": 6.96,
+      "latencyMs": 5.89,
       "answerPreview": "Matched verified Python motif (**Write a function to flatten a given nested list structure.**): ```python def flatten_li"
     },
     {
@@ -141,7 +149,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:sad",
-      "latencyMs": 2.54,
+      "latencyMs": 1.95,
       "answerPreview": "I'm really sorry you're feeling down right now. You don't have to carry it alone — if you want to vent about what happen"
     },
     {
@@ -151,7 +159,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:stressed",
-      "latencyMs": 2.47,
+      "latencyMs": 1.88,
       "answerPreview": "That sounds heavy — when everything piles up at once it's easy to feel overwhelmed. Want to dump the list of what's weig"
     },
     {
@@ -161,7 +169,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:thanks",
-      "latencyMs": 2.23,
+      "latencyMs": 1.69,
       "answerPreview": "You're welcome — glad I could help! Let me know what you want to tackle next."
     },
     {
@@ -171,7 +179,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:howareyou",
-      "latencyMs": 2.22,
+      "latencyMs": 1.81,
       "answerPreview": "Running smoothly and ready to help! What are we working on today?"
     },
     {
@@ -181,7 +189,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:affective:bored",
-      "latencyMs": 2.06,
+      "latencyMs": 1.8,
       "answerPreview": "A few quick ways to break boredom depending on your energy: • **Low energy:** go for a 10-minute walk, put on an album y"
     },
     {
@@ -191,7 +199,7 @@
       "pass": true,
       "reasons": [],
       "route": "cegis:seed:social:joke",
-      "latencyMs": 2.08,
+      "latencyMs": 1.69,
       "answerPreview": "Why do programmers prefer dark mode? Because light attracts bugs."
     },
     {
@@ -201,7 +209,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.59,
+      "latencyMs": 1.35,
       "answerPreview": "Blue is one of the three primary additive colors of visible light (wavelength ~450–495 nm, RGB (0, 0, 255)). It sits bet"
     },
     {
@@ -211,7 +219,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
-      "latencyMs": 3.93,
+      "latencyMs": 3.29,
       "answerPreview": "**2-hop symbolic deduction (mined Horn rules):** • `IsA(poodle, dog) ∧ AtLocation(dog, leash) ⇒ AtLocation(poodle, leash"
     },
     {
@@ -221,7 +229,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + AMIE Symbolic Rules",
-      "latencyMs": 3.4,
+      "latencyMs": 3.14,
       "answerPreview": "**hot** — `Antonym` (ConceptNet + WordNet KG): **cold**, **neutral**, **lifeless**, **freezing**, **chilled**, **bland**"
     },
     {
@@ -231,7 +239,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wikipedia-simple)",
-      "latencyMs": 2.82,
+      "latencyMs": 2.78,
       "answerPreview": "**Mitochondria** *(encyclopedia)* — Mitochondria (sing. mitochondrion) are organelles, or parts of a eukaryote cell. The"
     },
     {
@@ -241,7 +249,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:CommandAGI GeoNames Gazetteer (cities15000)",
-      "latencyMs": 2.11,
+      "latencyMs": 1.99,
       "answerPreview": "Great-circle distance from **New York City, United States** to **Tokyo, Japan**: **10,849 km** (6,741 miles)."
     },
     {
@@ -251,7 +259,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 0.92,
+      "latencyMs": 0.91,
       "answerPreview": "**3** • `C := 1` • `B := 3` • `B/C = 3`"
     },
     {
@@ -261,7 +269,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 1.16,
+      "latencyMs": 1.09,
       "answerPreview": "**x = 12** (solved `3x - 7 = 2x + 5`)"
     },
     {
@@ -271,7 +279,7 @@
       "pass": true,
       "reasons": [],
       "route": "working_memory",
-      "latencyMs": 0.9,
+      "latencyMs": 0.86,
       "answerPreview": "There are **7200 s** in 2 hr."
     },
     {
@@ -281,7 +289,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.41,
+      "latencyMs": 1.37,
       "answerPreview": "**Yes** — by forward-chaining deduction, **Socrates** is **mortal**. • `fact: Socrates ∈ human` • `modus_ponens: (human "
     },
     {
@@ -291,7 +299,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(crud_api+frontend_ui)",
-      "latencyMs": 1.43,
+      "latencyMs": 1.86,
       "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui): **`lib/notes-store.ts`** ```typescript exp"
     },
     {
@@ -301,7 +309,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:nextjs(crud_api+frontend_ui+search_filter+persistence_sqlite)",
-      "latencyMs": 1.92,
+      "latencyMs": 1.91,
       "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui, search_filter, persistence_sqlite): **`lib/"
     },
     {
@@ -311,7 +319,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:fastapi(crud_api+frontend_ui)",
-      "latencyMs": 1.55,
+      "latencyMs": 1.5,
       "answerPreview": "Here is your **FastAPI (Python)** **Recipe** project (crud_api, frontend_ui): **`recipes_store.py`** ```python import da"
     },
     {
@@ -321,7 +329,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:express(crud_api+persistence_sqlite)",
-      "latencyMs": 2.07,
+      "latencyMs": 2.08,
       "answerPreview": "Here is your **Express (TypeScript)** **Bookmark** project (crud_api, persistence_sqlite): **`lib/bookmarks-store.ts`** "
     },
     {
@@ -331,7 +339,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:flask(crud_api+frontend_ui+search_filter)",
-      "latencyMs": 2.21,
+      "latencyMs": 2.33,
       "answerPreview": "Here is your **Flask (Python)** **Expense** project (crud_api, frontend_ui, search_filter): **`expenses_store.py`** ```p"
     },
     {
@@ -341,7 +349,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 1.05,
+      "latencyMs": 1.07,
       "answerPreview": "type(Recipe Title) -> type(Recipe Content) -> click(Add Recipe)"
     },
     {
@@ -351,7 +359,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.89,
+      "latencyMs": 0.85,
       "answerPreview": "click(Privacy) -> click(Zero Retention) -> click(Save Changes)"
     },
     {
@@ -361,7 +369,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.77,
+      "latencyMs": 0.85,
       "answerPreview": "click(Purge Cache) -> click(Understand Risk) -> click(Confirm Action)"
     },
     {
@@ -371,7 +379,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_gui(3 steps)",
-      "latencyMs": 0.77,
+      "latencyMs": 0.71,
       "answerPreview": "click(Shell Console) -> type(Command Input) -> click(Run Command)"
     },
     {
@@ -381,7 +389,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:Wikipedia REST Summary",
-      "latencyMs": 50.53,
+      "latencyMs": 52.08,
       "answerPreview": "**TensorFlow** *(encyclopedia)* — TensorFlow is a software library for machine learning and artificial intelligence. It "
     },
     {
@@ -391,7 +399,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG (wordnet-3.1)",
-      "latencyMs": 4.41,
+      "latencyMs": 4.03,
       "answerPreview": "Yes — **NN** stands for **neural network**: A parameterized composition of linear transformations and nonlinear activati"
     },
     {
@@ -401,7 +409,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:user-taught",
-      "latencyMs": 3.51,
+      "latencyMs": 3.27,
       "answerPreview": "Yes — **ZQX** stands for **quantum flux capacitor**: ZQX stands for quantum flux capacitor."
     },
     {
@@ -411,7 +419,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:core-technical-ontology",
-      "latencyMs": 5.01,
+      "latencyMs": 5,
       "answerPreview": "**GRPO** stands for **group relative policy optimization** *(acronym)* — A critic-free policy-gradient algorithm that no"
     },
     {
@@ -421,7 +429,7 @@
       "pass": true,
       "reasons": [],
       "route": "concept_graph",
-      "latencyMs": 1.34,
+      "latencyMs": 1.25,
       "answerPreview": "DNA (deoxyribonucleic acid) is a double-helix polymer of nucleotides (A, T, C, G) that encodes hereditary genetic inform"
     },
     {
@@ -431,7 +439,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
-      "latencyMs": 57.87,
+      "latencyMs": 54.45,
       "answerPreview": "**PyTorch** vs **TensorFlow** *(learned semantic similarity: `0.00`)*: • **PyTorch** *(encyclopedia)*: PyTorch is an ope"
     },
     {
@@ -441,7 +449,7 @@
       "pass": true,
       "reasons": [],
       "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
-      "latencyMs": 8.32,
+      "latencyMs": 8.19,
       "answerPreview": "**Transmission Control Protocol** vs **User Datagram Protocol** *(learned semantic similarity: `0.83`)*: • **Transmissio"
     },
     {
@@ -451,7 +459,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp)",
-      "latencyMs": 2.9,
+      "latencyMs": 2.7,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
     },
     {
@@ -461,7 +469,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:tensorflow(ml_mlp)",
-      "latencyMs": 1.91,
+      "latencyMs": 1.77,
       "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
     },
     {
@@ -470,9 +478,9 @@
       "prompt": "can you make a NN in tensorflow? -> add dropout and batch norm to it -> now convert it to pytorch -> make it a convolutional neural network cnn for images instead",
       "pass": true,
       "reasons": [],
-      "route": "rlvr_coding:pytorch(ml_cnn+ml_regularization+ml_train_eval)",
-      "latencyMs": 2.68,
-      "answerPreview": "Here is your **PyTorch Convolutional Neural Network (CNN)** (ml_cnn, ml_regularization, ml_train_eval): **`cnn_pytorch.p"
+      "route": "rlvr_coding:pytorch(frontend_ui+ml_cnn+ml_regularization)",
+      "latencyMs": 2.55,
+      "answerPreview": "Here is your **PyTorch Convolutional Neural Network (CNN)** (frontend_ui, ml_cnn, ml_regularization): **`cnn_pytorch.py`"
     },
     {
       "id": "rl-ml-tf-dropout-bn",
@@ -480,9 +488,9 @@
       "prompt": "can you make a neural network in tensorflow? -> add dropout and batch norm to it",
       "pass": true,
       "reasons": [],
-      "route": "rlvr_coding:tensorflow(ml_mlp+ml_regularization+ml_train_eval)",
-      "latencyMs": 1.25,
-      "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp, ml_regularization, ml_train_eval): **`neural_network_t"
+      "route": "rlvr_coding:tensorflow(ml_mlp+ml_regularization)",
+      "latencyMs": 1.15,
+      "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp, ml_regularization): **`neural_network_tensorflow.py`**"
     },
     {
       "id": "rl-ml-tf-to-pytorch-port",
@@ -490,9 +498,9 @@
       "prompt": "can you make a neural network in tensorflow? -> add dropout and batch norm to it -> now convert it to pytorch",
       "pass": true,
       "reasons": [],
-      "route": "rlvr_coding:pytorch(ml_mlp+ml_regularization+ml_train_eval)",
-      "latencyMs": 2.77,
-      "answerPreview": "Here is your **PyTorch Neural Network (MLP)** (ml_mlp, ml_regularization, ml_train_eval): **`neural_network_pytorch.py`*"
+      "route": "rlvr_coding:pytorch(ml_mlp+ml_regularization)",
+      "latencyMs": 2.02,
+      "answerPreview": "Here is your **PyTorch Neural Network (MLP)** (ml_mlp, ml_regularization): **`neural_network_pytorch.py`** ```python imp"
     },
     {
       "id": "rl-ml-pytorch-transformer",
@@ -501,7 +509,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:pytorch(ml_transformer+ml_train_eval)",
-      "latencyMs": 2.66,
+      "latencyMs": 1.48,
       "answerPreview": "Here is your **PyTorch Multi-Head Self-Attention Transformer** (ml_transformer, ml_train_eval): **`transformer_pytorch.p"
     },
     {
@@ -511,7 +519,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:numpy(ml_mlp+ml_train_eval)",
-      "latencyMs": 1.68,
+      "latencyMs": 1.37,
       "answerPreview": "Here is your **Pure NumPy Neural Network (Forward + Backprop from Scratch)** (ml_mlp, ml_train_eval): **`neural_network_"
     },
     {
@@ -521,7 +529,7 @@
       "pass": true,
       "reasons": [],
       "route": "rlvr_coding:sklearn(ml_mlp+ml_train_eval)",
-      "latencyMs": 1.42,
+      "latencyMs": 1.34,
       "answerPreview": "Here is your **scikit-learn MLP Classifier Pipeline** (ml_mlp, ml_train_eval): **`classifier_sklearn.py`** ```python fro"
     },
     {
@@ -530,9 +538,139 @@
       "prompt": "write a pandas data cleaning and groupby aggregation pipeline",
       "pass": true,
       "reasons": [],
-      "route": "rlvr_coding:pandas(data_pipeline)",
-      "latencyMs": 1.47,
-      "answerPreview": "Here is your **Pandas Data Cleaning & GroupBy Aggregation Pipeline** (data_pipeline): **`pipeline_pandas.py`** ```python"
+      "route": "rlvr_coding:pandas(data_or_cli)",
+      "latencyMs": 1.43,
+      "answerPreview": "Here is your **Pandas Data Cleaning & GroupBy Aggregation Pipeline** (data_or_cli): **`pipeline_pandas.py`** ```python i"
+    },
+    {
+      "id": "rl-v3-docker-tests",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "write a nextjs hello world server -> make it offer a simpler note taking crud api and a note app frontend -> now dockerize it and add unit tests",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:nextjs(crud_api+frontend_ui+dockerfile+unit_tests)",
+      "latencyMs": 1.78,
+      "answerPreview": "Here is your **Next.js App Router** **Note** project (crud_api, frontend_ui, dockerfile, unit_tests): **`lib/notes-store"
+    },
+    {
+      "id": "rl-v3-pytorch-gnn",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "write a graph neural network gnn in pytorch",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:pytorch(ml_gnn)",
+      "latencyMs": 1.35,
+      "answerPreview": "Here is your **PyTorch Message-Passing Graph Neural Network (GNN)** (ml_gnn): **`gnn_pytorch.py`** ```python import torc"
+    },
+    {
+      "id": "rl-v3-pytorch-rl-grpo",
+      "axis": "rlvr_ml_and_data",
+      "prompt": "build a reinforcement learning policy gradient agent in pytorch",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:pytorch(ml_rl_agent)",
+      "latencyMs": 1.27,
+      "answerPreview": "Here is your **PyTorch Reinforcement Learning Policy Gradient Agent (GRPO)** (ml_rl_agent): **`rl_grpo_pytorch.py`** ```"
+    },
+    {
+      "id": "rl-v3-go-crud",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "write a go http bookmark crud api server",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:go(crud_api)",
+      "latencyMs": 1.54,
+      "answerPreview": "Here is your **Go HTTP Bookmark CRUD Server** (crud_api): **`main.go`** ```go package main import ( \"encoding/json\" \"net"
+    },
+    {
+      "id": "rl-v3-rust-cli",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "write a rust cli tool to manage recipes",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:rust(data_or_cli)",
+      "latencyMs": 1.34,
+      "answerPreview": "Here is your **Rust CLI Tool (recipes)** (data_or_cli): **`src/main.rs`** ```rust use std::env; #[derive(Debug)] struct "
+    },
+    {
+      "id": "rl-v3-sql-analytics",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "write a sql analytics query with window functions for expenses",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:sql(data_or_cli)",
+      "latencyMs": 1.26,
+      "answerPreview": "Here is your **SQL Schema & Window-Function Analytics (expenses)** (data_or_cli): **`expenses_analytics.sql`** ```sql CR"
+    },
+    {
+      "id": "rl-v3-react-component",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "build a react interactive habit list component with add and delete",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:react(frontend_ui)",
+      "latencyMs": 1.25,
+      "answerPreview": "Here is your **React Interactive Habit Component** (frontend_ui): **`HabitList.tsx`** ```tsx import { useState } from \"r"
+    },
+    {
+      "id": "rl-v3-bash-backup",
+      "axis": "rlvr_systems_and_devops",
+      "prompt": "write a bash backup and log rotation script",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:bash(data_or_cli)",
+      "latencyMs": 1.25,
+      "answerPreview": "Here is your **Bash Automation & Backup Script** (data_or_cli): **`backup.sh`** ```bash #!/usr/bin/env bash set -euo pip"
+    },
+    {
+      "id": "coref-tf-compare-pt",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what is tensorflow -> how does it compare to pytorch?",
+      "pass": true,
+      "reasons": [],
+      "route": "kg:GB10 Unified KG + Learned Semantic Comparator",
+      "latencyMs": 109.21,
+      "answerPreview": "**TensorFlow** vs **PyTorch** *(learned semantic similarity: `0.00`)*: • **TensorFlow** *(encyclopedia)*: TensorFlow is "
+    },
+    {
+      "id": "coref-tf-build-nn",
+      "axis": "discourse_and_acronyms",
+      "prompt": "what is tensorflow -> can you make a neural network in it?",
+      "pass": true,
+      "reasons": [],
+      "route": "rlvr_coding:tensorflow(ml_mlp)",
+      "latencyMs": 49.19,
+      "answerPreview": "Here is your **TensorFlow / Keras Neural Network (MLP)** (ml_mlp): **`neural_network_tensorflow.py`** ```python import t"
+    },
+    {
+      "id": "tool-verify-code-py",
+      "axis": "live_tools_and_vision",
+      "prompt": "verify_code_py",
+      "pass": true,
+      "reasons": [],
+      "route": "tool:verify_code_py",
+      "latencyMs": 23.31,
+      "answerPreview": "stdout=55"
+    },
+    {
+      "id": "tool-verify-code-js",
+      "axis": "live_tools_and_vision",
+      "prompt": "verify_code_js",
+      "pass": true,
+      "reasons": [],
+      "route": "tool:verify_code_js",
+      "latencyMs": 33.27,
+      "answerPreview": "stdout=10"
+    },
+    {
+      "id": "semantics-v2-fastapi",
+      "axis": "live_tools_and_vision",
+      "prompt": "semantics_v2_fastapi",
+      "pass": true,
+      "reasons": [],
+      "route": "tool:semantics_v2_fastapi",
+      "latencyMs": 5.01,
+      "answerPreview": "v2 nearest=[pydantic, uvicorn, werkzeug, crud, jinja]"
     }
   ]
 }
