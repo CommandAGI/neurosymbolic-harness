@@ -39,5 +39,6 @@ export { classifyDesignDomain, composeProjectAndSubsystem, extractExplicitArchit
 export { tryEverydayBrainstormingAndPlanning, trySymbolicMathAndPuzzles, trySystemsAndMechanismReasoning, } from "./systems-and-life.js";
 export { analyzeWorkspaceOrUploadedFiles, } from "./uploaded-file-intelligence.js";
 export { extractLatestCodeArtifact, hasHighPriorityMultiTurnContext, tryMultiTurnDiscourse, } from "./multiturn-discourse.js";
+export { EpistemicComprehensionEngine, OnlineComprehensionCalibrator, } from "./epistemic-comprehension.js";
 export * from "./structural/index.js";
 //# sourceMappingURL=index.js.map

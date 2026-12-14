@@ -64,6 +64,10 @@ from training.dick_structural_vision import (  # noqa: E402
 from training.dick_structural_vision_v2 import (  # noqa: E402
     DickStructuralVisionNetV2,
 )
+from training.train_dick_comprehension_critic_gb10 import (  # noqa: E402
+    COMPREHENSION_MODES,
+    DickComprehensionCriticNet,
+)
 
 ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "demo" / "artifacts")))
 HOST = os.environ.get("DICK_NATIVE_HOST", "127.0.0.1")
@@ -96,6 +100,31 @@ _VISION_NET: dict = {}
 _CONTROLLER_NET: dict = {}
 _STRUCT_VISION_NET: dict = {}
 _STRUCT_VISION_NET_V2: dict = {}
+_COMPREHENSION_CRITIC_NET: dict = {}
+
+
+def get_comprehension_critic_net():
+    p = ART_DIR / "dick_comprehension_critic_v1.pt"
+    if not p.exists():
+        return None
+    mt = p.stat().st_mtime
+    if _COMPREHENSION_CRITIC_NET.get("mtime") == mt:
+        return _COMPREHENSION_CRITIC_NET["model"], _COMPREHENSION_CRITIC_NET["modes"]
+    raw = torch.load(str(p), map_location="cpu", weights_only=False)
+    modes = list(raw.get("modes") or COMPREHENSION_MODES)
+    m = DickComprehensionCriticNet(
+        vocab_size=int(raw.get("vocab_size", 16384)),
+        dim=int(raw.get("dim", 160)),
+        struct_dim=int(raw.get("struct_dim", 8)),
+        n_modes=len(modes),
+    )
+    m.load_state_dict(raw["state_dict"], strict=True)
+    m.to(DEVICE)
+    m.eval()
+    _COMPREHENSION_CRITIC_NET["mtime"] = mt
+    _COMPREHENSION_CRITIC_NET["model"] = m
+    _COMPREHENSION_CRITIC_NET["modes"] = modes
+    return m, modes
 
 
 def get_controller_net():
@@ -949,6 +978,35 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                     "efficiency": eff,
                     "telemetry": tel,
                     "onlineUpdates": entry["onlineUpdates"],
+                })
+
+            if self.path.startswith("/comprehension/score"):
+                text = str(body.get("text") or "").strip()
+                feats = body.get("structFeatures")
+                if not isinstance(feats, list) or len(feats) != 8:
+                    feats = [0.0] * 8
+                loaded = get_comprehension_critic_net()
+                if loaded is None:
+                    return self._send_json(503, {"ok": False, "error": "dick_comprehension_critic_v1.pt not loaded"})
+                cnet, modes = loaded
+                tok = get_tokenizer()
+                t0 = time.perf_counter()
+                enc = tok.encode(text).ids[:96]
+                ids_t = torch.zeros((1, 96), dtype=torch.long, device=DEVICE)
+                if enc:
+                    ids_t[0, : len(enc)] = torch.tensor(enc, dtype=torch.long, device=DEVICE)
+                f_t = torch.tensor([[float(v) for v in feats]], dtype=torch.float32, device=DEVICE)
+                with torch.no_grad():
+                    c_logit, m_logits = cnet(ids_t, f_t)
+                    prob_understood = float(torch.sigmoid(c_logit)[0].item())
+                    m_probs = F.softmax(m_logits[0], dim=-1).cpu().tolist()
+                top_idx = int(np.argmax(m_probs))
+                return self._send_json(200, {
+                    "ok": True,
+                    "probUnderstood": round(prob_understood, 4),
+                    "predictedMode": modes[top_idx],
+                    "modeProbabilities": {modes[i]: round(float(m_probs[i]), 4) for i in range(len(modes))},
+                    "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
                 })
 
             if self.path.startswith("/teach"):

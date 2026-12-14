@@ -31,10 +31,12 @@ import {
   ComputaCoClient,
   ConceptGraph,
   DiscourseMemory,
+  EpistemicComprehensionEngine,
   GuiRlPolicyRuntime,
   LearnedTokenEmbeddings,
   LowRankTypedAssociator,
   MetacognitiveTracker,
+  OnlineComprehensionCalibrator,
   ProbabilisticLogicTMS,
   SoftHardProofPlanner,
   SpreadingActivationMemory,
@@ -459,15 +461,22 @@ const cognitiveSessions = new Map();
 const metacognition = new MetacognitiveTracker();
 const proofPlanner = new SoftHardProofPlanner();
 const workspaceWorld = new UnifiedWorkspaceWorld();
+const globalComprehensionCalibrator = new OnlineComprehensionCalibrator();
+if (state.comprehensionCalibrator) {
+  globalComprehensionCalibrator.loadState(state.comprehensionCalibrator);
+}
 
 function getCognitiveSession(chatId) {
   const key = String(chatId || "default");
   let sess = cognitiveSessions.get(key);
   if (!sess) {
+    const comprehension = new EpistemicComprehensionEngine();
+    comprehension.calibrator.loadState(globalComprehensionCalibrator.exportState());
     sess = {
       tms: new ProbabilisticLogicTMS(),
       scm: new StructuralCausalModel(),
       spreading: new SpreadingActivationMemory(0.72, 90),
+      comprehension,
     };
     // Hydrate from persisted chat if present
     const savedChat = state.chats.find((c) => String(c.id) === key);
@@ -595,6 +604,23 @@ async function queryNeuralEnergy({ query, stateSummary = "[files: none]", candid
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ query, stateSummary, candidates }),
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
+async function queryNativeComprehensionCritic(text, structFeatures = null) {
+  try {
+    const up = await ensureNativeDaemon();
+    if (!up) return null;
+    const r = await fetch(`${NATIVE_DAEMON_URL}/comprehension/score`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text, structFeatures }),
       signal: AbortSignal.timeout(2500),
     });
     if (!r.ok) return null;
@@ -3957,6 +3983,41 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, revocation: rep });
     }
 
+    if (p === "/api/comprehension/status" && m === "GET") {
+      return sendJson(res, 200, {
+        ok: true,
+        calibrator: globalComprehensionCalibrator.exportState(),
+      });
+    }
+
+    if (p === "/api/comprehension/ingest" && m === "POST") {
+      const body = await readBody(req);
+      const chatId = body.chatId ?? "default";
+      const text = String(body.text || body.passage || "").trim();
+      if (!text) return sendJson(res, 400, { ok: false, error: "Missing `text` to ingest" });
+      const sess = getCognitiveSession(chatId);
+      sess.comprehension.calibrator.loadState(globalComprehensionCalibrator.exportState());
+      const report = await sess.comprehension.ingest(text, {
+        isKnownSymbol: isKnownKgOrEnglishWord,
+        kgAdapter,
+        neuralCompatibilityFn: async (passage, claimsSummary) => {
+          const nc = await queryNativeComprehensionCritic(passage);
+          if (nc?.ok && typeof nc.probUnderstood === "number") return nc.probUnderstood;
+          const eRes = await queryNeuralEnergy({
+            query: `Summarize core claims: ${passage}`,
+            stateSummary: "[epistemic_ingestion]",
+            candidates: [claimsSummary || passage],
+          });
+          const e = typeof eRes?.candidateEnergies?.[0] === "number" ? eRes.candidateEnergies[0] : 0;
+          return 1 / (1 + Math.exp(e));
+        },
+      });
+      globalComprehensionCalibrator.loadState(sess.comprehension.calibrator.exportState());
+      state.comprehensionCalibrator = globalComprehensionCalibrator.exportState();
+      saveState();
+      return sendJson(res, 200, { ok: true, report });
+    }
+
     // ─── Unified DICK Model Series Energy-Guided Turn Engine (`POST /api/chat/turn`) ───
     if (p === "/api/chat/turn" && m === "POST") {
       const t0 = performance.now();
@@ -4071,6 +4132,65 @@ const server = http.createServer(async (req, res) => {
             files: workspaces.listFiles(chatId),
           });
         }
+      }
+
+      // ── Path A2: Closed-Loop Epistemic Text Ingestion & Metacognitive Comprehension Self-Testing ──
+      const ingestMatch =
+        /^(?:please\s+)?(?:ingest(?:\s+this(?:\s+text|\s+passage|\s+document)?)?(?:\s+and\s+[^\n:]{3,60})?|read\s+this(?:\s+text|\s+passage)?\s+and\s+(?:tell\s+me\s+|verify\s+|check\s+|audit\s+)[^\n:]{3,80}|audit\s+(?:your\s+)?comprehension\s+of)\s*:\s*([\s\S]{16,})$/i.exec(
+          rawText,
+        );
+      const uploadedComprehensionTarget =
+        !ingestMatch &&
+        newlyUploadedTextFiles.length > 0 &&
+        /\b(?:ingest|comprehension|what\s+(?:did|didn'?t)\s+you\s+understand|audit\s+what\s+you\s+understood)\b/i.test(rawText)
+          ? newlyUploadedTextFiles[newlyUploadedTextFiles.length - 1].content
+          : null;
+      const passageToIngest = ingestMatch ? ingestMatch[1].trim() : uploadedComprehensionTarget;
+      if (passageToIngest) {
+        sess.comprehension.calibrator.loadState(globalComprehensionCalibrator.exportState());
+        const ingRep = await sess.comprehension.ingest(passageToIngest, {
+          isKnownSymbol: isKnownKgOrEnglishWord,
+          kgAdapter,
+          neuralCompatibilityFn: async (passage, claimsSummary) => {
+            const eRes = await queryNeuralEnergy({
+              query: `Summarize core claims: ${passage}`,
+              stateSummary: "[epistemic_ingestion]",
+              candidates: [claimsSummary || passage],
+            });
+            const e = typeof eRes?.candidateEnergies?.[0] === "number" ? eRes.candidateEnergies[0] : 0;
+            return 1 / (1 + Math.exp(e));
+          },
+        });
+        globalComprehensionCalibrator.loadState(sess.comprehension.calibrator.exportState());
+        state.comprehensionCalibrator = globalComprehensionCalibrator.exportState();
+        saveState();
+        traceLines.push(
+          `epistemic_ingestion(${ingRep.ingestionId}): verdict=${ingRep.verdict} · pred=${ingRep.calibration.predictedBeforeTest} -> verified=${ingRep.calibration.verifiedAfterTest} · admitted=${ingRep.admittedClaims.length} · quarantined=${ingRep.quarantinedClaims.length}`,
+        );
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "epistemic_comprehension_ingest",
+          provenanceMode: "executable_reasoning",
+          comprehensionReport: ingRep,
+          answer: ingRep.markdownSummary,
+          traceLines,
+          files: workspaces.listFiles(chatId),
+        });
+      }
+
+      const compFollowUp = sess.comprehension?.tryAnswerFollowUp(rawText);
+      if (compFollowUp?.handled) {
+        traceLines.push(`epistemic_comprehension_followup: ${compFollowUp.route}`);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: compFollowUp.route,
+          provenanceMode: "executable_reasoning",
+          answer: compFollowUp.answer,
+          traceLines,
+          files: workspaces.listFiles(chatId),
+        });
       }
 
       // Non-image newly uploaded text/HTML/CSV/code file analysis + Structural Intelligence Controller, Affordance Grounding & Active TaskFrames!

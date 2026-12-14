@@ -353,4 +353,17 @@ export {
   type MultiTurnDiscourseResult,
 } from "./multiturn-discourse.js";
 
+export {
+  EpistemicComprehensionEngine,
+  OnlineComprehensionCalibrator,
+  type ComprehensionGap,
+  type ComprehensionGapKind,
+  type ComprehensionProbeResult,
+  type EpistemicComprehensionOptions,
+  type ExtractedClaimKind,
+  type ExtractedTextClaim,
+  type MetacognitiveCalibrationStep,
+  type TextIngestionReport,
+} from "./epistemic-comprehension.js";
+
 export * from "./structural/index.js";

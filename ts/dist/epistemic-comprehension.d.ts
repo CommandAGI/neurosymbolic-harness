@@ -1,0 +1,154 @@
+/**
+ * Closed-Loop Epistemic Text Ingestion & Metacognitive Comprehension Calibration Engine
+ * (`ts/src/epistemic-comprehension.ts`).
+ *
+ * Solves the core illusion-of-understanding problem in text ingestion:
+ * instead of treating low token perplexity or RAG chunk storage as "understanding", DICK:
+ *   1. Lifts ingested text sentences into formal typed definitions, taxonomic/property beliefs
+ *      (`ProbabilisticLogicTMS`), signed causal mechanisms (`StructuralCausalModel`), and
+ *      quantitative invariants (partition sums, arithmetic ledgers, hard operating bounds).
+ *   2. Identifies `UNGROUNDED_SYMBOL` gaps (terms used as causal/logical arguments that are neither
+ *      defined in the text nor grounded in DICK's ontology) and `OPAQUE_UNPARSED` sentences.
+ *   3. Predicts *a priori* comprehension confidence `predictedConfidence` via an online-learned
+ *      metacognitive linear-logistic calibrator `OnlineComprehensionCalibrator` BEFORE testing.
+ *   4. Withholds the raw surface text and executes a **Closed-Book Self-Examination Suite**:
+ *        - Multi-hop transitive deduction & causal forward propagation (`A -> B -> C`),
+ *        - Anti-fallacy asymmetry check (rejecting backward causal fallacy `do(C=1) => A`),
+ *        - Counterfactual mediator-blocking check (`do(A=1, B=0) => C stays baseline`),
+ *        - TMS logical contradiction & quantitative invariant consistency verification.
+ *   5. Compares `predictedConfidence` against objective closed-book verification `verifiedScore`,
+ *      updates the metacognitive calibrator weights via Brier-loss gradient descent (shrinking
+ *      overconfidence / illusion-of-understanding over experience), admits verified claims into
+ *      persistent session memory, quarantines unverified/contradictory claims, and synthesizes
+ *      targeted clarifying questions for every comprehension gap.
+ */
+import { StructuralCausalModel } from "./causal.js";
+import { ProbabilisticLogicTMS, type KnowledgeGraphAdapter } from "./logic-tms.js";
+export type ExtractedClaimKind = "definition" | "taxonomic_isa" | "property_rel" | "causal_edge" | "quantitative_binding" | "quantitative_bound";
+export interface ExtractedTextClaim {
+    id: string;
+    sentenceIndex: number;
+    rawSentence: string;
+    kind: ExtractedClaimKind;
+    subject: string;
+    relation: string;
+    object: string;
+    negated?: boolean;
+    polarity?: 1 | -1;
+    numericValue?: number;
+    numericUnit?: string;
+    boundKind?: "max" | "min";
+    status: "admitted" | "quarantined";
+    quarantineReason?: string;
+}
+export interface ComprehensionProbeResult {
+    id: string;
+    kind: "multihop_causal_entailment" | "causal_mediation_counterfactual" | "anti_fallacy_asymmetry" | "tms_logical_consistency" | "quantitative_invariant" | "referential_grounding";
+    question: string;
+    expected: string;
+    actual: string;
+    passed: boolean;
+}
+export type ComprehensionGapKind = "ungrounded_symbol" | "logical_contradiction" | "quantitative_inconsistency" | "opaque_unparsed_clause" | "failed_closed_book_probe";
+export interface ComprehensionGap {
+    kind: ComprehensionGapKind;
+    location: string;
+    detail: string;
+    clarifyingQuestion: string;
+}
+export interface MetacognitiveCalibrationStep {
+    featureVector: number[];
+    predictedBeforeTest: number;
+    verifiedAfterTest: number;
+    surpriseGap: number;
+    illusionOfUnderstanding: boolean;
+    brierBeforeUpdate: number;
+    brierAfterUpdate: number;
+    totalIngestionsSeen: number;
+    runningMeanBrier: number;
+}
+export interface TextIngestionReport {
+    ingestionId: string;
+    verdict: "UNDERSTOOD" | "PARTIALLY_UNDERSTOOD" | "NOT_UNDERSTOOD";
+    sentenceCount: number;
+    parsedSentenceCount: number;
+    structuralCoverage: number;
+    symbolGroundingRate: number;
+    definedInText: Record<string, string>;
+    ungroundedSymbols: string[];
+    opaqueSentences: Array<{
+        index: number;
+        text: string;
+    }>;
+    claims: ExtractedTextClaim[];
+    admittedClaims: ExtractedTextClaim[];
+    quarantinedClaims: ExtractedTextClaim[];
+    probes: ComprehensionProbeResult[];
+    gaps: ComprehensionGap[];
+    clarifyingQuestions: string[];
+    calibration: MetacognitiveCalibrationStep;
+    markdownSummary: string;
+}
+/**
+ * Online Metacognitive Comprehension Calibrator:
+ * Predicts P(understood | structural & neural features) BEFORE closed-book verification,
+ * then updates weights via Brier-score gradient descent against objective closed-book probe outcomes.
+ */
+export declare class OnlineComprehensionCalibrator {
+    private weights;
+    private count;
+    private cumulativeBrier;
+    private readonly lr;
+    constructor(opts?: {
+        initialWeights?: number[];
+        learningRate?: number;
+    });
+    predict(features: number[]): number;
+    observeAndUpdate(features: number[], verifiedTarget: number): MetacognitiveCalibrationStep;
+    exportState(): {
+        weights: number[];
+        count: number;
+        cumulativeBrier: number;
+    };
+    loadState(st?: {
+        weights?: number[];
+        count?: number;
+        cumulativeBrier?: number;
+    } | null): void;
+}
+export interface EpistemicComprehensionOptions {
+    isKnownSymbol?: (term: string) => boolean;
+    kgAdapter?: KnowledgeGraphAdapter | null;
+    neuralCompatibilityFn?: (passage: string, claimsSummary: string) => Promise<number> | number;
+}
+/**
+ * Stateful per-session Epistemic Comprehension & Ingested Knowledge Engine.
+ * Consolidates ONLY verified claims into session memory while quarantining misunderstood or
+ * contradictory claims and answering multi-turn follow-up questions over both!
+ */
+export declare class EpistemicComprehensionEngine {
+    readonly calibrator: OnlineComprehensionCalibrator;
+    readonly admittedTms: ProbabilisticLogicTMS;
+    readonly admittedScm: StructuralCausalModel;
+    readonly definedGlossary: Map<string, string>;
+    readonly admittedQuantities: Map<string, {
+        value: number;
+        unit: string;
+        sentence: string;
+    }>;
+    private readonly reports;
+    getReports(): TextIngestionReport[];
+    getLatestReport(): TextIngestionReport | null;
+    ingest(rawPassage: string, opts?: EpistemicComprehensionOptions): Promise<TextIngestionReport>;
+    /**
+     * Answer multi-turn follow-up questions about what DICK did/didn't understand,
+     * calibration progress, quarantined contradictions, or closed-book causal/quantitative
+     * inferences over admitted claims!
+     */
+    tryAnswerFollowUp(rawPrompt: string): {
+        handled: boolean;
+        route: string;
+        answer: string;
+    } | null;
+}
+//# sourceMappingURL=epistemic-comprehension.d.ts.map

@@ -1724,6 +1724,32 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 68. Wave 17: Closed-Loop Epistemic Text Ingestion, Multi-Hop Causal Follow-Up & Knowing What Was NOT Understood ──
+  {
+    sessionId: "fuzz_wave17_epistemic_text_comprehension",
+    category: "wave17_epistemic_text_comprehension_and_calibration",
+    turns: [
+      {
+        prompt:
+          "ingest this text: CryoValve is defined as an emergency cryogenic valve. Thermal spike triggers chamber pressure. Chamber pressure activates CryoValve. Maximum chamber pressure is 60 bar. The chamber pressure operates at 42 bar.",
+        mustMatch: /UNDERSTOOD[\s\S]*Closed-Book Self-Verification Probes/,
+      },
+      {
+        prompt: "if thermal spike happens, what happens to cryovalve?",
+        mustMatch: /do\(thermal spike = 1\)[\s\S]*cryovalve/i,
+      },
+      {
+        prompt:
+          "ingest this text: Xenolith-99 triggers chamber pressure. Maximum chamber pressure is 50 bar. The chamber pressure operates at 78 bar.",
+        mustMatch: /ungrounded_symbol[\s\S]*quantitative_inconsistency/,
+      },
+      {
+        prompt: "what parts didn't you understand in that text?",
+        mustMatch: /xenolith-99[\s\S]*78 bar/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

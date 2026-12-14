@@ -39,5 +39,6 @@ export { classifyDesignDomain, composeProjectAndSubsystem, extractExplicitArchit
 export { tryEverydayBrainstormingAndPlanning, trySymbolicMathAndPuzzles, trySystemsAndMechanismReasoning, } from "./systems-and-life.js";
 export { analyzeWorkspaceOrUploadedFiles, type FileIntelligenceResult, type TextFileInput, } from "./uploaded-file-intelligence.js";
 export { extractLatestCodeArtifact, hasHighPriorityMultiTurnContext, tryMultiTurnDiscourse, type DiscourseHistoryTurn, type ExtractedCodeArtifact, type GroundedConceptFact, type MultiTurnDiscourseResult, } from "./multiturn-discourse.js";
+export { EpistemicComprehensionEngine, OnlineComprehensionCalibrator, type ComprehensionGap, type ComprehensionGapKind, type ComprehensionProbeResult, type EpistemicComprehensionOptions, type ExtractedClaimKind, type ExtractedTextClaim, type MetacognitiveCalibrationStep, type TextIngestionReport, } from "./epistemic-comprehension.js";
 export * from "./structural/index.js";
 //# sourceMappingURL=index.d.ts.map

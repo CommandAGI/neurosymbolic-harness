@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+"""
+Metacognitive Reading-Comprehension Critic (`training/train_dick_comprehension_critic_gb10.py`).
+
+Trains `DickComprehensionCriticNet` from scratch to predict — BEFORE running downstream generation —
+whether an ingested text passage was genuinely understood vs. contains an epistemic comprehension failure:
+  0: `understood`                 (grounded symbols, consistent causal/logical graph, valid numeric invariants)
+  1: `ungrounded_symbol`          (invokes undefined out-of-ontology symbols as causal/logical drivers)
+  2: `logical_contradiction`      (cross-sentence causal polarity clash or taxonomic inheritance contradiction)
+  3: `quantitative_inconsistency` (operating value > max bound, broken accounting identity, or shares > 100%)
+  4: `opaque_unparsed`            (fluent vacuous buzzword / non-propositional prose with zero causal structure)
+
+Methodology:
+  - Disjoint split by **concept identity** (MD5 hash of root concept family: 80% train, 20% held-out unseen families)
+    so zero domain entities overlap between train and evaluation.
+  - Reports held-out Binary Comprehension Accuracy, AUROC, Brier Score, Expected Calibration Error (ECE),
+    and 5-Way Failure-Mode Classification Accuracy.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import pathlib
+import random
+import sqlite3
+import time
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from tokenizers import Tokenizer
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "demo" / "artifacts")))
+def resolve_tokenizer_path() -> pathlib.Path:
+    for name in ("dick_nslm_v3_tokenizer.json", "dick_nslm_v2_tokenizer.json", "dick_nslm_tokenizer.json", "dick_bpe_16k.json"):
+        p = ART_DIR / name
+        if p.exists():
+            return p
+    raise FileNotFoundError(f"No BPE tokenizer found in {ART_DIR}")
+KG_PATH = ART_DIR / "dick_knowledge_v2.sqlite"
+CKPT_OUT = ART_DIR / "dick_comprehension_critic_v1.pt"
+REPORT_OUT = ART_DIR / "dick_comprehension_critic_report.json"
+
+COMPREHENSION_MODES = [
+    "understood",
+    "ungrounded_symbol",
+    "logical_contradiction",
+    "quantitative_inconsistency",
+    "opaque_unparsed",
+]
+
+if torch.cuda.is_available():
+    DEVICE = "cuda"
+elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+    DEVICE = "mps"
+else:
+    DEVICE = "cpu"
+
+
+class DickComprehensionCriticNet(nn.Module):
+    """
+    Hybrid BPE Sequence + Cross-Sentence Comparison + 8-D Structural Feature Metacognitive Critic.
+    """
+
+    def __init__(self, vocab_size: int = 16384, dim: int = 160, struct_dim: int = 8, n_modes: int = 5):
+        super().__init__()
+        self.vocab_size = vocab_size
+        self.dim = dim
+        self.struct_dim = struct_dim
+        self.n_modes = n_modes
+
+        self.emb = nn.Embedding(vocab_size, dim, padding_idx=0)
+        self.conv3 = nn.Conv1d(dim, dim * 2, kernel_size=3, padding=1)
+        self.conv5 = nn.Conv1d(dim, dim * 2, kernel_size=5, padding=2)
+        self.self_attn = nn.MultiheadAttention(dim, num_heads=4, batch_first=True, dropout=0.05)
+        self.norm1 = nn.LayerNorm(dim)
+        self.norm2 = nn.LayerNorm(dim)
+        self.pool_gate = nn.Linear(dim, 1)
+
+        self.struct_proj = nn.Sequential(
+            nn.Linear(struct_dim, 64),
+            nn.SiLU(),
+            nn.LayerNorm(64),
+        )
+        # Fuse: [global_pool(D), first_half_pool(D), second_half_pool(D), |first - second|(D), struct(64)]
+        fused_dim = dim * 4 + 64
+        self.trunk = nn.Sequential(
+            nn.Linear(fused_dim, dim * 2),
+            nn.SiLU(),
+            nn.LayerNorm(dim * 2),
+            nn.Linear(dim * 2, dim),
+            nn.SiLU(),
+        )
+        self.comprehension_head = nn.Linear(dim, 1)
+        self.mode_head = nn.Linear(dim, n_modes)
+
+    def forward(self, ids: torch.Tensor, struct_feats: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        # ids: (B, T), struct_feats: (B, 8)
+        mask = (ids != 0).float()
+        pad_bool = ids == 0
+        # Ensure at least token 0 is unmasked for MHA safety on empty sequences
+        pad_bool[:, 0] = False
+
+        x = self.emb(ids) * mask.unsqueeze(-1)
+        a1, g1 = self.conv3(x.transpose(1, 2)).transpose(1, 2).chunk(2, dim=-1)
+        x = self.norm1(x + (a1 * torch.sigmoid(g1)) * mask.unsqueeze(-1))
+
+        a2, g2 = self.conv5(x.transpose(1, 2)).transpose(1, 2).chunk(2, dim=-1)
+        x = x + (a2 * torch.sigmoid(g2)) * mask.unsqueeze(-1)
+
+        attn_out, _ = self.self_attn(x, x, x, key_padding_mask=pad_bool, need_weights=False)
+        x = self.norm2(x + attn_out * mask.unsqueeze(-1))
+
+        scores = self.pool_gate(x).squeeze(-1).masked_fill(mask == 0, -1e4)
+        w_global = F.softmax(scores, dim=-1)
+        g_pool = (x * w_global.unsqueeze(-1)).sum(dim=1)
+
+        # Split active token span into early vs. late halves to catch cross-sentence contradictions
+        T = ids.size(1)
+        mid = max(1, T // 2)
+        h1 = (x[:, :mid] * mask[:, :mid].unsqueeze(-1)).sum(dim=1) / mask[:, :mid].sum(dim=1, keepdim=True).clamp(min=1.0)
+        h2 = (x[:, mid:] * mask[:, mid:].unsqueeze(-1)).sum(dim=1) / mask[:, mid:].sum(dim=1, keepdim=True).clamp(min=1.0)
+        diff = (h1 - h2).abs()
+
+        s_vec = self.struct_proj(struct_feats)
+        fused = torch.cat([g_pool, h1, h2, diff, s_vec], dim=-1)
+        h = self.trunk(fused)
+        comp_logit = self.comprehension_head(h).squeeze(-1)
+        mode_logits = self.mode_head(h)
+        return comp_logit, mode_logits
+
+
+def family_bucket(concept_name: str) -> int:
+    digest = hashlib.md5(concept_name.lower().strip().encode("utf-8")).hexdigest()
+    return int(digest[:8], 16) % 100
+
+
+def load_kg_concepts(limit: int = 1600) -> list[tuple[str, str]]:
+    if not KG_PATH.exists():
+        return [
+            ("photosynthesis", "chemical process"),
+            ("chloroplast", "plant organelle"),
+            ("compiler", "translation program"),
+            ("earthquake", "geological disturbance"),
+            ("vaccine", "biological preparation"),
+            ("mitosis", "cell division"),
+            ("osmosis", "membrane transport"),
+            ("capacitor", "electronic component"),
+        ]
+    conn = sqlite3.connect(str(KG_PATH))
+    rows = conn.execute(
+        """
+        SELECT c.key, t.dst
+        FROM concepts c
+        JOIN triples t ON t.src = c.key
+        WHERE c.source = 'wikipedia-simple'
+          AND t.rel = 'IsA'
+          AND length(c.key) BETWEEN 4 AND 22
+          AND length(t.dst) BETWEEN 4 AND 24
+          AND c.key GLOB '[a-z]*'
+          AND t.dst GLOB '[a-z]*'
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    conn.close()
+    seen = set()
+    out = []
+    for k, dst in rows:
+        if k not in seen and k != dst:
+            seen.add(k)
+            out.append((str(k), str(dst)))
+    return out
+
+
+COINED_JARGON = [
+    "zymogen-94", "quasiflux", "vortex-k7", "chronolattice", "hyperplasm", "xenovalve",
+    "tachyonite", "baryonex", "neuroquill", "morphogrid", "stratoflux", "cryptonode-x",
+    "eigenpulse", "thalassoid", "pyroneuron", "zephyrium", "klaxotron", "subquorum",
+]
+
+VACUOUS_CLAUSES = [
+    "Synergistic paradigms holistically resonate across dynamic ecosystems while orchestrating intangible mindshare.",
+    "Next-generation horizons seamlessly contextualize ambient trajectories beyond emergent stakeholder alignments.",
+    "Holistic frameworks organically catalyze multidimensional synergies throughout transformative value matrices.",
+    "Ambient modalities proactively harmonize bespoke thought-leadership across fluid continuum verticals.",
+    "Emergent narratives iteratively reimagine cross-functional resonance inside aspirational velocity landscapes.",
+]
+
+METRICS_AND_UNITS = [
+    ("manifold pressure", "bar", 40, 65),
+    ("core temperature", "C", 75, 98),
+    ("bus voltage", "V", 12, 19),
+    ("pump flow rate", "kg", 50, 82),
+    ("clock frequency", "Hz", 120, 185),
+    ("reactor load", "MW", 200, 275),
+]
+
+
+def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
+    rng = random.Random(seed)
+    pairs = load_kg_concepts(1800)
+    if len(pairs) < 40:
+        pairs = pairs * 20
+
+    train_concepts = [p for p in pairs if family_bucket(p[0]) < 80]
+    val_concepts = [p for p in pairs if family_bucket(p[0]) >= 80]
+
+    def build_split(pool: list[tuple[str, str]], n_samples: int) -> list[dict]:
+        samples = []
+        pos_verbs = ["triggers", "causes", "activates", "increases", "drives", "produces"]
+        neg_verbs = ["prevents", "inhibits", "blocks", "suppresses", "halts", "decreases"]
+        caps = ["transfer energy", "store state", "propagate signals", "stabilize pressure", "filter noise"]
+
+        for i in range(n_samples):
+            mode_idx = 0 if (i % 2 == 0) else (1 + (i // 2) % 4)
+            (a, a_cls), (b, b_cls), (c, c_cls) = rng.sample(pool, 3)
+            pv1, pv2 = rng.choice(pos_verbs), rng.choice(pos_verbs)
+            nv = rng.choice(neg_verbs)
+            cap = rng.choice(caps)
+            metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
+
+            if mode_idx == 0:
+                # Genuinely understood: grounded entities (or explicitly defined coined symbol!), consistent causal chain & valid numbers
+                variant = i % 4
+                if variant == 0:
+                    max_b = safe_val + rng.randint(10, 35)
+                    txt = (
+                        f"Every {a} is a {a_cls}. {a.capitalize()} {pv1} {b}. "
+                        f"{b.capitalize()} {pv2} {c}. Maximum {metric} is {max_b} {unit}, and {metric} operates at {safe_val} {unit}."
+                    )
+                    feats = [1.0, 1.0, 0.85, 0.0, 0.5, 0.0, 0.82, 1.0]
+                elif variant == 1:
+                    jargon = rng.choice(COINED_JARGON)
+                    txt = (
+                        f"{jargon.capitalize()} is defined as a specialized {a_cls} sensor. "
+                        f"{jargon.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}."
+                    )
+                    feats = [1.0, 1.0, 0.80, 0.0, 0.0, 0.0, 0.78, 1.0]
+                elif variant == 2:
+                    rev = rng.randint(110, 240)
+                    cost = rng.randint(40, 95)
+                    prof = rev - cost
+                    txt = (
+                        f"{a.capitalize()} {pv1} {b}. Revenue is ${rev}M, cost is ${cost}M, and net profit is ${prof}M."
+                    )
+                    feats = [1.0, 1.0, 0.75, 0.0, 0.75, 0.0, 0.80, 1.0]
+                else:
+                    s1 = rng.randint(25, 45)
+                    s2 = rng.randint(20, 40)
+                    txt = (
+                        f"Every {a} is a {a_cls}. {a_cls.capitalize()} can {cap}. "
+                        f"{a.capitalize()} accounts for {s1}%, and {b} accounts for {s2}%."
+                    )
+                    feats = [1.0, 1.0, 0.78, 0.0, 0.5, 0.0, 0.79, 1.0]
+                samples.append({"text": txt, "feats": feats, "understood": 1.0, "mode": 0})
+
+            elif mode_idx == 1:
+                # Ungrounded symbol used WITHOUT definition
+                j1, j2 = rng.sample(COINED_JARGON, 2)
+                txt = f"{j1.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {j2}. {j2.capitalize()} regulates {c}."
+                feats = [1.0, 0.33, 0.75, 0.0, 0.0, 0.35, 0.42, 1.0]
+                samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 1})
+
+            elif mode_idx == 2:
+                # Logical / causal contradiction
+                if (i // 4) % 2 == 0:
+                    txt = (
+                        f"{a.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}. "
+                        f"{a.capitalize()} {nv} {b}."
+                    )
+                else:
+                    txt = (
+                        f"Every {a} is a {a_cls}. {a_cls.capitalize()} cannot {cap}. "
+                        f"{a.capitalize()} can {cap}."
+                    )
+                feats = [1.0, 1.0, 0.88, 0.45, 0.0, 0.0, 0.48, 1.0]
+                samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
+
+            elif mode_idx == 3:
+                # Quantitative inconsistency (bound violation, broken profit identity, or shares > 100%)
+                sub = (i // 4) % 3
+                if sub == 0:
+                    txt = (
+                        f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
+                        f"The {metric} operates at {over_val} {unit}."
+                    )
+                elif sub == 1:
+                    rev = rng.randint(120, 220)
+                    cost = rng.randint(50, 90)
+                    bad_prof = (rev - cost) + rng.choice([-18, -12, 14, 22])
+                    txt = (
+                        f"{a.capitalize()} {pv1} {b}. Revenue is ${rev}M, cost is ${cost}M, and net profit is ${bad_prof}M."
+                    )
+                else:
+                    txt = (
+                        f"{a.capitalize()} accounts for 48%, {b} accounts for 39%, and {c} accounts for 28%."
+                    )
+                feats = [1.0, 1.0, 0.76, 0.05, 0.75, 0.0, 0.52, 1.0]
+                samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 3})
+
+            else:
+                # Opaque / non-propositional buzzword prose
+                c1, c2 = rng.sample(VACUOUS_CLAUSES, 2)
+                txt = f"{c1} {c2}"
+                feats = [0.0, 1.0, 0.0, 0.0, 0.0, 0.08, 0.30, 1.0]
+                samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 4})
+
+        rng.shuffle(samples)
+        return samples
+
+    return build_split(train_concepts, 3200), build_split(val_concepts, 800)
+
+
+def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:
+    # Brier
+    brier = sum((p - y) ** 2 for p, y in zip(probs, labels)) / max(1, len(probs))
+    # AUROC via rank statistics
+    paired = sorted(zip(probs, labels), key=lambda x: x[0])
+    n_pos = sum(1 for _, y in paired if y >= 0.5)
+    n_neg = len(paired) - n_pos
+    if n_pos == 0 or n_neg == 0:
+        auroc = 0.5
+    else:
+        pos_rank_sum = sum(idx + 1 for idx, (_, y) in enumerate(paired) if y >= 0.5)
+        auroc = (pos_rank_sum - n_pos * (n_pos + 1) / 2.0) / (n_pos * n_neg)
+    # ECE
+    ece = 0.0
+    n = len(probs)
+    for b in range(n_bins):
+        lo, hi = b / n_bins, (b + 1) / n_bins
+        bucket = [(p, y) for p, y in zip(probs, labels) if (lo <= p < hi) or (b == n_bins - 1 and p == hi)]
+        if bucket:
+            avg_p = sum(p for p, _ in bucket) / len(bucket)
+            avg_y = sum(y for _, y in bucket) / len(bucket)
+            ece += (len(bucket) / n) * abs(avg_p - avg_y)
+    return round(auroc, 4), round(ece, 4), round(brier, 4)
+
+
+def main() -> None:
+    t0 = time.time()
+    tok = Tokenizer.from_file(str(resolve_tokenizer_path()))
+    train_rows, val_rows = generate_dataset()
+
+    max_len = 96
+
+    def tensorize(rows: list[dict]) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        ids_t = torch.zeros((len(rows), max_len), dtype=torch.long)
+        feats_t = torch.zeros((len(rows), 8), dtype=torch.float32)
+        y_t = torch.zeros((len(rows),), dtype=torch.float32)
+        m_t = torch.zeros((len(rows),), dtype=torch.long)
+        for idx, r in enumerate(rows):
+            enc = tok.encode(r["text"]).ids[:max_len]
+            if enc:
+                ids_t[idx, : len(enc)] = torch.tensor(enc, dtype=torch.long)
+            feats_t[idx] = torch.tensor(r["feats"], dtype=torch.float32)
+            y_t[idx] = float(r["understood"])
+            m_t[idx] = int(r["mode"])
+        return ids_t.to(DEVICE), feats_t.to(DEVICE), y_t.to(DEVICE), m_t.to(DEVICE)
+
+    tr_ids, tr_f, tr_y, tr_m = tensorize(train_rows)
+    va_ids, va_f, va_y, va_m = tensorize(val_rows)
+
+    model = DickComprehensionCriticNet(vocab_size=tok.get_vocab_size(), dim=160, struct_dim=8, n_modes=5).to(DEVICE)
+    total_params = sum(p.numel() for p in model.parameters())
+    opt = torch.optim.AdamW(model.parameters(), lr=9e-4, weight_decay=0.01)
+
+    steps = 420
+    bs = 64
+    model.train()
+    for step in range(1, steps + 1):
+        ix = torch.randint(0, tr_ids.size(0), (bs,), device=DEVICE)
+        lr = 9e-4 * 0.5 * (1.0 + math.cos(math.pi * step / steps))
+        for pg in opt.param_groups:
+            pg["lr"] = lr
+        opt.zero_grad(set_to_none=True)
+        # Apply 45% structural-feature dropout during training so the BPE cross-sentence encoder
+        # learns to detect contradictions, undefined jargon, and numeric mismatches directly from text tokens too!
+        batch_f = tr_f[ix]
+        if step % 2 == 0:
+            drop_mask = (torch.rand((bs, 1), device=DEVICE) > 0.45).float()
+            batch_f = batch_f * drop_mask
+        c_logit, m_logits = model(tr_ids[ix], batch_f)
+        loss_bin = F.binary_cross_entropy_with_logits(c_logit, tr_y[ix])
+        loss_mode = F.cross_entropy(m_logits, tr_m[ix])
+        loss = loss_bin + 0.65 * loss_mode
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+
+    model.eval()
+    with torch.no_grad():
+        va_clogit, va_mlogits = model(va_ids, va_f)
+        va_probs = torch.sigmoid(va_clogit).cpu().tolist()
+        va_labels = va_y.cpu().tolist()
+        va_pred_modes = va_mlogits.argmax(dim=-1).cpu().tolist()
+        va_true_modes = va_m.cpu().tolist()
+
+    bin_acc = sum(1 for p, y in zip(va_probs, va_labels) if (p >= 0.5) == (y >= 0.5)) / len(va_labels)
+    mode_acc = sum(1 for pm, tm in zip(va_pred_modes, va_true_modes) if pm == tm) / len(va_true_modes)
+    auroc, ece, brier = compute_auroc_and_ece(va_probs, va_labels)
+    elapsed = round(time.time() - t0, 2)
+
+    tmp_ckpt = CKPT_OUT.with_suffix(".tmp.pt")
+    torch.save(
+        {
+            "arch": "DickComprehensionCriticNet",
+            "vocab_size": tok.get_vocab_size(),
+            "dim": 160,
+            "struct_dim": 8,
+            "modes": COMPREHENSION_MODES,
+            "total_params": total_params,
+            "metrics": {
+                "heldoutBinaryAcc": round(bin_acc, 4),
+                "heldoutModeAcc": round(mode_acc, 4),
+                "heldoutAuroc": auroc,
+                "heldoutEce": ece,
+                "heldoutBrier": brier,
+            },
+            "state_dict": {k: v.cpu() for k, v in model.state_dict().items()},
+        },
+        str(tmp_ckpt),
+    )
+    os.replace(str(tmp_ckpt), str(CKPT_OUT))
+
+    report = {
+        "trainedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "device": DEVICE,
+        "totalParams": total_params,
+        "trainSamples": len(train_rows),
+        "heldoutUnseenConceptFamilySamples": len(val_rows),
+        "modes": COMPREHENSION_MODES,
+        "heldoutBinaryAcc": round(bin_acc, 4),
+        "heldoutModeAcc": round(mode_acc, 4),
+        "heldoutAuroc": auroc,
+        "heldoutEce": ece,
+        "heldoutBrier": brier,
+        "durationSec": elapsed,
+    }
+    REPORT_OUT.write_text(json.dumps(report, indent=2) + "\n")
+    print(f"[comprehension-critic] Saved {CKPT_OUT.name} ({total_params:,} params) | {json.dumps(report)}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

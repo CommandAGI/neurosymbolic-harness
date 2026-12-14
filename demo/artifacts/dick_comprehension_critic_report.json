@@ -1,0 +1,20 @@
+{
+  "trainedAt": "2026-12-14T09:24:44Z",
+  "device": "mps",
+  "totalParams": 3414791,
+  "trainSamples": 3200,
+  "heldoutUnseenConceptFamilySamples": 800,
+  "modes": [
+    "understood",
+    "ungrounded_symbol",
+    "logical_contradiction",
+    "quantitative_inconsistency",
+    "opaque_unparsed"
+  ],
+  "heldoutBinaryAcc": 1.0,
+  "heldoutModeAcc": 0.9988,
+  "heldoutAuroc": 1.0,
+  "heldoutEce": 0.0017,
+  "heldoutBrier": 0.0003,
+  "durationSec": 10.58
+}
