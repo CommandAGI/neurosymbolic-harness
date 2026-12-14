@@ -18,5 +18,6 @@ demo/artifacts/*.pt
 demo/artifacts/.rsync-tmp/
 demo/artifacts/dick_circuit_series_v3_*.json
 demo/artifacts/continuous_evolution_ledger.jsonl
+demo/artifacts/epistemic_comprehension_sft_*.jsonl
 demo/artifacts/dick_vocab_v1.json
 demo/artifacts/dick_vocab_v2.json

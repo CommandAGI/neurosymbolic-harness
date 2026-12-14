@@ -34,6 +34,8 @@ export interface ExtractedTextClaim {
     relation: string;
     object: string;
     scopeCondition?: string;
+    defeasible?: boolean;
+    exceptionOverride?: boolean;
     negated?: boolean;
     polarity?: 1 | -1;
     numericValue?: number;
@@ -44,7 +46,7 @@ export interface ExtractedTextClaim {
 }
 export interface ComprehensionProbeResult {
     id: string;
-    kind: "multihop_causal_entailment" | "causal_mediation_counterfactual" | "anti_fallacy_asymmetry" | "regime_switching_counterfactual" | "tms_logical_consistency" | "quantitative_invariant" | "referential_grounding";
+    kind: "multihop_causal_entailment" | "causal_mediation_counterfactual" | "anti_fallacy_asymmetry" | "regime_switching_counterfactual" | "defeasible_specificity_override" | "tms_logical_consistency" | "quantitative_invariant" | "referential_grounding";
     question: string;
     expected: string;
     actual: string;

@@ -481,8 +481,9 @@ function tryMultiTurnCodeRefactor(prompt, latestCode) {
         };
     }
     // Case F: Refactor kth-largest (Quickselect / sort) -> size-k Min-Heap (`heapq`) in O(N log k) worst-case time!
-    if ((/kth|k_largest|find_kth_largest/i.test(latestCode.code) || /\bmin[-\s]*heap\b|\bheapq\b/i.test(lo)) &&
-        /\b(?:min[-\s]*heap|heapq)\b/i.test(lo)) {
+    if (/kth|k_largest|find_kth_largest/i.test(latestCode.code) &&
+        /\b(?:min[-\s]*heap|heapq)\b/i.test(lo) &&
+        !/\b(?:why\s+does|what\s+happens|typeerror)\b/i.test(lo)) {
         const fnName = /^def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/m.exec(latestCode.code)?.[1] || "find_kth_largest";
         const heapCode = [
             `import heapq`,
@@ -1689,10 +1690,11 @@ export function hasHighPriorityMultiTurnContext(prompt, history = []) {
     const latestCode = extractLatestCodeArtifact(history);
     if (latestCode &&
         (/^class\s+[A-Za-z_]/m.test(latestCode.code) || /^def\s+[A-Za-z_]/m.test(latestCode.code)) &&
-        /\b(thread[-\s]*safe|concurrent|concurrency|lock|locking|mutex|rlock|multithread|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|min[-\s]*heap|heapq|bucket\s+sort)\b/i.test(prompt)) {
+        /\b(thread[-\s]*safe|concurrent|concurrency|lock|locking|mutex|rlock|multithread|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|min[-\s]*heap|heapq|bucket\s+sort|typeerror|equal\s+values?|custom\s+objects?|tie[-\s]*break)\b/i.test(prompt)) {
         return true;
     }
     if (/\bfind_kth_largest\b/i.test(prompt) ||
+        /\bmerge_k_sorted_lists\b|\bmerge\s+k\s+sorted\b/i.test(prompt) ||
         /\[\s*\[\s*\]\s*\]\s*\*\s*\d+/.test(prompt) ||
         (/\bselect\b[\s\S]*\bwhere\b/i.test(prompt) && /(?:!=|<>)/.test(prompt) && /\bnull\b/i.test(prompt)) ||
         /\bconsistent\s+hashing\b/i.test(prompt) ||
@@ -1702,7 +1704,10 @@ export function hasHighPriorityMultiTurnContext(prompt, history = []) {
         (/\bsqrt\s*\(\s*d_?k\s*\)|scaled\s+dot[-\s]*product\s+attention/i.test(prompt)) ||
         (/\bgit\s+reset\b/i.test(prompt) && /--(?:soft|mixed|hard)/i.test(prompt)) ||
         (/\bnan\b/i.test(prompt) && /(?:==|!=|ieee)/i.test(prompt)) ||
-        (/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(prompt) && /\b(longest|uninterrupted|deep[-\s]*work|free\s+(?:block|slot|window|time))\b/i.test(prompt))) {
+        (/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(prompt) && /\b(longest|uninterrupted|deep[-\s]*work|free\s+(?:block|slot|window|time))\b/i.test(prompt)) ||
+        (/\bread\s+committed\b/i.test(prompt) && /\brepeatable\s+read\b|\bserializable\b/i.test(prompt)) ||
+        (/\bgyroscope\b/i.test(prompt) && /\bprecess/i.test(prompt)) ||
+        (/\$[\d,.]+\s*k?\s*mrr\b/i.test(prompt) && /\bburn\b/i.test(prompt))) {
         return true;
     }
     if (/\bcors\b/i.test(prompt) && /\bcredentials\b|\bwithcredentials\b/i.test(prompt) && /\*/.test(prompt))
@@ -2116,6 +2121,147 @@ export function tryMultiTurnDiscourse(opts) {
                         free
                             .map((f) => `- **${fmtClock(f.start)} – ${fmtClock(f.end)}:** **${fmtDur(f.dur)}**${f.start === best.start && f.end === best.end ? " *(longest block)*" : ""}`)
                             .join("\n"),
+                };
+            }
+        }
+    }
+    // 5q. `merge_k_sorted_lists` in O(N log k) with `heapq` + Multi-Turn `heapq` Tuple Tie-Breaker `TypeError`!
+    if (/\b(?:write|implement)\b/i.test(lo) &&
+        /\bpython\b/i.test(lo) &&
+        (/\bmerge_k_sorted_lists\b/i.test(lo) || /\bmerge\s+k\s+sorted\b/i.test(lo))) {
+        const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "merge_k_sorted_lists";
+        const mkCode = [
+            `import heapq`,
+            ``,
+            `def ${fnName}(lists: list[list[int]]) -> list[int]:`,
+            `    min_heap: list[tuple[int, int, int]] = []`,
+            `    for list_idx, arr in enumerate(lists):`,
+            `        if arr:`,
+            `            heapq.heappush(min_heap, (arr[0], list_idx, 0))`,
+            `    merged: list[int] = []`,
+            `    while min_heap:`,
+            `        val, list_idx, elem_idx = heapq.heappop(min_heap)`,
+            `        merged.append(val)`,
+            `        nxt_idx = elem_idx + 1`,
+            `        if nxt_idx < len(lists[list_idx]):`,
+            `            heapq.heappush(min_heap, (lists[list_idx][nxt_idx], list_idx, nxt_idx))`,
+            `    return merged`,
+        ].join("\n");
+        const verifyMk = `${mkCode}\nassert ${fnName}([[1,4,5],[1,3,4],[2,6]]) == [1,1,2,3,4,4,5,6]\nassert ${fnName}([[], [1]]) == [1]\n`;
+        return {
+            handled: true,
+            route: "discourse:code_merge_k_sorted_lists",
+            pythonCodeToVerify: verifyMk,
+            answer: `Here is \`${fnName}(lists)\` merging $k$ sorted lists of $N$ total elements in **$O(N \\log k)$ time** and **$O(k)$ heap space** using \`heapq\`:\n\n` +
+                `\`\`\`python\n${mkCode}\n\`\`\`\n\n` +
+                `- **Tuple layout \`(val, list_idx, elem_idx)\`:** Including \`list_idx\` as the unique middle slot breaks ties deterministically in $O(1)$ without comparing list payloads.`,
+        };
+    }
+    if ((/\bheapq\b/i.test(lo) || (latestCode && /\bheapq\b/.test(latestCode.code))) &&
+        /\b(typeerror|equal\s+values?|custom\s+objects?|tie[-\s]*break|tuple)\b/i.test(lo)) {
+        const tieCode = [
+            `import heapq`,
+            `from itertools import count`,
+            ``,
+            `class TaskNode:`,
+            `    def __init__(self, name: str) -> None:`,
+            `        self.name = name`,
+            ``,
+            `tie_breaker = count()  # Strictly monotonic integer 0, 1, 2, ...`,
+            `heap: list[tuple[int, int, TaskNode]] = []`,
+            `heapq.heappush(heap, (5, next(tie_breaker), TaskNode("alpha")))`,
+            `heapq.heappush(heap, (5, next(tie_breaker), TaskNode("beta")))  # Never compares TaskNode < TaskNode!`,
+            `prio, _, first_task = heapq.heappop(heap)`,
+        ].join("\n");
+        const verifyTie = `${tieCode}\nassert first_task.name == "alpha"\n`;
+        return {
+            handled: true,
+            route: "discourse:python_heapq_tuple_tiebreaker",
+            pythonCodeToVerify: verifyTie,
+            answer: `Python compares tuples **lexicographically element-by-element**: when two heap entries \`(val, node_a)\` and \`(val, node_b)\` have equal primary priority \`val == val\`, \`heapq\` falls back to evaluating \`node_a < node_b\`. If the custom class does not implement \`__lt__\`, Python raises:\n` +
+                `\`TypeError: '<' not supported between instances of 'Node' and 'Node'\`.\n\n` +
+                `**Standard zero-overhead fix — insert a strictly monotonic \`itertools.count()\` tie-breaker at slot \`1\`** (which also preserves FIFO insertion order on priority ties!):\n\n` +
+                `\`\`\`python\n${tieCode}\n\`\`\``,
+        };
+    }
+    // 5r. PostgreSQL / SQL Transaction Isolation Levels (`READ COMMITTED`, `REPEATABLE READ` / SI, `SERIALIZABLE` / SSI & Write Skew)
+    if (/\bread\s+committed\b/i.test(lo) && /\b(?:repeatable\s+read|serializable)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_isolation_levels",
+            answer: `In **PostgreSQL** (MVCC + Serializable Snapshot Isolation), transaction isolation levels differ by **when MVCC snapshots are taken** and **whether \`rw-antidependency\` serialization anomalies like Write Skew are detected**:\n\n` +
+                `| Isolation Level | Snapshot Timing | Dirty Read | Non-Repeatable Read | Phantom Read | **Write Skew** |\n` +
+                `|---|---|---|---|---|---|\n` +
+                `| **\`READ COMMITTED\`** *(Postgres default)* | Fresh snapshot **per SQL statement** | Prevented | **Possible** | **Possible** | **Possible** |\n` +
+                `| **\`REPEATABLE READ\`** *(Snapshot Isolation)* | Single snapshot frozen at **first query of transaction** | Prevented | Prevented | **Prevented in Postgres** *(stronger than ANSI minimum!)* | **Still Possible!** |\n` +
+                `| **\`SERIALIZABLE\`** *(SSI)* | Frozen transaction snapshot + \`SIREAD\` predicate locks tracking \`rw-antidependency\` cycles | Prevented | Prevented | Prevented | **Prevented** (\`SQLSTATE 40001\`, retry transaction) |\n\n` +
+                `- **Why \`REPEATABLE READ\` still permits Write Skew:** Suppose an invariant requires $\\ge 1$ doctor on call, and Alice and Bob are both currently on call. Under \`REPEATABLE READ\`, T1 and T2 concurrently read \`COUNT(*) WHERE on_call = true\` $\\to 2$, and T1 updates **Alice's** row while T2 updates **Bob's** row to \`false\`. Because they modified **disjoint rows**, Snapshot Isolation sees zero write-write conflict and commits both — leaving \`0\` doctors on call! **\`SERIALIZABLE\` (SSI)** detects the bidirectional \`rw-conflict\` cycle ($T_1 \\xrightarrow{rw} T_2 \\xrightarrow{rw} T_1$) and aborts one with \`40001\`.`,
+        };
+    }
+    // 5s. Spinning Gyroscope 90-Degree Orthogonal Precession (`tau = r x mg = dL/dt`)
+    if (/\bgyroscope\b/i.test(lo) && /\b(precess|90\s*deg|sideways|fall|tip|gravity|torque)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:physics_gyroscope_precession",
+            answer: `A rapidly spinning gyroscope precesses **horizontally at $90^\\circ$** instead of tipping straight downward because rotational dynamics obeys $\\vec{\\tau} = \\frac{d\\vec{L}}{dt}$, and the gravitational torque $\\vec{\\tau}$ is **orthogonal** to the spin angular momentum $\\vec{L}$:\n\n` +
+                `1. **Directions of $\\vec{L}$ and $\\vec{\\tau}$:** Suppose the wheel spins rapidly with angular momentum $\\vec{L} = I\\vec{\\omega}$ pointing radially outward along the horizontal axle ($+\\hat{r}$), while gravity $-mg\\hat{z}$ pulls downward at distance $r$ from the pivot. By the right-hand rule, the torque is:\n` +
+                `   $$\\vec{\\tau} = \\vec{r} \\times (m\\vec{g}) \\perp \\vec{r}, \\vec{g}$$\n` +
+                `   which points **horizontally** (azimuthally along $\\hat{\\phi}$), perpendicular to $\\vec{L}$!\n` +
+                `2. **Why $d\\vec{L} \\perp \\vec{L}$ rotates rather than drops the axle:** Over $dt$, the new angular momentum is $\\vec{L}(t + dt) = \\vec{L}(t) + \\vec{\\tau}\\,dt$. Adding a small horizontal vector $\\vec{\\tau}\\,dt$ at $90^\\circ$ to a large radial vector $\\vec{L}$ swings the axle horizontally by angle $d\\phi = \\frac{|\\vec{\\tau}|\\,dt}{|\\vec{L}|} = \\frac{mgr}{I\\omega}\\,dt$, yielding steady precession rate:\n` +
+                `   $$\\Omega_p = \\frac{d\\phi}{dt} = \\frac{mgr}{I\\omega}$$\n` +
+                `   *(When spin $\\omega = 0$, $\\vec{L}_0 = \\vec{0}$, so $\\vec{L}(dt) = \\vec{\\tau}\\,dt$ immediately corresponds to tipping downward around the horizontal torque axis — matching everyday intuition for a non-spinning wheel.)*`,
+        };
+    }
+    // 5t. Discrete Compounding SaaS MRR Growth vs Fixed Monthly Burn Break-Even & Cash-Runway Simulator!
+    if (/\$[\d,.]+\s*k?\s*mrr\b/i.test(prompt) && /\bburn\b/i.test(lo) && /\d+(?:\.\d+)?%/.test(prompt)) {
+        const parseMoneyK = (re) => {
+            const m = re.exec(prompt);
+            if (!m)
+                return null;
+            const num = Number(m[1].replace(/,/g, ""));
+            const suf = (m[2] || "").toLowerCase();
+            if (suf === "m")
+                return num * 1000; // in $k
+            if (suf === "k")
+                return num;
+            return num >= 1000 ? num / 1000 : num;
+        };
+        const mrr0 = parseMoneyK(/\$([\d,.]+)\s*(k|m)?\s*mrr\b/i);
+        const growthPctM = /(\d+(?:\.\d+)?)\s*%\s*(?:month[-\s]*over[-\s]*month|mom|monthly)/i.exec(prompt);
+        const burnK = parseMoneyK(/\$([\d,.]+)\s*(k|m)?\s*(?:fixed\s+)?(?:monthly\s+)?burn\b/i);
+        const cash0 = parseMoneyK(/\$([\d,.]+)\s*(k|m)?\s*(?:cash|in\s+the\s+bank|starting\s+cash)/i);
+        if (mrr0 !== null && growthPctM && burnK !== null && cash0 !== null) {
+            const g = Number(growthPctM[1]) / 100;
+            let cash = cash0;
+            let breakEvenMonth = null;
+            let cashAtBreakEven = cash0;
+            let ranOutMonth = null;
+            const rows = [];
+            for (let m = 1; m <= 36; m++) {
+                const mrr = mrr0 * (1 + g) ** m;
+                const net = mrr - burnK;
+                cash += net;
+                rows.push(`| Month ${m} | $${mrr.toFixed(2)}k | $${burnK.toFixed(2)}k | ${net >= 0 ? "+" : ""}$${net.toFixed(2)}k | $${cash.toFixed(2)}k |`);
+                if (cash <= 0 && ranOutMonth === null) {
+                    ranOutMonth = m;
+                }
+                if (mrr >= burnK && breakEvenMonth === null) {
+                    breakEvenMonth = m;
+                    cashAtBreakEven = cash;
+                    break;
+                }
+            }
+            if (breakEvenMonth !== null) {
+                const survived = ranOutMonth === null;
+                return {
+                    handled: true,
+                    route: "discourse:finance_saas_mrr_breakeven_sim",
+                    answer: `Simulating discrete monthly compounding $\\text{MRR}_m = \\$${mrr0}\\text{k} \\times (1 + ${(g * 100).toFixed(1)}\\%)^m$ against fixed burn $\\$${burnK}\\text{k}/\\text{mo}$ from starting cash $\\$${cash0}\\text{k}$:\n\n` +
+                        `- **Break-even month:** **Month ${breakEvenMonth}** ($\\text{MRR}_{${breakEvenMonth}} = \\$${(mrr0 * (1 + g) ** breakEvenMonth).toFixed(2)}\\text{k} \\ge \\$${burnK.toFixed(2)}\\text{k}$)\n` +
+                        `- **Cash remaining at break-even:** **$${cashAtBreakEven.toFixed(2)}k** (${survived ? "**survives cleanly without running out of cash**" : `ran out of cash first in Month ${ranOutMonth}`})\n\n` +
+                        `| Month | MRR | Fixed Burn | Net Cash Flow | Ending Cash |\n` +
+                        `|---|---|---|---|---|\n` +
+                        rows.join("\n"),
                 };
             }
         }

@@ -2048,6 +2048,72 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 79. Wave 23A: Non-Monotonic Defeasible Specificity Override, Subclass vs Default QA & Integrated Power*Time > Wh Budget Audit ──
+  {
+    sessionId: "fuzz_wave23_defeasible_specificity_and_energy_integration",
+    category: "wave23_defeasible_rateenergy_saas_and_isolation",
+    turns: [
+      {
+        prompt: "ingest this text: Normally, birds can fly. Every penguin is a bird. However, penguins cannot fly.",
+        mustMatch: /UNDERSTOOD[\s\S]*defeasible_specificity_override/,
+      },
+      {
+        prompt: "Based on that text, can a penguin fly?",
+        mustMatch: /^\*\*No\*\*[\s\S]*cannot/i,
+      },
+      {
+        prompt: "Can a bird fly?",
+        mustMatch: /^\*\*Yes\*\*[\s\S]*defeasible default/i,
+      },
+      {
+        prompt: "ingest this text: Maximum battery energy is 100 Wh. The motor draws 40 W for 3 h.",
+        mustMatch: /quantitative_inconsistency[\s\S]*120 Wh/i,
+      },
+    ],
+  },
+
+  // ── 80. Wave 23B: `merge_k_sorted_lists` -> `heapq` Tie-Breaker, Postgres SSI Write Skew, Gyroscope Precession, Q+Irrational & SaaS MRR Sim ──
+  {
+    sessionId: "fuzz_wave23_mergek_pg_gyro_qplusirr_saas",
+    category: "wave23_defeasible_rateenergy_saas_and_isolation",
+    turns: [
+      {
+        prompt: "write a python function `merge_k_sorted_lists(lists)` merging k sorted integer lists in O(N log k) time using `heapq`",
+        mustMatch: /def merge_k_sorted_lists/,
+        pyAssert: "assert merge_k_sorted_lists([[1,4,5],[1,3,4],[2,6]]) == [1,1,2,3,4,4,5,6]",
+      },
+      {
+        prompt:
+          "what happens if two items have equal values and carry custom objects `(val, node)` — why does `heapq` raise `TypeError` and how do we fix it?",
+        mustMatch: /itertools[\s\S]*count/,
+      },
+      {
+        prompt:
+          "in PostgreSQL, what is the difference between READ COMMITTED, REPEATABLE READ, and SERIALIZABLE isolation levels (including write skew)?",
+        mustMatch: /Write Skew[\s\S]*40001/i,
+      },
+      {
+        prompt: "why does a spinning gyroscope precess sideways at 90 degrees instead of tipping straight over under gravity?",
+        mustMatch: /mgr[\s\S]*I\\omega/,
+        mustNotMatch: /Degree generally means/i,
+      },
+      {
+        prompt: "prove that the sum of a rational number and an irrational number is always irrational",
+        mustMatch: /HARD_VERIFIED[\s\S]*field_closure_of_Q/i,
+      },
+      {
+        prompt: "prove that the sum of two irrational numbers is always irrational",
+        mustMatch: /FALSIFIED[\s\S]*√2/,
+      },
+      {
+        prompt:
+          "if a SaaS startup has $80k MRR growing 12% month-over-month with $115k fixed monthly burn and $650k cash in the bank, in which month do they reach break-even and how much cash is left at break-even?",
+        mustMatch: /Month 4[\s\S]*\$618\.23k/,
+        mustNotMatch: /injury to a person's skin/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

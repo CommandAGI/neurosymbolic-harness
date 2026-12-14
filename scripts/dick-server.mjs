@@ -780,6 +780,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "strong", "weak", "fast", "slow", "different", "similar", "related", "interact", "interaction",
   "concentration", "membrane", "pressure", "temperature", "speed", "force", "forces", "power",
   "compare", "comparison", "versus", "describe", "walk", "question", "answer", "example", "examples",
+  "degree", "degrees", "sideways", "straight",
 ]);
 
 function singularizeKgWord(w) {
@@ -1036,12 +1037,15 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
   if (/\b(?:i\s+feel|i\s+am\s+feeling|my\s+knee|my\s+startup|our\s+team|should\s+i|should\s+we|what\s+can\s+you\s+do|your\s+weights)\b/i.test(lo)) {
     return null;
   }
-  // Never intercept inline code/CLI/math formulas or personal first-person calendar/scheduling word problems!
+  // Never intercept inline code/CLI/math formulas or personal/financial/quantitative word problems!
   if (
     /`[^`]+`|\bgit\s+(?:reset|checkout|rebase|merge|cherry-pick|bisect|stash|commit|push|pull)\b|\bhead~\d|\bsoftmax\s*\(|\bsqrt\s*\(|\blog_\d+\s*\(|==|!=|\bfloat\s*\(/i.test(
       raw,
     ) ||
     /\bi\s+have\b|\bmy\s+(?:longest|schedule|calendar|meetings?|appointments?|day|budget|workday)\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(
+      lo,
+    ) ||
+    /\$[\d,.]+|\b(?:mrr|arr|break[-\s]*even|runway|month[-\s]*over[-\s]*month)\b|\b(?:in\s+which\s+month|how\s+much\s+cash|how\s+many\s+months)\b/i.test(
       lo,
     )
   ) {

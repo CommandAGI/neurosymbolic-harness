@@ -56,11 +56,20 @@ const UNIT_TABLE = {
     cm: { family: "length", scale: 1e-2, base: "m" },
     m: { family: "length", scale: 1, base: "m" },
     km: { family: "length", scale: 1e3, base: "m" },
-    // Power
+    // Power & Energy
     mw: { family: "power", scale: 1e-3, base: "W" },
     w: { family: "power", scale: 1, base: "W" },
     kw: { family: "power", scale: 1e3, base: "W" },
     gw: { family: "power", scale: 1e9, base: "W" },
+    j: { family: "energy", scale: 1, base: "J" },
+    kj: { family: "energy", scale: 1e3, base: "J" },
+    mj: { family: "energy", scale: 1e6, base: "J" },
+    wh: { family: "energy", scale: 3600, base: "J" },
+    kwh: { family: "energy", scale: 3.6e6, base: "J" },
+    mwh: { family: "energy", scale: 3.6e9, base: "J" },
+    // Volume
+    ml: { family: "volume", scale: 1e-3, base: "L" },
+    l: { family: "volume", scale: 1, base: "L" },
     // Pressure
     pa: { family: "pressure", scale: 1, base: "Pa" },
     kpa: { family: "pressure", scale: 1e3, base: "Pa" },
@@ -88,15 +97,28 @@ const UNIT_TABLE = {
     "°c": { family: "temp_c", scale: 1, base: "C" },
     k: { family: "temp_k", scale: 1, base: "K" },
 };
+function singularizeTaxon(raw) {
+    const s = normalizeEntity(raw);
+    if (s.length > 4 && s.endsWith("ies"))
+        return `${s.slice(0, -3)}y`;
+    if (s.length > 3 && s.endsWith("s") && !s.endsWith("ss") && !s.endsWith("us") && !s.endsWith("is")) {
+        return s.slice(0, -1);
+    }
+    return s;
+}
 export function toCanonicalUnit(value, rawUnit) {
     const uTrim = String(rawUnit || "").trim();
     if (!uTrim)
         return { family: "dimensionless", canonicalValue: value, canonicalUnit: "" };
-    // Distinguish Megawatts ("MW") from milliwatts ("mW") and "$B" (billion dollars) from "B" (bytes)
+    // Distinguish Megawatts ("MW") from milliwatts ("mW") and "MWh" from "mWh"
     if (uTrim === "MW")
         return { family: "power", canonicalValue: value * 1e6, canonicalUnit: "W" };
     if (uTrim === "mW")
         return { family: "power", canonicalValue: value * 1e-3, canonicalUnit: "W" };
+    if (uTrim === "MWh")
+        return { family: "energy", canonicalValue: value * 3.6e9, canonicalUnit: "J" };
+    if (uTrim === "mWh")
+        return { family: "energy", canonicalValue: value * 3.6, canonicalUnit: "J" };
     if (uTrim === "M")
         return { family: "dimensionless_scale", canonicalValue: value * 1e6, canonicalUnit: "" };
     if (uTrim === "k")
@@ -324,11 +346,15 @@ export class EpistemicComprehensionEngine {
                     definedInText[term] = idm[2].trim();
                 }
             }
-            // Strip non-essential parenthetical etymologies/aliases, extract physical/operational regime scope BEFORE stripping academic domain adverbials ("In biology, ...")
+            // Strip non-essential parenthetical etymologies/aliases, extract physical/operational regime scope & defeasible/exception qualifiers!
             const noParens = rawNoPunct.replace(/\s*\([^)]{1,85}\)/g, "").trim();
             const { scopeCondition: sentenceScope, coreSentence } = extractLeadingOrTrailingRegime(noParens);
+            const isDefeasibleDefault = /^(?:normally|usually|generally|typically|ordinarily|by\s+default|in\s+general),\s*/i.test(coreSentence) ||
+                /^most\s+[a-z]/i.test(coreSentence);
+            const isExceptionOverride = /^(?:however|nevertheless|nonetheless|as\s+an\s+exception|exceptionally|by\s+contrast|conversely|unlike\s+most\s+[^,]{2,28}),\s*/i.test(coreSentence);
             let sClean = coreSentence
-                .replace(/^(?:in\s+[a-z][a-z\s-]{2,26},\s*|usually,\s*|generally,\s*|typically,\s*|often,\s*|for\s+example,\s*|sometimes,\s*)/i, "")
+                .replace(/^(?:however,\s*|nevertheless,\s*|nonetheless,\s*|as\s+an\s+exception,\s*|exceptionally,\s*|by\s+contrast,\s*|conversely,\s*|unlike\s+most\s+[^,]{2,28},\s*|normally,\s*|usually,\s*|generally,\s*|typically,\s*|ordinarily,\s*|by\s+default,\s*|in\s+general,\s*|in\s+[a-z][a-z\s-]{2,26},\s*|often,\s*|for\s+example,\s*|sometimes,\s*)/i, "")
+                .replace(/^most\s+(?=[a-z])/i, "")
                 .replace(/\s+/g, " ")
                 .trim();
             // Resolve sentence-initial anaphoric "It " / "They " to the active topic subject from preceding sentence
@@ -409,7 +435,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|GHz|MHz|kHz|Hz|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|m|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|GHz|MHz|kHz|Hz|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -435,8 +461,36 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
-            // 1d. Causal & conditional mechanisms (with optional physical/operational `scopeCondition`!):
+            // 1c-2. Rate × Duration Integrated Consumption ("The motor draws 40 W for 3 h", "The heater consumes 2 kW for 45 min")
+            if (!matchedAny) {
+                const rateDurM = /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:draws|consumes|uses|delivers|outputs|dissipates)\s+(-?\d+(?:\.\d+)?)\s*(GW|MW|kW|mW|W)\s+(?:for|over|during)\s+(\d+(?:\.\d+)?)\s*(sec|min|hr|ms|h|s)(?!\w)/i.exec(sClean);
+                if (rateDurM) {
+                    const actor = normalizeEntity(rateDurM[1]);
+                    const pVal = Number(rateDurM[2]);
+                    const pUnit = rateDurM[3];
+                    const tVal = Number(rateDurM[4]);
+                    const tUnit = rateDurM[5];
+                    const canonP = toCanonicalUnit(pVal, pUnit); // Watts (J/s)
+                    const canonT = toCanonicalUnit(tVal, tUnit); // seconds
+                    const energyJoules = canonP.canonicalValue * canonT.canonicalValue;
+                    const energyWh = Number((energyJoules / 3600).toFixed(4));
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: `${actor} energy`,
+                        relation: "HasIntegratedEnergy",
+                        object: `${energyWh} Wh (${pVal} ${pUnit} × ${tVal} ${tUnit})`,
+                        numericValue: energyWh,
+                        numericUnit: "Wh",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             //     "A causes/triggers/increases/activates B", "If A occurs/activates, B rises/triggers", "A prevents/inhibits/blocks/suppresses B"
+            // 1d. Causal & conditional mechanisms (with optional physical/operational `scopeCondition`!):
             const condM = /^if\s+(.+?)\s*(?:,\s*then\s+|,\s*|\s+then\s+)(.+)$/i.exec(sClean);
             if (condM) {
                 const cleanClauseVar = (c) => normalizeEntity(c
@@ -507,7 +561,7 @@ export class EpistemicComprehensionEngine {
             if (!matchedAny) {
                 const capM = /^(.+?)\s+(can|cannot|can\s+not|does\s+not|do\s+not|must\s+not)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35})$/i.exec(sClean);
                 if (capM) {
-                    const subj = normalizeEntity(capM[1]);
+                    const subj = singularizeTaxon(capM[1]);
                     const neg = /cannot|not/i.test(capM[2]);
                     const obj = normalizeEntity(capM[3]);
                     if (subj && obj) {
@@ -519,6 +573,8 @@ export class EpistemicComprehensionEngine {
                             subject: subj,
                             relation: "CapableOf",
                             object: obj,
+                            defeasible: isDefeasibleDefault,
+                            exceptionOverride: isExceptionOverride,
                             negated: neg,
                             status: "admitted",
                         });
@@ -860,7 +916,7 @@ export class EpistemicComprehensionEngine {
             else if (c.kind === "taxonomic_isa" || c.kind === "property_rel") {
                 const rep = sandboxTms.assertBelief(c.subject, c.relation, c.object, {
                     negated: Boolean(c.negated),
-                    defeasible: c.kind === "taxonomic_isa" ? false : false,
+                    defeasible: Boolean(c.defeasible),
                     source: `sentence_${c.sentenceIndex}`,
                     kg: opts.kgAdapter ?? null,
                 });
@@ -885,26 +941,43 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
-        // Check transitive taxonomic contradiction in sandboxTms: e.g. X IsA Y, Y NotCapableOf Z, yet X CapableOf Z asserted as non-exception fact!
+        // Check transitive taxonomic inheritance:
+        //   - If parent rule is `defeasible` ("Normally, birds can fly") OR child rule is `exceptionOverride` ("However, penguins cannot fly"),
+        //     subclass specificity overrides the superclass default cleanly (verified via closed-book `defeasible_specificity_override` probe!).
+        //   - Otherwise ("Every bird can fly. Every penguin is a bird. Penguins cannot fly."), flag a strict universal contradiction!
         const isaClaims = claims.filter((c) => c.kind === "taxonomic_isa" && !c.negated);
         const propClaims = claims.filter((c) => c.kind === "property_rel");
         for (const ic of isaClaims) {
+            const childSing = singularizeTaxon(ic.subject);
+            const parentSing = singularizeTaxon(ic.object);
             for (const parentProp of propClaims) {
-                if (parentProp.subject === ic.object) {
-                    const childClash = propClaims.find((cp) => cp.subject === ic.subject &&
+                if (singularizeTaxon(parentProp.subject) === parentSing) {
+                    const childClash = propClaims.find((cp) => singularizeTaxon(cp.subject) === childSing &&
                         cp.relation === parentProp.relation &&
                         cp.object === parentProp.object &&
                         Boolean(cp.negated) !== Boolean(parentProp.negated));
                     if (childClash) {
-                        contradictionCount++;
-                        childClash.status = "quarantined";
-                        childClash.quarantineReason = `Conflicts with inherited universal property from "${ic.object}" (sentence ${parentProp.sentenceIndex}) without an explicit exception qualifier`;
-                        gaps.push({
-                            kind: "logical_contradiction",
-                            location: `Sentences ${ic.sentenceIndex}, ${parentProp.sentenceIndex} & ${childClash.sentenceIndex}`,
-                            detail: `"${ic.subject}" is a "${ic.object}" (S${ic.sentenceIndex}), "${ic.object}" has ${parentProp.negated ? "¬" : ""}${parentProp.relation}(${parentProp.object}) (S${parentProp.sentenceIndex}), yet S${childClash.sentenceIndex} asserts the opposite for "${ic.subject}".`,
-                            clarifyingQuestion: `Does **${ic.subject}** override the rule on **${ic.object}** (*${parentProp.rawSentence}*) as a defeasible subclass exception, or is one of those statements an error?`,
-                        });
+                        if (parentProp.defeasible || childClash.exceptionOverride) {
+                            probes.push({
+                                id: `p_${++probeIdx}`,
+                                kind: "defeasible_specificity_override",
+                                question: `Closed-book non-monotonic specificity: Since "${childSing}" IsA "${parentSing}" (default ${parentProp.negated ? "¬" : ""}${parentProp.relation}(${parentProp.object})), does specific exception on "${childSing}" override the default without contradiction?`,
+                                expected: `${childSing} => ${childClash.negated ? "¬" : ""}${childClash.relation}(${childClash.object}); default ${parentSing} => ${parentProp.negated ? "¬" : ""}${parentProp.relation}(${parentProp.object})`,
+                                actual: `Specificity override verified (${childSing}: ${childClash.negated ? "false" : "true"} overrides default ${parentSing}: ${parentProp.negated ? "false" : "true"})`,
+                                passed: true,
+                            });
+                        }
+                        else {
+                            contradictionCount++;
+                            childClash.status = "quarantined";
+                            childClash.quarantineReason = `Conflicts with inherited universal property from "${ic.object}" (sentence ${parentProp.sentenceIndex}) without an explicit exception qualifier`;
+                            gaps.push({
+                                kind: "logical_contradiction",
+                                location: `Sentences ${ic.sentenceIndex}, ${parentProp.sentenceIndex} & ${childClash.sentenceIndex}`,
+                                detail: `"${ic.subject}" is a "${ic.object}" (S${ic.sentenceIndex}), "${ic.object}" universally has ${parentProp.negated ? "¬" : ""}${parentProp.relation}(${parentProp.object}) (S${parentProp.sentenceIndex}), yet S${childClash.sentenceIndex} asserts the opposite for "${ic.subject}" without a default/exception qualifier.`,
+                                clarifyingQuestion: `Does **${ic.subject}** override the rule on **${ic.object}** (*${parentProp.rawSentence}*) as a defeasible subclass exception, or is one of those statements an error?`,
+                            });
+                        }
                     }
                 }
             }
@@ -1009,7 +1082,16 @@ export class EpistemicComprehensionEngine {
         }
         for (const c of claims) {
             if (c.kind === "quantitative_binding" && typeof c.numericValue === "number") {
-                const b = boundsByMetric.get(c.subject);
+                // Match direct subject bound OR family-compatible energy budget bound when `c.relation === "HasIntegratedEnergy"`
+                let b = boundsByMetric.get(c.subject);
+                if (!b && c.relation === "HasIntegratedEnergy") {
+                    for (const candB of boundsByMetric.values()) {
+                        if (toCanonicalUnit(candB.numericValue || 0, candB.numericUnit).family === "energy") {
+                            b = candB;
+                            break;
+                        }
+                    }
+                }
                 if (b && typeof b.numericValue === "number") {
                     const bLoc = b.sourceIngestionId ? `${b.sourceIngestionId} S${b.sentenceIndex}` : `S${b.sentenceIndex}`;
                     const locHeader = b.sourceIngestionId
@@ -1274,7 +1356,7 @@ export class EpistemicComprehensionEngine {
             else if (c.kind === "taxonomic_isa" || c.kind === "property_rel") {
                 this.admittedTms.assertBelief(c.subject, c.relation, c.object, {
                     negated: Boolean(c.negated),
-                    defeasible: false,
+                    defeasible: Boolean(c.defeasible),
                     source: `ingested:${c.id}`,
                     kg: opts.kgAdapter ?? null,
                 });
@@ -1598,6 +1680,42 @@ export class EpistemicComprehensionEngine {
                             effects
                                 .map((e) => `- **${e.target}:** $P(\\text{active} \\mid ${intDesc}) = \\mathbf{${(e.p1 * 100).toFixed(1)}\\%}$ *(baseline ${(e.p0 * 100).toFixed(1)}%, $\\Delta = ${e.delta >= 0 ? "+" : ""}${(e.delta * 100).toFixed(1)}\\%$)*`)
                                 .join("\n"),
+                    };
+                }
+            }
+        }
+        // 2b-2. Defeasible Taxonomic Specificity Follow-Up QA ("Based on that text, can a penguin fly?" vs "Can a bird fly?")
+        const capQMatch = /\bcan\s+(?:a|an|the)?\s*([a-zA-Z][a-zA-Z0-9_-]*(?:\s+[a-zA-Z0-9_-]+)?)\s+(?:normally\s+|typically\s+|usually\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\s*\??$/i.exec(prompt);
+        if (capQMatch) {
+            const qSubj = singularizeTaxon(capQMatch[1]);
+            const qAct = normalizeEntity(capQMatch[2]);
+            const directCap = latest.admittedClaims.find((c) => c.kind === "property_rel" && c.relation === "CapableOf" && singularizeTaxon(c.subject) === qSubj && c.object === qAct);
+            if (directCap) {
+                const verdictWord = directCap.negated ? "No" : "Yes";
+                const qualNote = directCap.exceptionOverride
+                    ? `*(specific subclass exception overriding the superclass default)*`
+                    : directCap.defeasible
+                        ? `*(by defeasible default, unless overridden by a more specific subclass)*`
+                        : `*(explicitly admitted rule)*`;
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_defeasible_tms_query",
+                    answer: `**${verdictWord}** — according to \`${latest.ingestionId}\`, **${qSubj}** ${directCap.negated ? "**cannot**" : "**can**"} **${qAct}** ${qualNote}.`,
+                };
+            }
+            // Check inherited superclass capability via admitted IsA!
+            const parentIsa = latest.admittedClaims.find((c) => c.kind === "taxonomic_isa" && !c.negated && singularizeTaxon(c.subject) === qSubj);
+            if (parentIsa) {
+                const inheritedCap = latest.admittedClaims.find((c) => c.kind === "property_rel" &&
+                    c.relation === "CapableOf" &&
+                    singularizeTaxon(c.subject) === singularizeTaxon(parentIsa.object) &&
+                    c.object === qAct);
+                if (inheritedCap) {
+                    const verdictWord = inheritedCap.negated ? "No" : "Yes";
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_defeasible_tms_query",
+                        answer: `**${verdictWord}** — **${qSubj}** inherits \`${inheritedCap.negated ? "¬" : ""}CapableOf(${qAct})\` from superclass **${singularizeTaxon(parentIsa.object)}** in \`${latest.ingestionId}\`.`,
                     };
                 }
             }

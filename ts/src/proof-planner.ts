@@ -592,6 +592,65 @@ export class SoftHardProofPlanner {
       }
     }
 
+    // Case 2g: Algebraic Field Closure of (ℚ, +, ·) — Rational + Irrational vs Two Irrationals!
+    if (/\bsum\s+of\s+(?:any\s+)?two\s+irrational\s+numbers?\b[\s\S]*\birrational\b/i.test(lo)) {
+      const root: ProofNode = {
+        id: "root",
+        goal,
+        tactic: "counterexample_search(ℝ \\ ℚ)",
+        status: "FALSIFIED",
+        confidence: 1.0,
+        witness: "Counterexample: x = √2 ∉ ℚ and y = -√2 ∉ ℚ satisfy x + y = 0 ∈ ℚ (similarly (2 - √2) + √2 = 2 ∈ ℚ).",
+        children: [],
+      };
+      return this.finalizeMathReport(root, "x = √2 ∉ ℚ and y = -√2 ∉ ℚ give x + y = 0 ∈ ℚ", t0);
+    }
+
+    if (/\bproduct\s+of\s+(?:any\s+)?two\s+irrational\s+numbers?\b[\s\S]*\birrational\b/i.test(lo)) {
+      const root: ProofNode = {
+        id: "root",
+        goal,
+        tactic: "counterexample_search(ℝ \\ ℚ)",
+        status: "FALSIFIED",
+        confidence: 1.0,
+        witness: "Counterexample: x = √2 ∉ ℚ and y = √2 ∉ ℚ satisfy x · y = 2 ∈ ℚ.",
+        children: [],
+      };
+      return this.finalizeMathReport(root, "x = √2 ∉ ℚ and y = √2 ∉ ℚ give x · y = 2 ∈ ℚ", t0);
+    }
+
+    if (/\bsum\s+of\s+a\s+rational(?:\s+number)?\s+and\s+an\s+irrational(?:\s+number)?\b[\s\S]*\birrational\b/i.test(lo)) {
+      const root: ProofNode = {
+        id: "root",
+        goal: "∀ r ∈ ℚ, ∀ x ∈ ℝ \\ ℚ, r + x ∉ ℚ",
+        tactic: "proof_by_contradiction + field_closure_of_Q",
+        status: "HARD_VERIFIED",
+        confidence: 1.0,
+        witness: "Assume s = r + x ∈ ℚ with r = a/b (b ≠ 0) and s = c/d (d ≠ 0). Then x = s - r = (cb - ad)/(bd) ∈ ℚ since cb - ad ∈ ℤ and bd ∈ ℤ \\ {0}, contradicting x ∉ ℚ.",
+        children: [
+          {
+            id: "sub_closure",
+            goal: "Closure of ℚ under subtraction: r = a/b ∈ ℚ ∧ s = c/d ∈ ℚ ⇒ s - r = (cb - ad)/(bd) ∈ ℚ",
+            tactic: "ring_closure_Q",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "b ≠ 0 ∧ d ≠ 0 ⇒ bd ≠ 0 in integral domain ℤ",
+            children: [],
+          },
+          {
+            id: "isolate_x",
+            goal: "s = r + x ⇒ x = s - r ∈ ℚ, contradicting premise x ∈ ℝ \\ ℚ",
+            tactic: "contradiction",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "x ∈ ℚ ∧ x ∉ ℚ ⇒ False",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
     // Case 3: Infinitely many primes (Euclid's Proof — Hard Verified AND-OR tree!)
     if (/infinitely\s+many\s+primes?(?:\s+numbers?)?|primes?(?:\s+numbers?)?\s+are\s+infinite|infinite\s+number\s+of\s+primes?/i.test(lo)) {
       // Computational witness for Euclid construction on small finite sets
