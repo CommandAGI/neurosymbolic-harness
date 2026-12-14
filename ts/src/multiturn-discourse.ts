@@ -4589,7 +4589,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5br. Machine Learning / Transformers: Rotary Position Embeddings (`RoPE`) & Why `R_m^T R_n = R_{n - m}` Gives Exact Relative Distance!
-  if (/\brope\b[\s\S]*\b(?:rotary|position|embedding|attention|transformer)\b|\brotary\s+position(?:al)?\s+embeddings?\b/i.test(lo)) {
+  if (
+    (/\brope\b[\s\S]*\b(?:rotary|position|embedding|attention|transformer)\b|\brotary\s+position(?:al)?\s+embeddings?\b/i.test(lo)) &&
+    !/\byarn\b|\bntk[-\s]*aware\b|\bposition\s+interpolation\b|\bcontext[-\s]*window\s+extrapolation\b/i.test(lo)
+  ) {
     return {
       handled: true,
       route: "discourse:ml_rope_rotary_position_embeddings",
@@ -6451,6 +6454,190 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Treats every $(i, j)$ pair as an **independent binary logistic regression** ($z_{ij} = +1$ if $i = j$ else $-1$) with learnable bias $b$ (initialized to $b \\approx -10$ so the $N(N-1)$ easy negatives don't overwhelm gradients at step 0!):\n` +
         `     $$\\mathcal{L}_{\\text{SigLIP}} = -\\frac{1}{N}\\sum_{i=1}^N \\sum_{j=1}^N \\log \\frac{1}{1 + \\exp\\!\\big(z_{ij}(-t\\, u_i^\\top v_j + b)\\big)}$$\n` +
         `   - Because there is **no global row/column sum inside the log**, devices pass small embedding chunks around a device ring without materializing the full $N \\times N$ similarity matrix, achieving stronger zero-shot accuracy even at $4\\text{k}–16\\text{k}$ batch sizes!`,
+    };
+  }
+
+  // 5dl. Dynamic Programming: Weighted Interval Scheduling (`weighted_interval_scheduling` -> Turn-2 `weighted_interval_schedule_with_jobs`)!
+  const priorHasWis = history.some((m) => m.role === "assistant" && /\bdef\s+weighted_interval_scheduling\b/.test(m.text));
+  if (
+    /\bweighted_interval_schedule_with_jobs\b/i.test(lo) ||
+    (priorHasWis && /\breconstruct|\bselected|\bwhich\s+(?:intervals|jobs)\b/i.test(lo))
+  ) {
+    const fnWis2 = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "weighted_interval_schedule_with_jobs";
+    const wis2Code = [
+      `from bisect import bisect_right`,
+      ``,
+      `def ${fnWis2}(intervals: list[tuple[int, int, int]]) -> tuple[int, list[tuple[int, int, int]]]:`,
+      `    if not intervals:`,
+      `        return 0, []`,
+      `    jobs = sorted(intervals, key=lambda x: x[1])`,
+      `    ends = [j[1] for j in jobs]`,
+      `    n = len(jobs)`,
+      `    pred = [bisect_right(ends, jobs[i][0], 0, i) - 1 for i in range(n)]`,
+      `    dp = [0] * (n + 1)`,
+      `    take = [False] * n`,
+      `    for i in range(n):`,
+      `        incl = jobs[i][2] + dp[pred[i] + 1]`,
+      `        excl = dp[i]`,
+      `        if incl > excl:`,
+      `            dp[i + 1] = incl`,
+      `            take[i] = True`,
+      `        else:`,
+      `            dp[i + 1] = excl`,
+      `    chosen: list[tuple[int, int, int]] = []`,
+      `    idx = n - 1`,
+      `    while idx >= 0:`,
+      `        if take[idx]:`,
+      `            chosen.append(jobs[idx])`,
+      `            idx = pred[idx]`,
+      `        else:`,
+      `            idx -= 1`,
+      `    chosen.reverse()`,
+      `    return dp[n], chosen`,
+    ].join("\n");
+    const verifyWis2 = [
+      wis2Code,
+      `val, picked = ${fnWis2}([(1, 3, 5), (2, 5, 6), (4, 6, 5), (6, 7, 4), (5, 8, 11), (7, 9, 2)])`,
+      `assert val == 17 and picked == [(2, 5, 6), (5, 8, 11)]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_weighted_interval_reconstruct",
+      pythonCodeToVerify: verifyWis2,
+      answer:
+        `Backtracking through \`take[idx]\` (jumping \`idx = pred[idx]\` whenever job \`idx\` is taken and \`idx -= 1\` otherwise) reconstructs the exact optimal non-overlapping schedule in **$O(n)$** after the **$O(n \\log n)$** DP:\n\n` +
+        `\`\`\`python\n${wis2Code}\n\`\`\``,
+    };
+  }
+
+  if (/\bweighted_interval_scheduling\b|\bweighted\s+interval\s+scheduling\b[\s\S]*\b(?:python|def|write|o\(n\s*log\s*n\))/i.test(lo)) {
+    const fnWis = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "weighted_interval_scheduling";
+    const wisCode = [
+      `from bisect import bisect_right`,
+      ``,
+      `def ${fnWis}(intervals: list[tuple[int, int, int]]) -> int:`,
+      `    if not intervals:`,
+      `        return 0`,
+      `    jobs = sorted(intervals, key=lambda x: x[1])`,
+      `    ends = [j[1] for j in jobs]`,
+      `    n = len(jobs)`,
+      `    dp = [0] * (n + 1)`,
+      `    for i in range(n):`,
+      `        start_i, _, weight_i = jobs[i]`,
+      `        p = bisect_right(ends, start_i, 0, i) - 1`,
+      `        incl = weight_i + dp[p + 1]`,
+      `        dp[i + 1] = incl if incl > dp[i] else dp[i]`,
+      `    return dp[n]`,
+    ].join("\n");
+    const verifyWis = [
+      wisCode,
+      `assert ${fnWis}([(1, 3, 5), (2, 5, 6), (4, 6, 5), (6, 7, 4), (5, 8, 11), (7, 9, 2)]) == 17`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_weighted_interval_scheduling",
+      pythonCodeToVerify: verifyWis,
+      answer:
+        `**Weighted Interval Scheduling** sorts jobs by finish time $f_0 \\le \\dots \\le f_{n-1}$, uses \`bisect_right(ends, start_i, 0, i) - 1\` to locate the rightmost compatible predecessor $p(i)$ with $f_{p(i)} \\le s_i$, and solves \`dp[i+1] = max(dp[i], w_i + dp[p(i)+1])\` in **$O(n \\log n)$ time**:\n\n` +
+        `\`\`\`python\n${wisCode}\n\`\`\``,
+    };
+  }
+
+  // 5dm. Tree Algorithms: Morris O(1)-Space Threaded In-Order Binary Tree Traversal (`morris_inorder`)!
+  if (/\bmorris_inorder\b|\bmorris\s+(?:in-?order\s+)?traversal\b/i.test(lo)) {
+    const morrisCode = [
+      `class TreeNode:`,
+      `    def __init__(self, val: int, left: "TreeNode | None" = None, right: "TreeNode | None" = None) -> None:`,
+      `        self.val = val`,
+      `        self.left = left`,
+      `        self.right = right`,
+      ``,
+      `def morris_inorder(root: TreeNode | None) -> list[int]:`,
+      `    res: list[int] = []`,
+      `    cur = root`,
+      `    while cur is not None:`,
+      `        if cur.left is None:`,
+      `            res.append(cur.val)`,
+      `            cur = cur.right`,
+      `        else:`,
+      `            pred = cur.left`,
+      `            while pred.right is not None and pred.right is not cur:`,
+      `                pred = pred.right`,
+      `            if pred.right is None:`,
+      `                pred.right = cur  # install temporary Morris thread`,
+      `                cur = cur.left`,
+      `            else:`,
+      `                pred.right = None  # restore original tree structure!`,
+      `                res.append(cur.val)`,
+      `                cur = cur.right`,
+      `    return res`,
+    ].join("\n");
+    const verifyMorris = [
+      morrisCode,
+      `t = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(6, TreeNode(5), TreeNode(7)))`,
+      `assert morris_inorder(t) == [1, 2, 3, 4, 5, 6, 7]`,
+      `assert t.left.right.right is None  # verify temporary threads were cleanly removed!`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_morris_o1_space_inorder",
+      pythonCodeToVerify: verifyMorris,
+      answer:
+        `**Morris In-Order Traversal** achieves **$O(n)$ time** (each tree edge traversed at most $3\\times$) and **strictly $O(1)$ auxiliary stack/heap space** by temporarily threading each node's in-order predecessor \`pred.right = cur\` on the way down and unthreading \`pred.right = None\` on the way back up:\n\n` +
+        `\`\`\`python\n${morrisCode}\n\`\`\``,
+    };
+  }
+
+  // 5dn. Systems / Networking: Nagle's Algorithm (`TCP_NODELAY`) + Delayed ACK 40–200 ms Interaction Stall!
+  if ((/\bnagle(?:'?s)?\b/i.test(lo) || /\btcp_nodelay\b/i.test(lo)) && /\b(?:delayed\s+ack|latency|40\s*ms|200\s*ms|algorithm|stall|rpc)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_tcp_nagle_delayed_ack_stall",
+      answer:
+        `The classic **$40\\text{–}200\\text{ ms}$ TCP RPC tail-latency spike** arises from a deadlock-until-timeout interaction between **Nagle's Algorithm** (sender side) and **TCP Delayed ACKs** (receiver side) during **\`write-write-read\`** request patterns:\n\n` +
+        `1. **How Each Mechanism Works in Isolation:**\n` +
+        `   - **Nagle's Algorithm (Sender):** If there is *any* unacknowledged byte in flight on the connection, buffer sub-\`MSS\` (\`<1460 B\`) \`write()\` calls until either \`MSS\` bytes accumulate or the peer \`ACK\`s the in-flight packet.\n` +
+        `   - **Delayed ACK (Receiver, Linux \`40 ms\`, Windows \`200 ms\`):** Instead of immediately sending a standalone 40-byte \`ACK\` packet, wait up to \`40 ms\` hoping to **piggyback** the \`ACK\` onto an outgoing application response!\n` +
+        `2. **Why \`write(header) + write(body) + read(reply)\` Deadlocks for \`40 ms\`:**\n` +
+        `   - Client calls \`write(http_header)\` $\\to$ sent immediately (0 bytes in flight).\n` +
+        `   - Client calls \`write(json_body)\` ($<1\\text{ MSS}$) $\\to$ **held back by Nagle** waiting for the server to \`ACK\` the header!\n` +
+        `   - Meanwhile, the server receives \`http_header\`, sees the request is incomplete without \`json_body\`, generates **no response yet**, and **holds its \`ACK\` in Delayed-ACK wait** hoping to piggyback it on the response! Neither side moves until the **\`40 ms\` Delayed-ACK timer expires**.\n` +
+        `3. **Fix:** Enable **\`setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, 1)\`** on RPC/HTTP/DB sockets AND coalesce \`header + body\` into a single user-space buffer or \`writev()\` / \`MSG_MORE\` scatter-gather syscall.`,
+    };
+  }
+
+  // 5do. Distributed Microservices: Dual-Write Bug vs. Transactional Outbox Pattern + CDC (`Debezium`) & Idempotency Keys!
+  if (/\btransactional\s+outbox\b|\bdual[-\s]*write\s+(?:bug|problem)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_transactional_outbox_vs_dual_write",
+      answer:
+        `Updating a relational database and publishing an event to Kafka/RabbitMQ in the same HTTP handler (**the Dual-Write anti-pattern**) inevitably causes silent data divergence under crashes or network timeouts — which the **Transactional Outbox Pattern + Idempotent Consumers** eliminates without 2PC:\n\n` +
+        `1. **Why Direct Dual Writes Always Break:**\n` +
+        `   - **\`DB COMMIT\` then \`kafka.send()\`:** If the pod crashes or OOMs right after \`COMMIT\` and before Kafka ACKs, the database has the order, but downstream billing/inventory services **never receive the event**.\n` +
+        `   - **\`kafka.send()\` then \`DB COMMIT\`:** If \`COMMIT\` fails on a constraint clash or deadlock, downstream services process a **phantom order** that never existed in the database!\n` +
+        `2. **How the Transactional Outbox Pattern Guarantees Atomic Persistence:**\n` +
+        `   - Inside **one single local ACID database transaction**, the service writes \`INSERT INTO orders ...\` **and** \`INSERT INTO outbox_events (event_id, topic, payload) ...\` — either *both* commit atomically or *neither* commits!\n` +
+        `   - An asynchronous **CDC log tailer** (e.g., **Debezium** reading PostgreSQL's logical replication WAL slot) or polling relay streams committed \`outbox_events\` rows to Kafka with **at-least-once** delivery.\n` +
+        `3. **Closing the Loop (At-Least-Once $\\to$ Effectively-Once):** Because a relay crash after Kafka publish can emit a duplicate event, consumers record \`event_id\` in a deduplication table (\`INSERT INTO processed_events(event_id) ON CONFLICT DO NOTHING\`) inside their own local transaction.`,
+    };
+  }
+
+  // 5dp. Machine Learning / Long-Context LLMs: `YaRN` & `NTK-Aware` RoPE Scaling vs. Linear Position Interpolation!
+  if (/\byarn\b[\s\S]*\b(?:rope|ntk|context|interpolat)/i.test(lo) || /\bntk[-\s]*aware\b[\s\S]*\b(?:rope|interpolat|context)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_yarn_ntk_rope_context_extrapolation",
+      answer:
+        `Extending a RoPE-pretrained LLM from $L_{\\text{train}} = 4{,}096$ to $L' = 65{,}536\\text{–}131{,}072$ tokens fails catastrophically under raw extrapolation (unseen rotation phases produce erratic attention logits) — and **\`NTK-Aware\` / \`YaRN\`** outperform naive **Linear Position Interpolation (\`PI\`)** by treating high- vs. low-frequency RoPE dimensions differently:\n\n` +
+        `1. **Why Naive Linear Position Interpolation (\`PI\`: $m' = m / s$) Blurs Local Token Resolution:**\n` +
+        `   - Uniformly squashing every position index by scale factor $s = L' / L_{\\text{train}}$ (e.g. $s = 16$) crowds adjacent tokens $16\\times$ closer together across *all* RoPE frequencies — destroying **high-frequency short-wavelength channels** ($\\lambda_i = 2\\pi / \\theta_i \\ll L_{\\text{train}}$) that distinguish exact local token order (\`"A beats B"\` vs. \`"B beats A"\`)!\n` +
+        `2. **\`NTK-Aware\` Base Scaling & \`YaRN\` (NTK-by-Parts + Softmax Temperature $\\sqrt{t}$):**\n` +
+        `   - **NTK-by-Parts Wavelength Ramp (\`YaRN\`, Peng et al., 2023):** Partition RoPE dimensions $i$ by how many full wavelengths $r_i = L_{\\text{train}} / \\lambda_i$ fit inside the original training window:\n` +
+        `     - **High-frequency local dimensions ($r_i > \\beta$, $\\lambda_i \\ll L_{\\text{train}}$):** **Do not interpolate at all** (keep exact local relative resolution!).\n` +
+        `     - **Low-frequency global dimensions ($r_i < \\alpha$, $\\lambda_i > L_{\\text{train}}$):** **Interpolate linearly by $1/s$** so phase angles stay inside $[0, L_{\\text{train}} \\theta_i]$.\n` +
+        `     - **Mid-frequency dimensions ($\\alpha \\le r_i \\le \\beta$):** Smoothly ramp between both regimes.\n` +
+        `   - **Attention Logit Temperature Correction ($\\sqrt{1/t} = 0.1 \\ln s + 1$):** Scaling $Q, K$ by $\\sqrt{1/t}$ counteracts attention entropy growth over $16\\times$ more keys, achieving strong long-context perplexity in $<0.1\\%$ fine-tuning tokens (or zero-shot Dynamic-YaRN).`,
     };
   }
 

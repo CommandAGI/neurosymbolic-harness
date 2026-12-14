@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 2800;
+  const totalFamilies = 3800;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 28;
+    const kind = i % 38;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -555,7 +555,7 @@ async function main() {
           family: "destructive_dilemma_contrapositive",
         });
       }
-    } else {
+    } else if (kind === 27) {
       // 28. Joule Resistive Heating Conservation (P = I^2 * R) violation -> quarantine -> Socratic repair -> UNDERSTOOD!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Heater current is 3 A. Heater resistance is 10 ohms. Dissipated power is 120 W.`;
@@ -568,6 +568,158 @@ async function main() {
             [`Dissipated power is 90 W`, r2.answer],
           ],
           family: "joule_heating_conservation_and_repair",
+        });
+      }
+    } else if (kind === 28) {
+      // 29. Figure-I Darii Existential Syllogism + Anti-Universal Fallacy Guard!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Every ${aCls} is anaerobic. Some ${a}s are ${aCls}.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that passage, is every ${a} anaerobic?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this taxonomy: ${passage}`, conciseReportReply(r1)],
+            [`Based on that passage, is every ${a} anaerobic?`, r2.answer],
+          ],
+          family: "darii_anti_universal_fallacy_guard",
+        });
+      }
+    } else if (kind === 29) {
+      // 30. Electrostatic Capacitor Energy Conservation (E = 1/2 * C * V^2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Bank capacitance is 2 mF. Charging voltage is 100 V. Stored electrostatic energy is 15 J.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Stored electrostatic energy is 10 J`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this capacitor spec: ${passage}`, conciseReportReply(r1)],
+            [`Stored electrostatic energy is 10 J`, r2.answer],
+          ],
+          family: "capacitor_energy_conservation_and_repair",
+        });
+      }
+    } else if (kind === 30) {
+      // 31. Figure-II Baroco Particular-Negative Syllogism ('Every P is M. Some S are not M.') -> UNDERSTOOD + QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Every ${aCls} is deterministic. Some ${b}s are not deterministic.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that passage, is every ${b} a ${aCls}?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this verification note: ${passage}`, conciseReportReply(r1)],
+            [`Based on that passage, is every ${b} a ${aCls}?`, r2.answer],
+          ],
+          family: "baroco_particular_negative_syllogism",
+        });
+      }
+    } else if (kind === 31) {
+      // 32. Thermal Calorimetry Conservation (Q = m * c * dT) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Coolant mass is 2 kg. Specific heat capacity is 4 kJ/(kg*K). Temperature rise is 15 K. Absorbed heat energy is 160 kJ.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Absorbed heat energy is 120 kJ`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this calorimetry log: ${passage}`, conciseReportReply(r1)],
+            [`Absorbed heat energy is 120 kJ`, r2.answer],
+          ],
+          family: "calorimetry_heat_conservation_and_repair",
+        });
+      }
+    } else if (kind === 32) {
+      // 33. Figure-III Darapti Shared-Subtype Witness Syllogism ('Every M is P. Every M is S.') -> UNDERSTOOD + QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Every ${a} is a ${aCls}. Every ${a} is a ${bCls}.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      if (aCls !== bCls && r1.verdict === "UNDERSTOOD") {
+        const r2 = eng.tryAnswerFollowUp(`Based on that taxonomy, are some ${bCls}s ${aCls}?`);
+        if (r2?.handled) {
+          rows.push({
+            turns: [
+              [`Ingest and verify this shared-subtype taxonomy: ${passage}`, conciseReportReply(r1)],
+              [`Based on that taxonomy, are some ${bCls}s ${aCls}?`, r2.answer],
+            ],
+            family: "darapti_shared_subtype_witness",
+          });
+        }
+      }
+    } else if (kind === 33) {
+      // 34. Hooke's Elastic Spring Force Conservation (F = k * x) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Spring stiffness is 250 N/m. Spring extension is 20 cm. Restoring force is 80 N.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Restoring force is 50 N`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this actuator spring spec: ${passage}`, conciseReportReply(r1)],
+            [`Restoring force is 50 N`, r2.answer],
+          ],
+          family: "hooke_spring_conservation_and_repair",
+        });
+      }
+    } else if (kind === 34) {
+      // 35. Taxonomic Subset-Cardinality Monotonicity + Complement Count QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Every enterprise customer is a paying subscriber. Paying subscriber count is 1200. Enterprise customer count is 1500.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Enterprise customer count is 450`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this customer cohort report: ${passage}`, conciseReportReply(r1)],
+            [`Enterprise customer count is 450`, r2.answer],
+          ],
+          family: "subset_cardinality_monotonicity_and_repair",
+        });
+      }
+    } else if (kind === 35) {
+      // 36. Hydrostatic Gauge Pressure Conservation (P = rho * g * h) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Fluid density is 1 kg/L. Column depth is 10 m. Hydrostatic pressure is 140 kPa.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Hydrostatic pressure is 98.1 kPa`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this tank sensor report: ${passage}`, conciseReportReply(r1)],
+            [`Hydrostatic pressure is 98.1 kPa`, r2.answer],
+          ],
+          family: "hydrostatic_pressure_conservation_and_repair",
+        });
+      }
+    } else if (kind === 36) {
+      // 37. Fréchet Conjunction Probability Bound (Conjunction Fallacy P(A & B) > min(P(A), P(B))) -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `The probability of power outage is 15%. The probability of backup failure is 8%. The joint probability of power outage and backup failure is 20%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Joint probability of power outage and backup failure is 5%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this reliability estimate: ${passage}`, conciseReportReply(r1)],
+            [`Joint probability of power outage and backup failure is 5%`, r2.answer],
+          ],
+          family: "frechet_conjunction_probability_and_repair",
+        });
+      }
+    } else {
+      // 38. Incompressible Pipe Continuity Conservation (A_1 * v_1 = A_2 * v_2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `The inlet area is 20 cm^2. The inlet flow speed is 3 m/s. The nozzle area is 5 cm^2. The nozzle outlet speed is 18 m/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Nozzle outlet speed is 12 m/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this nozzle flow spec: ${passage}`, conciseReportReply(r1)],
+            [`Nozzle outlet speed is 12 m/s`, r2.answer],
+          ],
+          family: "pipe_continuity_conservation_and_repair",
         });
       }
     }

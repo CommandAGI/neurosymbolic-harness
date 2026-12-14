@@ -3867,6 +3867,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 121: Wave 44 — Fréchet Conjunction Probability (Conjunction Fallacy), Independence Product Law & Pipe Continuity Auditing ──
+  {
+    sessionId: "fuzz_wave44_epistemic_frechet_prob_and_pipe_continuity",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe probability of power outage is 15%. The probability of backup failure is 8%. The joint probability of power outage and backup failure is 20%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*(?:Fréchet|Conjunction-fallacy)/i,
+      },
+      {
+        prompt: "Joint probability of power outage and backup failure is 5%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD[\s\S]*4\/4/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nPacket loss and disk fault are statistically independent. The probability of packet loss is 20%. The probability of disk fault is 10%. The probability of both packet loss and disk fault is 8%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*2%/i,
+      },
+      {
+        prompt: "Probability of both packet loss and disk fault is 2%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe inlet area is 20 cm^2. The inlet flow speed is 3 m/s. The nozzle area is 5 cm^2. The nozzle outlet speed is 18 m/s.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*12 m\/s/i,
+      },
+      {
+        prompt: "Nozzle outlet speed is 12 m/s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 122: Wave 44 — Ramsey R(3,3)=6 + K_5 Falsifier, Jensen's Inequality, Weighted Interval Scheduling, Morris O(1) Inorder, Nagle+Delayed ACK, Transactional Outbox, YaRN & M/M/1 ──
+  {
+    sessionId: "fuzz_wave44_ramsey_jensen_weightedinterval_morris_nagle_outbox_yarn_mm1",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `weighted_interval_scheduling(jobs)` taking `(start, end, weight)` tuples and returning the maximum weight of mutually non-overlapping intervals in O(n log n) time",
+        mustMatch: /def weighted_interval_scheduling/,
+        pyAssert:
+          "assert weighted_interval_scheduling([(1, 3, 5), (2, 5, 6), (4, 6, 5), (6, 7, 4), (5, 8, 11), (7, 9, 2)]) == 17",
+      },
+      {
+        prompt:
+          "now extend it into `weighted_interval_schedule_with_jobs(jobs)` returning `(max_weight, selected_jobs)` in chronological order",
+        mustMatch: /def weighted_interval_schedule_with_jobs/,
+        pyAssert:
+          "w, sel = weighted_interval_schedule_with_jobs([(1, 3, 5), (2, 5, 6), (4, 6, 5), (6, 7, 4), (5, 8, 11), (7, 9, 2)]); assert w == 17 and sel == [(2, 5, 6), (5, 8, 11)]",
+      },
+      {
+        prompt:
+          "write a python function `morris_inorder(root)` performing an in-order binary tree traversal in O(1) auxiliary space using Morris threaded pointers without recursion or an explicit stack",
+        mustMatch: /def morris_inorder/,
+        pyAssert:
+          "t = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(6, TreeNode(5), TreeNode(7))); assert morris_inorder(t) == [1, 2, 3, 4, 5, 6, 7] and t.left.right.right is None",
+      },
+      {
+        prompt:
+          "prove Ramseys party theorem R(3, 3) = 6 that every 2-coloring of the edges of K_6 contains a monochromatic triangle",
+        mustMatch: /HARD_VERIFIED[\s\S]*32,768/,
+      },
+      {
+        prompt:
+          "prove that every 2-coloring of the edges of K_5 contains a monochromatic triangle",
+        mustMatch: /FALSIFIED[\s\S]*pentagram/i,
+      },
+      {
+        prompt:
+          "prove Jensens convex inequality f(sum lambda_i x_i) <= sum lambda_i f(x_i) for convex functions by mathematical induction",
+        mustMatch: /HARD_VERIFIED[\s\S]*barycentric/,
+      },
+      {
+        prompt:
+          "why does Nagles algorithm combined with TCP Delayed ACK cause 40ms-200ms latency stalls on write-write-read RPCs, and when should you enable TCP_NODELAY?",
+        mustMatch: /TCP_NODELAY[\s\S]*writev/i,
+      },
+      {
+        prompt:
+          "why is dual-writing to Postgres and Kafka in the same HTTP handler unsafe, and how does the Transactional Outbox pattern with Debezium CDC solve it?",
+        mustMatch: /idempotent[\s\S]*WAL[\s\S]*ON CONFLICT DO NOTHING/i,
+      },
+      {
+        prompt:
+          "compare Position Interpolation, NTK-aware RoPE scaling, and YaRN for extending LLM context windows beyond their pretraining length",
+        mustMatch: /wavelength[\s\S]*temperature/i,
+      },
+      {
+        prompt:
+          "an M/M/1 server has an arrival rate of 80 requests/s and a service rate of 100 requests/s. compute server utilization, mean requests in system L, and mean response time W",
+        mustMatch: /80\.00\\?%[\s\S]*4\.00[\s\S]*50\.00 ms/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

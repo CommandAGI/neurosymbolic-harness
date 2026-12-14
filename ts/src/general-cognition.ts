@@ -38,6 +38,50 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // M/M/1 Markovian Single-Server Queueing Solver (`rho = lambda / mu`, `L = rho / (1 - rho)`, `W = 1 / (mu - lambda)`)!
+  if (/\bm\/m\/1\b/i.test(lo) && /\d/.test(prompt)) {
+    const arrM =
+      /(?:arrival\s+rate(?:\s*(?:of|is|=|:))?|arrives?\s+at(?:\s+an?\s+average(?:\s+rate)?\s+of)?|lambda\s*=)\s*(\d+(?:\.\d+)?)\s*(?:requests?|reqs?|jobs?|packets?|customers?)?\s*(?:\/|per\s+)(s|sec|second|min|minute|hr|hour)/i.exec(
+        prompt,
+      );
+    const svcM =
+      /(?:service\s+rate(?:\s*(?:of|is|=|:))?|serves?\s+(?:at\s+)?|processes?\s+(?:at\s+)?|mu\s*=)\s*(\d+(?:\.\d+)?)\s*(?:requests?|reqs?|jobs?|packets?|customers?)?\s*(?:\/|per\s+)(s|sec|second|min|minute|hr|hour)/i.exec(
+        prompt,
+      );
+    if (arrM && svcM) {
+      const toPerSec = (v: number, u: string) => (/^h/i.test(u) ? v / 3600 : /^m/i.test(u) ? v / 60 : v);
+      const lam = toPerSec(Number(arrM[1]), arrM[2]);
+      const mu = toPerSec(Number(svcM[1]), svcM[2]);
+      if (lam > 0 && mu > 0) {
+        const rho = lam / mu;
+        if (rho >= 1.0) {
+          return {
+            handled: true,
+            route: "general:mm1_queueing_unstable",
+            answer:
+              `Analyzing the **$M/M/1$ Queue** ($\\lambda = ${lam.toFixed(2)}\\text{/s}$, $\\mu = ${mu.toFixed(2)}\\text{/s}$):\n\n` +
+              `• **System Unstable ($\\rho = \\lambda / \\mu = ${rho.toFixed(2)} \\ge 1$):** Arrival rate meets or exceeds service capacity, so the queue length $L(t) \\to \\infty$ without bound (no stationary distribution exists without horizontal scaling or load shedding!).`,
+          };
+        }
+        const L = rho / (1 - rho);
+        const Lq = (rho * rho) / (1 - rho);
+        const wSec = 1 / (mu - lam);
+        const wqSec = rho / (mu - lam);
+        const dispW = wSec < 1 ? `${(wSec * 1000).toFixed(2)} ms` : `${wSec.toFixed(2)} s`;
+        const dispWq = wqSec < 1 ? `${(wqSec * 1000).toFixed(2)} ms` : `${wqSec.toFixed(2)} s`;
+        return {
+          handled: true,
+          route: "general:mm1_queueing_steady_state",
+          answer:
+            `Solving the stationary **$M/M/1$ Single-Server Queue** ($\\lambda = ${lam}\\text{/s}$, $\\mu = ${mu}\\text{/s}$):\n\n` +
+            `• **Server Utilization ($\\rho = ${(rho * 100).toFixed(2)}\\%$):** $$\\rho = \\frac{\\lambda}{\\mu} = \\frac{${lam}}{${mu}} = \\mathbf{${rho.toFixed(4)}} \\; (${(rho * 100).toFixed(2)}\\%)$$\n` +
+            `• **Mean Items in System ($L = ${L.toFixed(2)}$) & Waiting in Queue ($L_q = ${Lq.toFixed(2)}$):** $$L = \\frac{\\rho}{1 - \\rho} = \\mathbf{${L.toFixed(2)}}, \\qquad L_q = \\frac{\\rho^2}{1 - \\rho} = \\mathbf{${Lq.toFixed(2)}}$$\n` +
+            `• **Mean End-to-End Sojourn Latency ($W = ${dispW}$) & Queueing Wait ($W_q = ${dispWq}$):** $$W = \\frac{1}{\\mu - \\lambda} = \\mathbf{${dispW}}, \\qquad W_q = \\frac{\\rho}{\\mu - \\lambda} = \\mathbf{${dispWq}}$$`,
+        };
+      }
+    }
+  }
+
   // Torricelli's Law Fluid Efflux Velocity (`v = sqrt(2 * g * h)`) & Orifice Volumetric Flow Rate (`Q = C_d * A * v`)!
   if (
     (/\btorricelli'?s?\s+law\b/i.test(lo) || (/\borifice\b|\befflux\b/i.test(lo) && /\b(?:tank|depth|head|below\s+the\s+surface)\b/i.test(lo))) &&

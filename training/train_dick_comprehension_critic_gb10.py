@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 28 structural families (including Waves 31-39)
-                variant = i % 28
+                # Genuinely understood across 34 structural families (including Waves 31-44)
+                variant = i % 34
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -383,7 +383,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     feats = [1.0, 1.0, 0.88, 0.25, 0.0, 0.0, 0.86, 1.0]
                 elif variant == 26:
                     # Valid Combined Ideal Gas Law / Parallel Resistors / 1D Momentum / Joule Heating
-                    p_pick = (i // 28) % 4
+                    p_pick = (i // 34) % 4
                     if p_pick == 0:
                         txt = "Initial gas pressure is 2 bar. Initial gas volume is 6 L. Initial gas temperature is 300 K. Final gas pressure is 4 bar. Final gas temperature is 450 K. Final gas volume is 4.5 L."
                     elif p_pick == 1:
@@ -393,9 +393,48 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     else:
                         txt = "Heater current is 3 A. Heater resistance is 10 ohms. Dissipated power is 90 W."
                     feats = [1.0, 1.0, 0.80, 0.0, 0.75, 0.0, 0.84, 1.0]
+                elif variant == 27:
+                    # Valid Figure-I Darii & Figure-II Baroco & Figure-III Darapti Syllogisms
+                    syl_pick = (i // 34) % 3
+                    if syl_pick == 0:
+                        txt = f"Every {a_cls} is anaerobic. Some {a}s are {a_cls}."
+                    elif syl_pick == 1:
+                        txt = f"Every {a_cls} is deterministic. Some {b}s are not deterministic."
+                    else:
+                        txt = f"Every {a} is a {a_cls}. Every {a} is a {b_cls}."
+                    feats = [1.0, 1.0, 0.85, 0.15, 0.0, 0.0, 0.84, 1.0]
+                elif variant == 28:
+                    # Valid Taxonomic Subset-Cardinality Monotonicity
+                    txt = f"Every {a} is a {a_cls}. {a_cls.capitalize()} count is 1200. {a.capitalize()} count is 450."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.50, 0.0, 0.84, 1.0]
+                elif variant == 29:
+                    # Valid Fréchet Conjunction Probability & Statistical Independence
+                    if (i // 34) % 2 == 0:
+                        txt = f"The probability of {a} is 15%. The probability of {b} is 8%. The joint probability of {a} and {b} is 5%."
+                    else:
+                        txt = f"{a.capitalize()} and {b} are statistically independent. The probability of {a} is 20%. The probability of {b} is 10%. The probability of both {a} and {b} is 2%."
+                    feats = [1.0, 1.0, 0.80, 0.0, 0.65, 0.0, 0.85, 1.0]
+                elif variant == 30:
+                    # Valid Capacitor Energy & Calorimetry Conservation
+                    if (i // 34) % 2 == 0:
+                        txt = "Bank capacitance is 2 mF. Charging voltage is 100 V. Stored electrostatic energy is 10 J."
+                    else:
+                        txt = "Coolant mass is 2 kg. Specific heat capacity is 4 kJ/(kg*K). Temperature rise is 15 K. Absorbed heat energy is 120 kJ."
+                    feats = [1.0, 1.0, 0.80, 0.0, 0.75, 0.0, 0.84, 1.0]
+                elif variant == 31:
+                    # Valid Hooke's Spring Force & Hydrostatic Pressure Conservation
+                    if (i // 34) % 2 == 0:
+                        txt = "Spring stiffness is 250 N/m. Spring extension is 20 cm. Restoring force is 50 N."
+                    else:
+                        txt = "Fluid density is 1 kg/L. Column depth is 10 m. Hydrostatic pressure is 98.1 kPa."
+                    feats = [1.0, 1.0, 0.80, 0.0, 0.75, 0.0, 0.84, 1.0]
+                elif variant == 32:
+                    # Valid Incompressible Pipe Continuity Conservation (A_1 * v_1 = A_2 * v_2)
+                    txt = "The inlet area is 20 cm^2. The inlet flow speed is 3 m/s. The nozzle area is 5 cm^2. The nozzle outlet speed is 12 m/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
-                    phys_pick = (i // 28) % 3
+                    phys_pick = (i // 34) % 3
                     if phys_pick == 0:
                         v_val = rng.choice([12, 24, 48])
                         i_val = rng.choice([2, 3, 5])
@@ -415,8 +454,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 1})
 
             elif mode_idx == 2:
-                # Logical / causal contradiction across 17 distinct deduction clashes (including Waves 31-39)
-                c_sub = (i // 4) % 17
+                # Logical / causal contradiction across 20 distinct deduction clashes (including Waves 31-44)
+                c_sub = (i // 4) % 20
                 if c_sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}. "
@@ -470,6 +509,15 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"If {a} activates, {b} inserts. If {a} activates, {c} trips. "
                         f"Either {b} does not insert or {c} does not trip. {a.capitalize()} activates."
                     )
+                elif c_sub == 16:
+                    # Darii/Ferio existential syllogism clash
+                    txt = f"No {a_cls} is anaerobic. Some {a}s are {a_cls}. Every {a} is anaerobic."
+                elif c_sub == 17:
+                    # Baroco particular-negative syllogism clash
+                    txt = f"Every {a_cls} is deterministic. Some {b}s are not deterministic. Every {b} is a {a_cls}."
+                elif c_sub == 18:
+                    # Darapti shared-subtype witness syllogism clash
+                    txt = f"Every {a} is a {a_cls}. Every {a} is a {b_cls}. No {b_cls} is a {a_cls}."
                 else:
                     txt = (
                         f"System {a} is faster than System {b}. System {b} is faster than System {c}. "
@@ -479,8 +527,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 23 physical/conservation/bound laws (including Waves 31-39)
-                sub = (i // 4) % 23
+                # Quantitative inconsistency across 30 physical/conservation/bound laws (including Waves 31-44)
+                sub = (i // 4) % 30
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -559,6 +607,20 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "Cart Alpha mass is 4 kg. Cart Alpha initial velocity is 6 m/s. Cart Beta mass is 2 kg. Cart Beta initial velocity is 0 m/s. Final coupled velocity is 5 m/s."
                 elif sub == 21:
                     txt = "Heater current is 3 A. Heater resistance is 10 ohms. Dissipated power is 125 W."
+                elif sub == 22:
+                    txt = "Bank capacitance is 2 mF. Charging voltage is 100 V. Stored electrostatic energy is 15 J."
+                elif sub == 23:
+                    txt = "Coolant mass is 2 kg. Specific heat capacity is 4 kJ/(kg*K). Temperature rise is 15 K. Absorbed heat energy is 160 kJ."
+                elif sub == 24:
+                    txt = "Spring stiffness is 250 N/m. Spring extension is 20 cm. Restoring force is 80 N."
+                elif sub == 25:
+                    txt = f"Every {a} is a {a_cls}. {a_cls.capitalize()} count is 1200. {a.capitalize()} count is 1500."
+                elif sub == 26:
+                    txt = "Fluid density is 1 kg/L. Column depth is 10 m. Hydrostatic pressure is 140 kPa."
+                elif sub == 27:
+                    txt = f"The probability of {a} is 15%. The probability of {b} is 8%. The joint probability of {a} and {b} is 20%."
+                elif sub == 28:
+                    txt = "The inlet area is 20 cm^2. The inlet flow speed is 3 m/s. The nozzle area is 5 cm^2. The nozzle outlet speed is 18 m/s."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -580,7 +642,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 8400), build_split(val_concepts, 2100)
+    return build_split(train_concepts, 9600), build_split(val_concepts, 2400)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:
