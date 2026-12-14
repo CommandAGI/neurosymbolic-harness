@@ -20,6 +20,37 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Acoustic Decibel (`dB SPL`) Inverse-Square Distance Attenuation & Incoherent Multi-Source Summation Solver!
+    if ((/\b(?:sound\s+(?:pressure\s+)?level|decibels?|db\s+spl)\b/i.test(lo) &&
+        /\b\d+(?:\.\d+)?\s*db\b/i.test(lo) &&
+        /\b(?:distance|away|meters?|\bm\b)\b/i.test(lo)) &&
+        !/\bshannon[-\s]*hartley\b|\bsnr\b|\bsignal[-\s]*to[-\s]*noise\b/i.test(lo)) {
+        const dbM = /(\d+(?:\.\d+)?)\s*db(?:\s+spl)?\b/i.exec(prompt);
+        const distMatches = [...prompt.matchAll(/\b(?:at(?:\s+a\s+distance\s+of)?|from|to)\s+(\d+(?:\.\d+)?)\s*(km|m|cm)\b/gi)];
+        if (dbM && distMatches.length >= 2) {
+            const toM = (v, u) => (u.toLowerCase() === "km" ? v * 1000 : u.toLowerCase() === "cm" ? v * 0.01 : v);
+            const L1 = Number(dbM[1]);
+            const r1 = toM(Number(distMatches[0][1]), distMatches[0][2]);
+            const r2 = toM(Number(distMatches[1][1]), distMatches[1][2]);
+            const nSrcM = /\b(\d+)\s+(?:identical\s+)?(?:incoherent\s+)?(?:speakers?|sources?|machines?|engines?)\b/i.exec(prompt);
+            const nSrc = nSrcM ? Math.max(1, Number(nSrcM[1])) : 1;
+            if (r1 > 0 && r2 > 0) {
+                const distShift = -20 * Math.log10(r2 / r1);
+                const srcGain = 10 * Math.log10(nSrc);
+                const L2 = L1 + distShift + srcGain;
+                return {
+                    handled: true,
+                    route: "general:acoustic_decibel_inverse_square",
+                    answer: `Applying the **Free-Field Inverse-Square Acoustic Decibel Law** ($L_1 = ${L1.toFixed(2)}\\text{ dB}$ at $r_1 = ${r1}\\text{ m} \\to r_2 = ${r2}\\text{ m}$${nSrc > 1 ? `, $N = ${nSrc}$ incoherent sources` : ""}):\n\n` +
+                        `• **Inverse-Square Distance Shift ($\\Delta L_r = ${distShift.toFixed(2)}\\text{ dB}$):** $$\\Delta L_r = -20\\log_{10}\\!\\left(\\frac{r_2}{r_1}\\right) = -20\\log_{10}\\!\\left(\\frac{${r2}}{${r1}}\\right) = \\mathbf{${distShift.toFixed(2)}\\text{ dB}}$$` +
+                        (nSrc > 1
+                            ? `\n• **Incoherent $N$-Source Power Gain ($\\Delta L_N = +${srcGain.toFixed(2)}\\text{ dB}$):** $$+10\\log_{10}(${nSrc}) = \\mathbf{+${srcGain.toFixed(2)}\\text{ dB}}$$`
+                            : "") +
+                        `\n• **Resulting Sound Pressure Level ($L_2 = ${L2.toFixed(2)}\\text{ dB}$):** $$L_2 = \\mathbf{${L2.toFixed(2)}\\text{ dB}}$$`,
+                };
+            }
+        }
+    }
     // Series RLC Resonant Frequency (`f_0 = 1 / (2 * pi * sqrt(L * C))`), Quality Factor (`Q = (1/R)*sqrt(L/C)`) & -3 dB Bandwidth (`BW = f_0 / Q`)!
     if ((/\brlc\b/i.test(lo) || (/\bresonant\s+frequency\b/i.test(lo) && /\binduct/i.test(lo) && /\bcapacit/i.test(lo))) &&
         /\d/.test(prompt)) {

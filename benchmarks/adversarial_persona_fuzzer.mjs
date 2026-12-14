@@ -4467,6 +4467,108 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 133: Wave 50 (800+ Turn Milestone) — Bilinear Variance-Covariance + Combined Variance QA & Archimedes Buoyancy F_b=rho*V*g Auditing ──
+  {
+    sessionId: "fuzz_wave50_epistemic_variance_covariance_and_buoyancy",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nVariance of equity leg is 9. Variance of bond leg is 16. Covariance of equity leg and bond leg is 6. Combined variance of equity leg and bond leg is 25.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*37/i,
+      },
+      {
+        prompt: "Combined variance of equity leg and bond leg is 37",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nVariance of solar output is 25. Variance of wind output is 16. Covariance of solar output and wind output is -8.",
+        mustMatch: /UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that grid model, what is the combined variance of solar output and wind output?",
+        mustMatch: /^\*\*25\*\*[\s\S]*5/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nWater density is 1 kg/L. Submerged hull volume is 50 L. Buoyant upthrust force is 620 N.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*490\.5 N/i,
+      },
+      {
+        prompt: "Buoyant upthrust force is 490.5 N",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 134 (805-Turn Milestone): Wave 50 — Ptolemy (+ Falsifier), Kőnig-Egerváry (+ Falsifier), HLD -> Subtree Max, HyperLogLog, Kernel RCU, B-Epsilon Trees, Matryoshka & Acoustic dB ──
+  {
+    sessionId: "fuzz_wave50_ptolemy_konig_hld_hll_rcu_bepsilon_matryoshka_decibel",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `HeavyLightDecomposition` class supporting `query_path_max(u, v)` in O(log^2 n) and `update_node(u, val)` in O(log n)",
+        mustMatch: /class HeavyLightDecomposition:/,
+        pyAssert:
+          "hld = HeavyLightDecomposition(5, [(0, 1), (0, 2), (1, 3), (1, 4)], [10, 20, 15, 40, 25]); assert hld.query_path_max(3, 4) == 40 and hld.query_path_max(4, 2) == 25",
+      },
+      {
+        prompt:
+          "now add `query_subtree_max(u)` in O(log n) time using the contiguous HLD segment layout",
+        mustMatch: /def query_subtree_max/,
+        pyAssert:
+          "hld = HeavyLightDecomposition(7, [(0, 1), (0, 2), (1, 3), (1, 4), (3, 5), (3, 6)], [5, 10, 99, 12, 30, 45, 20]); assert hld.query_subtree_max(1) == 45 and hld.query_subtree_max(3) == 45 and hld.query_subtree_max(4) == 30",
+      },
+      {
+        prompt:
+          "write a python `HyperLogLog` class estimating distinct stream cardinality using harmonic mean registers and LinearCounting small-range correction",
+        mustMatch: /class HyperLogLog:/,
+        pyAssert:
+          'hll = HyperLogLog(p=10);\nfor i in range(1500): hll.add(f"id_{i}")\nassert 1350 <= hll.count() <= 1650',
+      },
+      {
+        prompt:
+          "prove Ptolemys theorem that for a cyclic quadrilateral ABCD, |AC| * |BD| = |AB| * |CD| + |BC| * |DA|",
+        mustMatch: /HARD_VERIFIED[\s\S]*Euler–Ptolemy/,
+      },
+      {
+        prompt:
+          "prove Ptolemys theorem equality holds for every convex quadrilateral ABCD",
+        mustMatch: /FALSIFIED[\s\S]*rhombus/i,
+      },
+      {
+        prompt:
+          "prove the Konig-Egervary theorem that in any finite bipartite graph, maximum matching size equals minimum vertex cover size",
+        mustMatch: /HARD_VERIFIED[\s\S]*512\/512/,
+      },
+      {
+        prompt:
+          "prove the Konig-Egervary theorem that maximum matching size equals minimum vertex cover size in every finite undirected graph",
+        mustMatch: /FALSIFIED[\s\S]*K_3/,
+      },
+      {
+        prompt:
+          "why do reader-writer spinlocks scale poorly on 128-core read-mostly kernel structures, and how does Linux RCU achieve zero-atomic-instruction `rcu_read_lock()`?",
+        mustMatch: /LOCK XADD[\s\S]*rcu_assign_pointer[\s\S]*Grace Period/i,
+      },
+      {
+        prompt:
+          "how do B-Epsilon trees (Fractal Trees) use internal message buffers to beat B+Trees on random writes while avoiding LSM-tree multi-run read amplification?",
+        mustMatch: /B\^\{1 - \\varepsilon\}[\s\S]*SSTable/i,
+      },
+      {
+        prompt:
+          "how does Matryoshka Representation Learning (MRL) train nested prefix embeddings for two-stage coarse-to-fine vector search?",
+        mustMatch: /z_\{1:m\}[\s\S]*HNSW/i,
+      },
+      {
+        prompt:
+          "a siren produces a sound pressure level of 90 dB at a distance of 2 m. assuming free-field inverse-square propagation, what is the sound level in decibels at 20 m?",
+        mustMatch: /-20\.00\\text\{ dB\}[\s\S]*70\.00\\text\{ dB\}/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

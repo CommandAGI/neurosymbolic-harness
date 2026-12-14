@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 4400;
+  const totalFamilies = 5000;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 44;
+    const kind = i % 50;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -797,7 +797,7 @@ async function main() {
           family: "two_branch_total_probability_bayes_qa",
         });
       }
-    } else {
+    } else if (kind === 43) {
       // 44. Mechanical Work Conservation (W = F * d) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Applied actuator force is 250 N. Piston displacement is 40 cm. Mechanical work is 160 J.`;
@@ -810,6 +810,96 @@ async function main() {
             [`Mechanical work is 100 J`, r2.answer],
           ],
           family: "mechanical_work_conservation_and_repair",
+        });
+      }
+    } else if (kind === 44) {
+      // 45. Discrete Expected Value Lottery violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Outcome Alpha pays $100 with probability 40%. Outcome Beta pays $20 with probability 60%. Expected payoff is $70.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Expected payoff is $52`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this payoff model: ${passage}`, conciseReportReply(r1)],
+            [`Expected payoff is $52`, r2.answer],
+          ],
+          family: "expected_value_lottery_and_repair",
+        });
+      }
+    } else if (kind === 45) {
+      // 46. Mechanical Lever Torque Equilibrium (F_1 * d_1 = F_2 * d_2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Effort force is 150 N. Effort arm is 80 cm. Load arm is 20 cm. Balanced load force is 480 N.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Balanced load force is 600 N`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this lever spec: ${passage}`, conciseReportReply(r1)],
+            [`Balanced load force is 600 N`, r2.answer],
+          ],
+          family: "lever_torque_equilibrium_and_repair",
+        });
+      }
+    } else if (kind === 46) {
+      // 47. Markov Tail-Probability Upper Bound violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Mean request latency is 20 ms. The probability that request latency exceeds 100 ms is 35%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Probability that request latency exceeds 100 ms is 15%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this SLA latency claim: ${passage}`, conciseReportReply(r1)],
+            [`Probability that request latency exceeds 100 ms is 15%`, r2.answer],
+          ],
+          family: "markov_tail_bound_and_repair",
+        });
+      }
+    } else if (kind === 47) {
+      // 48. Ideal Transformer Turns-Ratio Voltage Conservation (V_2 = V_1 * N_2 / N_1) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Primary winding is 500 turns. Secondary winding is 100 turns. Primary voltage is 240 V. Secondary voltage is 80 V.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Secondary voltage is 48 V`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this transformer spec: ${passage}`, conciseReportReply(r1)],
+            [`Secondary voltage is 48 V`, r2.answer],
+          ],
+          family: "transformer_turns_ratio_and_repair",
+        });
+      }
+    } else if (kind === 48) {
+      // 49. Bilinear Sum Variance-Covariance violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Variance of equity leg is 9. Variance of bond leg is 16. Covariance of equity leg and bond leg is 6. Combined variance of equity leg and bond leg is 25.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Combined variance of equity leg and bond leg is 37`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this portfolio covariance report: ${passage}`, conciseReportReply(r1)],
+            [`Combined variance of equity leg and bond leg is 37`, r2.answer],
+          ],
+          family: "variance_covariance_reconciliation_and_repair",
+        });
+      }
+    } else {
+      // 50. Archimedes Buoyant Upthrust Conservation (F_b = rho * V * g) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Water density is 1 kg/L. Submerged hull volume is 50 L. Buoyant upthrust force is 620 N.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Buoyant upthrust force is 490.5 N`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this marine buoyancy spec: ${passage}`, conciseReportReply(r1)],
+            [`Buoyant upthrust force is 490.5 N`, r2.answer],
+          ],
+          family: "archimedes_buoyancy_conservation_and_repair",
         });
       }
     }

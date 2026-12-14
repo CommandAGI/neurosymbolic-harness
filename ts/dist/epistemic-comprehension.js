@@ -728,7 +728,35 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
-            const indepEventsM = !jointProbM && !unionProbM && !condProbNegM && !condProbM && !lotteryOutcomeM && !tailProbM
+            const statCovCombM = !jointProbM && !unionProbM && !condProbNegM && !condProbM && !lotteryOutcomeM && !tailProbM
+                ? /^(?:the\s+)?(covariance|combined\s+variance)\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:is|equals|operates\s+at)\s+(-?\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (statCovCombM) {
+                const isCov = /^covariance/i.test(statCovCombM[1]);
+                const vA = normalizeEntity(statCovCombM[2]);
+                const vB = normalizeEntity(statCovCombM[3]);
+                const numVal = Number(statCovCombM[4]);
+                if (vA && vB && vA !== vB) {
+                    const prefix = isCov ? "covariance" : "combined variance";
+                    const relPrefix = isCov ? "StatCov" : "StatCombinedVar";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: `${prefix} of ${vA} and ${vB}`,
+                        relation: `${relPrefix}:${vA}|${vB}`,
+                        object: `${numVal}`,
+                        numericValue: numVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    definedInText[vA] = definedInText[vA] || "random variable";
+                    definedInText[vB] = definedInText[vB] || "random variable";
+                    matchedAny = true;
+                }
+            }
+            const indepEventsM = !jointProbM && !unionProbM && !condProbNegM && !condProbM && !lotteryOutcomeM && !tailProbM && !statCovCombM
                 ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(sClean)
                 : null;
             if (indepEventsM) {
@@ -3962,6 +3990,114 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Variance-Covariance Bilinear Sum (`Var(A + B) = Var(A) + Var(B) + 2*Cov(A, B)`) & Cauchy-Schwarz PSD Bound (`|Cov(A, B)| <= sqrt(Var(A)*Var(B))`)!
+        const findVarClaim = (ev) => claims.find((c) => c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            normalizeEntity(c.subject.replace(/^variance\s+of\s+/i, "")) === ev &&
+            /^variance\s+of\s+/i.test(c.subject));
+        const covClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("StatCov:") && c.status === "admitted" && typeof c.numericValue === "number");
+        for (const cc of covClaims) {
+            const [vA, vB] = cc.relation.slice("StatCov:".length).split("|");
+            const vaC = findVarClaim(vA);
+            const vbC = findVarClaim(vB);
+            if (vaC && vbC && vaC.numericValue >= 0 && vbC.numericValue >= 0) {
+                const maxCov = Number(Math.sqrt(vaC.numericValue * vbC.numericValue).toFixed(4));
+                const psdOk = Math.abs(cc.numericValue) <= maxCov + 1e-4;
+                if (!psdOk) {
+                    quantErrors++;
+                    cc.status = "quarantined";
+                    cc.quarantineReason = `Violates Cauchy–Schwarz PSD covariance bound |Cov(A, B)| ≤ √(Var(A)·Var(B)) = ${maxCov} (stated ${cc.numericValue})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${vaC.sentenceIndex}, ${vbC.sentenceIndex} & ${cc.sentenceIndex}`,
+                        detail: `Non-PSD covariance violation: |Cov(${vA}, ${vB})| = ${Math.abs(cc.numericValue)} exceeds √(${vaC.numericValue} × ${vbC.numericValue}) = ${maxCov} (implies |ρ| > 1!).`,
+                        clarifyingQuestion: `By Cauchy–Schwarz ($|\\operatorname{Cov}(A, B)| \\le \\sqrt{\\operatorname{Var}(A)\\operatorname{Var}(B)}$), covariance between **${vA}** (Var = ${vaC.numericValue}) and **${vB}** (Var = ${vbC.numericValue}) must lie in **$[-${maxCov},\\, ${maxCov}]$**, yet sentence ${cc.sentenceIndex} states **${cc.numericValue}** — should **${cc.subject}** be within **$[-${maxCov},\\, ${maxCov}]$**?`,
+                    });
+                }
+            }
+        }
+        const combVarClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("StatCombinedVar:") && c.status === "admitted" && typeof c.numericValue === "number");
+        for (const cvc of combVarClaims) {
+            const [vA, vB] = cvc.relation.slice("StatCombinedVar:".length).split("|");
+            const vaC = findVarClaim(vA);
+            const vbC = findVarClaim(vB);
+            const covC = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                (c.relation === `StatCov:${vA}|${vB}` || c.relation === `StatCov:${vB}|${vA}`));
+            const isIndep = claims.some((c) => c.kind === "property_rel" &&
+                c.relation === "StatisticallyIndependent" &&
+                c.status === "admitted" &&
+                ((c.subject === vA && c.object === vB) || (c.subject === vB && c.object === vA)));
+            const covVal = covC ? covC.numericValue : isIndep ? 0 : null;
+            if (vaC && vbC && covVal !== null) {
+                const expComb = Number((vaC.numericValue + vbC.numericValue + 2 * covVal).toFixed(4));
+                const combOk = Math.abs(cvc.numericValue - expComb) <= 1e-2 && expComb >= -1e-6;
+                if (!combOk) {
+                    quantErrors++;
+                    cvc.status = "quarantined";
+                    cvc.quarantineReason = `Violates bilinear variance sum Var(A + B) = Var(A) + Var(B) + 2·Cov(A, B) = ${expComb} (stated ${cvc.numericValue})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentence ${cvc.sentenceIndex}`,
+                        detail: `Bilinear-variance mismatch: Var(${vA} + ${vB}) = ${vaC.numericValue} + ${vbC.numericValue} + 2 × (${covVal}) = ${expComb}, disagreeing with stated ${cvc.numericValue}.`,
+                        clarifyingQuestion: `By bilinearity of covariance ($\\operatorname{Var}(A + B) = \\operatorname{Var}(A) + \\operatorname{Var}(B) + 2\\operatorname{Cov}(A, B)$), **${vaC.numericValue} + ${vbC.numericValue} + 2(${covVal}) = ${expComb}**, whereas sentence ${cvc.sentenceIndex} states **${cvc.numericValue}** — did you omit the $2\\operatorname{Cov}(A, B)$ cross term, or should **${cvc.subject}** be **${expComb}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "variance_covariance_psd_reconciliation",
+                    question: `Closed-book bilinear sum variance: Does stated Var(${vA} + ${vB}) (${cvc.numericValue}) equal Var(A) + Var(B) + 2·Cov(A, B) = ${expComb}?`,
+                    expected: `${expComb}`,
+                    actual: `${cvc.numericValue}`,
+                    passed: combOk,
+                });
+            }
+        }
+        // Archimedes Buoyant Upthrust Conservation (`F_b = rho_fluid * V_displaced * g` with `g = 9.81 m/s^2`)!
+        const buoyDensClaims = admittedBindingsByFamily("density");
+        const buoyVolClaims = admittedBindingsByFamily("volume");
+        const buoyForceClaims = admittedBindingsByFamily("force");
+        if (buoyDensClaims.length === 1 &&
+            buoyVolClaims.length === 1 &&
+            buoyForceClaims.length === 1 &&
+            admittedBindingsByFamily("mass").length === 0 &&
+            admittedBindingsByFamily("length").length === 0) {
+            const dc = buoyDensClaims[0];
+            const vc = buoyVolClaims[0];
+            const fc = buoyForceClaims[0];
+            const rhoKgPerL = toCanonicalUnit(dc.numericValue, dc.numericUnit).canonicalValue; // base kg/L
+            const volLiters = toCanonicalUnit(vc.numericValue, vc.numericUnit).canonicalValue; // base L (so rhoKgPerL * volLiters = displaced mass in kg!)
+            const fNewtons = toCanonicalUnit(fc.numericValue, fc.numericUnit).canonicalValue;
+            const expFNewtons = rhoKgPerL * volLiters * 9.81;
+            const fScale = toCanonicalUnit(1, fc.numericUnit).canonicalValue || 1;
+            const expStatedF = Number((expFNewtons / fScale).toFixed(4));
+            const fUnitLbl = fc.numericUnit || "N";
+            const dispExpF = `${expStatedF} ${fUnitLbl}`;
+            const dispActF = `${fc.numericValue} ${fUnitLbl}`;
+            const buoyOk = Math.abs(fNewtons - expFNewtons) <= 1.5e-3 * Math.max(1e-6, Math.abs(expFNewtons));
+            if (!buoyOk) {
+                quantErrors++;
+                fc.status = "quarantined";
+                fc.quarantineReason = `Violates Archimedes' buoyancy law F_b = ρ·V·g (expected ${dispExpF}, not ${fc.object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${dc.sentenceIndex}, ${vc.sentenceIndex} & ${fc.sentenceIndex}`,
+                    detail: `Archimedes buoyancy mismatch (F_b = ρ·V·g): ${dc.object} × ${vc.object} × 9.81 m/s² = ${dispExpF}, disagreeing with stated ${fc.subject} (${fc.object}).`,
+                    clarifyingQuestion: `By **Archimedes' Principle** ($F_b = \\rho_{\\text{fluid}} V_{\\text{sub}} g$), **${dc.object} $\\times$ ${vc.object} $\\times$ 9.81 m/s² = ${dispExpF}**, whereas sentence ${fc.sentenceIndex} states **${fc.object}** — should **${fc.subject}** be **${dispExpF}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book Archimedes buoyancy (F_b = ρ·V·g): Does stated ${fc.subject} (${fc.object}) equal ${dispExpF}?`,
+                expected: dispExpF,
+                actual: dispActF,
+                passed: buoyOk,
+            });
+        }
         // Markov (`P(X >= a) <= E[X]/a`) & Chebyshev (`P(|X - mu| >= delta) <= sigma^2 / delta^2`) Tail-Probability Upper Bound Auditing!
         const tailClaims = claims.filter((c) => c.kind === "quantitative_binding" &&
             (c.relation.startsWith("TailExceedsProb:") || c.relation.startsWith("TailDeviatesProb:")) &&
@@ -4937,6 +5073,9 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("TailExceedsProb:") || qClaim.relation.startsWith("TailDeviatesProb:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
+                else if (qClaim.relation.startsWith("StatCov:") || qClaim.relation.startsWith("StatCombinedVar:")) {
+                    subjPattern = `(?:(?:the\\s+)?${escSubj})`;
+                }
                 const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
@@ -5905,6 +6044,35 @@ export class EpistemicComprehensionEngine {
                         answer: `**${ub}%** — by **Markov's Inequality ($P(X \\ge a) \\le E[X] / a$)** over \`${latest.ingestionId}\` ($E[\\text{${qMetric}}] = ${meanC.object},\\; a = ${tailQaM[3]}\\text{ ${tailQaM[4]}}$).`,
                     };
                 }
+            }
+        }
+        // 2b-15. Combined Variance / Standard Deviation Follow-Up QA ("Based on that risk model, what is the combined variance of asset A and asset B?")
+        const combVarQaM = /\bwhat\s+is\s+(?:the\s+)?combined\s+variance\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\??$/i.exec(prompt);
+        if (combVarQaM) {
+            const qA = normalizeEntity(combVarQaM[1]);
+            const qB = normalizeEntity(combVarQaM[2]);
+            const findAdmVar = (ev) => latest.admittedClaims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                typeof c.numericValue === "number" &&
+                normalizeEntity(c.subject.replace(/^variance\s+of\s+/i, "")) === ev &&
+                /^variance\s+of\s+/i.test(c.subject));
+            const vaC = findAdmVar(qA);
+            const vbC = findAdmVar(qB);
+            const covC = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" &&
+                typeof c.numericValue === "number" &&
+                (c.relation === `StatCov:${qA}|${qB}` || c.relation === `StatCov:${qB}|${qA}`));
+            const isIndep = latest.admittedClaims.some((c) => c.kind === "property_rel" &&
+                c.relation === "StatisticallyIndependent" &&
+                ((c.subject === qA && c.object === qB) || (c.subject === qB && c.object === qA)));
+            const covVal = covC ? covC.numericValue : isIndep ? 0 : null;
+            if (vaC && vbC && covVal !== null) {
+                const combVar = Number((vaC.numericValue + vbC.numericValue + 2 * covVal).toFixed(4));
+                const combStd = Number(Math.sqrt(Math.max(0, combVar)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_combined_variance_query",
+                    answer: `**${combVar}** — by **bilinear variance addition ($\\operatorname{Var}(A + B) = \\operatorname{Var}(A) + \\operatorname{Var}(B) + 2\\operatorname{Cov}(A, B)$)** over \`${latest.ingestionId}\`: **${vaC.numericValue} + ${vbC.numericValue} + 2(${covVal}) = ${combVar}** (combined $\\sigma = \\mathbf{${combStd}}$).`,
+                };
             }
         }
         // 2c. Fail-Closed Quarantined Claim Guard: NEVER let downstream unverified neural weights hallucinate over a currently quarantined claim!

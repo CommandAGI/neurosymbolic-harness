@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 40 structural families (including Waves 31-47)
-                variant = i % 40
+                # Genuinely understood across 46 structural families (including Waves 31-50)
+                variant = i % 46
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -456,6 +456,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Mechanical Work Conservation (W = F * d)
                     txt = "Applied actuator force is 250 N. Piston displacement is 40 cm. Mechanical work is 100 J."
                     feats = [1.0, 1.0, 0.80, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 39:
+                    # Valid Discrete Expected Value Lottery
+                    txt = "Outcome Alpha pays $100 with probability 40%. Outcome Beta pays $20 with probability 60%. Expected payoff is $52."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 40:
+                    # Valid Lever Torque Equilibrium (F_1 * d_1 = F_2 * d_2)
+                    txt = "Effort force is 150 N. Effort arm is 80 cm. Load arm is 20 cm. Balanced load force is 600 N."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 41:
+                    # Valid Markov Tail-Probability Upper Bound
+                    txt = f"Mean {a} latency is 20 ms. The probability that {a} latency exceeds 100 ms is 15%."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 42:
+                    # Valid Ideal Transformer Turns-Ratio Voltage Conservation
+                    txt = "Primary winding is 500 turns. Secondary winding is 100 turns. Primary voltage is 240 V. Secondary voltage is 48 V."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 43:
+                    # Valid Bilinear Sum Variance-Covariance
+                    txt = f"Variance of {a} is 9. Variance of {b} is 16. Covariance of {a} and {b} is 6. Combined variance of {a} and {b} is 37."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 44:
+                    # Valid Archimedes Buoyancy Conservation (F_b = rho * V * g)
+                    txt = "Water density is 1 kg/L. Submerged hull volume is 50 L. Buoyant upthrust force is 490.5 N."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -551,8 +575,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 36 physical/conservation/bound laws (including Waves 31-47)
-                sub = (i // 4) % 36
+                # Quantitative inconsistency across 42 physical/conservation/bound laws (including Waves 31-50)
+                sub = (i // 4) % 42
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -657,6 +681,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = f"The probability of {a} is 10%. The probability of {b} given {a} is 90%. The probability of {b} given no {a} is 5%. The probability of {b} is 25%."
                 elif sub == 34:
                     txt = "Applied actuator force is 250 N. Piston displacement is 40 cm. Mechanical work is 160 J."
+                elif sub == 35:
+                    txt = "Outcome Alpha pays $100 with probability 40%. Outcome Beta pays $20 with probability 60%. Expected payoff is $70."
+                elif sub == 36:
+                    txt = "Effort force is 150 N. Effort arm is 80 cm. Load arm is 20 cm. Balanced load force is 480 N."
+                elif sub == 37:
+                    txt = f"Mean {a} latency is 20 ms. The probability that {a} latency exceeds 100 ms is 35%."
+                elif sub == 38:
+                    txt = "Primary winding is 500 turns. Secondary winding is 100 turns. Primary voltage is 240 V. Secondary voltage is 80 V."
+                elif sub == 39:
+                    txt = f"Variance of {a} is 9. Variance of {b} is 16. Covariance of {a} and {b} is 6. Combined variance of {a} and {b} is 25."
+                elif sub == 40:
+                    txt = "Water density is 1 kg/L. Submerged hull volume is 50 L. Buoyant upthrust force is 620 N."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -678,7 +714,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 10800), build_split(val_concepts, 2700)
+    return build_split(train_concepts, 12000), build_split(val_concepts, 3000)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

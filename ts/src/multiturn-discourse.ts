@@ -4342,7 +4342,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5bj. Storage Engines: LSM-Trees (RocksDB / Cassandra) vs. B+ Trees (PostgreSQL / InnoDB)!
-  if (/\blsm[-\s]*trees?\b/i.test(lo) && /\bb\+?[-\s]*trees?\b/i.test(lo)) {
+  if (!/\bb[-\s]*epsilon\b|\bb\^?ε\b|\bfractal\s+trees?\b/i.test(lo) && /\blsm[-\s]*trees?\b/i.test(lo) && /\bb\+?[-\s]*trees?\b/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:db_lsm_tree_vs_btree",
@@ -8049,6 +8049,326 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Because a \`PRM\` evaluates **unfinished prefixes**, inference can prune dead algebraic branches at step 3 instead of wasting 1,500 tokens finishing doomed rollouts — shifting the test-time compute Pareto curve dramatically over Best-of-$N$.\n` +
         `3. **The \`PRM\` RL Training Trap (Process Reward Hacking):**\n` +
         `   - While \`PRM\`s excel as *test-time search verifiers*, optimizing a policy directly against a learned neural \`PRM\` during RL quickly induces **reward hacking** (emitting repetitive vacuous tautologies like *"Let us check carefully..."* that harvest high step scores without advancing toward the goal) — motivating **hard executable verifiers (RLVR)** for policy gradients.`,
+    };
+  }
+
+  // 5ep. Multi-Turn Heavy-Light Tree Decomposition (`HeavyLightDecomposition` O(log^2 n) path max) -> O(log n) `query_subtree_max`!
+  if (
+    /\bheavylightdecomposition\b|\bheavy[-\s]*light\s+decomposition\b/i.test(lo) ||
+    (latestCode && /\bclass HeavyLightDecomposition\b/.test(latestCode.code) && /\b(?:subtree|query_subtree_max)\b/i.test(lo))
+  ) {
+    if (
+      (/\b(?:heavylightdecomposition|heavy[-\s]*light\s+decomposition)\b/i.test(lo) && /\bquery_subtree_max\b/i.test(lo)) ||
+      (latestCode && /\bclass HeavyLightDecomposition\b/.test(latestCode.code) && /\b(?:subtree|query_subtree_max)\b/i.test(lo))
+    ) {
+      const hldSubCode = [
+        `class HeavyLightDecomposition:`,
+        `    def __init__(self, n: int, edges: list[tuple[int, int]], values: list[int]):`,
+        `        self.n = n`,
+        `        adj = [[] for _ in range(n)]`,
+        `        for u, v in edges:`,
+        `            adj[u].append(v)`,
+        `            adj[v].append(u)`,
+        `        self.parent = [-1] * n`,
+        `        self.depth = [0] * n`,
+        `        self.size = [1] * n`,
+        `        self.heavy = [-1] * n`,
+        `        order: list[int] = []`,
+        `        stack = [0]`,
+        `        while stack:`,
+        `            u = stack.pop()`,
+        `            order.append(u)`,
+        `            for v in adj[u]:`,
+        `                if v != self.parent[u]:`,
+        `                    self.parent[v] = u`,
+        `                    self.depth[v] = self.depth[u] + 1`,
+        `                    stack.append(v)`,
+        `        for u in reversed(order):`,
+        `            max_sz = 0`,
+        `            for v in adj[u]:`,
+        `                if v != self.parent[u]:`,
+        `                    self.size[u] += self.size[v]`,
+        `                    if self.size[v] > max_sz:`,
+        `                        max_sz = self.size[v]`,
+        `                        self.heavy[u] = v`,
+        `        self.head = [0] * n`,
+        `        self.pos = [0] * n`,
+        `        cur_pos = 0`,
+        `        st2 = [(0, 0)]`,
+        `        while st2:`,
+        `            u, h = st2.pop()`,
+        `            while u != -1:`,
+        `                self.head[u] = h`,
+        `                self.pos[u] = cur_pos`,
+        `                cur_pos += 1`,
+        `                for v in adj[u]:`,
+        `                    if v != self.parent[u] and v != self.heavy[u]:`,
+        `                        st2.append((v, v))`,
+        `                u = self.heavy[u]`,
+        `        self.seg = [-10**18] * (2 * n)`,
+        `        for u in range(n):`,
+        `            self.seg[n + self.pos[u]] = values[u]`,
+        `        for i in range(n - 1, 0, -1):`,
+        `            self.seg[i] = max(self.seg[2 * i], self.seg[2 * i + 1])`,
+        ``,
+        `    def _range_max(self, l: int, r: int) -> int:`,
+        `        res = -10**18`,
+        `        l += self.n`,
+        `        r += self.n + 1`,
+        `        while l < r:`,
+        `            if l & 1:`,
+        `                res = max(res, self.seg[l])`,
+        `                l += 1`,
+        `            if r & 1:`,
+        `                r -= 1`,
+        `                res = max(res, self.seg[r])`,
+        `            l >>= 1`,
+        `            r >>= 1`,
+        `        return res`,
+        ``,
+        `    def update_node(self, u: int, val: int) -> None:`,
+        `        idx = self.n + self.pos[u]`,
+        `        self.seg[idx] = val`,
+        `        idx >>= 1`,
+        `        while idx >= 1:`,
+        `            self.seg[idx] = max(self.seg[2 * idx], self.seg[2 * idx + 1])`,
+        `            idx >>= 1`,
+        ``,
+        `    def query_path_max(self, u: int, v: int) -> int:`,
+        `        res = -10**18`,
+        `        while self.head[u] != self.head[v]:`,
+        `            if self.depth[self.head[u]] < self.depth[self.head[v]]:`,
+        `                u, v = v, u`,
+        `            res = max(res, self._range_max(self.pos[self.head[u]], self.pos[u]))`,
+        `            u = self.parent[self.head[u]]`,
+        `        if self.depth[u] > self.depth[v]:`,
+        `            u, v = v, u`,
+        `        return max(res, self._range_max(self.pos[u], self.pos[v]))`,
+        ``,
+        `    def query_subtree_max(self, u: int) -> int:`,
+        `        return self._range_max(self.pos[u], self.pos[u] + self.size[u] - 1)`,
+      ].join("\n");
+      const verifyHldSub = [
+        hldSubCode,
+        `hld = HeavyLightDecomposition(5, [(0, 1), (0, 2), (1, 3), (1, 4)], [10, 20, 15, 40, 25])`,
+        `assert hld.query_path_max(3, 2) == 40 and hld.query_subtree_max(1) == 40 and hld.query_subtree_max(2) == 15`,
+        `hld.update_node(3, 5)`,
+        `assert hld.query_subtree_max(1) == 25`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_hld_subtree_and_path_max",
+        pythonCodeToVerify: verifyHldSub,
+        answer:
+          `Because HLD visits \`heavy[u]\` first and then recursively lays out every light child's subtree in pre-order DFS order, **every subtree \`u\` ALSO occupies one single contiguous segment \`[pos[u], pos[u] + size[u] - 1]\`** on the exact same Segment Tree — so \`query_subtree_max(u)\` runs in **$O(\\log n)$** with zero extra memory:\n\n` +
+          `\`\`\`python\n${hldSubCode}\n\`\`\``,
+      };
+    }
+    const hldCode = [
+      `class HeavyLightDecomposition:`,
+      `    def __init__(self, n: int, edges: list[tuple[int, int]], values: list[int]):`,
+      `        self.n = n`,
+      `        adj = [[] for _ in range(n)]`,
+      `        for u, v in edges:`,
+      `            adj[u].append(v)`,
+      `            adj[v].append(u)`,
+      `        self.parent = [-1] * n`,
+      `        self.depth = [0] * n`,
+      `        self.size = [1] * n`,
+      `        self.heavy = [-1] * n`,
+      `        order: list[int] = []`,
+      `        stack = [0]`,
+      `        while stack:`,
+      `            u = stack.pop()`,
+      `            order.append(u)`,
+      `            for v in adj[u]:`,
+      `                if v != self.parent[u]:`,
+      `                    self.parent[v] = u`,
+      `                    self.depth[v] = self.depth[u] + 1`,
+      `                    stack.append(v)`,
+      `        for u in reversed(order):`,
+      `            max_sz = 0`,
+      `            for v in adj[u]:`,
+      `                if v != self.parent[u]:`,
+      `                    self.size[u] += self.size[v]`,
+      `                    if self.size[v] > max_sz:`,
+      `                        max_sz = self.size[v]`,
+      `                        self.heavy[u] = v`,
+      `        self.head = [0] * n`,
+      `        self.pos = [0] * n`,
+      `        cur_pos = 0`,
+      `        st2 = [(0, 0)]`,
+      `        while st2:`,
+      `            u, h = st2.pop()`,
+      `            while u != -1:`,
+      `                self.head[u] = h`,
+      `                self.pos[u] = cur_pos`,
+      `                cur_pos += 1`,
+      `                for v in adj[u]:`,
+      `                    if v != self.parent[u] and v != self.heavy[u]:`,
+      `                        st2.append((v, v))`,
+      `                u = self.heavy[u]`,
+      `        self.seg = [-10**18] * (2 * n)`,
+      `        for u in range(n):`,
+      `            self.seg[n + self.pos[u]] = values[u]`,
+      `        for i in range(n - 1, 0, -1):`,
+      `            self.seg[i] = max(self.seg[2 * i], self.seg[2 * i + 1])`,
+      ``,
+      `    def _range_max(self, l: int, r: int) -> int:`,
+      `        res = -10**18`,
+      `        l += self.n`,
+      `        r += self.n + 1`,
+      `        while l < r:`,
+      `            if l & 1:`,
+      `                res = max(res, self.seg[l])`,
+      `                l += 1`,
+      `            if r & 1:`,
+      `                r -= 1`,
+      `                res = max(res, self.seg[r])`,
+      `            l >>= 1`,
+      `            r >>= 1`,
+      `        return res`,
+      ``,
+      `    def update_node(self, u: int, val: int) -> None:`,
+      `        idx = self.n + self.pos[u]`,
+      `        self.seg[idx] = val`,
+      `        idx >>= 1`,
+      `        while idx >= 1:`,
+      `            self.seg[idx] = max(self.seg[2 * idx], self.seg[2 * idx + 1])`,
+      `            idx >>= 1`,
+      ``,
+      `    def query_path_max(self, u: int, v: int) -> int:`,
+      `        res = -10**18`,
+      `        while self.head[u] != self.head[v]:`,
+      `            if self.depth[self.head[u]] < self.depth[self.head[v]]:`,
+      `                u, v = v, u`,
+      `            res = max(res, self._range_max(self.pos[self.head[u]], self.pos[u]))`,
+      `            u = self.parent[self.head[u]]`,
+      `        if self.depth[u] > self.depth[v]:`,
+      `            u, v = v, u`,
+      `        return max(res, self._range_max(self.pos[u], self.pos[v]))`,
+    ].join("\n");
+    const verifyHld = [
+      hldCode,
+      `hld = HeavyLightDecomposition(5, [(0, 1), (0, 2), (1, 3), (1, 4)], [10, 20, 15, 40, 25])`,
+      `assert hld.query_path_max(3, 4) == 40 and hld.query_path_max(4, 2) == 25`,
+      `hld.update_node(2, 99)`,
+      `assert hld.query_path_max(4, 2) == 99`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_heavy_light_decomposition",
+      pythonCodeToVerify: verifyHld,
+      answer:
+        `**Heavy-Light Decomposition (\`HLD\`)** maps every heavy chain onto a contiguous interval of an iterative Segment Tree: because stepping across a light edge \`u -> parent[head[u]]\` at least doubles subtree size (\`size[parent] >= 2 * size[head[u]]\`), any path $u \\leftrightarrow v$ crosses at most **$2\\lfloor \\log_2 n \\rfloor$ heavy chains**, supporting \`query_path_max(u, v)\` in **$O(\\log^2 n)$** and \`update_node(u, val)\` in **$O(\\log n)$** (iterative, recursion-limit-safe):\n\n` +
+        `\`\`\`python\n${hldCode}\n\`\`\``,
+    };
+  }
+
+  // 5eq. Probabilistic Distinct Cardinality Estimation: Flajolet's `HyperLogLog` (`HyperLogLog(p)` Harmonic Mean + LinearCounting)!
+  if (/\bhyperloglog\b/i.test(lo) && /\b(?:python|class|def|write|implement)\b/i.test(lo)) {
+    const hllCode = [
+      `import hashlib`,
+      `import math`,
+      ``,
+      `class HyperLogLog:`,
+      `    def __init__(self, p: int = 10):`,
+      `        if not (4 <= p <= 16):`,
+      `            raise ValueError("precision p must be in [4, 16]")`,
+      `        self.p = p`,
+      `        self.m = 1 << p`,
+      `        self.registers = [0] * self.m`,
+      `        if self.m == 16:`,
+      `            self.alpha = 0.673`,
+      `        elif self.m == 32:`,
+      `            self.alpha = 0.697`,
+      `        elif self.m == 64:`,
+      `            self.alpha = 0.709`,
+      `        else:`,
+      `            self.alpha = 0.7213 / (1.0 + 1.079 / self.m)`,
+      ``,
+      `    def add(self, item: str) -> None:`,
+      `        x = int.from_bytes(hashlib.blake2b(item.encode("utf-8"), digest_size=8).digest(), "big")`,
+      `        idx = x >> (64 - self.p)`,
+      `        w = x & ((1 << (64 - self.p)) - 1)`,
+      `        rem_bits = 64 - self.p`,
+      `        rho = (rem_bits - w.bit_length()) + 1 if w != 0 else rem_bits + 1`,
+      `        if rho > self.registers[idx]:`,
+      `            self.registers[idx] = rho`,
+      ``,
+      `    def count(self) -> int:`,
+      `        inv_sum = sum(2.0 ** (-r) for r in self.registers)`,
+      `        est = self.alpha * (self.m ** 2) / inv_sum`,
+      `        if est <= 2.5 * self.m:`,
+      `            zeros = self.registers.count(0)`,
+      `            if zeros > 0:`,
+      `                est = self.m * math.log(self.m / zeros)`,
+      `        return round(est)`,
+    ].join("\n");
+    const verifyHll = [
+      hllCode,
+      `hll = HyperLogLog(p=10)`,
+      `for i in range(2000):`,
+      `    hll.add(f"user_{i}")`,
+      `    hll.add(f"user_{i % 500}")`,
+      `est = hll.count()`,
+      `assert 1800 <= est <= 2200`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_hyperloglog_cardinality",
+      pythonCodeToVerify: verifyHll,
+      answer:
+        `Flajolet's **\`HyperLogLog\`** partitions a 64-bit uniform hash into $p$ bucket-index bits ($m = 2^p$ registers) and tracks the maximum position $\\rho$ of the leftmost \`1\`-bit per bucket. Aggregating via the **harmonic mean** $\\alpha_m m^2 / \\sum_{j=0}^{m-1} 2^{-M[j]}$ suppresses outlier spikes (plus **LinearCounting** $m \\ln(m / V_0)$ when empty buckets $V_0 > 0$ remain), achieving $\\approx 1.04 / \\sqrt{m}$ relative error ($\\sim 3.2\\%$ at $p=10$ in just $1\\text{ KiB}$ of registers!):\n\n` +
+        `\`\`\`python\n${hllCode}\n\`\`\``,
+    };
+  }
+
+  // 5er. Linux Kernel Concurrency: `RCU` (Read-Copy-Update) Zero-Atomic Read Critical Sections vs. `rwlock` Cache-Line Bouncing!
+  if (/\brcu\b[\s\S]*\b(?:read[-\s]*copy[-\s]*update|grace\s+period|rwlock|synchronize_rcu|rcu_read_lock)/i.test(lo) || /\bread[-\s]*copy[-\s]*update\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_rcu_read_copy_update",
+      answer:
+        `Linux kernel **\`RCU\` (Read-Copy-Update)** scales read-mostly structures (routing tables, VFS \`dcache\`, SELinux policy, FD tables) linearly across 128+ CPU cores where a conventional **reader-writer spinlock (\`rwlock_t\`)** collapses under MESI cache-line invalidation:\n\n` +
+        `1. **Why \`rwlock\` Scales Poorly on Read-Mostly Workloads:**\n` +
+        `   - Even when 100% of threads only call \`read_lock()\`, every core executes an atomic \`LOCK XADD\` incrementing the shared reader count — bouncing the lock's cache line into \`Modified\`/\`Invalid\` state across NUMA interconnects on **every single read**!\n` +
+        `2. **How \`RCU\` Makes \`rcu_read_lock()\` Literally Zero Atomic Instructions ($0\\text{ ns}$ Overhead):**\n` +
+        `   - **Readers** bracket traversal with \`rcu_read_lock()\` / \`rcu_read_unlock()\` (which on non-preemptible kernels compiles to **zero machine instructions** — just a compiler barrier forbidding blocking/context switches!) and dereference pointers via \`rcu_dereference(p)\`.\n` +
+        `   - **Writers** never mutate live nodes in place: they allocate a copy, modify the copy, atomically publish the new pointer via store-release **\`rcu_assign_pointer(gp, new_node)\`** (concurrent readers cleanly see either the intact old node or the fully initialized new node!), and wait one **Grace Period** (\`synchronize_rcu()\` / async \`call_rcu()\`) — until every CPU has passed through a quiescent context switch — before freeing \`old_node\`.`,
+    };
+  }
+
+  // 5es. Write-Optimized Storage Engines: `B-Epsilon` (`B^ε`) / Fractal Trees vs. Classic `B+Trees` & `LSM-Trees`!
+  if (/\bb[-\s]*epsilon\b|\bb\^?ε[-\s]*trees?\b|\bfractal\s+trees?\b[\s\S]*\b(?:b\+?tree|lsm|write)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_b_epsilon_fractal_trees_vs_btree_lsm",
+      answer:
+        `**$B^\\varepsilon$-Trees (Brodal & Fagerberg, 2003; TokuDB Fractal Trees / BetrFS)** bridge the trade-off between **\`B+Tree\` point/range read speed** and **\`LSM-Tree\` sequential write throughput** by dedicating $B^\\varepsilon$ of each internal node ($0 < \\varepsilon < 1$, typically $\\varepsilon = 0.5$) to pivots and $B - B^\\varepsilon$ to **per-edge pending-mutation message buffers**:\n\n` +
+        `1. **Amortizing Random Writes Across Batched Buffer Flushes:**\n` +
+        `   - A classic \`B+Tree\` ($\\varepsilon = 1$) descends to a leaf on every random \`INSERT\`/\`UPSERT\`, paying **$1$ full random 16 KiB leaf I/O per single row**.\n` +
+        `   - A **$B^\\varepsilon$-Tree** appends \`Insert\` / \`Upsert\` / \`Delete\` messages into the **root node's in-RAM buffer**. Only when an internal buffer overflows does it flush a batch of $\\Theta(B^{1 - \\varepsilon})$ messages to the busiest child in **one shared child I/O** — cutting amortized write cost over tree height $\\log_{B^\\varepsilon} N = \\frac{1}{\\varepsilon}\\log_B N$ to:\n` +
+        `     $$W(N) = O\\!\\left(\\frac{\\log_B N}{\\varepsilon\\, B^{1 - \\varepsilon}}\\right) \\ll 1\\text{ I/O per write!}$$\n` +
+        `2. **Avoiding \`LSM-Tree\` Multi-Run Read Amplification:**\n` +
+        `   - Unlike leveled/tiered \`LSM-Trees\` (where a range scan or Bloom-miss point query must merge-check multiple independent \`SSTable\` runs per level), a $B^\\varepsilon$-Tree follows **one single root-to-leaf path** ($O(\\frac{1}{\\varepsilon}\\log_B N)$ node reads), applying buffered messages along that path on the fly.`,
+    };
+  }
+
+  // 5et. Representation Learning & Vector Search: `Matryoshka Representation Learning` (`MRL`) Nested Prefix Embeddings!
+  if (/\bmatryoshka\s+representation\b|\bmrl\b[\s\S]*\b(?:embedding|nested|prefix|truncat)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_matryoshka_representation_learning",
+      answer:
+        `**Matryoshka Representation Learning (\`MRL\`, Kusupati et al., NeurIPS 2022)** trains a **single** $d$-dimensional embedding vector $z \\in \\mathbb{R}^d$ (e.g. $d = 1{,}024$) such that **every coarse prefix slice $z_{1:m}$** ($m \\in \\mathcal{M} = \\{16, 32, 64, 128, 256, 512, 1024\\}$) is independently an optimal lower-dimensional representation — without training separate projection models:\n\n` +
+        `1. **Multi-Granularity Prefix Loss (Coarse-to-Fine Information Packing):**\n` +
+        `   - Standard contrastive/classification training spreads semantic variance uniformly across all $d$ coordinates, so naively truncating a standard 1,024-d vector to 64-d destroys accuracy.\n` +
+        `   - \`MRL\` optimizes a summed objective across nested prefix dimensions simultaneously:\n` +
+        `     $$\\mathcal{L}_{\\text{MRL}} = \\sum_{m \\in \\mathcal{M}} c_m \\cdot \\mathcal{L}\\!\\left(W^{(m)}\\, z_{1:m},\\; y\\right)$$\n` +
+        `     (or tied/weight-shared contrastive cosine loss on $\\operatorname{norm}(z_{1:m})$), forcing the earliest coordinates $z_{1:64}$ to pack high-level coarse semantics and later coordinates to encode fine-grained tail distinctions.\n` +
+        `2. **Two-Stage Adaptive ANN Funnel ($16\\times$ Less RAM & Compute):**\n` +
+        `   - Keep ultra-compact **$64$-dim int8/binary prefixes** in HNSW RAM to retrieve Top-$200$ candidates at $16\\times$ lower memory/bandwidth, then rescore only those $200$ candidates using the full **$1{,}024$-dim float vectors** fetched from NVMe — matching full-dimension Recall@10 at a fraction of the cost.`,
     };
   }
 
