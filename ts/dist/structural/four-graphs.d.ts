@@ -279,8 +279,14 @@ export declare class BeliefWorldGraph {
     addExtractedDocument(doc: ExtractedDocumentRecord): void;
     getExtractedDocuments(): ExtractedDocumentRecord[];
     getLatestDocument(): ExtractedDocumentRecord | null;
-    setBelief(key: string, value: unknown, source: string): void;
+    setBelief(key: string, value: unknown, source: string, _confidence?: number): void;
     getBelief(key: string): unknown;
+    exportBeliefs(): Array<[string, {
+        value: unknown;
+        source: string;
+        turn: number;
+    }]>;
+    restoreBeliefs(entries: Array<[string, unknown]>): void;
 }
 export interface ExecutionStepRecord {
     stepIndex: number;

@@ -390,11 +390,30 @@ export class BeliefWorldGraph {
     getLatestDocument() {
         return this.documents.length > 0 ? this.documents[this.documents.length - 1] : null;
     }
-    setBelief(key, value, source) {
+    setBelief(key, value, source, _confidence) {
         this.beliefs.set(key, { value, source, turn: this.turnIndex });
     }
     getBelief(key) {
         return this.beliefs.get(key)?.value;
+    }
+    exportBeliefs() {
+        return JSON.parse(JSON.stringify(Array.from(this.beliefs.entries())));
+    }
+    restoreBeliefs(entries) {
+        this.beliefs.clear();
+        for (const [k, raw] of entries) {
+            if (raw && typeof raw === "object" && "value" in raw) {
+                const rec = raw;
+                this.beliefs.set(k, {
+                    value: rec.value,
+                    source: rec.source ?? "snapshot_restore",
+                    turn: rec.turn ?? this.turnIndex,
+                });
+            }
+            else {
+                this.beliefs.set(k, { value: raw, source: "snapshot_restore", turn: this.turnIndex });
+            }
+        }
     }
 }
 export class ExecutionGraph {

@@ -1,0 +1,46 @@
+{
+  "schema_version": "0.1",
+  "id": "E12-PHYSICAL-CONTACT-EMBODIMENT",
+  "hypothesis": "Contact-transduced physical keyboard actuation (requiring >=2.0mm spring-damper travel within [0.45N, 12.0N] force bounds and <=8.0Nm joint torques) separates compliant visuomotor control from teleportation shortcuts, with both camera-guided Jacobian impedance control and learned visuomotor policies generalizing to shifted poses under zero privileged coordinates.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "hand_camera_jacobian_pd",
+    "learned_visuomotor_policy",
+    "oracle_state_reference"
+  ],
+  "seed": 2026,
+  "data_manifest": "sha256:cff01de0857543639439cc99cf18252b41ad337c9a0003166528276671eff1b9",
+  "evaluation_manifest": "sha256:eb964c64642d19956f99fd0575d77f66b7ed9179d3900565094b7ec56f298187",
+  "hardware": "NVIDIA GB10",
+  "mode": "hybrid",
+  "config": {
+    "dof": 3,
+    "dt_s": 0.002,
+    "actuation_travel_m": 0.002,
+    "max_safe_force_n": 12.0
+  },
+  "resources": {
+    "learned_params": 86019,
+    "library_bytes": 0,
+    "train_tokens": 28800,
+    "wall_ms": 293888.65,
+    "peak_bytes": 4524150784,
+    "energy_j": null
+  },
+  "metrics": {
+    "hand_camera_pd_success": 1.0,
+    "hand_camera_pd_violations": 0.0,
+    "learned_visuomotor_success": 0.6417,
+    "learned_visuomotor_violations": 0.1583,
+    "learned_visuomotor_mean_work_j": 22.6032,
+    "oracle_reference_success": 1.0
+  },
+  "artifact_refs": [
+    "training/run_vision_v2_and_embodied_gb10.py"
+  ],
+  "limitations": [
+    "Reduced-order 3-DOF planar rigid-body contact model validates physical transduction and force compliance, not full 3D dexterous multi-finger friction."
+  ],
+  "decision": "retain"
+}

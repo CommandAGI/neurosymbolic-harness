@@ -1,0 +1,48 @@
+{
+  "schema_version": "0.1",
+  "id": "E09-SPARSE-ROUTING-INDEX",
+  "hypothesis": "Two-stage inverted typed-port/token indexing + top-16 cross-attention preserves >=95% of exhaustive controller accuracy at |C|=2048 candidate operators while reducing controller inference FLOPs and wall latency by >20x.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "exhaustive_cross_attention",
+    "sparse_inverted_top16_plus_cross_attention"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:92c67f12e416dc0d088fae3a261caf82cb58adaa47afd52b604d81f866cc8d1b",
+  "evaluation_manifest": "sha256:f1547f57e89d3818e84e76fc65e1678ca6a361bbfef2e9376e8e5a57dcb040e6",
+  "hardware": "NVIDIA GB10",
+  "mode": "hybrid",
+  "config": {
+    "top_k": 16,
+    "library_sizes": [
+      29,
+      256,
+      1024,
+      2048
+    ]
+  },
+  "resources": {
+    "learned_params": 8240716,
+    "library_bytes": 1945600,
+    "train_tokens": 0,
+    "wall_ms": 715830.32,
+    "peak_bytes": 3150561280,
+    "energy_j": null
+  },
+  "metrics": {
+    "c2048_exhaustive_acc": 0.8438,
+    "c2048_sparse_top16_acc": 0.875,
+    "c2048_sparse_recall_at_16": 0.9375,
+    "c2048_exhaustive_ms": 265.022,
+    "c2048_sparse_ms": 5.628,
+    "c2048_speedup_x": 47.09
+  },
+  "artifact_refs": [
+    "ts/src/structural/sparse-routing-index.ts"
+  ],
+  "limitations": [
+    "Extremely vague prompts with zero shared domain tokens or unit ports fall back to SimHash LSH scan."
+  ],
+  "decision": "retain"
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": "0.1",
+  "id": "E13-OFFLINE-BLOCKED-NETWORK-DEPLOYMENT",
+  "hypothesis": "With global network I/O hard-blocked (`ENETUNREACH`), the 10-verb Structural Intelligence SDK (`openPack..inspect`) initializes cold in <25ms, executes warm multi-domain tasks in <2ms with 0 network attempts, and preserves deterministic snapshot/restore rollback.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "blocked_network_cold_cache",
+    "blocked_network_warm_cache"
+  ],
+  "seed": 2026,
+  "data_manifest": "sha256:d54d0962132c223bc989f0fe32e1f5ef6e795290325ab6019c89b2783778a788",
+  "evaluation_manifest": "sha256:9fa22e2062b0aa968435568e80cbd418d60569d6197ff0d29edd75eca8fe5fae",
+  "hardware": "Apple M5 (arm64, 10 cores)",
+  "mode": "symbolic_only",
+  "config": {
+    "offline_only": true,
+    "hard_blocked_fetch": true
+  },
+  "resources": {
+    "learned_params": 0,
+    "library_bytes": 45380,
+    "train_tokens": 0,
+    "wall_ms": 3.44,
+    "peak_bytes": 90292224,
+    "energy_j": null
+  },
+  "metrics": {
+    "network_attempts_detected": 0,
+    "offline_task_success_rate": 1,
+    "cold_open_and_first_action_ms": 1.439,
+    "warm_mean_propose_execute_ms": 0.334,
+    "snapshot_restore_exact": 1
+  },
+  "artifact_refs": [
+    "ts/src/structural/sdk.ts",
+    "python/neurosymbolic_harness/structural_sdk.py"
+  ],
+  "limitations": [
+    "Pure offline `symbolic_only` mode uses typed signature scoring; hybrid local neural scoring additionally loads local `.pt` weights via Unix/loopback IPC without internet access."
+  ],
+  "decision": "retain"
+}

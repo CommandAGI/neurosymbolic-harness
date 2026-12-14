@@ -2069,6 +2069,20 @@ export function createComputerAndSoftwarePack() {
         },
         execute: (ctx) => {
             const world = ctx.beliefGraph.getPolicyVisibleWorld();
+            if (world.blockingModal) {
+                return {
+                    status: "unknown",
+                    summary: `Blocking modal overlay '${String(world.blockingModal)}' intercepts submit click; dismiss modal first.`,
+                    epistemic_kind: "contextual",
+                    provenance_mode: "abstained_unknown",
+                    confidence: null,
+                    violations: ["blocking_modal_overlay"],
+                    evidence: [],
+                    verified: true,
+                    verifier_name: "ui_submission_postcondition_verifier",
+                    cost: emptyCostBreakdown(),
+                };
+            }
             const controls = world.controls ?? [];
             const q = String(ctx.inputs.query_label).toLowerCase().trim();
             const roleFilter = ctx.inputs.expected_role
@@ -2170,6 +2184,20 @@ export function createComputerAndSoftwarePack() {
         },
         execute: (ctx) => {
             const world = ctx.beliefGraph.getPolicyVisibleWorld();
+            if (world.blockingModal) {
+                return {
+                    status: "unknown",
+                    summary: `Blocking modal overlay '${String(world.blockingModal)}' intercepts submit click; dismiss modal first.`,
+                    epistemic_kind: "contextual",
+                    provenance_mode: "abstained_unknown",
+                    confidence: null,
+                    violations: ["blocking_modal_overlay"],
+                    evidence: [],
+                    verified: true,
+                    verifier_name: "ui_submission_postcondition_verifier",
+                    cost: emptyCostBreakdown(),
+                };
+            }
             const controls = world.controls ?? [];
             const cid = String(ctx.inputs.control_id);
             const val = String(ctx.inputs.text_value);
@@ -2242,6 +2270,20 @@ export function createComputerAndSoftwarePack() {
         },
         execute: (ctx) => {
             const world = ctx.beliefGraph.getPolicyVisibleWorld();
+            if (world.blockingModal) {
+                return {
+                    status: "unknown",
+                    summary: `Blocking modal overlay '${String(world.blockingModal)}' intercepts submit click; dismiss modal first.`,
+                    epistemic_kind: "contextual",
+                    provenance_mode: "abstained_unknown",
+                    confidence: null,
+                    violations: ["blocking_modal_overlay"],
+                    evidence: [],
+                    verified: true,
+                    verifier_name: "ui_submission_postcondition_verifier",
+                    cost: emptyCostBreakdown(),
+                };
+            }
             const controls = world.controls ?? [];
             const lbl = String(ctx.inputs.submit_label).toLowerCase();
             const btns = controls.filter((c) => !c.disabled && c.role === "button" && (c.label.toLowerCase().includes(lbl) || c.id.toLowerCase() === lbl));
@@ -2288,13 +2330,95 @@ export function createComputerAndSoftwarePack() {
             };
         },
     };
+    const uiDismissModalOp = {
+        domain: "computer.workflow",
+        packId: "pack.computer.and.software",
+        requiredInputs: [],
+        verificationRequirement: "sandbox_test",
+        contract: {
+            schema_version: "0.1",
+            ref: { id: "computer.ui.dismiss_modal", revision: "auto" },
+            title: "Dismiss active policy-visible modal dialog overlay and verify viewport unblock",
+            admission: "admitted",
+            scope: { context: "policy-visible modal recovery", assumptions: ["dismissable modal overlay"] },
+            evidence: [
+                {
+                    kind: "test",
+                    locator: "ts/src/structural/packs.ts#computer.ui.dismiss_modal",
+                    status: "checked",
+                    checker: "ui_modal_cleared_verifier",
+                },
+            ],
+            dependencies: [],
+            input: [],
+            output: [{ name: "modal_cleared", type: "Boolean", unit: null }],
+            preconditions: ["blockingModal overlay present"],
+            postconditions: ["policyVisibleWorld.blockingModal === false"],
+            effects: ["clears blockingModal when dismissable"],
+            implementation: { kind: "tool", binding: "ts:uiDismissModal", ready: true },
+            failure_modes: ["non-dismissable sticky error modal"],
+            budget: { wall_ms: 30, max_steps: 2, max_tool_calls: 1 },
+        },
+        execute: (ctx) => {
+            const world = ctx.beliefGraph.getPolicyVisibleWorld();
+            if (!world.blockingModal) {
+                return {
+                    status: "ok",
+                    value: { modal_cleared: true, was_noop: true },
+                    summary: "No active blocking modal present (idempotent no-op).",
+                    epistemic_kind: "contextual",
+                    provenance_mode: "executable_reasoning",
+                    confidence: 1.0,
+                    evidence: [],
+                    verified: true,
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            if (world.stickyModal === true) {
+                return {
+                    status: "unknown",
+                    summary: `Modal '${String(world.blockingModal)}' is non-dismissable (sticky authorization/error gate); refusing forced bypass.`,
+                    epistemic_kind: "contextual",
+                    provenance_mode: "abstained_unknown",
+                    confidence: null,
+                    violations: ["non_dismissable_modal"],
+                    evidence: [],
+                    verified: true,
+                    verifier_name: "ui_modal_cleared_verifier",
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            const prev = String(world.blockingModal);
+            world.blockingModal = false;
+            world.dismissedModalCount = Number(world.dismissedModalCount ?? 0) + 1;
+            return {
+                status: "ok",
+                value: { modal_cleared: true, dismissed_modal: prev },
+                summary: `Dismissed blocking modal '${prev}' and unblocked viewport.`,
+                epistemic_kind: "contextual",
+                provenance_mode: "executable_reasoning",
+                confidence: 1.0,
+                evidence: [],
+                verified: true,
+                cost: emptyCostBreakdown(),
+            };
+        },
+        verifyIndependent: (_inputs, _result, ctx) => {
+            const world = ctx.beliefGraph.getPolicyVisibleWorld();
+            return {
+                ok: !world.blockingModal,
+                verifierName: "ui_modal_cleared_verifier",
+                detail: `blockingModal=${String(world.blockingModal)}`,
+            };
+        },
+    };
     return {
         packId: "pack.computer.and.software",
         version: "0.1.0",
         domain: "computer.workflow",
-        description: "Policy-visible UI workflow operators with strict oracle isolation and ambiguity refusal.",
+        description: "Policy-visible UI workflow operators with strict oracle isolation, modal recovery, and ambiguity refusal.",
         claims: [],
-        operators: [uiFindOp, uiFillOp, uiSubmitOp],
+        operators: [uiFindOp, uiFillOp, uiSubmitOp, uiDismissModalOp],
         bridges: [],
     };
 }
@@ -3622,6 +3746,8 @@ export function createEngineeringAndDebuggingPack() {
         bridges: [],
     };
 }
+import { createChemistryAndBiologyPack, createScientificDiscoveryPack, createSoftwareAstAndPatchPack, } from "./science-and-code-packs.js";
+import { createFormalLogicAndSatPack, createProbabilityAndBayesianPack, createRoboticsAndControlPack, } from "./logic-bayes-robotics-packs.js";
 export function createDefaultTrainingPacks() {
     const packs = [
         createFoundationAlgebraPack(),
@@ -3631,6 +3757,12 @@ export function createDefaultTrainingPacks() {
         createThermodynamicsPack(),
         createCsAndDecisionsPack(),
         createEngineeringAndDebuggingPack(),
+        createChemistryAndBiologyPack(),
+        createSoftwareAstAndPatchPack(),
+        createScientificDiscoveryPack(),
+        createFormalLogicAndSatPack(),
+        createProbabilityAndBayesianPack(),
+        createRoboticsAndControlPack(),
     ];
     for (const p of packs) {
         for (const cl of p.claims)

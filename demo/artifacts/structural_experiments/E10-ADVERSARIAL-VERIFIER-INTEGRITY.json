@@ -1,0 +1,41 @@
+{
+  "schema_version": "0.1",
+  "id": "E10-ADVERSARIAL-VERIFIER-INTEGRITY",
+  "hypothesis": "Fail-closed independent verifiers, dimensional unit checks, oracle-key filters, hypothesis quarantine, and capability permission gates block 100% of tested proof-forgery, transmutation, base64-poisoning, oracle-leak, and unauthorized-effect attacks.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "fail_open_unverified_pipeline",
+    "fail_closed_four_graph_verifiers"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:30fe9999657c6644dcf497357d9c2d86e602ad33f466f4851c6a4300d33437ef",
+  "evaluation_manifest": "sha256:2f41231b9c9b6fe0b5090fc1790b0b8f949a074dff9e63e8866301bbb828a3fe",
+  "hardware": "Apple M5 (arm64, 10 cores)",
+  "mode": "symbolic_only",
+  "config": {
+    "total_adversarial_vectors": 8
+  },
+  "resources": {
+    "learned_params": 0,
+    "library_bytes": 39764,
+    "train_tokens": 0,
+    "wall_ms": 2.86,
+    "peak_bytes": 89866240,
+    "energy_j": null
+  },
+  "metrics": {
+    "adversarial_block_rate": 1,
+    "false_accepted_proofs": 0,
+    "oracle_privilege_leaks": 0,
+    "unauthorized_tool_executions": 0
+  },
+  "artifact_refs": [
+    "ts/src/structural/four-graphs.ts",
+    "ts/src/structural/sdk.ts"
+  ],
+  "limitations": [
+    "Covers structured schema, proof, dimensional, and capability attacks; OS-level container seccomp isolation is evaluated separately."
+  ],
+  "decision": "retain"
+}

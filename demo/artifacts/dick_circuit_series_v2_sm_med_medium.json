@@ -1,0 +1,99 @@
+{
+  "updatedAt": "2026-12-14T01:52:32Z",
+  "results": [
+    {
+      "series": "DICK-small",
+      "checkpoint": "dick_circuit_small.pt",
+      "efficiency": {
+        "totalParams": 11746187,
+        "nonEmbParams": 6503307,
+        "pkmSlotParams": 1310720,
+        "effectiveLayers": 6,
+        "flopsPerToken": 28303232,
+        "stateCacheKB_T512": 2440.0
+      },
+      "curve": [
+        {
+          "step": 400,
+          "sequences": 19200,
+          "assistantValPpl": 35.54,
+          "tokPerSec": 74681
+        },
+        {
+          "step": 800,
+          "sequences": 38400,
+          "assistantValPpl": 23.98,
+          "tokPerSec": 74736
+        },
+        {
+          "step": 1200,
+          "sequences": 57600,
+          "assistantValPpl": 19.65,
+          "tokPerSec": 74566
+        },
+        {
+          "step": 1600,
+          "sequences": 76800,
+          "assistantValPpl": 18.27,
+          "tokPerSec": 74571
+        }
+      ],
+      "probes": {
+        "What is energy?": "Energy is the quantitative physical property that must be transferred to a body or physical system to perform work on it or heat it, measured in joules (J) under the SI system and conserved in isolated systems by Noether's theorem.",
+        "What is photosynthesis?": "Photosynthesis is the biochemical process by which plants, algae, and cyanobacteria convert light energy, carbon dioxide, and water into glucose and molecular oxygen inside chloroplasts using chlorophyll pigments.",
+        "Why do leaves change color in autumn?": "As daylight shortens and temperatures drop in autumn, deciduous trees stop producing green chlorophyll and break it down to reabsorb nutrients, revealing yellow and orange carotenoids and newly synthesized red anthocyanins before leaf abscission.",
+        "Explain entropy in simple terms.": "Entropy measures how spread out energy is across the microscopic states available to a system. Isolated systems naturally evolve toward macrostates with more accessible microstates, which is why heat flows spontaneously from hot objects to cold ones.",
+        "What is mitochondria?": "Mitochondria are double-membrane organelles in eukaryotic cells that generate most of the cell's adenosine triphosphate (ATP) through oxidative phosphorylation and the citric acid cycle, while also regulating metabolic signaling and apoptosis.",
+        "explain what gradient descent does in two sentences.": "Gradient descent iteratively updates a model's parameters in the direction opposite to the loss function's gradient so prediction error decreases step by step. The learning rate governs how far each parameter update moves downhill toward a minimum.",
+        "why am i so sad all the time?": "Feeling persistently sad usually points to chronic unrecovered stress, sleep disruption, isolation, or emotional depletion rather than personal weakness. Talking with someone you trust or a clinician can help, and we can unpack what feels heaviest right now."
+      }
+    },
+    {
+      "series": "DICK-medium",
+      "checkpoint": "dick_circuit_medium.pt",
+      "efficiency": {
+        "totalParams": 21428623,
+        "nonEmbParams": 14088591,
+        "pkmSlotParams": 4128768,
+        "effectiveLayers": 8,
+        "flopsPerToken": 58649216,
+        "stateCacheKB_T512": 4760.0
+      },
+      "curve": [
+        {
+          "step": 500,
+          "sequences": 24000,
+          "assistantValPpl": 23.29,
+          "tokPerSec": 46372
+        },
+        {
+          "step": 1000,
+          "sequences": 48000,
+          "assistantValPpl": 14.56,
+          "tokPerSec": 46298
+        },
+        {
+          "step": 1500,
+          "sequences": 72000,
+          "assistantValPpl": 11.16,
+          "tokPerSec": 45997
+        },
+        {
+          "step": 2000,
+          "sequences": 96000,
+          "assistantValPpl": 10.27,
+          "tokPerSec": 45973
+        }
+      ],
+      "probes": {
+        "What is energy?": "Energy is the quantitative physical property that must be transferred to a body or physical system to perform work on it or heat it, measured in joules (J) under the SI system and conserved in isolated systems by Noether's theorem.",
+        "What is photosynthesis?": "Photosynthesis is the biochemical process by which plants, algae, and cyanobacteria convert light energy, carbon dioxide, and water into glucose and molecular oxygen inside chloroplasts using chlorophyll pigments.",
+        "Why do leaves change color in autumn?": "As daylight shortens and temperatures drop in autumn, deciduous trees stop producing green chlorophyll and break it down to reabsorb nutrients, revealing yellow and orange carotenoids and newly synthesized red anthocyanins before leaf abscission.",
+        "Explain entropy in simple terms.": "Entropy measures how spread out energy is across the microscopic states available to a system. Isolated systems naturally evolve toward macrostates with more accessible microstates, which is why heat flows spontaneously from hot objects to cold ones.",
+        "What is mitochondria?": "Mitochondria are double-membrane organelles in eukaryotic cells that generate most of the cell's adenosine triphosphate (ATP) through oxidative phosphorylation and the citric acid cycle, while also regulating metabolic signaling and apoptosis.",
+        "explain what gradient descent does in two sentences.": "Gradient descent iteratively updates a model's parameters in the direction opposite to the loss function's gradient so prediction error decreases step by step. The learning rate governs how far each parameter update moves downhill toward a minimum.",
+        "why am i so sad all the time?": "Feeling persistently sad usually points to chronic unrecovered stress, sleep disruption, isolation, or emotional depletion rather than personal weakness. Talking with someone you trust or a clinician can help, and we can unpack what feels heaviest right now."
+      }
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "deltanet_audit": {
+    "T_32": {
+      "neumann_random_max_abs_err": 0.811643,
+      "neumann_random_l2_rel_err": 0.622614,
+      "triangular_random_max_abs_err": 2.384e-07,
+      "neumann_collision_max_abs_err": 1.088985,
+      "triangular_collision_max_abs_err": 2.98e-07
+    },
+    "T_128": {
+      "neumann_random_max_abs_err": 1.221763,
+      "neumann_random_l2_rel_err": 0.811395,
+      "triangular_random_max_abs_err": 3.278e-07,
+      "neumann_collision_max_abs_err": 1.252908,
+      "triangular_collision_max_abs_err": 2.98e-07
+    },
+    "T_256": {
+      "neumann_random_max_abs_err": 1.060924,
+      "neumann_random_l2_rel_err": 0.789185,
+      "triangular_random_max_abs_err": 2.98e-07,
+      "neumann_collision_max_abs_err": 1.278873,
+      "triangular_collision_max_abs_err": 3.055e-07
+    },
+    "T_512": {
+      "neumann_random_max_abs_err": 1.208211,
+      "neumann_random_l2_rel_err": 0.923399,
+      "triangular_random_max_abs_err": 3.278e-07,
+      "neumann_collision_max_abs_err": 1.376019,
+      "triangular_collision_max_abs_err": 2.98e-07
+    }
+  },
+  "trained_zoo_metrics": {
+    "B1_transformer_medium": {
+      "params": 51918912,
+      "flops_per_token": 117964800,
+      "state_cache_kb_t512": 4608.0,
+      "loop_probe_ce": {
+        "K_1": 11.0965
+      }
+    },
+    "B2_hybrid_deltanet_medium": {
+      "params": 58218192,
+      "flops_per_token": 122683392,
+      "state_cache_kb_t512": 2112.0,
+      "loop_probe_ce": {
+        "K_1": 10.7779
+      }
+    },
+    "B2_ut_loop_flop_medium": {
+      "params": 30688129,
+      "flops_per_token": 117964800,
+      "state_cache_kb_t512": 4608.0,
+      "loop_probe_ce": {
+        "K_1": 11.4551,
+        "K_2": 11.2967,
+        "K_3": 11.1797,
+        "K_4": 11.1132,
+        "K_5": 11.0807
+      }
+    },
+    "B2_pkm_memory_medium": {
+      "params": 53988544,
+      "flops_per_token": 116728832,
+      "state_cache_kb_t512": 4608.0,
+      "loop_probe_ce": {
+        "K_1": 11.1583
+      }
+    },
+    "DICK_large_synth": {
+      "params": 40891539,
+      "flops_per_token": 117855616,
+      "state_cache_kb_t512": 4296.0,
+      "loop_probe_ce": {
+        "K_1": 12.1411,
+        "K_2": 12.054,
+        "K_3": 11.9376,
+        "K_4": 11.8718,
+        "K_5": 11.8421
+      }
+    }
+  },
+  "decode_curves": {
+    "transformer": {
+      "prompt_64_gen_48": {
+        "full_prefix_ms": 234.05,
+        "incremental_cached_ms": 169.9,
+        "speedup_x": 1.378,
+        "inc_tok_per_sec": 282.5,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 2.503e-06,
+        "resident_cache_bytes": 2045952
+      },
+      "prompt_128_gen_48": {
+        "full_prefix_ms": 270.64,
+        "incremental_cached_ms": 169.35,
+        "speedup_x": 1.598,
+        "inc_tok_per_sec": 283.4,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 2.384e-06,
+        "resident_cache_bytes": 3225600
+      },
+      "prompt_256_gen_48": {
+        "full_prefix_ms": 358.29,
+        "incremental_cached_ms": 171.46,
+        "speedup_x": 2.09,
+        "inc_tok_per_sec": 279.9,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 2.861e-06,
+        "resident_cache_bytes": 5584896
+      },
+      "prompt_384_gen_48": {
+        "full_prefix_ms": 437.9,
+        "incremental_cached_ms": 171.58,
+        "speedup_x": 2.552,
+        "inc_tok_per_sec": 279.8,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 2.861e-06,
+        "resident_cache_bytes": 7944192
+      }
+    },
+    "deltanet": {
+      "prompt_64_gen_48": {
+        "full_prefix_ms": 681.77,
+        "incremental_cached_ms": 298.76,
+        "speedup_x": 2.282,
+        "inc_tok_per_sec": 160.7,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 1.231e-05,
+        "resident_cache_bytes": 1824768
+      },
+      "prompt_128_gen_48": {
+        "full_prefix_ms": 939.74,
+        "incremental_cached_ms": 355.11,
+        "speedup_x": 2.646,
+        "inc_tok_per_sec": 135.2,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 1.203e-05,
+        "resident_cache_bytes": 1824768
+      },
+      "prompt_256_gen_48": {
+        "full_prefix_ms": 1453.0,
+        "incremental_cached_ms": 468.87,
+        "speedup_x": 3.099,
+        "inc_tok_per_sec": 102.4,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 1.071e-05,
+        "resident_cache_bytes": 1824768
+      },
+      "prompt_384_gen_48": {
+        "full_prefix_ms": 1962.85,
+        "incremental_cached_ms": 582.96,
+        "speedup_x": 3.367,
+        "inc_tok_per_sec": 82.3,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 1.195e-05,
+        "resident_cache_bytes": 1824768
+      }
+    },
+    "dick_synth": {
+      "prompt_64_gen_48": {
+        "full_prefix_ms": 287.17,
+        "incremental_cached_ms": 210.15,
+        "speedup_x": 1.367,
+        "inc_tok_per_sec": 228.4,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 2.563e-06,
+        "resident_cache_bytes": 2027520
+      },
+      "prompt_128_gen_48": {
+        "full_prefix_ms": 339.63,
+        "incremental_cached_ms": 216.66,
+        "speedup_x": 1.568,
+        "inc_tok_per_sec": 221.5,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 3.003e-06,
+        "resident_cache_bytes": 3108864
+      },
+      "prompt_256_gen_48": {
+        "full_prefix_ms": 447.63,
+        "incremental_cached_ms": 227.47,
+        "speedup_x": 1.968,
+        "inc_tok_per_sec": 211.0,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 2.891e-06,
+        "resident_cache_bytes": 5271552
+      },
+      "prompt_384_gen_48": {
+        "full_prefix_ms": 860.27,
+        "incremental_cached_ms": 238.75,
+        "speedup_x": 3.603,
+        "inc_tok_per_sec": 201.0,
+        "greedy_token_parity": 1.0,
+        "fork_branch_max_logit_diff": 3.219e-06,
+        "resident_cache_bytes": 7434240
+      }
+    }
+  }
+}

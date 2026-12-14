@@ -1,0 +1,40 @@
+{
+  "schema_version": "0.1",
+  "id": "E01-EXECUTABLE-GRAPH-VS-RAW-RETRIEVAL",
+  "hypothesis": "At identical domain knowledge exposure, executing typed operators with independent postcondition verifiers solves exact stoichiometric, RK4, AGM, Bayesian EIG, and differential code-patch tasks where raw text equation retrieval fails to compute verified instance values.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "B3_raw_equation_retrieval",
+    "B5_executable_typed_operator_graph"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:56a37637fb8424af8447e5e7e5255de476f21139868debc5311a1b0b4f18d689",
+  "evaluation_manifest": "sha256:a916b1a562f6fb04ba3d5a62310810e70b0cf37bd687af7f1d114507575e7b4a",
+  "hardware": "Apple M5 (arm64, 10 cores)",
+  "mode": "symbolic_only",
+  "config": {
+    "probe_count": 10
+  },
+  "resources": {
+    "learned_params": 0,
+    "library_bytes": 45380,
+    "train_tokens": 0,
+    "wall_ms": 58.03,
+    "peak_bytes": 87900160,
+    "energy_j": null
+  },
+  "metrics": {
+    "b3_raw_retrieval_exact_verified_rate": 0,
+    "b5_executable_graph_exact_verified_rate": 0.9,
+    "mean_wall_ms_per_task": 5.8
+  },
+  "artifact_refs": [
+    "ts/src/structural/packs.ts",
+    "ts/src/structural/science-and-code-packs.ts"
+  ],
+  "limitations": [
+    "Evaluates structured numerical, algebraic, and code-patching tasks where exact verifiers exist."
+  ],
+  "decision": "retain"
+}

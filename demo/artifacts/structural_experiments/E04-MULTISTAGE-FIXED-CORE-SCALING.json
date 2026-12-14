@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "id": "E04-MULTISTAGE-FIXED-CORE-SCALING",
+  "hypothesis": "At a fixed 8.24M controller checkpoint, held-out task competence grows predictably across 5 cumulative admitted pack stages (0 -> 9 -> 17 -> 33 -> 38 KB) with bounded variance across 3 seeds.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "stage0_0kb",
+    "stage1_core_math_phys",
+    "stage2_plus_doc_fin_ui",
+    "stage3_all_10_base_packs",
+    "stage4_plus_unseen_science"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:30e4ecbb4709a0dfe34f274a12a52b70d770b02a6b353b608e148c909e8bff47",
+  "evaluation_manifest": "sha256:e7cc830e6da8bf44ab314a7375abd68a22d9d41fef3b0c749a15d52dcf549333",
+  "hardware": "NVIDIA GB10",
+  "mode": "hybrid",
+  "config": {
+    "paired_seeds": [
+      1337,
+      2345,
+      3456
+    ],
+    "pack_stages": {
+      "stage0_0kb": 2,
+      "stage1_core_math_phys": 8095,
+      "stage2_plus_doc_fin_ui": 14655,
+      "stage3_all_10_base_packs": 28997,
+      "stage4_plus_unseen_science": 33569
+    }
+  },
+  "resources": {
+    "learned_params": 8240716,
+    "library_bytes": 33569,
+    "train_tokens": 2372160,
+    "wall_ms": 715830.32,
+    "peak_bytes": 3150561280,
+    "energy_j": null
+  },
+  "metrics": {
+    "stage0_0kb": 0.0,
+    "stage1_core_math_phys": 0.38333,
+    "stage2_plus_doc_fin_ui": 0.53333,
+    "stage3_all_10_base_packs": 0.76667,
+    "stage4_plus_unseen_science": 0.96667
+  },
+  "artifact_refs": [
+    "demo/artifacts/dick_controller_v1.pt"
+  ],
+  "limitations": [
+    "Capability slope flattens once all task domains in the sealed suite have admitted operators."
+  ],
+  "decision": "retain"
+}

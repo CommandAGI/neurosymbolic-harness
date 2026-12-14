@@ -61,6 +61,9 @@ from training.dick_structural_vision import (  # noqa: E402
     SPATIAL_RELATIONS,
     DickStructuralVisionNet,
 )
+from training.dick_structural_vision_v2 import (  # noqa: E402
+    DickStructuralVisionNetV2,
+)
 
 ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "demo" / "artifacts")))
 HOST = os.environ.get("DICK_NATIVE_HOST", "127.0.0.1")
@@ -92,6 +95,7 @@ _ENERGY_NET: dict = {}
 _VISION_NET: dict = {}
 _CONTROLLER_NET: dict = {}
 _STRUCT_VISION_NET: dict = {}
+_STRUCT_VISION_NET_V2: dict = {}
 
 
 def get_controller_net():
@@ -133,6 +137,81 @@ def get_structural_vision_net():
     _STRUCT_VISION_NET["model"] = m
     _STRUCT_VISION_NET["mtime"] = mt
     return m
+
+
+def get_structural_vision_net_v2():
+    p = ART_DIR / "dick_structural_vision_v2.pt"
+    if not p.exists():
+        return None
+    mt = p.stat().st_mtime
+    if _STRUCT_VISION_NET_V2.get("mtime") == mt:
+        return _STRUCT_VISION_NET_V2["model"]
+    raw = torch.load(str(p), map_location="cpu", weights_only=False)
+    m = DickStructuralVisionNetV2(d_model=256, n_heads=8, n_layers=3)
+    m.load_state_dict(raw["state_dict"], strict=True)
+    m.to(DEVICE)
+    m.eval()
+    _STRUCT_VISION_NET_V2["model"] = m
+    _STRUCT_VISION_NET_V2["mtime"] = mt
+    return m
+
+
+def ground_ui_image_native(image_path: str) -> dict:
+    p = pathlib.Path(image_path)
+    if not p.exists():
+        raise FileNotFoundError(f"Image not found: {image_path}")
+    t0 = time.perf_counter()
+    pil_img = Image.open(str(p)).convert("RGB")
+    orig_w, orig_h = pil_img.size
+    v2 = get_structural_vision_net_v2()
+    if v2 is None:
+        return {"ok": False, "error": "dick_structural_vision_v2.pt not found in demo/artifacts"}
+    arr128 = np.asarray(pil_img.resize((128, 128), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+    x = torch.from_numpy(arr128.transpose(2, 0, 1)).unsqueeze(0).to(DEVICE)
+    with torch.no_grad():
+        out = v2(x)
+        tb_xy = [float(v) for v in out["textbox_xy"][0].cpu().tolist()]
+        sb_xy = [float(v) for v in out["submit_xy"][0].cpu().tolist()]
+        md_xy = [float(v) for v in out["modal_dismiss_xy"][0].cpu().tolist()]
+        has_modal_p = float(torch.sigmoid(out["has_modal_logit"][0]).item())
+        is_filled_p = float(torch.sigmoid(out["is_filled_logit"][0]).item())
+        field_cnt = int(out["field_count_logits"][0].argmax().item())
+        tb_conf = float(out["textbox_peak_conf"][0].item())
+        sb_conf = float(out["submit_peak_conf"][0].item())
+        md_conf = float(out["modal_peak_conf"][0].item())
+
+    has_modal = has_modal_p >= 0.50
+    is_filled = is_filled_p >= 0.50
+    tb_px = [int(round(tb_xy[0] * orig_w)), int(round(tb_xy[1] * orig_h))]
+    sb_px = [int(round(sb_xy[0] * orig_w)), int(round(sb_xy[1] * orig_h))]
+    md_px = [int(round(md_xy[0] * orig_w)), int(round(md_xy[1] * orig_h))]
+    recommended_action = (
+        {"action": "dismiss_modal", "target_px": md_px, "target_norm": [round(v, 4) for v in md_xy]}
+        if has_modal
+        else (
+            {"action": "click_submit", "target_px": sb_px, "target_norm": [round(v, 4) for v in sb_xy]}
+            if is_filled
+            else {"action": "focus_and_fill_textbox", "target_px": tb_px, "target_norm": [round(v, 4) for v in tb_xy]}
+        )
+    )
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    return {
+        "ok": True,
+        "width": orig_w,
+        "height": orig_h,
+        "hasBlockingModal": has_modal,
+        "blockingModalProb": round(has_modal_p, 4),
+        "textboxFilled": is_filled,
+        "textboxFilledProb": round(is_filled_p, 4),
+        "estimatedFieldCount": field_cnt,
+        "controls": {
+            "textbox": {"norm": [round(v, 4) for v in tb_xy], "px": tb_px, "cellPeakProb": round(tb_conf, 4)},
+            "submit": {"norm": [round(v, 4) for v in sb_xy], "px": sb_px, "cellPeakProb": round(sb_conf, 4)},
+            "modalDismiss": {"norm": [round(v, 4) for v in md_xy], "px": md_px, "cellPeakProb": round(md_conf, 4)},
+        },
+        "recommendedNextAction": recommended_action,
+        "latencyMs": elapsed_ms,
+    }
 
 
 def get_energy_net():
@@ -353,6 +432,35 @@ def analyze_image_native(image_path: str, question: str = "") -> dict:
                 "flopsEstimated": svnet.estimate_forward_flops(),
             }
 
+    # 4. Run 16x16 Nyquist DickStructuralVisionNetV2 UI Coordinate Grounding when screenshot/UI or UI question detected
+    ui_grounding_v2 = None
+    asks_ui_coords = any(
+        w in q_lo
+        for w in ["click", "submit", "button", "textbox", "input", "field", "modal", "dismiss", "close", "ui", "coordinate", "where", "form"]
+    )
+    if (is_ui_or_doc or asks_ui_coords) and get_structural_vision_net_v2() is not None:
+        ui_rep = ground_ui_image_native(image_path)
+        if ui_rep.get("ok"):
+            ui_grounding_v2 = ui_rep
+            ctrls = ui_rep["controls"]
+            if ui_rep["hasBlockingModal"]:
+                md_px = ctrls["modalDismiss"]["px"]
+                md_nm = ctrls["modalDismiss"]["norm"]
+                observations.append(
+                    f"**Blocking Modal Guard (VisionNet v2, p={ui_rep['blockingModalProb']:.2f}):** Active modal dialog intercepts viewport clicks — "
+                    f"dismiss `[X]` at **`({md_px[0]}, {md_px[1]}) px`** (`norm=({md_nm[0]:.3f}, {md_nm[1]:.3f})`) before clicking underlying form controls."
+                )
+            else:
+                tb_px = ctrls["textbox"]["px"]
+                tb_nm = ctrls["textbox"]["norm"]
+                sb_px = ctrls["submit"]["px"]
+                sb_nm = ctrls["submit"]["norm"]
+                observations.append(
+                    f"**Grounded UI Coordinates (VisionNet v2, 16×16 Nyquist Grid):** Primary input textbox at **`({tb_px[0]}, {tb_px[1]}) px`** "
+                    f"(`norm=({tb_nm[0]:.3f}, {tb_nm[1]:.3f})`, filled=`{ui_rep['textboxFilled']}`), Submit button at **`({sb_px[0]}, {sb_px[1]}) px`** "
+                    f"(`norm=({sb_nm[0]:.3f}, {sb_nm[1]:.3f})`), estimated fields=`{ui_rep['estimatedFieldCount']}`."
+                )
+
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     return {
         "ok": True,
@@ -364,6 +472,7 @@ def analyze_image_native(image_path: str, question: str = "") -> dict:
         "palette": {"top": top_col, "mid": mid_col, "bottom": bot_col},
         "activatedConcepts": activated_concepts[:6],
         "structuralVision": structural_vision,
+        "uiGroundingV2": ui_grounding_v2,
         "lead": lead,
         "observations": observations,
         "markdown": f"{lead}\n\n" + "\n".join(f"• {o}" for o in observations),
@@ -752,6 +861,11 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                     "latencyMs": elapsed_ms,
                 })
 
+            if self.path.startswith("/vision/ground_ui"):
+                image_path = str(body.get("imagePath") or "").strip()
+                rep = ground_ui_image_native(image_path)
+                return self._send_json(200 if rep.get("ok") else 503, rep)
+
             if self.path.startswith("/vision"):
                 image_path = str(body.get("imagePath") or "").strip()
                 question = str(body.get("question") or "").strip()
@@ -776,17 +890,29 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                 in_ids = tok.encode(formatted).ids[-(entry["cfg"].max_seq - 16):]
                 x = torch.tensor([in_ids], dtype=torch.long, device=DEVICE)
 
+                use_cache = bool(body.get("useCache", True))
                 t0 = time.perf_counter()
                 with _LOCK:
-                    out_tensor, tel = entry["model"].generate(
-                        x,
-                        max_new=max_new,
-                        temperature=temperature,
-                        top_k=top_k,
-                        repetition_penalty=1.14,
-                        end_id=end_id,
-                        n_loops=n_loops,
-                    )
+                    if use_cache and hasattr(entry["model"], "generate_cached"):
+                        out_tensor, tel, _ = entry["model"].generate_cached(
+                            x,
+                            max_new=max_new,
+                            temperature=temperature,
+                            top_k=top_k,
+                            repetition_penalty=1.14,
+                            end_id=end_id,
+                            n_loops=n_loops,
+                        )
+                    else:
+                        out_tensor, tel = entry["model"].generate(
+                            x,
+                            max_new=max_new,
+                            temperature=temperature,
+                            top_k=top_k,
+                            repetition_penalty=1.14,
+                            end_id=end_id,
+                            n_loops=n_loops,
+                        )
                     if DEVICE == "mps":
                         torch.mps.synchronize()
                     elif DEVICE == "cuda":
@@ -891,7 +1017,7 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
 
                     # Probe post-teach greedy recall
                     qx = torch.tensor([q_ids[-(model.cfg.max_seq - 16):]], dtype=torch.long, device=DEVICE)
-                    out_t, _ = model.generate(qx, max_new=32, temperature=0.0, end_id=end_id)
+                    out_t, _, _ = model.generate_cached(qx, max_new=32, temperature=0.0, end_id=end_id)
                     probe_ids = [int(t) for t in out_t[0, qx.size(1):].tolist() if int(t) != end_id]
                     probe_txt = tok.decode(probe_ids).strip()
 

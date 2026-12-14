@@ -109,6 +109,43 @@ class CausalGQA(nn.Module):
         out = F.scaled_dot_product_attention(q, k, v, is_causal=True)
         return self.wo(out.transpose(1, 2).contiguous().view(B, T, D))
 
+    def forward_cached(
+        self,
+        x: torch.Tensor,
+        cos: torch.Tensor,
+        sin: torch.Tensor,
+        kv_slot: dict,
+    ) -> torch.Tensor:
+        """Incremental stateful GQA step supporting both T>1 prefill and T=1 token decode with exact RoPE offsets."""
+        B, T, D = x.shape
+        offset = int(kv_slot.get("offset", 0))
+        pos_idx = torch.arange(offset, offset + T, device=x.device, dtype=torch.long).unsqueeze(0).expand(B, T)
+        q = apply_rope(self.wq(x).view(B, T, self.n_heads, self.head_dim).transpose(1, 2), cos, sin, pos_idx)
+        k_new = apply_rope(self.wk(x).view(B, T, self.n_kv_heads, self.head_dim).transpose(1, 2), cos, sin, pos_idx)
+        v_new = self.wv(x).view(B, T, self.n_kv_heads, self.head_dim).transpose(1, 2)
+
+        if "k" in kv_slot and kv_slot["k"] is not None:
+            k_all = torch.cat([kv_slot["k"], k_new], dim=2)
+            v_all = torch.cat([kv_slot["v"], v_new], dim=2)
+        else:
+            k_all = k_new
+            v_all = v_new
+        kv_slot["k"] = k_all
+        kv_slot["v"] = v_all
+        kv_slot["offset"] = offset + T
+
+        k_exp = k_all.repeat_interleave(self.n_rep, dim=1) if self.n_rep > 1 else k_all
+        v_exp = v_all.repeat_interleave(self.n_rep, dim=1) if self.n_rep > 1 else v_all
+        if T == 1:
+            out = F.scaled_dot_product_attention(q, k_exp, v_exp, is_causal=False)
+        else:
+            S_tot = k_exp.size(2)
+            q_pos = torch.arange(offset, offset + T, device=x.device).unsqueeze(1)
+            k_pos = torch.arange(0, S_tot, device=x.device).unsqueeze(0)
+            attn_mask = k_pos <= q_pos
+            out = F.scaled_dot_product_attention(q, k_exp, v_exp, attn_mask=attn_mask)
+        return self.wo(out.transpose(1, 2).contiguous().view(B, T, D))
+
 
 # ─── Hypothesis A: Chunkwise Gated Delta-Rule Fast-Weight SSM (O(1) State!) ──
 
@@ -119,12 +156,13 @@ class ChunkedGatedDeltaNet(nn.Module):
       - Intra-chunk 32x32 parallel causal BF16 matmul (only 16 iterations for T=512 -> >25k tok/s on GB10!)
       - Constant O(1) recurrent matrix state S in R^{B x H x Dh x Dh} (zero O(T^2) KV-cache growth!)
     """
-    def __init__(self, dim: int, n_heads: int, chunk_size: int = 32):
+    def __init__(self, dim: int, n_heads: int, chunk_size: int = 32, exact_intra_chunk: bool = True):
         super().__init__()
         self.dim = dim
         self.n_heads = n_heads
         self.head_dim = dim // n_heads
         self.chunk_size = chunk_size
+        self.exact_intra_chunk = exact_intra_chunk
 
         self.conv = nn.Conv1d(dim, dim, kernel_size=3, padding=2, groups=dim, bias=True)
         self.qkv = nn.Linear(dim, dim * 3, bias=False)
@@ -184,8 +222,14 @@ class ChunkedGatedDeltaNet(nn.Module):
             v_prior = torch.matmul(kc * decay_from_start, S.transpose(-1, -2))  # (B, H, C, Dh)
             kk_strict = (torch.matmul(kc, kc.transpose(-1, -2)) * (torch.exp(diff.clamp(min=-20.0, max=0.0)) * strict_tril_c).to(x.dtype))
             delta_raw = bc * (vc - v_prior)
-            # First-order Neumann intra-chunk erasure so collisions inside the same 32-token chunk also overwrite!
-            delta_v = delta_raw - bc * torch.matmul(kk_strict, delta_raw)
+            if self.exact_intra_chunk:
+                # Exact unit lower-triangular 32x32 forward substitution: (I + diag(beta_c) K_strict) delta_v = delta_raw
+                eye_c = torch.eye(C, device=x.device, dtype=torch.float32)
+                lhs = eye_c + bc.float() * kk_strict.float()
+                delta_v = torch.linalg.solve_triangular(lhs, delta_raw.float(), upper=False, unitriangular=False).to(x.dtype)
+            else:
+                # First-order Neumann intra-chunk erasure so collisions inside the same 32-token chunk also overwrite!
+                delta_v = delta_raw - bc * torch.matmul(kk_strict, delta_raw)
 
             # Chunk output = decayed readout from S + intra-chunk causal attention over delta_v
             oc = torch.matmul(qc * decay_from_start, S.transpose(-1, -2)) + torch.matmul(
@@ -204,6 +248,81 @@ class ChunkedGatedDeltaNet(nn.Module):
         return self.wo(gated), {
             "beta_mean": float(beta.detach().mean().item()),
             "alpha_mean": float(torch.exp(log_alpha.detach()).mean().item()),
+        }
+
+    def forward_exact_sequential(
+        self,
+        x: torch.Tensor,
+        delta_slot: Optional[dict] = None,
+    ) -> tuple[torch.Tensor, dict]:
+        """
+        Reference FP32 exact token-by-token Gated Delta recurrence with O(1) constant-size fast-weight state S!
+        Supports both prefill (T >= 1) and incremental single-token decode (T == 1) via `delta_slot`.
+        Recurrence:
+          S_tilde_t = alpha_t * S_{t-1}
+          u_t       = beta_t * (v_t - S_tilde_t @ k_t)
+          S_t       = S_tilde_t + u_t @ k_t^T
+          o_t       = S_t @ q_t
+        """
+        B, T, D = x.shape
+        H, Dh = self.n_heads, self.head_dim
+
+        # Causal depthwise Conv1d(kernel_size=3) using 2-token rolling buffer
+        if delta_slot is not None and delta_slot.get("conv_buf") is not None:
+            conv_in = torch.cat([delta_slot["conv_buf"], x], dim=1)  # (B, 2 + T, D)
+        else:
+            conv_in = torch.cat([x.new_zeros((B, 2, D)), x], dim=1)
+        if delta_slot is not None:
+            delta_slot["conv_buf"] = conv_in[:, -2:, :].detach().clone()
+
+        # Run conv1d with zero extra left padding since conv_in already prepends exact 2 causal history steps
+        conv_raw = F.conv1d(
+            conv_in.transpose(1, 2),
+            self.conv.weight,
+            self.conv.bias,
+            stride=1,
+            padding=0,
+            groups=D,
+        )  # (B, D, T)
+        xc = F.silu(conv_raw.transpose(1, 2))
+
+        q, k, v = self.qkv(xc).chunk(3, dim=-1)
+        q = F.normalize(F.silu(q).view(B, T, H, Dh).transpose(1, 2), p=2, dim=-1, eps=1e-5).float()  # (B, H, T, Dh)
+        k = F.normalize(F.silu(k).view(B, T, H, Dh).transpose(1, 2), p=2, dim=-1, eps=1e-5).float()
+        v = v.view(B, T, H, Dh).transpose(1, 2).float()
+
+        ab = self.ab_proj(xc)
+        alpha = torch.sigmoid(ab[..., :H].transpose(1, 2).float())   # (B, H, T)
+        beta = torch.sigmoid(ab[..., H:].transpose(1, 2).float())    # (B, H, T)
+
+        if delta_slot is not None and delta_slot.get("S") is not None:
+            S = delta_slot["S"].float()
+        else:
+            S = torch.zeros((B, H, Dh, Dh), device=x.device, dtype=torch.float32)
+
+        outs = []
+        for t in range(T):
+            a_t = alpha[:, :, t].unsqueeze(-1).unsqueeze(-1)  # (B, H, 1, 1)
+            b_t = beta[:, :, t].unsqueeze(-1)                 # (B, H, 1)
+            k_t = k[:, :, t, :]                               # (B, H, Dh)
+            v_t = v[:, :, t, :]                               # (B, H, Dh)
+            q_t = q[:, :, t, :]                               # (B, H, Dh)
+
+            S = a_t * S
+            pred_v = torch.matmul(S, k_t.unsqueeze(-1)).squeeze(-1)  # (B, H, Dh)
+            u_t = b_t * (v_t - pred_v)                               # (B, H, Dh)
+            S = S + torch.matmul(u_t.unsqueeze(-1), k_t.unsqueeze(-2))
+            o_t = torch.matmul(S, q_t.unsqueeze(-1)).squeeze(-1)     # (B, H, Dh)
+            outs.append(o_t.to(x.dtype))
+
+        if delta_slot is not None:
+            delta_slot["S"] = S.detach()
+
+        out = torch.stack(outs, dim=2).transpose(1, 2).contiguous().view(B, T, D)
+        gated = self.norm(out) * F.silu(self.out_gate(x))
+        return self.wo(gated), {
+            "beta_mean": float(beta.detach().mean().item()),
+            "alpha_mean": float(alpha.detach().mean().item()),
         }
 
 
@@ -355,6 +474,127 @@ class UnifiedArchLayer(nn.Module):
 
         delta, info = self._run_core(x, cos, sin, pos_idx=None)
         return x + delta, info
+
+    def forward_cached(
+        self,
+        x: torch.Tensor,
+        cos: torch.Tensor,
+        sin: torch.Tensor,
+        slot: dict,
+    ) -> tuple[torch.Tensor, dict]:
+        """Stateful incremental execution of a single effective layer slot (supports MoD, GQA KV cache, O(1) DeltaNet state, & PKM)."""
+        B, T, D = x.shape
+        info: dict = {}
+        if self.use_mod and self.mod_router is not None and self.mod_causal_pred is not None and not self.training:
+            # Strictly prefix-causal token-level MoD gating with persistent KV/state positions!
+            base_offset = int(slot.get("total_seen", 0))
+            c_logits = self.mod_causal_pred(x).squeeze(-1)  # (B, T)
+            out = x.clone()
+            for b in range(B):
+                b_slot = slot.setdefault(f"b_{b}", {})
+                for t_local in range(T):
+                    abs_pos = base_offset + t_local
+                    if float(c_logits[b, t_local].item()) < 0.0:
+                        continue
+                    x_tok = x[b : b + 1, t_local : t_local + 1, :]
+                    w_tok = torch.sigmoid(self.mod_router(x_tok)).to(x.dtype)
+                    h_norm = self.norm1(x_tok)
+                    if self.mixer_type == "deltanet":
+                        m_out, m_info = self.mixer.forward_exact_sequential(h_norm, delta_slot=b_slot)
+                        info.update(m_info)
+                    else:
+                        pos_t = torch.tensor([[abs_pos]], device=x.device, dtype=torch.long)
+                        q = apply_rope(self.mixer.wq(h_norm).view(1, 1, self.mixer.n_heads, self.mixer.head_dim).transpose(1, 2), cos, sin, pos_t)
+                        k_new = apply_rope(self.mixer.wk(h_norm).view(1, 1, self.mixer.n_kv_heads, self.mixer.head_dim).transpose(1, 2), cos, sin, pos_t)
+                        v_new = self.mixer.wv(h_norm).view(1, 1, self.mixer.n_kv_heads, self.mixer.head_dim).transpose(1, 2)
+                        k_all = torch.cat([b_slot["k"], k_new], dim=2) if "k" in b_slot else k_new
+                        v_all = torch.cat([b_slot["v"], v_new], dim=2) if "v" in b_slot else v_new
+                        b_slot["k"], b_slot["v"] = k_all, v_all
+                        k_exp = k_all.repeat_interleave(self.mixer.n_rep, dim=1) if self.mixer.n_rep > 1 else k_all
+                        v_exp = v_all.repeat_interleave(self.mixer.n_rep, dim=1) if self.mixer.n_rep > 1 else v_all
+                        att = F.scaled_dot_product_attention(q, k_exp, v_exp, is_causal=False)
+                        m_out = self.mixer.wo(att.transpose(1, 2).contiguous().view(1, 1, D))
+                    h2 = x_tok + m_out
+                    delta = m_out + self.ffn(self.norm2(h2))
+                    if self.pkm is not None:
+                        pkm_out, p_info = self.pkm(self.norm2(h2))
+                        delta = delta + pkm_out
+                        info.update(p_info)
+                    out[b : b + 1, t_local : t_local + 1, :] = x_tok + delta * (0.5 + 0.5 * w_tok)
+            slot["total_seen"] = base_offset + T
+            return out, info
+
+        if self.mixer_type == "deltanet":
+            m_out, m_info = self.mixer.forward_exact_sequential(self.norm1(x), delta_slot=slot)
+            info.update(m_info)
+        else:
+            m_out = self.mixer.forward_cached(self.norm1(x), cos, sin, kv_slot=slot)
+        h2 = x + m_out
+        delta = m_out + self.ffn(self.norm2(h2))
+        if self.pkm is not None:
+            pkm_out, p_info = self.pkm(self.norm2(h2))
+            delta = delta + pkm_out
+            info.update(p_info)
+        return x + delta, info
+
+
+class DickRecurrentDecodeCache:
+    """
+    Explicit per-effective-layer state & KV cache for `DickArchitectureModel` (`P4-02` / `E07`).
+    - Maintains independent slots per effective layer (including separate slots per recurrent UT-loop iteration `s = 0..K-1`!).
+    - DeltaNet slots store O(1) constant-size `(S, conv_buf)` tensors (zero sequence-length growth!).
+    - GQA slots store incremental `(k, v, offset)` tensors.
+    - Supports `reset()`, `snapshot()`, `restore()`, `fork()`, and `resident_bytes()`.
+    """
+    def __init__(self):
+        self.slots: dict[str, dict] = {}
+        self.tokens_seen: int = 0
+
+    def reset(self) -> None:
+        self.slots.clear()
+        self.tokens_seen = 0
+
+    def get_slot(self, key: str) -> dict:
+        if key not in self.slots:
+            self.slots[key] = {}
+        return self.slots[key]
+
+    def _clone_dict(self, d: dict) -> dict:
+        out = {}
+        for k, v in d.items():
+            if isinstance(v, torch.Tensor):
+                out[k] = v.detach().clone()
+            elif isinstance(v, dict):
+                out[k] = self._clone_dict(v)
+            else:
+                out[k] = v
+        return out
+
+    def snapshot(self) -> dict:
+        return {
+            "tokens_seen": self.tokens_seen,
+            "slots": {k: self._clone_dict(v) for k, v in self.slots.items()},
+        }
+
+    def restore(self, snap: dict) -> None:
+        self.tokens_seen = int(snap["tokens_seen"])
+        self.slots = {k: self._clone_dict(v) for k, v in snap["slots"].items()}
+
+    def fork(self) -> "DickRecurrentDecodeCache":
+        child = DickRecurrentDecodeCache()
+        child.restore(self.snapshot())
+        return child
+
+    def resident_bytes(self) -> int:
+        def count_dict(d: dict) -> int:
+            tot = 0
+            for v in d.values():
+                if isinstance(v, torch.Tensor):
+                    tot += v.numel() * v.element_size()
+                elif isinstance(v, dict):
+                    tot += count_dict(v)
+            return tot
+        return sum(count_dict(s) for s in self.slots.values())
 
 
 # ─── Unified Multi-Architecture Model & Exact FLOP/Memory Profiler ───────────
@@ -666,6 +906,105 @@ class DickArchitectureModel(nn.Module):
             if end_id is not None and cur.size(0) == 1 and int(nxt.item()) == end_id:
                 break
         return cur, last_tel
+
+    @torch.no_grad()
+    def forward_incremental(
+        self,
+        idx: torch.Tensor,
+        cache: DickRecurrentDecodeCache,
+        n_loops: Optional[int] = None,
+    ) -> tuple[torch.Tensor, dict]:
+        """Stateful incremental forward pass over new token chunk `idx` (`T >= 1`), updating `cache` in-place."""
+        self.eval()
+        x = self.tok_emb(idx)
+        telemetry: dict = {}
+        eff_layers = 0
+
+        if self.cfg.recurrent:
+            for pi, blk in enumerate(self.prelude):
+                out, info = blk.forward_cached(x, self.rope_cos, self.rope_sin, cache.get_slot(f"prelude_{pi}"))
+                telemetry.update(info)
+                eff_layers += 1
+                x = out
+            x0 = x
+            K = max(1, min(16, n_loops if n_loops is not None else self.cfg.default_loops))
+            max_trained_step = min(15, self.cfg.default_loops + 2) if self.cfg.stochastic_loops else min(15, self.cfg.default_loops - 1)
+            for s in range(K):
+                s_idx = min(s, max(0, max_trained_step))
+                damp = 1.0 / (1.0 + 0.15 * max(0, s - self.cfg.default_loops))
+                x = self.inject_norm(x + self.inject_alpha.to(x.dtype) * x0) + (self.step_emb.weight[s_idx] * damp).to(x.dtype)
+                for ci, blk in enumerate(self.core):
+                    # CRITICAL: separate KV/state slot per recurrent loop iteration `s`!
+                    out, info = blk.forward_cached(x, self.rope_cos, self.rope_sin, cache.get_slot(f"core_s{s}_c{ci}"))
+                    telemetry.update(info)
+                    eff_layers += 1
+                    x = out
+            for ri, blk in enumerate(self.readout):
+                out, info = blk.forward_cached(x, self.rope_cos, self.rope_sin, cache.get_slot(f"readout_{ri}"))
+                telemetry.update(info)
+                eff_layers += 1
+                x = out
+            telemetry["loops"] = K
+        else:
+            for li, blk in enumerate(self.layers):
+                out, info = blk.forward_cached(x, self.rope_cos, self.rope_sin, cache.get_slot(f"layer_{li}"))
+                telemetry.update(info)
+                eff_layers += 1
+                x = out
+            telemetry["loops"] = 1
+
+        cache.tokens_seen += int(idx.size(1))
+        telemetry["effective_depth"] = eff_layers
+        telemetry["cache_resident_bytes"] = cache.resident_bytes()
+        logits = self.lm_head(self.final_norm(x))
+        return logits, telemetry
+
+    @torch.no_grad()
+    def generate_cached(
+        self,
+        idx: torch.Tensor,
+        max_new: int = 128,
+        temperature: float = 0.4,
+        top_k: int = 40,
+        repetition_penalty: float = 1.12,
+        end_id: Optional[int] = None,
+        n_loops: Optional[int] = None,
+        cache: Optional[DickRecurrentDecodeCache] = None,
+    ) -> tuple[torch.Tensor, dict, DickRecurrentDecodeCache]:
+        """Stateful incremental prefill + O(1)-step decode without full-prefix recomputation (`P4-02` / `E07`)."""
+        self.eval()
+        active_cache = cache if cache is not None else DickRecurrentDecodeCache()
+        cond = idx[:, -self.cfg.max_seq :]
+        cur = cond.clone()
+        logits, last_tel = self.forward_incremental(cond, active_cache, n_loops=n_loops)
+
+        for step_idx in range(max_new):
+            if step_idx > 0:
+                # Rolling max_seq safety: if sequence exceeds trained RoPE window, re-prefill trailing window
+                if active_cache.tokens_seen >= self.cfg.max_seq * 2 - 2:
+                    active_cache.reset()
+                    logits, last_tel = self.forward_incremental(cur[:, -self.cfg.max_seq :], active_cache, n_loops=n_loops)
+                else:
+                    logits, last_tel = self.forward_incremental(cur[:, -1:], active_cache, n_loops=n_loops)
+            nxt_logits = logits[:, -1, :].float()
+            if repetition_penalty > 1.0 and cur.size(1) > 0:
+                for b in range(cur.size(0)):
+                    seen = torch.unique(cur[b, -96:])
+                    vals = nxt_logits[b, seen]
+                    nxt_logits[b, seen] = torch.where(vals > 0, vals / repetition_penalty, vals * repetition_penalty)
+            if temperature <= 1e-4:
+                nxt = nxt_logits.argmax(dim=-1, keepdim=True)
+            else:
+                nxt_logits = nxt_logits / temperature
+                if top_k > 0:
+                    v, _ = torch.topk(nxt_logits, min(top_k, nxt_logits.size(-1)))
+                    nxt_logits[nxt_logits < v[:, [-1]]] = -float("inf")
+                probs = F.softmax(nxt_logits, dim=-1)
+                nxt = torch.multinomial(probs, num_samples=1)
+            cur = torch.cat([cur, nxt], dim=1)
+            if end_id is not None and cur.size(0) == 1 and int(nxt.item()) == end_id:
+                break
+        return cur, last_tel, active_cache
 
 
 ALL_ZOO_ARCHS = [

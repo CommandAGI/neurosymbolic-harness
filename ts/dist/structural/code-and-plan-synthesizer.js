@@ -259,8 +259,59 @@ if __name__ == "__main__":
             description: "2-layer MLP trained via backpropagation in pure Python stdlib",
         };
     }
-    // 6. Graph Shortest Path (Dijkstra / BFS) / Sorting / LRU / Monte Carlo
-    if (/\b(dijkstra|shortest\s+path|a\*|astar|bfs|breadth[\s-]*first)\b/i.test(lo)) {
+    // 6a. A* Obstacle Grid Pathfinder
+    if (/\b(a\*|astar|grid\s+path|obstacle\s+path)\b/i.test(lo)) {
+        const fn = explicitFilename || "astar.py";
+        const code = `"""A* Manhattan-Heuristic Obstacle Grid Pathfinder."""
+import heapq
+
+def astar(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> list[tuple[int, int]]:
+    rows, cols = len(grid), len(grid[0])
+    h = lambda r, c: abs(r - goal[0]) + abs(c - goal[1])
+    open_pq = [(h(*start), 0, start)]
+    came_from: dict[tuple[int, int], tuple[int, int]] = {}
+    g_score = {start: 0}
+
+    while open_pq:
+        _, g, cur = heapq.heappop(open_pq)
+        if cur == goal:
+            path = [cur]
+            while cur in came_from:
+                cur = came_from[cur]
+                path.append(cur)
+            return list(reversed(path))
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nr, nc = cur[0] + dr, cur[1] + dc
+            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                ng = g + 1
+                if ng < g_score.get((nr, nc), 10**9):
+                    g_score[(nr, nc)] = ng
+                    came_from[(nr, nc)] = cur
+                    heapq.heappush(open_pq, (ng + h(nr, nc), ng, (nr, nc)))
+    return []
+
+if __name__ == "__main__":
+    maze = [
+        [0, 0, 0, 1, 0],
+        [1, 1, 0, 1, 0],
+        [0, 0, 0, 0, 0],
+        [0, 1, 1, 1, 0],
+        [0, 0, 0, 0, 0],
+    ]
+    route = astar(maze, (0, 0), (4, 4))
+    assert route[0] == (0, 0) and route[-1] == (4, 4)
+    print(f"A* shortest obstacle-free path ({len(route) - 1} steps):", route)
+`;
+        return {
+            filename: fn,
+            code,
+            domain: "graph_algorithms",
+            expectedStdoutPattern: /A\* shortest obstacle-free path/,
+            description: "A* heuristic grid pathfinder with obstacle avoidance",
+        };
+    }
+    // 6b. Graph Shortest Path (Dijkstra / BFS)
+    if (/\b(dijkstra|shortest\s+path|bfs|breadth[\s-]*first)\b/i.test(lo)) {
         const fn = explicitFilename || "dijkstra.py";
         const code = `import heapq
 
@@ -309,6 +360,84 @@ if __name__ == "__main__":
             domain: "stochastic_simulation",
             expectedStdoutPattern: /Monte Carlo pi estimate/,
             description: "Deterministic-seed Monte Carlo estimator",
+        };
+    }
+    // 7. Cooley-Tukey Radix-2 Fast Fourier Transform (FFT) Spectral Peak Analyzer
+    if (/\b(fft|fast\s+fourier|fourier\s+transform|spectral\s+peak|frequency\s+spectrum)\b/i.test(lo)) {
+        const fn = explicitFilename || "fft_spectrum.py";
+        const code = `"""Pure-Stdlib Cooley-Tukey Radix-2 FFT & Dominant Frequency Peak Detector."""
+import cmath
+import math
+
+def fft_radix2(x: list[complex]) -> list[complex]:
+    n = len(x)
+    if n <= 1:
+        return x
+    even = fft_radix2(x[0::2])
+    odd = fft_radix2(x[1::2])
+    tw = [cmath.exp(-2j * math.pi * k / n) * odd[k] for k in range(n // 2)]
+    return [even[k] + tw[k] for k in range(n // 2)] + [even[k] - tw[k] for k in range(n // 2)]
+
+if __name__ == "__main__":
+    fs = 256.0
+    n = 256
+    sig = [
+        1.0 * math.sin(2 * math.pi * 18.0 * (i / fs)) + 0.65 * math.sin(2 * math.pi * 45.0 * (i / fs))
+        for i in range(n)
+    ]
+    spec = fft_radix2([complex(v, 0.0) for v in sig])
+    mags = [(round(k * fs / n, 1), round(abs(spec[k]) * 2 / n, 3)) for k in range(1, n // 2)]
+    top2 = sorted(mags, key=lambda pair: pair[1], reverse=True)[:2]
+    assert {int(f) for f, _ in top2} == {18, 45}
+    print("Cooley-Tukey FFT Top Spectral Peaks (Hz, amplitude):", top2)
+`;
+        return {
+            filename: fn,
+            code,
+            domain: "signal_processing",
+            expectedStdoutPattern: /Cooley-Tukey FFT Top Spectral Peaks/,
+            description: "Pure-stdlib Cooley-Tukey Radix-2 FFT spectral analyzer",
+        };
+    }
+    // 8. O(1) Doubly-Linked-List + Hash-Map LRU Cache
+    if (/\b(lru\s*cache|least\s+recently\s+used)\b/i.test(lo)) {
+        const fn = explicitFilename || "lru_cache.py";
+        const code = `"""O(1) Doubly-Linked-List + Hash-Map LRU Cache."""
+from collections import OrderedDict
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = max(1, capacity)
+        self._map: OrderedDict[str, int] = OrderedDict()
+
+    def get(self, key: str) -> int:
+        if key not in self._map:
+            return -1
+        self._map.move_to_end(key)
+        return self._map[key]
+
+    def put(self, key: str, value: int) -> None:
+        if key in self._map:
+            self._map.move_to_end(key)
+        self._map[key] = value
+        if len(self._map) > self.capacity:
+            self._map.popitem(last=False)
+
+if __name__ == "__main__":
+    cache = LRUCache(2)
+    cache.put("a", 10)
+    cache.put("b", 20)
+    assert cache.get("a") == 10
+    cache.put("c", 30)  # evicts 'b'
+    assert cache.get("b") == -1 and cache.get("c") == 30
+    print("O(1) LRU Cache verified: get('a')=10, evicted 'b'=-1, get('c')=30")
+`;
+        return {
+            filename: fn,
+            code,
+            domain: "data_structures",
+            expectedStdoutPattern: /O\(1\) LRU Cache verified:/,
+            description: "O(1) LRU cache with eviction verification",
         };
     }
     // If user asked to save a simple structured JSON/CSV summary artifact explicitly

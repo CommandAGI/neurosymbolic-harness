@@ -1,0 +1,50 @@
+{
+  "schema_version": "0.1",
+  "id": "E11-THREE-TRACK-COMPUTER-GROUNDING",
+  "hypothesis": "Under strict zero-oracle isolation across 5 held-out UI app themes with blocking modals and placeholder text, coupling raw-pixel DickStructuralVisionNetV2 coordinate pointers with an incremental BeliefWorldGraph significantly outperforms stateless per-frame screenshot policies and avoids infinite modal-click loops.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "track1_structured_dom_isolated",
+    "track2a_pixel_stateless",
+    "track2b_pixel_belief_graph",
+    "oracle_privileged_ceiling"
+  ],
+  "seed": 20261220,
+  "data_manifest": "sha256:62d2a4eace0d660f79777749c2a4a966b63e0707b1664429610a79a2adb97e20",
+  "evaluation_manifest": "sha256:55ef2263579826dbec005666825a0f464e348d68e3ebdd097a94b45b1be610b4",
+  "hardware": "NVIDIA GB10",
+  "mode": "hybrid",
+  "config": {
+    "image_resolution": "128x128",
+    "spatial_grid": "12x12",
+    "eval_episodes": 240
+  },
+  "resources": {
+    "learned_params": 2549519,
+    "library_bytes": 4200,
+    "train_tokens": 1728000,
+    "wall_ms": 293888.65,
+    "peak_bytes": 4524150784,
+    "energy_j": null
+  },
+  "metrics": {
+    "vision_v2_learned_params": 2549519,
+    "train_wall_s": 276.5,
+    "heldout_textbox_click_hit_rate": 1.0,
+    "heldout_submit_click_hit_rate": 1.0,
+    "heldout_modal_dismiss_hit_rate": 1.0,
+    "track1_structured_dom_success": 1.0,
+    "track2a_pixel_stateless_success": 0.5833,
+    "track2b_pixel_belief_graph_success": 0.9167,
+    "oracle_privileged_ceiling": 1.0,
+    "privilege_leaks_detected": 0
+  },
+  "artifact_refs": [
+    "demo/artifacts/dick_structural_vision_v2.pt"
+  ],
+  "limitations": [
+    "128x128 pixel resolution grounds button/field boxes and modal close icons accurately, but dense sub-8px typography requires higher-resolution foveated crops or OCR."
+  ],
+  "decision": "retain"
+}

@@ -7,6 +7,7 @@
  * -> "what if we shorten the cable to 90 cm?" -> "wait does the 2kg mass change the period or nah?")
  * into typed operator port bindings, counterfactual re-executions, and invariance proofs.
  */
+import { extractReactionEquationFromPrompt } from "./science-and-code-packs.js";
 import { DIM_ACCELERATION, DIM_CAPACITANCE, DIM_LENGTH, DIM_MASS, DIM_RESISTANCE, DIM_STIFFNESS, DIM_SUBSTANCE, DIM_TEMPERATURE, DIM_TIME, DIM_VELOCITY, DIM_VOLUME, dimsEqual, emptyCostBreakdown, parseQuantity, } from "./types-and-units.js";
 const QUANTITY_SCAN_RE = /(?:^|[^a-zA-Z0-9_])([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*(m\/s\^2|m\/s2|m\/s|km\/h|N\/m|kg\/s|g\/mol|kg\/mol|kOhm|MOhm|Ohm|ohm|Ω|uF|µF|nF|pF|mF|kPa|MPa|Pa|atm|bar|kHz|MHz|Hz|degC|°C|degrees|degree|deg|°|radians|radian|rad|meters|meter|centimeters|centimeter|millimeters|millimeter|cm|mm|km|in|ft|m|kilograms|kilogram|grams|gram|kg|mg|g|lb|mmol|mol|liters|liter|m\^3|mL|L|seconds|second|sec|minutes|minute|min|hours|hour|hr|ms|s|K|V|mV|A|mA|F)(?=$|[^a-zA-Z0-9_])/gi;
 export function scanQuantitiesInPrompt(prompt) {
@@ -236,6 +237,173 @@ export function groundAffordancesAndRoles(prompt, baseBindings) {
             bindings.constant_c = Number(negQuadM[1]);
         }
     }
+    // 14. Chemical Reaction Balancing & Atom/Charge Conservation ("balance FeS2 + O2 -> Fe2O3 + SO2", "balance combustion of C8H18")
+    if (/\b(balance|stoichiometr|combustion\s+of|reaction|transmut)\b/i.test(lo) || /[A-Z][A-Za-z0-9()]*\s*\+\s*[A-Z][A-Za-z0-9()]*\s*(?:->|→|=>)/.test(prompt)) {
+        const eq = extractReactionEquationFromPrompt(prompt);
+        if (eq) {
+            signals.push("chemistry.reaction");
+            bindings.reaction_equation = eq;
+        }
+    }
+    // 15. Biochemical Enzyme Kinetics & SIR Epidemiological Compartment Dynamics
+    if (/\b(michaelis[\s-]*menten|vmax|k_?m\b|enzyme\s+kinetics|competitive\s+inhibit|noncompetitive\s+inhibit)\b/i.test(lo)) {
+        signals.push("biology.kinetics");
+        bindings.kinetics_mode = "michaelis_menten";
+        const vmM = /\bv_?max\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const kmM = /\bk_?m\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const sM = /(?:\[s\]_?0?|substrate(?:\s+concentration)?)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const iM = /(?:\[i\]|inhibitor(?:\s+concentration)?)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const kiM = /\bk_?i\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        if (vmM)
+            bindings.vmax = Number(vmM[1]);
+        if (kmM)
+            bindings.km = Number(kmM[1]);
+        if (sM)
+            bindings.substrate_s = Number(sM[1]);
+        if (iM)
+            bindings.inhibitor_i = Number(iM[1]);
+        if (kiM)
+            bindings.ki = Number(kiM[1]);
+        if (/\bnon[\s-]*competitive\b/i.test(lo))
+            bindings.inhibition_type = "noncompetitive";
+        else if (/\bcompetitive\b/i.test(lo))
+            bindings.inhibition_type = "competitive";
+    }
+    else if (/\b(\bsir\b\s+(?:model|epidemic|compartment|outbreak)|epidemic\s+sir|reproduction\s+number.*beta.*gamma|beta\s*=\s*\d.*gamma\s*=\s*\d)\b/i.test(lo)) {
+        signals.push("biology.kinetics");
+        bindings.kinetics_mode = "sir_epidemic";
+        const nM = /\b(?:population|\bN)\s*(?:=|:|is|of)?\s*([\d,]+)/i.exec(prompt);
+        const bM = /\bbeta\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const gM = /\bgamma\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const i0M = /\b(?:initial\s+infected|i_?0)\s*(?:=|:|is|of)?\s*(\d+)/i.exec(prompt);
+        if (nM)
+            bindings.population_n = Number(nM[1].replace(/,/g, ""));
+        if (bM)
+            bindings.beta_rate = Number(bM[1]);
+        if (gM)
+            bindings.gamma_rate = Number(gM[1]);
+        if (i0M)
+            bindings.initial_infected = Number(i0M[1]);
+    }
+    // 16. Differential Software Patching & Hidden-Test Verification (binary search bug, zero-init max_subarray, recursion base case, SQL injection)
+    if ((/\b(fix|patch|repair|debug|why\s+does.*fail|find\s+the\s+bug|vulnerability)\b/i.test(lo) || /def\s+[a-zA-Z_]/.test(prompt)) &&
+        (/def\s+binary_search\b/.test(prompt) ||
+            (/def\s+(?:factorial|fact)\s*\(/.test(prompt) && !/n\s*<=\s*1|n\s*==\s*0/.test(prompt)) ||
+            /def\s+(?:max_subarray|find_max|max_element)\s*\(/.test(prompt) ||
+            (/SELECT\s+.+\s+FROM\s+/i.test(prompt) && (/f["']SELECT/i.test(prompt) || /\+\s*\w+/.test(prompt))))) {
+        signals.push("software.patch");
+        bindings.buggy_snippet = prompt;
+    }
+    // 17. Bayesian Discriminating Experiment Design
+    if (/\b(discriminating\s+experiment|design\s+an?\s+experiment|which\s+(?:experiment|intervention)|distinguish(?:\s+between)?|expected\s+information\s+gain|markov[\s-]*equivalent)\b/i.test(lo)) {
+        if ((/\b(linear|stokes)\b/i.test(lo) && /\b(quadratic|newton|v\^2)\b/i.test(lo) && /\bdrag\b/i.test(lo)) ||
+            /\b(linear\s+vs\.?\s+quadratic\s+drag|stokes.*newton|drag\s+law|v\s+vs\.?\s+v\^2)\b/i.test(lo)) {
+            signals.push("science.experiment");
+            bindings.hypothesis_family = "linear_vs_quadratic_drag";
+        }
+        else if ((/\bcompetitive\b/i.test(lo) && /\bnon[\s-]*competitive\b/i.test(lo)) ||
+            /\benzyme\s+inhibition\b/i.test(lo)) {
+            signals.push("science.experiment");
+            bindings.hypothesis_family = "enzyme_inhibition_mechanism";
+        }
+        else if (/\b(causal|confounder|common[\s-]*cause|chain|fork|a\s*(?:->|<-)\s*b|markov)\b/i.test(lo)) {
+            signals.push("science.experiment");
+            bindings.hypothesis_family = "causal_markov_equivalence";
+        }
+    }
+    // 18. Propositional Boolean SAT / DPLL & Minimal Unsatisfiable Core (MUS)
+    const hasSymbolicCnf = /\([^)]*(?:->|=>|\||∨)[^)]*\)\s*(?:&|&&|∧|;)/.test(prompt) ||
+        /\b(?:satisfiable|unsatisfiable|unsat\s+core|cnf|dpll)\b/i.test(lo);
+    const hasNlConstraints = /\b(?:is\s+this\s+(?:consistent|satisfiable|possible)|are\s+these\s+(?:rules|constraints)\s+(?:consistent|satisfiable))\b/i.test(lo) &&
+        /\bif\s+.+\s+then\s+/i.test(lo);
+    if ((hasSymbolicCnf || hasNlConstraints) && !signals.includes("science.experiment") && !signals.includes("chemistry.reaction")) {
+        signals.push("logic.sat");
+        bindings.constraint_spec = prompt;
+    }
+    // 19. Exact Bayesian Base-Rate Diagnostics & Posterior Updating
+    if (/\b(sensitivity|specificity|false[\s-]*positive\s+rate|prevalence|base[\s-]*rate|tested\s+positive|tests?\s+positive|bayes(?:'s|ian)?\s+(?:posterior|update|diagnostic))\b/i.test(lo) &&
+        !signals.includes("science.experiment")) {
+        // Prior / prevalence: "1 in 1,000", "0.1% prevalence", "prior = 0.01", "affects 2% of"
+        let prior;
+        const oneInM = /\b(\d+(?:\.\d+)?)\s+(?:in|out\s+of)\s+([\d,]+)\b/i.exec(prompt);
+        const prevPctM = /\b(?:prevalence|prior|base[\s-]*rate|affects)\s*(?:of|is|=|:)?\s*(\d+(?:\.\d+)?)\s*%/i.exec(prompt) ??
+            /\b(\d+(?:\.\d+)?)\s*%\s*(?:prevalence|prior|base[\s-]*rate)\b/i.exec(prompt);
+        const prevDecM = /\b(?:prevalence|prior)\s*(?:of|is|=|:)\s*(0\.\d+)\b/i.exec(prompt);
+        if (oneInM) {
+            prior = Number(oneInM[1]) / Math.max(1, Number(oneInM[2].replace(/,/g, "")));
+        }
+        else if (prevPctM) {
+            prior = Number(prevPctM[1]) / 100.0;
+        }
+        else if (prevDecM) {
+            prior = Number(prevDecM[1]);
+        }
+        const sensPctM = /\bsensitivity\s*(?:of|is|=|:)?\s*(\d+(?:\.\d+)?)\s*%/i.exec(prompt) ??
+            /\b(\d+(?:\.\d+)?)\s*%\s*(?:sensitivity|sensitive|true[\s-]*positive)/i.exec(prompt);
+        const specPctM = /\bspecificity\s*(?:of|is|=|:)?\s*(\d+(?:\.\d+)?)\s*%/i.exec(prompt) ??
+            /\b(\d+(?:\.\d+)?)\s*%\s*(?:specificity|specific|true[\s-]*negative)/i.exec(prompt);
+        const fprPctM = /\bfalse[\s-]*positive\s+rate\s*(?:of|is|=|:)?\s*(\d+(?:\.\d+)?)\s*%/i.exec(prompt) ??
+            /\b(\d+(?:\.\d+)?)\s*%\s*false[\s-]*positive/i.exec(prompt);
+        if (prior !== undefined && sensPctM && (specPctM || fprPctM)) {
+            signals.push("probability.bayes");
+            bindings.prior_prob = prior;
+            bindings.sensitivity_tpr = Number(sensPctM[1]) / 100.0;
+            if (specPctM)
+                bindings.specificity_tnr = Number(specPctM[1]) / 100.0;
+            if (fprPctM)
+                bindings.false_positive_fpr = Number(fprPctM[1]) / 100.0;
+            if (/\btested\s+negative|tests?\s+negative\b/i.test(lo))
+                bindings.test_outcome = "negative";
+            if (/\b(?:two|2)\s+(?:independent\s+)?positive\s+tests?\b/i.test(lo))
+                bindings.positive_test_count = 2;
+        }
+    }
+    // 20. 2-DOF Planar Robotic Arm Inverse Kinematics
+    if (/\b(inverse\s+kinematics|planar\s+(?:arm|manipulator|robot)|joint\s+angles?\s+theta|2[\s-]*dof\s+arm|two[\s-]*link\s+arm)\b/i.test(lo)) {
+        const l1M = /\bL_?1\s*(?:=|is|:)?\s*(\d+(?:\.\d+)?)\s*m?\b/i.exec(prompt);
+        const l2M = /\bL_?2\s*(?:=|is|:)?\s*(\d+(?:\.\d+)?)\s*m?\b/i.exec(prompt);
+        const xyPairM = /\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/i.exec(prompt);
+        const txM = /\bx\s*(?:=|is|:)\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        const tyM = /\by\s*(?:=|is|:)\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        if (l1M && l2M && (xyPairM || (txM && tyM))) {
+            signals.push("robotics.kinematics");
+            bindings.link1_m = Number(l1M[1]);
+            bindings.link2_m = Number(l2M[1]);
+            bindings.target_x_m = xyPairM ? Number(xyPairM[1]) : Number(txM[1]);
+            bindings.target_y_m = xyPairM ? Number(xyPairM[2]) : Number(tyM[1]);
+        }
+    }
+    // 21. Routh-Hurwitz LTI Closed-Loop Control Stability
+    if (/\b(routh[\s-]*hurwitz|hurwitz\s+stable|characteristic\s+polynomial|closed[\s-]*loop\s+stability|asymptotically\s+stable)\b/i.test(lo)) {
+        // Explicit bracketed polynomial coefficients `[1, 3, 2, 5]` OR plant `1 / (s*(s+a)*(s+b))` with gain `Kp = ...` OR cubic/quartic polynomial `s^3 + 3s^2 + 2s + 5`
+        const arrM = /\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?){2,})\s*\]/.exec(prompt);
+        const plant3M = /1\s*\/\s*\(\s*s\s*\*?\s*\(\s*s\s*\+\s*(\d+(?:\.\d+)?)\s*\)\s*\*?\s*\(\s*s\s*\+\s*(\d+(?:\.\d+)?)\s*\)\s*\)/i.exec(prompt);
+        const kpM = /\bK_?p?\s*(?:=|is|:)\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        const cubicM = /\bs\^3\s*\+\s*(\d+(?:\.\d+)?)\s*\*?\s*s\^2\s*\+\s*(\d+(?:\.\d+)?)\s*\*?\s*s\s*\+\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        if (arrM) {
+            signals.push("control.lti");
+            bindings.char_poly_coeffs = arrM[1].split(",").map((s) => Number(s.trim()));
+        }
+        else if (plant3M && kpM) {
+            const a = Number(plant3M[1]);
+            const b = Number(plant3M[2]);
+            const kp = Number(kpM[1]);
+            const a2 = a + b;
+            const a1 = a * b;
+            const kCrit = a2 * a1;
+            signals.push("control.lti");
+            bindings.char_poly_coeffs = [1, a2, a1, kp];
+            bindings.critical_gain_note = `For $G(s) = \\frac{1}{s(s+${a})(s+${b})}$, Routh–Hurwitz stability requires $0 < K_p < ${kCrit}$ ($K_{\\text{crit}} = (a+b)ab = ${kCrit}$).`;
+        }
+        else if (cubicM) {
+            const a2 = Number(cubicM[1]);
+            const a1 = Number(cubicM[2]);
+            const a0 = Number(cubicM[3]);
+            signals.push("control.lti");
+            bindings.char_poly_coeffs = [1, a2, a1, a0];
+            bindings.critical_gain_note = `Cubic Hurwitz condition ($a_2 a_1 > a_0$): $${a2} \\times ${a1} = ${(a2 * a1).toFixed(2)} ${a2 * a1 > a0 ? ">" : "\\le"} ${a0}$.`;
+        }
+    }
     return { bindings, unboundQuantities, inferredDomainSignals: signals };
 }
 // ============================================================================
@@ -420,6 +588,74 @@ export function tryResolvePhysicsTaskFrameFollowUp(params) {
                 const nextGm = Number(ex.finalOutcome.value.blended_gross_margin_pct);
                 const diffPts = nextGm - prevGm;
                 const msg = `${ex.finalOutcome.summary}\n\n- **Tariff / COGS Impact:** Hardware COGS rose **$${oldCogs.toLocaleString()} → $${nextCogs.toLocaleString()}**, shifting blended Year-1 gross margin by **${diffPts >= 0 ? "+" : ""}${diffPts.toFixed(2)} percentage points** (${prevGm.toFixed(2)}% → **${nextGm.toFixed(2)}%**).`;
+                return { handled: true, responseText: msg, outcome: { ...ex.finalOutcome, summary: msg }, selectedPlan: [targetId] };
+            }
+        }
+    }
+    if (targetId === "biology.kinetics.enzyme_and_compartment_dynamics") {
+        const mode = String(priorInputs.kinetics_mode ?? "michaelis_menten");
+        if (mode === "michaelis_menten") {
+            const sM = /(?:\[s\]_?0?|substrate(?:\s+concentration)?|\bto)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)/i.exec(params.prompt);
+            const iM = /(?:\[i\]|inhibitor(?:\s+concentration)?)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)/i.exec(params.prompt);
+            const kiM = /\bk_?i\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(params.prompt);
+            const wantsNonComp = /\bnon[\s-]*competitive\b/i.test(lo);
+            const wantsComp = !wantsNonComp && /\bcompetitive\b/i.test(lo);
+            const wantsDoubleS = /\bdouble\s+(?:the\s+)?substrate\b/i.test(lo);
+            if (sM || iM || kiM || wantsNonComp || wantsComp || wantsDoubleS) {
+                const prevV0 = Number(frame.slots.__last_primary_output?.value ?? 0);
+                const upd = {
+                    ...priorInputs,
+                    ...(wantsDoubleS ? { substrate_s: Number(priorInputs.substrate_s ?? 50) * 2 } : sM && !iM ? { substrate_s: Number(sM[1]) } : {}),
+                    ...(iM ? { inhibitor_i: Number(iM[1]) } : {}),
+                    ...(kiM ? { ki: Number(kiM[1]) } : {}),
+                    ...(wantsNonComp ? { inhibition_type: "noncompetitive" } : wantsComp ? { inhibition_type: "competitive" } : {}),
+                };
+                const ex = params.executionGraph.executeSingle(targetId, upd, params.beliefGraph);
+                if (ex.finalOutcome.status === "ok" && ex.finalOutcome.value) {
+                    const nextV0 = Number(ex.finalOutcome.value.initial_velocity_v0);
+                    const pct = prevV0 > 0 ? ((nextV0 - prevV0) / prevV0) * 100 : 0;
+                    const msg = `${ex.finalOutcome.summary}\n\n- **Comparison vs. prior kinetic state:** Initial velocity $v_0$ shifted **${prevV0.toFixed(3)} → ${nextV0.toFixed(3)} $\\mu\\text{M/s}$** (**${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%**).`;
+                    return { handled: true, responseText: msg, outcome: { ...ex.finalOutcome, summary: msg }, selectedPlan: [targetId] };
+                }
+            }
+        }
+        else if (mode === "sir_epidemic") {
+            const bM = /\bbeta\s*(?:=|:|is|to|down\s+to|of)?\s*(\d+(?:\.\d+)?)/i.exec(params.prompt);
+            const gM = /\bgamma\s*(?:=|:|is|to|up\s+to|of)?\s*(\d+(?:\.\d+)?)/i.exec(params.prompt);
+            if (bM || gM) {
+                const prevPeak = Number(frame.slots.__last_primary_output?.value ?? 0);
+                const upd = {
+                    ...priorInputs,
+                    ...(bM ? { beta_rate: Number(bM[1]) } : {}),
+                    ...(gM ? { gamma_rate: Number(gM[1]) } : {}),
+                };
+                const ex = params.executionGraph.executeSingle(targetId, upd, params.beliefGraph);
+                if (ex.finalOutcome.status === "ok" && ex.finalOutcome.value) {
+                    const nextPeak = Number(ex.finalOutcome.value.peak_infected);
+                    const pct = prevPeak > 0 ? ((nextPeak - prevPeak) / prevPeak) * 100 : 0;
+                    const msg = `${ex.finalOutcome.summary}\n\n- **Intervention Impact vs. Baseline Outbreak:** Peak active infections shifted **${Math.round(prevPeak).toLocaleString()} → ${Math.round(nextPeak).toLocaleString()}** (**${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%**).`;
+                    return { handled: true, responseText: msg, outcome: { ...ex.finalOutcome, summary: msg }, selectedPlan: [targetId] };
+                }
+            }
+        }
+    }
+    if (targetId === "probability.bayes.diagnostic_and_updating") {
+        const secondPos = /\b(second|another|2nd|repeat|again)\b[\s\S]{0,40}\bpositive\b/i.test(lo);
+        const newSpecM = /\bspecificity\b[\s\S]{0,25}?(\d+(?:\.\d+)?)\s*%/i.exec(params.prompt);
+        const newSensM = /\bsensitivity\b[\s\S]{0,25}?(\d+(?:\.\d+)?)\s*%/i.exec(params.prompt);
+        if (secondPos || newSpecM || newSensM) {
+            const prevPost = Number(frame.slots.__last_primary_output?.value ?? 0);
+            const prevCount = Number(priorInputs.positive_test_count ?? 1);
+            const upd = {
+                ...priorInputs,
+                ...(secondPos ? { positive_test_count: prevCount + 1 } : {}),
+                ...(newSpecM ? { specificity_tnr: Number(newSpecM[1]) / 100.0, false_positive_fpr: 1.0 - Number(newSpecM[1]) / 100.0 } : {}),
+                ...(newSensM ? { sensitivity_tpr: Number(newSensM[1]) / 100.0 } : {}),
+            };
+            const ex = params.executionGraph.executeSingle(targetId, upd, params.beliefGraph);
+            if (ex.finalOutcome.status === "ok" && ex.finalOutcome.value) {
+                const nextPost = Number(ex.finalOutcome.value.posterior_prob);
+                const msg = `${ex.finalOutcome.summary}\n\n- **Sequential Belief Shift:** Posterior probability updated **${(prevPost * 100).toFixed(2)}% → ${(nextPost * 100).toFixed(2)}%**.`;
                 return { handled: true, responseText: msg, outcome: { ...ex.finalOutcome, summary: msg }, selectedPlan: [targetId] };
             }
         }

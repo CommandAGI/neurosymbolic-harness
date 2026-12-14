@@ -1,0 +1,50 @@
+{
+  "schema_version": "0.1",
+  "id": "E07-STATEFUL-INCREMENTAL-DECODE",
+  "hypothesis": "Per-effective-layer stateful incremental decoding (`DickRecurrentDecodeCache` with separate slots per recurrent UT-loop iteration and O(1) DeltaNet fast-weight state) achieves 100% greedy token parity and fork/restore equivalence against full-prefix recomputation while accelerating batch-1 decoding.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "full_prefix_recompute",
+    "stateful_incremental_cache_with_fork"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:a2eaadaf2b97e3aa9d46f17a3adab60d64192bbb1e94fdadda6d83e733a4f60f",
+  "evaluation_manifest": "sha256:92ce1cd56491253e6ca923b027584c90f1f5947a7a6102f7b98ba957ced0b2f6",
+  "hardware": "NVIDIA GB10",
+  "mode": "neural_only",
+  "config": {
+    "prompt_lengths": [
+      64,
+      128,
+      256,
+      384
+    ],
+    "gen_tokens": 48,
+    "batch_size": 1
+  },
+  "resources": {
+    "learned_params": 40894464,
+    "library_bytes": 0,
+    "train_tokens": 0,
+    "wall_ms": 18749.11,
+    "peak_bytes": 2323107840,
+    "energy_j": null
+  },
+  "metrics": {
+    "min_greedy_token_parity_across_12_runs": 1.0,
+    "max_fork_branch_logit_diff": 1.231e-05,
+    "dick_synth_speedup_L384_x": 3.603,
+    "dick_synth_cached_tok_per_sec_L384": 201.0,
+    "transformer_speedup_L384_x": 2.552,
+    "deltanet_constant_cache_bytes_verified": 1
+  },
+  "artifact_refs": [
+    "training/dick_arch_zoo.py",
+    "scripts/dick-native-daemon.py"
+  ],
+  "limitations": [
+    "Python per-layer dispatch overhead limits batch-1 GPU speedup compared with a single fused CUDA graph / C++ runner."
+  ],
+  "decision": "retain"
+}

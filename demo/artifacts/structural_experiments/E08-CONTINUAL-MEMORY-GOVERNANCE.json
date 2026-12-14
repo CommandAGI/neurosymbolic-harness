@@ -1,0 +1,52 @@
+{
+  "schema_version": "0.1",
+  "id": "E08-CONTINUAL-MEMORY-GOVERNANCE",
+  "hypothesis": "When matched at >=92% new-fact acquisition, explicit versioned ClaimGraph & retrieval stores achieve 100% contradiction revision and deletion compliance with 0% old-fact forgetting, whereas PKM localized slot updates dramatically reduce catastrophic forgetting compared with un-replayed dense fine-tuning but cannot enforce exact deletion.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "exact_claim_graph_dict",
+    "learned_embedding_retrieval",
+    "pkm_localized_slot_update",
+    "frozen_base_lora_r16",
+    "dense_finetune_no_replay",
+    "dense_finetune_15pct_replay"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:793fc9b19122d8bf34cccd67e50e0b351acae38e1eddc96ab3ede634d55a8bf5",
+  "evaluation_manifest": "sha256:ed3a2ed616687200aa185fe40007035a03e517730427400493d79fd11bf940e4",
+  "hardware": "NVIDIA GB10",
+  "mode": "hybrid",
+  "config": {
+    "n_old_facts": 160,
+    "n_new_facts": 30,
+    "n_contradictions": 10,
+    "n_deletions": 5
+  },
+  "resources": {
+    "learned_params": 11750000,
+    "library_bytes": 8880,
+    "train_tokens": 21600,
+    "wall_ms": 715830.32,
+    "peak_bytes": 3150561280,
+    "energy_j": null
+  },
+  "metrics": {
+    "claim_graph_old_retained": 1.0,
+    "claim_graph_deletion_compliance": 1.0,
+    "pkm_new_acq": 0.8333,
+    "pkm_old_retained": 0.9931,
+    "lora_new_acq": 0.9667,
+    "lora_old_retained": 0.6552,
+    "dense_no_replay_new_acq": 1.0,
+    "dense_no_replay_old_retained": 0.3931,
+    "dense_15pct_replay_old_retained": 0.8414
+  },
+  "artifact_refs": [
+    "training/dick_arch_zoo.py"
+  ],
+  "limitations": [
+    "Parametric updates (PKM, LoRA, dense) lack deterministic unlearning/deletion guarantees without an explicit external revocation mask in ClaimGraph."
+  ],
+  "decision": "retain"
+}

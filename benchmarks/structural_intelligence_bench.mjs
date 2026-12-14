@@ -493,11 +493,11 @@ from jsonschema import Draft202012Validator
 spec = json.loads(Path('contracts/specs/experiment.schema.json').read_text())
 Draft202012Validator.check_schema(spec)
 v = Draft202012Validator(spec)
-files = sorted(Path('demo/artifacts/structural_experiments').glob('E-*.json'))
-assert len(files) >= 3, 'Expected >= 3 E-*.json experiment files'
+files = sorted(list(Path('demo/artifacts/structural_experiments').glob('E[0-9][0-9]-*.json')) + list(Path('demo/artifacts/structural_experiments').glob('E-*.json')))
+assert len(files) >= 20, f'Expected >= 20 E00..E13 + E-* experiment files, found {len(files)}'
 for f in files:
     v.validate(json.loads(f.read_text()))
-print('SCHEMA_VALIDATED_EXPERIMENTS:', [f.name for f in files])`,
+print(f'SCHEMA_VALIDATED_EXPERIMENTS ({len(files)}):', [f.name for f in files])`,
     ],
     { cwd: ROOT, encoding: "utf-8" }
   );

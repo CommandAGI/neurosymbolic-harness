@@ -1,0 +1,57 @@
+{
+  "schema_version": "0.1",
+  "id": "E03-CAUSAL-BRIDGE-INTERVENTION-OOD",
+  "hypothesis": "Calibrated cross-resolution guard refinement (`|theta_0| <= 16.05 deg` and `damping == 0`) bounds approximation error below 0.5% across all amplitudes [2..150 deg] and damping interventions while avoiding numerical ODE integration on 100% of small-angle queries.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "unchecked_small_angle_surrogate",
+    "calibrated_adaptive_bridge",
+    "always_numerical_rk4"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:c0107250618d7b2b71b6738eaff8155255c0fb092c39dccea5dedfe8cbe40752",
+  "evaluation_manifest": "sha256:b62e37034dce33b52e3e7ce7d7e5201d63f71aa67ae40ad09e349822839c88cb",
+  "hardware": "Apple M5 (arm64, 10 cores)",
+  "mode": "symbolic_only",
+  "config": {
+    "tolerance_rel": 0.005,
+    "tested_amplitudes_deg": [
+      2,
+      5,
+      8,
+      12,
+      15,
+      22,
+      35,
+      50,
+      75,
+      105,
+      130,
+      150
+    ]
+  },
+  "resources": {
+    "learned_params": 0,
+    "library_bytes": 4850,
+    "train_tokens": 0,
+    "wall_ms": 4.13,
+    "peak_bytes": 88195072,
+    "energy_j": null
+  },
+  "metrics": {
+    "unchecked_small_angle_max_rel_error": 0.43253,
+    "calibrated_bridge_max_rel_error": 0.004282,
+    "fast_path_coverage_fraction": 0.4167,
+    "p95_bridge_wall_ms": 1.107,
+    "damped_intervention_refinement_passed": 1
+  },
+  "artifact_refs": [
+    "contracts/examples/pendulum_bridge.json",
+    "ts/src/structural/packs.ts"
+  ],
+  "limitations": [
+    "Idealized planar rigid-rod model without elastic tether stretching."
+  ],
+  "decision": "retain"
+}

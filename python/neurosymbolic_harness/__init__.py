@@ -32,6 +32,28 @@ from .neural import LowRankAnnIndex, LowRankTypedAssociator, fit_vector_dim
 from .planner import MotifMatch, WorldDynamicsModel, coarsen_graph, decode_motif_match, match_motifs, plan_coarse, plan_multi_step
 from .torch_bridge import build_torch_associator
 from .variants import VARIANT_SPECS, create_variant
+from .structural_sdk import (
+    DimensionalMismatchError,
+    PackHandle,
+    ProposedPlan,
+    Quantity,
+    SessionHandle,
+    StructuralOperator,
+    canonical_json,
+    compute_content_revision,
+    execute,
+    inspect,
+    learn,
+    observe,
+    open_pack,
+    open_session,
+    parse_quantity,
+    propose,
+    restore,
+    sha256_hex,
+    snapshot,
+    verify,
+)
 
 __all__ = [
     "OmniGraph",

@@ -1,5 +1,5 @@
 {
-  "git_head": "75db1e8",
+  "git_head": "2bc01babef82521e0a20c6ec9ac91ddff07894f2",
   "cards": [
     {
       "id": "foundation.proof.certificate_checker",
@@ -603,6 +603,40 @@
       "held_out_pack": false
     },
     {
+      "id": "computer.ui.dismiss_modal",
+      "revision": "sha256:857563883fc2aa14b9d2661a1a2ab2921cd0683255f35e232c71b42db679e043",
+      "kind": "operator",
+      "pack_id": "pack.computer.and.software",
+      "domain": "computer.workflow",
+      "title": "Dismiss active policy-visible modal dialog overlay and verify viewport unblock",
+      "context": "policy-visible modal recovery",
+      "assumptions": [
+        "dismissable modal overlay"
+      ],
+      "input_signature": [],
+      "output_signature": [
+        {
+          "name": "modal_cleared",
+          "type": "Boolean",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "blockingModal overlay present"
+      ],
+      "postconditions": [
+        "policyVisibleWorld.blockingModal === false"
+      ],
+      "effects": [
+        "clears blockingModal when dismissable"
+      ],
+      "implementation_kind": "tool",
+      "verification_requirement": "sandbox_test",
+      "cost_prior_ms": 30,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
       "id": "thermodynamics.phase.immersion_and_calorimetry",
       "revision": "sha256:7e34c9a29ddb6351c2f0c5de7e62f308898d96a71c870d15b1805d5bff48b75c",
       "kind": "operator",
@@ -1050,6 +1084,404 @@
       "implementation_kind": "formal_checker",
       "verification_requirement": "formal_proof",
       "cost_prior_ms": 15,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "chemistry.reaction.balance_and_conservation",
+      "revision": "sha256:16ce47895be669f7adb3980a0b22cbec4539482599db7b22af733e7467ea0790",
+      "kind": "operator",
+      "pack_id": "pack.chemistry.and.biology",
+      "domain": "chemistry.stoichiometry",
+      "title": "Exact rational nullspace chemical reaction balancer with atom-count, charge, and molar-mass conservation check",
+      "context": "stoichiometric reaction balancing, ionic redox conservation, and molar mass accounting",
+      "assumptions": [
+        "non-nuclear reaction",
+        "valid IUPAC element symbols"
+      ],
+      "input_signature": [
+        {
+          "name": "reaction_equation",
+          "type": "ChemicalEquation",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "balanced_equation",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "total_reactant_mass_g_mol",
+          "type": "Real",
+          "unit": "g/mol"
+        }
+      ],
+      "preconditions": [
+        "reaction_equation contains reactants -> products with IUPAC formulas"
+      ],
+      "postconditions": [
+        "exact per-element atom balance",
+        "exact net charge balance",
+        "minimal positive integer coefficients"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 40,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "biology.kinetics.enzyme_and_compartment_dynamics",
+      "revision": "sha256:79bd5d1d8732698bf214c9b9374724a1f74fefbfcd4d321e98426b82690aacfa",
+      "kind": "operator",
+      "pack_id": "pack.chemistry.and.biology",
+      "domain": "biology.kinetics",
+      "title": "Michaelis-Menten enzyme kinetics (with inhibition & RK4 mass conservation) and SIR compartment ODE solver",
+      "context": "quasi-steady-state Michaelis-Menten enzyme kinetics and closed-population SIR compartment ODEs",
+      "assumptions": [
+        "[E]_0 << [S]_0 for QSSA",
+        "closed population N = S + I + R"
+      ],
+      "input_signature": [
+        {
+          "name": "kinetics_mode",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "conservation_drift",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "primary_metric",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "positive rate constants and concentrations/populations"
+      ],
+      "postconditions": [
+        "conservation_drift < 1e-8 across full RK4 trajectory"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 50,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "software.patch.synthesize_and_verify",
+      "revision": "sha256:4b1db13a0a2939afedbea06746ceac998e52a9b2feeef1b73f226842ae3bde6b",
+      "kind": "operator",
+      "pack_id": "pack.software.ast_and_patch",
+      "domain": "software.engineering",
+      "title": "Differential Python bug-to-fix patch synthesizer with isolated hidden-test subprocess verification",
+      "context": "algorithmic boundary bugs, zero-init negative-input failures, recursion base cases, and SQL injection CWE-89",
+      "assumptions": [
+        "isolated python3 -I subprocess with 1.5s wall timeout",
+        "hidden assertions immutable"
+      ],
+      "input_signature": [
+        {
+          "name": "buggy_snippet",
+          "type": "CodeString",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "patched_code",
+          "type": "CodeString",
+          "unit": null
+        },
+        {
+          "name": "buggy_failed_hidden_tests",
+          "type": "Boolean",
+          "unit": null
+        },
+        {
+          "name": "patched_passed_hidden_tests",
+          "type": "Boolean",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "non-empty Python snippet or defect specification"
+      ],
+      "postconditions": [
+        "original buggy code fails >=1 hidden test",
+        "patched code passes 100% of hidden tests in python3 -I"
+      ],
+      "effects": [],
+      "implementation_kind": "tool",
+      "verification_requirement": "sandbox_test",
+      "cost_prior_ms": 1500,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "science.experiment.discriminating_design",
+      "revision": "sha256:385fff7863dcc2e3885b7720507b2cd733e05a05e3bce1064087942ef88197f7",
+      "kind": "operator",
+      "pack_id": "pack.scientific.discovery",
+      "domain": "science.discovery",
+      "title": "Bayesian Expected Information Gain (KL/Shannon bits) discriminating experiment selector across competing hypotheses",
+      "context": "Markov-equivalent causal graphs, competing physical power/drag laws, and enzyme inhibition mechanisms",
+      "assumptions": [
+        "explicit prior P(H_i) summing to 1",
+        "calibrated observation noise model p(y | H_i, do(d))"
+      ],
+      "input_signature": [
+        {
+          "name": "hypothesis_family",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "optimal_design",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "max_eig_bits",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "competing hypothesis family specified"
+      ],
+      "postconditions": [
+        "max_eig_bits > 0",
+        "all design EIG values >= 0",
+        "posterior probabilities normalize to 1.0"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 40,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "logic.sat.dpll_and_unsat_core",
+      "revision": "sha256:a142e26dd2447cda8537e15da59253cada14a79b15e6c1f86ed5120c9a59c18c",
+      "kind": "operator",
+      "pack_id": "pack.formal.logic_and_sat",
+      "domain": "logic.sat",
+      "title": "DPLL Boolean SAT solver and Minimal Unsatisfiable Core (MUS) conflict extractor",
+      "context": "propositional CNF formulas, logical implication chains, scheduling/config dependency constraints",
+      "assumptions": [
+        "finite classical Boolean variables"
+      ],
+      "input_signature": [
+        {
+          "name": "constraint_spec",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "satisfiable",
+          "type": "Boolean",
+          "unit": null
+        },
+        {
+          "name": "clause_count",
+          "type": "Int",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "at least 1 parseable propositional clause"
+      ],
+      "postconditions": [
+        "if satisfiable: every input CNF clause evaluates to true under assignment",
+        "if unsatisfiable: MUS is UNSAT and removing any single MUS clause yields SAT"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "formal_proof",
+      "cost_prior_ms": 50,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "probability.bayes.diagnostic_and_updating",
+      "revision": "sha256:04de6fc61e23a9902fef2bc4642e3a8cbaedb1c7b0802e239bc48555ca04458f",
+      "kind": "operator",
+      "pack_id": "pack.probability.and.bayesian",
+      "domain": "probability.bayes",
+      "title": "Exact Bayesian base-rate posterior, PPV/NPV, Bayes factor, and sequential multi-test updater",
+      "context": "medical/fault base-rate diagnostics and conditionally independent sequential Bayesian evidence updates",
+      "assumptions": [
+        "0 < P(H) < 1",
+        "conditional independence across sequential test rounds given true state H"
+      ],
+      "input_signature": [
+        {
+          "name": "prior_prob",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "sensitivity_tpr",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "false_positive_fpr",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "posterior_prob",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "bayes_factor",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "0 <= prior_prob <= 1",
+        "0 <= sensitivity_tpr <= 1",
+        "0 <= false_positive_fpr <= 1"
+      ],
+      "postconditions": [
+        "|P(H|E) + P(~H|E) - 1| < 1e-12",
+        "|P(E) - (P(E|H)P(H) + P(E|~H)P(~H))| < 1e-12"
+      ],
+      "effects": [
+        "updates active WorkingTaskFrame for sequential multi-turn evidence updates"
+      ],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 20,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "robotics.kinematics.planar_ik_and_jacobian",
+      "revision": "sha256:239a1355ba0665812136756728d09f1ae76a8a71418e76734eb24e8937bb49e1",
+      "kind": "operator",
+      "pack_id": "pack.robotics.and.control",
+      "domain": "robotics.kinematics",
+      "title": "2-DOF planar robotic arm analytical inverse kinematics, Yoshikawa manipulability, and workspace guard",
+      "context": "2-revolute-joint planar robotic manipulator in Cartesian (x, y) task space",
+      "assumptions": [
+        "rigid links L1, L2 > 0",
+        "base joint anchored at (0, 0)"
+      ],
+      "input_signature": [
+        {
+          "name": "link1_m",
+          "type": "Real",
+          "unit": "m"
+        },
+        {
+          "name": "link2_m",
+          "type": "Real",
+          "unit": "m"
+        },
+        {
+          "name": "target_x_m",
+          "type": "Real",
+          "unit": "m"
+        },
+        {
+          "name": "target_y_m",
+          "type": "Real",
+          "unit": "m"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "theta1_deg",
+          "type": "Real",
+          "unit": "deg"
+        },
+        {
+          "name": "theta2_deg",
+          "type": "Real",
+          "unit": "deg"
+        },
+        {
+          "name": "fk_position_error_m",
+          "type": "Real",
+          "unit": "m"
+        }
+      ],
+      "preconditions": [
+        "L1 > 0",
+        "L2 > 0",
+        "|L1 - L2| <= sqrt(x^2 + y^2) <= L1 + L2"
+      ],
+      "postconditions": [
+        "||FK(theta1, theta2) - (target_x, target_y)||_2 < 1e-5 m"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 25,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "control.lti.pid_routh_hurwitz_stability",
+      "revision": "sha256:de2152ac6b5c5e4795c66a29a2ed5dfd35e4b5a0fde5f637edf47ea73c03fea3",
+      "kind": "operator",
+      "pack_id": "pack.robotics.and.control",
+      "domain": "control.lti",
+      "title": "Routh-Hurwitz closed-loop LTI stability, complex pole solver, and critical PID gain analyzer",
+      "context": "continuous-time LTI feedback systems with characteristic polynomial P(s) = a_n s^n + ... + a_0 = 0",
+      "assumptions": [
+        "finite-dimensional LTI plant and rational PID feedback"
+      ],
+      "input_signature": [
+        {
+          "name": "char_poly_coeffs",
+          "type": "Array<Real>",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "asymptotically_stable",
+          "type": "Boolean",
+          "unit": null
+        },
+        {
+          "name": "max_pole_real_part",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "polynomial degree >= 1 and leading coefficient > 0"
+      ],
+      "postconditions": [
+        "Routh first-column sign-change count === number of closed-RHP poles"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 30,
       "is_induced": false,
       "held_out_pack": false
     },

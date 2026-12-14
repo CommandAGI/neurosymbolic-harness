@@ -1,0 +1,54 @@
+{
+  "schema_version": "0.1",
+  "id": "E06-NATIVE-RECURRENCE-ABLATION",
+  "hypothesis": "First-order Neumann intra-chunk erasure in Chunk-32 Gated DeltaNet introduces O(1) output approximation error under key collisions, whereas solving the 32x32 unit-lower-triangular system restores FP32 machine-epsilon equivalence (~1e-7) to exact sequential fast-weight recurrence while preserving O(1) state memory.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "B1_transformer",
+    "B2_deltanet_neumann",
+    "B2_deltanet_exact_triangular",
+    "B2_ut_loop",
+    "B2_pkm",
+    "dick_synth"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:cfd5a6bcec342c2d47f2159fc646a41f36a49866fa21057477292b1dfc6357b3",
+  "evaluation_manifest": "sha256:2786472024cbf6800095321f6a4abcdb631ae0a40f8ccc8e81aded7ebed41704",
+  "hardware": "NVIDIA GB10",
+  "mode": "neural_only",
+  "config": {
+    "chunk_size": 32,
+    "tested_seq_lens": [
+      32,
+      128,
+      256,
+      512
+    ]
+  },
+  "resources": {
+    "learned_params": 40894464,
+    "library_bytes": 0,
+    "train_tokens": 0,
+    "wall_ms": 18749.11,
+    "peak_bytes": 2323107840,
+    "energy_j": null
+  },
+  "metrics": {
+    "neumann_t512_random_max_err": 1.208211,
+    "neumann_t512_collision_max_err": 1.376019,
+    "exact_triangular_t512_random_max_err": 3.278e-07,
+    "exact_triangular_t512_collision_max_err": 2.98e-07,
+    "deltanet_only_state_bytes_t64": 1824768,
+    "deltanet_only_state_bytes_t384": 1824768,
+    "transformer_kv_bytes_t384": 7944192
+  },
+  "artifact_refs": [
+    "training/dick_arch_zoo.py"
+  ],
+  "limitations": [
+    "Existing pre-2bc01ba checkpoints were trained with 1st-order Neumann intra-chunk erasure (`exact_intra_chunk=False`); newly trained DeltaNet runs should enable `exact_intra_chunk=True` for exact sequential equivalence.",
+    "Pure `deltanet` keeps strictly constant resident state bytes across T=64..384, whereas `dick_synth` hybridizes 1 DeltaNet prelude with weight-tied GQA core layers whose KV slots scale linearly with T."
+  ],
+  "decision": "retain"
+}

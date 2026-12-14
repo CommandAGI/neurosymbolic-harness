@@ -1,0 +1,49 @@
+{
+  "schema_version": "0.1",
+  "id": "E02-KNOWLEDGE-INJECTION-TRANSFER",
+  "hypothesis": "Across 1.3M, 8.2M, and 22.8M frozen cognitive controllers, injecting typed executable domain packs yields large monotonic capability gains on held-out tasks without neural weight updates, enabling a 1.3M controller + 38 KB library to outperform a 22.8M ungrounded model.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "micro_1.3M",
+    "small_8.2M",
+    "medium_22.8M"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:30e4ecbb4709a0dfe34f274a12a52b70d770b02a6b353b608e148c909e8bff47",
+  "evaluation_manifest": "sha256:f072200bd4f272074881dd5bf57517baeadc334e1bd1586b44ad54321b8593c6",
+  "hardware": "NVIDIA GB10",
+  "mode": "hybrid",
+  "config": {
+    "paired_seeds": [
+      1337,
+      2345,
+      3456
+    ],
+    "num_eval_tasks": 80,
+    "num_cards_total": 29
+  },
+  "resources": {
+    "learned_params": 8240716,
+    "library_bytes": 33569,
+    "train_tokens": 2372160,
+    "wall_ms": 715830.32,
+    "peak_bytes": 3150561280,
+    "energy_j": null
+  },
+  "metrics": {
+    "micro_1_3m_stage1_acc": 0.39583,
+    "micro_1_3m_stage4_acc": 0.9125,
+    "small_8_2m_stage1_acc": 0.38333,
+    "small_8_2m_stage4_acc": 0.96667,
+    "medium_22_8m_stage0_acc": 0.0,
+    "medium_22_8m_stage4_acc": 0.90417
+  },
+  "artifact_refs": [
+    "demo/artifacts/dick_controller_v1.pt"
+  ],
+  "limitations": [
+    "micro_1.3M saturates slightly below small_8.2M on zero-shot unseen packs due to narrower 64-d cross-attention bottleneck."
+  ],
+  "decision": "retain"
+}

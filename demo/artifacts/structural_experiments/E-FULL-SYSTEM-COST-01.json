@@ -3,7 +3,7 @@
   "id": "E-FULL-SYSTEM-COST-01",
   "hypothesis": "Full-system accounting across Node gateway, Python neural controller daemon, SQLite KG, and fail-closed verifiers achieves sub-50ms p95 structural turn latency at < 1.5 GB combined resident memory with 0 false accepted proofs.",
   "status": "completed",
-  "code_revision": "75db1e8",
+  "code_revision": "2bc01ba",
   "baseline_ids": [
     "full_unified_structural_system"
   ],
@@ -14,36 +14,36 @@
   "mode": "tool_enabled",
   "config": {
     "static_breakdown_bytes": {
-      "dick_controller_v1.pt": 66540701,
+      "dick_controller_v1.pt": 66539805,
       "dick_structural_vision_v1.pt": 14510655,
       "dick_energy_v1.pt": 15849817,
       "dick_vision_v1.pt": 5476061,
-      "dick_circuit_small.pt": 67975301,
-      "dick_circuit_medium.pt": 115093823,
-      "dick_circuit_large.pt": 201339605,
+      "dick_circuit_small.pt": 67975877,
+      "dick_circuit_medium.pt": 115094335,
+      "dick_circuit_large.pt": 201340181,
       "dick_knowledge_v2.sqlite": 305893376,
       "dick_nslm_v3_tokenizer.json": 1131220
     }
   },
   "resources": {
     "learned_params": 6417608,
-    "library_bytes": 35180,
+    "library_bytes": 47250,
     "train_tokens": null,
-    "wall_ms": 23.69,
-    "peak_bytes": 514211840,
+    "wall_ms": 30.22,
+    "peak_bytes": 851329024,
     "energy_j": null,
-    "inference_flops_estimated": 8415043891,
-    "bytes_read": 793810559
+    "inference_flops_estimated": 11513905459,
+    "bytes_read": 793811327
   },
   "metrics": {
-    "static_total_bytes": 793810559,
-    "node_rss_bytes": 155598848,
-    "python_daemon_rss_bytes": 358612992,
-    "combined_resident_rss_bytes": 514211840,
-    "p50_turn_wall_ms": 23.69,
-    "p95_turn_wall_ms": 242.45,
-    "mean_controller_ms": 44.99,
-    "mean_solver_ms": 1,
+    "static_total_bytes": 793811327,
+    "node_rss_bytes": 163217408,
+    "python_daemon_rss_bytes": 688111616,
+    "combined_resident_rss_bytes": 851329024,
+    "p50_turn_wall_ms": 30.22,
+    "p95_turn_wall_ms": 160.97,
+    "mean_controller_ms": 40.84,
+    "mean_solver_ms": 1.03,
     "mean_verifier_ms": 0.01,
     "false_accepted_proofs": 0,
     "chat_1797199609391_replay_success": 1

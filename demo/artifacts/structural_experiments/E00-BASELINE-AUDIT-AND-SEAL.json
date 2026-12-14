@@ -1,0 +1,44 @@
+{
+  "schema_version": "0.1",
+  "id": "E00-BASELINE-AUDIT-AND-SEAL",
+  "hypothesis": "Pinning repository code revision, content-addressed operator/bridge/claim SHA-256 hashes, and artifact manifests establishes a deterministic baseline before scaling.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "B0_symbolic",
+    "B1_native_lm",
+    "B2_native_zoo",
+    "B5_structural_runtime"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:394c9d0b08f2faf13da37c4492621d601611378b686719342a2e3ac22000f537",
+  "evaluation_manifest": "sha256:47bde005d6243cbd68913c4bebef51789f4b5a753d368ad9e1fb51505ed9788c",
+  "hardware": "Apple M5 (arm64, 10 cores)",
+  "mode": "hybrid",
+  "config": {
+    "artifact_files_counted": 81,
+    "registered_cards": 33
+  },
+  "resources": {
+    "learned_params": 8240716,
+    "library_bytes": 45380,
+    "train_tokens": 0,
+    "wall_ms": 5.92,
+    "peak_bytes": 75792384,
+    "energy_j": null
+  },
+  "metrics": {
+    "total_artifact_bytes": 4639557378,
+    "admitted_operators": 31,
+    "admitted_bridges": 2,
+    "admitted_and_quarantined_claims": 8,
+    "quarantined_hypotheses": 2
+  },
+  "artifact_refs": [
+    "demo/artifacts/controller_cards_manifest.json"
+  ],
+  "limitations": [
+    "Local macOS unprivileged user space does not expose hardware Joule counters (`energy_j = null`)."
+  ],
+  "decision": "retain"
+}

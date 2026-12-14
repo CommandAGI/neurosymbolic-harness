@@ -708,12 +708,32 @@ export class BeliefWorldGraph {
     return this.documents.length > 0 ? this.documents[this.documents.length - 1] : null;
   }
 
-  public setBelief(key: string, value: unknown, source: string): void {
+  public setBelief(key: string, value: unknown, source: string, _confidence?: number): void {
     this.beliefs.set(key, { value, source, turn: this.turnIndex });
   }
 
   public getBelief(key: string): unknown {
     return this.beliefs.get(key)?.value;
+  }
+
+  public exportBeliefs(): Array<[string, { value: unknown; source: string; turn: number }]> {
+    return JSON.parse(JSON.stringify(Array.from(this.beliefs.entries())));
+  }
+
+  public restoreBeliefs(entries: Array<[string, unknown]>): void {
+    this.beliefs.clear();
+    for (const [k, raw] of entries) {
+      if (raw && typeof raw === "object" && "value" in (raw as Record<string, unknown>)) {
+        const rec = raw as { value: unknown; source?: string; turn?: number };
+        this.beliefs.set(k, {
+          value: rec.value,
+          source: rec.source ?? "snapshot_restore",
+          turn: rec.turn ?? this.turnIndex,
+        });
+      } else {
+        this.beliefs.set(k, { value: raw, source: "snapshot_restore", turn: this.turnIndex });
+      }
+    }
   }
 }
 

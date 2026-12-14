@@ -486,6 +486,15 @@ export function tryConversationalAndMissionGateway(prompt: string): GeneralCogni
     };
   }
 
+  // Phatic social check-ins ("how are you?", "how's it going?", "what's up?") — strictly anchored so technical "how are you different from..." never collides, and Wikipedia's "How are you?" article never fires!
+  if (/^(?:how\s+are\s+you(?:\s+doing|\s+today)?|how'?s\s+it\s+going|how\s+do\s+you\s+do|what'?s\s+up)[?!.]*$/i.test(lo)) {
+    return {
+      handled: true,
+      route: "general:social_checkin",
+      answer: "Running smoothly and ready to build — what are we tackling today?",
+    };
+  }
+
   // Capability self-description ("what can you do", "what are you capable of", "who are you")
   if (/^(?:what\s+can\s+you\s+do|what\s+are\s+you\s+capable\s+of|what\s+do\s+you\s+do|who\s+are\s+you|how\s+can\s+you\s+help(?:\s+me)?)[?!.]*$/i.test(lo)) {
     return {

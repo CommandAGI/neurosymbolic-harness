@@ -1,0 +1,43 @@
+{
+  "schema_version": "0.1",
+  "id": "E05-GUARDED-LOOP-INDUCTION-TRANSFER",
+  "hypothesis": "Extending Wake-Compile-Sleep from acyclic linear macros to guarded bounded-retry control-flow IR (`bounded_retry` + `simplifyControlFlowIr` idempotent/diamond rewrites) enables 1-pass transfer across both clean and modal-interrupted unseen UI workflows while terminating fail-closed on sticky authorization gates.",
+  "status": "completed",
+  "code_revision": "2bc01ba",
+  "baseline_ids": [
+    "linear_acyclic_macro_only",
+    "guarded_bounded_retry_with_ir_simplifier"
+  ],
+  "seed": 1337,
+  "data_manifest": "sha256:fce2f3abd167ea2f25eedc671f9082340b50d951bdb350a0a4790d60fde8cda8",
+  "evaluation_manifest": "sha256:f07e04c5e03e034b9fdac8a7afe82604c89b527f5de5380b5901a0b79b9fb19d",
+  "hardware": "Apple M5 (arm64, 10 cores)",
+  "mode": "symbolic_only",
+  "config": {
+    "max_retry_attempts": 2
+  },
+  "resources": {
+    "learned_params": 0,
+    "library_bytes": 1640,
+    "train_tokens": 0,
+    "wall_ms": 2.99,
+    "peak_bytes": 88358912,
+    "energy_j": null
+  },
+  "metrics": {
+    "linear_macro_mixed_world_success": 0.5,
+    "guarded_retry_mixed_world_success": 1,
+    "sticky_adversarial_rejection_rate": 1,
+    "ast_nodes_before_simplification": 12,
+    "ast_nodes_after_simplification": 6,
+    "mdl_bits_saved": 172.8,
+    "break_even_calls": 5
+  },
+  "artifact_refs": [
+    "ts/src/structural/abstraction-compiler.ts"
+  ],
+  "limitations": [
+    "Current predicate synthesis aligns over observable discrete world flags (`blockingModal`) rather than inducing arbitrary numeric inequality guards."
+  ],
+  "decision": "retain"
+}

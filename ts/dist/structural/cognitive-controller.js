@@ -10,6 +10,7 @@ import { AbstractionCompiler, } from "./abstraction-compiler.js";
 import { BeliefWorldGraph, ClaimGraph, DefinitionGraph, ExecutionGraph, } from "./four-graphs.js";
 import { createDefaultTrainingPacks, createHeldOutSciencePack, } from "./packs.js";
 import { groundAffordancesAndRoles, tryResolvePhysicsTaskFrameFollowUp, } from "./role-grounder.js";
+import { SparseOperatorRoutingIndex } from "./sparse-routing-index.js";
 import { addCosts, emptyCostBreakdown, } from "./types-and-units.js";
 const CONTINUATION_TRIGGER_RE = /^\s*(?:that'?s\s+the\s+data(?:\s+you\s+need)?[\s.,!]*now\s+go|now\s+go|go\s+ahead|use\s+(?:that|this|the\s+(?:deck|file|data|doc|upload))|update\s+(?:it|the\s+model)\s*(?:with\s+(?:that|this))?|run\s+it\s+(?:now|with\s+that)|re-?run(?:\s+it)?|apply\s+(?:that|this)\s+data)\b/i;
 /**
@@ -480,14 +481,22 @@ export class StructuralCognitiveRuntime {
             isContinuationTrigger: isContinuation,
         };
         cost = addCosts(cost, { encoding_ms: performance.now() - tEnc0 });
-        // Step 4: Score dynamically registered operator/bridge cards
+        // Step 4: Sublinear Sparse Index Pruning (when |C| > 36) + Calibrated Controller Scoring
         const tCtrl0 = performance.now();
         let controllerBackend = "typed_signature_bilinear";
-        const structuralScores = scoreCandidatesByTypedSignature(stateView, mergedBindings, cards);
+        let activeCards = cards;
+        if (cards.length > 36) {
+            const sparseIdx = new SparseOperatorRoutingIndex();
+            sparseIdx.build(cards);
+            const pruned = sparseIdx.retrieveTopK(stateView, 24);
+            activeCards = pruned.candidates;
+            cost = addCosts(cost, { retrieval_ms: pruned.elapsedMs });
+        }
+        const structuralScores = scoreCandidatesByTypedSignature(stateView, mergedBindings, activeCards);
         let finalScores = structuralScores;
         let threshold = this.calibratedEnergyThreshold;
-        if (this.externalScorer && cards.length > 0) {
-            const neuralRes = await this.externalScorer(stateView, cards);
+        if (this.externalScorer && activeCards.length > 0) {
+            const neuralRes = await this.externalScorer(stateView, activeCards);
             if (neuralRes && neuralRes.scores.length > 0) {
                 controllerBackend = "pytorch_cognitive_controller";
                 threshold = neuralRes.calibratedEnergyThreshold;
@@ -626,6 +635,38 @@ export class StructuralCognitiveRuntime {
             this.definitionGraph.getOperator("physics.paradox.premise_and_domain_guard")?.contract.admission === "admitted") {
             selectedPlan = ["physics.paradox.premise_and_domain_guard"];
         }
+        else if (allDomainSignals.includes("chemistry.reaction") &&
+            this.definitionGraph.getOperator("chemistry.reaction.balance_and_conservation")?.contract.admission === "admitted") {
+            selectedPlan = ["chemistry.reaction.balance_and_conservation"];
+        }
+        else if (allDomainSignals.includes("biology.kinetics") &&
+            this.definitionGraph.getOperator("biology.kinetics.enzyme_and_compartment_dynamics")?.contract.admission === "admitted") {
+            selectedPlan = ["biology.kinetics.enzyme_and_compartment_dynamics"];
+        }
+        else if (allDomainSignals.includes("software.patch") &&
+            this.definitionGraph.getOperator("software.patch.synthesize_and_verify")?.contract.admission === "admitted") {
+            selectedPlan = ["software.patch.synthesize_and_verify"];
+        }
+        else if (allDomainSignals.includes("science.experiment") &&
+            this.definitionGraph.getOperator("science.experiment.discriminating_design")?.contract.admission === "admitted") {
+            selectedPlan = ["science.experiment.discriminating_design"];
+        }
+        else if (allDomainSignals.includes("logic.sat") &&
+            this.definitionGraph.getOperator("logic.sat.dpll_and_unsat_core")?.contract.admission === "admitted") {
+            selectedPlan = ["logic.sat.dpll_and_unsat_core"];
+        }
+        else if (allDomainSignals.includes("probability.bayes") &&
+            this.definitionGraph.getOperator("probability.bayes.diagnostic_and_updating")?.contract.admission === "admitted") {
+            selectedPlan = ["probability.bayes.diagnostic_and_updating"];
+        }
+        else if (allDomainSignals.includes("robotics.kinematics") &&
+            this.definitionGraph.getOperator("robotics.kinematics.planar_ik_and_jacobian")?.contract.admission === "admitted") {
+            selectedPlan = ["robotics.kinematics.planar_ik_and_jacobian"];
+        }
+        else if (allDomainSignals.includes("control.lti") &&
+            this.definitionGraph.getOperator("control.lti.pid_routh_hurwitz_stability")?.contract.admission === "admitted") {
+            selectedPlan = ["control.lti.pid_routh_hurwitz_stability"];
+        }
         else if ((allDomainSignals.includes("finance.modeling") ||
             (isContinuation && activeFrame?.targetOperatorId === "finance.venture_model_synthesizer")) &&
             this.definitionGraph.getOperator("finance.venture_model_synthesizer")?.contract.admission === "admitted") {
@@ -679,5 +720,62 @@ export class StructuralCognitiveRuntime {
             costBreakdown: cost,
         };
     }
+}
+/**
+ * Automatic Multi-Step Typed Port-Chaining DAG Composer (`05_ARCHITECTURE_AND_EXECUTION.md` §5.3):
+ * Given initial available binding names `initialAvailableKeys` and a target output port name or type
+ * `goalOutputNameOrType`, performs bounded breadth-first forward port-signature search (`maxDepth <= 4`)
+ * over all admitted operators in `DefinitionGraph` to synthesize the shortest type-valid execution chain
+ * `[op_1, op_2, ..., op_k]` where every operator's `requiredInputs` are satisfied by `initialAvailableKeys`
+ * union the output ports produced by earlier steps!
+ */
+export function synthesizeTypedOperatorChain(definitionGraph, initialAvailableKeys, goalOutputNamesOrTypes, maxDepth = 4) {
+    const ops = definitionGraph.listAdmittedOperators();
+    const initSet = new Set(initialAvailableKeys);
+    const goals = Array.isArray(goalOutputNamesOrTypes)
+        ? goalOutputNamesOrTypes
+        : [goalOutputNamesOrTypes];
+    const queue = [{ chain: [], avail: initSet, producedTypes: new Set() }];
+    const visitedKey = new Set();
+    while (queue.length > 0) {
+        const cur = queue.shift();
+        if (cur.chain.length >= maxDepth)
+            continue;
+        for (const op of ops) {
+            const id = op.contract.ref.id;
+            if (cur.chain.includes(id))
+                continue;
+            if (!op.requiredInputs.every((req) => cur.avail.has(req)))
+                continue;
+            // Prune irrelevant 0-input/unrelated operators unless they produce at least one new port not yet available
+            const addsNewPort = op.contract.output.some((p) => !cur.avail.has(p.name));
+            if (!addsNewPort)
+                continue;
+            const nextChain = [...cur.chain, id];
+            const nextAvail = new Set(cur.avail);
+            const nextTypes = new Set(cur.producedTypes);
+            for (const outPort of op.contract.output) {
+                nextAvail.add(outPort.name);
+                nextTypes.add(outPort.type);
+            }
+            if (goals.every((g) => nextAvail.has(g) || nextTypes.has(g))) {
+                return {
+                    found: true,
+                    operatorChain: nextChain,
+                    producedPorts: [...nextAvail],
+                };
+            }
+            const sig = [
+                ...[...nextChain].sort(),
+                "|",
+                ...[...nextAvail].sort(),
+            ].join(",");
+            if (!visitedKey.has(sig)) {
+                visitedKey.add(sig);
+                queue.push({ chain: nextChain, avail: nextAvail, producedTypes: nextTypes });
+            }
+        }
+    }
+    return { found: false, operatorChain: [], producedPorts: [...initSet] };
 }
 //# sourceMappingURL=cognitive-controller.js.map

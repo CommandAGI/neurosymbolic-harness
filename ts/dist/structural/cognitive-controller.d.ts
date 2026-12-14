@@ -113,4 +113,17 @@ export declare class StructuralCognitiveRuntime {
         explicitBindings?: Record<string, unknown>;
     }): Promise<StructuralTurnResult>;
 }
+/**
+ * Automatic Multi-Step Typed Port-Chaining DAG Composer (`05_ARCHITECTURE_AND_EXECUTION.md` §5.3):
+ * Given initial available binding names `initialAvailableKeys` and a target output port name or type
+ * `goalOutputNameOrType`, performs bounded breadth-first forward port-signature search (`maxDepth <= 4`)
+ * over all admitted operators in `DefinitionGraph` to synthesize the shortest type-valid execution chain
+ * `[op_1, op_2, ..., op_k]` where every operator's `requiredInputs` are satisfied by `initialAvailableKeys`
+ * union the output ports produced by earlier steps!
+ */
+export declare function synthesizeTypedOperatorChain(definitionGraph: DefinitionGraph, initialAvailableKeys: Iterable<string>, goalOutputNamesOrTypes: string | string[], maxDepth?: number): {
+    found: boolean;
+    operatorChain: string[];
+    producedPorts: string[];
+};
 //# sourceMappingURL=cognitive-controller.d.ts.map
