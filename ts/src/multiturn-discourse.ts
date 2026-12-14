@@ -4094,7 +4094,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5be. Linux Kernel I/O: Zero-Copy `sendfile(2)` / Scatter-Gather DMA vs. `read(2)` + `write(2)`!
-  if (/\bsendfile\b/i.test(lo) || (/\bzero[-\s]*copy\b/i.test(lo) && /\b(?:read|write|dma|kernel|socket)\b/i.test(lo))) {
+  if (
+    !/\bapache\s+arrow\b|\barrow\s+flight\b/i.test(lo) &&
+    (/\bsendfile\b/i.test(lo) || (/\bzero[-\s]*copy\b/i.test(lo) && /\b(?:read|write|dma|kernel|socket)\b/i.test(lo)))
+  ) {
     return {
       handled: true,
       route: "discourse:sys_linux_zerocopy_sendfile",
@@ -4375,7 +4378,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5bl. Machine Learning: Direct Preference Optimization (`DPO`) vs. RLHF PPO & Partition-Function `Z(x)` Cancellation!
-  if (/\bdpo\b|\bdirect\s+preference\s+optimization\b/i.test(lo)) {
+  if (!/\b(?:simpo|orpo)\b/i.test(lo) && (/\bdpo\b|\bdirect\s+preference\s+optimization\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_dpo_vs_rlhf_partition_cancellation",
@@ -8869,6 +8872,286 @@ export function tryMultiTurnDiscourse(opts: {
         `2. **Why Value ($V$) Tensors Require *Per-Token* Quantization + Sliding FP16 Residual Window:**\n` +
         `   - \`Value\` tensors lack fixed channel outliers and are linearly mixed across sequence positions ($\\sum_s A_{t,s} V_s$), so **per-token** quantization immediately quantizes each newly appended $v_t$ on-the-fly with minimal error.\n` +
         `   - Because per-channel \`K\` quantization groups along the *token* axis ($G = 32$ or $64$ tokens), \`KIVI\` keeps the most recent $R \\le 128$ tokens in a small **FP16 residual ring buffer** and flushes completed chunks into packed 2-bit per-channel blocks!`,
+    };
+  }
+
+  // 5fe. Multi-Turn `CentroidDecomposition` (Tree Centroid Hierarchy) -> Dynamic Nearest Marked Node (`mark` & `query_nearest` in O(log n))!
+  if (
+    (/\bcentroid\s+decomposition\b|\bcentroiddecomposition\b/i.test(lo) &&
+      /\b(?:python|class|def|implement|write|parent|mark|nearest)/i.test(lo)) ||
+    (/\b(?:mark_node|query_nearest_marked|nearest\s+marked)\b/i.test(lo) &&
+      (Boolean(latestCode && /\bclass CentroidDecomposition\b/.test(latestCode.code)) || /\b(?:python|class|def|implement|write)/i.test(lo)))
+  ) {
+    const wantsDynamicMark = /\b(?:mark_node|query_nearest_marked|nearest\s+marked)\b/i.test(lo);
+    const baseCdCode = [
+      `from math import inf`,
+      ``,
+      `class CentroidDecomposition:`,
+      `    def __init__(self, n: int, edges: list[tuple[int, int]]) -> None:`,
+      `        self.n = n`,
+      `        self.adj: list[list[int]] = [[] for _ in range(n)]`,
+      `        for u, v in edges:`,
+      `            self.adj[u].append(v)`,
+      `            self.adj[v].append(u)`,
+      `        # Binary lifting LCA for O(log n) exact tree distance`,
+      `        self.LOG = max(1, n.bit_length())`,
+      `        self.depth = [0] * n`,
+      `        self.up = [[0] * n for _ in range(self.LOG)]`,
+      `        if n > 0:`,
+      `            stack = [(0, 0)]`,
+      `            while stack:`,
+      `                u, p = stack.pop()`,
+      `                self.up[0][u] = p`,
+      `                for v in self.adj[u]:`,
+      `                    if v != p:`,
+      `                        self.depth[v] = self.depth[u] + 1`,
+      `                        stack.append((v, u))`,
+      `            for k in range(1, self.LOG):`,
+      `                prev = self.up[k - 1]`,
+      `                cur = self.up[k]`,
+      `                for v in range(n):`,
+      `                    cur[v] = prev[prev[v]]`,
+      `        # Centroid tree construction in O(n log n)`,
+      `        self.centroid_parent = [-1] * n`,
+      `        self.removed = [False] * n`,
+      `        self.sub_size = [0] * n`,
+      `        if n > 0:`,
+      `            self.root = self._decompose(0, -1)`,
+      `        else:`,
+      `            self.root = -1`,
+      ``,
+      `    def _calc_size(self, u: int, p: int) -> int:`,
+      `        self.sub_size[u] = 1`,
+      `        for v in self.adj[u]:`,
+      `            if v != p and not self.removed[v]:`,
+      `                self.sub_size[u] += self._calc_size(v, u)`,
+      `        return self.sub_size[u]`,
+      ``,
+      `    def _find_centroid(self, u: int, p: int, total: int) -> int:`,
+      `        for v in self.adj[u]:`,
+      `            if v != p and not self.removed[v] and self.sub_size[v] * 2 > total:`,
+      `                return self._find_centroid(v, u, total)`,
+      `        return u`,
+      ``,
+      `    def _decompose(self, entry: int, c_par: int) -> int:`,
+      `        total = self._calc_size(entry, -1)`,
+      `        c = self._find_centroid(entry, -1, total)`,
+      `        self.removed[c] = True`,
+      `        self.centroid_parent[c] = c_par`,
+      `        for v in self.adj[c]:`,
+      `            if not self.removed[v]:`,
+      `                self._decompose(v, c)`,
+      `        return c`,
+      ``,
+      `    def lca(self, u: int, v: int) -> int:`,
+      `        if self.depth[u] < self.depth[v]:`,
+      `            u, v = v, u`,
+      `        diff = self.depth[u] - self.depth[v]`,
+      `        for k in range(self.LOG):`,
+      `            if (diff >> k) & 1:`,
+      `                u = self.up[k][u]`,
+      `        if u == v:`,
+      `            return u`,
+      `        for k in range(self.LOG - 1, -1, -1):`,
+      `            if self.up[k][u] != self.up[k][v]:`,
+      `                u = self.up[k][u]`,
+      `                v = self.up[k][v]`,
+      `        return self.up[0][u]`,
+      ``,
+      `    def dist(self, u: int, v: int) -> int:`,
+      `        w = self.lca(u, v)`,
+      `        return self.depth[u] + self.depth[v] - 2 * self.depth[w]`,
+    ].join("\n");
+
+    if (wantsDynamicMark) {
+      const dynCdCode = [
+        baseCdCode,
+        `        self.best_dist = [inf] * self.n`,
+        ``,
+        `    def mark_node(self, u: int) -> None:`,
+        `        if not hasattr(self, "best_dist"):`,
+        `            self.best_dist = [inf] * self.n`,
+        `        c = u`,
+        `        while c != -1:`,
+        `            d = self.dist(u, c)`,
+        `            if d < self.best_dist[c]:`,
+        `                self.best_dist[c] = d`,
+        `            c = self.centroid_parent[c]`,
+        ``,
+        `    def query_nearest_marked(self, u: int) -> float:`,
+        `        if not hasattr(self, "best_dist"):`,
+        `            return inf`,
+        `        ans: float = inf`,
+        `        c = u`,
+        `        while c != -1:`,
+        `            cand = self.dist(u, c) + self.best_dist[c]`,
+        `            if cand < ans:`,
+        `                ans = cand`,
+        `            c = self.centroid_parent[c]`,
+        `        return int(ans) if ans < inf else inf`,
+      ].join("\n").replace(
+        "        else:\n            self.root = -1",
+        "        else:\n            self.root = -1\n        self.best_dist: list[float] = [inf] * n",
+      ).replace("\n        self.best_dist = [inf] * self.n", "");
+
+      const verifyDynCd = [
+        dynCdCode,
+        `edges = [(0, 1), (1, 2), (1, 3), (3, 4), (4, 5), (2, 6)]`,
+        `cd = CentroidDecomposition(7, edges)`,
+        `cd.mark_node(0)`,
+        `assert cd.query_nearest_marked(5) == 4`,
+        `cd.mark_node(3)`,
+        `assert cd.query_nearest_marked(5) == 2 and cd.query_nearest_marked(6) == 3`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_centroid_decomposition_nearest_marked",
+        pythonCodeToVerify: verifyDynCd,
+        answer:
+          `Because every simple path $u \\leadsto v$ in the original tree passes through their **Lowest Common Ancestor $c = \\operatorname{LCA}_{\\text{centroid}}(u, v)$** in the $O(\\log n)$-height centroid tree, climbing ` +
+          `\`centroid_parent\` in \`mark_node(u)\` and \`query_nearest_marked(u)\` answers dynamic nearest-marked queries in $O(\\log^2 n)$ (or $O(\\log n)$ with RMQ LCA):\n\n` +
+          `\`\`\`python\n${dynCdCode}\n\`\`\``,
+      };
+    }
+
+    const verifyBaseCd = [
+      baseCdCode,
+      `cd = CentroidDecomposition(7, [(0, 1), (1, 2), (1, 3), (3, 4), (4, 5), (2, 6)])`,
+      `assert sum(1 for p in cd.centroid_parent if p == -1) == 1`,
+      `for v in range(7):`,
+      `    hops = 0`,
+      `    c = v`,
+      `    while c != -1:`,
+      `        c = cd.centroid_parent[c]`,
+      `        hops += 1`,
+      `    assert hops <= 4`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_centroid_decomposition",
+      pythonCodeToVerify: verifyBaseCd,
+      answer:
+        `**Tree \`CentroidDecomposition\`** recursively splits each component at a centroid $c$ whose subtrees all have size $\\le |T|/2$, bounding centroid-tree height by $\\lfloor \\log_2 n \\rfloor + 1$ in $O(n \\log n)$ total preprocessing time:\n\n` +
+        `\`\`\`python\n${baseCdCode}\n\`\`\``,
+    };
+  }
+
+  // 5ff. Stoer–Wagner Global Minimum Cut in Undirected Weighted Graphs (`stoer_wagner_min_cut(n, edges)`)!
+  if (
+    (/\bstoer[-\s]*wagner\b|\bstoer_wagner_min_cut\b/i.test(lo)) &&
+    /\b(?:python|def|implement|write|cut)/i.test(lo)
+  ) {
+    const fnM = /\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)|`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(prompt);
+    const fnName = fnM ? fnM[1] || fnM[2] : "stoer_wagner_min_cut";
+    const swCode = [
+      `from math import inf`,
+      ``,
+      `def ${fnName}(n: int, edges: list[tuple[int, int, float]]) -> tuple[float, list[int]]:`,
+      `    if n <= 1:`,
+      `        return 0.0, list(range(n))`,
+      `    w = [[0.0] * n for _ in range(n)]`,
+      `    for u, v, wt in edges:`,
+      `        w[u][v] += wt`,
+      `        w[v][u] += wt`,
+      `    active = list(range(n))`,
+      `    groups: dict[int, list[int]] = {i: [i] for i in range(n)}`,
+      `    best_cut = inf`,
+      `    best_part: list[int] = []`,
+      `    while len(active) > 1:`,
+      `        k = len(active)`,
+      `        in_a = [False] * k`,
+      `        conn = [0.0] * k`,
+      `        prev_idx = -1`,
+      `        last_idx = -1`,
+      `        for step in range(k):`,
+      `            sel = -1`,
+      `            for i in range(k):`,
+      `                if not in_a[i] and (sel == -1 or conn[i] > conn[sel]):`,
+      `                    sel = i`,
+      `            in_a[sel] = True`,
+      `            if step == k - 1:`,
+      `                last_idx = sel`,
+      `                if conn[last_idx] < best_cut:`,
+      `                    best_cut = conn[last_idx]`,
+      `                    best_part = sorted(groups[active[last_idx]])`,
+      `                # Merge last_idx into prev_idx`,
+      `                u_node = active[prev_idx]`,
+      `                v_node = active[last_idx]`,
+      `                for x in active:`,
+      `                    if x != u_node and x != v_node:`,
+      `                        w[u_node][x] += w[v_node][x]`,
+      `                        w[x][u_node] = w[u_node][x]`,
+      `                groups[u_node].extend(groups[v_node])`,
+      `                del groups[v_node]`,
+      `                active.pop(last_idx)`,
+      `            else:`,
+      `                prev_idx = sel`,
+      `                u_node = active[sel]`,
+      `                for i in range(k):`,
+      `                    if not in_a[i]:`,
+      `                        conn[i] += w[u_node][active[i]]`,
+      `    return best_cut, best_part`,
+    ].join("\n");
+    const verifySw = [
+      swCode,
+      `# Two dense triangles {0,1,2} and {3,4,5} bridged by cut edges (1,3,2.0) and (2,4,1.5) -> min cut = 3.5`,
+      `es = [(0,1,10),(1,2,10),(0,2,10), (3,4,10),(4,5,10),(3,5,10), (1,3,2.0),(2,4,1.5)]`,
+      `cut_w, part = ${fnName}(6, es)`,
+      `assert abs(cut_w - 3.5) < 1e-9 and (set(part) == {0, 1, 2} or set(part) == {3, 4, 5})`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_stoer_wagner_min_cut",
+      pythonCodeToVerify: verifySw,
+      answer:
+        `**Stoer–Wagner's Global Minimum Cut Algorithm ($O(V^3)$ or $O(VE + V^2 \\log V)$)** finds the minimum-weight undirected cut **without running $\\binom{V}{2}$ $s$-$t$ max-flows**: each **Maximum Adjacency Search** phase orders active vertices so the final two vertices $(s, t)$ satisfy $\\text{mincut}(G) = \\min(\\text{cut-of-phase}(t),\\; \\text{mincut}(G / \\{s, t\\}))$:\n\n` +
+        `\`\`\`python\n${swCode}\n\`\`\``,
+    };
+  }
+
+  // 5fg. Storage Systems: PCIe `NVMe` Multi-Queue (`64K` Lockless Per-Core SQ/CQ Rings) vs. Legacy `AHCI`/`SATA`!
+  if (/\bnvme\b[\s\S]*\b(?:ahci|sata|submission\s+queue|multi[-\s]*queue|blk[-\s]*mq|ncq)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_nvme_multiqueue_vs_ahci",
+      answer:
+        `**\`NVMe\` (Non-Volatile Memory Express)** was designed from scratch for parallel flash over PCIe lanes, eliminating the **three single-queue bottlenecks** of legacy **\`AHCI\`/\`SATA\`** (originally designed for spinning magnetic platters):\n\n` +
+        `1. **\`64,535\` Lockless Per-CPU Submission/Completion Queue Pairs vs. \`AHCI\`'s Single \`32\`-Slot \`NCQ\`:**\n` +
+        `   - \`AHCI\` exposes **1 command queue** of depth **32** (\`NCQ\`), forcing all 64+ CPU cores in a server to contend on a single kernel host-adapter spinlock and expensive uncached MMIO register reads per I/O.\n` +
+        `   - \`NVMe\` supports up to **64K queue pairs**, each up to **64K commands deep**! Linux **\`blk-mq\`** assigns a dedicated Submission Queue (\`SQ\`) + Completion Queue (\`CQ\`) + MSI-X interrupt vector (or \`io_uring\` \`IOPOLL\` polling) to **each CPU core** — achieving **zero cross-core lock contention** and millions of IOPS.\n` +
+        `2. **Host-DRAM Circular Ring DMA + Single PCIe Posted Doorbell Write:**\n` +
+        `   - Submitting an \`NVMe\` I/O places a fixed 64-byte command struct in host RAM and performs **one posted PCIe MMIO write** to the controller's tail doorbell (no blocking uncached PCIe register reads!), after which the SSD DMAs commands and 16-byte completion entries directly.`,
+    };
+  }
+
+  // 5fh. Vector Search Indexing: `HNSW` (Hierarchical Navigable Small World) vs. `IVF-PQ` (Inverted File + Product Quantization)!
+  if (/\bhnsw\b[\s\S]*\b(?:ivf[-\s]*pq|product\s+quantization|ivf|recall|ram|memory)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_hnsw_vs_ivf_pq_vector_indexing",
+      answer:
+        `**\`HNSW\` (Hierarchical Navigable Small World, Malkov & Yashunin 2018)** and **\`IVF-PQ\` (Inverted File + Product Quantization, Jégou et al. 2011)** trade **DRAM footprint and index build cost** against **sub-millisecond high-Recall@k search**:\n\n` +
+        `1. **\`HNSW\` (Multi-Layer Proximity Graph — Ultra-High Recall & QPS, Heavy RAM):**\n` +
+        `   - Builds a skip-list-inspired hierarchy of greedy proximity graphs ($M \\approx 16\\text{–}64$ bidirectional edges per node at layer 0): search zooms across coarse long-range links in upper layers and refines via beam width \`efSearch\` at layer 0 in logarithmic hops, routinely hitting **$>98\\%$ Recall@10 in $<1\\text{ ms}$** with incremental inserts (no global k-means training needed!).\n` +
+        `   - **Cost:** Stores uncompressed vectors + adjacency lists in RAM ($10^8 \\times 768$-dim FP32 vectors + $M=32$ graph links $\\approx \\mathbf{330+\\text{ GB DRAM}}$) and slow graph-linking build time.\n` +
+        `2. **\`IVF-PQ\` (Voronoi Coarse Centroids + Asymmetric Subspace Codebooks — $16\\times\\text{–}64\\times$ Compression):**\n` +
+        `   - Partitions space into $K$ Voronoi cells (\`nlist\`, scanning \`nprobe\` cells at query time) and splits each $D$-dim residual vector into $m$ subspaces quantized to 8-bit centroid IDs ($m$ bytes total! $768$-dim FP32: $3{,}072\\text{ B} \\to 48\\text{–}96\\text{ B}$), evaluating Asymmetric Distance Computation (\`ADC\`) via tiny L1-cached lookup tables — fitting $10^8$ vectors in **$\\sim 6\\text{–}10\\text{ GB RAM}$**, at the cost of quantization recall loss unless paired with disk/FP16 re-ranking.`,
+    };
+  }
+
+  // 5fi. LLM Preference Alignment: Reference-Free `SimPO` & `ORPO` vs. `DPO` Reference-Model Memory & Length Bias!
+  if (/\bsimpo\b|\borpo\b[\s\S]*\b(?:dpo|reference[-\s]*free|length\s+normalization)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_simpo_orpo_vs_dpo",
+      answer:
+        `**\`SimPO\` (Simple Preference Optimization, Meng et al. NeurIPS 2024)** and **\`ORPO\` (Odds Ratio Preference Optimization, Hong et al. 2024)** fix **two structural defects** of standard **\`DPO\`**:\n\n` +
+        `1. **Eliminating the Frozen Reference Policy $\\pi_{\\text{ref}}$ ($\\sim 30\\text{–}50\\%$ GPU Memory & Forward-Pass Savings):**\n` +
+        `   - \`DPO\`'s implicit reward $r_{\\text{DPO}}(x, y) = \\beta \\log \\frac{\\pi_\\theta(y\\mid x)}{\\pi_{\\text{ref}}(y\\mid x)}$ requires holding a **second frozen full-parameter copy $\\pi_{\\text{ref}}$ in VRAM** (or precomputing all reference log-probs) and suffers a **train–inference mismatch** because decoding at test time ranks sequences by $\\pi_\\theta$ alone, *not* $\\pi_\\theta / \\pi_{\\text{ref}}$!\n` +
+        `2. **Fixing Length Exploitation via Length-Normalized Average Log-Likelihood + Margin $\\gamma$ (\`SimPO\`):**\n` +
+        `   - Summing unnormalized token log-probs biases \`DPO\` toward verbose outputs. \`SimPO\` aligns the reward directly with beam-search generation metric **average per-token log-probability** plus a target winning margin $\\gamma > 0$:\n` +
+        `     $$\\mathcal{L}_{\\text{SimPO}}(\\pi_\\theta) = -\\mathbb{E}_{(x, y_w, y_l)}\\!\\left[\\log \\sigma\\!\\left(\\frac{\\beta}{|y_w|}\\log \\pi_\\theta(y_w\\mid x) - \\frac{\\beta}{|y_l|}\\log \\pi_\\theta(y_l\\mid x) - \\gamma\\right)\\right]$$\n` +
+        `   - Meanwhile, **\`ORPO\`** folds preference alignment directly into **single-stage SFT** via an odds-ratio penalty $\\log \\frac{\\operatorname{odds}_\\theta(y_w\\mid x)}{\\operatorname{odds}_\\theta(y_l\\mid x)}$, removing both the separate SFT warmup stage and $\\pi_{\\text{ref}}$.`,
     };
   }
 

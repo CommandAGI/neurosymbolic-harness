@@ -4768,6 +4768,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 139: Wave 53 — Binomial Trial Expectation/Variance + QA & Rotational Kinetic Energy E=0.5*I*w^2 ──
+  {
+    sessionId: "fuzz_wave53_epistemic_binomial_moments_and_rotational_ke",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe telemetry probe runs 200 independent Bernoulli trials with success probability 25%. Expected success count is 65.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*\b50\b/i,
+      },
+      {
+        prompt: "Expected success count is 50",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Bernoulli trial model, what are the expected success count and variance?",
+        mustMatch: /Expected count = 50, Variance = 37\.5/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nFlywheel moment of inertia is 4 kg*m^2. Rotor angular velocity is 50 rad/s. Rotational kinetic energy is 8 kJ.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*5 kJ/i,
+      },
+      {
+        prompt: "Rotational kinetic energy is 5 kJ",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 140: Wave 53 — Von Neumann Minimax, Perron-Frobenius, CentroidDecomposition, Stoer-Wagner, NVMe, HNSW vs IVF-PQ, SimPO & Reynolds ──
+  {
+    sessionId: "fuzz_wave53_minimax_perron_centroid_stoerwagner_nvme_hnsw_simpo_reynolds",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `CentroidDecomposition` constructing the centroid tree of an n-node tree in O(n log n) time",
+        mustMatch: /class CentroidDecomposition/,
+        pyAssert:
+          "cd = CentroidDecomposition(6, [(0,1),(1,2),(1,3),(3,4),(4,5)]); assert sum(1 for p in cd.centroid_parent if p == -1) == 1",
+      },
+      {
+        prompt:
+          "now extend `CentroidDecomposition` with `mark_node(u)` and `query_nearest_marked(u)` returning the shortest tree distance to any marked vertex",
+        mustMatch: /def query_nearest_marked/,
+        pyAssert:
+          "cd = CentroidDecomposition(6, [(0,1),(1,2),(1,3),(3,4),(4,5)]); cd.mark_node(0); assert cd.query_nearest_marked(5) == 4; cd.mark_node(3); assert cd.query_nearest_marked(5) == 2",
+      },
+      {
+        prompt:
+          "write a python function `stoer_wagner_min_cut(n, edges)` computing the global minimum cut weight and partition of an undirected weighted graph",
+        mustMatch: /def stoer_wagner_min_cut/,
+        pyAssert:
+          "cw, pt = stoer_wagner_min_cut(4, [(0,1,5),(1,2,2),(2,3,5),(0,3,1)]); assert cw == 3.0 and (set(pt) == {0, 1} or set(pt) == {2, 3})",
+      },
+      {
+        prompt:
+          "prove Von Neumann's minimax theorem for two-player zero-sum matrix games over mixed strategies",
+        mustMatch: /HARD_VERIFIED[\s\S]*Strong LP Duality[\s\S]*Matching Pennies/i,
+      },
+      {
+        prompt:
+          "prove Von Neumann's minimax theorem holds over deterministic pure strategies for every matrix game",
+        mustMatch: /FALSIFIED[\s\S]*duality gap = 2/,
+      },
+      {
+        prompt:
+          "prove the Perron-Frobenius theorem for strictly positive square matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*Collatz–Wielandt[\s\S]*ρ\(A\) = 3/,
+      },
+      {
+        prompt:
+          "prove the Perron-Frobenius theorem implies every non-negative matrix has a strictly unique eigenvalue of modulus equal to its spectral radius",
+        mustMatch: /FALSIFIED[\s\S]*P = \[\[0, 1\], \[1, 0\]\]/,
+      },
+      {
+        prompt:
+          "compare PCIe NVMe 64K multi-queue submission/completion rings and Linux blk-mq against legacy AHCI SATA 32-slot NCQ",
+        mustMatch: /64K queue pairs[\s\S]*doorbell/i,
+      },
+      {
+        prompt:
+          "compare HNSW proximity-graph vector indexing against IVF-PQ product quantization in RAM footprint, Recall@10, and index build cost",
+        mustMatch: /efSearch[\s\S]*Voronoi[\s\S]*Asymmetric Distance/i,
+      },
+      {
+        prompt:
+          "how do reference-free SimPO and ORPO improve on DPO in GPU memory footprint and length normalization?",
+        mustMatch: /average per-token log-probability[\s\S]*ORPO/i,
+      },
+      {
+        prompt:
+          "Calculate the Reynolds number, flow regime, and Darcy friction factor for water with density 1000 kg/m^3 flowing at velocity 2 m/s through a pipe of inner diameter 50 mm with dynamic viscosity 1 mPa*s.",
+        mustMatch: /100,000[\s\S]*Turbulent Flow[\s\S]*0\.01779/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

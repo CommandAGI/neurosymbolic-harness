@@ -38,6 +38,60 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Fluid Dynamics Pipe-Flow Reynolds Number (`Re = rho * v * D / mu = v * D / nu`), Flow Regime & Darcy Friction Factor Solver!
+  if (/\breynolds\s+number\b/i.test(lo) && /\d/.test(prompt)) {
+    const rhoM = /\bdensity(?:\s*(?:of|is|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(kg\/m\^?3|g\/cm\^?3|kg\/l)\b/i.exec(prompt);
+    const velM = /\b(?:flow\s+)?(?:velocity|speed)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\/s|m\/s)\b/i.exec(prompt);
+    const diaM = /\b(?:pipe\s+|hydraulic\s+|inner\s+)?diameter(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+    const muM =
+      /\bdynamic\s+viscosity(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(mpa\s*[*·.]?\s*s|pa\s*[*·.]?\s*s|cp)\b/i.exec(
+        prompt,
+      );
+    const nuM =
+      /\bkinematic\s+viscosity(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(mm\^?2\/s|m\^?2\/s|cst)\b/i.exec(prompt);
+    if (velM && diaM && ((rhoM && muM) || nuM)) {
+      const vMs = Number(velM[1]) * (velM[2].toLowerCase() === "cm/s" ? 0.01 : 1);
+      const dU = diaM[2].toLowerCase();
+      const dMeters = Number(diaM[1]) * (dU === "mm" ? 1e-3 : dU === "cm" ? 1e-2 : 1);
+      let re = 0;
+      let formulaLatex = "";
+      if (rhoM && muM) {
+        const rU = rhoM[2].toLowerCase();
+        const rho = Number(rhoM[1].replace(/,/g, "")) * (rU.startsWith("g/cm") || rU === "kg/l" ? 1000 : 1);
+        const mU = muM[2].toLowerCase().replace(/\s+/g, "");
+        const mu = Number(muM[1]) * (mU.startsWith("mpa") || mU === "cp" ? 1e-3 : 1);
+        re = (rho * vMs * dMeters) / mu;
+        formulaLatex = `\\operatorname{Re} = \\frac{\\rho v D}{\\mu} = \\frac{${rho} \\times ${vMs} \\times ${dMeters}}{${mu}}`;
+      } else if (nuM) {
+        const nU = nuM[2].toLowerCase();
+        const nu = Number(nuM[1]) * (nU.startsWith("mm") || nU === "cst" ? 1e-6 : 1);
+        re = (vMs * dMeters) / nu;
+        formulaLatex = `\\operatorname{Re} = \\frac{v D}{\\nu} = \\frac{${vMs} \\times ${dMeters}}{${nu}}`;
+      }
+      if (re > 0) {
+        const regime =
+          re < 2300
+            ? "Laminar Flow (Re < 2,300)"
+            : re <= 4000
+              ? "Transitional Flow (2,300 ≤ Re ≤ 4,000)"
+              : "Turbulent Flow (Re > 4,000)";
+        const darcyF =
+          re < 2300
+            ? `f = \\frac{64}{\\operatorname{Re}} = ${(64 / re).toFixed(5)} \\text{ (exact Hagen–Poiseuille)}`
+            : `f \\approx 0.3164\\,\\operatorname{Re}^{-1/4} = ${(0.3164 * Math.pow(re, -0.25)).toFixed(5)} \\text{ (Blasius smooth pipe)}`;
+        return {
+          handled: true,
+          route: "general:reynolds_number_pipe_flow",
+          answer:
+            `Evaluating internal pipe-flow **Reynolds Number** ($v = ${vMs}\\text{ m/s}$, $D = ${dMeters}\\text{ m}$):\n\n` +
+            `• **Reynolds Number ($\\operatorname{Re} = ${Math.round(re).toLocaleString()}$):** $$${formulaLatex} = \\mathbf{${re.toFixed(1)}}$$\n` +
+            `• **Hydrodynamic Flow Regime:** **${regime}**\n` +
+            `• **Darcy–Weisbach Friction Factor:** $$${darcyF}$$`,
+        };
+      }
+    }
+  }
+
   // Ideal Operational Amplifier (`Op-Amp`) Inverting (`Av = -Rf / Rin`) & Non-Inverting (`Av = 1 + Rf / Rg`) Closed-Loop Gain & Rail-Clipping Solver!
   if (/\b(?:op[-\s]*amp|operational\s+amplifier)\b/i.test(lo) && /\b(?:inverting|non[-\s]*inverting|feedback\s+resistor|r_?f\b)/i.test(lo) && /\d/.test(prompt)) {
     const parseOhm = (v: string, u: string) => {

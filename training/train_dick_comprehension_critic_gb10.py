@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 46 structural families (including Waves 31-50)
-                variant = i % 46
+                # Genuinely understood across 52 structural families (including Waves 31-53)
+                variant = i % 52
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -480,6 +480,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Archimedes Buoyancy Conservation (F_b = rho * V * g)
                     txt = "Water density is 1 kg/L. Submerged hull volume is 50 L. Buoyant upthrust force is 490.5 N."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 45:
+                    # Valid 2-State Markov Stationary Detailed Balance
+                    txt = f"The transition probability from {a} to {b} is 10%. The transition probability from {b} to {a} is 40%. The stationary probability of {a} is 80%."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 46:
+                    # Valid Electric Charge Conservation (Q = I * t)
+                    txt = "Charging current is 2.5 A. Charging duration is 40 s. Transferred electric charge is 100 coulombs."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 47:
+                    # Valid Shannon Discrete Categorical Entropy (H(X) = -sum p_i log2 p_i)
+                    txt = "Symbol A occurs with probability 50%. Symbol B occurs with probability 25%. Symbol C occurs with probability 25%. Shannon entropy is 1.5 bits."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 48:
+                    # Valid Gravitational Potential Energy Conservation (U = m * g * h)
+                    txt = "Payload mass is 10 kg. Elevation height is 20 m. Gravitational potential energy is 1962 J."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 49:
+                    # Valid Binomial Trial Expectation
+                    txt = f"The {a} probe runs 200 independent Bernoulli trials with success probability 25%. Expected success count is 50."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 50:
+                    # Valid Rotational Kinetic Energy Conservation (E_rot = 0.5 * I * omega^2)
+                    txt = "Flywheel moment of inertia is 4 kg*m^2. Rotor angular velocity is 50 rad/s. Rotational kinetic energy is 5 kJ."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -575,8 +599,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 42 physical/conservation/bound laws (including Waves 31-50)
-                sub = (i // 4) % 42
+                # Quantitative inconsistency across 48 physical/conservation/bound laws (including Waves 31-53)
+                sub = (i // 4) % 48
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -693,6 +717,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = f"Variance of {a} is 9. Variance of {b} is 16. Covariance of {a} and {b} is 6. Combined variance of {a} and {b} is 25."
                 elif sub == 40:
                     txt = "Water density is 1 kg/L. Submerged hull volume is 50 L. Buoyant upthrust force is 620 N."
+                elif sub == 41:
+                    txt = f"The transition probability from {a} to {b} is 10%. The transition probability from {b} to {a} is 40%. The stationary probability of {a} is 65%."
+                elif sub == 42:
+                    txt = "Charging current is 2.5 A. Charging duration is 40 s. Transferred electric charge is 150 coulombs."
+                elif sub == 43:
+                    txt = "Symbol A occurs with probability 50%. Symbol B occurs with probability 25%. Symbol C occurs with probability 25%. Shannon entropy is 1.9 bits."
+                elif sub == 44:
+                    txt = "Payload mass is 10 kg. Elevation height is 20 m. Gravitational potential energy is 2500 J."
+                elif sub == 45:
+                    txt = f"The {a} probe runs 200 independent Bernoulli trials with success probability 25%. Expected success count is 65."
+                elif sub == 46:
+                    txt = "Flywheel moment of inertia is 4 kg*m^2. Rotor angular velocity is 50 rad/s. Rotational kinetic energy is 8 kJ."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

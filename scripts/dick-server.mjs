@@ -843,6 +843,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "covariance", "ptolemy", "concyclic", "egervary", "hyperloglog", "matryoshka", "buoyant", "buoyancy", "submerged", "displaced", "decibel", "decibels",
   "farkas", "birkhoff", "wavelet", "bufferbloat", "absorptivity", "cuvette", "absorbance", "stationary",
   "dilworth", "gershgorin", "dpdk", "vfio", "kivi", "opamp", "inverting", "noninverting",
+  "minimax", "perron", "frobenius", "centroid", "stoer", "wagner", "nvme", "ahci", "hnsw", "simpo", "orpo", "reynolds",
 ]);
 
 function singularizeKgWord(w) {

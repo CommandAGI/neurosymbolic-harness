@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 5000;
+  const totalFamilies = 5600;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 50;
+    const kind = i % 56;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -887,7 +887,7 @@ async function main() {
           family: "variance_covariance_reconciliation_and_repair",
         });
       }
-    } else {
+    } else if (kind === 49) {
       // 50. Archimedes Buoyant Upthrust Conservation (F_b = rho * V * g) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Water density is 1 kg/L. Submerged hull volume is 50 L. Buoyant upthrust force is 620 N.`;
@@ -900,6 +900,96 @@ async function main() {
             [`Buoyant upthrust force is 490.5 N`, r2.answer],
           ],
           family: "archimedes_buoyancy_conservation_and_repair",
+        });
+      }
+    } else if (kind === 50) {
+      // 51. 2-State Markov Stationary Detailed-Balance violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `The transition probability from healthy state to degraded state is 10%. The transition probability from degraded state to healthy state is 40%. The stationary probability of healthy state is 65%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Stationary probability of healthy state is 80%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Markov chain availability model: ${passage}`, conciseReportReply(r1)],
+            [`Stationary probability of healthy state is 80%`, r2.answer],
+          ],
+          family: "markov_stationary_detailed_balance_and_repair",
+        });
+      }
+    } else if (kind === 51) {
+      // 52. Electric Charge Conservation (Q = I * t) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Charging current is 2.5 A. Charging duration is 40 s. Transferred electric charge is 150 coulombs.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Transferred electric charge is 100 coulombs`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this battery charge transfer spec: ${passage}`, conciseReportReply(r1)],
+            [`Transferred electric charge is 100 coulombs`, r2.answer],
+          ],
+          family: "electric_charge_conservation_and_repair",
+        });
+      }
+    } else if (kind === 52) {
+      // 53. Shannon Discrete Categorical Entropy violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Symbol A occurs with probability 50%. Symbol B occurs with probability 25%. Symbol C occurs with probability 25%. Shannon entropy is 1.9 bits.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Shannon entropy is 1.5 bits`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this discrete source coding spec: ${passage}`, conciseReportReply(r1)],
+            [`Shannon entropy is 1.5 bits`, r2.answer],
+          ],
+          family: "shannon_entropy_reconciliation_and_repair",
+        });
+      }
+    } else if (kind === 53) {
+      // 54. Gravitational Potential Energy Conservation (U = m * g * h) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Payload mass is 10 kg. Elevation height is 20 m. Gravitational potential energy is 2500 J.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Gravitational potential energy is 1962 J`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this crane elevation energy spec: ${passage}`, conciseReportReply(r1)],
+            [`Gravitational potential energy is 1962 J`, r2.answer],
+          ],
+          family: "gravitational_potential_energy_and_repair",
+        });
+      }
+    } else if (kind === 54) {
+      // 55. Binomial Trial Expected Count & Variance violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `The telemetry probe runs 200 independent Bernoulli trials with success probability 25%. Expected success count is 65.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Expected success count is 50`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Bernoulli trial model: ${passage}`, conciseReportReply(r1)],
+            [`Expected success count is 50`, r2.answer],
+          ],
+          family: "binomial_trial_moment_reconciliation_and_repair",
+        });
+      }
+    } else {
+      // 56. Rotational Kinetic Energy Conservation (E_rot = 0.5 * I * omega^2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Flywheel moment of inertia is 4 kg*m^2. Rotor angular velocity is 50 rad/s. Rotational kinetic energy is 8 kJ.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Rotational kinetic energy is 5 kJ`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this flywheel energy storage spec: ${passage}`, conciseReportReply(r1)],
+            [`Rotational kinetic energy is 5 kJ`, r2.answer],
+          ],
+          family: "rotational_kinetic_energy_and_repair",
         });
       }
     }

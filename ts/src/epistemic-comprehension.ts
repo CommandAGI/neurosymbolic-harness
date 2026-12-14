@@ -93,6 +93,7 @@ export interface ComprehensionProbeResult {
     | "variance_covariance_psd_reconciliation"
     | "markov_stationary_detailed_balance"
     | "shannon_entropy_reconciliation"
+    | "binomial_trial_moment_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -316,6 +317,13 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   turns: { family: "turns", scale: 1, base: "turns" },
   bit: { family: "information", scale: 1, base: "bits" },
   bits: { family: "information", scale: 1, base: "bits" },
+  "kg*m^2": { family: "moment_of_inertia", scale: 1, base: "kg·m²" },
+  "kg*m2": { family: "moment_of_inertia", scale: 1, base: "kg·m²" },
+  "kg·m²": { family: "moment_of_inertia", scale: 1, base: "kg·m²" },
+  "g*cm^2": { family: "moment_of_inertia", scale: 1e-7, base: "kg·m²" },
+  "g*cm2": { family: "moment_of_inertia", scale: 1e-7, base: "kg·m²" },
+  "rad/s": { family: "angular_velocity", scale: 1, base: "rad/s" },
+  rpm: { family: "angular_velocity", scale: (2 * Math.PI) / 60, base: "rad/s" },
   "j/(kg*k)": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kg*k": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kgk": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
@@ -1071,7 +1079,7 @@ export class EpistemicComprehensionEngine {
           matchedAny = true;
         }
       }
-      const indepEventsM =
+      const binomTrialM =
         !jointProbM &&
         !unionProbM &&
         !condProbNegM &&
@@ -1082,6 +1090,43 @@ export class EpistemicComprehensionEngine {
         !markovTransM &&
         !markovStatM &&
         !entropySymM
+          ? /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:runs|performs|executes|consists\s+of)\s+(\d+)\s+(?:independent\s+)?(?:bernoulli|binomial)?\s*trials?\s+with\s+(?:per[-\s]*trial\s+)?success\s+probability\s+(\d+(?:\.\d+)?)\s*%$/i.exec(
+              sClean,
+            )
+          : null;
+      if (binomTrialM) {
+        const bSubj = normalizeEntity(binomTrialM[1]);
+        const nTrials = Number(binomTrialM[2]);
+        const pPct = Number(binomTrialM[3]);
+        if (bSubj && nTrials > 0) {
+          definedInText[bSubj] = definedInText[bSubj] || "binomial trial experiment";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: `${bSubj} trials`,
+            relation: `BinomSpec:${bSubj}|${nTrials}`,
+            object: `${nTrials} trials @ ${pPct}%`,
+            numericValue: pPct,
+            numericUnit: "%",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+      const indepEventsM =
+        !jointProbM &&
+        !unionProbM &&
+        !condProbNegM &&
+        !condProbM &&
+        !lotteryOutcomeM &&
+        !tailProbM &&
+        !statCovCombM &&
+        !markovTransM &&
+        !markovStatM &&
+        !entropySymM &&
+        !binomTrialM
           ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(
               sClean,
             )
@@ -1109,7 +1154,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|rad\\/s|rpm|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -4697,6 +4742,130 @@ export class EpistemicComprehensionEngine {
       });
     }
 
+    // Binomial Trial Expected Count (`E[K] = n * p`) & Variance (`Var(K) = n * p * (1 - p)`) Reconciliation!
+    const binomSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("BinomSpec:") && c.status === "admitted" && typeof c.numericValue === "number",
+    );
+    if (binomSpecs.length === 1) {
+      const bs = binomSpecs[0];
+      const [, nStr] = bs.relation.slice("BinomSpec:".length).split("|");
+      const nT = Number(nStr);
+      const pFrac = bs.numericValue! / 100;
+      if (nT > 0 && pFrac >= 0 && pFrac <= 1) {
+        const expMean = Number((nT * pFrac).toFixed(4));
+        const expVar = Number((nT * pFrac * (1 - pFrac)).toFixed(4));
+        const meanClaim = claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            /\bexpected\s+(?:success\s+)?(?:count|successes|hits)\b/i.test(c.subject),
+        );
+        if (meanClaim) {
+          const mOk = Math.abs(meanClaim.numericValue! - expMean) <= 2e-2;
+          if (!mOk) {
+            quantErrors++;
+            meanClaim.status = "quarantined";
+            meanClaim.quarantineReason = `Violates Binomial expectation E[K] = n·p = ${nT} × ${bs.numericValue}% = ${expMean} (stated ${meanClaim.numericValue})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${bs.sentenceIndex} & ${meanClaim.sentenceIndex}`,
+              detail: `Binomial expected-count mismatch (E[K] = n·p): ${nT} × ${bs.numericValue}% = ${expMean}, disagreeing with stated ${meanClaim.subject} (${meanClaim.numericValue}).`,
+              clarifyingQuestion: `For $K \\sim \\operatorname{Binomial}(${nT}, ${pFrac})$, **$E[K] = n p = ${expMean}$**, whereas sentence ${meanClaim.sentenceIndex} states **${meanClaim.numericValue}** — should **${meanClaim.subject}** be **${expMean}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "binomial_trial_moment_reconciliation",
+            question: `Closed-book Binomial expectation (E[K] = n·p): Does stated ${meanClaim.subject} (${meanClaim.numericValue}) equal ${expMean}?`,
+            expected: `${expMean}`,
+            actual: `${meanClaim.numericValue}`,
+            passed: mOk,
+          });
+        }
+        const varClaim = claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            (/\bvariance\s+of\s+(?:success\s+)?(?:count|successes|hits)\b|\bsuccess(?:\s+count)?\s+variance\b/i.test(c.subject)),
+        );
+        if (varClaim) {
+          const vOk = Math.abs(varClaim.numericValue! - expVar) <= 2e-2;
+          if (!vOk) {
+            quantErrors++;
+            varClaim.status = "quarantined";
+            varClaim.quarantineReason = `Violates Binomial variance Var(K) = n·p·(1−p) = ${expVar} (stated ${varClaim.numericValue})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${bs.sentenceIndex} & ${varClaim.sentenceIndex}`,
+              detail: `Binomial variance mismatch (Var(K) = n·p·(1−p)): ${nT} × ${pFrac} × ${Number((1 - pFrac).toFixed(4))} = ${expVar}, disagreeing with stated ${varClaim.subject} (${varClaim.numericValue}).`,
+              clarifyingQuestion: `For $K \\sim \\operatorname{Binomial}(${nT}, ${pFrac})$, **$\\operatorname{Var}(K) = n p (1 - p) = ${expVar}$**, whereas sentence ${varClaim.sentenceIndex} states **${varClaim.numericValue}** — should **${varClaim.subject}** be **${expVar}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "binomial_trial_moment_reconciliation",
+            question: `Closed-book Binomial variance (Var(K) = n·p·(1−p)): Does stated ${varClaim.subject} (${varClaim.numericValue}) equal ${expVar}?`,
+            expected: `${expVar}`,
+            actual: `${varClaim.numericValue}`,
+            passed: vOk,
+          });
+        }
+        if (!meanClaim && !varClaim) {
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "binomial_trial_moment_reconciliation",
+            question: `Closed-book Binomial moments (K ~ Binomial(${nT}, ${pFrac})): E[K] = ${expMean}, Var(K) = ${expVar}`,
+            expected: `E[K]=${expMean}, Var(K)=${expVar}`,
+            actual: `E[K]=${expMean}, Var(K)=${expVar}`,
+            passed: true,
+          });
+        }
+      }
+    }
+
+    // Rotational Kinetic Energy Conservation (`E_rot = 1/2 * I * omega^2`: moment_of_inertia × angular_velocity² / 2 = energy)!
+    const rotInertiaClaims = admittedBindingsByFamily("moment_of_inertia");
+    const rotOmegaClaims = admittedBindingsByFamily("angular_velocity");
+    const rotEnergyClaims = admittedBindingsByFamily("energy");
+    if (rotInertiaClaims.length === 1 && rotOmegaClaims.length === 1 && rotEnergyClaims.length === 1) {
+      const ic = rotInertiaClaims[0];
+      const wc = rotOmegaClaims[0];
+      const ec = rotEnergyClaims[0];
+      const iKgM2 = toCanonicalUnit(ic.numericValue!, ic.numericUnit).canonicalValue;
+      const wRadS = toCanonicalUnit(wc.numericValue!, wc.numericUnit).canonicalValue;
+      const eJoules = toCanonicalUnit(ec.numericValue!, ec.numericUnit).canonicalValue;
+      const expEJoules = 0.5 * iKgM2 * wRadS * wRadS;
+      const eScale = toCanonicalUnit(1, ec.numericUnit).canonicalValue || 1;
+      const expStatedE = Number((expEJoules / eScale).toFixed(4));
+      const eUnitLbl = ec.numericUnit || "J";
+      const dispExpE = `${expStatedE} ${eUnitLbl}`;
+      const dispActE = `${ec.numericValue} ${eUnitLbl}`;
+      const rotOk = Math.abs(eJoules - expEJoules) <= 1.5e-3 * Math.max(1e-6, Math.abs(expEJoules));
+      if (!rotOk) {
+        quantErrors++;
+        ec.status = "quarantined";
+        ec.quarantineReason = `Violates rotational kinetic energy E_rot = ½·I·ω² (expected ${dispExpE}, not ${ec.object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${ic.sentenceIndex}, ${wc.sentenceIndex} & ${ec.sentenceIndex}`,
+          detail: `Rotational kinetic-energy mismatch (E = ½·I·ω²): 0.5 × ${ic.object} × (${wc.object})² = ${dispExpE}, disagreeing with stated ${ec.subject} (${ec.object}).`,
+          clarifyingQuestion: `By rotational kinetic energy conservation ($E_{\\text{rot}} = \\frac{1}{2} I \\omega^2$), **$0.5 \\times$ ${ic.object} $\\times$ (${wc.object})$^2$ = ${dispExpE}**, whereas sentence ${ec.sentenceIndex} states **${ec.object}** — should **${ec.subject}** be **${dispExpE}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book rotational kinetic energy (E = ½·I·ω²): Does stated ${ec.subject} (${ec.object}) equal ${dispExpE}?`,
+        expected: dispExpE,
+        actual: dispActE,
+        passed: rotOk,
+      });
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -5975,7 +6144,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|rad\\/s|rpm|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -7235,6 +7404,27 @@ export class EpistemicComprehensionEngine {
               `**${expH} bits** — by **Shannon's Discrete Entropy ($H(X) = -\\sum_{i=1}^{${admSyms.length}} p_i \\log_2 p_i$)** over \`${latest.ingestionId}\` (vs. uniform maximum $\\log_2(${admSyms.length}) = ${maxH}$ bits).`,
           };
         }
+      }
+    }
+
+    // 2b-18. Binomial Trial Expected Count & Variance Follow-Up QA ("Based on that Bernoulli trial model, what are the expected success count and variance?")
+    if (/\b(?:expected\s+(?:success\s+)?(?:count|successes)|binomial\s+(?:expectation|variance)|variance\s+of\s+(?:success\s+)?(?:count|successes))\b/i.test(prompt)) {
+      const admBinom = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("BinomSpec:") && typeof c.numericValue === "number",
+      );
+      if (admBinom) {
+        const [, nStr] = admBinom.relation.slice("BinomSpec:".length).split("|");
+        const nT = Number(nStr);
+        const pFrac = admBinom.numericValue! / 100;
+        const expMean = Number((nT * pFrac).toFixed(4));
+        const expVar = Number((nT * pFrac * (1 - pFrac)).toFixed(4));
+        const expStd = Number(Math.sqrt(expVar).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_binomial_moments_query",
+          answer:
+            `**Expected count = ${expMean}, Variance = ${expVar} ($\\sigma = ${expStd}$)** — for $K \\sim \\operatorname{Binomial}(n = ${nT},\\; p = ${pFrac})$ over \`${latest.ingestionId}\` ($E[K] = n p = ${expMean}$, $\\operatorname{Var}(K) = n p (1 - p) = ${expVar}$).`,
+        };
       }
     }
 

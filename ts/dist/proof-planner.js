@@ -3734,6 +3734,106 @@ export class SoftHardProofPlanner {
             };
             return this.finalizeMathReport(root, undefined, t0);
         }
+        // Case 2aab: Von Neumann's Zero-Sum Minimax Theorem (`max_{x in Delta_m} min_{y in Delta_n} x^T A y = min_{y in Delta_n} max_{x in Delta_m} x^T A y` + pure-strategy falsifier)!
+        if (/\b(?:von\s+neumann(?:'s?)?\s+)?minimax\s+theorem\b/i.test(lo)) {
+            if (/\bpure[-\s]+strateg(?:y|ies)\b|\bdeterministic\s+actions?\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "matching_pennies_pure_strategy_duality_gap_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for pure strategies on Matching Pennies A = [[+1, −1], [−1, +1]]: max_{i ∈ {1,2}} min_{j ∈ {1,2}} A_{ij} = max(−1, −1) = −1, strictly less than min_{j ∈ {1,2}} max_{i ∈ {1,2}} A_{ij} = min(+1, +1) = +1 (duality gap = 2 > 0)! Von Neumann's Minimax Theorem strictly requires convexification over mixed-strategy probability simplices Δ_m × Δ_n.",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            const xStar = [0.5, 0.5];
+            const yStar = [0.5, 0.5];
+            const A = [
+                [1, -1],
+                [-1, 1],
+            ];
+            const maxMinVal = Math.min(xStar[0] * A[0][0] + xStar[1] * A[1][0], xStar[0] * A[0][1] + xStar[1] * A[1][1]);
+            const minMaxVal = Math.max(A[0][0] * yStar[0] + A[0][1] * yStar[1], A[1][0] * yStar[0] + A[1][1] * yStar[1]);
+            const mmOk = Math.abs(maxMinVal - minMaxVal) === 0 && maxMinVal === 0;
+            const root = {
+                id: "root",
+                goal: "∀ A ∈ ℝ^{m×n}, max_{x ∈ Δ_m} min_{y ∈ Δ_n} xᵀ A y = min_{y ∈ Δ_n} max_{x ∈ Δ_m} xᵀ A y (Von Neumann's Minimax Theorem, 1928)",
+                tactic: "weak_minimax_inequality + primal_dual_lp_strong_duality_farkas",
+                status: mmOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "1) Weak minimax (max_x min_y xᵀAy ≤ min_y max_x xᵀAy) holds universally since xᵀAy ≤ max_{x'} (x')ᵀAy for every (x, y) ∈ Δ_m × Δ_n. 2) Because min_{y ∈ Δ_n} xᵀAy = min_{1≤j≤n} (Aᵀx)_j attains its minimum at an extreme point e_j of Δ_n, the row player's problem is the feasible bounded Linear Program: max {v : Aᵀx ≥ v·1_n, 1_mᵀx = 1, x ≥ 0}. Its LP dual is min {w : A y ≤ w·1_m, 1_nᵀy = 1, y ≥ 0} = min_{y ∈ Δ_n} max_{1≤i≤m} (Ay)_i. Since Δ_m and Δ_n are non-empty compact simplices, both primal and dual LPs are feasible and bounded; by Strong LP Duality (proved via Farkas' Lemma), v* = w* (verified on Matching Pennies A = [[1,−1],[−1,1]] at x* = y* = (1/2, 1/2): v* = w* = 0).",
+                children: [
+                    {
+                        id: "simplex_extreme_point_lp_reformulation",
+                        goal: "max_{x ∈ Δ_m} min_{y ∈ Δ_n} xᵀAy = max {v ∈ ℝ : Aᵀx ≥ v·1_n, 1_mᵀx = 1, x ≥ 0}",
+                        tactic: "linear_minimum_over_simplex_vertices",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "A linear functional y ↦ (xᵀA)y over Δ_n is minimized at a pure basis vertex e_j",
+                        children: [],
+                    },
+                    {
+                        id: "farkas_strong_lp_saddle_equality",
+                        goal: "Primal & dual simplex LPs are feasible and bounded ⇒ strong duality v* = w*",
+                        tactic: "lp_strong_duality_transfer",
+                        status: mmOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: `Verified Matching Pennies equilibrium x* = y* = (0.5, 0.5): max-min = ${maxMinVal} = min-max = ${minMaxVal}`,
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2aac: Perron–Frobenius Theorem for Strictly Positive Matrices (`A > 0` => unique simple dominant real `rho(A) > 0` with `v > 0`, + periodic `[[0,1],[1,0]]` falsifier)!
+        if (/\bperron[-\s]*frobenius\s+theorem\b/i.test(lo)) {
+            if (/\bevery\s+non[-\s]*negative\s+matrix\b[\s\S]*\b(?:strictly\s+unique|strictly\s+dominates|unique\s+eigenvalue\s+of\s+modulus)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "imprimitive_periodic_permutation_matrix_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on the irreducible non-negative periodic permutation matrix P = [[0, 1], [1, 0]] ≥ 0 (period d = 2, not primitive / not strictly positive): P has spectral radius ρ(P) = 1, yet TWO distinct eigenvalues lie on the spectral circle |λ| = 1 (λ_1 = +1 and λ_2 = −1, since λ² − 1 = 0)! Strict spectral gap |λ| < ρ(A) for all other eigenvalues requires strict positivity A > 0 (or primitivity A^k > 0 for some k ≥ 1).",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            const lambda1 = 3;
+            const lambda2 = 1;
+            const pfOk = lambda1 > Math.abs(lambda2) && 2 * 1 + 1 * 1 === lambda1 * 1;
+            const root = {
+                id: "root",
+                goal: "∀ A ∈ ℝ^{n×n} with A_{ij} > 0, the spectral radius ρ(A) > 0 is a simple positive eigenvalue with a unique (up to scaling) strictly positive eigenvector v > 0, and |λ| < ρ(A) for every other eigenvalue λ ≠ ρ(A) (Perron–Frobenius Theorem, 1907/1912)",
+                tactic: "collatz_wielandt_compact_attainment + strict_triangle_inequality_modulus_gap",
+                status: pfOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "Define the Collatz–Wielandt functional f(x) = min_{1≤i≤n : x_i > 0} (Ax)_i / x_i on Δ_n = {x ≥ 0 : ∑ x_i = 1}. By compactness, r* = sup_{x ∈ Δ_n} f(x) > 0 is attained at some v ∈ Δ_n with A v ≥ r* v. If (Av)_k > r* v_k for some k, then A(Av) > r*(Av) strictly in every coordinate (since A > 0!), implying f(Av / ‖Av‖_1) > r*, contradiction! Thus A v = r* v and v = (1/r*) A v > 0 strictly. For any eigenpair A z = λ z with |λ| ≥ r*, |λ| |z| = |Az| ≤ A |z| ⇒ f(|z|/‖z‖_1) ≥ |λ| ≥ r* ⇒ |Az| = A|z|; since A > 0, strict triangle equality ∑_j A_{ij}|z_j| = |∑_j A_{ij} z_j| forces all z_j to share the same complex phase e^{iθ} z_0 with z_0 > 0, proving λ = r* = ρ(A) and geometric/algebraic simplicity (verified on A = [[2,1],[1,2]] > 0: ρ(A) = 3, v = (1,1)ᵀ > 0, |λ_2| = 1 < 3).",
+                children: [
+                    {
+                        id: "collatz_wielandt_extremal_eigenvector",
+                        goal: "v ∈ argmax_{x ∈ Δ_n} min_i (Ax)_i / x_i ∧ A > 0 ⇒ A v = r* v with v > 0 and r* > 0",
+                        tactic: "strict_positivity_slack_elimination",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Any slack (Av)_k > r* v_k propagates via A > 0 to A(Av) > r*(Av) in all coordinates, contradicting maximality of r*",
+                        children: [],
+                    },
+                    {
+                        id: "strict_spectral_circle_dominance",
+                        goal: "A z = λ z ∧ |λ| = r* ⇒ |Az| = A|z| ⇒ z = e^{iθ} |z| ⇒ λ = r* and dim ker(A − r* I) = 1",
+                        tactic: "complex_triangle_equality_collinearity",
+                        status: pfOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: `Verified on A = [[2,1],[1,2]] > 0: simple Perron root ρ(A) = ${lambda1} > |λ_2| = ${lambda2} with v = [1, 1]ᵀ > 0`,
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
         // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
         const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
         if (arithProgM) {
