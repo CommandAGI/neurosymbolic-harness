@@ -599,12 +599,16 @@ export async function actOnUnkernelWithHarness({
           return `if exist ${winQuote(subgoal.expectedDeletedFile)} del /f /q ${winQuote(subgoal.expectedDeletedFile)}`;
         }
         if (subgoal.expectedFile?.path) {
-          const wp = winQuote(subgoal.expectedFile.path);
+          const rawPath = String(subgoal.expectedFile.path);
+          const slashIdx = rawPath.lastIndexOf("/");
+          const parentPrefix =
+            slashIdx > 0 ? `if not exist ${winQuote(rawPath.slice(0, slashIdx))} mkdir ${winQuote(rawPath.slice(0, slashIdx))} & ` : "";
+          const wp = winQuote(rawPath);
           const txt = String(subgoal.expectedFile.content || "");
           if (txt && !/[\r\n"&|<>^]/.test(txt)) {
-            return `echo ${txt}> ${wp}`;
+            return `${parentPrefix}echo ${txt}> ${wp}`;
           }
-          return `type ${wp}`;
+          return `${parentPrefix}type ${wp}`;
         }
         return String(fallbackCmd || subgoal.command || "");
       };

@@ -3607,6 +3607,87 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 115: Wave 41 — Figure-II Baroco Particular-Negative Syllogism & Specific Heat Calorimetry Q=m*c*dT Auditing ──
+  {
+    sessionId: "fuzz_wave41_epistemic_baroco_and_calorimetry",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEvery metal is conductive. Some crystals are not conductive. Every crystal is a metal.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Baroco/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEvery metal is conductive. Some crystals are not conductive.",
+        mustMatch: /UNDERSTOOD[\s\S]*baroco_festino_existential_exclusion/i,
+      },
+      {
+        prompt: "Based on that passage, is every crystal a metal?",
+        mustMatch: /^\*\*No\*\*[\s\S]*Baroco/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nWater mass is 2 kg. Specific heat is 4.184 kJ/(kg*K). Temperature rise is 10 K. Thermal energy is 110 kJ.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Calorimetry thermal-energy mismatch/i,
+      },
+      {
+        prompt: "Thermal energy is 83.68 kJ",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 116: Wave 41 — Brahmagupta-Fibonacci, Cantor-Schroder-Bernstein, 2-SAT, SparseTable RMQ, cgroup v2, HLC, Mamba SSM & Stefan-Boltzmann ──
+  {
+    sessionId: "fuzz_wave41_brahmagupta_csb_2sat_sparsetable_cgroupv2_hlc_mamba_stefanboltzmann",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `solve_2sat(num_vars, clauses)` solving 2-SAT in linear O(V + E) time via Tarjan SCC on the implication graph",
+        mustMatch: /def solve_2sat[\s\S]*pos_c < neg_c/,
+        pyAssert:
+          "s = solve_2sat(3, [(1, 2), (-1, 3), (-2, -3), (1, 3)]); assert s is not None and solve_2sat(1, [(1, 1), (-1, -1)]) is None",
+      },
+      {
+        prompt:
+          "write a python `SparseTableRMQ` class preprocessing an integer array in O(n log n) and answering `range_min(left, right)` in O(1) worst-case time",
+        mustMatch: /class SparseTableRMQ[\s\S]*def range_min/,
+        pyAssert:
+          "rmq = SparseTableRMQ([7, 2, 3, 0, 5, 10, 3, 12, 18]); assert rmq.range_min(0, 4) == 0 and rmq.range_min(4, 7) == 3",
+      },
+      {
+        prompt:
+          "prove the Brahmagupta-Fibonacci identity (a^2 + b^2)(c^2 + d^2) = (ac - bd)^2 + (ad + bc)^2 showing the product of two sums of two squares is a sum of two squares",
+        mustMatch: /HARD_VERIFIED[\s\S]*gaussian_integer_norm_multiplicativity/,
+      },
+      {
+        prompt:
+          "prove the Cantor-Schroder-Bernstein theorem that if there exist injections f: A -> B and g: B -> A, then there exists a bijection h: A -> B without using the Axiom of Choice",
+        mustMatch: /HARD_VERIFIED[\s\S]*knaster_tarski_monotone_fixed_point/,
+      },
+      {
+        prompt:
+          "explain Linux cgroup v2 memory.high vs memory.max, why containers suffer cpu.max CFS throttling latency spikes even at low average CPU, and how PSI works",
+        mustMatch: /memory\.high[\s\S]*nr_throttled[\s\S]*\/proc\/pressure/i,
+      },
+      {
+        prompt:
+          "how do Hybrid Logical Clocks (HLC) and clock-skew read-restart uncertainty windows allow CockroachDB to run without Google Spanners atomic TrueTime clocks?",
+        mustMatch: /HLC[\s\S]*Read Restart/i,
+      },
+      {
+        prompt:
+          "how do Selective State-Space Models like Mamba achieve O(L) parallel associative scan training and O(1) recurrent inference memory, and why do hybrid SSM-Attention models still keep a few attention layers?",
+        mustMatch: /Blelloch[\s\S]*Hybrid SSM-Attention/i,
+      },
+      {
+        prompt:
+          "using the Stefan-Boltzmann law and Wiens displacement law, how much thermal power does an ideal blackbody sphere of surface area 2 m^2 at 1000 K radiate, and what is its peak emission wavelength?",
+        mustMatch: /113\.41 kW[\s\S]*2\.90 µm/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

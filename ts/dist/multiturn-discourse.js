@@ -5209,6 +5209,176 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - Every decayed weight matrix shrinks uniformly at rate $\\eta\\lambda$ regardless of gradient magnitude (note: 1D LayerNorm/RMSNorm gains and biases are typically excluded with \`weight_decay = 0.0\`).`,
         };
     }
+    // 5cw. Boolean Satisfiability: Linear-Time O(V + E) 2-SAT Implication-Graph Solver (`solve_2sat` via Tarjan SCC)!
+    if (/\bsolve_2sat\b|\b2[-\s]*sat\b[\s\S]*\b(?:python|def|write|implement|scc|implication)/i.test(lo)) {
+        const fn2sat = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "solve_2sat";
+        const sat2Code = [
+            `def ${fn2sat}(num_vars: int, clauses: list[tuple[int, int]]) -> dict[int, bool] | None:`,
+            `    """`,
+            `    Solve 2-CNF over 1-indexed signed literals (+i for x_i, -i for ~x_i) in O(V + E) time.`,
+            `    Each clause (a, b) represents (a OR b) == (~a -> b) AND (~b -> a).`,
+            `    """`,
+            `    n_nodes = 2 * num_vars`,
+            `    def lit_id(lit: int) -> int:`,
+            `        v = abs(lit) - 1`,
+            `        return 2 * v if lit > 0 else 2 * v + 1`,
+            ``,
+            `    adj: list[list[int]] = [[] for _ in range(n_nodes)]`,
+            `    for a, b in clauses:`,
+            `        na, pa = lit_id(-a), lit_id(a)`,
+            `        nb, pb = lit_id(-b), lit_id(b)`,
+            `        adj[na].append(pb)`,
+            `        adj[nb].append(pa)`,
+            ``,
+            `    # Iterative/recursive Tarjan SCC assigns reverse topological component IDs (0 = sink SCC)`,
+            `    index = 0`,
+            `    scc_cnt = 0`,
+            `    dfn = [-1] * n_nodes`,
+            `    low = [0] * n_nodes`,
+            `    comp = [-1] * n_nodes`,
+            `    on_stack = [False] * n_nodes`,
+            `    stack: list[int] = []`,
+            ``,
+            `    def dfs(u: int) -> None:`,
+            `        nonlocal index, scc_cnt`,
+            `        dfn[u] = low[u] = index`,
+            `        index += 1`,
+            `        stack.append(u)`,
+            `        on_stack[u] = True`,
+            `        for w in adj[u]:`,
+            `            if dfn[w] == -1:`,
+            `                dfs(w)`,
+            `                if low[w] < low[u]:`,
+            `                    low[u] = low[w]`,
+            `            elif on_stack[w] and dfn[w] < low[u]:`,
+            `                low[u] = dfn[w]`,
+            `        if low[u] == dfn[u]:`,
+            `            while True:`,
+            `                w = stack.pop()`,
+            `                on_stack[w] = False`,
+            `                comp[w] = scc_cnt`,
+            `                if w == u:`,
+            `                    break`,
+            `            scc_cnt += 1`,
+            ``,
+            `    for u in range(n_nodes):`,
+            `        if dfn[u] == -1:`,
+            `            dfs(u)`,
+            ``,
+            `    assignment: dict[int, bool] = {}`,
+            `    for i in range(1, num_vars + 1):`,
+            `        pos_c = comp[2 * (i - 1)]`,
+            `        neg_c = comp[2 * (i - 1) + 1]`,
+            `        if pos_c == neg_c:`,
+            `            return None  # x_i <=> ~x_i unsatisfiable cycle!`,
+            `        # Tarjan pops sink SCCs first (smaller comp ID = later in topological order)`,
+            `        assignment[i] = pos_c < neg_c`,
+            `    return assignment`,
+        ].join("\n");
+        const verify2sat = [
+            sat2Code,
+            `sol = ${fn2sat}(3, [(1, 2), (-1, 3), (-2, -3), (1, 3)])`,
+            `assert sol is not None`,
+            `for a, b in [(1, 2), (-1, 3), (-2, -3), (1, 3)]:`,
+            `    va = sol[abs(a)] if a > 0 else (not sol[abs(a)])`,
+            `    vb = sol[abs(b)] if b > 0 else (not sol[abs(b)])`,
+            `    assert va or vb`,
+            `assert ${fn2sat}(1, [(1, 1), (-1, -1)]) is None`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_2sat_tarjan_implication_solver",
+            pythonCodeToVerify: verify2sat,
+            answer: `Every 2-CNF clause $(a \\lor b)$ expands into two directed implication edges $(\\neg a \\to b)$ and $(\\neg b \\to a)$. Running **Tarjan's SCC** in **$O(V + E)$ linear time** detects unsatisfiability iff $\\exists x_i$ with $\\text{comp}(x_i) = \\text{comp}(\\neg x_i)$, and otherwise sets $x_i = \\text{true}$ iff $x_i$'s SCC lies downstream of $\\neg x_i$'s SCC:\n\n` +
+                `\`\`\`python\n${sat2Code}\n\`\`\``,
+        };
+    }
+    // 5cx. Range Queries: O(1) Worst-Case Idempotent Sparse-Table Range Minimum Query (`SparseTableRMQ`)!
+    if (/\bsparsetablermq\b|\bsparse\s+table\b[\s\S]*\b(?:rmq|range\s+min|python|class|o\(1\))/i.test(lo)) {
+        const stCode = [
+            `class SparseTableRMQ:`,
+            `    def __init__(self, nums: list[int]) -> None:`,
+            `        self.n = len(nums)`,
+            `        if self.n == 0:`,
+            `            self.st: list[list[int]] = []`,
+            `            return`,
+            `        max_k = self.n.bit_length()`,
+            `        self.st = [list(nums)]`,
+            `        for j in range(1, max_k):`,
+            `            half = 1 << (j - 1)`,
+            `            span = 1 << j`,
+            `            prev = self.st[j - 1]`,
+            `            self.st.append([`,
+            `                prev[i] if prev[i] <= prev[i + half] else prev[i + half]`,
+            `                for i in range(self.n - span + 1)`,
+            `            ])`,
+            ``,
+            `    def range_min(self, left: int, right: int) -> int:`,
+            `        if left < 0 or right >= self.n or left > right:`,
+            `            raise IndexError("Invalid query interval")`,
+            `        length = right - left + 1`,
+            `        k = length.bit_length() - 1`,
+            `        a = self.st[k][left]`,
+            `        b = self.st[k][right - (1 << k) + 1]`,
+            `        return a if a <= b else b`,
+        ].join("\n");
+        const verifySt = [
+            stCode,
+            `rmq = SparseTableRMQ([7, 2, 3, 0, 5, 10, 3, 12, 18])`,
+            `assert rmq.range_min(0, 4) == 0 and rmq.range_min(4, 7) == 3 and rmq.range_min(1, 2) == 2`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_sparse_table_o1_rmq",
+            pythonCodeToVerify: verifySt,
+            answer: `Because $\\min(x, y)$ is **idempotent** ($\\min(S_1 \\cup S_2) = \\min(\\min(S_1), \\min(S_2))$ even when $S_1$ and $S_2$ overlap!), a **Sparse Table** precomputes power-of-two blocks in **$O(n \\log n)$** and covers any interval $[L, R]$ with two overlapping blocks of width $2^k$ ($k = \\lfloor \\log_2(R - L + 1) \\rfloor$) in **strictly $O(1)$ worst-case query time**:\n\n` +
+                `\`\`\`python\n${stCode}\n\`\`\``,
+        };
+    }
+    // 5cy. Systems / Linux Containers: `cgroup v2` Memory QoS (`memory.high` vs `memory.max`), CFS `cpu.max` Throttling & PSI!
+    if (/\bcgroups?\s*v2\b|\bmemory\.high\b|\bcpu\.max\b|(?:\bpressure\s+stall\s+information\b|\b\/proc\/pressure\b)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:sys_linux_cgroup_v2_psi_and_throttling",
+            answer: `Linux **\`cgroup v2\`** replaces v1's fragmented per-controller hierarchies with a **single unified hierarchy** that coordinates memory reclamation, page-cache writeback accounting, CPU bandwidth quotas, and **PSI (Pressure Stall Information)**:\n\n` +
+                `1. **Graceful Memory Backpressure (\`memory.high\`) vs. Hard OOM Cliff (\`memory.max\`):**\n` +
+                `   - **\`memory.low\` / \`memory.min\`:** Best-effort / hard working-set protection shielding latency-critical containers from global memory reclaim.\n` +
+                `   - **\`memory.high\` (Direct Reclaim Throttling):** Crossing \`memory.high\` does *not* invoke the OOM killer; instead, allocating threads are throttled and forced to synchronously reclaim clean page cache / swap, creating an observable latency warning window before hitting **\`memory.max\`** (which triggers cgroup OOM kill).\n` +
+                `2. **Why Containers Suffer \`cpu.max\` CFS Throttling Tail-Latency Spikes at <30% Average CPU:**\n` +
+                `   - \`cpu.max\` enforces \`quota / period\` (e.g. \`200000 100000\` = 200 ms CPU budget per 100 ms wall period = 2 cores). If a bursty 16-thread Go/Java service burns its entire 200 ms quota in the first **12.5 ms** across 16 cores ($16 \\times 12.5\\text{ ms} = 200\\text{ ms}$), CFS **freezes every thread in the container for the remaining 87.5 ms** of the period (\`nr_throttled\` climbs in \`cpu.stat\` while 1-minute average CPU looks low!).\n` +
+                `3. **PSI (\`/proc/pressure/{cpu,memory,io}\`):** Tracks exact wall-clock percentage of time **\`some\`** (at least one runnable task) vs. **\`full\`** (all non-idle tasks simultaneously) are stalled waiting on hardware/reclaim.`,
+        };
+    }
+    // 5cz. Distributed Databases: Hybrid Logical Clocks (`HLC`) & Clock-Skew Read-Restart Uncertainty Windows (CockroachDB)!
+    if (/\bhybrid\s+logical\s+clocks?\b|\bhlc\b[\s\S]*\b(?:cockroach|spanner|clock\s+skew|causality)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:dist_hybrid_logical_clocks_and_read_restarts",
+            answer: `**Hybrid Logical Clocks (\`HLC\`, Kulkarni et al., 2014)** let globally distributed databases like **CockroachDB**, **YugabyteDB**, and **MongoDB** run on commodity NTP clocks without Google Spanner's custom GPS/atomic \`TrueTime\` receivers:\n\n` +
+                `1. **64-Bit \`HLC = (l, c)\` State & Update Rules:**\n` +
+                `   - Each node maintains \`l\` (highest physical wall-clock timestamp seen so far) and \`c\` (logical tie-breaker counter when physical time hasn't advanced):\n` +
+                `   - **Local / Send Event (at physical clock $pt$):** $l' = \\max(l, pt)$; if $l' == l$ then $c' = c + 1$ else $c' = 0$.\n` +
+                `   - **Receive Message $(l_m, c_m)$ (at physical clock $pt$):** $l' = \\max(l, l_m, pt)$, incrementing $c'$ whenever $l'$ ties $l$ and/or $l_m$ (and aborting/fencing if $|l_m - pt| > \\Delta_{\\max}$ clock-offset bound!).\n` +
+                `   - **Guarantee:** $e_1 \\to e_2 \\implies \\text{HLC}(e_1) < \\text{HLC}(e_2)$ lexicographically (like Lamport clocks), while $|l - pt| \\le \\Delta_{\\max}$ stays tightly anchored to real wall-clock time for point-in-time MVCC snapshots!\n` +
+                `2. **Spanner Commit-Wait vs. CockroachDB Read-Restart Uncertainty Interval $[T_{\\text{read}}, T_{\\text{read}} + \\Delta_{\\max}]$:**\n` +
+                `   - Instead of penalizing *every write* with Spanner's $2\\epsilon$ commit-wait, CockroachDB commits writes immediately and checks reads for MVCC versions falling inside the **ambiguous clock-skew window $(T_{\\text{read}}, T_{\\text{read}} + \\Delta_{\\max}]$**: only if a concurrent write actually exists in that narrow window does the reader bump its read timestamp (**Read Restart**) to preserve serializability!`,
+        };
+    }
+    // 5da. Machine Learning / Sequence Architectures: State-Space Models (`SSM` / Mamba Selective Scan) vs. Softmax Attention!
+    if (/\bmamba\b|\bselective\s+(?:state[-\s]*space|ssm|scan)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_mamba_selective_ssm_vs_attention",
+            answer: `**Selective State-Space Models (\`Mamba\` / \`S6\`, Gu & Dao, 2023)** replace $O(L^2)$ token-pair attention with an input-dependent discretized linear recurrence $h_t = \\bar{A}_t h_{t-1} + \\bar{B}_t x_t$, $y_t = C_t h_t$, achieving **$O(L)$ training FLOPs** and **$O(1)$ per-token recurrent inference memory**:\n\n` +
+                `1. **Why Earlier LTI SSMs (\`S4\`) Failed at Content-Based Selection — and How \`Mamba\` Fixes It:**\n` +
+                `   - Classical time-invariant SSMs keep $(\\Delta, A, B, C)$ fixed across all tokens (enabling FFT convolution), which prevents selectively remembering a key token while ignoring filler noise.\n` +
+                `   - **Mamba makes $\\Delta_t, B_t, C_t$ functions of the current token $x_t$:** a large step size $\\Delta_t \\to \\infty$ drives $\\bar{A}_t = \\exp(\\Delta_t A) \\to 0$ (resetting old state and writing $x_t$), while $\\Delta_t \\to 0$ gives $\\bar{A}_t \\to I$ (preserving past memory unchanged across arbitrarily long filler spans!).\n` +
+                `2. **Hardware-Aware Parallel Associative Scan in GPU SRAM:**\n` +
+                `   - Breaking time-invariance rules out FFT convolution, but first-order linear recurrences $(a_2, b_2) \\circ (a_1, b_1) = (a_2 a_1, a_2 b_1 + b_2)$ are **strictly associative** — so Mamba runs a work-efficient **Blelloch parallel prefix scan in $O(L)$ FLOPs** entirely inside GPU SRAM without materializing the giant $(B, L, D, N)$ latent state in HBM!\n` +
+                `3. **Fundamental Information-Theoretic Tradeoff vs. Full KV-Cache Attention:**\n` +
+                `   - An SSM compresses the entire prefix into a **fixed-size state $h_t \\in \\mathbb{R}^{D \\times N}$** ($O(1)$ memory), whereas Softmax Attention retains an **uncompressed $O(L)$ KV cache** — which is why pure SSMs degrade on exact multi-query needle/UUID copying over long contexts and why **Hybrid SSM-Attention architectures** (interleaving ~7 Mamba layers per 1 GQA layer) achieve both $O(1)$-dominated KV memory and exact retrieval.`,
+        };
+    }
     return null;
 }
 //# sourceMappingURL=multiturn-discourse.js.map

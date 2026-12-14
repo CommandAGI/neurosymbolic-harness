@@ -38,6 +38,41 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Stefan–Boltzmann Blackbody / Graybody Thermal Radiation (`P = eps * sigma * A * T^4`) & Wien's Peak Wavelength (`lambda_max = b / T`)!
+  if (
+    (/\bstefan[-\s]*boltzmann\b|\bwien'?s?\s+(?:displacement|law)\b/i.test(lo) ||
+      (/\bblack\s*body\b/i.test(lo) && /\b(?:\d+\s*k\b|kelvin)\b/i.test(lo) && /\b(?:radiat|power|wavelength)\b/i.test(lo))) &&
+    /\d/.test(prompt)
+  ) {
+    const tempKM = /(\d+(?:\.\d+)?)\s*(?:k\b|kelvin)/i.exec(prompt);
+    if (tempKM) {
+      const T = Number(tempKM[1]);
+      if (T > 0) {
+        const SIGMA = 5.670374419e-8;
+        const WIEN_B = 2.897771955e-3;
+        const areaM = /(?:area|surface)\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*(?:m\^2|m2|square\s+meters?)/i.exec(prompt) || /(\d+(?:\.\d+)?)\s*(?:m\^2|m2)\b/i.exec(prompt);
+        const epsM = /emissivity\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const A = areaM ? Number(areaM[1]) : 1.0;
+        const eps = epsM ? Number(epsM[1]) : 1.0;
+        const flux = eps * SIGMA * Math.pow(T, 4);
+        const powerW = flux * A;
+        const lambdaNm = (WIEN_B / T) * 1e9;
+        const dispP = powerW >= 1e6 ? `${(powerW / 1e6).toFixed(3)} MW` : powerW >= 1e3 ? `${(powerW / 1e3).toFixed(2)} kW` : `${powerW.toFixed(2)} W`;
+        const dispLambda = lambdaNm >= 1000 ? `${(lambdaNm / 1000).toFixed(2)} µm` : `${lambdaNm.toFixed(1)} nm`;
+        const lines: string[] = [
+          `Applying **Stefan–Boltzmann Thermal Radiation & Wien's Displacement Law** at $T = ${T}\\text{ K}$ ($\\varepsilon = ${eps}$, $A = ${A}\\text{ m}^2$):\n`,
+          `• **Radiated Thermal Power ($P = ${dispP}$):** $$P = \\varepsilon \\sigma A T^4 = ${eps} \\times (5.6704 \\times 10^{-8}) \\times ${A} \\times (${T})^4 = \\mathbf{${powerW.toFixed(2)}\\text{ W}}$$ (${dispP})`,
+          `• **Wien Peak Emission Wavelength ($\\lambda_{\\max} = ${dispLambda}$):** $$\\lambda_{\\max} = \\frac{b}{T} = \\frac{2.8978 \\times 10^{-3}\\text{ m\\cdot K}}{${T}\\text{ K}} = \\mathbf{${lambdaNm.toFixed(1)}\\text{ nm}}$$ (${dispLambda})`,
+        ];
+        return {
+          handled: true,
+          route: "general:stefan_boltzmann_and_wien_radiation",
+          answer: lines.join("\n"),
+        };
+      }
+    }
+  }
+
   // Special-Relativistic Lorentz Factor, Time Dilation (`dt = gamma * dtau`) & Length Contraction (`L = L_0 / gamma`)!
   if (
     (/\btime\s+dilation\b|\blength\s+contraction\b|\blorentz\s+factor\b/i.test(lo) ||

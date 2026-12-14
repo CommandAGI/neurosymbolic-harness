@@ -831,6 +831,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "random", "primary", "dirty", "ratio", "ratios", "angle", "angles", "travel", "travels",
   "buffer", "buffers", "paged", "lease", "leases", "stale", "block", "blocks", "table", "tables",
   "shard", "shards", "parity", "decay", "lifting", "ancestor", "ancestors", "proper",
+  "pressure", "stall", "stalls", "hybrid", "logical", "selective", "scan", "blackbody",
 ]);
 
 function singularizeKgWord(w) {
@@ -4963,7 +4964,7 @@ const server = http.createServer(async (req, res) => {
         );
       const isNaturalFollowUpOsOp =
         chatHasComputerContext &&
-        /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir)\b|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?file\s+\S+|append\s+.+\s+to\s+\S+|(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?\S+|list\s+(?:the\s+)?(?:files|contents|directory|folder)\b|(?:run|execute)\s+`?[^\n]+`?)/i.test(
+        /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir)\b|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?file\s+\S+|append\s+.+\s+to\s+\S+|(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?\S+|list\s+(?:the\s+)?(?:files|contents|directory|folder)\b|(?:list|ls|dir)\s+(?!tools\b|computers?\b|templates?\b|models?\b|documents?\b|subagents?\b)\S+|(?:run|execute)\s+`?[^\n]+`?)/i.test(
           lo,
         );
       const isComputerActionPrompt =
@@ -4971,6 +4972,7 @@ const server = http.createServer(async (req, res) => {
         !(/\b(program|code|function|script|slide|deck)\b/i.test(lo) && !/\b(terminal|computer|vm|desktop)\b/i.test(lo)) &&
         (/^(click|open|launch|press|hit|tap|type|enter|navigate\s+to|go\s+to|visit)\b/i.test(lo) ||
           /^(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
+          /\b(?:on|in|inside)\s+(?:(?:the|that|this)\s+)?(?:computer|vm|machine|unkernel|desktop)(?:\s+[a-zA-Z0-9_-]+)?\s*[.!?]*$/i.test(lo) ||
           /\b(?:in|inside)\s+(?:the\s+)?terminal\b/i.test(lo) ||
           isNaturalFollowUpOsOp);
       if (isComputerActionPrompt) {

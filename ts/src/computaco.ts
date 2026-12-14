@@ -197,8 +197,27 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
     .split(
       /\s*(?:,\s*then\s+|,?\s+and\s+then\s+|\s+then\s+|;\s*|(?:,\s*and\s+|,\s+|\s+and\s+)(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list)\b))/i,
     )
-    .map((c) => unmask(c).trim().replace(/[.!;]+$/, "").trim())
+    .map((c) =>
+      unmask(c)
+        .trim()
+        .replace(/[.!;]+$/, "")
+        .trim()
+        .replace(/\s+(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:computer|vm|virtual\s+machine|machine|desktop|unkernel)(?:\s+[a-zA-Z0-9_-]+)?$/i, "")
+        .trim(),
+    )
     .filter(Boolean);
+
+  const ensureParentDirPrefix = (fp: string): string => {
+    const clean = fp.trim();
+    const slashIdx = clean.lastIndexOf("/");
+    if (slashIdx > 0) {
+      const parent = clean.slice(0, slashIdx);
+      if (parent && parent !== "." && parent !== "/") {
+        return `mkdir -p ${shellSingleQuote(parent)} && `;
+      }
+    }
+    return "";
+  };
 
   const subgoals: GuiSubgoal[] = [];
   let terminalContextActive = false;
@@ -297,7 +316,7 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
       }
       subgoals.push({
         kind: "shell_command",
-        command: `printf '%s\\n' ${shellSingleQuote(content)} >> ${shellSingleQuote(filePath)}`,
+        command: `${ensureParentDirPrefix(filePath)}printf '%s\\n' ${shellSingleQuote(content)} >> ${shellSingleQuote(filePath)}`,
         expectedFile: { path: filePath, content },
         rawClause: clause,
       });
@@ -317,7 +336,7 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
       }
       subgoals.push({
         kind: "shell_command",
-        command: `printf '%s\\n' ${shellSingleQuote(content)} > ${shellSingleQuote(filePath)}`,
+        command: `${ensureParentDirPrefix(filePath)}printf '%s\\n' ${shellSingleQuote(content)} > ${shellSingleQuote(filePath)}`,
         expectedFile: { path: filePath, content },
         rawClause: clause,
       });
@@ -371,8 +390,8 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
         terminalContextActive = true;
       }
       const cmd = rawContent
-        ? `printf '%s\\n' ${shellSingleQuote(rawContent)} > ${shellSingleQuote(filePath)}`
-        : `touch ${shellSingleQuote(filePath)}`;
+        ? `${ensureParentDirPrefix(filePath)}printf '%s\\n' ${shellSingleQuote(rawContent)} > ${shellSingleQuote(filePath)}`
+        : `${ensureParentDirPrefix(filePath)}touch ${shellSingleQuote(filePath)}`;
       subgoals.push({
         kind: "shell_command",
         command: cmd,

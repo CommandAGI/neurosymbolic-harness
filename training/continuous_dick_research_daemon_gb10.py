@@ -268,6 +268,8 @@ def calibrate_energy_critic(
 def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int, do_energy: bool) -> None:
     wait_for_initial_v3_trainer()
     tok = Tokenizer.from_file(str(TOK_PATH))
+    epistemic_sft_path = ART_DIR / "epistemic_comprehension_sft_v1.jsonl"
+    last_epistemic_mtime = epistemic_sft_path.stat().st_mtime if epistemic_sft_path.exists() else 0.0
     tr_x, tr_y, va_x, va_y, pillar_counts = build_v3_multidomain_dataset(tok, seq_len=384)
     mbpp_train, mbpp_eval = load_mbpp_split()
     rng = random.Random(20261216)
@@ -277,6 +279,11 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
 
     while True:
         round_idx += 1
+        cur_ep_mtime = epistemic_sft_path.stat().st_mtime if epistemic_sft_path.exists() else 0.0
+        if cur_ep_mtime > last_epistemic_mtime:
+            print(f"[daemon:hot-reload] Detected updated epistemic_comprehension_sft_v1.jsonl (mtime={cur_ep_mtime:.0f}); refreshing multidomain replay buffer...", flush=True)
+            tr_x, tr_y, va_x, va_y, pillar_counts = build_v3_multidomain_dataset(tok, seq_len=384)
+            last_epistemic_mtime = cur_ep_mtime
         for sz in sizes:
             t0 = time.time()
             cfg = SERIES_SPECS[sz]
