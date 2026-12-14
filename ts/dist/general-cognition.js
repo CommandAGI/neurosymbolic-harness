@@ -20,6 +20,55 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Hydrogeology & Porous-Media `Darcy's Law` Seepage Discharge & Pore Velocity (`Q = K * A * (dh / L)`, `v_pore = Q / (A * phi)`) Solver!
+    if (/\bdarcy(?:'s?)?\s+law\b/i.test(lo) && /\d/.test(prompt)) {
+        const kM = /\bhydraulic\s+conductivity(?:\s+k)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*m\/s\b/i.exec(prompt);
+        const aM = /\b(?:cross[-\s]*sectional\s+area|aquifer\s+area|area\s+a)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\^?2\b/i.exec(prompt);
+        const dhM = /\b(?:head\s+drop|hydraulic\s+head\s+difference|delta\s*h)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const lM = /\b(?:flow\s+path\s+length|column\s+length|distance\s+l)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const phiM = /\bporosity(?:\s+phi)?(?:\s*(?:of|is|=|:))?\s*(0\.\d+)\b/i.exec(prompt);
+        if (kM && aM && dhM && lM) {
+            const kCond = Number(kM[1]);
+            const area = Number(aM[1]);
+            const dh = Number(dhM[1]);
+            const len = Number(lM[1]);
+            if (kCond > 0 && area > 0 && dh > 0 && len > 0) {
+                const qM3s = kCond * area * (dh / len);
+                const qLs = qM3s * 1000;
+                const vDarcy = qM3s / area;
+                const vPore = phiM ? vDarcy / Number(phiM[1]) : null;
+                return {
+                    handled: true,
+                    route: "general:darcys_law_porous_seepage",
+                    answer: `Applying **Darcy's Porous-Media Seepage Law** ($Q = K A \\frac{\\Delta h}{L}$ with $K = ${kCond}\\text{ m/s}$, $A = ${area}\\text{ m}^2$, $\\Delta h = ${dh}\\text{ m}$, $L = ${len}\\text{ m}$):\n\n` +
+                        `• **Volumetric Seepage Rate ($Q = ${qLs.toFixed(3)}\\text{ L/s}$):** $$Q = \\mathbf{${qM3s.toFixed(5)}\\text{ m}^3\\text{/s}} = \\mathbf{${qLs.toFixed(3)}\\text{ L/s}}$$` +
+                        (vPore !== null ? `\n• **Linear Pore (Interstitial) Velocity ($v_{\\text{pore}} = \\frac{q}{\\phi} = ${vPore.toFixed(5)}\\text{ m/s}$):** $$v_{\\text{pore}} = \\mathbf{${vPore.toFixed(5)}\\text{ m/s}}$$` : ""),
+                };
+            }
+        }
+    }
+    // Chemical Kinetics `Arrhenius Activation Energy` Two-Temperature Rate Ratio (`k2 / k1 = exp((E_a / R) * (1/T1 - 1/T2))`) Solver!
+    if (/\barrhenius\b/i.test(lo) && /\bactivation\s+energy\b/i.test(lo) && /\d/.test(prompt)) {
+        const eaM = /\bactivation\s+energy(?:\s+e_?a)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(kj\/mol|j\/mol)\b/i.exec(prompt);
+        const tMatches = [...prompt.matchAll(/\b(\d+(?:\.\d+)?)\s*(k|°c)\b/gi)];
+        if (eaM && tMatches.length >= 2) {
+            const eaJ = Number(eaM[1]) * (eaM[2].toLowerCase() === "kj/mol" ? 1e3 : 1);
+            const toK = (v, u) => Number(v) + (/c$/i.test(u) ? 273.15 : 0);
+            const t1 = toK(tMatches[0][1], tMatches[0][2]);
+            const t2 = toK(tMatches[1][1], tMatches[1][2]);
+            const R = 8.314462618;
+            if (eaJ > 0 && t1 > 0 && t2 > 0) {
+                const lnRatio = (eaJ / R) * (1 / t1 - 1 / t2);
+                const ratio = Math.exp(lnRatio);
+                return {
+                    handled: true,
+                    route: "general:arrhenius_activation_energy_rate_ratio",
+                    answer: `Applying the **Arrhenius Two-Temperature Rate Equation** ($\\ln\\!\\left(\\frac{k_2}{k_1}\\right) = \\frac{E_a}{R}\\!\\left(\\frac{1}{T_1} - \\frac{1}{T_2}\\right)$ with $E_a = ${(eaJ / 1000).toFixed(2)}\\text{ kJ/mol}$, $T_1 = ${t1.toFixed(2)}\\text{ K}$, $T_2 = ${t2.toFixed(2)}\\text{ K}$):\n\n` +
+                        `• **Log Rate Ratio ($\\ln(k_2/k_1) = ${lnRatio.toFixed(4)}$) & Acceleration Factor ($k_2 / k_1 = ${ratio.toFixed(3)}\\times$):** $$\\frac{k_2}{k_1} = e^{${lnRatio.toFixed(4)}} = \\mathbf{${ratio.toFixed(3)}\\times}$$`,
+                };
+            }
+        }
+    }
     // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
     if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
         const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

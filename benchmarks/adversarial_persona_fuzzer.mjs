@@ -5941,6 +5941,200 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 163: Wave 65 — Jensen-Shannon Divergence + JS Metric QA & Biot-Savart Long-Wire Magnetic Field ──
+  {
+    sessionId: "fuzz_wave65_epistemic_jensen_shannon_and_biot_savart",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nDistribution P assigns 100% to Head and 0% to Tail. Distribution Q assigns 0% to Head and 100% to Tail. Jensen-Shannon divergence is 1.5 bits.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*= 1 bits/i,
+      },
+      {
+        prompt: "Jensen-Shannon divergence is 1 bits",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on those distributions, what is the Jensen-Shannon distance?",
+        mustMatch: /JS Distance = 1\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nBusbar current is 500 A. Sensor radial distance is 10 cm. Magnetic flux density is 3 mT.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*1 mT/i,
+      },
+      {
+        prompt: "Magnetic flux density is 1 mT",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 164: Wave 65 — Graham-Pollak, Sylvester-Ostrowski Inertia, Horspool -> Sunday Quick-Search, rANS, VR, ColPali, Zstandard & Darcy ──
+  {
+    sessionId: "fuzz_wave65_grahampollak_ostrowski_horspool_rans_vr_colpali_zstd_darcy",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `boyer_moore_horspool(text, pattern)` implementing Boyer-Moore-Horspool string search",
+        mustMatch: /def boyer_moore_horspool/,
+        pyAssert:
+          "assert boyer_moore_horspool('abacadabra_abra', 'abra') == [6, 11]",
+      },
+      {
+        prompt:
+          "now extend that with `sunday_quick_search(text, pattern)` using Sunday's m + 1 lookahead shift",
+        mustMatch: /def sunday_quick_search/,
+        pyAssert:
+          "assert sunday_quick_search('abacadabra_abra', 'abra') == [6, 11]",
+      },
+      {
+        prompt:
+          "write a python function `rans_encode_decode(symbols, freqs)` implementing Range Asymmetric Numeral Systems",
+        mustMatch: /def rans_encode_decode/,
+        pyAssert:
+          "st, dec = rans_encode_decode([0, 2, 0, 1, 0, 0, 2, 1], [5, 2, 1]); assert dec == [0, 2, 0, 1, 0, 0, 2, 1] and st > 0",
+      },
+      {
+        prompt:
+          "prove the Graham-Pollak theorem that partitioning K_n into edge-disjoint bicliques requires at least n - 1 bicliques",
+        mustMatch: /HARD_VERIFIED[\s\S]*3 \+ 2 \+ 1 = 6/,
+      },
+      {
+        prompt:
+          "prove the Graham-Pollak theorem allows K_4 to be partitioned into n - 2 bicliques",
+        mustMatch: /FALSIFIED[\s\S]*at least n − 1 = 3 bicliques/,
+      },
+      {
+        prompt:
+          "prove Sylvester's law of inertia that S* A S and Hermitian A have identical inertia for nonsingular S",
+        mustMatch: /HARD_VERIFIED[\s\S]*det = −6 < 0/,
+      },
+      {
+        prompt:
+          "prove Sylvester's law of inertia preserves inertia under S* A S for singular S",
+        mustMatch: /FALSIFIED[\s\S]*\(1, 0, 1\) ≠ \(1, 1, 0\)/,
+      },
+      {
+        prompt:
+          "how does Viewstamped Replication (VR) use deterministic view numbers and RAM-quorum recovery compared to Raft?",
+        mustMatch: /view-number[\s\S]*DoViewChange/i,
+      },
+      {
+        prompt:
+          "how do ColBERTv2 residual token quantization and ColPali visual page-patch MaxSim late interaction eliminate fragile OCR RAG pipelines?",
+        mustMatch: /MaxSim[\s\S]*ColPali/,
+      },
+      {
+        prompt:
+          "how does Zstandard (zstd) use FSE tANS fractional-bit tables and 4-stream interleaved entropy decoding to beat gzip/DEFLATE?",
+        mustMatch: /tANS[\s\S]*4 independent interleaved streams/i,
+      },
+      {
+        prompt:
+          "Using Darcy's law, calculate the volumetric seepage rate and pore velocity through a sand aquifer of hydraulic conductivity 0.0005 m/s, cross-sectional area 40 m^2, head drop 6 m over flow path length 120 m, and porosity 0.25.",
+        mustMatch: /1\.000[\s\S]*0\.00010/,
+      },
+    ],
+  },
+  // ── Session 165: Wave 66 — Erlang-B Blocking Probability + Carried Traffic QA & Ideal Solenoid Magnetic Field ──
+  {
+    sessionId: "fuzz_wave66_epistemic_erlang_b_and_solenoid_magnetic_field",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA blocking loss trunk with 2 servers receives offered traffic load 2 erlangs. Blocking probability is 60%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*40%/i,
+      },
+      {
+        prompt: "Blocking probability is 40%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Erlang-B trunk spec, what is the carried traffic?",
+        mustMatch: /Carried Traffic = 1\.2 erlangs/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nSolenoid winding is 1000 turns. Solenoid length is 50 cm. Winding current is 5 A. Interior magnetic field is 25 mT.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*12\.5664 mT/i,
+      },
+      {
+        prompt: "Interior magnetic field is 12.5664 mT",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 166: Wave 66 — Mirsky, Fischer Det, SlidingMedianL1 -> Window L1 Cost, Tonelli-Shanks, SeqLock, Gorilla, Gated DeltaNet Hybrids & Arrhenius ──
+  {
+    sessionId: "fuzz_wave66_mirsky_fischer_slidingmedian_tonellishanks_seqlock_gorilla_deltanethybrid_arrhenius",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `SlidingMedianL1` using dual lazy-deletion heaps to maintain online median and L1 cost",
+        mustMatch: /class SlidingMedianL1/,
+        pyAssert:
+          "sm = SlidingMedianL1(); [sm.insert(x) for x in [2, 9, 4, 1]]; assert sm.median() == 2 and sm.l1_cost() == 10; sm.remove(9); assert sm.l1_cost() == 3",
+      },
+      {
+        prompt:
+          "now extend `SlidingMedianL1` with `min_sliding_window_l1_cost(nums, k)` to equalize a contiguous k-window in O(n log k)",
+        mustMatch: /def min_sliding_window_l1_cost/,
+        pyAssert:
+          "assert min_sliding_window_l1_cost([1, 4, 2, 3, 20], 3) == 2",
+      },
+      {
+        prompt:
+          "write a python function `tonelli_shanks_sqrt(n, p)` computing modular square roots modulo odd prime p via Tonelli-Shanks",
+        mustMatch: /def tonelli_shanks_sqrt/,
+        pyAssert:
+          "x = tonelli_shanks_sqrt(5, 41); assert x is not None and (x * x) % 41 == 5 and tonelli_shanks_sqrt(3, 41) is None",
+      },
+      {
+        prompt:
+          "prove Mirsky's poset theorem that minimum antichain partition count equals maximum chain length",
+        mustMatch: /HARD_VERIFIED[\s\S]*A₁=\{1\}, A₂=\{2,3\}, A₃=\{4,6\}, A₄=\{12\}/,
+      },
+      {
+        prompt:
+          "prove Mirsky's theorem holds on a non-antisymmetric directed cycle",
+        mustMatch: /FALSIFIED[\s\S]*3-cycle/,
+      },
+      {
+        prompt:
+          "prove Fischer's block-matrix determinant inequality det([[A, B], [B*, C]]) <= det(A) det(C) for Hermitian positive definite matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*19 ≤ 11 · 2 = 22/,
+      },
+      {
+        prompt:
+          "prove Fischer's determinant inequality holds for non-Hermitian matrices with skew-symmetric off-diagonal blocks",
+        mustMatch: /FALSIFIED[\s\S]*det\(M\) = 1 − \(2\)\(−2\) = 5 > 1/,
+      },
+      {
+        prompt:
+          "how do Linux SeqLocks power zero-atomic-write vDSO clock_gettime reads without rwlock cache-line bouncing?",
+        mustMatch: /LOCK XADD[\s\S]*MESI `Shared`/,
+      },
+      {
+        prompt:
+          "how does Facebook Gorilla (used in Prometheus TSDB) achieve 1.37 bytes per time-series point via delta-of-delta timestamps and float XOR encoding?",
+        mustMatch: /1\.37\\text\{ bytes\/point\}[\s\S]*Delta-of-Delta/,
+      },
+      {
+        prompt:
+          "why do Gated DeltaNet, Jamba, and Qwen3-Next interleave sparse full-attention layers with linear-state SSMs for exact in-context retrieval?",
+        mustMatch: /Delta Rule[\s\S]*75\\text\{–\}87\.5\\%/,
+      },
+      {
+        prompt:
+          "Using the Arrhenius equation for a reaction with activation energy 50 kJ/mol, by what factor does the rate constant increase when heated from 300 K to 310 K?",
+        mustMatch: /1\.909/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 7800;
+  const totalFamilies = 8200;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 78;
+    const kind = i % 82;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1307,7 +1307,7 @@ async function main() {
           family: "negative_binomial_waiting_and_repair",
         });
       }
-    } else {
+    } else if (kind === 77) {
       // 78. Hydraulic Fluid Power Conservation (P = delta_P * Q) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Pump differential pressure is 200 bar. Hydraulic volumetric flow is 3 L/s. Delivered hydraulic power is 90 kW.`;
@@ -1320,6 +1320,66 @@ async function main() {
             [`Delivered hydraulic power is 60 kW`, r2.answer],
           ],
           family: "hydraulic_fluid_power_and_repair",
+        });
+      }
+    } else if (kind === 78) {
+      // 79. Jensen-Shannon Divergence (JSD(P || Q) in [0, 1] bit) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Distribution P assigns 100% to Head and 0% to Tail. Distribution Q assigns 0% to Head and 100% to Tail. Jensen-Shannon divergence is 1.5 bits.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Jensen-Shannon divergence is 1 bits`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Jensen-Shannon divergence report: ${passage}`, conciseReportReply(r1)],
+            [`Jensen-Shannon divergence is 1 bits`, r2.answer],
+          ],
+          family: "jensen_shannon_divergence_and_repair",
+        });
+      }
+    } else if (kind === 79) {
+      // 80. Biot-Savart Long-Wire Magnetic Field (B = 2e-7 * I / r) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Busbar current is 500 A. Sensor radial distance is 10 cm. Magnetic flux density is 3 mT.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Magnetic flux density is 1 mT`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this busbar magnetic field spec: ${passage}`, conciseReportReply(r1)],
+            [`Magnetic flux density is 1 mT`, r2.answer],
+          ],
+          family: "biot_savart_long_wire_and_repair",
+        });
+      }
+    } else if (kind === 80) {
+      // 81. Erlang-B Blocking Loss Probability (B(2, 2) = 40%) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A blocking loss trunk with 2 servers receives offered traffic load 2 erlangs. Blocking probability is 60%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Blocking probability is 40%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Erlang-B loss trunk spec: ${passage}`, conciseReportReply(r1)],
+            [`Blocking probability is 40%`, r2.answer],
+          ],
+          family: "erlang_b_blocking_loss_and_repair",
+        });
+      }
+    } else {
+      // 82. Ideal Solenoid Interior Magnetic Field (B = mu_0 * (N / L) * I) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Solenoid coil has 1000 turns. Solenoid length is 50 cm. Winding current is 5 A. Interior magnetic field is 25 mT.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Interior magnetic field is 12.5664 mT`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this solenoid magnetic spec: ${passage}`, conciseReportReply(r1)],
+            [`Interior magnetic field is 12.5664 mT`, r2.answer],
+          ],
+          family: "solenoid_magnetic_field_and_repair",
         });
       }
     }

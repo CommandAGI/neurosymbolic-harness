@@ -353,7 +353,7 @@ const STOP_ENTITIES = new Set([
     "therefore", "however", "moreover", "furthermore", "although", "unless", "if", "then", "every",
     "all", "any", "each", "some", "most", "many", "none", "both", "system", "process", "value",
     "total", "amount", "number", "rate", "level", "state", "result", "effect", "cause", "part",
-    "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity",
+    "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity", "solenoid", "trunk", "erlangs",
 ]);
 function normalizeEntity(raw) {
     return raw
@@ -1194,6 +1194,28 @@ export class EpistemicComprehensionEngine {
                         relation: `NegBinomSpec:${nbSubj}|${rSucc}|${pPct}`,
                         object: `NegBinomial(r=${rSucc}, p=${pPct}%)`,
                         numericValue: rSucc / (pPct / 100),
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const erlangBM = !matchedAny
+                ? /^(?:a\s+|the\s+)?blocking\s+loss\s+trunk\s+with\s+(\d+)\s+servers?\s+receives\s+(?:offered\s+)?traffic\s+load\s+(\d+(?:\.\d+)?)\s*erlangs?$/i.exec(sClean)
+                : null;
+            if (erlangBM) {
+                const cServ = Number(erlangBM[1]);
+                const aLoad = Number(erlangBM[2]);
+                if (cServ >= 1 && cServ <= 60 && aLoad > 0) {
+                    definedInText["blocking loss trunk"] = "Erlang-B loss queueing system";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "blocking loss trunk",
+                        relation: `ErlangBSpec:${cServ}|${aLoad}`,
+                        object: `ErlangB(c=${cServ}, A=${aLoad})`,
+                        numericValue: aLoad,
                         status: "admitted",
                     });
                     matchedAny = true;
@@ -4807,6 +4829,46 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Symmetric Bounded Jensen–Shannon Divergence (`JSD(P || Q) = 0.5 D_KL(P || M) + 0.5 D_KL(Q || M) in [0, 1] bit`, even when Q(k) == 0)!
+        if (pMap.size >= 2 && qMap.size === pMap.size) {
+            const jsdClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:jensen[-\s]*shannon|jsd)\s+divergence\b/i.test(c.subject));
+            if (jsdClaim) {
+                let jsdBits = 0;
+                for (const [k, pv] of pMap.entries()) {
+                    const qv = qMap.get(k) ?? 0;
+                    const mv = 0.5 * (pv + qv);
+                    if (pv > 0 && mv > 0)
+                        jsdBits += 0.5 * pv * Math.log2(pv / mv);
+                    if (qv > 0 && mv > 0)
+                        jsdBits += 0.5 * qv * Math.log2(qv / mv);
+                }
+                const expJsd = Number(jsdBits.toFixed(4));
+                const jsdOk = jsdClaim.numericValue >= -1e-9 && jsdClaim.numericValue <= 1 + 1e-9 && Math.abs(jsdClaim.numericValue - expJsd) <= 2e-2;
+                if (!jsdOk) {
+                    quantErrors++;
+                    jsdClaim.status = "quarantined";
+                    jsdClaim.quarantineReason = `Violates Jensen–Shannon divergence JSD(P || Q) = ${expJsd} bits in [0, 1] (stated ${jsdClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentence ${jsdClaim.sentenceIndex}`,
+                        detail: `Jensen–Shannon divergence mismatch (JSD(P || Q) = ½ D_KL(P‖M) + ½ D_KL(Q‖M) = ${expJsd} bits): disagrees with stated ${jsdClaim.object}.`,
+                        clarifyingQuestion: `By **Jensen–Shannon Divergence** ($\\operatorname{JSD}(P \\parallel Q) = H(M) - \\tfrac{1}{2}(H(P) + H(Q)) \\in [0, 1]\\text{ bit}$), **$\\operatorname{JSD}(P \\parallel Q) = ${expJsd}\\text{ bits}$**, whereas sentence ${jsdClaim.sentenceIndex} states **${jsdClaim.object}** — should **${jsdClaim.subject}** be **${expJsd} bits**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "jensen_shannon_divergence_reconciliation",
+                    question: `Closed-book Jensen–Shannon divergence: Does stated ${jsdClaim.subject} (${jsdClaim.object}) equal ${expJsd} bits?`,
+                    expected: `${expJsd} bits`,
+                    actual: `${jsdClaim.numericValue} bits`,
+                    passed: jsdOk,
+                });
+            }
+        }
         // Fourier Steady-State Thermal Conduction Conservation (`P = k * A * dT / L`: thermal_conductivity × area × temperature_diff / thickness = power)!
         const tcClaims = admittedBindingsByFamily("thermal_conductivity");
         const tcAreaClaims = admittedBindingsByFamily("area");
@@ -5631,6 +5693,137 @@ export class EpistemicComprehensionEngine {
                 actual: dispActPw,
                 passed: hydOk,
             });
+        }
+        // Biot–Savart / Ampère Long-Wire Magnetic Field Conservation (`B = mu_0 * I / (2 * pi * r) = 2e-7 * I / r`, when force==0 and turns==0)!
+        const bsBClaims = admittedBindingsByFamily("magnetic_field");
+        const bsIClaims = admittedBindingsByFamily("current");
+        const bsRClaims = admittedBindingsByFamily("length");
+        const bsTurnsClaims = admittedBindingsByFamily("turns");
+        if (bsBClaims.length === 1 &&
+            bsIClaims.length === 1 &&
+            bsRClaims.length === 1 &&
+            admittedBindingsByFamily("force").length === 0 &&
+            bsTurnsClaims.length === 0) {
+            const bc = bsBClaims[0];
+            const ic = bsIClaims[0];
+            const rc = bsRClaims[0];
+            const bTesla = toCanonicalUnit(bc.numericValue, bc.numericUnit).canonicalValue;
+            const iAmp = toCanonicalUnit(ic.numericValue, ic.numericUnit).canonicalValue;
+            const rMeter = toCanonicalUnit(rc.numericValue, rc.numericUnit).canonicalValue;
+            if (rMeter > 0) {
+                const expBT = (2e-7 * iAmp) / rMeter;
+                const bScale = toCanonicalUnit(1, bc.numericUnit).canonicalValue || 1;
+                const expStatedB = Number((expBT / bScale).toFixed(4));
+                const bUnitLbl = bc.numericUnit || "mT";
+                const dispExpB = `${expStatedB} ${bUnitLbl}`;
+                const dispActB = `${bc.numericValue} ${bUnitLbl}`;
+                const bsOk = Math.abs(bTesla - expBT) <= 1.5e-3 * Math.max(1e-12, Math.abs(expBT));
+                if (!bsOk) {
+                    quantErrors++;
+                    bc.status = "quarantined";
+                    bc.quarantineReason = `Violates Ampère/Biot–Savart long-wire law B = μ₀ I / (2π r) = ${dispExpB} (stated ${bc.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ic.sentenceIndex}, ${rc.sentenceIndex} & ${bc.sentenceIndex}`,
+                        detail: `Biot–Savart long-wire magnetic-field mismatch (B = μ₀ I / (2π r)): 2e-7 × ${ic.object} / ${rc.object} = ${dispExpB}, disagreeing with stated ${bc.subject} (${bc.object}).`,
+                        clarifyingQuestion: `By **Ampère's / Biot–Savart's long-wire law** ($B = \\frac{\\mu_0 I}{2\\pi r}$ with $\\frac{\\mu_0}{2\\pi} = 2\\times 10^{-7}\\text{ T}\\cdot\\text{m/A}$), **$B = ${dispExpB}$**, whereas sentence ${bc.sentenceIndex} states **${bc.object}** — should **${bc.subject}** be **${dispExpB}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "physical_law_conservation",
+                    question: `Closed-book Biot–Savart long-wire magnetic field (B = μ₀ I/(2π r)): Does stated ${bc.subject} (${bc.object}) equal ${dispExpB}?`,
+                    expected: dispExpB,
+                    actual: dispActB,
+                    passed: bsOk,
+                });
+            }
+        }
+        // Ideal Solenoid Interior Magnetic Flux Density Conservation (`B = mu_0 * (N / L) * I`, when turns==1 and force==0)!
+        if (bsBClaims.length === 1 &&
+            bsIClaims.length === 1 &&
+            bsRClaims.length === 1 &&
+            bsTurnsClaims.length === 1 &&
+            admittedBindingsByFamily("force").length === 0) {
+            const bc = bsBClaims[0];
+            const ic = bsIClaims[0];
+            const lc = bsRClaims[0];
+            const nc = bsTurnsClaims[0];
+            const bTesla = toCanonicalUnit(bc.numericValue, bc.numericUnit).canonicalValue;
+            const iAmp = toCanonicalUnit(ic.numericValue, ic.numericUnit).canonicalValue;
+            const lMeter = toCanonicalUnit(lc.numericValue, lc.numericUnit).canonicalValue;
+            const nTurns = nc.numericValue;
+            if (lMeter > 0 && nTurns > 0) {
+                const MU_0 = 4e-7 * Math.PI;
+                const expBT = (MU_0 * nTurns * iAmp) / lMeter;
+                const bScale = toCanonicalUnit(1, bc.numericUnit).canonicalValue || 1;
+                const expStatedB = Number((expBT / bScale).toFixed(4));
+                const bUnitLbl = bc.numericUnit || "mT";
+                const dispExpB = `${expStatedB} ${bUnitLbl}`;
+                const dispActB = `${bc.numericValue} ${bUnitLbl}`;
+                const solOk = Math.abs(bTesla - expBT) <= 2e-3 * Math.max(1e-12, Math.abs(expBT));
+                if (!solOk) {
+                    quantErrors++;
+                    bc.status = "quarantined";
+                    bc.quarantineReason = `Violates Ampère solenoid law B = μ₀·(N/L)·I = ${dispExpB} (stated ${bc.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${nc.sentenceIndex}, ${lc.sentenceIndex}, ${ic.sentenceIndex} & ${bc.sentenceIndex}`,
+                        detail: `Solenoid magnetic-field mismatch (B = μ₀·(N/L)·I): expected ${dispExpB}, disagreeing with stated ${bc.subject} (${bc.object}).`,
+                        clarifyingQuestion: `By **Ampère's ideal solenoid law** ($B = \\mu_0 \\frac{N}{L} I$), **$B = ${dispExpB}$**, whereas sentence ${bc.sentenceIndex} states **${bc.object}** — should **${bc.subject}** be **${dispExpB}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "physical_law_conservation",
+                    question: `Closed-book ideal solenoid magnetic field (B = μ₀(N/L)I): Does stated ${bc.subject} (${bc.object}) equal ${dispExpB}?`,
+                    expected: dispExpB,
+                    actual: dispActB,
+                    passed: solOk,
+                });
+            }
+        }
+        // Erlang-B Blocking Loss Probability Reconciliation (`B(c, A) = (A^c / c!) / sum_{k=0}^c (A^k / k!)`)!
+        const erlangSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ErlangBSpec:") && c.status === "admitted");
+        if (erlangSpecs.length === 1) {
+            const es = erlangSpecs[0];
+            const [cStr, aStr] = es.relation.slice("ErlangBSpec:".length).split("|");
+            const cServ = Number(cStr);
+            const aLoad = Number(aStr);
+            // Numerically stable iterative Erlang-B recurrence: B(0, A) = 1, B(k, A) = (A * B(k-1, A)) / (k + A * B(k-1, A))
+            let bProb = 1.0;
+            for (let k = 1; k <= cServ; k++) {
+                bProb = (aLoad * bProb) / (k + aLoad * bProb);
+            }
+            const expBPct = Number((bProb * 100).toFixed(4));
+            const blkClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                c.numericUnit === "%" &&
+                /\bblocking\s+probability\b/i.test(c.subject));
+            if (blkClaim) {
+                const ebOk = Math.abs(blkClaim.numericValue - expBPct) <= 3e-2;
+                if (!ebOk) {
+                    quantErrors++;
+                    blkClaim.status = "quarantined";
+                    blkClaim.quarantineReason = `Violates Erlang-B loss formula B(${cServ}, ${aLoad}) = ${expBPct}% (stated ${blkClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${es.sentenceIndex} & ${blkClaim.sentenceIndex}`,
+                        detail: `Erlang-B blocking-probability mismatch (B(${cServ}, ${aLoad}) = ${expBPct}%): disagrees with stated ${blkClaim.subject} (${blkClaim.object}).`,
+                        clarifyingQuestion: `By the **Erlang-B blocking formula** ($B(c=${cServ}, A=${aLoad}) = \\frac{A^c/c!}{\\sum_{k=0}^c A^k/k!}$), **$B(${cServ}, ${aLoad}) = ${expBPct}\\%$**, whereas sentence ${blkClaim.sentenceIndex} states **${blkClaim.object}** — should **${blkClaim.subject}** be **${expBPct}%**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "erlang_b_blocking_loss_reconciliation",
+                    question: `Closed-book Erlang-B blocking probability: Does stated ${blkClaim.subject} (${blkClaim.object}) equal ${expBPct}%?`,
+                    expected: `${expBPct}%`,
+                    actual: `${blkClaim.numericValue}%`,
+                    passed: ebOk,
+                });
+            }
         }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -8074,6 +8267,36 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_negbinom_failures_query",
                     answer: `**Expected Failures = ${expFail}, Waiting Variance = ${expVar}** — for admitted $\\operatorname{NegBinomial}(r=${rTarget}, p=${pFrac})$ in \`${latest.ingestionId}\`, $E[F_r] = \\frac{r(1-p)}{p} = ${expFail}$ and $\\operatorname{Var}(T_r) = \\frac{r(1-p)}{p^2} = ${expVar}$.`,
+                };
+            }
+        }
+        // 2b-31. Jensen–Shannon Metric Distance `sqrt(JSD(P || Q))` Follow-Up QA
+        if (/\bjensen[-\s]*shannon\s+(?:distance|metric)\b/i.test(prompt)) {
+            const admJsd = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && /\b(?:jensen[-\s]*shannon|jsd)\s+divergence\b/i.test(c.subject) && typeof c.numericValue === "number");
+            if (admJsd && admJsd.numericValue >= 0) {
+                const jsDist = Number(Math.sqrt(admJsd.numericValue).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_jensen_shannon_metric_query",
+                    answer: `**JS Distance = ${jsDist}** — Endres & Schindelin (2003) proved $\\sqrt{\\operatorname{JSD}(P \\parallel Q)} = \\sqrt{${admJsd.numericValue}} = ${jsDist}$ is a true metric satisfying the triangle inequality over \`${latest.ingestionId}\`.`,
+                };
+            }
+        }
+        // 2b-32. Erlang-B Carried Traffic Load `A_carried = A * (1 - B(c, A))` Follow-Up QA
+        if (/\bcarried\s+traffic\b/i.test(prompt)) {
+            const admEb = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ErlangBSpec:"));
+            if (admEb) {
+                const [cStr, aStr] = admEb.relation.slice("ErlangBSpec:".length).split("|");
+                const cServ = Number(cStr);
+                const aLoad = Number(aStr);
+                let bProb = 1.0;
+                for (let k = 1; k <= cServ; k++)
+                    bProb = (aLoad * bProb) / (k + aLoad * bProb);
+                const carried = Number((aLoad * (1 - bProb)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_erlang_b_carried_traffic_query",
+                    answer: `**Carried Traffic = ${carried} erlangs** — for admitted $\\operatorname{ErlangB}(c=${cServ}, A=${aLoad})$ in \`${latest.ingestionId}\`, $A_{\\text{carried}} = A (1 - B(${cServ}, ${aLoad})) = ${aLoad} \\times ${Number((1 - bProb).toFixed(4))} = ${carried}\\text{ erlangs}$.`,
                 };
             }
         }

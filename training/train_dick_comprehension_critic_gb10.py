@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 74 structural families (including Waves 31-64)
-                variant = i % 74
+                # Genuinely understood across 78 structural families (including Waves 31-66)
+                variant = i % 78
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -592,6 +592,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Hydraulic Fluid Power Conservation (P = delta_P * Q)
                     txt = "Pump differential pressure is 200 bar. Hydraulic volumetric flow is 3 L/s. Delivered hydraulic power is 60 kW."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 73:
+                    # Valid Jensen-Shannon Divergence (JSD(P || Q) = 1 bit for disjoint P, Q)
+                    txt = "Distribution P assigns 100% to Head and 0% to Tail. Distribution Q assigns 0% to Head and 100% to Tail. Jensen-Shannon divergence is 1 bits."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 74:
+                    # Valid Biot-Savart Long-Wire Magnetic Field (B = 2e-7 * I / r)
+                    txt = "Busbar current is 500 A. Sensor radial distance is 10 cm. Magnetic flux density is 1 mT."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 75:
+                    # Valid Erlang-B Blocking Loss Probability (B(2, 2) = 40%)
+                    txt = "A blocking loss trunk with 2 servers receives offered traffic load 2 erlangs. Blocking probability is 40%."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 76:
+                    # Valid Solenoid Interior Magnetic Field (B = mu_0 * (N / L) * I)
+                    txt = "Solenoid winding is 1000 turns. Solenoid length is 50 cm. Winding current is 5 A. Interior magnetic field is 12.5664 mT."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -687,8 +703,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 70 physical/conservation/bound laws (including Waves 31-64)
-                sub = (i // 4) % 70
+                # Quantitative inconsistency across 74 physical/conservation/bound laws (including Waves 31-66)
+                sub = (i // 4) % 74
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -861,6 +877,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "Independent packet probes with success probability 25% repeat until 5 successes occur. Expected total trials is 30."
                 elif sub == 68:
                     txt = "Pump differential pressure is 200 bar. Hydraulic volumetric flow is 3 L/s. Delivered hydraulic power is 90 kW."
+                elif sub == 69:
+                    txt = "Distribution P assigns 100% to Head and 0% to Tail. Distribution Q assigns 0% to Head and 100% to Tail. Jensen-Shannon divergence is 1.5 bits."
+                elif sub == 70:
+                    txt = "Busbar current is 500 A. Sensor radial distance is 10 cm. Magnetic flux density is 3 mT."
+                elif sub == 71:
+                    txt = "A blocking loss trunk with 2 servers receives offered traffic load 2 erlangs. Blocking probability is 60%."
+                elif sub == 72:
+                    txt = "Solenoid winding is 1000 turns. Solenoid length is 50 cm. Winding current is 5 A. Interior magnetic field is 25 mT."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
