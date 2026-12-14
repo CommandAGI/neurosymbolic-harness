@@ -38,6 +38,49 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Special-Relativistic Lorentz Factor, Time Dilation (`dt = gamma * dtau`) & Length Contraction (`L = L_0 / gamma`)!
+  if (
+    (/\btime\s+dilation\b|\blength\s+contraction\b|\blorentz\s+factor\b/i.test(lo) ||
+      (/\b0\.\d+\s*c\b/i.test(prompt) && /\b(?:proper\s+time|proper\s+length|relativistic|muon|spacecraft)\b/i.test(lo))) &&
+    /\d/.test(prompt)
+  ) {
+    const betaM = /\b(0\.\d+)\s*c\b/i.exec(prompt) || /\b(\d+(?:\.\d+)?)\s*%\s*of\s+(?:the\s+)?speed\s+of\s+light\b/i.exec(prompt);
+    if (betaM) {
+      const rawB = Number(betaM[1]);
+      const beta = /%\s*of/i.test(betaM[0]) ? rawB / 100 : rawB;
+      if (beta > 0 && beta < 1) {
+        const gamma = 1 / Math.sqrt(1 - beta * beta);
+        const timeM = /(\d+(?:\.\d+)?)\s*(µs|us|ms|ns|s|seconds?|minutes?|hours?|years?)\b/i.exec(prompt);
+        const lenM = /(\d+(?:\.\d+)?)\s*(m|meters?|km|light[-\s]*years?)\b/i.exec(prompt);
+        const lines: string[] = [
+          `Applying **Special Relativity** at velocity $v = ${beta}c$ ($\\beta = ${beta}$):\n`,
+          `• **Lorentz factor ($\\gamma = ${gamma.toFixed(4)}$):** $$\\gamma = \\frac{1}{\\sqrt{1 - \\beta^2}} = \\frac{1}{\\sqrt{1 - ${beta}^2}} = \\mathbf{${gamma.toFixed(4)}}$$`,
+        ];
+        if (timeM) {
+          const tau = Number(timeM[1]);
+          const u = timeM[2];
+          const dt = gamma * tau;
+          lines.push(
+            `• **Dilated observer time ($\\Delta t = ${Number(dt.toFixed(4))}$ ${u}):** $$\\Delta t = \\gamma \\Delta\\tau = ${gamma.toFixed(4)} \\times ${tau}\\text{ ${u}} = \\mathbf{${dt.toFixed(2)}\\text{ ${u}}}$$`,
+          );
+        }
+        if (lenM) {
+          const l0 = Number(lenM[1]);
+          const uL = lenM[2];
+          const lContracted = l0 / gamma;
+          lines.push(
+            `• **Contracted length ($L = ${lContracted.toFixed(2)}$ ${uL}):** $$L = \\frac{L_0}{\\gamma} = \\frac{${l0}\\text{ ${uL}}}{${gamma.toFixed(4)}} = \\mathbf{${lContracted.toFixed(2)}\\text{ ${uL}}}$$`,
+          );
+        }
+        return {
+          handled: true,
+          route: "general:special_relativity_lorentz_dilation",
+          answer: lines.join("\n"),
+        };
+      }
+    }
+  }
+
   // Henderson–Hasselbalch Buffer pH Solver (`pH = pK_a + log_10([A^-] / [HA])`)!
   if (
     (/\bhenderson[-\s]*hasselbalch\b/i.test(lo) || (/\bpka\b/i.test(lo) && /\bbuffer\b/i.test(lo) && /\bph\b/i.test(lo))) &&

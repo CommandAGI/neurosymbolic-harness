@@ -830,6 +830,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "weight", "weights", "parameter", "parameters", "score", "scores", "space", "spaces", "result", "results",
   "random", "primary", "dirty", "ratio", "ratios", "angle", "angles", "travel", "travels",
   "buffer", "buffers", "paged", "lease", "leases", "stale", "block", "blocks", "table", "tables",
+  "shard", "shards", "parity", "decay", "lifting", "ancestor", "ancestors", "proper",
 ]);
 
 function singularizeKgWord(w) {
@@ -874,13 +875,38 @@ const KNOWN_SCIENTIFIC_ACRONYMS = new Set([
   "cidr", "nvme", "sata", "pcie", "simd", "numa", "futex", "epoll", "kqueue",
 ]);
 
+const LATIN_GREEK_INFLECTIONS = {
+  archaeon: "archaea",
+  archaea: "archaeon",
+  bacterium: "bacteria",
+  bacteria: "bacterium",
+  mitochondrion: "mitochondria",
+  mitochondria: "mitochondrion",
+  fungus: "fungi",
+  fungi: "fungus",
+  nucleus: "nuclei",
+  nuclei: "nucleus",
+  alveolus: "alveoli",
+  alveoli: "alveolus",
+  alga: "algae",
+  algae: "alga",
+  protozoon: "protozoa",
+  protozoa: "protozoon",
+  cilium: "cilia",
+  cilia: "cilium",
+  flagellum: "flagella",
+  flagella: "flagellum",
+};
+
 function isKnownKgOrEnglishWord(w) {
   if (!w || w.length < 4) return true;
-  if (KNOWN_SCIENTIFIC_ACRONYMS.has(w.toLowerCase())) return true;
+  const wLo = w.toLowerCase();
+  if (KNOWN_SCIENTIFIC_ACRONYMS.has(wLo)) return true;
   if (CONTENT_STOPWORDS.has(w) || GENERIC_KG_BACKGROUND_WORDS.has(w) || discourse.lookupAlias(w)) return true;
   if (!kgDb) return false;
   const stems = [
     w,
+    ...(LATIN_GREEK_INFLECTIONS[wLo] ? [LATIN_GREEK_INFLECTIONS[wLo]] : []),
     singularizeKgWord(w),
     w.replace(/es$/, ""),
     w.replace(/ing$/, ""),

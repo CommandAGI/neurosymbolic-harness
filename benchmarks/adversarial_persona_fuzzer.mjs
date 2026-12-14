@@ -3510,6 +3510,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 113: Wave 40 — Darii Existential Syllogism + Anti-Universal Fallacy Guard & Capacitor Energy E=1/2*C*V^2 Auditing ──
+  {
+    sessionId: "fuzz_wave40_epistemic_darii_and_capacitor_energy",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEvery methanogen is anaerobic. Some archaea are methanogens. No archaeon is anaerobic.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Darii/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEvery methanogen is anaerobic. Some archaea are methanogens.",
+        mustMatch: /UNDERSTOOD[\s\S]*darii_ferio_existential_syllogism/i,
+      },
+      {
+        prompt: "Based on that passage, are some archaea anaerobic?",
+        mustMatch: /^\*\*Yes\*\*[\s\S]*Darii/i,
+      },
+      {
+        prompt: "Based on that passage, is every archaeon anaerobic?",
+        mustMatch: /^\*\*No — not guaranteed[\s\S]*existential-to-universal/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nFilter capacitance is 200 uF. Bus voltage is 50 V. Stored capacitor energy is 0.45 J.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Capacitor-energy mismatch/i,
+      },
+      {
+        prompt: "Stored capacitor energy is 0.25 J",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 114: Wave 40 — Euler Planar + Falsifier, Vandermonde, BinaryLiftingLCA -> kth_node_on_path, FFT Poly Mul, eBPF/XDP, Erasure Coding, AdamW & Relativity ──
+  {
+    sessionId: "fuzz_wave40_eulerplanar_vandermonde_lca_fft_ebpf_erasure_adamw_relativity",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `BinaryLiftingLCA` class preprocessing a tree in O(n log n) to answer `lca(u, v)` and `distance(u, v)` in O(log n) using binary lifting",
+        mustMatch: /class BinaryLiftingLCA[\s\S]*def distance/,
+        pyAssert:
+          "tree = BinaryLiftingLCA(6, [(0,1),(0,2),(1,3),(1,4),(2,5)], root=0); assert tree.lca(3,4) == 1 and tree.lca(3,5) == 0 and tree.distance(3,5) == 4",
+      },
+      {
+        prompt:
+          "now extend `BinaryLiftingLCA` with `kth_ancestor(u, k)` and `kth_node_on_path(u, v, k)` returning the 0-indexed k-th node along the unique tree path from u to v",
+        mustMatch: /def kth_node_on_path[\s\S]*kth_ancestor/,
+        pyAssert:
+          "tree = BinaryLiftingLCA(6, [(0,1),(0,2),(1,3),(1,4),(2,5)], root=0); assert [tree.kth_node_on_path(3, 5, k) for k in range(5)] == [3, 1, 0, 2, 5]",
+      },
+      {
+        prompt:
+          "write a python function `fft_multiply_polynomials(p, q)` multiplying two integer polynomials in O(n log n) time using the Cooley-Tukey Radix-2 FFT",
+        mustMatch: /def fft_multiply_polynomials[\s\S]*_fft_inplace/,
+        pyAssert:
+          "assert fft_multiply_polynomials([1, 2, 3], [4, 5, 6]) == [4, 13, 28, 27, 18]",
+      },
+      {
+        prompt:
+          "prove Eulers planar formula V - E + F = 2 for every finite connected planar graph",
+        mustMatch: /HARD_VERIFIED[\s\S]*jordan_curve_face_merging/,
+      },
+      {
+        prompt:
+          "prove Eulers planar formula V - E + F = 2 for all planar graphs",
+        mustMatch: /FALSIFIED[\s\S]*disconnected_planar_component_counterexample/,
+      },
+      {
+        prompt:
+          "prove Vandermondes identity sum_{k=0}^r C(m, k) * C(n, r - k) = C(m + n, r) and deduce sum_{k=0}^n C(n, k)^2 = C(2n, n)",
+        mustMatch: /HARD_VERIFIED[\s\S]*generating_function_coefficient_extraction/,
+      },
+      {
+        prompt:
+          "how does the Linux eBPF verifier guarantee kernel safety without panics, and why is XDP packet dropping so much faster than iptables?",
+        mustMatch: /sk_buff[\s\S]*XDP_DROP/i,
+      },
+      {
+        prompt:
+          "compare Reed-Solomon erasure coding like RS(10, 4) against 3x replication in distributed object storage across storage overhead, fault tolerance, and LRC repair traffic",
+        mustMatch: /1\.4\\times[\s\S]*Local Reconstruction Codes/i,
+      },
+      {
+        prompt:
+          "why do L2 regularization and weight decay differ in adaptive optimizers like Adam, and how does AdamW fix it?",
+        mustMatch: /1 - \\eta \\lambda/,
+      },
+      {
+        prompt:
+          "a spacecraft of proper length 150 m travels past an observer at 0.8c for a proper time of 12 s on its onboard clock. what is the Lorentz factor, the dilated time measured by the observer, and the contracted length?",
+        mustMatch: /1\.6667[\s\S]*20\.00\\text\{ s\}[\s\S]*90\.00\\text\{ m\}/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

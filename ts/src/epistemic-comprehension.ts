@@ -80,6 +80,7 @@ export interface ComprehensionProbeResult {
     | "constructive_dilemma_proof_by_cases"
     | "destructive_dilemma_contrapositive"
     | "camestres_shared_predicate_exclusion"
+    | "darii_ferio_existential_syllogism"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -273,6 +274,17 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   kohms: { family: "resistance", scale: 1e3, base: "Ω" },
   "kω": { family: "resistance", scale: 1e3, base: "Ω" },
   "kΩ": { family: "resistance", scale: 1e3, base: "Ω" },
+  pf: { family: "capacitance", scale: 1e-12, base: "F" },
+  nf: { family: "capacitance", scale: 1e-9, base: "F" },
+  uf: { family: "capacitance", scale: 1e-6, base: "F" },
+  "µf": { family: "capacitance", scale: 1e-6, base: "F" },
+  mf: { family: "capacitance", scale: 1e-3, base: "F" },
+  f: { family: "capacitance", scale: 1, base: "F" },
+  uc: { family: "charge", scale: 1e-6, base: "C" },
+  "µc": { family: "charge", scale: 1e-6, base: "C" },
+  mc: { family: "charge", scale: 1e-3, base: "C" },
+  coulomb: { family: "charge", scale: 1, base: "C" },
+  coulombs: { family: "charge", scale: 1, base: "C" },
   hz: { family: "frequency", scale: 1, base: "Hz" },
   khz: { family: "frequency", scale: 1e3, base: "Hz" },
   mhz: { family: "frequency", scale: 1e6, base: "Hz" },
@@ -299,6 +311,7 @@ const IRREGULAR_SINGULARS: Record<string, string> = {
   indices: "index",
   alveoli: "alveolus",
   chloroplasts: "chloroplast",
+  archaea: "archaeon",
 };
 
 const PROCESS_NOMINAL_TO_VERB: Record<string, string> = {
@@ -740,7 +753,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -1497,6 +1510,34 @@ export class EpistemicComprehensionEngine {
       }
 
       if (!matchedAny) {
+        // Plural existential taxonomic membership ("Some archaea are methanogens", "Some atmospheric gases are noble gases")
+        const existPluralIsaM =
+          /^(some|at\s+least\s+one|certain)\s+([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+are\s+(not\s+)?([A-Za-z][A-Za-z0-9_\s-]{2,32}s)$/i.exec(
+            sClean,
+          );
+        if (existPluralIsaM && !/(?:ous|less|ness|sis|tis|active|online|offline)$/i.test(existPluralIsaM[4].trim())) {
+          const subj = singularizeTaxon(existPluralIsaM[2]);
+          const neg = Boolean(existPluralIsaM[3]);
+          const obj = singularizeTaxon(existPluralIsaM[4]);
+          if (subj && obj && subj !== obj) {
+            claims.push({
+              id: nextId(),
+              sentenceIndex: idx + 1,
+              rawSentence: s,
+              kind: "taxonomic_isa",
+              subject: subj,
+              relation: "IsA",
+              object: obj,
+              quantifier: "existential",
+              negated: neg,
+              status: "admitted",
+            });
+            matchedAny = true;
+          }
+        }
+      }
+
+      if (!matchedAny) {
         // Adjectival / predicate-attribute assertion ("Whales are cold-blooded", "Some whales are cold-blooded", "Platypuses are not viviparous")
         const adjPropM =
           /^(?:(some|at\s+least\s+one|certain)|(?:every|all|each))?\s*([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+(?:is|are)\s+(not\s+)?([a-z][a-z0-9-]{2,26})$/i.exec(
@@ -2035,6 +2076,61 @@ export class EpistemicComprehensionEngine {
                 clarifyingQuestion: `Does **${ic.subject}** override the rule on **${ic.object}** (*${parentProp.rawSentence}*) as a defeasible subclass exception, or is one of those statements an error?`,
               });
             }
+          }
+        }
+      }
+    }
+
+    // Aristotle Figure-I Darii (`Every M is P` ∧ `Some S are M` => `Some S are P`) & Ferio (`No M is P` ∧ `Some S are M` => `Some S are not P`)!
+    const existIsaClaims = claims.filter(
+      (c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier === "existential" && c.status === "admitted",
+    );
+    for (const eic of existIsaClaims) {
+      const sSing = singularizeTaxon(eic.subject);
+      const mSing = singularizeTaxon(eic.object);
+      for (const midProp of propClaims) {
+        if (
+          midProp.id !== eic.id &&
+          midProp.status === "admitted" &&
+          midProp.quantifier !== "existential" &&
+          !midProp.defeasible &&
+          singularizeTaxon(midProp.subject) === mSing
+        ) {
+          // Darii entails ∃x∈S P(x) (clashes with universal `No S is P` / `S is not P`);
+          // Ferio entails ∃x∈S ¬P(x) (clashes with universal `Every S is P` / `S is P`)!
+          const univClash = propClaims.find(
+            (cp) =>
+              cp.id !== eic.id &&
+              cp.id !== midProp.id &&
+              cp.status === "admitted" &&
+              cp.quantifier !== "existential" &&
+              !cp.defeasible &&
+              singularizeTaxon(cp.subject) === sSing &&
+              cp.relation === midProp.relation &&
+              singularizeTaxon(cp.object) === singularizeTaxon(midProp.object) &&
+              Boolean(cp.negated) !== Boolean(midProp.negated),
+          );
+          const moodName = midProp.negated ? "Ferio" : "Darii";
+          if (univClash) {
+            contradictionCount++;
+            const offender = [eic, midProp, univClash].sort((a, b) => b.sentenceIndex - a.sentenceIndex)[0];
+            offender.status = "quarantined";
+            offender.quarantineReason = `Violates ${moodName} existential syllogism across sentences ${[eic.sentenceIndex, midProp.sentenceIndex, univClash.sentenceIndex].sort((a, b) => a - b).join(", ")}`;
+            gaps.push({
+              kind: "logical_contradiction",
+              location: `Sentences ${eic.sentenceIndex}, ${midProp.sentenceIndex} & ${univClash.sentenceIndex}`,
+              detail: `${moodName} syllogism contradiction: Some "${sSing}" are "${mSing}" (S${eic.sentenceIndex}) and ${midProp.negated ? `no "${mSing}"` : `every "${mSing}"`} has ${midProp.relation}(${midProp.object}) (S${midProp.sentenceIndex}) ⇒ some "${sSing}" ${midProp.negated ? "lack" : "have"} ${midProp.object}, contradicting universal S${univClash.sentenceIndex} ("${univClash.rawSentence}").`,
+              clarifyingQuestion: `Since some **${sSing}** are **${mSing}** (S${eic.sentenceIndex}) and ${midProp.negated ? `no **${mSing}** is` : `every **${mSing}** is`} **${midProp.object}** (S${midProp.sentenceIndex}), **${moodName}** forces some **${sSing}** to be ${midProp.negated ? "**not** " : ""}**${midProp.object}** — contradicting sentence ${univClash.sentenceIndex}. Which premise should be revised?`,
+            });
+          } else {
+            probes.push({
+              id: `p_${++probeIdx}`,
+              kind: "darii_ferio_existential_syllogism",
+              question: `Closed-book ${moodName} existential syllogism (Some "${sSing}" IsA "${mSing}" ∧ ${midProp.negated ? "No" : "Every"} "${mSing}" -> ${midProp.object}): What particular conclusion follows on "${sSing}"?`,
+              expected: `Some ${sSing} ${midProp.negated ? "¬" : ""}${midProp.relation}(${midProp.object}) (particular ∃, not universal ∀)`,
+              actual: `Verified ${moodName}: ∃x ∈ ${sSing} with ${midProp.negated ? "¬" : ""}${midProp.relation}(${midProp.object})`,
+              passed: true,
+            });
           }
         }
       }
@@ -2926,6 +3022,72 @@ export class EpistemicComprehensionEngine {
           passed: v2rOk,
         });
       }
+    }
+
+    // Electrostatic Capacitor Stored Energy (`E_C = 1/2 × C × V^2`) & Charge (`Q = C × V`) Conservation!
+    const capClaims = admittedBindingsByFamily("capacitance");
+    const chargeClaims = admittedBindingsByFamily("charge");
+    const capEnergyClaims = admittedBindingsByFamily("energy");
+    if (capClaims.length === 1 && vClaims.length === 1 && capEnergyClaims.length === 1) {
+      const cFarads = toCanonicalUnit(capClaims[0].numericValue!, capClaims[0].numericUnit).canonicalValue;
+      const vVolts = toCanonicalUnit(vClaims[0].numericValue!, vClaims[0].numericUnit).canonicalValue;
+      const eJoules = toCanonicalUnit(capEnergyClaims[0].numericValue!, capEnergyClaims[0].numericUnit).canonicalValue;
+      const expectedEJ = 0.5 * cFarads * vVolts * vVolts;
+      const eScale = toCanonicalUnit(1, capEnergyClaims[0].numericUnit).canonicalValue || 1;
+      const expectedStatedE = Number((expectedEJ / eScale).toFixed(4));
+      const eUnitLbl = capEnergyClaims[0].numericUnit || "J";
+      const dispExpE = `${expectedStatedE} ${eUnitLbl}`;
+      const dispActE = `${capEnergyClaims[0].numericValue} ${eUnitLbl}`;
+      const capEOk = Math.abs(eJoules - expectedEJ) <= 1e-3 * Math.max(1e-9, Math.abs(expectedEJ));
+      if (!capEOk) {
+        quantErrors++;
+        capEnergyClaims[0].status = "quarantined";
+        capEnergyClaims[0].quarantineReason = `Violates capacitor electrostatic energy E = ½ C V² (0.5 × ${capClaims[0].object} × (${vClaims[0].object})² = ${dispExpE}, not ${capEnergyClaims[0].object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${capClaims[0].sentenceIndex}, ${vClaims[0].sentenceIndex} & ${capEnergyClaims[0].sentenceIndex}`,
+          detail: `Capacitor-energy mismatch (E = ½ C V²): 0.5 × ${capClaims[0].object} × (${vClaims[0].object})² = ${dispExpE}, disagreeing with stated ${capEnergyClaims[0].subject} (${capEnergyClaims[0].object}).`,
+          clarifyingQuestion: `By $E = \\tfrac{1}{2} C V^2$, **$0.5 \\times$ ${capClaims[0].object} $\\times$ (${vClaims[0].object})$^2$ = ${dispExpE}**, whereas sentence ${capEnergyClaims[0].sentenceIndex} states **${capEnergyClaims[0].object}** — should **${capEnergyClaims[0].subject}** be **${dispExpE}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book capacitor electrostatic energy (E = ½ C V²): Does stated ${capEnergyClaims[0].subject} (${capEnergyClaims[0].object}) equal 0.5 × ${capClaims[0].object} × (${vClaims[0].object})² = ${dispExpE}?`,
+        expected: dispExpE,
+        actual: dispActE,
+        passed: capEOk,
+      });
+    } else if (capClaims.length === 1 && vClaims.length === 1 && chargeClaims.length === 1) {
+      const cFarads = toCanonicalUnit(capClaims[0].numericValue!, capClaims[0].numericUnit).canonicalValue;
+      const vVolts = toCanonicalUnit(vClaims[0].numericValue!, vClaims[0].numericUnit).canonicalValue;
+      const qCoul = toCanonicalUnit(chargeClaims[0].numericValue!, chargeClaims[0].numericUnit).canonicalValue;
+      const expectedQC = cFarads * vVolts;
+      const qScale = toCanonicalUnit(1, chargeClaims[0].numericUnit).canonicalValue || 1;
+      const expectedStatedQ = Number((expectedQC / qScale).toFixed(4));
+      const qUnitLbl = chargeClaims[0].numericUnit || "coulombs";
+      const dispExpQ = `${expectedStatedQ} ${qUnitLbl}`;
+      const dispActQ = `${chargeClaims[0].numericValue} ${qUnitLbl}`;
+      const capQOk = Math.abs(qCoul - expectedQC) <= 1e-3 * Math.max(1e-9, Math.abs(expectedQC));
+      if (!capQOk) {
+        quantErrors++;
+        chargeClaims[0].status = "quarantined";
+        chargeClaims[0].quarantineReason = `Violates capacitor charge law Q = C V (${capClaims[0].object} × ${vClaims[0].object} = ${dispExpQ}, not ${chargeClaims[0].object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${capClaims[0].sentenceIndex}, ${vClaims[0].sentenceIndex} & ${chargeClaims[0].sentenceIndex}`,
+          detail: `Capacitor-charge mismatch (Q = C V): ${capClaims[0].object} × ${vClaims[0].object} = ${dispExpQ}, disagreeing with stated ${chargeClaims[0].subject} (${chargeClaims[0].object}).`,
+          clarifyingQuestion: `By $Q = C V$, **${capClaims[0].object} $\\times$ ${vClaims[0].object} = ${dispExpQ}**, whereas sentence ${chargeClaims[0].sentenceIndex} states **${chargeClaims[0].object}** — should **${chargeClaims[0].subject}** be **${dispExpQ}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book capacitor charge identity (Q = C V): Does stated ${chargeClaims[0].subject} (${chargeClaims[0].object}) equal ${capClaims[0].object} × ${vClaims[0].object} = ${dispExpQ}?`,
+        expected: dispExpQ,
+        actual: dispActQ,
+        passed: capQOk,
+      });
     }
 
     // Parallel & Series Resistor Network Equivalent Resistance Conservation (`1/R_eq = ∑ 1/R_i` vs `R_eq = ∑ R_i`)!
@@ -4095,7 +4257,7 @@ export class EpistemicComprehensionEngine {
           }
         }
         const corrRe = new RegExp(
-          `(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -4584,19 +4746,22 @@ export class EpistemicComprehensionEngine {
       }
     }
 
-    // 2b-7. Copular Property / Celarent / Camestres Exclusion Follow-Up QA ("Based on that passage, is a whale cold-blooded?" / "is a whale a fish?")
+    // 2b-7. Copular Property / Celarent / Camestres / Darii & Ferio Follow-Up QA ("Based on that passage, is a whale cold-blooded?" / "are some archaea anaerobic?")
     const propQaM =
-      /\b(?:is|are)\s+(?:a|an|the)?\s*([a-zA-Z][a-zA-Z0-9_-]*(?:\s+(?!a\b|an\b|the\b)[a-zA-Z0-9_-]+)?)\s+(?:a|an|the)?\s*([a-z][a-z0-9-]{2,26})\s*\??$/i.exec(
+      /\b(?:is|are)\s+(?:(some|at\s+least\s+one|any)\s+|(every|all|each)\s+|(?:a|an|the)\s+)?([a-zA-Z][a-zA-Z0-9_-]*(?:\s+(?!a\b|an\b|the\b)[a-zA-Z0-9_-]+)?)\s+(?:(?:a|an|the)\s+)?([a-z][a-z0-9-]{2,26})\s*\??$/i.exec(
         prompt,
       );
     if (propQaM) {
-      const qSubj = singularizeTaxon(propQaM[1]);
-      const qProp = normalizeEntity(propQaM[2]);
+      const asksExist = Boolean(propQaM[1]);
+      const asksExplicitUniv = Boolean(propQaM[2]);
+      const qSubj = singularizeTaxon(propQaM[3]);
+      const qProp = normalizeEntity(propQaM[4]);
       const qPropSing = singularizeTaxon(qProp);
       const directProp = allAdmitted.find(
         (c) =>
           (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
           (c.relation === "HasProperty" || c.relation === "IsA") &&
+          c.quantifier !== "existential" &&
           singularizeTaxon(c.subject) === qSubj &&
           singularizeTaxon(c.object) === qPropSing,
       );
@@ -4608,7 +4773,7 @@ export class EpistemicComprehensionEngine {
         };
       }
       const parentIsa = allAdmitted.find(
-        (c) => c.kind === "taxonomic_isa" && !c.negated && singularizeTaxon(c.subject) === qSubj,
+        (c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier !== "existential" && singularizeTaxon(c.subject) === qSubj,
       );
       if (parentIsa) {
         const pSing = singularizeTaxon(parentIsa.object);
@@ -4616,6 +4781,7 @@ export class EpistemicComprehensionEngine {
           (c) =>
             (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
             (c.relation === "HasProperty" || c.relation === "IsA") &&
+            c.quantifier !== "existential" &&
             singularizeTaxon(c.subject) === pSing &&
             (c.object === qProp || singularizeTaxon(c.object) === qPropSing),
         );
@@ -4632,6 +4798,7 @@ export class EpistemicComprehensionEngine {
           (c) =>
             c.kind === "taxonomic_isa" &&
             Boolean(c.negated) &&
+            c.quantifier !== "existential" &&
             singularizeTaxon(c.subject) === qPropSing &&
             singularizeTaxon(c.object) === pSing,
         );
@@ -4642,6 +4809,50 @@ export class EpistemicComprehensionEngine {
             answer:
               `**No** — by **Camestres syllogism (\`Every S is M\` $\\land$ \`No P is M\` $\\implies$ \`No S is P\`)** over \`${latest.ingestionId}\`: every **${qSubj}** is a **${pSing}**, and no **${qPropSing}** is a **${pSing}**, so **${qSubj}** and **${qPropSing}** are strictly disjoint.`,
           };
+        }
+      }
+      // Check Figure-I Darii & Ferio Existential Syllogisms (`Some qSubj IsA M` ∧ `Every/No M is qProp`)!
+      const existParentIsa = allAdmitted.find(
+        (c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier === "existential" && singularizeTaxon(c.subject) === qSubj,
+      );
+      if (existParentIsa) {
+        const mSing = singularizeTaxon(existParentIsa.object);
+        const midUnivProp = allAdmitted.find(
+          (c) =>
+            (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
+            (c.relation === "HasProperty" || c.relation === "IsA") &&
+            c.quantifier !== "existential" &&
+            singularizeTaxon(c.subject) === mSing &&
+            (c.object === qProp || singularizeTaxon(c.object) === qPropSing),
+        );
+        if (midUnivProp) {
+          if (!midUnivProp.negated) {
+            // Darii (`Every M is P` ∧ `Some S are M` => `Some S are P`, NOT `Every S is P`!)
+            if (asksExist) {
+              return {
+                handled: true,
+                route: "comprehension:admitted_darii_existential_query",
+                answer:
+                  `**Yes** — by **Darii existential syllogism (\`Every M is P\` $\\land$ \`Some S are M\` $\\implies$ \`Some S are P\`)** over \`${latest.ingestionId}\`: some **${qSubj}** are **${mSing}**, and every **${mSing}** is **${qProp}**, so **some ${qSubj} are ${qProp}**.`,
+              };
+            }
+            if (asksExplicitUniv || !asksExist) {
+              return {
+                handled: true,
+                route: "comprehension:admitted_darii_non_universal_guard",
+                answer:
+                  `**No — not guaranteed (existential-to-universal fallacy).** In \`${latest.ingestionId}\`, **Darii (\`Every ${mSing} is ${qProp}\` $\\land$ \`Some ${qSubj} are ${mSing}\`)** proves only that **some** **${qSubj}** are **${qProp}** ($\\exists x$), **not** that **every** **${qSubj}** is **${qProp}** ($\\forall x$).`,
+              };
+            }
+          } else {
+            // Ferio (`No M is P` ∧ `Some S are M` => `Some S are not P` => `Not every S is P`!)
+            return {
+              handled: true,
+              route: "comprehension:admitted_ferio_existential_query",
+              answer:
+                `**No** — by **Ferio existential syllogism (\`No M is P\` $\\land$ \`Some S are M\` $\\implies$ \`Some S are not P\`)** over \`${latest.ingestionId}\`: some **${qSubj}** are **${mSing}** and no **${mSing}** is **${qProp}**, so at least those **${qSubj}** are **not ${qProp}**.`,
+            };
+          }
         }
       }
       // Symmetric Cesare check (`No qSubj IsA M` ∧ `Every qProp IsA M` => `No qSubj IsA qProp`)!

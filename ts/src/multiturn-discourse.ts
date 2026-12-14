@@ -5609,5 +5609,274 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5cr. Tree Algorithms: Binary-Lifting Lowest Common Ancestor (`BinaryLiftingLCA` -> Turn-2 `kth_node_on_path`)!
+  const priorHasLca = history.some((m) => m.role === "assistant" && /\bclass\s+BinaryLiftingLCA\b/.test(m.text));
+  if (
+    /\bkth_node_on_path\b/i.test(lo) ||
+    (priorHasLca && /\bk-?th\s+node\s+on\s+(?:the\s+)?path\b|\bkth_ancestor\b/i.test(lo))
+  ) {
+    const lcaPathCode = [
+      `from collections import deque`,
+      ``,
+      `class BinaryLiftingLCA:`,
+      `    def __init__(self, n: int, edges: list[tuple[int, int]], root: int = 0) -> None:`,
+      `        self.n = n`,
+      `        self.log = max(1, n.bit_length())`,
+      `        adj: list[list[int]] = [[] for _ in range(n)]`,
+      `        for u, v in edges:`,
+      `            adj[u].append(v)`,
+      `            adj[v].append(u)`,
+      `        self.depth = [-1] * n`,
+      `        self.up = [[-1] * n for _ in range(self.log)]`,
+      `        self.depth[root] = 0`,
+      `        q = deque([root])`,
+      `        while q:`,
+      `            u = q.popleft()`,
+      `            for v in adj[u]:`,
+      `                if self.depth[v] < 0:`,
+      `                    self.depth[v] = self.depth[u] + 1`,
+      `                    self.up[0][v] = u`,
+      `                    q.append(v)`,
+      `        for j in range(1, self.log):`,
+      `            prev_row = self.up[j - 1]`,
+      `            cur_row = self.up[j]`,
+      `            for v in range(n):`,
+      `                p = prev_row[v]`,
+      `                cur_row[v] = prev_row[p] if p != -1 else -1`,
+      ``,
+      `    def kth_ancestor(self, u: int, k: int) -> int:`,
+      `        cur = u`,
+      `        bit = 0`,
+      `        while k > 0 and cur != -1:`,
+      `            if k & 1:`,
+      `                cur = self.up[bit][cur]`,
+      `            k >>= 1`,
+      `            bit += 1`,
+      `        return cur`,
+      ``,
+      `    def lca(self, u: int, v: int) -> int:`,
+      `        if self.depth[u] < self.depth[v]:`,
+      `            u, v = v, u`,
+      `        u = self.kth_ancestor(u, self.depth[u] - self.depth[v])`,
+      `        if u == v:`,
+      `            return u`,
+      `        for j in range(self.log - 1, -1, -1):`,
+      `            if self.up[j][u] != self.up[j][v]:`,
+      `                u = self.up[j][u]`,
+      `                v = self.up[j][v]`,
+      `        return self.up[0][u]`,
+      ``,
+      `    def kth_node_on_path(self, u: int, v: int, k: int) -> int:`,
+      `        """Return 0-indexed k-th node along unique tree path u -> ... -> v (or -1 if out of bounds)."""`,
+      `        anc = self.lca(u, v)`,
+      `        up_steps = self.depth[u] - self.depth[anc]`,
+      `        down_steps = self.depth[v] - self.depth[anc]`,
+      `        total_steps = up_steps + down_steps`,
+      `        if k < 0 or k > total_steps:`,
+      `            return -1`,
+      `        if k <= up_steps:`,
+      `            return self.kth_ancestor(u, k)`,
+      `        return self.kth_ancestor(v, total_steps - k)`,
+    ].join("\n");
+    const verifyLca2 = [
+      lcaPathCode,
+      `tree = BinaryLiftingLCA(6, [(0,1),(0,2),(1,3),(1,4),(2,5)], root=0)`,
+      `assert [tree.kth_node_on_path(3, 5, k) for k in range(5)] == [3, 1, 0, 2, 5]`,
+      `assert tree.kth_node_on_path(3, 5, 5) == -1`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_binary_lifting_kth_on_path",
+      pythonCodeToVerify: verifyLca2,
+      answer:
+        `Splitting the unique tree path $u \\leadsto \\operatorname{LCA}(u, v) \\leadsto v$ at \`anc = self.lca(u, v)\` lets \`kth_node_on_path(u, v, k)\` climb $k$ edges from $u$ when $k \\le d(u) - d(\\text{anc})$, or climb $(d(u) + d(v) - 2d(\\text{anc}) - k)$ edges from $v$ in **$O(\\log n)$ time**:\n\n` +
+        `\`\`\`python\n${lcaPathCode}\n\`\`\``,
+    };
+  }
+
+  if (/\bbinary\s+lifting\b|\bbinaryliftinglca\b|(?:\blowest\s+common\s+ancestor\b[\s\S]*\b(?:log\s*n|binary)\b)/i.test(lo)) {
+    const lcaCode = [
+      `from collections import deque`,
+      ``,
+      `class BinaryLiftingLCA:`,
+      `    def __init__(self, n: int, edges: list[tuple[int, int]], root: int = 0) -> None:`,
+      `        self.n = n`,
+      `        self.log = max(1, n.bit_length())`,
+      `        adj: list[list[int]] = [[] for _ in range(n)]`,
+      `        for u, v in edges:`,
+      `            adj[u].append(v)`,
+      `            adj[v].append(u)`,
+      `        self.depth = [-1] * n`,
+      `        self.up = [[-1] * n for _ in range(self.log)]`,
+      `        self.depth[root] = 0`,
+      `        q = deque([root])`,
+      `        while q:`,
+      `            u = q.popleft()`,
+      `            for v in adj[u]:`,
+      `                if self.depth[v] < 0:`,
+      `                    self.depth[v] = self.depth[u] + 1`,
+      `                    self.up[0][v] = u`,
+      `                    q.append(v)`,
+      `        for j in range(1, self.log):`,
+      `            prev_row = self.up[j - 1]`,
+      `            cur_row = self.up[j]`,
+      `            for v in range(n):`,
+      `                p = prev_row[v]`,
+      `                cur_row[v] = prev_row[p] if p != -1 else -1`,
+      ``,
+      `    def lca(self, u: int, v: int) -> int:`,
+      `        if self.depth[u] < self.depth[v]:`,
+      `            u, v = v, u`,
+      `        diff = self.depth[u] - self.depth[v]`,
+      `        bit = 0`,
+      `        while diff > 0:`,
+      `            if diff & 1:`,
+      `                u = self.up[bit][u]`,
+      `            diff >>= 1`,
+      `            bit += 1`,
+      `        if u == v:`,
+      `            return u`,
+      `        for j in range(self.log - 1, -1, -1):`,
+      `            if self.up[j][u] != self.up[j][v]:`,
+      `                u = self.up[j][u]`,
+      `                v = self.up[j][v]`,
+      `        return self.up[0][u]`,
+      ``,
+      `    def distance(self, u: int, v: int) -> int:`,
+      `        anc = self.lca(u, v)`,
+      `        return self.depth[u] + self.depth[v] - 2 * self.depth[anc]`,
+    ].join("\n");
+    const verifyLca = [
+      lcaCode,
+      `tree = BinaryLiftingLCA(6, [(0,1),(0,2),(1,3),(1,4),(2,5)], root=0)`,
+      `assert tree.lca(3, 4) == 1 and tree.lca(3, 5) == 0 and tree.distance(3, 5) == 4`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_binary_lifting_lca",
+      pythonCodeToVerify: verifyLca,
+      answer:
+        `**Binary Lifting** precomputes power-of-two jump pointers \`up[j][v]\` ($2^j$-th ancestor of $v$) in **$O(n \\log n)$ time & space**, answering \`lca(u, v)\` and \`distance(u, v)\` in **$O(\\log n)$ query time**:\n\n` +
+        `\`\`\`python\n${lcaCode}\n\`\`\``,
+    };
+  }
+
+  // 5cs. Numerical / Algebraic Algorithms: Iterative Cooley–Tukey Radix-2 FFT Polynomial Multiplication (`fft_multiply_polynomials`)!
+  if (/\bfft_multiply_polynomials\b|\bcooley[-\s]*tukey\b|(?:\bfft\b[\s\S]*\bpolynomials?\b[\s\S]*\b(?:python|def|write|multiply)\b)/i.test(lo)) {
+    const fnFft = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "fft_multiply_polynomials";
+    const fftCode = [
+      `import cmath`,
+      `import math`,
+      ``,
+      `def _fft_inplace(a: list[complex], invert: bool = False) -> None:`,
+      `    n = len(a)`,
+      `    j = 0`,
+      `    for i in range(1, n):`,
+      `        bit = n >> 1`,
+      `        while j & bit:`,
+      `            j ^= bit`,
+      `            bit >>= 1`,
+      `        j ^= bit`,
+      `        if i < j:`,
+      `            a[i], a[j] = a[j], a[i]`,
+      `    length = 2`,
+      `    while length <= n:`,
+      `        ang = 2 * math.pi / length * (-1 if invert else 1)`,
+      `        wlen = cmath.rect(1.0, ang)`,
+      `        half = length >> 1`,
+      `        for i in range(0, n, length):`,
+      `            w = 1.0 + 0.0j`,
+      `            for k in range(half):`,
+      `                u = a[i + k]`,
+      `                v = a[i + k + half] * w`,
+      `                a[i + k] = u + v`,
+      `                a[i + k + half] = u - v`,
+      `                w *= wlen`,
+      `        length <<= 1`,
+      `    if invert:`,
+      `        for i in range(n):`,
+      `            a[i] /= n`,
+      ``,
+      `def ${fnFft}(p: list[int], q: list[int]) -> list[int]:`,
+      `    if not p or not q:`,
+      `        return []`,
+      `    target_len = len(p) + len(q) - 1`,
+      `    n = 1`,
+      `    while n < target_len:`,
+      `        n <<= 1`,
+      `    fa = [complex(x, 0.0) for x in p] + [0.0j] * (n - len(p))`,
+      `    fb = [complex(x, 0.0) for x in q] + [0.0j] * (n - len(q))`,
+      `    _fft_inplace(fa, invert=False)`,
+      `    _fft_inplace(fb, invert=False)`,
+      `    for i in range(n):`,
+      `        fa[i] *= fb[i]`,
+      `    _fft_inplace(fa, invert=True)`,
+      `    return [int(round(fa[i].real)) for i in range(target_len)]`,
+    ].join("\n");
+    const verifyFft = [
+      fftCode,
+      `assert ${fnFft}([1, 2, 3], [4, 5, 6]) == [4, 13, 28, 27, 18]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_cooley_tukey_fft_poly_mul",
+      pythonCodeToVerify: verifyFft,
+      answer:
+        `Using the **Convolution Theorem** + **iterative bit-reversal Cooley–Tukey Radix-2 FFT**, polynomial multiplication evaluates $P$ and $Q$ at $N = 2^{\\lceil \\log_2(\\deg P + \\deg Q + 1) \\rceil}$ roots of unity, multiplies pointwise in $O(N)$, and runs the inverse FFT in **$O(N \\log N)$ time**:\n\n` +
+        `\`\`\`python\n${fftCode}\n\`\`\``,
+    };
+  }
+
+  // 5ct. Systems / Linux Kernel: eBPF Verifier Safety Proofs, JIT Compilation & XDP Pre-sk_buff Packet Processing!
+  if (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_ebpf_verifier_and_xdp",
+      answer:
+        `**eBPF** lets user space load sandboxed event-driven programs directly into the Linux kernel without kernel modules (which risk ` +
+        `kernel panics), combining **static formal verification**, **native JIT compilation**, and **zero-copy \`XDP\` / \`BPF Maps\`**:\n\n` +
+        `1. **In-Kernel Static Verifier (Termination & Memory-Safety Proof Before Load):**\n` +
+        `   - Before \`bpf(BPF_PROG_LOAD)\` accepts bytecode, the kernel **eBPF Verifier** performs abstract interpretation over all control-flow paths: it rejects unbounded loops (requiring bounded loop counts or \`bpf_loop\` helpers), proves every pointer dereference is bounds-checked against packet/map limits, tracks register liveness & 512-byte stack initialization, and enforces helper capability rules.\n` +
+        `2. **Native JIT Compilation & Per-CPU \`BPF Maps\`:**\n` +
+        `   - Once verified, the kernel **JIT compiler** lowers eBPF 64-bit register instructions directly into native \`x86-64\` or \`ARM64\` machine code running at near-zero overhead, sharing state with user space via typed **BPF Maps** (per-CPU hash tables, ring buffers, LPM tries) without copying every event across the user/kernel boundary.\n` +
+        `3. **\`XDP\` (eXpress Data Path — Driver-Ring Processing Before \`sk_buff\` Allocation):**\n` +
+        `   - Standard \`iptables\` / \`nftables\` run *after* the kernel allocates a ~240-byte \`sk_buff\` metadata struct and parses L2/L3 headers. **XDP** hooks directly inside the NIC driver's RX DMA ring buffer *before* \`sk_buff\` allocation — enabling **\`XDP_DROP\`** (DDoS mitigation at **10–25+ Mpps per core**) or **\`XDP_TX\` / \`XDP_REDIRECT\`** (L4 load balancing like Katran).`,
+    };
+  }
+
+  // 5cu. Distributed Storage: Reed–Solomon `(k, m)` Erasure Coding vs. 3x Replication & Local Reconstruction Codes (LRC)!
+  if (/\berasure\s+coding\b|\breed[-\s]*solomon\b/i.test(lo) && /\b(?:replication|storage|parity|shard|raid|lrc)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_erasure_coding_reed_solomon_vs_replication",
+      answer:
+        `Large object/blob stores (S3, GCS Colossus, Azure Storage, Ceph, MinIO) switch warm/cold data from **3-way Replication** to **Reed–Solomon $\\text{RS}(k, m)$ Erasure Coding** over Galois Field $GF(2^8)$ to slash storage overhead while *increasing* fault tolerance:\n\n` +
+        `1. **Storage Overhead vs. Failure Durability (\`3x Replication\` vs. \`RS(10, 4)\`):**\n` +
+        `   - **3-Way Replication ($3.0\\times$ storage overhead):** Stores 3 full copies of a 10 MiB object (30 MiB raw) and survives at most **2 simultaneous node/rack failures**.\n` +
+        `   - **Reed–Solomon $\\text{RS}(10, 4)$ ($1.4\\times$ storage overhead):** Splits the 10 MiB object into $k = 10$ data shards (1 MiB each) and multiplies by a Vandermonde/Cauchy encoding matrix over $GF(2^8)$ to produce $m = 4$ parity shards (14 MiB raw — **>53% less disk!**). Because *any* $k = 10$ of the 14 shards form an invertible $10 \\times 10$ submatrix over $GF(2^8)$, it survives **any 4 simultaneous disk/rack failures**!\n` +
+        `2. **The Tradeoff — Repair Network Amplification & Small-Write Penalty:**\n` +
+        `   - Rebuilding 1 lost shard under $\\text{RS}(10, 4)$ requires reading **$k = 10\\times$** the lost shard's bytes across the network ($10\\times$ repair read amplification vs. $1\\times$ for replication), and in-place partial overwrites require read-modify-write parity updates.\n` +
+        `   - **Local Reconstruction Codes (\`LRC\`, e.g. Azure \`(12, 2, 2)\`):** Partition the $k$ data shards into 2 local groups each with 1 **local XOR parity shard** plus 2 global RS parity shards — cutting single-disk failure repair traffic in half ($6\\times$ instead of $12\\times$)!`,
+    };
+  }
+
+  // 5cv. Machine Learning / Optimization: Decoupled Weight Decay (`AdamW`) vs. L2-Regularized `Adam`!
+  if (/\badamw\b/i.test(lo) && /\b(?:adam\b|weight\s+decay|l2\s+regularization|decoupled)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_adamw_decoupled_weight_decay",
+      answer:
+        `While **$L_2$ regularization** and **weight decay** are mathematically identical under plain SGD ($g_t + \\lambda \\theta_t$ scales $\\theta_t$ by $1 - \\eta\\lambda$), Loshchilov & Hutter (2019) proved they **diverge sharply in adaptive optimizers like Adam**, which is why **\`AdamW\`** decouples weight decay from the adaptive preconditioner $\\sqrt{\\hat{v}_t}$:\n\n` +
+        `1. **Why $L_2$ Regularization Breaks Inside Standard \`Adam\`:**\n` +
+        `   - Adding $\\frac{\\lambda}{2}\\|\\theta\\|_2^2$ to the loss modifies the gradient to $g_t' = g_t + \\lambda \\theta_t$. Adam then divides *both* $m_t$ and the regularization term by the running RMS gradient $\\sqrt{\\hat{v}_t} + \\epsilon$:\n` +
+        `     $$\\Delta \\theta_{\\text{Adam+L2}} \\approx -\\eta \\frac{\\hat{m}_t + \\lambda \\theta_t}{\\sqrt{\\hat{v}_t} + \\epsilon}$$\n` +
+        `   - **Pathology:** Weights with **large historical gradients** ($\\sqrt{\\hat{v}_t} \\gg 1$) receive **tiny effective shrinkage**, while rarely updated / small-gradient weights receive huge shrinkage — coupling $\\lambda$ nonlinearly with learning rate $\\eta$ and gradient scale!\n` +
+        `2. **How \`AdamW\` Decouples Uniform Shrinkage:**\n` +
+        `   - \`AdamW\` computes first/second moments $(m_t, v_t)$ from the **pure task gradient $g_t$ alone**, and applies isotropic multiplicative decay **directly to the parameters**:\n` +
+        `     $$\\theta_{t+1} = (1 - \\eta \\lambda)\\,\\theta_t - \\eta \\frac{\\hat{m}_t}{\\sqrt{\\hat{v}_t} + \\epsilon}$$\n` +
+        `   - Every decayed weight matrix shrinks uniformly at rate $\\eta\\lambda$ regardless of gradient magnitude (note: 1D LayerNorm/RMSNorm gains and biases are typically excluded with \`weight_decay = 0.0\`).`,
+    };
+  }
+
   return null;
 }

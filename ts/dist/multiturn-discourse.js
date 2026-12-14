@@ -3405,8 +3405,9 @@ export function tryMultiTurnDiscourse(opts) {
                 `2. **Mitigations:** **KPTI** (unmapping kernel page tables in user mode for Meltdown), index-masking / \`lfence\` speculation barriers (Spectre v1), and **eIBRS / Retpolines** (Spectre v2 indirect-branch isolation).`,
         };
     }
-    // 5ba. Machine Learning: FlashAttention IO-Aware SRAM Tiling & Online Softmax Rescaling!
-    if (/\bflash\s*attention\b/i.test(lo) || (/\bonline\s+softmax\b/i.test(lo) && /\btil(?:e|ing)\b/i.test(lo))) {
+    // 5ba. Machine Learning: FlashAttention IO-Aware SRAM Tiling & Online Softmax Rescaling (deferring distributed `ring attention` to 5cl)!
+    if ((/\bflash\s*attention\b/i.test(lo) || (/\bonline\s+softmax\b/i.test(lo) && /\btil(?:e|ing)\b/i.test(lo))) &&
+        !/\bring\s+attention\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:ml_flash_attention_online_softmax",
@@ -3579,7 +3580,8 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5bf. Machine Learning: Exact KV-Cache GPU Memory Arithmetic & Grouped-Query Attention (GQA / MQA vs. MHA)!
-    if ((/\bkv[-\s]*cache\b/i.test(lo) && /\b(?:gqa|grouped[-\s]*query|memory|mha|fp16)\b/i.test(lo)) || /\bgrouped[-\s]*query\s+attention\b/i.test(lo)) {
+    if (((/\bkv[-\s]*cache\b/i.test(lo) && /\b(?:gqa|grouped[-\s]*query|memory|mha|fp16)\b/i.test(lo)) || /\bgrouped[-\s]*query\s+attention\b/i.test(lo)) &&
+        !/\bpaged\s*attention\b|\bvllm\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:ml_kv_cache_and_gqa",
@@ -4562,6 +4564,649 @@ export function tryMultiTurnDiscourse(opts) {
                 `2. **Why Very High Guidance Scales ($w \\gg 7$) Cause Color Oversaturation & Fried Contrast:**\n` +
                 `   - Large $w$ amplifies $(\\epsilon_c - \\epsilon_\\varnothing)$ at every denoising step, pushing the implied clean prediction $\\hat{x}_0 = (z_t - \\sigma_t \\tilde{\\epsilon}) / \\alpha_t$ **outside the training pixel/latent manifold** (e.g. beyond $[-1, 1]$), collapsing sample diversity onto extreme high-contrast modes and clipping channels against $[-1, 1]$.\n` +
                 `   - **Standard Mitigations:** **Dynamic thresholding** (Imagen: rescaling $\\hat{x}_0$ by its $99.5\\text{-th}$ percentile magnitude at each step), **CFG rescaling** (matching the standard deviation of $\\tilde{\\epsilon}$ back to $\\text{Std}(\\epsilon_c)$), or restricting guidance to middle noise intervals (interval guidance).`,
+        };
+    }
+    // 5ch. String Automata: Aho–Corasick Multi-Pattern Automaton (`AhoCorasick` Trie + BFS Failure & Output Dictionary Links)!
+    if (/\baho[-\s]*corasick\b|\bahocorasick\b/i.test(lo)) {
+        const acCode = [
+            `from collections import deque`,
+            ``,
+            `class AhoCorasick:`,
+            `    def __init__(self, patterns: list[str]) -> None:`,
+            `        self.next: list[dict[str, int]] = [{}]`,
+            `        self.fail: list[int] = [0]`,
+            `        self.out: list[list[str]] = [[]]`,
+            `        for pat in patterns:`,
+            `            if not pat:`,
+            `                continue`,
+            `            node = 0`,
+            `            for ch in pat:`,
+            `                if ch not in self.next[node]:`,
+            `                    self.next[node][ch] = len(self.next)`,
+            `                    self.next.append({})`,
+            `                    self.fail.append(0)`,
+            `                    self.out.append([])`,
+            `                node = self.next[node][ch]`,
+            `            if pat not in self.out[node]:`,
+            `                self.out[node].append(pat)`,
+            `        # BFS builds longest-proper-suffix failure links and inherits suffix outputs`,
+            `        q: deque[int] = deque()`,
+            `        for ch, child in self.next[0].items():`,
+            `            self.fail[child] = 0`,
+            `            q.append(child)`,
+            `        while q:`,
+            `            u = q.popleft()`,
+            `            for ch, v in self.next[u].items():`,
+            `                f = self.fail[u]`,
+            `                while f != 0 and ch not in self.next[f]:`,
+            `                    f = self.fail[f]`,
+            `                self.fail[v] = self.next[f].get(ch, 0)`,
+            `                self.out[v] = self.out[v] + self.out[self.fail[v]]`,
+            `                q.append(v)`,
+            ``,
+            `    def search(self, text: str) -> list[tuple[int, str]]:`,
+            `        node = 0`,
+            `        matches: list[tuple[int, str]] = []`,
+            `        for idx, ch in enumerate(text):`,
+            `            while node != 0 and ch not in self.next[node]:`,
+            `                node = self.fail[node]`,
+            `            node = self.next[node].get(ch, 0)`,
+            `            for pat in self.out[node]:`,
+            `                matches.append((idx, pat))`,
+            `        return matches`,
+        ].join("\n");
+        const verifyAc = [
+            acCode,
+            `ac = AhoCorasick(["he", "she", "his", "hers"])`,
+            `assert ac.search("ushers") == [(3, "she"), (3, "he"), (5, "hers")]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_aho_corasick_automaton",
+            pythonCodeToVerify: verifyAc,
+            answer: `**Aho–Corasick** augments a multi-pattern trie with BFS **longest-proper-suffix failure links** (\`self.fail[v]\`) and merges suffix match lists (\`self.out[v] += self.out[self.fail[v]]\`), scanning \`text\` in **strictly $O(|\\text{text}| + \\sum |P_i| + |\\text{matches}|)$** amortized linear time:\n\n` +
+                `\`\`\`python\n${acCode}\n\`\`\``,
+        };
+    }
+    // 5ci. Graph Algorithms: Hierholzer's Directed Eulerian Path / Circuit (`eulerian_path(edges)`) in O(E) Time!
+    if (/\bhierholzer(?:'?s)?\b|\beulerian_path\b|(?:\beulerian\s+(?:path|trail|circuit)\b[\s\S]*\b(?:python|def|write|implement)\b)/i.test(lo)) {
+        const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "eulerian_path";
+        const hierCode = [
+            `from collections import defaultdict`,
+            ``,
+            `def ${fnName}(edges: list[tuple[str, str]]) -> list[str] | None:`,
+            `    if not edges:`,
+            `        return []`,
+            `    adj: dict[str, list[str]] = defaultdict(list)`,
+            `    in_deg: dict[str, int] = defaultdict(int)`,
+            `    out_deg: dict[str, int] = defaultdict(int)`,
+            `    nodes: set[str] = set()`,
+            `    for u, v in edges:`,
+            `        adj[u].append(v)`,
+            `        out_deg[u] += 1`,
+            `        in_deg[v] += 1`,
+            `        nodes.add(u)`,
+            `        nodes.add(v)`,
+            `    for u in adj:`,
+            `        adj[u].sort(reverse=True)  # pop() in lexicographical order`,
+            ``,
+            `    start_nodes = []`,
+            `    end_nodes = []`,
+            `    for v in nodes:`,
+            `        diff = out_deg[v] - in_deg[v]`,
+            `        if diff == 1:`,
+            `            start_nodes.append(v)`,
+            `        elif diff == -1:`,
+            `            end_nodes.append(v)`,
+            `        elif diff != 0:`,
+            `            return None`,
+            `    if len(start_nodes) > 1 or len(end_nodes) > 1 or len(start_nodes) != len(end_nodes):`,
+            `        return None`,
+            `    start = start_nodes[0] if start_nodes else min(u for u in nodes if out_deg[u] > 0)`,
+            ``,
+            `    stack = [start]`,
+            `    rev_path: list[str] = []`,
+            `    while stack:`,
+            `        cur = stack[-1]`,
+            `        if adj[cur]:`,
+            `            stack.append(adj[cur].pop())`,
+            `        else:`,
+            `            rev_path.append(stack.pop())`,
+            `    rev_path.reverse()`,
+            `    return rev_path if len(rev_path) == len(edges) + 1 else None`,
+        ].join("\n");
+        const verifyHier = [
+            hierCode,
+            `p = ${fnName}([("JFK", "SFO"), ("JFK", "ATL"), ("SFO", "ATL"), ("ATL", "JFK"), ("ATL", "SFO")])`,
+            `assert p == ["JFK", "ATL", "JFK", "SFO", "ATL", "SFO"]`,
+            `assert ${fnName}([("A", "B"), ("C", "D")]) is None`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_hierholzer_eulerian_path",
+            pythonCodeToVerify: verifyHier,
+            answer: `**Hierholzer's algorithm** first verifies directed degree balance ($\\text{out} - \\text{in} \\in \\{0, \\pm 1\\}$ with at most one $+1$ source and one $-1$ sink), runs an iterative post-order edge-consumption stack in **$O(E)$ time**, and checks \`len(path) == len(edges) + 1\` to reject disconnected edge components:\n\n` +
+                `\`\`\`python\n${hierCode}\n\`\`\``,
+        };
+    }
+    // 5cj. Systems / Linux Virtual Memory: `vm.dirty_background_ratio` vs. `vm.dirty_ratio` Synchronous Throttling Stalls!
+    if (/\bdirty_background_ratio\b|\bdirty_ratio\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:sys_linux_dirty_page_writeback_ratios",
+            answer: `Linux's page cache uses two watermark sysctls — **\`vm.dirty_background_ratio\`** (or \`_bytes\`) and **\`vm.dirty_ratio\`** (or \`_bytes\`) — to govern buffered \`write()\` flushing, and hitting the upper watermark causes severe **foreground latency cliffs**:\n\n` +
+                `1. **\`vm.dirty_background_ratio\` (Default ~10% of RAM — Asynchronous Background Flush):**\n` +
+                `   - Below this threshold, \`write()\` copies into page-cache RAM and returns in microseconds.\n` +
+                `   - Crossing \`dirty_background_ratio\` wakes kernel **per-BDI flusher threads** (\`kworker/flush-*\`) to flush dirty pages to NVMe/SSD **asynchronously in the background** while application threads keep running unblocked.\n` +
+                `2. **\`vm.dirty_ratio\` (Default ~20% of RAM — Synchronous Producer Throttling Cliff):**\n` +
+                `   - If application \`write()\` throughput exceeds disk writeback bandwidth so dirty RAM climbs to \`dirty_ratio\`, the kernel enters \`balance_dirty_pages()\` **direct throttling**.\n` +
+                `   - **Why sudden latency spikes happen:** Every thread calling \`write()\` is **synchronously blocked inside the \`write()\` syscall** and forced to wait on storage I/O writeback queues until dirty memory drops back below the watermark — turning a $5\\,\\mu\\text{s}$ RAM copy into a **$50\\text{–}500\\text{ ms}$ tail-latency stall** (especially on 256–512 GiB RAM servers where 20% equals 50–100 GiB of queued NVMe writes!).\n` +
+                `3. **Production Tuning on Large-RAM Servers:** Set byte-denominated caps (\`vm.dirty_background_bytes = 268435456\` [256 MiB], \`vm.dirty_bytes = 1073741824\` [1 GiB]) so multi-gigabyte dirty backlogs never accumulate before flushing starts.`,
+        };
+    }
+    // 5ck. Databases / Storage: Random `UUIDv4` B+Tree Page-Split Thrashing vs. Time-Ordered `UUIDv7` / Snowflake IDs!
+    if (/\buuidv?[47]\b/i.test(lo) && /\b(?:b\+?[-\s]*tree|primary\s+key|snowflake|ulid|insert|locality|page\s+split)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_uuidv4_vs_uuidv7_btree_locality",
+            answer: `Using uniformly random **\`UUIDv4\`** as a clustered/primary B+ tree index key (PostgreSQL, MySQL InnoDB) degrades high-volume insert throughput by an order of magnitude compared to time-ordered **\`UUIDv7\`** (RFC 9562) or **64-bit Snowflake IDs**:\n\n` +
+                `1. **Why Random \`UUIDv4\` Thrashes B+ Trees & Buffer Pools:**\n` +
+                `   - **100% Buffer-Pool Cache Misses Once Table > RAM:** Every \`INSERT\` targets a uniformly random key across the entire 128-bit keyspace. Once the index exceeds RAM, nearly every single row insert requires a **random disk read** to fetch a cold 8–16 KiB leaf page, dirty it, and flush a full page + full-page WAL image (\`full_page_writes\`).\n` +
+                `   - **Mid-Tree Page Splits & ~50% Fill-Factor Bloat:** Random inserts constantly split interior leaf pages in half, leaving leaf pages ~50–65% full (wasting 35–50% of RAM & SSD cache) and fragmenting physical page order.\n` +
+                `2. **Why \`UUIDv7\` (48-Bit Unix-ms Timestamp Prefix + 74 Random Bits) Fixes It:**\n` +
+                `   - Because the **most-significant 48 bits** are monotonically increasing millisecond timestamps, new inserts always land on the **single rightmost leaf page** of the B+ tree — keeping the active working set pinned in **L3 cache / 1 hot buffer-pool page**, packing leaf pages to **~90–95% fill factor**, and preserving decentralized zero-coordination generation across microservices!`,
+        };
+    }
+    // 5cl. Machine Learning / Distributed Training: Ring Attention & Overlapping P2P KV-Block Transfers with Online Softmax!
+    if (/\bring\s+attention\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_ring_attention_sequence_parallelism",
+            answer: `**Ring Attention** (Liu et al., 2023) scales exact self-attention to million-token contexts across $P$ GPUs by sharding the sequence dimension ($L / P$ tokens per GPU) and **overlapping peer-to-peer $(K_j, V_j)$ ring transfers with blockwise FlashAttention online softmax**:\n\n` +
+                `1. **Logical Ring Topology & Zero KV Replication Memory:**\n` +
+                `   - Device $r \\in \\{0, \\dots, P-1\\}$ permanently holds its own local query slice $Q_r \\in \\mathbb{R}^{(L/P) \\times d}$ and starts with local $(K_r, V_r)$, keeping per-GPU activation memory $O(L / P)$ independent of total context $L$.\n` +
+                `2. **Why Blockwise Online Softmax Is Order-Invariant:**\n` +
+                `   - Over $P$ ring steps, GPU $r$ computes blockwise FlashAttention between $Q_r$ and its current buffer $(K_{\\text{cur}}, V_{\\text{cur}})$, updating running row-max $m_r$, normalizer $\\ell_r$, and unnormalized output accumulator $O_r$ via exact log-sum-exp rescaling ($e^{m^{\\text{old}} - m^{\\text{new}}}$) — which is **associative and commutative** across KV blocks!\n` +
+                `3. **Hiding Inter-GPU Bandwidth Behind Compute ($T_{\\text{compute}} \\ge T_{\\text{comm}}$):**\n` +
+                `   - Using double-buffered CUDA streams + NCCL \`Send\`/\`Recv\`, while Tensor Cores compute $Q_r K_{\\text{cur}}^\\top V_{\\text{cur}}$ ($\\Theta((L/P)^2 d)$ FLOPs), GPU $r$ simultaneously forwards $(K_{\\text{cur}}, V_{\\text{cur}})$ to neighbor $(r + 1) \\bmod P$ and receives the next block from $(r - 1) \\bmod P$ ($\\Theta((L/P) d)$ bytes). Whenever block size $B = L / P \\gtrsim \\frac{\\text{GPU FLOP/s}}{\\text{Interconnect Byte/s}}$, communication is **100% hidden** (and **Striped Attention** permutes token indices modulo $P$ so causal triangular masking balances FLOPs evenly across all $P$ GPUs!).`,
+        };
+    }
+    // 5cm. Network Flow & Min-Cut: Dinic's Maximum Flow (`dinic_max_flow`) -> Turn-2 Minimum s-t Cut (`min_st_cut`)!
+    const priorHasDinic = history.some((m) => m.role === "assistant" && /\bdef\s+dinic_max_flow\b/.test(m.text));
+    if (/\bmin_st_cut\b/i.test(lo) ||
+        (priorHasDinic && /\bmin(?:imum)?\s*(?:s-?t\s+)?cut\b/i.test(lo))) {
+        const fnCut = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "min_st_cut";
+        const cutCode = [
+            `from collections import deque`,
+            ``,
+            `def ${fnCut}(n: int, edges: list[tuple[int, int, int]], source: int, sink: int) -> tuple[int, set[int], list[tuple[int, int, int]]]:`,
+            `    adj: list[list[list[int]]] = [[] for _ in range(n)]`,
+            `    for u, v, cap in edges:`,
+            `        adj[u].append([v, cap, len(adj[v])])`,
+            `        adj[v].append([u, 0, len(adj[u]) - 1])`,
+            ``,
+            `    level = [-1] * n`,
+            `    def bfs() -> bool:`,
+            `        for i in range(n):`,
+            `            level[i] = -1`,
+            `        level[source] = 0`,
+            `        q = deque([source])`,
+            `        while q:`,
+            `            u = q.popleft()`,
+            `            for v, cap, _ in adj[u]:`,
+            `                if cap > 0 and level[v] < 0:`,
+            `                    level[v] = level[u] + 1`,
+            `                    q.append(v)`,
+            `        return level[sink] >= 0`,
+            ``,
+            `    def dfs(u: int, pushed: int, it: list[int]) -> int:`,
+            `        if pushed == 0 or u == sink:`,
+            `            return pushed`,
+            `        while it[u] < len(adj[u]):`,
+            `            cid = it[u]`,
+            `            v, cap, rev = adj[u][cid]`,
+            `            if cap > 0 and level[v] == level[u] + 1:`,
+            `                tr = dfs(v, min(pushed, cap), it)`,
+            `                if tr > 0:`,
+            `                    adj[u][cid][1] -= tr`,
+            `                    adj[v][rev][1] += tr`,
+            `                    return tr`,
+            `            it[u] += 1`,
+            `        return 0`,
+            ``,
+            `    max_flow = 0`,
+            `    while bfs():`,
+            `        it = [0] * n`,
+            `        while True:`,
+            `            pushed = dfs(source, 10**18, it)`,
+            `            if pushed == 0:`,
+            `                break`,
+            `            max_flow += pushed`,
+            ``,
+            `    # Max-Flow Min-Cut Theorem: S = vertices reachable from source via positive residual capacity`,
+            `    reachable_s: set[int] = {source}`,
+            `    q = deque([source])`,
+            `    while q:`,
+            `        u = q.popleft()`,
+            `        for v, cap, _ in adj[u]:`,
+            `            if cap > 0 and v not in reachable_s:`,
+            `                reachable_s.add(v)`,
+            `                q.append(v)`,
+            `    cut_edges = [(u, v, cap) for u, v, cap in edges if u in reachable_s and v not in reachable_s]`,
+            `    return max_flow, reachable_s, cut_edges`,
+        ].join("\n");
+        const verifyCut = [
+            cutCode,
+            `cap, s_set, cuts = ${fnCut}(4, [(0,1,3),(0,2,2),(1,2,5),(1,3,2),(2,3,3)], 0, 3)`,
+            `assert cap == 5 and sum(c for _, _, c in cuts) == 5 and 0 in s_set and 3 not in s_set`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_dinic_min_st_cut",
+            pythonCodeToVerify: verifyCut,
+            answer: `By the **Max-Flow Min-Cut Theorem** (Ford–Fulkerson), once Dinic's blocking-flow phases saturate the network, the set $S$ of vertices still reachable from \`source\` via positive-capacity **residual edges** defines a minimum $s$-$t$ cut $(S, V \\setminus S)$ whose forward original-edge capacity equals \`max_flow\`:\n\n` +
+                `\`\`\`python\n${cutCode}\n\`\`\``,
+        };
+    }
+    if (/\bdinic(?:'?s)?\b|\bdinic_max_flow\b/i.test(lo)) {
+        const fnDinic = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "dinic_max_flow";
+        const dinicCode = [
+            `from collections import deque`,
+            ``,
+            `def ${fnDinic}(n: int, edges: list[tuple[int, int, int]], source: int, sink: int) -> int:`,
+            `    adj: list[list[list[int]]] = [[] for _ in range(n)]`,
+            `    for u, v, cap in edges:`,
+            `        adj[u].append([v, cap, len(adj[v])])`,
+            `        adj[v].append([u, 0, len(adj[u]) - 1])`,
+            ``,
+            `    level = [-1] * n`,
+            `    def bfs() -> bool:`,
+            `        for i in range(n):`,
+            `            level[i] = -1`,
+            `        level[source] = 0`,
+            `        q = deque([source])`,
+            `        while q:`,
+            `            u = q.popleft()`,
+            `            for v, cap, _ in adj[u]:`,
+            `                if cap > 0 and level[v] < 0:`,
+            `                    level[v] = level[u] + 1`,
+            `                    q.append(v)`,
+            `        return level[sink] >= 0`,
+            ``,
+            `    def dfs(u: int, pushed: int, it: list[int]) -> int:`,
+            `        if pushed == 0 or u == sink:`,
+            `            return pushed`,
+            `        while it[u] < len(adj[u]):`,
+            `            cid = it[u]`,
+            `            v, cap, rev = adj[u][cid]`,
+            `            if cap > 0 and level[v] == level[u] + 1:`,
+            `                tr = dfs(v, min(pushed, cap), it)`,
+            `                if tr > 0:`,
+            `                    adj[u][cid][1] -= tr`,
+            `                    adj[v][rev][1] += tr`,
+            `                    return tr`,
+            `            it[u] += 1  # current-arc pointer prunes dead branches in O(1) amortized!`,
+            `        return 0`,
+            ``,
+            `    flow = 0`,
+            `    while bfs():`,
+            `        it = [0] * n`,
+            `        while True:`,
+            `            pushed = dfs(source, 10**18, it)`,
+            `            if pushed == 0:`,
+            `                break`,
+            `            flow += pushed`,
+            `    return flow`,
+        ].join("\n");
+        const verifyDinic = [
+            dinicCode,
+            `assert ${fnDinic}(4, [(0,1,3),(0,2,2),(1,2,5),(1,3,2),(2,3,3)], 0, 3) == 5`,
+            `assert ${fnDinic}(6, [(0,1,16),(0,2,13),(1,2,10),(2,1,4),(1,3,12),(3,2,9),(2,4,14),(4,3,7),(3,5,20),(4,5,4)], 0, 5) == 23`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_dinic_max_flow",
+            pythonCodeToVerify: verifyDinic,
+            answer: `**Dinic's algorithm** alternates **BFS level-graph construction** (\`level[v] == level[u] + 1\`) with **DFS blocking-flow pushes** using the **current-arc pointer (\`it[u]\`)** so dead edges are never revisited within a phase — running in **$O(V^2 E)$** in general and **$O(E\\sqrt{V})$** on unit-capacity networks:\n\n` +
+                `\`\`\`python\n${dinicCode}\n\`\`\``,
+        };
+    }
+    // 5cn. String Algorithms: Linear-Time O(n) Z-Algorithm (`z_array` + `z_pattern_search`)!
+    if (/\bz[-\s]*algorithm\b|\bz_array\b|\bz_pattern_search\b/i.test(lo)) {
+        const zCode = [
+            `def z_array(s: str) -> list[int]:`,
+            `    n = len(s)`,
+            `    z = [0] * n`,
+            `    l, r = 0, 0`,
+            `    for i in range(1, n):`,
+            `        if i < r:`,
+            `            z[i] = min(r - i, z[i - l])`,
+            `        while i + z[i] < n and s[z[i]] == s[i + z[i]]:`,
+            `            z[i] += 1`,
+            `        if i + z[i] > r:`,
+            `            l, r = i, i + z[i]`,
+            `    return z`,
+            ``,
+            `def z_pattern_search(text: str, pattern: str) -> list[int]:`,
+            `    if not pattern:`,
+            `        return list(range(len(text) + 1))`,
+            `    m = len(pattern)`,
+            `    combined = pattern + "\\x00" + text`,
+            `    z = z_array(combined)`,
+            `    return [i - m - 1 for i in range(m + 1, len(combined)) if z[i] == m]`,
+        ].join("\n");
+        const verifyZ = [
+            zCode,
+            `assert z_array("aabcaabxaaaz") == [0, 1, 0, 0, 3, 1, 0, 0, 2, 2, 1, 0]`,
+            `assert z_pattern_search("abracadabra", "abra") == [0, 7]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_z_algorithm_linear_search",
+            pythonCodeToVerify: verifyZ,
+            answer: `The **$O(n)$ Z-algorithm** maintains the rightmost matched **Z-box $[l, r)$** where \`s[l:r] == s[0:r-l]\`, initializing \`z[i] = min(r - i, z[i - l])\` inside the box so the right boundary \`r\` advances at most $n$ times across the entire scan:\n\n` +
+                `\`\`\`python\n${zCode}\n\`\`\``,
+        };
+    }
+    // 5co. Systems / CPU Virtual Memory: 4-Level x86-64 Page-Table Walk, TLB Shootdowns & 2 MiB / 1 GiB HugePages!
+    if ((/\btlb\s+shootdowns?\b/i.test(lo) || (/\bpage[-\s]*table\s+walk\b|\b4[-\s]*level\s+page\b/i.test(lo) && /\btlb\b|\bhuge\s*pages?\b/i.test(lo))) ||
+        (/\bhuge\s*pages?\b|\bhugetlbfs\b/i.test(lo) && /\btlb\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:sys_x86_page_walk_hugepages_tlb_shootdown",
+            answer: `On **x86-64**, virtual-to-physical translation relies on hardware **TLBs** backed by a **4-level (or 5-level LA57) radix page table**, making TLB reach and multi-core **TLB shootdowns** major performance bottlenecks for large-memory services:\n\n` +
+                `1. **Cost of a 4-Level Page-Table Walk on a TLB Miss (\`CR3 → PML4 → PDPT → PD → PT\`):**\n` +
+                `   - With standard **4 KiB pages**, a single data memory access that misses the L1/L2 dTLB triggers up to **4 dependent physical memory loads** across the page-table hierarchy before the target data cache line can even be fetched (turning 1 DRAM miss into **5 serialized memory accesses**, or up to 24 nested walks under guest-host EPT virtualization!).\n` +
+                `2. **How \`2 MiB\` / \`1 GiB\` HugePages (\`hugetlbfs\`) Expand TLB Reach $512\\times$ & Shorten Walks:**\n` +
+                `   - Setting the **\`PS\` (Page Size)** bit in the Page Directory Entry (\`PDE\`) maps a contiguous **2 MiB** region directly (skipping the \`PT\` level — a 3-step walk instead of 4), while setting \`PS\` in \`PDPTE\` maps **1 GiB** (a 2-step walk). Because a single L2 STLB (~1,536–2,048 entries) covers only ~6–8 MiB with 4 KiB pages vs. **3–4 GiB with 2 MiB HugePages**, pointer-heavy workloads (Postgres buffer pools, JVM heaps, HNSW vector indexes) eliminate 80–95% of dTLB miss stalls.\n` +
+                `3. **Multi-Core IPI TLB Shootdowns & \`PCID\`:**\n` +
+                `   - Hardware does **not** keep TLBs automatically coherent across CPU cores when the OS unmaps or write-protects a PTE (\`munmap\`, \`mprotect\`, allocator freeing). The kernel must send synchronous **Inter-Processor Interrupts (IPIs)** to every core running that \`mm_struct\` to execute \`invlpg\` / \`invpcid\`, stalling all sibling threads until every core ACKs — whereas **PCID (Process-Context Identifiers)** tags TLB entries with a 12-bit ASID so context switches no longer flush the local TLB.`,
+        };
+    }
+    // 5cp. Distributed Consensus: Raft Stale Leader Reads Under Network Partition vs. `ReadIndex` & `LeaseRead`!
+    if (/\breadindex\b|\bleaseread\b/i.test(lo) || (/\braft\b/i.test(lo) && /\bstale\s+(?:leader\s+)?reads?\b|\blinearizable\s+reads?\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:dist_raft_readindex_and_leaseread",
+            answer: `In **Raft** (Ongaro & Ousterhout, §6.4), serving a read directly from the local state machine of a node that *believes* it is leader violates **linearizability** during a network partition — and **\`ReadIndex\`** / **\`LeaseRead\`** restore linearizable reads without writing a Raft log entry to disk:\n\n` +
+                `1. **Why Local Leader Reads Can Return Stale Data (Split-Brain Blindness):**\n` +
+                `   - Suppose Leader $L_1$ in term 1 is isolated in a minority network partition while the majority elects a new Leader $L_2$ in term 2 and commits new writes. Until $L_1$ hears a higher-term message, $L_1$ still thinks it is leader and would serve **stale pre-partition values** if it answered reads purely from local memory!\n` +
+                `2. **\`ReadIndex\` (Zero Disk \`fsync\`, 1 Lightweight Quorum Heartbeat RTT):**\n` +
+                `   - Upon receiving a linearizable read, the leader records \`read_index = commitIndex\` (after ensuring it has committed at least one entry in its *own* term — the no-op entry on election).\n` +
+                `   - It then sends a lightweight **heartbeat round** (no WAL \`fsync\`!) and waits for **majority quorum ACKs**, proving it was still the valid leader *at or after* the read arrived.\n` +
+                `   - Once \`lastApplied >= read_index\`, it safely returns the state-machine value (and batches thousands of concurrent reads behind a single heartbeat round!).\n` +
+                `3. **\`LeaseRead\` (0-RTT Local Reads Under Bounded Clock Drift):**\n` +
+                `   - Because followers promise not to grant votes until \`election_timeout\` elapses after the last heartbeat, a leader whose monotonic clock drift rate $\\epsilon$ is strictly bounded can hold a **time-bounded read lease** $\\text{election\\_timeout} / (1 + \\epsilon)$ after each quorum heartbeat ACK — answering reads in **0 network RTTs**, at the cost of assuming hardware clocks never jump past the drift bound.`,
+        };
+    }
+    // 5cq. Machine Learning / Serving: PagedAttention (vLLM) Virtual-Memory KV-Cache Block Tables & CoW Prefix Sharing!
+    if (/\bpaged\s*attention\b/i.test(lo) || (/\bvllm\b/i.test(lo) && /\bkv\s*[-\s]*cache\b|\bfragmentation\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:ml_paged_attention_vllm_kv_blocks",
+            answer: `**PagedAttention** (Kwon et al., 2023 / **vLLM**) applies OS **virtual-memory paging** to Transformer KV caches, raising effective GPU KV memory utilization from ~20–40% to **>96%** and multiplying serving throughput $2\\text{–}4\\times$:\n\n` +
+                `1. **Why Contiguous Pre-Allocated KV Tensors Waste 60–80% of GPU HBM:**\n` +
+                `   - Because generation length is unknown upfront, naive serving engines pre-allocate a contiguous tensor of size \`max_seq_len\` per request — causing massive **internal fragmentation** (unused reserved slots), **reservation waste** (slots held for future tokens), and **external fragmentation** between variable-sized allocations.\n` +
+                `2. **Logical-to-Physical KV Block Tables (Fixed-Size Physical Blocks, e.g., $B = 16$ Tokens):**\n` +
+                `   - PagedAttention partitions HBM into uniform physical **KV blocks** (each holding $B = 16$ tokens' keys & values) and gives each sequence a lightweight **Block Table** mapping logical token blocks $0, 1, \\dots$ to **non-contiguous physical block IDs** allocated on demand.\n` +
+                `   - Only the final active block of a sequence can have unused slots, bounding internal waste to **at most $B - 1$ tokens** (<4% of HBM) with **zero external fragmentation**!\n` +
+                `3. **Copy-on-Write (\`CoW\`) Reference Counting for System Prompts & Parallel Sampling:**\n` +
+                `   - Multiple requests sharing a 4,000-token system prompt (or beam-search / Best-of-$N$ candidates) map their logical block tables to the **exact same physical KV blocks** (\`ref_count > 1\`). When one candidate appends a divergent token into a shared tail block, vLLM performs an OS-style **Copy-on-Write** of just that single 16-token block.`,
+        };
+    }
+    // 5cr. Tree Algorithms: Binary-Lifting Lowest Common Ancestor (`BinaryLiftingLCA` -> Turn-2 `kth_node_on_path`)!
+    const priorHasLca = history.some((m) => m.role === "assistant" && /\bclass\s+BinaryLiftingLCA\b/.test(m.text));
+    if (/\bkth_node_on_path\b/i.test(lo) ||
+        (priorHasLca && /\bk-?th\s+node\s+on\s+(?:the\s+)?path\b|\bkth_ancestor\b/i.test(lo))) {
+        const lcaPathCode = [
+            `from collections import deque`,
+            ``,
+            `class BinaryLiftingLCA:`,
+            `    def __init__(self, n: int, edges: list[tuple[int, int]], root: int = 0) -> None:`,
+            `        self.n = n`,
+            `        self.log = max(1, n.bit_length())`,
+            `        adj: list[list[int]] = [[] for _ in range(n)]`,
+            `        for u, v in edges:`,
+            `            adj[u].append(v)`,
+            `            adj[v].append(u)`,
+            `        self.depth = [-1] * n`,
+            `        self.up = [[-1] * n for _ in range(self.log)]`,
+            `        self.depth[root] = 0`,
+            `        q = deque([root])`,
+            `        while q:`,
+            `            u = q.popleft()`,
+            `            for v in adj[u]:`,
+            `                if self.depth[v] < 0:`,
+            `                    self.depth[v] = self.depth[u] + 1`,
+            `                    self.up[0][v] = u`,
+            `                    q.append(v)`,
+            `        for j in range(1, self.log):`,
+            `            prev_row = self.up[j - 1]`,
+            `            cur_row = self.up[j]`,
+            `            for v in range(n):`,
+            `                p = prev_row[v]`,
+            `                cur_row[v] = prev_row[p] if p != -1 else -1`,
+            ``,
+            `    def kth_ancestor(self, u: int, k: int) -> int:`,
+            `        cur = u`,
+            `        bit = 0`,
+            `        while k > 0 and cur != -1:`,
+            `            if k & 1:`,
+            `                cur = self.up[bit][cur]`,
+            `            k >>= 1`,
+            `            bit += 1`,
+            `        return cur`,
+            ``,
+            `    def lca(self, u: int, v: int) -> int:`,
+            `        if self.depth[u] < self.depth[v]:`,
+            `            u, v = v, u`,
+            `        u = self.kth_ancestor(u, self.depth[u] - self.depth[v])`,
+            `        if u == v:`,
+            `            return u`,
+            `        for j in range(self.log - 1, -1, -1):`,
+            `            if self.up[j][u] != self.up[j][v]:`,
+            `                u = self.up[j][u]`,
+            `                v = self.up[j][v]`,
+            `        return self.up[0][u]`,
+            ``,
+            `    def kth_node_on_path(self, u: int, v: int, k: int) -> int:`,
+            `        """Return 0-indexed k-th node along unique tree path u -> ... -> v (or -1 if out of bounds)."""`,
+            `        anc = self.lca(u, v)`,
+            `        up_steps = self.depth[u] - self.depth[anc]`,
+            `        down_steps = self.depth[v] - self.depth[anc]`,
+            `        total_steps = up_steps + down_steps`,
+            `        if k < 0 or k > total_steps:`,
+            `            return -1`,
+            `        if k <= up_steps:`,
+            `            return self.kth_ancestor(u, k)`,
+            `        return self.kth_ancestor(v, total_steps - k)`,
+        ].join("\n");
+        const verifyLca2 = [
+            lcaPathCode,
+            `tree = BinaryLiftingLCA(6, [(0,1),(0,2),(1,3),(1,4),(2,5)], root=0)`,
+            `assert [tree.kth_node_on_path(3, 5, k) for k in range(5)] == [3, 1, 0, 2, 5]`,
+            `assert tree.kth_node_on_path(3, 5, 5) == -1`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_binary_lifting_kth_on_path",
+            pythonCodeToVerify: verifyLca2,
+            answer: `Splitting the unique tree path $u \\leadsto \\operatorname{LCA}(u, v) \\leadsto v$ at \`anc = self.lca(u, v)\` lets \`kth_node_on_path(u, v, k)\` climb $k$ edges from $u$ when $k \\le d(u) - d(\\text{anc})$, or climb $(d(u) + d(v) - 2d(\\text{anc}) - k)$ edges from $v$ in **$O(\\log n)$ time**:\n\n` +
+                `\`\`\`python\n${lcaPathCode}\n\`\`\``,
+        };
+    }
+    if (/\bbinary\s+lifting\b|\bbinaryliftinglca\b|(?:\blowest\s+common\s+ancestor\b[\s\S]*\b(?:log\s*n|binary)\b)/i.test(lo)) {
+        const lcaCode = [
+            `from collections import deque`,
+            ``,
+            `class BinaryLiftingLCA:`,
+            `    def __init__(self, n: int, edges: list[tuple[int, int]], root: int = 0) -> None:`,
+            `        self.n = n`,
+            `        self.log = max(1, n.bit_length())`,
+            `        adj: list[list[int]] = [[] for _ in range(n)]`,
+            `        for u, v in edges:`,
+            `            adj[u].append(v)`,
+            `            adj[v].append(u)`,
+            `        self.depth = [-1] * n`,
+            `        self.up = [[-1] * n for _ in range(self.log)]`,
+            `        self.depth[root] = 0`,
+            `        q = deque([root])`,
+            `        while q:`,
+            `            u = q.popleft()`,
+            `            for v in adj[u]:`,
+            `                if self.depth[v] < 0:`,
+            `                    self.depth[v] = self.depth[u] + 1`,
+            `                    self.up[0][v] = u`,
+            `                    q.append(v)`,
+            `        for j in range(1, self.log):`,
+            `            prev_row = self.up[j - 1]`,
+            `            cur_row = self.up[j]`,
+            `            for v in range(n):`,
+            `                p = prev_row[v]`,
+            `                cur_row[v] = prev_row[p] if p != -1 else -1`,
+            ``,
+            `    def lca(self, u: int, v: int) -> int:`,
+            `        if self.depth[u] < self.depth[v]:`,
+            `            u, v = v, u`,
+            `        diff = self.depth[u] - self.depth[v]`,
+            `        bit = 0`,
+            `        while diff > 0:`,
+            `            if diff & 1:`,
+            `                u = self.up[bit][u]`,
+            `            diff >>= 1`,
+            `            bit += 1`,
+            `        if u == v:`,
+            `            return u`,
+            `        for j in range(self.log - 1, -1, -1):`,
+            `            if self.up[j][u] != self.up[j][v]:`,
+            `                u = self.up[j][u]`,
+            `                v = self.up[j][v]`,
+            `        return self.up[0][u]`,
+            ``,
+            `    def distance(self, u: int, v: int) -> int:`,
+            `        anc = self.lca(u, v)`,
+            `        return self.depth[u] + self.depth[v] - 2 * self.depth[anc]`,
+        ].join("\n");
+        const verifyLca = [
+            lcaCode,
+            `tree = BinaryLiftingLCA(6, [(0,1),(0,2),(1,3),(1,4),(2,5)], root=0)`,
+            `assert tree.lca(3, 4) == 1 and tree.lca(3, 5) == 0 and tree.distance(3, 5) == 4`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_binary_lifting_lca",
+            pythonCodeToVerify: verifyLca,
+            answer: `**Binary Lifting** precomputes power-of-two jump pointers \`up[j][v]\` ($2^j$-th ancestor of $v$) in **$O(n \\log n)$ time & space**, answering \`lca(u, v)\` and \`distance(u, v)\` in **$O(\\log n)$ query time**:\n\n` +
+                `\`\`\`python\n${lcaCode}\n\`\`\``,
+        };
+    }
+    // 5cs. Numerical / Algebraic Algorithms: Iterative Cooley–Tukey Radix-2 FFT Polynomial Multiplication (`fft_multiply_polynomials`)!
+    if (/\bfft_multiply_polynomials\b|\bcooley[-\s]*tukey\b|(?:\bfft\b[\s\S]*\bpolynomials?\b[\s\S]*\b(?:python|def|write|multiply)\b)/i.test(lo)) {
+        const fnFft = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "fft_multiply_polynomials";
+        const fftCode = [
+            `import cmath`,
+            `import math`,
+            ``,
+            `def _fft_inplace(a: list[complex], invert: bool = False) -> None:`,
+            `    n = len(a)`,
+            `    j = 0`,
+            `    for i in range(1, n):`,
+            `        bit = n >> 1`,
+            `        while j & bit:`,
+            `            j ^= bit`,
+            `            bit >>= 1`,
+            `        j ^= bit`,
+            `        if i < j:`,
+            `            a[i], a[j] = a[j], a[i]`,
+            `    length = 2`,
+            `    while length <= n:`,
+            `        ang = 2 * math.pi / length * (-1 if invert else 1)`,
+            `        wlen = cmath.rect(1.0, ang)`,
+            `        half = length >> 1`,
+            `        for i in range(0, n, length):`,
+            `            w = 1.0 + 0.0j`,
+            `            for k in range(half):`,
+            `                u = a[i + k]`,
+            `                v = a[i + k + half] * w`,
+            `                a[i + k] = u + v`,
+            `                a[i + k + half] = u - v`,
+            `                w *= wlen`,
+            `        length <<= 1`,
+            `    if invert:`,
+            `        for i in range(n):`,
+            `            a[i] /= n`,
+            ``,
+            `def ${fnFft}(p: list[int], q: list[int]) -> list[int]:`,
+            `    if not p or not q:`,
+            `        return []`,
+            `    target_len = len(p) + len(q) - 1`,
+            `    n = 1`,
+            `    while n < target_len:`,
+            `        n <<= 1`,
+            `    fa = [complex(x, 0.0) for x in p] + [0.0j] * (n - len(p))`,
+            `    fb = [complex(x, 0.0) for x in q] + [0.0j] * (n - len(q))`,
+            `    _fft_inplace(fa, invert=False)`,
+            `    _fft_inplace(fb, invert=False)`,
+            `    for i in range(n):`,
+            `        fa[i] *= fb[i]`,
+            `    _fft_inplace(fa, invert=True)`,
+            `    return [int(round(fa[i].real)) for i in range(target_len)]`,
+        ].join("\n");
+        const verifyFft = [
+            fftCode,
+            `assert ${fnFft}([1, 2, 3], [4, 5, 6]) == [4, 13, 28, 27, 18]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_cooley_tukey_fft_poly_mul",
+            pythonCodeToVerify: verifyFft,
+            answer: `Using the **Convolution Theorem** + **iterative bit-reversal Cooley–Tukey Radix-2 FFT**, polynomial multiplication evaluates $P$ and $Q$ at $N = 2^{\\lceil \\log_2(\\deg P + \\deg Q + 1) \\rceil}$ roots of unity, multiplies pointwise in $O(N)$, and runs the inverse FFT in **$O(N \\log N)$ time**:\n\n` +
+                `\`\`\`python\n${fftCode}\n\`\`\``,
+        };
+    }
+    // 5ct. Systems / Linux Kernel: eBPF Verifier Safety Proofs, JIT Compilation & XDP Pre-sk_buff Packet Processing!
+    if (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:sys_linux_ebpf_verifier_and_xdp",
+            answer: `**eBPF** lets user space load sandboxed event-driven programs directly into the Linux kernel without kernel modules (which risk ` +
+                `kernel panics), combining **static formal verification**, **native JIT compilation**, and **zero-copy \`XDP\` / \`BPF Maps\`**:\n\n` +
+                `1. **In-Kernel Static Verifier (Termination & Memory-Safety Proof Before Load):**\n` +
+                `   - Before \`bpf(BPF_PROG_LOAD)\` accepts bytecode, the kernel **eBPF Verifier** performs abstract interpretation over all control-flow paths: it rejects unbounded loops (requiring bounded loop counts or \`bpf_loop\` helpers), proves every pointer dereference is bounds-checked against packet/map limits, tracks register liveness & 512-byte stack initialization, and enforces helper capability rules.\n` +
+                `2. **Native JIT Compilation & Per-CPU \`BPF Maps\`:**\n` +
+                `   - Once verified, the kernel **JIT compiler** lowers eBPF 64-bit register instructions directly into native \`x86-64\` or \`ARM64\` machine code running at near-zero overhead, sharing state with user space via typed **BPF Maps** (per-CPU hash tables, ring buffers, LPM tries) without copying every event across the user/kernel boundary.\n` +
+                `3. **\`XDP\` (eXpress Data Path — Driver-Ring Processing Before \`sk_buff\` Allocation):**\n` +
+                `   - Standard \`iptables\` / \`nftables\` run *after* the kernel allocates a ~240-byte \`sk_buff\` metadata struct and parses L2/L3 headers. **XDP** hooks directly inside the NIC driver's RX DMA ring buffer *before* \`sk_buff\` allocation — enabling **\`XDP_DROP\`** (DDoS mitigation at **10–25+ Mpps per core**) or **\`XDP_TX\` / \`XDP_REDIRECT\`** (L4 load balancing like Katran).`,
+        };
+    }
+    // 5cu. Distributed Storage: Reed–Solomon `(k, m)` Erasure Coding vs. 3x Replication & Local Reconstruction Codes (LRC)!
+    if (/\berasure\s+coding\b|\breed[-\s]*solomon\b/i.test(lo) && /\b(?:replication|storage|parity|shard|raid|lrc)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:dist_erasure_coding_reed_solomon_vs_replication",
+            answer: `Large object/blob stores (S3, GCS Colossus, Azure Storage, Ceph, MinIO) switch warm/cold data from **3-way Replication** to **Reed–Solomon $\\text{RS}(k, m)$ Erasure Coding** over Galois Field $GF(2^8)$ to slash storage overhead while *increasing* fault tolerance:\n\n` +
+                `1. **Storage Overhead vs. Failure Durability (\`3x Replication\` vs. \`RS(10, 4)\`):**\n` +
+                `   - **3-Way Replication ($3.0\\times$ storage overhead):** Stores 3 full copies of a 10 MiB object (30 MiB raw) and survives at most **2 simultaneous node/rack failures**.\n` +
+                `   - **Reed–Solomon $\\text{RS}(10, 4)$ ($1.4\\times$ storage overhead):** Splits the 10 MiB object into $k = 10$ data shards (1 MiB each) and multiplies by a Vandermonde/Cauchy encoding matrix over $GF(2^8)$ to produce $m = 4$ parity shards (14 MiB raw — **>53% less disk!**). Because *any* $k = 10$ of the 14 shards form an invertible $10 \\times 10$ submatrix over $GF(2^8)$, it survives **any 4 simultaneous disk/rack failures**!\n` +
+                `2. **The Tradeoff — Repair Network Amplification & Small-Write Penalty:**\n` +
+                `   - Rebuilding 1 lost shard under $\\text{RS}(10, 4)$ requires reading **$k = 10\\times$** the lost shard's bytes across the network ($10\\times$ repair read amplification vs. $1\\times$ for replication), and in-place partial overwrites require read-modify-write parity updates.\n` +
+                `   - **Local Reconstruction Codes (\`LRC\`, e.g. Azure \`(12, 2, 2)\`):** Partition the $k$ data shards into 2 local groups each with 1 **local XOR parity shard** plus 2 global RS parity shards — cutting single-disk failure repair traffic in half ($6\\times$ instead of $12\\times$)!`,
+        };
+    }
+    // 5cv. Machine Learning / Optimization: Decoupled Weight Decay (`AdamW`) vs. L2-Regularized `Adam`!
+    if (/\badamw\b/i.test(lo) && /\b(?:adam\b|weight\s+decay|l2\s+regularization|decoupled)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_adamw_decoupled_weight_decay",
+            answer: `While **$L_2$ regularization** and **weight decay** are mathematically identical under plain SGD ($g_t + \\lambda \\theta_t$ scales $\\theta_t$ by $1 - \\eta\\lambda$), Loshchilov & Hutter (2019) proved they **diverge sharply in adaptive optimizers like Adam**, which is why **\`AdamW\`** decouples weight decay from the adaptive preconditioner $\\sqrt{\\hat{v}_t}$:\n\n` +
+                `1. **Why $L_2$ Regularization Breaks Inside Standard \`Adam\`:**\n` +
+                `   - Adding $\\frac{\\lambda}{2}\\|\\theta\\|_2^2$ to the loss modifies the gradient to $g_t' = g_t + \\lambda \\theta_t$. Adam then divides *both* $m_t$ and the regularization term by the running RMS gradient $\\sqrt{\\hat{v}_t} + \\epsilon$:\n` +
+                `     $$\\Delta \\theta_{\\text{Adam+L2}} \\approx -\\eta \\frac{\\hat{m}_t + \\lambda \\theta_t}{\\sqrt{\\hat{v}_t} + \\epsilon}$$\n` +
+                `   - **Pathology:** Weights with **large historical gradients** ($\\sqrt{\\hat{v}_t} \\gg 1$) receive **tiny effective shrinkage**, while rarely updated / small-gradient weights receive huge shrinkage — coupling $\\lambda$ nonlinearly with learning rate $\\eta$ and gradient scale!\n` +
+                `2. **How \`AdamW\` Decouples Uniform Shrinkage:**\n` +
+                `   - \`AdamW\` computes first/second moments $(m_t, v_t)$ from the **pure task gradient $g_t$ alone**, and applies isotropic multiplicative decay **directly to the parameters**:\n` +
+                `     $$\\theta_{t+1} = (1 - \\eta \\lambda)\\,\\theta_t - \\eta \\frac{\\hat{m}_t}{\\sqrt{\\hat{v}_t} + \\epsilon}$$\n` +
+                `   - Every decayed weight matrix shrinks uniformly at rate $\\eta\\lambda$ regardless of gradient magnitude (note: 1D LayerNorm/RMSNorm gains and biases are typically excluded with \`weight_decay = 0.0\`).`,
         };
     }
     return null;

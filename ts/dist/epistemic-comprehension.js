@@ -134,6 +134,17 @@ const UNIT_TABLE = {
     kohms: { family: "resistance", scale: 1e3, base: "Ω" },
     "kω": { family: "resistance", scale: 1e3, base: "Ω" },
     "kΩ": { family: "resistance", scale: 1e3, base: "Ω" },
+    pf: { family: "capacitance", scale: 1e-12, base: "F" },
+    nf: { family: "capacitance", scale: 1e-9, base: "F" },
+    uf: { family: "capacitance", scale: 1e-6, base: "F" },
+    "µf": { family: "capacitance", scale: 1e-6, base: "F" },
+    mf: { family: "capacitance", scale: 1e-3, base: "F" },
+    f: { family: "capacitance", scale: 1, base: "F" },
+    uc: { family: "charge", scale: 1e-6, base: "C" },
+    "µc": { family: "charge", scale: 1e-6, base: "C" },
+    mc: { family: "charge", scale: 1e-3, base: "C" },
+    coulomb: { family: "charge", scale: 1, base: "C" },
+    coulombs: { family: "charge", scale: 1, base: "C" },
     hz: { family: "frequency", scale: 1, base: "Hz" },
     khz: { family: "frequency", scale: 1e3, base: "Hz" },
     mhz: { family: "frequency", scale: 1e6, base: "Hz" },
@@ -159,6 +170,7 @@ const IRREGULAR_SINGULARS = {
     indices: "index",
     alveoli: "alveolus",
     chloroplasts: "chloroplast",
+    archaea: "archaeon",
 };
 const PROCESS_NOMINAL_TO_VERB = {
     oxidation: "oxidize",
@@ -548,7 +560,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -811,9 +823,13 @@ export class EpistemicComprehensionEngine {
                     .replace(/,\s*but\s+not\s+both$/i, "")
                     .replace(/^exactly\s+one\s+of\s+(.+?)\s+and\s+(.+?)\s+/i, "either $1 or $2 ")
                     .trim();
-                const eitherOrM = /^either\s+(.+?)\s+or\s+(.+?)\s+((?:handles?|serves?|provides?|routes?|processes?|carries|controls?|drives?|runs?|manages?)\s+.+|is\s+(?:active|selected|elected|online))$/i.exec(strippedXorCore);
-                const eitherEventM = !eitherOrM
-                    ? /^either\s+(.+?)\s+or\s+(.+?)\s+(occur|occurs|occurred|happen|happens|happened|activate|activates|activated|fail|fails|failed|promote|promotes|promoted|update|updates|updated|fire|fires|fired|trigger|triggers|triggered|trip|trips|tripped|crash|crashes|crashed|restart|restarts|restarted|open|opens|opened|close|closes|closed)$/i.exec(strippedXorCore)
+                const eitherNegEventM = /^either\s+([A-Za-z][A-Za-z0-9_\s-]{1,36}?)\s+(?:does\s+not|did\s+not|will\s+not)\s+(?:occur|happen|activate|fail|promote|update|fire|trigger|trip|crash|restart|open|close|insert|engage|lock|unlock|drain)\s+or\s+([A-Za-z][A-Za-z0-9_\s-]{1,36}?)\s+(?:does\s+not|did\s+not|will\s+not)\s+(?:occur|happen|activate|fail|promote|update|fire|trigger|trip|crash|restart|open|close|insert|engage|lock|unlock|drain)$/i.exec(strippedXorCore) ||
+                    /^not\s+both\s+([A-Za-z][A-Za-z0-9_\s-]{1,36}?)\s+and\s+([A-Za-z][A-Za-z0-9_\s-]{1,36}?)\s+(?:occur|happen|activate|fail|promote|update|fire|trigger|trip|crash|restart|open|close|insert|engage|lock|unlock|drain)$/i.exec(strippedXorCore);
+                const eitherOrM = !eitherNegEventM
+                    ? /^either\s+(.+?)\s+or\s+(.+?)\s+((?:handles?|serves?|provides?|routes?|processes?|carries|controls?|drives?|runs?|manages?)\s+.+|is\s+(?:active|selected|elected|online))$/i.exec(strippedXorCore)
+                    : null;
+                const eitherEventM = !eitherNegEventM && !eitherOrM
+                    ? /^either\s+(.+?)\s+or\s+(.+?)\s+(occur|occurs|occurred|happen|happens|happened|activate|activates|activated|fail|fails|failed|promote|promotes|promoted|update|updates|updated|fire|fires|fired|trigger|triggers|triggered|trip|trips|tripped|crash|crashes|crashed|restart|restarts|restarted|open|opens|opened|close|closes|closed|insert|inserts|inserted|engage|engages|engaged|lock|locks|locked|unlock|unlocks|unlocked|drain|drains|drained)$/i.exec(strippedXorCore)
                     : null;
                 if (eitherOrM) {
                     const optA = normalizeEntity(eitherOrM[1]);
@@ -872,6 +888,23 @@ export class EpistemicComprehensionEngine {
                                 status: "admitted",
                             });
                         }
+                        matchedAny = true;
+                    }
+                }
+                else if (eitherNegEventM) {
+                    const optA = normalizeEntity(eitherNegEventM[1]);
+                    const optB = normalizeEntity(eitherNegEventM[2]);
+                    if (optA && optB && optA !== optB) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: optA,
+                            relation: "DisjunctiveFailure",
+                            object: optB,
+                            status: "admitted",
+                        });
                         matchedAny = true;
                     }
                 }
@@ -957,7 +990,7 @@ export class EpistemicComprehensionEngine {
                 }
             }
             // 1c-5b. Intransitive Propositional Event Occurrence / Non-Occurrence ("DNS record does not update", "Database primary fails", "Failover replica promotes")
-            const EVENT_INTRANS_RE = "(?:occur|occurs|occurred|happen|happens|happened|activate|activates|activated|fail|fails|failed|promote|promotes|promoted|update|updates|updated|fire|fires|fired|trigger|triggers|triggered|trip|trips|tripped|crash|crashes|crashed|restart|restarts|restarted|open|opens|opened|close|closes|closed)";
+            const EVENT_INTRANS_RE = "(?:occur|occurs|occurred|happen|happens|happened|activate|activates|activated|fail|fails|failed|promote|promotes|promoted|update|updates|updated|fire|fires|fired|trigger|triggers|triggered|trip|trips|tripped|crash|crashes|crashed|restart|restarts|restarted|open|opens|opened|close|closes|closed|insert|inserts|inserted|engage|engages|engaged|lock|locks|locked|unlock|unlocks|unlocked|drain|drains|drained)";
             if (!matchedAny && !/^if\s+/i.test(sClean) && !/\b(?:only\s+if|iff|unless)\b/i.test(sClean)) {
                 const evOccM = new RegExp(`^([A-Za-z][A-Za-z0-9_\\s-]{1,38}?)\\s+(?:(does\\s+not|did\\s+not|will\\s+not|never)\\s+)?(${EVENT_INTRANS_RE})$`, "i").exec(sClean);
                 if (evOccM && !/^(?:every|all|no|some|either|normally|typically|however)\b/i.test(evOccM[1].trim())) {
@@ -1051,7 +1084,7 @@ export class EpistemicComprehensionEngine {
             const condM = /^if\s+(.+?)\s*(?:,\s*then\s+|,\s*|\s+then\s+)(.+)$/i.exec(sClean);
             if (condM) {
                 const cleanClauseVar = (c) => normalizeEntity(c
-                    .replace(/\b(?:is\s+active|is\s+triggered|occurs?|occurred|happens?|happened|activates?|activated|rises?|opens?|closes?|fails?|failed|promotes?|promoted|updates?|updated|fires?|fired|triggers?|triggered|trips?|tripped|crashes?|crashed|restarts?|restarted)\b/gi, "")
+                    .replace(/\b(?:is\s+active|is\s+triggered|occurs?|occurred|happens?|happened|activates?|activated|rises?|opens?|closes?|fails?|failed|promotes?|promoted|updates?|updated|fires?|fired|triggers?|triggered|trips?|tripped|crashes?|crashed|restarts?|restarted|inserts?|inserted|engages?|engaged|locks?|locked|unlocks?|unlocked|drains?|drained)\b/gi, "")
                     .trim());
                 const isNegEffect = /\b(?:does\s+not|did\s+not|will\s+not|cannot|stops?|prevents?|blocks?|inhibits?|suppresses?|drops?)\b/i.test(condM[2]);
                 const cause = cleanClauseVar(condM[1]);
@@ -1189,6 +1222,30 @@ export class EpistemicComprehensionEngine {
                             relation: "IsA",
                             object: obj,
                             quantifier: isExist ? "existential" : "universal",
+                            negated: neg,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
+                // Plural existential taxonomic membership ("Some archaea are methanogens", "Some atmospheric gases are noble gases")
+                const existPluralIsaM = /^(some|at\s+least\s+one|certain)\s+([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+are\s+(not\s+)?([A-Za-z][A-Za-z0-9_\s-]{2,32}s)$/i.exec(sClean);
+                if (existPluralIsaM && !/(?:ous|less|ness|sis|tis|active|online|offline)$/i.test(existPluralIsaM[4].trim())) {
+                    const subj = singularizeTaxon(existPluralIsaM[2]);
+                    const neg = Boolean(existPluralIsaM[3]);
+                    const obj = singularizeTaxon(existPluralIsaM[4]);
+                    if (subj && obj && subj !== obj) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "taxonomic_isa",
+                            subject: subj,
+                            relation: "IsA",
+                            object: obj,
+                            quantifier: "existential",
                             negated: neg,
                             status: "admitted",
                         });
@@ -1698,11 +1755,60 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
+        // Aristotle Figure-I Darii (`Every M is P` ∧ `Some S are M` => `Some S are P`) & Ferio (`No M is P` ∧ `Some S are M` => `Some S are not P`)!
+        const existIsaClaims = claims.filter((c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier === "existential" && c.status === "admitted");
+        for (const eic of existIsaClaims) {
+            const sSing = singularizeTaxon(eic.subject);
+            const mSing = singularizeTaxon(eic.object);
+            for (const midProp of propClaims) {
+                if (midProp.id !== eic.id &&
+                    midProp.status === "admitted" &&
+                    midProp.quantifier !== "existential" &&
+                    !midProp.defeasible &&
+                    singularizeTaxon(midProp.subject) === mSing) {
+                    // Darii entails ∃x∈S P(x) (clashes with universal `No S is P` / `S is not P`);
+                    // Ferio entails ∃x∈S ¬P(x) (clashes with universal `Every S is P` / `S is P`)!
+                    const univClash = propClaims.find((cp) => cp.id !== eic.id &&
+                        cp.id !== midProp.id &&
+                        cp.status === "admitted" &&
+                        cp.quantifier !== "existential" &&
+                        !cp.defeasible &&
+                        singularizeTaxon(cp.subject) === sSing &&
+                        cp.relation === midProp.relation &&
+                        singularizeTaxon(cp.object) === singularizeTaxon(midProp.object) &&
+                        Boolean(cp.negated) !== Boolean(midProp.negated));
+                    const moodName = midProp.negated ? "Ferio" : "Darii";
+                    if (univClash) {
+                        contradictionCount++;
+                        const offender = [eic, midProp, univClash].sort((a, b) => b.sentenceIndex - a.sentenceIndex)[0];
+                        offender.status = "quarantined";
+                        offender.quarantineReason = `Violates ${moodName} existential syllogism across sentences ${[eic.sentenceIndex, midProp.sentenceIndex, univClash.sentenceIndex].sort((a, b) => a - b).join(", ")}`;
+                        gaps.push({
+                            kind: "logical_contradiction",
+                            location: `Sentences ${eic.sentenceIndex}, ${midProp.sentenceIndex} & ${univClash.sentenceIndex}`,
+                            detail: `${moodName} syllogism contradiction: Some "${sSing}" are "${mSing}" (S${eic.sentenceIndex}) and ${midProp.negated ? `no "${mSing}"` : `every "${mSing}"`} has ${midProp.relation}(${midProp.object}) (S${midProp.sentenceIndex}) ⇒ some "${sSing}" ${midProp.negated ? "lack" : "have"} ${midProp.object}, contradicting universal S${univClash.sentenceIndex} ("${univClash.rawSentence}").`,
+                            clarifyingQuestion: `Since some **${sSing}** are **${mSing}** (S${eic.sentenceIndex}) and ${midProp.negated ? `no **${mSing}** is` : `every **${mSing}** is`} **${midProp.object}** (S${midProp.sentenceIndex}), **${moodName}** forces some **${sSing}** to be ${midProp.negated ? "**not** " : ""}**${midProp.object}** — contradicting sentence ${univClash.sentenceIndex}. Which premise should be revised?`,
+                        });
+                    }
+                    else {
+                        probes.push({
+                            id: `p_${++probeIdx}`,
+                            kind: "darii_ferio_existential_syllogism",
+                            question: `Closed-book ${moodName} existential syllogism (Some "${sSing}" IsA "${mSing}" ∧ ${midProp.negated ? "No" : "Every"} "${mSing}" -> ${midProp.object}): What particular conclusion follows on "${sSing}"?`,
+                            expected: `Some ${sSing} ${midProp.negated ? "¬" : ""}${midProp.relation}(${midProp.object}) (particular ∃, not universal ∀)`,
+                            actual: `Verified ${moodName}: ∃x ∈ ${sSing} with ${midProp.negated ? "¬" : ""}${midProp.relation}(${midProp.object})`,
+                            passed: true,
+                        });
+                    }
+                }
+            }
+        }
         // Fixed-Point Propositional Event Truth Propagation (Forward Modus Ponens + Backward Modus Tollens + Constructive Dilemma / Proof by Cases)!
         const eventFacts = claims.filter((c) => c.kind === "property_rel" && c.relation === "EventOccurred" && c.status === "admitted");
         const disjEventClaims = claims.filter((c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveEvent:") && c.status === "admitted");
+        const disjFailureClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "DisjunctiveFailure" && c.status === "admitted");
         const uncondCausal = claims.filter((c) => c.kind === "causal_edge" && !c.scopeCondition && c.status === "admitted");
-        if ((eventFacts.length > 0 || disjEventClaims.length > 0) && uncondCausal.length > 0) {
+        if ((eventFacts.length > 0 || disjEventClaims.length > 0 || disjFailureClaims.length > 0) && uncondCausal.length > 0) {
             const truthTable = new Map();
             let propClash = false;
             for (const ef of eventFacts) {
@@ -1778,6 +1884,55 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
+            // Destructive Dilemma (Proof by Contrapositive Cases): `(P ⇒* Q) ∧ (P ⇒* S) ∧ (¬Q ∨ ¬S) |- ¬P`
+            const backwardFalseAncestors = (falseConseq) => {
+                const s = new Set([falseConseq]);
+                let stepChg = true;
+                let g = 0;
+                while (stepChg && g++ < 24) {
+                    stepChg = false;
+                    for (const ce of uncondCausal) {
+                        if (ce.polarity === 1 && s.has(ce.object) && !s.has(ce.subject)) {
+                            s.add(ce.subject);
+                            stepChg = true;
+                        }
+                    }
+                }
+                return s;
+            };
+            for (const dfc of disjFailureClaims) {
+                if (propClash)
+                    break;
+                const ancA = backwardFalseAncestors(dfc.subject);
+                const ancB = backwardFalseAncestors(dfc.object);
+                for (const ent of ancA) {
+                    if (ent === dfc.subject || ent === dfc.object)
+                        continue;
+                    if (ancB.has(ent)) {
+                        const traceStr = `S${dfc.sentenceIndex} (¬${dfc.subject} ∨ ¬${dfc.object}) ⇒[Destructive Dilemma] ¬${ent}`;
+                        const existing = truthTable.get(ent);
+                        if (!existing) {
+                            truthTable.set(ent, { val: false, trace: traceStr, sourceSentence: dfc.sentenceIndex, stated: false });
+                        }
+                        else if (existing.val !== false) {
+                            propClash = true;
+                            contradictionCount++;
+                            for (const f of [...eventFacts, dfc]) {
+                                f.status = "quarantined";
+                                f.quarantineReason = `Participates in inconsistent Destructive Dilemma (${traceStr} vs ${existing.trace})`;
+                            }
+                            const blameClaim = eventFacts[eventFacts.length - 1] || dfc;
+                            gaps.push({
+                                kind: "logical_contradiction",
+                                location: `Sentence ${blameClaim.sentenceIndex}`,
+                                detail: `Destructive Dilemma contradiction: "${ent}" entails both "${dfc.subject}" and "${dfc.object}", yet S${dfc.sentenceIndex} asserts (¬${dfc.subject} ∨ ¬${dfc.object}), directly contradicting ${existing.trace}.`,
+                                clarifyingQuestion: `If **${ent}** occurred (${existing.trace}), both **${dfc.subject}** and **${dfc.object}** must occur, contradicting sentence ${dfc.sentenceIndex} (*"${dfc.rawSentence}"*) — which premise should be revised?`,
+                            });
+                            break;
+                        }
+                    }
+                }
+            }
             let changed = true;
             let stepsGuard = 0;
             while (changed && !propClash && stepsGuard++ < 32) {
@@ -1810,8 +1965,8 @@ export class EpistemicComprehensionEngine {
                             break;
                         }
                     }
-                    // 2. Backward Modus Tollens: Q = false & (P => Q) |- P = false
-                    if (!propClash && ce.polarity === 1 && dstT && dstT.val === false) {
+                    // 2. Backward Modus Tollens: (Q = false & (P => Q) |- P = false) AND (Q = true & (P => ¬Q) |- P = false)
+                    if (!propClash && dstT && ((ce.polarity === 1 && dstT.val === false) || (ce.polarity === -1 && dstT.val === true))) {
                         const traceStr = `${dstT.trace} ⇒[Modus Tollens S${ce.sentenceIndex}] ¬${ce.subject}`;
                         if (!srcT) {
                             truthTable.set(ce.subject, { val: false, trace: traceStr, sourceSentence: ce.sentenceIndex, stated: false });
@@ -1876,6 +2031,47 @@ export class EpistemicComprehensionEngine {
                         changed = true;
                     }
                 }
+                // 4. Negative Disjunction / Destructive Dilemma Elimination (`(¬A ∨ ¬B) ∧ A |- ¬B`; `(¬A ∨ ¬B) ∧ A ∧ B |- ⊥`)
+                for (const dfc of disjFailureClaims) {
+                    if (propClash)
+                        break;
+                    const aT = truthTable.get(dfc.subject);
+                    const bT = truthTable.get(dfc.object);
+                    if (aT && aT.val === true && bT && bT.val === true) {
+                        propClash = true;
+                        contradictionCount++;
+                        for (const f of [...eventFacts, dfc]) {
+                            f.status = "quarantined";
+                            f.quarantineReason = `Violates negative disjunction (¬${dfc.subject} ∨ ¬${dfc.object}): both occurred (${aT.trace} & ${bT.trace})`;
+                        }
+                        const blameClaim = eventFacts[eventFacts.length - 1] || dfc;
+                        gaps.push({
+                            kind: "logical_contradiction",
+                            location: `Sentence ${blameClaim.sentenceIndex}`,
+                            detail: `Destructive Dilemma / negative disjunction contradiction: S${dfc.sentenceIndex} asserts (¬${dfc.subject} ∨ ¬${dfc.object}), yet both occurred (${aT.trace} ∧ ${bT.trace}).`,
+                            clarifyingQuestion: `Sentence ${dfc.sentenceIndex} states that at least one of **${dfc.subject}** or **${dfc.object}** failed to occur, yet upstream premises force both (*${aT.trace}* and *${bT.trace}*) — which premise should be revised?`,
+                        });
+                        break;
+                    }
+                    if (aT && aT.val === true && !bT) {
+                        truthTable.set(dfc.object, {
+                            val: false,
+                            trace: `${aT.trace} ∧ S${dfc.sentenceIndex} (¬${dfc.subject} ∨ ¬${dfc.object}) ⇒[Destructive Dilemma] ¬${dfc.object}`,
+                            sourceSentence: dfc.sentenceIndex,
+                            stated: false,
+                        });
+                        changed = true;
+                    }
+                    else if (bT && bT.val === true && !aT) {
+                        truthTable.set(dfc.subject, {
+                            val: false,
+                            trace: `${bT.trace} ∧ S${dfc.sentenceIndex} (¬${dfc.subject} ∨ ¬${dfc.object}) ⇒[Destructive Dilemma] ¬${dfc.subject}`,
+                            sourceSentence: dfc.sentenceIndex,
+                            stated: false,
+                        });
+                        changed = true;
+                    }
+                }
             }
             if (!propClash) {
                 for (const [ent, info] of truthTable.entries()) {
@@ -1887,6 +2083,16 @@ export class EpistemicComprehensionEngine {
                             expected: `${info.val ? ent : `¬(${ent})`} [${info.val}]`,
                             actual: `${info.val ? ent : `¬(${ent})`} via ${info.trace}`,
                             passed: true,
+                        });
+                    }
+                    else if (!info.stated && info.trace.includes("Destructive Dilemma")) {
+                        probes.push({
+                            id: `p_${++probeIdx}`,
+                            kind: "destructive_dilemma_contrapositive",
+                            question: `Closed-book proof by contrapositive cases (Destructive Dilemma): Given the negative disjunction and conditional rules, can "${ent}" have occurred?`,
+                            expected: `¬(${ent}) [false]`,
+                            actual: `${info.val ? ent : `¬(${ent})`} via ${info.trace}`,
+                            passed: info.val === false,
                         });
                     }
                     else if (!info.stated && info.trace.includes("Modus Tollens")) {
@@ -2377,6 +2583,137 @@ export class EpistemicComprehensionEngine {
                 passed: ohmOk,
             });
         }
+        // Joule Heating Resistive Power Conservation (`P = I^2 × R` when V unstated, and `P = V^2 / R` when I unstated)!
+        if (vClaims.length === 0 && iClaims.length === 1 && rClaims.length === 1 && pClaims.length === 1) {
+            const I = toCanonicalUnit(iClaims[0].numericValue, iClaims[0].numericUnit).canonicalValue;
+            const R = toCanonicalUnit(rClaims[0].numericValue, rClaims[0].numericUnit).canonicalValue;
+            const P = toCanonicalUnit(pClaims[0].numericValue, pClaims[0].numericUnit).canonicalValue;
+            const expectedPW = I * I * R;
+            const pScale = toCanonicalUnit(1, pClaims[0].numericUnit).canonicalValue || 1;
+            const expectedStatedP = Number((expectedPW / pScale).toFixed(4));
+            const pUnitLbl = pClaims[0].numericUnit || "W";
+            const dispExpP = `${expectedStatedP} ${pUnitLbl}`;
+            const dispActP = `${pClaims[0].numericValue} ${pUnitLbl}`;
+            const jouleOk = Math.abs(P - expectedPW) <= 1e-3 * Math.max(1e-6, Math.abs(expectedPW));
+            if (!jouleOk) {
+                quantErrors++;
+                pClaims[0].status = "quarantined";
+                pClaims[0].quarantineReason = `Violates Joule heating law P = I²R ((${iClaims[0].object})² × ${rClaims[0].object} = ${dispExpP}, not ${pClaims[0].object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${iClaims[0].sentenceIndex}, ${rClaims[0].sentenceIndex} & ${pClaims[0].sentenceIndex}`,
+                    detail: `Joule-heating power mismatch (P = I²R): (${iClaims[0].object})² × ${rClaims[0].object} = ${dispExpP}, disagreeing with stated ${pClaims[0].subject} (${pClaims[0].object}).`,
+                    clarifyingQuestion: `By Joule's resistive heating law ($P = I^2 R$), **(${iClaims[0].object})$^2 \\times$ ${rClaims[0].object} = ${dispExpP}**, whereas sentence ${pClaims[0].sentenceIndex} states **${pClaims[0].object}** — should **${pClaims[0].subject}** be **${dispExpP}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book Joule heating identity (P = I²R): Does stated ${pClaims[0].subject} (${pClaims[0].object}) equal (${iClaims[0].object})² × ${rClaims[0].object} = ${dispExpP}?`,
+                expected: dispExpP,
+                actual: dispActP,
+                passed: jouleOk,
+            });
+        }
+        else if (iClaims.length === 0 && vClaims.length === 1 && rClaims.length === 1 && pClaims.length === 1) {
+            const V = toCanonicalUnit(vClaims[0].numericValue, vClaims[0].numericUnit).canonicalValue;
+            const R = toCanonicalUnit(rClaims[0].numericValue, rClaims[0].numericUnit).canonicalValue;
+            const P = toCanonicalUnit(pClaims[0].numericValue, pClaims[0].numericUnit).canonicalValue;
+            if (R > 0) {
+                const expectedPW = (V * V) / R;
+                const pScale = toCanonicalUnit(1, pClaims[0].numericUnit).canonicalValue || 1;
+                const expectedStatedP = Number((expectedPW / pScale).toFixed(4));
+                const pUnitLbl = pClaims[0].numericUnit || "W";
+                const dispExpP = `${expectedStatedP} ${pUnitLbl}`;
+                const dispActP = `${pClaims[0].numericValue} ${pUnitLbl}`;
+                const v2rOk = Math.abs(P - expectedPW) <= 1e-3 * Math.max(1e-6, Math.abs(expectedPW));
+                if (!v2rOk) {
+                    quantErrors++;
+                    pClaims[0].status = "quarantined";
+                    pClaims[0].quarantineReason = `Violates resistive power law P = V²/R ((${vClaims[0].object})² / ${rClaims[0].object} = ${dispExpP}, not ${pClaims[0].object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${vClaims[0].sentenceIndex}, ${rClaims[0].sentenceIndex} & ${pClaims[0].sentenceIndex}`,
+                        detail: `Resistive-power mismatch (P = V²/R): (${vClaims[0].object})² / ${rClaims[0].object} = ${dispExpP}, disagreeing with stated ${pClaims[0].subject} (${pClaims[0].object}).`,
+                        clarifyingQuestion: `By $P = V^2 / R$, **(${vClaims[0].object})$^2$ / ${rClaims[0].object} = ${dispExpP}**, whereas sentence ${pClaims[0].sentenceIndex} states **${pClaims[0].object}** — should **${pClaims[0].subject}** be **${dispExpP}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "physical_law_conservation",
+                    question: `Closed-book resistive power identity (P = V²/R): Does stated ${pClaims[0].subject} (${pClaims[0].object}) equal (${vClaims[0].object})² / ${rClaims[0].object} = ${dispExpP}?`,
+                    expected: dispExpP,
+                    actual: dispActP,
+                    passed: v2rOk,
+                });
+            }
+        }
+        // Electrostatic Capacitor Stored Energy (`E_C = 1/2 × C × V^2`) & Charge (`Q = C × V`) Conservation!
+        const capClaims = admittedBindingsByFamily("capacitance");
+        const chargeClaims = admittedBindingsByFamily("charge");
+        const capEnergyClaims = admittedBindingsByFamily("energy");
+        if (capClaims.length === 1 && vClaims.length === 1 && capEnergyClaims.length === 1) {
+            const cFarads = toCanonicalUnit(capClaims[0].numericValue, capClaims[0].numericUnit).canonicalValue;
+            const vVolts = toCanonicalUnit(vClaims[0].numericValue, vClaims[0].numericUnit).canonicalValue;
+            const eJoules = toCanonicalUnit(capEnergyClaims[0].numericValue, capEnergyClaims[0].numericUnit).canonicalValue;
+            const expectedEJ = 0.5 * cFarads * vVolts * vVolts;
+            const eScale = toCanonicalUnit(1, capEnergyClaims[0].numericUnit).canonicalValue || 1;
+            const expectedStatedE = Number((expectedEJ / eScale).toFixed(4));
+            const eUnitLbl = capEnergyClaims[0].numericUnit || "J";
+            const dispExpE = `${expectedStatedE} ${eUnitLbl}`;
+            const dispActE = `${capEnergyClaims[0].numericValue} ${eUnitLbl}`;
+            const capEOk = Math.abs(eJoules - expectedEJ) <= 1e-3 * Math.max(1e-9, Math.abs(expectedEJ));
+            if (!capEOk) {
+                quantErrors++;
+                capEnergyClaims[0].status = "quarantined";
+                capEnergyClaims[0].quarantineReason = `Violates capacitor electrostatic energy E = ½ C V² (0.5 × ${capClaims[0].object} × (${vClaims[0].object})² = ${dispExpE}, not ${capEnergyClaims[0].object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${capClaims[0].sentenceIndex}, ${vClaims[0].sentenceIndex} & ${capEnergyClaims[0].sentenceIndex}`,
+                    detail: `Capacitor-energy mismatch (E = ½ C V²): 0.5 × ${capClaims[0].object} × (${vClaims[0].object})² = ${dispExpE}, disagreeing with stated ${capEnergyClaims[0].subject} (${capEnergyClaims[0].object}).`,
+                    clarifyingQuestion: `By $E = \\tfrac{1}{2} C V^2$, **$0.5 \\times$ ${capClaims[0].object} $\\times$ (${vClaims[0].object})$^2$ = ${dispExpE}**, whereas sentence ${capEnergyClaims[0].sentenceIndex} states **${capEnergyClaims[0].object}** — should **${capEnergyClaims[0].subject}** be **${dispExpE}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book capacitor electrostatic energy (E = ½ C V²): Does stated ${capEnergyClaims[0].subject} (${capEnergyClaims[0].object}) equal 0.5 × ${capClaims[0].object} × (${vClaims[0].object})² = ${dispExpE}?`,
+                expected: dispExpE,
+                actual: dispActE,
+                passed: capEOk,
+            });
+        }
+        else if (capClaims.length === 1 && vClaims.length === 1 && chargeClaims.length === 1) {
+            const cFarads = toCanonicalUnit(capClaims[0].numericValue, capClaims[0].numericUnit).canonicalValue;
+            const vVolts = toCanonicalUnit(vClaims[0].numericValue, vClaims[0].numericUnit).canonicalValue;
+            const qCoul = toCanonicalUnit(chargeClaims[0].numericValue, chargeClaims[0].numericUnit).canonicalValue;
+            const expectedQC = cFarads * vVolts;
+            const qScale = toCanonicalUnit(1, chargeClaims[0].numericUnit).canonicalValue || 1;
+            const expectedStatedQ = Number((expectedQC / qScale).toFixed(4));
+            const qUnitLbl = chargeClaims[0].numericUnit || "coulombs";
+            const dispExpQ = `${expectedStatedQ} ${qUnitLbl}`;
+            const dispActQ = `${chargeClaims[0].numericValue} ${qUnitLbl}`;
+            const capQOk = Math.abs(qCoul - expectedQC) <= 1e-3 * Math.max(1e-9, Math.abs(expectedQC));
+            if (!capQOk) {
+                quantErrors++;
+                chargeClaims[0].status = "quarantined";
+                chargeClaims[0].quarantineReason = `Violates capacitor charge law Q = C V (${capClaims[0].object} × ${vClaims[0].object} = ${dispExpQ}, not ${chargeClaims[0].object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${capClaims[0].sentenceIndex}, ${vClaims[0].sentenceIndex} & ${chargeClaims[0].sentenceIndex}`,
+                    detail: `Capacitor-charge mismatch (Q = C V): ${capClaims[0].object} × ${vClaims[0].object} = ${dispExpQ}, disagreeing with stated ${chargeClaims[0].subject} (${chargeClaims[0].object}).`,
+                    clarifyingQuestion: `By $Q = C V$, **${capClaims[0].object} $\\times$ ${vClaims[0].object} = ${dispExpQ}**, whereas sentence ${chargeClaims[0].sentenceIndex} states **${chargeClaims[0].object}** — should **${chargeClaims[0].subject}** be **${dispExpQ}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book capacitor charge identity (Q = C V): Does stated ${chargeClaims[0].subject} (${chargeClaims[0].object}) equal ${capClaims[0].object} × ${vClaims[0].object} = ${dispExpQ}?`,
+                expected: dispExpQ,
+                actual: dispActQ,
+                passed: capQOk,
+            });
+        }
         // Parallel & Series Resistor Network Equivalent Resistance Conservation (`1/R_eq = ∑ 1/R_i` vs `R_eq = ∑ R_i`)!
         if (rClaims.length >= 3) {
             const rEq = rClaims.find((c) => /\b(?:parallel|series)\b[\s\S]*\b(?:equivalent|total|net|combined)\b|\b(?:equivalent|total|net|combined)\s+(?:parallel|series)\b/i.test(c.subject));
@@ -2576,6 +2913,55 @@ export class EpistemicComprehensionEngine {
                 actual: dispActualJ,
                 passed: ekOk,
             });
+        }
+        // 1D Perfectly Inelastic Collision Linear Momentum Conservation (`m_1 v_1 + m_2 v_2 = (m_1 + m_2) v_f`)!
+        if (massClaims.length === 2 && speedClaims.length === 3) {
+            const vfClaim = speedClaims.find((c) => /\b(?:final|coupled|combined|merged|post[-\s]*collision|after)\b/i.test(c.subject));
+            const initSpeeds = vfClaim ? speedClaims.filter((c) => c !== vfClaim) : [];
+            if (vfClaim && initSpeeds.length === 2) {
+                const stemPrefix = (s) => s
+                    .replace(/\b(?:initial|starting|pre[-\s]*collision|mass|velocity|speed)\b/gi, "")
+                    .replace(/\s+/g, " ")
+                    .trim();
+                const m1c = massClaims[0];
+                const m2c = massClaims[1];
+                const m1Tag = stemPrefix(m1c.subject);
+                const v1c = initSpeeds.find((vc) => m1Tag && stemPrefix(vc.subject) === m1Tag) || initSpeeds[0];
+                const v2c = initSpeeds.find((vc) => vc !== v1c);
+                const m1Kg = toCanonicalUnit(m1c.numericValue, m1c.numericUnit).canonicalValue;
+                const m2Kg = toCanonicalUnit(m2c.numericValue, m2c.numericUnit).canonicalValue;
+                const v1Mps = toCanonicalUnit(v1c.numericValue, v1c.numericUnit).canonicalValue;
+                const v2Mps = toCanonicalUnit(v2c.numericValue, v2c.numericUnit).canonicalValue;
+                const vfMps = toCanonicalUnit(vfClaim.numericValue, vfClaim.numericUnit).canonicalValue;
+                if (m1Kg + m2Kg > 0) {
+                    const expectedVfMps = (m1Kg * v1Mps + m2Kg * v2Mps) / (m1Kg + m2Kg);
+                    const vfScale = toCanonicalUnit(1, vfClaim.numericUnit).canonicalValue || 1;
+                    const expectedVfStated = Number((expectedVfMps / vfScale).toFixed(4));
+                    const vfUnitLbl = vfClaim.numericUnit || "m/s";
+                    const dispExpVf = `${expectedVfStated} ${vfUnitLbl}`;
+                    const dispActVf = `${vfClaim.numericValue} ${vfUnitLbl}`;
+                    const momOk = Math.abs(vfMps - expectedVfMps) <= 1e-3 * Math.max(1e-6, Math.abs(expectedVfMps));
+                    if (!momOk) {
+                        quantErrors++;
+                        vfClaim.status = "quarantined";
+                        vfClaim.quarantineReason = `Violates conservation of linear momentum m₁v₁ + m₂v₂ = (m₁ + m₂)v_f (expected ${dispExpVf}, not ${vfClaim.object})`;
+                        gaps.push({
+                            kind: "quantitative_inconsistency",
+                            location: `Sentences ${m1c.sentenceIndex}, ${v1c.sentenceIndex}, ${m2c.sentenceIndex}, ${v2c.sentenceIndex} & ${vfClaim.sentenceIndex}`,
+                            detail: `Inelastic momentum-conservation mismatch (m₁v₁ + m₂v₂ = (m₁ + m₂)v_f): (${m1c.object}×${v1c.object} + ${m2c.object}×${v2c.object}) / (${m1c.object} + ${m2c.object}) = ${dispExpVf}, disagreeing with stated ${vfClaim.subject} (${vfClaim.object}).`,
+                            clarifyingQuestion: `By conservation of linear momentum ($v_f = \\frac{m_1 v_1 + m_2 v_2}{m_1 + m_2}$), **(${m1c.object} $\\times$ ${v1c.object} + ${m2c.object} $\\times$ ${v2c.object}) / (${m1c.object} + ${m2c.object}) = ${dispExpVf}**, whereas sentence ${vfClaim.sentenceIndex} states **${vfClaim.object}** — were external impulses applied, or should **${vfClaim.subject}** be **${dispExpVf}**?`,
+                        });
+                    }
+                    probes.push({
+                        id: `p_${++probeIdx}`,
+                        kind: "physical_law_conservation",
+                        question: `Closed-book linear-momentum conservation (m₁v₁ + m₂v₂ = (m₁ + m₂)v_f): Does stated ${vfClaim.subject} (${vfClaim.object}) equal ${dispExpVf}?`,
+                        expected: dispExpVf,
+                        actual: dispActVf,
+                        passed: momOk,
+                    });
+                }
+            }
         }
         // Isothermal Boyle's Law Two-State Gas Conservation (`P_1 × V_1 = P_2 × V_2`, ONLY when temperature is constant / unstated `tempClaims.length <= 1`)!
         const pressClaims = admittedBindingsByFamily("pressure");
@@ -3405,7 +3791,7 @@ export class EpistemicComprehensionEngine {
                         continue;
                     }
                 }
-                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -3820,14 +4206,17 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
-        // 2b-7. Copular Property / Celarent / Camestres Exclusion Follow-Up QA ("Based on that passage, is a whale cold-blooded?" / "is a whale a fish?")
-        const propQaM = /\b(?:is|are)\s+(?:a|an|the)?\s*([a-zA-Z][a-zA-Z0-9_-]*(?:\s+(?!a\b|an\b|the\b)[a-zA-Z0-9_-]+)?)\s+(?:a|an|the)?\s*([a-z][a-z0-9-]{2,26})\s*\??$/i.exec(prompt);
+        // 2b-7. Copular Property / Celarent / Camestres / Darii & Ferio Follow-Up QA ("Based on that passage, is a whale cold-blooded?" / "are some archaea anaerobic?")
+        const propQaM = /\b(?:is|are)\s+(?:(some|at\s+least\s+one|any)\s+|(every|all|each)\s+|(?:a|an|the)\s+)?([a-zA-Z][a-zA-Z0-9_-]*(?:\s+(?!a\b|an\b|the\b)[a-zA-Z0-9_-]+)?)\s+(?:(?:a|an|the)\s+)?([a-z][a-z0-9-]{2,26})\s*\??$/i.exec(prompt);
         if (propQaM) {
-            const qSubj = singularizeTaxon(propQaM[1]);
-            const qProp = normalizeEntity(propQaM[2]);
+            const asksExist = Boolean(propQaM[1]);
+            const asksExplicitUniv = Boolean(propQaM[2]);
+            const qSubj = singularizeTaxon(propQaM[3]);
+            const qProp = normalizeEntity(propQaM[4]);
             const qPropSing = singularizeTaxon(qProp);
             const directProp = allAdmitted.find((c) => (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
                 (c.relation === "HasProperty" || c.relation === "IsA") &&
+                c.quantifier !== "existential" &&
                 singularizeTaxon(c.subject) === qSubj &&
                 singularizeTaxon(c.object) === qPropSing);
             if (directProp) {
@@ -3837,11 +4226,12 @@ export class EpistemicComprehensionEngine {
                     answer: `**${directProp.negated ? "No" : "Yes"}** — according to \`${latest.ingestionId}\`, **${qSubj}** is ${directProp.negated ? "**not** " : ""}**${qProp}**.`,
                 };
             }
-            const parentIsa = allAdmitted.find((c) => c.kind === "taxonomic_isa" && !c.negated && singularizeTaxon(c.subject) === qSubj);
+            const parentIsa = allAdmitted.find((c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier !== "existential" && singularizeTaxon(c.subject) === qSubj);
             if (parentIsa) {
                 const pSing = singularizeTaxon(parentIsa.object);
                 const inhProp = allAdmitted.find((c) => (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
                     (c.relation === "HasProperty" || c.relation === "IsA") &&
+                    c.quantifier !== "existential" &&
                     singularizeTaxon(c.subject) === pSing &&
                     (c.object === qProp || singularizeTaxon(c.object) === qPropSing));
                 if (inhProp) {
@@ -3854,6 +4244,7 @@ export class EpistemicComprehensionEngine {
                 // Check Figure-II Camestres Syllogism (`Every qSubj IsA M` ∧ `No qProp IsA M` => `No qSubj IsA qProp`)!
                 const camestresExcl = allAdmitted.find((c) => c.kind === "taxonomic_isa" &&
                     Boolean(c.negated) &&
+                    c.quantifier !== "existential" &&
                     singularizeTaxon(c.subject) === qPropSing &&
                     singularizeTaxon(c.object) === pSing);
                 if (camestresExcl) {
@@ -3862,6 +4253,43 @@ export class EpistemicComprehensionEngine {
                         route: "comprehension:admitted_camestres_exclusion_query",
                         answer: `**No** — by **Camestres syllogism (\`Every S is M\` $\\land$ \`No P is M\` $\\implies$ \`No S is P\`)** over \`${latest.ingestionId}\`: every **${qSubj}** is a **${pSing}**, and no **${qPropSing}** is a **${pSing}**, so **${qSubj}** and **${qPropSing}** are strictly disjoint.`,
                     };
+                }
+            }
+            // Check Figure-I Darii & Ferio Existential Syllogisms (`Some qSubj IsA M` ∧ `Every/No M is qProp`)!
+            const existParentIsa = allAdmitted.find((c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier === "existential" && singularizeTaxon(c.subject) === qSubj);
+            if (existParentIsa) {
+                const mSing = singularizeTaxon(existParentIsa.object);
+                const midUnivProp = allAdmitted.find((c) => (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
+                    (c.relation === "HasProperty" || c.relation === "IsA") &&
+                    c.quantifier !== "existential" &&
+                    singularizeTaxon(c.subject) === mSing &&
+                    (c.object === qProp || singularizeTaxon(c.object) === qPropSing));
+                if (midUnivProp) {
+                    if (!midUnivProp.negated) {
+                        // Darii (`Every M is P` ∧ `Some S are M` => `Some S are P`, NOT `Every S is P`!)
+                        if (asksExist) {
+                            return {
+                                handled: true,
+                                route: "comprehension:admitted_darii_existential_query",
+                                answer: `**Yes** — by **Darii existential syllogism (\`Every M is P\` $\\land$ \`Some S are M\` $\\implies$ \`Some S are P\`)** over \`${latest.ingestionId}\`: some **${qSubj}** are **${mSing}**, and every **${mSing}** is **${qProp}**, so **some ${qSubj} are ${qProp}**.`,
+                            };
+                        }
+                        if (asksExplicitUniv || !asksExist) {
+                            return {
+                                handled: true,
+                                route: "comprehension:admitted_darii_non_universal_guard",
+                                answer: `**No — not guaranteed (existential-to-universal fallacy).** In \`${latest.ingestionId}\`, **Darii (\`Every ${mSing} is ${qProp}\` $\\land$ \`Some ${qSubj} are ${mSing}\`)** proves only that **some** **${qSubj}** are **${qProp}** ($\\exists x$), **not** that **every** **${qSubj}** is **${qProp}** ($\\forall x$).`,
+                            };
+                        }
+                    }
+                    else {
+                        // Ferio (`No M is P` ∧ `Some S are M` => `Some S are not P` => `Not every S is P`!)
+                        return {
+                            handled: true,
+                            route: "comprehension:admitted_ferio_existential_query",
+                            answer: `**No** — by **Ferio existential syllogism (\`No M is P\` $\\land$ \`Some S are M\` $\\implies$ \`Some S are not P\`)** over \`${latest.ingestionId}\`: some **${qSubj}** are **${mSing}** and no **${mSing}** is **${qProp}**, so at least those **${qSubj}** are **not ${qProp}**.`,
+                        };
+                    }
                 }
             }
             // Symmetric Cesare check (`No qSubj IsA M` ∧ `Every qProp IsA M` => `No qSubj IsA qProp`)!
@@ -3878,17 +4306,19 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
-        // 2b-8. Transitive Modus Ponens / Modus Tollens / Constructive Dilemma (Proof by Cases) Event Follow-Up QA
-        const didEventQaM = /\b(?:did|does|will)\s+(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{2,36}?)\s+(occur|happen|activate|fail|promote|update|fire|trigger|trip|crash|restart|open|close)\s*\??$/i.exec(prompt);
+        // 2b-8. Transitive Modus Ponens / Modus Tollens / Constructive & Destructive Dilemma Event Follow-Up QA
+        const didEventQaM = /\b(?:did|does|will)\s+(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{2,36}?)\s+(occur|happen|activate|fail|promote|update|fire|trigger|trip|crash|restart|open|close|insert|engage|lock|unlock|drain)\s*\??$/i.exec(prompt);
         if (didEventQaM) {
             const askedEnt = normalizeEntity(didEventQaM[1]);
-            const scopeClaims = latest.admittedClaims.some((c) => c.kind === "property_rel" && (c.relation === "EventOccurred" || c.relation.startsWith("DisjunctiveEvent:")))
+            const scopeClaims = latest.admittedClaims.some((c) => c.kind === "property_rel" &&
+                (c.relation === "EventOccurred" || c.relation.startsWith("DisjunctiveEvent:") || c.relation === "DisjunctiveFailure"))
                 ? latest.admittedClaims
                 : allAdmitted;
             const admEvents = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "EventOccurred");
             const admDisjEvents = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveEvent:"));
+            const admDisjFailures = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "DisjunctiveFailure");
             const admCausal = scopeClaims.filter((c) => c.kind === "causal_edge" && !c.scopeCondition);
-            if ((admEvents.length > 0 || admDisjEvents.length > 0) && admCausal.length > 0) {
+            if ((admEvents.length > 0 || admDisjEvents.length > 0 || admDisjFailures.length > 0) && admCausal.length > 0) {
                 const tMap = new Map();
                 for (const ef of admEvents) {
                     tMap.set(ef.subject, { val: !ef.negated, trace: `${!ef.negated ? ef.subject : `¬(${ef.subject})`}` });
@@ -3920,6 +4350,33 @@ export class EpistemicComprehensionEngine {
                         }
                     }
                 }
+                const bwdAnc = (seed) => {
+                    const s = new Set([seed]);
+                    let c = true;
+                    let g = 0;
+                    while (c && g++ < 24) {
+                        c = false;
+                        for (const ce of admCausal) {
+                            if (ce.polarity === 1 && s.has(ce.object) && !s.has(ce.subject)) {
+                                s.add(ce.subject);
+                                c = true;
+                            }
+                        }
+                    }
+                    return s;
+                };
+                for (const dfc of admDisjFailures) {
+                    const aAnc = bwdAnc(dfc.subject);
+                    const bAnc = bwdAnc(dfc.object);
+                    for (const ent of aAnc) {
+                        if (ent !== dfc.subject && ent !== dfc.object && bAnc.has(ent) && !tMap.has(ent)) {
+                            tMap.set(ent, {
+                                val: false,
+                                trace: `(¬${dfc.subject} ∨ ¬${dfc.object}) ⇒[Destructive Dilemma] ¬(${ent})`,
+                            });
+                        }
+                    }
+                }
                 let chg = true;
                 let guard = 0;
                 while (chg && guard++ < 32) {
@@ -3932,8 +4389,20 @@ export class EpistemicComprehensionEngine {
                             tMap.set(ce.object, { val: dv, trace: `${sT.trace} ⇒ ${dv ? ce.object : `¬(${ce.object})`}` });
                             chg = true;
                         }
-                        if (ce.polarity === 1 && dT && dT.val === false && !sT) {
+                        if (dT && !sT && ((ce.polarity === 1 && dT.val === false) || (ce.polarity === -1 && dT.val === true))) {
                             tMap.set(ce.subject, { val: false, trace: `${dT.trace} ⇒ ¬(${ce.subject})` });
+                            chg = true;
+                        }
+                    }
+                    for (const dfc of admDisjFailures) {
+                        const aT = tMap.get(dfc.subject);
+                        const bT = tMap.get(dfc.object);
+                        if (aT && aT.val === true && !bT) {
+                            tMap.set(dfc.object, { val: false, trace: `${aT.trace} ∧ (¬${dfc.subject} ∨ ¬${dfc.object}) ⇒[Destructive Dilemma] ¬(${dfc.object})` });
+                            chg = true;
+                        }
+                        else if (bT && bT.val === true && !aT) {
+                            tMap.set(dfc.subject, { val: false, trace: `${bT.trace} ∧ (¬${dfc.subject} ∨ ¬${dfc.object}) ⇒[Destructive Dilemma] ¬(${dfc.subject})` });
                             chg = true;
                         }
                     }
@@ -3943,15 +4412,22 @@ export class EpistemicComprehensionEngine {
                     : [...tMap.keys()].find((k) => k.includes(askedEnt) || askedEnt.includes(k));
                 if (hitEnt) {
                     const info = tMap.get(hitEnt);
-                    const isDilemma = info.trace.includes("Constructive Dilemma");
-                    const ruleLabel = isDilemma
+                    const isConstDilemma = info.trace.includes("Constructive Dilemma");
+                    const isDestDilemma = info.trace.includes("Destructive Dilemma");
+                    const ruleLabel = isConstDilemma
                         ? "proof by cases (Constructive Dilemma, $(A \\lor B) \\land (A \\implies C) \\land (B \\implies C) \\implies C$)"
-                        : info.val
-                            ? "transitive Modus Ponens"
-                            : "transitive Modus Tollens";
+                        : isDestDilemma
+                            ? "proof by contrapositive cases (Destructive Dilemma, $(P \\implies Q) \\land (P \\implies S) \\land (\\neg Q \\lor \\neg S) \\implies \\neg P$)"
+                            : info.val
+                                ? "transitive Modus Ponens"
+                                : "transitive Modus Tollens";
                     return {
                         handled: true,
-                        route: isDilemma ? "comprehension:admitted_constructive_dilemma_query" : "comprehension:admitted_modus_tollens_or_ponens_query",
+                        route: isConstDilemma
+                            ? "comprehension:admitted_constructive_dilemma_query"
+                            : isDestDilemma
+                                ? "comprehension:admitted_destructive_dilemma_query"
+                                : "comprehension:admitted_modus_tollens_or_ponens_query",
                         answer: `**${info.val ? "Yes" : "No"}** — by **${ruleLabel}** over \`${latest.ingestionId}\` (\`${info.trace}\`), **${hitEnt}** ${info.val ? "**does/did**" : "**does/did not**"} ${didEventQaM[2].toLowerCase()}.`,
                     };
                 }
