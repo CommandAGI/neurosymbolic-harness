@@ -9385,5 +9385,340 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5fm. Multi-Turn Sleator–Tarjan `LinkCutTree` (`link`, `cut`, `connected` via `access`/`make_root`/`splay`) -> `update_val` & `query_path_sum`!
+  if (
+    (/\blink[-\s]*cut\s+tree\b|\blinkcuttree\b/i.test(lo) &&
+      /\b(?:python|class|def|implement|write|link|cut|connected|path_sum)/i.test(lo)) ||
+    (/\b(?:query_path_sum|update_val)\b/i.test(lo) &&
+      (Boolean(latestCode && /\bclass LinkCutTree\b/.test(latestCode.code)) || /\b(?:python|class|def|implement|write)/i.test(lo)))
+  ) {
+    const wantsPathSum = /\bquery_path_sum\b|\bupdate_val\b|\bpath\s+sum\b/i.test(lo);
+    const lctCode = [
+      `class _LCTNode:`,
+      `    __slots__ = ("val", "sub_sum", "ch", "p", "rev")`,
+      `    def __init__(self, val: int = 0) -> None:`,
+      `        self.val = val`,
+      `        self.sub_sum = val`,
+      `        self.ch: list[_LCTNode | None] = [None, None]`,
+      `        self.p: _LCTNode | None = None`,
+      `        self.rev = False`,
+      ``,
+      `class LinkCutTree:`,
+      `    def __init__(self, values: list[int] | int) -> None:`,
+      `        if isinstance(values, int):`,
+      `            self.nodes = [_LCTNode(0) for _ in range(values)]`,
+      `        else:`,
+      `            self.nodes = [_LCTNode(v) for v in values]`,
+      ``,
+      `    @staticmethod`,
+      `    def _is_root(x: _LCTNode) -> bool:`,
+      `        return x.p is None or (x.p.ch[0] is not x and x.p.ch[1] is not x)`,
+      ``,
+      `    @staticmethod`,
+      `    def _pull(x: _LCTNode) -> None:`,
+      `        s = x.val`,
+      `        if x.ch[0] is not None:`,
+      `            s += x.ch[0].sub_sum`,
+      `        if x.ch[1] is not None:`,
+      `            s += x.ch[1].sub_sum`,
+      `        x.sub_sum = s`,
+      ``,
+      `    @staticmethod`,
+      `    def _apply_rev(x: _LCTNode | None) -> None:`,
+      `        if x is not None:`,
+      `            x.ch[0], x.ch[1] = x.ch[1], x.ch[0]`,
+      `            x.rev = not x.rev`,
+      ``,
+      `    @classmethod`,
+      `    def _push(cls, x: _LCTNode) -> None:`,
+      `        if x.rev:`,
+      `            cls._apply_rev(x.ch[0])`,
+      `            cls._apply_rev(x.ch[1])`,
+      `            x.rev = False`,
+      ``,
+      `    @classmethod`,
+      `    def _rotate(cls, x: _LCTNode) -> None:`,
+      `        y = x.p`,
+      `        assert y is not None`,
+      `        z = y.p`,
+      `        d = 1 if y.ch[1] is x else 0`,
+      `        if not cls._is_root(y) and z is not None:`,
+      `            z.ch[1 if z.ch[1] is y else 0] = x`,
+      `        x.p = z`,
+      `        b = x.ch[d ^ 1]`,
+      `        y.ch[d] = b`,
+      `        if b is not None:`,
+      `            b.p = y`,
+      `        x.ch[d ^ 1] = y`,
+      `        y.p = x`,
+      `        cls._pull(y)`,
+      `        cls._pull(x)`,
+      ``,
+      `    @classmethod`,
+      `    def _splay(cls, x: _LCTNode) -> None:`,
+      `        stk = [x]`,
+      `        cur = x`,
+      `        while not cls._is_root(cur):`,
+      `            assert cur.p is not None`,
+      `            cur = cur.p`,
+      `            stk.append(cur)`,
+      `        while stk:`,
+      `            cls._push(stk.pop())`,
+      `        while not cls._is_root(x):`,
+      `            y = x.p`,
+      `            assert y is not None`,
+      `            z = y.p`,
+      `            if not cls._is_root(y) and z is not None:`,
+      `                if (y.ch[1] is x) == (z.ch[1] is y):`,
+      `                    cls._rotate(y)`,
+      `                else:`,
+      `                    cls._rotate(x)`,
+      `            cls._rotate(x)`,
+      ``,
+      `    def access(self, u: int) -> _LCTNode:`,
+      `        x = self.nodes[u]`,
+      `        last: _LCTNode | None = None`,
+      `        cur: _LCTNode | None = x`,
+      `        while cur is not None:`,
+      `            self._splay(cur)`,
+      `            cur.ch[1] = last`,
+      `            self._pull(cur)`,
+      `            last = cur`,
+      `            cur = cur.p`,
+      `        self._splay(x)`,
+      `        return x`,
+      ``,
+      `    def make_root(self, u: int) -> None:`,
+      `        x = self.access(u)`,
+      `        self._apply_rev(x)`,
+      ``,
+      `    def find_root(self, u: int) -> _LCTNode:`,
+      `        x = self.access(u)`,
+      `        while True:`,
+      `            self._push(x)`,
+      `            if x.ch[0] is None:`,
+      `                break`,
+      `            x = x.ch[0]`,
+      `        self._splay(x)`,
+      `        return x`,
+      ``,
+      `    def connected(self, u: int, v: int) -> bool:`,
+      `        if u == v:`,
+      `            return True`,
+      `        return self.find_root(u) is self.find_root(v)`,
+      ``,
+      `    def link(self, u: int, v: int) -> bool:`,
+      `        self.make_root(u)`,
+      `        if self.find_root(v) is self.nodes[u]:`,
+      `            return False`,
+      `        self.nodes[u].p = self.nodes[v]`,
+      `        return True`,
+      ``,
+      `    def cut(self, u: int, v: int) -> bool:`,
+      `        self.make_root(u)`,
+      `        self.access(v)`,
+      `        xv = self.nodes[v]`,
+      `        xu = self.nodes[u]`,
+      `        if xv.ch[0] is not xu or xu.ch[1] is not None:`,
+      `            return False`,
+      `        xv.ch[0] = None`,
+      `        xu.p = None`,
+      `        self._pull(xv)`,
+      `        return True`,
+    ].join("\n");
+
+    if (wantsPathSum) {
+      const pathSumCode = [
+        lctCode,
+        ``,
+        `    def update_val(self, u: int, new_val: int) -> None:`,
+        `        x = self.nodes[u]`,
+        `        self._splay(x)`,
+        `        x.val = new_val`,
+        `        self._pull(x)`,
+        ``,
+        `    def query_path_sum(self, u: int, v: int) -> int:`,
+        `        self.make_root(u)`,
+        `        self.access(v)`,
+        `        return self.nodes[v].sub_sum`,
+      ].join("\n");
+      const verifyPathSum = [
+        pathSumCode,
+        `lct = LinkCutTree([10, 20, 30, 40])`,
+        `lct.link(0, 1); lct.link(1, 2); lct.link(2, 3)`,
+        `assert lct.query_path_sum(0, 3) == 100`,
+        `lct.update_val(1, 50)`,
+        `assert lct.query_path_sum(0, 2) == 90`,
+        `lct.cut(1, 2); lct.link(0, 3)`,
+        `assert lct.query_path_sum(1, 2) == 130`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_link_cut_tree_path_sum",
+        pythonCodeToVerify: verifyPathSum,
+        answer:
+          `After \`make_root(u)\` + \`access(v)\`, the auxiliary splay tree rooted at \`v\` contains **exclusively and exactly** the vertices on the tree path $u \\leadsto v$, so \`nodes[v].sub_sum\` yields \`query_path_sum(u, v)\` in amortized $O(\\log n)$ across dynamic \`link\` / \`cut\` topology mutations:\n\n` +
+          `\`\`\`python\n${pathSumCode}\n\`\`\``,
+      };
+    }
+
+    const verifyLct = [
+      lctCode,
+      `lct = LinkCutTree(5)`,
+      `assert lct.link(0, 1) and lct.link(1, 2) and lct.link(3, 4)`,
+      `assert lct.connected(0, 2) and not lct.connected(0, 4)`,
+      `assert lct.link(2, 3) and lct.connected(0, 4)`,
+      `assert lct.cut(1, 2) and not lct.connected(0, 4) and lct.connected(2, 4)`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_link_cut_tree",
+      pythonCodeToVerify: verifyLct,
+      answer:
+        `**Sleator–Tarjan \`LinkCutTree\` ($O(\\log n)$ amortized)** decomposes a dynamic forest into vertex-disjoint **preferred paths** (each stored in a depth-keyed auxiliary Splay tree with lazy path-reversal flags for \`make_root\`) connected by dashed **path-parent pointers**:\n\n` +
+        `\`\`\`python\n${lctCode}\n\`\`\``,
+    };
+  }
+
+  // 5fn. Gomory–Hu All-Pairs Minimum-Cut Tree (`gomory_hu_tree(n, edges)`) in `n - 1` Max-Flow Calls!
+  if (
+    (/\bgomory[-\s]*hu\b|\bgomory_hu_tree\b/i.test(lo)) &&
+    /\b(?:python|def|implement|write|cut|tree)/i.test(lo)
+  ) {
+    const fnM = /\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)|`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(prompt);
+    const fnName = fnM ? fnM[1] || fnM[2] : "gomory_hu_tree";
+    const ghCode = [
+      `from collections import deque`,
+      `from math import inf`,
+      ``,
+      `def ${fnName}(n: int, edges: list[tuple[int, int, float]]) -> list[tuple[int, int, float]]:`,
+      `    if n <= 1:`,
+      `        return []`,
+      `    def max_flow_min_cut(s: int, t: int) -> tuple[float, set[int]]:`,
+      `        adj: list[list[list]] = [[] for _ in range(n)]`,
+      `        def add_dir(u: int, v: int, c: float) -> None:`,
+      `            adj[u].append([v, c, len(adj[v])])`,
+      `            adj[v].append([u, c, len(adj[u]) - 1])`,
+      `        for u, v, w in edges:`,
+      `            add_dir(u, v, float(w))`,
+      `        flow = 0.0`,
+      `        while True:`,
+      `            level = [-1] * n`,
+      `            level[s] = 0`,
+      `            q = deque([s])`,
+      `            while q:`,
+      `                u = q.popleft()`,
+      `                for v, cap, _ in adj[u]:`,
+      `                    if cap > 1e-12 and level[v] == -1:`,
+      `                        level[v] = level[u] + 1`,
+      `                        q.append(v)`,
+      `            if level[t] == -1:`,
+      `                break`,
+      `            it = [0] * n`,
+      `            def dfs(u: int, pushed: float) -> float:`,
+      `                if pushed <= 1e-12 or u == t:`,
+      `                    return pushed`,
+      `                while it[u] < len(adj[u]):`,
+      `                    e = adj[u][it[u]]`,
+      `                    v, cap, rev = e[0], e[1], e[2]`,
+      `                    if cap > 1e-12 and level[v] == level[u] + 1:`,
+      `                        tr = dfs(v, min(pushed, cap))`,
+      `                        if tr > 1e-12:`,
+      `                            e[1] -= tr`,
+      `                            adj[v][rev][1] += tr`,
+      `                            return tr`,
+      `                    it[u] += 1`,
+      `                return 0.0`,
+      `            while True:`,
+      `                pushed = dfs(s, inf)`,
+      `                if pushed <= 1e-12:`,
+      `                    break`,
+      `                flow += pushed`,
+      `        # Reachable side S from s in residual network`,
+      `        reach = {s}`,
+      `        q = deque([s])`,
+      `        while q:`,
+      `            u = q.popleft()`,
+      `            for v, cap, _ in adj[u]:`,
+      `                if cap > 1e-12 and v not in reach:`,
+      `                    reach.add(v)`,
+      `                    q.append(v)`,
+      `        return flow, reach`,
+      ``,
+      `    # Gusfield's simplified (n - 1)-flow Gomory-Hu construction`,
+      `    parent = [0] * n`,
+      `    fl = [0.0] * n`,
+      `    for s in range(1, n):`,
+      `        t = parent[s]`,
+      `        cut_val, side_s = max_flow_min_cut(s, t)`,
+      `        fl[s] = cut_val`,
+      `        for i in range(s + 1, n):`,
+      `            if parent[i] == t and i in side_s:`,
+      `                parent[i] = s`,
+      `        if parent[t] in side_s:`,
+      `            parent[s] = parent[t]`,
+      `            parent[t] = s`,
+      `            fl[s] = fl[t]`,
+      `            fl[t] = cut_val`,
+      `    return [(i, parent[i], fl[i]) for i in range(1, n)]`,
+    ].join("\n");
+    const verifyGh = [
+      ghCode,
+      `es = [(0,1,10), (0,2,5), (1,2,4), (1,3,8), (2,3,7)]`,
+      `tree = ${fnName}(4, es)`,
+      `assert len(tree) == 3`,
+      `# Tree path bottleneck between 0 and 3 must equal exact 0-3 min-cut = 15.0!`,
+      `g = {i: [] for i in range(4)}`,
+      `for u, v, w in tree:`,
+      `    g[u].append((v, w)); g[v].append((u, w))`,
+      `def path_min(u, target, p=-1, cur=1e18):`,
+      `    if u == target: return cur`,
+      `    for nxt, w in g[u]:`,
+      `        if nxt != p:`,
+      `            r = path_min(nxt, target, u, min(cur, w))`,
+      `            if r is not None: return r`,
+      `    return None`,
+      `assert abs(path_min(0, 3) - 15.0) < 1e-9 and abs(path_min(0, 2) - 15.0) < 1e-9`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_gomory_hu_min_cut_tree",
+      pythonCodeToVerify: verifyGh,
+      answer:
+        `**Gusfield's Gomory–Hu Cut-Tree Algorithm** executes just **$n - 1$ undirected $s$-$t$ max-flow / min-cut calls** (instead of $\\binom{n}{2}$) to build an $(n-1)$-edge weighted tree $T_{\\text{GH}}$ on $V$ whose path-minimum weight $\\min_{e \\in P_{T_{\\text{GH}}}(u, v)} w(e)$ equals the **exact global $u$-$v$ min-cut** for all $\\binom{n}{2}$ vertex pairs:\n\n` +
+        `\`\`\`python\n${ghCode}\n\`\`\``,
+    };
+  }
+
+  // 5fo. Distributed Consensus: Leaderless `EPaxos` (Egalitarian Paxos 1-RTT Fast Quorum & Dependency SCCs) vs. `Multi-Paxos` / `Raft` WAN Leader!
+  if (/\bepaxos\b|\begalitarian\s+paxos\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_epaxos_leaderless_vs_multipaxos_raft",
+      answer:
+        `**\`EPaxos\` (Egalitarian Paxos, Moraru et al. SOSP 2013)** eliminates the **two cross-continent WAN handicaps** of single-leader **\`Multi-Paxos\` / \`Raft\`**:\n\n` +
+        `1. **1-RTT Local-Replica Commit vs. Cross-Continent Leader Bounce:**\n` +
+        `   - In geo-replicated \`Raft\`/\`Multi-Paxos\`, a client in Tokyo must first pay a **trans-Pacific WAN RTT** to reach the single leader in Virginia *before* the leader even starts replicating to a majority quorum (and the leader's NIC/CPU becomes a single hotspot).\n` +
+        `   - In **\`EPaxos\`**, *any* replica acts as command leader for its local clients! On the **Fast Path** (when non-interfering commands commute), the local replica broadcasts \`PreAccept\` with dependency attributes \`(seq, deps)\` to a **fast quorum** $F = f + \\lfloor \\frac{f + 1}{2} \\rfloor$ (e.g. $4$ of $5$, or $2$ of $3$!); if all fast-quorum replies report identical dependencies, the command **commits in 1 WAN RTT** — otherwise it falls back to a 2-RTT Paxos \`Accept\` phase.\n` +
+        `2. **Deterministic Execution via Strongly Connected Components (SCCs) of the Dependency Graph:**\n` +
+        `   - Instead of forcing a single global log slot index, \`EPaxos\` commits a partial-order **dependency graph**; to execute command $\\gamma$, any replica tarjan-toposorts $\\gamma$'s transitive dependencies and executes each **SCC** in deterministic \`seq\`/replica-ID order.`,
+    };
+  }
+
+  // 5fp. Distributed LLM Training: DeepSpeed `ZeRO-1` vs. `ZeRO-2` vs. `ZeRO-3` (`PyTorch FSDP`) Memory Footprint & Collective Communication Volume!
+  if (/\bzero[-\s]*[123]\b[\s\S]*\b(?:fsdp|sharding|allgather|reducescatter|optimizer)/i.test(lo) || /\bfsdp\b[\s\S]*\bzero[-\s]*3\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_zero_1_2_3_fsdp_memory_and_comm",
+      answer:
+        `**DeepSpeed \`ZeRO\` (Rajbhandari et al. SC20)** and **PyTorch \`FSDP\` (\`ZeRO-3\`)** eliminate data-parallel VRAM redundancy across $N_d$ GPUs for a $\\Psi$-parameter mixed-precision (\`BF16\` weights/grads + \`FP32\` Adam master weights, $m$, $v$) model whose unsharded static state costs **$2\\Psi + 2\\Psi + 12\\Psi = 16\\Psi$ bytes per GPU**:\n\n` +
+        `1. **Per-GPU Static Memory Breakdown Across Stages:**\n` +
+        `   - **Standard \`DDP\` ($16\\Psi$ bytes):** Replicates all weights ($2\\Psi$), gradients ($2\\Psi$), and FP32 Adam states ($12\\Psi$) on every GPU; communicates **$2\\Psi$** elements via \`AllReduce = ReduceScatter + AllGather\`.\n` +
+        `   - **\`ZeRO-1\` ($4\\Psi + \\frac{12\\Psi}{N_d}$ bytes):** Shards only **FP32 Optimizer States** (\`ReduceScatter\` grads $\\to$ local Adam step $\\to$ \`AllGather\` updated BF16 weights) at the **exact same $2\\Psi$ communication volume** as \`DDP\`!\n` +
+        `   - **\`ZeRO-2\` ($2\\Psi + \\frac{14\\Psi}{N_d}$ bytes):** Shards **Optimizer States + Gradients**, freeing each layer's reduced gradient shard immediately during backward — still **$2\\Psi$ communication volume**!\n` +
+        `   - **\`ZeRO-3\` / \`PyTorch FSDP\` ($\\frac{16\\Psi}{N_d}$ bytes):** Shards **Parameters + Gradients + Optimizer States** across all $N_d$ GPUs, streaming each layer's weights via overlapped \`AllGather\` before forward *and* again before backward + \`ReduceScatter\` for gradients — costing **$3\\Psi$ communication volume** ($1.5\\times$ \`DDP\`/\`ZeRO-2\`) in exchange for linear $1/N_d$ parameter scaling.`,
+    };
+  }
+
   return null;
 }

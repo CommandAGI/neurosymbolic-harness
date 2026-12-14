@@ -845,6 +845,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "dilworth", "gershgorin", "dpdk", "vfio", "kivi", "opamp", "inverting", "noninverting",
   "minimax", "perron", "frobenius", "centroid", "stoer", "wagner", "nvme", "ahci", "hnsw", "simpo", "orpo", "reynolds",
   "poisson", "cayley", "hamilton", "kraft", "mcmillan", "blossom", "edmonds", "cartesian",
+  "kullback", "leibler", "fourier", "courant", "fischer", "turan", "turán", "gomory", "epaxos", "fsdp", "nernst",
 ]);
 
 function singularizeKgWord(w) {

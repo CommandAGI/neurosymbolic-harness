@@ -4967,6 +4967,98 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 143: Wave 55 — KL Divergence (Gibbs' Inequality) + QA & Fourier Steady-State Thermal Conduction P=k*A*dT/L ──
+  {
+    sessionId: "fuzz_wave55_epistemic_kl_divergence_and_fourier_conduction",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nDistribution P assigns 75% to Head and 25% to Tail. Distribution Q assigns 25% to Head and 75% to Tail. KL divergence is 1.4 bits.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*0\.7925 bits/i,
+      },
+      {
+        prompt: "KL divergence is 0.7925 bits",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on those distributions, what is the KL divergence?",
+        mustMatch: /^\*\*0\.7925 bits\*\*[\s\S]*Kullback/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nAluminum thermal conductivity is 200 W/(m*K). Plate area is 50 cm^2. Slab thickness is 2 cm. Temperature difference is 40 K. Conducted heat power is 3.2 kW.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*2 kW/i,
+      },
+      {
+        prompt: "Conducted heat power is 2 kW",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 144: Wave 55 — Courant-Fischer, Turán, LinkCutTree -> query_path_sum, Gomory-Hu, EPaxos, ZeRO-3/FSDP & Nernst ──
+  {
+    sessionId: "fuzz_wave55_courantfischer_turan_linkcuttree_gomoryhu_epaxos_zero3_nernst",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `LinkCutTree` supporting amortized O(log n) `link(u, v)`, `cut(u, v)`, and `connected(u, v)`",
+        mustMatch: /class LinkCutTree/,
+        pyAssert:
+          "lct = LinkCutTree(4); lct.link(0, 1); lct.link(1, 2); assert lct.connected(0, 2) and not lct.connected(0, 3); lct.cut(0, 1); assert not lct.connected(0, 2)",
+      },
+      {
+        prompt:
+          "now extend `LinkCutTree` with `update_val(u, new_val)` and `query_path_sum(u, v)`",
+        mustMatch: /def query_path_sum/,
+        pyAssert:
+          "lct = LinkCutTree([5, 10, 20]); lct.link(0, 1); lct.link(1, 2); assert lct.query_path_sum(0, 2) == 35; lct.update_val(1, 30); assert lct.query_path_sum(0, 2) == 55",
+      },
+      {
+        prompt:
+          "write a python function `gomory_hu_tree(n, edges)` building the all-pairs minimum-cut tree in n - 1 max-flow calls",
+        mustMatch: /def gomory_hu_tree/,
+        pyAssert:
+          "t = gomory_hu_tree(3, [(0,1,4),(1,2,3),(0,2,2)]); assert len(t) == 2 and sorted(round(w, 4) for _, _, w in t) == [5.0, 6.0]",
+      },
+      {
+        prompt:
+          "prove the Courant-Fischer min-max eigenvalue theorem for Hermitian matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*Grassmann[\s\S]*diag\(7, 4, 1\)/i,
+      },
+      {
+        prompt:
+          "prove the Courant-Fischer min-max theorem holds for every non-Hermitian complex square matrix",
+        mustMatch: /FALSIFIED[\s\S]*J = \[\[1, 2\], \[0, 1\]\]/,
+      },
+      {
+        prompt:
+          "prove Turán's extremal graph theorem bounding edges in a K_{r+1}-free n-vertex graph",
+        mustMatch: /HARD_VERIFIED[\s\S]*Caro–Wei[\s\S]*K_\{2,2,2\}/,
+      },
+      {
+        prompt:
+          "prove Turán's theorem allows 13 edges on 6 vertices without K_4",
+        mustMatch: /FALSIFIED[\s\S]*12 edges[\s\S]*13th edge/,
+      },
+      {
+        prompt:
+          "how does leaderless EPaxos achieve 1-RTT WAN commit on its fast path compared to single-leader Multi-Paxos and Raft?",
+        mustMatch: /PreAccept[\s\S]*SCC/i,
+      },
+      {
+        prompt:
+          "compare DeepSpeed ZeRO-1, ZeRO-2, and ZeRO-3 (PyTorch FSDP) per-GPU static memory and AllGather/ReduceScatter communication volume",
+        mustMatch: /16\\Psi[\s\S]*3\\Psi/i,
+      },
+      {
+        prompt:
+          "Using the Nernst equation, calculate the cell potential and molar Gibbs free energy for a galvanic cell with standard potential 1.10 V transferring 2 electrons at reaction quotient 100 and temperature 298.15 K.",
+        mustMatch: /1\.0408[\s\S]*-200\.85/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

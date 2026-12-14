@@ -174,6 +174,10 @@ const UNIT_TABLE = {
     "kg*m/s": { family: "momentum", scale: 1, base: "kg·m/s" },
     "n*s": { family: "momentum", scale: 1, base: "kg·m/s" },
     ns_mom: { family: "momentum", scale: 1, base: "kg·m/s" },
+    "w/(m*k)": { family: "thermal_conductivity", scale: 1, base: "W/(m·K)" },
+    "w/m*k": { family: "thermal_conductivity", scale: 1, base: "W/(m·K)" },
+    "w/(m*c)": { family: "thermal_conductivity", scale: 1, base: "W/(m·K)" },
+    "w/m*c": { family: "thermal_conductivity", scale: 1, base: "W/(m·K)" },
     "j/(kg*k)": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
     "j/kg*k": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
     "j/kgk": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
@@ -913,7 +917,7 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
-            const indepEventsM = !jointProbM &&
+            const klAssignTwoM = !jointProbM &&
                 !unionProbM &&
                 !condProbNegM &&
                 !condProbM &&
@@ -925,6 +929,55 @@ export class EpistemicComprehensionEngine {
                 !entropySymM &&
                 !binomTrialM &&
                 !poissonSpecM
+                ? /^distribution\s+([a-zA-Z0-9_-]{1,12})\s+assigns\s+(\d+(?:\.\d+)?)\s*%\s+to\s+([a-zA-Z0-9_-]{1,20})\s+and\s+(\d+(?:\.\d+)?)\s*%\s+to\s+([a-zA-Z0-9_-]{1,20})$/i.exec(sClean)
+                : null;
+            if (klAssignTwoM) {
+                const dName = klAssignTwoM[1].toUpperCase();
+                const p1 = Number(klAssignTwoM[2]);
+                const s1 = normalizeEntity(klAssignTwoM[3]);
+                const p2 = Number(klAssignTwoM[4]);
+                const s2 = normalizeEntity(klAssignTwoM[5]);
+                if (s1 && s2 && s1 !== s2) {
+                    definedInText[`distribution ${dName.toLowerCase()}`] = "discrete probability distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: `distribution ${dName.toLowerCase()} (${s1})`,
+                        relation: `DistProb:${dName}|${s1}`,
+                        object: `${p1}%`,
+                        numericValue: p1,
+                        numericUnit: "%",
+                        status: "admitted",
+                    }, {
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: `distribution ${dName.toLowerCase()} (${s2})`,
+                        relation: `DistProb:${dName}|${s2}`,
+                        object: `${p2}%`,
+                        numericValue: p2,
+                        numericUnit: "%",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const indepEventsM = !jointProbM &&
+                !unionProbM &&
+                !condProbNegM &&
+                !condProbM &&
+                !lotteryOutcomeM &&
+                !tailProbM &&
+                !statCovCombM &&
+                !markovTransM &&
+                !markovStatM &&
+                !entropySymM &&
+                !binomTrialM &&
+                !poissonSpecM &&
+                !klAssignTwoM
                 ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(sClean)
                 : null;
             if (indepEventsM) {
@@ -948,7 +1001,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -4434,6 +4487,117 @@ export class EpistemicComprehensionEngine {
                 passed: momOk,
             });
         }
+        // Kullback–Leibler Divergence (`D_KL(P || Q) = sum_x P(x) log2(P(x) / Q(x)) >= 0` bits, Gibbs' Inequality)!
+        const distProbClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DistProb:") && c.status === "admitted" && typeof c.numericValue === "number");
+        const pMap = new Map();
+        const qMap = new Map();
+        for (const dc of distProbClaims) {
+            const [dName, sym] = dc.relation.slice("DistProb:".length).split("|");
+            if (dName === "P")
+                pMap.set(sym, dc.numericValue / 100);
+            if (dName === "Q")
+                qMap.set(sym, dc.numericValue / 100);
+        }
+        if (pMap.size >= 2 && qMap.size === pMap.size && [...pMap.keys()].every((k) => (qMap.get(k) ?? 0) > 0)) {
+            let klBits = 0;
+            for (const [k, pv] of pMap.entries()) {
+                const qv = qMap.get(k);
+                if (pv > 0)
+                    klBits += pv * Math.log2(pv / qv);
+            }
+            const expKl = Number(klBits.toFixed(4));
+            const klClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:kl|kullback[-\s]*leibler)\s+divergence\b/i.test(c.subject));
+            if (klClaim) {
+                const klOk = klClaim.numericValue >= -1e-9 && Math.abs(klClaim.numericValue - expKl) <= 2e-2;
+                if (!klOk) {
+                    quantErrors++;
+                    klClaim.status = "quarantined";
+                    klClaim.quarantineReason =
+                        klClaim.numericValue < 0
+                            ? `Violates Gibbs' Inequality D_KL(P || Q) >= 0 (stated negative ${klClaim.object}; exact value is ${expKl} bits)`
+                            : `Violates KL divergence D_KL(P || Q) = ∑ P(x) log₂(P(x)/Q(x)) = ${expKl} bits (stated ${klClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentence ${klClaim.sentenceIndex}`,
+                        detail: `KL-divergence mismatch (D_KL(P || Q) = ∑ P(x) log₂(P(x)/Q(x))): exact divergence is ${expKl} bits (>= 0 by Gibbs' inequality), disagreeing with stated ${klClaim.object}.`,
+                        clarifyingQuestion: `By **Kullback–Leibler Divergence** ($D_{\\text{KL}}(P \\parallel Q) = \\sum_x P(x) \\log_2 \\frac{P(x)}{Q(x)} \\ge 0$), **$D_{\\text{KL}}(P \\parallel Q) = ${expKl}\\text{ bits}$**, whereas sentence ${klClaim.sentenceIndex} states **${klClaim.object}** — should **${klClaim.subject}** be **${expKl} bits**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "kl_divergence_gibbs_reconciliation",
+                    question: `Closed-book KL divergence (D_KL(P || Q) >= 0): Does stated ${klClaim.subject} (${klClaim.object}) equal ${expKl} bits?`,
+                    expected: `${expKl} bits`,
+                    actual: `${klClaim.numericValue} bits`,
+                    passed: klOk,
+                });
+            }
+            else {
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "kl_divergence_gibbs_reconciliation",
+                    question: `Closed-book Gibbs' Inequality & KL divergence: D_KL(P || Q) = ${expKl} bits >= 0`,
+                    expected: `${expKl} bits`,
+                    actual: `${expKl} bits`,
+                    passed: true,
+                });
+            }
+        }
+        // Fourier Steady-State Thermal Conduction Conservation (`P = k * A * dT / L`: thermal_conductivity × area × temperature_diff / thickness = power)!
+        const tcClaims = admittedBindingsByFamily("thermal_conductivity");
+        const tcAreaClaims = admittedBindingsByFamily("area");
+        const tcLenClaims = admittedBindingsByFamily("length");
+        const tcTempClaims = [...admittedBindingsByFamily("temp_k"), ...admittedBindingsByFamily("temp_c")];
+        const tcPowClaims = admittedBindingsByFamily("power");
+        if (tcClaims.length === 1 &&
+            tcAreaClaims.length === 1 &&
+            tcLenClaims.length === 1 &&
+            tcTempClaims.length === 1 &&
+            tcPowClaims.length === 1) {
+            const kc = tcClaims[0];
+            const ac = tcAreaClaims[0];
+            const lc = tcLenClaims[0];
+            const dtc = tcTempClaims[0];
+            const pwc = tcPowClaims[0];
+            const kVal = toCanonicalUnit(kc.numericValue, kc.numericUnit).canonicalValue;
+            const aM2 = toCanonicalUnit(ac.numericValue, ac.numericUnit).canonicalValue;
+            const lM = toCanonicalUnit(lc.numericValue, lc.numericUnit).canonicalValue;
+            // Note: temperature difference dT in K or °C has identical 1:1 increment magnitude (do NOT add 273.15 to a delta!)
+            const dTKelvin = dtc.numericValue;
+            const pWatts = toCanonicalUnit(pwc.numericValue, pwc.numericUnit).canonicalValue;
+            if (lM > 0) {
+                const expPWatts = (kVal * aM2 * dTKelvin) / lM;
+                const pScale = toCanonicalUnit(1, pwc.numericUnit).canonicalValue || 1;
+                const expStatedP = Number((expPWatts / pScale).toFixed(4));
+                const pUnitLbl = pwc.numericUnit || "W";
+                const dispExpP = `${expStatedP} ${pUnitLbl}`;
+                const dispActP = `${pwc.numericValue} ${pUnitLbl}`;
+                const fourOk = Math.abs(pWatts - expPWatts) <= 1.5e-3 * Math.max(1e-6, Math.abs(expPWatts));
+                if (!fourOk) {
+                    quantErrors++;
+                    pwc.status = "quarantined";
+                    pwc.quarantineReason = `Violates Fourier thermal conduction P = k·A·ΔT/L (expected ${dispExpP}, not ${pwc.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${kc.sentenceIndex}, ${ac.sentenceIndex}, ${lc.sentenceIndex}, ${dtc.sentenceIndex} & ${pwc.sentenceIndex}`,
+                        detail: `Fourier thermal-conduction mismatch (P = k·A·ΔT/L): (${kc.object} × ${ac.object} × ${dtc.object}) / ${lc.object} = ${dispExpP}, disagreeing with stated ${pwc.subject} (${pwc.object}).`,
+                        clarifyingQuestion: `By **Fourier's Law of Thermal Conduction** ($P = \\frac{k A \\Delta T}{L}$), **(${kc.object} $\\times$ ${ac.object} $\\times$ ${dtc.object}) / ${lc.object} = ${dispExpP}**, whereas sentence ${pwc.sentenceIndex} states **${pwc.object}** — should **${pwc.subject}** be **${dispExpP}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "physical_law_conservation",
+                    question: `Closed-book Fourier thermal conduction (P = k·A·ΔT/L): Does stated ${pwc.subject} (${pwc.object}) equal ${dispExpP}?`,
+                    expected: dispExpP,
+                    actual: dispActP,
+                    passed: fourOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -5599,7 +5763,7 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
-                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -6666,6 +6830,37 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_poisson_zero_prob_query",
                     answer: `**${p0Pct}%** — for $N \\sim \\operatorname{Poisson}(\\lambda = ${lam})$ over \`${latest.ingestionId}\`, $P(N = 0) = \\frac{\\lambda^0 e^{-\\lambda}}{0!} = e^{-${lam}} \\approx ${p0Pct}\\%$.`,
+                };
+            }
+        }
+        // 2b-20. KL Divergence Follow-Up QA ("Based on those distributions, what is the KL divergence D_KL(P || Q)?")
+        if (/\b(?:kl|kullback[-\s]*leibler)\s+divergence\b|\bd_?kl\b/i.test(prompt)) {
+            const admDist = latest.admittedClaims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DistProb:") && typeof c.numericValue === "number");
+            const pm = new Map();
+            const qm = new Map();
+            for (const dc of admDist) {
+                const [dn, sym] = dc.relation.slice("DistProb:".length).split("|");
+                if (dn === "P")
+                    pm.set(sym, dc.numericValue / 100);
+                if (dn === "Q")
+                    qm.set(sym, dc.numericValue / 100);
+            }
+            if (pm.size >= 2 && qm.size === pm.size && [...pm.keys()].every((k) => (qm.get(k) ?? 0) > 0)) {
+                let klBits = 0;
+                let revBits = 0;
+                for (const [k, pv] of pm.entries()) {
+                    const qv = qm.get(k);
+                    if (pv > 0)
+                        klBits += pv * Math.log2(pv / qv);
+                    if (qv > 0 && pv > 0)
+                        revBits += qv * Math.log2(qv / pv);
+                }
+                const expKl = Number(klBits.toFixed(4));
+                const expRev = Number(revBits.toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_kl_divergence_query",
+                    answer: `**${expKl} bits** — by **Kullback–Leibler Divergence ($D_{\\text{KL}}(P \\parallel Q) = \\sum_x P(x) \\log_2 \\frac{P(x)}{Q(x)} \\ge 0$)** over \`${latest.ingestionId}\` (reverse direction $D_{\\text{KL}}(Q \\parallel P) = ${expRev}$ bits).`,
                 };
             }
         }

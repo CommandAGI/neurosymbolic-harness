@@ -20,6 +20,34 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Electrochemistry Non-Standard `Nernst Equation` Cell Potential (`E = E0 - (R*T / (n*F)) * ln(Q)`) & Gibbs Free Energy (`dG = -n*F*E`) Solver!
+    if (/\bnernst\s+equation\b/i.test(lo) && /\d/.test(prompt)) {
+        const e0M = /\b(?:standard\s+(?:cell\s+)?potential|e\^?0|e°)(?:\s*(?:of|is|=|:))?\s*([+-]?\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+        const nElecM = /\b(\d+)\s*(?:moles?\s+of\s+)?electrons?\b|\bn\s*=\s*(\d+)\b/i.exec(prompt);
+        const qM = /\breaction\s+quotient(?:\s+q)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\b/i.exec(prompt);
+        const tempM = /\btemperature(?:\s*(?:of|is|at|=|:))?\s*(\d+(?:\.\d+)?)\s*(k|°c|c)\b/i.exec(prompt);
+        if (e0M && nElecM && qM) {
+            const e0 = Number(e0M[1]);
+            const nEl = Number(nElecM[1] || nElecM[2]);
+            const Q = Number(qM[1]);
+            const tRaw = tempM ? Number(tempM[1]) : 298.15;
+            const tKelvin = tempM && /c$/i.test(tempM[2]) ? tRaw + 273.15 : tRaw;
+            const R = 8.314462618;
+            const F = 96485.33212;
+            if (nEl > 0 && Q > 0 && tKelvin > 0) {
+                const eCell = e0 - ((R * tKelvin) / (nEl * F)) * Math.log(Q);
+                const dG_kJ = (-nEl * F * eCell) / 1000;
+                const spont = eCell > 0 ? "Spontaneous galvanic direction (ΔG < 0)" : eCell < 0 ? "Non-spontaneous (electrolytic, ΔG > 0)" : "At equilibrium (ΔG = 0)";
+                return {
+                    handled: true,
+                    route: "general:nernst_electrochemical_potential",
+                    answer: `Evaluating the **Nernst Equation** ($E^\\circ = ${e0.toFixed(4)}\\text{ V}$, $n = ${nEl}$, $Q = ${Q}$, $T = ${tKelvin.toFixed(2)}\\text{ K}$):\n\n` +
+                        `• **Non-Standard Cell Potential ($E_{\\text{cell}} = ${eCell.toFixed(4)}\\text{ V}$):** $$E_{\\text{cell}} = E^\\circ - \\frac{R T}{n F}\\ln Q = ${e0.toFixed(4)} - \\frac{8.3145 \\times ${tKelvin.toFixed(2)}}{${nEl} \\times 96485.3}\\ln(${Q}) = \\mathbf{${eCell.toFixed(4)}\\text{ V}}$$\n` +
+                        `• **Molar Gibbs Free Energy ($\\Delta G = ${dG_kJ.toFixed(2)}\\text{ kJ/mol}$):** $$\\Delta G = -n F E_{\\text{cell}} = \\mathbf{${dG_kJ.toFixed(2)}\\text{ kJ/mol}} \\; (\\text{${spont}})$$`,
+                };
+            }
+        }
+    }
     // Fluid Dynamics Pipe-Flow Reynolds Number (`Re = rho * v * D / mu = v * D / nu`), Flow Regime & Darcy Friction Factor Solver!
     if (/\breynolds\s+number\b/i.test(lo) && /\d/.test(prompt)) {
         const rhoM = /\bdensity(?:\s*(?:of|is|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(kg\/m\^?3|g\/cm\^?3|kg\/l)\b/i.exec(prompt);
