@@ -38,6 +38,6 @@ export { extractSalientEntities, resolveEpisodicMemory, type EpisodicResolution,
 export { classifyDesignDomain, composeProjectAndSubsystem, extractExplicitArchitectureSubject, extractExplicitDesignKickoffSubject, extractSketchRequest, inferDesignDialogueFrame, runDesignDialogueTurn, slugifySubject, synthesizeVectorBlueprintSvg, titleCaseSubject, type DesignDialogueFrame, type DesignDialogueResult, type DesignDomainKind, type DesignHistoryTurn, type DesignWorkspaceMutation, } from "./conversational-design.js";
 export { tryEverydayBrainstormingAndPlanning, trySymbolicMathAndPuzzles, trySystemsAndMechanismReasoning, } from "./systems-and-life.js";
 export { analyzeWorkspaceOrUploadedFiles, type FileIntelligenceResult, type TextFileInput, } from "./uploaded-file-intelligence.js";
-export { extractLatestCodeArtifact, tryMultiTurnDiscourse, type DiscourseHistoryTurn, type ExtractedCodeArtifact, type GroundedConceptFact, type MultiTurnDiscourseResult, } from "./multiturn-discourse.js";
+export { extractLatestCodeArtifact, hasHighPriorityMultiTurnContext, tryMultiTurnDiscourse, type DiscourseHistoryTurn, type ExtractedCodeArtifact, type GroundedConceptFact, type MultiTurnDiscourseResult, } from "./multiturn-discourse.js";
 export * from "./structural/index.js";
 //# sourceMappingURL=index.d.ts.map

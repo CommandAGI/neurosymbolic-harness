@@ -410,11 +410,19 @@ export async function actOnUnkernelWithHarness({
   const dispatchClick = async (x, y) => {
     const rx = Math.round(x);
     const ry = Math.round(y);
-    await session.comp.act({ verb: "click", x: rx, y: ry });
-    await new Promise((r) => setTimeout(r, 220));
-    const actRec = { family: "pointer.v1", op: "click", payload: { x: rx, y: ry, width: session.width, height: session.height, driver: "evdev" } };
+    if (session.hasGraphicalDesktop) {
+      await session.comp.exec(
+        "sh",
+        ["-c", `export DISPLAY=:0; xdotool mousemove ${rx} ${ry} click 1`],
+        { user: "root" },
+      );
+    } else {
+      await session.comp.act({ verb: "click", x: rx, y: ry });
+    }
+    await new Promise((r) => setTimeout(r, 320));
+    const actRec = { family: "pointer.v1", op: "click", payload: { x: rx, y: ry, width: session.width, height: session.height, driver: session.hasGraphicalDesktop ? "x11-xdotool" : "evdev" } };
     executedActions.push(actRec);
-    const outRec = { success: true, driver: "unkernel-evdev", x: rx, y: ry };
+    const outRec = { success: true, driver: session.hasGraphicalDesktop ? "unkernel-x11" : "unkernel-evdev", x: rx, y: ry };
     outcomes.push(outRec);
     return { actRec, outRec };
   };

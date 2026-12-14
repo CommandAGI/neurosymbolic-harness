@@ -30,6 +30,7 @@ export interface ComputaCoVmSession {
     actorToken: string;
     width: number;
     height: number;
+    isBrowserSession?: boolean;
 }
 export interface ComputaCoSceneElement {
     interaction?: string;
@@ -151,18 +152,18 @@ export declare class ComputaCoClient {
         width?: number;
         height?: number;
     }): Promise<ComputaCoVmSession>;
-    /** Observe the live VM's UX scene (`GET /scene?elements=1`). */
+    /** Observe the live VM's UX scene (`GET /scene?elements=1`, or `/browser/sessions/{id}` + `/links`). */
     observeScene(vm: ComputaCoVmSession): Promise<{
         elements: ComputaCoSceneElement[];
         raw: any;
     }>;
-    /** Render the live VM screen as PNG bytes (`GET /render`). */
+    /** Render the live VM screen as PNG bytes (`GET /render` or `/browser/sessions/{id}/screenshot`). */
     renderScreen(vm: ComputaCoVmSession): Promise<Uint8Array>;
-    /** Execute concrete pointer/keyboard/browser actions on the live VM (`POST /step`). */
+    /** Execute concrete pointer/keyboard/browser actions on the live VM (`POST /step` or `/browser/sessions/{id}/actions`). */
     stepActions(vm: ComputaCoVmSession, actions: Array<Record<string, unknown>>): Promise<{
         outcomes: Array<Record<string, unknown>>;
     }>;
-    /** Tear down a running ComputaCo VM (`DELETE /v1/environments/{id}`). */
+    /** Tear down a running ComputaCo VM (`DELETE /v1/environments/{id}` or `/browser/sessions/{id}`). */
     destroyVm(vm: ComputaCoVmSession | string): Promise<void>;
     /**
      * Closed-loop multi-step neurosymbolic VM execution:

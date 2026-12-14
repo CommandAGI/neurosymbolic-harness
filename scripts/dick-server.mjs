@@ -57,6 +57,7 @@ import {
   formatGroundedComparison,
   fuzzyGroundCodingPrompt,
   groundAffordancesAndRoles,
+  hasHighPriorityMultiTurnContext,
   inferDesignDialogueFrame,
   liftSceneElementsToUxNodes,
   parseBeliefAssertion,
@@ -773,32 +774,83 @@ function isCoherentNativeGeneration(prompt, text) {
     if (digits && !promptLo.includes(digits)) return false;
   }
 
-  // 0b. Block academic paper-cluster abstract leaks, fabricated OOV nonsense words, and prose-for-code mismatches!
+  // 0b. Block academic paper-cluster abstract leaks, unclosed code fences, fabricated OOV BPE nonsense words, and prose-for-code mismatches!
   if (/\bthis\s+cluster\s+of\s+papers\s+focuses\s+on\b/i.test(s)) return false;
-  if (kgDb && /^(?:what\s+(?:is|are)|explain|describe|define|tell\s+me\s+about|how\s+(?:does|do))\b/i.test(promptLo)) {
-    const alphaWords = promptLo.match(/\b[a-z]{7,}\b/g) || [];
-    const isKnownLexeme = (w) => {
-      if (CONTENT_STOPWORDS.has(w) || discourse.lookupAlias(w)) return true;
-      const stems = [
-        w,
-        w.replace(/s$/, ""),
-        w.replace(/es$/, ""),
-        w.replace(/ies$/, "y"),
-        w.replace(/ing$/, ""),
-        w.replace(/ing$/, "e"),
-        w.replace(/ed$/, ""),
-        w.replace(/ed$/, "e"),
-        w.replace(/ly$/, ""),
-      ];
-      for (const st of stems) {
-        if (st.length < 3) continue;
-        if (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st)) return true;
-        if (kgDb.prepare("SELECT 1 FROM senses WHERE lower(lemma) = ? LIMIT 1").get(st)) return true;
+  const fenceTicks = s.match(/```/g) || [];
+  if (fenceTicks.length % 2 !== 0) return false;
+
+  const isKnownLexeme = (w) => {
+    if (CONTENT_STOPWORDS.has(w) || promptLo.includes(w) || discourse.lookupAlias(w)) return true;
+    const TECH_LEXICON = new Set([
+      "async", "await", "backend", "frontend", "webhook", "webhooks", "microservice", "microservices",
+      "idempotent", "idempotency", "pagination", "paginated", "keyset", "subquery", "subqueries",
+      "hashset", "hashmap", "hashtable", "codebase", "runtime", "runtimes", "sandbox", "sandboxed",
+      "boolean", "booleans", "integer", "integers", "iterable", "iterator", "iterators", "memoize",
+      "memoized", "memoization", "refactor", "refactored", "refactoring", "latencies", "throughput",
+      "scalable", "scalability", "linearizable", "serializable", "sharding", "sharded", "failover",
+      "backpressure", "deadlock", "deadlocks", "starvation", "mutexes", "semaphores", "coroutines",
+      "bytecode", "compiler", "compilers", "transpiler", "bundler", "hydration", "virtualized",
+      "declarative", "imperative", "polymorphic", "immutable", "immutability", "determinism",
+      "deterministic", "probabilistic", "heuristic", "heuristics", "asymptotic", "sublinear",
+    ]);
+    if (TECH_LEXICON.has(w)) return true;
+    if (!kgDb) return true;
+    const stems = [
+      w,
+      w.replace(/s$/, ""),
+      w.replace(/es$/, ""),
+      w.replace(/ies$/, "y"),
+      w.replace(/ing$/, ""),
+      w.replace(/ing$/, "e"),
+      w.replace(/ed$/, ""),
+      w.replace(/ed$/, "e"),
+      w.replace(/ly$/, ""),
+      w.replace(/er$/, ""),
+      w.replace(/er$/, "e"),
+      w.replace(/ers$/, ""),
+      w.replace(/est$/, ""),
+      w.replace(/tion$/, "te"),
+      w.replace(/ation$/, "ate"),
+      w.replace(/ment$/, ""),
+      w.replace(/ness$/, ""),
+      w.replace(/able$/, ""),
+      w.replace(/able$/, "e"),
+      w.replace(/ity$/, ""),
+      w.replace(/ity$/, "e"),
+    ];
+    for (const st of stems) {
+      if (st.length < 3) continue;
+      if (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st)) return true;
+      if (kgDb.prepare("SELECT 1 FROM senses WHERE lower(lemma) = ? LIMIT 1").get(st)) return true;
+    }
+    return false;
+  };
+
+  if (kgDb) {
+    // Check prompt OOV traps on definitional queries
+    if (/^(?:what\s+(?:is|are)|explain|describe|define|tell\s+me\s+about|how\s+(?:does|do))\b/i.test(promptLo)) {
+      const promptLongWords = promptLo.match(/\b[a-z]{7,}\b/g) || [];
+      const isKnownPromptWord = (w) => {
+        if (CONTENT_STOPWORDS.has(w) || discourse.lookupAlias(w)) return true;
+        for (const st of [w, w.replace(/s$/, ""), w.replace(/es$/, ""), w.replace(/ies$/, "y"), w.replace(/ing$/, ""), w.replace(/ing$/, "e"), w.replace(/ed$/, ""), w.replace(/ed$/, "e"), w.replace(/ly$/, "")]) {
+          if (st.length >= 3 && (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st) || kgDb.prepare("SELECT 1 FROM senses WHERE lower(lemma) = ? LIMIT 1").get(st))) {
+            return true;
+          }
+        }
+        return false;
+      };
+      if (promptLongWords.some((w) => !isKnownPromptWord(w))) return false;
+    }
+
+    // Check GENERATED prose words (strip code fences & inline backticks first) to catch fabricated BPE nonsense like "ventricates", "batterieser", "factpture"!
+    const proseOnly = s.replace(/```[\s\S]*?```/g, " ").replace(/`[^`]*`/g, " ");
+    const genWords = proseOnly.match(/\b[a-z]{6,}\b/g) || [];
+    let unknownGenCount = 0;
+    for (const gw of genWords) {
+      if (!isKnownLexeme(gw)) {
+        unknownGenCount++;
+        if (unknownGenCount >= 1) return false;
       }
-      return false;
-    };
-    if (alphaWords.some((w) => !isKnownLexeme(w))) {
-      return false;
     }
   }
   // 0c. Prompt-Topic Relevance Guard: pure-native generations must overlap >=1 non-generic prompt stem so off-topic memorized snippets never hijack specific queries!
@@ -829,10 +881,14 @@ function isCoherentNativeGeneration(prompt, text) {
     return false;
   }
 
-  // 0d. Independent Python AST & Tautology Verifier on any ```python ... ``` block (eliminates fail-open unverified native code!)
-  const pyFenceM = /```python\n([\s\S]*?)```/i.exec(s);
-  if (pyFenceM) {
-    const pyBlock = pyFenceM[1].trim();
+  // 0d. Independent Python AST & Tautology Verifier on any ```python ... ``` or unlabeled Python ``` ... ``` block!
+  const pyFenceM = /```([a-zA-Z0-9+#_-]*)\n([\s\S]*?)```/i.exec(s);
+  if (
+    pyFenceM &&
+    (["", "py", "python", "python3"].includes((pyFenceM[1] || "").toLowerCase()) &&
+      ((pyFenceM[1] || "").toLowerCase().startsWith("py") || /\b(?:def\s+\w+\s*\(|import\s+\w+|from\s+\w+\s+import)\b/.test(pyFenceM[2])))
+  ) {
+    const pyBlock = pyFenceM[2].trim();
     if (!pyBlock) return false;
     try {
       const checker = [
@@ -4093,6 +4149,43 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
+      const runVerifiedMultiTurnDiscourse = () => {
+        const mt = tryMultiTurnDiscourse({
+          prompt: effectiveText,
+          history,
+          researchFn: researchFactsForTopic,
+        });
+        if (!mt?.handled) return null;
+        if (mt.pythonCodeToVerify) {
+          try {
+            execFileSync(
+              "python3",
+              ["-I", "-c", "import sys; exec(compile(sys.stdin.read(), '<dick_mt_verify>', 'exec'), {})"],
+              { input: mt.pythonCodeToVerify, timeout: 1500, stdio: "pipe" },
+            );
+          } catch {
+            return null;
+          }
+        }
+        return mt;
+      };
+
+      // High-priority multi-turn context (active SQL DDL review, pasted quadratic Python loop, or explicit word-cap edit of prior draft)
+      if (hasHighPriorityMultiTurnContext(effectiveText, history)) {
+        const hiMt = runVerifiedMultiTurnDiscourse();
+        if (hiMt) {
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: hiMt.route,
+            provenanceMode: "executable_reasoning",
+            answer: hiMt.answer,
+            traceLines: [...traceLines, `circuit: ${hiMt.route}`],
+            files: wsFiles,
+          });
+        }
+      }
+
       // General Cognition (Interpersonal Empathy, Capability Overview, Subagent Research Missions, Word Problems, Summarization, Office/Everyday)
       const gen = tryGeneralCognition(effectiveText, { contextSubject: designFrame.effectiveSubject, history });
       if (gen?.handled) {
@@ -4119,35 +4212,17 @@ const server = http.createServer(async (req, res) => {
       }
 
       // Stateful Multi-Turn Discourse (Collection Code Synthesis, Complexity Comparisons, Multi-Turn Code Refactoring, Structural Copy Critique & Systems Architecture Tradeoffs)
-      const mtDiscourse = tryMultiTurnDiscourse({
-        prompt: effectiveText,
-        history,
-        researchFn: researchFactsForTopic,
-      });
-      if (mtDiscourse?.handled) {
-        let pyVerified = true;
-        if (mtDiscourse.pythonCodeToVerify) {
-          try {
-            execFileSync(
-              "python3",
-              ["-I", "-c", "import sys; exec(compile(sys.stdin.read(), '<dick_mt_verify>', 'exec'), {})"],
-              { input: mtDiscourse.pythonCodeToVerify, timeout: 1500, stdio: "pipe" },
-            );
-          } catch {
-            pyVerified = false;
-          }
-        }
-        if (pyVerified) {
-          return sendJson(res, 200, {
-            ok: true,
-            variant: `DICK-${variant}`,
-            circuit: mtDiscourse.route,
-            provenanceMode: "executable_reasoning",
-            answer: mtDiscourse.answer,
-            traceLines: [...traceLines, `circuit: ${mtDiscourse.route}`],
-            files: wsFiles,
-          });
-        }
+      const mtDiscourse = runVerifiedMultiTurnDiscourse();
+      if (mtDiscourse) {
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: mtDiscourse.route,
+          provenanceMode: "executable_reasoning",
+          answer: mtDiscourse.answer,
+          traceLines: [...traceLines, `circuit: ${mtDiscourse.route}`],
+          files: wsFiles,
+        });
       }
 
       // Symbolic Working Memory Algebra & Arithmetic

@@ -41,6 +41,7 @@ export interface ExtractedCodeArtifact {
     topicHint: "group_anagrams" | "two_sum" | "top_k" | "fibonacci" | "general";
 }
 export declare function extractLatestCodeArtifact(history: DiscourseHistoryTurn[]): ExtractedCodeArtifact | null;
+export declare function hasHighPriorityMultiTurnContext(prompt: string, history?: DiscourseHistoryTurn[]): boolean;
 export declare function tryMultiTurnDiscourse(opts: {
     prompt: string;
     history?: DiscourseHistoryTurn[];

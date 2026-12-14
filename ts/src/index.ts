@@ -345,6 +345,7 @@ export {
 
 export {
   extractLatestCodeArtifact,
+  hasHighPriorityMultiTurnContext,
   tryMultiTurnDiscourse,
   type DiscourseHistoryTurn,
   type ExtractedCodeArtifact,

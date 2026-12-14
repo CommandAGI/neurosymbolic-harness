@@ -92,9 +92,11 @@ function stripOuterQuotes(s) {
  * verifiable subgoals (`open_app`, `shell_command`, `type_text`, `press_key`, `navigate_url`, `click_target`).
  */
 export function decomposeGuiInstruction(instruction) {
-    const trimmed = String(instruction || "")
+    const original = String(instruction || "").trim();
+    const startsInTerminal = /^(?:in|inside|on)\s+(?:the\s+)?terminal\s*[,:]?\s+/i.test(original);
+    const trimmed = original
         .replace(/^on\s+(?:computer|vm|machine)\s+[a-zA-Z0-9_-]+\s*,\s*/i, "")
-        .replace(/^in\s+the\s+(?:computer|vm|desktop)\s*,\s*/i, "")
+        .replace(/^(?:in|inside|on)\s+(?:the\s+)?(?:computer|vm|desktop|unkernel|terminal)\s*[,:]?\s+/i, "")
         .trim();
     if (!trimmed)
         return [];
@@ -113,6 +115,10 @@ export function decomposeGuiInstruction(instruction) {
         .filter(Boolean);
     const subgoals = [];
     let terminalContextActive = false;
+    if (startsInTerminal) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+    }
     for (const clause of rawClauses) {
         // 1. Pure key press: "press enter", "hit escape", "press ctrl+s"
         const keyOnly = /^(?:press|hit|tap)\s+(?:the\s+)?([a-z0-9+_-]+)(?:\s+key)?[.!]?$/i.exec(clause);
@@ -128,7 +134,39 @@ export function decomposeGuiInstruction(instruction) {
             subgoals.push({ kind: "navigate_url", url, rawClause: clause });
             continue;
         }
-        // 3. File creation in terminal / OS: "create a file hello.txt containing 'hello world'"
+        // 3. Directory/folder creation: "create a folder demo", "make a directory projects/src"
+        const createDirM = /^(?:create|make)\s+(?:a\s+)?(?:new\s+)?(?:folder|directory|dir)\s+(?:named\s+|called\s+)?([^\s"']+|["'][^"']+["'])$/i.exec(clause);
+        if (createDirM) {
+            const dirPath = stripOuterQuotes(createDirM[1].trim());
+            if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+                subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+                terminalContextActive = true;
+            }
+            subgoals.push({
+                kind: "shell_command",
+                command: `mkdir -p ${shellSingleQuote(dirPath)}`,
+                rawClause: clause,
+            });
+            continue;
+        }
+        // 3b. Append to file or delete file: "append 'line 2' to hello.txt", "delete file hello.txt"
+        const appendFileM = /^append\s+([\s\S]+?)\s+to\s+(?:file\s+)?([^\s"']+|["'][^"']+["'])$/i.exec(clause);
+        if (appendFileM) {
+            const content = splitTrailingKeyDirective(appendFileM[1]).cleanPayload;
+            const filePath = stripOuterQuotes(appendFileM[2].trim());
+            if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+                subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+                terminalContextActive = true;
+            }
+            subgoals.push({
+                kind: "shell_command",
+                command: `printf '%s\\n' ${shellSingleQuote(content)} >> ${shellSingleQuote(filePath)}`,
+                expectedFile: { path: filePath, content },
+                rawClause: clause,
+            });
+            continue;
+        }
+        // 3c. File creation in terminal / OS: "create a file hello.txt containing 'hello world'"
         const createFileM = /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:named\s+|called\s+)?([^\s"']+|["'][^"']+["'])(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s+([\s\S]+))?$/i.exec(clause);
         if (createFileM) {
             const filePath = stripOuterQuotes(createFileM[1].trim());
@@ -399,6 +437,27 @@ export class ComputaCoClient {
         }
         const template = opts.template ?? "agent-desktop";
         const name = opts.name ?? `dick-${Date.now().toString(36)}`;
+        const width = opts.width ?? 1280;
+        const height = opts.height ?? 800;
+        // Dedicated ComputaCo real internet browser session (`/v1/browser/sessions`)
+        if (template === "browser") {
+            const bBody = { viewport: { width, height } };
+            if (opts.place)
+                bBody.place = opts.place;
+            const bSess = await this.requestJson("POST", "/browser/sessions", { body: bBody });
+            return {
+                environmentId: bSess.id,
+                name,
+                template: "browser",
+                place: bSess.place?.kind ?? bSess.place?.id ?? "lightning",
+                bootMs: bSess.boot_ms,
+                agentId: "browser_session",
+                actorToken: this.apiKey,
+                width,
+                height,
+                isBrowserSession: true,
+            };
+        }
         const bootBody = { template, seed: opts.seed ?? 1, name };
         if (opts.place)
             bootBody.place = opts.place;
@@ -415,12 +474,30 @@ export class ComputaCoClient {
             bootMs: boot.boot_ms,
             agentId: agent.id,
             actorToken: agent.token,
-            width: opts.width ?? 1280,
-            height: opts.height ?? 800,
+            width,
+            height,
+            isBrowserSession: false,
         };
     }
-    /** Observe the live VM's UX scene (`GET /scene?elements=1`). */
+    /** Observe the live VM's UX scene (`GET /scene?elements=1`, or `/browser/sessions/{id}` + `/links`). */
     async observeScene(vm) {
+        if (vm.isBrowserSession) {
+            const info = await this.requestJson("GET", `/browser/sessions/${encodeURIComponent(vm.environmentId)}`).catch(() => ({}));
+            let links = [];
+            if (info?.url) {
+                const lRes = await this.requestJson("GET", `/browser/sessions/${encodeURIComponent(vm.environmentId)}/links`).catch(() => ({}));
+                links = Array.isArray(lRes?.links) ? lRes.links : [];
+            }
+            const elements = links.slice(0, 24).map((lk, idx) => ({
+                interaction: `link:${idx}`,
+                role: "link",
+                label: String(lk.text || lk.href || `Link ${idx + 1}`).trim(),
+                value: lk.href,
+                center: [640, Math.min(760, 180 + idx * 28)],
+                bounds: { x: 200, y: Math.min(744, 166 + idx * 28), width: 880, height: 24 },
+            }));
+            return { elements, raw: { info, links } };
+        }
         const data = await this.requestJson("GET", `/environments/${encodeURIComponent(vm.environmentId)}/agents/${encodeURIComponent(vm.agentId)}/scene?width=${vm.width}&height=${vm.height}&elements=1`, { token: vm.actorToken });
         const elements = Array.isArray(data?.elements)
             ? data.elements
@@ -429,20 +506,34 @@ export class ComputaCoClient {
                 : [];
         return { elements, raw: data };
     }
-    /** Render the live VM screen as PNG bytes (`GET /render`). */
+    /** Render the live VM screen as PNG bytes (`GET /render` or `/browser/sessions/{id}/screenshot`). */
     async renderScreen(vm) {
+        if (vm.isBrowserSession) {
+            const res = await this._fetch(`${this.baseUrl}/v1/browser/sessions/${encodeURIComponent(vm.environmentId)}/screenshot`, { headers: { authorization: `Bearer ${this.apiKey ?? vm.actorToken}` } });
+            if (!res.ok)
+                throw new Error(`Browser screenshot failed (${res.status})`);
+            return new Uint8Array(await res.arrayBuffer());
+        }
         const res = await this._fetch(`${this.baseUrl}/v1/environments/${encodeURIComponent(vm.environmentId)}/agents/${encodeURIComponent(vm.agentId)}/render?width=${vm.width}&height=${vm.height}`, { headers: { authorization: `Bearer ${vm.actorToken}` } });
         if (!res.ok)
             throw new Error(`Render failed (${res.status})`);
         return new Uint8Array(await res.arrayBuffer());
     }
-    /** Execute concrete pointer/keyboard/browser actions on the live VM (`POST /step`). */
+    /** Execute concrete pointer/keyboard/browser actions on the live VM (`POST /step` or `/browser/sessions/{id}/actions`). */
     async stepActions(vm, actions) {
+        if (vm.isBrowserSession) {
+            const res = await this.requestJson("POST", `/browser/sessions/${encodeURIComponent(vm.environmentId)}/actions`, { body: { actions } });
+            return { outcomes: Array.isArray(res?.outcomes) ? res.outcomes : [] };
+        }
         const res = await this.requestJson("POST", `/environments/${encodeURIComponent(vm.environmentId)}/agents/${encodeURIComponent(vm.agentId)}/step`, { token: vm.actorToken, body: { actions } });
         return { outcomes: Array.isArray(res?.outcomes) ? res.outcomes : [] };
     }
-    /** Tear down a running ComputaCo VM (`DELETE /v1/environments/{id}`). */
+    /** Tear down a running ComputaCo VM (`DELETE /v1/environments/{id}` or `/browser/sessions/{id}`). */
     async destroyVm(vm) {
+        if (typeof vm !== "string" && vm.isBrowserSession) {
+            await this.requestJson("DELETE", `/browser/sessions/${encodeURIComponent(vm.environmentId)}`);
+            return;
+        }
         const id = typeof vm === "string" ? vm : vm.environmentId;
         await this.requestJson("DELETE", `/environments/${encodeURIComponent(id)}`);
     }

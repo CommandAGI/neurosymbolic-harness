@@ -1345,6 +1345,128 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 53. Wave 12A: Networking Protocols (TCP 3-Way vs 2-Way Handshake -> Duplicate Stale SYN / RST -> QUIC 1-RTT/0-RTT) ──
+  {
+    sessionId: "fuzz_wave12_tcp_quic_protocols",
+    category: "wave12_protocols_perf_opt_sql_audit_and_incidents",
+    turns: [
+      {
+        prompt: "why does TCP need a 3-way handshake instead of just a 2-way handshake?",
+        mustMatch: /ISN|Initial Sequence Number[\s\S]*SYN-ACK/i,
+      },
+      {
+        prompt: "what goes wrong if a delayed duplicate SYN packet from an old connection arrives?",
+        mustMatch: /RST|half-open/i,
+      },
+      {
+        prompt: "how does QUIC avoid that extra round trip on connection setup?",
+        mustMatch: /1-RTT[\s\S]*TLS 1\.3[\s\S]*0-RTT/i,
+      },
+    ],
+  },
+
+  // ── 54. Wave 12B: Pasted Slow O(N^2) Python Loop -> Set Order-Preservation Subtlety -> Order-Preserving O(N) Synthesis ──
+  {
+    sessionId: "fuzz_wave12_pasted_loop_opt",
+    category: "wave12_protocols_perf_opt_sql_audit_and_incidents",
+    turns: [
+      {
+        prompt:
+          "this python code is super slow on 50,000 items, how do i speed it up?\n```python\ndef common_items(a, b):\n    out = []\n    for x in a:\n        if x in b and x not in out:\n            out.append(x)\n    return out\n```",
+        mustMatch: /set\(b\)/,
+        pyAssert: "assert common_items([3, 1, 2, 3, 4], [1, 3, 5]) == [3, 1]",
+      },
+      {
+        prompt: "wait does using set(a) & set(b) preserve the original order of list a?",
+        mustMatch: /does NOT preserve[\s\S]*dict\.fromkeys/i,
+      },
+      {
+        prompt: "show me the O(N) version that preserves the order of list a without duplicates",
+        mustMatch: /dict\.fromkeys\(a\)/,
+        pyAssert: "assert common_items([4, 2, 4, 1, 3, 2], [2, 3, 4]) == [4, 2, 3]",
+      },
+    ],
+  },
+
+  // ── 55. Wave 12C: PostgreSQL Financial Schema Review -> Why FLOAT Fails Money -> Hardened CREATE TABLE DDL ──
+  {
+    sessionId: "fuzz_wave12_sql_schema_audit",
+    category: "wave12_protocols_perf_opt_sql_audit_and_incidents",
+    turns: [
+      {
+        prompt:
+          "review this postgres table for storing money transfers: CREATE TABLE transfers (id SERIAL, from_user INT, to_user INT, amount FLOAT, created_at TIMESTAMP);",
+        mustMatch: /Structural audit[\s\S]*NUMERIC\(19,\s*4\)[\s\S]*TIMESTAMPTZ/i,
+      },
+      {
+        prompt: "why is FLOAT bad for money and what exact column types should i use instead?",
+        mustMatch: /IEEE-754[\s\S]*0\.30000000000000004[\s\S]*NUMERIC\(19,\s*4\)/i,
+      },
+      {
+        prompt: "write the corrected CREATE TABLE statement with constraints and an idempotency key",
+        mustMatch: /CREATE TABLE transfers[\s\S]*NUMERIC\(19,\s*4\)[\s\S]*idempotency_key TEXT NOT NULL UNIQUE/i,
+      },
+    ],
+  },
+
+  // ── 56. Wave 12D: Li-Ion Electrochemistry, Cursor vs OFFSET Pagination Drift & Git Secret Leak Incident Response ──
+  {
+    sessionId: "fuzz_wave12_battery_pagination_git_security",
+    category: "wave12_protocols_perf_opt_sql_audit_and_incidents",
+    turns: [
+      {
+        prompt: "why do lithium-ion batteries degrade faster when kept at 100% charge in hot weather?",
+        mustMatch: /SEI[\s\S]*Arrhenius/i,
+      },
+      {
+        prompt: "is keeping a laptop plugged in at an 80% charge limit actually worth it?",
+        mustMatch: /80%[\s\S]*(?:doubles|triples|4\.05\s*V)/i,
+      },
+      {
+        prompt: "when should i use cursor-based pagination instead of LIMIT OFFSET in an API?",
+        mustMatch: /keyset|B-tree[\s\S]*OFFSET/i,
+      },
+      {
+        prompt: "what happens to OFFSET 100000 when new rows are inserted while the user is paging?",
+        mustMatch: /100,000[\s\S]*duplicate/i,
+      },
+      {
+        prompt: "i accidentally committed a .env file with an AWS key 3 commits ago and already pushed to github. what exact steps do i take right now?",
+        mustMatch: /Revoke[\s\S]*CloudTrail[\s\S]*git filter-repo/i,
+      },
+      {
+        prompt: "if i rewrite git history with git filter-repo, is the leaked key safe or do i still have to rotate it?",
+        mustMatch: /NEVER makes a pushed credential safe[\s\S]*rotate/i,
+      },
+    ],
+  },
+
+  // ── 57. Wave 12E: Seed Startup vs Big Tech Triage -> Founder Diligence Follow-Up & Cold Email <60-Word Tightening ──
+  {
+    sessionId: "fuzz_wave12_career_diligence_and_wordcap_edit",
+    category: "wave12_protocols_perf_opt_sql_audit_and_incidents",
+    turns: [
+      {
+        prompt:
+          "im deciding between joining a 6-person seed startup as founding engineer vs a staff infra role at a big tech company. how should i think through the tradeoff?",
+        mustMatch: /seed startup[\s\S]*staff infra/i,
+      },
+      {
+        prompt: "what questions should i ask the seed founders to tell if they actually have runway and product-market fit?",
+        mustMatch: /runway[\s\S]*fully diluted/i,
+      },
+      {
+        prompt: "help me write a short cold email to a robotics VP offering our deterministic simulation testing tool",
+        mustMatch: /Subject:/i,
+      },
+      {
+        prompt: "make it under 60 words and cut any fluffy polite filler at the start",
+        mustMatch: /Subject:[\s\S]*words total/i,
+        mustNotMatch: /hope your week is going well/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

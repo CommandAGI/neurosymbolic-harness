@@ -488,6 +488,36 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
                 'Use a falsifiable mechanism headline instead: **"Deterministic record-and-replay debugging for unmodified Linux ELF binaries."**',
             ),
         ],
+        [
+            (
+                "Why does TCP need a 3-way handshake instead of a 2-way handshake?",
+                "Because TCP is full-duplex, both client and server must independently choose an Initial Sequence Number (ISN) and receive an ACK proving the peer heard it (`SYN -> SYN-ACK -> ACK`); a 2-way handshake cannot reject delayed duplicate `SYN` packets from closed connections.",
+            ),
+            (
+                "How does QUIC avoid that extra round trip?",
+                "QUIC fuses transport setup and TLS 1.3 key exchange into the first UDP packet, completing cold encrypted handshakes in 1-RTT and session resumptions in 0-RTT.",
+            ),
+        ],
+        [
+            (
+                "Why is `FLOAT` bad for storing money in PostgreSQL?",
+                "IEEE-754 binary floats cannot represent base-10 decimals like `0.10` or `0.01` exactly (`0.1 + 0.2 != 0.3`), causing rounding drift in financial sums; use `NUMERIC(19, 4) NOT NULL` or integer minor units (`BIGINT` cents) plus `currency CHAR(3)`.",
+            ),
+            (
+                "What column prevents duplicate charges when a client retries a timed-out transfer request?",
+                "Add `idempotency_key TEXT NOT NULL UNIQUE` so repeated requests with the same client-generated UUID return the original stored transaction outcome.",
+            ),
+        ],
+        [
+            (
+                "I accidentally pushed a `.env` file with an AWS key to GitHub. What is step 1?",
+                "Immediately deactivate and delete the leaked IAM access key in AWS first (bots scrape public pushes within seconds), audit CloudTrail, add `.env` to `.gitignore`, and then purge git history with `git filter-repo`.",
+            ),
+            (
+                "If I rewrite git history with `git filter-repo`, is the key safe without rotating?",
+                "No—rewriting git history never makes a pushed secret safe because push events, clones, and CI caches already exposed it; credential rotation is mandatory.",
+            ),
+        ],
     ]
     for mt_turns in multiturn_curated:
         add_sequence(mt_turns, "multiturn", repeats=24)

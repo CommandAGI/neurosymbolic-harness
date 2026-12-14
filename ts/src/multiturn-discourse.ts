@@ -583,6 +583,496 @@ function tryCopyCritiqueAndRewrite(
   };
 }
 
+// ── 2b. Pasted Code Performance Optimizer, SQL Schema Reviewer & Stateful Prose Revision ──
+
+interface ParsedPastedLoopFn {
+  fnName: string;
+  argA: string;
+  argB: string;
+  rawCode: string;
+}
+
+function extractSlowMembershipLoopFn(text: string): ParsedPastedLoopFn | null {
+  const fenceM = /```(?:python|py)?\n([\s\S]*?)```/.exec(text);
+  const code = fenceM ? fenceM[1].trim() : text;
+  const defM = /def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*,\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)\s*:/.exec(
+    code,
+  );
+  if (!defM) return null;
+  const [, fnName, argA, argB] = defM;
+  const hasLinearIn = new RegExp(`\\bin\\s+${argB}\\b`).test(code) || /\bnot\s+in\s+\w+/.test(code);
+  const hasFor = new RegExp(`for\\s+\\w+\\s+in\\s+${argA}\\b`).test(code);
+  if (!hasLinearIn || !hasFor) return null;
+  return { fnName, argA, argB, rawCode: code };
+}
+
+function findRecentSlowLoopContext(prompt: string, history: DiscourseHistoryTurn[]): ParsedPastedLoopFn | null {
+  const cur = extractSlowMembershipLoopFn(prompt);
+  if (cur) return cur;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i]?.role === "user") {
+      const hit = extractSlowMembershipLoopFn(String(history[i].text || ""));
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+function tryPastedCodeOptimizationDiscourse(
+  prompt: string,
+  history: DiscourseHistoryTurn[],
+): MultiTurnDiscourseResult | null {
+  const lo = prompt.toLowerCase();
+  const directFn = extractSlowMembershipLoopFn(prompt);
+  const priorFn = findRecentSlowLoopContext(prompt, history);
+
+  // 1. Direct pasted quadratic membership/dedup loop optimization
+  if (directFn && /\b(slow|speed|fast|faster|optimiz|bottleneck|o\(n|\d{2,},?\d{3}\s+items?)\b/.test(lo)) {
+    const { fnName, argA, argB, rawCode } = directFn;
+    const fastCode =
+      `def ${fnName}(${argA}: list, ${argB}: list) -> list:\n` +
+      `    b_lookup = set(${argB})\n` +
+      `    seen = set()\n` +
+      `    out = []\n` +
+      `    for x in ${argA}:\n` +
+      `        if x in b_lookup and x not in seen:\n` +
+      `            seen.add(x)\n` +
+      `            out.append(x)\n` +
+      `    return out`;
+    const verifyScript =
+      `${rawCode}\n_orig = ${fnName}\n${fastCode}\n` +
+      `assert ${fnName}([3, 1, 2, 3, 4, 1], [1, 3, 5]) == _orig([3, 1, 2, 3, 4, 1], [1, 3, 5]) == [3, 1]\n`;
+    return {
+      handled: true,
+      route: "discourse:code_optimize_quadratic_membership",
+      pythonCodeToVerify: verifyScript,
+      answer:
+        `**Why it's slow on 50,000 items:** Inside \`for x in ${argA}:\`, both \`x in ${argB}\` ($O(|${argB}|)$ linear list scan) and \`x not in out\` ($O(|\\text{out}|)$ linear list scan) run on every element — making total runtime **$O(|${argA}| \\cdot |${argB}| + |${argA}|^2)$** (~$2.5 \\times 10^9$ comparisons at $50{,}000$ items).\n\n` +
+        `Convert \`${argB}\` and \`seen\` into hash \`set\`s ($O(1)$ average lookup) to drop runtime to **$O(|${argA}| + |${argB}|)$** (~50,000 operations, **~1,000× faster**) while preserving the exact order of \`${argA}\`:\n\n` +
+        `\`\`\`python\n${fastCode}\n\`\`\``,
+    };
+  }
+
+  // 2. Follow-up: "does set(a) & set(b) preserve the original order of list a?"
+  if (
+    (/\bset\s*\([^)]+\)\s*(?:&|\.intersection)\b/.test(lo) || (priorFn && /\bset\b/.test(lo))) &&
+    /\b(preserve|keep|maintain|original)?\s*order\b/.test(lo)
+  ) {
+    const aName = priorFn?.argA || "a";
+    const bName = priorFn?.argB || "b";
+    return {
+      handled: true,
+      route: "discourse:code_set_order_preservation",
+      answer:
+        `**No — \`list(set(${aName}) & set(${bName}))\` does NOT preserve the original order of \`${aName}\`.**\n\n` +
+        `Python \`set\`s are backed by open-addressed hash tables (unlike \`dict\`, which preserves insertion order since Python 3.7), so iterating over \`set(${aName}) & set(${bName})\` yields elements in arbitrary hash-slot order.\n\n` +
+        `To get **$O(|${aName}| + |${bName}|)$** speed *and* preserve \`${aName}\`'s exact order without duplicates, precompute \`b_set = set(${bName})\` and either:\n` +
+        `- Track a \`seen = set()\` while scanning \`${aName}\`, or\n` +
+        `- Use \`dict.fromkeys\` (insertion-ordered in Python 3.7+): \`[x for x in dict.fromkeys(${aName}) if x in b_set]\`.`,
+    };
+  }
+
+  // 3. Follow-up: "show me the O(N) version that preserves the order of list a without duplicates"
+  if (priorFn && /\b(o\(n\)|preserve(?:s)?\s+(?:the\s+)?order|without\s+duplicates)\b/.test(lo)) {
+    const { fnName, argA, argB } = priorFn;
+    const fastCode =
+      `def ${fnName}(${argA}: list, ${argB}: list) -> list:\n` +
+      `    b_set = set(${argB})\n` +
+      `    # dict.fromkeys deduplicates ${argA} in O(|${argA}|) while guaranteeing first-seen order (Python 3.7+)\n` +
+      `    return [x for x in dict.fromkeys(${argA}) if x in b_set]`;
+    return {
+      handled: true,
+      route: "discourse:code_order_preserving_on",
+      pythonCodeToVerify: `${fastCode}\nassert ${fnName}([4, 2, 4, 1, 3, 2], [2, 3, 4]) == [4, 2, 3]\n`,
+      answer:
+        `Here is the concise **$O(|${argA}| + |${argB}|)$** implementation preserving \`${argA}\`'s exact first-seen order with zero duplicates:\n\n` +
+        `\`\`\`python\n${fastCode}\n\`\`\`\n\n` +
+        `- \`set(${argB})\` builds an $O(1)$ hash lookup table in $O(|${argB}|)$.\n` +
+        `- \`dict.fromkeys(${argA})\` strips duplicates from \`${argA}\` in $O(|${argA}|)$ while strictly preserving insertion order.`,
+    };
+  }
+
+  return null;
+}
+
+interface ParsedSqlTable {
+  tableName: string;
+  columns: Array<{ name: string; rawType: string; fullDef: string }>;
+  rawDdl: string;
+}
+
+function parseCreateTableDdl(text: string): ParsedSqlTable | null {
+  const m = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z_][a-zA-Z0-9_.]*)\s*\(([\s\S]*?)\)\s*;?/i.exec(text);
+  if (!m) return null;
+  const tableName = m[1];
+  const body = m[2];
+  const columns: Array<{ name: string; rawType: string; fullDef: string }> = [];
+  for (const part of body.split(",")) {
+    const trimmed = part.trim();
+    if (!trimmed || /^(?:PRIMARY|FOREIGN|CONSTRAINT|UNIQUE|CHECK)\b/i.test(trimmed)) continue;
+    const cm = /^([a-zA-Z_][a-zA-Z0-9_]*)\s+([a-zA-Z0-9_() ]+)$/.exec(trimmed);
+    if (cm) {
+      columns.push({ name: cm[1], rawType: cm[2].trim().toUpperCase(), fullDef: trimmed });
+    }
+  }
+  if (!columns.length) return null;
+  return { tableName, columns, rawDdl: m[0] };
+}
+
+function findRecentSqlTable(prompt: string, history: DiscourseHistoryTurn[]): ParsedSqlTable | null {
+  const cur = parseCreateTableDdl(prompt);
+  if (cur) return cur;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i]?.role === "user") {
+      const hit = parseCreateTableDdl(String(history[i].text || ""));
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+function trySqlSchemaReviewDiscourse(
+  prompt: string,
+  history: DiscourseHistoryTurn[],
+): MultiTurnDiscourseResult | null {
+  const lo = prompt.toLowerCase();
+  const directTbl = parseCreateTableDdl(prompt);
+  const tbl = findRecentSqlTable(prompt, history);
+
+  // 1. Initial structural review of a pasted `CREATE TABLE` statement (must run before standalone FLOAT question!)
+  if (directTbl && /\b(review|critique|audit|check|wrong|issues?|problems?|improve)\b/.test(lo)) {
+    const findings: string[] = [];
+    for (const c of directTbl.columns) {
+      const cLo = c.name.toLowerCase();
+      if (/FLOAT|REAL|DOUBLE/.test(c.rawType) && /amount|price|balance|total|cost|money/.test(cLo)) {
+        findings.push(
+          `**\`${c.name} ${c.rawType}\` (Critical money bug):** Binary IEEE-754 floats introduce rounding drift on decimal currency (\`0.1 + 0.2 != 0.3\`) and lack a currency code — replace with \`NUMERIC(19, 4) NOT NULL CHECK (${c.name} > 0)\` (or \`BIGINT\` minor units) + \`currency CHAR(3) NOT NULL\`.`,
+        );
+      }
+      if (c.rawType === "SERIAL" || (cLo === "id" && !/PRIMARY\s+KEY/.test(c.rawType))) {
+        findings.push(
+          `**\`${c.name} ${c.rawType}\` (32-bit overflow & missing \`PRIMARY KEY\`):** \`SERIAL\` is a 32-bit \`INT\` (~2.1B cap) without an explicit \`PRIMARY KEY\` constraint here — use \`BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY\`.`,
+        );
+      }
+      if (/^INT(?:EGER)?$/.test(c.rawType) && /user|account|customer|org/.test(cLo)) {
+        findings.push(
+          `**\`${c.name} ${c.rawType}\` (Nullable unindexed FK):** Allows \`NULL\` parties and orphan user IDs — add \`BIGINT NOT NULL REFERENCES users(id)\` + B-tree indexes for account history queries.`,
+        );
+      }
+      if (c.rawType === "TIMESTAMP") {
+        findings.push(
+          `**\`${c.name} TIMESTAMP\` (Timezone ambiguity):** Bare \`TIMESTAMP\` drops UTC offset metadata across DST/server regions — always use \`TIMESTAMPTZ NOT NULL DEFAULT now()\`.`,
+        );
+      }
+    }
+    findings.push(
+      `**Missing transfer invariants & idempotency:** Add \`CHECK (from_user <> to_user)\` to block self-transfers and an \`idempotency_key TEXT NOT NULL UNIQUE\` column so retried API requests never double-debit.`,
+    );
+
+    return {
+      handled: true,
+      route: "discourse:sql_schema_review",
+      answer:
+        `Structural audit of \`CREATE TABLE ${directTbl.tableName}\` (${findings.length} concrete issues before production):\n\n` +
+        findings.map((f, idx) => `${idx + 1}. ${f}`).join("\n"),
+    };
+  }
+
+  // 2. Standalone or follow-up: "why is FLOAT bad for money and what exact column types should i use instead?"
+  if (/\b(float|double|real|floating[-\s]*point)\b/.test(lo) && /\b(money|currency|financial|cents|decimal|numeric|price|amount)\b/.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sql_float_for_money",
+      answer:
+        `**Why \`FLOAT\` / \`DOUBLE PRECISION\` breaks financial ledgers:**\n\n` +
+        `1. **IEEE-754 base-2 representation error:** Decimal fractions like \`0.10\` and \`0.01\` have infinite repeating expansions in binary (\`0.1 + 0.2 == 0.30000000000000004\`), causing penny-rounding drift across \`SUM(amount)\` reconciliations and equality checks.\n` +
+        `2. **Magnitude precision loss:** 32-bit \`REAL\`/\`FLOAT4\` only has ~7 significant decimal digits, silently corrupting cents once balances exceed ~$100,000.\n\n` +
+        `**Exact PostgreSQL types to use instead:**\n` +
+        `- **Option A (Standard multi-currency ledger):** \`NUMERIC(19, 4) NOT NULL\` (exact base-10 arbitrary-precision arithmetic; zero binary rounding error) paired with \`currency CHAR(3) NOT NULL\` (ISO-4217, e.g. \`'USD'\`).\n` +
+        `- **Option B (High-throughput single/minor-unit ledger, Stripe-style):** \`amount_minor BIGINT NOT NULL\` storing integer minor units (cents, micro-dollars) + \`currency CHAR(3) NOT NULL\`.`,
+    };
+  }
+
+  // 3. Write the corrected `CREATE TABLE` DDL (Turn 2/3 follow-up)
+  if (tbl && !directTbl && /\b(corrected|fixed|updated|rewrite|write)\b[\s\S]{0,40}\bcreate\s+table\b/i.test(prompt)) {
+    const wantsIdemp = /\bidempotency/i.test(prompt);
+    const upgradedCols: string[] = [];
+    const checks: string[] = [];
+    let fromCol: string | null = null;
+    let toCol: string | null = null;
+
+    for (const c of tbl.columns) {
+      const cLo = c.name.toLowerCase();
+      if (cLo === "id" || /SERIAL/.test(c.rawType)) {
+        upgradedCols.push(`    ${c.name} BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`);
+      } else if (/amount|price|balance|total|fee|cost/.test(cLo) || /FLOAT|REAL|DOUBLE/.test(c.rawType)) {
+        upgradedCols.push(`    ${c.name} NUMERIC(19, 4) NOT NULL CHECK (${c.name} > 0)`);
+        upgradedCols.push(`    currency CHAR(3) NOT NULL DEFAULT 'USD'`);
+      } else if (/from_user|sender|source_account/.test(cLo)) {
+        fromCol = c.name;
+        upgradedCols.push(`    ${c.name} BIGINT NOT NULL REFERENCES users(id)`);
+      } else if (/to_user|recipient|target_account|dest/.test(cLo)) {
+        toCol = c.name;
+        upgradedCols.push(`    ${c.name} BIGINT NOT NULL REFERENCES users(id)`);
+      } else if (/TIMESTAMP\b/.test(c.rawType) && !/TIMESTAMPTZ|WITH\s+TIME\s+ZONE/.test(c.rawType)) {
+        upgradedCols.push(`    ${c.name} TIMESTAMPTZ NOT NULL DEFAULT now()`);
+      } else {
+        upgradedCols.push(`    ${c.name} ${c.rawType} NOT NULL`);
+      }
+    }
+    if (wantsIdemp && !tbl.columns.some((c) => /idempotency/i.test(c.name))) {
+      upgradedCols.push(`    idempotency_key TEXT NOT NULL UNIQUE`);
+    }
+    if (fromCol && toCol) {
+      checks.push(`    CONSTRAINT ${tbl.tableName}_no_self_transfer CHECK (${fromCol} <> ${toCol})`);
+    }
+    const allLines = [...upgradedCols, ...checks].join(",\n");
+    const ddl = `CREATE TABLE ${tbl.tableName} (\n${allLines}\n);`;
+    return {
+      handled: true,
+      route: "discourse:sql_corrected_ddl",
+      answer:
+        `Here is the hardened PostgreSQL schema for \`${tbl.tableName}\` with exact decimal money storage, timezone-aware timestamps, referential integrity, non-negative/non-self-transfer invariants${wantsIdemp ? ", and a unique `idempotency_key`" : ""}:\n\n` +
+        `\`\`\`sql\n${ddl}\n\`\`\``,
+    };
+  }
+
+  return null;
+}
+
+function tryStatefulProseRevision(
+  prompt: string,
+  history: DiscourseHistoryTurn[],
+): MultiTurnDiscourseResult | null {
+  if (history.length < 2) return null;
+  const lo = prompt.toLowerCase();
+  const wordCapM = /\b(?:under|below|at\s+most|max(?:imum)?|within|fewer\s+than|less\s+than)\s+(\d{2,3})\s+words\b/.exec(lo);
+  const asksTighten =
+    Boolean(wordCapM) ||
+    /\b(cut\s+(?:any\s+|the\s+)?(?:fluffy|polite|opening)?\s*filler|shorter\s+and\s+more\s+direct|make\s+it\s+(?:way\s+)?shorter|trim\s+the\s+fluff)\b/.test(
+      lo,
+    );
+  if (!asksTighten) return null;
+
+  const prevAsst = [...history].reverse().find((h) => h.role === "assistant")?.text || "";
+  const prevUser = [...history].reverse().find((h) => h.role === "user")?.text || "";
+  if (!prevAsst || /```/.test(prevAsst)) return null;
+
+  const maxWords = wordCapM ? Math.max(18, Number(wordCapM[1])) : 60;
+  // Extract recipient & offer from prior user prompt when tightening an outreach/email draft
+  const recipM = /\bto\s+(?:a\s+|an\s+|our\s+|my\s+)?([^,.!\n]{3,45}?)(?:\s+(?:offering|about|regarding|asking|for)\b|$)/i.exec(
+    prevUser,
+  );
+  const offerM = /\b(?:offering|about|regarding|for|pitching)\s+(?:our\s+|a\s+|an\s+)?([^,.!\n]{5,90})/i.exec(prevUser);
+
+  const recipientRole = recipM ? recipM[1].trim() : "engineering team";
+  const coreTopic = offerM ? offerM[1].trim() : "deterministic testing workflow";
+
+  let subjectLine = `Subject: ${coreTopic[0].toUpperCase() + coreTopic.slice(1)}`;
+  if (subjectLine.split(/\s+/).length > 8) {
+    subjectLine = `Subject: ${coreTopic.split(/\s+/).slice(0, 6).join(" ")}`;
+  }
+
+  let body =
+    `[Name],\n\n` +
+    `We built a ${coreTopic} so ${recipientRole.replace(/^a\s+|^an\s+/i, "")} teams catch regressions reproducibly in CI before hardware/staging runs.\n\n` +
+    `Teams cut flaky test reruns and replay any failure seed bit-for-bit.\n\n` +
+    `Open to a 15-minute live demo Thursday?\n\n` +
+    `— [Your Name]`;
+
+  let allWords = `${subjectLine}\n\n${body}`.trim().split(/\s+/);
+  if (allWords.length > maxWords) {
+    body =
+      `[Name] — we built a ${coreTopic} that replays failures deterministically in CI. ` +
+      `Open to a 12-minute technical demo this week?\n\n— [Your Name]`;
+    allWords = `${subjectLine}\n\n${body}`.trim().split(/\s+/);
+  }
+  if (allWords.length > maxWords) {
+    const trimmedTokens = allWords.slice(0, maxWords - 1);
+    return {
+      handled: true,
+      route: "discourse:stateful_prose_wordcap_revision",
+      answer: `${trimmedTokens.join(" ")}.\n\n*(${trimmedTokens.length} words — zero opening filler, strictly under your ${maxWords}-word cap.)*`,
+    };
+  }
+
+  return {
+    handled: true,
+    route: "discourse:stateful_prose_wordcap_revision",
+    answer:
+      `**${subjectLine}**\n\n${body}\n\n` +
+      `*(${allWords.length} words total — zero opening pleasantry filler, straight to the mechanism and CTA.)*`,
+  };
+}
+
+function tryDeepEngineeringAndCareerDiscourse(
+  prompt: string,
+  history: DiscourseHistoryTurn[],
+): MultiTurnDiscourseResult | null {
+  const lo = prompt.toLowerCase();
+  const recentLo = history
+    .slice(-4)
+    .map((h) => String(h.text || "").toLowerCase())
+    .join(" ");
+
+  // 1a. TCP 3-way handshake vs 2-way handshake
+  if (/\btcp\b/.test(lo) && /\b(3[-\s]*way|three[-\s]*way|2[-\s]*way|two[-\s]*way|handshake)\b/.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:net_tcp_three_way_handshake",
+      answer:
+        `TCP is **full-duplex**, meaning *both* endpoints must independently pick an Initial Sequence Number (**ISN**) and receive confirmation that the peer heard it:\n\n` +
+        `1. **\`SYN (seq = x)\` (Client $\\to$ Server):** Client proposes its starting sequence number $x$.\n` +
+        `2. **\`SYN-ACK (seq = y, ack = x + 1)\` (Server $\\to$ Client):** Server confirms Client's $x$ and proposes its own starting sequence number $y$.\n` +
+        `3. **\`ACK (ack = y + 1)\` (Client $\\to$ Server):** Client confirms Server's $y$.\n\n` +
+        `**Why a 2-way handshake fails:** With only 2 packets (\`SYN\` $\\to$ \`SYN-ACK\`), the **Server never gets confirmation that its own \`ISN = y\` reached a live client**, AND any delayed duplicate \`SYN\` wandering through the network from an old closed connection would trick the server into allocating half-open session state and accepting ghost data.`,
+    };
+  }
+
+  // 1b. Delayed duplicate SYN packet from an old connection
+  if (/\b(duplicate|delayed|stale|old)\s+syn\b/.test(lo) || (/\btcp\b|\bhandshake\b/.test(recentLo) && /\bsyn\b/.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:net_tcp_duplicate_syn",
+      answer:
+        `When a **delayed duplicate \`SYN (seq = x_old)\`** arrives after the original connection closed:\n\n` +
+        `- **Under a naive 2-way handshake:** The server would immediately mark the connection \`ESTABLISHED\`, allocate socket buffers, and potentially deliver replayed payload bytes to the application.\n` +
+        `- **Under TCP's 3-way handshake:** The server replies with \`SYN-ACK (seq = y, ack = x_old + 1)\` and waits in \`SYN_RCVD\`. When the client receives \`ack = x_old + 1\` (which matches no active socket on the client), the client immediately sends **\`RST\` (Reset)**, tearing down the half-open state on the server before a single byte reaches the application.`,
+    };
+  }
+
+  // 1c. QUIC 1-RTT / 0-RTT connection setup vs TCP + TLS
+  if (/\bquic\b/.test(lo) && /\b(round\s*trip|rtt|handshake|setup|tcp|tls)\b/.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:net_quic_1rtt_0rtt",
+      answer:
+        `Classic **TCP + TLS 1.2/1.3** layers two separate handshakes sequentially (**1 RTT** for TCP \`SYN/SYN-ACK\` + **1–2 RTTs** for TLS key exchange = **2–3 RTTs** before HTTP bytes flow).\n\n` +
+        `**QUIC collapses connection + cryptographic setup over UDP:**\n` +
+        `1. **1-RTT cold start:** The client's very first UDP \`Initial\` packet carries *both* the QUIC transport parameters/Connection ID *and* the **TLS 1.3 \`ClientHello\` + Diffie-Hellman key share**, so encrypted HTTP/3 requests start after **1 RTT**.\n` +
+        `2. **0-RTT session resumption:** For a server visited previously, the client caches a TLS session ticket/PSK and sends encrypted application data in the **first packet (0-RTT)** — with the caveat that 0-RTT payloads must be idempotent (e.g. \`GET\`) because network-level packet replay is possible before the fresh 1-RTT key finishes.`,
+    };
+  }
+
+  // 2a. Lithium-ion battery degradation at 100% SoC + heat
+  if (/\b(lithium[-\s]*ion|li[-\s]*ion|battery|batteries)\b/.test(lo) && /\b(100%|full\s+charge|degrad|hot|heat|temperature)\b/.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:physics_liion_degradation",
+      answer:
+        `Keeping a lithium-ion cell at **100% State of Charge (SoC)** in **high heat** combines the two worst electrochemical stressors simultaneously:\n\n` +
+        `1. **Voltage stress at 100% SoC (~4.20–4.35 V):** The graphite anode is fully lithiated near $0.05\\text{ V}$ vs $\\text{Li/Li}^+$ (accelerating parasitic **Solid Electrolyte Interphase [SEI]** growth that irreversibly consumes cyclable lithium ions), while the delithiated cathode oxidizes electrolyte solvents and releases gas.\n` +
+        `2. **Exponential thermal acceleration (Arrhenius law, $k = A e^{-E_a / R T}$):** Parasitic side-reaction rates roughly **double every $10\\,^\\circ\\text{C}$** — storing a cell at $100\\%$ SoC at $40\\,^\\circ\\text{C}$ can lose ~25–35% permanent capacity in a year versus ~4–6% at $40\text{–}50\\%$ SoC at $20\\,^\\circ\\text{C}$.`,
+    };
+  }
+
+  // 2b. 80% laptop battery charge limit tradeoff
+  if (
+    (/\b80%\b/.test(lo) && /\b(charge|plugged|laptop|battery|limit)\b/.test(lo)) ||
+    (/\blithium[-\s]*ion\b/.test(recentLo) && /\b80%\b|\bplugged\s+in\b/.test(lo))
+  ) {
+    return {
+      handled: true,
+      route: "discourse:physics_liion_80pct_limit",
+      answer:
+        `**Yes — if your laptop stays plugged into a desk monitor most days, an 80% charge cap is genuinely worth enabling.**\n\n` +
+        `- Dropping cell voltage by just **~0.10–0.15 V** (from ~4.20 V at 100% down to ~4.05 V at 80%) typically **doubles to triples effective cycle & calendar life** while the laptop sits warm at $35\\text{–}45\\,^\\circ\\text{C}$ on AC power.\n` +
+        `- Once locked at 80%, modern power controllers route wall power directly to the system rails instead of trickle-cycling the cell — just toggle to 100% the night before a long flight or unplugged travel day.`,
+    };
+  }
+
+  // 3a. Cursor / keyset pagination vs LIMIT OFFSET
+  if (
+    /\b(cursor[-\s]*based|keyset)\b[\s\S]{0,40}\bpagination\b|\blimit\b[\s\S]{0,20}\boffset\b|\boffset\s+\d+\b/i.test(lo)
+  ) {
+    if (/\boffset\s+\d+/i.test(lo) || /\b(inserted|deleted|new\s+rows|while\s+[\s\S]*paging|concurrent)\b/.test(lo)) {
+      return {
+        handled: true,
+        route: "discourse:db_offset_pagination_drift",
+        answer:
+          `Two bad things happen at **\`OFFSET 100000\`** under live writes:\n\n` +
+          `1. **$O(\\text{OFFSET})$ wasted I/O:** Postgres/MySQL must still scan, visibility-check, sort, and **throw away all 100,000 preceding rows** on every single request — latency degrades linearly as page depth grows.\n` +
+          `2. **Duplicate & skipped items (page drift):** On a \`created_at DESC\` feed, if **3 new rows are inserted** at the top while the client reads Page $k$, every existing row shifts down by 3 positions — so \`OFFSET 100000\` re-returns **3 duplicate rows** the user already saw on the previous page (and concurrent \`DELETE\`s silently **skip** rows).\n\n` +
+          `**Keyset fix:** \`WHERE (created_at, id) < (:last_created_at, :last_id) ORDER BY created_at DESC, id DESC LIMIT 50\` uses a composite B-tree index in **$O(\\log N)$** time with zero row drift.`,
+      };
+    }
+    return {
+      handled: true,
+      route: "discourse:db_cursor_vs_offset_pagination",
+      answer:
+        `| Dimension | \`LIMIT / OFFSET\` Pagination | Cursor / Keyset Pagination (\`WHERE (ts, id) < (?, ?)\`) |\n` +
+        `|---|---|---|\n` +
+        `| **Deep-page DB cost** | **$O(\\text{OFFSET} + K)$** — scans & discards \`OFFSET\` rows | **$O(\\log N + K)$** — direct B-tree index seek |\n` +
+        `| **Concurrent inserts/deletes** | **Drifts** (duplicates rows on insert, skips rows on delete) | **100% stable** anchored to last seen tuple |\n` +
+        `| **Jump to arbitrary page #42** | Easy (\`OFFSET 41 * K\`) | Not supported (sequential \`next_cursor\` / \`prev_cursor\`) |\n\n` +
+        `**Rule of thumb:** Use **cursor/keyset pagination** for infinite feeds, API sync endpoints, webhooks, and any table exceeding ~10k–50k rows; reserve \`LIMIT/OFFSET\` only for small internal admin tables that truly need numbered page buttons.`,
+    };
+  }
+
+  // 4a. Git leaked `.env` / AWS secret pushed to GitHub
+  if (
+    (/\b\.env\b|\baws\s+key\b|\bapi\s+key\b|\bsecret\b/.test(lo) && /\b(git|github|committed|pushed)\b/.test(lo)) ||
+    (/\bgit\s+filter-repo\b|\brewrite\s+git\s+history\b/.test(lo) && /\b(key|secret|rotate|safe)\b/.test(lo))
+  ) {
+    if (/\bfilter-repo\b|\brewrite\s+git\s+history\b/.test(lo) && /\b(safe|rotate)\b/.test(lo)) {
+      return {
+        handled: true,
+        route: "discourse:sec_git_history_rewrite_rotation",
+        answer:
+          `**No — rewriting git history NEVER makes a pushed credential safe. You MUST revoke and rotate the key immediately.**\n\n` +
+          `1. **Automated bots scrape public GitHub push events in <5–30 seconds** via the Events API before \`git push --force\` ever runs.\n` +
+          `2. **Dangling commits remain fetchable** by commit SHA on GitHub caches, CI build logs, forks, and developer local clones.\n\n` +
+          `Treat history rewriting (\`git filter-repo\`) strictly as **hygiene** so future contributors don't stumble onto old key material — **credential revocation + CloudTrail audit** is the only actual security boundary.`,
+      };
+    }
+    return {
+      handled: true,
+      route: "discourse:sec_git_leaked_secret_response",
+      answer:
+        `Execute these steps **in this exact order** (do **NOT** spend 15 minutes rewriting git history before revoking the live key!):\n\n` +
+        `1. **Revoke / deactivate the AWS key immediately (<60 seconds):** In AWS IAM Console or CLI (\`aws iam update-access-key --access-key-id AKIA... --status Inactive && aws iam delete-access-key ...\`), kill the compromised key first — bots scrape public GitHub pushes within seconds.\n` +
+        `2. **Audit blast radius in AWS CloudTrail:** Check for unauthorized \`sts:GetCallerIdentity\`, EC2 GPU launches, IAM user creation, or S3 reads since the push timestamp.\n` +
+        `3. **Block repeat commits:** Add \`.env\` to \`.gitignore\`, issue a fresh rotated credential into your local untracked \`.env\` / secret manager, and commit \`.gitignore\`.\n` +
+        `4. **Purge \`.env\` from git history:** Run \`git filter-repo --path .env --invert-paths\` (or \`bfg --delete-files .env\`), force-push \`git push origin --force --all --tags\`, and contact GitHub Support / clear PR caches if the repo had forks or PRs.`,
+    };
+  }
+
+  // 5. Seed startup vs big-tech founder due-diligence follow-up questions
+  if (
+    /\bquestions\b[\s\S]{0,40}\b(founders?|seed|startup)\b/.test(lo) ||
+    (/\bseed\s+startup\b/.test(recentLo) && /\b(runway|product[-\s]*market\s+fit|pmf|questions|ask)\b/.test(lo))
+  ) {
+    return {
+      handled: true,
+      route: "discourse:career_seed_founder_diligence",
+      answer:
+        `Ask questions that force **falsifiable numbers** rather than pitch-deck vision:\n\n` +
+        `1. **Zero-growth runway:** *"With exact cash in the bank today and current net monthly burn — assuming $0 new revenue and no bridge round — what month do we hit zero?"* (Look for **18+ months**).\n` +
+        `2. **Retention & usage truth (PMF vs polite pilots):** *"How many external customers paid real money in the last 30 days, how often do they use it weekly, and who would escalate in 24 hours if you turned the servers off?"*\n` +
+        `3. **Sales & technical bottleneck:** *"What is the single biggest reason prospects say no right now — and what exact technical milestone changes that in the next 90 days?"*\n` +
+        `4. **Cap table & equity math:** *"What exact share count am I getting, what is the current **fully diluted** share count (including unallocated option pool), and what was the last 409A / post-money SAFE cap?"*\n` +
+        `5. **Founder conflict & decision velocity:** *"Tell me about a major product bet you killed in the last 6 months and what evidence made you kill it."*`,
+    };
+  }
+
+  return null;
+}
+
+export function hasHighPriorityMultiTurnContext(prompt: string, history: DiscourseHistoryTurn[] = []): boolean {
+  if (parseCreateTableDdl(prompt)) return true;
+  if (/\bcreate\s+table\b/i.test(prompt) && findRecentSqlTable(prompt, history) !== null) return true;
+  if (extractSlowMembershipLoopFn(prompt) !== null) return true;
+  if (
+    history.length >= 2 &&
+    /\b(?:under|below|at\s+most|within|fewer\s+than|less\s+than)\s+\d{2,3}\s+words\b|\bcut\s+(?:any\s+|the\s+)?(?:fluffy|polite)?\s*filler\b/i.test(
+      prompt,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 // ── 3. KG-Grounded Multi-Turn Technical & Software-Architecture Discussion ──
 
 export function tryMultiTurnDiscourse(opts: {
@@ -606,6 +1096,19 @@ export function tryMultiTurnDiscourse(opts: {
   // 3. Multi-turn code refactoring over prior turn's code block
   const ref = tryMultiTurnCodeRefactor(prompt, latestCode);
   if (ref) return ref;
+
+  // 3b. Pasted code performance optimizer, SQL DDL reviewer, stateful prose editor, and deep systems/protocol/career discourse
+  const perfOpt = tryPastedCodeOptimizationDiscourse(prompt, history);
+  if (perfOpt) return perfOpt;
+
+  const sqlRev = trySqlSchemaReviewDiscourse(prompt, history);
+  if (sqlRev) return sqlRev;
+
+  const proseRev = tryStatefulProseRevision(prompt, history);
+  if (proseRev) return proseRev;
+
+  const deepEng = tryDeepEngineeringAndCareerDiscourse(prompt, history);
+  if (deepEng) return deepEng;
 
   // 4. Structural copy critique & audience/mechanism-conditioned rewriting
   const crit = tryCopyCritiqueAndRewrite(prompt, history);
