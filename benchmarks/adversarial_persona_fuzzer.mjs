@@ -3780,6 +3780,93 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 119: Wave 43 — Taxonomic Subset-Cardinality Monotonicity + Complement QA & Hydrostatic Pressure P=rho*g*h Auditing ──
+  {
+    sessionId: "fuzz_wave43_epistemic_subset_cardinality_and_hydrostatic",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEvery enterprise customer is a paying subscriber. Paying subscriber count is 1200. Enterprise customer count is 1500.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*subset-cardinality/i,
+      },
+      {
+        prompt: "Enterprise customer count is 450",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that audit, how many paying subscribers are not enterprise customers?",
+        mustMatch: /^\*\*750\*\*/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nFluid density is 1 kg/L. Column depth is 10 m. Hydrostatic pressure is 140 kPa.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Hydrostatic-pressure mismatch/i,
+      },
+      {
+        prompt: "Hydrostatic pressure is 98.1 kPa",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 120 (120th Session Milestone!): Wave 43 — 3 mod 4 Two-Squares, Burnside, Bridges -> Articulation, Vose Alias, fdatasync, Chandy-Lamport, SigLIP & Torricelli ──
+  {
+    sessionId: "fuzz_wave43_3mod4_burnside_bridges_vose_fdatasync_chandylamport_siglip_torricelli",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `find_bridges(n, edges)` finding all critical bridge edges in an undirected graph in O(V + E) time using Tarjans DFS",
+        mustMatch: /def find_bridges[\s\S]*low\[v\] > tin\[u\]/,
+        pyAssert:
+          "assert find_bridges(5, [(0,1),(1,2),(2,0),(1,3),(3,4)]) == [(1, 3), (3, 4)]",
+      },
+      {
+        prompt:
+          "now write `find_articulation_points(n, edges)` finding all cut-vertices (articulation points) in O(V + E) time",
+        mustMatch: /def find_articulation_points[\s\S]*low\[v\] >= tin\[u\]/,
+        pyAssert:
+          "assert find_articulation_points(5, [(0,1),(1,2),(2,0),(1,3),(3,4)]) == [1, 3] and find_articulation_points(4, [(0,1),(1,2),(2,3),(3,0)]) == []",
+      },
+      {
+        prompt:
+          "write a python `VoseAliasSampler` class preprocessing discrete weights in O(K) time and drawing categorical samples in O(1) time using Voses alias method",
+        mustMatch: /class VoseAliasSampler[\s\S]*self\.alias/,
+        pyAssert:
+          "import random; s = VoseAliasSampler([1.0, 3.0]); c = sum(s.sample(random.Random(i)) for i in range(400)); assert 250 <= c <= 350",
+      },
+      {
+        prompt:
+          "prove that no prime p congruent to 3 mod 4 can be written as a sum of two integer squares a^2 + b^2",
+        mustMatch: /HARD_VERIFIED[\s\S]*quadratic_nonresidue_minus_one_euler_criterion/,
+      },
+      {
+        prompt:
+          "prove Burnsides orbit-counting lemma that the number of orbits |X / G| equals (1 / |G|) sum_{g in G} |X^g|",
+        mustMatch: /HARD_VERIFIED[\s\S]*fubini_incidence_double_counting/,
+      },
+      {
+        prompt:
+          "what is the difference between fsync() and fdatasync() on Linux, and why can write() + rename() without fsync leave a 0-byte file after power loss?",
+        mustMatch: /fdatasync[\s\S]*parent_dir_fd/i,
+      },
+      {
+        prompt:
+          "how does the Chandy-Lamport distributed snapshot algorithm record a causally consistent global cut and in-flight FIFO channel messages without stopping execution?",
+        mustMatch: /MARKER[\s\S]*Flink/i,
+      },
+      {
+        prompt:
+          "compare CLIP symmetric InfoNCE contrastive loss against SigLIP pairwise sigmoid loss for vision-language pretraining",
+        mustMatch: /all_gather[\s\S]*SigLIP/i,
+      },
+      {
+        prompt:
+          "using Torricellis law, water drains through a circular orifice of radius 2 cm located at a depth of 5 m below the surface of an open tank (discharge coefficient 0.62). what is the ideal efflux speed and volumetric discharge flow rate?",
+        mustMatch: /9\.90\\text\{ m\/s\}[\s\S]*7\.72\\text\{ L\/s\}/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

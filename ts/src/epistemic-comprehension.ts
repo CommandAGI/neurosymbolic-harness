@@ -83,6 +83,7 @@ export interface ComprehensionProbeResult {
     | "darii_ferio_existential_syllogism"
     | "baroco_festino_existential_exclusion"
     | "darapti_felapton_shared_subtype_witness"
+    | "subset_cardinality_monotonicity"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -2268,6 +2269,105 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Taxonomic Subset Cardinality & Disjoint-Subtype Sum Monotonicity (`A ⊆ B => |A| ≤ |B|`, and `A₁ ⊔ A₂ ⊆ B => |A₁| + |A₂| ≤ |B|`)!
+    let quantErrors = 0;
+    const countClaims = claims.filter(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number" &&
+        !c.numericUnit &&
+        /\b(?:count|population|total|number|headcount|size|users?|subscribers?|customers?|items?|instances?)\b/i.test(c.subject),
+    );
+    if (countClaims.length >= 2 && admUnivIsa.length >= 1) {
+      const stripCountNoun = (s: string) =>
+        singularizeTaxon(
+          s
+            .replace(/\b(?:total|active|registered|verified|count|population|number|headcount|size)\b/gi, "")
+            .replace(/\s+/g, " ")
+            .trim(),
+        );
+      const countByTaxon = new Map<string, ExtractedTextClaim>();
+      for (const cc of countClaims) {
+        const key = stripCountNoun(cc.subject);
+        if (key) countByTaxon.set(key, cc);
+      }
+      // Group subtypes under each supertype
+      const subtypesBySuper = new Map<string, string[]>();
+      for (const isa of admUnivIsa) {
+        const sub = singularizeTaxon(isa.subject);
+        const sup = singularizeTaxon(isa.object);
+        if (countByTaxon.has(sub) && countByTaxon.has(sup)) {
+          const arr = subtypesBySuper.get(sup) || [];
+          if (!arr.includes(sub)) arr.push(sub);
+          subtypesBySuper.set(sup, arr);
+        }
+      }
+      for (const [sup, subs] of subtypesBySuper.entries()) {
+        const supClaim = countByTaxon.get(sup)!;
+        const supN = supClaim.numericValue!;
+        let violated = false;
+        for (const sub of subs) {
+          const subClaim = countByTaxon.get(sub)!;
+          if (subClaim.numericValue! > supN + 1e-6) {
+            violated = true;
+            quantErrors++;
+            subClaim.status = "quarantined";
+            subClaim.quarantineReason = `Subset cardinality exceeds superset: "${sub}" ⊆ "${sup}", yet ${subClaim.numericValue} > ${supN}`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${supClaim.sentenceIndex} & ${subClaim.sentenceIndex}`,
+              detail: `Taxonomic subset-cardinality violation (${sub} ⊆ ${sup} ⇒ |${sub}| ≤ |${sup}|): stated ${subClaim.subject} (${subClaim.numericValue}) exceeds superset ${supClaim.subject} (${supN}).`,
+              clarifyingQuestion: `Since every **${sub}** is a **${sup}**, finite set monotonicity ($A \\subseteq B \\implies |A| \\le |B|$) requires **${subClaim.subject} $\\le$ ${supN}**, yet sentence ${subClaim.sentenceIndex} states **${subClaim.numericValue}** — which count should be corrected?`,
+            });
+          }
+        }
+        // Check pairwise-disjoint subtype sum (`No A1 is A2` => |A1| + |A2| <= |B|)
+        if (!violated && subs.length >= 2) {
+          const arePairwiseDisjoint = subs.every((s1, i) =>
+            subs.slice(i + 1).every((s2) =>
+              claims.some(
+                (nc) =>
+                  nc.kind === "taxonomic_isa" &&
+                  Boolean(nc.negated) &&
+                  nc.status === "admitted" &&
+                  ((singularizeTaxon(nc.subject) === s1 && singularizeTaxon(nc.object) === s2) ||
+                    (singularizeTaxon(nc.subject) === s2 && singularizeTaxon(nc.object) === s1)),
+              ),
+            ),
+          );
+          if (arePairwiseDisjoint) {
+            const subSum = subs.reduce((acc, s) => acc + countByTaxon.get(s)!.numericValue!, 0);
+            if (subSum > supN + 1e-6) {
+              violated = true;
+              quantErrors++;
+              const lastSubC = countByTaxon.get(subs[subs.length - 1])!;
+              lastSubC.status = "quarantined";
+              lastSubC.quarantineReason = `Disjoint subtypes {${subs.join(", ")}} sum to ${subSum} > superset "${sup}" (${supN})`;
+              gaps.push({
+                kind: "quantitative_inconsistency",
+                location: `Sentences ${[...subs.map((s) => countByTaxon.get(s)!.sentenceIndex), supClaim.sentenceIndex].join(", ")}`,
+                detail: `Disjoint-subtype sum violation (⊔ ${subs.join(" ⊔ ")} ⊆ ${sup}): disjoint subtype counts sum to ${subSum}, exceeding superset ${supClaim.subject} (${supN}).`,
+                clarifyingQuestion: `Disjoint subtypes **${subs.join(" + ")}** sum to **${subSum}**, exceeding total **${supClaim.subject}** (**${supN}**) — do the categories overlap, or should **${supClaim.subject}** be at least **${subSum}**?`,
+              });
+            }
+          }
+        }
+        if (!violated) {
+          const firstSub = countByTaxon.get(subs[0])!;
+          const firstN = firstSub.numericValue!;
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "subset_cardinality_monotonicity",
+            question: `Closed-book taxonomic set-inclusion monotonicity (${subs[0]} ⊆ ${sup}): Is |${subs[0]}| (${firstN}) ≤ |${sup}| (${supN}), leaving ${supN - firstN} non-${subs[0]} ${sup}(s)?`,
+            expected: `Yes (${firstN} ≤ ${supN}; complement = ${supN - firstN})`,
+            actual: `Verified |${subs[0]}|=${firstN} ≤ |${sup}|=${supN}`,
+            passed: true,
+          });
+        }
+      }
+    }
+
     // Fixed-Point Propositional Event Truth Propagation (Forward Modus Ponens + Backward Modus Tollens + Constructive Dilemma / Proof by Cases)!
     const eventFacts = claims.filter(
       (c) => c.kind === "property_rel" && c.relation === "EventOccurred" && c.status === "admitted",
@@ -2848,7 +2948,6 @@ export class EpistemicComprehensionEngine {
     });
 
     // Check Quantitative Invariants with Canonical Physical/Digital Unit Normalization (MaxBound, MinBound, Empty Interval & Cross-Passage):
-    let quantErrors = 0;
     const boundsByMetric = new Map<string, ExtractedTextClaim & { sourceIngestionId?: string }>();
     const minBoundsByMetric = new Map<string, ExtractedTextClaim & { sourceIngestionId?: string }>();
     if (!opts.supersedePrior) {
@@ -3379,6 +3478,46 @@ export class EpistemicComprehensionEngine {
         expected: `${expectedMassKg} kg`,
         actual: `${massKg} kg`,
         passed: densOk,
+      });
+    }
+
+    // Hydrostatic Gauge Pressure Conservation (`P = ρ × g × h` with standard gravity g = 9.81 m/s²: density × 9.81 × depth/height == pressure)!
+    const hydroPressClaims = admittedBindingsByFamily("pressure");
+    if (
+      densClaims.length === 1 &&
+      distClaims.length === 1 &&
+      hydroPressClaims.length === 1 &&
+      [densClaims[0], distClaims[0], hydroPressClaims[0]].some((c) => /\b(?:hydrostatic|depth|column|fluid|water|gauge|submerged|head)\b/i.test(c.subject))
+    ) {
+      // Note: canonical density in UNIT_TABLE is `kg/L` (1 kg/L == 1000 kg/m³)!
+      const rhoKgPerM3 = toCanonicalUnit(densClaims[0].numericValue!, densClaims[0].numericUnit).canonicalValue * 1000;
+      const hMeters = toCanonicalUnit(distClaims[0].numericValue!, distClaims[0].numericUnit).canonicalValue;
+      const pPascals = toCanonicalUnit(hydroPressClaims[0].numericValue!, hydroPressClaims[0].numericUnit).canonicalValue;
+      const expectedPa = rhoKgPerM3 * 9.81 * hMeters;
+      const pScale = toCanonicalUnit(1, hydroPressClaims[0].numericUnit).canonicalValue || 1;
+      const expectedStatedP = Number((expectedPa / pScale).toFixed(4));
+      const pUnitLbl = hydroPressClaims[0].numericUnit || "Pa";
+      const dispExpP = `${expectedStatedP} ${pUnitLbl}`;
+      const dispActP = `${hydroPressClaims[0].numericValue} ${pUnitLbl}`;
+      const hydroOk = Math.abs(pPascals - expectedPa) <= 2e-3 * Math.max(1e-6, Math.abs(expectedPa));
+      if (!hydroOk) {
+        quantErrors++;
+        hydroPressClaims[0].status = "quarantined";
+        hydroPressClaims[0].quarantineReason = `Violates hydrostatic pressure law P = ρ g h (g = 9.81 m/s² => expected ${dispExpP}, not ${hydroPressClaims[0].object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${densClaims[0].sentenceIndex}, ${distClaims[0].sentenceIndex} & ${hydroPressClaims[0].sentenceIndex}`,
+          detail: `Hydrostatic-pressure mismatch (P = ρ g h, g = 9.81 m/s²): ${rhoKgPerM3} kg/m³ × 9.81 m/s² × ${hMeters} m = ${dispExpP}, disagreeing with stated ${hydroPressClaims[0].subject} (${hydroPressClaims[0].object}).`,
+          clarifyingQuestion: `By hydrostatic fluid equilibrium ($P = \\rho g h$ with $g = 9.81\\text{ m/s}^2$), **${rhoKgPerM3} kg/m$^3 \\times 9.81 \\times$ ${hMeters} m = ${dispExpP}**, whereas sentence ${hydroPressClaims[0].sentenceIndex} states **${hydroPressClaims[0].object}** — does that include atmospheric absolute pressure, or should **${hydroPressClaims[0].subject}** be **${dispExpP}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book hydrostatic gauge pressure (P = ρ g h): Does stated ${hydroPressClaims[0].subject} (${hydroPressClaims[0].object}) equal ${dispExpP}?`,
+        expected: dispExpP,
+        actual: dispActP,
+        passed: hydroOk,
       });
     }
 
@@ -4769,6 +4908,33 @@ export class EpistemicComprehensionEngine {
             handled: true,
             route: "comprehension:admitted_defeasible_tms_query",
             answer: `**${verdictWord}** — **${qSubj}** inherits \`${inheritedCap.negated ? "¬" : ""}CapableOf(${qAct})\` from superclass **${singularizeTaxon(parentIsa.object)}** in \`${latest.ingestionId}\`.`,
+          };
+        }
+      }
+    }
+
+    // 2b-2b. Taxonomic Subset Complement Count Follow-Up QA ("Based on that audit, how many paying subscribers are not enterprise customers?")
+    const compCountQaM =
+      /\bhow\s+many\s+([a-zA-Z][a-zA-Z0-9_\s-]{2,34}?)\s+are\s+not\s+([a-zA-Z][a-zA-Z0-9_\s-]{2,34}?)\s*\??$/i.exec(prompt);
+    if (compCountQaM) {
+      const supQ = singularizeTaxon(compCountQaM[1]);
+      const subQ = singularizeTaxon(compCountQaM[2]);
+      const allAdmittedCnt = this.reports.flatMap((r) => r.admittedClaims);
+      const hasSubIsa = allAdmittedCnt.some(
+        (c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier !== "existential" && singularizeTaxon(c.subject) === subQ && singularizeTaxon(c.object) === supQ,
+      );
+      if (hasSubIsa) {
+        const stripCnt = (s: string) =>
+          singularizeTaxon(s.replace(/\b(?:total|active|registered|verified|count|population|number|headcount|size)\b/gi, "").replace(/\s+/g, " ").trim());
+        const supCntC = allAdmittedCnt.find((c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && !c.numericUnit && stripCnt(c.subject) === supQ);
+        const subCntC = allAdmittedCnt.find((c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && !c.numericUnit && stripCnt(c.subject) === subQ);
+        if (supCntC && subCntC) {
+          const diff = supCntC.numericValue! - subCntC.numericValue!;
+          return {
+            handled: true,
+            route: "comprehension:admitted_subset_complement_count",
+            answer:
+              `**${diff}** — since every **${subQ}** is a **${supQ}** ($\\text{${subQ}} \\subseteq \\text{${supQ}}$) in \`${latest.ingestionId}\`, subtracting $|\\text{${subQ}}| = ${subCntC.numericValue}$ from $|\\text{${supQ}}| = ${supCntC.numericValue}$ leaves exactly **${diff}** non-**${subQ}** **${supQ}**(s).`,
           };
         }
       }

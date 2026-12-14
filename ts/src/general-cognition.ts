@@ -38,6 +38,49 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Torricelli's Law Fluid Efflux Velocity (`v = sqrt(2 * g * h)`) & Orifice Volumetric Flow Rate (`Q = C_d * A * v`)!
+  if (
+    (/\btorricelli'?s?\s+law\b/i.test(lo) || (/\borifice\b|\befflux\b/i.test(lo) && /\b(?:tank|depth|head|below\s+the\s+surface)\b/i.test(lo))) &&
+    /\d/.test(prompt)
+  ) {
+    const hM = /(?:depth|height|head|below[^0-9]{0,20}?)\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*(m|meters?|cm)\b/i.exec(prompt);
+    if (hM) {
+      const rawH = Number(hM[1]);
+      const hMeters = /^cm$/i.test(hM[2]) ? rawH / 100 : rawH;
+      if (hMeters > 0) {
+        const g = 9.81;
+        const v = Math.sqrt(2 * g * hMeters);
+        const cdM = /discharge\s+coefficient\s*(?:c_?d\s*)?(?:of|=|is)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const cd = cdM ? Number(cdM[1]) : 1.0;
+        const radCmM = /radius\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*cm\b/i.exec(prompt);
+        const areaCm2M = /area\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*(?:cm\^2|cm2)\b/i.exec(prompt);
+        const lines: string[] = [
+          `Applying **Torricelli's Law** (Bernoulli streamline from free surface to open orifice at depth $h = ${hMeters}\\text{ m}$, $g = 9.81\\text{ m/s}^2$):\n`,
+          `• **Ideal Efflux Speed ($v = ${v.toFixed(2)}$ m/s):** $$v = \\sqrt{2 g h} = \\sqrt{2 \\times 9.81 \\times ${hMeters}} = \\mathbf{${v.toFixed(2)}\\text{ m/s}}$$`,
+        ];
+        let areaM2: number | null = null;
+        if (radCmM) {
+          const rM = Number(radCmM[1]) / 100;
+          areaM2 = Math.PI * rM * rM;
+        } else if (areaCm2M) {
+          areaM2 = Number(areaCm2M[1]) * 1e-4;
+        }
+        if (areaM2 !== null && areaM2 > 0) {
+          const qM3s = cd * areaM2 * v;
+          const qLps = qM3s * 1000;
+          lines.push(
+            `• **Volumetric Discharge Flow Rate ($Q = ${qLps.toFixed(2)}$ L/s, $C_d = ${cd}$):** $$Q = C_d A \\sqrt{2 g h} = ${cd} \\times ${areaM2.toExponential(4)}\\text{ m}^2 \\times ${v.toFixed(4)}\\text{ m/s} = \\mathbf{${qLps.toFixed(2)}\\text{ L/s}}$$`,
+          );
+        }
+        return {
+          handled: true,
+          route: "general:torricelli_efflux_and_flow_rate",
+          answer: lines.join("\n"),
+        };
+      }
+    }
+  }
+
   // Fixed-Income Coupon Bond Present-Value Pricing, Macaulay Duration & Modified Duration Solver!
   if (
     /\bmacaulay\s+duration\b|\bmodified\s+duration\b|(?:\bbond\b[\s\S]*\bcoupon\b[\s\S]*\byield(?:\s+to\s+maturity|\b|\s+of)\b[\s\S]*\b(?:price|duration)\b)/i.test(

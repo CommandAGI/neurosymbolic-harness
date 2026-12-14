@@ -5546,6 +5546,207 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - Observes that protecting just the **top 1% highest-activation input channels** preserves nearly all FP16 quality without modifying weights via Hessian updates. Instead of mixed-precision hardware headaches, AWQ multiplies salient weight columns by a scale $s_j > 1$ and divides the preceding LayerNorm/projection by $s_j$: $(W_j \\cdot s_j)(X_j / s_j) = W_j X_j$ — reducing relative quantization error on salient channels while keeping **100% uniform INT4 kernels** and stronger cross-domain generalization!`,
         };
     }
+    // 5dg. Undirected Graph Connectivity: Tarjan Bridges (`find_bridges`) -> Turn-2 Articulation Cut-Vertices (`find_articulation_points`)!
+    const priorHasBridges = history.some((m) => m.role === "assistant" && /\bdef\s+find_bridges\b/.test(m.text));
+    if (/\bfind_articulation_points\b|\barticulation\s+points?\b[\s\S]*\b(?:python|def|write|implement)\b/i.test(lo) ||
+        (priorHasBridges && /\barticulation\s+points?\b|\bcut[-\s]*vertices\b/i.test(lo))) {
+        const fnArt = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "find_articulation_points";
+        const artCode = [
+            `def ${fnArt}(n: int, edges: list[tuple[int, int]]) -> list[int]:`,
+            `    adj: list[list[tuple[int, int]]] = [[] for _ in range(n)]`,
+            `    for eid, (u, v) in enumerate(edges):`,
+            `        adj[u].append((v, eid))`,
+            `        adj[v].append((u, eid))`,
+            `    tin = [-1] * n`,
+            `    low = [0] * n`,
+            `    is_cut = [False] * n`,
+            `    timer = 0`,
+            ``,
+            `    def dfs(u: int, parent_eid: int) -> None:`,
+            `        nonlocal timer`,
+            `        tin[u] = low[u] = timer`,
+            `        timer += 1`,
+            `        dfs_children = 0`,
+            `        for v, eid in adj[u]:`,
+            `            if eid == parent_eid:`,
+            `                continue`,
+            `            if tin[v] != -1:`,
+            `                if tin[v] < low[u]:`,
+            `                    low[u] = tin[v]`,
+            `            else:`,
+            `                dfs_children += 1`,
+            `                dfs(v, eid)`,
+            `                if low[v] < low[u]:`,
+            `                    low[u] = low[v]`,
+            `                if parent_eid != -1 and low[v] >= tin[u]:`,
+            `                    is_cut[u] = True`,
+            `        if parent_eid == -1 and dfs_children >= 2:`,
+            `            is_cut[u] = True`,
+            ``,
+            `    for i in range(n):`,
+            `        if tin[i] == -1:`,
+            `            dfs(i, -1)`,
+            `    return [i for i in range(n) if is_cut[i]]`,
+        ].join("\n");
+        const verifyArt = [
+            artCode,
+            `assert ${fnArt}(5, [(0,1),(1,2),(2,0),(1,3),(3,4)]) == [1, 3]`,
+            `assert ${fnArt}(4, [(0,1),(1,2),(2,3),(3,0)]) == []`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_tarjan_articulation_points",
+            pythonCodeToVerify: verifyArt,
+            answer: `Whereas a **bridge** requires strict inequality \`low[v] > tin[u]\`, an **articulation point** (cut-vertex) triggers whenever a non-root vertex $u$ has a DFS child $v$ with **\`low[v] >= tin[u]\`** (no back-edge from $v$'s subtree climbs *strictly above* $u$), OR when a DFS tree root has **\`dfs_children >= 2\`**:\n\n` +
+                `\`\`\`python\n${artCode}\n\`\`\``,
+        };
+    }
+    if (/\bfind_bridges\b|(?:\btarjan(?:'?s)?\b[\s\S]*\bbridges?\b)|(?:\bcritical\s+connections?\b|\bbridges?\s+in\s+an?\s+undirected\s+graph\b)[\s\S]*\b(?:python|def|write)/i.test(lo)) {
+        const fnBr = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "find_bridges";
+        const brCode = [
+            `def ${fnBr}(n: int, edges: list[tuple[int, int]]) -> list[tuple[int, int]]:`,
+            `    adj: list[list[tuple[int, int]]] = [[] for _ in range(n)]`,
+            `    for eid, (u, v) in enumerate(edges):`,
+            `        adj[u].append((v, eid))`,
+            `        adj[v].append((u, eid))`,
+            `    tin = [-1] * n`,
+            `    low = [0] * n`,
+            `    timer = 0`,
+            `    bridges: list[tuple[int, int]] = []`,
+            ``,
+            `    def dfs(u: int, parent_eid: int) -> None:`,
+            `        nonlocal timer`,
+            `        tin[u] = low[u] = timer`,
+            `        timer += 1`,
+            `        for v, eid in adj[u]:`,
+            `            if eid == parent_eid:`,
+            `                continue`,
+            `            if tin[v] != -1:`,
+            `                if tin[v] < low[u]:`,
+            `                    low[u] = tin[v]`,
+            `            else:`,
+            `                dfs(v, eid)`,
+            `                if low[v] < low[u]:`,
+            `                    low[u] = low[v]`,
+            `                if low[v] > tin[u]:`,
+            `                    bridges.append((min(u, v), max(u, v)))`,
+            ``,
+            `    for i in range(n):`,
+            `        if tin[i] == -1:`,
+            `            dfs(i, -1)`,
+            `    bridges.sort()`,
+            `    return bridges`,
+        ].join("\n");
+        const verifyBr = [
+            brCode,
+            `assert ${fnBr}(5, [(0,1),(1,2),(2,0),(1,3),(3,4)]) == [(1, 3), (3, 4)]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_tarjan_graph_bridges",
+            pythonCodeToVerify: verifyBr,
+            answer: `**Tarjan's bridge-finding DFS** tracks discovery timestamp \`tin[u]\` and earliest reachable ancestor \`low[u]\` (ignoring the incoming edge ID \`parent_eid\` so parallel multigraph edges are handled accurately!): a tree edge $(u, v)$ is a **bridge** iff **\`low[v] > tin[u]\`** in **$O(V + E)$ linear time**:\n\n` +
+                `\`\`\`python\n${brCode}\n\`\`\``,
+        };
+    }
+    // 5dh. Probabilistic Algorithms: Vose's O(1) Alias Method Categorical Sampler (`VoseAliasSampler`)!
+    if (/\bvosealiassampler\b|\bvose(?:'?s)?\s+alias\b|\balias\s+method\b[\s\S]*\b(?:o\(1\)|sampl|python|class)/i.test(lo)) {
+        const aliasCode = [
+            `import random`,
+            ``,
+            `class VoseAliasSampler:`,
+            `    def __init__(self, weights: list[float]) -> None:`,
+            `        if not weights or any(w < 0 for w in weights) or sum(weights) <= 0:`,
+            `            raise ValueError("weights must be non-negative with positive sum")`,
+            `        self.k = len(weights)`,
+            `        total = float(sum(weights))`,
+            `        scaled = [w * self.k / total for w in weights]`,
+            `        self.prob = [0.0] * self.k`,
+            `        self.alias = [0] * self.k`,
+            `        small = [i for i, p in enumerate(scaled) if p < 1.0]`,
+            `        large = [i for i, p in enumerate(scaled) if p >= 1.0]`,
+            `        while small and large:`,
+            `            s = small.pop()`,
+            `            g = large.pop()`,
+            `            self.prob[s] = scaled[s]`,
+            `            self.alias[s] = g`,
+            `            scaled[g] = (scaled[g] + scaled[s]) - 1.0`,
+            `            if scaled[g] < 1.0:`,
+            `                small.append(g)`,
+            `            else:`,
+            `                large.append(g)`,
+            `        while large:`,
+            `            self.prob[large.pop()] = 1.0`,
+            `        while small:`,
+            `            self.prob[small.pop()] = 1.0`,
+            ``,
+            `    def sample(self, rng: random.Random | None = None) -> int:`,
+            `        r = rng or random`,
+            `        col = r.randrange(self.k)`,
+            `        return col if r.random() < self.prob[col] else self.alias[col]`,
+        ].join("\n");
+        const verifyAlias = [
+            aliasCode,
+            `rng = random.Random(42)`,
+            `s = VoseAliasSampler([1.0, 2.0, 7.0])`,
+            `counts = [0, 0, 0]`,
+            `for _ in range(10000):`,
+            `    counts[s.sample(rng)] += 1`,
+            `assert 800 <= counts[0] <= 1200 and 1750 <= counts[1] <= 2250 and 6700 <= counts[2] <= 7300`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_vose_alias_o1_sampler",
+            pythonCodeToVerify: verifyAlias,
+            answer: `**Vose's Alias Method** packs $K$ scaled probabilities $K p_i$ into $K$ equal-mass two-outcome columns (\`prob[col]\` vs. \`alias[col]\`) using two worklists (\`small < 1\` and \`large >= 1\`) in **$O(K)$ preprocessing time**, enabling exact categorical draws in **strictly $O(1)$ worst-case time** (1 uniform column index + 1 coin toss, vs. $O(\\log K)$ CDF binary search):\n\n` +
+                `\`\`\`python\n${aliasCode}\n\`\`\``,
+        };
+    }
+    // 5di. Systems / Linux Crash-Safe Persistence: `fsync()` vs `fdatasync()` vs `O_DIRECT` & Atomic File Replacement!
+    if ((/\bfdatasync\b/i.test(lo) && /\bfsync\b/i.test(lo)) || (/\batomic\s+file\b/i.test(lo) && /\brename\b[\s\S]*\bfsync\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:sys_linux_fsync_fdatasync_atomic_rename",
+            answer: `Crash-safe persistence on POSIX/Linux filesystems (\`ext4\`, \`XFS\`) requires understanding the exact durability boundaries of **\`fsync()\`**, **\`fdatasync()\`**, **\`O_DIRECT\`**, and the **4-step atomic \`rename()\` protocol**:\n\n` +
+                `1. **\`fsync()\` (2 Disk Flushes) vs. \`fdatasync()\` (1 Disk Flush on Pre-Allocated WALs):**\n` +
+                `   - **\`fsync(fd)\`** flushes *both* dirty file data blocks *and* all inode metadata (\`mtime\`, \`ctime\`, file size) through the NVMe volatile write cache (\`FLUSH CACHE\` / FUA).\n` +
+                `   - **\`fdatasync(fd)\`** skips flushing non-essential inode timestamps (\`mtime\`/\`atime\`) whenever the file's **byte size / block allocation did not change** — which is why databases (Postgres WAL, RocksDB, etcd) **pre-allocate fixed-size WAL segments** and call \`fdatasync()\`, cutting metadata I/O in half!\n` +
+                `   - **\`O_DIRECT\`:** Bypasses the kernel page cache (preventing double-buffering next to a DB's own buffer pool), but does **not** by itself guarantee drive-controller non-volatility without \`O_DSYNC\` or \`fdatasync()\`.\n` +
+                `2. **Why \`write("cfg.tmp") + rename("cfg.tmp", "cfg.json")\` Can Leave a 0-Byte File After Power Loss:**\n` +
+                `   - \`rename()\` is atomic with respect to *concurrent processes*, NOT power loss! If the journal commits the metadata \`rename\` before delayed allocation flushes \`cfg.tmp\`'s data blocks, reboot leaves an empty/truncated file.\n` +
+                `   - **Correct 4-Step Crash-Safe Protocol:** (1) \`write()\` to \`cfg.tmp\` in the **same directory**, (2) **\`fsync(tmp_fd)\`** + \`close(tmp_fd)\`, (3) **\`rename("cfg.tmp", "cfg.json")\`**, and (4) **\`fsync(parent_dir_fd)\`** so the directory entry update itself is durable on disk!`,
+        };
+    }
+    // 5dj. Distributed Systems: Chandy–Lamport Global Snapshot Algorithm & Consistent Cuts!
+    if (/\bchandy[-\s]*lamport\b|(?:\bdistributed\s+global\s+snapshots?\b[\s\S]*\bconsistent\s+cuts?\b)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:dist_chandy_lamport_consistent_cut_snapshot",
+            answer: `The **Chandy–Lamport Distributed Snapshot Algorithm** (1985) captures a causally consistent global state (each node's local state **plus all messages in transit** across FIFO channels) **without stopping normal execution or synchronizing physical clocks**:\n\n` +
+                `1. **What Makes a Global Cut $C$ Causally Consistent (No "Orphan" Effect Without Its Cause):**\n` +
+                `   - A cut $C$ is **consistent** iff for every event $e' \\in C$ and every causally preceding event $e \\to e'$, **$e \\in C$ as well** (no recorded receive event whose corresponding send event lies *outside* the snapshot!).\n` +
+                `2. **FIFO Channel Marker Rules:**\n` +
+                `   - **Initiator / First Marker Receipt on Channel $c_{k \\to i}$:** Process $p_i$ atomically (a) records its own local state $S_i$, (b) marks incoming channel $c_{k \\to i}$'s in-flight state as **empty** ($\\varnothing$), (c) immediately broadcasts a special **\`MARKER\`** message out along *every* outgoing channel $c_{i \\to j}$, and (d) starts recording incoming application messages on all *other* incoming channels $c_{m \\to i}$ ($m \\ne k$).\n` +
+                `   - **Subsequent Marker Receipt on Channel $c_{m \\to i}$:** Process $p_i$ stops recording $c_{m \\to i}$; the exact sequence of application messages received on $c_{m \\to i}$ *after* $p_i$ recorded $S_i$ and *before* $c_{m \\to i}$'s \`MARKER\` arrived is the exact in-flight channel state!\n` +
+                `   - **Used directly in:** Apache Flink's **Asynchronous Barrier Snapshotting** for exactly-once streaming state checkpoints.`,
+        };
+    }
+    // 5dk. Machine Learning / Vision-Language: `CLIP` Symmetric InfoNCE Contrastive Loss vs. `SigLIP` Pairwise Sigmoid Loss!
+    if ((/\bclip\b/i.test(lo) && /\bsiglip\b/i.test(lo)) || (/\bsiglip\b/i.test(lo) && /\binfonce\b|\bcontrastive|\bsigmoid\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:ml_clip_infonce_vs_siglip_sigmoid_loss",
+            answer: `**\`CLIP\`** (Radford et al., 2021) and **\`SigLIP\`** (Zhai et al., 2023) both align normalized image embeddings $u_i = f(I_i)/\\|f(I_i)\\|$ and text embeddings $v_j = g(T_j)/\\|g(T_j)\\|$ into a shared hypersphere, but replacing **global batch softmax (\`InfoNCE\`)** with **independent pairwise binary logistic loss (\`SigLIP\`)** removes a major distributed scaling bottleneck:\n\n` +
+                `1. **\`CLIP\` Symmetric \`InfoNCE\` Softmax Loss (Requires Global $N \\times N$ Normalization):**\n` +
+                `   - Treats each batch of $N$ pairs as an $N$-way classification problem along rows (image-to-text) and columns (text-to-image) with learnable temperature $t = e^{t'}$:\n` +
+                `     $$\\mathcal{L}_{\\text{CLIP}} = -\\frac{1}{2N}\\sum_{i=1}^N \\left[\\log \\frac{e^{t u_i^\\top v_i}}{\\sum_{j=1}^N e^{t u_i^\\top v_j}} + \\log \\frac{e^{t u_i^\\top v_i}}{\\sum_{j=1}^N e^{t u_j^\\top v_i}}\\right]$$\n` +
+                `   - **Bottlenecks:** Computing the denominator $\\sum_{j=1}^N e^{t u_i^\\top v_j}$ requires an expensive cross-GPU \`all_gather\` of embeddings, suffers numerical asymmetry at small/medium batch sizes, and needs huge batches ($N = 32{,}768$) to stabilize.\n` +
+                `2. **\`SigLIP\` Pairwise Sigmoid Loss (Zero Global Normalizer + Ring-Chunked Memory):**\n` +
+                `   - Treats every $(i, j)$ pair as an **independent binary logistic regression** ($z_{ij} = +1$ if $i = j$ else $-1$) with learnable bias $b$ (initialized to $b \\approx -10$ so the $N(N-1)$ easy negatives don't overwhelm gradients at step 0!):\n` +
+                `     $$\\mathcal{L}_{\\text{SigLIP}} = -\\frac{1}{N}\\sum_{i=1}^N \\sum_{j=1}^N \\log \\frac{1}{1 + \\exp\\!\\big(z_{ij}(-t\\, u_i^\\top v_j + b)\\big)}$$\n` +
+                `   - Because there is **no global row/column sum inside the log**, devices pass small embedding chunks around a device ring without materializing the full $N \\times N$ similarity matrix, achieving stronger zero-shot accuracy even at $4\\text{k}–16\\text{k}$ batch sizes!`,
+        };
+    }
     return null;
 }
 //# sourceMappingURL=multiturn-discourse.js.map
