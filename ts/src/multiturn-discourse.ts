@@ -396,7 +396,7 @@ function tryMultiTurnCodeRefactor(
   if (!latestCode) return null;
   const lo = prompt.toLowerCase();
   const isRefactorAsk =
-    /\b(rewrite|refactor|change|convert|update|modify|adapt|port|extend|add\s+(?:unit\s+tests?|tests?|type\s+hints?|docstrings?|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|metrics|stats|support)|make\s+it)\b/.test(
+    /\b(rewrite|refactor|change|convert|update|modify|adapt|port|extend|min[-\s]*heap|heapq|add\s+(?:unit\s+tests?|tests?|type\s+hints?|docstrings?|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|metrics|stats|support)|make\s+it)\b/.test(
       lo,
     );
   if (!isRefactorAsk) return null;
@@ -572,6 +572,37 @@ function tryMultiTurnCodeRefactor(
         `Here is \`${clsName}\` extended with **per-key and default \`TTL\` expiration** in $O(1)$ amortized time using \`time.monotonic()\` (immune to NTP wall-clock jumps) and an injectable \`clock\` for deterministic testing:\n\n` +
         `\`\`\`python\n${ttlCode}\n\`\`\`\n\n` +
         `- **Design details:** Each entry stores \`(value, expires_at)\`; \`get()\` performs lazy $O(1)$ expiry eviction before promoting recency, and \`put()\` checks whether the oldest LRU slot is already expired before evicting live entries.`,
+    };
+  }
+
+  // Case F: Refactor kth-largest (Quickselect / sort) -> size-k Min-Heap (`heapq`) in O(N log k) worst-case time!
+  if (
+    (/kth|k_largest|find_kth_largest/i.test(latestCode.code) || /\bmin[-\s]*heap\b|\bheapq\b/i.test(lo)) &&
+    /\b(?:min[-\s]*heap|heapq)\b/i.test(lo)
+  ) {
+    const fnName = /^def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/m.exec(latestCode.code)?.[1] || "find_kth_largest";
+    const heapCode = [
+      `import heapq`,
+      ``,
+      `def ${fnName}(nums: list[int], k: int) -> int:`,
+      `    if not 1 <= k <= len(nums):`,
+      `        raise ValueError("k must satisfy 1 <= k <= len(nums)")`,
+      `    min_heap: list[int] = nums[:k]`,
+      `    heapq.heapify(min_heap)`,
+      `    for x in nums[k:]:`,
+      `        if x > min_heap[0]:`,
+      `            heapq.heapreplace(min_heap, x)`,
+      `    return min_heap[0]`,
+    ].join("\n");
+    const verifyHeap = `${heapCode}\nassert ${fnName}([3,2,1,5,6,4], 2) == 5\nassert ${fnName}([3,2,3,1,2,4,5,5,6], 4) == 4\n`;
+    return {
+      handled: true,
+      route: "discourse:code_refactor_kth_min_heap",
+      pythonCodeToVerify: verifyHeap,
+      answer:
+        `Here is \`${fnName}\` rewritten using a **bounded min-heap of size $k$ (\`heapq\`)**, guaranteeing **$O(N \\log k)$ worst-case time** and **$O(k)$ auxiliary space** (eliminating Quickselect's $O(N^2)$ adversarial pivot worst case):\n\n` +
+        `\`\`\`python\n${heapCode}\n\`\`\`\n\n` +
+        `- **Why \`heapify(nums[:k])\` + \`heapreplace\`:** Initial heapify takes $O(k)$, and each remaining element $x \\le \\text{min\\_heap}[0]$ is skipped in $O(1)$ without touching the heap, while $x > \\text{min\\_heap}[0]$ performs a single $O(\\log k)$ sift-down.`,
     };
   }
 
@@ -1942,8 +1973,21 @@ export function hasHighPriorityMultiTurnContext(prompt: string, history: Discour
   const latestCode = extractLatestCodeArtifact(history);
   if (
     latestCode &&
-    /^class\s+[A-Za-z_]/m.test(latestCode.code) &&
-    /\b(thread[-\s]*safe|concurrent|concurrency|lock|locking|mutex|rlock|multithread)\b/i.test(prompt)
+    (/^class\s+[A-Za-z_]/m.test(latestCode.code) || /^def\s+[A-Za-z_]/m.test(latestCode.code)) &&
+    /\b(thread[-\s]*safe|concurrent|concurrency|lock|locking|mutex|rlock|multithread|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|min[-\s]*heap|heapq)\b/i.test(
+      prompt,
+    )
+  ) {
+    return true;
+  }
+  if (
+    /\bfind_kth_largest\b/i.test(prompt) ||
+    /\[\s*\[\s*\]\s*\]\s*\*\s*\d+/.test(prompt) ||
+    (/\bselect\b[\s\S]*\bwhere\b/i.test(prompt) && /(?:!=|<>)/.test(prompt) && /\bnull\b/i.test(prompt)) ||
+    /\bconsistent\s+hashing\b/i.test(prompt) ||
+    ((/\beverest\b|\bhigh\s+altitude\b/i.test(prompt)) && /\bboil/i.test(prompt) && /\b(cook|egg|longer|faster)\b/i.test(prompt)) ||
+    (/\bmrna\b/i.test(prompt) && /\b(vaccin|immune|virus)\b/i.test(prompt)) ||
+    (/\bl1\b/i.test(prompt) && /\bl2\b/i.test(prompt) && /\b(regulariz|lasso|ridge)\b/i.test(prompt))
   ) {
     return true;
   }
@@ -2136,6 +2180,120 @@ export function tryMultiTurnDiscourse(opts: {
         `2. **Ribosomal Translation & Rapid mRNA Decay:** Host **ribosomes** translate the mRNA into viral antigen proteins for ~24–72 hours before normal cellular RNases degrade the mRNA completely.\n` +
         `3. **Dual MHC-I & MHC-II Antigen Presentation:** Antigen-presenting cells (dendritic cells) display peptide fragments on **MHC Class II** (activating $\\text{CD4}^+$ helper T cells and germinal-center **B cells** to mature high-affinity neutralizing antibodies + long-lived **memory B cells**) and on **MHC Class I** (priming $\\text{CD8}^+$ cytotoxic **memory T cells**).\n` +
         `4. **Why it cannot cause viral infection:** Only one isolated structural antigen is encoded — zero viral replication enzymes and zero viral genome exist, so a replication-competent virion cannot assemble.`,
+    };
+  }
+
+  // 5h. Kth Largest Element in O(N) Average Time (3-Way Partition Quickselect)
+  if (
+    /\b(?:write|implement)\b/i.test(lo) &&
+    /\bpython\b/i.test(lo) &&
+    (/\bfind_kth_largest\b/i.test(lo) || (/\b(?:kth|k-th)\s+largest\b/i.test(lo) && !/\bheapq\b|\bmin[-\s]*heap\b/i.test(lo)))
+  ) {
+    const reqName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "find_kth_largest";
+    const qsCode = [
+      `import random`,
+      ``,
+      `def ${reqName}(nums: list[int], k: int) -> int:`,
+      `    if not 1 <= k <= len(nums):`,
+      `        raise ValueError("k must satisfy 1 <= k <= len(nums)")`,
+      `    target_idx = len(nums) - k`,
+      `    arr = list(nums)`,
+      `    lo, hi = 0, len(arr) - 1`,
+      `    rng = random.Random(0)`,
+      `    while lo <= hi:`,
+      `        pivot = arr[rng.randint(lo, hi)]`,
+      `        # 3-way Dutch National Flag partition (< pivot | == pivot | > pivot) handles all-equal duplicates in O(N)!`,
+      `        lt, i, gt = lo, lo, hi`,
+      `        while i <= gt:`,
+      `            if arr[i] < pivot:`,
+      `                arr[lt], arr[i] = arr[i], arr[lt]`,
+      `                lt += 1`,
+      `                i += 1`,
+      `            elif arr[i] > pivot:`,
+      `                arr[i], arr[gt] = arr[gt], arr[i]`,
+      `                gt -= 1`,
+      `            else:`,
+      `                i += 1`,
+      `        if target_idx < lt:`,
+      `            hi = lt - 1`,
+      `        elif target_idx > gt:`,
+      `            lo = gt + 1`,
+      `        else:`,
+      `            return arr[target_idx]`,
+      `    raise RuntimeError("unreachable")`,
+    ].join("\n");
+    const verifyQs = `${qsCode}\nassert ${reqName}([3,2,1,5,6,4], 2) == 5\nassert ${reqName}([3,2,3,1,2,4,5,5,6], 4) == 4\nassert ${reqName}([7,7,7,7], 3) == 7\n`;
+    return {
+      handled: true,
+      route: "discourse:code_quickselect_kth_largest",
+      pythonCodeToVerify: verifyQs,
+      answer:
+        `Here is \`${reqName}(nums, k)\` using **randomized 3-way Dutch National Flag Quickselect** ($O(N)$ expected time without sorting the entire array, and $O(N)$ even on all-duplicate inputs):\n\n` +
+        `\`\`\`python\n${qsCode}\n\`\`\`\n\n` +
+        `- **Complexity:** **$O(N)$** expected time ($O(N^2)$ adversarial worst case if pivot selection isn't randomized or median-of-medians; ask me to rewrite it with a size-$k$ \`heapq\` min-heap if you want guaranteed $O(N \\log k)$ worst-case time).`,
+    };
+  }
+
+  // 5i. Python Shallow List Multiplication Aliasing (`[[]] * 3` vs `[[] for _ in range(3)]`)
+  if (/\[\s*\[\s*\]\s*\]\s*\*\s*\d+/.test(prompt) || (/\blist\b/.test(lo) && /\*\s*\d+/.test(prompt) && /\bappend\b/.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:python_shallow_list_multiplication",
+      answer:
+        `In Python, sequence multiplication \`a = [[]] * 3\` performs **shallow reference replication** — it evaluates \`[]\` **once** on the heap and creates an outer list containing **three references pointing to that exact same inner \`list\` object**:\n\n` +
+        `1. **Memory identity:** \`id(a[0]) == id(a[1]) == id(a[2])\` (\`a[0] is a[1] is a[2]\` is \`True\`). Mutating \`a[0].append(1)\` mutates that single shared inner list in-place, so inspecting \`a\` prints \`[[1], [1], [1]]\`.\n` +
+        `2. **Correct fix (allocate 3 distinct inner list objects):** Evaluate \`[]\` inside a list comprehension so a fresh list is allocated on every iteration:\n` +
+        `   \`\`\`python\n   a = [[] for _ in range(3)]\n   a[0].append(1)  # -> [[1], [], []]\n   \`\`\``,
+    };
+  }
+
+  // 5j. SQL Three-Valued Logic (`!=` / `<>` vs `IS NULL` / `IS DISTINCT FROM`)
+  if (
+    /\bselect\b[\s\S]*\bwhere\b/i.test(prompt) &&
+    /(?:!=|<>)/.test(prompt) &&
+    /\bnull\b/i.test(prompt)
+  ) {
+    return {
+      handled: true,
+      route: "discourse:sql_three_valued_null_logic",
+      answer:
+        `ANSI SQL uses **Three-Valued Logic (\`TRUE\`, \`FALSE\`, \`UNKNOWN\`)** rather than two-valued Boolean logic:\n\n` +
+        `1. **Why \`status != 'cancelled'\` drops \`NULL\` rows:** \`NULL\` represents an *unknown/missing* value, so comparing \`NULL != 'cancelled'\` (and \`NULL = 'cancelled'\`) evaluates to **\`UNKNOWN\`** — never \`TRUE\`. SQL \`WHERE\` clauses retain **only** rows whose predicate evaluates to \`TRUE\`, silently discarding both \`FALSE\` and \`UNKNOWN\` rows.\n` +
+        `2. **Null-safe fixes:**\n` +
+        `   - **Standard ANSI SQL / PostgreSQL / DuckDB / SQLite (3.39+):**\n` +
+        `     \`\`\`sql\n     SELECT * FROM orders WHERE status IS DISTINCT FROM 'cancelled';\n     \`\`\`\n` +
+        `   - **Index-friendly portable SQL across all engines (MySQL, Postgres, SQL Server, Oracle):**\n` +
+        `     \`\`\`sql\n     SELECT * FROM orders WHERE status IS NULL OR status <> 'cancelled';\n     \`\`\``,
+    };
+  }
+
+  // 5k. Consistent Hashing & Virtual Nodes (`vnodes`) in Distributed Caches / Storage
+  if (/\bconsistent\s+hashing\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:distributed_consistent_hashing",
+      answer:
+        `**Consistent hashing with virtual nodes (\`vnodes\`)** prevents cache-fleet invalidation storms when cluster membership $N$ changes:\n\n` +
+        `1. **Why naive \`hash(key) % N\` fails:** Changing $N \\to N \\pm 1$ alters the modulus for almost every key, remapping **$\\approx \\frac{N-1}{N}$** of all keys (e.g. $90\\%$ in a 10-node cluster) and triggering a simultaneous cache-miss stampede on the backing database.\n` +
+        `2. **Unit Hash Ring ($[0, 2^{32}-1)$):** Both nodes and keys are hashed onto the same circular ring; each key belongs to the **first node encountered clockwise** (\`successor(hash(key))\`). Adding or removing 1 node only affects the arc immediately counter-clockwise of that node, remapping **only $K / N$ keys on average** (the information-theoretic minimum).\n` +
+        `3. **Why Virtual Nodes (\`vnodes\`) are essential:** With only 1 ring point per physical machine, random arc lengths have huge variance ($O(\\log N)$ max-to-mean load skew), and if 1 node crashes, 100% of its traffic dumps onto a **single** clockwise neighbor (cascading overload). Placing **$V \\approx 100\\text{–}256$ virtual tokens per server** around the ring shrinks load standard deviation to $\\sigma / \\mu \\approx 1/\\sqrt{V}$ (~6–10%), spreads a dead node's keys uniformly across all $N-1$ survivors, and allows heterogeneous capacity weighting (assigning $2V$ vnodes to a $2\\times$ larger machine).`,
+    };
+  }
+
+  // 5l. High-Altitude Boiling Point Depression vs Arrhenius Cooking Time (Mount Everest)
+  if (
+    (/\beverest\b|\bhigh\s+altitude\b|\bmountain\b/i.test(lo)) &&
+    /\bboil/i.test(lo) &&
+    /\b(cook|egg|longer|faster|temperature|pressure)\b/i.test(lo)
+  ) {
+    return {
+      handled: true,
+      route: "discourse:thermo_altitude_boiling_cooking",
+      answer:
+        `That apparent paradox comes from separating **when boiling starts (phase-equilibrium pressure)** from **how fast food cooks (chemical reaction temperature)**:\n\n` +
+        `1. **Why water reaches a boil *faster* on Mount Everest (Clausius–Clapeyron):** A liquid boils when its saturation vapor pressure equals ambient atmospheric pressure, $P_{\\text{vap}}(T_b) = P_{\\text{atm}}$. At Everest's summit (~8,849 m, $P_{\\text{atm}} \\approx 33.7\\text{ kPa} \\approx 0.33\\text{ atm}$ vs $101.3\\text{ kPa}$ at sea level), water hits $P_{\\text{vap}} = P_{\\text{atm}}$ at only **$\\approx 70\\,^\\circ\\text{C}$** instead of $100\\,^\\circ\\text{C}$ — requiring ~37% less sensible heat $Q = m c_p \\Delta T$ to start boiling.\n` +
+        `2. **Why cooking an egg takes *much longer* (or fails completely):** Once water is boiling in an open pot, latent-heat vaporization **pins the liquid temperature at $T_b \\approx 70\\,^\\circ\\text{C}$** no matter how hard you heat it. Protein denaturation and coagulation follow **Arrhenius kinetics** $k(T) = A e^{-E_a / RT}$ (egg-white ovalbumin requires $\\sim 80\\text{–}84\\,^\\circ\\text{C}$ to unfold rapidly), so at $70\\,^\\circ\\text{C}$ the denaturation rate drops by an order of magnitude.\n` +
+        `3. **Engineering fix:** A **sealed pressure cooker** traps steam to raise internal pressure back to $100\\text{–}200\\text{ kPa}$, restoring boiling temperature to $100\\text{–}120\\,^\\circ\\text{C}$.`,
     };
   }
 

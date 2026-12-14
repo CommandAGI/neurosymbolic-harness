@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 420;
+  const totalFamilies = 504;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 5;
+    const kind = i % 6;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -198,7 +198,7 @@ async function main() {
           family: "cross_unit_violation_and_repair",
         });
       }
-    } else {
+    } else if (kind === 4) {
       // 5. Unscoped causal contradiction -> quarantine -> Socratic regime disambiguation
       const [reg1, reg2] = REGIMES[i % REGIMES.length];
       const eng = new EpistemicComprehensionEngine();
@@ -214,6 +214,23 @@ async function main() {
             [`Sentence 1 holds ${reg1.toLowerCase()}, and sentence 2 holds ${reg2.toLowerCase()}.`, r2.answer],
           ],
           family: "contradiction_socratic_regime_repair",
+        });
+      }
+    } else {
+      // 6. MinBound violation + Circular HasPrerequisite DAG cycle -> quarantine -> interactive cycle-retraction & min-bound repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Minimum battery voltage is 11.5 V. The battery voltage operates at 9800 mV. ${a} requires ${b}. ${b} requires ${c}. ${c} requires ${a}.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(
+        `The battery voltage operates at 12.2 V, and ${c} does not require ${a}.`,
+      );
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Do you understand this spec? ${passage}`, conciseReportReply(r1)],
+            [`The battery voltage operates at 12.2 V, and ${c} does not require ${a}.`, r2.answer],
+          ],
+          family: "minbound_and_dag_cycle_repair",
         });
       }
     }

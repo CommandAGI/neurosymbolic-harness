@@ -1920,6 +1920,64 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 75. Wave 21A: MinBound Unit Conversion, Circular Prerequisite DAG Deadlock Detection & Interactive Cycle Repair ──
+  {
+    sessionId: "fuzz_wave21_minbound_and_dag_cycle_repair",
+    category: "wave21_minbounds_dag_cycles_kth_and_systems",
+    turns: [
+      {
+        prompt:
+          "ingest this text: Minimum battery voltage is 11.5 V. The battery voltage operates at 9800 mV. Module alpha requires module beta. Module beta requires module gamma. Module gamma requires module alpha.",
+        mustMatch: /Circular HasPrerequisite cycle[\s\S]*below minimum bound 11\.5 V/i,
+      },
+      {
+        prompt:
+          "The battery voltage operates at 12.2 V, and module gamma does not require module alpha.",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "ingest this text: Minimum chamber pressure is 60 bar. Maximum chamber pressure is 40 bar.",
+        mustMatch: /Empty feasible interval/i,
+      },
+    ],
+  },
+
+  // ── 76. Wave 21B: Quickselect -> Min-Heap Kth Largest, Python `[[]]*3`, SQL 3VL NULL, Consistent Hashing & Everest Boiling ──
+  {
+    sessionId: "fuzz_wave21_kth_heap_python_sql_chash_everest",
+    category: "wave21_minbounds_dag_cycles_kth_and_systems",
+    turns: [
+      {
+        prompt: "write a python function `find_kth_largest(nums, k)`",
+        mustMatch: /def find_kth_largest/,
+        pyAssert: "assert find_kth_largest([3,2,1,5,6,4], 2) == 5 and find_kth_largest([7,7,7], 2) == 7",
+      },
+      {
+        prompt: "rewrite it using a min-heap of size k (`heapq`) so worst-case time is O(N log k)",
+        mustMatch: /heapq\.heapreplace/,
+        pyAssert: "assert find_kth_largest([3,2,3,1,2,4,5,5,6], 4) == 4",
+      },
+      {
+        prompt: "why does `a = [[]] * 3; a[0].append(1)` turn `a` into `[[1], [1], [1]]` in Python?",
+        mustMatch: /shallow reference[\s\S]*for _ in range\(3\)/i,
+      },
+      {
+        prompt: "why does `SELECT * FROM orders WHERE status != 'cancelled'` miss rows where `status IS NULL` in SQL?",
+        mustMatch: /Three-Valued Logic[\s\S]*IS DISTINCT FROM/i,
+      },
+      {
+        prompt: "how does consistent hashing with virtual nodes minimize key remapping when a cache node joins or crashes?",
+        mustMatch: /K \/ N[\s\S]*vnodes/i,
+      },
+      {
+        prompt: "why does water boil faster on Mount Everest, yet cooking an egg in that boiling water takes longer?",
+        mustMatch: /Clausius[\s\S]*70[\s\S]*Arrhenius/i,
+        mustNotMatch: /Node \(physics\)/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

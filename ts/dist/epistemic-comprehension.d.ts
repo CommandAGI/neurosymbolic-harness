@@ -172,6 +172,9 @@ export declare class EpistemicComprehensionEngine {
     readonly admittedBoundsByMetric: Map<string, ExtractedTextClaim & {
         sourceIngestionId: string;
     }>;
+    readonly admittedMinBoundsByMetric: Map<string, ExtractedTextClaim & {
+        sourceIngestionId: string;
+    }>;
     readonly admittedCausalByScope: Map<string, ExtractedTextClaim & {
         sourceIngestionId: string;
     }>;

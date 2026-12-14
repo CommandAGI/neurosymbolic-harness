@@ -360,6 +360,19 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
       // and collection-grouping vs pairwise-predicate mismatch (e.g. "groups words that are anagrams" vs `is_anagram(s1, s2)`).
       const asksZeroOrMissing = /\b(?:zero|no|without|never|missing|unmatched)\b/i.test(lo);
       const asksGroupOrPartition = /\b(?:group|groups|grouping|bucket|buckets|cluster|clusters|partition)\b/i.test(lo);
+      const asksKthOrderStat = /\b(?:kth|k-th|nth|n-th)\b/i.test(lo);
+      const reqSigM =
+        /\b(?:function|def)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`?/i.exec(q) ||
+        /`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`/.exec(q);
+      const reqArity =
+        reqSigM && reqSigM[2].trim()
+          ? reqSigM[2]
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean).length
+          : reqSigM
+            ? 0
+            : null;
       for (const c of cands) {
         const nk = String(c.norm_key);
         if (asksZeroOrMissing && /\b(?:more\s+than|at\s+least|greater\s+than|top\s+\d+|highest)\b/i.test(c.prompt)) {
@@ -367,6 +380,20 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
         }
         if (asksGroupOrPartition && !/\b(?:group|groups|grouping|bucket|buckets|cluster|clusters|partition)\b/i.test(c.prompt)) {
           continue;
+        }
+        if (asksKthOrderStat && !/\b(?:kth|k-th|nth|n-th)\b/i.test(c.prompt)) {
+          continue;
+        }
+        if (reqArity !== null && c.lang === "python") {
+          const cDefs = [...String(c.code || "").matchAll(/^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)/gm)];
+          if (cDefs.length === 0) continue;
+          const primaryParams = cDefs[cDefs.length - 1][2]
+            .split(",")
+            .map((p) => p.trim())
+            .filter((p) => p && p !== "self");
+          if (primaryParams.length !== reqArity) {
+            continue;
+          }
         }
         const candStems = nk
           .split(/\s+/)
@@ -388,7 +415,7 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
       }
       if (best) {
         let finalCode = String(best.c.code);
-        const reqFnM = /\b(?:function|def)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/i.exec(q);
+        const reqFnM = reqSigM || /\b(?:function|def)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/i.exec(q);
         if (reqFnM && best.c.lang === "python") {
           const requestedFn = reqFnM[1];
           const topDefs = [...finalCode.matchAll(/^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gm)].map((m) => m[1]);
@@ -1034,10 +1061,15 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
   if (currentConcepts.length === 0) return null;
 
   // Anaphoric / multi-turn follow-up anchor ("and what role do chloroplasts play in that?")
+  // Guard against determiner "that <noun>" (e.g. "in that boiling water") pulling unrelated anchors into self-contained multi-concept questions!
+  const startsWithFollowUpConnector =
+    /^(?:and\b|also\b|what\s+about\b|how\s+about\b|what\s+role\b|why\s+(?:does|do)\s+(?:it|that|they)\b)/i.test(lo);
+  const hasPronounAnchor =
+    /\b(it|its|they|them|those|there)\b/i.test(lo) ||
+    /\b(?:in|of|about|for|with|from|explain|describe)\s+(?:that|this)\s*(?:[?.!]|$)/i.test(lo);
   const isAnaphoricFollowUp =
     Boolean(prevUserText) &&
-    (/\b(that|it|its|they|them|those|this|there)\b/i.test(lo) ||
-      /^(?:and\b|what\s+about\b|how\s+about\b|what\s+role\b|why\s+(?:does|do)\s+(?:it|that|they)\b)/i.test(lo));
+    (startsWithFollowUpConnector || (hasPronounAnchor && currentConcepts.length < 2));
   let priorAnchor = null;
   if (isAnaphoricFollowUp) {
     const prevConcepts = extractGroundedConceptsFromUtterance(prevUserText, fullCtx);

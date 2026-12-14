@@ -234,6 +234,7 @@ export class EpistemicComprehensionEngine {
     admittedScm = new StructuralCausalModel();
     admittedRegimeEdges = [];
     admittedBoundsByMetric = new Map();
+    admittedMinBoundsByMetric = new Map();
     admittedCausalByScope = new Map();
     definedGlossary = new Map();
     admittedQuantities = new Map();
@@ -360,7 +361,8 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
-            // 1b. Hard operating bounds: "Maximum manifold pressure is 50 bar", "temperature must not exceed 80 C", "Maximum memory budget is 4 GB"
+            // 1b. Hard operating bounds (MaxBound & MinBound):
+            //     "Maximum manifold pressure is 50 bar", "temperature must not exceed 80 C", "Minimum battery voltage is 11.5 V"
             const maxBoundM = /(?:maximum|max)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:is|cannot\s+exceed|must\s+not\s+exceed|equals)\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(sClean) ||
                 /^([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:cannot|must\s+not|may\s+not)\s+exceed\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(sClean);
             if (maxBoundM) {
@@ -383,6 +385,28 @@ export class EpistemicComprehensionEngine {
                 });
                 matchedAny = true;
             }
+            const minBoundM = /(?:minimum|min)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:is|must\s+be(?:\s+at\s+least)?|equals)\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(sClean) ||
+                /^([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:must\s+(?:be\s+at\s+least|stay\s+above|remain\s+above|exceed)|cannot\s+(?:drop|fall)\s+below)\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(sClean);
+            if (minBoundM) {
+                const metric = normalizeEntity(minBoundM[1]);
+                const val = Number(minBoundM[2]);
+                const hasDollar = /\$/.test(sClean);
+                const unit = ((hasDollar ? "$" : "") + (minBoundM[3] || "")).trim();
+                claims.push({
+                    id: nextId(),
+                    sentenceIndex: idx + 1,
+                    rawSentence: s,
+                    kind: "quantitative_bound",
+                    subject: metric,
+                    relation: "MinBound",
+                    object: `${val}${unit ? " " + unit : ""}`,
+                    numericValue: val,
+                    numericUnit: unit,
+                    boundKind: "min",
+                    status: "admitted",
+                });
+                matchedAny = true;
+            }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
             const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|GHz|MHz|kHz|Hz|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|m|°C|C|K|B|M|k|%)(?!\\w)";
@@ -391,7 +415,7 @@ export class EpistemicComprehensionEngine {
                 const qM = qClauseRe.exec(cl.trim());
                 if (qM) {
                     const subj = normalizeEntity(qM[1]);
-                    if (subj && !/^maximum\b|^max\b/.test(subj)) {
+                    if (subj && !/^(?:maximum|max|minimum|min)\b/.test(subj)) {
                         const rawNum = Number(qM[2]);
                         const hasDollar = /\$/.test(cl);
                         const unit = ((hasDollar ? "$" : "") + (qM[3] || "")).trim();
@@ -591,6 +615,7 @@ export class EpistemicComprehensionEngine {
                     { re: /^(.+?)\s+(?:consists?\s+of|is\s+composed\s+of|(?:is|are)\s+made\s+(?:up\s+)?of|contains?|(?:usually\s+)?(?:has|have))\s+(.+)$/i, rel: "HasA" },
                     { re: /^(.+?)\s+(?:is|are)\s+(?:a\s+|an\s+)?(?:[a-z]+,\s+or\s+[a-z]+,\s+)?part\s+of\s+(.+)$/i, rel: "PartOf" },
                     { re: /^(.+?)\s+(?:requires?|depends?\s+on|needs?)\s+(.+)$/i, rel: "HasPrerequisite" },
+                    { re: /^(.+?)\s+(?:precedes?|must\s+precede|happens?\s+before|comes?\s+before)\s+(.+)$/i, rel: "Precedes" },
                     { re: /^(.+?)\s+(?:is|are)\s+used\s+(?:for|to|in)\s+(.+)$/i, rel: "UsedFor" },
                     { re: /^(.+?)\s+(?:(?:usually|often)\s+)?comes?\s+from\s+(.+)$/i, rel: "DerivedFrom" },
                     { re: /^(.+?)\s+(?:is|are)\s+made\s+by\s+(.+)$/i, rel: "CreatedBy" },
@@ -884,28 +909,102 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
+        // Check Directed Acyclicity (DAG invariant) on strictly irreflexive partial-order relations (`HasPrerequisite`, `PartOf`, `Precedes`, `IsA`)!
+        const ACYCLIC_RELS = new Set(["HasPrerequisite", "PartOf", "Precedes", "IsA"]);
+        for (const relName of ACYCLIC_RELS) {
+            const relClaims = claims.filter((c) => (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
+                c.relation === relName &&
+                !c.negated &&
+                c.status === "admitted");
+            if (relClaims.length >= 2) {
+                const adj = new Map();
+                for (const rc of relClaims) {
+                    const arr = adj.get(rc.subject) || [];
+                    arr.push({ to: rc.object, claim: rc });
+                    adj.set(rc.subject, arr);
+                }
+                const color = new Map(); // 0=unvisited, 1=visiting, 2=done
+                const parentStack = [];
+                let reportedCycle = false;
+                const dfs = (u) => {
+                    if (reportedCycle)
+                        return;
+                    color.set(u, 1);
+                    parentStack.push(u);
+                    for (const edge of adj.get(u) || []) {
+                        const st = color.get(edge.to) || 0;
+                        if (st === 1) {
+                            const startIdx = parentStack.indexOf(edge.to);
+                            const cycleNodes = [...parentStack.slice(startIdx >= 0 ? startIdx : 0), edge.to];
+                            contradictionCount++;
+                            reportedCycle = true;
+                            edge.claim.status = "quarantined";
+                            edge.claim.quarantineReason = `Closes circular ${relName} cycle (${cycleNodes.join(" -> ")})`;
+                            gaps.push({
+                                kind: "logical_contradiction",
+                                location: `Sentence ${edge.claim.sentenceIndex}`,
+                                detail: `Circular ${relName} cycle detected: ${cycleNodes.join(" -> ")} (${relName} must form a strict DAG).`,
+                                clarifyingQuestion: `Your text defines a circular **${relName}** cycle (**${cycleNodes.join(" → ")}**) — which dependency edge (such as sentence ${edge.claim.sentenceIndex}: *"${edge.claim.rawSentence}"*) should be removed to break the deadlock?`,
+                            });
+                            return;
+                        }
+                        if (st === 0)
+                            dfs(edge.to);
+                    }
+                    parentStack.pop();
+                    color.set(u, 2);
+                };
+                for (const node of adj.keys()) {
+                    if ((color.get(node) || 0) === 0)
+                        dfs(node);
+                }
+            }
+        }
         probes.push({
             id: `p_${++probeIdx}`,
             kind: "tms_logical_consistency",
-            question: "Are all extracted taxonomic, property, and causal assertions mutually consistent in ProbabilisticLogicTMS?",
+            question: "Are all extracted taxonomic, property, DAG ordering, and causal assertions mutually consistent in ProbabilisticLogicTMS?",
             expected: "0 contradictions",
             actual: `${contradictionCount} contradiction(s)`,
             passed: contradictionCount === 0,
         });
-        // Check Quantitative Invariants with Canonical Physical/Digital Unit Normalization (including cross-passage bounds from earlier admitted specs!):
-        //   (a) Operating value vs stated MaxBound on the same metric (converting MB<->GB, ms<->s, kPa<->bar, etc. & catching dimensional unit mismatches!)
-        //   (b) Revenue - Cost == Profit ledger check
-        //   (c) Percentage share sum <= 100% when >= 2 percentage shares are stated
+        // Check Quantitative Invariants with Canonical Physical/Digital Unit Normalization (MaxBound, MinBound, Empty Interval & Cross-Passage):
         let quantErrors = 0;
         const boundsByMetric = new Map();
+        const minBoundsByMetric = new Map();
         if (!opts.supersedePrior) {
             for (const [mKey, priorB] of this.admittedBoundsByMetric.entries()) {
                 boundsByMetric.set(mKey, priorB);
             }
+            for (const [mKey, priorMinB] of this.admittedMinBoundsByMetric.entries()) {
+                minBoundsByMetric.set(mKey, priorMinB);
+            }
         }
         for (const c of claims) {
-            if (c.kind === "quantitative_bound" && c.boundKind === "max" && typeof c.numericValue === "number") {
-                boundsByMetric.set(c.subject, c);
+            if (c.kind === "quantitative_bound" && typeof c.numericValue === "number") {
+                if (c.boundKind === "max")
+                    boundsByMetric.set(c.subject, c);
+                else if (c.boundKind === "min")
+                    minBoundsByMetric.set(c.subject, c);
+            }
+        }
+        // Check empty feasible interval (`MinBound > MaxBound` on the same metric!)
+        for (const [metric, minB] of minBoundsByMetric.entries()) {
+            const maxB = boundsByMetric.get(metric);
+            if (maxB && typeof minB.numericValue === "number" && typeof maxB.numericValue === "number") {
+                const cMin = toCanonicalUnit(minB.numericValue, minB.numericUnit);
+                const cMax = toCanonicalUnit(maxB.numericValue, maxB.numericUnit);
+                if (cMin.family === cMax.family && cMin.canonicalValue > cMax.canonicalValue * (1 + 1e-9)) {
+                    quantErrors++;
+                    maxB.status = "quarantined";
+                    maxB.quarantineReason = `Empty feasible interval: MaxBound ${maxB.object} < MinBound ${minB.object}`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${minB.sentenceIndex} & ${maxB.sentenceIndex}`,
+                        detail: `Empty feasible interval on "${metric}": minimum bound ${minB.object} exceeds maximum bound ${maxB.object}.`,
+                        clarifyingQuestion: `For **${metric}**, minimum bound **${minB.object}** exceeds maximum bound **${maxB.object}** — were the min and max values swapped?`,
+                    });
+                }
             }
         }
         for (const c of claims) {
@@ -941,6 +1040,38 @@ export class EpistemicComprehensionEngine {
                             clarifyingQuestion: b.sourceIngestionId
                                 ? `Sentence ${c.sentenceIndex} states **${c.subject} = ${c.object}**, exceeding the prior admitted max bound **${b.object}** from **\`${b.sourceIngestionId}\`** — does this update supersede \`${b.sourceIngestionId}\`'s max bound, or is ${c.object} out-of-range?`
                                 : `Sentence ${c.sentenceIndex} states **${c.subject} = ${c.object}**, which exceeds the maximum bound **${b.object}** from sentence ${b.sentenceIndex} — is that describing a fault state or a typo in the numbers/units?`,
+                        });
+                    }
+                }
+                const minB = minBoundsByMetric.get(c.subject);
+                if (minB && typeof minB.numericValue === "number") {
+                    const minLoc = minB.sourceIngestionId ? `${minB.sourceIngestionId} S${minB.sentenceIndex}` : `S${minB.sentenceIndex}`;
+                    const locHeader = minB.sourceIngestionId
+                        ? `${minB.sourceIngestionId} S${minB.sentenceIndex} vs. Sentence ${c.sentenceIndex}`
+                        : `Sentences ${minB.sentenceIndex} & ${c.sentenceIndex}`;
+                    const canonVal = toCanonicalUnit(c.numericValue, c.numericUnit);
+                    const canonMin = toCanonicalUnit(minB.numericValue, minB.numericUnit);
+                    const bothHaveUnits = Boolean(c.numericUnit) && Boolean(minB.numericUnit);
+                    if (bothHaveUnits && canonVal.family !== canonMin.family) {
+                        quantErrors++;
+                        c.status = "quarantined";
+                        c.quarantineReason = `Dimensional unit mismatch against min bound in ${minLoc} (${c.numericUnit} [${canonVal.family}] vs ${minB.numericUnit} [${canonMin.family}])`;
+                        gaps.push({
+                            kind: "quantitative_inconsistency",
+                            location: locHeader,
+                            detail: `Dimensional unit mismatch on "${c.subject}": stated as ${c.object} (${canonVal.family}), incompatible with min bound ${minB.object} (${canonMin.family}, ${minLoc}).`,
+                            clarifyingQuestion: `Sentence ${c.sentenceIndex} gives **${c.subject}** in **${c.numericUnit}** (${canonVal.family}), whereas ${minLoc} bounds it in **${minB.numericUnit}** (${canonMin.family}) — what unit should **${c.subject}** use?`,
+                        });
+                    }
+                    else if (canonVal.canonicalValue * (1 + 1e-9) < canonMin.canonicalValue) {
+                        quantErrors++;
+                        c.status = "quarantined";
+                        c.quarantineReason = `Canonical value ${c.object} (${canonVal.canonicalValue} ${canonVal.canonicalUnit}) falls below stated minimum bound ${minB.object} (${canonMin.canonicalValue} ${canonMin.canonicalUnit}, ${minLoc})`;
+                        gaps.push({
+                            kind: "quantitative_inconsistency",
+                            location: locHeader,
+                            detail: `"${c.subject}" is stated as ${c.object} (S${c.sentenceIndex}), falling below minimum bound ${minB.object} (${minLoc}) after unit conversion.`,
+                            clarifyingQuestion: `Sentence ${c.sentenceIndex} states **${c.subject} = ${c.object}**, falling below the minimum bound **${minB.object}** (${minLoc}) — is that an under-voltage/fault condition or a typo in the numbers/units?`,
                         });
                     }
                 }
@@ -1148,8 +1279,13 @@ export class EpistemicComprehensionEngine {
                     kg: opts.kgAdapter ?? null,
                 });
             }
-            else if (c.kind === "quantitative_bound" && c.boundKind === "max" && typeof c.numericValue === "number") {
-                this.admittedBoundsByMetric.set(c.subject, { ...c, sourceIngestionId: ingestionId });
+            else if (c.kind === "quantitative_bound" && typeof c.numericValue === "number") {
+                if (c.boundKind === "max") {
+                    this.admittedBoundsByMetric.set(c.subject, { ...c, sourceIngestionId: ingestionId });
+                }
+                else if (c.boundKind === "min") {
+                    this.admittedMinBoundsByMetric.set(c.subject, { ...c, sourceIngestionId: ingestionId });
+                }
             }
             else if (c.kind === "quantitative_binding" && typeof c.numericValue === "number") {
                 this.admittedQuantities.set(c.subject, {
@@ -1292,15 +1428,34 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
+        // Cycle-breaking / sentence-retraction repair ("Remove sentence 5" or "Module gamma does not require module alpha")
+        const droppedSentences = [];
+        for (const qClaim of latest.quarantinedClaims) {
+            const escSubj = qClaim.subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const escObj = qClaim.object.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const dropByIdx = new RegExp(`(?:remove|drop|delete)\\s+sentence\\s+${qClaim.sentenceIndex}\\b`, "i").test(prompt);
+            const dropByNeg = qClaim.kind === "property_rel" &&
+                new RegExp(`${escSubj}\\s+(?:does\\s+not|doesn'?t|should\\s+not)\\s+(?:require|depend\\s+on|need|precede)\\s+${escObj}`, "i").test(prompt);
+            if (dropByIdx || dropByNeg) {
+                droppedSentences.push({ sentenceIndex: qClaim.sentenceIndex, rawSentence: qClaim.rawSentence });
+            }
+        }
         const isExplicitSupersede = latest.gaps.some((g) => /\bing_\d+\b/.test(g.location) || /\bing_\d+\b/.test(g.detail)) &&
             /\b(supersedes?|override|overrides|replaces?|update\s+replaces|new\s+spec\s+wins)\b/i.test(prompt);
-        if (addedDefs.length === 0 && numericPatches.length === 0 && regimePatches.length === 0 && !isExplicitSupersede) {
+        if (addedDefs.length === 0 &&
+            numericPatches.length === 0 &&
+            regimePatches.length === 0 &&
+            droppedSentences.length === 0 &&
+            !isExplicitSupersede) {
             return null;
         }
         for (const d of addedDefs) {
             this.definedGlossary.set(d.sym, d.def);
         }
         let patchedPassage = this.lastRawPassage;
+        for (const ds of droppedSentences) {
+            patchedPassage = patchedPassage.replace(ds.rawSentence, "").replace(/\s{2,}/g, " ").trim();
+        }
         for (const np of numericPatches) {
             patchedPassage = patchedPassage.replace(np.oldSentence, np.newSentence);
         }
@@ -1315,6 +1470,7 @@ export class EpistemicComprehensionEngine {
             for (const qc of latest.quarantinedClaims) {
                 if (qc.kind === "quantitative_binding") {
                     this.admittedBoundsByMetric.delete(qc.subject);
+                    this.admittedMinBoundsByMetric.delete(qc.subject);
                 }
                 else if (qc.kind === "causal_edge") {
                     const scopeKey = qc.scopeCondition || "unconditional";
@@ -1337,6 +1493,9 @@ export class EpistemicComprehensionEngine {
         }
         for (const rp of regimePatches) {
             fixBullets.push(`- Scoped Sentence ${rp.sentenceIndex} to regime **\`${rp.scope}\`**`);
+        }
+        for (const ds of droppedSentences) {
+            fixBullets.push(`- Removed cycle-closing / retracted Sentence ${ds.sentenceIndex} (*"${ds.rawSentence}"*)`);
         }
         if (isExplicitSupersede) {
             fixBullets.push(`- Superseded conflicting prior specification bindings via dependency-directed belief revision`);
