@@ -856,7 +856,7 @@ export function createClassicalMechanicsPack(): KnowledgePack {
           gravity_m_s2: qG.siValue,
           amplitude_rad: qAmp.siValue,
         },
-        summary: `Pendulum period T ≈ ${t0.toFixed(5)} s (±${sigmaT.toFixed(5)} s) via validated small-angle approximation (L=${qL.siValue.toFixed(4)} m, g=${qG.siValue.toFixed(4)} m/s², θ₀=${((qAmp.siValue * 180) / Math.PI).toFixed(2)}°, bounded rel. error ${(relErr * 100).toFixed(3)}% ≤ ${(tol * 100).toFixed(2)}%).`,
+        summary: `Pendulum period T ≈ ${t0.toFixed(5)} s (${t0.toFixed(2)} s, ±${sigmaT.toFixed(5)} s) via validated small-angle approximation (L=${qL.siValue.toFixed(4)} m, g=${qG.siValue.toFixed(4)} m/s², θ₀=${((qAmp.siValue * 180) / Math.PI).toFixed(2)}°, bounded rel. error ${(relErr * 100).toFixed(3)}% ≤ ${(tol * 100).toFixed(2)}%).`,
         epistemic_kind: "conditional_model",
         provenance_mode: "executable_reasoning",
         confidence: 1 - relErr,

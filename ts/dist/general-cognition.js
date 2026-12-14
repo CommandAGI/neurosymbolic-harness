@@ -7,6 +7,7 @@
  * everyday science/engineering/debugging, and seamless handoff to background subagents
  * and live workspace artifacts.
  */
+import { tryEverydayBrainstormingAndPlanning, trySymbolicMathAndPuzzles, trySystemsAndMechanismReasoning, } from "./systems-and-life.js";
 // ─── 1. Quantitative & Financial Word-Problem Solver ─────────────────────────
 function parseMoneyOrNum(raw) {
     const s = raw.replace(/[$,\s]/g, "").toLowerCase();
@@ -169,9 +170,23 @@ export function trySummarizeText(prompt) {
 // ─── 3. Office Productivity: Emails, Spreadsheets, Practical Cooking ─────────
 export function tryOfficeAndEverydayTasks(prompt) {
     const lo = prompt.toLowerCase();
-    // Polite email drafting (skip coding/regex prompts like "write a regex to validate an email address"!)
-    if (/\b(draft|write|compose)\b.*\b(email|mail|note|message|outreach)\b/i.test(lo) &&
+    // Polite email / Slack message drafting (skip coding/regex prompts like "write a regex to validate an email address"!)
+    if (/\b(draft|write|compose)\b.*\b(email|mail|slack(?:\s+message)?|note|message|outreach)\b/i.test(lo) &&
         !/\b(regex|regexp|regular\s+expression|validate|validator|parse|parser|function|script|code|python|javascript|typescript|sql)\b/i.test(lo)) {
+        const isSlack = /\bslack\b|\bdm\b|\bquick\s+message\b/i.test(lo);
+        const isDecline = /\b(declin(?:e|ing)|skip(?:ping)?|pass\s+on|reschedul(?:e|ing)|can'?t\s+make)\b/i.test(lo);
+        const reasonM = /\b(?:so\s+(?:that\s+)?i\s+can|in\s+order\s+to|because\s+i\s+(?:need|have)\s+to|to\s+focus\s+on)\s+([^?.!\n]{3,80})/i.exec(prompt);
+        const statedReason = reasonM ? reasonM[1].trim().replace(/[.?!]+$/, "") : "stay heads-down on a priority deliverable";
+        if (isDecline) {
+            const msg = isSlack
+                ? `Hey — going to bow out of today's sync so I can stay heads-down and ${statedReason}. Please drop any async notes or action items for me in the thread and I'll review right after!`
+                : `**Subject:** Skipping today's sync — heads-down to ${statedReason}\n\nHi [Name],\n\nI'm going to decline today's non-essential meeting so I can stay heads-down and ${statedReason}. Please share any async notes or decisions afterward and I'll follow up promptly.\n\nBest,\n[Your Name]`;
+            return {
+                handled: true,
+                route: "general:office_email_draft",
+                answer: `Here's a crisp, polite ${isSlack ? "Slack message" : "note"} you can send right away:\n\n> ${msg.replace(/\n/g, "\n> ")}`,
+            };
+        }
         const toM = /\bto\s+(?:an?\s+|my\s+)?([a-z][a-z\s-]{2,28}?)(?:\s+(?:asking|about|regarding|to|for)|[?.!]|$)/i.exec(prompt);
         const recipient = toM ? toM[1].trim() : "recipient";
         const askM = /\b(?:asking\s+(?:for|about|to)|about|regarding)\s+([^?.!\n]{4,90})/i.exec(prompt);
@@ -400,8 +415,8 @@ export function tryConversationalAndMissionGateway(prompt, options) {
                 : `I'm really sorry you're feeling **${feeling}** right now. You don't have to carry it silently or have it all figured out immediately — do you want to talk through what's been weighing on you most today, or take things one small step at a time together?`,
         };
     }
-    // Phatic social check-ins ("how are you?", "how's it going?", "what's up?") — strictly anchored so technical "how are you different from..." never collides, and Wikipedia's "How are you?" article never fires!
-    if (/^(?:how\s+are\s+you(?:\s+doing|\s+today)?|how'?s\s+it\s+going|how\s+do\s+you\s+do|what'?s\s+up)[?!.]*$/i.test(lo)) {
+    // Phatic social check-ins ("how are you?", "how's it going?", "what's up?", "yo whats good") — strictly anchored so technical "how are you different from..." never collides!
+    if (/^(?:(?:yo|hey|hi)\s*[,.!]?\s*)?(?:how\s+are\s+you(?:\s+doing|\s+today)?|how'?s\s+it\s+going|how\s+do\s+you\s+do|what'?s\s+(?:up|good|new|happening)|howdy)[?!.]*$/i.test(lo)) {
         return {
             handled: true,
             route: "general:social_checkin",
@@ -560,8 +575,11 @@ export function tryPragmaticAndTradeoffReasoning(rawPrompt) {
 }
 export function tryGeneralCognition(prompt, options) {
     return (trySummarizeText(prompt) ||
+        trySymbolicMathAndPuzzles(prompt) ||
         trySolveWordProblem(prompt) ||
         tryConversationalAndMissionGateway(prompt, options) ||
+        trySystemsAndMechanismReasoning(prompt) ||
+        tryEverydayBrainstormingAndPlanning(prompt) ||
         tryPragmaticAndTradeoffReasoning(prompt) ||
         tryOfficeAndEverydayTasks(prompt) ||
         tryEverydayScienceAndEngineering(prompt));

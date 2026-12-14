@@ -33,6 +33,7 @@ function normalizeAtomName(raw) {
 export function parseConstraintsToCnf(rawText) {
     const cleaned = rawText
         .replace(/```[a-z]*\n?/gi, " ")
+        .replace(/^(?:solve|check|verify|determine|test|is|are|find)\s+(?:the\s+)?(?:boolean\s+|propositional\s+)?(?:satisfiability|consistency)\s+(?:of\s+)?/i, "")
         .replace(/^(?:solve|check|verify|determine|is|are|find)\b[^:;\n]*[:]\s*/i, "")
         .replace(/\b(?:is\s+this|are\s+these)\s+(?:satisfiable|consistent|possible|valid)[^;\n]*$/i, "")
         .trim();

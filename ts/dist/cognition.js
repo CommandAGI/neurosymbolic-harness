@@ -863,7 +863,9 @@ export class ConceptGraph {
         }
         // 3. Direct question patterns: "what is X", "define X", "explain X", "tell me about X", "why is the sky blue"
         const qMatch = /^(?:what\s+is|what's|whats|define|explain|describe|tell\s+me\s+about|who\s+is)\s+(?:a\s+|an\s+|the\s+)?(.+)$/i.exec(lower);
-        const lookupKey = qMatch ? qMatch[1].trim() : lower;
+        const lookupKey = (qMatch ? qMatch[1].trim() : lower)
+            .replace(/\s+in\s+(?:computer\s+science|programming|software(?:\s+engineering)?|math(?:ematics)?|physics|biology|chemistry|statistics|logic)$/i, "")
+            .trim();
         // Exact alias match first
         const directId = this.aliasIndex.get(lower) ?? this.aliasIndex.get(lookupKey);
         if (directId) {
@@ -879,12 +881,30 @@ export class ConceptGraph {
             };
         }
         // Semantic embedding + token overlap search ONLY when user actually asked a definitional/why question
-        // Strict whole-word boundary matching (never substring-match 1-letter aliases like "c" inside "watch"!)
+        // Strict whole-word boundary matching + complete content-token coverage (prevents partial substring hits like
+        // "quantum mechanics" inside "bio-quantum mechanics of a snorgleflump manifold", or "water" inside "why does ice float on liquid water?")
         if (qMatch || /^why\s+/.test(lower)) {
+            const CG_STOP = new Set([
+                "what", "why", "who", "how", "does", "did", "are", "was", "were", "the", "and", "for", "with",
+                "from", "into", "about", "that", "this", "mean", "means", "meaning", "definition", "define",
+                "explain", "describe", "tell", "simple", "terms", "briefly", "concept",
+            ]);
+            const rawSubject = qMatch ? lookupKey : lower.replace(/^why\s+(?:is|are|does|do)\s+(?:the\s+|a\s+|an\s+)?/i, "");
+            const contentTokens = rawSubject
+                .toLowerCase()
+                .split(/[^a-z0-9]+/)
+                .filter((w) => w.length >= 3 && !CG_STOP.has(w));
+            if (contentTokens.length === 0)
+                return null;
             const qVec = hashTextEmbedding(lookupKey, this.dim);
-            const qWords = new Set(lookupKey.split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+            const qWords = new Set(contentTokens);
             let best = null;
             for (const c of this.concepts.values()) {
+                const vocabText = `${c.name} ${(c.aliases ?? []).join(" ")}`.toLowerCase();
+                const vocabSet = new Set(vocabText.split(/[^a-z0-9]+/).filter(Boolean));
+                const coversAllTokens = contentTokens.every((tok) => vocabSet.has(tok) || (tok.length > 3 && tok.endsWith("s") && vocabSet.has(tok.slice(0, -1))));
+                if (!coversAllTokens)
+                    continue;
                 let lexScore = 0;
                 if (c.name.length >= 3 && qWords.has(c.name.toLowerCase()))
                     lexScore += 0.6;
@@ -897,7 +917,6 @@ export class ConceptGraph {
                         lexScore = Math.max(lexScore, al.includes(" ") ? 0.75 : 0.55);
                     }
                 }
-                // Require genuine lexical overlap with concept name/alias so unrelated "why ..." prompts never hallucinate!
                 if (lexScore <= 0)
                     continue;
                 const score = cosineSimilarity(qVec, c.vec) * 0.45 + lexScore;

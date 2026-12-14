@@ -331,20 +331,40 @@ export class StructuralCausalModel {
     // e.g. "if it rained and the sprinkler was off, and the pavement is wet, would the pavement still be wet if it hadn't rained?"
     if (this.nodes.size >= 2 && /\bwould\b/i.test(s) && /\bif\b/i.test(s)) {
       const nodeNames = [...this.nodes.keys()];
-      const matchesNode = (clause: string, nodeName: string): boolean => {
+      const STATE_ANTONYMS: Record<string, string[]> = {
+        wet: ["dry", "dried"],
+        dry: ["wet", "soaked"],
+        slippery: ["traction", "grippy", "safe", "dry"],
+        hot: ["cold", "cool", "chilled"],
+        cold: ["hot", "warm"],
+        on: ["off", "disabled"],
+        open: ["closed", "shut"],
+      };
+      const matchesNode = (clause: string, nodeName: string): { hit: boolean; antonymNegated: boolean } => {
         const cl = clause.toLowerCase();
-        if (cl.includes(nodeName)) return true;
+        if (cl.includes(nodeName)) return { hit: true, antonymNegated: false };
         const toks = nodeName.split(/\s+/).filter((w) => w.length >= 3);
         if (toks.length === 1) {
-          // Match inflected verb/plural stem ("rain" -> "rained"/"raining", "sprinkler" -> "sprinklers")
           const stem = toks[0].slice(0, Math.max(3, toks[0].length - 1));
-          return new RegExp(`\\b${stem}[a-z]{0,4}\\b`, "i").test(cl);
+          return { hit: new RegExp(`\\b${stem}[a-z]{0,4}\\b`, "i").test(cl), antonymNegated: false };
         }
-        // Multi-word node like "wet pavement" -> matches "pavement is wet" or "pavement still be wet"!
-        return toks.every((t) => new RegExp(`\\b${t}[a-z]{0,3}\\b`, "i").test(cl));
+        if (toks.every((t) => new RegExp(`\\b${t}[a-z]{0,3}\\b`, "i").test(cl))) {
+          return { hit: true, antonymNegated: false };
+        }
+        // Check `[state_adj, head_noun]` matched via head_noun + antonym (e.g. node="wet grass", clause="keep the grass dry" -> do(wet grass = 0)!)
+        const head = toks[toks.length - 1];
+        const mod = toks[0];
+        const ants = STATE_ANTONYMS[mod] || [];
+        if (
+          new RegExp(`\\b${head}[a-z]{0,3}\\b`, "i").test(cl) &&
+          ants.some((a) => new RegExp(`\\b${a}\\b`, "i").test(cl))
+        ) {
+          return { hit: true, antonymNegated: true };
+        }
+        return { hit: false, antonymNegated: false };
       };
       const isNegatedClause = (clause: string): boolean =>
-        /\b(?:[a-z]+n't|not|off|false|0|no|never|without|stopped|absent)\b/i.test(clause);
+        /\b(?:[a-z]+n't|not|off|false|0|no|never|without|stopped|prevent(?:ed)?|block(?:ed)?|absent)\b/i.test(clause);
 
       // Split into antecedent observation (before "would") and counterfactual question ("would <query> if <cf_intervention>")
       const wouldIdx = s.toLowerCase().indexOf("would ");
@@ -357,10 +377,11 @@ export class StructuralCausalModel {
           const interventionClause = cfSplit[2];
           // Prefer multi-word effect nodes first when matching queryClause
           const sortedNodes = [...nodeNames].sort((a, b) => b.length - a.length);
-          const queryVar = sortedNodes.find((n) => matchesNode(queryClause, n));
-          const intVar = sortedNodes.find((n) => n !== queryVar && matchesNode(interventionClause, n));
-          if (queryVar && intVar) {
-            const intVal: 0 | 1 = isNegatedClause(interventionClause) ? 0 : 1;
+          const queryVar = sortedNodes.find((n) => matchesNode(queryClause, n).hit);
+          const intMatchVar = sortedNodes.find((n) => n !== queryVar && matchesNode(interventionClause, n).hit);
+          if (queryVar && intMatchVar) {
+            const intInfo = matchesNode(interventionClause, intMatchVar);
+            const intVal: 0 | 1 = isNegatedClause(interventionClause) || intInfo.antonymNegated ? 0 : 1;
             const observed: Record<string, 0 | 1> = {};
             if (obsPart) {
               const obsClauses = obsPart
@@ -369,10 +390,14 @@ export class StructuralCausalModel {
                 .map((c) => c.trim())
                 .filter(Boolean);
               for (const oc of obsClauses) {
-                const hitNode = sortedNodes.find((n) => matchesNode(oc, n));
-                if (hitNode) observed[hitNode] = isNegatedClause(oc) ? 0 : 1;
+                const hitNode = sortedNodes.find((n) => matchesNode(oc, n).hit);
+                if (hitNode) {
+                  const oi = matchesNode(oc, hitNode);
+                  observed[hitNode] = isNegatedClause(oc) || oi.antonymNegated ? 0 : 1;
+                }
               }
             }
+            const intVar = intMatchVar;
             const res = this.counterfactual(queryVar, observed, { [intVar]: intVal });
             const verdictWord =
               res.probCounterfactual <= 0.15

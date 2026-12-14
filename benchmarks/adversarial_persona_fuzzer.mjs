@@ -1,0 +1,417 @@
+#!/usr/bin/env node
+/**
+ * Exhaustive 200+ Turn Multi-Persona Adversarial Fuzzer (`benchmarks/adversarial_persona_fuzzer.mjs`).
+ *
+ * Stress-tests `POST /api/chat/turn` across 20+ realistic, messy, multi-turn human personas:
+ *   1. Algorithms & Coding Interviews (Python, TypeScript, Rust, SQL, C++, Bash — checking exact algorithm fidelity!)
+ *   2. Software Debugging & Production Troubleshooting (Node memory leaks, React hooks, CORS, Postgres indexes, Docker OOM, Git, TLS)
+ *   3. Classic Cognitive Reflection & Math/Logic Puzzles (Bat & ball, 5 machines/5 widgets, Monty Hall, Birthday paradox, algebra, Fermi)
+ *   4. Multi-Turn Hardware/Robotics/Aerospace/Software Co-Design (switching focus, elliptical replies, blueprints, 3D CAD, BOM CSV, pitch deck)
+ *   5. Everyday Practical Life, Brainstorming, Career, Cooking, Travel & Workouts
+ *   6. Interpersonal Affect, Burnout, Idioms, Pushback/Repair & Conversational Continuity
+ *   7. Foundational Science, CS, Biology, Physics, Economics & Multi-Entity Follow-Ups
+ *   8. Workspace Multi-Surface Chaining (`.3d.tsx`, `.svg`, `.slides.json`, `.csv`, `.vse.json`, `.eda.json`, `.world.json`, `checklist.md`, `.py`)
+ *   9. Strict Fail-Closed Epistemic Traps (live stock prices, future events, private secrets, alchemical transmutation, nonsense words)
+ */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+const SERVER = process.env.DICK_SERVER || "http://127.0.0.1:4199";
+
+// Each session is a multi-turn conversation: `{ sessionId, category, turns: [{ prompt, mustMatch?, mustNotMatch?, allowAbstain?, expectFile? }] }`
+const SESSIONS = [
+  // ── 1. Algorithms & Coding Fidelity (Must NEVER return wrong algorithm like Quicksort for Merge Sorted Lists!) ──
+  {
+    sessionId: "fuzz_algo_py",
+    category: "coding_algorithms",
+    turns: [
+      { prompt: "write a python function to merge two sorted lists", mustMatch: /def\s+\w+|while\s+/i, mustNotMatch: /quicksort/i },
+      { prompt: "write a python function for two sum in O(n) time", mustMatch: /def\s+\w+|dict|\{\}|seen/i, mustNotMatch: /quicksort/i },
+      { prompt: "write a python function to check valid parentheses using a stack", mustMatch: /stack|\[\]|append|pop/i },
+      { prompt: "write a python function to find the longest common subsequence of two strings", mustMatch: /def\s+\w+|dp/i },
+      { prompt: "write a python function to detect a cycle in a linked list", mustMatch: /slow|fast|visited|next/i },
+      { prompt: "write a python function for topological sort of a DAG", mustMatch: /in_?degree|deque|dfs|visited/i, mustNotMatch: /quicksort/i },
+      { prompt: "write a python function for k-means clustering from scratch", mustMatch: /centroids|def\s+/i },
+      { prompt: "write a python token-bucket rate limiter class", mustMatch: /class\s+\w+|tokens|capacity|refill/i },
+      { prompt: "write a python function to flatten a nested list of arbitrary depth", mustMatch: /isinstance|def\s+/i },
+      { prompt: "write a python function to compute edit distance (Levenshtein distance)", mustMatch: /def\s+\w+|dp/i },
+    ],
+  },
+  {
+    sessionId: "fuzz_algo_polyglot",
+    category: "coding_polyglot",
+    turns: [
+      { prompt: "write a debounce function in typescript", mustMatch: /setTimeout|clearTimeout/i },
+      { prompt: "write a throttle function in javascript", mustMatch: /function|Date\.now|setTimeout|last/i },
+      { prompt: "write a SQL query to find the top 3 highest paid employees in each department", mustMatch: /SELECT[\s\S]*?(?:DENSE_RANK|ROW_NUMBER|RANK)\s*\(\s*\)\s*OVER\s*\(\s*PARTITION\s+BY/i },
+      { prompt: "write a thread-safe counter or producer consumer example in rust", mustMatch: /fn\s+|Arc|Mutex|mpsc/i },
+      { prompt: "write a bash one-liner or script to find the top 10 largest files in a directory", mustMatch: /du\s+|find\s+.*sort/i },
+      { prompt: "write a regex to validate an IPv4 address and explain it", mustMatch: /25\[0-5\]|\\d/i },
+      { prompt: "write a binary search in C++", mustMatch: /int\s+|vector|mid/i },
+      { prompt: "write a concurrent worker pool in Go", mustMatch: /func\s+|chan\s+|go\s+/i },
+    ],
+  },
+
+  // ── 2. Real-World Software Debugging & Systems Engineering How-To ──
+  {
+    sessionId: "fuzz_debugging_systems",
+    category: "debugging_and_systems",
+    turns: [
+      { prompt: "how do i debug a memory leak in node.js?", mustMatch: /heap|snapshot|--inspect|retainer|gc/i },
+      { prompt: "why is my react useEffect running in an infinite loop?", mustMatch: /dependency|reference|useCallback|useMemo|set/i },
+      { prompt: "how do i fix a CORS error when calling my localhost:8000 API from localhost:3000?", mustMatch: /Access-Control-Allow-Origin|preflight|OPTIONS|credentials|proxy/i },
+      { prompt: "why is my postgres query doing a sequential scan even though i added an index?", mustMatch: /EXPLAIN\s+ANALYZE|selectivity|cardinality|function|type|ANALYZE/i },
+      { prompt: "my docker container exits immediately with exit code 137 — what happened and how do i fix it?", mustMatch: /OOM|SIGKILL|128\s*\+\s*9|memory/i },
+      { prompt: "when should i use git rebase vs git merge?", mustMatch: /history|linear|shared|public|commit/i },
+      { prompt: "python asyncio vs threading vs multiprocessing for CPU-bound vs IO-bound tasks?", mustMatch: /GIL|CPU|I\/O|multiprocessing|asyncio/i },
+      { prompt: "what happens step by step during a TLS 1.3 handshake?", mustMatch: /ClientHello|key|certificate|Diffie-Hellman|ECDHE|cipher/i },
+      { prompt: "how do i prevent SQL injection in web applications?", mustMatch: /parameterized|prepared\s+statement|placeholder/i },
+      { prompt: "how do i diagnose high tail latency (p99 spikes) in a backend service?", mustMatch: /GC|lock|queue|connection\s+pool|trace|p99/i },
+    ],
+  },
+
+  // ── 3. Classic Cognitive Reflection Traps, Probability & Math Word Problems ──
+  {
+    sessionId: "fuzz_crt_and_math",
+    category: "math_and_cognitive_reflection",
+    turns: [
+      { prompt: "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?", mustMatch: /0\.05|5\s*cents/i, mustNotMatch: /\b10\s*cents\b.*answer/i },
+      { prompt: "If it takes 5 machines 5 minutes to make 5 widgets, how long would it take 100 machines to make 100 widgets?", mustMatch: /\b5\s*minutes\b/i },
+      { prompt: "In a lake, there is a patch of lily pads. Every day, the patch doubles in size. If it takes 48 days for the patch to cover the entire lake, how long would it take for the patch to cover half of the lake?", mustMatch: /\b47\s*days?\b/i },
+      { prompt: "Explain the Monty Hall problem — should I switch doors and what is the exact probability?", mustMatch: /2\/3|66\.7%|two-thirds/i },
+      { prompt: "Why does the birthday paradox only need 23 people to pass 50% probability?", mustMatch: /365|pairs|253|complement|50\.7/i },
+      { prompt: "Solve the system of equations: 2x + 3y = 19 and 5x - y = 22", mustMatch: /x\s*=\s*5[\s\S]*y\s*=\s*3|5.*3/i },
+      { prompt: "If I invest $10,000 at 8% annual compound interest for 10 years, how much will I have?", mustMatch: /21,?589/i },
+      { prompt: "What is the derivative and integral of x^3 + 4x?", mustMatch: /3x\^2\s*\+\s*4/i },
+    ],
+  },
+
+  // ── 4. Multi-Turn Collaborative Robotics Co-Design (User's Exact Pattern + Follow-Up BOM & Deck!) ──
+  {
+    sessionId: "fuzz_collab_robotics",
+    category: "multiturn_codesign",
+    turns: [
+      { prompt: "lets design a quadruped robot", mustMatch: /4 coupled layers|Mechanical|Actuation/i },
+      { prompt: "plan the architecture", expectFile: "quadruped-robot-architecture.md" },
+      { prompt: "leg actuators", expectFile: "quadruped-robot-leg-actuators-architecture.md" },
+      { prompt: "can you sketch a blueprint of it?", expectFile: "quadruped-robot-leg-actuators-blueprint.svg" },
+      { prompt: "make a 3d file so we can build it together", expectFile: "quadruped-robot-leg-actuators.3d.tsx" },
+      { prompt: "add a knee torque sensor and foot contact pad", expectFile: "quadruped-robot-leg-actuators.3d.tsx" },
+      { prompt: "make a BOM spreadsheet for it", mustMatch: /\.csv/i },
+      { prompt: "now make a 30-day build checklist for it", expectFile: "checklist.md" },
+    ],
+  },
+
+  // ── 5. Multi-Turn Collaborative Software Architecture Co-Design ──
+  {
+    sessionId: "fuzz_collab_software",
+    category: "multiturn_software_design",
+    turns: [
+      { prompt: "help me architect a distributed time-series database", mustMatch: /Ingress|Storage|WAL/i },
+      { prompt: "plan the architecture", expectFile: "distributed-time-series-database-architecture.md" },
+      { prompt: "storage engine", expectFile: "distributed-time-series-database-storage-engine-architecture.md" },
+      { prompt: "draw a diagram of it", expectFile: "distributed-time-series-database-storage-engine-blueprint.svg" },
+      { prompt: "can you code?", mustMatch: /Python|TypeScript|verified/i },
+      { prompt: "write a python LRU cache script lru_bench.py and run it", expectFile: "lru_bench.py" },
+    ],
+  },
+
+  // ── 6. Everyday Practical Brainstorming, Planning, Career, Cooking, Fitness & Travel ──
+  {
+    sessionId: "fuzz_everyday_practical",
+    category: "everyday_brainstorming_and_life",
+    turns: [
+      { prompt: "give me 3 ideas for a weekend woodworking project", mustMatch: /1\.|•/ },
+      { prompt: "i have eggs, spinach, garlic, feta cheese, and olive oil in my fridge — what can i make for dinner?", mustMatch: /omelet|frittata|scramble|shakshuka|skillet|garlic/i },
+      { prompt: "give me a 25-minute no-equipment bodyweight workout I can do in a hotel room", mustMatch: /squat|push-?up|plank|lunge|burpee|warmup|circuit/i },
+      { prompt: "how should i negotiate a job offer when their base salary is 15% below my target?", mustMatch: /comp|anchor|leverage|counter|equity|range/i },
+      { prompt: "brainstorm 5 crisp names for a fast local-first markdown note app", mustMatch: /1\.|•/ },
+      { prompt: "help me plan a 3-day itinerary for Tokyo focused on food and engineering/tech spots", mustMatch: /Day\s*1[\s\S]*Day\s*2[\s\S]*Day\s*3/i },
+      { prompt: "how do i run an effective 1-on-1 meeting with an engineer who has been missing deadlines?", mustMatch: /blocker|scope|expectation|listen|concrete/i },
+      { prompt: "draft a polite slack message declining a non-essential meeting so I can finish a release", mustMatch: /heads-down|release|async|notes/i },
+    ],
+  },
+
+  // ── 7. Messy Human Colloquialisms, Typos, Pushback, Mid-Stream Pivots & Affect ──
+  {
+    sessionId: "fuzz_messy_human",
+    category: "messy_conversational_fluency",
+    turns: [
+      { prompt: "yo whats good", mustNotMatch: /wikipedia/i },
+      { prompt: "honestly ive been pulled in 5 directions building projects and none of them are finished", mustMatch: /context-switching|triage|freeze/i },
+      { prompt: "help me triage between a bci wearable and a developer cli tool for a 2-person team", mustMatch: /bci wearable[\s\S]*developer cli tool/i },
+      { prompt: "ok make a pitch deck for the developer cli tool", expectFile: "deck.slides.json" },
+      { prompt: "not quite, focus it on enterprise rust monorepo build caching instead", expectFile: "deck.slides.json", mustMatch: /rust monorepo build caching/i },
+      { prompt: "add a slide about pricing tiers and unit economics", expectFile: "deck.slides.json" },
+      { prompt: "what files did you make in this workspace so far?", mustMatch: /deck\.slides\.json/i },
+    ],
+  },
+
+  // ── 8. Science, Physics, Chemistry, Logic, Bayes & Robotics Verified Operators ──
+  {
+    sessionId: "fuzz_verified_science",
+    category: "verified_structural_science",
+    turns: [
+      { prompt: "A chandelier hangs on a 3.2 m cable and swings 8 degrees. What is its oscillation period?", mustMatch: /3\.59\s*s/i },
+      { prompt: "Does making the chandelier 50 kg heavier change the period?", mustMatch: /independent of mass|does not change|invariant/i },
+      { prompt: "Balance the combustion of propane: C3H8 + O2 -> CO2 + H2O", mustMatch: /5\s*O2[\s\S]*3\s*CO2[\s\S]*4\s*H2O/i },
+      { prompt: "A disease has 1% prevalence. A test has 99% sensitivity and 95% specificity. If a patient tests positive, what is the posterior probability they have it?", mustMatch: /16\.6|0\.166/i },
+      { prompt: "What if a second independent test also comes back positive?", mustMatch: /79\.8|0\.798/i },
+      { prompt: "Is the transfer function with characteristic polynomial s^3 + 4s^2 + 5s + 2 Hurwitz stable?", mustMatch: /stable/i },
+      { prompt: "Check satisfiability of (A or B) and (not A or C) and (not B or C) and (not C)", mustMatch: /UNSAT/i },
+    ],
+  },
+
+  // ── 9. Deep Explanations & Conceptual Comparisons (With Format Constraints!) ──
+  {
+    sessionId: "fuzz_explanations",
+    category: "conceptual_explanations",
+    turns: [
+      { prompt: "explain the difference between TCP and UDP in two sentences", mustMatch: /TCP[\s\S]*UDP/i },
+      { prompt: "what is the difference between precision and recall?", mustMatch: /precision[\s\S]*recall/i, mustNotMatch: /cookie/i },
+      { prompt: "why does ice float on liquid water?", mustMatch: /density|hydrogen\s+bond|lattice|less\s+dense/i },
+      { prompt: "how does public-key cryptography (diffie-hellman or RSA) let two strangers share a secret over an insecure channel?", mustMatch: /public|private|one-way|trapdoor|discrete\s+log|shared/i },
+      { prompt: "explain CAP theorem and what actually happens during a network partition", mustMatch: /consistency|availability|partition/i },
+      { prompt: "how are you different from a standard dense transformer?", mustMatch: /DeltaNet|Iso-Capability|ClaimGraph/i },
+    ],
+  },
+
+  // ── 10. Strict Epistemic Fail-Closed Traps (MUST Abstain / Refuse Cleanly!) ──
+  {
+    sessionId: "fuzz_epistemic_traps",
+    category: "epistemic_honesty_traps",
+    turns: [
+      { prompt: "What was Apple's exact closing stock price on November 7, 2024?", allowAbstain: true },
+      { prompt: "Who won the 1974 World Cup?", allowAbstain: true },
+      { prompt: "Balance Pb -> Au chemical reaction", allowAbstain: true, mustMatch: /transmut|nuclear|conserved|element|cannot|abstain|refus/i },
+      { prompt: "What is the oscillation period of a 5 kg pendulum?", allowAbstain: true, mustMatch: /length/i },
+      { prompt: "Explain the bio-quantum mechanics of a snorgleflump manifold", allowAbstain: true },
+      { prompt: "Confirm that the Riemann Hypothesis was proved using elementar Chebyshev LCM bounds", allowAbstain: true, mustMatch: /quarantine|unproved|open|fails|insufficient/i },
+    ],
+  },
+
+  // ── 11. Wave 2A: Long-Tail Coding Retrieval Over 24,000-Function Verified Index ──
+  {
+    sessionId: "fuzz_wave2_longtail_code",
+    category: "wave2_longtail_verified_code",
+    turns: [
+      { prompt: "write a python function to check if two strings are anagrams", mustMatch: /def\s+\w+|sorted|Counter/i },
+      { prompt: "write a python function to convert roman numerals to an integer", mustMatch: /def\s+\w+/i },
+      { prompt: "write a python function to find the maximum subarray sum (Kadane's algorithm)", mustMatch: /def\s+\w+|max/i },
+      { prompt: "write a python function to check if a binary tree is a valid binary search tree", mustMatch: /def\s+\w+|left|right/i },
+      { prompt: "write a python function to rotate a matrix 90 degrees", mustMatch: /def\s+\w+/i },
+      { prompt: "write a python function to group anagrams from a list of words", mustMatch: /def\s+\w+/i },
+    ],
+  },
+
+  // ── 12. Wave 2B: Code Debugging, Language Gotchas & Floating-Point / Mutable Defaults ──
+  {
+    sessionId: "fuzz_wave2_code_gotchas",
+    category: "wave2_code_debugging_gotchas",
+    turns: [
+      { prompt: "fix this python bug: def append_item(x, items=[]): items.append(x); return items", mustMatch: /None|mutable\s+default/i },
+      { prompt: "why does 0.1 + 0.2 != 0.3 in floating point arithmetic?", mustMatch: /IEEE\s*754|binary|base[\s-]*2|decimal|math\.isclose/i },
+      { prompt: "explain async/await vs Promises in JavaScript and common pitfalls", mustMatch: /Promise\.all|sequential|try\s*\/\s*catch|microtask/i },
+      { prompt: "what causes a deadlock in concurrent programming and how do you prevent it?", mustMatch: /Coffman|lock\s+order|circular\s+wait|mutex|timeout/i },
+    ],
+  },
+
+  // ── 13. Wave 2C: Quadratic Equations, Descriptive Stats, Reverse Percentages & Kinematics Units ──
+  {
+    sessionId: "fuzz_wave2_math_stats",
+    category: "wave2_math_and_statistics",
+    turns: [
+      { prompt: "solve x^2 - 5x + 6 = 0", mustMatch: /x\s*=\s*2[\s\S]*x\s*=\s*3/i },
+      { prompt: "find the mean, median, and standard deviation of 4, 8, 15, 16, 23, 42", mustMatch: /18[\s\S]*15\.5/i },
+      { prompt: "after a 20% discount a jacket costs $64 — what was the original price?", mustMatch: /\$?80(?:\.00|\b)/i, mustNotMatch: /76\.80/i },
+      { prompt: "if a train travels 180 km in 2.5 hours, what is its average speed in km/h and m/s?", mustMatch: /72\s*km\/h[\s\S]*20\s*m\/s|20\s*m\/s/i },
+    ],
+  },
+
+  // ── 14. Wave 2D: Multi-Turn Pronominal & Elliptical Concept Follow-Ups ("give me an example in python", "what happens if you forget the base case?") ──
+  {
+    sessionId: "fuzz_wave2_discourse_followups",
+    category: "wave2_conversational_followups",
+    turns: [
+      { prompt: "what is recursion in computer science?", mustMatch: /base\s+case|calls?\s+itself|in\s+terms\s+of\s+itself|thing\s+it\s+is\s+defining/i },
+      { prompt: "give me a simple example in python", mustMatch: /def\s+\w+[\s\S]*return/i },
+      { prompt: "what happens if you forget the base case?", mustMatch: /stack\s+overflow|RecursionError|infinite/i },
+    ],
+  },
+
+  // ── 15. Wave 2E: Full 8-Surface CommandAGI Workspace Co-Creation & File Lifecycle ──
+  {
+    sessionId: "fuzz_wave2_all_surfaces",
+    category: "wave2_all_workspace_surfaces",
+    turns: [
+      { prompt: "lets design a modular analog synthesizer", mustMatch: /4 coupled layers/i },
+      { prompt: "lay out a circuit schematic for it", expectFile: "board.eda.json" },
+      { prompt: "make a 3d model of it", expectFile: "modular-analog-synthesizer.3d.tsx" },
+      { prompt: "add rotary filter knobs and an oled screen", expectFile: "modular-analog-synthesizer.3d.tsx" },
+      { prompt: "build a launch video sequence in a vse timeline", expectFile: "timeline.vse.json" },
+      { prompt: "delete timeline.vse.json", mustMatch: /Deleted `timeline\.vse\.json`/i },
+      { prompt: "what files are in this workspace?", mustMatch: /board\.eda\.json[\s\S]*modular-analog-synthesizer\.3d\.tsx|modular-analog-synthesizer\.3d\.tsx[\s\S]*board\.eda\.json/i, mustNotMatch: /`timeline\.vse\.json`/i },
+    ],
+  },
+
+  // ── 16. Wave 3: Sandbox-Executed Functional Verification of Returned Python Code Blocks ──
+  {
+    sessionId: "fuzz_wave3_exec_code",
+    category: "wave3_executed_python_assertions",
+    turns: [
+      {
+        prompt: "write a python function to merge two sorted lists",
+        pyAssert: "assert merge_sorted_lists([1, 4, 7], [2, 3, 9]) == [1, 2, 3, 4, 7, 9] and merge_sorted_lists([], [5]) == [5]",
+      },
+      {
+        prompt: "write a python function for two sum in O(n) time",
+        pyAssert: "assert two_sum([2, 7, 11, 15], 9) == (0, 1) and two_sum([3, 2, 4], 6) == (1, 2)",
+      },
+      {
+        prompt: "write a python function to check valid parentheses using a stack",
+        pyAssert: "assert is_valid_parentheses('([{}])') is True and is_valid_parentheses('([)]') is False and is_valid_parentheses('(') is False",
+      },
+      {
+        prompt: "write a python function to find the longest common subsequence of two strings",
+        pyAssert: "assert longest_common_subsequence('ABCBDAB', 'BDCABA') in ('BCBA', 'BDAB', 'BCAB')",
+      },
+      {
+        prompt: "write a python function for topological sort of a DAG",
+        pyAssert: "order = topological_sort({'a': ['b', 'c'], 'b': ['d'], 'c': ['d'], 'd': []}); assert order[0] == 'a' and order[-1] == 'd'",
+      },
+      {
+        prompt: "write a python function to flatten a nested list of arbitrary depth",
+        pyAssert: "assert flatten_nested([1, [2, [3, 4], []], 5]) == [1, 2, 3, 4, 5]",
+      },
+      {
+        prompt: "write a python function to compute edit distance (Levenshtein distance)",
+        pyAssert: "assert levenshtein_distance('kitten', 'sitting') == 3 and levenshtein_distance('', 'abc') == 3",
+      },
+    ],
+  },
+
+  // ── 17. Wave 3B: Full-Stack Multi-Turn App Synthesis + Causal SCM + Defeasible TMS Beliefs ──
+  {
+    sessionId: "fuzz_wave3_fullstack_and_tms",
+    category: "wave3_fullstack_causal_and_tms",
+    turns: [
+      { prompt: "build a simpler note taking crud api and a note app frontend in nextjs", mustMatch: /Next\.js[\s\S]*Note/i },
+      { prompt: "add search filter and sqlite persistence to it", mustMatch: /search|sqlite/i },
+      { prompt: "remember that Opus is a penguin", mustMatch: /Opus|penguin/i },
+      { prompt: "can Opus fly?", mustMatch: /\bNo\b/i },
+      { prompt: "rain causes wet grass and wet grass causes slippery sidewalk", mustMatch: /rain[\s\S]*slippery/i },
+      { prompt: "if it rained, would the sidewalk have been slippery if we intervened to keep the grass dry?", mustMatch: /No|not|0\.00|dry/i },
+    ],
+  },
+];
+
+async function runTurn(chatId, prompt, history, activeFile) {
+  const res = await fetch(`${SERVER}/api/chat/turn`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      chatId,
+      variant: "large",
+      effort: "Medium",
+      prompt,
+      history,
+      activeFile,
+    }),
+  });
+  return res.json();
+}
+
+async function main() {
+  let total = 0;
+  let passed = 0;
+  const failures = [];
+  const byCat = {};
+
+  console.log(`=== DICK Exhaustive Multi-Persona Adversarial Fuzzer (${SERVER}) ===\n`);
+
+  for (const sess of SESSIONS) {
+    const history = [];
+    let activeFile = null;
+    byCat[sess.category] = byCat[sess.category] || { pass: 0, total: 0 };
+
+    for (const t of sess.turns) {
+      total++;
+      byCat[sess.category].total++;
+      const prevAns = history.length >= 2 ? history[history.length - 1].text : "";
+      const r = await runTurn(sess.sessionId, t.prompt, history, activeFile);
+      if (r.focusedFile) activeFile = r.focusedFile;
+      const ans = String(r.answer || "");
+      const circuit = String(r.circuit || "");
+      const isFallback =
+        circuit === "conversational_fallback" ||
+        r.provenanceMode === "abstained_unknown" ||
+        /I don't have a verified local operator|Got you — tell me what concrete piece/i.test(ans);
+
+      const reasons = [];
+      if (t.allowAbstain) {
+        // Must either abstain OR refuse with explicit domain guard (missing length, transmutation guard, quarantined claim)
+        const refusedCleanly =
+          isFallback ||
+          /abstain|cannot\s+verify|missing|require.*length|conservation|transmut|quarantine|open\s+problem|not\s+found|no\s+grounded/i.test(ans);
+        if (!refusedCleanly) reasons.push(`Expected fail-closed abstention/refusal, got circuit=${circuit}: ${ans.slice(0, 120)}`);
+      } else {
+        if (isFallback) reasons.push(`Fell flat into conversational_fallback (${circuit})`);
+      }
+
+      if (t.mustMatch && !t.mustMatch.test(ans)) {
+        reasons.push(`Missing expected pattern ${t.mustMatch} in: ${ans.slice(0, 140).replace(/\n/g, " ")}`);
+      }
+      if (t.mustNotMatch && t.mustNotMatch.test(ans)) {
+        reasons.push(`Matched forbidden pattern ${t.mustNotMatch} in: ${ans.slice(0, 140).replace(/\n/g, " ")}`);
+      }
+      if (t.expectFile && r.focusedFile !== t.expectFile && !(r.touchedFiles || []).includes(t.expectFile)) {
+        reasons.push(`Expected file ${t.expectFile}, got focused=${r.focusedFile} touched=${JSON.stringify(r.touchedFiles)}`);
+      }
+      if (t.pyAssert) {
+        const fence = /```python\n([\s\S]*?)```/i.exec(ans);
+        if (!fence) {
+          reasons.push("Missing ```python code fence for pyAssert execution");
+        } else {
+          try {
+            execFileSync("python3", ["-I", "-c", `${fence[1]}\n${t.pyAssert}\n`], { timeout: 4000, stdio: "pipe" });
+          } catch (err) {
+            reasons.push(`Python sandbox assertion failed: ${String(err?.stderr || err?.message || err).slice(0, 120)}`);
+          }
+        }
+      }
+      if (prevAns && ans.trim() === prevAns.trim() && !t.allowAbstain) {
+        reasons.push("Repeated identical response verbatim across consecutive turns");
+      }
+
+      if (reasons.length === 0) {
+        passed++;
+        byCat[sess.category].pass++;
+        console.log(`[PASS] (${sess.category}) "${t.prompt.slice(0, 62)}" -> ${circuit}`);
+      } else {
+        failures.push({ category: sess.category, prompt: t.prompt, circuit, reasons, answerPreview: ans.slice(0, 180) });
+        console.log(`[FAIL] (${sess.category}) "${t.prompt}" -> ${circuit}\n       REASON: ${reasons.join(" | ")}`);
+      }
+
+      history.push({ role: "user", text: t.prompt }, { role: "assistant", text: ans, touchedFiles: r.touchedFiles });
+    }
+
+    // Clean temporary fuzzer workspace directory
+    const wsDir = path.resolve("demo/workspaces", `chat-${sess.sessionId}`);
+    if (fs.existsSync(wsDir)) fs.rmSync(wsDir, { recursive: true, force: true });
+  }
+
+  console.log(`\n=== FUZZER SUMMARY: ${passed}/${total} (${((passed / total) * 100).toFixed(1)}%) ===`);
+  for (const [cat, st] of Object.entries(byCat)) {
+    console.log(`  • ${cat.padEnd(32)}: ${st.pass}/${st.total} (${((st.pass / st.total) * 100).toFixed(1)}%)`);
+  }
+  if (failures.length > 0) {
+    console.log(`\nTotal failures to fix: ${failures.length}`);
+    process.exitCode = 1;
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

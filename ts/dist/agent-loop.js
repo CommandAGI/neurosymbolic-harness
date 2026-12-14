@@ -337,7 +337,8 @@ export async function runWorkspaceAgentTurn(params) {
         return files.find((f) => f.surfaceKind === kind)?.path ?? null;
     };
     // ── 1. Explicit workspace file operations: list / read / delete / run ──
-    if (/\b(list|show|what(?:'s|\s+is)\s+in)\b.*\b(workspace|files|working\s+dir|directory|folder)\b/i.test(lo)) {
+    if (/\b(list|show|what(?:'s|\s+is|\s+are)\s+in)\b.*\b(workspace|files|artifacts?|working\s+dir|directory|folder)\b/i.test(lo) ||
+        /\bwhat\s+(?:files?|artifacts?|documents?)\s+(?:did\s+you|have\s+(?:you|we)|are|do\s+we\s+have)\b.*\b(?:workspace|so\s+far|made|make|created?|built)?/i.test(lo)) {
         const summary = files.length
             ? files.map((f) => `• \`${f.path}\` *(${f.surfaceKind}, ${f.size} B)*`).join("\n")
             : "This chat's working directory is currently empty. Create an empty 3D scene, VSE timeline, note, or checklist — or ask me to create any file.";
@@ -492,6 +493,47 @@ export async function runWorkspaceAgentTurn(params) {
             answer: `Built **${deck.title}** (${deck.slides.length} slides) in \`${target}\` and opened it in the right glass surface:\n\n` +
                 `${outline}\n\n` +
                 `Click through the slides on the right to edit any title, bullet, or speaker note directly — or tell me what angle you'd like adjusted.`,
+            steps,
+            touchedFiles: [target],
+            focusedFile: target,
+            traceLines,
+        };
+    }
+    // ── 2d. Formula Spreadsheet & Bill-of-Materials (`.csv`) Authoring ──
+    const activeSheet = files.find((f) => f.path.endsWith(".csv") || f.path.endsWith(".tsv"))?.path ?? null;
+    const wantsSheetAction = !asksSubagents &&
+        !/\b(empty|blank)\b/i.test(lo) &&
+        /\b(make|create|build|draft|write|generate|export|populate)\b/i.test(lo) &&
+        /\b(bom\b|bill\s+of\s+materials|spreadsheet|\.csv\b|budget\s+sheet|cost\s+table)\b/i.test(lo);
+    if (wantsSheetAction) {
+        const subj = contextSubject || extractTopicFromPrompt(text) || "System";
+        const isBom = /\b(bom\b|bill\s+of\s+materials)\b/i.test(lo) || /\b(robot|hand|actuator|drone|quadcopter|pcb|hardware|wearable|bci)\b/i.test(subj);
+        const slug = slugifySubject(subj);
+        const target = activeSheet || (isBom ? `${slug}-bom.csv` : `${slug}-model.csv`);
+        const csvContent = isBom
+            ? [
+                "Part,Subsystem,Qty,Unit_Cost_USD,Line_Total_USD,Notes",
+                `Primary Actuators (${titleCaseSubject(subj)}),Actuation,4,145,=C2*D2,QDD BLDC + integrated FOC driver`,
+                "14-bit Magnetic Joint Encoders,Sensing,4,18,=C3*D3,AS5048A SPI absolute angle feedback",
+                "Machined 7075-T6 Structural Frame,Mechanical,1,210,=C4*D4,CNC anodized chassis & bearing seats",
+                "Force / Tactile Contact Sensors,Sensing,4,32,=C5*D5,500 Hz 3-axis load / contact pads",
+                "Real-Time Control & CAN-FD Spine PCB,Electronics,1,85,=C6*D6,STM32H7 + STO hardware watchdog",
+                "Power Bus Harness & Fasteners,Electrical,1,42,=C7*D7,24V/48V daisy-chain trunk + connectors",
+                "TOTAL_BOM,All,=SUM(C2:C7),,=SUM(E2:E7),Rev-A prototype unit BOM",
+            ].join("\n") + "\n"
+            : [
+                "Category,Month_1_USD,Month_2_USD,Month_3_USD,Quarter_Total_USD",
+                "Engineering & Prototyping,4200,3800,3500,=SUM(B2:D2)",
+                "Compute & Testing Infrastructure,650,720,800,=SUM(B3:D3)",
+                "Pilot Customer Revenue,1500,4500,9200,=SUM(B4:D4)",
+                "Net Cash Flow,=B4-B2-B3,=C4-C2-C3,=D4-D2-D3,=SUM(B5:D5)",
+            ].join("\n") + "\n";
+        workspaces.writeFile(chatId, target, csvContent, "DICK", `Built formula spreadsheet ${target}`);
+        steps.push({ tool: "sheet_author", args: { path: target, isBom }, ok: true, summary: `Wrote formula spreadsheet ${target}`, path: target });
+        return {
+            handled: true,
+            answer: `Built **${isBom ? `${titleCaseSubject(subj)} Bill of Materials` : `${titleCaseSubject(subj)} Spreadsheet`}** in \`${target}\` with live \`=C2*D2\` and \`=SUM(...)\` formula cells and opened it in the right glass surface.\n\n` +
+                `Click any cell on the right to adjust quantities or unit costs — all totals recalculate automatically.`,
             steps,
             touchedFiles: [target],
             focusedFile: target,

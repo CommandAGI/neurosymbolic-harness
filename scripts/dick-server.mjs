@@ -268,6 +268,133 @@ let inducedEmbeddingMean = null;
 let kgDb = null;
 let kgVersion = 0;
 let kgCounts = { concepts: 0, senses: 0, triples: 0, rules: 0, codeMotifs: 0 };
+let codeHowtoDb = null;
+const codeHowtoPath = path.join(artifactsDir, "dick_code_howto_v3.sqlite");
+if (fs.existsSync(codeHowtoPath)) {
+  try {
+    codeHowtoDb = new DatabaseSync(codeHowtoPath, { readOnly: true });
+  } catch {}
+}
+
+function queryVerifiedCodeOrHowtoIndex(rawQuery) {
+  if (!codeHowtoDb) return null;
+  const q = String(rawQuery || "").trim();
+  const lo = q.toLowerCase();
+  const isCodeReq =
+    /\b(write|create|implement|code|generate|give\s+me|show\s+me)\b[\s\S]*?\b(function|class|script|program|algorithm|method|query|code|python|javascript|typescript|rust|go|c\+\+|sql|bash)\b/i.test(
+      lo
+    );
+  const isHowtoReq =
+    !isCodeReq &&
+    /^(?:how\s+(?:do\s+i|to|can\s+i|should\s+i)|give\s+me\s+\d+\s+(?:ideas|ways|tips)|brainstorm\s+|what\s+are\s+(?:some|good|\d+)\s+(?:ways|ideas|tips|best\s+practices))/i.test(
+      lo
+    );
+  if (!isCodeReq && !isHowtoReq) return null;
+
+  const STOP = new Set([
+    "write", "create", "implement", "code", "generate", "give", "show", "make", "build", "please",
+    "can", "you", "could", "the", "for", "that", "which", "with", "using", "from", "into", "and",
+    "python", "javascript", "typescript", "rust", "golang", "cpp", "sql", "bash", "function",
+    "program", "script", "method", "class", "how", "what", "are", "some", "good",
+    "check", "find", "convert", "compute", "calculate", "determine", "whether", "given", "two",
+    "list", "lists", "array", "words", "numbers", "values", "elements", "degree", "degrees", "algorithm",
+  ]);
+  const stemTok = (w) =>
+    w.length > 4 && w.endsWith("ies")
+      ? `${w.slice(0, -3)}y`
+      : w.length > 3 && w.endsWith("s") && !w.endsWith("ss")
+        ? w.slice(0, -1)
+        : w;
+  const rawToks = lo
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => (w.length >= 3 || /^\d{2,4}$/.test(w)) && !STOP.has(w));
+  const toks = [...new Set(rawToks.map(stemTok))];
+  if (toks.length < 1) return null;
+
+  // Detect directional conversion "A to B" (e.g. "roman numerals to integer" vs "integer to roman numeral")
+  const dirM = /\b([a-z]{3,})\s+(?:[a-z]+\s+)?(?:to|into)\s+(?:an?\s+)?([a-z]{3,})\b/.exec(lo);
+  const dirFrom = dirM ? stemTok(dirM[1]) : null;
+  const dirTo = dirM ? stemTok(dirM[2]) : null;
+
+  const reqLang = /\btypescript\b|\bts\b/.test(lo)
+    ? "typescript"
+    : /\bjavascript\b|\bjs\b/.test(lo)
+      ? "javascript"
+      : /\brust\b/.test(lo)
+        ? "rust"
+        : /\bsql\b/.test(lo)
+          ? "sql"
+          : /\bc\+\+|\bcpp\b/.test(lo)
+            ? "cpp"
+            : /\bgolang\b|\bin\s+go\b/.test(lo)
+              ? "go"
+              : /\bbash\b|\bshell\b/.test(lo)
+                ? "bash"
+                : "python";
+
+  try {
+    const ftsExpr = toks.slice(0, 7).map((t) => `"${t}"*`).join(" OR ");
+    if (isCodeReq) {
+      const cands = codeHowtoDb
+        .prepare(
+          "SELECT m.id, m.norm_key, m.prompt, m.lang, m.code, m.source, m.quality FROM code_motifs_fts f JOIN code_motifs m ON m.id = f.id WHERE code_motifs_fts MATCH ? AND m.lang = ? ORDER BY bm25(code_motifs_fts) LIMIT 32"
+        )
+        .all(ftsExpr, reqLang);
+      let best = null;
+      for (const c of cands) {
+        const nk = String(c.norm_key);
+        const candStems = nk
+          .split(/\s+/)
+          .filter((w) => (w.length >= 3 || /^\d{2,4}$/.test(w)) && !STOP.has(w))
+          .map(stemTok);
+        const candSet = new Set(candStems);
+        const hitCount = toks.filter((t) => candSet.has(t) || nk.includes(t)).length;
+        const recall = hitCount / toks.length;
+        const precision = hitCount / Math.max(1, Math.min(candSet.size, toks.length + 3));
+        const f1 = recall + precision > 0 ? (2 * recall * precision) / (recall + precision) : 0;
+        let dirBonus = 0;
+        if (dirFrom && dirTo && nk.includes(dirFrom) && nk.includes(dirTo)) {
+          dirBonus = nk.indexOf(dirFrom) < nk.indexOf(dirTo) ? 0.12 : -0.25;
+        }
+        const score = f1 + (c.quality >= 100 ? 0.08 : 0) + dirBonus;
+        if (hitCount >= Math.min(2, toks.length) && recall >= 0.60 && score >= 0.55 && (!best || score > best.score)) {
+          best = { c, score };
+        }
+      }
+      if (best) {
+        return {
+          circuit: `verified_code_index:${best.c.source}`,
+          answer: `Verified **${best.c.lang}** implementation (*${best.c.prompt}*):\n\n\`\`\`${best.c.lang}\n${best.c.code}\n\`\`\``,
+        };
+      }
+    } else if (isHowtoReq) {
+      const cands = codeHowtoDb
+        .prepare(
+          "SELECT g.id, g.norm_key, g.prompt, g.response, g.source FROM howto_guides_fts f JOIN howto_guides g ON g.id = f.id WHERE howto_guides_fts MATCH ? ORDER BY bm25(howto_guides_fts) LIMIT 20"
+        )
+        .all(ftsExpr);
+      let best = null;
+      for (const g of cands) {
+        const candWords = new Set(String(g.norm_key).split(/\s+/).filter((w) => w.length >= 3 && !STOP.has(w)));
+        const hitCount = toks.filter((t) => candWords.has(t)).length;
+        const recall = hitCount / toks.length;
+        const precision = hitCount / Math.max(1, candWords.size);
+        const f1 = recall + precision > 0 ? (2 * recall * precision) / (recall + precision) : 0;
+        if (recall >= 0.72 && f1 >= 0.60 && (!best || f1 > best.score)) {
+          best = { g, score: f1 };
+        }
+      }
+      if (best) {
+        return {
+          circuit: `curated_howto_index:${best.g.source}`,
+          answer: best.g.response,
+        };
+      }
+    }
+  } catch {}
+  return null;
+}
 let nslmTokenizer = null;
 let nslmReport = null;
 let nslmVersion = 1;
@@ -568,6 +695,19 @@ function isCoherentNativeGeneration(prompt, text) {
   for (const cur of genCurrencies) {
     const digits = cur.replace(/[^0-9]/g, "");
     if (digits && !promptLo.includes(digits)) return false;
+  }
+
+  // 0b. Block academic paper-cluster abstract leaks and prose-for-code mismatches!
+  if (/\bthis\s+cluster\s+of\s+papers\s+focuses\s+on\b/i.test(s)) return false;
+  const explicitlyAsksCode =
+    /\b(?:write|implement|code|create)\b[\s\S]{0,48}\b(?:python\s+function|function|class|sql\s+query|regex|regular\s+expression|bash\s+(?:script|one-liner)|worker\s+pool)\b/i.test(
+      promptLo
+    );
+  if (
+    explicitlyAsksCode &&
+    !/```|\bdef\s+\w+\s*\(|\bfunction\s+\w+\s*\(|\bclass\s+\w+|\bSELECT\b[\s\S]*\bFROM\b|\bfn\s+\w+|\bfunc\s+\w+/i.test(s)
+  ) {
+    return false;
   }
 
   // 1. Block digit/hyphen/punctuation degeneration loops (e.g. "3.7-3-4-6-2-5-6-6-6-6...")
@@ -2081,7 +2221,14 @@ registry.register({
       const parsedQ = parseNaturalQuestion(fmtConstraint.cleanedQuery);
 
       async function lookupConceptOrWiki(term) {
-        const clean = String(term || "").trim().replace(/[?!.]+$/, "");
+        const clean = String(term || "")
+          .trim()
+          .replace(/[?!.]+$/, "")
+          .replace(
+            /\s+in\s+(?:computer\s+science|programming|software(?:\s+engineering)?|math(?:ematics)?|physics|biology|chemistry|statistics|economics|machine\s+learning|logic)$/i,
+            ""
+          )
+          .trim();
         if (!clean) return null;
         const aliasHit = discourse.lookupAlias(clean);
         const searchTerm = aliasHit ? aliasHit.expansion : clean;
@@ -3541,7 +3688,13 @@ const server = http.createServer(async (req, res) => {
             files: workspaces.listFiles(chatId),
           });
         }
-        if (!grounded.detectedUnknownTarget && codingRlPolicy.isCodingOrEditIntent(grounded.correctedPrompt, priorState)) {
+        const isStandaloneSqlAlgorithmQuery =
+          /\bwrite\s+(?:a\s+|an\s+)?sql\s+query\s+to\s+(?:find|get|select|rank|calculate|compute)\b/i.test(effectiveText);
+        if (
+          !isStandaloneSqlAlgorithmQuery &&
+          !grounded.detectedUnknownTarget &&
+          codingRlPolicy.isCodingOrEditIntent(grounded.correctedPrompt, priorState)
+        ) {
           const emb = codingRlUsesV2Emb ? learnedEmbeddingsV2 : learnedEmbeddings;
           const dec = codingRlPolicy.decide(grounded.correctedPrompt, priorState, emb);
           if (dec?.markdownAnswer) {
@@ -3573,6 +3726,18 @@ const server = http.createServer(async (req, res) => {
           circuit: "concept_graph",
           answer: cgRes.answer,
           traceLines: [...traceLines, "circuit: concept_graph"],
+        });
+      }
+
+      const verifiedCodeHowto = queryVerifiedCodeOrHowtoIndex(effectiveText);
+      if (verifiedCodeHowto) {
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: verifiedCodeHowto.circuit,
+          provenanceMode: "executable_reasoning",
+          answer: verifiedCodeHowto.answer,
+          traceLines: [...traceLines, `circuit: ${verifiedCodeHowto.circuit}`],
         });
       }
 

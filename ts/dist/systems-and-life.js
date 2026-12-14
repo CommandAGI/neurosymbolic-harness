@@ -1,0 +1,823 @@
+import { extractFormatConstraints } from "./structural/code-and-plan-synthesizer.js";
+function fmtNum(n, maxDec = 4) {
+    if (!Number.isFinite(n))
+        return String(n);
+    if (Math.abs(n - Math.round(n)) < 1e-9)
+        return String(Math.round(n));
+    return Number(n.toFixed(maxDec)).toString();
+}
+function parseLinearSide(side, v1, v2) {
+    const s = side.replace(/\s+/g, "").replace(/−/g, "-");
+    if (!s)
+        return null;
+    const normalized = /^[+-]/.test(s) ? s : `+${s}`;
+    const tokenRx = /([+-])(\d*(?:\.\d+)?)\*?([a-zA-Z])?/g;
+    let idx = 0;
+    let a = 0;
+    let b = 0;
+    let constTerm = 0;
+    let m;
+    while ((m = tokenRx.exec(normalized)) !== null) {
+        if (m[0].length === 0)
+            break;
+        if (m.index !== idx)
+            return null;
+        idx += m[0].length;
+        const sign = m[1] === "-" ? -1 : 1;
+        const numStr = m[2];
+        const variable = m[3] ? m[3].toLowerCase() : null;
+        if (!variable && !numStr)
+            return null;
+        const mag = numStr === "" ? 1 : Number(numStr);
+        if (!Number.isFinite(mag))
+            return null;
+        const val = sign * mag;
+        if (!variable)
+            constTerm += val;
+        else if (variable === v1)
+            a += val;
+        else if (variable === v2)
+            b += val;
+        else
+            return null;
+    }
+    if (idx !== normalized.length)
+        return null;
+    return { a, b, constTerm };
+}
+function trySolve2x2LinearSystem(prompt) {
+    // Match two equations containing `=`
+    const cleaned = prompt
+        .replace(/^(?:please\s+)?(?:solve|find)\s+(?:the\s+)?(?:system\s+of\s+(?:linear\s+)?equations?|for\s+[a-z]\s+and\s+[a-z])\s*[:,-]?\s*/i, "")
+        .replace(/[?.!]+$/g, "")
+        .trim();
+    if ((cleaned.match(/=/g) || []).length !== 2)
+        return null;
+    const parts = cleaned.split(/\s*(?:,|\band\b|;|\n)\s*/i).filter((p) => p.includes("="));
+    if (parts.length !== 2)
+        return null;
+    const vars = [...new Set((parts.join(" ").match(/[a-zA-Z]/g) || []).map((c) => c.toLowerCase()))];
+    if (vars.length !== 2)
+        return null;
+    vars.sort();
+    const [v1, v2] = vars;
+    const eqs = [];
+    for (const p of parts) {
+        const [lhsRaw, rhsRaw] = p.split("=");
+        if (!lhsRaw || !rhsRaw)
+            return null;
+        const lhs = parseLinearSide(lhsRaw, v1, v2);
+        const rhs = parseLinearSide(rhsRaw, v1, v2);
+        if (!lhs || !rhs)
+            return null;
+        eqs.push({
+            a: lhs.a - rhs.a,
+            b: lhs.b - rhs.b,
+            c: rhs.constTerm - lhs.constTerm,
+            raw: p.trim(),
+        });
+    }
+    const det = eqs[0].a * eqs[1].b - eqs[1].a * eqs[0].b;
+    if (Math.abs(det) < 1e-12) {
+        const detX = eqs[0].c * eqs[1].b - eqs[1].c * eqs[0].b;
+        return {
+            handled: true,
+            route: "math:linear_system_2x2",
+            answer: Math.abs(detX) < 1e-12
+                ? `The system (\`${eqs[0].raw}\`, \`${eqs[1].raw}\`) has **infinitely many solutions** (dependent lines, determinant $\\Delta = 0$).`
+                : `The system (\`${eqs[0].raw}\`, \`${eqs[1].raw}\`) has **no solution** (parallel inconsistent lines, determinant $\\Delta = 0$).`,
+        };
+    }
+    const val1 = (eqs[0].c * eqs[1].b - eqs[1].c * eqs[0].b) / det;
+    const val2 = (eqs[0].a * eqs[1].c - eqs[1].a * eqs[0].c) / det;
+    const check1 = eqs[0].a * val1 + eqs[0].b * val2;
+    const check2 = eqs[1].a * val1 + eqs[1].b * val2;
+    return {
+        handled: true,
+        route: "math:linear_system_2x2",
+        answer: `**Solution:** **${v1} = ${fmtNum(val1)}**, **${v2} = ${fmtNum(val2)}**\n\n` +
+            `• Cramer / Gaussian determinant: $\\Delta = (${fmtNum(eqs[0].a)})(${fmtNum(eqs[1].b)}) - (${fmtNum(eqs[1].a)})(${fmtNum(eqs[0].b)}) = ${fmtNum(det)}$\n` +
+            `• Residual check 1: \`${fmtNum(eqs[0].a)}(${fmtNum(val1)}) + (${fmtNum(eqs[0].b)})(${fmtNum(val2)}) = ${fmtNum(check1)}\`\n` +
+            `• Residual check 2: \`${fmtNum(eqs[1].a)}(${fmtNum(val1)}) + (${fmtNum(eqs[1].b)})(${fmtNum(val2)}) = ${fmtNum(check2)}\``,
+    };
+}
+function parseUnivariatePolynomial(exprRaw, variable = "x") {
+    const s = exprRaw.replace(/\s+/g, "").replace(/−/g, "-").replace(/\*\*/g, "^");
+    if (!s)
+        return null;
+    const norm = /^[+-]/.test(s) ? s : `+${s}`;
+    const rx = new RegExp(`([+-])(\\d*(?:\\.\\d+)?)\\*?(${variable}(?:\\^(-?\\d+))?)?`, "gi");
+    let idx = 0;
+    const byPow = new Map();
+    let m;
+    while ((m = rx.exec(norm)) !== null) {
+        if (m[0].length === 0)
+            break;
+        if (m.index !== idx)
+            return null;
+        idx += m[0].length;
+        const sign = m[1] === "-" ? -1 : 1;
+        const cStr = m[2];
+        const hasVar = Boolean(m[3]);
+        if (!hasVar && !cStr)
+            return null;
+        const coeff = sign * (cStr === "" ? 1 : Number(cStr));
+        const power = hasVar ? (m[4] !== undefined ? Number(m[4]) : 1) : 0;
+        if (!Number.isFinite(coeff) || !Number.isFinite(power))
+            return null;
+        byPow.set(power, (byPow.get(power) || 0) + coeff);
+    }
+    if (idx !== norm.length || byPow.size === 0)
+        return null;
+    return [...byPow.entries()]
+        .map(([power, coeff]) => ({ power, coeff }))
+        .filter((t) => Math.abs(t.coeff) > 1e-12)
+        .sort((a, b) => b.power - a.power);
+}
+function formatPolynomial(terms, v = "x") {
+    if (terms.length === 0)
+        return "0";
+    return terms
+        .map((t, idx) => {
+        const sign = t.coeff < 0 ? (idx === 0 ? "-" : " - ") : idx === 0 ? "" : " + ";
+        const absC = Math.abs(t.coeff);
+        const cPart = absC === 1 && t.power !== 0 ? "" : fmtNum(absC);
+        const vPart = t.power === 0 ? "" : t.power === 1 ? v : `${v}^${t.power}`;
+        return `${sign}${cPart}${vPart}`;
+    })
+        .join("");
+}
+function formatIntegral(terms, v = "x") {
+    if (terms.length === 0)
+        return "C";
+    const parts = terms.map((t, idx) => {
+        const sign = t.coeff < 0 ? (idx === 0 ? "-" : " - ") : idx === 0 ? "" : " + ";
+        if (t.power === -1) {
+            const absC = Math.abs(t.coeff);
+            return `${sign}${absC === 1 ? "" : `${fmtNum(absC)} `}ln|${v}|`;
+        }
+        const newPow = t.power + 1;
+        const newCoeff = Math.abs(t.coeff) / newPow;
+        const isExact = Math.abs(newCoeff - Math.round(newCoeff * 1000) / 1000) < 1e-9;
+        const cStr = Math.abs(newCoeff - 1) < 1e-12
+            ? ""
+            : isExact
+                ? fmtNum(newCoeff)
+                : `(${fmtNum(Math.abs(t.coeff))}/${newPow})`;
+        const vPart = newPow === 1 ? v : `${v}^${newPow}`;
+        return `${sign}${cStr}${vPart}`;
+    });
+    return `${parts.join("")} + C`;
+}
+function trySolvePolynomialCalculus(prompt) {
+    const lo = prompt.toLowerCase();
+    const wantsDeriv = /\b(derivative|differentiate|d\/dx)\b/.test(lo);
+    const wantsInteg = /\b(integral|integrate|antiderivative)\b/.test(lo);
+    if (!wantsDeriv && !wantsInteg)
+        return null;
+    const exprM = /\b(?:of|differentiate|integrate)\s+(?:f\(x\)\s*=\s*|y\s*=\s*)?([0-9xX^+\-*\s.]+?)[?.!]*$/i.exec(prompt.trim());
+    if (!exprM || !exprM[1])
+        return null;
+    const rawExpr = exprM[1].trim();
+    const terms = parseUnivariatePolynomial(rawExpr, "x");
+    if (!terms)
+        return null;
+    const derivTerms = terms
+        .filter((t) => t.power !== 0)
+        .map((t) => ({ coeff: t.coeff * t.power, power: t.power - 1 }));
+    const lines = [];
+    if (wantsDeriv) {
+        lines.push(`• **Derivative:** $\\frac{d}{dx}\\left(${formatPolynomial(terms)}\\right) =$ \`${formatPolynomial(derivTerms)}\``);
+    }
+    if (wantsInteg) {
+        lines.push(`• **Indefinite Integral:** $\\int \\left(${formatPolynomial(terms)}\\right) dx =$ \`${formatIntegral(terms)}\``);
+    }
+    return {
+        handled: true,
+        route: "math:symbolic_calculus",
+        answer: `For $f(x) = ${formatPolynomial(terms)}$:\n\n${lines.join("\n")}`,
+    };
+}
+export function trySymbolicMathAndPuzzles(prompt) {
+    const lo = prompt.trim().toLowerCase();
+    // 1. 2x2 Linear Systems ("Solve the system of equations: 2x + 3y = 19 and 5x - y = 22")
+    const sysHit = trySolve2x2LinearSystem(prompt);
+    if (sysHit)
+        return sysHit;
+    // 1b. Univariate Quadratic Equation Solver ("solve x^2 - 5x + 6 = 0", "roots of 2x^2 + 3x - 2 = 0")
+    const quadClean = prompt
+        .replace(/^(?:please\s+)?(?:solve|find\s+(?:the\s+)?(?:roots|solutions|zeros)\s+of)\s*(?:for\s+x\s*[:,-]?\s*)?/i, "")
+        .replace(/[?.!]+$/g, "")
+        .trim();
+    if (/x\^2|x²|x\*\*2/i.test(quadClean) && (quadClean.match(/=/g) || []).length <= 1) {
+        const [lhsQ, rhsQ = "0"] = quadClean.replace(/x²/gi, "x^2").split("=");
+        const pL = parseUnivariatePolynomial(lhsQ, "x");
+        const pR = parseUnivariatePolynomial(rhsQ, "x");
+        if (pL && pR) {
+            const coeffAt = (terms, p) => terms.find((t) => t.power === p)?.coeff || 0;
+            const maxPow = Math.max(...pL.map((t) => t.power), ...pR.map((t) => t.power));
+            const minPow = Math.min(...pL.map((t) => t.power), ...pR.map((t) => t.power));
+            if (maxPow === 2 && minPow >= 0) {
+                const a = coeffAt(pL, 2) - coeffAt(pR, 2);
+                const b = coeffAt(pL, 1) - coeffAt(pR, 1);
+                const c = coeffAt(pL, 0) - coeffAt(pR, 0);
+                if (Math.abs(a) > 1e-12) {
+                    const disc = b * b - 4 * a * c;
+                    if (Math.abs(disc) < 1e-12) {
+                        const r = -b / (2 * a);
+                        return {
+                            handled: true,
+                            route: "math:quadratic_equation",
+                            answer: `**Repeated real root:** **x = ${fmtNum(r)}** *(discriminant $\\Delta = b^2 - 4ac = 0$)*`,
+                        };
+                    }
+                    if (disc > 0) {
+                        const s = Math.sqrt(disc);
+                        const r1 = (-b - s) / (2 * a);
+                        const r2 = (-b + s) / (2 * a);
+                        const [loR, hiR] = r1 <= r2 ? [r1, r2] : [r2, r1];
+                        return {
+                            handled: true,
+                            route: "math:quadratic_equation",
+                            answer: `**Roots:** **x = ${fmtNum(loR)}** and **x = ${fmtNum(hiR)}**\n\n` +
+                                `• Discriminant: $\\Delta = (${fmtNum(b)})^2 - 4(${fmtNum(a)})(${fmtNum(c)}) = ${fmtNum(disc)}$\n` +
+                                `• Quadratic formula: $x = \\frac{-b \\pm \\sqrt{\\Delta}}{2a}$`,
+                        };
+                    }
+                    const realPart = -b / (2 * a);
+                    const imagPart = Math.abs(Math.sqrt(-disc) / (2 * a));
+                    return {
+                        handled: true,
+                        route: "math:quadratic_equation",
+                        answer: `**Complex conjugate roots:** **x = ${fmtNum(realPart)} ± ${fmtNum(imagPart)}i** *(discriminant $\\Delta = ${fmtNum(disc)} < 0$)*`,
+                    };
+                }
+            }
+        }
+    }
+    // 1c. Descriptive Statistics over a Number List ("mean, median, and standard deviation of 4, 8, 15, 16, 23, 42")
+    if (/\b(mean|average|median|variance|standard\s+deviation|std\s*dev)\b/i.test(lo)) {
+        const tailM = /\b(?:of|for|dataset|numbers?)\s*[:=]?\s*\[?(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?){2,})\]?/i.exec(prompt);
+        if (tailM) {
+            const nums = tailM[1].split(",").map((s) => Number(s.trim())).filter(Number.isFinite);
+            if (nums.length >= 3) {
+                const sorted = [...nums].sort((a, b) => a - b);
+                const n = nums.length;
+                const mean = nums.reduce((acc, v) => acc + v, 0) / n;
+                const median = n % 2 === 1 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+                const popVar = nums.reduce((acc, v) => acc + (v - mean) ** 2, 0) / n;
+                const sampleVar = nums.reduce((acc, v) => acc + (v - mean) ** 2, 0) / (n - 1);
+                return {
+                    handled: true,
+                    route: "math:descriptive_statistics",
+                    answer: `Descriptive statistics for \`[${nums.join(", ")}]\` ($n = ${n}$):\n\n` +
+                        `• **Mean:** **${fmtNum(mean, 4)}**\n` +
+                        `• **Median:** **${fmtNum(median, 4)}**\n` +
+                        `• **Sample Std Dev ($s$, $n-1$):** **${fmtNum(Math.sqrt(sampleVar), 4)}** *(variance $s^2 = ${fmtNum(sampleVar, 4)}$)*\n` +
+                        `• **Population Std Dev ($\\sigma$, $n$):** **${fmtNum(Math.sqrt(popVar), 4)}** *(min = ${fmtNum(sorted[0])}, max = ${fmtNum(sorted[n - 1])})*`,
+                };
+            }
+        }
+    }
+    // 1d. Reverse Percentage Discount / Markup ("after a 20% discount a jacket costs $64 — what was the original price?")
+    const revPctM = /\bafter\s+(?:a\s+|an\s+)?(\d+(?:\.\d+)?)\s*%\s+(discount|markdown|off|increase|markup|tax)\b[\s\S]*?\$\s*([\d,]+(?:\.\d+)?)\b[\s\S]*?\boriginal\s+(?:price|cost|amount|value)\b/i.exec(prompt);
+    if (revPctM) {
+        const pct = Number(revPctM[1]);
+        const kind = revPctM[2].toLowerCase();
+        const finalPrice = Number(revPctM[3].replace(/,/g, ""));
+        const isDiscount = /discount|markdown|off/.test(kind);
+        const mult = isDiscount ? 1 - pct / 100 : 1 + pct / 100;
+        const orig = finalPrice / mult;
+        return {
+            handled: true,
+            route: "math:reverse_percentage",
+            answer: `**Original Price:** **$${fmtNum(orig, 2)}**\n\n` +
+                `• Let original price be $P_0$: $${isDiscount ? `(1 - ${pct / 100})` : `(1 + ${pct / 100})`} P_0 = ${finalPrice.toFixed(2)} \\implies P_0 = \\frac{${finalPrice.toFixed(2)}}{${fmtNum(mult, 4)}} = \\mathbf{\\$${fmtNum(orig, 2)}}$.`,
+        };
+    }
+    // 1e. Multi-Unit Distance / Time / Average Speed Kinematics ("if a train travels 180 km in 2.5 hours, what is its average speed in km/h and m/s?")
+    const speedM = /\b(?:travels?|covers?|goes|moves?|drives?|runs?|flies)\s+(\d+(?:\.\d+)?)\s*(km|kilometers?|kilometres?|m|meters?|metres?|mi|miles?)\s+in\s+(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)\b[\s\S]*?\b(?:average\s+)?(?:speed|velocity)\b/i.exec(prompt);
+    if (speedM) {
+        const distVal = Number(speedM[1]);
+        const distUnit = speedM[2].toLowerCase();
+        const timeVal = Number(speedM[3]);
+        const timeUnit = speedM[4].toLowerCase();
+        if (timeVal > 0) {
+            const meters = distUnit.startsWith("km") || distUnit.startsWith("kilom")
+                ? distVal * 1000
+                : distUnit.startsWith("mi")
+                    ? distVal * 1609.344
+                    : distVal;
+            const seconds = timeUnit.startsWith("h")
+                ? timeVal * 3600
+                : timeUnit.startsWith("min")
+                    ? timeVal * 60
+                    : timeVal;
+            const mps = meters / seconds;
+            const kmh = mps * 3.6;
+            const mph = mps * 2.23693629;
+            return {
+                handled: true,
+                route: "math:kinematics_average_speed",
+                answer: `**Average Speed:** **${fmtNum(kmh, 2)} km/h** (**${fmtNum(mps, 2)} m/s** · ${fmtNum(mph, 2)} mph)\n\n` +
+                    `• Distance $= ${fmtNum(meters)} \\text{ m}$ (${distVal} ${speedM[2]}), Time $= ${fmtNum(seconds)} \\text{ s}$ (${timeVal} ${speedM[4]})\n` +
+                    `• $v = \\frac{d}{t} = \\frac{${fmtNum(meters)}\\text{ m}}{${fmtNum(seconds)}\\text{ s}} = \\mathbf{${fmtNum(mps, 2)}\\text{ m/s}} = \\mathbf{${fmtNum(kmh, 2)}\\text{ km/h}}$`,
+            };
+        }
+    }
+    // 2. Symbolic Univariate Polynomial Derivative & Integral ("What is the derivative and integral of x^3 + 4x?")
+    const calcHit = trySolvePolynomialCalculus(prompt);
+    if (calcHit)
+        return calcHit;
+    // 3. Compound Interest ("If I invest $10,000 at 8% annual compound interest for 10 years...")
+    const ciM = /\$\s*([\d,]+(?:\.\d+)?)\b[\s\S]*?(\d+(?:\.\d+)?)\s*%[\s\S]*?\b(?:compound|interest)\b[\s\S]*?(\d+(?:\.\d+)?)\s*years?/i.exec(prompt);
+    if (ciM) {
+        const P = Number(ciM[1].replace(/,/g, ""));
+        const rPct = Number(ciM[2]);
+        const r = rPct / 100;
+        const t = Number(ciM[3]);
+        const isCont = /\bcontinuous(?:ly)?\b/i.test(lo);
+        const n = /\bmonthly\b/i.test(lo) ? 12 : /\bquarterly\b/i.test(lo) ? 4 : /\bdaily\b/i.test(lo) ? 365 : 1;
+        const A = isCont ? P * Math.exp(r * t) : P * Math.pow(1 + r / n, n * t);
+        const gain = A - P;
+        const fmtUsd = (v) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return {
+            handled: true,
+            route: "math:compound_interest",
+            answer: `**Final Balance:** **$${fmtUsd(A)}** *(net interest earned: **$${fmtUsd(gain)}**)*\n\n` +
+                `• Formula: ${isCont
+                    ? `$A = P e^{rt} = ${P.toLocaleString("en-US")} \\cdot e^{${r} \\times ${t}}$`
+                    : `$A = P\\left(1 + \\frac{r}{n}\\right)^{nt} = ${P.toLocaleString("en-US")}\\left(1 + \\frac{${r}}{${n}}\\right)^{${n * t}}$`}`,
+        };
+    }
+    // 4. Cognitive Reflection Type 1: Sum + Difference ("A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball...")
+    const sumDiffM = /\b([a-z]+)\s+and\s+(?:a|an|the)?\s*([a-z]+)\s+cost\s+\$?\s*(\d+(?:\.\d+)?)\b[\s\S]*?\bcosts?\s+\$?\s*(\d+(?:\.\d+)?)\s+more\s+than\b/i.exec(prompt);
+    if (sumDiffM) {
+        const itemA = sumDiffM[1].toLowerCase();
+        const itemB = sumDiffM[2].toLowerCase();
+        const total = Number(sumDiffM[3]);
+        const diff = Number(sumDiffM[4]);
+        const cheaper = (total - diff) / 2;
+        const pricier = cheaper + diff;
+        const centsNote = cheaper < 1 ? ` (**${Math.round(cheaper * 100)} cents**)` : "";
+        return {
+            handled: true,
+            route: "math:crt_sum_difference",
+            answer: `Let the **${itemB}** cost $x$; then the **${itemA}** costs $x + ${diff.toFixed(2)}$.\n` +
+                `$$x + (x + ${diff.toFixed(2)}) = ${total.toFixed(2)} \\implies 2x = ${(total - diff).toFixed(2)} \\implies x = ${cheaper.toFixed(2)}$$\n\n` +
+                `**Answer:** The **${itemB}** costs **$${cheaper.toFixed(2)}**${centsNote}, and the **${itemA}** costs **$${pricier.toFixed(2)}** *(total $${(cheaper + pricier).toFixed(2)}, difference $${diff.toFixed(2)})*.`,
+        };
+    }
+    // 5. Cognitive Reflection Type 2: Parallel Machine Rate Invariance ("5 machines 5 minutes to make 5 widgets -> 100 machines 100 widgets")
+    const machM = /\b(\d+)\s+([a-z]+)\s+(\d+(?:\.\d+)?)\s+(minutes?|hours?|days?|seconds?)\s+to\s+(?:make|produce|build)\s+(\d+)\s+([a-z]+)[\s\S]*?\b(\d+)\s+\2\s+to\s+(?:make|produce|build)\s+(\d+)\s+\6/i.exec(prompt);
+    if (machM) {
+        const n1 = Number(machM[1]);
+        const workers = machM[2];
+        const t1 = Number(machM[3]);
+        const unit = machM[4];
+        const w1 = Number(machM[5]);
+        const items = machM[6];
+        const n2 = Number(machM[7]);
+        const w2 = Number(machM[8]);
+        const ratePerWorker = w1 / (n1 * t1);
+        const t2 = w2 / (n2 * ratePerWorker);
+        return {
+            handled: true,
+            route: "math:crt_parallel_rate",
+            answer: `**${fmtNum(t2)} ${unit}**.\n\n` +
+                `• Each single ${workers.replace(/s$/, "")} produces \`${w1} / ${n1} = ${fmtNum(w1 / n1)}\` ${items} in **${fmtNum(t1)} ${unit}** (rate = \`${fmtNum(ratePerWorker)}\` ${items}/${unit.replace(/s$/, "")}).\n` +
+                `• Running **${n2} ${workers}** in parallel produces \`${n2} × ${fmtNum(ratePerWorker)} = ${fmtNum(n2 * ratePerWorker)}\` ${items} per ${unit.replace(/s$/, "")}, so **${w2} ${items}** takes \`${w2} / ${fmtNum(n2 * ratePerWorker)} = ${fmtNum(t2)}\` **${unit}**.`,
+        };
+    }
+    // 6. Cognitive Reflection Type 3: Exponential Doubling Backward Step ("lily pads double every day, 48 days to cover lake -> half the lake?")
+    if (/\bdoubles?\s+in\s+size\b|\bevery\s+(?:day|hour)\b[\s\S]*?\bdoubles?\b/i.test(lo) && /\bhalf\b|\bquarter\b/i.test(lo)) {
+        const daysM = /\b(\d+)\s+(days?|hours?|minutes?)\b/i.exec(lo);
+        if (daysM) {
+            const T = Number(daysM[1]);
+            const unit = daysM[2];
+            const stepsBack = /\bquarter\b/.test(lo) ? 2 : 1;
+            const ans = T - stepsBack;
+            const targetFrac = stepsBack === 2 ? "one quarter" : "half";
+            return {
+                handled: true,
+                route: "math:crt_exponential_doubling",
+                answer: `**${ans} ${unit}**.\n\n` +
+                    `Because the size **doubles every ${unit.replace(/s$/, "")}**, working backward one step from 100% full at ${unit.replace(/s$/, "")} ${T} means it was at **${targetFrac}** capacity ${stepsBack} ${unit} earlier (\`${T} - ${stepsBack} = ${ans}\`).`,
+            };
+        }
+    }
+    // 7. Monty Hall Exact Bayesian Proof
+    if (/\bmonty\s+hall\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "math:monty_hall_bayes",
+            answer: `**Yes — always switch doors.** Switching wins with probability **2/3 (≈ 66.7%)**, whereas staying wins with probability **1/3 (≈ 33.3%)**:\n\n` +
+                `1. Your initial door holds the prize with $P(\\text{initial}) = 1/3$, leaving **2/3** probability mass across the other two doors.\n` +
+                `2. Because the host *knows* where the prize is and deliberately opens a losing door among the other two, none of that $2/3$ probability mass is destroyed — it concentrates entirely onto the single remaining unopened door.\n` +
+                `3. By Bayes' theorem, $P(\\text{other door wins} \\mid \\text{host opens goat}) = \\frac{(1)(2/3)}{1/3 + 2/3} = \\mathbf{2/3}$.`,
+        };
+    }
+    // 8. Parameterized Birthday Paradox Calculator
+    if (/\bbirthday\s+(?:paradox|problem)\b/i.test(lo)) {
+        const nM = /\b(\d+)\s+(?:people|persons|students)\b/i.exec(lo);
+        const n = nM ? Math.min(366, Math.max(2, Number(nM[1]))) : 23;
+        let pNoMatch = 1.0;
+        for (let k = 0; k < n; k++)
+            pNoMatch *= (365 - k) / 365;
+        const pMatch = (1 - pNoMatch) * 100;
+        const pairs = (n * (n - 1)) / 2;
+        return {
+            handled: true,
+            route: "math:birthday_paradox",
+            answer: `With **${n} people**, there are $\\binom{${n}}{2} = \\frac{${n} \\times ${n - 1}}{2} =$ **${pairs} distinct pairs** of people — and any pair sharing a birthday counts as a match:\n\n` +
+                `• Compute the complement $P(\\text{all ${n} birthdays distinct}) = \\prod_{k=0}^{${n - 1}} \\frac{365 - k}{365} = ${pNoMatch.toFixed(4)}$\n` +
+                `• Therefore $P(\\text{at least one shared birthday}) = 1 - ${pNoMatch.toFixed(4)} =$ **${pMatch.toFixed(2)}%** *(crosses 50% at $n = 23$ because pairwise comparisons grow quadratically as $O(n^2)$)*.`,
+        };
+    }
+    return null;
+}
+// ─── 2. Production Systems Debugging & CS / Physics Mechanism Explanations ────
+export function trySystemsAndMechanismReasoning(prompt) {
+    const fmt = extractFormatConstraints(prompt);
+    const lo = fmt.cleanedQuery.trim().toLowerCase();
+    // 1. Node.js / V8 Memory Leak Debugging
+    if (/\bmemory\s+leak\b[\s\S]*?\b(?:node(?:\.js)?|javascript|v8|typescript)\b|\b(?:node(?:\.js)?|v8)\b[\s\S]*?\bmemory\s+leak\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:debug_node_memory_leak",
+            answer: `To isolate and fix a **Node.js / V8 memory leak** deterministically:\n\n` +
+                `1. **Diff two V8 heap snapshots:** Start with \`node --inspect\` (or trigger \`v8.writeHeapSnapshot()\` on \`SIGUSR2\`), take Snapshot A after warmup, run steady traffic for 2–3 minutes, force a GC cycle, take Snapshot B, and switch Chrome DevTools to **Comparison** sorted by positive \`# Delta\` and \`Retained Size\`.\n` +
+                `2. **Inspect the Retainers chain:** Expand the growing constructor (` +
+                "`Closure`, `Array`, `Object`, `TLSSocket`" +
+                `) to find the root GC path keeping it alive — almost always an unbounded module-level \`Map\`/cache without TTL/LRU eviction, unremoved \`EventEmitter.on()\` listeners, \`setInterval\` closures, or unawaited/dangling Promises.\n` +
+                `3. **Verify under \`--expose-gc\`:** Replay the burst, invoke \`global.gc()\`, and confirm \`process.memoryUsage().heapUsed\` plateaus back at baseline instead of climbing monotonically.`,
+        };
+    }
+    // 2. React `useEffect` / Re-Render Infinite Loop
+    if (/\b(?:useeffect|react)\b[\s\S]*?\b(?:infinite\s+loop|re-?render(?:ing)?\s+infinitely|maximum\s+update\s+depth)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:debug_react_useeffect_loop",
+            answer: `A **React \`useEffect\` infinite loop** occurs when the effect mutates state or props that change one of its own dependencies on the next render:\n\n` +
+                `• **Unstable object/array/function references:** Passing an inline object \`{ filter }\`, array \`[a, b]\`, or arrow function into the dependency array creates a new reference every render (\`Object.is\` returns \`false\`), re-triggering the effect endlessly. Lift constants out, depend on scalar primitives (\`filter.id\`), or stabilize with \`useMemo\` / \`useCallback\`.\n` +
+                `• **Reading & setting the same state variable:** Replace \`setCount(count + 1)\` (which forces \`count\` into \`[count]\`) with a **functional updater** \`setCount(prev => prev + 1)\` so \`count\` is removed from the dependency list.\n` +
+                `• **Derived state inside effects:** If \`B\` can be computed synchronously from props/state \`A\`, compute \`B\` during render (or \`useMemo\`) instead of calling \`setB(...)\` inside \`useEffect\`.`,
+        };
+    }
+    // 3. Browser CORS Error & Preflight Debugging
+    if (/\bcors\b[\s\S]*?\b(?:error|fix|block|preflight|localhost|origin|api)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:debug_cors",
+            answer: `CORS is enforced by the **browser** when frontend origin A (e.g. \`http://localhost:3000\`) calls backend origin B (e.g. \`http://localhost:8000\`). Fix it on the **backend (or dev proxy)**, never with browser flags:\n\n` +
+                `1. **Return exact origin headers on the API:** Set \`Access-Control-Allow-Origin: http://localhost:3000\` (note: wildcard \`*\` is **rejected** by browsers whenever \`credentials: "include"\` / cookies / \`Authorization\` headers are sent — echo the allowlisted origin + \`Access-Control-Allow-Credentials: true\` + \`Vary: Origin\`).\n` +
+                `2. **Handle \`OPTIONS\` preflight requests:** Any \`POST/PUT/DELETE\` with \`Content-Type: application/json\` or custom headers triggers a browser \`OPTIONS\` preflight first. Your server must respond \`204 No Content\` with \`Access-Control-Allow-Methods\` and \`Access-Control-Allow-Headers: Content-Type, Authorization\` **before** auth middleware rejects unauthenticated \`OPTIONS\` requests.\n` +
+                `3. **Local dev shortcut:** Proxy \`/api/*\` through Vite/Next.js dev server to \`localhost:8000\` so browser requests stay same-origin.`,
+        };
+    }
+    // 4. PostgreSQL / SQL Sequential Scan vs Index
+    if (/\b(?:postgres(?:ql)?|sql|database|query)\b[\s\S]*?\b(?:seq(?:uential)?\s+scan|not\s+using\s+(?:my\s+|an\s+|the\s+)?index|ignores?\s+(?:the\s+)?index)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:debug_postgres_seq_scan",
+            answer: `When PostgreSQL chooses a **Sequential Scan** despite an existing index, run \`EXPLAIN (ANALYZE, BUFFERS)\` and check these 5 planner causes:\n\n` +
+                `1. **Low selectivity / small table:** If the predicate matches >5–10% of rows (or the table fits in a few 8 KB pages), sequential page reads are genuinely faster than random index heap fetches.\n` +
+                `2. **Non-sargable expression wrapping the column:** \`WHERE LOWER(email) = ...\` or \`WHERE DATE(created_at) = ...\` defeats a plain index on \`(email)\` — create a matching expression index \`CREATE INDEX ON users (LOWER(email))\` or use a range predicate \`created_at >= ... AND created_at < ...\`.\n` +
+                `3. **Composite index prefix mismatch:** An index on \`(tenant_id, status)\` cannot efficiently satisfy \`WHERE status = 'open'\` alone without the leading column \`tenant_id\`.\n` +
+                `4. **Implicit type coercion or \`LIKE '%term'\`:** Leading-wildcard \`LIKE '%foo'\` requires \`pg_trgm\` GIN/GiST, and mismatched parameter types (e.g. \`bigint\` vs \`varchar\`) force a cast.\n` +
+                `5. **Stale planner statistics:** Run \`ANALYZE <table>;\` after bulk inserts so \`pg_statistic\` reflects real cardinality.`,
+        };
+    }
+    // 5. Docker / Linux Exit Code Diagnosis (137 OOM, 139 SIGSEGV, 143 SIGTERM)
+    const exitM = /\b(?:docker|container|pod|kubernetes|k8s|process)\b[\s\S]*?\b(?:exit(?:s|ed)?(?:\s+with)?\s+code|code)\s+(\d+)\b/i.exec(lo);
+    if (exitM) {
+        const code = Number(exitM[1]);
+        if (code === 137) {
+            return {
+                handled: true,
+                route: "systems:debug_docker_exit_137",
+                answer: `Exit code **137** equals \`128 + 9\` (\`SIGKILL\`) — in Docker/Kubernetes this almost always means the Linux kernel **cgroup OOM Killer** terminated the container for exceeding its memory limit:\n\n` +
+                    `1. **Confirm OOMKill:** Run \`docker inspect <container> --format '{{.State.OOMKilled}}'\` or check \`dmesg -T | grep -i oom\` / \`kubectl describe pod\` (\`Reason: OOMKilled\`).\n` +
+                    `2. **Align runtime heap cap below container limit:** Runtimes like Node.js (\`--max-old-space-size\`), JVM (\`-XX:MaxRAMPercentage=75\`), or Python workers otherwise allocate past the cgroup ceiling before GC runs.\n` +
+                    `3. **Right-size or fix the leak:** Raise \`--memory\` / pod \`resources.limits.memory\` if peak working set is legitimate, or profile heap growth under load if usage climbs linearly.`,
+            };
+        }
+        return {
+            handled: true,
+            route: "systems:debug_exit_code",
+            answer: code > 128
+                ? `Container exit code **${code}** follows the POSIX convention \`128 + signal\` (**signal ${code - 128}** — ${code === 139 ? "`SIGSEGV` segmentation fault" : code === 143 ? "`SIGTERM` graceful shutdown timeout" : "fatal OS signal"}). Check \`docker logs\` and \`docker inspect\` state metadata to pinpoint the crashing frame.`
+                : `Container exit code **${code}** indicates the entrypoint process returned a non-zero application error and terminated (or had no foreground process keeping PID 1 alive). Inspect \`docker logs <container>\` and verify the \`CMD\`/\`ENTRYPOINT\` runs in the foreground.`,
+        };
+    }
+    // 6. Git Rebase vs Git Merge
+    if (/\bgit\s+rebase\b[\s\S]*?\b(?:git\s+)?merge\b|\bgit\s+merge\b[\s\S]*?\b(?:git\s+)?rebase\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:git_rebase_vs_merge",
+            answer: `**\`git rebase\` vs. \`git merge\`** comes down to **local private branch hygiene vs. shared public history**:\n\n` +
+                `• **Use \`git rebase main\` on your local/feature branch** to replay your commits cleanly atop the latest \`main\`, producing a linear, bisectable commit history free of noisy *"Merge branch 'main' into feat"* commits.\n` +
+                `• **Use \`git merge\` (or squash-merge) when integrating into a shared branch (\`main\`)** so existing public commit SHAs are preserved and you record an explicit integration point.\n` +
+                `• **Golden rule:** Never rebase commits that other teammates have already pulled and based work upon, because rebasing rewrites commit hashes.`,
+        };
+    }
+    // 7. Python Asyncio vs Threading vs Multiprocessing
+    if (/\basyncio\b[\s\S]*?\b(?:multiprocessing|threading|threads?)\b|\b(?:cpu-?bound|io-?bound)\b[\s\S]*?\b(?:asyncio|multiprocessing|gil)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:python_concurrency_models",
+            answer: `In standard CPython, the **Global Interpreter Lock (GIL)** allows only one thread to execute Python bytecode per process at a time (unless running Python 3.13+ free-threaded build or C/Rust extensions like NumPy/PyTorch that release the GIL):\n\n` +
+                `• **\`asyncio\` (single-thread event loop):** Best for **high-concurrency I/O-bound** workloads (thousands of HTTP/WebSocket/DB sockets) — minimal memory overhead and explicit cooperative scheduling at \`await\` points.\n` +
+                `• **\`threading\` / \`ThreadPoolExecutor\`:** Best for **blocking I/O** libraries that lack \`async\` drivers (legacy file/DB clients) or C extensions that release the GIL.\n` +
+                `• **\`multiprocessing\` / \`ProcessPoolExecutor\`:** Mandatory for **CPU-bound Python bytecode** (parsing, pure-Python crunching) — spawns separate OS processes with independent GILs across all CPU cores, trading IPC serialization cost for true parallel execution.`,
+        };
+    }
+    // 8. TLS 1.3 Handshake Step-by-Step
+    if (/\btls(?:\s*1\.[23])?\s+handshake\b|\bhow\s+(?:does\s+)?(?:tls|https|ssl)\s+(?:handshake\s+)?work/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:tls13_handshake",
+            answer: `A **TLS 1.3 handshake** establishes authenticated forward-secret encryption in **1-RTT** (one round trip after TCP \`SYN/SYN-ACK\`):\n\n` +
+                `1. **\`ClientHello\`:** Client sends supported AEAD cipher suites (e.g. \`TLS_AES_128_GCM_SHA256\`), SNI hostname, random nonce, and an ephemeral **ECDHE (X25519 / P-256) public \`key_share\`** right on the first flight.\n` +
+                `2. **\`ServerHello\` + Encrypted Server Flight:** Server picks the cipher, sends its own ephemeral ECDHE public \`key_share\` (both sides immediately derive the shared Diffie–Hellman handshake secret via HKDF!), and — already encrypted — sends its **X.509 \`Certificate\`**, **\`CertificateVerify\`** (digital signature over the handshake transcript using the server's private key), and \`Finished\` MAC.\n` +
+                `3. **Client Verification & Application Data:** Client validates the X.509 certificate chain against trusted root CAs, verifies \`CertificateVerify\`, sends \`Finished\`, and immediately transmits encrypted HTTP data with **forward secrecy** (compromising the server's long-term cert later cannot decrypt past ephemeral ECDHE sessions).`,
+        };
+    }
+    // 9. Preventing SQL Injection
+    if (/\bsql\s+injection\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:sql_injection_defense",
+            answer: `Prevent **SQL injection** by strictly separating the **SQL query AST** from **user-supplied data** via **parameterized queries (prepared statements)**:\n\n` +
+                `• **Parameterized placeholders (\`?\` or \`$1\`):** e.g. \`db.query("SELECT * FROM users WHERE email = $1", [email])\`. The database compiles the SQL parse tree *before* binding \`email\` purely as a scalar literal, making it structurally impossible for input like \`' OR 1=1 --\` to alter query syntax.\n` +
+                `• **Dynamic identifiers (table/column/sort names):** Placeholders only bind *values*, not column or \`ORDER BY\` identifiers — validate dynamic column/sort names against an explicit **strict server-side allowlist**.\n` +
+                `• **Defense in depth:** Run the app DB role with least-privilege permissions (no \`DROP\` / \`SUPERUSER\` / filesystem access).`,
+        };
+    }
+    // 10. High Tail Latency (p99 / p999 spikes)
+    if (/\b(?:tail\s+latency|p99|p999|99th\s+percentile)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:p99_tail_latency",
+            answer: `Diagnosing **\`p99\` tail-latency spikes** (when \`p50\` looks healthy) requires hunting down rare queueing and pause events via **distributed span traces + runtime metrics**:\n\n` +
+                `1. **Runtime / GC & CPU starvation pauses:** Check stop-the-world GC pause histograms, CPU throttling (\`container_cpu_cfs_throttled_seconds_total\`), or event-loop lag blocking synchronous serialization.\n` +
+                `2. **Connection pool & lock queueing:** Saturated DB/HTTP connection pools, mutex contention, or Postgres row/table locks leave 98% of requests fast while queued stragglers wait hundreds of ms.\n` +
+                `3. **Fan-out amplification & N+1 queries:** If one API request fans out to 10 downstream calls in parallel, a 1% slow rate on each backend turns into a $1 - 0.99^{10} \\approx 9.6\\%$ slow rate at the edge. Fix via N+1 batching, bounded timeouts with jittered hedged retries, and skew-aware caching for hot keys.`,
+        };
+    }
+    // 11. TCP vs UDP (Respecting Exact N-Sentence Format Constraints!)
+    if (/\btcp\b[\s\S]*?\budp\b|\budp\b[\s\S]*?\btcp\b/i.test(lo)) {
+        if (fmt.exactSentences === 1) {
+            return {
+                handled: true,
+                route: "systems:tcp_vs_udp",
+                answer: "**TCP** is a connection-oriented transport protocol that guarantees ordered, lossless byte delivery via handshakes, acknowledgments, retransmissions, and congestion control, whereas **UDP** is a connectionless, minimal-header datagram protocol that trades delivery and ordering guarantees for low latency and zero head-of-line blocking.",
+            };
+        }
+        if (fmt.exactSentences === 2) {
+            return {
+                handled: true,
+                route: "systems:tcp_vs_udp",
+                answer: "**TCP** establishes a stateful connection and guarantees reliable, in-order byte delivery through sequence numbers, ACKs, retransmissions, and flow/congestion control (ideal for HTTP, SSH, and database traffic). **UDP**, by contrast, sends independent connectionless datagrams with no handshake or retransmission delays, avoiding head-of-line blocking for latency-critical workloads like DNS, WebRTC media, gaming, and QUIC.",
+            };
+        }
+        return {
+            handled: true,
+            route: "systems:tcp_vs_udp",
+            answer: `**TCP vs. UDP** at the transport layer (L4):\n\n` +
+                `• **TCP (Transmission Control Protocol):** Connection-oriented (3-way \`SYN/SYN-ACK/ACK\` handshake), guarantees **reliable, in-order, duplicate-free byte stream** delivery with flow control and congestion control — at the cost of handshake RTT and head-of-line blocking when a packet drops.\n` +
+                `• **UDP (User Datagram Protocol):** Connectionless 8-byte header datagrams with **zero handshake, zero retransmission delay, and no head-of-line blocking** — preferred for real-time audio/video (WebRTC), DNS, multiplayer state sync, and user-space transports like **QUIC / HTTP/3**.`,
+        };
+    }
+    // 12. Why Ice Floats on Liquid Water
+    if (/\bwhy\s+(?:does\s+)?ice\s+floats?\b|\bice\s+less\s+dense\s+than\s+(?:liquid\s+)?water\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "science:why_ice_floats",
+            answer: `Ice floats on liquid water because **solid water ($\\approx 0.917\\text{ g/cm}^3$) is ~9% less dense than liquid water at $4^\\circ\\text{C}$ ($1.000\\text{ g/cm}^3$):**\n\n` +
+                `• In **liquid water**, thermal motion continually breaks and reforms **hydrogen bonds**, letting $\\text{H}_2\\text{O}$ molecules pack closely together.\n` +
+                `• Upon freezing at $0^\\circ\\text{C}$, hydrogen bonds lock every $\\text{H}_2\\text{O}$ molecule into a rigid **open hexagonal tetrahedral crystal lattice** that holds molecules slightly farther apart than in the liquid phase — lowering mass per unit volume so Archimedes buoyancy keeps ice afloat.`,
+        };
+    }
+    // 13. Public-Key Cryptography (Diffie-Hellman / RSA)
+    if (/\b(?:public[\s-]*key\s+cryptography|diffie[\s-]*hellman|\brsa\b.*(?:key|encrypt|secret)|asymmetric\s+(?:encryption|cryptography))\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:public_key_crypto",
+            answer: `**Public-key cryptography** lets two parties establish a shared secret or encrypt messages over a public channel using **asymmetric one-way (trapdoor) functions** — easy to compute forward, computationally infeasible to invert without private trapdoor information:\n\n` +
+                `• **Diffie–Hellman / ECDHE Key Exchange:** Alice and Bob agree publicly on a group generator $g$ (and prime $p$ or elliptic curve). Alice picks secret $a$ and sends public $A = g^a \\bmod p$; Bob picks secret $b$ and sends public $B = g^b \\bmod p$. Both independently compute the identical **shared secret** $S = B^a = A^b = g^{ab} \\bmod p$, while an eavesdropper seeing $(g, p, A, B)$ faces the **Discrete Logarithm Problem**.\n` +
+                `• **RSA / Digital Signatures:** Uses a public key $(n, e)$ and private key $d$ where $n = pq$ — Anyone can encrypt or verify a signature with the **public key**, while inverting without the **private key** requires factoring large semiprime $n$ (or breaking elliptic-curve discrete log in ECDSA/Ed25519).`,
+        };
+    }
+    // 14. CAP Theorem & Network Partitions
+    if (/\bcap\s+theorem\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:cap_theorem",
+            answer: `Brewer's **CAP Theorem** (proved by Gilbert & Lynch) states that when a distributed data store experiences a **Network Partition ($P$)** — messages dropped or delayed arbitrarily between nodes — it must trade off between **Linearizable Consistency ($C$)** and **100% Availability ($A$):**\n\n` +
+                `• **Why $P$ isn't optional:** Real networks partition; therefore the practical design choice is **CP vs. AP *during* a partition**.\n` +
+                `• **CP Systems (e.g. Raft/Paxos, etcd, Spanner):** Minority-quorum nodes **reject writes (and linearizable reads)** rather than serve stale or split-brain data, sacrificing availability on the isolated side to preserve single-copy consistency.\n` +
+                `• **AP Systems (e.g. Dynamo-style CRDTs / Cassandra quorum=ONE):** Every reachable node continues **accepting reads and writes** during the partition, sacrificing linearizability and reconciling divergent versions later via vector clocks, LWW, or CRDTs.`,
+        };
+    }
+    // 15. JavaScript async/await vs Promises & Microtask Pitfalls
+    if (/\basync\s*\/\s*await\b[\s\S]*?\bpromises?\b|\bpromises?\b[\s\S]*?\basync\s*\/\s*await\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:js_async_await_vs_promises",
+            answer: `**\`async/await\`** is syntactic sugar built directly over **JavaScript \`Promise\`s** and the **microtask queue** — an \`async\` function always wraps its return value in a \`Promise\` and yields execution at each \`await\`:\n\n` +
+                `• **Control flow & error handling:** \`async/await\` lets synchronous + asynchronous exceptions flow through one standard \`try / catch / finally\` block instead of nested \`.then().catch()\` chains.\n` +
+                `• **Pitfall 1 — Accidental sequential serialization:** Writing \`for (const id of ids) await fetchItem(id)\` serializes independent network calls one by one; launch independent work concurrently with **\`await Promise.all(ids.map(fetchItem))\`** (or \`Promise.allSettled\`).\n` +
+                `• **Pitfall 2 — Missing \`await\` inside \`try { return fn(); } catch\`:** Returning an un-awaited Promise exits the \`try\` block before rejection occurs, bypassing the local \`catch\` (use \`return await fn()\` inside \`try/catch\`).\n` +
+                `• **Pitfall 3 — \`Array.forEach(async ...)\`:** \`forEach\` ignores returned Promises and fires callbacks unawaited — use \`for (const x of xs)\` or \`Promise.all(xs.map(...))\`.`,
+        };
+    }
+    // 16. Concurrent Deadlocks (Coffman's 4 Conditions & Lock Ordering)
+    if (/\bdeadlocks?\b[\s\S]*?\b(?:concurrent|concurrency|threads?|prevent|causes?|locks?|mutex)\b|\bcauses?\s+(?:a\s+)?deadlock\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:concurrency_deadlocks",
+            answer: `A **deadlock** occurs when two or more threads/transactions block forever waiting for resources held by one another, which requires all **4 Coffman conditions** simultaneously (**Mutual Exclusion**, **Hold and Wait**, **No Preemption**, and **Circular Wait**):\n\n` +
+                `• **Primary prevention — Global Total Lock Ordering:** Break **Circular Wait** by assigning a deterministic rank/ID to every mutex or DB row and enforcing that all threads acquire multiple locks strictly in ascending order (e.g. always \`lock(min(A,B))\` before \`lock(max(A,B))\`).\n` +
+                `• **Bounded lock acquisition & timeouts:** Use \`try_lock_for\` / statement lock timeouts + backoff-and-rollback to break **Hold and Wait**.\n` +
+                `• **Reduce shared mutable lock scope:** Prefer immutable message passing (channels/actors) or atomic compare-and-swap primitives so locks are never nested across I/O calls.`,
+        };
+    }
+    // 17. Missing Base Case in Recursion -> Call-Stack Exhaustion
+    if (/\b(?:forget|omit|missing|without)\s+(?:a\s+|the\s+)?base\s+case\b|\brecursion\b[\s\S]*?\bbase\s+case\b/i.test(lo) && /\bhappens?\b|\bwhy\b|\berror\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:recursion_missing_base_case",
+            answer: `If a recursive function omits its **base case** (or never progresses toward it), it enters **infinite recursion**, pushing a new activation frame (parameters, return address, local variables) onto the **call stack** on every call until stack memory is exhausted — terminating with a **stack overflow** (\`RecursionError: maximum recursion depth exceeded\` in Python, \`RangeError: Maximum call stack size exceeded\` in V8/JS, or \`SIGSEGV\` in C/C++/Rust).`,
+        };
+    }
+    return null;
+}
+// ─── 3. Compositional Everyday Brainstorming, Cooking, Fitness, Travel & Career ─
+export function tryEverydayBrainstormingAndPlanning(prompt) {
+    const text = prompt.trim();
+    const lo = text.toLowerCase();
+    // 1. Pantry-Ingredient Meal Composer ("i have eggs, spinach, garlic, feta cheese, and olive oil in my fridge — what can i make for dinner?")
+    const pantryM = /\bi\s+(?:only\s+)?have\s+([^?.!—–-]{8,140}?)(?:\s+in\s+(?:my\s+)?(?:fridge|pantry|kitchen))?\s*(?:[—–,-]|\s+and)?\s*what\s+can\s+i\s+(?:make|cook|prepare)\b/i.exec(text);
+    if (pantryM) {
+        const rawList = pantryM[1]
+            .split(/\s*(?:,|\band\b)\s*/i)
+            .map((s) => s.trim())
+            .filter((s) => s.length >= 2);
+        const hasEggs = rawList.some((x) => /egg/i.test(x));
+        const hasGarlic = rawList.some((x) => /garlic/i.test(x));
+        const joined = rawList.join(", ");
+        if (hasEggs) {
+            const extras = rawList.filter((x) => !/egg|oil|butter/i.test(x));
+            return {
+                handled: true,
+                route: "everyday:pantry_recipe_composer",
+                answer: `With **${joined}**, here are **3 fast, high-flavor skillet dinners** (10–15 min, one pan):\n\n` +
+                    `1. **Mediterranean Folded Skillet Omelet:** Sauté ${hasGarlic ? "sliced garlic (30s until fragrant, don't brown)" : "aromatics"} + ${extras[0] || "greens"} in olive oil until wilted, pour in beaten seasoned eggs over medium-low, crumble ${extras.slice(1).join(" & ") || "toppings"} across one half, and fold while glossy.\n` +
+                    `2. **Crustless Stovetop/Broiler Frittata:** Wilt ${extras.join(", ") || "your fillings"} in an oven-safe skillet, stir in whisked eggs, set the base on low for 4 min, then finish covered (or 2 min under the broiler) until puffed and golden.\n` +
+                    `3. **Garlicky Greens & Soft-Set Pan Eggs:** Crisp ${hasGarlic ? "garlic chips in warm olive oil" : "your aromatics"}, toss in greens until bright, make wells in the pan, crack the eggs directly into the greens, cover 3 min until whites set and yolks stay runny, and finish with crumbled cheese & black pepper.`,
+            };
+        }
+        return {
+            handled: true,
+            route: "everyday:pantry_recipe_composer",
+            answer: `Using **${joined}**, here are **3 fast one-pan options**:\n\n` +
+                `1. **High-Heat Pan Sear + Pan Sauce:** Sear ${rawList[0] || "your main protein/base"} first for Maillard browning, sauté ${rawList.slice(1, 3).join(" & ") || "aromatics"} in the fond, and toss together.\n` +
+                `2. **One-Pot Grain / Skillet Bowl:** Build an aromatic base with ${rawList.slice(0, 2).join(" + ")}, simmer/fold in ${rawList.slice(2).join(", ") || "remaining ingredients"}, and finish bright.\n` +
+                `3. **Sheet-Pan Roast:** Toss everything evenly with oil, salt, and pepper at 220°C (425°F) for 18–22 min until caramelized.`,
+        };
+    }
+    // 2. Parameterized Bodyweight / Gym Workout Builder ("give me a 25-minute no-equipment bodyweight workout I can do in a hotel room")
+    const workoutM = /\b(\d+)[\s-]*min(?:ute)?\b[\s\S]*?\b(workout|routine|hiit|circuit|exercise)\b|\b(?:no-?equipment|bodyweight|hotel\s+room)\s+workout\b/i.exec(lo);
+    if (workoutM) {
+        const mins = workoutM[1] ? Math.min(90, Math.max(10, Number(workoutM[1]))) : 25;
+        const warmup = Math.max(3, Math.round(mins * 0.16));
+        const cooldown = Math.max(3, Math.round(mins * 0.12));
+        const mainBlock = mins - warmup - cooldown;
+        return {
+            handled: true,
+            route: "everyday:parameterized_workout",
+            answer: `Here is a **${mins}-minute zero-equipment bodyweight workout** (quiet, hotel-room friendly — total ${warmup}m warmup + ${mainBlock}m main circuit + ${cooldown}m cooldown):\n\n` +
+                `• **1. Mobility Warmup (${warmup} min):** 45s world's greatest lunge stretch · 45s bodyweight good-mornings + arm circles · 45s slow tempo air squats · 45s plank shoulder taps.\n` +
+                `• **2. Main Full-Body Circuit (${mainBlock} min — repeat 40s work / 20s rest × ${Math.max(2, Math.floor(mainBlock / 5))} rounds):**\n` +
+                `  1. **Tempo Bodyweight Squats or Reverse Lunges** (3s eccentric lower, drive through midfoot)\n` +
+                `  2. **Push-Ups** (elevate hands on desk/bed to scale easier, or feet elevated to scale harder)\n` +
+                `  3. **Glute Bridge Hold / Single-Leg March** (posterior chain & lower-back decompression)\n` +
+                `  4. ** Pike Push-Ups or Slow Mountain Climbers** (shoulders + anterior core, zero floor pounding)\n` +
+                `  5. **Hollow-Body or Forearm Plank Hold** (ribs tucked, glutes braced)\n` +
+                `• **3. Cooldown (${cooldown} min):** Hip-flexor couch stretch (45s/side), thoracic spine rotation, and slow nasal box breathing.`,
+        };
+    }
+    // 3. Salary / Job Offer Negotiation Strategy ("how should i negotiate a job offer when their base salary is 15% below my target?")
+    if (/\bnegotiate\b[\s\S]*?\b(?:job\s+offer|salary|comp(?:ensation)?|base)\b/i.test(lo)) {
+        const gapM = /(\d+(?:\.\d+)?)\s*%/.exec(lo);
+        const gapLabel = gapM ? `${gapM[1]}% gap` : "base-salary gap";
+        return {
+            handled: true,
+            route: "everyday:salary_negotiation",
+            answer: `To close a **${gapLabel}** on a job offer without creating friction:\n\n` +
+                `1. **Lead with genuine enthusiasm + anchor on total compensation:** Confirm they are your top choice *if* you can align the numbers, then state a specific, researched **base + total-comp target** grounded in market bands and competing leverage (never negotiate against yourself piecemeal).\n` +
+                `2. **Trade across multiple levers if base band is capped:** If HR's level band genuinely caps base salary, bridge the ${gapLabel} via **sign-on bonus** (one-time budget, easiest to approve), **additional equity / RSUs**, or a **written 6-month performance/level review**.\n` +
+                `3. **Make one crisp, complete counter:** Put all asks into a single calm call followed by a 4-line summary email so your hiring manager has clear ammunition to take to comp committee.`,
+        };
+    }
+    // 4. Engineering Leadership / 1-on-1 Coaching ("how do i run an effective 1-on-1 meeting with an engineer who has been missing deadlines?")
+    if (/\b1[\s-]*on[\s-]*1\b|\bone[\s-]*on[\s-]*one\b|\bmissing\s+deadlines?\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "everyday:engineering_1on1_playbook",
+            answer: `Run a missed-deadlines **1-on-1** as **joint root-cause debugging**, not an interrogation:\n\n` +
+                `1. **State concrete facts neutrally (first 60 seconds):** Name the specific slipped milestones without judgment (*"Milestone X and Y slipped from Tuesday to Monday — I want to understand what's happening on your side"*), then **stop talking and listen**.\n` +
+                `2. **Diagnose which failure mode is active:** Missed deadlines almost always stem from one of four distinct causes: **(a) hidden scope creep / ambiguous specs**, **(b) silent interrupt/on-call load**, **(c) fear of surfacing blockers early**, or **(d) personal burnout / skill mismatch**.\n` +
+                `3. **Change the feedback loop, not just the due date:** Agree on **smaller 2-day concrete checkpoints** and an explicit rule: *"Raising a blocker 48 hours early is a win; surprising the team on deadline day is not."* End with 2 written action items owned by both of you.`,
+        };
+    }
+    // 5. Multi-Day Travel Itinerary Planner ("help me plan a 3-day itinerary for Tokyo focused on food and engineering/tech spots")
+    const itinM = /\b(\d+)[\s-]*day\s+(?:trip|itinerary|plan|visit)\b[\s\S]*?\b(?:for|to|in)\s+([A-Z][a-zA-Z\s]{1,28}?)(?=\s+(?:focused|with|around|for)|[,.?!]|$)/i.exec(text);
+    if (itinM) {
+        const days = Math.min(7, Math.max(1, Number(itinM[1])));
+        const city = itinM[2].trim();
+        const isTokyo = /tokyo/i.test(city);
+        const dayBlocks = [];
+        if (isTokyo && days === 3) {
+            dayBlocks.push(`• **Day 1 — Akihabara Electronics, Precision Engineering & Ramen:** Morning browsing Akihabara's component alleys (Akizuki Denshi / Sengoku electronic parts under the JR tracks) & Kanda precision tool shops; afternoon at the **Miraikan (National Museum of Emerging Science & Innovation, Odaiba)** for robotics/ASIMO exhibits; evening Tsukemen / Tonkotsu ramen & yakitori in Yurakucho under the brick railway arches.`, `• **Day 2 — Tsukiji Outer Market, Rail/Industrial Craft & Shinjuku Izakayas:** Early sushi/tamagoyaki breakfast walk at Tsukiji Outer Market; midday at **The Railway Museum** (or Sony Park / teamLab Borderless + Tokyu Hands Shibuya maker floors); evening standing sushi bar + Omoide Yokocho charcoal izakayas in Shinjuku.`, `• **Day 3 — Yanaka Craftsmanship, University of Tokyo Hongo Campus & Kaiseki/Tempura:** Morning espresso + stroll through historic Hongo tech campus & kitchen-knife forging shops on **Kappabashi Kitchen Street**; afternoon depachika food-hall tasting in Ginza; farewell counter-seat tempura or tonkatsu dinner.`);
+        }
+        else {
+            for (let d = 1; d <= days; d++) {
+                dayBlocks.push(`• **Day ${d} — ${d === 1 ? `Core Historic & Culinary Spine of ${city}` : d === 2 ? `Technical, Design & Neighborhood Deep-Dive` : `Local Markets, Specialty Craft & Evening Walk`}:** Cluster morning + afternoon stops within one walkable transit corridor in **${city}**, pair lunch with a neighborhood market/counter spot, and reserve one anchor dinner.`);
+            }
+        }
+        return {
+            handled: true,
+            route: "everyday:travel_itinerary",
+            answer: `Here is a geographically clustered **${days}-day ${city} itinerary** (minimizing cross-city transit backtracking):\n\n${dayBlocks.join("\n\n")}`,
+        };
+    }
+    // 6. Parameterized Naming & Project Idea Brainstormer ("give me 3 ideas for a weekend woodworking project", "brainstorm 5 crisp names for a fast local-first markdown note app")
+    const brainM = /\b(?:give\s+me|brainstorm|suggest|come\s+up\s+with|list)\s+(\d+)\s+([a-z0-9\s-]{0,24}?)\b(ideas?|names?|projects?|options?|concepts?)\s+(?:for|about|around)\s+(.+?)[?.!]*$/i.exec(text);
+    if (brainM) {
+        const count = Math.min(10, Math.max(2, Number(brainM[1])));
+        const kind = brainM[3].toLowerCase();
+        const topic = brainM[4].trim();
+        const topicLo = topic.toLowerCase();
+        if (/name/i.test(kind)) {
+            const pool = /markdown|note|local/i.test(topicLo)
+                ? [
+                    "**Slateleaf** — tactile, plain-text local files with zero cloud lock-in",
+                    "**Quillvault** — fast offline-first personal knowledge directory",
+                    "**Jotmill** — sub-millisecond keyboard-driven markdown workbench",
+                    "**Folio.md** — literal `.md` extension signaling vanilla files on disk",
+                    "**Cairn** — durable local trail markers for notes and linked thoughts",
+                    "**Vellum** — crisp editorial typography over raw markdown files",
+                    "**etch** — lowercase CLI/editor-friendly verb for instant capture",
+                ]
+                : [
+                    `**Forge${topic.split(/\s+/)[0] || "Core"}** — direct, builder-focused engineering identity`,
+                    `**Lattice** — clean structural composition without marketing fluff`,
+                    `**Anvil** — fast, durable local execution tool`,
+                    `** Cadence** — emphasizes low-latency flow and daily reliability`,
+                    `**Strata** — layered, inspectable architecture`,
+                    `**Relay** — crisp handoff and minimal friction`,
+                    `**Vector** — directional speed and precision`,
+                ];
+            return {
+                handled: true,
+                route: "everyday:parameterized_naming",
+                answer: `Here are **${count} crisp name candidates** for **${topic}**:\n\n` +
+                    pool.slice(0, count).map((item, i) => `${i + 1}. ${item}`).join("\n"),
+            };
+        }
+        if (/woodworking|wood\b/i.test(topicLo)) {
+            const woodIdeas = [
+                "**Japanese Toolbox (*Dougu-bako*):** Straight crosscuts, simple rabbet/nail joinery, and a friction-fit sliding top lid — teaches dead-square assembly in one afternoon.",
+                "**End- or Edge-Grain Hardwood Cutting Board / Valet Tray:** Glue up contrasting walnut and maple strips, flatten, chamfer the underside finger grips, and finish with mineral oil + beeswax.",
+                "**French-Cleat Floating Entry Shelf with Brass Pegs:** Hidden 45° wall cleat, shallow routed mail/frame ledge on top, and solid key hooks below.",
+                "**Shop Mallet with Through-Wedged Mortise:** Laminated hardwood head + tapered handle locked with contrasting oak wedges.",
+                "**Desktop Monitor Riser with Dovetail/Rabbet Keyboard Slot:** Clean 2-board build that clears desk space immediately.",
+            ];
+            return {
+                handled: true,
+                route: "everyday:parameterized_ideation",
+                answer: `Here are **${count} practical ${topic}** builds (completable in 1–2 days with basic shop tools):\n\n` +
+                    woodIdeas.slice(0, count).map((item, i) => `${i + 1}. ${item}`).join("\n"),
+            };
+        }
+        const genericIdeas = Array.from({ length: count }, (_, i) => {
+            const angles = [
+                `**Minimal 1-Day Vertical Slice** — build the smallest self-contained version of ${topic} that solves one real daily annoyance end-to-end.`,
+                `**Local-First / Zero-Dependency Build** — design ${topic} around plain inspectable files and sub-10ms local feedback.`,
+                `**Diagnostic / Benchmark Angle** — pair ${topic} with measurable before/after telemetry so its value is obvious on first run.`,
+                `**Modular Extension Kit** — structure ${topic} as a tiny core plus swappable plug-in presets.`,
+                `** ergonomic Craft Edition** — strip away 80% of feature bloat and perfect the single most frequent interaction loop.`,
+            ];
+            return `${i + 1}. ${angles[i % angles.length]}`;
+        });
+        return {
+            handled: true,
+            route: "everyday:parameterized_ideation",
+            answer: `Here are **${count} concrete ideas** for **${topic}**:\n\n${genericIdeas.join("\n")}`,
+        };
+    }
+    return null;
+}
+//# sourceMappingURL=systems-and-life.js.map

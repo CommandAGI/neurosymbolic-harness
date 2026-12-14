@@ -326,4 +326,10 @@ export {
   type DesignWorkspaceMutation,
 } from "./conversational-design.js";
 
+export {
+  tryEverydayBrainstormingAndPlanning,
+  trySymbolicMathAndPuzzles,
+  trySystemsAndMechanismReasoning,
+} from "./systems-and-life.js";
+
 export * from "./structural/index.js";

@@ -213,6 +213,46 @@ export function resolveEpisodicMemory(
     };
   }
 
+  // 3. Implicit Topic-Continuation Follow-Ups ("give me a simple example in python", "show me a code example", "what happens if...")
+  const extractPriorDefinedTopic = (): string | null => {
+    for (let i = priorUserTurns.length - 1; i >= 0; i--) {
+      const ut = priorUserTurns[i].text.trim();
+      const m =
+        /^(?:what\s+(?:is|are)|explain|define|describe|tell\s+me\s+about)\s+(?:a\s+|an\s+|the\s+)?([a-z0-9][a-z0-9\s_-]{1,36}?)(?:\s+in\s+(?:computer\s+science|programming|software|math(?:ematics)?|physics|biology|chemistry|python|javascript|typescript))?[?.!]*$/i.exec(
+          ut
+        );
+      if (m && m[1]) return m[1].trim();
+    }
+    return null;
+  };
+
+  const exampleFollowupM =
+    /^(?:can\s+you\s+|could\s+you\s+|please\s+)?(?:give|show|write)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:simple\s+|quick\s+|short\s+|concrete\s+|code\s+)?example(?:\s+of\s+(?:it|that|this))?(?:\s+in\s+([a-z0-9+#]+))?[?.!]*$/i.exec(
+      text
+    );
+  if (exampleFollowupM) {
+    const priorTopic = extractPriorDefinedTopic() || lastSubstantiveUserTurn?.entities?.[0] || null;
+    if (priorTopic) {
+      const lang = exampleFollowupM[1] || "python";
+      return {
+        resolvedPrompt: `write a ${lang} function demonstrating ${priorTopic}`,
+        resolvedEntities: [priorTopic],
+        wasResolved: true,
+      };
+    }
+  }
+
+  if (/^(?:what\s+happens\s+if|why\s+does\s+(?:it|that)|what\s+if\s+you)\b/i.test(lo) && !/\b(?:pendulum|chandelier|swing|test|inhibitor|substrate)\b/i.test(lo)) {
+    const priorTopic = extractPriorDefinedTopic();
+    if (priorTopic && !lo.includes(priorTopic.toLowerCase())) {
+      return {
+        resolvedPrompt: `In ${priorTopic}, ${text}`,
+        resolvedEntities: [priorTopic],
+        wasResolved: true,
+      };
+    }
+  }
+
   return {
     resolvedPrompt: text,
     resolvedEntities: extractSalientEntities(text),

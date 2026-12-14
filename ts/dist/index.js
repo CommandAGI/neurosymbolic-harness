@@ -36,5 +36,6 @@ export { StudioDocumentStore, renderCadToTsx, } from "./studio.js";
 export { tryConversationalAndMissionGateway, tryEverydayScienceAndEngineering, tryGeneralCognition, tryOfficeAndEverydayTasks, trySolveWordProblem, trySummarizeText, } from "./general-cognition.js";
 export { extractSalientEntities, resolveEpisodicMemory, } from "./episodic-memory.js";
 export { classifyDesignDomain, composeProjectAndSubsystem, extractExplicitArchitectureSubject, extractExplicitDesignKickoffSubject, extractSketchRequest, inferDesignDialogueFrame, runDesignDialogueTurn, slugifySubject, synthesizeVectorBlueprintSvg, titleCaseSubject, } from "./conversational-design.js";
+export { tryEverydayBrainstormingAndPlanning, trySymbolicMathAndPuzzles, trySystemsAndMechanismReasoning, } from "./systems-and-life.js";
 export * from "./structural/index.js";
 //# sourceMappingURL=index.js.map

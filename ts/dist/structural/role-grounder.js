@@ -246,7 +246,8 @@ export function groundAffordancesAndRoles(prompt, baseBindings) {
         }
     }
     // 15. Biochemical Enzyme Kinetics & SIR Epidemiological Compartment Dynamics
-    if (/\b(michaelis[\s-]*menten|vmax|k_?m\b|enzyme\s+kinetics|competitive\s+inhibit|noncompetitive\s+inhibit)\b/i.test(lo)) {
+    // Guard: never match metric distance unit "180 km" (kilometers) as Michaelis constant K_m!
+    if (/\b(michaelis[\s-]*menten|vmax|k_m\b|km\s*(?:=|:)|enzyme\s+kinetics|competitive\s+inhibit|noncompetitive\s+inhibit)\b/i.test(lo)) {
         signals.push("biology.kinetics");
         bindings.kinetics_mode = "michaelis_menten";
         const vmM = /\bv_?max\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
@@ -312,8 +313,8 @@ export function groundAffordancesAndRoles(prompt, baseBindings) {
         }
     }
     // 18. Propositional Boolean SAT / DPLL & Minimal Unsatisfiable Core (MUS)
-    const hasSymbolicCnf = /\([^)]*(?:->|=>|\||∨)[^)]*\)\s*(?:&|&&|∧|;)/.test(prompt) ||
-        /\b(?:satisfiable|unsatisfiable|unsat\s+core|cnf|dpll)\b/i.test(lo);
+    const hasSymbolicCnf = /\([^)]*(?:->|=>|\||∨|\bor\b)[^)]*\)\s*(?:&|&&|∧|;|\band\b)/i.test(prompt) ||
+        /\b(?:satisfiability|satisfiable|unsatisfiable|unsat\s+core|cnf|dpll)\b/i.test(lo);
     const hasNlConstraints = /\b(?:is\s+this\s+(?:consistent|satisfiable|possible)|are\s+these\s+(?:rules|constraints)\s+(?:consistent|satisfiable))\b/i.test(lo) &&
         /\bif\s+.+\s+then\s+/i.test(lo);
     if ((hasSymbolicCnf || hasNlConstraints) && !signals.includes("science.experiment") && !signals.includes("chemistry.reaction")) {
