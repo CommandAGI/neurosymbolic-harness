@@ -5370,7 +5370,8 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5da. Machine Learning / Sequence Architectures: State-Space Models (`SSM` / Mamba Selective Scan) vs. Softmax Attention!
-    if (/\bmamba\b|\bselective\s+(?:state[-\s]*space|ssm|scan)\b/i.test(lo)) {
+    if (!/\bmamba[-\s]*2\b|\bstate[-\s]*space\s+duality\b|\bsemiseparable\b|\bssd\b/i.test(lo) &&
+        (/\bmamba\b|\bselective\s+(?:state[-\s]*space|ssm|scan)\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:ml_mamba_selective_ssm_vs_attention",
@@ -8808,6 +8809,212 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - **\`ZeRO-1\` ($4\\Psi + \\frac{12\\Psi}{N_d}$ bytes):** Shards only **FP32 Optimizer States** (\`ReduceScatter\` grads $\\to$ local Adam step $\\to$ \`AllGather\` updated BF16 weights) at the **exact same $2\\Psi$ communication volume** as \`DDP\`!\n` +
                 `   - **\`ZeRO-2\` ($2\\Psi + \\frac{14\\Psi}{N_d}$ bytes):** Shards **Optimizer States + Gradients**, freeing each layer's reduced gradient shard immediately during backward — still **$2\\Psi$ communication volume**!\n` +
                 `   - **\`ZeRO-3\` / \`PyTorch FSDP\` ($\\frac{16\\Psi}{N_d}$ bytes):** Shards **Parameters + Gradients + Optimizer States** across all $N_d$ GPUs, streaming each layer's weights via overlapped \`AllGather\` before forward *and* again before backward + \`ReduceScatter\` for gradients — costing **$3\\Psi$ communication volume** ($1.5\\times$ \`DDP\`/\`ZeRO-2\`) in exchange for linear $1/N_d$ parameter scaling.`,
+        };
+    }
+    // 5fq. Multi-Turn `PalindromicTree` (`Eertree`: O(|s|) Distinct Palindrome Automaton) -> `palindromic_substring_frequencies(s)`!
+    if ((/\bpalindromic\s+tree\b|\bpalindromictree\b|\beertree\b/i.test(lo) &&
+        /\b(?:python|class|def|implement|write|distinct|frequenc)/i.test(lo)) ||
+        (/\bpalindromic_substring_frequencies\b/i.test(lo) &&
+            (Boolean(latestCode && /\bclass PalindromicTree\b/.test(latestCode.code)) || /\b(?:python|def|implement|write)/i.test(lo)))) {
+        const wantsFreq = /\bpalindromic_substring_frequencies\b|\bfrequenc(?:y|ies)\b/i.test(lo);
+        const ptCode = [
+            `class _PalNode:`,
+            `    __slots__ = ("length", "link", "next", "occ", "sample_end")`,
+            `    def __init__(self, length: int, link: int = 0) -> None:`,
+            `        self.length = length`,
+            `        self.link = link`,
+            `        self.next: dict[str, int] = {}`,
+            `        self.occ = 0`,
+            `        self.sample_end = -1`,
+            ``,
+            `class PalindromicTree:`,
+            `    def __init__(self, s: str = "") -> None:`,
+            `        # Node 0: imaginary root (len = -1); Node 1: empty even root (len = 0, link -> 0)`,
+            `        self.nodes = [_PalNode(-1, 0), _PalNode(0, 0)]`,
+            `        self.chars: list[str] = []`,
+            `        self.suff = 1`,
+            `        for ch in s:`,
+            `            self.add_char(ch)`,
+            ``,
+            `    def _get_link(self, v: int, idx: int, ch: str) -> int:`,
+            `        while True:`,
+            `            L = self.nodes[v].length`,
+            `            mirror = idx - 1 - L`,
+            `            if mirror >= 0 and self.chars[mirror] == ch:`,
+            `                return v`,
+            `            v = self.nodes[v].link`,
+            ``,
+            `    def add_char(self, ch: str) -> int:`,
+            `        idx = len(self.chars)`,
+            `        self.chars.append(ch)`,
+            `        cur = self._get_link(self.suff, idx, ch)`,
+            `        if ch not in self.nodes[cur].next:`,
+            `            new_len = self.nodes[cur].length + 2`,
+            `            if new_len == 1:`,
+            `                link_id = 1`,
+            `            else:`,
+            `                link_parent = self._get_link(self.nodes[cur].link, idx, ch)`,
+            `                link_id = self.nodes[link_parent].next[ch]`,
+            `            new_id = len(self.nodes)`,
+            `            node = _PalNode(new_len, link_id)`,
+            `            node.sample_end = idx`,
+            `            self.nodes.append(node)`,
+            `            self.nodes[cur].next[ch] = new_id`,
+            `        self.suff = self.nodes[cur].next[ch]`,
+            `        self.nodes[self.suff].occ += 1`,
+            `        return self.suff`,
+            ``,
+            `    def distinct_count(self) -> int:`,
+            `        return len(self.nodes) - 2`,
+        ].join("\n");
+        if (wantsFreq) {
+            const freqCode = [
+                ptCode,
+                ``,
+                `def palindromic_substring_frequencies(s: str) -> dict[str, int]:`,
+                `    pt = PalindromicTree(s)`,
+                `    # Propagate max-suffix occurrences up reverse suffix links in reverse creation order!`,
+                `    counts = [nd.occ for nd in pt.nodes]`,
+                `    for v in range(len(pt.nodes) - 1, 1, -1):`,
+                `        counts[pt.nodes[v].link] += counts[v]`,
+                `    res: dict[str, int] = {}`,
+                `    for v in range(2, len(pt.nodes)):`,
+                `        nd = pt.nodes[v]`,
+                `        sub = s[nd.sample_end - nd.length + 1 : nd.sample_end + 1]`,
+                `        res[sub] = counts[v]`,
+                `    return res`,
+            ].join("\n");
+            const verifyFreq = [
+                freqCode,
+                `f = palindromic_substring_frequencies("abacaba")`,
+                `assert f["a"] == 4 and f["aba"] == 2 and f["abacaba"] == 1 and sum(f.values()) == 12`,
+            ].join("\n");
+            return {
+                handled: true,
+                route: "discourse:code_palindromic_tree_frequencies",
+                pythonCodeToVerify: verifyFreq,
+                answer: `Propagating each state's longest-palindromic-suffix hit count \`counts[v]\` up its suffix link \`counts[link[v]] += counts[v]\` in reverse topological order computes exact occurrence frequencies for **every distinct palindrome** in $O(|s|)$ time:\n\n` +
+                    `\`\`\`python\n${freqCode}\n\`\`\``,
+            };
+        }
+        const verifyPt = [
+            ptCode,
+            `pt = PalindromicTree("eertree")`,
+            `assert pt.distinct_count() == 7  # e, ee, r, t, rtr, ertre, eertree`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_palindromic_tree_eertree",
+            pythonCodeToVerify: verifyPt,
+            answer: `**Rubinchik & Shur's \`PalindromicTree\` (\`Eertree\`, $O(|s|)$)** roots odd-length palindromes at an imaginary length-\`-1\` node and even-length palindromes at a length-\`0\` node: because appending one character creates **at most 1 new distinct palindrome**, total states $\\le |s| + 2$:\n\n` +
+                `\`\`\`python\n${ptCode}\n\`\`\``,
+        };
+    }
+    // 5fr. Compiler CFG Analysis: Cooper–Harvey–Kennedy Immediate Dominator Tree (`dominator_tree(n, edges, entry)`)!
+    if ((/\bdominator\s+tree\b|\bdominator_tree\b|\bimmediate\s+dominators?\b/i.test(lo)) &&
+        /\b(?:python|def|implement|write|cfg|idom)/i.test(lo)) {
+        const fnM = /\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)|`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(prompt);
+        const fnName = fnM ? fnM[1] || fnM[2] : "dominator_tree";
+        const domCode = [
+            `def ${fnName}(n: int, edges: list[tuple[int, int]], entry: int = 0) -> list[int]:`,
+            `    succ: list[list[int]] = [[] for _ in range(n)]`,
+            `    pred: list[list[int]] = [[] for _ in range(n)]`,
+            `    for u, v in edges:`,
+            `        succ[u].append(v)`,
+            `        pred[v].append(u)`,
+            `    # Step 1: Reverse Post-Order (RPO) from entry`,
+            `    visited = [False] * n`,
+            `    post: list[int] = []`,
+            `    def dfs(u: int) -> None:`,
+            `        visited[u] = True`,
+            `        for v in succ[u]:`,
+            `            if not visited[v]:`,
+            `                dfs(v)`,
+            `        post.append(u)`,
+            `    dfs(entry)`,
+            `    rpo = post[::-1]`,
+            `    rpo_idx = [-1] * n`,
+            `    for idx, u in enumerate(rpo):`,
+            `        rpo_idx[u] = idx`,
+            ``,
+            `    idom = [-1] * n`,
+            `    idom[entry] = entry`,
+            ``,
+            `    def intersect(b1: int, b2: int) -> int:`,
+            `        while b1 != b2:`,
+            `            while rpo_idx[b1] > rpo_idx[b2]:`,
+            `                b1 = idom[b1]`,
+            `            while rpo_idx[b2] > rpo_idx[b1]:`,
+            `                b2 = idom[b2]`,
+            `        return b1`,
+            ``,
+            `    changed = True`,
+            `    while changed:`,
+            `        changed = False`,
+            `        for u in rpo[1:]:`,
+            `            processed_preds = [p for p in pred[u] if idom[p] != -1]`,
+            `            new_idom = processed_preds[0]`,
+            `            for p in processed_preds[1:]:`,
+            `                new_idom = intersect(p, new_idom)`,
+            `            if idom[u] != new_idom:`,
+            `                idom[u] = new_idom`,
+            `                changed = True`,
+            `    idom[entry] = -1  # entry has no strict immediate dominator; unreachable remain -1`,
+            `    return idom`,
+        ].join("\n");
+        const verifyDom = [
+            domCode,
+            `# Diamond + back-edge loop CFG: 0 -> 1, 0 -> 2, 1 -> 3, 2 -> 3, 3 -> 1, 3 -> 4`,
+            `idoms = ${fnName}(5, [(0,1),(0,2),(1,3),(2,3),(3,1),(3,4)], 0)`,
+            `assert idoms == [-1, 0, 0, 0, 3]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_cfg_dominator_tree",
+            pythonCodeToVerify: verifyDom,
+            answer: `**Cooper–Harvey–Kennedy's Iterative Dominator Algorithm** exploits Reverse Post-Order (\`RPO\`) numbering on the Control-Flow Graph so finding the nearest common dominator \`intersect(b1, b2)\` reduces to a tight two-pointer walk up the current \`idom\` tree (converging in $\\le 2\\text{–}3$ passes on real compiler CFGs for SSA $\\phi$-node placement):\n\n` +
+                `\`\`\`python\n${domCode}\n\`\`\``,
+        };
+    }
+    // 5fs. Linux 6.6+ CPU Scheduler: `EEVDF` (Earliest Eligible Virtual Deadline First) vs. Legacy `CFS`!
+    if (/\beevdf\b|\bearliest\s+eligible\s+virtual\s+deadline\s+first\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:sys_linux_eevdf_vs_cfs_scheduler",
+            answer: `**\`EEVDF\` (Earliest Eligible Virtual Deadline First, Stoica & Abdel-Wahab 1995; merged in Linux 6.6 replacing \`CFS\`)** eliminates \`CFS\`'s brittle wakeup-preemption heuristics by separating **CPU share (\`nice\` weight $w_i$)** from **latency sensitivity (time-slice request $r_i$ / \`latency-nice\`)**:\n\n` +
+                `1. **Why Legacy \`CFS\` Needed Fragile Heuristics:**\n` +
+                `   - \`CFS\` tracked only \`vruntime\` (virtual runtime) without any notion of *task slice length or deadline*: an interactive audio/UI thread needing $0.5\\text{ ms}$ every $10\\text{ ms}$ competed identically at the same \`vruntime\` against a batch compiler wanting $20\\text{ ms}$ slices, forcing ad-hoc \`wakeup_granularity_ns\` tweaks.\n` +
+                `2. **\`EEVDF\`'s Two Formal Invariants (Virtual Lag Eligibility + Virtual Deadline):**\n` +
+                `   - **Eligibility ($\`lag\`_i = S_{\\text{ideal},i}(t) - S_{\\text{actual},i}(t) \\ge 0 \\iff v_{e,i} \\le V(t)$):** Only tasks that have received *no more* than their fair weighted CPU share so far (**non-negative lag**) are **eligible** to run — preventing short-slice spam from starving batch tasks!\n` +
+                `   - **Virtual Deadline ($v_{d,i} = v_{e,i} + \\frac{r_i}{w_i}$):** Among all *eligible* tasks (tracked in an augmented red-black tree storing min \`vdeadline\` per subtree), \`EEVDF\` picks the one with the **earliest virtual deadline $v_{d,i}$** — automatically granting small-slice latency-sensitive tasks immediate preemption while bounding every task's lag within $(-r_{\\max}, +r_{\\max})$!`,
+        };
+    }
+    // 5ft. Distributed Transactions over KV Stores: Google `Percolator` Client-Driven 2PC + Primary-Lock Commit Point!
+    if (/\bpercolator\b[\s\S]*\b(?:2pc|two[-\s]*phase|bigtable|tikv|primary\s+lock|tso|snapshot\s+isolation)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_percolator_primary_lock_2pc",
+            answer: `**Google \`Percolator\` (Peng & Dabek, OSDI 2010 — the blueprint for \`TiDB\`/\`TiKV\`)** layers multi-row **Snapshot Isolation (\`SI\`)** ACID transactions directly atop a single-row-atomic key-value store (\`Bigtable\`) with **zero centralized lock manager or transaction coordinator**:\n\n` +
+                `1. **Three Metadata Columns + Timestamp Oracle (\`TSO\`):**\n` +
+                `   - Each logical cell stores versioned \`data @ start_ts\`, \`write @ commit_ts -> start_ts\`, and \`lock\` columns.\n` +
+                `   - **Prewrite (Phase 1):** The client picks one mutated key as the **Primary Lock** and writes \`lock = {primary_key, start_ts}\` + \`data @ start_ts\` on the Primary and all Secondary keys (aborting on any write-write conflict \`write @ ts >= start_ts\` or existing lock).\n` +
+                `2. **Atomic Single-Row Commit Point on the Primary Lock (Crash Recovery Without Blocking!):**\n` +
+                `   - **Commit (Phase 2):** The client fetches \`commit_ts > start_ts\` from \`TSO\` and performs a **single-row atomic check-and-mutate on the Primary key**: if the Primary's \`lock\` still exists, erase \`lock\` and write \`write @ commit_ts\`. **That single-row mutation IS the global commit point!**\n` +
+                `   - If the client crashes mid-commit, any reader encountering a leftover Secondary \`lock\` simply **inspects the Primary key pointed to by that lock**: if the Primary committed, the reader deterministically **rolls the Secondary forward**; if not (after TTL), it erases the Primary lock to **roll back** — making coordinator crashes non-blocking!`,
+        };
+    }
+    // 5fu. State-Space Sequence Models: `Mamba-2` Structured State Space Duality (`SSD` / `1-Semiseparable` Matrix Matmuls) vs. `Mamba-1`!
+    if (/\bmamba[-\s]*2\b|\bstate[-\s]*space\s+duality\b|(?:\bssd\b[\s\S]*\bsemiseparable\b)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_mamba2_ssd_semiseparable_duality",
+            answer: `**\`Mamba-2\`'s Structured State Space Duality (\`SSD\`, Dao & Gu ICML 2024)** proves that a scalar-decay Selective SSM ($A_t = a_t I_N$) is **algebraically identical** to **\`1-Semiseparable\` Masked Linear Attention**, unlocking **$2\\times\\text{–}8\\times$ faster GPU Tensor-Core training** and **$8\\times$ larger state dimension ($N = 64\\text{–}128$ vs. $16$)**:\n\n` +
+                `1. **Exact Dual Forms (Recurrent $O(T N)$ $\\equiv$ Semiseparable Quadratic $L \\circ (C B^\\top)$):**\n` +
+                `   - Unrolling $h_t = a_t h_{t-1} + B_t x_t$, $y_t = C_t^\\top h_t$ over sequence length $T$ yields the exact matrix mapping $Y = M X$, where:\n` +
+                `     $$M_{t,s} = \\left(\\prod_{k=s+1}^{t} a_k\\right) C_t^\\top B_s \\;\\; (t \\ge s) \\quad \\Longleftrightarrow \\quad M = L \\odot (Q K^\\top), \\quad (Q, K, V) = (C, B, X)$$\n` +
+                `   - Here $L$ is a lower-triangular **\`1-semiseparable\`** causal decay mask (every submatrix strictly below the diagonal has rank $\\le 1$!).\n` +
+                `2. **Block-Chunked \`SSD\` Algorithm on \`BF16\`/\`FP16\` Tensor Cores:**\n` +
+                `   - \`Mamba-1\`'s elementwise associative scan ran on scalar CUDA cores (low FLOP/s utilization!). \`Mamba-2\` partitions the sequence into chunks of size $Q = 64$: **intra-chunk** outputs use dense Tensor-Core \`GEMM\`s ($L_{\\text{diag}} \\odot C_{\\text{chunk}} B_{\\text{chunk}}^\\top$), while **inter-chunk** boundary states pass through a tiny $T/Q$-step SSM recurrence — combining **linear $O(T)$ complexity** with **Tensor-Core matmul saturation**!`,
         };
     }
     return null;

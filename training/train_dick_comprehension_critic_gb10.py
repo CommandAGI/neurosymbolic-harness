@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 52 structural families (including Waves 31-53)
-                variant = i % 52
+                # Genuinely understood across 58 structural families (including Waves 31-56)
+                variant = i % 58
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -504,6 +504,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Rotational Kinetic Energy Conservation (E_rot = 0.5 * I * omega^2)
                     txt = "Flywheel moment of inertia is 4 kg*m^2. Rotor angular velocity is 50 rad/s. Rotational kinetic energy is 5 kJ."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 51:
+                    # Valid Poisson Mean-Variance Equidispersion
+                    txt = f"The {a} arrivals follow a Poisson distribution with mean rate 4. Variance of {a} arrivals is 4."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 52:
+                    # Valid Linear Momentum Conservation (p = m * v)
+                    txt = "Glider mass is 15 kg. Cruise velocity is 12 m/s. Linear momentum is 180 kg*m/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 53:
+                    # Valid KL Divergence (Gibbs' Inequality)
+                    txt = "Distribution P assigns 75% to Head and 25% to Tail. Distribution Q assigns 25% to Head and 75% to Tail. KL divergence is 0.7925 bits."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 54:
+                    # Valid Fourier Thermal Conduction (P = k * A * dT / L)
+                    txt = "Aluminum thermal conductivity is 200 W/(m*K). Plate area is 50 cm^2. Slab thickness is 2 cm. Temperature difference is 40 K. Conducted heat power is 2 kW."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 55:
+                    # Valid Geometric First-Success Trial Expectation (E[T] = 1/p)
+                    txt = "Each retry attempt succeeds independently with probability 20%. Expected attempts until first success is 5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 56:
+                    # Valid Hooke's Elastic Potential Energy (U_s = 0.5 * k * x^2)
+                    txt = "Spring stiffness is 400 N/m. Spring compression is 50 cm. Stored elastic energy is 50 J."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -599,8 +623,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 48 physical/conservation/bound laws (including Waves 31-53)
-                sub = (i // 4) % 48
+                # Quantitative inconsistency across 54 physical/conservation/bound laws (including Waves 31-56)
+                sub = (i // 4) % 54
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -729,6 +753,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = f"The {a} probe runs 200 independent Bernoulli trials with success probability 25%. Expected success count is 65."
                 elif sub == 46:
                     txt = "Flywheel moment of inertia is 4 kg*m^2. Rotor angular velocity is 50 rad/s. Rotational kinetic energy is 8 kJ."
+                elif sub == 47:
+                    txt = f"The {a} arrivals follow a Poisson distribution with mean rate 4. Variance of {a} arrivals is 9."
+                elif sub == 48:
+                    txt = "Glider mass is 15 kg. Cruise velocity is 12 m/s. Linear momentum is 240 kg*m/s."
+                elif sub == 49:
+                    txt = "Distribution P assigns 75% to Head and 25% to Tail. Distribution Q assigns 25% to Head and 75% to Tail. KL divergence is 1.4 bits."
+                elif sub == 50:
+                    txt = "Aluminum thermal conductivity is 200 W/(m*K). Plate area is 50 cm^2. Slab thickness is 2 cm. Temperature difference is 40 K. Conducted heat power is 3.2 kW."
+                elif sub == 51:
+                    txt = "Each retry attempt succeeds independently with probability 20%. Expected attempts until first success is 8."
+                elif sub == 52:
+                    txt = "Spring stiffness is 400 N/m. Spring compression is 50 cm. Stored elastic energy is 90 J."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

@@ -96,6 +96,7 @@ export interface ComprehensionProbeResult {
     | "binomial_trial_moment_reconciliation"
     | "poisson_variance_rate_reconciliation"
     | "kl_divergence_gibbs_reconciliation"
+    | "geometric_first_success_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -1214,7 +1215,7 @@ export class EpistemicComprehensionEngine {
           matchedAny = true;
         }
       }
-      const indepEventsM =
+      const geomSpecM =
         !jointProbM &&
         !unionProbM &&
         !condProbNegM &&
@@ -1228,6 +1229,45 @@ export class EpistemicComprehensionEngine {
         !binomTrialM &&
         !poissonSpecM &&
         !klAssignTwoM
+          ? /^each\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\s+succeeds\s+(?:independently\s+)?with\s+probability\s+(\d+(?:\.\d+)?)\s*%$/i.exec(
+              sClean,
+            )
+          : null;
+      if (geomSpecM) {
+        const gSubj = normalizeEntity(geomSpecM[1]);
+        const pPct = Number(geomSpecM[2]);
+        if (gSubj && pPct > 0 && pPct <= 100) {
+          definedInText[gSubj] = definedInText[gSubj] || "geometric trial";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: gSubj,
+            relation: `GeomProb:${gSubj}`,
+            object: `${pPct}%`,
+            numericValue: pPct,
+            numericUnit: "%",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+      const indepEventsM =
+        !jointProbM &&
+        !unionProbM &&
+        !condProbNegM &&
+        !condProbM &&
+        !lotteryOutcomeM &&
+        !tailProbM &&
+        !statCovCombM &&
+        !markovTransM &&
+        !markovStatM &&
+        !entropySymM &&
+        !binomTrialM &&
+        !poissonSpecM &&
+        !klAssignTwoM &&
+        !geomSpecM
           ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(
               sClean,
             )
@@ -1257,7 +1297,7 @@ export class EpistemicComprehensionEngine {
       const UNIT_TOKEN_RE =
         "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
-        `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
+        `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
       );
       for (const cl of clauses) {
@@ -5168,6 +5208,102 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Geometric First-Success Trial Expectation (`T ~ Geometric(p)` => `E[T] = 1 / p`)!
+    const geomSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("GeomProb:") && c.status === "admitted" && typeof c.numericValue === "number",
+    );
+    if (geomSpecs.length === 1) {
+      const gs = geomSpecs[0];
+      const pFrac = gs.numericValue! / 100;
+      if (pFrac > 0 && pFrac <= 1) {
+        const expTrials = Number((1 / pFrac).toFixed(4));
+        const expClaim = claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            /\bexpected\s+[a-z0-9_\s-]*?(?:until\s+first\s+success|to\s+first\s+success|attempts|trials|retries)\b/i.test(c.subject),
+        );
+        if (expClaim) {
+          const gOk = Math.abs(expClaim.numericValue! - expTrials) <= 2e-2;
+          if (!gOk) {
+            quantErrors++;
+            expClaim.status = "quarantined";
+            expClaim.quarantineReason = `Violates Geometric expectation E[T] = 1/p = 1/${pFrac} = ${expTrials} (stated ${expClaim.numericValue})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${gs.sentenceIndex} & ${expClaim.sentenceIndex}`,
+              detail: `Geometric first-success expectation mismatch (E[T] = 1/p): 1 / ${pFrac} = ${expTrials}, disagreeing with stated ${expClaim.subject} (${expClaim.numericValue}).`,
+              clarifyingQuestion: `For independent trials with success probability $p = ${gs.numericValue}\\%$ ($T \\sim \\operatorname{Geometric}(${pFrac})$), **$E[T] = 1/p = ${expTrials}$**, whereas sentence ${expClaim.sentenceIndex} states **${expClaim.numericValue}** — should **${expClaim.subject}** be **${expTrials}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "geometric_first_success_reconciliation",
+            question: `Closed-book Geometric expectation (E[T] = 1/p): Does stated ${expClaim.subject} (${expClaim.numericValue}) equal ${expTrials}?`,
+            expected: `${expTrials}`,
+            actual: `${expClaim.numericValue}`,
+            passed: gOk,
+          });
+        } else {
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "geometric_first_success_reconciliation",
+            question: `Closed-book Geometric distribution (T ~ Geometric(${pFrac})): E[T] = ${expTrials}`,
+            expected: `${expTrials}`,
+            actual: `${expTrials}`,
+            passed: true,
+          });
+        }
+      }
+    }
+
+    // Hooke's Elastic Spring Potential Energy Conservation (`U_s = 1/2 * k * x^2`: stiffness × displacement² / 2 = energy)!
+    const elStiffClaims = admittedBindingsByFamily("stiffness");
+    const elDispClaims = admittedBindingsByFamily("length");
+    const elEnergyClaims = admittedBindingsByFamily("energy");
+    if (
+      elStiffClaims.length === 1 &&
+      elDispClaims.length === 1 &&
+      elEnergyClaims.length === 1 &&
+      admittedBindingsByFamily("force").length === 0 &&
+      admittedBindingsByFamily("mass").length === 0
+    ) {
+      const kc = elStiffClaims[0];
+      const xc = elDispClaims[0];
+      const ec = elEnergyClaims[0];
+      const kNpm = toCanonicalUnit(kc.numericValue!, kc.numericUnit).canonicalValue;
+      const xMeters = toCanonicalUnit(xc.numericValue!, xc.numericUnit).canonicalValue;
+      const eJoules = toCanonicalUnit(ec.numericValue!, ec.numericUnit).canonicalValue;
+      const expEJoules = 0.5 * kNpm * xMeters * xMeters;
+      const eScale = toCanonicalUnit(1, ec.numericUnit).canonicalValue || 1;
+      const expStatedE = Number((expEJoules / eScale).toFixed(4));
+      const eUnitLbl = ec.numericUnit || "J";
+      const dispExpE = `${expStatedE} ${eUnitLbl}`;
+      const dispActE = `${ec.numericValue} ${eUnitLbl}`;
+      const elOk = Math.abs(eJoules - expEJoules) <= 1.5e-3 * Math.max(1e-6, Math.abs(expEJoules));
+      if (!elOk) {
+        quantErrors++;
+        ec.status = "quarantined";
+        ec.quarantineReason = `Violates elastic potential energy U_s = ½·k·x² (expected ${dispExpE}, not ${ec.object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${kc.sentenceIndex}, ${xc.sentenceIndex} & ${ec.sentenceIndex}`,
+          detail: `Elastic potential-energy mismatch (U_s = ½·k·x²): 0.5 × ${kc.object} × (${xc.object})² = ${dispExpE}, disagreeing with stated ${ec.subject} (${ec.object}).`,
+          clarifyingQuestion: `By Hooke's elastic potential energy conservation ($U_s = \\frac{1}{2} k x^2$), **$0.5 \\times$ ${kc.object} $\\times$ (${xc.object})$^2$ = ${dispExpE}**, whereas sentence ${ec.sentenceIndex} states **${ec.object}** — should **${ec.subject}** be **${dispExpE}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book elastic potential energy (U_s = ½·k·x²): Does stated ${ec.subject} (${ec.object}) equal ${dispExpE}?`,
+        expected: dispExpE,
+        actual: dispActE,
+        passed: elOk,
+      });
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -7774,6 +7910,25 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_kl_divergence_query",
           answer:
             `**${expKl} bits** — by **Kullback–Leibler Divergence ($D_{\\text{KL}}(P \\parallel Q) = \\sum_x P(x) \\log_2 \\frac{P(x)}{Q(x)} \\ge 0$)** over \`${latest.ingestionId}\` (reverse direction $D_{\\text{KL}}(Q \\parallel P) = ${expRev}$ bits).`,
+        };
+      }
+    }
+
+    // 2b-21. Geometric Survival Tail Follow-Up QA ("Based on that retry model, what is the probability of needing more than 3 attempts?")
+    const geomTailQ = /\bprobability\s+of\s+(?:needing|taking|requiring)\s+more\s+than\s+(\d+)\s+[a-z0-9_-]+\b/i.exec(prompt);
+    if (geomTailQ) {
+      const admGeom = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("GeomProb:") && typeof c.numericValue === "number",
+      );
+      if (admGeom) {
+        const k = Number(geomTailQ[1]);
+        const pFrac = admGeom.numericValue! / 100;
+        const survPct = Number((Math.pow(1 - pFrac, k) * 100).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_geometric_tail_query",
+          answer:
+            `**${survPct}%** — for $T \\sim \\operatorname{Geometric}(p = ${pFrac})$ over \`${latest.ingestionId}\`, $P(T > ${k}) = (1 - p)^{${k}} = ${Number((1 - pFrac).toFixed(4))}^{${k}} = ${survPct}\\%$.`,
         };
       }
     }

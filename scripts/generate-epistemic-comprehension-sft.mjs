@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 5600;
+  const totalFamilies = 6200;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 56;
+    const kind = i % 62;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -977,7 +977,7 @@ async function main() {
           family: "binomial_trial_moment_reconciliation_and_repair",
         });
       }
-    } else {
+    } else if (kind === 55) {
       // 56. Rotational Kinetic Energy Conservation (E_rot = 0.5 * I * omega^2) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Flywheel moment of inertia is 4 kg*m^2. Rotor angular velocity is 50 rad/s. Rotational kinetic energy is 8 kJ.`;
@@ -990,6 +990,96 @@ async function main() {
             [`Rotational kinetic energy is 5 kJ`, r2.answer],
           ],
           family: "rotational_kinetic_energy_and_repair",
+        });
+      }
+    } else if (kind === 56) {
+      // 57. Poisson Equidispersion (Var(N) = lambda) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Packet drops follow a Poisson distribution with mean rate 4. Variance of packet drops is 9.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Variance of packet drops is 4`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Poisson arrival spec: ${passage}`, conciseReportReply(r1)],
+            [`Variance of packet drops is 4`, r2.answer],
+          ],
+          family: "poisson_equidispersion_and_repair",
+        });
+      }
+    } else if (kind === 57) {
+      // 58. Linear Momentum Conservation (p = m * v) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Glider mass is 15 kg. Cruise velocity is 12 m/s. Linear momentum is 240 kg*m/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Linear momentum is 180 kg*m/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this linear momentum spec: ${passage}`, conciseReportReply(r1)],
+            [`Linear momentum is 180 kg*m/s`, r2.answer],
+          ],
+          family: "linear_momentum_conservation_and_repair",
+        });
+      }
+    } else if (kind === 58) {
+      // 59. KL Divergence (Gibbs' Inequality) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Distribution P assigns 75% to Head and 25% to Tail. Distribution Q assigns 25% to Head and 75% to Tail. KL divergence is 1.4 bits.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`KL divergence is 0.7925 bits`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this KL divergence model: ${passage}`, conciseReportReply(r1)],
+            [`KL divergence is 0.7925 bits`, r2.answer],
+          ],
+          family: "kl_divergence_gibbs_and_repair",
+        });
+      }
+    } else if (kind === 59) {
+      // 60. Fourier Thermal Conduction (P = k * A * dT / L) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Aluminum thermal conductivity is 200 W/(m*K). Plate area is 50 cm^2. Slab thickness is 2 cm. Temperature difference is 40 K. Conducted heat power is 3.2 kW.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Conducted heat power is 2 kW`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this thermal conduction spec: ${passage}`, conciseReportReply(r1)],
+            [`Conducted heat power is 2 kW`, r2.answer],
+          ],
+          family: "fourier_thermal_conduction_and_repair",
+        });
+      }
+    } else if (kind === 60) {
+      // 61. Geometric First-Success Trial Expectation (E[T] = 1/p) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Each retry attempt succeeds independently with probability 20%. Expected attempts until first success is 8.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Expected attempts until first success is 5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this geometric retry model: ${passage}`, conciseReportReply(r1)],
+            [`Expected attempts until first success is 5`, r2.answer],
+          ],
+          family: "geometric_first_success_and_repair",
+        });
+      }
+    } else {
+      // 62. Elastic Potential Energy Conservation (U_s = 0.5 * k * x^2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Spring stiffness is 400 N/m. Spring compression is 50 cm. Stored elastic energy is 90 J.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Stored elastic energy is 50 J`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spring energy spec: ${passage}`, conciseReportReply(r1)],
+            [`Stored elastic energy is 50 J`, r2.answer],
+          ],
+          family: "elastic_potential_energy_and_repair",
         });
       }
     }

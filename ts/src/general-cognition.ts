@@ -38,6 +38,62 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // X-Ray Crystallography `Bragg's Law` (`n * lambda = 2 * d * sin(theta)` — Interplanar Spacing `d` or Glancing Angle `theta`) Solver!
+  if (/\bbragg(?:'s?)?\s+law\b/i.test(lo) && /\d/.test(prompt)) {
+    const parseAngstrom = (v: string, u: string) => {
+      const lu = u.toLowerCase();
+      return Number(v) * (lu === "nm" ? 10 : lu === "pm" ? 0.01 : 1); // canonical: Å (10^-10 m)
+    };
+    const lamM = /\bwavelength(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:(nm|pm|angstroms?|a)\b|(å|\u212b))/i.exec(prompt);
+    const ordM = /\b(?:(first|second|third)[-\s]*order|order\s+n\s*=\s*(\d+)|n\s*=\s*(\d+))\b/i.exec(prompt);
+    const thetaM = /\b(?:glancing|bragg|grazing|incident|diffraction)\s+angle(?:\s+theta)?(?:\s*(?:of|is|at|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:°|deg(?:rees?)?\b)/i.exec(
+      prompt,
+    );
+    const dSpaceM = /\b(?:interplanar|lattice|plane)\s+spacing(?:\s+d)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:(nm|pm|angstroms?|a)\b|(å|\u212b))/i.exec(
+      prompt,
+    );
+    const nOrd = ordM
+      ? ordM[1]
+        ? ordM[1].toLowerCase() === "second"
+          ? 2
+          : ordM[1].toLowerCase() === "third"
+            ? 3
+            : 1
+        : Number(ordM[2] || ordM[3])
+      : 1;
+    if (lamM && thetaM && !dSpaceM) {
+      const lamA = parseAngstrom(lamM[1], lamM[2] || lamM[3] || "Å");
+      const thDeg = Number(thetaM[1]);
+      const sinTh = Math.sin((thDeg * Math.PI) / 180);
+      if (lamA > 0 && sinTh > 0) {
+        const dA = (nOrd * lamA) / (2 * sinTh);
+        const dNm = dA / 10;
+        return {
+          handled: true,
+          route: "general:braggs_law_interplanar_spacing",
+          answer:
+            `Applying **Bragg's Law of X-Ray Diffraction** ($n \\lambda = 2 d \\sin\\theta$ with $n = ${nOrd}$, $\\lambda = ${lamA.toFixed(4)}\\text{ \\AA}$, $\\theta = ${thDeg}^\\circ$, $2\\theta = ${(2 * thDeg).toFixed(2)}^\\circ$):\n\n` +
+            `• **Interplanar Lattice Spacing ($d = ${dA.toFixed(4)}\\text{ \\AA}$):** $$d = \\frac{n \\lambda}{2 \\sin\\theta} = \\frac{${nOrd} \\times ${lamA.toFixed(4)}}{2 \\sin(${thDeg}^\\circ)} = \\mathbf{${dA.toFixed(4)}\\text{ \\AA}} \\; (${dNm.toFixed(5)}\\text{ nm})$$`,
+        };
+      }
+    }
+    if (lamM && dSpaceM && !thetaM) {
+      const lamA = parseAngstrom(lamM[1], lamM[2] || lamM[3] || "Å");
+      const dA = parseAngstrom(dSpaceM[1], dSpaceM[2] || dSpaceM[3] || "Å");
+      const ratio = (nOrd * lamA) / (2 * dA);
+      if (ratio > 0 && ratio <= 1) {
+        const thDeg = (Math.asin(ratio) * 180) / Math.PI;
+        return {
+          handled: true,
+          route: "general:braggs_law_diffraction_angle",
+          answer:
+            `Inverting **Bragg's Law of X-Ray Diffraction** ($\\theta = \\arcsin\\!\\left(\\frac{n \\lambda}{2 d}\\right)$ with $n = ${nOrd}$, $\\lambda = ${lamA.toFixed(4)}\\text{ \\AA}$, $d = ${dA.toFixed(4)}\\text{ \\AA}$):\n\n` +
+            `• **Bragg Glancing Angle ($\\theta = ${thDeg.toFixed(3)}^\\circ$, Detector $2\\theta = ${(2 * thDeg).toFixed(3)}^\\circ$):** $$\\theta = \\arcsin\\!\\left(\\frac{${nOrd} \\times ${lamA.toFixed(4)}}{2 \\times ${dA.toFixed(4)}}\\right) = \\mathbf{${thDeg.toFixed(3)}^\\circ}$$`,
+        };
+      }
+    }
+  }
+
   // Electrochemistry Non-Standard `Nernst Equation` Cell Potential (`E = E0 - (R*T / (n*F)) * ln(Q)`) & Gibbs Free Energy (`dG = -n*F*E`) Solver!
   if (/\bnernst\s+equation\b/i.test(lo) && /\d/.test(prompt)) {
     const e0M = /\b(?:standard\s+(?:cell\s+)?potential|e\^?0|e°)(?:\s*(?:of|is|=|:))?\s*([+-]?\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);

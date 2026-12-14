@@ -5059,6 +5059,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 145: Wave 56 — Geometric First-Success Expectation + Survival Tail QA & Elastic Potential Energy U_s=0.5*k*x^2 ──
+  {
+    sessionId: "fuzz_wave56_epistemic_geometric_trials_and_elastic_pe",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEach retry attempt succeeds independently with probability 20%. Expected attempts until first success is 8.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*= 5\b/i,
+      },
+      {
+        prompt: "Expected attempts until first success is 5",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that retry model, what is the probability of needing more than 3 attempts?",
+        mustMatch: /^\*\*51\.2%\*\*[\s\S]*Geometric/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nSpring stiffness is 400 N/m. Spring compression is 50 cm. Stored elastic energy is 90 J.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*50 J/i,
+      },
+      {
+        prompt: "Stored elastic energy is 50 J",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 146: Wave 56 — Max-Flow Min-Cut, Eckart-Young-Mirsky, PalindromicTree -> Frequencies, CFG Dominator Tree, EEVDF, Percolator, Mamba-2 SSD & Bragg ──
+  {
+    sessionId: "fuzz_wave56_maxflow_eckartyoung_eertree_dominator_eevdf_percolator_mamba2_bragg",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `PalindromicTree` (Eertree) finding all distinct palindromic substrings of s in O(n) time",
+        mustMatch: /class PalindromicTree/,
+        pyAssert:
+          'pt = PalindromicTree("eertree"); assert pt.distinct_count() == 7',
+      },
+      {
+        prompt:
+          "now extend `PalindromicTree` with `palindromic_substring_frequencies(s)` returning each distinct palindrome's occurrence count",
+        mustMatch: /def palindromic_substring_frequencies/,
+        pyAssert:
+          'f = palindromic_substring_frequencies("abacaba"); assert f["a"] == 4 and f["aba"] == 2 and sum(f.values()) == 12',
+      },
+      {
+        prompt:
+          "write a python function `dominator_tree(n, edges, entry)` computing immediate dominators of a control-flow graph",
+        mustMatch: /def dominator_tree/,
+        pyAssert:
+          "assert dominator_tree(5, [(0,1),(0,2),(1,3),(2,3),(3,1),(3,4)], 0) == [-1, 0, 0, 0, 3]",
+      },
+      {
+        prompt:
+          "prove the Ford-Fulkerson max-flow min-cut theorem in capacitated networks",
+        mustMatch: /HARD_VERIFIED[\s\S]*Residual Graph[\s\S]*Reach/i,
+      },
+      {
+        prompt:
+          "prove the max-flow min-cut theorem is achieved by forward-only greedy augmenting paths without residual backward edges",
+        mustMatch: /FALSIFIED[\s\S]*diamond network[\s\S]*flow = 1/i,
+      },
+      {
+        prompt:
+          "prove the Eckart-Young-Mirsky low-rank matrix approximation theorem via truncated SVD",
+        mustMatch: /HARD_VERIFIED[\s\S]*Weyl[\s\S]*diag\(5, 3, 1\)/i,
+      },
+      {
+        prompt:
+          "prove the Eckart-Young-Mirsky theorem is achieved by keeping the top-k largest entries of A",
+        mustMatch: /FALSIFIED[\s\S]*A = \[\[1, 1\], \[1, 1\]\]/,
+      },
+      {
+        prompt:
+          "how does Linux 6.6+ EEVDF (Earliest Eligible Virtual Deadline First) improve on legacy CFS using virtual lag and virtual deadlines?",
+        mustMatch: /Eligibility[\s\S]*Virtual Deadline/i,
+      },
+      {
+        prompt:
+          "how does Google Percolator achieve decentralized Snapshot Isolation 2PC over Bigtable using a Primary Lock and TSO?",
+        mustMatch: /Primary Lock[\s\S]*single-row atomic/i,
+      },
+      {
+        prompt:
+          "how does Mamba-2 Structured State Space Duality (SSD) unify selective SSMs with 1-semiseparable masked linear attention on GPU Tensor Cores?",
+        mustMatch: /1-semiseparable[\s\S]*Tensor-Core/i,
+      },
+      {
+        prompt:
+          "Using Bragg's law, calculate the interplanar spacing d for first-order X-ray diffraction with wavelength 1.54 Å at glancing angle 30°.",
+        mustMatch: /1\.5400[\s\S]*0\.15400/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
