@@ -117,6 +117,58 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Fluid Mechanics `Stokes' Law` Laminar Particle Terminal Settling Velocity (`v_s = 2 * (rho_p - rho_f) * g * r^2 / (9 * mu)`) Solver!
+    if (/\bstokes(?:'s?)?\b[\s\S]*\b(?:settling|terminal\s+velocity)\b/i.test(lo) && /\d/.test(prompt)) {
+        const rM = /\b(?:particle\s+radius|sphere\s+radius|radius)(?:\s+r)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(um|µm|mm)\b/i.exec(prompt);
+        const rpM = /\b(?:particle\s+density)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/i.exec(prompt);
+        const rfM = /\b(?:fluid\s+density)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/i.exec(prompt);
+        const muM = /\b(?:dynamic\s+viscosity|viscosity)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mpa\*s|pa\*s)\b/i.exec(prompt);
+        if (rM && rpM && rfM && muM) {
+            const rUnit = rM[2].toLowerCase();
+            const rMeters = Number(rM[1]) * (rUnit === "mm" ? 1e-3 : 1e-6);
+            const rhoP = Number(rpM[1]);
+            const rhoF = Number(rfM[1]);
+            const muPaS = Number(muM[1]) * (muM[2].toLowerCase().startsWith("m") ? 1e-3 : 1);
+            const g = 9.80665;
+            if (rMeters > 0 && rhoP > rhoF && muPaS > 0) {
+                const vs = (2 * (rhoP - rhoF) * g * rMeters * rMeters) / (9 * muPaS);
+                const vsMmS = vs * 1e3;
+                const rep = (2 * rhoF * vs * rMeters) / muPaS;
+                return {
+                    handled: true,
+                    route: "general:stokes_particle_settling_velocity",
+                    answer: `Applying **Stokes' Creeping-Flow Terminal Settling Law** ($r = ${(rMeters * 1e6).toFixed(1)}\\text{ µm}$, $\\rho_p = ${rhoP}\\text{ kg/m}^3$, $\\rho_f = ${rhoF}\\text{ kg/m}^3$, $\\mu = ${muPaS}\\text{ Pa·s}$):\n\n` +
+                        `• **Terminal Settling Velocity ($v_s = \\frac{2(\\rho_p - \\rho_f) g r^2}{9 \\mu}$):** $$v_s = \\mathbf{${vsMmS.toFixed(4)}\\text{ mm/s}} \\quad (${vs.toExponential(4)}\\text{ m/s})$$\n` +
+                        `• **Particle Reynolds Number ($\\operatorname{Re}_p = \\frac{2 \\rho_f v_s r}{\\mu}$):** $$\\operatorname{Re}_p = \\mathbf{${rep.toFixed(5)}} \\quad (${rep < 0.5 ? "\\text{Valid Stokes Laminar Regime}" : "\\text{Inertial Wake Correction Needed}"})$$`,
+                };
+            }
+        }
+    }
+    // Quantum Electrodynamics `Compton X-Ray Scattering` Wavelength Shift (`d_lambda = lambda_C * (1 - cos(theta))`, `lambda_C = 2.426310239 pm`) & Recoil Electron Energy Solver!
+    if (/\bcompton\b[\s\S]*\bscatter/i.test(lo) && /\d/.test(prompt)) {
+        const lamM = /\b(?:incident\s+wavelength|wavelength)(?:\s+lambda_?0?)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(pm|nm)\b/i.exec(prompt);
+        const thM = /\b(?:scattering\s+angle|angle)(?:\s+theta)?(?:\s*(?:of|is|at|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:°|deg(?:rees?)?\b)/i.exec(prompt);
+        if (lamM && thM) {
+            const lamPm = Number(lamM[1]) * (lamM[2].toLowerCase() === "nm" ? 1e3 : 1);
+            const thDeg = Number(thM[1]);
+            const LAMBDA_C_PM = 2.426310239;
+            if (lamPm > 0 && thDeg >= 0 && thDeg <= 180) {
+                const dLamPm = LAMBDA_C_PM * (1 - Math.cos((thDeg * Math.PI) / 180));
+                const lamOutPm = lamPm + dLamPm;
+                const HC_KEV_PM = 1239.841984; // since 1 eV*nm = 1 keV*pm!
+                const e0Kev = HC_KEV_PM / lamPm;
+                const eOutKev = HC_KEV_PM / lamOutPm;
+                const keKev = e0Kev - eOutKev;
+                return {
+                    handled: true,
+                    route: "general:compton_photon_scattering_shift",
+                    answer: `Applying the **Compton Relativistic Photon-Electron Scattering Formula** ($\\Delta\\lambda = \\lambda_C(1 - \\cos\\theta)$ with $\\lambda_C = \\frac{h}{m_e c} = 2.42631\\text{ pm}$, $\\lambda_0 = ${lamPm.toFixed(4)}\\text{ pm}$, $\\theta = ${thDeg}^\\circ$):\n\n` +
+                        `• **Compton Shift ($\\Delta\\lambda$) & Scattered Wavelength ($\\lambda' = \\lambda_0 + \\Delta\\lambda$):** $$\\Delta\\lambda = \\mathbf{${dLamPm.toFixed(4)}\\text{ pm}}, \\quad \\lambda' = \\mathbf{${lamOutPm.toFixed(4)}\\text{ pm}}$$\n` +
+                        `• **Photon Energy Drop ($E_0 = ${e0Kev.toFixed(2)}\\text{ keV} \\to E' = ${eOutKev.toFixed(2)}\\text{ keV}$) & Recoil Electron Kinetic Energy ($K_e$):** $$K_e = E_0 - E' = \\mathbf{${keKev.toFixed(4)}\\text{ keV}}$$`,
+                };
+            }
+        }
+    }
     // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
     if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
         const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

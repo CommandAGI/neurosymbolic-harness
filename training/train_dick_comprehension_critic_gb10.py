@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 82 structural families (including Waves 31-68)
-                variant = i % 82
+                # Genuinely understood across 86 structural families (including Waves 31-70)
+                variant = i % 86
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -624,6 +624,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Planck-Einstein Photon Quantum Energy (E [eV] = 1239.841984 / lambda [nm])
                     txt = "Laser wavelength is 620 nm. Photon energy is 2 eV."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 81:
+                    # Valid Beta Posterior Mean (E[X] = alpha / (alpha + beta) * 100%)
+                    txt = "A Beta posterior has alpha 2 and beta 3. Posterior mean is 40%."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 82:
+                    # Valid LC Tank Resonant Frequency (f_0 = 1 / (2*pi*sqrt(L*C)))
+                    txt = "Tank inductance is 100 uH. Tank capacitance is 100 nF. Resonant frequency is 50.3292 kHz."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 83:
+                    # Valid Coupon Collector Expected Total Draws (E[T_n] = n * H_n)
+                    txt = "A coupon collector draws uniformly across 6 distinct types. Expected total draws is 14.7."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 84:
+                    # Valid RC First-Order Low-Pass Cutoff Frequency (f_c = 1 / (2*pi*R*C))
+                    txt = "Filter resistance is 1 kohm. Filter capacitance is 100 nF. Cutoff frequency is 1.5915 kHz."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -719,8 +735,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 78 physical/conservation/bound laws (including Waves 31-68)
-                sub = (i // 4) % 78
+                # Quantitative inconsistency across 82 physical/conservation/bound laws (including Waves 31-70)
+                sub = (i // 4) % 82
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -909,6 +925,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A chi-squared statistic has 18 degrees of freedom. Chi-squared variance is 18."
                 elif sub == 76:
                     txt = "Laser wavelength is 620 nm. Photon energy is 3.1 eV."
+                elif sub == 77:
+                    txt = "A Beta posterior has alpha 2 and beta 3. Posterior mean is 65%."
+                elif sub == 78:
+                    txt = "Tank inductance is 100 uH. Tank capacitance is 100 nF. Resonant frequency is 80 kHz."
+                elif sub == 79:
+                    txt = "A coupon collector draws uniformly across 6 distinct types. Expected total draws is 22."
+                elif sub == 80:
+                    txt = "Filter resistance is 1 kohm. Filter capacitance is 100 nF. Cutoff frequency is 5 kHz."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

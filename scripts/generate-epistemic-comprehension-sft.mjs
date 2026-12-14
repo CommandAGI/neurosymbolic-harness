@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 8600;
+  const totalFamilies = 9000;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 86;
+    const kind = i % 90;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1427,7 +1427,7 @@ async function main() {
           family: "chi_squared_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 85) {
       // 86. Planck-Einstein Photon Quantum Energy (E [eV] = 1239.841984 / lambda [nm]) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Laser wavelength is 620 nm. Photon energy is 3.1 eV.`;
@@ -1440,6 +1440,66 @@ async function main() {
             [`Photon energy is 2 eV`, r2.answer],
           ],
           family: "planck_photon_energy_and_repair",
+        });
+      }
+    } else if (kind === 86) {
+      // 87. Beta Posterior Mean (E[X] = alpha / (alpha + beta) * 100%) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Beta posterior has alpha 2 and beta 3. Posterior mean is 65%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Posterior mean is 40%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Beta posterior spec: ${passage}`, conciseReportReply(r1)],
+            [`Posterior mean is 40%`, r2.answer],
+          ],
+          family: "beta_posterior_mean_and_repair",
+        });
+      }
+    } else if (kind === 87) {
+      // 88. LC Tank Resonant Frequency (f_0 = 1 / (2*pi*sqrt(L*C))) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Tank inductance is 100 uH. Tank capacitance is 100 nF. Resonant frequency is 80 kHz.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Resonant frequency is 50.3292 kHz`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this LC resonant tank spec: ${passage}`, conciseReportReply(r1)],
+            [`Resonant frequency is 50.3292 kHz`, r2.answer],
+          ],
+          family: "lc_resonant_frequency_and_repair",
+        });
+      }
+    } else if (kind === 88) {
+      // 89. Coupon Collector Expected Total Draws (E[T_n] = n * H_n) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A coupon collector draws uniformly across 6 distinct types. Expected total draws is 22.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Expected total draws is 14.7`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this coupon collector spec: ${passage}`, conciseReportReply(r1)],
+            [`Expected total draws is 14.7`, r2.answer],
+          ],
+          family: "coupon_collector_draws_and_repair",
+        });
+      }
+    } else {
+      // 90. RC First-Order Low-Pass -3 dB Cutoff Frequency (f_c = 1 / (2*pi*R*C)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Filter resistance is 1 kohm. Filter capacitance is 100 nF. Cutoff frequency is 5 kHz.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Cutoff frequency is 1.5915 kHz`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this RC filter cutoff spec: ${passage}`, conciseReportReply(r1)],
+            [`Cutoff frequency is 1.5915 kHz`, r2.answer],
+          ],
+          family: "rc_cutoff_frequency_and_repair",
         });
       }
     }

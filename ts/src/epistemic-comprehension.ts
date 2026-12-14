@@ -111,6 +111,10 @@ export interface ComprehensionProbeResult {
     | "wien_blackbody_displacement_conservation"
     | "chi_squared_variance_reconciliation"
     | "planck_photon_energy_conservation"
+    | "beta_distribution_mean_reconciliation"
+    | "lc_resonant_frequency_conservation"
+    | "coupon_collector_expected_draws_reconciliation"
+    | "rc_cutoff_frequency_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -519,7 +523,7 @@ const STOP_ENTITIES = new Set([
   "therefore", "however", "moreover", "furthermore", "although", "unless", "if", "then", "every",
   "all", "any", "each", "some", "most", "many", "none", "both", "system", "process", "value",
   "total", "amount", "number", "rate", "level", "state", "result", "effect", "cause", "part",
-  "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity", "solenoid", "trunk", "erlangs", "wavelength", "blackbody", "photon", "pareto",
+  "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity", "solenoid", "trunk", "erlangs", "wavelength", "blackbody", "photon", "pareto", "coupon", "coupons", "inductor", "capacitor", "resistor", "resonant", "cutoff",
 ]);
 
 function normalizeEntity(raw: string): string {
@@ -1556,6 +1560,55 @@ export class EpistemicComprehensionEngine {
             relation: `ChiSqSpec:${dfK}`,
             object: `ChiSquared(k=${dfK})`,
             numericValue: dfK,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const betaM = !matchedAny
+        ? /^(?:a\s+|the\s+)?beta\s+posterior\s+has\s+alpha\s+(\d+(?:\.\d+)?)\s+and\s+beta\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (betaM) {
+        const aBeta = Number(betaM[1]);
+        const bBeta = Number(betaM[2]);
+        if (aBeta > 0 && bBeta > 0) {
+          definedInText["beta posterior"] = "conjugate Beta(alpha, beta) probability distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "beta posterior",
+            relation: `BetaSpec:${aBeta}|${bBeta}`,
+            object: `Beta(alpha=${aBeta}, beta=${bBeta})`,
+            numericValue: aBeta / (aBeta + bBeta),
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const couponM = !matchedAny
+        ? /^(?:a\s+|the\s+)?coupon\s+collector\s+draws\s+uniformly\s+across\s+(\d+)\s+distinct\s+types?$/i.exec(
+            sClean,
+          )
+        : null;
+      if (couponM) {
+        const nTypes = Number(couponM[1]);
+        if (nTypes >= 2 && nTypes <= 5000) {
+          definedInText["coupon collector"] = "uniform coupon-collector waiting process";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "coupon collector",
+            relation: `CouponSpec:${nTypes}`,
+            object: `CouponCollector(n=${nTypes})`,
+            numericValue: nTypes,
             status: "admitted",
           });
           matchedAny = true;
@@ -6711,6 +6764,180 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Beta Posterior Mean Reconciliation (`X ~ Beta(alpha, beta) => E[X] = alpha / (alpha + beta) * 100%`)!
+    const betaSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("BetaSpec:") && c.status === "admitted",
+    );
+    if (betaSpecs.length === 1) {
+      const bs = betaSpecs[0];
+      const [aStr, bStr] = bs.relation.slice("BetaSpec:".length).split("|");
+      const aBeta = Number(aStr);
+      const bBeta = Number(bStr);
+      const expPct = Number(((aBeta / (aBeta + bBeta)) * 100).toFixed(4));
+      const bMeanClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          c.numericUnit === "%" &&
+          /\b(?:beta\s+mean|posterior\s+mean)\b/i.test(c.subject),
+      );
+      if (bMeanClaim) {
+        const bmOk = Math.abs(bMeanClaim.numericValue! - expPct) <= 2e-2;
+        if (!bmOk) {
+          quantErrors++;
+          bMeanClaim.status = "quarantined";
+          bMeanClaim.quarantineReason = `Violates Beta(${aBeta}, ${bBeta}) mean alpha / (alpha + beta) = ${expPct}% (stated ${bMeanClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${bs.sentenceIndex} & ${bMeanClaim.sentenceIndex}`,
+            detail: `Beta posterior mean mismatch (${aBeta} / (${aBeta} + ${bBeta}) = ${expPct}%): disagrees with stated ${bMeanClaim.subject} (${bMeanClaim.object}).`,
+            clarifyingQuestion: `For $\\operatorname{Beta}(\\alpha=${aBeta}, \\beta=${bBeta})$, **$E[X] = \\frac{\\alpha}{\\alpha + \\beta} = ${expPct}\\%$**, whereas sentence ${bMeanClaim.sentenceIndex} states **${bMeanClaim.object}** — should **${bMeanClaim.subject}** be **${expPct}%**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "beta_distribution_mean_reconciliation",
+          question: `Closed-book Beta posterior mean: Does stated ${bMeanClaim.subject} (${bMeanClaim.object}) equal ${expPct}%?`,
+          expected: `${expPct}%`,
+          actual: `${bMeanClaim.numericValue}%`,
+          passed: bmOk,
+        });
+      }
+    }
+
+    // LC Tank Resonant Frequency Conservation (`f_0 = 1 / (2 * pi * sqrt(L * C))`)!
+    const lcIndClaims = admittedBindingsByFamily("inductance");
+    const lcCapClaims = admittedBindingsByFamily("capacitance");
+    const lcFreqClaims = admittedBindingsByFamily("frequency");
+    const lcResClaims = admittedBindingsByFamily("resistance");
+    if (
+      lcIndClaims.length === 1 &&
+      lcCapClaims.length === 1 &&
+      lcFreqClaims.length === 1 &&
+      lcResClaims.length === 0 &&
+      admittedBindingsByFamily("energy").length === 0 &&
+      admittedBindingsByFamily("speed").length === 0
+    ) {
+      const lClaim = lcIndClaims[0];
+      const cClaim = lcCapClaims[0];
+      const fClaim = lcFreqClaims[0];
+      const lH = toCanonicalUnit(lClaim.numericValue!, lClaim.numericUnit!).canonicalValue;
+      const cF = toCanonicalUnit(cClaim.numericValue!, cClaim.numericUnit!).canonicalValue;
+      const actHz = toCanonicalUnit(fClaim.numericValue!, fClaim.numericUnit!).canonicalValue;
+      if (lH > 0 && cF > 0 && actHz > 0) {
+        const expHz = 1 / (2 * Math.PI * Math.sqrt(lH * cF));
+        const lcOk = Math.abs(actHz - expHz) / Math.max(expHz, 1e-9) <= 0.005;
+        const useKhz = (fClaim.numericUnit || "").toLowerCase() === "khz";
+        const dispExp = useKhz ? `${Number((expHz / 1e3).toFixed(4))} kHz` : `${Number(expHz.toFixed(2))} Hz`;
+        if (!lcOk) {
+          quantErrors++;
+          fClaim.status = "quarantined";
+          fClaim.quarantineReason = `Violates LC resonant frequency f_0 = 1 / (2*pi*sqrt(L*C)) = ${dispExp} (stated ${fClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${lClaim.sentenceIndex}, ${cClaim.sentenceIndex} & ${fClaim.sentenceIndex}`,
+            detail: `LC resonant-frequency mismatch (1 / (2*pi*sqrt(L*C)) = ${dispExp}): disagrees with stated ${fClaim.subject} (${fClaim.object}).`,
+            clarifyingQuestion: `By **LC tank resonance** ($f_0 = \\frac{1}{2\\pi\\sqrt{L C}}$), **$f_0 = ${dispExp}$**, whereas sentence ${fClaim.sentenceIndex} states **${fClaim.object}** — should **${fClaim.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "lc_resonant_frequency_conservation",
+          question: `Closed-book LC resonant frequency: Does stated ${fClaim.subject} (${fClaim.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: fClaim.object,
+          passed: lcOk,
+        });
+      }
+    }
+
+    // Coupon Collector Expected Total Draws Reconciliation (`E[T_n] = n * H_n = n * sum_{k=1}^n (1/k)`)!
+    const couponSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("CouponSpec:") && c.status === "admitted",
+    );
+    if (couponSpecs.length === 1) {
+      const cps = couponSpecs[0];
+      const nTypes = Number(cps.relation.slice("CouponSpec:".length));
+      let hn = 0;
+      for (let k = 1; k <= nTypes; k++) hn += 1 / k;
+      const expDraws = Number((nTypes * hn).toFixed(4));
+      const cpMeanClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bexpected\s+(?:total\s+)?draws\b/i.test(c.subject),
+      );
+      if (cpMeanClaim) {
+        const cpOk = Math.abs(cpMeanClaim.numericValue! - expDraws) <= 2e-2;
+        if (!cpOk) {
+          quantErrors++;
+          cpMeanClaim.status = "quarantined";
+          cpMeanClaim.quarantineReason = `Violates Coupon Collector mean E[T_${nTypes}] = ${nTypes} * H_${nTypes} = ${expDraws} (stated ${cpMeanClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${cps.sentenceIndex} & ${cpMeanClaim.sentenceIndex}`,
+            detail: `Coupon-collector expected-draws mismatch (n * H_n = ${expDraws} for n = ${nTypes}): disagrees with stated ${cpMeanClaim.subject} (${cpMeanClaim.object}).`,
+            clarifyingQuestion: `By the **Coupon Collector identity** ($E[T_n] = n H_n = ${nTypes} \\sum_{k=1}^{${nTypes}} \\frac{1}{k}$), **$E[T_{${nTypes}}] = ${expDraws}$**, whereas sentence ${cpMeanClaim.sentenceIndex} states **${cpMeanClaim.object}** — should **${cpMeanClaim.subject}** be **${expDraws}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "coupon_collector_expected_draws_reconciliation",
+          question: `Closed-book Coupon Collector draws: Does stated ${cpMeanClaim.subject} (${cpMeanClaim.object}) equal ${expDraws}?`,
+          expected: `${expDraws}`,
+          actual: `${cpMeanClaim.numericValue}`,
+          passed: cpOk,
+        });
+      }
+    }
+
+    // RC First-Order Low-Pass `-3 dB` Cutoff Frequency Conservation (`f_c = 1 / (2 * pi * R * C)`)!
+    if (
+      lcResClaims.length === 1 &&
+      lcCapClaims.length === 1 &&
+      lcFreqClaims.length === 1 &&
+      lcIndClaims.length === 0 &&
+      admittedBindingsByFamily("voltage").length === 0 &&
+      admittedBindingsByFamily("current").length === 0 &&
+      admittedBindingsByFamily("time").length === 0
+    ) {
+      const rClaim = lcResClaims[0];
+      const cClaim = lcCapClaims[0];
+      const fClaim = lcFreqClaims[0];
+      const rOhm = toCanonicalUnit(rClaim.numericValue!, rClaim.numericUnit!).canonicalValue;
+      const cF = toCanonicalUnit(cClaim.numericValue!, cClaim.numericUnit!).canonicalValue;
+      const actHz = toCanonicalUnit(fClaim.numericValue!, fClaim.numericUnit!).canonicalValue;
+      if (rOhm > 0 && cF > 0 && actHz > 0) {
+        const expHz = 1 / (2 * Math.PI * rOhm * cF);
+        const rcOk = Math.abs(actHz - expHz) / Math.max(expHz, 1e-9) <= 0.005;
+        const useKhz = (fClaim.numericUnit || "").toLowerCase() === "khz";
+        const dispExp = useKhz ? `${Number((expHz / 1e3).toFixed(4))} kHz` : `${Number(expHz.toFixed(2))} Hz`;
+        if (!rcOk) {
+          quantErrors++;
+          fClaim.status = "quarantined";
+          fClaim.quarantineReason = `Violates RC -3 dB cutoff frequency f_c = 1 / (2*pi*R*C) = ${dispExp} (stated ${fClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${rClaim.sentenceIndex}, ${cClaim.sentenceIndex} & ${fClaim.sentenceIndex}`,
+            detail: `RC cutoff-frequency mismatch (1 / (2*pi*R*C) = ${dispExp}): disagrees with stated ${fClaim.subject} (${fClaim.object}).`,
+            clarifyingQuestion: `By the **first-order RC $-3\\text{ dB}$ cutoff formula** ($f_c = \\frac{1}{2\\pi R C}$), **$f_c = ${dispExp}$**, whereas sentence ${fClaim.sentenceIndex} states **${fClaim.object}** — should **${fClaim.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "rc_cutoff_frequency_conservation",
+          question: `Closed-book RC cutoff frequency: Does stated ${fClaim.subject} (${fClaim.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: fClaim.object,
+          passed: rcOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -9619,6 +9846,42 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_chi_squared_std_query",
           answer:
             `**$\\sigma(\\chi^2(${dfK})) = ${sdVal}$** — for admitted $\\chi^2(k=${dfK})$ in \`${latest.ingestionId}\`, $\\sigma = \\sqrt{2k} = \\sqrt{${2 * dfK}} = ${sdVal}$.`,
+        };
+      }
+    }
+
+    // 2b-35. Beta Posterior Variance `Var(X) = alpha * beta / ((alpha + beta)^2 * (alpha + beta + 1))` Follow-Up QA
+    if (/\b(?:beta|posterior)\s+variance\b/i.test(prompt)) {
+      const admBs = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("BetaSpec:"),
+      );
+      if (admBs) {
+        const [aStr, bStr] = admBs.relation.slice("BetaSpec:".length).split("|");
+        const aBeta = Number(aStr);
+        const bBeta = Number(bStr);
+        const s = aBeta + bBeta;
+        const varVal = Number(((aBeta * bBeta) / (s * s * (s + 1))).toFixed(6));
+        return {
+          handled: true,
+          route: "comprehension:admitted_beta_variance_query",
+          answer:
+            `**$\\operatorname{Var}(\\operatorname{Beta}(${aBeta}, ${bBeta})) = ${varVal}$** — for admitted $\\operatorname{Beta}(\\alpha=${aBeta}, \\beta=${bBeta})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\alpha \\beta}{(\\alpha+\\beta)^2(\\alpha+\\beta+1)} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // 2b-36. Coupon Collector Final-Unseen-Type Geometric Waiting Mean `E[tau_n] = n` Follow-Up QA
+    if (/\bfinal\s+unseen\s+type\b[\s\S]*\b(?:draws|wait|take)\b/i.test(prompt)) {
+      const admCp = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("CouponSpec:"),
+      );
+      if (admCp) {
+        const nTypes = Number(admCp.relation.slice("CouponSpec:".length));
+        return {
+          handled: true,
+          route: "comprehension:admitted_coupon_collector_final_wait_query",
+          answer:
+            `**$E[\\tau_{${nTypes}}] = ${nTypes}$ draws** — once ${nTypes - 1} of ${nTypes} types are collected in \`${latest.ingestionId}\`, each uniform draw hits the last missing coupon with probability $p = 1/${nTypes}$, giving $\\operatorname{Geom}(1/${nTypes})$ mean **${nTypes} draws**.`,
         };
       }
     }

@@ -6329,6 +6329,200 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 171: Wave 69 — Beta Posterior Mean + Variance QA & LC Tank Resonant Frequency Conservation ──
+  {
+    sessionId: "fuzz_wave69_epistemic_beta_posterior_and_lc_resonant_frequency",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA Beta posterior has alpha 2 and beta 3. Posterior mean is 65%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*40%/i,
+      },
+      {
+        prompt: "Posterior mean is 40%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Beta posterior, what is the posterior variance?",
+        mustMatch: /= 0\.04\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nTank inductance is 100 uH. Tank capacitance is 100 nF. Resonant frequency is 80 kHz.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*50\.3292 kHz/i,
+      },
+      {
+        prompt: "Resonant frequency is 50.3292 kHz",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 172: Wave 69 — Perron-Frobenius, Caratheodory, WaveletTree -> Range Count, Stoer-Wagner, DiskANN/Vamana, eBPF RINGBUF, Liger/Cut Cross-Entropy & Stokes Settling ──
+  {
+    sessionId: "fuzz_wave69_perronfrobenius_caratheodory_wavelettree_stoerwagner_diskann_ringbuf_liger_stokes",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `KDTree2D` class supporting 2D spatial nearest-neighbor queries",
+        mustMatch: /class KDTree2D/,
+        pyAssert:
+          "kd = KDTree2D([(2, 3), (5, 4), (9, 6), (4, 7), (8, 1), (7, 2)]); assert kd.nearest_neighbor(4.8, 4.1) == (5, 4)",
+      },
+      {
+        prompt:
+          "now extend that `KDTree2D` with `range_box_kdtree(tree, x_lo, x_hi, y_lo, y_hi)` for rectangular range queries",
+        mustMatch: /def range_box_kdtree/,
+        pyAssert:
+          "kd = KDTree2D([(1, 2), (4, 5), (7, 1), (3, 4), (9, 8)]); assert range_box_kdtree(kd, 2, 6, 3, 6) == [(3, 4), (4, 5)]",
+      },
+      {
+        prompt:
+          "write a python function `bron_kerbosch_maximal_cliques(n, edges)` enumerating all maximal cliques using Bron-Kerbosch with Tomita pivoting",
+        mustMatch: /def bron_kerbosch_maximal_cliques/,
+        pyAssert:
+          "g = [(0,1),(1,2),(0,2),(2,3),(3,4),(2,4)]; assert bron_kerbosch_maximal_cliques(5, g) == [(0, 1, 2), (2, 3, 4)]",
+      },
+      {
+        prompt:
+          "prove the Riesz representation theorem for continuous linear functionals on Hilbert spaces",
+        mustMatch: /HARD_VERIFIED[\s\S]*‖y_φ‖₂ = 13/,
+      },
+      {
+        prompt:
+          "prove the Riesz representation theorem holds on incomplete pre-Hilbert spaces",
+        mustMatch: /FALSIFIED[\s\S]*1_\{\[0,1\]\} ∉ C/,
+      },
+      {
+        prompt:
+          "prove Caratheodory's convex hull theorem in R^d",
+        mustMatch: /HARD_VERIFIED[\s\S]*m ≤ d \+ 1/,
+      },
+      {
+        prompt:
+          "prove Caratheodory's theorem guarantees at most d points (2 vertices of a triangle in R^2)",
+        mustMatch: /FALSIFIED[\s\S]*\(1\/3, 1\/3\)/,
+      },
+      {
+        prompt:
+          "how does DiskANN use the Vamana graph and hybrid DRAM PQ + 4 KiB NVMe SSD sector layout to search a billion vectors?",
+        mustMatch: /Vamana[\s\S]*io_uring/,
+      },
+      {
+        prompt:
+          "why did Linux eBPF introduce BPF_MAP_TYPE_RINGBUF over per-CPU BPF_MAP_TYPE_PERF_EVENT_ARRAY?",
+        mustMatch: /MPSC[\s\S]*BPF_RB_NO_WAKEUP/,
+      },
+      {
+        prompt:
+          "how do Liger-Kernel and Cut Cross-Entropy eliminate multi-gigabyte FP32 logit tensor materialization in 256k-vocab LLMs?",
+        mustMatch: /41\.9\\text\{ GB\}[\s\S]*logsumexp/,
+      },
+      {
+        prompt:
+          "Using Stokes' law, find the terminal settling velocity of a sphere with particle radius 25 um, particle density 2500 kg/m^3, fluid density 1000 kg/m^3, and dynamic viscosity 1 mPa*s",
+        mustMatch: /2\.0431\\text\{ mm\/s\}[\s\S]*Valid Stokes Laminar Regime/,
+      },
+    ],
+  },
+  // ── Session 173: Wave 70 — Coupon Collector Expected Draws + Final-Wait QA & RC Low-Pass Cutoff Frequency Conservation ──
+  {
+    sessionId: "fuzz_wave70_epistemic_coupon_collector_and_rc_cutoff",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA coupon collector draws uniformly across 6 distinct types. Expected total draws is 22.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*14\.7/i,
+      },
+      {
+        prompt: "Expected total draws is 14.7",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "How many expected draws does the final unseen type alone take?",
+        mustMatch: /6 draws/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nFilter resistance is 1 kohm. Filter capacitance is 100 nF. Cutoff frequency is 5 kHz.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*1\.5915 kHz/i,
+      },
+      {
+        prompt: "Cutoff frequency is 1.5915 kHz",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 174 (1,128-Turn Milestone!): Wave 70 — Ky Fan, Fatou, CartesianTree -> Histogram, Gale-Shapley, TigerBeetle PAR, FICLONE Reflink, ScaNN & Series RLC ──
+  {
+    sessionId: "fuzz_wave70_kyfan_fatou_cartesiantree_galeshapley_tigerbeetlepar_ficlone_scann_rlc",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `LeftistHeap` class supporting O(log n) `meld`, `push`, and `pop`",
+        mustMatch: /class LeftistHeap/,
+        pyAssert:
+          "h1, h2 = LeftistHeap(), LeftistHeap(); [h1.push(x) for x in [10,4,7]]; [h2.push(x) for x in [2,9,5]]; h1.meld(h2); assert [h1.pop() for _ in range(6)] == [2,4,5,7,9,10]",
+      },
+      {
+        prompt:
+          "now extend that `LeftistHeap` with `merge_heaps_and_drain(lists)` merging k lists via `meld`",
+        mustMatch: /def merge_heaps_and_drain/,
+        pyAssert:
+          "assert merge_heaps_and_drain([[9,1,5],[4,2],[8,3,2]]) == [1,2,2,3,4,5,8,9]",
+      },
+      {
+        prompt:
+          "write a python `WelfordStats` class implementing Welford's numerically stable online variance with parallel `merge`",
+        mustMatch: /class WelfordStats/,
+        pyAssert:
+          "a, b = WelfordStats(), WelfordStats(); [a.update(v) for v in [1e9+4.0, 1e9+7.0]]; [b.update(v) for v in [1e9+13.0, 1e9+16.0]]; a.merge(b); assert abs(a.sample_variance() - 30.0) < 1e-9",
+      },
+      {
+        prompt:
+          "prove Ky Fan's maximum-trace variational principle for Hermitian matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*max trace = 11/,
+      },
+      {
+        prompt:
+          "prove Ky Fan's maximum-trace identity holds without orthonormality on unconstrained columns",
+        mustMatch: /FALSIFIED[\s\S]*2 c² → \+∞/,
+      },
+      {
+        prompt:
+          "prove Fatou's lemma for sequences of non-negative measurable functions",
+        mustMatch: /HARD_VERIFIED[\s\S]*Monotone Convergence Theorem/,
+      },
+      {
+        prompt:
+          "prove Fatou's lemma holds for arbitrary signed functions without non-negativity",
+        mustMatch: /FALSIFIED[\s\S]*−1 < 0/,
+      },
+      {
+        prompt:
+          "how does Protocol-Aware Recovery in TigerBeetle prevent corrupted SSD blocks from violating Raft/VSR quorum durability?",
+        mustMatch: /Entry #99[\s\S]*Grid/,
+      },
+      {
+        prompt:
+          "how do FICLONE reflinks on XFS, Btrfs, and APFS provide O(1) copy-on-write cloning compared to cp and hard links?",
+        mustMatch: /refcount[\s\S]*4 KiB/,
+      },
+      {
+        prompt:
+          "why does Google ScaNN use anisotropic vector quantization instead of isotropic Euclidean k-means for MIPS?",
+        mustMatch: /e_\{\\parallel\}[\s\S]*PSHUFB/,
+      },
+      {
+        prompt:
+          "In Compton scattering of an X-ray photon with incident wavelength 10 pm at scattering angle 90 degrees, find the scattered wavelength and recoil electron kinetic energy",
+        mustMatch: /12\.4263\\text\{ pm\}[\s\S]*24\.2086\\text\{ keV\}/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

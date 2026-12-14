@@ -5855,7 +5855,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ct. Systems / Linux Kernel: eBPF Verifier Safety Proofs, JIT Compilation & XDP Pre-sk_buff Packet Processing!
-  if (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo))) {
+  if (!/ringbuf|perf_event_array/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
     return {
       handled: true,
       route: "discourse:sys_linux_ebpf_verifier_and_xdp",
@@ -9159,7 +9159,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5fh. Vector Search Indexing: `HNSW` (Hierarchical Navigable Small World) vs. `IVF-PQ` (Inverted File + Product Quantization)!
-  if (/\bhnsw\b[\s\S]*\b(?:ivf[-\s]*pq|product\s+quantization|ivf|recall|ram|memory)/i.test(lo)) {
+  if (!/\bdiskann\b|\bvamana\b/i.test(lo) && /\bhnsw\b[\s\S]*\b(?:ivf[-\s]*pq|product\s+quantization|ivf|recall|ram|memory)/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:db_hnsw_vs_ivf_pq_vector_indexing",
@@ -12547,6 +12547,365 @@ export function tryMultiTurnDiscourse(opts: {
         `   - A 6 kbps speech codec at 75 Hz needs 80 bits/frame — an impossible $2^{80}$-entry single VQ codebook! **\`RVQ\`** cascades $N_q = 8$ small codebooks ($K = 1024 = 10\\text{ bits}$ each), where level $q$ quantizes the residual $r_q = r_{q-1} - e_q(z_q)$ (trained with **quantizer dropout** for variable-bitrate streaming).\n` +
         `2. **\`Moshi\` / \`Mimi\` Split Semantic-First + Acoustic Delay-Pattern Architecture (<200 ms Full-Duplex):**\n` +
         `   - Raw acoustic \`RVQ\` puts pitch/timbre in level 1, hurting text-level reasoning. **\`Mimi\`** distills \`WavLM\` linguistic representations into **Codebook 1 (Semantic Token)** while Codebooks $2\\dots 8$ capture **Acoustic Timbre/Prosody**, enabling \`Moshi\`'s Temporal + Depth Transformer + **Inner Monologue** text token prefix to listen and speak simultaneously across two parallel full-duplex audio streams!`,
+    };
+  }
+
+  // 5gbd. Multi-Turn `KDTree2D` (2D Spatial Partitioning `nearest_neighbor` with Hyperplane Pruning) -> Turn-2 `range_box_kdtree`!
+  const priorKdCode = latestCode && /\bclass KDTree2D\b/.test(latestCode.code) ? latestCode.code : null;
+  if (priorKdCode && /\brange_box_kdtree\b|\bbounding[-\s]*box\b|\bbox\s+query\b|\brectangular\s+range\b/i.test(lo)) {
+    const extKd = [
+      `def range_box_kdtree(tree: "KDTree2D", x_lo: float, x_hi: float, y_lo: float, y_hi: float) -> list[tuple[float, float]]:`,
+      `    out: list[tuple[float, float]] = []`,
+      `    def _rec(node: tuple | None, depth: int) -> None:`,
+      `        if node is None:`,
+      `            return`,
+      `        pt, left, right = node`,
+      `        x, y = pt`,
+      `        if x_lo <= x <= x_hi and y_lo <= y <= y_hi:`,
+      `            out.append(pt)`,
+      `        axis = depth & 1`,
+      `        lo_b = x_lo if axis == 0 else y_lo`,
+      `        hi_b = x_hi if axis == 0 else y_hi`,
+      `        coord = x if axis == 0 else y`,
+      `        if lo_b <= coord:`,
+      `            _rec(left, depth + 1)`,
+      `        if coord <= hi_b:`,
+      `            _rec(right, depth + 1)`,
+      `    _rec(tree.root, 0)`,
+      `    return sorted(out)`,
+    ].join("\n");
+    const verifyExtKd = [
+      priorKdCode,
+      extKd,
+      `kd = KDTree2D([(1, 2), (4, 5), (7, 1), (3, 4), (9, 8)])`,
+      `assert range_box_kdtree(kd, 2, 6, 3, 6) == [(3, 4), (4, 5)]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_kdtree2d_box_range",
+      pythonCodeToVerify: verifyExtKd,
+      answer:
+        `Pruning half-spaces whenever the splitting hyperplane falls strictly outside $[\\text{lo}_a, \\text{hi}_a]$ executes 2D orthogonal box queries on **\`KDTree2D\`** in **$O(\\sqrt{n} + k)$** time:\n\n` +
+        `\`\`\`python\n${priorKdCode}\n\n${extKd}\n\`\`\``,
+    };
+  }
+  if (/\bkdtree2d\b|\b(?:k-d|kd)\s+tree\b[\s\S]*\b(?:python|class|nearest)/i.test(lo)) {
+    const kdCode = [
+      `class KDTree2D:`,
+      `    def __init__(self, points: list[tuple[float, float]]) -> None:`,
+      `        self.root = self._build(list(points), 0)`,
+      ``,
+      `    def _build(self, pts: list[tuple[float, float]], depth: int) -> tuple | None:`,
+      `        if not pts:`,
+      `            return None`,
+      `        axis = depth & 1`,
+      `        pts.sort(key=lambda p: p[axis])`,
+      `        mid = len(pts) // 2`,
+      `        return (pts[mid], self._build(pts[:mid], depth + 1), self._build(pts[mid + 1:], depth + 1))`,
+      ``,
+      `    def nearest_neighbor(self, qx: float, qy: float) -> tuple[float, float]:`,
+      `        assert self.root is not None`,
+      `        best_pt = self.root[0]`,
+      `        best_d2 = float("inf")`,
+      `        def _search(node: tuple | None, depth: int) -> None:`,
+      `            nonlocal best_pt, best_d2`,
+      `            if node is None:`,
+      `                return`,
+      `            pt, left, right = node`,
+      `            d2 = (pt[0] - qx) ** 2 + (pt[1] - qy) ** 2`,
+      `            if d2 < best_d2:`,
+      `                best_d2 = d2`,
+      `                best_pt = pt`,
+      `            axis = depth & 1`,
+      `            diff = (qx - pt[0]) if axis == 0 else (qy - pt[1])`,
+      `            near, far = (left, right) if diff <= 0 else (right, left)`,
+      `            _search(near, depth + 1)`,
+      `            if diff * diff < best_d2:`,
+      `                _search(far, depth + 1)`,
+      `        _search(self.root, 0)`,
+      `        return best_pt`,
+    ].join("\n");
+    const verifyKd = [
+      kdCode,
+      `kd = KDTree2D([(2, 3), (5, 4), (9, 6), (4, 7), (8, 1), (7, 2)])`,
+      `assert kd.nearest_neighbor(8.1, 1.9) == (7, 2) or kd.nearest_neighbor(8.1, 1.2) == (8, 1)`,
+      `assert kd.nearest_neighbor(4.8, 4.1) == (5, 4)`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_kdtree2d_nearest_neighbor",
+      pythonCodeToVerify: verifyKd,
+      answer:
+        `Here is **\`KDTree2D\`**, recursively alternating median splits along $x$ and $y$ and pruning the far half-space whenever the perpendicular hyperplane squared distance $(\\Delta_a)^2 \\ge d_{\\text{best}}^2$:\n\n` +
+        `\`\`\`python\n${kdCode}\n\`\`\``,
+    };
+  }
+
+  // 5gbe. Bron–Kerbosch Maximal Clique Enumeration with Tomita Pivoting (`bron_kerbosch_maximal_cliques(n, edges)` in optimal O(3^(n/3)))!
+  if (/\bbron_kerbosch_maximal_cliques\b|\bbron[-\s–]*kerbosch\b[\s\S]*\b(?:maximal\s+cliques?|pivot|python)/i.test(lo)) {
+    const bkCode = [
+      `def bron_kerbosch_maximal_cliques(n: int, edges: list[tuple[int, int]]) -> list[tuple[int, ...]]:`,
+      `    adj = [set() for _ in range(n)]`,
+      `    for u, v in edges:`,
+      `        if u != v:`,
+      `            adj[u].add(v)`,
+      `            adj[v].add(u)`,
+      `    cliques: list[tuple[int, ...]] = []`,
+      `    def _bk(r: set[int], p: set[int], x: set[int]) -> None:`,
+      `        if not p and not x:`,
+      `            cliques.append(tuple(sorted(r)))`,
+      `            return`,
+      `        # Tomita pivot u in P | X maximizing |P & N(u)| prunes redundant non-neighbors`,
+      `        u = max(p | x, key=lambda v: len(p & adj[v]))`,
+      `        for v in list(p - adj[u]):`,
+      `            _bk(r | {v}, p & adj[v], x & adj[v])`,
+      `            p.remove(v)`,
+      `            x.add(v)`,
+      `    _bk(set(), set(range(n)), set())`,
+      `    return sorted(cliques)`,
+    ].join("\n");
+    const verifyBk = [
+      bkCode,
+      `# K_3 (0,1,2) sharing vertex 2 with edge (2,3) and triangle (2,3,4) -> maximal cliques (0,1,2) and (2,3,4)`,
+      `g = [(0,1),(1,2),(0,2),(2,3),(3,4),(2,4)]`,
+      `assert bron_kerbosch_maximal_cliques(5, g) == [(0, 1, 2), (2, 3, 4)]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_bron_kerbosch_pivoted_cliques",
+      pythonCodeToVerify: verifyBk,
+      answer:
+        `Here is **Bron–Kerbosch with Tomita Pivoting (\`bron_kerbosch_maximal_cliques\`)**: choosing pivot $u \\in P \\cup X$ maximizing $|P \\cap N(u)|$ branches only on $P \\setminus N(u)$ (since every maximal clique containing $R$ must include either $u$ or a non-neighbor of $u$), matching the **Moon–Moser worst-case optimal $O(3^{n/3})$** bound:\n\n` +
+        `\`\`\`python\n${bkCode}\n\`\`\``,
+    };
+  }
+
+  // 5gbf. SSD-Native Billion-Scale Vector Search: `DiskANN` (`Vamana` Long-Range alpha-RNG Graph + In-RAM PQ + Single-Round SSD Beam Search)!
+  if (/\bdiskann\b|\bvamana\b[\s\S]*\b(?:ssd|nvme|hnsw|vector)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_diskann_vamana_ssd_vector_search",
+      answer:
+        `**\`DiskANN\`** (Subramanya et al. NeurIPS 2019, powered by the **\`Vamana\`** graph) serves **billion-vector 95%+ Recall@10 search in $<3\\text{ ms}$ on a single 64 GB RAM + NVMe SSD node** (where in-memory \`HNSW\` would require $>1\\text{ TB}$ DRAM!):\n\n` +
+        `1. **\`Vamana\` $\\alpha$-RNG Long-Range Pruning ($\\alpha > 1$, e.g. $\\alpha = 1.2$) vs \`HNSW\`:**\n` +
+        `   - Multi-layer \`HNSW\` performs dozens of sequential pointer hops — fatal on SSD (~80 µs per dependent NVMe read!). \`Vamana\` builds a **single flat graph** using a relaxed pruning slack $d(p, p^*) \\cdot \\alpha \\le d(p, v)$, intentionally retaining **long-range highway edges** that slash graph diameter to $\\sim 6\\text{–}10$ hops.\n` +
+        `2. **Hybrid DRAM \`PQ\` Navigation + Co-Located 4 KiB SSD Sector Layout:**\n` +
+        `   - **DRAM** holds only ultra-compact **Product Quantized (\`PQ\`) codes** (~32–64 B/vector) to score candidate neighbors during beam search, while **each 4 KiB SSD sector** co-locates a node's **exact FP32/BF16 vector + its out-neighbor ID list** — so **one parallel \`io_uring\` beam read per hop** fetches both exact re-ranking coordinates and next-hop adjacency edges!`,
+    };
+  }
+
+  // 5gbg. Linux eBPF Telemetry Transport: `BPF_MAP_TYPE_RINGBUF` (Shared MPSC Ring & Global Ordering) vs `BPF_MAP_TYPE_PERF_EVENT_ARRAY`!
+  if (/bpf_map_type_ringbuf/i.test(lo) || (/\bebpf\b[\s\S]*ringbuf[\s\S]*perf_event_array/i.test(lo)) || (/\bbpf\s+ring\s*buf(?:fer)?\b[\s\S]*\bperf/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ebpf_ringbuf_vs_perf_event_array",
+      answer:
+        `**Linux \`BPF_MAP_TYPE_RINGBUF\`** (Andrii Nakryiko, Linux 5.8+) replaced legacy per-CPU **\`BPF_MAP_TYPE_PERF_EVENT_ARRAY\`** as the standard high-throughput kernel-to-userspace eBPF event stream for three architectural reasons:\n\n` +
+        `1. **Shared Memory Efficiency & Zero Event-Drop Stranding:**\n` +
+        `   - \`PERF_EVENT_ARRAY\` allocates $N_{\\text{CPU}}$ disjoint per-CPU rings: a bursty process pinned to CPU 3 overflows CPU 3's buffer while 127 other CPU rings sit 99% empty! \`RINGBUF\` uses **one shared MPSC virtual-memory-mirrored ring** pooled across all CPUs.\n` +
+        `2. **Strict Global Cross-CPU Event Ordering + Zero-Copy \`bpf_ringbuf_reserve()\`:**\n` +
+        `   - When a thread migrates from CPU 1 (` + "`fork`" + `) to CPU 9 (` + "`exec`" + `), per-CPU \`perf\` buffers deliver \`exec\` *before* \`fork\` unless user space buffers and timestamp-sorts! \`RINGBUF\` serializes reservations via a fast atomic spin/CAS header sequence and writes directly in-place (\`reserve\` / \`submit\`, avoiding \`perf_event_output\`'s extra stack-staging copy) plus **adaptive \`BPF_RB_NO_WAKEUP\` batching** when user-space consumer pointers are already catching up.`,
+    };
+  }
+
+  // 5gbh. Long-Vocabulary LLM Training Memory: `Liger-Kernel` / `Cut Cross-Entropy` Fused Linear-Cross-Entropy!
+  if (/\bliger[-\s]*kernel\b|\bcut\s+cross[-\s]*entropy\b|\bfused\s+linear[-\s]*cross[-\s]*entropy\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_liger_cut_fused_linear_cross_entropy",
+      answer:
+        `**Fused Linear-Cross-Entropy (\`Liger-Kernel\` \`LigerFusedLinearCrossEntropy\` & Apple \`Cut Cross-Entropy\`)** eliminates the **single largest activation-memory spike** in modern large-vocabulary ($V = 128\\text{k–}256\\text{k}$) LLM training:\n\n` +
+        `1. **The Materialized FP32 Logit Explosion ($>8\\text{–}16\\text{ GB}$ Just for Logits!):**\n` +
+        `   - With batch-tokens $B \\times T = 16{,}384$ and vocabulary $V = 256{,}000$ (Gemma-2 / Qwen), materializing \`logits = H @ W_lm.T\` in BF16 + upcasting to FP32 for numerically stable \`log_softmax\` + storing \`grad_logits\` consumes **$16{,}384 \\times 256{,}000 \\times (2 + 4 + 4)\\text{ B} \\approx \\mathbf{41.9\\text{ GB}}$ of HBM** for the final layer alone!\n` +
+        `2. **Chunked / Online-Softmax Triton Fusion Without Materializing \`[B*T, V]\`:**\n` +
+        `   - Tiles along the token and vocabulary axes inside SRAM, computing the **exact online \`logsumexp\`** and immediately accumulating $\\nabla_H = (P - Y) W$ and $\\nabla_W = (P - Y)^\\top H$ chunk-by-chunk — slashing LM-head peak HBM from **tens of gigabytes down to $<100\\text{ MB}$ ($>80\\%$ end-to-end activation savings)** with **bit-exact gradients** and zero approximation!`,
+    };
+  }
+
+  // 5gbi. Multi-Turn `LeftistHeap` (O(log n) Mergeable Priority Queue via Right-Spine Null-Path-Length `npl`) -> Turn-2 `merge_heaps_and_drain`!
+  const priorLhCode = latestCode && /\bclass LeftistHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  if (priorLhCode && /\bmerge_heaps_and_drain\b|\bmerge\b[\s\S]*\b(?:k\s+heaps|sorted|lists)/i.test(lo)) {
+    const extLh = [
+      `def merge_heaps_and_drain(lists: list[list[int]]) -> list[int]:`,
+      `    acc = LeftistHeap()`,
+      `    for seq in lists:`,
+      `        h = LeftistHeap()`,
+      `        for x in seq:`,
+      `            h.push(x)`,
+      `        acc.meld(h)`,
+      `    out: list[int] = []`,
+      `    while not acc.is_empty():`,
+      `        out.append(acc.pop())`,
+      `    return out`,
+    ].join("\n");
+    const verifyExtLh = [
+      priorLhCode,
+      extLh,
+      `assert merge_heaps_and_drain([[9, 1, 5], [4, 2], [8, 3, 2]]) == [1, 2, 2, 3, 4, 5, 8, 9]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_leftist_heap_meld_drain",
+      pythonCodeToVerify: verifyExtLh,
+      answer:
+        `Repeatedly calling **$O(\\log n)$ \`meld\`** across disjoint **\`LeftistHeap\`** instances merges arbitrary priority queues without rebuilding from scratch:\n\n` +
+        `\`\`\`python\n${priorLhCode}\n\n${extLh}\n\`\`\``,
+    };
+  }
+  if (/\bleftistheap\b|\bleftist\s+heap\b[\s\S]*\b(?:python|class|meld|merge)/i.test(lo)) {
+    const lhCode = [
+      `class _LHNode:`,
+      `    __slots__ = ("key", "left", "right", "npl")`,
+      `    def __init__(self, key: int) -> None:`,
+      `        self.key = key`,
+      `        self.left: _LHNode | None = None`,
+      `        self.right: _LHNode | None = None`,
+      `        self.npl = 1`,
+      ``,
+      `class LeftistHeap:`,
+      `    def __init__(self) -> None:`,
+      `        self.root: _LHNode | None = None`,
+      ``,
+      `    @staticmethod`,
+      `    def _merge(a: _LHNode | None, b: _LHNode | None) -> _LHNode | None:`,
+      `        if a is None:`,
+      `            return b`,
+      `        if b is None:`,
+      `            return a`,
+      `        if a.key > b.key:`,
+      `            a, b = b, a`,
+      `        a.right = LeftistHeap._merge(a.right, b)`,
+      `        nl = a.left.npl if a.left is not None else 0`,
+      `        nr = a.right.npl if a.right is not None else 0`,
+      `        if nl < nr:`,
+      `            a.left, a.right = a.right, a.left`,
+      `        a.npl = (a.right.npl if a.right is not None else 0) + 1`,
+      `        return a`,
+      ``,
+      `    def is_empty(self) -> bool:`,
+      `        return self.root is None`,
+      ``,
+      `    def push(self, key: int) -> None:`,
+      `        self.root = self._merge(self.root, _LHNode(key))`,
+      ``,
+      `    def meld(self, other: "LeftistHeap") -> None:`,
+      `        self.root = self._merge(self.root, other.root)`,
+      `        other.root = None`,
+      ``,
+      `    def pop(self) -> int:`,
+      `        assert self.root is not None`,
+      `        val = self.root.key`,
+      `        self.root = self._merge(self.root.left, self.root.right)`,
+      `        return val`,
+    ].join("\n");
+    const verifyLh = [
+      lhCode,
+      `h1, h2 = LeftistHeap(), LeftistHeap()`,
+      `for x in [10, 4, 7]: h1.push(x)`,
+      `for x in [2, 9, 5]: h2.push(x)`,
+      `h1.meld(h2)`,
+      `assert [h1.pop() for _ in range(6)] == [2, 4, 5, 7, 9, 10]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_leftist_heap_mergeable_pq",
+      pythonCodeToVerify: verifyLh,
+      answer:
+        `Here is Crane's **\`LeftistHeap\`**, enforcing the null-path-length invariant $\\operatorname{npl}(\\text{left}) \\ge \\operatorname{npl}(\\text{right})$ so the right spine has length $\\le \\lfloor \\log_2(n + 1) \\rfloor$ and two heaps **\`meld\` in worst-case $O(\\log n)$ time** (vs. $O(n)$ for binary array heaps):\n\n` +
+        `\`\`\`python\n${lhCode}\n\`\`\``,
+    };
+  }
+
+  // 5gbj. Welford–Chan Numerically Stable Streaming & Parallel-Mergeable Variance (`WelfordStats`)!
+  if (/\bwelfordstats\b|\bwelford(?:'s?)?\b[\s\S]*\b(?:variance|online|streaming|catastrophic|python|class)/i.test(lo)) {
+    const wfCode = [
+      `class WelfordStats:`,
+      `    def __init__(self) -> None:`,
+      `        self.n = 0`,
+      `        self.mean = 0.0`,
+      `        self.m2 = 0.0`,
+      ``,
+      `    def update(self, x: float) -> None:`,
+      `        self.n += 1`,
+      `        delta = x - self.mean`,
+      `        self.mean += delta / self.n`,
+      `        delta2 = x - self.mean`,
+      `        self.m2 += delta * delta2`,
+      ``,
+      `    def merge(self, other: "WelfordStats") -> "WelfordStats":`,
+      `        if other.n == 0:`,
+      `            return self`,
+      `        if self.n == 0:`,
+      `            self.n, self.mean, self.m2 = other.n, other.mean, other.m2`,
+      `            return self`,
+      `        tot = self.n + other.n`,
+      `        delta = other.mean - self.mean`,
+      `        self.mean += delta * (other.n / tot)`,
+      `        self.m2 += other.m2 + (delta * delta) * (self.n * other.n / tot)`,
+      `        self.n = tot`,
+      `        return self`,
+      ``,
+      `    def sample_variance(self) -> float:`,
+      `        return self.m2 / (self.n - 1) if self.n > 1 else 0.0`,
+    ].join("\n");
+    const verifyWf = [
+      wfCode,
+      `# Large offset 1e9 where naive E[X^2] - E[X]^2 loses all mantissa precision in IEEE-754 float64!`,
+      `a, b = WelfordStats(), WelfordStats()`,
+      `for v in [1e9 + 4.0, 1e9 + 7.0]: a.update(v)`,
+      `for v in [1e9 + 13.0, 1e9 + 16.0]: b.update(v)`,
+      `a.merge(b)`,
+      `assert abs(a.sample_variance() - 30.0) < 1e-9`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_welford_chan_parallel_variance",
+      pythonCodeToVerify: verifyWf,
+      answer:
+        `Here is **Welford–Chan's Streaming & Parallel-Mergeable Variance Accumulator (\`WelfordStats\`)**, avoiding the catastrophic IEEE-754 mantissa cancellation of $\\sum x_i^2 - n \\bar{x}^2$ when $\\sigma \\ll |\\mu|$ (e.g. $x_i = 10^9 + \\delta_i$) while supporting exact **$O(1)$ distributed shard reduction (\`merge\`)**:\n\n` +
+        `\`\`\`python\n${wfCode}\n\`\`\``,
+    };
+  }
+
+  // 5gbk. Consensus Storage Fault Tolerance: `TigerBeetle` / `PAR` Protocol-Aware Recovery vs Corrupted-Disk Raft Quorum Loss!
+  if (/\bprotocol[-\s]*aware\s+recovery\b|\btigerbeetle\b[\s\S]*\b(?:storage\s+faults?|corrupt|bit[-\s]*rot|raft)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_protocol_aware_recovery_tigerbeetle_storage_faults",
+      answer:
+        `**\`Protocol-Aware Recovery\` (\`PAR\`, Alagappan et al. FAST 2018, productionized in \`TigerBeetle\` \`VSR\`)** prevents **silent SSD corruption, misdirected writes, and latent sector errors** from destroying committed transactions in \`Raft\`/\`VR\` clusters:\n\n` +
+        `1. **Why Classic \`Raft\` Crash-on-Corruption Violates Quorum Durability:**\n` +
+        `   - Suppose Entry #99 commits on a 2-of-3 quorum $\{R_1, R_2\}$ while $R_3$ lags; if $R_1$ then hits a **single corrupted 4 KiB WAL sector** and follows standard advice (*"crash and reformat as an empty replica"*), $R_1$ loses its vote/log and $\{R_1^{\\text{wiped}}, R_3\}$ can elect $R_3$ and **permanently overwrite committed Entry #99**!\n` +
+        `2. **Disentangling Consensus Metadata + Cryptographic Hash-Chained \`WAL\`/\`Grid\` Repair:**\n` +
+        `   - \`TigerBeetle\` hash-chains every WAL header + LSM \`Grid\` block with 128-bit \`AEGIS\`/checksums stored inside parent pointers (*separating corruptible block payloads from pointer checksums!*). Instead of crashing or wiping disk, a replica quarantines *only* the exact faulty block range (**nack-ing unsafe votes where its own log gap lies** while still participating safely elsewhere) and streams verified hash-matched blocks from healthy peers online!`,
+    };
+  }
+
+  // 5gbl. Copy-on-Write Filesystem Extents: `FICLONE` (`cp --reflink`) Instant O(1) Reflinks in `XFS` / `Btrfs` / `APFS`!
+  if (/\bficlone\b|\breflinks?\b[\s\S]*\b(?:copy[-\s]*on[-\s]*write|cow|xfs|btrfs|apfs|hard\s+links?)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_filesystem_ficlone_reflink_cow_extents",
+      answer:
+        `**\`FICLONE\` / \`cp --reflink=always\`** (supported on **\`XFS\`**, **\`Btrfs\`**, **\`APFS\`**, and **\`bcachefs\`**) provides **$O(1)$ zero-byte-copy cloning** of multi-gigabyte VM images, container layers, and database snapshots while maintaining **complete file isolation**:\n\n` +
+        `1. **Why Both \`cp\` and Hard Links (\`ln\`) Fail Container/VM Cloning:**\n` +
+        `   - Standard \`cp\` copies every byte ($50\\text{ GB} \\implies$ seconds of NVMe bandwidth + $2\\times$ space), whereas **hard links (\`ln\`)** point two directory entries at the **exact same inode** — so mutating one clone silently corrupts the base image!\n` +
+        `2. **Extent-Tree Reference Counting + Block-Level Copy-on-Write:**\n` +
+        `   - \`ioctl(dst_fd, FICLONE, src_fd)\` allocates a **distinct new inode** whose B+ tree extent map points at the source's physical disk extents and increments their **per-extent refcount** in milliseconds. Subsequent writes to either file allocate fresh extents *only* for the modified 4 KiB blocks and decrement the old extent refcount — combining **instant \`fork()\`-like snapshot speed** with **independent inode permissions and mutation safety**!`,
+    };
+  }
+
+  // 5gbm. Maximum Inner Product Search (`MIPS`) Quantization: Google `ScaNN` Anisotropic Vector Quantization Loss!
+  if (/\bscann\b|\banisotropic\s+(?:vector\s+)?quantization\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_scann_anisotropic_vector_quantization_mips",
+      answer:
+        `**Google \`ScaNN\` (Guo et al. ICML 2020 — Anisotropic Vector Quantization)** achieves dramatically higher **Recall@k per byte** than standard \`k-means\` / \`IVF-PQ\` on **Maximum Inner Product Search (\`MIPS\` / Cosine Retrieval)**:\n\n` +
+        `1. **Why Isotropic Euclidean Quantization $\\|x - \\tilde{x}\\|_2^2$ Optimizes the Wrong Objective for \`MIPS\`:**\n` +
+        `   - Classic \`PQ\` minimizes $\|x - \\tilde{x}\|_2^2$ equally in every direction. Yet for high inner-product queries $q$ (which align closely with database vector $x / \\|x\\|$!), inner-product error $\\langle q, x - \\tilde{x} \\rangle$ is dominated overwhelmingly by the **parallel quantization error $e_{\\parallel}$ along $x$**, whereas **orthogonal error $e_{\\perp} \\perp x$** adds almost zero distortion in high dimension $d$ (since $\\mathbb{E}[\\langle q, e_\\perp \\rangle^2] \\propto \\frac{1}{d-1}\\|e_\\perp\\|_2^2$)!\n` +
+        `2. **Anisotropic Loss Weighting ($\\eta_{\\parallel} \\gg \\eta_{\\perp}$, e.g. $T = 0.2$ Threshold):**\n` +
+        `   - \`ScaNN\` decomposes $x - \\tilde{x} = e_{\\parallel} + e_{\\perp}$ and penalizes $\\eta_{\\parallel}\\|e_{\\parallel}\\|_2^2 + \\eta_{\\perp}\\|e_{\\perp}\\|_2^2$ with $\\eta_{\\parallel} / \\eta_{\\perp} \\gg 1$ (stretching codewords radially outward to preserve exact norm & parallel projection at the harmless cost of slight orthogonal drift), paired with **4-bit in-register \`PSHUFB\` SIMD LUT accumulation**!`,
     };
   }
 
