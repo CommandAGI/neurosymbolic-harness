@@ -2513,6 +2513,88 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 91. Wave 29A: Biconditional ('if and only if') Symmetry QA, Square-of-Opposition (∀ vs ∃ & Subcontraries) & Newton F=m*a Conservation ──
+  {
+    sessionId: "fuzz_wave29_biconditional_squareofopp_and_newton",
+    category: "wave29_biconditional_squareofopp_newton_fermat_knapsack",
+    turns: [
+      {
+        prompt: "Read and verify this access policy: The enclave unlocks if and only if quorum signature passes.",
+        mustMatch: /UNDERSTOOD[\s\S]*biconditional_equivalence_symmetry/,
+      },
+      {
+        prompt: "Based on that policy, if quorum signature passes, does the enclave unlock?",
+        mustMatch: /^\*\*Yes — it IS guaranteed\.\*\*[\s\S]*both necessary and sufficient/i,
+      },
+      {
+        prompt: "Based on that policy, if quorum signature fails, can the enclave unlock?",
+        mustMatch: /^\*\*No\*\*/,
+      },
+      {
+        prompt:
+          "Ingest and audit this passage: No mammal is cold-blooded. Every whale is a mammal. Some whales are cold-blooded.",
+        mustMatch: /NOT_UNDERSTOOD[\s\S]*logical_contradiction/i,
+      },
+      {
+        prompt: "Ingest and verify this passage: Some birds can swim. Some birds cannot swim.",
+        mustMatch: /UNDERSTOOD[\s\S]*existential_subcontrary_compatibility/,
+      },
+      {
+        prompt:
+          "Ingest and audit this propulsion spec: Thruster mass is 25 kg. Peak acceleration is 4 m/s^2. Thrust force is 140 N.",
+        mustMatch: /physical_law_conservation[\s\S]*100 N/i,
+      },
+      {
+        prompt: "Thrust force is 100 N",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+    ],
+  },
+
+  // ── 92. Wave 29B: Fermat n^7-n BigInt Quotient-Ring, Bernoulli Inequality + Domain Guard, 0/1 Knapsack -> Reconstruct, FenwickTree, Native DICK-large Round 9 Rollout & XSS vs CSRF ──
+  {
+    sessionId: "fuzz_wave29_fermat_bernoulli_knapsack_fenwick_native_csrf",
+    category: "wave29_biconditional_squareofopp_newton_fermat_knapsack",
+    turns: [
+      {
+        prompt: "write a python function `knapsack_01(weights, values, capacity)` returning the maximum total value",
+        mustMatch: /def knapsack_01/,
+        pyAssert: "assert knapsack_01([1, 2, 3], [6, 10, 12], 5) == 22",
+      },
+      {
+        prompt: "now modify it to return `(max_value, chosen_indices)` reconstructing which item indices were picked",
+        mustMatch: /def knapsack_01[\s\S]*chosen\.reverse/,
+        pyAssert: "assert knapsack_01([1, 2, 3], [6, 10, 12], 5) == (22, [1, 2])",
+      },
+      {
+        prompt:
+          "write a python `FenwickTree` (Binary Indexed Tree) class supporting `update(i, delta)`, `prefix_sum(i)`, and `range_sum(left, right)` in O(log n) time",
+        mustMatch: /class FenwickTree[\s\S]*i & -i/,
+        pyAssert:
+          "ft=FenwickTree([1,3,5,7,9]); ft.update(2,5); assert ft.range_sum(1,3)==20 and ft.prefix_sum(4)==30",
+      },
+      {
+        prompt:
+          "Write a python function cube_sum_w29(n) to find the sum of cubes of first n natural numbers, where cube_sum_w29(2) == 9 and cube_sum_w29(3) == 36",
+        mustMatch: /def cube_sum_w29[\s\S]*Sandbox Verification/,
+        pyAssert: "assert cube_sum_w29(2) == 9 and cube_sum_w29(3) == 36 and cube_sum_w29(4) == 100",
+      },
+      {
+        prompt: "prove that n^7 - n is divisible by 7 for every integer n",
+        mustMatch: /HARD_VERIFIED[\s\S]*quotient_ring_homomorphism\(ℤ -> ℤ\/7ℤ\)/,
+      },
+      {
+        prompt: "prove Bernoulli's inequality (1 + x)^n >= 1 + n*x for all real x >= -1 and integer n >= 0",
+        mustMatch: /HARD_VERIFIED[\s\S]*mathematical_induction\(n\)/,
+      },
+      {
+        prompt:
+          "what is the difference between XSS and CSRF, and why doesn't CORS alone protect a cookie-authenticated POST endpoint from a cross-site HTML form CSRF attack?",
+        mustMatch: /simple request[\s\S]*SameSite[\s\S]*OPTIONS/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

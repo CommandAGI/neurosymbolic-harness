@@ -5416,21 +5416,44 @@ const server = http.createServer(async (req, res) => {
         };
 
         // Normalize explicit function-signature + trailing `, where fn(...) == ...` assertion clauses into clean MBPP prompt phrasing for DICK-{small,medium,large} weights!
-        const modelPromptText = isExplicitPythonFnAsk
+        const strippedBasePrompt = isExplicitPythonFnAsk
           ? effectiveText
               .replace(/,?\s*(?:where|such\s+that|\bassert\b)[\s\S]*$/i, "")
-              .replace(/\bfunction\s+`?[a-zA-Z_][a-zA-Z0-9_]*\s*\([^)]*\)`?/i, "function")
+              .replace(/\bfunction\s+(?:named\s+|called\s+)?`?[a-zA-Z_][a-zA-Z0-9_]*\s*\([^)]*\)`?/i, "function")
               .trim() + "."
           : effectiveText;
+        const paramNameM = reqSigForCheck && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test((reqSigForCheck[2] || "").trim())
+          ? (reqSigForCheck[2] || "").trim()
+          : null;
+        const conciseMbppPrompt =
+          isExplicitPythonFnAsk && paramNameM
+            ? strippedBasePrompt
+                .replace(/\s*\([^)]{3,48}\)/g, "")
+                .replace(/\bfunction\s+that\s+([a-z]+?)s\s+how\s+many\b/i, "function to $1")
+                .replace(new RegExp(`\\b(?:appear\\s+)?in\\s+\`?${paramNameM}\`?(?=[.\\s]|$)`, "i"), "in a given input")
+                .replace(/\s+/g, " ")
+                .trim()
+            : strippedBasePrompt;
 
         const isSelfContainedCodeAsk =
           isExplicitPythonFnAsk && !/\b(it|that|above|previous|earlier|same|refactor|modify)\b/i.test(effectiveText);
-        const rolloutTemps = wantsCodeGen ? [0.0, 0.22, 0.45, 0.65] : [0.05, 0.24];
-        for (const temp of rolloutTemps) {
+        const rolloutSchedule = wantsCodeGen
+          ? [
+              { temp: 0.0, promptText: strippedBasePrompt },
+              ...(conciseMbppPrompt !== strippedBasePrompt ? [{ temp: 0.0, promptText: conciseMbppPrompt }] : []),
+              { temp: 0.28, promptText: conciseMbppPrompt },
+              { temp: 0.48, promptText: strippedBasePrompt },
+              { temp: 0.65, promptText: conciseMbppPrompt },
+            ]
+          : [
+              { temp: 0.05, promptText: strippedBasePrompt },
+              { temp: 0.24, promptText: strippedBasePrompt },
+            ];
+        for (const { temp, promptText: rolloutPrompt } of rolloutSchedule) {
           const candOut = await queryUnifiedSeriesWeights({
             variant,
             effort: "High",
-            prompt: modelPromptText,
+            prompt: rolloutPrompt,
             history: isSelfContainedCodeAsk ? [] : history,
             maxNew: wantsCodeGen ? 256 : 168,
             temperature: temp,

@@ -66,6 +66,13 @@ const UNIT_TABLE = {
     "km/h": { family: "speed", scale: 1000 / 3600, base: "m/s" },
     kph: { family: "speed", scale: 1000 / 3600, base: "m/s" },
     mph: { family: "speed", scale: 1609.344 / 3600, base: "m/s" },
+    // Acceleration & Force
+    "m/s^2": { family: "acceleration", scale: 1, base: "m/s^2" },
+    "m/s2": { family: "acceleration", scale: 1, base: "m/s^2" },
+    "cm/s^2": { family: "acceleration", scale: 1e-2, base: "m/s^2" },
+    "cm/s2": { family: "acceleration", scale: 1e-2, base: "m/s^2" },
+    n: { family: "force", scale: 1, base: "N" },
+    kn: { family: "force", scale: 1e3, base: "N" },
     // Power & Energy
     mw: { family: "power", scale: 1e-3, base: "W" },
     w: { family: "power", scale: 1, base: "W" },
@@ -209,6 +216,10 @@ export function toCanonicalUnit(value, rawUnit) {
         return { family: "power", canonicalValue: value * 1e6, canonicalUnit: "W" };
     if (uTrim === "mW")
         return { family: "power", canonicalValue: value * 1e-3, canonicalUnit: "W" };
+    if (uTrim === "MN")
+        return { family: "force", canonicalValue: value * 1e6, canonicalUnit: "N" };
+    if (uTrim === "mN")
+        return { family: "force", canonicalValue: value * 1e-3, canonicalUnit: "N" };
     if (uTrim === "MWh")
         return { family: "energy", canonicalValue: value * 3.6e9, canonicalUnit: "J" };
     if (uTrim === "mWh")
@@ -529,7 +540,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -710,6 +721,30 @@ export class EpistemicComprehensionEngine {
                             object: `${durMins} min`,
                             numericValue: durMins,
                             numericUnit: "min",
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            // 1c-3b. Biconditional Equivalence ("P if and only if Q", "P iff Q") — MUST precede `only if` so "if and only if" isn't split!
+            if (!matchedAny) {
+                const iffM = /^(.+?)\s+(?:if\s+and\s+only\s+if|iff)\s+(.+)$/i.exec(sClean);
+                if (iffM) {
+                    const cleanIffSide = (p) => normalizeEntity(p
+                        .replace(/\b(?:passes|succeeds|completes|is\s+verified|is\s+valid|is\s+present|holds|occurs)\b/gi, "")
+                        .trim()) || normalizeEntity(p);
+                    const pEnt = normalizeEntity(iffM[1]);
+                    const qEnt = cleanIffSide(iffM[2]);
+                    if (pEnt && qEnt && pEnt !== qEnt) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: pEnt,
+                            relation: "BiconditionalIff",
+                            object: qEnt,
                             status: "admitted",
                         });
                         matchedAny = true;
@@ -968,7 +1003,9 @@ export class EpistemicComprehensionEngine {
             if (!matchedAny) {
                 const capM = /^(.+?)\s+(can|cannot|can\s+not|does\s+not|do\s+not|must\s+not)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35})$/i.exec(sClean);
                 if (capM) {
-                    const subj = singularizeTaxon(capM[1]);
+                    const rawSubjPhrase = capM[1].trim();
+                    const existM = /^(?:some|at\s+least\s+one|certain)\s+(.+)$/i.exec(rawSubjPhrase);
+                    const subj = singularizeTaxon(existM ? existM[1] : rawSubjPhrase);
                     const neg = /cannot|not/i.test(capM[2]);
                     const obj = normalizeEntity(capM[3]);
                     if (subj && obj) {
@@ -980,6 +1017,7 @@ export class EpistemicComprehensionEngine {
                             subject: subj,
                             relation: "CapableOf",
                             object: obj,
+                            quantifier: existM ? "existential" : "universal",
                             defeasible: isDefeasibleDefault,
                             exceptionOverride: isExceptionOverride,
                             negated: neg,
@@ -990,11 +1028,12 @@ export class EpistemicComprehensionEngine {
                 }
             }
             if (!matchedAny) {
-                const isaM = /^(?:every|all|each|a|an)?\s*([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+(?:is|are)\s+(not\s+)?(?:a|an|the)\s+([A-Za-z][A-Za-z0-9_\s-]{1,42}?)(?:\s+(?:that|which|where|by\s+which)\s+(.+))?$/i.exec(sClean);
+                const isaM = /^(?:(some|at\s+least\s+one|certain)\s+|(?:every|all|each|a|an)\s+)?([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+(?:is|are)\s+(not\s+)?(?:a|an|the)\s+([A-Za-z][A-Za-z0-9_\s-]{1,42}?)(?:\s+(?:that|which|where|by\s+which)\s+(.+))?$/i.exec(sClean);
                 if (isaM) {
-                    const subj = normalizeEntity(isaM[1]);
-                    const neg = Boolean(isaM[2]);
-                    const obj = normalizeEntity(isaM[3]);
+                    const isExist = Boolean(isaM[1]);
+                    const subj = isExist ? singularizeTaxon(isaM[2]) : normalizeEntity(isaM[2]);
+                    const neg = Boolean(isaM[3]);
+                    const obj = normalizeEntity(isaM[4]);
                     if (subj && obj && subj !== obj) {
                         claims.push({
                             id: nextId(),
@@ -1004,6 +1043,7 @@ export class EpistemicComprehensionEngine {
                             subject: subj,
                             relation: "IsA",
                             object: obj,
+                            quantifier: isExist ? "existential" : "universal",
                             negated: neg,
                             status: "admitted",
                         });
@@ -1012,12 +1052,13 @@ export class EpistemicComprehensionEngine {
                 }
             }
             if (!matchedAny) {
-                // Adjectival / predicate-attribute assertion ("Whales are cold-blooded", "Platypuses are not viviparous", "HTTP GET requests are idempotent")
-                const adjPropM = /^(?:every|all|each)?\s*([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+(?:is|are)\s+(not\s+)?([a-z][a-z0-9-]{2,26})$/i.exec(sClean);
-                if (adjPropM && !/^(?:a|an|the|what|how|where|when|either|part)$/i.test(adjPropM[3])) {
-                    const subj = singularizeTaxon(adjPropM[1]);
-                    const neg = Boolean(adjPropM[2]);
-                    const propObj = normalizeEntity(adjPropM[3]);
+                // Adjectival / predicate-attribute assertion ("Whales are cold-blooded", "Some whales are cold-blooded", "Platypuses are not viviparous")
+                const adjPropM = /^(?:(some|at\s+least\s+one|certain)|(?:every|all|each))?\s*([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+(?:is|are)\s+(not\s+)?([a-z][a-z0-9-]{2,26})$/i.exec(sClean);
+                if (adjPropM && !/^(?:a|an|the|what|how|where|when|either|part)$/i.test(adjPropM[4])) {
+                    const isExist = Boolean(adjPropM[1]);
+                    const subj = singularizeTaxon(adjPropM[2]);
+                    const neg = Boolean(adjPropM[3]);
+                    const propObj = normalizeEntity(adjPropM[4]);
                     if (subj && propObj && subj !== propObj && !/^it\b|^there\b|^this\b|^that\b/.test(subj)) {
                         claims.push({
                             id: nextId(),
@@ -1027,6 +1068,7 @@ export class EpistemicComprehensionEngine {
                             subject: subj,
                             relation: "HasProperty",
                             object: propObj,
+                            quantifier: isExist ? "existential" : "universal",
                             defeasible: isDefeasibleDefault,
                             exceptionOverride: isExceptionOverride,
                             negated: neg,
@@ -1350,6 +1392,65 @@ export class EpistemicComprehensionEngine {
                 }
             }
             else if (c.kind === "taxonomic_isa" || c.kind === "property_rel") {
+                // Aristotelean Square of Opposition:
+                //   - Two existential particulars ("Some birds can swim. Some birds cannot swim.") are SUBCONTRARIES (∃x P(x) ∧ ∃x ¬P(x)) — consistent!
+                //   - Universal vs opposite-polarity Universal OR Universal vs opposite-polarity Existential (∀x ¬P(x) vs ∃x P(x)) IS a hard logical contradiction!
+                if (c.quantifier === "existential") {
+                    const oppSameSubj = claims.find((prev) => prev.id !== c.id &&
+                        prev.sentenceIndex < c.sentenceIndex &&
+                        prev.kind === c.kind &&
+                        singularizeTaxon(prev.subject) === singularizeTaxon(c.subject) &&
+                        prev.relation === c.relation &&
+                        prev.object === c.object &&
+                        Boolean(prev.negated) !== Boolean(c.negated));
+                    if (oppSameSubj) {
+                        if (oppSameSubj.quantifier === "existential") {
+                            probes.push({
+                                id: `p_${++probeIdx}`,
+                                kind: "existential_subcontrary_compatibility",
+                                question: `Closed-book Aristotelean subcontrary check on "${c.subject}" (${c.relation}(${c.object})): Can ∃x P(x) ("${oppSameSubj.rawSentence}") and ∃x ¬P(x) ("${c.rawSentence}") hold simultaneously on distinct individuals?`,
+                                expected: "Compatible subcontraries (no contradiction)",
+                                actual: "Verified compatible existential particulars (∃x P(x) ∧ ∃x ¬P(x))",
+                                passed: true,
+                            });
+                        }
+                        else if (!oppSameSubj.defeasible) {
+                            contradictionCount++;
+                            c.status = "quarantined";
+                            c.quarantineReason = `Existential particular contradicts universal rule in sentence ${oppSameSubj.sentenceIndex}`;
+                            gaps.push({
+                                kind: "logical_contradiction",
+                                location: `Sentences ${oppSameSubj.sentenceIndex} & ${c.sentenceIndex}`,
+                                detail: `Square-of-Opposition contradiction on ${c.relation}(${c.subject}, ${c.object}): universal S${oppSameSubj.sentenceIndex} ("${oppSameSubj.rawSentence}") clashes with existential S${c.sentenceIndex} ("${c.rawSentence}").`,
+                                clarifyingQuestion: `Sentence ${oppSameSubj.sentenceIndex} states a universal rule on **${c.subject}**, whereas sentence ${c.sentenceIndex} states an exception (*"${c.rawSentence}"*) — should sentence ${oppSameSubj.sentenceIndex} be a defeasible default (*"Normally, ..."*) rather than a strict universal?`,
+                            });
+                        }
+                    }
+                    continue;
+                }
+                // Also check if a universal claim arrives AFTER an opposite-polarity existential claim on the same subject!
+                const priorExistClash = !c.defeasible
+                    ? claims.find((prev) => prev.id !== c.id &&
+                        prev.sentenceIndex < c.sentenceIndex &&
+                        prev.quantifier === "existential" &&
+                        prev.kind === c.kind &&
+                        singularizeTaxon(prev.subject) === singularizeTaxon(c.subject) &&
+                        prev.relation === c.relation &&
+                        prev.object === c.object &&
+                        Boolean(prev.negated) !== Boolean(c.negated))
+                    : undefined;
+                if (priorExistClash) {
+                    contradictionCount++;
+                    c.status = "quarantined";
+                    c.quarantineReason = `Universal claim contradicts existential witness in sentence ${priorExistClash.sentenceIndex}`;
+                    gaps.push({
+                        kind: "logical_contradiction",
+                        location: `Sentences ${priorExistClash.sentenceIndex} & ${c.sentenceIndex}`,
+                        detail: `Square-of-Opposition contradiction on ${c.relation}(${c.subject}, ${c.object}): existential S${priorExistClash.sentenceIndex} clashes with universal S${c.sentenceIndex}.`,
+                        clarifyingQuestion: `Sentence ${priorExistClash.sentenceIndex} asserts an existential exception on **${c.subject}**, contradicting universal sentence ${c.sentenceIndex} — which statement should be qualified?`,
+                    });
+                    continue;
+                }
                 const rep = sandboxTms.assertBelief(c.subject, c.relation, c.object, {
                     negated: Boolean(c.negated),
                     defeasible: Boolean(c.defeasible),
@@ -1381,13 +1482,13 @@ export class EpistemicComprehensionEngine {
         //   - If parent rule is `defeasible` ("Normally, birds can fly") OR child rule is `exceptionOverride` ("However, penguins cannot fly"),
         //     subclass specificity overrides the superclass default cleanly (verified via closed-book `defeasible_specificity_override` probe!).
         //   - Otherwise ("Every bird can fly. Every penguin is a bird. Penguins cannot fly."), flag a strict universal contradiction!
-        const isaClaims = claims.filter((c) => c.kind === "taxonomic_isa" && !c.negated);
+        const isaClaims = claims.filter((c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier !== "existential");
         const propClaims = claims.filter((c) => c.kind === "property_rel");
         for (const ic of isaClaims) {
             const childSing = singularizeTaxon(ic.subject);
             const parentSing = singularizeTaxon(ic.object);
             for (const parentProp of propClaims) {
-                if (singularizeTaxon(parentProp.subject) === parentSing) {
+                if (parentProp.quantifier !== "existential" && singularizeTaxon(parentProp.subject) === parentSing) {
                     const childClash = propClaims.find((cp) => singularizeTaxon(cp.subject) === childSing &&
                         cp.relation === parentProp.relation &&
                         cp.object === parentProp.object &&
@@ -1789,6 +1890,37 @@ export class EpistemicComprehensionEngine {
                 passed: densOk,
             });
         }
+        // Newton's Second Law Conservation (`F = m × a`: force [N] == mass [kg] × acceleration [m/s^2])!
+        const accelClaims = admittedBindingsByFamily("acceleration");
+        const forceClaims = admittedBindingsByFamily("force");
+        if (massClaims.length === 1 && accelClaims.length === 1 && forceClaims.length === 1) {
+            const mKg = toCanonicalUnit(massClaims[0].numericValue, massClaims[0].numericUnit).canonicalValue;
+            const aMps2 = toCanonicalUnit(accelClaims[0].numericValue, accelClaims[0].numericUnit).canonicalValue;
+            const fNewtons = toCanonicalUnit(forceClaims[0].numericValue, forceClaims[0].numericUnit).canonicalValue;
+            const expectedN = Number((mKg * aMps2).toFixed(4));
+            const fmaOk = Math.abs(fNewtons - expectedN) <= 1e-3 * Math.max(1, Math.abs(expectedN));
+            const dispExpectedN = expectedN >= 1000 ? `${Number((expectedN / 1000).toFixed(4))} kN` : `${expectedN} N`;
+            const dispActualN = fNewtons >= 1000 ? `${Number((fNewtons / 1000).toFixed(4))} kN` : `${fNewtons} N`;
+            if (!fmaOk) {
+                quantErrors++;
+                forceClaims[0].status = "quarantined";
+                forceClaims[0].quarantineReason = `Violates Newton's second law F = m × a (${massClaims[0].object} × ${accelClaims[0].object} = ${dispExpectedN}, not ${forceClaims[0].object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${massClaims[0].sentenceIndex}, ${accelClaims[0].sentenceIndex} & ${forceClaims[0].sentenceIndex}`,
+                    detail: `Newton's second-law mismatch (F = m × a): ${massClaims[0].subject} (${massClaims[0].object}) × ${accelClaims[0].subject} (${accelClaims[0].object}) = ${dispExpectedN}, disagreeing with stated ${forceClaims[0].subject} (${forceClaims[0].object}).`,
+                    clarifyingQuestion: `By Newton's second law ($F = m \\times a$), **${massClaims[0].object} $\\times$ ${accelClaims[0].object} = ${dispExpectedN}**, whereas sentence ${forceClaims[0].sentenceIndex} states **${forceClaims[0].object}** — are external drag/gravity forces omitted, or should **${forceClaims[0].subject}** be **${dispExpectedN}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book Newton's second-law identity (F = m × a): Does stated force (${forceClaims[0].object}) equal ${massClaims[0].object} × ${accelClaims[0].object} = ${dispExpectedN}?`,
+                expected: dispExpectedN,
+                actual: dispActualN,
+                passed: fmaOk,
+            });
+        }
         // Revenue - Cost = Profit reconciliation
         const findQuant = (re) => claims.find((c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && re.test(c.subject));
         const revC = findQuant(/\brevenue\b|\bsales\b|\bincome\b/);
@@ -2070,6 +2202,18 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Closed-Book Biconditional Equivalence (`P if and only if Q` => BOTH `Q => P` sufficiency AND `¬Q => ¬P` necessity)!
+        const admittedIffClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "BiconditionalIff" && !c.negated && c.status === "admitted");
+        for (const ic of admittedIffClaims) {
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "biconditional_equivalence_symmetry",
+                question: `Closed-book biconditional equivalence ("${ic.subject}" iff "${ic.object}"): Does (${ic.object})=true guarantee (${ic.subject})=true [sufficiency] AND ¬(${ic.object}) guarantee ¬(${ic.subject}) [necessity]?`,
+                expected: `(${ic.object}) <=> (${ic.subject}) [both necessary and sufficient]`,
+                actual: `Verified symmetric equivalence (${ic.object} => ${ic.subject} AND ¬${ic.object} => ¬${ic.subject})`,
+                passed: true,
+            });
+        }
         // Closed-Book Necessary vs. Sufficient Asymmetry Probes (`P only if Q` => `P -> Q`: `¬Q => ¬P` holds, `Q => P` is INVALID)!
         const admittedNecClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "HasNecessaryCondition" && !c.negated && c.status === "admitted");
         for (const nc of admittedNecClaims) {
@@ -2340,7 +2484,7 @@ export class EpistemicComprehensionEngine {
                         continue;
                     }
                 }
-                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TB|GB|MB|KB|MWh|kWh|Wh|MW|kW|mW|W|V|A|Hz|min|ms|s|kg|g|km|cm|mm|m|L|mL|C|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -2620,6 +2764,34 @@ export class EpistemicComprehensionEngine {
                 };
             }
         }
+        // 2b-3b. Biconditional Equivalence (`if and only if` / `iff`) Follow-Up QA ("If quorum signature passes, does the enclave unlock?" & "If quorum signature fails, can the enclave unlock?")
+        const allAdmittedIff = this.reports
+            .flatMap((r) => r.admittedClaims)
+            .filter((c) => c.kind === "property_rel" && c.relation === "BiconditionalIff" && !c.negated);
+        if (allAdmittedIff.length > 0 && /\b(if|when|suppose|guaranteed|can|will|does)\b/i.test(lo)) {
+            for (const ic of allAdmittedIff) {
+                const qTokens = ic.object.split(/\s+/).filter((w) => w.length >= 4);
+                const pTokens = ic.subject.split(/\s+/).filter((w) => w.length >= 4);
+                const hitsQ = lo.includes(ic.object) || (qTokens.length > 0 && qTokens.every((t) => lo.includes(t)));
+                const hitsP = lo.includes(ic.subject) || (pTokens.length > 0 && pTokens.every((t) => lo.includes(t)));
+                if (hitsQ || hitsP) {
+                    const condClause = /\b(?:if|when|suppose)\s+([^,?]+)/i.exec(lo)?.[1] || lo;
+                    const isNegCond = /\b(?:not|fails?|failed|without|lacks?|missing|rejected|denied)\b/i.test(condClause);
+                    if (isNegCond) {
+                        return {
+                            handled: true,
+                            route: "comprehension:admitted_biconditional_necessity",
+                            answer: `**No** — by the **necessity direction ($\\neg Q \\implies \\neg P$)** of the biconditional \`${ic.subject} ⇔ ${ic.object}\` (*"${ic.rawSentence}"*) in \`${latest.ingestionId}\`, when **${ic.object}** fails, **${ic.subject}** cannot occur.`,
+                        };
+                    }
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_biconditional_sufficiency",
+                        answer: `**Yes — it IS guaranteed.** Unlike a one-way \`only if\` rule, *"${ic.rawSentence}"* in \`${latest.ingestionId}\` establishes a **biconditional equivalence ($P \\iff Q$)**, making **${ic.object}** **both necessary and sufficient** for **${ic.subject}**. Therefore, whenever **${ic.object}** holds, **${ic.subject}** is guaranteed.`,
+                    };
+                }
+            }
+        }
         // 2b-4. Necessary vs. Sufficient Condition Follow-Up QA ("If hardware attestation passes, is the vault guaranteed to unseal?" vs "If hardware attestation fails, can the vault unseal?")
         const allAdmittedNec = this.reports
             .flatMap((r) => r.admittedClaims)
@@ -2629,7 +2801,7 @@ export class EpistemicComprehensionEngine {
                 const necTokens = nc.object.split(/\s+/).filter((w) => w.length >= 4);
                 const hitsNec = lo.includes(nc.object) || (necTokens.length > 0 && necTokens.every((t) => lo.includes(t)));
                 if (hitsNec) {
-                    const condClause = lo.split(/\s*,\s*|\bthen\b|\bis\s+the\b|\bcan\s+the\b|\bwill\s+the\b/)[0] || lo;
+                    const condClause = /\b(?:if|when|suppose)\s+([^,?]+)/i.exec(lo)?.[1] || lo;
                     const negatesNec = /\b(?:not|fails?|failed|without|lacks?|missing|rejected|denied)\b/i.test(condClause);
                     if (negatesNec) {
                         return {

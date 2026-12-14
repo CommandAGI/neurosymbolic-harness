@@ -36,6 +36,7 @@ export interface ExtractedTextClaim {
     scopeCondition?: string;
     defeasible?: boolean;
     exceptionOverride?: boolean;
+    quantifier?: "universal" | "existential";
     negated?: boolean;
     polarity?: 1 | -1;
     numericValue?: number;
@@ -46,7 +47,7 @@ export interface ExtractedTextClaim {
 }
 export interface ComprehensionProbeResult {
     id: string;
-    kind: "multihop_causal_entailment" | "causal_mediation_counterfactual" | "anti_fallacy_asymmetry" | "regime_switching_counterfactual" | "defeasible_specificity_override" | "temporal_precedence_consistency" | "taxonomic_process_composition" | "necessary_vs_sufficient_asymmetry" | "disjunctive_syllogism_elimination" | "physical_law_conservation" | "transitive_comparative_deduction" | "celarent_universal_exclusion" | "tms_logical_consistency" | "quantitative_invariant" | "referential_grounding";
+    kind: "multihop_causal_entailment" | "causal_mediation_counterfactual" | "anti_fallacy_asymmetry" | "regime_switching_counterfactual" | "defeasible_specificity_override" | "temporal_precedence_consistency" | "taxonomic_process_composition" | "necessary_vs_sufficient_asymmetry" | "disjunctive_syllogism_elimination" | "physical_law_conservation" | "transitive_comparative_deduction" | "celarent_universal_exclusion" | "biconditional_equivalence_symmetry" | "existential_subcontrary_compatibility" | "tms_logical_consistency" | "quantitative_invariant" | "referential_grounding";
     question: string;
     expected: string;
     actual: string;

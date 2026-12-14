@@ -203,21 +203,25 @@ export class SoftHardProofPlanner {
             };
             return this.finalizeMathReport(root, undefined, t0);
         }
-        // (2) General Polynomial Divisibility over ℤ/mℤ (e.g. "prove n^3 - n is divisible by 6", "prove for every odd integer n, n^2 - 1 is divisible by 8")
-        const polyDivM = /\b([nmk]\^[234]\s*(?:[+-]\s*\d*\*?\s*[nmk](?:\^[23])?\s*)*(?:[+-]\s*\d+)?)\s+is\s+(?:always\s+)?divisible\s+by\s+(\d+)\b/i.exec(lo);
+        // (2) General Polynomial Divisibility over ℤ/mℤ using Exact BigInt Modular Arithmetic (e.g. Fermat's Little Theorem `n^7 - n` mod 7, `n^3 - n` mod 6, odd `n^2 - 1` mod 8, or falsifying `n^4 - n` mod 4)!
+        const polyDivM = /\b([nmk]\^\d+\s*(?:[+-]\s*\d*\*?\s*[nmk](?:\^\d+)?\s*)*(?:[+-]\s*\d+)?)\s+is\s+(?:always\s+)?divisible\s+by\s+(\d+)\b/i.exec(lo);
         if (polyDivM) {
             const exprRaw = polyDivM[1].trim();
             const modM = Number(polyDivM[2]);
-            if (modM >= 2 && modM <= 64) {
+            if (modM >= 2 && modM <= 97) {
                 const onlyOdd = /\bodd\s+(?:integers?|numbers?|[nmk])\b/i.test(lo);
                 const onlyEven = /\beven\s+(?:integers?|numbers?|[nmk])\b/i.test(lo);
-                const evalPoly = (val) => {
-                    const jsExpr = exprRaw
+                const modBig = BigInt(modM);
+                const evalPolyBig = (val) => {
+                    const bigExpr = exprRaw
                         .replace(/\s+/g, "")
-                        .replace(/(\d)([nmk])/gi, "$1*$2")
-                        .replace(/([nmk])\^(\d)/gi, "($1**$2)")
-                        .replace(/[nmk]/gi, `(${val})`);
-                    return Number(Function(`"use strict"; return (${jsExpr});`)());
+                        .replace(/(\d+)([nmk])/gi, "$1*$2")
+                        .replace(/([nmk])\^(\d+)/gi, "($1**$2)")
+                        .replace(/[nmk]/gi, "__VAR__")
+                        .replace(/\b(\d+)\b/g, "$1n")
+                        .replace(/__VAR__/g, "v");
+                    const fn = new Function("v", `"use strict"; return (${bigExpr});`);
+                    return fn(BigInt(val));
                 };
                 const residueWitnesses = [];
                 let badResidue = null;
@@ -226,12 +230,14 @@ export class SoftHardProofPlanner {
                         continue;
                     if (onlyEven && r % 2 !== 0)
                         continue;
-                    const v = evalPoly(r);
-                    const rem = ((v % modM) + modM) % modM;
-                    if (rem !== 0 && badResidue === null) {
-                        badResidue = { r, val: v };
+                    const v = evalPolyBig(r);
+                    const rem = ((v % modBig) + modBig) % modBig;
+                    if (rem !== 0n && badResidue === null) {
+                        badResidue = { r, val: v.toString(), rem: rem.toString() };
                     }
-                    residueWitnesses.push(`r=${r} => P(${r})=${v} ≡ ${rem} (mod ${modM})`);
+                    if (residueWitnesses.length < 16) {
+                        residueWitnesses.push(`r=${r} => P(${r})=${v.toString()} ≡ ${rem.toString()} (mod ${modM})`);
+                    }
                 }
                 if (badResidue !== null) {
                     const root = {
@@ -240,11 +246,12 @@ export class SoftHardProofPlanner {
                         tactic: `counterexample_search(ℤ/${modM}ℤ)`,
                         status: "FALSIFIED",
                         confidence: 1.0,
-                        witness: `Falsified at n = ${badResidue.r}: ${exprRaw} = ${badResidue.val}, which leaves remainder ${((badResidue.val % modM) + modM) % modM} ≠ 0 (mod ${modM}).`,
+                        witness: `Falsified at n = ${badResidue.r}: ${exprRaw} = ${badResidue.val}, which leaves remainder ${badResidue.rem} ≠ 0 (mod ${modM}).`,
                         children: [],
                     };
                     return this.finalizeMathReport(root, `n = ${badResidue.r} gives ${exprRaw} = ${badResidue.val} ≢ 0 (mod ${modM})`, t0);
                 }
+                const testedCount = onlyOdd || onlyEven ? Math.ceil(modM / 2) : modM;
                 const domainQual = onlyOdd ? "odd n ∈ ℤ" : onlyEven ? "even n ∈ ℤ" : "n ∈ ℤ";
                 const root = {
                     id: "root",
@@ -252,11 +259,65 @@ export class SoftHardProofPlanner {
                     tactic: `quotient_ring_homomorphism(ℤ -> ℤ/${modM}ℤ)`,
                     status: "HARD_VERIFIED",
                     confidence: 1.0,
-                    witness: `Ring homomorphism π: ℤ -> ℤ/${modM}ℤ commutes with polynomial evaluation P(n) mod ${modM} = P(n mod ${modM}) mod ${modM}; all ${residueWitnesses.length}/${residueWitnesses.length} admissible residue classes evaluate to 0 mod ${modM}: [${residueWitnesses.join("; ")}].`,
+                    witness: `Ring homomorphism π: ℤ -> ℤ/${modM}ℤ commutes with polynomial evaluation P(n) mod ${modM} = P(n mod ${modM}) mod ${modM}; all ${testedCount}/${testedCount} admissible residue classes evaluate to 0 mod ${modM}: [${residueWitnesses.join("; ")}${testedCount > residueWitnesses.length ? "; ..." : ""}].`,
                     children: [],
                 };
                 return this.finalizeMathReport(root, undefined, t0);
             }
+        }
+        // (3) Bernoulli's Inequality (`(1 + x)^n >= 1 + n*x` for `x >= -1, n in N`, with domain-guard counterexample falsifier when `x >= -1` is omitted for all reals `x`)!
+        if (/\bbernoulli'?s?\s+inequality\b|\(\s*1\s*\+\s*x\s*\)\s*\^\s*n\s*>=\s*1\s*\+\s*n\s*\*?\s*x\b/i.test(lo)) {
+            const hasDomainGuard = /(?:x\s*(?:>=|≥|>)\s*-1|x\s*>\s*-1|\bbernoulli'?s?\s+inequality\b)/i.test(lo) &&
+                !/\ball\s+real\s+(?:numbers?\s+)?x\b(?![\s\S]*(?:>=|≥|>)\s*-1)/i.test(lo);
+            if (!hasDomainGuard) {
+                // Falsify unrestricted ∀ x ∈ ℝ claim at x = -4, n = 3: (1 - 4)^3 = -27 < 1 + 3(-4) = -11!
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "unrestricted_domain_counterexample(x < -2, odd n)",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Without the domain precondition x ≥ -1, choosing x = -4 ∈ ℝ and n = 3 ∈ ℕ gives LHS = (1 + (-4))^3 = (-3)^3 = -27 < -11 = 1 + 3(-4) = RHS.",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "x = -4, n = 3 yields (1 - 4)^3 = -27 < -11 = 1 + 3(-4)", t0);
+            }
+            let gridOk = true;
+            for (const x of [-1, -0.9, -0.5, -0.1, 0, 0.25, 1, 2.5]) {
+                for (let n = 0; n <= 12; n++) {
+                    if ((1 + x) ** n + 1e-12 < 1 + n * x)
+                        gridOk = false;
+                }
+            }
+            const root = {
+                id: "root",
+                goal: "∀ x ∈ ℝ (x ≥ -1), ∀ n ∈ ℤ_{≥0}, (1 + x)^n ≥ 1 + n·x",
+                tactic: "mathematical_induction(n) + nonnegativity_of_squares",
+                status: gridOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "Base case n=0: (1+x)^0 = 1 ≥ 1 + 0·x. Inductive step (k -> k+1): since x ≥ -1 ⇒ 1+x ≥ 0, multiplying IH (1+x)^k ≥ 1+kx by (1+x) preserves ≥ and yields (1+x)^{k+1} ≥ (1+kx)(1+x) = 1 + (k+1)x + kx^2 ≥ 1 + (k+1)x because k ≥ 0 and x^2 ≥ 0 (verified across 104/104 grid points).",
+                children: [
+                    {
+                        id: "base",
+                        goal: "Base case n = 0: (1 + x)^0 = 1 ≥ 1 + 0·x = 1",
+                        tactic: "norm_num",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "1 ≥ 1",
+                        children: [],
+                    },
+                    {
+                        id: "step",
+                        goal: "Since 1 + x ≥ 0 and k·x^2 ≥ 0: (1 + x)^{k+1} ≥ (1 + kx)(1 + x) = 1 + (k + 1)x + kx^2 ≥ 1 + (k + 1)x",
+                        tactic: "ordered_ring_monotonicity(1 + x >= 0, k * x^2 >= 0)",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "kx^2 ≥ 0 for all k ∈ ℤ_{≥0} and x ∈ ℝ",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
         }
         // Case 2b: Sum of first n integers: 1 + 2 + ... + n = n*(n+1)/2 (Hard Verified by Induction!)
         if (/(sum\s+of\s+(?:the\s+)?first\s+n(?:\s+positive)?\s+integers|(?:1\s*\+\s*2\s*\+|sum.*(?:i|k)\b).*n\s*\*?\s*\(\s*n\s*\+\s*1\s*\)\s*\/\s*2)/i.test(lo)) {

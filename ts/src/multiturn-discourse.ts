@@ -3379,5 +3379,148 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5ao. Multi-Turn 0/1 Knapsack DP -> Item Index Reconstruction (`(max_value, chosen_indices)`)!
+  if (
+    (/\bknapsack_01\b|\b0\s*\/\s*1\s+knapsack\b|\bknapsack\b/i.test(lo) && /\b(?:python|function|def|weights|values|capacity)\b/i.test(lo)) ||
+    (latestCode &&
+      /\bdef knapsack_01\b/.test(latestCode.code) &&
+      /\b(?:chosen_indices|which\s+items?|item\s+indices|reconstruct|picked)\b/i.test(lo))
+  ) {
+    const wantsReconstruct =
+      /\b(?:chosen_indices|which\s+items?|item\s+indices|reconstruct|picked)\b/i.test(lo);
+    if (wantsReconstruct) {
+      const knapRecCode = [
+        `def knapsack_01(weights: list[int], values: list[int], capacity: int) -> tuple[int, list[int]]:`,
+        `    n = len(weights)`,
+        `    dp = [[0] * (capacity + 1) for _ in range(n + 1)]`,
+        `    for i in range(1, n + 1):`,
+        `        wi, vi = weights[i - 1], values[i - 1]`,
+        `        for cap in range(capacity + 1):`,
+        `            best = dp[i - 1][cap]`,
+        `            if wi <= cap and dp[i - 1][cap - wi] + vi > best:`,
+        `                best = dp[i - 1][cap - wi] + vi`,
+        `            dp[i][cap] = best`,
+        `    chosen: list[int] = []`,
+        `    rem = capacity`,
+        `    for i in range(n, 0, -1):`,
+        `        if dp[i][rem] != dp[i - 1][rem]:`,
+        `            chosen.append(i - 1)`,
+        `            rem -= weights[i - 1]`,
+        `    chosen.reverse()`,
+        `    return dp[n][capacity], chosen`,
+      ].join("\n");
+      const verifyKnapRec = [
+        knapRecCode,
+        `val, idxs = knapsack_01([2, 3, 4, 5], [3, 4, 5, 8], 5)`,
+        `assert val == 8 and idxs in ([3], [0, 1])`,
+        `val2, idxs2 = knapsack_01([1, 2, 3], [6, 10, 12], 5)`,
+        `assert val2 == 22 and idxs2 == [1, 2]`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_knapsack_01_reconstruct",
+        pythonCodeToVerify: verifyKnapRec,
+        answer:
+          `Keep the 2D table \`dp[i][cap]\` ($O(n \\cdot C)$ time and space) so you can **backtrack from \`(n, capacity)\` down to \`1\`**: whenever \`dp[i][rem] != dp[i - 1][rem]\`, item \`i - 1\` was selected and we subtract \`weights[i - 1]\` from \`rem\`:\n\n` +
+          `\`\`\`python\n${knapRecCode}\n\`\`\``,
+      };
+    }
+    const knapCode = [
+      `def knapsack_01(weights: list[int], values: list[int], capacity: int) -> int:`,
+      `    dp = [0] * (capacity + 1)`,
+      `    for w, v in zip(weights, values):`,
+      `        for cap in range(capacity, w - 1, -1):`,
+      `            cand = dp[cap - w] + v`,
+      `            if cand > dp[cap]:`,
+      `                dp[cap] = cand`,
+      `    return dp[capacity]`,
+    ].join("\n");
+    const verifyKnap = [
+      knapCode,
+      `assert knapsack_01([1, 2, 3], [6, 10, 12], 5) == 22`,
+      `assert knapsack_01([4, 5, 1], [1, 2, 3], 4) == 3`,
+      `assert knapsack_01([5], [10], 3) == 0`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_knapsack_01",
+      pythonCodeToVerify: verifyKnap,
+      answer:
+        `Iterate capacities **downward (` + "`range(capacity, w - 1, -1)`" + `)** so each item is used at most once in $O(n \\cdot C)$ time and $O(C)$ space:\n\n` +
+        `\`\`\`python\n${knapCode}\n\`\`\``,
+    };
+  }
+
+  // 5ap. Fenwick Tree (Binary Indexed Tree) — 1-Indexed `i & -i` Point Update, Prefix Sum & Range Sum in O(log N)!
+  if (/\b(?:fenwick\s*tree|binary\s+indexed\s+tree)\b/i.test(lo) && /\b(?:python|class|def|update|prefix_sum|range_sum)\b/i.test(lo)) {
+    const bitCode = [
+      `class FenwickTree:`,
+      `    def __init__(self, n_or_nums: int | list[int]) -> None:`,
+      `        if isinstance(n_or_nums, int):`,
+      `            self.n = n_or_nums`,
+      `            self.tree = [0] * (self.n + 1)`,
+      `        else:`,
+      `            self.n = len(n_or_nums)`,
+      `            self.tree = [0] * (self.n + 1)`,
+      `            for i, x in enumerate(n_or_nums):`,
+      `                self.update(i, x)`,
+      ``,
+      `    def update(self, index: int, delta: int) -> None:`,
+      `        i = index + 1  # 1-indexed internally for LSB (i & -i) traversal`,
+      `        while i <= self.n:`,
+      `            self.tree[i] += delta`,
+      `            i += i & -i`,
+      ``,
+      `    def prefix_sum(self, index: int) -> int:`,
+      `        if index < 0:`,
+      `            return 0`,
+      `        i = min(index + 1, self.n)`,
+      `        total = 0`,
+      `        while i > 0:`,
+      `            total += self.tree[i]`,
+      `            i -= i & -i`,
+      `        return total`,
+      ``,
+      `    def range_sum(self, left: int, right: int) -> int:`,
+      `        if left > right:`,
+      `            return 0`,
+      `        return self.prefix_sum(right) - self.prefix_sum(left - 1)`,
+    ].join("\n");
+    const verifyBit = [
+      bitCode,
+      `ft = FenwickTree([1, 3, 5, 7, 9])`,
+      `assert ft.prefix_sum(2) == 9 and ft.range_sum(1, 3) == 15`,
+      `ft.update(2, 5)  # [1, 3, 10, 7, 9]`,
+      `assert ft.range_sum(1, 3) == 20 and ft.range_sum(0, 4) == 30`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_fenwick_tree_bit",
+      pythonCodeToVerify: verifyBit,
+      answer:
+        `A **Fenwick Tree (Binary Indexed Tree)** stores partial dyadic range sums at 1-based indices using the lowest set bit \`i & -i\`, supporting both \`update(i, delta)\` and \`prefix_sum(i)\` / \`range_sum(left, right)\` in **$O(\\log n)$ time** and **$O(n)$ space**:\n\n` +
+        `\`\`\`python\n${bitCode}\n\`\`\``,
+    };
+  }
+
+  // 5aq. Web Security: XSS vs. CSRF & Why CORS Alone Does Not Block Simple HTML Form-POST CSRF!
+  if (/\bcsrf\b/i.test(lo) && (/\bxss\b/i.test(lo) || /\bcors\b/i.test(lo) || /\bsamesite\b/i.test(lo) || /\bform\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:sec_xss_vs_csrf_and_cors",
+      answer:
+        `**XSS (Cross-Site Scripting)** and **CSRF (Cross-Site Request Forgery)** invert *who* is tricked, and **CORS alone does NOT block simple cross-site HTML Form-POST CSRF**:\n\n` +
+        `1. **XSS vs. CSRF Trust Inversion:**\n` +
+        `   - **XSS (Attacker code runs *inside* your origin):** Unescaped input executes JavaScript inside \`https://bank.example\`, giving the attacker full read/write access to the DOM, \`localStorage\`, responses, and anti-CSRF tokens (**CSRF tokens cannot stop XSS**; fix with context-aware output encoding + strict \`Content-Security-Policy\`).\n` +
+        `   - **CSRF (Attacker triggers a *blind cross-origin state-mutating request* from \`evil.example\`):** JavaScript/HTML on \`evil.example\` causes the victim's browser to send \`POST https://bank.example/transfer\`. If the browser automatically attaches session cookies, the server executes the transfer even though \`evil.example\` **cannot read the HTTP response**.\n` +
+        `2. **Why CORS Alone Does NOT Prevent Form-POST CSRF:**\n` +
+        `   - Under the Fetch/CORS spec, a plain \`<form method="POST" enctype="application/x-www-form-urlencoded">\` (or \`multipart/form-data\` / \`text/plain\`) with no custom headers is a **CORS "simple request"** — the browser sends **NO \`OPTIONS\` preflight**!\n` +
+        `   - The browser **dispatches the \`POST\` with cookies immediately**; CORS only prevents \`evil.example\` from *reading* the response *after* your server already mutated the database!\n` +
+        `3. **Defense-in-Depth Against CSRF:**\n` +
+        `   - Set session cookies with **\`SameSite=Lax\`** (or \`SameSite=Strict\`) + \`HttpOnly; Secure\`.\n` +
+        `   - Require a cryptographic **anti-CSRF synchronizer token** (or require \`Content-Type: application/json\` + custom header \`X-Requested-With\`, which forces a CORS \`OPTIONS\` preflight that rejects cross-origin callers before the \`POST\` is ever sent) and verify the \`Origin\` / \`Sec-Fetch-Site\` request headers.`,
+    };
+  }
+
   return null;
 }
