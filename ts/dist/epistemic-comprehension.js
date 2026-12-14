@@ -1179,18 +1179,27 @@ export class EpistemicComprehensionEngine {
                     const m = srp.re.exec(sClean);
                     if (m) {
                         const subj = normalizeEntity(m[1]);
-                        const obj = normalizeEntity(m[2]);
-                        if (subj && obj && subj !== obj) {
-                            claims.push({
-                                id: nextId(),
-                                sentenceIndex: idx + 1,
-                                rawSentence: s,
-                                kind: "property_rel",
-                                subject: subj,
-                                relation: srp.rel,
-                                object: obj,
-                                status: "admitted",
-                            });
+                        const rawObjs = srp.rel === "HasPrerequisite"
+                            ? m[2]
+                                .replace(/^(?:both|all\s+of)\s+/i, "")
+                                .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
+                                .map((p) => normalizeEntity(p))
+                                .filter(Boolean)
+                            : [normalizeEntity(m[2])].filter(Boolean);
+                        const validObjs = rawObjs.filter((o) => o && o !== subj);
+                        if (subj && validObjs.length > 0) {
+                            for (const obj of validObjs) {
+                                claims.push({
+                                    id: nextId(),
+                                    sentenceIndex: idx + 1,
+                                    rawSentence: s,
+                                    kind: "property_rel",
+                                    subject: subj,
+                                    relation: srp.rel,
+                                    object: obj,
+                                    status: "admitted",
+                                });
+                            }
                             matchedAny = true;
                             break;
                         }
@@ -1650,6 +1659,46 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
+        // Conjunctive Prerequisite & De Morgan Interlock Check (`HasPrerequisite(P, Q_i)` + `OperationalActive(Q_i) = false` => `OperationalActive(P)` CANNOT be true)!
+        const prereqClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "HasPrerequisite" && !c.negated && c.status === "admitted");
+        const prereqsBySubject = new Map();
+        for (const pc of prereqClaims) {
+            const arr = prereqsBySubject.get(pc.subject) || [];
+            arr.push(pc);
+            prereqsBySubject.set(pc.subject, arr);
+        }
+        for (const [depSubj, pList] of prereqsBySubject.entries()) {
+            const offlinePrereq = pList
+                .map((pc) => ({
+                pc,
+                downClaim: claims.find((c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === pc.object && c.negated && c.status === "admitted"),
+            }))
+                .find((x) => Boolean(x.downClaim));
+            const depActive = claims.find((c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === depSubj && !c.negated && c.status === "admitted");
+            if (offlinePrereq && offlinePrereq.downClaim) {
+                if (depActive) {
+                    contradictionCount++;
+                    depActive.status = "quarantined";
+                    depActive.quarantineReason = `Prerequisite "${offlinePrereq.pc.object}" is offline (sentence ${offlinePrereq.downClaim.sentenceIndex}), violating requirement in sentence ${offlinePrereq.pc.sentenceIndex}`;
+                    gaps.push({
+                        kind: "logical_contradiction",
+                        location: `Sentences ${offlinePrereq.pc.sentenceIndex}, ${offlinePrereq.downClaim.sentenceIndex} & ${depActive.sentenceIndex}`,
+                        detail: `Conjunctive prerequisite violation: "${depSubj}" requires "${offlinePrereq.pc.object}" (S${offlinePrereq.pc.sentenceIndex}), "${offlinePrereq.pc.object}" is offline (S${offlinePrereq.downClaim.sentenceIndex}), yet "${depSubj}" is asserted active (S${depActive.sentenceIndex}).`,
+                        clarifyingQuestion: `Sentence ${offlinePrereq.pc.sentenceIndex} states **${depSubj}** requires **${offlinePrereq.pc.object}**, which is offline in sentence ${offlinePrereq.downClaim.sentenceIndex} — how can **${depSubj}** be active in sentence ${depActive.sentenceIndex}?`,
+                    });
+                }
+                else {
+                    probes.push({
+                        id: `p_${++probeIdx}`,
+                        kind: "conjunctive_prerequisite_interlock",
+                        question: `Closed-book De Morgan prerequisite interlock (${depSubj} requires ${pList.map((p) => p.object).join(" ∧ ")}; ¬${offlinePrereq.pc.object}): Can "${depSubj}" be active?`,
+                        expected: `No — ¬(${offlinePrereq.pc.object}) => ¬(${pList.map((p) => p.object).join(" ∧ ")}) => ¬(${depSubj})`,
+                        actual: `Blocked (${offlinePrereq.pc.object} is offline => ${depSubj} cannot be active)`,
+                        passed: true,
+                    });
+                }
+            }
+        }
         // Mutual-Exclusion Conflict Check (`MutuallyExclusiveActive(A, B)` + both `OperationalActive(A)=true` and `OperationalActive(B)=true`)!
         const mutexClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "MutuallyExclusiveActive" && !c.negated && c.status === "admitted");
         for (const mc of mutexClaims) {
@@ -2082,6 +2131,40 @@ export class EpistemicComprehensionEngine {
                 expected: `${expectedMps} m/s`,
                 actual: `${vMps} m/s`,
                 passed: waveOk,
+            });
+        }
+        // Kinetic Energy Conservation (`E_k = 1/2 × m × v^2`: energy [J] == 0.5 × mass [kg] × speed [m/s]^2)!
+        const energyClaims = admittedBindingsByFamily("energy");
+        if (massClaims.length === 1 &&
+            speedClaims.length === 1 &&
+            energyClaims.length === 1 &&
+            timeClaims.length === 0 &&
+            [massClaims[0], speedClaims[0], energyClaims[0]].some((c) => /\b(?:kinetic|velocity|impact|projectile|ballistic|motion|translational)\b/i.test(c.subject))) {
+            const mKg = toCanonicalUnit(massClaims[0].numericValue, massClaims[0].numericUnit).canonicalValue;
+            const vMps = toCanonicalUnit(speedClaims[0].numericValue, speedClaims[0].numericUnit).canonicalValue;
+            const eJoules = toCanonicalUnit(energyClaims[0].numericValue, energyClaims[0].numericUnit).canonicalValue;
+            const expectedJ = Number((0.5 * mKg * vMps * vMps).toFixed(4));
+            const ekOk = Math.abs(eJoules - expectedJ) <= 1e-3 * Math.max(1, Math.abs(expectedJ));
+            const dispExpectedJ = expectedJ >= 1000 ? `${Number((expectedJ / 1000).toFixed(4))} kJ` : `${expectedJ} J`;
+            const dispActualJ = eJoules >= 1000 ? `${Number((eJoules / 1000).toFixed(4))} kJ` : `${eJoules} J`;
+            if (!ekOk) {
+                quantErrors++;
+                energyClaims[0].status = "quarantined";
+                energyClaims[0].quarantineReason = `Violates kinetic energy E_k = ½ m v² (0.5 × ${massClaims[0].object} × (${speedClaims[0].object})² = ${dispExpectedJ}, not ${energyClaims[0].object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${massClaims[0].sentenceIndex}, ${speedClaims[0].sentenceIndex} & ${energyClaims[0].sentenceIndex}`,
+                    detail: `Kinetic-energy mismatch (E_k = ½ m v²): 0.5 × ${massClaims[0].subject} (${massClaims[0].object}) × ${speedClaims[0].subject} (${speedClaims[0].object})² = ${dispExpectedJ}, disagreeing with stated ${energyClaims[0].subject} (${energyClaims[0].object}).`,
+                    clarifyingQuestion: `By $E_k = \\tfrac{1}{2} m v^2$, **$0.5 \\times$ ${massClaims[0].object} $\\times$ (${speedClaims[0].object})$^2$ = ${dispExpectedJ}**, whereas sentence ${energyClaims[0].sentenceIndex} states **${energyClaims[0].object}** — should **${energyClaims[0].subject}** be **${dispExpectedJ}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book kinetic-energy identity (E_k = ½ m v²): Does stated kinetic energy (${energyClaims[0].object}) equal 0.5 × ${massClaims[0].object} × (${speedClaims[0].object})² = ${dispExpectedJ}?`,
+                expected: dispExpectedJ,
+                actual: dispActualJ,
+                passed: ekOk,
             });
         }
         // Revenue - Cost = Profit reconciliation
@@ -3136,6 +3219,27 @@ export class EpistemicComprehensionEngine {
                         handled: true,
                         route: "comprehension:admitted_modus_tollens_or_ponens_query",
                         answer: `**${info.val ? "Yes" : "No"}** — by **${ruleLabel}** over \`${latest.ingestionId}\` (\`${info.trace}\`), **${hitEnt}** ${info.val ? "**did**" : "**did not**"} ${didEventQaM[2].toLowerCase()}.`,
+                    };
+                }
+            }
+        }
+        // 2b-9. Conjunctive Prerequisite / De Morgan Interlock Follow-Up QA ("Based on that interlock, can engine ignition be active?")
+        const canActiveQaM = /\b(?:can|is|will)\s+(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{2,36}?)\s+(?:be\s+)?(active|online|enabled|operational|running)\s*\??$/i.exec(prompt);
+        if (canActiveQaM) {
+            const askedSys = normalizeEntity(canActiveQaM[1]);
+            const scopeClaims = latest.admittedClaims.some((c) => c.kind === "property_rel" && c.relation === "HasPrerequisite")
+                ? latest.admittedClaims
+                : allAdmitted;
+            const sysPrereqs = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "HasPrerequisite" && !c.negated && c.subject === askedSys);
+            if (sysPrereqs.length > 0) {
+                const failedReqs = sysPrereqs.filter((pc) => scopeClaims.some((sc) => sc.kind === "property_rel" && sc.relation === "OperationalActive" && sc.subject === pc.object && sc.negated));
+                if (failedReqs.length > 0) {
+                    const allReqNames = sysPrereqs.map((p) => `**${p.object}**`).join(" $\\land$ ");
+                    const failNames = failedReqs.map((p) => `**${p.object}**`).join(", ");
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_conjunctive_interlock_query",
+                        answer: `**No** — by **conjunctive prerequisite elimination ($\\neg Q_i \\implies \\neg(\\bigwedge_j Q_j) \\implies \\neg P$)** over \`${latest.ingestionId}\`: **${askedSys}** requires ${allReqNames}, and ${failNames} is currently **offline/inactive**.`,
                     };
                 }
             }

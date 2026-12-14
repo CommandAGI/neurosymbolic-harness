@@ -2682,6 +2682,94 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 95. Wave 31A: Conjunctive Prerequisite De Morgan Interlock Clash & QA + Kinetic Energy E_k=1/2*m*v^2 Conservation Repair ──
+  {
+    sessionId: "fuzz_wave31_conjunctive_interlock_and_kinetic_energy",
+    category: "wave31_interlock_kinetic_bezout_bipartite_astar_mvcc_carnot",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this launch interlock: Engine ignition requires both fuel pressure and oxidizer flow. Fuel pressure is active. Oxidizer flow is offline. Engine ignition is active.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*prerequisite/i,
+      },
+      {
+        prompt:
+          "Ingest and verify this launch interlock: Engine ignition requires both fuel pressure and oxidizer flow. Fuel pressure is active. Oxidizer flow is offline.",
+        mustMatch: /UNDERSTOOD[\s\S]*conjunctive_prerequisite_interlock/,
+      },
+      {
+        prompt: "Based on that interlock, can engine ignition be active?",
+        mustMatch: /^\*\*No\*\*[\s\S]*oxidizer flow/i,
+      },
+      {
+        prompt:
+          "Ingest and audit this ballistic test: Projectile mass is 4 kg. Impact velocity is 10 m/s. Kinetic energy is 320 J.",
+        mustMatch: /physical_law_conservation[\s\S]*200 J/i,
+      },
+      {
+        prompt: "Kinetic energy is 200 J",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+    ],
+  },
+
+  // ── 96. Wave 31B: Bezout Coprimality, Konig Bipartite Odd-Cycle, A* Grid -> Path, Reservoir Sampling, MVCC, Spectre, FlashAttention, Carnot & Little's Law ──
+  {
+    sessionId: "fuzz_wave31_bezout_bipartite_astar_reservoir_mvcc_spectre_flash_carnot",
+    category: "wave31_interlock_kinetic_bezout_bipartite_astar_mvcc_carnot",
+    turns: [
+      {
+        prompt:
+          "write a python function `astar_grid(grid, start, goal)` finding the shortest 4-directional path length on a 0/1 obstacle grid using A* search and Manhattan distance (returning -1 if unreachable)",
+        mustMatch: /def astar_grid[\s\S]*heapq/,
+        pyAssert:
+          "assert astar_grid([[0,0,0],[1,1,0],[0,0,0]], (0,0), (2,0)) == 6 and astar_grid([[0,1],[1,0]], (0,0), (1,1)) == -1",
+      },
+      {
+        prompt: "now modify it to return the actual list of `(r, c)` coordinates along the shortest path (or `[]` if unreachable)",
+        mustMatch: /def astar_grid[\s\S]*path\.reverse/,
+        pyAssert:
+          "p = astar_grid([[0,0,0],[1,1,0],[0,0,0]], (0,0), (2,0)); assert p[0]==(0,0) and p[-1]==(2,0) and len(p)==7",
+      },
+      {
+        prompt:
+          "write a python function `reservoir_sample(stream, k)` that selects k items uniformly at random in a single pass over an iterator, and explain why each item has probability k/n",
+        mustMatch: /def reservoir_sample[\s\S]*randint\(0, idx\)[\s\S]*\\frac\{k\}\{n\}/,
+        pyAssert: "s = reservoir_sample(range(50), 5); assert len(s) == 5 and len(set(s)) == 5",
+      },
+      {
+        prompt: "prove that any two consecutive integers n and n + 1 are always coprime (gcd(n, n + 1) = 1)",
+        mustMatch: /HARD_VERIFIED[\s\S]*bezout_linear_combination_identity/,
+      },
+      {
+        prompt: "prove that a finite graph is bipartite if and only if it contains no cycle of odd length",
+        mustMatch: /HARD_VERIFIED[\s\S]*bfs_layer_parity_coloring/,
+      },
+      {
+        prompt: "how does MVCC (Multi-Version Concurrency Control) allow readers not to block writers in PostgreSQL, and why does Postgres require VACUUM?",
+        mustMatch: /xmin[\s\S]*xmax[\s\S]*wraparound/i,
+      },
+      {
+        prompt: "how can Spectre or Meltdown leak secret memory across security boundaries if the CPU rolls back mispredicted speculative instructions?",
+        mustMatch: /microarchitectural[\s\S]*L1[\s\S]*4096/i,
+      },
+      {
+        prompt: "how does FlashAttention compute exact softmax attention without materializing the N x N matrix in GPU HBM, and how does online softmax rescaling work across tiles?",
+        mustMatch: /SRAM[\s\S]*m\^\{\\text\{new\}\}[\s\S]*O\(N\)/,
+      },
+      {
+        prompt:
+          "why cant even a frictionless ideal heat engine operating between a 600 K hot reservoir and a 300 K cold reservoir convert 100% of heat into work, and what is its maximum Carnot efficiency?",
+        mustMatch: /Kelvin–Planck[\s\S]*50\.00%/,
+      },
+      {
+        prompt:
+          "using Littles Law, if our API receives 850 requests per second and each request has an average latency of 120 ms, how many concurrent requests are in flight on average?",
+        mustMatch: /102 concurrent requests/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

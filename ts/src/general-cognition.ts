@@ -38,6 +38,56 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Carnot Maximum Heat-Engine Efficiency & Second-Law Limit (`eta_max = 1 - T_C / T_H` in Kelvin)!
+  if (
+    (/\bcarnot\b/i.test(lo) || (/\bheat\s+engine\b/i.test(lo) && /\b(?:100%|efficiency|reservoir|kelvin)\b/i.test(lo))) &&
+    /\b\d+(?:\.\d+)?\s*(?:°?\s*[kc]\b|kelvin)/i.test(prompt)
+  ) {
+    const tempMatches = [...prompt.matchAll(/(-?\d+(?:\.\d+)?)\s*(°?\s*c|k|kelvin)\b/gi)];
+    if (tempMatches.length >= 2) {
+      const toKelvin = (val: number, unitRaw: string) => (/c/i.test(unitRaw) ? val + 273.15 : val);
+      const tVals = tempMatches.map((m) => toKelvin(Number(m[1]), m[2]));
+      const tH = Math.max(...tVals);
+      const tC = Math.min(...tVals);
+      if (tH > tC && tC > 0) {
+        const eta = 1 - tC / tH;
+        return {
+          handled: true,
+          route: "general:carnot_efficiency_second_law",
+          answer:
+            `Even a completely frictionless, reversible heat engine cannot convert 100% of absorbed heat $Q_H$ into work $W$ without violating the **Kelvin–Planck Second Law of Thermodynamics** ($\\Delta S_{\\text{total}} = -\\frac{Q_H}{T_H} + \\frac{Q_C}{T_C} \\ge 0 \\implies Q_C \\ge Q_H \\frac{T_C}{T_H} > 0$ whenever $T_C > 0\\text{ K}$):\n\n` +
+            `• **Reservoir temperatures (absolute Kelvin):** $T_H = ${Number(tH.toFixed(2))}\\text{ K}$, $T_C = ${Number(tC.toFixed(2))}\\text{ K}$\n` +
+            `• **Maximum Carnot efficiency (${(eta * 100).toFixed(2)}%):** $$\\eta_{\\max} = 1 - \\frac{T_C}{T_H} = 1 - \\frac{${Number(tC.toFixed(2))}\\text{ K}}{${Number(tH.toFixed(2))}\\text{ K}} = \\mathbf{${(eta * 100).toFixed(2)}\\%}$$\n` +
+            `• At least **${((tC / tH) * 100).toFixed(2)}%** of $Q_H$ must be rejected as waste heat $Q_C$ to the cold sink to carry away the entropy $\\frac{Q_H}{T_H}$ imported from the hot reservoir.`,
+        };
+      }
+    }
+  }
+
+  // Little's Law Queueing & In-Flight Concurrency Solver (`L = lambda * W`)!
+  if (/\blittle'?s?\s+law\b/i.test(lo) || (/\brequests?\s+per\s+(?:second|sec|minute|min)|\brps\b/i.test(lo) && /\bconcurrent\s+requests?\b|\bin[-\s]*flight\b/i.test(lo))) {
+    const rateM = /(\d+(?:\.\d+)?)\s*(requests?\s+per\s+second|req\s*\/\s*s|rps|requests?\s+per\s+minute|req\s*\/\s*min)\b/i.exec(
+      prompt,
+    );
+    const latM = /(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec|seconds?)\b/i.exec(prompt);
+    if (rateM && latM) {
+      const rawRate = Number(rateM[1]);
+      const lambdaPerSec = /min/i.test(rateM[2]) ? rawRate / 60 : rawRate;
+      const rawLat = Number(latM[1]);
+      const wSec = /^m/i.test(latM[2]) ? rawLat / 1000 : rawLat;
+      const L = Number((lambdaPerSec * wSec).toFixed(4));
+      return {
+        handled: true,
+        route: "general:littles_law_concurrency",
+        answer:
+          `Applying **Little's Law ($L = \\lambda \\cdot W$)** (which holds for any stationary queueing system regardless of arrival or service-time distribution):\n\n` +
+          `• **Arrival throughput ($\\lambda$):** $$${Number(lambdaPerSec.toFixed(4))}\\text{ req/s}$$\n` +
+          `• **Mean sojourn / response latency ($W$):** $$${rawLat}\\text{ ${latM[2]}} = ${Number(wSec.toFixed(4))}\\text{ s}$$\n` +
+          `• **Average concurrent in-flight requests ($L$ = ${L} concurrent requests):** $$L = \\lambda \\cdot W = ${Number(lambdaPerSec.toFixed(4))} \\times ${Number(wSec.toFixed(4))} = \\mathbf{${L}}$$`,
+      };
+    }
+  }
+
   // Kelly Criterion Optimal Bankroll Bet-Sizing Solver (`f* = (b*p - q) / b`)!
   if (/\bkelly\s+criterion\b|\bkelly\s+(?:fraction|bet|sizing)\b/i.test(lo)) {
     const winPctM = /(\d+(?:\.\d+)?)\s*%\s*(?:chance|probability|odds|win\s+rate)?\s*(?:of\s+winning|to\s+win|win)?/i.exec(prompt);

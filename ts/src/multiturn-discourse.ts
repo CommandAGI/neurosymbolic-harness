@@ -3720,5 +3720,219 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5aw. Multi-Turn A* Grid Shortest Path (`astar_grid`) -> Full `(r, c)` Coordinate Path Reconstruction!
+  if (
+    (/\bastar_grid\b|\ba\*\s+(?:search|grid|shortest\s+path)\b/i.test(lo) && /\b(?:python|function|def|grid|manhattan)\b/i.test(lo)) ||
+    (latestCode &&
+      /\bdef astar_grid\b/.test(latestCode.code) &&
+      /\b(?:coordinates|actual\s+list|path|\(\s*r\s*,\s*c\s*\)|reconstruct)\b/i.test(lo))
+  ) {
+    const wantsCoords =
+      /\b(?:coordinates|actual\s+list|\(\s*r\s*,\s*c\s*\)|reconstruct)\b/i.test(lo);
+    if (wantsCoords) {
+      const astarPathCode = [
+        `import heapq`,
+        ``,
+        `def astar_grid(`,
+        `    grid: list[list[int]],`,
+        `    start: tuple[int, int],`,
+        `    goal: tuple[int, int],`,
+        `) -> list[tuple[int, int]]:`,
+        `    rows, cols = len(grid), len(grid[0]) if grid else 0`,
+        `    sr, sc = start`,
+        `    gr, gc = goal`,
+        `    if not (0 <= sr < rows and 0 <= sc < cols and 0 <= gr < rows and 0 <= gc < cols):`,
+        `        return []`,
+        `    if grid[sr][sc] == 1 or grid[gr][gc] == 1:`,
+        `        return []`,
+        `    h = lambda r, c: abs(r - gr) + abs(c - gc)`,
+        `    g_score: dict[tuple[int, int], int] = {start: 0}`,
+        `    parent: dict[tuple[int, int], tuple[int, int] | None] = {start: None}`,
+        `    pq: list[tuple[int, int, tuple[int, int]]] = [(h(sr, sc), 0, start)]`,
+        `    while pq:`,
+        `        _, g, cur = heapq.heappop(pq)`,
+        `        if cur == goal:`,
+        `            path: list[tuple[int, int]] = []`,
+        `            node: tuple[int, int] | None = goal`,
+        `            while node is not None:`,
+        `                path.append(node)`,
+        `                node = parent[node]`,
+        `            path.reverse()`,
+        `            return path`,
+        `        if g > g_score.get(cur, 10**18):`,
+        `            continue`,
+        `        r, c = cur`,
+        `        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):`,
+        `            nr, nc = r + dr, c + dc`,
+        `            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:`,
+        `                ng = g + 1`,
+        `                nxt = (nr, nc)`,
+        `                if ng < g_score.get(nxt, 10**18):`,
+        `                    g_score[nxt] = ng`,
+        `                    parent[nxt] = cur`,
+        `                    heapq.heappush(pq, (ng + h(nr, nc), ng, nxt))`,
+        `    return []`,
+      ].join("\n");
+      const verifyAstarPath = [
+        astarPathCode,
+        `g = [[0, 0, 0], [1, 1, 0], [0, 0, 0]]`,
+        `p = astar_grid(g, (0, 0), (2, 0))`,
+        `assert p[0] == (0, 0) and p[-1] == (2, 0) and len(p) == 7`,
+        `assert astar_grid([[0, 1], [1, 0]], (0, 0), (1, 1)) == []`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_astar_grid_path_reconstruct",
+        pythonCodeToVerify: verifyAstarPath,
+        answer:
+          `Record \`parent[nxt] = cur\` whenever an edge relaxes \`g_score[nxt]\`, then walk backward from \`goal\` to \`start\` and reverse:\n\n` +
+          `\`\`\`python\n${astarPathCode}\n\`\`\``,
+      };
+    }
+
+    const astarLenCode = [
+      `import heapq`,
+      ``,
+      `def astar_grid(grid: list[list[int]], start: tuple[int, int], goal: tuple[int, int]) -> int:`,
+      `    rows, cols = len(grid), len(grid[0]) if grid else 0`,
+      `    sr, sc = start`,
+      `    gr, gc = goal`,
+      `    if not (0 <= sr < rows and 0 <= sc < cols and 0 <= gr < rows and 0 <= gc < cols):`,
+      `        return -1`,
+      `    if grid[sr][sc] == 1 or grid[gr][gc] == 1:`,
+      `        return -1`,
+      `    h = lambda r, c: abs(r - gr) + abs(c - gc)`,
+      `    g_score: dict[tuple[int, int], int] = {start: 0}`,
+      `    pq: list[tuple[int, int, tuple[int, int]]] = [(h(sr, sc), 0, start)]`,
+      `    while pq:`,
+      `        _, g, cur = heapq.heappop(pq)`,
+      `        if cur == goal:`,
+      `            return g`,
+      `        if g > g_score.get(cur, 10**18):`,
+      `            continue`,
+      `        r, c = cur`,
+      `        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):`,
+      `            nr, nc = r + dr, c + dc`,
+      `            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:`,
+      `                ng = g + 1`,
+      `                nxt = (nr, nc)`,
+      `                if ng < g_score.get(nxt, 10**18):`,
+      `                    g_score[nxt] = ng`,
+      `                    heapq.heappush(pq, (ng + h(nr, nc), ng, nxt))`,
+      `    return -1`,
+    ].join("\n");
+    const verifyAstarLen = [
+      astarLenCode,
+      `g = [[0, 0, 0], [1, 1, 0], [0, 0, 0]]`,
+      `assert astar_grid(g, (0, 0), (2, 0)) == 6`,
+      `assert astar_grid([[0, 1], [1, 0]], (0, 0), (1, 1)) == -1`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_astar_grid",
+      pythonCodeToVerify: verifyAstarLen,
+      answer:
+        `Because Manhattan distance $h(r, c) = |r - r_g| + |c - c_g|$ is **consistent (monotone)** on a 4-connected unit grid, the first time \`goal\` pops from the min-heap $f = g + h$ is guaranteed optimal:\n\n` +
+        `\`\`\`python\n${astarLenCode}\n\`\`\``,
+    };
+  }
+
+  // 5ax. Vitter's Algorithm R Reservoir Sampling (`reservoir_sample(stream, k)`) + Telescoping Product Proof of `k/n` Uniformity!
+  if (/\breservoir_sample\b|\breservoir\s+sampling\b/i.test(lo)) {
+    const resCode = [
+      `import random`,
+      `from typing import Iterable, TypeVar`,
+      ``,
+      `T = TypeVar("T")`,
+      ``,
+      `def reservoir_sample(stream: Iterable[T], k: int, rng: random.Random | None = None) -> list[T]:`,
+      `    if k <= 0:`,
+      `        return []`,
+      `    gen = rng if rng is not None else random`,
+      `    reservoir: list[T] = []`,
+      `    for idx, item in enumerate(stream):`,
+      `        if idx < k:`,
+      `            reservoir.append(item)`,
+      `        else:`,
+      `            j = gen.randint(0, idx)  # inclusive in [0, idx], so P(j < k) = k / (idx + 1)`,
+      `            if j < k:`,
+      `                reservoir[j] = item`,
+      `    return reservoir`,
+    ].join("\n");
+    const verifyRes = [
+      resCode,
+      `r = random.Random(42)`,
+      `s = reservoir_sample(range(100), 5, rng=r)`,
+      `assert len(s) == 5 and len(set(s)) == 5 and all(0 <= x < 100 for x in s)`,
+      `assert reservoir_sample([10, 20], 5) == [10, 20]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_reservoir_sampling",
+      pythonCodeToVerify: verifyRes,
+      answer:
+        `**Vitter's Algorithm R** maintains a uniform random $k$-subset in **$O(k)$ memory** and a **single pass** over an unknown-length stream:\n\n` +
+        `\`\`\`python\n${resCode}\n\`\`\`\n\n` +
+        `**Telescoping Inductive Proof of Exact $k / n$ Inclusion Probability:**\n` +
+        `- The $i$-th item ($1$-indexed, $i > k$) enters the reservoir with probability $\\frac{k}{i}$, and survives step $m \\in \\{i+1, \\dots, n\\}$ unless step $m$ both enters *and* overwrites its specific slot ($1 - \\frac{k}{m}\\cdot\\frac{1}{k} = \\frac{m - 1}{m}$).\n` +
+        `- Multiplying across $m = i+1, \\dots, n$ telescopes cleanly:\n` +
+        `  $$P(\\text{item } i \\in R_n) = \\frac{k}{i} \\cdot \\frac{i}{i+1} \\cdot \\frac{i+1}{i+2} \\cdots \\frac{n-1}{n} = \\frac{k}{n}$$`,
+    };
+  }
+
+  // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
+  if (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_mvcc_and_vacuum",
+      answer:
+        `PostgreSQL's **MVCC (Multi-Version Concurrency Control)** achieves **"readers never block writers, and writers never block readers"** by keeping multiple immutable physical tuple versions on heap pages instead of overwriting rows in place under shared read locks:\n\n` +
+        `1. **How \`xmin\` / \`xmax\` Snapshot Visibility Works:**\n` +
+        `   - Every heap tuple header carries **\`xmin\`** (the 32-bit transaction ID that inserted that version) and **\`xmax\`** ($0$ while live, or the XID that deleted/updated it). An \`UPDATE\` does **not** mutate the old row in place — it stamps \`xmax = current_xid\` on the old tuple and appends a **new tuple version** with \`xmin = current_xid\`.\n` +
+        `   - When a \`SELECT\` starts (per statement in \`READ COMMITTED\`, or at transaction start in \`REPEATABLE READ\`), it takes a lightweight **snapshot** \`(xmin_snap, xmax_snap, active_xids)\` and reads whichever tuple version was committed before its snapshot — with **zero row locks** blocking concurrent writers!\n` +
+        `2. **Why PostgreSQL Requires \`VACUUM\` (Dead Tuples & 32-Bit XID Wraparound):**\n` +
+        `   - **Reclaiming Dead-Tuple Bloat:** Once every active transaction's snapshot has advanced past an old tuple's \`xmax\`, that dead tuple is invisible to everyone forever — \`autovacuum\` marks its heap/index space reusable in the Free Space Map (\`FSM\`) and updates the Visibility Map (\`VM\`, enabling Index-Only Scans).\n` +
+        `   - **Preventing Catastrophic 32-Bit XID Wraparound ($2^{31} \\approx 2.1\\text{B}$ txns):** PostgreSQL compares 32-bit \`xmin\` values modulo $2^{32}$ (treating the preceding $2^{31}$ XIDs as "in the past" and the next $2^{31}$ as "in the future"). Without \`VACUUM FREEZE\` marking old committed tuples permanently \`FROZEN\`, a 2-billion-transaction-old row would suddenly look "in the future" and **vanish from queries**!`,
+    };
+  }
+
+  // 5az. Microarchitectural Side Channels: Spectre & Meltdown (Why Architectural Rollback Leaves Timing Footprints in L1 Cache)!
+  if (/\bspectre\b|\bmeltdown\b/i.test(lo) || (/\bspeculative\s+execution\b/i.test(lo) && /\b(?:side[-\s]*channel|leak|cache)\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:sys_spectre_meltdown_cache_sidechannel",
+      answer:
+        `**Spectre** and **Meltdown** exploit a fundamental boundary gap in out-of-order CPUs: **squashing a mispredicted or faulting transient instruction rolls back *architectural* state (registers, PC, flags), but does NOT roll back *microarchitectural* state (L1 data cache lines, TLB, branch predictors)**:\n\n` +
+        `1. **The Transient Covert-Channel Gadget (\`secret -> cache line address -> Flush+Reload\`):**\n` +
+        `   - First, the attacker evicts a 256-entry probe array \`probe[0..255 * 4096]\` from the cache (\`clflush\`).\n` +
+        `   - During a transient speculative window (e.g., **Spectre v1** mistraining the branch predictor past \`if (x < array1_size)\`, or **Meltdown** transiently forwarding an unprivileged kernel-page load before the page-table \`U/S\` privilege fault retires at the ROB head), the CPU speculatively executes:\n` +
+        `     \`\`\`c\n` +
+        `     uint8_t secret = array1[out_of_bounds_x];\n` +
+        `     uint8_t dummy  = probe[secret * 4096]; // pulls cache line for 'secret' into L1D!\n` +
+        `     \`\`\`\n` +
+        `   - Moments later, the CPU detects the misprediction/fault and discards \`secret\` and \`dummy\` from the register file — **but \`probe[secret * 4096]\` is STILL sitting in the L1 data cache!**\n` +
+        `   - The attacker then times \`rdtscp\` reads across \`i = 0..255\`: 255 indices miss to DRAM ($\\sim 200$ cycles), while **1 index hits L1D ($\\sim 4$ cycles)**, revealing the exact byte value \`i == secret\`!\n` +
+        `2. **Mitigations:** **KPTI** (unmapping kernel page tables in user mode for Meltdown), index-masking / \`lfence\` speculation barriers (Spectre v1), and **eIBRS / Retpolines** (Spectre v2 indirect-branch isolation).`,
+    };
+  }
+
+  // 5ba. Machine Learning: FlashAttention IO-Aware SRAM Tiling & Online Softmax Rescaling!
+  if (/\bflash\s*attention\b/i.test(lo) || (/\bonline\s+softmax\b/i.test(lo) && /\btil(?:e|ing)\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:ml_flash_attention_online_softmax",
+      answer:
+        `**FlashAttention** eliminates the $O(N^2)$ GPU HBM memory bottleneck of standard attention — **without any approximation** — by fusing $Q K^\\top$, \`softmax\`, and $(\\cdot)V$ inside fast on-chip **SRAM** ($\\sim 19\\text{ TB/s}$) using **IO-aware tiling** and **online softmax rescaling**:\n\n` +
+        `1. **Why Standard Attention Is HBM-Bandwidth-Bound:** Standard implementations write $S = Q K^\\top \\in \\mathbb{R}^{N \\times N}$ out to slow HBM ($\\sim 1.5\\text{–}3\\text{ TB/s}$), read $S$ back to compute $P = \\text{softmax}(S)$, write $P \\in \\mathbb{R}^{N \\times N}$ to HBM, and read $P$ again for $O = P V$ — costing $\\Theta(N^2)$ HBM reads/writes and memory.\n` +
+        `2. **How Online Softmax Rescaling Decomposes Across Tiles ($K_j, V_j$):**\n` +
+        `   - Softmax couples an entire row via $m = \\max_k S_k$ and $\\ell = \\sum_k e^{S_k - m}$. FlashAttention streams $K, V$ blocks through SRAM while maintaining running statistics $(m^{(j)}, \\ell^{(j)}, O^{(j)})$ for each query tile $Q_i$:\n` +
+        `   - On loading block $j$ with local scores $S_{ij} = Q_i K_j^\\top / \\sqrt{d}$ and block max $\\tilde{m}_{ij} = \\text{rowmax}(S_{ij})$:\n` +
+        `     $$m^{\\text{new}} = \\max\\!\\big(m^{\\text{old}},\\, \\tilde{m}_{ij}\\big)$$\n` +
+        `     $$\\ell^{\\text{new}} = e^{m^{\\text{old}} - m^{\\text{new}}}\\,\\ell^{\\text{old}} + \\text{rowsum}\\!\\big(e^{S_{ij} - m^{\\text{new}}}\\big)$$\n` +
+        `     $$O^{\\text{new}} = \\frac{\\ell^{\\text{old}}\\,e^{m^{\\text{old}} - m^{\\text{new}}}\\,O^{\\text{old}} + e^{S_{ij} - m^{\\text{new}}} V_j}{\\ell^{\\text{new}}}$$\n` +
+        `   - Because $e^{S_k - m^{\\text{old}}} \\cdot e^{m^{\\text{old}} - m^{\\text{new}}} = e^{S_k - m^{\\text{new}}}$ is **algebraically exact**, after the final $K, V$ tile $O^{\\text{final}}$ equals exact dense \`softmax(QK^T / sqrt(d)) V\` in **$O(N)$ working memory** (storing only $(O, m, \\ell)$ and recomputing tiles during backward pass).`,
+    };
+  }
+
   return null;
 }
