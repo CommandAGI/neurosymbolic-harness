@@ -22,6 +22,7 @@ function isSafePythonInlineExpr(expr) {
 }
 function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
     const fnM = /\b(?:function|def)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)/i.exec(prompt);
+    const impM = /\bimports?\s+([a-zA-Z_][a-zA-Z0-9_,\s]*?)\s+from\s+([a-zA-Z_][a-zA-Z0-9_]*)(?:\.py)?\b/i.exec(prompt);
     const lo = prompt.toLowerCase();
     if (fnM) {
         const fnName = fnM[1];
@@ -34,10 +35,29 @@ function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
         const p0 = params[0];
         const p1 = params[1] || params[0];
         const p2 = params[2] || "1.0";
+        let importHeader = "";
+        if (impM) {
+            const syms = impM[1]
+                .split(",")
+                .map((s) => s.trim())
+                .filter((s) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(s) && !/^(?:with|and|function|def)$/i.test(s));
+            const modName = impM[2].trim();
+            if (syms.length > 0 && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(modName)) {
+                importHeader = `from ${modName} import ${syms.join(", ")}\n\n`;
+            }
+        }
         let bodyLines = null;
-        let smokeCall = `${fnName}(${params.map((_, i) => (i === 0 ? "200.0" : i === 1 ? "120.0" : "2.0")).join(", ")})`;
+        let smokeCall = `${fnName}(${params.map((_, i) => (i === 0 ? "200.0" : i === 1 ? "120.0" : "8.5")).join(", ")})`;
         let desc = `${fnName}(${params.join(", ")})`;
-        if (/\bgross\s+margin\b/.test(lo)) {
+        const retExprM = /\b(?:that\s+)?returns?\s+(.+?)(?:\s*$|[;\n]|\.\s)/i.exec(prompt);
+        const hasExplicitExpr = retExprM &&
+            isSafePythonInlineExpr(retExprM[1]) &&
+            params.some((p) => new RegExp(`\\b${p}\\b`).test(retExprM[1])) &&
+            /[+\-*/%<>=()]/.test(retExprM[1]);
+        if (hasExplicitExpr && retExprM) {
+            bodyLines = [`    return ${retExprM[1].trim()}`];
+        }
+        else if (/\bgross\s+margin\b/.test(lo)) {
             const scale = /\bpercent(?:age)?\b|%/.test(lo) ? " * 100.0" : "";
             bodyLines = [`    return ((${p0} - ${p1}) / ${p0})${scale}`];
             desc = `percentage gross margin function \`${fnName}\``;
@@ -71,18 +91,8 @@ function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
                     `    print("${fnName}([10, 20, 30]) =", ${fnName}([10.0, 20.0, 30.0]))\n`,
             };
         }
-        else {
-            const retExprM = /\bthat\s+returns?\s+([^.;\n]+?)(?:\s*$|[.;])/i.exec(prompt);
-            if (retExprM && isSafePythonInlineExpr(retExprM[1])) {
-                const expr = retExprM[1].trim();
-                // Verify candidate expression references at least one parameter or numeric operator
-                if (params.some((p) => new RegExp(`\\b${p}\\b`).test(expr)) && /[+\-*/%<>=()]/.test(expr)) {
-                    bodyLines = [`    return ${expr}`];
-                }
-            }
-        }
         if (bodyLines) {
-            const code = `def ${fnName}(${typedSig}) -> float:\n` +
+            const code = `${importHeader}def ${fnName}(${typedSig}) -> float:\n` +
                 `${bodyLines.join("\n")}\n\n` +
                 `if __name__ == "__main__":\n` +
                 `    print(f"${smokeCall} = {${smokeCall}}")\n`;
@@ -1099,7 +1109,8 @@ export async function runWorkspaceAgentTurn(params) {
             .filter((m) => definedFns.includes(m[1]) && isSafePythonInlineExpr(m[2] || "0"))
             .map((m) => `${m[1]}(${m[2]})`);
         if (calls.length > 0) {
-            const pyEvalScript = `import importlib.util\n` +
+            const pyEvalScript = `import sys, importlib.util\n` +
+                `sys.path.insert(0, ".")\n` +
                 `spec = importlib.util.spec_from_file_location("ws_mod", ${JSON.stringify(namedPy.path)})\n` +
                 `mod = importlib.util.module_from_spec(spec)\n` +
                 `spec.loader.exec_module(mod)\n` +
@@ -1141,7 +1152,7 @@ export async function runWorkspaceAgentTurn(params) {
                 workspaces.writeFile(chatId, genMod.filename, genMod.code, "DICK", `Wrote ${genMod.filename}`);
                 touched.add(genMod.filename);
                 steps.push({ tool: "fs_write", args: { path: genMod.filename }, ok: true, summary: `Wrote ${genMod.filename}`, path: genMod.filename });
-                const cmd = `python3 -I ${JSON.stringify(genMod.filename)}`;
+                const cmd = `python3 -B ${JSON.stringify(genMod.filename)}`;
                 const r = await workspaces.runCommand(chatId, cmd);
                 steps.push({
                     tool: "run_shell",

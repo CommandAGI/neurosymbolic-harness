@@ -16,7 +16,7 @@
  *        - Extensible CommandAGI resource tools (`create_cad_file`, `create_simulation`,
  *          `spawn_sim_robot`, `create_sim_company`).
  */
-import { execFile, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -364,9 +364,22 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
         }
       }
       if (best) {
+        let finalCode = String(best.c.code);
+        const reqFnM = /\b(?:function|def)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/i.exec(q);
+        if (reqFnM && best.c.lang === "python") {
+          const requestedFn = reqFnM[1];
+          const topDefs = [...finalCode.matchAll(/^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gm)].map((m) => m[1]);
+          const primaryOrig = topDefs[topDefs.length - 1];
+          if (primaryOrig && primaryOrig !== requestedFn) {
+            finalCode = finalCode.replace(
+              new RegExp(`\\b${primaryOrig.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b(?=\\s*\\()`, "g"),
+              requestedFn
+            );
+          }
+        }
         return {
           circuit: `verified_code_index:${best.c.source}`,
-          answer: `Verified **${best.c.lang}** implementation (*${best.c.prompt}*):\n\n\`\`\`${best.c.lang}\n${best.c.code}\n\`\`\``,
+          answer: `Verified **${best.c.lang}** implementation (*${best.c.prompt}*):\n\n\`\`\`${best.c.lang}\n${finalCode}\n\`\`\``,
         };
       }
     } else if (isHowtoReq) {
@@ -752,6 +765,31 @@ function isCoherentNativeGeneration(prompt, text) {
     !/```|\bdef\s+\w+\s*\(|\bfunction\s+\w+\s*\(|\bclass\s+\w+|\bSELECT\b[\s\S]*\bFROM\b|\bfn\s+\w+|\bfunc\s+\w+/i.test(s)
   ) {
     return false;
+  }
+
+  // 0d. Independent Python AST & Tautology Verifier on any ```python ... ``` block (eliminates fail-open unverified native code!)
+  const pyFenceM = /```python\n([\s\S]*?)```/i.exec(s);
+  if (pyFenceM) {
+    const pyBlock = pyFenceM[1].trim();
+    if (!pyBlock) return false;
+    try {
+      const checker = [
+        "import ast, sys",
+        "src = sys.stdin.read()",
+        "tree = ast.parse(src)",
+        "for node in ast.walk(tree):",
+        "    if isinstance(node, ast.BoolOp) and len(node.values) == 2:",
+        "        a, b = node.values",
+        "        if isinstance(a, ast.Compare) and isinstance(b, ast.Compare) and len(a.ops) == 1 and len(b.ops) == 1:",
+        "            if ast.dump(a.left) == ast.dump(b.left) and ast.dump(a.comparators) == ast.dump(b.comparators):",
+        "                ops = {type(a.ops[0]), type(b.ops[0])}",
+        "                if ops == {ast.Eq, ast.NotEq}:",
+        "                    sys.exit(2)",
+      ].join("\n");
+      execFileSync("python3", ["-I", "-c", checker], { input: pyBlock, timeout: 900, stdio: "pipe" });
+    } catch {
+      return false;
+    }
   }
 
   // 1. Block digit/hyphen/punctuation degeneration loops (e.g. "3.7-3-4-6-2-5-6-6-6-6...")

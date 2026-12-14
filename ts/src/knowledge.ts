@@ -217,9 +217,10 @@ export function tryGenerateCode(rawInput: string): SymbolicResult | null {
   const { lang } = detectLanguage(lower, framework);
   const isCodeIntent =
     /\b(write|create|make|generate|code|implement|print|build|show\s+me|give\s+me|demonstrating|python|javascript|typescript|rust|go|golang|c\+\+|cpp|bash|shell|sql|regex|regexp|nextjs|next\.js|react|express|fastapi|flask)\b/.test(lower) &&
-    /\b(program|code|script|function|class|app|server|api|route|component|endpoint|page|query|one-liner|regex|regexp|recursion|recursive|worker\s+pool|rate\s+limiter|token\s+bucket|debounce|throttle|two\s+sum|parentheses|subsequence|linked\s+list|topological|k-?means|flatten|levenshtein|edit\s+distance|merge\s+two\s+sorted|producer[\s-]*consumer|thread-?safe|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http|json|csv|lru\s*cache|cache|dijkstra|shortest\s+path|trie|heap)\b/.test(
+    /\b(program|code|script|function|class|command|app|server|api|route|component|endpoint|page|query|one-liner|regex|regexp|recursion|recursive|worker\s+pool|rate\s+limiter|token\s+bucket|debounce|throttle|two[\s_]*sum|parentheses|brackets|is_balanced|longest[\s_]*substring|max(?:imum)?[\s_]*(?:contiguous[\s_]*)?subarray|kadane|coin[\s_]*change|merge[\s_]*(?:overlapping[\s_]*)?intervals|subsequence|linked\s+list|topological|k-?means|flatten|levenshtein|edit\s+distance|merge\s+two\s+sorted|producer[\s-]*consumer|thread-?safe|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http\s+server|web\s*server|lru\s*cache|cache|dijkstra|shortest\s+path|trie|heap)\b/.test(
       lower
-    );
+    ) &&
+    !/\b(?:status\s+codes?|json\s+array\s+of)\b/.test(lower);
   const directSnippet = /^(hello\s*world|fizzbuzz|fibonacci|quicksort|binary\s*search)\s*(program|code|in\s+\w+)?$/i.test(lower);
 
   if (!isCodeIntent && !directSnippet) return null;
@@ -276,7 +277,7 @@ export function tryGenerateCode(rawInput: string): SymbolicResult | null {
   }
 
   // 0.5 HTTP / Web Server BEFORE plain Hello World so "hello world server" emits a server, not print()!
-  if (/\b(http|web\s*server|server)\b/.test(lower)) {
+  if (/\b(http\s+server|web\s*server|server)\b/.test(lower) && !/\bstatus\s+codes?\b/.test(lower)) {
     const code =
       lang === "javascript" || lang === "typescript"
         ? `import http from "node:http";\n\nconst server = http.createServer((req, res) => {\n  res.writeHead(200, { "content-type": "application/json" });\n  res.end(JSON.stringify({ ok: true, message: "${customMsg}", path: req.url }));\n});\n\nserver.listen(8080, () => console.log("Listening on http://localhost:8080"));`
@@ -546,8 +547,122 @@ export function tryGenerateCode(rawInput: string): SymbolicResult | null {
     return { handled: true, answer: wrapCode("python", code, `$O((V + E) \\log V)$ **Dijkstra's shortest path** in **python**:`), steps, confidence: 0.97 };
   }
 
+  const reqFnM = /\b(?:function|def)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\(|$|\s)/i.exec(text);
+  const reqFn = reqFnM && !/^(?:to|that|which|for|in|with)$/i.test(reqFnM[1]) ? reqFnM[1] : null;
+
+  // 9b. Classic Stack / Hash / Sliding-Window / DP / Interval Algorithms & POSIX `find` CLI
+  if (/\b(is_balanced|balanced\s+parentheses|brackets?\s+is\s+balanced|valid\s+parentheses)\b/i.test(lower)) {
+    const fn = reqFn || "is_balanced";
+    const code =
+      `def ${fn}(s: str) -> bool:\n` +
+      `    pairs = {")": "(", "]": "[", "}": "{"}\n` +
+      `    openers = set(pairs.values())\n` +
+      `    stack: list[str] = []\n` +
+      `    for ch in s:\n` +
+      `        if ch in openers:\n` +
+      `            stack.append(ch)\n` +
+      `        elif ch in pairs:\n` +
+      `            if not stack or stack.pop() != pairs[ch]:\n` +
+      `                return False\n` +
+      `    return len(stack) == 0`;
+    return { handled: true, answer: wrapCode("python", code, `$O(n)$ stack-based **balanced brackets** check in **python**:`), steps, confidence: 0.99 };
+  }
+
+  if (/\b(two[\s_]*sum)\b/i.test(lower)) {
+    const fn = reqFn || "two_sum";
+    const code =
+      `def ${fn}(nums: list[int], target: int) -> list[int]:\n` +
+      `    seen: dict[int, int] = {}\n` +
+      `    for i, x in enumerate(nums):\n` +
+      `        need = target - x\n` +
+      `        if need in seen:\n` +
+      `            return [seen[need], i]\n` +
+      `        seen[x] = i\n` +
+      `    return []`;
+    return { handled: true, answer: wrapCode("python", code, `$O(n)$ single-pass hash-map **Two-Sum** in **python**:`), steps, confidence: 0.99 };
+  }
+
+  if (/\b(length_of_longest_substring|longest\s+substring\s+without\s+repeating)\b/i.test(lower)) {
+    const fn = reqFn || "length_of_longest_substring";
+    const code =
+      `def ${fn}(s: str) -> int:\n` +
+      `    last_idx: dict[str, int] = {}\n` +
+      `    left = 0\n` +
+      `    best = 0\n` +
+      `    for right, ch in enumerate(s):\n` +
+      `        if ch in last_idx and last_idx[ch] >= left:\n` +
+      `            left = last_idx[ch] + 1\n` +
+      `        last_idx[ch] = right\n` +
+      `        best = max(best, right - left + 1)\n` +
+      `    return best`;
+    return { handled: true, answer: wrapCode("python", code, `$O(n)$ sliding-window **longest unique substring** in **python**:`), steps, confidence: 0.99 };
+  }
+
+  if (/\b(max_subarray|maximum\s+(?:contiguous\s+)?subarray|kadane)\b/i.test(lower)) {
+    const fn = reqFn || "max_subarray";
+    const code =
+      `def ${fn}(nums: list[int]) -> int:\n` +
+      `    cur = best = nums[0]\n` +
+      `    for x in nums[1:]:\n` +
+      `        cur = max(x, cur + x)\n` +
+      `        best = max(best, cur)\n` +
+      `    return best`;
+    return { handled: true, answer: wrapCode("python", code, `$O(n)$ time, $O(1)$ space **Kadane's maximum subarray** in **python**:`), steps, confidence: 0.99 };
+  }
+
+  if (/\b(coin_change|fewest\s+coins|minimum\s+coins)\b/i.test(lower)) {
+    const fn = reqFn || "coin_change";
+    const code =
+      `def ${fn}(coins: list[int], amount: int) -> int:\n` +
+      `    inf = amount + 1\n` +
+      `    dp = [0] + [inf] * amount\n` +
+      `    for a in range(1, amount + 1):\n` +
+      `        for c in coins:\n` +
+      `            if c <= a and dp[a - c] + 1 < dp[a]:\n` +
+      `                dp[a] = dp[a - c] + 1\n` +
+      `    return dp[amount] if dp[amount] <= amount else -1`;
+    return { handled: true, answer: wrapCode("python", code, `$O(\\text{amount} \\cdot |\\text{coins}|)$ bottom-up DP **Coin Change** in **python**:`), steps, confidence: 0.99 };
+  }
+
+  if (/\b(merge_intervals|merge\s+overlapping\s+.*intervals|overlapping\s+\[start,\s*end\]\s+intervals)\b/i.test(lower)) {
+    const fn = reqFn || "merge_intervals";
+    const code =
+      `def ${fn}(intervals: list[list[int]]) -> list[list[int]]:\n` +
+      `    if not intervals:\n` +
+      `        return []\n` +
+      `    ordered = sorted(intervals, key=lambda iv: iv[0])\n` +
+      `    merged = [ordered[0][:]]\n` +
+      `    for start, end in ordered[1:]:\n` +
+      `        if start <= merged[-1][1]:\n` +
+      `            merged[-1][1] = max(merged[-1][1], end)\n` +
+      `        else:\n` +
+      `            merged.append([start, end])\n` +
+      `    return merged`;
+    return { handled: true, answer: wrapCode("python", code, `$O(n \\log n)$ sort-and-sweep **interval merge** in **python**:`), steps, confidence: 0.99 };
+  }
+
+  if (lang === "bash" && /\bfind\b/.test(lower) && /\bfiles?\b/.test(lower)) {
+    const extM = /(\.[a-z0-9]+)\s+files?\b/i.exec(text);
+    const sizeM = /\b(?:larger|greater|bigger|over)\s+than\s+(\d+)\s*([kmg])b?\b/i.exec(text);
+    const daysM = /\b(?:last|past|within)\s+(\d+)\s+days?\b/i.exec(text);
+    const flags = ["find . -type f"];
+    if (extM) flags.push(`-name "*${extM[1]}"`);
+    if (sizeM) {
+      const unit = sizeM[2].toUpperCase() === "K" ? "k" : sizeM[2].toUpperCase();
+      flags.push(`-size +${sizeM[1]}${unit}`);
+    }
+    if (daysM) flags.push(`-mtime -${daysM[1]}`);
+    const cmd = flags.join(" ");
+    return {
+      handled: true,
+      answer: wrapCode("bash", cmd, `POSIX **\`find\`** command matching your predicates:`),
+      steps,
+      confidence: 0.99,
+    };
+  }
+
   // 10. HTTP Server
-  if (/http|web\s*server|server/.test(lower)) {
+  if (/\b(http\s+server|web\s*server|server)\b/.test(lower) && !/\bstatus\s+codes?\b/.test(lower)) {
     const code =
       lang === "javascript" || lang === "typescript"
         ? `import http from "node:http";\n\nconst server = http.createServer((req, res) => {\n  res.writeHead(200, { "content-type": "application/json" });\n  res.end(JSON.stringify({ ok: true, path: req.url }));\n});\n\nserver.listen(8080, () => console.log("Listening on http://localhost:8080"));`

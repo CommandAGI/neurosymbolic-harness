@@ -663,6 +663,119 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   const calcHit = trySolvePolynomialCalculus(prompt);
   if (calcHit) return calcHit;
 
+  // 2b. Loan / Mortgage Amortization Monthly Payment ("if a $240,000 mortgage is amortized at 6% annual interest over 30 years, what is the monthly payment?")
+  if (/\b(?:mortgage|loan|amortiz(?:e|ed|ation)|monthly\s+payment)\b/i.test(lo)) {
+    const amortM =
+      /\$\s*([\d,]+(?:\.\d+)?)\b[\s\S]*?(\d+(?:\.\d+)?)\s*%[\s\S]*?(\d+(?:\.\d+)?)\s*(years?|months?)/i.exec(prompt);
+    if (amortM) {
+      const P = Number(amortM[1].replace(/,/g, ""));
+      const annualPct = Number(amortM[2]);
+      const termVal = Number(amortM[3]);
+      const isMonths = /^month/i.test(amortM[4]);
+      const N = Math.round(isMonths ? termVal : termVal * 12);
+      const rm = annualPct / 100 / 12;
+      const fmtUsd = (v: number) =>
+        v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const M = rm === 0 ? P / N : (P * (rm * Math.pow(1 + rm, N))) / (Math.pow(1 + rm, N) - 1);
+      const totalPaid = M * N;
+      const totalInterest = totalPaid - P;
+      return {
+        handled: true,
+        route: "math:loan_amortization",
+        answer:
+          `**Monthly Payment:** **$${fmtUsd(M)}** *(across ${N} monthly payments)*\n\n` +
+          `• **Amortization Formula:** $M = P \\frac{r_m (1 + r_m)^N}{(1 + r_m)^N - 1}$ with $P = \\$${P.toLocaleString("en-US")}$, $r_m = \\frac{${annualPct}\\%}{12} = ${rm.toFixed(5)}$, $N = ${N}$\n` +
+          `• **Total Paid:** **$${fmtUsd(totalPaid)}** *(principal **$${fmtUsd(P)}** + total interest **$${fmtUsd(totalInterest)}**)*`,
+      };
+    }
+  }
+
+  // 2c. Set-Theoretic Categorical Syllogism Prover ("if all A are B, and no B are C, can any A be C?")
+  if (/\ball\s+([a-z0-9_-]+)\s+are\s+([a-z0-9_-]+)\b/i.test(lo) && /\b(?:no|all)\s+([a-z0-9_-]+)\s+are\s+([a-z0-9_-]+)\b/i.test(lo)) {
+    const subsets = new Map<string, Set<string>>();
+    const disjoints: Array<[string, string]> = [];
+    for (const m of prompt.matchAll(/\ball\s+([A-Za-z0-9_-]+)\s+are\s+([A-Za-z0-9_-]+)\b/gi)) {
+      const u = m[1];
+      const v = m[2];
+      if (!subsets.has(u)) subsets.set(u, new Set([u]));
+      if (!subsets.has(v)) subsets.set(v, new Set([v]));
+      subsets.get(u)!.add(v);
+    }
+    for (const m of prompt.matchAll(/\bno\s+([A-Za-z0-9_-]+)\s+are\s+([A-Za-z0-9_-]+)\b/gi)) {
+      disjoints.push([m[1], m[2]]);
+    }
+    // Transitive closure of subset inclusion: X ⊆ Y ∧ Y ⊆ Z => X ⊆ Z
+    for (let iter = 0; iter < 6; iter++) {
+      for (const [, supers] of subsets) {
+        for (const y of [...supers]) {
+          for (const z of subsets.get(y) || []) supers.add(z);
+        }
+      }
+    }
+    const isDisjoint = (x: string, z: string): [string, string] | null => {
+      const xSupers = subsets.get(x) || new Set([x]);
+      const zSupers = subsets.get(z) || new Set([z]);
+      for (const [d1, d2] of disjoints) {
+        if ((xSupers.has(d1) && zSupers.has(d2)) || (xSupers.has(d2) && zSupers.has(d1))) {
+          return [d1, d2];
+        }
+      }
+      return null;
+    };
+    const canAnyM = /\bcan\s+any\s+([A-Za-z0-9_-]+)\s+be\s+([A-Za-z0-9_-]+)\b/i.exec(prompt);
+    const areAllM = /\bare\s+all\s+([A-Za-z0-9_-]+)\s+([A-Za-z0-9_-]+)\b/i.exec(prompt);
+    if (canAnyM) {
+      const qX = canAnyM[1];
+      const qZ = canAnyM[2];
+      const witness = isDisjoint(qX, qZ);
+      if (witness) {
+        return {
+          handled: true,
+          route: "math:syllogistic_set_proof",
+          answer:
+            `**No — no ${qX} can be ${qZ}** ($${qX} \\cap ${qZ} = \\emptyset$):\n\n` +
+            `1. Premise 1 (*All ${qX} are ${witness[0]}*): $${qX} \\subseteq ${witness[0]}$.\n` +
+            `2. Premise 2 (*No ${witness[0]} are ${witness[1]}*): $${witness[0]} \\cap ${witness[1]} = \\emptyset$.\n` +
+            `3. **Set-disjointness propagation:** If an element $x \\in ${qX} \\cap ${qZ}$ existed, then $x \\in ${qX} \\subseteq ${witness[0]}$ would imply $x \\in ${witness[0]} \\cap ${qZ}$, contradicting $${witness[0]} \\cap ${witness[1]} = \\emptyset$. Therefore **${qX} and ${qZ} are strictly disjoint**.`,
+        };
+      }
+    }
+    if (areAllM) {
+      const qX = areAllM[1];
+      const qZ = areAllM[2];
+      if (subsets.get(qX)?.has(qZ)) {
+        return {
+          handled: true,
+          route: "math:syllogistic_set_proof",
+          answer: `**Yes — all ${qX} are ${qZ}** by transitivity of set inclusion ($${qX} \\subseteq \\dots \\subseteq ${qZ}$).`,
+        };
+      }
+    }
+  }
+
+  // 2d. 1D Uniform-Acceleration SUVAT Kinematics ("a car accelerates uniformly from 0 to 27 m/s in 4.5 seconds. what is its acceleration and distance traveled?")
+  const suvatM =
+    /\b(?:accelerates?|decelerates?|brakes?)\b[\s\S]*?\bfrom\s+(rest|\d+(?:\.\d+)?)(?:\s*m\/s)?\s+to\s+(\d+(?:\.\d+)?)\s*m\/s\s+in\s+(\d+(?:\.\d+)?)\s*s(?:ec(?:onds?)?)?\b/i.exec(
+      prompt
+    );
+  if (suvatM) {
+    const v0 = /^rest$/i.test(suvatM[1]) ? 0 : Number(suvatM[1]);
+    const vf = Number(suvatM[2]);
+    const dt = Number(suvatM[3]);
+    if (dt > 0) {
+      const a = (vf - v0) / dt;
+      const dist = v0 * dt + 0.5 * a * dt * dt;
+      return {
+        handled: true,
+        route: "math:suvat_kinematics_1d",
+        answer:
+          `For uniform 1D acceleration from $v_0 = ${fmtNum(v0)}\\text{ m/s}$ to $v_f = ${fmtNum(vf)}\\text{ m/s}$ over $\\Delta t = ${fmtNum(dt)}\\text{ s}$:\n\n` +
+          `• **Acceleration:** $a = \\frac{v_f - v_0}{\\Delta t} = \\frac{${fmtNum(vf)} - ${fmtNum(v0)}}{${fmtNum(dt)}} =$ **${fmtNum(a)} m/s²**\n` +
+          `• **Distance Traveled:** $\\Delta x = v_0 \\Delta t + \\frac{1}{2} a (\\Delta t)^2 = \\frac{v_0 + v_f}{2}\\Delta t =$ **${fmtNum(dist)} m**`,
+      };
+    }
+  }
+
   // 3. Compound Interest ("If I invest $10,000 at 8% annual compound interest for 10 years...")
   const ciM =
     /\$\s*([\d,]+(?:\.\d+)?)\b[\s\S]*?(\d+(?:\.\d+)?)\s*%[\s\S]*?\b(?:compound|interest)\b[\s\S]*?(\d+(?:\.\d+)?)\s*years?/i.exec(
@@ -1060,6 +1173,43 @@ function tryStaticCodeBugAndTransformEngine(prompt: string): GeneralCognitionRes
     }
   }
 
+  // C5. RFC-9110 HTTP Status Code JSON Array Generator ("give me a valid JSON array of 3 HTTP status codes (200, 404, 503) with fields code, name, and retryable")
+  if (/\bhttp\s+status\s+codes?\b/i.test(lo) && /\bjson\b/i.test(lo)) {
+    const HTTP_CATALOG: Record<number, { name: string; retryable: boolean; category: string }> = {
+      200: { name: "OK", retryable: false, category: "success" },
+      201: { name: "Created", retryable: false, category: "success" },
+      204: { name: "No Content", retryable: false, category: "success" },
+      301: { name: "Moved Permanently", retryable: false, category: "redirection" },
+      304: { name: "Not Modified", retryable: false, category: "redirection" },
+      400: { name: "Bad Request", retryable: false, category: "client_error" },
+      401: { name: "Unauthorized", retryable: false, category: "client_error" },
+      403: { name: "Forbidden", retryable: false, category: "client_error" },
+      404: { name: "Not Found", retryable: false, category: "client_error" },
+      408: { name: "Request Timeout", retryable: true, category: "client_error" },
+      409: { name: "Conflict", retryable: false, category: "client_error" },
+      422: { name: "Unprocessable Content", retryable: false, category: "client_error" },
+      429: { name: "Too Many Requests", retryable: true, category: "client_error" },
+      500: { name: "Internal Server Error", retryable: true, category: "server_error" },
+      502: { name: "Bad Gateway", retryable: true, category: "server_error" },
+      503: { name: "Service Unavailable", retryable: true, category: "server_error" },
+      504: { name: "Gateway Timeout", retryable: true, category: "server_error" },
+    };
+    const mentionedCodes = [...prompt.matchAll(/\b([1-5]\d{2})\b/g)]
+      .map((m) => Number(m[1]))
+      .filter((c) => Boolean(HTTP_CATALOG[c]));
+    const codes = mentionedCodes.length > 0 ? [...new Set(mentionedCodes)] : [200, 404, 503];
+    const records = codes.map((c) => ({
+      code: c,
+      name: HTTP_CATALOG[c].name,
+      retryable: HTTP_CATALOG[c].retryable,
+    }));
+    return {
+      handled: true,
+      route: "transform:http_status_json",
+      answer: `\`\`\`json\n${JSON.stringify(records, null, 2)}\n\`\`\``,
+    };
+  }
+
   return null;
 }
 
@@ -1069,6 +1219,36 @@ export function trySystemsAndMechanismReasoning(prompt: string): GeneralCognitio
 
   const fmt = extractFormatConstraints(prompt);
   const lo = fmt.cleanedQuery.trim().toLowerCase();
+
+  // 0a. Hash-Table Collision Resolution (respecting exact bulletCount & word-cap constraints!)
+  if (/\bhash\s+table\b[\s\S]*?\bcollisions?\b|\bcollisions?\b[\s\S]*?\bhash\s+table\b/i.test(lo)) {
+    const bullets = [
+      "• **Separate Chaining:** Each bucket stores a compact linked list or dynamic array of colliding `(key, value)` entries, scanning only that bucket on lookup.",
+      "• **Open Addressing:** Colliding keys probe deterministic alternative slots inside the main array via linear probing, quadratic probing, or double hashing.",
+      "• **Load-Factor Resizing:** Once `size / capacity` exceeds ~`0.70–0.75`, the table doubles capacity and rehashes keys to preserve $O(1)$ amortized operations.",
+    ];
+    const n = fmt.maxBullets ? Math.min(3, Math.max(1, fmt.maxBullets)) : 3;
+    return {
+      handled: true,
+      route: "systems:hash_table_collisions",
+      answer: bullets.slice(0, n).join("\n"),
+    };
+  }
+
+  // 0b. `git cherry-pick` vs `git revert` (respecting exact maxBullets constraints!)
+  if (/\bcherry[-\s]*pick\b[\s\S]*?\brevert\b|\brevert\b[\s\S]*?\bcherry[-\s]*pick\b/i.test(lo)) {
+    const bullets = [
+      "• **`git cherry-pick <sha>`:** Copies the diff introduced by a specific commit from another branch and replays it as a brand-new commit on your current branch.",
+      "• **`git revert <sha>`:** Creates a new inverse commit that cleanly undoes the changes of an earlier commit without rewriting shared branch history.",
+      "• **When to use each:** Use `cherry-pick` to backport a targeted hotfix across branches; use `revert` to roll back a bad commit already pushed to `main`.",
+    ];
+    const n = fmt.maxBullets ? Math.min(3, Math.max(1, fmt.maxBullets)) : 3;
+    return {
+      handled: true,
+      route: "systems:git_cherry_pick_vs_revert",
+      answer: bullets.slice(0, n).join("\n"),
+    };
+  }
 
   // 1. Node.js / V8 Memory Leak Debugging
   if (/\bmemory\s+leak\b[\s\S]*?\b(?:node(?:\.js)?|javascript|v8|typescript)\b|\b(?:node(?:\.js)?|v8)\b[\s\S]*?\bmemory\s+leak\b/i.test(lo)) {

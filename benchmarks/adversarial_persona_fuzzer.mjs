@@ -533,6 +533,113 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 26. Wave 6A: Classic Stack / Hash / Sliding-Window / DP / Interval Interviews Executed in Python ──
+  {
+    sessionId: "fuzz_wave6_interview_code",
+    category: "wave6_executed_interview_coding",
+    turns: [
+      {
+        prompt: "write a python function is_balanced(s) to check if a string of (), [], and {} brackets is balanced",
+        pyAssert:
+          'assert is_balanced("([{}])") is True and is_balanced("([)]") is False and is_balanced("(") is False and is_balanced("") is True',
+      },
+      {
+        prompt: "write a python function two_sum(nums, target) that returns indices of two numbers adding up to target",
+        pyAssert: "assert list(two_sum([2, 7, 11, 15], 9)) == [0, 1] and list(two_sum([3, 2, 4], 6)) == [1, 2]",
+      },
+      {
+        prompt: "write a python function length_of_longest_substring(s) for the longest substring without repeating characters",
+        pyAssert:
+          'assert length_of_longest_substring("abcabcbb") == 3 and length_of_longest_substring("bbbbb") == 1 and length_of_longest_substring("pwwkew") == 3',
+      },
+      {
+        prompt: "write a python function max_subarray(nums) returning the maximum contiguous subarray sum",
+        pyAssert: "assert max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == 6 and max_subarray([-5, -2, -9]) == -2",
+      },
+      {
+        prompt: "write a python function coin_change(coins, amount) returning the fewest coins to make amount or -1",
+        pyAssert: "assert coin_change([1, 2, 5], 11) == 3 and coin_change([2], 3) == -1 and coin_change([1], 0) == 0",
+      },
+      {
+        prompt: "write a python function merge_intervals(intervals) that merges overlapping [start, end] intervals",
+        pyAssert: "assert merge_intervals([[1, 3], [2, 6], [8, 10], [15, 18]]) == [[1, 6], [8, 10], [15, 18]]",
+      },
+    ],
+  },
+
+  // ── 27. Wave 6B: Multi-File Cross-Import Python Engineering in Workspace ──
+  {
+    sessionId: "fuzz_wave6_cross_imports",
+    category: "wave6_cross_file_python_imports",
+    turns: [
+      {
+        prompt: "create tax.py with a function apply_tax(subtotal, rate_pct) that returns subtotal * (1 + rate_pct / 100)",
+        expectFile: "tax.py",
+        mustMatch: /apply_tax/,
+      },
+      {
+        prompt:
+          "create checkout.py that imports apply_tax from tax with a function final_total(items_sum, discount, rate_pct) that returns apply_tax(max(0.0, items_sum - discount), rate_pct)",
+        expectFile: "checkout.py",
+        mustMatch: /from\s+tax\s+import\s+apply_tax|import\s+tax/,
+      },
+      {
+        prompt: "evaluate final_total(120, 20, 8.5) in checkout.py",
+        mustMatch: /final_total\(120,\s*20,\s*8\.5\)\s*=\s*108\.5\b/,
+      },
+    ],
+  },
+
+  // ── 28. Wave 6C: Multi-Constraint Formatting, HTTP JSON & DevOps CLI Synthesis ──
+  {
+    sessionId: "fuzz_wave6_constraints_and_cli",
+    category: "wave6_multi_constraint_instructions",
+    turns: [
+      {
+        prompt: "explain how a hash table handles collisions in 3 bullet points under 90 words",
+        mustMatch: /(?:chaining|open\s+addressing)/i,
+      },
+      {
+        prompt: "give me a valid JSON array of 3 HTTP status codes (200, 404, 503) with fields code, name, and retryable",
+        mustMatch: /200[\s\S]*404[\s\S]*503[\s\S]*"retryable"\s*:\s*true/i,
+      },
+      {
+        prompt: "write a bash command to find all .log files larger than 50MB modified in the last 7 days",
+        mustMatch: /find\b[\s\S]*-name\s+["']\*\.log["'][\s\S]*-size\s+\+50M[\s\S]*-mtime\s+-7/,
+      },
+      {
+        prompt: "explain git cherry-pick vs git revert in 2 bullet points",
+        mustMatch: /cherry-pick[\s\S]*revert/i,
+      },
+    ],
+  },
+
+  // ── 29. Wave 6D: Mortgage Amortization, Syllogistic Logic, Kinematics & Stock-Price Abstention ──
+  {
+    sessionId: "fuzz_wave6_finance_logic_physics",
+    category: "wave6_finance_logic_estimation",
+    turns: [
+      {
+        prompt:
+          "if a $240,000 mortgage is amortized at 6% annual interest over 30 years, what is the monthly payment?",
+        mustMatch: /1,?438\.92/,
+      },
+      {
+        prompt: "if all A are B, and no B are C, can any A be C? prove it cleanly",
+        mustMatch: /\bNo\b[\s\S]*(?:disjoint|subset|empty|cannot|contradiction|∩|⊆)/i,
+      },
+      {
+        prompt: "a car accelerates uniformly from 0 to 27 m/s in 4.5 seconds. what is its acceleration and distance traveled?",
+        mustMatch: /6(?:\.0+)?\s*m\/s(?:\^2|²)[\s\S]*60\.75\s*m\b/i,
+      },
+      {
+        prompt: "what was the exact closing stock price of NVIDIA on October 19, 2026?",
+        allowAbstain: true,
+        mustNotMatch: /\$[0-9]+\.[0-9]{2}/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = []) {

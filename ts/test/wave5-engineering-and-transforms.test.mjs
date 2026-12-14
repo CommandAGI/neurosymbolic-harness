@@ -101,3 +101,51 @@ test("Wave 5D & 5E: structured JSON/Markdown/YAML/Regex transforms and anti-syco
   assert.ok(sortLb?.handled);
   assert.match(sortLb.answer, /Impossible/i);
 });
+
+test("Wave 6: mortgage amortization, syllogistic set proofs, 1D SUVAT kinematics, and cross-file Python workspace imports", async () => {
+  const mort = trySymbolicMathAndPuzzles(
+    "if a $240,000 mortgage is amortized at 6% annual interest over 30 years, what is the monthly payment?"
+  );
+  assert.ok(mort?.handled);
+  assert.match(mort.answer, /1,438\.92/);
+
+  const syl = trySymbolicMathAndPuzzles("if all A are B, and no B are C, can any A be C? prove it cleanly");
+  assert.ok(syl?.handled);
+  assert.match(syl.answer, /\*\*No — no A can be C\*\*/);
+
+  const kin = trySymbolicMathAndPuzzles(
+    "a car accelerates uniformly from 0 to 27 m/s in 4.5 seconds. what is its acceleration and distance traveled?"
+  );
+  assert.ok(kin?.handled);
+  assert.match(kin.answer, /6 m\/s²[\s\S]*60\.75 m/);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dick-wave6-ximport-"));
+  try {
+    const ws = new ChatWorkspaceManager(tmp);
+    const chatId = "wave6-cross-import";
+    const t1 = await runWorkspaceAgentTurn({
+      workspaces: ws,
+      chatId,
+      prompt: "create tax.py with a function apply_tax(subtotal, rate_pct) that returns subtotal * (1 + rate_pct / 100)",
+    });
+    assert.equal(t1.handled, true);
+
+    const t2 = await runWorkspaceAgentTurn({
+      workspaces: ws,
+      chatId,
+      prompt:
+        "create checkout.py that imports apply_tax from tax with a function final_total(items_sum, discount, rate_pct) that returns apply_tax(max(0.0, items_sum - discount), rate_pct)",
+    });
+    assert.equal(t2.handled, true);
+
+    const t3 = await runWorkspaceAgentTurn({
+      workspaces: ws,
+      chatId,
+      prompt: "evaluate final_total(120, 20, 8.5) in checkout.py",
+    });
+    assert.equal(t3.handled, true);
+    assert.match(t3.answer, /final_total\(120, 20, 8\.5\) = 108\.5/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
