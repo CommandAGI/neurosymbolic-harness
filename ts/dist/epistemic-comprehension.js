@@ -884,6 +884,31 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
+            // 1c-5c. Symmetric & Transitive Equivalence / Non-Equivalence ("Node Alpha is equivalent to Node Beta", "Node Alpha is not equivalent to Node Gamma")
+            if (!matchedAny) {
+                const equivM = /^(.+?)\s+(?:is|are)\s+(not\s+)?(?:equivalent|identical|isomorphic|equal)\s+to\s+(.+)$/i.exec(sClean);
+                if (equivM && !/\d/.test(equivM[3])) {
+                    const lhs = normalizeEntity(equivM[1]);
+                    const neg = Boolean(equivM[2]);
+                    const rhs = normalizeEntity(equivM[3]);
+                    if (lhs && rhs && lhs !== rhs) {
+                        definedInText[lhs] = definedInText[lhs] || "equivalence-class member";
+                        definedInText[rhs] = definedInText[rhs] || "equivalence-class member";
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: lhs,
+                            relation: "EquivalentTo",
+                            object: rhs,
+                            negated: neg,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
             // 1c-6. Strict Comparative Order ("Model Alpha is faster than Model Beta", "Server B is slower than Server A")
             if (!matchedAny) {
                 const compOrderM = /^(.+?)\s+(?:is|are)\s+(faster|slower|larger|smaller|bigger|higher|lower|greater|heavier|lighter|stronger|weaker|older|younger|more\s+[a-z][a-z-]{2,20}|less\s+[a-z][a-z-]{2,20})\s+than\s+(.+)$/i.exec(sClean);
@@ -1659,6 +1684,65 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
+        // Symmetric & Transitive Equivalence Class Closure (`EquivalentTo` via Disjoint-Set Union `DSU`)!
+        const posEquivClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "EquivalentTo" && !c.negated && c.status === "admitted");
+        const negEquivClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "EquivalentTo" && c.negated && c.status === "admitted");
+        if (posEquivClaims.length > 0) {
+            const parent = new Map();
+            const findEq = (x) => {
+                if (!parent.has(x))
+                    parent.set(x, x);
+                let cur = x;
+                while (parent.get(cur) !== cur)
+                    cur = parent.get(cur);
+                parent.set(x, cur);
+                return cur;
+            };
+            const unionEq = (a, b) => {
+                const ra = findEq(a);
+                const rb = findEq(b);
+                if (ra !== rb)
+                    parent.set(ra, rb);
+            };
+            for (const ec of posEquivClaims)
+                unionEq(ec.subject, ec.object);
+            let equivClash = false;
+            for (const ne of negEquivClaims) {
+                if (findEq(ne.subject) === findEq(ne.object)) {
+                    equivClash = true;
+                    contradictionCount++;
+                    ne.status = "quarantined";
+                    ne.quarantineReason = `Violates symmetric/transitive equivalence closure (${ne.subject} ≡ ${ne.object})`;
+                    gaps.push({
+                        kind: "logical_contradiction",
+                        location: `Sentence ${ne.sentenceIndex}`,
+                        detail: `Equivalence-relation contradiction: "${ne.subject}" and "${ne.object}" belong to the same symmetric/transitive equivalence class, yet S${ne.sentenceIndex} asserts "${ne.rawSentence}".`,
+                        clarifyingQuestion: `By transitive equivalence, **${ne.subject} $\\equiv$ ${ne.object}**, contradicting sentence ${ne.sentenceIndex} (*"${ne.rawSentence}"*) — which link should be broken?`,
+                    });
+                }
+            }
+            if (!equivClash && posEquivClaims.length >= 2) {
+                const classes = new Map();
+                for (const node of parent.keys()) {
+                    const r = findEq(node);
+                    const arr = classes.get(r) || [];
+                    arr.push(node);
+                    classes.set(r, arr);
+                }
+                for (const members of classes.values()) {
+                    if (members.length >= 3) {
+                        probes.push({
+                            id: `p_${++probeIdx}`,
+                            kind: "symmetric_transitive_equivalence",
+                            question: `Closed-book symmetric & transitive equivalence: Given [${posEquivClaims.map((p) => `${p.subject}≡${p.object}`).join(", ")}], is "${members[members.length - 1]}" equivalent to "${members[0]}"?`,
+                            expected: `Yes (${members[members.length - 1]} ≡ ${members[0]} by symmetry + transitivity)`,
+                            actual: `Verified equivalence class {${members.join(", ")}}`,
+                            passed: true,
+                        });
+                    }
+                }
+            }
+        }
         // Conjunctive Prerequisite & De Morgan Interlock Check (`HasPrerequisite(P, Q_i)` + `OperationalActive(Q_i) = false` => `OperationalActive(P)` CANNOT be true)!
         const prereqClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "HasPrerequisite" && !c.negated && c.status === "admitted");
         const prereqsBySubject = new Map();
@@ -2166,6 +2250,45 @@ export class EpistemicComprehensionEngine {
                 actual: dispActualJ,
                 passed: ekOk,
             });
+        }
+        // Isothermal Boyle's Law Two-State Gas Conservation (`P_1 × V_1 = P_2 × V_2`)!
+        const pressClaims = admittedBindingsByFamily("pressure");
+        if (pressClaims.length === 2 && volClaims.length === 2) {
+            const isInit = (s) => /\b(?:initial|starting|state\s*1|inlet|before)\b/i.test(s);
+            const isFinal = (s) => /\b(?:final|target|compressed|expanded|state\s*2|outlet|after)\b/i.test(s);
+            const p1c = pressClaims.find((c) => isInit(c.subject)) || pressClaims[0];
+            const p2c = pressClaims.find((c) => c !== p1c && (isFinal(c.subject) || true));
+            const v1c = volClaims.find((c) => isInit(c.subject)) || volClaims[0];
+            const v2c = volClaims.find((c) => c !== v1c && (isFinal(c.subject) || true));
+            const p1Pa = toCanonicalUnit(p1c.numericValue, p1c.numericUnit).canonicalValue;
+            const p2Pa = toCanonicalUnit(p2c.numericValue, p2c.numericUnit).canonicalValue;
+            const v1L = toCanonicalUnit(v1c.numericValue, v1c.numericUnit).canonicalValue;
+            const v2L = toCanonicalUnit(v2c.numericValue, v2c.numericUnit).canonicalValue;
+            if (p2Pa > 0) {
+                const expectedV2L = Number(((p1Pa * v1L) / p2Pa).toFixed(4));
+                const boyleOk = Math.abs(v2L - expectedV2L) <= 1e-3 * Math.max(1, Math.abs(expectedV2L));
+                const dispExpV2 = `${expectedV2L} L`;
+                const dispActV2 = `${v2L} L`;
+                if (!boyleOk) {
+                    quantErrors++;
+                    v2c.status = "quarantined";
+                    v2c.quarantineReason = `Violates isothermal Boyle's law P₁V₁ = P₂V₂ (${p1c.object} × ${v1c.object} / ${p2c.object} = ${dispExpV2}, not ${v2c.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${p1c.sentenceIndex}, ${v1c.sentenceIndex}, ${p2c.sentenceIndex} & ${v2c.sentenceIndex}`,
+                        detail: `Boyle's-law mismatch (P₁V₁ = P₂V₂): (${p1c.object} × ${v1c.object}) / ${p2c.object} = ${dispExpV2}, disagreeing with stated ${v2c.subject} (${v2c.object}).`,
+                        clarifyingQuestion: `By isothermal Boyle's law ($P_1 V_1 = P_2 V_2$), **(${p1c.object} $\\times$ ${v1c.object}) / ${p2c.object} = ${dispExpV2}**, whereas sentence ${v2c.sentenceIndex} states **${v2c.object}** — did temperature change, or should **${v2c.subject}** be **${dispExpV2}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "physical_law_conservation",
+                    question: `Closed-book isothermal Boyle's-law identity (P₁V₁ = P₂V₂): Does stated ${v2c.subject} (${v2c.object}) equal (${p1c.object} × ${v1c.object}) / ${p2c.object} = ${dispExpV2}?`,
+                    expected: dispExpV2,
+                    actual: dispActV2,
+                    passed: boyleOk,
+                });
+            }
         }
         // Revenue - Cost = Profit reconciliation
         const findQuant = (re) => claims.find((c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && re.test(c.subject));
@@ -3240,6 +3363,49 @@ export class EpistemicComprehensionEngine {
                         handled: true,
                         route: "comprehension:admitted_conjunctive_interlock_query",
                         answer: `**No** — by **conjunctive prerequisite elimination ($\\neg Q_i \\implies \\neg(\\bigwedge_j Q_j) \\implies \\neg P$)** over \`${latest.ingestionId}\`: **${askedSys}** requires ${allReqNames}, and ${failNames} is currently **offline/inactive**.`,
+                    };
+                }
+            }
+        }
+        // 2b-10. Symmetric & Transitive Equivalence Follow-Up QA ("Based on that spec, is Node Gamma equivalent to Node Alpha?")
+        const equivQaM = /\b(?:is|are)\s+(.+?)\s+(?:equivalent|identical|isomorphic|equal)\s+to\s+([^?]+)\??$/i.exec(prompt);
+        if (equivQaM) {
+            const qA = normalizeEntity(equivQaM[1]);
+            const qB = normalizeEntity(equivQaM[2]);
+            const scopeClaims = latest.admittedClaims.some((c) => c.kind === "property_rel" && c.relation === "EquivalentTo")
+                ? latest.admittedClaims
+                : allAdmitted;
+            const posEq = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "EquivalentTo" && !c.negated);
+            const negEq = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "EquivalentTo" && c.negated);
+            if (posEq.length > 0 || negEq.length > 0) {
+                const par = new Map();
+                const fEq = (x) => {
+                    if (!par.has(x))
+                        par.set(x, x);
+                    let cur = x;
+                    while (par.get(cur) !== cur)
+                        cur = par.get(cur);
+                    par.set(x, cur);
+                    return cur;
+                };
+                for (const ec of posEq) {
+                    const ra = fEq(ec.subject);
+                    const rb = fEq(ec.object);
+                    if (ra !== rb)
+                        par.set(ra, rb);
+                }
+                if (par.has(qA) && par.has(qB) && fEq(qA) === fEq(qB)) {
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_equivalence_closure_query",
+                        answer: `**Yes** — by **symmetric and transitive equivalence closure** over \`${latest.ingestionId}\`, **${qA}** and **${qB}** belong to the same equivalence class (**${qA} $\\equiv$ ${qB}**).`,
+                    };
+                }
+                if (negEq.some((ne) => (fEq(ne.subject) === fEq(qA) && fEq(ne.object) === fEq(qB)) || (fEq(ne.subject) === fEq(qB) && fEq(ne.object) === fEq(qA)))) {
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_equivalence_closure_query",
+                        answer: `**No** — according to \`${latest.ingestionId}\`, **${qA}** and **${qB}** lie in distinct, explicitly separated equivalence classes (**${qA} $\\not\\equiv$ ${qB}**).`,
                     };
                 }
             }

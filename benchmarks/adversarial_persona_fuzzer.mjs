@@ -2770,6 +2770,95 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 97. Wave 32A: Symmetric & Transitive Equivalence Closure Clash + QA & Isothermal Boyle's Law P1*V1=P2*V2 Conservation Repair ──
+  {
+    sessionId: "fuzz_wave32_equivalence_closure_and_boyles_law",
+    category: "wave32_equiv_boyle_planar_4k3_bellmanford_2pc_amdahl",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this topology spec: Node Alpha is equivalent to Node Beta. Node Beta is equivalent to Node Gamma. Node Alpha is not equivalent to Node Gamma.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*Equivalence/i,
+      },
+      {
+        prompt:
+          "Ingest and verify this topology spec: Node Alpha is equivalent to Node Beta. Node Beta is equivalent to Node Gamma.",
+        mustMatch: /UNDERSTOOD[\s\S]*symmetric_transitive_equivalence/,
+      },
+      {
+        prompt: "Based on that spec, is Node Gamma equivalent to Node Alpha?",
+        mustMatch: /^\*\*Yes\*\*[\s\S]*equivalence class/i,
+        mustNotMatch: /Greek alphabet/i,
+      },
+      {
+        prompt:
+          "Ingest and audit this isothermal gas compression test: Initial gas pressure is 2 bar. Initial gas volume is 15 L. Final gas pressure is 6 bar. Final gas volume is 8 L.",
+        mustMatch: /physical_law_conservation[\s\S]*5 L/i,
+      },
+      {
+        prompt: "Final gas volume is 5 L",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+    ],
+  },
+
+  // ── 98. Wave 32B: K_5 Non-Planarity, 4k+3 Primes, Bellman-Ford -> Negative Cycle, Longest Palindromic Substring, 2PC, sendfile, GQA KV-Cache, Bohr Effect & Amdahl's Law ──
+  {
+    sessionId: "fuzz_wave32_k5_4k3_bellmanford_lps_2pc_sendfile_gqa_bohr_amdahl",
+    category: "wave32_equiv_boyle_planar_4k3_bellmanford_2pc_amdahl",
+    turns: [
+      {
+        prompt:
+          "write a python function `bellman_ford(n, edges, src)` computing shortest distances in a directed graph with negative edge weights (returning None on a reachable negative cycle)",
+        mustMatch: /def bellman_ford/,
+        pyAssert:
+          "assert bellman_ford(4, [(0,1,4),(0,2,5),(1,2,-3),(2,3,2)], 0) == [0.0,4.0,1.0,3.0] and bellman_ford(3, [(0,1,1),(1,2,-3),(2,0,1)], 0) is None",
+      },
+      {
+        prompt:
+          "now write `find_negative_cycle(n, edges)` that extracts and returns the actual list of vertices forming a negative-weight cycle (or `[]` if none exists)",
+        mustMatch: /def find_negative_cycle/,
+        pyAssert:
+          "cyc = find_negative_cycle(4, [(0,1,1),(1,2,-3),(2,3,1),(3,1,1)]); assert set(cyc) == {1,2,3} and find_negative_cycle(3, [(0,1,2),(1,2,3)]) == []",
+      },
+      {
+        prompt: "write a python function `longest_palindromic_substring(s)` returning the longest palindromic substring of s",
+        mustMatch: /def longest_palindromic_substring[\s\S]*return s\[best_start/,
+        pyAssert:
+          'assert longest_palindromic_substring("babad") in ("bab","aba") and longest_palindromic_substring("cbbd") == "bb" and longest_palindromic_substring("a") == "a"',
+      },
+      {
+        prompt: "prove that the complete graph K_5 (5 vertices, 10 edges) is non-planar using Eulers formula V - E + F = 2",
+        mustMatch: /HARD_VERIFIED[\s\S]*2E >= 3F/,
+      },
+      {
+        prompt: "prove that there are infinitely many prime numbers of the form 4k + 3",
+        mustMatch: /HARD_VERIFIED[\s\S]*4·∏S - 1/,
+      },
+      {
+        prompt: "why is Two-Phase Commit (2PC) a blocking protocol if the coordinator crashes after sending PREPARE, and how do Raft or Paxos avoid blocking?",
+        mustMatch: /uncertainty window[\s\S]*quorum/i,
+      },
+      {
+        prompt: "how does Linux zero-copy sendfile() avoid user-space buffer copies and context switches compared to a normal read() + write() loop?",
+        mustMatch: /Scatter-Gather DMA[\s\S]*0 CPU Copies/i,
+      },
+      {
+        prompt: "how much GPU memory does the KV cache use in FP16, and how does Grouped-Query Attention (GQA) reduce KV cache size compared to Multi-Head Attention (MHA)?",
+        mustMatch: /16\.0\\text\{ GiB\}[\s\S]*4\.0\\text\{ GiB\}/,
+      },
+      {
+        prompt: "what is the Bohr effect in hemoglobin, and why does high CO2 / low pH in exercising muscle shift the oxygen dissociation curve to the right?",
+        mustMatch: /carbonic anhydrase[\s\S]*His[\s\S]*right/i,
+      },
+      {
+        prompt:
+          "by Amdahls Law, if 80% of a program can be parallelized and 20% is strictly serial, what is the speedup on 16 CPU cores and the maximum possible speedup with infinite cores?",
+        mustMatch: /4\.00x[\s\S]*5\.00x/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

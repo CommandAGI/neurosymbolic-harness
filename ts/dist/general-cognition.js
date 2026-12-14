@@ -20,6 +20,27 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Amdahl's Law Parallel Speedup & Serial-Bottleneck Ceiling Solver (`S(N) = 1 / ((1 - p) + p / N)`)!
+    if (/\bamdahl'?s?\s+law\b/i.test(lo) || (/\bparalleliz(?:ed|able)\b/i.test(lo) && /\bserial\b/i.test(lo) && /\bspeedup\b/i.test(lo))) {
+        const parM = /(\d+(?:\.\d+)?)\s*%[\s\S]{0,40}?\bparallel/i.exec(prompt) || /\bparallel[a-z\s]{0,25}?(\d+(?:\.\d+)?)\s*%/i.exec(prompt);
+        const coresM = /\b(\d+)\s*(?:cpu\s+)?(?:cores?|processors?|threads?|workers?|gpus?)\b/i.exec(prompt);
+        if (parM) {
+            const p = Number(parM[1]) / 100;
+            if (p > 0 && p < 1) {
+                const sFrac = Number((1 - p).toFixed(6));
+                const nCores = coresM ? Number(coresM[1]) : 16;
+                const speedupN = 1 / (sFrac + p / nCores);
+                const maxSpeedup = 1 / sFrac;
+                return {
+                    handled: true,
+                    route: "general:amdahls_law_speedup",
+                    answer: `Applying **Amdahl's Law** with parallelizable fraction $p = ${(p * 100).toFixed(2)}\\%$ and strictly serial fraction $1 - p = ${(sFrac * 100).toFixed(2)}\\%$:\n\n` +
+                        `• **Speedup on $N = ${nCores}$ cores (${speedupN.toFixed(2)}x):** $$S(${nCores}) = \\frac{1}{(1 - p) + \\frac{p}{N}} = \\frac{1}{${sFrac} + \\frac{${p}}{${nCores}}} = \\frac{1}{${Number((sFrac + p / nCores).toFixed(6))}} = \\mathbf{${speedupN.toFixed(2)}\\times}$$\n` +
+                        `• **Theoretical ceiling as $N \\to \\infty$ (${maxSpeedup.toFixed(2)}x):** $$S(\\infty) = \\lim_{N \\to \\infty} \\frac{1}{(1 - p) + p/N} = \\frac{1}{1 - p} = \\frac{1}{${sFrac}} = \\mathbf{${maxSpeedup.toFixed(2)}\\times}$$`,
+                };
+            }
+        }
+    }
     // Carnot Maximum Heat-Engine Efficiency & Second-Law Limit (`eta_max = 1 - T_C / T_H` in Kelvin)!
     if ((/\bcarnot\b/i.test(lo) || (/\bheat\s+engine\b/i.test(lo) && /\b(?:100%|efficiency|reservoir|kelvin)\b/i.test(lo))) &&
         /\b\d+(?:\.\d+)?\s*(?:°?\s*[kc]\b|kelvin)/i.test(prompt)) {

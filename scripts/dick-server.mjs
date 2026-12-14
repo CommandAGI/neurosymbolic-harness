@@ -386,6 +386,16 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
         if (asksKthOrderStat && !/\b(?:kth|k-th|nth|n-th)\b/i.test(c.prompt)) {
           continue;
         }
+        // Reject `print(...)`-only `def` snippets that never `return` or `yield` a value when user asks for a function (not printing)!
+        if (
+          c.lang === "python" &&
+          /\b(?:function|def|return(?:s|ing)?)\b/i.test(lo) &&
+          !/\bprint\b/i.test(lo) &&
+          /\bdef\s+[a-zA-Z_]/.test(String(c.code || "")) &&
+          !/\b(?:return|yield)\b/.test(String(c.code || ""))
+        ) {
+          continue;
+        }
         if (reqArity !== null && c.lang === "python") {
           const cDefs = [...String(c.code || "").matchAll(/^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)/gm)];
           if (cDefs.length === 0) continue;

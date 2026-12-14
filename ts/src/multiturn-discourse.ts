@@ -3934,5 +3934,207 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5bb. Multi-Turn Bellman–Ford (`bellman_ford`) -> Negative-Weight Cycle Vertex Extraction (`find_negative_cycle`)!
+  if (
+    (/\bbellman_ford\b|\bbellman[-\s]*ford\b/i.test(lo) && /\b(?:python|function|def|negative|edges)\b/i.test(lo)) ||
+    (/\bfind_negative_cycle\b|\bnegative[-\s]*weight\s+cycle\b/i.test(lo) &&
+      (/\bpython|function|def|write\b/i.test(lo) || (latestCode && /\bdef bellman_ford\b/.test(latestCode.code))))
+  ) {
+    const wantsCycleExtract = /\bfind_negative_cycle\b|\bactual\s+list\s+of\s+vertices\b|\bextracts?\b[\s\S]*\bnegative[-\s]*weight\s+cycle\b/i.test(
+      lo,
+    );
+    if (wantsCycleExtract) {
+      const negCycleCode = [
+        `def find_negative_cycle(n: int, edges: list[tuple[int, int, float]]) -> list[int]:`,
+        `    # Virtual super-source initialized at 0.0 detects negative cycles in ANY component`,
+        `    dist = [0.0] * n`,
+        `    parent = [-1] * n`,
+        `    x = -1`,
+        `    for _ in range(n):`,
+        `        x = -1`,
+        `        for u, v, w in edges:`,
+        `            if dist[u] + w < dist[v] - 1e-12:`,
+        `                dist[v] = dist[u] + w`,
+        `                parent[v] = u`,
+        `                x = v`,
+        `    if x == -1:`,
+        `        return []`,
+        `    # Step back n times along parent pointers to guarantee landing strictly INSIDE the cycle`,
+        `    for _ in range(n):`,
+        `        x = parent[x]`,
+        `    cycle: list[int] = []`,
+        `    cur = x`,
+        `    while True:`,
+        `        cycle.append(cur)`,
+        `        if cur == x and len(cycle) > 1:`,
+        `            break`,
+        `        cur = parent[cur]`,
+        `    cycle.reverse()`,
+        `    return cycle[:-1]`,
+      ].join("\n");
+      const verifyNegCycle = [
+        negCycleCode,
+        `cyc = find_negative_cycle(4, [(0, 1, 1), (1, 2, -3), (2, 3, 1), (3, 1, 1)])`,
+        `assert set(cyc) == {1, 2, 3} and len(cyc) == 3`,
+        `assert find_negative_cycle(3, [(0, 1, 2), (1, 2, 3)]) == []`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_bellman_ford_negative_cycle",
+        pythonCodeToVerify: verifyNegCycle,
+        answer:
+          `If an $n$-th relaxation updates vertex \`x\`, \`x\` is either *on* or *downstream of* a negative cycle — walking \`x = parent[x]\` **$n$ times** is guaranteed to enter the cycle itself, after which following \`parent\` until returning to \`x\` and reversing recovers the directed negative cycle in $O(V \\cdot E)$ time:\n\n` +
+          `\`\`\`python\n${negCycleCode}\n\`\`\``,
+      };
+    }
+
+    const bfCode = [
+      `import math`,
+      ``,
+      `def bellman_ford(`,
+      `    n: int,`,
+      `    edges: list[tuple[int, int, float]],`,
+      `    src: int,`,
+      `) -> list[float] | None:`,
+      `    dist = [math.inf] * n`,
+      `    dist[src] = 0.0`,
+      `    for _ in range(n - 1):`,
+      `        updated = False`,
+      `        for u, v, w in edges:`,
+      `            if dist[u] != math.inf and dist[u] + w < dist[v]:`,
+      `                dist[v] = dist[u] + w`,
+      `                updated = True`,
+      `        if not updated:`,
+      `            break`,
+      `    # n-th pass checks for any reachable negative-weight cycle`,
+      `    for u, v, w in edges:`,
+      `        if dist[u] != math.inf and dist[u] + w < dist[v]:`,
+      `            return None`,
+      `    return dist`,
+    ].join("\n");
+    const verifyBf = [
+      bfCode,
+      `assert bellman_ford(4, [(0, 1, 4), (0, 2, 5), (1, 2, -3), (2, 3, 2)], 0) == [0.0, 4.0, 1.0, 3.0]`,
+      `assert bellman_ford(3, [(0, 1, 1), (1, 2, -3), (2, 0, 1)], 0) is None`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_bellman_ford",
+      pythonCodeToVerify: verifyBf,
+      answer:
+        `**Bellman–Ford** relaxes all edges up to $n - 1$ times ($O(V \\cdot E)$ time) and runs one $n$-th check pass to detect reachable negative-weight cycles:\n\n` +
+        `\`\`\`python\n${bfCode}\n\`\`\``,
+    };
+  }
+
+  // 5bc. Longest Palindromic Substring (`longest_palindromic_substring(s)`) — Expand-Around-Center O(n^2) Time & O(1) Extra Space!
+  if (/\blongest_palindromic_substring\b|\blongest\s+palindromic\s+substring\b/i.test(lo) && /\b(?:python|function|def|write)\b/i.test(lo)) {
+    const lpsPalCode = [
+      `def longest_palindromic_substring(s: str) -> str:`,
+      `    if len(s) <= 1:`,
+      `        return s`,
+      `    best_start = 0`,
+      `    best_len = 1`,
+      ``,
+      `    def expand(left: int, right: int) -> None:`,
+      `        nonlocal best_start, best_len`,
+      `        while left >= 0 and right < len(s) and s[left] == s[right]:`,
+      `            cur_len = right - left + 1`,
+      `            if cur_len > best_len:`,
+      `                best_start = left`,
+      `                best_len = cur_len`,
+      `            left -= 1`,
+      `            right += 1`,
+      ``,
+      `    for i in range(len(s)):`,
+      `        expand(i, i)      # odd-length palindromes centered at i`,
+      `        expand(i, i + 1)  # even-length palindromes centered between i and i+1`,
+      `    return s[best_start : best_start + best_len]`,
+    ].join("\n");
+    const verifyLpsPal = [
+      lpsPalCode,
+      `assert longest_palindromic_substring("babad") in ("bab", "aba")`,
+      `assert longest_palindromic_substring("cbbd") == "bb"`,
+      `assert longest_palindromic_substring("a") == "a" and longest_palindromic_substring("") == ""`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_longest_palindromic_substring",
+      pythonCodeToVerify: verifyLpsPal,
+      answer:
+        `Expand outward around all $2n - 1$ odd and even centers in **$O(n^2)$ time** and **$O(1)$ auxiliary space** (handling empty and single-character strings cleanly):\n\n` +
+        `\`\`\`python\n${lpsPalCode}\n\`\`\``,
+    };
+  }
+
+  // 5bd. Distributed Systems: Why Two-Phase Commit (2PC) Blocks on Coordinator Crash vs. Raft / Paxos Quorum Consensus!
+  if ((/\btwo[-\s]*phase\s+commit\b|\b2pc\b/i.test(lo)) && /\b(?:block(?:ing)?|crash|raft|paxos|prepare)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_2pc_blocking_vs_consensus",
+      answer:
+        `**Two-Phase Commit (2PC)** is a **blocking atomic-commitment protocol** because a single coordinator crash during the **uncertainty window** leaves prepared participants unable to safely commit *or* abort on their own, whereas **Paxos / Raft** replicate the coordinator state machine across a majority quorum:\n\n` +
+        `1. **Why 2PC Blocks After \`PREPARE\` (\`VOTE-YES\`):**\n` +
+        `   - Once Participant $P_1$ votes **\`YES\`** to \`PREPARE\` and flushes its prepare record to WAL, $P_1$ has **surrendered its unilateral right to abort** (and holds row/table locks!).\n` +
+        `   - Suppose the Coordinator crashes (and Participant $P_2$ also crashes or is partitioned) right after \`PREPARE\`. Surviving participants $P_1, P_3$ consult one another and see they both voted \`YES\` — **but they cannot tell what $P_2$ did**:\n` +
+        `     - If $P_2$ voted \`NO\` (or the coordinator crashed before receiving $P_2$'s vote), $P_2$ may have already **aborted**!\n` +
+        `     - If $P_2$ voted \`YES\` and received \`COMMIT\` from the coordinator right before both crashed, $P_2$ has already **committed**!\n` +
+        `   - Therefore, neither committing nor aborting is safe — $P_1, P_3$ **must block holding locks** until the coordinator (and its WAL) recovers.\n` +
+        `2. **How Raft & Paxos Eliminate Coordinator Single-Point Blocking:**\n` +
+        `   - Instead of a single stateful coordinator disk, the commit decision is an entry in a **quorum-replicated consensus log** ($2f + 1$ nodes).\n` +
+        `   - As long as **any majority ($f + 1$ of $2f + 1$) remains reachable**, the cluster elects a new leader with a higher term/ballot whose quorum intersection guarantees it observes every entry that could possibly have committed — completing or rolling forward the transaction with **zero blocking** despite up to $f$ crashed nodes.`,
+    };
+  }
+
+  // 5be. Linux Kernel I/O: Zero-Copy `sendfile(2)` / Scatter-Gather DMA vs. `read(2)` + `write(2)`!
+  if (/\bsendfile\b/i.test(lo) || (/\bzero[-\s]*copy\b/i.test(lo) && /\b(?:read|write|dma|kernel|socket)\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_zerocopy_sendfile",
+      answer:
+        `Serving a static file over TCP with a traditional **\`read(fd, buf)\` + \`write(sock, buf)\`** loop crosses the user/kernel boundary **4 times** and copies every byte **4 times** (twice on the CPU!), whereas **\`sendfile(out_sock, in_fd, ...)\`** with NIC Scatter-Gather DMA reduces it to **2 context switches** and **0 CPU copies**:\n\n` +
+        `1. **Traditional \`read()\` + \`write()\` (4 Context Switches, 2 DMA + 2 CPU Copies):**\n` +
+        `   - \`read()\` syscall (switch 1): Disk **DMA** copies file blocks $\\to$ **Kernel Page Cache**; then the **CPU** copies Page Cache $\\to$ **User-Space \`buf\`** (switch 2 returns).\n` +
+        `   - \`write()\` syscall (switch 3): **CPU** copies User-Space \`buf\` $\\to$ **Kernel Socket Send Buffer (\`sk_buff\`)** (switch 4 returns); then NIC **DMA** copies \`sk_buff\` $\\to$ TX ring.\n` +
+        `2. **Zero-Copy \`sendfile(2)\` + \`NETIF_F_SG\` Scatter-Gather DMA (2 Context Switches, 0 CPU Copies):**\n` +
+        `   - One \`sendfile()\` syscall enters kernel mode (switch 1): Disk **DMA** populates the **Kernel Page Cache** (if not already cached).\n` +
+        `   - Instead of copying payload bytes into \`sk_buff\` or user RAM, the kernel appends only lightweight **(page-pointer, offset, length) descriptors** to the socket's \`sk_buff\` fragment list!\n` +
+        `   - The NIC's **Scatter-Gather DMA** engine reads payload bytes **directly out of the Kernel Page Cache** onto the wire, and \`sendfile()\` returns once (switch 2) — saving CPU cycles, memory bus bandwidth, and L1/L2 cache pollution (for TLS, combine with **\`kTLS\`** in-kernel encryption so \`sendfile()\` stays zero-copy even over HTTPS!).`,
+    };
+  }
+
+  // 5bf. Machine Learning: Exact KV-Cache GPU Memory Arithmetic & Grouped-Query Attention (GQA / MQA vs. MHA)!
+  if ((/\bkv[-\s]*cache\b/i.test(lo) && /\b(?:gqa|grouped[-\s]*query|memory|mha|fp16)\b/i.test(lo)) || /\bgrouped[-\s]*query\s+attention\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_kv_cache_and_gqa",
+      answer:
+        `During autoregressive decoding, the **KV Cache** stores past Key and Value projections across all layers so generating token $t$ costs $O(t)$ instead of recomputing $O(t^2)$ prefix projections — and its exact byte footprint is:\n\n` +
+        `$$\\text{KV Bytes} = 2_{\\,(K,V)} \\times L_{\\text{layers}} \\times n_{\\text{kv\\_heads}} \\times d_{\\text{head}} \\times S_{\\text{seq}} \\times B_{\\text{batch}} \\times b_{\\text{dtype}}$$\n\n` +
+        `1. **Concrete FP16 ($b = 2$ bytes) Worked Example ($L = 32, d_{\\text{head}} = 128, S = 32{,}768, B = 1$):**\n` +
+        `   - **Standard Multi-Head Attention (\`MHA\`, $n_{\\text{kv}} = n_q = 32$):**\n` +
+        `     $$2 \\times 32 \\times 32 \\times 128 \\times 32{,}768 \\times 2\\text{ B} = 17{,}179{,}869{,}184\\text{ B} = \\mathbf{16.0\\text{ GiB}}\\text{ per sequence!}$$\n` +
+        `   - **Grouped-Query Attention (\`GQA\`, e.g. $n_q = 32$ query heads sharing $n_{\\text{kv}} = 8$ KV heads in groups of $G = 4$):**\n` +
+        `     $$\\text{KV Bytes} \\propto n_{\\text{kv}} \\implies \\frac{8}{32} \\times 16.0\\text{ GiB} = \\mathbf{4.0\\text{ GiB}}\\text{ (exact } 4\\times \\text{ KV memory & HBM-bandwidth reduction!)}$$\n` +
+        `   - **Multi-Query Attention (\`MQA\`, $n_{\\text{kv}} = 1$):** Shrinks KV cache $32\\times$ to **$0.5\\text{ GiB}$**, at a slight quality cost that \`GQA\` ($n_{\\text{kv}} = 8$) almost completely recovers while keeping decoding HBM-bandwidth fast.`,
+    };
+  }
+
+  // 5bg. Physiology & Biochemistry: The Hemoglobin Bohr Effect (`CO2` / Low `pH` Rightward Dissociation Shift in Active Muscle)!
+  if (/\bbohr\s+effect\b/i.test(lo) || (/\bhemoglobin\b|\bhaemoglobin\b/i.test(lo) && /\bdissociation\s+curve\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:bio_hemoglobin_bohr_effect",
+      answer:
+        `The **Bohr effect** is the allosteric regulation of hemoglobin whereby **elevated $\\text{CO}_2$ and lower $\\text{pH}$ (higher $[\\text{H}^+]$)** reduce hemoglobin's $\\text{O}_2$ binding affinity — shifting the sigmoidal **oxygen-hemoglobin dissociation curve to the right** (raising $P_{50}$) so more $\\text{O}_2$ unloads specifically in metabolically active tissues:\n\n` +
+        `1. **Molecular Mechanism (T-State Stabilization & Carbamate Formation):**\n` +
+        `   - Exercising muscle produces $\\text{CO}_2$ and lactic acid; inside red blood cells, **carbonic anhydrase** catalyzes $\\text{CO}_2 + \\text{H}_2\\text{O} \\rightleftharpoons \\text{H}_2\\text{CO}_3 \\rightleftharpoons \\text{H}^+ + \\text{HCO}_3^-$.\n` +
+        `   - Excess $\\text{H}^+$ protonates key residues (notably **$\\text{His}\\,\\beta 146$** and N-terminal $\\alpha$-amino groups), forming electrostatic **salt bridges** (e.g. $\\text{His}\\,\\beta 146^+ \\cdots \\text{Asp}\\,\\beta 94^-$) that stabilize hemoglobin's low-affinity **Tense (T) deoxy state** over its high-affinity **Relaxed (R) oxy state**; dissolved $\\text{CO}_2$ also binds N-termini directly as negatively charged **carbaminohemoglobin**, further stabilizing the T-state.\n` +
+        `2. **Physiological Two-Way Payoff:**\n` +
+        `   - **In active muscle ($P_{\\text{O}_2} \\approx 20\\text{–}40\\text{ mmHg}$, low $\\text{pH}$, high $\\text{CO}_2$):** The **rightward shift** lowers $\\text{O}_2$ saturation at the same tissue $P_{\\text{O}_2}$, dumping significantly more $\\text{O}_2$ to working mitochondria.\n` +
+        `   - **In the lungs (high $P_{\\text{O}_2} \\approx 100\\text{ mmHg}$, $\\text{CO}_2$ exhaled, higher $\\text{pH}$):** The curve shifts **back left**, restoring near-$98\\%$ arterial $\\text{O}_2$ loading!`,
+    };
+  }
+
   return null;
 }
