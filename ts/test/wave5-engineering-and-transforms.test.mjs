@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  analyzeWorkspaceOrUploadedFiles,
   resolveEpisodicMemory,
   tryGeneralCognition,
   tryGenerateCode,
@@ -189,4 +190,49 @@ test("Wave 7: combinatorics, 2x2 matrix inverse, vector cosine, schema-aware SQL
   );
   assert.equal(statusUpd?.route, "general:status_page_update");
   assert.match(statusUpd?.answer || "", /\[Resolved\]/);
+});
+
+test("Wave 8: JSON-array tabular analytics, voltage divider, Shannon entropy, F1/softmax, pursuit kinematics & CRT traps", () => {
+  const jsonTab = analyzeWorkspaceOrUploadedFiles({
+    prompt: "which service has the highest p99_ms in fleet_metrics.json and what is the mean p99_ms?",
+    newlyUploadedFiles: [
+      {
+        path: "fleet_metrics.json",
+        content: JSON.stringify([
+          { service: "auth-gateway", p99_ms: 14, error_rate: 0.02 },
+          { service: "billing-worker", p99_ms: 89, error_rate: 1.4 },
+          { service: "vector-search", p99_ms: 32, error_rate: 0.1 },
+        ]),
+      },
+    ],
+  });
+  assert.equal(jsonTab?.route, "file_intel:json_table_analytics");
+  assert.match(jsonTab?.answer || "", /billing-worker[\s\S]*89[\s\S]*45/);
+
+  assert.match(
+    trySymbolicMathAndPuzzles(
+      "a 12V supply drives a resistive voltage divider with R1 = 3 kOhm on top and R2 = 1 kOhm to ground. what is Vout?"
+    )?.answer || "",
+    /\b3 V\b/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("what is the Shannon entropy in bits of the probability distribution [0.5, 0.25, 0.25]?")?.answer || "",
+    /1\.5 bits/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("compute precision, recall, and F1 score given TP = 80, FP = 20, FN = 20")?.answer || "",
+    /0\.8[\s\S]*0\.8[\s\S]*0\.8/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("compute the softmax probabilities for logits [2.0, 1.0, 0.1]")?.answer || "",
+    /0\.659, 0\.2424, 0\.0986/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("a farmer has 17 sheep and all but 9 run away. how many sheep are left?")?.answer || "",
+    /\*\*9 sheep\*\*/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("how many months of the year have 28 days?")?.answer || "",
+    /\*\*All 12 months\*\*/
+  );
 });

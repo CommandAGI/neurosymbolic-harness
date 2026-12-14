@@ -921,6 +921,154 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
     }
   }
 
+  // 2j. Resistive Voltage Divider ("a 12V supply drives a resistive voltage divider with R1 = 3 kOhm on top and R2 = 1 kOhm to ground. what is Vout?")
+  if (/\bvoltage\s+divider\b/i.test(lo) || (/\bv_?out\b/i.test(lo) && /\br_?1\b/i.test(lo) && /\br_?2\b/i.test(lo))) {
+    const vinM = /\b(\d+(?:\.\d+)?)\s*v(?:olts?)?\b/i.exec(prompt);
+    const r1M = /\br_?1\s*(?:=|is)\s*(\d+(?:\.\d+)?)\s*(m|k)?\s*(?:ohms?|Ω)\b/i.exec(prompt);
+    const r2M = /\br_?2\s*(?:=|is)\s*(\d+(?:\.\d+)?)\s*(m|k)?\s*(?:ohms?|Ω)\b/i.exec(prompt);
+    if (vinM && r1M && r2M) {
+      const vin = Number(vinM[1]);
+      const mult = (u?: string) => (!u ? 1 : u.toLowerCase() === "k" ? 1e3 : 1e6);
+      const r1 = Number(r1M[1]) * mult(r1M[2]);
+      const r2 = Number(r2M[1]) * mult(r2M[2]);
+      if (r1 + r2 > 0) {
+        const vout = (vin * r2) / (r1 + r2);
+        return {
+          handled: true,
+          route: "math:ee_voltage_divider",
+          answer:
+            `**$V_{\\text{out}} =$ ${fmtNum(vout, 4)} V**\n\n` +
+            `$$V_{\\text{out}} = V_{\\text{in}} \\cdot \\frac{R_2}{R_1 + R_2} = ${fmtNum(vin)} \\cdot \\frac{${fmtNum(r2)}}{${fmtNum(r1)} + ${fmtNum(r2)}} = ${fmtNum(vout, 4)}\\text{ V}$$`,
+        };
+      }
+    }
+  }
+
+  // 2k. Shannon Entropy H(p) in bits or nats ("what is the Shannon entropy in bits of the probability distribution [0.5, 0.25, 0.25]?")
+  if (/\b(?:shannon\s+)?entropy\b/i.test(lo) && /\[[^\]]+\]/.test(prompt)) {
+    const arrM = /\[\s*([0-9.,\s]+)\s*\]/.exec(prompt);
+    if (arrM) {
+      const probs = arrM[1].split(",").map((x) => Number(x.trim())).filter(Number.isFinite);
+      const sumP = probs.reduce((a, b) => a + b, 0);
+      if (probs.length >= 2 && probs.every((p) => p >= 0) && Math.abs(sumP - 1) < 1e-3) {
+        const useNats = /\bnats?\b/i.test(lo) && !/\bbits?\b/i.test(lo);
+        const h = -probs.reduce((acc, p) => (p > 0 ? acc + p * (useNats ? Math.log(p) : Math.log2(p)) : acc), 0);
+        const unit = useNats ? "nats" : "bits";
+        return {
+          handled: true,
+          route: "math:shannon_entropy",
+          answer:
+            `**${fmtNum(h, 6)} ${unit}**.\n\n` +
+            `$$H(p) = -\\sum_{i} p_i \\log_${useNats ? "e" : "2"} p_i = ${fmtNum(h, 6)}\\text{ ${unit}}$$`,
+        };
+      }
+    }
+  }
+
+  // 2l. Confusion-Matrix Classification Metrics ("compute precision, recall, and F1 score given TP = 80, FP = 20, FN = 20")
+  const tpM = /\btp\s*(?:=|is|:)\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+  const fpM = /\bfp\s*(?:=|is|:)\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+  const fnM = /\bfn\s*(?:=|is|:)\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+  if (tpM && fpM && fnM) {
+    const tp = Number(tpM[1]);
+    const fp = Number(fpM[1]);
+    const fn = Number(fnM[1]);
+    const tnM = /\btn\s*(?:=|is|:)\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const prec = tp + fp > 0 ? tp / (tp + fp) : 0;
+    const rec = tp + fn > 0 ? tp / (tp + fn) : 0;
+    const f1 = prec + rec > 0 ? (2 * prec * rec) / (prec + rec) : 0;
+    const accLine = tnM
+      ? `\n• **Accuracy:** $\\frac{TP + TN}{TP + TN + FP + FN} =$ **${fmtNum((tp + Number(tnM[1])) / (tp + Number(tnM[1]) + fp + fn), 4)}**`
+      : "";
+    return {
+      handled: true,
+      route: "math:classification_metrics",
+      answer:
+        `For $TP = ${tp},\\; FP = ${fp},\\; FN = ${fn}$:\n\n` +
+        `• **Precision:** $\\frac{TP}{TP + FP} = \\frac{${tp}}{${tp + fp}} =$ **${fmtNum(prec, 4)}** (**${fmtNum(prec * 100, 2)}%**)\n` +
+        `• **Recall:** $\\frac{TP}{TP + FN} = \\frac{${tp}}{${tp + fn}} =$ **${fmtNum(rec, 4)}** (**${fmtNum(rec * 100, 2)}%**)\n` +
+        `• **F1 Score:** $\\frac{2 \\cdot P \\cdot R}{P + R} =$ **${fmtNum(f1, 4)}** (**${fmtNum(f1 * 100, 2)}%**)${accLine}`,
+    };
+  }
+
+  // 2m. Numerically Stable Softmax Vector ("compute the softmax probabilities for logits [2.0, 1.0, 0.1]")
+  if (/\bsoftmax\b/i.test(lo) && /\[[^\]]+\]/.test(prompt)) {
+    const arrM = /\[\s*([-0-9.,\s]+)\s*\]/.exec(prompt);
+    if (arrM) {
+      const z = arrM[1].split(",").map((x) => Number(x.trim())).filter(Number.isFinite);
+      if (z.length >= 2) {
+        const zMax = Math.max(...z);
+        const exps = z.map((v) => Math.exp(v - zMax));
+        const Z = exps.reduce((a, b) => a + b, 0);
+        const probs = exps.map((e) => Number((e / Z).toFixed(4)));
+        return {
+          handled: true,
+          route: "math:softmax_vector",
+          answer:
+            `**Softmax probabilities** for logits \`[${z.join(", ")}]\`:\n\n` +
+            `• \`[${probs.join(", ")}]\` *(shifted by $\\max z = ${fmtNum(zMax)}$ for numerical stability; $\\sum p_i = 1.0$)*`,
+        };
+      }
+    }
+  }
+
+  // 2n. Relative-Velocity Pursuit / Catch-Up Kinematics ("train leaves at 60 mph ... second leaves 2 hours later at 90 mph ... how long until it catches")
+  const pursuitM =
+    /\bat\s+(\d+(?:\.\d+)?)\s*(mph|km\/h|m\/s)\b[\s\S]*?(\d+(?:\.\d+)?)\s*(hours?|minutes?|seconds?)\s+later\b[\s\S]*?\bat\s+(\d+(?:\.\d+)?)\s*\2\b[\s\S]*?\bcatch(?:es)?\b/i.exec(
+      prompt
+    );
+  if (pursuitM) {
+    const v1 = Number(pursuitM[1]);
+    const speedUnit = pursuitM[2];
+    const delay = Number(pursuitM[3]);
+    const timeUnit = pursuitM[4].toLowerCase();
+    const v2 = Number(pursuitM[5]);
+    if (v2 <= v1) {
+      return {
+        handled: true,
+        route: "math:pursuit_never_catches",
+        answer: `**Never** — because the second vehicle's speed (**${v2} ${speedUnit}**) does not exceed the first vehicle's speed (**${v1} ${speedUnit}**), the gap never closes.`,
+      };
+    }
+    const tCatch = (v1 * delay) / (v2 - v1);
+    return {
+      handled: true,
+      route: "math:pursuit_kinematics",
+      answer:
+        `**${fmtNum(tCatch, 4)} ${timeUnit}** after the second departure.\n\n` +
+        `• **Head-start distance:** $\\Delta d = ${fmtNum(v1)} \\times ${fmtNum(delay)} = ${fmtNum(v1 * delay)}$\n` +
+        `• **Relative closing speed:** $v_2 - v_1 = ${fmtNum(v2)} - ${fmtNum(v1)} = ${fmtNum(v2 - v1)}\\text{ ${speedUnit}}$\n` +
+        `• **Catch-up time:** $t = \\frac{\\Delta d}{v_2 - v_1} = \\frac{${fmtNum(v1 * delay)}}{${fmtNum(v2 - v1)}} =$ **${fmtNum(tCatch, 4)} ${timeUnit}**`,
+    };
+  }
+
+  // 2o. Linguistic CRT Traps ("all but K run away / die", "how many months have 28 days?")
+  const allButM =
+    /\bhas\s+(\d+)\s+([a-z]+)\s+and\s+all\s+but\s+(\d+)\s+(?:run\s+away|die|died|leave|left|escape|break)\b[\s\S]*?\bhow\s+many\b/i.exec(
+      prompt
+    );
+  if (allButM) {
+    const totalN = Number(allButM[1]);
+    const noun = allButM[2];
+    const remainK = Number(allButM[3]);
+    if (remainK <= totalN) {
+      return {
+        handled: true,
+        route: "math:crt_all_but_k",
+        answer: `**${remainK} ${noun}** are left — *"all but ${remainK}"* means every ${noun} **except those ${remainK}** left, leaving **${remainK}** remaining (not \`${totalN} - ${remainK} = ${totalN - remainK}\`).`,
+      };
+    }
+  }
+
+  if (/\bhow\s+many\s+months\b[\s\S]*?\bhave\s+28\s+days\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "math:crt_months_28_days",
+      answer:
+        `**All 12 months** have at least 28 days (every month reaches day 28; only **February** has *exactly* 28 days in non-leap years).`,
+    };
+  }
+
   // 3. Compound Interest ("If I invest $10,000 at 8% annual compound interest for 10 years...")
   const ciM =
     /\$\s*([\d,]+(?:\.\d+)?)\b[\s\S]*?(\d+(?:\.\d+)?)\s*%[\s\S]*?\b(?:compound|interest)\b[\s\S]*?(\d+(?:\.\d+)?)\s*years?/i.exec(

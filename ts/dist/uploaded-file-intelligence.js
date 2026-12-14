@@ -195,13 +195,28 @@ function analyzeReferenceProseOrJson(file, prompt) {
         try {
             const parsed = JSON.parse(file.content);
             if (Array.isArray(parsed)) {
-                const sampleKeys = parsed[0] && typeof parsed[0] === "object" ? Object.keys(parsed[0]).slice(0, 8) : [];
+                const sampleKeys = parsed[0] && typeof parsed[0] === "object" && !Array.isArray(parsed[0]) ? Object.keys(parsed[0]) : [];
+                if (sampleKeys.length >= 2 && parsed.length >= 1) {
+                    const tsvLines = [
+                        sampleKeys.join("\t"),
+                        ...parsed.map((rec) => sampleKeys.map((k) => String(rec?.[k] ?? "").replace(/\t|\r|\n/g, " ")).join("\t")),
+                    ].join("\n");
+                    const tabRes = analyzeTabularCsv({ path: `${file.path}.tsv`, content: tsvLines }, prompt);
+                    if (tabRes) {
+                        return {
+                            handled: true,
+                            route: "file_intel:json_table_analytics",
+                            targetFile: file.path,
+                            answer: tabRes.answer.replace(`${file.path}.tsv`, file.path),
+                        };
+                    }
+                }
                 return {
                     handled: true,
                     route: "file_intel:json_inspect",
                     targetFile: file.path,
                     answer: `Parsed \`${file.path}\`: JSON array with **${parsed.length} records**` +
-                        (sampleKeys.length ? ` (fields: ${sampleKeys.map((k) => `\`${k}\``).join(", ")})` : "") +
+                        (sampleKeys.length ? ` (fields: ${sampleKeys.slice(0, 8).map((k) => `\`${k}\``).join(", ")})` : "") +
                         `.`,
                 };
             }

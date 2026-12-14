@@ -785,15 +785,163 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 35. Wave 8A: Multi-Variant Parity (`DICK-small` & `DICK-medium`) & Variant Self-Awareness ──
+  {
+    sessionId: "fuzz_wave8_variants",
+    category: "wave8_variant_parity_and_introspection",
+    turns: [
+      {
+        variant: "small",
+        prompt: "what model variant am I talking to right now and how big are your neural weights?",
+        mustMatch: /DICK-small[\s\S]*11\.75M/i,
+      },
+      {
+        variant: "small",
+        prompt: "write a python function binary_search_idx(arr, target) returning the index of target in sorted arr or -1",
+        pyAssert: "assert binary_search_idx([1, 4, 7, 12], 7) == 2 and binary_search_idx([1, 4, 7, 12], 5) == -1",
+      },
+      {
+        variant: "medium",
+        prompt: "what model variant am I talking to right now and how big are your neural weights?",
+        mustMatch: /DICK-medium[\s\S]*21\.43M/i,
+      },
+      {
+        variant: "medium",
+        prompt: "who was the mayor of Boise, Idaho in November 1984?",
+        allowAbstain: true,
+      },
+    ],
+  },
+
+  // ── 36. Wave 8B: Uploaded JSON Array of Objects & TSV Tabular Analytics ──
+  {
+    sessionId: "fuzz_wave8_json_tsv_analytics",
+    category: "wave8_json_tsv_and_cross_doc",
+    turns: [
+      {
+        prompt: "which service has the highest p99_ms in this metrics payload and what is the mean p99_ms?",
+        files: [
+          {
+            name: "fleet_metrics.json",
+            textContent: JSON.stringify([
+              { service: "auth-gateway", p99_ms: 14, error_rate: 0.02 },
+              { service: "billing-worker", p99_ms: 89, error_rate: 1.4 },
+              { service: "vector-search", p99_ms: 32, error_rate: 0.1 },
+            ]),
+          },
+        ],
+        expectFile: "fleet_metrics.json",
+        mustMatch: /billing-worker[\s\S]*89[\s\S]*45/,
+      },
+      {
+        prompt: "which service had the lowest error_rate in fleet_metrics.json?",
+        mustMatch: /auth-gateway[\s\S]*0\.02/,
+      },
+      {
+        prompt: "what is the total cost_usd across this tsv file?",
+        files: [
+          {
+            name: "parts.tsv",
+            textContent: "Part\tCost_USD\nMotor\t140\nEncoder\t35\nFrame\t225\n",
+          },
+        ],
+        expectFile: "parts.tsv",
+        mustMatch: /\b400\b/,
+      },
+    ],
+  },
+
+  // ── 37. Wave 8C: Electrical Circuits (Voltage Divider, RC Filter), Shannon Entropy & ML Metrics ──
+  {
+    sessionId: "fuzz_wave8_ee_infotheory_ml",
+    category: "wave8_electrical_infotheory_ml_math",
+    turns: [
+      {
+        prompt: "a 12V supply drives a resistive voltage divider with R1 = 3 kOhm on top and R2 = 1 kOhm to ground. what is Vout?",
+        mustMatch: /\b3(?:\.0+)?\s*V\b/,
+      },
+      {
+        prompt: "what is the -3dB cutoff frequency of an RC low-pass filter with R = 10 kOhm and C = 100 nF?",
+        mustMatch: /159\.15\d*\s*Hz/,
+      },
+      {
+        prompt: "what is the Shannon entropy in bits of the probability distribution [0.5, 0.25, 0.25]?",
+        mustMatch: /\b1\.5(?:\d*)\s*bits?\b/i,
+      },
+      {
+        prompt: "compute precision, recall, and F1 score given TP = 80, FP = 20, FN = 20",
+        mustMatch: /0\.8(?:0)?[\s\S]*0\.8(?:0)?[\s\S]*0\.8(?:0)?|80%[\s\S]*80%[\s\S]*80%/i,
+      },
+      {
+        prompt: "compute the softmax probabilities for logits [2.0, 1.0, 0.1]",
+        mustMatch: /0\.659[\s\S]*0\.242[\s\S]*0\.098[56]/,
+      },
+    ],
+  },
+
+  // ── 38. Wave 8D: Hardware ROV Co-Design -> 2D SVG Blueprint -> Formula BOM CSV -> 3D Assembly -> Inventory ──
+  {
+    sessionId: "fuzz_wave8_rov_codesign",
+    category: "wave8_hardware_bom_and_svg_coedit",
+    turns: [
+      {
+        prompt: "lets design an autonomous underwater ROV",
+        mustMatch: /4 coupled layers|underwater ROV/i,
+      },
+      {
+        prompt: "sketch a 2d vector blueprint for it",
+        mustMatch: /\.svg\b/i,
+      },
+      {
+        prompt: "generate a bill of materials spreadsheet for it",
+        mustMatch: /-bom\.csv\b/i,
+      },
+      {
+        prompt: "make a 3d scene for it",
+        mustMatch: /\.3d\.tsx\b/i,
+      },
+      {
+        prompt: "list all files in my workspace",
+        mustMatch: /\.svg[\s\S]*-bom\.csv[\s\S]*\.3d\.tsx|-bom\.csv[\s\S]*\.svg/i,
+      },
+    ],
+  },
+
+  // ── 39. Wave 8E: Catch-Up Kinematics, Classic CRT Linguistic Traps & Inconsistent Linear Systems ──
+  {
+    sessionId: "fuzz_wave8_crt_and_contradictions",
+    category: "wave8_idioms_and_contradictions",
+    turns: [
+      {
+        prompt:
+          "a train leaves Chicago at 60 mph and a second train leaves 2 hours later from the same station on a parallel track at 90 mph. how long after the second train departs does it catch the first?",
+        mustMatch: /\b4(?:\.0+)?\s*hours?\b/i,
+      },
+      {
+        prompt: "a farmer has 17 sheep and all but 9 run away. how many sheep are left?",
+        mustMatch: /\b9\b/,
+        mustNotMatch: /\*\*8\s+sheep\*\*|8\s+are\s+left/i,
+      },
+      {
+        prompt: "how many months of the year have 28 days?",
+        mustMatch: /\b(?:all\s+12|12\s+months|every\s+month)\b/i,
+      },
+      {
+        prompt: "solve the system of equations: x + y = 4 and x + y = 9",
+        mustMatch: /no\s+solution|inconsistent|parallel/i,
+      },
+    ],
+  },
 ];
 
-async function runTurn(chatId, prompt, history, activeFile, files = []) {
+async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
   const res = await fetch(`${SERVER}/api/chat/turn`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       chatId,
-      variant: "large",
+      variant,
       effort: "Medium",
       prompt,
       history,
@@ -821,7 +969,14 @@ async function main() {
       total++;
       byCat[sess.category].total++;
       const prevAns = history.length >= 2 ? history[history.length - 1].text : "";
-      const r = await runTurn(sess.sessionId, t.prompt, history, activeFile, t.files || []);
+      const r = await runTurn(
+        sess.sessionId,
+        t.prompt,
+        history,
+        activeFile,
+        t.files || [],
+        t.variant || sess.variant || "large"
+      );
       if (r.focusedFile) activeFile = r.focusedFile;
       const ans = String(r.answer || "");
       const circuit = String(r.circuit || "");

@@ -802,6 +802,27 @@ function isCoherentNativeGeneration(prompt, text) {
     }
   }
 
+  // 0e. Inline Arithmetic Equality Verifier + Quantitative Numerical Guess Gate:
+  //     1) Reject any candidate containing a false inline equation like "28 x 7 = 28"!
+  //     2) Never let unverified small-LM weights guess numbers on quantitative calculation questions!
+  for (const eqM of s.matchAll(/\b(\d+(?:\.\d+)?)\s*([+*/x×-])\s*(\d+(?:\.\d+)?)\s*=\s*(-?\d+(?:\.\d+)?)\b/gi)) {
+    const a = Number(eqM[1]);
+    const op = eqM[2].toLowerCase();
+    const b = Number(eqM[3]);
+    const rhs = Number(eqM[4]);
+    const expected = op === "+" ? a + b : op === "-" ? a - b : op === "/" ? (b !== 0 ? a / b : NaN) : a * b;
+    if (Number.isFinite(expected) && Math.abs(expected - rhs) > 0.05) {
+      return false;
+    }
+  }
+  if (
+    /\b(?:how\s+many|how\s+much|how\s+long|calculate|compute|solve\s+for|what\s+is\s+(?:the\s+)?(?:vout|voltage|current|resistance|power|entropy|probability|precision|recall|f1|softmax|determinant|inverse|sum|total|mean|average|distance|acceleration))\b/i.test(
+      promptLo
+    )
+  ) {
+    return false;
+  }
+
   // 1. Block digit/hyphen/punctuation degeneration loops (e.g. "3.7-3-4-6-2-5-6-6-6-6...")
   if (/(?:\d+[-.,/]){5,}\d+/.test(s) || /(.)\1{9,}/.test(s)) return false;
 
@@ -3973,28 +3994,29 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      // Architectural Honesty & Live Structural Introspection ("are you wrapping an openai/anthropic api?", "show me what operators and packs you have loaded", "how big are your neural weights?")
+      //Architectural & Variant-Specific Self-Introspection ("what model variant am I talking to?", "are you wrapping an openai/anthropic api?", "how big are your neural weights?")
+      const VARIANT_PARAM_LABELS = { small: "11.75M", medium: "21.43M", large: "40.89M" };
       if (
-        /\b(wrapping\s+(?:an?\s+)?(?:openai|anthropic|claude|gpt|gemini|external\s+llm)|calling\s+(?:openai|claude|gpt)|under\s+the\s+hood.*(?:llm|api|weights)|what\s+(?:operators?|packs?)\s+(?:do\s+you\s+have|are\s+loaded)|how\s+big\s+are\s+your\s+(?:neural\s+)?weights)\b/i.test(
+        /\b(what\s+model(?:\s+variant)?\s+(?:am\s+i\s+talking\s+to|are\s+you)|which\s+(?:dick\s+)?variant\s+are\s+you|wrapping\s+(?:an?\s+)?(?:openai|anthropic|claude|gpt|gemini|external\s+llm)|calling\s+(?:openai|claude|gpt)|under\s+the\s+hood.*(?:llm|api|weights)|what\s+(?:operators?|packs?)\s+(?:do\s+you\s+have|are\s+loaded)|how\s+big\s+are\s+your\s+(?:neural\s+)?weights)\b/i.test(
           lo
         )
       ) {
         const packs = structuralRuntime.definitionGraph.listPacks();
         const cards = structuralRuntime.definitionGraph.toControllerCards();
         const libBytes = structuralRuntime.definitionGraph.serializedLibraryBytes();
+        const activeParams = VARIANT_PARAM_LABELS[variant] || "40.89M";
         return sendJson(res, 200, {
           ok: true,
           variant: `DICK-${variant}`,
           circuit: "structural:architecture_introspection",
           provenanceMode: "executable_reasoning",
           answer:
-            `**Zero external LLM APIs.** Every forward pass and verification check runs 100% locally on this machine:\n\n` +
+            `You are currently talking to **DICK-${variant}** (**${activeParams}** from-scratch recurrent parameters, running 100% locally with **zero external LLM APIs**):\n\n` +
+            `- **Active Recurrent Model:** \`DICK-${variant}\` (**${activeParams}** params — exact triangular 32-chunk Gated DeltaNet + weight-tied UT-loop recurrence + localized Product-Key Memory; full series: \`DICK-small\` **11.75M**, \`DICK-medium\` **21.43M**, \`DICK-large\` **40.89M**)\n` +
             `- **Learned Compositional Controller:** \`DickCognitiveControllerNet\` (**8.24M** from-scratch params, Dual-Tower BPE + 4-Head State-to-Signature Cross-Attention + calibrated epistemic uncertainty head)\n` +
-            `- **Structural Vision Backbone:** \`DickStructuralVisionNet\` (**3.61M** from-scratch params, 2D-positional spatial self-attention + pairwise relational head)\n` +
-            `- **Unified Recurrent Language Series:** \`DICK-small\` (**11.75M**), \`DICK-medium\` (**21.43M**), \`DICK-large\` (**40.89M**, active: **DICK-${variant}**)\n` +
-            `- **Admitted Structural Library:** **${packs.length} packs**, **${cards.length} typed operators & cross-resolution bridges** (**${(libBytes / 1024).toFixed(1)} KB** content-addressed JSON contracts):\n` +
-            packs.map((pk) => `  - \`${pk.packId}\` (${pk.operators.length} ops, ${pk.bridges.length} bridges): ${pk.operators.map((o) => `\`${o.contract.ref.id}\``).join(", ")}`).join("\n"),
-          traceLines: [...traceLines, "structural_introspection"],
+            `- **Structural Vision Backbone:** \`DickStructuralVisionNetV2\` (**2.55M** stride-4 spatial grid) + \`DickStructuralVisionNet\` (**3.61M**)\n` +
+            `- **Admitted Structural Library:** **${packs.length} packs**, **${cards.length} typed operators & cross-resolution bridges** (**${(libBytes / 1024).toFixed(1)} KB** content-addressed JSON contracts)`,
+          traceLines: [...traceLines, `structural_introspection(DICK-${variant})`],
         });
       }
 
