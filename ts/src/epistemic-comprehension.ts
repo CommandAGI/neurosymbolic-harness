@@ -100,6 +100,7 @@ export interface ComprehensionProbeResult {
     | "mutual_information_entropy_reconciliation"
     | "littles_queueing_law_reconciliation"
     | "exponential_memoryless_hazard_reconciliation"
+    | "mm1_queueing_sojourn_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -328,6 +329,11 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   "kg·m²": { family: "moment_of_inertia", scale: 1, base: "kg·m²" },
   "g*cm^2": { family: "moment_of_inertia", scale: 1e-7, base: "kg·m²" },
   "g*cm2": { family: "moment_of_inertia", scale: 1e-7, base: "kg·m²" },
+  "kg*m^2/s": { family: "angular_momentum", scale: 1, base: "kg·m²/s" },
+  "kg*m2/s": { family: "angular_momentum", scale: 1, base: "kg·m²/s" },
+  "kg·m²/s": { family: "angular_momentum", scale: 1, base: "kg·m²/s" },
+  "n*m*s": { family: "angular_momentum", scale: 1, base: "kg·m²/s" },
+  "j*s": { family: "angular_momentum", scale: 1, base: "kg·m²/s" },
   "rad/s": { family: "angular_velocity", scale: 1, base: "rad/s" },
   rpm: { family: "angular_velocity", scale: (2 * Math.PI) / 60, base: "rad/s" },
   "kg*m/s": { family: "momentum", scale: 1, base: "kg·m/s" },
@@ -1372,7 +1378,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -5667,6 +5673,103 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // M/M/1 Queueing Sojourn Time & Stability Reconciliation (`W = 1 / (mu - lambda)` for `0 < lambda < mu`)!
+    if (arrRateClaims.length === 2 && sojournClaims.length === 1) {
+      const lamC = arrRateClaims.find((c) => /\barrival\s+rate\b/i.test(c.subject));
+      const muC = arrRateClaims.find((c) => /\b(?:service|processing|drain)\s+rate\b/i.test(c.subject));
+      const wC = sojournClaims[0];
+      if (lamC && muC && lamC !== muC) {
+        const lamRps = toCanonicalUnit(lamC.numericValue!, lamC.numericUnit).canonicalValue;
+        const muRps = toCanonicalUnit(muC.numericValue!, muC.numericUnit).canonicalValue;
+        const wSec = toCanonicalUnit(wC.numericValue!, wC.numericUnit).canonicalValue;
+        const wScale = toCanonicalUnit(1, wC.numericUnit).canonicalValue || 1;
+        const wUnitLbl = wC.numericUnit || "ms";
+        if (lamRps >= muRps) {
+          quantErrors++;
+          wC.status = "quarantined";
+          wC.quarantineReason = `Unstable M/M/1 queue (λ = ${lamC.object} ≥ μ = ${muC.object} ⇒ ρ ≥ 1, infinite steady-state sojourn latency)`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${lamC.sentenceIndex}, ${muC.sentenceIndex} & ${wC.sentenceIndex}`,
+            detail: `M/M/1 instability mismatch: arrival rate (${lamC.object}) ≥ service rate (${muC.object}), so steady-state sojourn latency diverges (cannot be ${wC.object}).`,
+            clarifyingQuestion: `For an M/M/1 queue, stability requires **$\\lambda < \\mu$**, whereas $\\lambda = ${lamC.object} \\ge \\mu = ${muC.object}$ — should **${muC.subject}** exceed **${lamC.object}**?`,
+          });
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "mm1_queueing_sojourn_reconciliation",
+            question: `Closed-book M/M/1 stability (λ < μ): Is ${lamC.object} < ${muC.object}?`,
+            expected: `λ < μ`,
+            actual: `${lamC.object} vs ${muC.object}`,
+            passed: false,
+          });
+        } else {
+          const expWSec = 1 / (muRps - lamRps);
+          const expStatedW = Number((expWSec / wScale).toFixed(4));
+          const dispExpW = `${expStatedW} ${wUnitLbl}`;
+          const dispActW = `${wC.numericValue} ${wUnitLbl}`;
+          const mm1Ok = Math.abs(wSec - expWSec) <= 2e-3 * Math.max(1e-6, Math.abs(expWSec));
+          if (!mm1Ok) {
+            quantErrors++;
+            wC.status = "quarantined";
+            wC.quarantineReason = `Violates M/M/1 sojourn law W = 1/(μ − λ) = ${dispExpW} (stated ${wC.object})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${lamC.sentenceIndex}, ${muC.sentenceIndex} & ${wC.sentenceIndex}`,
+              detail: `M/M/1 sojourn-time mismatch (W = 1/(μ − λ)): 1 / (${muC.object} − ${lamC.object}) = ${dispExpW}, disagreeing with stated ${wC.subject} (${wC.object}).`,
+              clarifyingQuestion: `For an **M/M/1 queue** with $\\lambda = ${lamC.object}$ and $\\mu = ${muC.object}$, **$W = \\frac{1}{\\mu - \\lambda} = ${dispExpW}$**, whereas sentence ${wC.sentenceIndex} states **${wC.object}** — should **${wC.subject}** be **${dispExpW}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "mm1_queueing_sojourn_reconciliation",
+            question: `Closed-book M/M/1 sojourn latency (W = 1/(μ − λ)): Does stated ${wC.subject} (${wC.object}) equal ${dispExpW}?`,
+            expected: dispExpW,
+            actual: dispActW,
+            passed: mm1Ok,
+          });
+        }
+      }
+    }
+
+    // Rotational Angular Momentum Conservation (`L = I * omega`: moment_of_inertia [kg·m²] × angular_velocity [rad/s] == angular_momentum [kg·m²/s])!
+    const amInertiaClaims = admittedBindingsByFamily("moment_of_inertia");
+    const amOmegaClaims = admittedBindingsByFamily("angular_velocity");
+    const amMomClaims = admittedBindingsByFamily("angular_momentum");
+    if (amInertiaClaims.length === 1 && amOmegaClaims.length === 1 && amMomClaims.length === 1) {
+      const ic = amInertiaClaims[0];
+      const wc = amOmegaClaims[0];
+      const lc = amMomClaims[0];
+      const iVal = toCanonicalUnit(ic.numericValue!, ic.numericUnit).canonicalValue;
+      const wRad = toCanonicalUnit(wc.numericValue!, wc.numericUnit).canonicalValue;
+      const lVal = toCanonicalUnit(lc.numericValue!, lc.numericUnit).canonicalValue;
+      const expLVal = iVal * wRad;
+      const lScale = toCanonicalUnit(1, lc.numericUnit).canonicalValue || 1;
+      const expStatedL = Number((expLVal / lScale).toFixed(4));
+      const lUnitLbl = lc.numericUnit || "kg*m^2/s";
+      const dispExpL = `${expStatedL} ${lUnitLbl}`;
+      const dispActL = `${lc.numericValue} ${lUnitLbl}`;
+      const amOk = Math.abs(lVal - expLVal) <= 1.5e-3 * Math.max(1e-6, Math.abs(expLVal));
+      if (!amOk) {
+        quantErrors++;
+        lc.status = "quarantined";
+        lc.quarantineReason = `Violates angular momentum conservation L = I·ω (${ic.object} × ${wc.object} = ${dispExpL}, not ${lc.object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${ic.sentenceIndex}, ${wc.sentenceIndex} & ${lc.sentenceIndex}`,
+          detail: `Angular-momentum mismatch (L = I·ω): ${ic.object} × ${wc.object} = ${dispExpL}, disagreeing with stated ${lc.subject} (${lc.object}).`,
+          clarifyingQuestion: `By **rotational angular momentum conservation** ($L = I \\omega$), **${ic.object} $\\times$ ${wc.object} = ${dispExpL}**, whereas sentence ${lc.sentenceIndex} states **${lc.object}** — should **${lc.subject}** be **${dispExpL}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book angular momentum (L = I·ω): Does stated ${lc.subject} (${lc.object}) equal ${dispExpL}?`,
+        expected: dispExpL,
+        actual: dispActL,
+        passed: amOk,
+      });
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -6945,7 +7048,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -8358,6 +8461,36 @@ export class EpistemicComprehensionEngine {
           answer:
             `**${survPct}% (${survProb.toFixed(4)})** — by the **Exponential survival function** $S(t) = P(T > t) = e^{-\\lambda t} = e^{-${(lamPerSec * tHorizonSec).toFixed(4)}} = ${survProb.toFixed(4)}$ over \`${latest.ingestionId}\`.`,
         };
+      }
+    }
+
+    // 2b-25. M/M/1 Queueing Server Utilization & Mean Queueing Delay Follow-Up QA
+    if (/\b(?:server\s+utilization|queueing\s+(?:wait\s+time|delay)|waiting\s+time\s+in\s+queue)\b/i.test(prompt)) {
+      const admArrs = latest.admittedClaims.filter(
+        (c) => c.kind === "quantitative_binding" && toCanonicalUnit(1, c.numericUnit).family === "arrival_rate" && typeof c.numericValue === "number",
+      );
+      const lamC = admArrs.find((c) => /\barrival\s+rate\b/i.test(c.subject));
+      const muC = admArrs.find((c) => /\b(?:service|processing|drain)\s+rate\b/i.test(c.subject));
+      const wC = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && toCanonicalUnit(1, c.numericUnit).family === "time" && typeof c.numericValue === "number",
+      );
+      if (lamC && muC) {
+        const lamRps = toCanonicalUnit(lamC.numericValue!, lamC.numericUnit).canonicalValue;
+        const muRps = toCanonicalUnit(muC.numericValue!, muC.numericUnit).canonicalValue;
+        if (muRps > lamRps && lamRps > 0) {
+          const rho = lamRps / muRps;
+          const rhoPct = Number((rho * 100).toFixed(2));
+          const wqSec = rho / (muRps - lamRps);
+          const tUnit = wC?.numericUnit || "ms";
+          const tScale = toCanonicalUnit(1, tUnit).canonicalValue || 1e-3;
+          const wqDisp = Number((wqSec / tScale).toFixed(4));
+          return {
+            handled: true,
+            route: "comprehension:admitted_mm1_utilization_wait_query",
+            answer:
+              `**Utilization = ${rhoPct}%, Mean Queueing Wait = ${wqDisp} ${tUnit}** — for the admitted **M/M/1 queue** in \`${latest.ingestionId}\`, $\\rho = \\lambda / \\mu = ${Number(rho.toFixed(4))}$ and $W_q = \\frac{\\rho}{\\mu - \\lambda} = ${wqDisp}\\text{ ${tUnit}}$.`,
+          };
+        }
       }
     }
 

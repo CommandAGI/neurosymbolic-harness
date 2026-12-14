@@ -176,10 +176,17 @@ function stripOuterQuotes(s: string): string {
  */
 export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
   const original = String(instruction || "").trim();
-  const startsInTerminal = /^(?:in|inside|on)\s+(?:the\s+)?terminal\s*[,:]?\s+/i.test(original);
+  const startsInTerminal = /^(?:in|inside|on)\s+(?:(?:the|that|this|my|our)\s+)?terminal\s*[,:]?\s+/i.test(original);
   const trimmed = original
     .replace(/^on\s+(?:computer|vm|machine)\s+[a-zA-Z0-9_-]+\s*,\s*/i, "")
-    .replace(/^(?:in|inside|on)\s+(?:the\s+)?(?:computer|vm|desktop|unkernel|terminal)\s*[,:]?\s+/i, "")
+    .replace(
+      /^(?:in|inside|on)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|desktop|unkernel(?:-(?:linux|windows|macos))?|terminal)(?:\s+[a-zA-Z0-9_-]+)?\s*[,:]\s*/i,
+      "",
+    )
+    .replace(
+      /^(?:in|inside|on)\s+(?:(?:the|that|this|my|our)\s+)?(?:computer|vm|desktop|unkernel(?:-(?:linux|windows|macos))?|terminal)\s+/i,
+      "",
+    )
     .trim();
   if (!trimmed) return [];
 
@@ -202,7 +209,10 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
         .trim()
         .replace(/[.!;]+$/, "")
         .trim()
-        .replace(/\s+(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:computer|vm|virtual\s+machine|machine|desktop|unkernel)(?:\s+[a-zA-Z0-9_-]+)?$/i, "")
+        .replace(
+          /\s+(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|desktop|unkernel(?:-(?:linux|windows|macos))?)(?:\s+[a-zA-Z0-9_-]+)?$/i,
+          "",
+        )
         .trim(),
     )
     .filter(Boolean);

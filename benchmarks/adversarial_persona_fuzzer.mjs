@@ -5447,6 +5447,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 153: Wave 60 — M/M/1 Queueing Sojourn + Utilization QA & Angular Momentum Conservation ──
+  {
+    sessionId: "fuzz_wave60_epistemic_mm1_queueing_and_angular_momentum",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nArrival rate is 80 req/s. Service rate is 100 req/s. Mean sojourn latency is 90 ms.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*50 ms/i,
+      },
+      {
+        prompt: "Mean sojourn latency is 50 ms",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that M/M/1 queue spec, what are the server utilization and queueing wait time?",
+        mustMatch: /Utilization = 80%, Mean Queueing Wait = 40 ms/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nReaction wheel moment of inertia is 5 kg*m^2. Wheel angular velocity is 40 rad/s. Angular momentum is 280 kg*m^2/s.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*200 kg\*m\^2\/s/i,
+      },
+      {
+        prompt: "Angular momentum is 200 kg*m^2/s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 154: Wave 60 — Minkowski, Weyl, Fenwick2D -> 2D Range-Add, FWHT XOR, MGLRU/PSI, Flexible Paxos, PRM/REBASE & LMTD ──
+  {
+    sessionId: "fuzz_wave60_minkowski_weyl_fenwick2d_fwht_mglru_fpaxos_prmrebase_lmtd",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `Fenwick2D` supporting O(log R log C) point `add` and submatrix `rect_sum`",
+        mustMatch: /class Fenwick2D/,
+        pyAssert:
+          "f2 = Fenwick2D(3, 3); f2.add(0, 0, 4); f2.add(1, 2, 7); f2.add(2, 1, 5); assert f2.rect_sum(0, 0, 2, 2) == 16 and f2.rect_sum(1, 1, 2, 2) == 12",
+      },
+      {
+        prompt:
+          "now extend `Fenwick2D` with `range_add_point_query_2d(rows, cols, rect_updates, point_queries)` using 4-corner difference updates",
+        mustMatch: /def range_add_point_query_2d/,
+        pyAssert:
+          "assert range_add_point_query_2d(4, 4, [(0, 0, 2, 2, 5), (1, 1, 3, 3, 7)], [(0, 0), (1, 2), (3, 3), (0, 3)]) == [5, 12, 7, 0]",
+      },
+      {
+        prompt:
+          "write a python function `fwht_xor_convolution(a, b)` using the Fast Walsh-Hadamard Transform",
+        mustMatch: /def fwht_xor_convolution/,
+        pyAssert:
+          "assert fwht_xor_convolution([1, 2, 3, 4], [5, 6, 7, 8]) == [70, 68, 62, 60]",
+      },
+      {
+        prompt:
+          "prove Minkowski's l_p triangle inequality ||x + y||_p <= ||x||_p + ||y||_p for p >= 1",
+        mustMatch: /HARD_VERIFIED[\s\S]*6\.308[\s\S]*7\.4813/,
+      },
+      {
+        prompt:
+          "prove Minkowski's triangle inequality holds for p = 1/2 where 0 < p < 1",
+        mustMatch: /FALSIFIED[\s\S]*2² = 4/,
+      },
+      {
+        prompt:
+          "prove Weyl's eigenvalue perturbation inequality |lambda_k(A + E) - lambda_k(A)| <= ||E||_2 for Hermitian matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*0\.3028/,
+      },
+      {
+        prompt:
+          "prove Weyl's eigenvalue perturbation inequality |lambda_k(A + E) - lambda_k(A)| <= ||E||_2 holds for all non-Hermitian Jordan matrices",
+        mustMatch: /FALSIFIED[\s\S]*1,000 · ‖E‖₂/,
+      },
+      {
+        prompt:
+          "how do Linux MGLRU (Multi-Generational LRU), PSI memory.pressure, and systemd-oomd prevent kswapd page-reclaim thrashing?",
+        mustMatch: /page tables[\s\S]*PSI[\s\S]*systemd-oomd/i,
+      },
+      {
+        prompt:
+          "how does Flexible Paxos (FPaxos) relax strict majority quorums using |Q_1| + |Q_2| > N to accelerate steady-state Phase-2 replication?",
+        mustMatch: /Q_1 \\cap Q_2 \\neq \\emptyset[\s\S]*\|Q_2\| = 3[\s\S]*\|Q_1\| = 8/,
+      },
+      {
+        prompt:
+          "why does test-time compute scaling with a Process Reward Model (PRM) and REBASE or MCTS tree search outperform Self-Consistency majority voting?",
+        mustMatch: /Majority Voting[\s\S]*REBASE/i,
+      },
+      {
+        prompt:
+          "Calculate the log-mean temperature difference (LMTD) and heat-transfer duty for a counterflow heat exchanger with delta T_1 = 80 K, delta T_2 = 20 K, overall heat-transfer coefficient 500 W/(m^2*K), and exchange area 10 m^2.",
+        mustMatch: /43\.281[\s\S]*216\.404/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

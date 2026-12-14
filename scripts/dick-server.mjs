@@ -5009,8 +5009,8 @@ const server = http.createServer(async (req, res) => {
         state.computers.length > 0 &&
         !(/\b(program|code|function|script|slide|deck)\b/i.test(lo) && !/\b(terminal|computer|vm|desktop)\b/i.test(lo)) &&
         (/^(click|open|launch|press|hit|tap|type|enter|navigate\s+to|go\s+to|visit)\b/i.test(lo) ||
-          /^(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
-          /\b(?:on|in|inside)\s+(?:(?:the|that|this)\s+)?(?:computer|vm|machine|unkernel|desktop)(?:\s+[a-zA-Z0-9_-]+)?\s*[.!?]*$/i.test(lo) ||
+          /^(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop|terminal)\b/i.test(lo) ||
+          /\b(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop)(?:\s+[a-zA-Z0-9_-]+)?\s*[.!?]*$/i.test(lo) ||
           /\b(?:in|inside)\s+(?:the\s+)?terminal\b/i.test(lo) ||
           isNaturalFollowUpOsOp);
       if (isComputerActionPrompt) {
@@ -5040,6 +5040,9 @@ const server = http.createServer(async (req, res) => {
           variant: `DICK-${variant}`,
           circuit: "computaco_vm",
           answer,
+          screenshotDataUrl: tc.imageBase64
+            ? `data:${tc.imageMimeType || "image/png"};base64,${tc.imageBase64}`
+            : undefined,
           toolCalls,
           traceLines: [...traceLines, `computaco: act_computer(verified=${Boolean(d.verified)}, steps=${d.steps?.length || 0})`],
         });

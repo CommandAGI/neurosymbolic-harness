@@ -20,6 +20,29 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Heat-Exchanger `Log-Mean Temperature Difference` (`LMTD`: `(dT1 - dT2) / ln(dT1 / dT2)` & Heat Duty `Q = U * A * LMTD`) Solver!
+    if (/\b(?:lmtd|log[-\s]*mean\s+temperature\s+difference)\b/i.test(lo) && /\d/.test(prompt)) {
+        const dtMatches = [...prompt.matchAll(/\b(?:delta\s*t_?[12]|end\s+[12]\s+temperature\s+difference|terminal\s+difference\s+[12])(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(k|°c|c)\b/gi)];
+        const uM = /\boverall\s+heat[-\s]*transfer\s+coefficient(?:\s+u)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*w\/\(m\^?2\*k\)/i.exec(prompt);
+        const aM = /\b(?:exchange\s+area|heat[-\s]*transfer\s+area|surface\s+area)(?:\s+a)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\^?2\b/i.exec(prompt);
+        if (dtMatches.length >= 2) {
+            const dt1 = Number(dtMatches[0][1]);
+            const dt2 = Number(dtMatches[1][1]);
+            if (dt1 > 0 && dt2 > 0) {
+                const lmtd = Math.abs(dt1 - dt2) < 1e-9 ? dt1 : (dt1 - dt2) / Math.log(dt1 / dt2);
+                const qWatts = uM && aM ? Number(uM[1]) * Number(aM[1]) * lmtd : null;
+                return {
+                    handled: true,
+                    route: "general:heat_exchanger_lmtd_duty",
+                    answer: `Applying the **Counterflow Heat-Exchanger \`LMTD\` Equation** ($\\Delta T_{\\text{lm}} = \\frac{\\Delta T_1 - \\Delta T_2}{\\ln(\\Delta T_1 / \\Delta T_2)}$ with $\\Delta T_1 = ${dt1}\\text{ K}$, $\\Delta T_2 = ${dt2}\\text{ K}$):\n\n` +
+                        `• **Log-Mean Temperature Difference ($\\Delta T_{\\text{lm}} = ${lmtd.toFixed(3)}\\text{ K}$):** $$\\Delta T_{\\text{lm}} = \\frac{${dt1} - ${dt2}}{\\ln(${dt1} / ${dt2})} = \\mathbf{${lmtd.toFixed(3)}\\text{ K}}$$` +
+                        (qWatts !== null
+                            ? `\n• **Total Heat-Transfer Duty ($Q = U A \\Delta T_{\\text{lm}} = ${(qWatts / 1000).toFixed(3)}\\text{ kW}$):** $$Q = ${Number(uM[1])} \\times ${Number(aM[1])} \\times ${lmtd.toFixed(3)} = ${qWatts.toFixed(1)}\\text{ W} = \\mathbf{${(qWatts / 1000).toFixed(3)}\\text{ kW}}$$`
+                            : ""),
+                };
+            }
+        }
+    }
     // Aerodynamics `Pitot-Static Tube` Bernoulli Dynamic Pressure & True Airspeed (`v = sqrt(2 * delta_P / rho)`) Solver!
     if (/\bpitot(?:[-\s]*static)?\b/i.test(lo) && /\d/.test(prompt)) {
         const dpM = /\b(?:differential\s+pressure|dynamic\s+pressure|stagnation[-\s]*static\s+difference|delta\s*p)(?:\s*(?:of|is|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(kpa|pa)\b/i.exec(prompt);

@@ -7238,7 +7238,8 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5eo. Reasoning Test-Time Compute: Process Reward Models (`PRM`) vs. Outcome Reward Models (`ORM`) & Step-Level MCTS/Beam Search!
-    if (/\bprocess\s+reward\s+models?\b|\bprms?\b[\s\S]*\borms?\b|\boutcome\s+reward\s+models?\b/i.test(lo)) {
+    if ((/\bprocess\s+reward\s+models?\b|\bprms?\b[\s\S]*\borms?\b|\boutcome\s+reward\s+models?\b/i.test(lo)) &&
+        !/\brebase\b|\bself[-\s]*consistency\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:ml_prm_vs_orm_test_time_search",
@@ -9645,6 +9646,184 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - Because \`WGMMA\` executes asynchronously on Tensor Cores while CUDA cores are free, \`FA-3\` overlaps the **\`exp2\` online-softmax rescaling** of iteration $j$ *simultaneously* with the **\`WGMMA\` Tensor Core matmuls** ($Q K_{j+1}^\\top$ and $P_j V_j$) of adjacent tiles!\n` +
                 `3. **Low-Error Block \`FP8\` via Incoherent Hadamard Processing:**\n` +
                 `   - Applies per-block quantization scales plus a random orthogonal **Hadamard rotation** ($Q R, K R$, since $(Q R)(K R)^\\top = Q K^\\top$) to spread channel outliers evenly before \`FP8\` \`e4m3\` quantization — cutting \`FP8\` numerical RMSE by $\\sim 2.6\\times$.`,
+        };
+    }
+    // 5gk. Multi-Turn `Fenwick2D` (2D Binary Indexed Tree: O(log R log C) `add` & `rect_sum`) -> `range_add_point_query_2d`!
+    const priorFenwick2dCode = latestCode && /\bclass Fenwick2D\b/.test(latestCode.code) ? latestCode.code : null;
+    if (priorFenwick2dCode &&
+        /\brange_add_point_query_2d\b|(?:\brectangle\s+add\b|\b4[-\s]*corner\b)[\s\S]*\bfenwick2d\b/i.test(lo)) {
+        const extFw2 = [
+            priorFenwick2dCode,
+            ``,
+            `def range_add_point_query_2d(`,
+            `    rows: int,`,
+            `    cols: int,`,
+            `    rect_updates: list[tuple[int, int, int, int, int]],`,
+            `    point_queries: list[tuple[int, int]],`,
+            `) -> list[int]:`,
+            `    """Apply 0-indexed inclusive submatrix additions (r1, c1, r2, c2, delta) via 4-corner 2D difference`,
+            `    updates on Fenwick2D, answering point queries in O(log R log C)."""`,
+            `    bit = Fenwick2D(rows + 1, cols + 1)`,
+            `    for r1, c1, r2, c2, delta in rect_updates:`,
+            `        bit.add(r1, c1, delta)`,
+            `        bit.add(r1, c2 + 1, -delta)`,
+            `        bit.add(r2 + 1, c1, -delta)`,
+            `        bit.add(r2 + 1, c2 + 1, delta)`,
+            `    return [bit.prefix_sum(r, c) for r, c in point_queries]`,
+        ].join("\n");
+        const verifyExtFw2 = [
+            extFw2,
+            `res = range_add_point_query_2d(4, 4, [(0, 0, 2, 2, 5), (1, 1, 3, 3, 7)], [(0, 0), (1, 2), (3, 3), (0, 3)])`,
+            `assert res == [5, 12, 7, 0], f"unexpected {res}"`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_fenwick2d_range_add_point_query_followup",
+            pythonCodeToVerify: verifyExtFw2,
+            answer: `Dualizing **\`Fenwick2D\`** over a 2D difference array turns every inclusive submatrix addition $(r_1, c_1, r_2, c_2, +\\Delta)$ into **four $O(\\log R \\log C)$ corner updates** $(+\\Delta, -\\Delta, -\\Delta, +\\Delta)$ whose 2D prefix sum \`bit.prefix_sum(r, c)\` recovers the exact accumulated value at $(r, c)$:\n\n` +
+                `\`\`\`python\n${extFw2}\n\`\`\``,
+        };
+    }
+    if (/\bfenwick2d\b|\b2d\s+(?:fenwick|binary\s+indexed)\s+tree\b[\s\S]*\b(?:python|class|rect_sum)/i.test(lo)) {
+        const fw2Code = [
+            `class Fenwick2D:`,
+            `    """0-indexed 2D Binary Indexed Tree supporting O(log R log C) point add and submatrix rect_sum."""`,
+            `    def __init__(self, rows: int, cols: int) -> None:`,
+            `        self.rows = rows`,
+            `        self.cols = cols`,
+            `        self.tree = [[0] * (cols + 1) for _ in range(rows + 1)]`,
+            ``,
+            `    def add(self, r: int, c: int, delta: int) -> None:`,
+            `        i = r + 1`,
+            `        while i <= self.rows:`,
+            `            j = c + 1`,
+            `            row_arr = self.tree[i]`,
+            `            while j <= self.cols:`,
+            `                row_arr[j] += delta`,
+            `                j += j & -j`,
+            `            i += i & -i`,
+            ``,
+            `    def prefix_sum(self, r: int, c: int) -> int:`,
+            `        if r < 0 or c < 0:`,
+            `            return 0`,
+            `        total = 0`,
+            `        i = min(r + 1, self.rows)`,
+            `        while i > 0:`,
+            `            j = min(c + 1, self.cols)`,
+            `            row_arr = self.tree[i]`,
+            `            while j > 0:`,
+            `                total += row_arr[j]`,
+            `                j -= j & -j`,
+            `            i -= i & -i`,
+            `        return total`,
+            ``,
+            `    def rect_sum(self, r1: int, c1: int, r2: int, c2: int) -> int:`,
+            `        return (`,
+            `            self.prefix_sum(r2, c2)`,
+            `            - self.prefix_sum(r1 - 1, c2)`,
+            `            - self.prefix_sum(r2, c1 - 1)`,
+            `            + self.prefix_sum(r1 - 1, c1 - 1)`,
+            `        )`,
+        ].join("\n");
+        const verifyFw2 = [
+            fw2Code,
+            `f2 = Fenwick2D(3, 3); f2.add(0, 0, 4); f2.add(1, 2, 7); f2.add(2, 1, 5)`,
+            `assert f2.rect_sum(0, 0, 2, 2) == 16 and f2.rect_sum(1, 1, 2, 2) == 12`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_fenwick2d_rect_sum",
+            pythonCodeToVerify: verifyFw2,
+            answer: `Here is a **0-indexed 2D Binary Indexed Tree (\`Fenwick2D\`)** answering arbitrary point updates and 4-term inclusion–exclusion rectangle sums in **$O(\\log R \\log C)$** time:\n\n` +
+                `\`\`\`python\n${fw2Code}\n\`\`\``,
+        };
+    }
+    // 5gl. Exact Fast Walsh–Hadamard Transform Bitwise-XOR Convolution (`fwht_xor_convolution(a, b)`) in O(N log N)!
+    if (/\bfwht_xor_convolution\b|\b(?:fast\s+)?walsh[-\s]*hadamard\b[\s\S]*\b(?:xor|convolution|python)/i.test(lo)) {
+        const fwhtCode = [
+            `def _fwht_xor_inplace(a: list[int], invert: bool = False) -> None:`,
+            `    n = len(a)`,
+            `    step = 1`,
+            `    while step < n:`,
+            `        jump = step << 1`,
+            `        for i in range(0, n, jump):`,
+            `            for j in range(step):`,
+            `                u = a[i + j]`,
+            `                v = a[i + j + step]`,
+            `                a[i + j] = u + v`,
+            `                a[i + j + step] = u - v`,
+            `        step = jump`,
+            `    if invert:`,
+            `        for i in range(n):`,
+            `            a[i] //= n`,
+            ``,
+            `def fwht_xor_convolution(a: list[int], b: list[int]) -> list[int]:`,
+            `    """Compute exact bitwise-XOR dyadic convolution c[k] = sum_{i ^ j == k} a[i] * b[j] in O(N log N)."""`,
+            `    if not a or not b:`,
+            `        return []`,
+            `    n = 1`,
+            `    target = max(len(a), len(b))`,
+            `    while n < target:`,
+            `        n <<= 1`,
+            `    fa = list(a) + [0] * (n - len(a))`,
+            `    fb = list(b) + [0] * (n - len(b))`,
+            `    _fwht_xor_inplace(fa, invert=False)`,
+            `    _fwht_xor_inplace(fb, invert=False)`,
+            `    for i in range(n):`,
+            `        fa[i] *= fb[i]`,
+            `    _fwht_xor_inplace(fa, invert=True)`,
+            `    return fa`,
+        ].join("\n");
+        const verifyFwht = [
+            fwhtCode,
+            `assert fwht_xor_convolution([1, 2, 3, 4], [5, 6, 7, 8]) == [70, 68, 62, 60]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_fwht_xor_convolution",
+            pythonCodeToVerify: verifyFwht,
+            answer: `Here is an **exact integer Fast Walsh–Hadamard Transform (\`fwht_xor_convolution\`)** diagonalizing dyadic bitwise-\`XOR\` convolution $c_k = \\sum_{i \\oplus j = k} a_i b_j$ over $H_n = H_1^{\\otimes \\log_2 N}$ ($H_1 = \\begin{smallmatrix}1 & 1\\\\1 & -1\\end{smallmatrix}$, $H_n^2 = N I$) in **$O(N \\log N)$** additions/subtractions with zero floating-point operations:\n\n` +
+                `\`\`\`python\n${fwhtCode}\n\`\`\``,
+        };
+    }
+    // 5gm. Linux Memory Reclamation & Stall Telemetry: `MGLRU` (`Multi-Generational LRU`) + `PSI` (`memory.pressure`) + `systemd-oomd`!
+    if ((/\bmglru\b|\bmulti[-\s]*generational\s+lru\b/i.test(lo)) ||
+        (/\bpsi\b[\s\S]*\bmemory\.pressure\b[\s\S]*\boomd\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_mglru_psi_oomd_reclaim",
+            answer: `**Linux \`MGLRU\` (Multi-Generational LRU, Linux 6.1+) + \`PSI\` (\`memory.pressure\`) + \`systemd-oomd\`** solve the **page-reclaim livelock and thrashing cliffs** of Linux's classic 2-list (\`active\`/\`inactive\`) \`kswapd\` page scanner:\n\n` +
+                `1. **Why Classic 2-List \`Active\`/\`Inactive\` LRU Thrashes:**\n` +
+                `   - Two coarse buckets cannot distinguish pages touched 50 ms ago from pages touched 10 minutes ago, and scanning reverse-mapping \`rmap\` trees per page burns massive CPU in \`kswapd\`, frequently evicting hot executable code pages while one-shot file scans pollute the cache.\n` +
+                `2. **How \`MGLRU\` Uses Page-Table Walk Aging Across $N$ Generations:**\n` +
+                `   - \`MGLRU\` maintains multiple age generations per memcg/node and scans **forward through process virtual page tables** (harvesting hardware PTE \`Accessed\` bits with spatial locality instead of expensive per-physical-page \`rmap\` walks), promoting hot pages and evicting only the **oldest generation** — cutting \`kswapd\` CPU by $\\sim 40\\%$ and cold-start UI freezes.\n` +
+                `3. **Proactive Stall Detection via \`PSI\` (\`some\` vs \`full\`) + \`systemd-oomd\`:**\n` +
+                `   - Kernel **\`PSI\` (\`memory.pressure\`)** measures exact wall-clock percentage of time **\`some\`** (at least one runnable thread) or **\`full\`** (ALL non-idle threads) are stalled waiting on refaults/reclaim, allowing \`systemd-oomd\` to shed the offending cgroup *before* kernel OOM lockup.`,
+        };
+    }
+    // 5gn. Distributed Consensus Quorums: `Flexible Paxos` (`FPaxos` Howard et al. — `|Q_1| + |Q_2| > N` Disjoint Phase Quorums)!
+    if (/\bflexible\s+paxos\b|\bfpaxos\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:dist_flexible_paxos_quorum_intersection",
+            answer: `**\`Flexible Paxos\` (\`FPaxos\`, Howard, Malkhi & Spiegelman 2016)** proved that classic Paxos/Raft's strict **majority-of-every-phase rule ($|Q| = \\lfloor N/2 \\rfloor + 1$)** is unnecessarily restrictive:\n\n` +
+                `1. **The True Safety Invariant ($Q_1 \\cap Q_2 \\neq \\emptyset$, NOT $Q_2 \\cap Q_2' \\neq \\emptyset$):**\n` +
+                `   - Within a single leader epoch (ballot), the leader itself serializes Phase-2 (\`Accept\`) proposals, so **Phase-2 replication quorums $Q_2$ do NOT need to intersect each other**! Safety only requires every **Phase-1 leader-election quorum $Q_1$** to intersect every **Phase-2 replication quorum $Q_2$** ($|Q_1| + |Q_2| > N$).\n` +
+                `2. **Trading Rare Leader-Election Cost for Steady-State Write Throughput & Lower Latency:**\n` +
+                `   - On an $N = 10$ cluster, standard Paxos requires $|Q_2| = 6$ acks on *every* write. \`FPaxos\` can choose a small steady-state **Phase-2 quorum $|Q_2| = 3$** (tolerating smaller WAN replication fan-out and lower tail latency on every commit) paired with a larger **Phase-1 election quorum $|Q_1| = 8$** ($8 + 3 = 11 > 10$), paying the wider quorum cost *only* on rare leader failover!`,
+        };
+    }
+    // 5go. Test-Time Reasoning Scaling: `Process-Supervised Tree Search` (`PRM` + `REBASE` / `MCTS`) & Verifier `Best-of-N` vs. Majority Voting!
+    if ((/\brebase\b[\s\S]*\b(?:prm|mcts|majority\s+voting|test[-\s]*time)\b/i.test(lo)) ||
+        (/\btest[-\s]*time\s+compute\b[\s\S]*\b(?:prm|process\s+reward|mcts|best[-\s]*of[-\s]*n)\b[\s\S]*\bmajority\s+voting\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:ml_test_time_compute_prm_tree_search_vs_majority_voting",
+            answer: `**Test-Time Compute Scaling (Snell et al. 2024; \`PRM\` + \`REBASE\` / \`MCTS\` & Verifier \`Best-of-N\`)** breaks past the rapid saturation plateau of naive **Self-Consistency (Majority Voting)**:\n\n` +
+                `1. **Why Majority Voting Saturates & Fails on Rare-Correct Solutions:**\n` +
+                `   - Self-Consistency samples $N$ independent full rollouts and picks the modal final answer. When a hard proof or synthesis task has base pass rate $p = 2\\%$ and a systematic misconception attracts $35\\%$ of rollouts, Majority Voting **converges to the wrong answer with probability $\\to 1$ as $N \\to \\infty$**, while wasting $100\\%$ of tokens finishing trajectories that made an error at step 2.\n` +
+                `2. **Step-Level Pruning & Compute Reallocation (\`PRM\` + \`REBASE\` / \`MCTS\`):**\n` +
+                `   - A **Process Reward Model (\`PRM\`)** or **formal step verifier** scores intermediate states $V(s_{1:t})$, pruning flawed branches early and reallocating the $N$-token budget proportional to $\\exp(V(s_{1:t}) / \\tau)$ (**\`REBASE\`** softmax-balanced tree expansion without expensive MCTS rollouts) — achieving the accuracy of a $\\sim 4\\times$ larger model at matched total FLOPs!`,
         };
     }
     return null;
