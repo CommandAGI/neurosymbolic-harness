@@ -5156,6 +5156,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 147: Wave 57 — Mutual Information + Conditional Entropy QA & Stefan-Boltzmann Blackbody Radiation P=sigma*A*T^4 ──
+  {
+    sessionId: "fuzz_wave57_epistemic_mutual_information_and_stefan_boltzmann",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nMarginal entropy of X is 2.5 bits. Marginal entropy of Y is 2.0 bits. Joint entropy of X and Y is 3.8 bits. Mutual information of X and Y is 1.2 bits.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*0\.7 bits/i,
+      },
+      {
+        prompt: "Mutual information of X and Y is 0.7 bits",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on those entropies, what are the mutual information and conditional entropy?",
+        mustMatch: /I\(X; Y\) = 0\.7 bits, Conditional Entropy = 1\.3 bits/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nBlackbody radiator area is 2 m^2. Radiator temperature is 1000 K. Emitted thermal power is 180 kW.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*113\.4075 kW/i,
+      },
+      {
+        prompt: "Emitted thermal power is 113.4075 kW",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 148: Wave 57 — Banach Contraction, Sherman-Morrison, LiChaoTree -> Quadratic DP, Pollard's Rho, THP, Iceberg, DistServe & Kepler ──
+  {
+    sessionId: "fuzz_wave57_banach_shermanmorrison_lichaotree_pollardrho_thp_iceberg_distserve_kepler",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `LiChaoTree` supporting dynamic non-monotone line insertion `add_line(m, b)` and minimum `query(x)`",
+        mustMatch: /class LiChaoTree/,
+        pyAssert:
+          "lc = LiChaoTree(-50, 50); lc.add_line(2, 3); lc.add_line(-1, 6); assert lc.query(4) == 2 and lc.query(-2) == -1",
+      },
+      {
+        prompt:
+          "now extend `LiChaoTree` with `min_cost_quadratic_jump_dp(heights, c)` solving `dp[j] = min_{i < j} ((h[j] - h[i])^2 + c + dp[i])` in O(n log H)",
+        mustMatch: /def min_cost_quadratic_jump_dp/,
+        pyAssert:
+          "assert min_cost_quadratic_jump_dp([1, 5, 2, 8], 6) == 37",
+      },
+      {
+        prompt:
+          "write a python function `prime_factorize_64bit(n)` combining Pollard's rho with deterministic 64-bit Miller-Rabin",
+        mustMatch: /def prime_factorize_64bit/,
+        pyAssert:
+          "assert prime_factorize_64bit(1000003 * 1000033) == [1000003, 1000033] and prime_factorize_64bit(561) == [3, 11, 17]",
+      },
+      {
+        prompt:
+          "prove the Banach contraction mapping fixed-point theorem on a complete metric space",
+        mustMatch: /HARD_VERIFIED[\s\S]*Cauchy[\s\S]*x\* = 4/i,
+      },
+      {
+        prompt:
+          "prove Banach's fixed-point theorem holds for every strictly shrinking map d(T(x), T(y)) < d(x, y) without L < 1",
+        mustMatch: /FALSIFIED[\s\S]*x \+ e\^\{−x\}/,
+      },
+      {
+        prompt:
+          "prove the Sherman-Morrison rank-1 matrix inverse identity for invertible A + u v^T",
+        mustMatch: /HARD_VERIFIED[\s\S]*\[\[5, 1\], \[6, 6\]\]/,
+      },
+      {
+        prompt:
+          "prove the Sherman-Morrison formula holds even when 1 + v^T A^{-1} u = 0",
+        mustMatch: /FALSIFIED[\s\S]*SINGULAR/,
+      },
+      {
+        prompt:
+          "why do Linux Transparent Huge Pages (THP = always) and khugepaged cause tail-latency spikes and RSS bloat compared to madvise or hugetlbfs?",
+        mustMatch: /compaction[\s\S]*MADV_HUGEPAGE/i,
+      },
+      {
+        prompt:
+          "how do Apache Iceberg and Delta Lake metadata snapshots and manifest column stats solve Apache Hive's S3 LIST and non-atomic write bottlenecks?",
+        mustMatch: /Manifest List[\s\S]*Hidden Partitioning/i,
+      },
+      {
+        prompt:
+          "why does disaggregated prefill-decode LLM serving (DistServe / Splitwise) outperform colocated continuous batching on TTFT and ITL SLAs?",
+        mustMatch: /Compute-Bound[\s\S]*HBM-Bandwidth-Bound[\s\S]*RDMA/i,
+      },
+      {
+        prompt:
+          "Using Kepler's third law, calculate the orbital period, circular orbital speed, and local escape speed of a satellite in a circular Earth orbit at altitude 400 km.",
+        mustMatch: /92\.41[\s\S]*7\.673[\s\S]*10\.851/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

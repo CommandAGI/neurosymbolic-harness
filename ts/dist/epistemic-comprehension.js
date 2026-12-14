@@ -1035,6 +1035,27 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const jointOrMiEntM = !matchedAny
+                ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
+                : null;
+            if (jointOrMiEntM) {
+                const jSubj = normalizeEntity(jointOrMiEntM[1]);
+                const jVal = Number(jointOrMiEntM[2]);
+                definedInText[jSubj] = "information-theoretic entropy/MI";
+                claims.push({
+                    id: nextId(),
+                    sentenceIndex: idx + 1,
+                    rawSentence: s,
+                    kind: "quantitative_binding",
+                    subject: jSubj,
+                    relation: "HasQuantity",
+                    object: `${jVal} bits`,
+                    numericValue: jVal,
+                    numericUnit: "bits",
+                    status: "admitted",
+                });
+                matchedAny = true;
+            }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
             const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
@@ -4722,6 +4743,106 @@ export class EpistemicComprehensionEngine {
                 passed: elOk,
             });
         }
+        // Mutual Information & Joint Entropy Subadditivity (`I(X; Y) = H(X) + H(Y) - H(X, Y) >= 0` bits)!
+        const infoClaims = admittedBindingsByFamily("information");
+        const margEnts = infoClaims.filter((c) => /^(?:marginal\s+)?entropy\s+of\s+[a-z0-9_-]+$/i.test(c.subject));
+        const jointEntC = infoClaims.find((c) => /^joint\s+entropy\s+of\s+[a-z0-9_-]+\s+and\s+[a-z0-9_-]+$/i.test(c.subject));
+        const mutInfoC = infoClaims.find((c) => /^mutual\s+information(?:\s+of\s+[a-z0-9_-]+\s+and\s+[a-z0-9_-]+)?$/i.test(c.subject));
+        if (margEnts.length === 2 && jointEntC) {
+            const hx = margEnts[0].numericValue;
+            const hy = margEnts[1].numericValue;
+            const hxy = jointEntC.numericValue;
+            const expMi = Number((hx + hy - hxy).toFixed(4));
+            if (mutInfoC) {
+                const miVal = mutInfoC.numericValue;
+                const miOk = expMi >= -1e-9 && miVal >= -1e-9 && Math.abs(miVal - expMi) <= 2e-2;
+                if (!miOk) {
+                    quantErrors++;
+                    mutInfoC.status = "quarantined";
+                    mutInfoC.quarantineReason = `Violates mutual information identity I(X; Y) = H(X) + H(Y) − H(X, Y) = ${expMi} bits (stated ${mutInfoC.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentence ${mutInfoC.sentenceIndex}`,
+                        detail: `Mutual-information mismatch (I(X; Y) = H(X) + H(Y) − H(X, Y)): ${hx} + ${hy} − ${hxy} = ${expMi} bits, disagreeing with stated ${mutInfoC.object}.`,
+                        clarifyingQuestion: `By Shannon's identity **$I(X; Y) = H(X) + H(Y) - H(X, Y)$**, **${hx} + ${hy} $-$ ${hxy} = ${expMi} bits**, whereas sentence ${mutInfoC.sentenceIndex} states **${mutInfoC.object}** — should **${mutInfoC.subject}** be **${expMi} bits**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "mutual_information_entropy_reconciliation",
+                    question: `Closed-book Mutual Information (I(X; Y) = H(X) + H(Y) − H(X, Y)): Does stated ${mutInfoC.subject} (${mutInfoC.object}) equal ${expMi} bits?`,
+                    expected: `${expMi} bits`,
+                    actual: `${miVal} bits`,
+                    passed: miOk,
+                });
+            }
+            else {
+                const subAddOk = hxy <= hx + hy + 1e-6;
+                if (!subAddOk) {
+                    quantErrors++;
+                    jointEntC.status = "quarantined";
+                    jointEntC.quarantineReason = `Violates entropy subadditivity H(X, Y) <= H(X) + H(Y) = ${Number((hx + hy).toFixed(4))} bits (stated ${jointEntC.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentence ${jointEntC.sentenceIndex}`,
+                        detail: `Entropy subadditivity violation: H(X, Y) = ${hxy} bits exceeds H(X) + H(Y) = ${Number((hx + hy).toFixed(4))} bits (implying negative I(X; Y) = ${expMi} bits).`,
+                        clarifyingQuestion: `Joint entropy satisfies **$H(X, Y) \\le H(X) + H(Y) = ${Number((hx + hy).toFixed(4))}$ bits**, whereas sentence ${jointEntC.sentenceIndex} states **${jointEntC.object}** — should **${jointEntC.subject}** be $\\le ${Number((hx + hy).toFixed(4))}$ bits?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "mutual_information_entropy_reconciliation",
+                    question: `Closed-book Entropy Subadditivity: H(X, Y) = ${hxy} bits <= H(X) + H(Y) = ${Number((hx + hy).toFixed(4))} bits (I(X;Y) = ${expMi} bits)`,
+                    expected: `<= ${Number((hx + hy).toFixed(4))} bits`,
+                    actual: `${hxy} bits`,
+                    passed: subAddOk,
+                });
+            }
+        }
+        // Stefan–Boltzmann Blackbody Radiative Power Conservation (`P = sigma * A * T^4`, sigma = 5.670374419e-8 W/(m^2*K^4))!
+        const sbAreaClaims = admittedBindingsByFamily("area");
+        const sbTempKClaims = admittedBindingsByFamily("temp_k");
+        const sbPowClaims = admittedBindingsByFamily("power");
+        if (sbAreaClaims.length === 1 &&
+            sbTempKClaims.length === 1 &&
+            sbPowClaims.length === 1 &&
+            admittedBindingsByFamily("thermal_conductivity").length === 0 &&
+            admittedBindingsByFamily("length").length === 0 &&
+            /\b(?:blackbody|radiat|emitted|thermal\s+radiation|stefan)\b/i.test(rawPassage)) {
+            const ac = sbAreaClaims[0];
+            const tc = sbTempKClaims[0];
+            const pwc = sbPowClaims[0];
+            const aM2 = toCanonicalUnit(ac.numericValue, ac.numericUnit).canonicalValue;
+            const tK = tc.numericValue;
+            const pWatts = toCanonicalUnit(pwc.numericValue, pwc.numericUnit).canonicalValue;
+            const SIGMA_SB = 5.670374419e-8;
+            const expPWatts = SIGMA_SB * aM2 * Math.pow(tK, 4);
+            const pScale = toCanonicalUnit(1, pwc.numericUnit).canonicalValue || 1;
+            const expStatedP = Number((expPWatts / pScale).toFixed(4));
+            const pUnitLbl = pwc.numericUnit || "W";
+            const dispExpP = `${expStatedP} ${pUnitLbl}`;
+            const dispActP = `${pwc.numericValue} ${pUnitLbl}`;
+            const sbOk = Math.abs(pWatts - expPWatts) <= 2e-3 * Math.max(1e-6, Math.abs(expPWatts));
+            if (!sbOk) {
+                quantErrors++;
+                pwc.status = "quarantined";
+                pwc.quarantineReason = `Violates Stefan–Boltzmann radiative law P = σ·A·T⁴ (expected ${dispExpP}, not ${pwc.object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${ac.sentenceIndex}, ${tc.sentenceIndex} & ${pwc.sentenceIndex}`,
+                    detail: `Stefan–Boltzmann radiative-power mismatch (P = σ·A·T⁴): 5.6704e-8 × ${ac.object} × (${tc.object})⁴ = ${dispExpP}, disagreeing with stated ${pwc.subject} (${pwc.object}).`,
+                    clarifyingQuestion: `By the **Stefan–Boltzmann Law** ($P = \\sigma A T^4$ with $\\sigma = 5.6704 \\times 10^{-8}\\text{ W/(m}^2\\cdot\\text{K}^4\\text{)}$), **$\\sigma \\times$ ${ac.object} $\\times$ (${tc.object})$^4$ = ${dispExpP}**, whereas sentence ${pwc.sentenceIndex} states **${pwc.object}** — should **${pwc.subject}** be **${dispExpP}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book Stefan–Boltzmann radiation (P = σ·A·T⁴): Does stated ${pwc.subject} (${pwc.object}) equal ${dispExpP}?`,
+                expected: dispExpP,
+                actual: dispActP,
+                passed: sbOk,
+            });
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -7000,6 +7121,24 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_geometric_tail_query",
                     answer: `**${survPct}%** — for $T \\sim \\operatorname{Geometric}(p = ${pFrac})$ over \`${latest.ingestionId}\`, $P(T > ${k}) = (1 - p)^{${k}} = ${Number((1 - pFrac).toFixed(4))}^{${k}} = ${survPct}\\%$.`,
+                };
+            }
+        }
+        // 2b-22. Mutual Information & Conditional Entropy Follow-Up QA ("Based on those entropies, what are the mutual information and conditional entropy?")
+        if (/\b(?:mutual\s+information|conditional\s+entropy)\b/i.test(prompt)) {
+            const admInfo = latest.admittedClaims.filter((c) => c.kind === "quantitative_binding" && toCanonicalUnit(1, c.numericUnit).family === "information" && typeof c.numericValue === "number");
+            const mEnts = admInfo.filter((c) => /^(?:marginal\s+)?entropy\s+of\s+[a-z0-9_-]+$/i.test(c.subject));
+            const jEnt = admInfo.find((c) => /^joint\s+entropy\s+of\s+[a-z0-9_-]+\s+and\s+[a-z0-9_-]+$/i.test(c.subject));
+            if (mEnts.length === 2 && jEnt) {
+                const hx = mEnts[0].numericValue;
+                const hy = mEnts[1].numericValue;
+                const hxy = jEnt.numericValue;
+                const mi = Number((hx + hy - hxy).toFixed(4));
+                const hyGivenX = Number((hxy - hx).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_mutual_information_query",
+                    answer: `**I(X; Y) = ${mi} bits, Conditional Entropy = ${hyGivenX} bits** — by Shannon's chain rule over \`${latest.ingestionId}\` ($I(X; Y) = H(X) + H(Y) - H(X, Y) = ${hx} + ${hy} - ${hxy} = ${mi}$ bits, $H(Y \\mid X) = H(X, Y) - H(X) = ${hyGivenX}$ bits).`,
                 };
             }
         }

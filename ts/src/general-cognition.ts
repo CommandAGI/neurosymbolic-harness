@@ -38,6 +38,39 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Orbital Mechanics `Kepler's Third Law` Orbital Period (`T = 2*pi*sqrt(r^3 / mu)`), Circular Velocity (`sqrt(mu / r)`) & Escape Velocity (`sqrt(2*mu / r)`) Solver!
+  if (
+    (/\bkepler(?:'s?)?\s+third\s+law\b/i.test(lo) || (/\borbital\s+period\b/i.test(lo) && /\b(?:circular\s+orbit|altitude|orbital\s+radius)\b/i.test(lo))) &&
+    /\d/.test(prompt)
+  ) {
+    const MU_EARTH = 3.986004418e14; // m^3 / s^2
+    const R_EARTH = 6.371e6; // m
+    const altM = /\baltitude(?:\s*(?:of|is|at|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(km|m)\b/i.exec(prompt);
+    const radM = /\b(?:orbital\s+radius|semi[-\s]*major\s+axis)(?:\s+r|\s+a)?(?:\s*(?:of|is|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(km|m)\b/i.exec(
+      prompt,
+    );
+    if (altM || radM) {
+      const rMeters = radM
+        ? Number(radM[1].replace(/,/g, "")) * (radM[2].toLowerCase() === "km" ? 1e3 : 1)
+        : R_EARTH + Number(altM![1].replace(/,/g, "")) * (altM![2].toLowerCase() === "km" ? 1e3 : 1);
+      if (rMeters > 0) {
+        const periodSec = 2 * Math.PI * Math.sqrt(Math.pow(rMeters, 3) / MU_EARTH);
+        const periodMin = periodSec / 60;
+        const vOrbKms = Math.sqrt(MU_EARTH / rMeters) / 1000;
+        const vEscKms = Math.sqrt((2 * MU_EARTH) / rMeters) / 1000;
+        return {
+          handled: true,
+          route: "general:kepler_orbital_mechanics",
+          answer:
+            `Applying **Kepler's Third Law & Vis-Viva Orbital Mechanics** around Earth ($\\mu_{\\oplus} = GM_{\\oplus} = 3.9860 \\times 10^{14}\\text{ m}^3/\\text{s}^2$, $r = ${(rMeters / 1000).toFixed(1)}\\text{ km}$):\n\n` +
+            `• **Orbital Period ($T = ${periodMin.toFixed(2)}\\text{ min}$ / ${(periodSec / 3600).toFixed(3)} hr):** $$T = 2\\pi\\sqrt{\\frac{r^3}{GM_{\\oplus}}} = \\mathbf{${periodSec.toFixed(1)}\\text{ s}} \\; (${periodMin.toFixed(2)}\\text{ min})$$\n` +
+            `• **Circular Orbital Speed ($v_{\\text{orb}} = ${vOrbKms.toFixed(3)}\\text{ km/s}$):** $$v_{\\text{orb}} = \\sqrt{\\frac{GM_{\\oplus}}{r}} = \\mathbf{${vOrbKms.toFixed(3)}\\text{ km/s}}$$\n` +
+            `• **Local Escape Speed ($v_{\\text{esc}} = \\sqrt{2}\\,v_{\\text{orb}} = ${vEscKms.toFixed(3)}\\text{ km/s}$):** $$v_{\\text{esc}} = \\sqrt{\\frac{2 GM_{\\oplus}}{r}} = \\mathbf{${vEscKms.toFixed(3)}\\text{ km/s}}$$`,
+        };
+      }
+    }
+  }
+
   // X-Ray Crystallography `Bragg's Law` (`n * lambda = 2 * d * sin(theta)` — Interplanar Spacing `d` or Glancing Angle `theta`) Solver!
   if (/\bbragg(?:'s?)?\s+law\b/i.test(lo) && /\d/.test(prompt)) {
     const parseAngstrom = (v: string, u: string) => {

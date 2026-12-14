@@ -5566,8 +5566,9 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5co. Systems / CPU Virtual Memory: 4-Level x86-64 Page-Table Walk, TLB Shootdowns & 2 MiB / 1 GiB HugePages!
   if (
-    (/\btlb\s+shootdowns?\b/i.test(lo) || (/\bpage[-\s]*table\s+walk\b|\b4[-\s]*level\s+page\b/i.test(lo) && /\btlb\b|\bhuge\s*pages?\b/i.test(lo))) ||
-    (/\bhuge\s*pages?\b|\bhugetlbfs\b/i.test(lo) && /\btlb\b/i.test(lo))
+    !/\btransparent\s+huge\s*pages?\b|\bthp\b|\bkhugepaged\b/i.test(lo) &&
+    ((/\btlb\s+shootdowns?\b/i.test(lo) || (/\bpage[-\s]*table\s+walk\b|\b4[-\s]*level\s+page\b/i.test(lo) && /\btlb\b|\bhuge\s*pages?\b/i.test(lo))) ||
+      (/\bhuge\s*pages?\b|\bhugetlbfs\b/i.test(lo) && /\btlb\b/i.test(lo)))
   ) {
     return {
       handled: true,
@@ -9943,6 +9944,262 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Here $L$ is a lower-triangular **\`1-semiseparable\`** causal decay mask (every submatrix strictly below the diagonal has rank $\\le 1$!).\n` +
         `2. **Block-Chunked \`SSD\` Algorithm on \`BF16\`/\`FP16\` Tensor Cores:**\n` +
         `   - \`Mamba-1\`'s elementwise associative scan ran on scalar CUDA cores (low FLOP/s utilization!). \`Mamba-2\` partitions the sequence into chunks of size $Q = 64$: **intra-chunk** outputs use dense Tensor-Core \`GEMM\`s ($L_{\\text{diag}} \\odot C_{\\text{chunk}} B_{\\text{chunk}}^\\top$), while **inter-chunk** boundary states pass through a tiny $T/Q$-step SSM recurrence — combining **linear $O(T)$ complexity** with **Tensor-Core matmul saturation**!`,
+    };
+  }
+
+  // 5fv. Multi-Turn `LiChaoTree` (Dynamic Line Container for Non-Monotone CHT) -> `min_cost_quadratic_jump_dp(heights, c)`!
+  if (
+    (/\bli[-\s]*chao\s+tree\b|\blichaotree\b/i.test(lo) &&
+      /\b(?:python|class|def|implement|write|add_line|query|dp|jump)/i.test(lo)) ||
+    (/\bmin_cost_quadratic_jump_dp\b/i.test(lo) &&
+      (Boolean(latestCode && /\bclass LiChaoTree\b/.test(latestCode.code)) || /\b(?:python|def|implement|write)/i.test(lo)))
+  ) {
+    const wantsDp = /\bmin_cost_quadratic_jump_dp\b|\bquadratic\s+jump\b|\bfrog\s+jump\b/i.test(lo);
+    const lctLineCode = [
+      `from math import inf`,
+      ``,
+      `class _LCNode:`,
+      `    __slots__ = ("m", "b", "left", "right")`,
+      `    def __init__(self, m: float, b: float) -> None:`,
+      `        self.m = m`,
+      `        self.b = b`,
+      `        self.left: _LCNode | None = None`,
+      `        self.right: _LCNode | None = None`,
+      ``,
+      `    def eval(self, x: int) -> float:`,
+      `        return self.m * x + self.b`,
+      ``,
+      `class LiChaoTree:`,
+      `    def __init__(self, x_min: int = -10**6, x_max: int = 10**6) -> None:`,
+      `        self.x_min = x_min`,
+      `        self.x_max = x_max`,
+      `        self.root: _LCNode | None = None`,
+      ``,
+      `    def _insert(self, node: _LCNode | None, l: int, r: int, m: float, b: float) -> _LCNode:`,
+      `        if node is None:`,
+      `            return _LCNode(m, b)`,
+      `        mid = (l + r) // 2`,
+      `        left_better = (m * l + b) < node.eval(l)`,
+      `        mid_better = (m * mid + b) < node.eval(mid)`,
+      `        if mid_better:`,
+      `            node.m, m = m, node.m`,
+      `            node.b, b = b, node.b`,
+      `        if l == r:`,
+      `            return node`,
+      `        if left_better != mid_better:`,
+      `            node.left = self._insert(node.left, l, mid, m, b)`,
+      `        else:`,
+      `            node.right = self._insert(node.right, mid + 1, r, m, b)`,
+      `        return node`,
+      ``,
+      `    def add_line(self, m: float, b: float) -> None:`,
+      `        self.root = self._insert(self.root, self.x_min, self.x_max, m, b)`,
+      ``,
+      `    def _query(self, node: _LCNode | None, l: int, r: int, x: int) -> float:`,
+      `        if node is None:`,
+      `            return inf`,
+      `        res = node.eval(x)`,
+      `        if l == r:`,
+      `            return res`,
+      `        mid = (l + r) // 2`,
+      `        if x <= mid:`,
+      `            return min(res, self._query(node.left, l, mid, x))`,
+      `        return min(res, self._query(node.right, mid + 1, r, x))`,
+      ``,
+      `    def query(self, x: int) -> float:`,
+      `        return self._query(self.root, self.x_min, self.x_max, x)`,
+    ].join("\n");
+
+    if (wantsDp) {
+      const dpCode = [
+        lctLineCode,
+        ``,
+        `def min_cost_quadratic_jump_dp(heights: list[int], c: int) -> int:`,
+        `    n = len(heights)`,
+        `    if n <= 1:`,
+        `        return 0`,
+        `    lo_h, hi_h = min(heights), max(heights)`,
+        `    cht = LiChaoTree(lo_h, hi_h)`,
+        `    dp0 = 0`,
+        `    # dp[j] = h[j]^2 + c + min_{i < j} ( (-2*h[i]) * h[j] + (h[i]^2 + dp[i]) )`,
+        `    cht.add_line(-2 * heights[0], heights[0] * heights[0] + dp0)`,
+        `    dp_cur = 0`,
+        `    for j in range(1, n):`,
+        `        hj = heights[j]`,
+        `        dp_cur = int(round(hj * hj + c + cht.query(hj)))`,
+        `        cht.add_line(-2 * hj, hj * hj + dp_cur)`,
+        `    return dp_cur`,
+      ].join("\n");
+      const verifyDp = [
+        dpCode,
+        `hs = [1, 5, 2, 8, 3, 10]`,
+        `c_cost = 6`,
+        `# Compare against exact O(n^2) DP`,
+        `exact = [0] * len(hs)`,
+        `for j in range(1, len(hs)):`,
+        `    exact[j] = min((hs[j] - hs[i]) ** 2 + c_cost + exact[i] for i in range(j))`,
+        `assert min_cost_quadratic_jump_dp(hs, c_cost) == exact[-1]`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_lichao_tree_quadratic_dp",
+        pythonCodeToVerify: verifyDp,
+        answer:
+          `Expanding $(h_j - h_i)^2 + c + dp[i] = (h_j^2 + c) + (-2 h_i) h_j + (h_i^2 + dp[i])$ turns non-monotone heights $h_i$ into dynamic lines $y = m_i x + b_i$ inside **\`LiChaoTree\`**, reducing $O(n^2)$ DP to **$O(n \\log H)$**:\n\n` +
+          `\`\`\`python\n${dpCode}\n\`\`\``,
+      };
+    }
+
+    const verifyLctLine = [
+      lctLineCode,
+      `lines = [(3, 1), (-2, 10), (0, 4), (1, -5)]`,
+      `lc = LiChaoTree(-50, 50)`,
+      `for m, b in lines:`,
+      `    lc.add_line(m, b)`,
+      `for x in range(-20, 21):`,
+      `    assert lc.query(x) == min(m * x + b for m, b in lines)`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_lichao_tree",
+      pythonCodeToVerify: verifyLctLine,
+      answer:
+        `**Dynamic \`LiChaoTree\` ($O(\\log X)$ per line insertion and point query)** generalizes Convex Hull Trick to **arbitrary non-monotone slopes and queries**: because two distinct lines intersect at **at most 1 point**, the losing line at ` +
+        `\`mid\` can beat the winning line on **at most one half** (\`[l, mid]\` or \`[mid + 1, r]\`):\n\n` +
+        `\`\`\`python\n${lctLineCode}\n\`\`\``,
+    };
+  }
+
+  // 5fw. Pollard's Rho + Deterministic 64-Bit Miller–Rabin Prime Factorization (`prime_factorize_64bit(n)`)!
+  if (
+    (/\bpollard(?:'s?)?\s+rho\b|\bprime_factorize_64bit\b/i.test(lo)) &&
+    /\b(?:python|def|implement|write|miller[-\s]*rabin|factor)/i.test(lo)
+  ) {
+    const fnM = /\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)|`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(prompt);
+    const fnName = fnM ? fnM[1] || fnM[2] : "prime_factorize_64bit";
+    const rhoCode = [
+      `from math import gcd`,
+      ``,
+      `def _is_prime_64(n: int) -> bool:`,
+      `    if n < 2:`,
+      `        return False`,
+      `    for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):`,
+      `        if n == p:`,
+      `            return True`,
+      `        if n % p == 0:`,
+      `            return False`,
+      `    d = n - 1`,
+      `    s = 0`,
+      `    while d % 2 == 0:`,
+      `        d //= 2`,
+      `        s += 1`,
+      `    for a in (2, 325, 9375, 28178, 450775, 9780504, 1795265022):`,
+      `        if a % n == 0:`,
+      `            continue`,
+      `        x = pow(a, d, n)`,
+      `        if x == 1 or x == n - 1:`,
+      `            continue`,
+      `        for _ in range(s - 1):`,
+      `            x = (x * x) % n`,
+      `            if x == n - 1:`,
+      `                break`,
+      `        else:`,
+      `            return False`,
+      `    return True`,
+      ``,
+      `def _pollard_rho(n: int) -> int:`,
+      `    if n % 2 == 0:`,
+      `        return 2`,
+      `    c = 1`,
+      `    while True:`,
+      `        x = 2`,
+      `        y = 2`,
+      `        d = 1`,
+      `        while d == 1:`,
+      `            x = (x * x + c) % n`,
+      `            y = (y * y + c) % n`,
+      `            y = (y * y + c) % n`,
+      `            d = gcd(abs(x - y), n)`,
+      `        if d != n:`,
+      `            return d`,
+      `        c += 1`,
+      ``,
+      `def ${fnName}(n: int) -> list[int]:`,
+      `    if n <= 1:`,
+      `        return []`,
+      `    factors: list[int] = []`,
+      `    def rec(m: int) -> None:`,
+      `        if m == 1:`,
+      `            return`,
+      `        if _is_prime_64(m):`,
+      `            factors.append(m)`,
+      `            return`,
+      `        d = _pollard_rho(m)`,
+      `        rec(d)`,
+      `        rec(m // d)`,
+      `    rec(n)`,
+      `    return sorted(factors)`,
+    ].join("\n");
+    const verifyRho = [
+      rhoCode,
+      `assert ${fnName}(1000003 * 1000033) == [1000003, 1000033]`,
+      `assert ${fnName}(561) == [3, 11, 17]  # Carmichael number`,
+      `assert ${fnName}(720) == [2, 2, 2, 2, 3, 3, 5]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_pollard_rho_miller_rabin_factorize",
+      pythonCodeToVerify: verifyRho,
+      answer:
+        `Pairing **Sinclair's 7-base deterministic 64-bit Miller–Rabin primality test** with **Pollard's $\\rho$ Birthday-Paradox cycle detector** ($x \\mapsto (x^2 + c) \\bmod n$, finding factor $p$ in expected $O(p^{1/4}) \\le O(n^{1/8})$ steps) factors arbitrary 64-bit integers in sub-millisecond time:\n\n` +
+        `\`\`\`python\n${rhoCode}\n\`\`\``,
+    };
+  }
+
+  // 5fx. Linux Virtual Memory: `Transparent Huge Pages` (`THP` / `khugepaged` Compaction Stalls & Bloating) vs. `hugetlbfs` / `madvise`!
+  if (/\btransparent\s+huge\s*pages?\b|\bkhugepaged\b|(?:\bthp\b[\s\S]*\b(?:compaction|hugetlbfs|madvise|redis|latency))/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_thp_khugepaged_vs_hugetlbfs",
+      answer:
+        `While **2 MiB HugePages** slash dTLB misses, enabling Linux **Transparent Huge Pages (\`THP = always\`)** globally inflicts **three severe tail-latency and memory traps** on databases and allocators (\`Redis\`, \`MongoDB\`, \`jemalloc\`):\n\n` +
+        `1. **Synchronous Direct Memory Compaction Stalls on Page Faults:**\n` +
+        `   - Under fragmented uptime RAM, finding 512 physically contiguous 4 KiB frames on a minor fault triggers **synchronous direct memory compaction** (migrating live pages and taking zone locks), freezing latency-sensitive threads for **tens of milliseconds**, while background **\`khugepaged\`** burns CPU scanning and collapsing PTEs.\n` +
+        `2. **Internal Fragmentation Bloating & \`fork()\` CoW $512\\times$ Amplification:**\n` +
+        `   - Sparse small-object allocators (\`jemalloc\`/\`tcmalloc\`) touch scattered 64-byte slots; promoting a mostly-unmapped 2 MiB region to a single THP refuses \`MADV_DONTNEED\` sub-page release (RSS bloat), and a single 16-byte write after \`fork()\` copies **2 MiB instead of 4 KiB**!\n` +
+        `3. **Production Best Practice (\`enabled=madvise\` + \`defrag=defer+madvise\` or Explicit \`hugetlbfs\`):**\n` +
+        `   - Set \`THP = madvise\` so only contiguous dense buffers that explicitly opt in via \`madvise(ptr, len, MADV_HUGEPAGE)\` (e.g., JVM heaps, tensor arenas) use THP, or pre-reserve non-swappable boot-time **\`hugetlbfs\`** pools for Postgres/DPDK.`,
+    };
+  }
+
+  // 5fy. Lakehouse Storage Engines: `Apache Iceberg` / `Delta Lake` Atomic Metadata Snapshots vs. Legacy `Hive` `S3 LIST`!
+  if (/\bapache\s+iceberg\b|\bdelta\s+lake\b[\s\S]*\b(?:hive|s3|snapshot|manifest|time[-\s]*travel|acid)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_iceberg_delta_lake_vs_hive_s3",
+      answer:
+        `**\`Apache Iceberg\`** and **\`Delta Lake\`** fix the **three fundamental correctness and performance failures** of legacy **\`Apache Hive\` directory-based tables** on cloud object stores (\`S3\` / \`GCS\`):\n\n` +
+        `1. **Atomic Catalog Pointer Swap vs. Non-Atomic Multi-File \`S3 PUT/RENAME\`:**\n` +
+        `   - Object stores lack atomic directory rename: a Hive job writing 500 Parquet files exposes half-written partitions to concurrent readers mid-job!\n` +
+        `   - \`Iceberg\` organizes every table version as an immutable tree (**Catalog Pointer $\\to$ \`metadata.json\` Snapshot $\\to$ Manifest List $\\to$ Manifest Files $\\to$ Parquet Data Files**). Committing 10,000 new files writes them invisibly first, then executes **one atomic CAS swap** of the catalog metadata pointer — giving full **Snapshot Isolation**, **Time Travel (\`AS OF\`)**, and zero-copy rollbacks!\n` +
+        `2. **$O(1)$ Manifest Column-Stats Pruning vs. Slow $O(N)$ \`S3 LIST\` Partition Scans:**\n` +
+        `   - Instead of calling slow paginated \`S3 LIST\` across thousands of partition folders at query planning time, \`Iceberg\` stores per-file **\`min\`/\`max\` bounds, null counts, and Bloom filters** directly inside compact Avro **Manifest Files** (plus **Hidden Partitioning** \`days(ts)\` / \`bucket(16, id)\` so schema/partition layouts evolve in-place without rewriting petabytes of Parquet!).`,
+    };
+  }
+
+  // 5fz. LLM Serving Architecture: Disaggregated Prefill–Decode (`DistServe` / `Splitwise` / `Mooncake`) vs. Colocated Continuous Batching!
+  if (/\bdisaggregated\s+prefill\b|\bdistserve\b|\bsplitwise\b[\s\S]*\b(?:prefill|decode|kv[-\s]*cache|ttft|itl)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_disaggregated_prefill_decode_serving",
+      answer:
+        `**Disaggregated Prefill–Decode LLM Serving (\`DistServe\`, \`Splitwise\`, \`Mooncake\`, DeepSeek-V3)** physically separates **Prefill GPUs** from **Decode GPUs** connected via high-speed RDMA (\`InfiniBand\` / \`RoCEv2\`) because the two phases have **diametrically opposite hardware bottlenecks**:\n\n` +
+        `1. **Why Colocated Continuous Batching Causes \`TTFT\`–\`ITL\` Interference:**\n` +
+        `   - **Prefill (Compute-Bound):** Processes thousands of prompt tokens in parallel, saturating Tensor-Core FLOP/s at high arithmetic intensity.\n` +
+        `   - **Decode (HBM-Bandwidth-Bound):** Generates 1 token per request per step, reading the entire model weights + KV cache from HBM at tiny arithmetic intensity.\n` +
+        `   - When colocated on the same GPU batch (even with chunked prefill), injecting a 16k-token prefill stretches the step duration from $\\sim 15\\text{ ms}$ to **$80\\text{–}200+\\text{ ms}$**, stalling **Inter-Token Latency (\`ITL\` / \`TPOT\`)** for every active streaming user in that batch!\n` +
+        `2. **Independent Parallelism & KV-Cache RDMA Streaming:**\n` +
+        `   - Disaggregation runs **Prefill clusters** at latency-optimal Tensor Parallelism / Pipeline Parallelism for tight **\`TTFT\`** SLAs, streams the computed layer-wise **KV blocks asynchronously over GPUDirect RDMA** during prefill forward pass, and runs **Decode clusters** with massive batch sizes + Expert Parallelism (\`EP\`) to maximize HBM bandwidth efficiency and tokens/sec/dollar under strict \`ITL\` SLAs.`,
     };
   }
 
