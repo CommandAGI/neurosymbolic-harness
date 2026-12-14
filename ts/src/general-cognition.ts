@@ -38,6 +38,45 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Kelly Criterion Optimal Bankroll Bet-Sizing Solver (`f* = (b*p - q) / b`)!
+  if (/\bkelly\s+criterion\b|\bkelly\s+(?:fraction|bet|sizing)\b/i.test(lo)) {
+    const winPctM = /(\d+(?:\.\d+)?)\s*%\s*(?:chance|probability|odds|win\s+rate)?\s*(?:of\s+winning|to\s+win|win)?/i.exec(prompt);
+    const decWinM = !winPctM ? /\bp\s*=\s*(0\.\d+)\b/i.exec(prompt) : null;
+    const oddsColonM = /\b(\d+(?:\.\d+)?)\s*(?::|to)\s*(\d+(?:\.\d+)?)\s*(?:payout|odds)?/i.exec(prompt);
+    const evenMoney = /\beven[-\s]*money\b/i.test(lo);
+    const p = winPctM ? Number(winPctM[1]) / 100 : decWinM ? Number(decWinM[1]) : null;
+    const b = oddsColonM
+      ? Number(oddsColonM[1]) / Math.max(1e-9, Number(oddsColonM[2]))
+      : evenMoney
+        ? 1.0
+        : 1.0;
+    if (p !== null && p > 0 && p < 1 && b > 0) {
+      const q = 1 - p;
+      const fStar = (b * p - q) / b;
+      if (fStar <= 0) {
+        return {
+          handled: true,
+          route: "general:kelly_criterion_sizing",
+          answer:
+            `By the **Kelly Criterion** ($f^* = \\frac{b p - q}{b}$ with $p = ${(p * 100).toFixed(2)}\\%, q = ${(q * 100).toFixed(2)}\\%, b = ${Number(b.toFixed(4))}$):\n\n` +
+            `• **Unclipped Kelly fraction:** $$f^* = \\frac{${Number(b.toFixed(4))}(${p.toFixed(4)}) - ${q.toFixed(4)}}{${Number(b.toFixed(4))}} = ${(fStar * 100).toFixed(2)}\\% \\le 0$$\n` +
+            `• **Optimal wager:** **0% (do not bet)** — expected edge $b p - q = ${(b * p - q).toFixed(4)} \\le 0$ has non-positive expected value.`,
+        };
+      }
+      const halfKelly = fStar / 2;
+      const gStar = p * Math.log(1 + b * fStar) + q * Math.log(1 - fStar);
+      return {
+        handled: true,
+        route: "general:kelly_criterion_sizing",
+        answer:
+          `Computing optimal logarithmic-growth bet sizing via the **Kelly Criterion** ($p = ${(p * 100).toFixed(2)}\\%, q = 1 - p = ${(q * 100).toFixed(2)}\\%$, net payout odds $b = ${Number(b.toFixed(4))}:1$):\n\n` +
+          `• **Full-Kelly optimal bankroll fraction (${(fStar * 100).toFixed(2)}%):** $$f^* = \\frac{b p - q}{b} = \\frac{${Number(b.toFixed(4))} \\times ${p.toFixed(2)} - ${q.toFixed(2)}}{${Number(b.toFixed(4))}} = \\mathbf{${(fStar * 100).toFixed(2)}\\%}$$\n` +
+          `• **Expected log-wealth growth per trial at $f^*$:** $$g(f^*) = p\\ln(1 + b f^*) + q\\ln(1 - f^*) = \\mathbf{+${(gStar * 100).toFixed(3)}\\%}\\text{ per bet}$$\n` +
+          `• **Practical Half-Kelly (${(halfKelly * 100).toFixed(2)}%):** Captures **75% of maximum log-growth** with **50% less drawdown variance** (whereas overbetting past $2 f^* = ${(2 * fStar * 100).toFixed(1)}\\%$ turns long-run geometric growth negative!).`,
+      };
+    }
+  }
+
   // Unit-Economics Contribution Margin & Break-Even Volume ("sells lattes for $5.50 with $1.70 variable cost ... $6,840 per month fixed ... how many per day to break even?")
   const sellPriceM = /\bsells?\s+([a-z][a-z0-9\s-]{0,24}?)\s+for\s+\$([\d,]+(?:\.\d+)?)/i.exec(prompt);
   const varCostM = /\$([\d,]+(?:\.\d+)?)\s+(?:in\s+)?variable\s+costs?(?:\s+per\s+[a-z]+)?|\bvariable\s+costs?(?:\s+per\s+[a-z]+)?\s+(?:of\s+|is\s+)?\$([\d,]+(?:\.\d+)?)/i.exec(

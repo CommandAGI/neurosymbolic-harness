@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 1152;
+  const totalFamilies = 1400;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 12;
+    const kind = i % 14;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -309,7 +309,7 @@ async function main() {
           family: "celarent_universal_exclusion",
         });
       }
-    } else {
+    } else if (kind === 11) {
       // 12. Density-mass-volume conservation m = rho * V violation -> quarantine -> Socratic mass repair -> UNDERSTOOD!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Fluid density is 1.2 kg/L. Tank volume is 50 L. Fluid mass is 85 kg.`;
@@ -322,6 +322,36 @@ async function main() {
             [`Fluid mass is 60 kg`, r2.answer],
           ],
           family: "density_conservation_and_repair",
+        });
+      }
+    } else if (kind === 12) {
+      // 13. Biconditional Equivalence ('P if and only if Q') -> UNDERSTOOD + sufficiency QA ('Yes — it IS guaranteed')!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `The ${a} unlocks if and only if ${b} attestation passes.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that policy, if ${b} attestation passes, does the ${a} unlock?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Read and verify this access policy: ${passage}`, conciseReportReply(r1)],
+            [`Based on that policy, if ${b} attestation passes, does the ${a} unlock?`, r2.answer],
+          ],
+          family: "biconditional_iff_sufficiency",
+        });
+      }
+    } else {
+      // 14. Transitive Modus Tollens Chain ('If A fails, B promotes. If B promotes, C updates. C does not update.') -> UNDERSTOOD + Modus Tollens QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `If ${a} fails, ${b} promotes. If ${b} promotes, ${c} updates. ${c} does not update.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that report, did ${a} fail?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this rule chain: ${passage}`, conciseReportReply(r1)],
+            [`Based on that report, did ${a} fail?`, r2.answer],
+          ],
+          family: "modus_tollens_chain_deduction",
         });
       }
     }

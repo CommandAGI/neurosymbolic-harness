@@ -3522,5 +3522,203 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5ar. Multi-Turn Tarjan's Strongly Connected Components (`tarjan_scc`) -> Condensation DAG (`condense_scc_dag`)!
+  if (
+    (/\btarjan_scc\b|\bstrongly\s+connected\s+components?\b/i.test(lo) && /\b(?:python|function|def|graph)\b/i.test(lo)) ||
+    (/\bcondense_scc_dag\b|\bcondensation\s+dag\b/i.test(lo) &&
+      (/\btarjan_scc\b/i.test(lo) || (latestCode && /\bdef tarjan_scc\b/.test(latestCode.code))))
+  ) {
+    const wantsCondense = /\bcondense_scc_dag\b|\bcondensation\s+dag\b/i.test(lo);
+    const tarjanBase = [
+      `def tarjan_scc(graph: dict[str, list[str]]) -> list[list[str]]:`,
+      `    index_counter = 0`,
+      `    indices: dict[str, int] = {}`,
+      `    lowlink: dict[str, int] = {}`,
+      `    stack: list[str] = []`,
+      `    on_stack: set[str] = set()`,
+      `    sccs: list[list[str]] = []`,
+      `    nodes = list(dict.fromkeys([*graph.keys(), *(v for nbrs in graph.values() for v in nbrs)]))`,
+      ``,
+      `    def strongconnect(u: str) -> None:`,
+      `        nonlocal index_counter`,
+      `        indices[u] = lowlink[u] = index_counter`,
+      `        index_counter += 1`,
+      `        stack.append(u)`,
+      `        on_stack.add(u)`,
+      `        for w in graph.get(u, []):`,
+      `            if w not in indices:`,
+      `                strongconnect(w)`,
+      `                lowlink[u] = min(lowlink[u], lowlink[w])`,
+      `            elif w in on_stack:`,
+      `                lowlink[u] = min(lowlink[u], indices[w])`,
+      `        if lowlink[u] == indices[u]:`,
+      `            comp: list[str] = []`,
+      `            while True:`,
+      `                w = stack.pop()`,
+      `                on_stack.remove(w)`,
+      `                comp.append(w)`,
+      `                if w == u:`,
+      `                    break`,
+      `            sccs.append(comp)`,
+      ``,
+      `    for node in nodes:`,
+      `        if node not in indices:`,
+      `            strongconnect(node)`,
+      `    return sccs`,
+    ].join("\n");
+
+    if (wantsCondense) {
+      const condenseCode = [
+        tarjanBase,
+        ``,
+        `def condense_scc_dag(graph: dict[str, list[str]]) -> tuple[list[list[str]], dict[int, list[int]]]:`,
+        `    sccs = tarjan_scc(graph)`,
+        `    comp_of: dict[str, int] = {}`,
+        `    for cid, comp in enumerate(sccs):`,
+        `        for node in comp:`,
+        `            comp_of[node] = cid`,
+        `    dag: dict[int, set[int]] = {cid: set() for cid in range(len(sccs))}`,
+        `    for u, nbrs in graph.items():`,
+        `        cu = comp_of[u]`,
+        `        for v in nbrs:`,
+        `            cv = comp_of[v]`,
+        `            if cu != cv:`,
+        `                dag[cu].add(cv)`,
+        `    return sccs, {cid: sorted(targets) for cid, targets in dag.items()}`,
+      ].join("\n");
+      const verifyCond = [
+        condenseCode,
+        `g = {"A": ["B"], "B": ["A", "C"], "C": ["D"], "D": ["C"]}`,
+        `sccs, dag = condense_scc_dag(g)`,
+        `assert len(sccs) == 2 and sum(len(edges) for edges in dag.values()) == 1`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_tarjan_condensation_dag",
+        pythonCodeToVerify: verifyCond,
+        answer:
+          `Map every vertex \`u\` to its SCC index \`comp_of[u]\`, then emit inter-component edges \`(comp_of[u] -> comp_of[v])\` whenever \`comp_of[u] != comp_of[v]\` (guaranteed acyclic in $O(V + E)$ time):\n\n` +
+          `\`\`\`python\n${condenseCode}\n\`\`\``,
+      };
+    }
+
+    const verifyTarjan = [
+      tarjanBase,
+      `g = {"A": ["B"], "B": ["C"], "C": ["A", "D"], "D": []}`,
+      `res = [set(c) for c in tarjan_scc(g)]`,
+      `assert {"A", "B", "C"} in res and {"D"} in res and len(res) == 2`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_tarjan_scc",
+      pythonCodeToVerify: verifyTarjan,
+      answer:
+        `**Tarjan's SCC algorithm** finds all strongly connected components in a single DFS pass ($O(V + E)$ time) by tracking each vertex's discovery \`indices[u]\` and earliest reachable ancestor \`lowlink[u]\` on the active recursion stack:\n\n` +
+        `\`\`\`python\n${tarjanBase}\n\`\`\``,
+    };
+  }
+
+  // 5as. Knuth–Morris–Pratt (`kmp_search(text, pattern)`) Linear-Time Substring Matching with LPS Table!
+  if (/\bkmp_search\b|\bknuth[-\s]*morris[-\s]*pratt\b|\bkmp\b[\s\S]*\b(?:lps|prefix|failure|pattern)\b/i.test(lo)) {
+    const kmpCode = [
+      `def build_lps(pattern: str) -> list[int]:`,
+      `    lps = [0] * len(pattern)`,
+      `    length = 0`,
+      `    i = 1`,
+      `    while i < len(pattern):`,
+      `        if pattern[i] == pattern[length]:`,
+      `            length += 1`,
+      `            lps[i] = length`,
+      `            i += 1`,
+      `        elif length > 0:`,
+      `            length = lps[length - 1]`,
+      `        else:`,
+      `            lps[i] = 0`,
+      `            i += 1`,
+      `    return lps`,
+      ``,
+      `def kmp_search(text: str, pattern: str) -> list[int]:`,
+      `    if not pattern:`,
+      `        return list(range(len(text) + 1))`,
+      `    lps = build_lps(pattern)`,
+      `    matches: list[int] = []`,
+      `    i = j = 0`,
+      `    while i < len(text):`,
+      `        if text[i] == pattern[j]:`,
+      `            i += 1`,
+      `            j += 1`,
+      `            if j == len(pattern):`,
+      `                matches.append(i - j)`,
+      `                j = lps[j - 1]`,
+      `        elif j > 0:`,
+      `            j = lps[j - 1]`,
+      `        else:`,
+      `            i += 1`,
+      `    return matches`,
+    ].join("\n");
+    const verifyKmp = [
+      kmpCode,
+      `assert kmp_search("ababcabcabababd", "ababd") == [10]`,
+      `assert kmp_search("aaaaa", "aa") == [0, 1, 2, 3]`,
+      `assert kmp_search("abcdef", "xyz") == []`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_kmp_substring_search",
+      pythonCodeToVerify: verifyKmp,
+      answer:
+        `**Knuth–Morris–Pratt (KMP)** precomputes the Longest Proper Prefix-Suffix (\`LPS\`) failure table in $O(m)$ time so \`i\` never backs up across \`text\`, finding all overlapping and non-overlapping matches in worst-case **$O(n + m)$ time**:\n\n` +
+        `\`\`\`python\n${kmpCode}\n\`\`\``,
+    };
+  }
+
+  // 5at. Distributed Systems: Lamport Logical Timestamps vs. Vector Clocks (`a -> b => L(a) < L(b)` vs `a -> b <=> V(a) < V(b)`)!
+  if (/\blamport\b/i.test(lo) && /\bvector\s+clocks?\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_lamport_vs_vector_clocks",
+      answer:
+        `**Lamport timestamps** give only a **one-way necessary implication** for happens-before ($\\to$), whereas **Vector Clocks** give an **exact two-way isomorphism** ($a \\to b \\iff V(a) < V(b)$) that distinguishes causal ordering from true concurrency ($a \\parallel b$):\n\n` +
+        `1. **Why Lamport Timestamps Lose Concurrency ($a \\to b \\implies L(a) < L(b)$, but $L(a) < L(b) \\not\\implies a \\to b$):**\n` +
+        `   - Each node keeps a single scalar counter $L_i$, incrementing on local/send events and setting $L_j \\leftarrow \\max(L_j, L_{\\text{msg}}) + 1$ on receive.\n` +
+        `   - Suppose Node 1 executes 1 local event ($L(a) = 1$) and Node 2 independently executes 5 local events ($L(b) = 5$) with **zero messages exchanged** ($a \\parallel b$). Then $L(a) = 1 < 5 = L(b)$, yet $a$ did **not** cause $b$! Projecting an $N$-dimensional causal DAG onto a 1D scalar destroys incomparability.\n` +
+        `2. **How Vector Clocks Capture Exact Causal Partial Order ($O(N)$ state per message):**\n` +
+        `   - Each of the $N$ nodes maintains a vector $V_i \\in \\mathbb{N}^N$: increment $V_i[i]$ on local/send events, and merge elementwise $V_j[k] \\leftarrow \\max(V_j[k], V_{\\text{msg}}[k])$ (then $V_j[j]\\text{++}$) on receive.\n` +
+        `   - **$V(a) < V(b)$** ($\\forall k, V(a)[k] \\le V(b)[k]$ and $\\exists k, V(a)[k] < V(b)[k]$) holds **if and only if** $a \\to b$.\n` +
+        `   - If neither $V(a) \\le V(b)$ nor $V(b) \\le V(a)$ holds (e.g. $[1, 0]$ vs $[0, 5]$), then $a$ and $b$ are provably **causally concurrent ($a \\parallel b$)** — enabling conflict detection (as in Dynamo sibling versions or CRDTs).`,
+    };
+  }
+
+  // 5au. Machine Learning: LoRA (Low-Rank Adaptation `W_0 + (alpha/r) B A`, `B = 0` & `A ~ N(0, sigma^2)`, Zero Inference Latency)!
+  if (/\blora\b|\blow[-\s]*rank\s+adaptation\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_lora_low_rank_adaptation",
+      answer:
+        `**LoRA (Low-Rank Adaptation)** freezes the pretrained weight matrix $W_0 \\in \\mathbb{R}^{d_{\\text{out}} \\times d_{\\text{in}}}$ and constrains its task update $\\Delta W$ to a low-rank factorization of rank $r \\ll \\min(d_{\\text{in}}, d_{\\text{out}})$:\n\n` +
+        `$$h = W_0 x + \\frac{\\alpha}{r} B A x, \\qquad A \\in \\mathbb{R}^{r \\times d_{\\text{in}}},\\; B \\in \\mathbb{R}^{d_{\\text{out}} \\times r}$$\n\n` +
+        `1. **Parameter & Optimizer-Memory Compression ($<1\\%$ trainable params):** For $d_{\\text{in}} = d_{\\text{out}} = 4096$ and $r = 16$, dense fine-tuning updates $4096^2 = 16.78\\text{M}$ parameters (plus $2\\times$ AdamW first/second moments), whereas LoRA trains only $2 \\times 4096 \\times 16 = 131{,}072$ parameters (**$0.78\\%$**, a **$128\\times$ reduction**).\n` +
+        `2. **Why $B = 0$ and $A \\sim \\mathcal{N}(0, \\sigma^2)$ at Step 0:**\n` +
+        `   - Setting $B = 0$ makes $\\Delta W = B A = 0$ identically at initialization, so the adapted model starts as an **exact functional identity** of $W_0$ (zero initial perturbation).\n` +
+        `   - If *both* $A = 0$ and $B = 0$, we would hit a **saddle point** ($\\frac{\\partial \\mathcal{L}}{\\partial B} = \\frac{\\partial \\mathcal{L}}{\\partial h}(Ax)^\\top = 0$ and $\\frac{\\partial \\mathcal{L}}{\\partial A} = B^\\top \\frac{\\partial \\mathcal{L}}{\\partial h} x^\\top = 0$). Initializing $A$ with random Gaussian/Kaiming weights ensures $Ax \\neq 0$, so $B$ receives a non-zero gradient on step 1, and on step 2 $B \\neq 0$ unlocks gradients into $A$!\n` +
+        `3. **Zero Inference Latency Overhead:** Because matrix multiplication is linear ($W_0 x + \\frac{\\alpha}{r} B A x = (W_0 + \\frac{\\alpha}{r} B A) x$), at deployment you fold $W' \\leftarrow W_0 + \\frac{\\alpha}{r} B A$ into a single $d_{\\text{out}} \\times d_{\\text{in}}$ matrix — adding **0 extra FLOPs and 0 extra latency** compared to the base model.`,
+    };
+  }
+
+  // 5av. Chemistry & Chemical Engineering: Haber–Bosch Ammonia Synthesis (`N2 + 3H2 <-> 2NH3`) Kinetics vs. Le Chatelier Equilibrium!
+  if (/\bhaber[-\s]*bosch\b/i.test(lo) || (/\bnh3\b|\bammonia\b/i.test(lo) && /\ble\s+chatelier/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:chem_haber_bosch_kinetics_vs_equilibrium",
+      answer:
+        `The industrial **Haber–Bosch operating window ($400\\text{–}500^\\circ\\text{C}$, $150\\text{–}250\\text{ atm}$, promoted $\\text{Fe}$ catalyst)** resolves a direct tug-of-war between **thermodynamic equilibrium ($K_{\\text{eq}}$)** and **Arrhenius reaction kinetics ($k = A e^{-E_a / RT}$)**:\n\n` +
+        `$$\\text{N}_2(g) + 3\\,\\text{H}_2(g) \\rightleftharpoons 2\\,\\text{NH}_3(g), \\qquad \\Delta H^\\circ = -92.4\\text{ kJ/mol}$$\n\n` +
+        `1. **Why Not Run Cold ($<200^\\circ\\text{C}$)? Kinetics Beat Equilibrium When Rate $\\approx 0$:** Because the forward reaction is **exothermic** ($\\Delta H^\\circ < 0$), Le Chatelier's principle and van 't Hoff's law ($\\frac{d\\ln K}{dT} = \\frac{\\Delta H^\\circ}{RT^2} < 0$) give $>90\\%$ equilibrium $\\text{NH}_3$ yield at room temperature — **but** dissociating the $\\text{N}\\equiv\\text{N}$ triple bond ($945\\text{ kJ/mol}$, one of the strongest bonds in chemistry) has a high activation barrier even on an iron catalyst. Below $350^\\circ\\text{C}$, the surface dissociation rate is far too slow to reach equilibrium on an industrial timescale; **$400\\text{–}500^\\circ\\text{C}$** is the minimum temperature where the Fe catalyst achieves high turnover frequency.\n` +
+        `2. **How $150\\text{–}250\\text{ atm}$ & Continuous Condensation Recover High Conversion:**\n` +
+        `   - **High Pressure ($4\\text{ mol gas} \\to 2\\text{ mol gas}$):** Raising pressure to **$150\\text{–}250\\text{ atm}$** drives equilibrium strongly to the fewer-moles $\\text{NH}_3$ side (boosting single-pass conversion back to $\\sim 15\\text{–}20\\%$) AND increases reactant partial pressures to accelerate forward kinetics.\n` +
+        `   - **Recycle Loop:** Outlet gas is cooled to liquefy and remove $\\text{NH}_3$ while unreacted $\\text{N}_2$ and $\\text{H}_2$ are recycled continuously, achieving **$\\approx 97\\text{–}98\\%$ overall conversion** at high space-time yield.`,
+    };
+  }
+
   return null;
 }

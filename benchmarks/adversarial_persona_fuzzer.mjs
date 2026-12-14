@@ -2595,6 +2595,93 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 93. Wave 30A: Transitive Modus Tollens Contradiction & Event Deduction QA + Wave Dispersion v=f*lambda Conservation Repair ──
+  {
+    sessionId: "fuzz_wave30_modus_tollens_and_wave_dispersion",
+    category: "wave30_modustollens_wave_cantor_tarjan_kmp_lora_kelly",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this incident report: If database primary fails, failover replica promotes. If failover replica promotes, DNS record updates. DNS record does not update. Database primary fails.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*Modus/i,
+      },
+      {
+        prompt:
+          "Ingest and verify this rule chain: If database primary fails, failover replica promotes. If failover replica promotes, DNS record updates. DNS record does not update.",
+        mustMatch: /UNDERSTOOD[\s\S]*modus_tollens_chain_deduction/,
+      },
+      {
+        prompt: "Based on that report, did database primary fail?",
+        mustMatch: /^\*\*No\*\*[\s\S]*transitive Modus Tollens/i,
+        mustNotMatch: /Primary \(astronomy\)|gravitationally bound/i,
+      },
+      {
+        prompt:
+          "Ingest and audit this wave optics spec: Carrier frequency is 500 Hz. Acoustic wavelength is 0.68 m. Wave propagation speed is 410 m/s.",
+        mustMatch: /physical_law_conservation[\s\S]*340 m\/s/i,
+      },
+      {
+        prompt: "Wave propagation speed is 340 m/s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+    ],
+  },
+
+  // ── 94. Wave 30B: Cantor Diagonalization, Nicomachus Sum of Cubes, Tarjan SCC -> Condensation DAG, KMP Search, Lamport vs Vector Clocks, LoRA, Haber-Bosch & Kelly Criterion ──
+  {
+    sessionId: "fuzz_wave30_cantor_cubes_tarjan_kmp_clocks_lora_haber_kelly",
+    category: "wave30_modustollens_wave_cantor_tarjan_kmp_lora_kelly",
+    turns: [
+      {
+        prompt:
+          "write a python function `tarjan_scc(graph)` returning the list of strongly connected components of a directed graph in O(V + E) time",
+        mustMatch: /def tarjan_scc[\s\S]*lowlink/,
+        pyAssert:
+          'g={"A":["B"],"B":["C"],"C":["A","D"],"D":[]}; r=[set(c) for c in tarjan_scc(g)]; assert {"A","B","C"} in r and {"D"} in r',
+      },
+      {
+        prompt: "now write `condense_scc_dag(graph)` using `tarjan_scc` to build the condensation DAG between component IDs",
+        mustMatch: /def condense_scc_dag/,
+        pyAssert:
+          'g={"A":["B"],"B":["A","C"],"C":["D"],"D":["C"]}; sccs,dag=condense_scc_dag(g); assert len(sccs)==2 and sum(len(v) for v in dag.values())==1',
+      },
+      {
+        prompt:
+          "write a python function `kmp_search(text, pattern)` returning all starting indices where pattern occurs in text in O(n + m) time using the KMP LPS table",
+        mustMatch: /def build_lps[\s\S]*def kmp_search/,
+        pyAssert: 'assert kmp_search("aaaaa", "aa") == [0, 1, 2, 3] and kmp_search("ababcabcabababd", "ababd") == [10]',
+      },
+      {
+        prompt: "prove Cantor's theorem that for any set S, there is no surjection from S onto its power set P(S)",
+        mustMatch: /HARD_VERIFIED[\s\S]*cantor_diagonal_construction/,
+      },
+      {
+        prompt: "prove by induction that 1^3 + 2^3 + ... + n^3 = (n*(n + 1)/2)^2 for every positive integer n",
+        mustMatch: /HARD_VERIFIED[\s\S]*mathematical_induction\(n\)/,
+      },
+      {
+        prompt:
+          "what is the difference between Lamport timestamps and Vector Clocks in distributed systems, and why cant Lamport timestamps tell if two events are causally related vs concurrent?",
+        mustMatch: /L\(a\) < L\(b\)[\s\S]*V\(a\) < V\(b\)[\s\S]*concurrent/i,
+      },
+      {
+        prompt:
+          "how does LoRA (Low-Rank Adaptation) fine-tune a large model with <1% trainable parameters, why is B initialized to zero while A is Gaussian, and why does LoRA add zero extra latency at inference?",
+        mustMatch: /B = 0[\s\S]*saddle point[\s\S]*0 extra latency/i,
+      },
+      {
+        prompt:
+          "in the exothermic Haber-Bosch reaction N2 + 3H2 <-> 2NH3, lower temperature increases equilibrium ammonia yield by Le Chateliers principle — so why do industrial reactors still run at 400-500 C and 200 atm?",
+        mustMatch: /945\\text\{ kJ\/mol\}[\s\S]*4\\text\{ mol gas\}[\s\S]*Recycle/i,
+      },
+      {
+        prompt:
+          "if i have a repeatable bet with a 60% chance of winning even money (1:1 payout) and 40% chance of losing my stake, what fraction of my bankroll should i wager according to the Kelly Criterion?",
+        mustMatch: /20\.00%[\s\S]*Half-Kelly[\s\S]*10\.00%/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

@@ -860,6 +860,30 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
+            // 1c-5b. Intransitive Propositional Event Occurrence / Non-Occurrence ("DNS record does not update", "Database primary fails", "Failover replica promotes")
+            const EVENT_INTRANS_RE = "(?:occur|occurs|occurred|happen|happens|happened|activate|activates|activated|fail|fails|failed|promote|promotes|promoted|update|updates|updated|fire|fires|fired|trigger|triggers|triggered|trip|trips|tripped|crash|crashes|crashed|restart|restarts|restarted)";
+            if (!matchedAny && !/^if\s+/i.test(sClean) && !/\b(?:only\s+if|iff|unless)\b/i.test(sClean)) {
+                const evOccM = new RegExp(`^([A-Za-z][A-Za-z0-9_\\s-]{1,38}?)\\s+(?:(does\\s+not|did\\s+not|will\\s+not|never)\\s+)?(${EVENT_INTRANS_RE})$`, "i").exec(sClean);
+                if (evOccM && !/^(?:every|all|no|some|either|normally|typically|however)\b/i.test(evOccM[1].trim())) {
+                    const subj = normalizeEntity(evOccM[1]);
+                    const isNeg = Boolean(evOccM[2]);
+                    const verbTok = normalizeBaseVerb(evOccM[3].replace(/ed$/i, ""));
+                    if (subj && !STOP_ENTITIES.has(subj)) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: subj,
+                            relation: "EventOccurred",
+                            object: verbTok || "occur",
+                            negated: isNeg,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
             // 1c-6. Strict Comparative Order ("Model Alpha is faster than Model Beta", "Server B is slower than Server A")
             if (!matchedAny) {
                 const compOrderM = /^(.+?)\s+(?:is|are)\s+(faster|slower|larger|smaller|bigger|higher|lower|greater|heavier|lighter|stronger|weaker|older|younger|more\s+[a-z][a-z-]{2,20}|less\s+[a-z][a-z-]{2,20})\s+than\s+(.+)$/i.exec(sClean);
@@ -906,11 +930,11 @@ export class EpistemicComprehensionEngine {
             const condM = /^if\s+(.+?)\s*(?:,\s*then\s+|,\s*|\s+then\s+)(.+)$/i.exec(sClean);
             if (condM) {
                 const cleanClauseVar = (c) => normalizeEntity(c
-                    .replace(/\b(?:is\s+active|is\s+triggered|occurs|happens|activates|rises|opens|closes|fails)\b/gi, "")
+                    .replace(/\b(?:is\s+active|is\s+triggered|occurs?|occurred|happens?|happened|activates?|activated|rises?|opens?|closes?|fails?|failed|promotes?|promoted|updates?|updated|fires?|fired|triggers?|triggered|trips?|tripped|crashes?|crashed|restarts?|restarted)\b/gi, "")
                     .trim());
-                const isNegEffect = /\b(?:does\s+not|cannot|stops?|prevents?|blocks?|inhibits?|suppresses?|drops?)\b/i.test(condM[2]);
+                const isNegEffect = /\b(?:does\s+not|did\s+not|will\s+not|cannot|stops?|prevents?|blocks?|inhibits?|suppresses?|drops?)\b/i.test(condM[2]);
                 const cause = cleanClauseVar(condM[1]);
-                const effect = cleanClauseVar(condM[2].replace(/\b(?:does\s+not|cannot|is\s+prevented|is\s+blocked|is\s+suppressed)\b/gi, ""));
+                const effect = cleanClauseVar(condM[2].replace(/\b(?:does\s+not|did\s+not|will\s+not|cannot|is\s+prevented|is\s+blocked|is\s+suppressed)\b/gi, ""));
                 if (cause && effect && cause !== effect) {
                     claims.push({
                         id: nextId(),
@@ -1258,7 +1282,10 @@ export class EpistemicComprehensionEngine {
         for (const c of claims) {
             if (c.kind === "definition")
                 continue;
-            for (const ent of [c.subject, c.kind === "causal_edge" || c.kind === "taxonomic_isa" || c.kind === "property_rel" ? c.object : ""]) {
+            const checkObjectGrounding = (c.kind === "causal_edge" || c.kind === "taxonomic_isa" || c.kind === "property_rel") &&
+                c.relation !== "EventOccurred" &&
+                c.relation !== "OperationalActive";
+            for (const ent of [c.subject, checkObjectGrounding ? c.object : ""]) {
                 const norm = normalizeEntity(ent);
                 if (!norm || STOP_ENTITIES.has(norm))
                     continue;
@@ -1515,6 +1542,110 @@ export class EpistemicComprehensionEngine {
                                 clarifyingQuestion: `Does **${ic.subject}** override the rule on **${ic.object}** (*${parentProp.rawSentence}*) as a defeasible subclass exception, or is one of those statements an error?`,
                             });
                         }
+                    }
+                }
+            }
+        }
+        // Fixed-Point Propositional Event Truth Propagation (Forward Modus Ponens + Backward Modus Tollens Closure)!
+        // Catches chains like `If A, then B. If B, then C. ¬C. A.` as a logical contradiction, and emits `modus_tollens_chain_deduction` probes on valid chains!
+        const eventFacts = claims.filter((c) => c.kind === "property_rel" && c.relation === "EventOccurred" && c.status === "admitted");
+        const uncondCausal = claims.filter((c) => c.kind === "causal_edge" && !c.scopeCondition && c.status === "admitted");
+        if (eventFacts.length > 0 && uncondCausal.length > 0) {
+            const truthTable = new Map();
+            let propClash = false;
+            for (const ef of eventFacts) {
+                const nextVal = !ef.negated;
+                const prev = truthTable.get(ef.subject);
+                if (prev && prev.val !== nextVal) {
+                    propClash = true;
+                    contradictionCount++;
+                    ef.status = "quarantined";
+                    ef.quarantineReason = `Contradicts ${prev.trace}`;
+                    gaps.push({
+                        kind: "logical_contradiction",
+                        location: `Sentences ${prev.sourceSentence} & ${ef.sentenceIndex}`,
+                        detail: `Propositional event clash on "${ef.subject}": S${prev.sourceSentence} (${prev.val}) vs S${ef.sentenceIndex} (${nextVal}).`,
+                        clarifyingQuestion: `Sentences ${prev.sourceSentence} and ${ef.sentenceIndex} assign opposite truth values to **${ef.subject}** — which event actually occurred?`,
+                    });
+                }
+                else {
+                    truthTable.set(ef.subject, {
+                        val: nextVal,
+                        trace: `S${ef.sentenceIndex} (${nextVal ? ef.subject : `¬${ef.subject}`})`,
+                        sourceSentence: ef.sentenceIndex,
+                        stated: true,
+                    });
+                }
+            }
+            let changed = true;
+            let stepsGuard = 0;
+            while (changed && !propClash && stepsGuard++ < 32) {
+                changed = false;
+                for (const ce of uncondCausal) {
+                    const srcT = truthTable.get(ce.subject);
+                    const dstT = truthTable.get(ce.object);
+                    // 1. Forward Modus Ponens: P = true & (P => Q) |- Q = true; P = true & (P => ¬Q) |- Q = false
+                    if (srcT && srcT.val === true) {
+                        const derivedVal = ce.polarity === 1;
+                        const traceStr = `${srcT.trace} ⇒[Modus Ponens S${ce.sentenceIndex}] ${derivedVal ? ce.object : `¬${ce.object}`}`;
+                        if (!dstT) {
+                            truthTable.set(ce.object, { val: derivedVal, trace: traceStr, sourceSentence: ce.sentenceIndex, stated: false });
+                            changed = true;
+                        }
+                        else if (dstT.val !== derivedVal) {
+                            propClash = true;
+                            contradictionCount++;
+                            for (const f of eventFacts) {
+                                f.status = "quarantined";
+                                f.quarantineReason = `Participates in inconsistent Modus Ponens / Modus Tollens chain (${traceStr} vs ${dstT.trace})`;
+                            }
+                            const blameClaim = eventFacts[eventFacts.length - 1] || ce;
+                            gaps.push({
+                                kind: "logical_contradiction",
+                                location: `Sentence ${blameClaim.sentenceIndex}`,
+                                detail: `Modus Ponens / Modus Tollens contradiction: ${traceStr}, which directly contradicts ${dstT.trace}.`,
+                                clarifyingQuestion: `Your conditional chain derives **${derivedVal ? ce.object : `¬(${ce.object})`}** (*${traceStr}*), contradicting **${dstT.trace}** — did one of the conditional rules fail to fire, or is one event state misreported?`,
+                            });
+                            break;
+                        }
+                    }
+                    // 2. Backward Modus Tollens: Q = false & (P => Q) |- P = false
+                    if (!propClash && ce.polarity === 1 && dstT && dstT.val === false) {
+                        const traceStr = `${dstT.trace} ⇒[Modus Tollens S${ce.sentenceIndex}] ¬${ce.subject}`;
+                        if (!srcT) {
+                            truthTable.set(ce.subject, { val: false, trace: traceStr, sourceSentence: ce.sentenceIndex, stated: false });
+                            changed = true;
+                        }
+                        else if (srcT.val !== false) {
+                            propClash = true;
+                            contradictionCount++;
+                            for (const f of eventFacts) {
+                                f.status = "quarantined";
+                                f.quarantineReason = `Participates in inconsistent Modus Tollens chain (${traceStr} vs ${srcT.trace})`;
+                            }
+                            const blameClaim = eventFacts[eventFacts.length - 1] || ce;
+                            gaps.push({
+                                kind: "logical_contradiction",
+                                location: `Sentence ${blameClaim.sentenceIndex}`,
+                                detail: `Modus Tollens contradiction: ${traceStr}, which directly contradicts ${srcT.trace}.`,
+                                clarifyingQuestion: `By Modus Tollens (*${traceStr}*), **${ce.subject}** could not have occurred, yet **${srcT.trace}** asserts it did — which premise should be revised?`,
+                            });
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!propClash) {
+                for (const [ent, info] of truthTable.entries()) {
+                    if (!info.stated && info.trace.includes("Modus Tollens")) {
+                        probes.push({
+                            id: `p_${++probeIdx}`,
+                            kind: "modus_tollens_chain_deduction",
+                            question: `Closed-book Modus Tollens chain: Given the conditional rules and observed non-occurrence, what is the truth value of "${ent}"?`,
+                            expected: `¬(${ent}) [false]`,
+                            actual: `${info.val ? ent : `¬(${ent})`} via ${info.trace}`,
+                            passed: info.val === false,
+                        });
                     }
                 }
             }
@@ -1919,6 +2050,38 @@ export class EpistemicComprehensionEngine {
                 expected: dispExpectedN,
                 actual: dispActualN,
                 passed: fmaOk,
+            });
+        }
+        // Wave Dispersion Conservation (`v = f × λ`: speed [m/s] == frequency [Hz] × wavelength [m])!
+        const freqClaims = admittedBindingsByFamily("frequency");
+        if (freqClaims.length === 1 &&
+            distClaims.length === 1 &&
+            speedClaims.length === 1 &&
+            timeClaims.length === 0 &&
+            [freqClaims[0], distClaims[0], speedClaims[0]].some((c) => /\b(?:wave|wavelength|frequency|carrier|acoustic|optical|signal|propagation|sound|light|phase)\b/i.test(c.subject))) {
+            const fHz = toCanonicalUnit(freqClaims[0].numericValue, freqClaims[0].numericUnit).canonicalValue;
+            const lambdaM = toCanonicalUnit(distClaims[0].numericValue, distClaims[0].numericUnit).canonicalValue;
+            const vMps = toCanonicalUnit(speedClaims[0].numericValue, speedClaims[0].numericUnit).canonicalValue;
+            const expectedMps = Number((fHz * lambdaM).toFixed(4));
+            const waveOk = Math.abs(vMps - expectedMps) <= 1e-3 * Math.max(1, Math.abs(expectedMps));
+            if (!waveOk) {
+                quantErrors++;
+                speedClaims[0].status = "quarantined";
+                speedClaims[0].quarantineReason = `Violates wave equation v = f × λ (${freqClaims[0].object} × ${distClaims[0].object} = ${expectedMps} m/s, not ${speedClaims[0].object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${freqClaims[0].sentenceIndex}, ${distClaims[0].sentenceIndex} & ${speedClaims[0].sentenceIndex}`,
+                    detail: `Wave-speed mismatch (v = f × λ): ${freqClaims[0].subject} (${freqClaims[0].object}) × ${distClaims[0].subject} (${distClaims[0].object}) = ${expectedMps} m/s, disagreeing with stated ${speedClaims[0].subject} (${speedClaims[0].object}).`,
+                    clarifyingQuestion: `By the wave relation ($v = f \\times \\lambda$), **${freqClaims[0].object} $\\times$ ${distClaims[0].object} = ${expectedMps} m/s**, whereas sentence ${speedClaims[0].sentenceIndex} states **${speedClaims[0].object}** — should **${speedClaims[0].subject}** be **${expectedMps} m/s**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book wave identity (v = f × λ): Does stated propagation speed (${speedClaims[0].object}) equal ${freqClaims[0].object} × ${distClaims[0].object} = ${expectedMps} m/s?`,
+                expected: `${expectedMps} m/s`,
+                actual: `${vMps} m/s`,
+                passed: waveOk,
             });
         }
         // Revenue - Cost = Profit reconciliation
@@ -2927,6 +3090,52 @@ export class EpistemicComprehensionEngine {
                         handled: true,
                         route: "comprehension:admitted_property_or_celarent_query",
                         answer: `**${inhProp.negated ? "No" : "Yes"}** — by **${inhProp.negated ? "Celarent syllogism (`No M is P` ∧ `S IsA M` => `No S is P`)" : "Barbara taxonomic inheritance"}** over \`${latest.ingestionId}\`: **${qSubj}** is a **${pSing}**, and ${inhProp.negated ? `no **${pSing}** is` : `every **${pSing}** is`} **${qProp}**.`,
+                    };
+                }
+            }
+        }
+        // 2b-8. Transitive Modus Ponens / Modus Tollens Event Chain Follow-Up QA ("Based on that report, did database primary fail?")
+        const didEventQaM = /\b(?:did|does|will)\s+(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{2,36}?)\s+(occur|happen|activate|fail|promote|update|fire|trigger|trip|crash|restart)\s*\??$/i.exec(prompt);
+        if (didEventQaM) {
+            const askedEnt = normalizeEntity(didEventQaM[1]);
+            const scopeClaims = latest.admittedClaims.some((c) => c.kind === "property_rel" && c.relation === "EventOccurred")
+                ? latest.admittedClaims
+                : allAdmitted;
+            const admEvents = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "EventOccurred");
+            const admCausal = scopeClaims.filter((c) => c.kind === "causal_edge" && !c.scopeCondition);
+            if (admEvents.length > 0 && admCausal.length > 0) {
+                const tMap = new Map();
+                for (const ef of admEvents) {
+                    tMap.set(ef.subject, { val: !ef.negated, trace: `${!ef.negated ? ef.subject : `¬(${ef.subject})`}` });
+                }
+                let chg = true;
+                let guard = 0;
+                while (chg && guard++ < 32) {
+                    chg = false;
+                    for (const ce of admCausal) {
+                        const sT = tMap.get(ce.subject);
+                        const dT = tMap.get(ce.object);
+                        if (sT && sT.val === true && !dT) {
+                            const dv = ce.polarity === 1;
+                            tMap.set(ce.object, { val: dv, trace: `${sT.trace} ⇒ ${dv ? ce.object : `¬(${ce.object})`}` });
+                            chg = true;
+                        }
+                        if (ce.polarity === 1 && dT && dT.val === false && !sT) {
+                            tMap.set(ce.subject, { val: false, trace: `${dT.trace} ⇒ ¬(${ce.subject})` });
+                            chg = true;
+                        }
+                    }
+                }
+                const hitEnt = tMap.has(askedEnt)
+                    ? askedEnt
+                    : [...tMap.keys()].find((k) => k.includes(askedEnt) || askedEnt.includes(k));
+                if (hitEnt) {
+                    const info = tMap.get(hitEnt);
+                    const ruleLabel = info.val ? "transitive Modus Ponens" : "transitive Modus Tollens";
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_modus_tollens_or_ponens_query",
+                        answer: `**${info.val ? "Yes" : "No"}** — by **${ruleLabel}** over \`${latest.ingestionId}\` (\`${info.trace}\`), **${hitEnt}** ${info.val ? "**did**" : "**did not**"} ${didEventQaM[2].toLowerCase()}.`,
                     };
                 }
             }

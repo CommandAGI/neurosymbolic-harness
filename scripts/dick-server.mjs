@@ -966,7 +966,9 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
           (/\b(herbivorous|mammal|shrubs rather than grass|species of (?:bird|plant|fish|insect)|genus of|sedimentary basin|crustal shortening)\b/i.test(
             r.definition,
           ) ||
-            /\((?:geology|botany|zoology|anatomy|sport|architecture)\)/i.test(r.key))
+            /\((?:geology|botany|zoology|anatomy|sport|architecture|astronomy|astrology|mythology|linguistics)\)/i.test(
+              r.key,
+            ))
         ) {
           continue;
         }

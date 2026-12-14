@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, tables, defeasible specificity, rate*time, Allen temporal, disjunctive failover, P=V*I, Celarent universal exclusion, transitive comparative order, or m=rho*V
-                variant = i % 15
+                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, tables, defeasible specificity, rate*time, Allen temporal, disjunctive failover, P=V*I, Celarent, comparative order, m=rho*V, biconditional iff, subcontraries, or Modus Tollens
+                variant = i % 18
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -333,6 +333,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     mass_kg = int(1.5 * vol_l)
                     txt = f"Fluid density is 1.5 kg/L. Tank volume is {vol_l} L. Fluid mass is {mass_kg} kg."
                     feats = [1.0, 1.0, 0.80, 0.0, 0.75, 0.0, 0.84, 1.0]
+                elif variant == 14:
+                    # Valid Biconditional Equivalence ("P if and only if Q")
+                    txt = f"The {a} unlocks if and only if {b} attestation passes."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.0, 0.0, 0.83, 1.0]
+                elif variant == 15:
+                    # Valid Aristotelean existential subcontraries ("Some X can Y. Some X cannot Y.")
+                    txt = f"Some {a_cls} can {cap}. Some {a_cls} cannot {cap}."
+                    feats = [1.0, 1.0, 0.84, 0.25, 0.0, 0.0, 0.81, 1.0]
+                elif variant == 16:
+                    # Valid Transitive Modus Tollens chain ("If A fails, B promotes. If B promotes, C updates. C does not update.")
+                    txt = f"If {a} fails, {b} promotes. If {b} promotes, {c} updates. {c.capitalize()} does not update."
+                    feats = [1.0, 1.0, 0.86, 0.20, 0.0, 0.0, 0.84, 1.0]
                 else:
                     # Valid P = V * I electrical law
                     v_val = rng.choice([12, 24, 48])
@@ -353,8 +365,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 1})
 
             elif mode_idx == 2:
-                # Logical / causal contradiction (unscoped clash, SAME-regime clash, taxonomic clash, mutex clash, Celarent clash, or comparative cycle)
-                c_sub = (i // 4) % 6
+                # Logical / causal contradiction (unscoped clash, SAME-regime clash, taxonomic clash, mutex clash, Celarent clash, comparative cycle, Square-of-Opposition ∀¬ vs ∃, or Modus Tollens clash)
+                c_sub = (i // 4) % 8
                 if c_sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}. "
@@ -376,6 +388,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 elif c_sub == 4:
                     adj_prop = rng.choice(["cold-blooded", "volatile", "radioactive"])
                     txt = f"No {a_cls} is {adj_prop}. Every {a} is a {a_cls}. {a.capitalize()} is {adj_prop}."
+                elif c_sub == 5:
+                    adj_prop = rng.choice(["cold-blooded", "volatile", "radioactive"])
+                    txt = f"No {a_cls} is {adj_prop}. Every {a} is a {a_cls}. Some {a}s are {adj_prop}."
+                elif c_sub == 6:
+                    txt = (
+                        f"If {a} fails, {b} promotes. If {b} promotes, {c} updates. "
+                        f"{c.capitalize()} does not update. {a.capitalize()} fails."
+                    )
                 else:
                     txt = (
                         f"System {a} is faster than System {b}. System {b} is faster than System {c}. "
@@ -385,8 +405,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency (bound violation, cross-unit, dimensional, ledger, >100%, table, rate*duration, temporal, additive budget, P!=V*I, d!=v*t, or m!=rho*V)
-                sub = (i // 4) % 12
+                # Quantitative inconsistency (bound violation, cross-unit, dimensional, ledger, >100%, table, rate*duration, temporal, additive budget, P!=V*I, d!=v*t, m!=rho*V, F!=m*a, or v!=f*lambda)
+                sub = (i // 4) % 14
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -443,6 +463,10 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "Cruise groundspeed is 120 m/s. Flight duration is 10 min. Distance traveled is 95 km."
                 elif sub == 10:
                     txt = "Fluid density is 1.2 kg/L. Tank volume is 50 L. Fluid mass is 85 kg."
+                elif sub == 11:
+                    txt = "Thruster mass is 25 kg. Peak acceleration is 4 m/s^2. Thrust force is 140 N."
+                elif sub == 12:
+                    txt = "Carrier frequency is 500 Hz. Acoustic wavelength is 0.68 m. Wave propagation speed is 410 m/s."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
