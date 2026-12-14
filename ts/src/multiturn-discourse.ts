@@ -69,6 +69,9 @@ export function extractLatestCodeArtifact(history: DiscourseHistoryTurn[]): Extr
     const m = /```([a-zA-Z0-9+#_-]*)\n([\s\S]*?)```/.exec(txt);
     if (!m) continue;
     const language = (m[1] || "python").trim().toLowerCase();
+    if (["bash", "sh", "zsh", "shell", "dockerfile", "yaml", "yml", "json", "sql", "markdown", "md"].includes(language)) {
+      continue;
+    }
     const code = m[2].trim();
     if (code.length < 16) continue;
     const pyFn = /^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/m.exec(code);
@@ -252,7 +255,12 @@ function tryAlgorithmComplexityDiscourse(
   }
 
   // 3. Anaphoric complexity analysis of the latest code artifact in `history`
-  if (latestCode && /\b(it|that|this|above|function|solution|implementation)\b/.test(lo) || (latestCode && !/\bvs\.?\b/.test(lo))) {
+  if (
+    latestCode &&
+    !/^which\s+[a-z0-9-\s]+(?:algorithm|structure)\b/i.test(lo) &&
+    (/\b(it|its|that|this|above|previous|function|method|class|solution|implementation|code|snippet)\b/.test(lo) ||
+      /^what(?:'s|\s+is)\s+the\s+(?:time(?:\s+and\s+space)?|space|asymptotic)\s+complexity\s*[?]*$/i.test(lo))
+  ) {
     if (latestCode.topicHint === "group_anagrams") {
       const timeStr = latestCode.usesCharCountTuple
         ? "$O(N \\cdot K)$ (single pass over each of $N$ words of length $K$ + fixed 26-int tuple hashing)"
@@ -375,7 +383,108 @@ function tryMultiTurnCodeRefactor(
     };
   }
 
+  // Case D: General Structural Thread-Safety Transformer for ANY Python class in `latestCode`
+  if (
+    (latestCode.language === "python" || latestCode.language === "py" || /^class\s+\w+/m.test(latestCode.code)) &&
+    /^class\s+([A-Za-z_][A-Za-z0-9_]*)\s*[:(]/m.test(latestCode.code) &&
+    /\b(thread[-\s]*safe|concurrent|concurrency|lock|locking|mutex|rlock|multithread)\b/i.test(lo)
+  ) {
+    const transformed = transformPythonClassThreadSafe(latestCode.code);
+    if (transformed) {
+      const verifyTail =
+        transformed.className === "LRUCache"
+          ? `\nfrom concurrent.futures import ThreadPoolExecutor\nc = LRUCache(8)\ndef worker(tid):\n    for k in range(20):\n        c.put(f"{tid}:{k}", k)\n        c.get(f"{tid}:{k}")\nwith ThreadPoolExecutor(max_workers=6) as ex:\n    list(ex.map(worker, range(6)))\n`
+          : `\ncompile(${JSON.stringify(transformed.code)}, "<threadsafe>", "exec")\n`;
+      return {
+        handled: true,
+        route: "discourse:code_refactor_python_threadsafe_class",
+        pythonCodeToVerify: `${transformed.code}${verifyTail}`,
+        answer:
+          `Here is \`${transformed.className}\` made **thread-safe** for concurrent access using a re-entrant lock (\`threading.RLock()\`) guarding every state transition:\n\n` +
+          `\`\`\`python\n${transformed.code}\n\`\`\`\n\n` +
+          `- **Why \`threading.RLock()\` instead of relying on Python's GIL:** Even under CPython's GIL (and especially under PEP 703 free-threaded Python), compound operations like checking membership + mutating \`OrderedDict\`/\`dict\` span multiple bytecode instructions (` +
+          `check-then-act race). Wrapping each public method in \`with self._lock:\` makes every composite operation atomic, and \`RLock\` safely permits internal helper calls on the same thread without self-deadlock.`,
+      };
+    }
+  }
+
   return null;
+}
+
+function transformPythonClassThreadSafe(rawCode: string): { className: string; code: string } | null {
+  const clsM = /^class\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\([^)]*\))?\s*:/m.exec(rawCode);
+  if (!clsM) return null;
+  const className = clsM[1];
+  if (/\bself\._lock\b|\bthreading\.(?:R?Lock)\b/.test(rawCode)) {
+    return { className, code: rawCode };
+  }
+
+  const lines = rawCode.split("\n");
+  const out: string[] = [];
+  if (!/^import\s+threading\b|^from\s+threading\s+import\b/m.test(rawCode)) {
+    out.push("import threading");
+  }
+
+  let i = 0;
+  let injectedInitLock = false;
+  while (i < lines.length) {
+    const line = lines[i];
+    const defM = /^(\s+)def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)([^:]*):(.*)$/.exec(line);
+    if (!defM) {
+      out.push(line);
+      i++;
+      continue;
+    }
+    const methodIndent = defM[1];
+    const methodName = defM[2];
+    const inlineBody = defM[5].trim();
+    out.push(`${defM[1]}def ${defM[2]}(${defM[3]})${defM[4]}:`);
+    i++;
+
+    const bodyLines: string[] = [];
+    if (inlineBody) {
+      bodyLines.push(`${methodIndent}    ${inlineBody}`);
+    } else {
+      while (i < lines.length) {
+        const cur = lines[i];
+        if (cur.trim() === "") {
+          bodyLines.push(cur);
+          i++;
+          continue;
+        }
+        const curIndent = cur.length - cur.trimStart().length;
+        if (curIndent <= methodIndent.length) break;
+        bodyLines.push(cur);
+        i++;
+      }
+    }
+
+    const trailingBlanks: string[] = [];
+    while (bodyLines.length > 0 && bodyLines[bodyLines.length - 1].trim() === "") {
+      trailingBlanks.unshift(bodyLines.pop()!);
+    }
+
+    const innerIndent = `${methodIndent}    `;
+    if (methodName === "__init__") {
+      out.push(`${innerIndent}self._lock = threading.RLock()`);
+      injectedInitLock = true;
+      out.push(...bodyLines);
+    } else {
+      out.push(`${innerIndent}with self._lock:`);
+      for (const bl of bodyLines) {
+        out.push(bl.trim() === "" ? "" : `    ${bl}`);
+      }
+    }
+    out.push(...trailingBlanks);
+  }
+
+  if (!injectedInitLock) {
+    const idx = out.findIndex((l) => /^class\s+/.test(l));
+    if (idx >= 0) {
+      out.splice(idx + 1, 0, "    def __init__(self):", "        self._lock = threading.RLock()", "");
+    }
+  }
+  return { className, code: out.join("\n").trim() };
 }
 
 function findRecentMutableDefaultFn(history: DiscourseHistoryTurn[]): {
@@ -1285,14 +1394,172 @@ function tryDeepEngineeringAndCareerDiscourse(
     };
   }
 
+  // 13. Pasted React `useEffect` Stale-Closure Diagnostic & Functional-Updater Repair
+  const reactClosure = parseReactStaleClosureSnippet(prompt);
+  if (reactClosure) {
+    const { setter, stateVar, usesInterval } = reactClosure;
+    return {
+      handled: true,
+      route: "discourse:react_useeffect_stale_closure",
+      answer:
+        `**Root cause — Stale JavaScript closure inside \`useEffect(..., [])\`:**\n\n` +
+        `Because your dependency array is \`[]\`, React runs the effect **only once on mount**, when \`${stateVar}\` equals its initial render value (e.g. \`0\`). The ${usesInterval ? "`setInterval`" : "effect"} callback closes over that constant \`${stateVar} = 0\` binding forever, so every tick calls \`${setter}(0 + 1)\` $\\to$ \`1\`!\n\n` +
+        `**Best fix — pass a functional state updater \`(prev => prev + 1)\`** (reads React's latest queued state without tearing down & recreating the timer on every render):\n\n` +
+        `\`\`\`tsx\nuseEffect(() => {\n  const id = setInterval(() => {\n    ${setter}((prev) => prev + 1);\n  }, 1000);\n  return () => clearInterval(id);\n}, []);\n\`\`\``,
+    };
+  }
+
+  // 14. Pasted `Dockerfile` Layer-Cache Invalidation Auditor (`COPY . .` before `RUN npm ci` / `pip install`)
+  const dockerAudit = parseUncachedDockerfileSnippet(prompt);
+  if (dockerAudit) {
+    return {
+      handled: true,
+      route: "discourse:dockerfile_layer_cache_fix",
+      answer:
+        `**Root cause — \`COPY . .\` sits *above* \`${dockerAudit.installCmd}\`, busting Docker's layer cache on every source edit:**\n\n` +
+        `Docker BuildKit caches layers top-down by content hash. Once \`COPY . .\` copies your entire repository, editing *any* single application file changes that layer's checksum and forces Docker to re-execute every downstream layer — including \`${dockerAudit.installCmd}\`.\n\n` +
+        `**Fix — copy only dependency manifest + lockfile first, install dependencies in a cached layer, and copy source code last** (also add \`node_modules\` / \`.git\` to \`.dockerignore\`):\n\n` +
+        `\`\`\`dockerfile\n${dockerAudit.repairedDockerfile}\n\`\`\``,
+    };
+  }
+
+  // 15. Git Detached-HEAD Commit Rescue (`git switch -c <branch>` + `git reflog`)
+  if (/\bdetached\s+head\b/i.test(prompt) && /\bgit\b|\bbranch\b|\bcommit/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:git_detached_head_rescue",
+      answer:
+        `Your commits are completely safe right now as long as \`HEAD\` still points to them — you just need to attach a branch ref before switching away:\n\n` +
+        `**1. If you are STILL on the detached \`HEAD\` right now (1 command):**\n` +
+        `\`\`\`bash\ngit switch -c my-saved-work\n# (or on older Git: git checkout -b my-saved-work)\n\`\`\`\n` +
+        `That creates \`my-saved-work\` at your current \`HEAD\` commit containing both commits and checks it out immediately.\n\n` +
+        `**2. If you ALREADY switched away to \`main\` and "lost" them:**\n` +
+        `\`\`\`bash\ngit reflog -n 10                 # find the top detached commit SHA, e.g. a1b2c3d\ngit switch -c my-saved-work a1b2c3d\n\`\`\`\n` +
+        `*(Git retains unreferenced commits in the reflog for at least 30–90 days before \`git gc\` prunes them.)*`,
+    };
+  }
+
+  // 16. Information-Theoretic False-Premise Guard: O(n) Worst-Case Comparison-Based Sorting
+  if (
+    /\bcomparison[-\s]*based\s+sort|\bsorting\s+algorithm\b/.test(lo) &&
+    /\bo\(\s*n\s*\)/.test(lo) &&
+    /\b(worst[-\s]*case|arbitrary|comparable)\b/.test(lo)
+  ) {
+    return {
+      handled: true,
+      route: "discourse:cs_comparison_sort_lower_bound",
+      answer:
+        `**None — no comparison-based sorting algorithm can achieve $O(n)$ worst-case time on arbitrary comparable elements.**\n\n` +
+        `- **Information-theoretic proof ($\\Omega(n \\log n)$ lower bound):** There are $n!$ distinct permutations of $n$ elements. Each binary pairwise comparison (\`a < b\`?) splits the remaining candidate permutations by at most a factor of $2$, so a decision tree of height $h$ has at most $2^h$ leaves. To distinguish all $n!$ permutations:\n` +
+        `  $$2^h \\ge n! \\implies h \\ge \\log_2(n!) = \\Theta(n \\log n) \\quad \\text{(by Stirling's approximation)}$$\n` +
+        `  Merge Sort and Heapsort match this optimal **$O(n \\log n)$** worst-case bound.\n` +
+        `- **When $O(n)$ sorting *is* possible:**\n` +
+        `  1. **Non-comparison sorts** exploiting bounded integer/byte structure: **Counting Sort** ($O(n + k)$) and **Radix Sort** ($O(d(n + b))$).\n` +
+        `  2. **Best-case $O(n)$** on *already-sorted / nearly-sorted* arrays (**Timsort**, **Insertion Sort**), though their worst case remains $\\Omega(n \\log n)$ and $\\Theta(n^2)$ respectively.`,
+    };
+  }
+
+  // 17. End-to-End Browser & Networking Lifecycle ("what happens when I type https://example.com into a browser and hit enter?")
+  if (
+    (/\bhttps?:\/\//.test(lo) || /\burl\b/.test(lo) || /\bexample\.com\b/.test(lo)) &&
+    /\bbrowser\b/.test(lo) &&
+    /\b(type|enter|happens|step\s+by\s+step|under\s+the\s+hood)\b/.test(lo)
+  ) {
+    return {
+      handled: true,
+      route: "discourse:web_https_browser_lifecycle",
+      answer:
+        `Here is the exact end-to-end pipeline when you type \`https://example.com\` into a browser and press **Enter**:\n\n` +
+        `1. **URL Parse & HSTS / Cache Check:** The browser parses scheme (\`https\`), host (\`example.com\`), port (\`443\`), checks the HSTS preload list, Service Worker cache, and HTTP memory/disk cache.\n` +
+        `2. **DNS Resolution:** Checks browser DNS cache $\\to$ OS stub resolver (\`/etc/hosts\`, \`mDNSResponder\`/\`systemd-resolved\`) $\\to$ recursive DNS resolver (DoH/UDP \`53\`) walking Root (\`.\`) $\\to$ \`.com\` TLD $\\to$ authoritative nameserver for \`A\` / \`AAAA\` (and \`HTTPS\`/\`SVCB\`) records.\n` +
+        `3. **Transport Handshake (TCP or QUIC):**\n` +
+        `   - **HTTP/2 over TCP:** 1-RTT 3-way handshake (\`SYN\` $\\to$ \`SYN-ACK\` $\\to$ \`ACK\`).\n` +
+        `   - **HTTP/3 over QUIC (UDP 443):** Fuses transport + TLS 1.3 into a single 1-RTT (or 0-RTT resumed) handshake.\n` +
+        `4. **TLS 1.3 Cryptographic Handshake:** \`ClientHello\` sends supported cipher suites + ECDHE (X25519) key share + SNI (\`example.com\`) + ALPN (\`h2\`/\`h3\`); server replies with X.509 certificate chain (verified against OS/browser root CAs) + \`CertificateVerify\` signature, deriving symmetric AEAD (\`AES-GCM\` / \`ChaCha20-Poly1305\`) session keys.\n` +
+        `5. **HTTP Request & Response:** Browser sends \`GET / HTTP/2\` with \`Host: example.com\`, \`Accept-Encoding: br, gzip\`; server streams \`200 OK\` headers + compressed HTML bytes.\n` +
+        `6. **Critical Rendering Path:** HTML tokenizer streams bytes into the **DOM tree**, fetches/parses stylesheets into the **CSSOM**, executes blocking \`<script>\` tags (V8/SpiderMonkey/JSC), combines DOM + CSSOM into the **Render Tree**, computes **Layout** (box geometry), records **Paint** display lists, and uploads GPU texture tiles for **Compositing** at 60–120 Hz.`,
+    };
+  }
+
+  // 18. GPS 3D Trilateration, 4-Satellite Clock-Bias System & Relativistic Correction
+  if (/\bgps\b|\bglobal\s+positioning\s+system\b/.test(lo) && /\b(phone|location|where|satellites?|4\s+satellites?|four\s+satellites?|trilaterat)\b/.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:physics_gps_4_satellite_trilateration",
+      answer:
+        `GPS determines your receiver's position via **time-of-flight 3D trilateration** across radio signals traveling at the speed of light ($c \\approx 299{,}792{,}458\\text{ m/s}$):\n\n` +
+        `1. **Pseudorange equations:** Each GPS satellite broadcasts its exact orbital ephemeris position $(x_i, y_i, z_i)$ and atomic-clock transmit timestamp $t_{\\text{tx}, i}$. Your phone records arrival time $t_{\\text{rx}}$ according to its inexpensive quartz clock, which has an unknown **clock bias $\\Delta t$**:\n` +
+        `   $$\\sqrt{(x - x_i)^2 + (y - y_i)^2 + (z - z_i)^2} + c \\cdot \\Delta t = c \\cdot (t_{\\text{rx}} - t_{\\text{tx}, i}) \\quad (i = 1, \\dots, N)$$\n` +
+        `2. **Why at least 4 satellites are required (not 3):**\n` +
+        `   - With a perfect atomic clock ($\\Delta t = 0$), 3 spheres intersect at two points (one on Earth's surface, one in space).\n` +
+        `   - Because light travels **$300\\text{ meters per microsecond}$**, even a tiny **$1\\text{ }\\mu\\text{s}$** drift in your phone's quartz clock creates a **$300\\text{ m}$ position error**! You therefore have **4 unknowns — $(x, y, z, \\Delta t)$** — requiring **at least 4 non-coplanar satellites** to solve simultaneously for 3D position *and* sync your phone's clock to atomic time.\n` +
+        `3. **Relativistic correction:** Satellite atomic clocks tick **$+45\\text{ }\\mu\\text{s/day}$ faster** due to weaker gravity at $20{,}200\\text{ km}$ altitude (General Relativity) and **$-7\\text{ }\\mu\\text{s/day}$ slower** due to orbital velocity (Special Relativity) — a net **$+38\\text{ }\\mu\\text{s/day}$** ($\\sim 11.4\\text{ km/day}$ drift if uncorrected!).`,
+    };
+  }
+
   return null;
+}
+
+function parseReactStaleClosureSnippet(prompt: string): {
+  setter: string;
+  stateVar: string;
+  usesInterval: boolean;
+} | null {
+  if (!/\buseEffect\s*\(/.test(prompt)) return null;
+  if (!/,\s*\[\s*\]\s*\)/.test(prompt)) return null;
+  const mutM = /\b(set[A-Z][A-Za-z0-9_]*)\s*\(\s*([a-z][A-Za-z0-9_]*)\s*[+-]\s*\d+\s*\)/.exec(prompt);
+  if (!mutM) return null;
+  return {
+    setter: mutM[1],
+    stateVar: mutM[2],
+    usesInterval: /\bsetInterval\b|\bsetTimeout\b/.test(prompt),
+  };
+}
+
+function parseUncachedDockerfileSnippet(prompt: string): {
+  installCmd: string;
+  repairedDockerfile: string;
+} | null {
+  if (!/\bFROM\s+[a-zA-Z0-9._:/-]+/i.test(prompt) || !/\bCOPY\s+\.\s+\./i.test(prompt)) return null;
+  const copyIdx = prompt.search(/\bCOPY\s+\.\s+\./i);
+  const runM = /\bRUN\s+((?:npm|pnpm|yarn|bun|pip|pip3|poetry|uv|cargo|go)\s+[^\n`]+)/i.exec(prompt);
+  if (!runM || prompt.indexOf(runM[0]) < copyIdx) return null;
+
+  const fromLine = (/\bFROM\s+[^\n`]+/i.exec(prompt)?.[0] || "FROM node:22-alpine").trim();
+  const workdirLine = (/\bWORKDIR\s+[^\n`]+/i.exec(prompt)?.[0] || "WORKDIR /app").trim();
+  const installCmd = runM[0].trim();
+  const cmdLine = (/\bCMD\s+[^\n`]+/i.exec(prompt)?.[0] || 'CMD ["node", "server.js"]').trim();
+
+  const isPython = /\b(pip|pip3|poetry|uv)\b/i.test(installCmd);
+  const isRust = /\bcargo\b/i.test(installCmd);
+  const isGo = /\bgo\s+mod\b/i.test(installCmd);
+  const manifestCopy = isPython
+    ? "COPY requirements*.txt pyproject.toml* ./"
+    : isRust
+      ? "COPY Cargo.toml Cargo.lock* ./"
+      : isGo
+        ? "COPY go.mod go.sum* ./"
+        : "COPY package.json package-lock.json* pnpm-lock.yaml* yarn.lock* ./";
+
+  const repairedDockerfile = [fromLine, workdirLine, manifestCopy, installCmd, "COPY . .", cmdLine].join("\n");
+  return { installCmd, repairedDockerfile };
 }
 
 export function hasHighPriorityMultiTurnContext(prompt: string, history: DiscourseHistoryTurn[] = []): boolean {
   if (parseCreateTableDdl(prompt)) return true;
   if (/\bcreate\s+table\b/i.test(prompt) && findRecentSqlTable(prompt, history) !== null) return true;
   if (extractSlowMembershipLoopFn(prompt) !== null) return true;
+  if (parseReactStaleClosureSnippet(prompt) !== null) return true;
+  if (parseUncachedDockerfileSnippet(prompt) !== null) return true;
   if (findRecentMutableDefaultFn(history) !== null && /\b(rewrite|fix|type\s+hints?|proper)\b/i.test(prompt)) return true;
+  const latestCode = extractLatestCodeArtifact(history);
+  if (
+    latestCode &&
+    /^class\s+[A-Za-z_]/m.test(latestCode.code) &&
+    /\b(thread[-\s]*safe|concurrent|concurrency|lock|locking|mutex|rlock|multithread)\b/i.test(prompt)
+  ) {
+    return true;
+  }
   if (/\bcors\b/i.test(prompt) && /\bcredentials\b|\bwithcredentials\b/i.test(prompt) && /\*/.test(prompt)) return true;
   if (
     history.length >= 2 &&

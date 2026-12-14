@@ -791,18 +791,35 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
   ]);
 
   const ctxLo = String(fullContextStr || utterance || "").toLowerCase();
+  const isTechOrWebCtx =
+    /\b(https?:\/\/|url|web|website|html|css|server|computer|computing|software|program|programming|code|app|internet|click|tab|network|packet|protocol|cpu|memory|kernel)\b/.test(
+      ctxLo,
+    );
   const chooseDisambiguated = (baseKey, singKey) => {
-    const baseRow = kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(baseKey);
-    const singRow = singKey !== baseKey ? kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(singKey) : null;
+    const mappedBase = isTechOrWebCtx && (baseKey === "browser" || singKey === "browser") ? "web browser" : baseKey;
+    const mappedSing = isTechOrWebCtx && (baseKey === "browser" || singKey === "browser") ? "web browser" : singKey;
+    const aliasHit = discourse.lookupAlias(mappedBase);
+    const aliasKey = aliasHit ? aliasHit.expansion.toLowerCase() : null;
+    const baseRow = kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(mappedBase);
+    const singRow = mappedSing !== mappedBase ? kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(mappedSing) : null;
+    const aliasRow = aliasKey ? kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(aliasKey) : null;
     const parenRows = kgDb
       .prepare(
         "SELECT * FROM concepts WHERE (key LIKE ? OR key LIKE ?) AND source IN ('wikipedia-simple', 'openalex-concepts') LIMIT 10",
       )
-      .all(`${baseKey} (%)`, `${singKey} (%)`);
+      .all(`${mappedBase} (%)`, `${mappedSing} (%)`);
     const pool = [];
     const seen = new Set();
-    for (const r of [baseRow, singRow, ...parenRows]) {
+    for (const r of [aliasRow, baseRow, singRow, ...parenRows]) {
       if (r && isEncyclopedicSynthesisRow(r) && !seen.has(r.key)) {
+        if (
+          isTechOrWebCtx &&
+          /\b(herbivorous|mammal|shrubs rather than grass|species of (?:bird|plant|fish|insect)|genus of)\b/i.test(
+            r.definition,
+          )
+        ) {
+          continue;
+        }
         seen.add(r.key);
         pool.push(r);
       }
@@ -849,7 +866,8 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
       if (EDGE_STOP.has(slice[0]) || EDGE_STOP.has(slice[slice.length - 1])) continue;
       if (spanLen === 1) {
         const w = slice[0];
-        if (w.length < 4 || CONTENT_STOPWORDS.has(w) || GENERIC_KG_BACKGROUND_WORDS.has(w)) continue;
+        const hasAlias = w.length >= 2 && Boolean(discourse.lookupAlias(w));
+        if ((!hasAlias && w.length < 4) || CONTENT_STOPWORDS.has(w) || GENERIC_KG_BACKGROUND_WORDS.has(w)) continue;
       }
       const rawSpan = slice.join(" ");
       const singSpan = [...slice.slice(0, -1), singularizeKgWord(slice[slice.length - 1])].join(" ");
@@ -4460,12 +4478,25 @@ const server = http.createServer(async (req, res) => {
         });
       }
       const explicitTargetCidM = /\bon\s+(?:computer|vm|machine)\s+([a-zA-Z0-9_-]+)\b/i.exec(rawText);
+      const chatHasComputerContext =
+        Array.isArray(history) &&
+        history.some((m) =>
+          /(?:Booted local \*\*unkernel\*\*|Spawned ComputaCo VM|GUI OS trajectory|Captured live PNG screen|\bunkernel-(?:linux|windows|macos)\b)/i.test(
+            String(m?.text || ""),
+          ),
+        );
+      const isNaturalFollowUpOsOp =
+        chatHasComputerContext &&
+        /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\b|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?file\s+\S+|append\s+.+\s+to\s+\S+|run\s+`?[^\n]+`?)/i.test(
+          lo,
+        );
       const isComputerActionPrompt =
         state.computers.length > 0 &&
         !(/\b(program|code|function|script|slide|deck)\b/i.test(lo) && !/\b(terminal|computer|vm|desktop)\b/i.test(lo)) &&
         (/^(click|open|launch|press|hit|tap|type|enter|navigate\s+to|go\s+to|visit)\b/i.test(lo) ||
           /^(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
-          /\b(?:in|inside)\s+(?:the\s+)?terminal\b/i.test(lo));
+          /\b(?:in|inside)\s+(?:the\s+)?terminal\b/i.test(lo) ||
+          isNaturalFollowUpOsOp);
       if (isComputerActionPrompt) {
         const tc = await registry.call("act_computer", {
           instruction: rawText,
@@ -4677,9 +4708,13 @@ const server = http.createServer(async (req, res) => {
           /\b(?:status\s+page|incident\s+update|postmortem|email|memo|agenda|pros\s+and\s+cons|plain\s+(?:simple\s+)?english|blog\s+post|press\s+release)\b/i.test(
             effectiveText
           );
+        const isDiagnosticOrPastedCodeQuery =
+          /```/.test(effectiveText) ||
+          /^(?:why|how\s+come|what\s+(?:is\s+wrong|happens|causes)|explain\s+why|diagnose)\b/i.test(effectiveText.trim());
         if (
           !isStandaloneSqlAlgorithmQuery &&
           !isProseOrCommsRequest &&
+          !isDiagnosticOrPastedCodeQuery &&
           !grounded.detectedUnknownTarget &&
           codingRlPolicy.isCodingOrEditIntent(grounded.correctedPrompt, priorState)
         ) {

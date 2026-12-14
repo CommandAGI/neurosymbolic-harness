@@ -1613,6 +1613,61 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 64. Wave 15A: Multi-Turn Class Thread-Safety Refactoring, Pasted React Closure & Dockerfile Layer-Cache Diagnostics ──
+  {
+    sessionId: "fuzz_wave15_code_diagnostics_and_threadsafe",
+    category: "wave15_diagnostics_threadsafe_and_systems_lifecycle",
+    turns: [
+      {
+        prompt: "write a python LRUCache class with O(1) get and put",
+        mustMatch: /class LRUCache[\s\S]*OrderedDict/,
+      },
+      {
+        prompt: "now make it thread-safe for concurrent threads",
+        mustMatch: /threading\.RLock\(\)[\s\S]*with self\._lock:/,
+        pyAssert: "c = LRUCache(2); c.put('a', 1); c.put('b', 2); assert c.get('a') == 1; c.put('c', 3); assert c.get('b') == -1",
+      },
+      {
+        prompt:
+          "why does count stay stuck at 1 in this React component?\n```jsx\nuseEffect(() => {\n  const id = setInterval(() => setCount(count + 1), 1000);\n  return () => clearInterval(id);\n}, []);\n```",
+        mustMatch: /setCount\(\(prev\) => prev \+ 1\)/,
+        mustNotMatch: /Hello, World!/,
+      },
+      {
+        prompt:
+          'why does my Docker build reinstall all npm packages on every single code edit?\n```dockerfile\nFROM node:22-alpine\nWORKDIR /app\nCOPY . .\nRUN npm ci\nCMD ["node", "server.js"]\n```',
+        mustMatch: /COPY package\.json[\s\S]*RUN npm ci[\s\S]*COPY \. \./,
+        mustNotMatch: /Flask \(Python\)/,
+      },
+    ],
+  },
+
+  // ── 65. Wave 15B: Git Detached-HEAD Rescue, Comparison-Sort Lower-Bound Trap, HTTPS Browser Lifecycle & GPS 4-Satellite Trilateration ──
+  {
+    sessionId: "fuzz_wave15_git_bounds_https_gps",
+    category: "wave15_diagnostics_threadsafe_and_systems_lifecycle",
+    turns: [
+      {
+        prompt:
+          "i committed two changes while in detached HEAD state in git and now i want to save them onto a new branch without losing anything. what exact commands do i run?",
+        mustMatch: /git switch -c[\s\S]*git reflog/,
+      },
+      {
+        prompt: "which comparison-based sorting algorithm achieves O(n) worst-case time complexity on arbitrary comparable elements?",
+        mustMatch: /no comparison-based sorting algorithm[\s\S]*\\log_2\(n!\)/i,
+      },
+      {
+        prompt: "what happens step by step under the hood when I type https://example.com into a browser and hit enter?",
+        mustMatch: /DNS[\s\S]*TLS 1\.3[\s\S]*DOM/,
+        mustNotMatch: /herbivorous mammal/i,
+      },
+      {
+        prompt: "how does GPS figure out where my phone is, and why does it need at least 4 satellites?",
+        mustMatch: /trilateration[\s\S]*clock bias/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
