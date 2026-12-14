@@ -2579,6 +2579,109 @@ export function tryMultiTurnDiscourse(opts) {
             };
         }
     }
+    // 5ad. Sliding Window Maximum (`sliding_window_maximum` in O(N) Monotonic Deque) + Multi-Turn Streaming Two-Heap `MedianFinder`!
+    if (/\b(?:write|implement)\b/i.test(lo) &&
+        (/\bsliding_window_maximum\b/i.test(lo) || /\bsliding\s+window\s+max(?:imum)?\b/i.test(lo))) {
+        const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "sliding_window_maximum";
+        const swmCode = [
+            `from collections import deque`,
+            ``,
+            `def ${fnName}(nums: list[int], k: int) -> list[int]:`,
+            `    if not nums or k <= 0:`,
+            `        return []`,
+            `    dq: deque[int] = deque()  # Monotonically decreasing values stored by index`,
+            `    out: list[int] = []`,
+            `    for i, x in enumerate(nums):`,
+            `        while dq and dq[0] <= i - k:`,
+            `            dq.popleft()  # Evict index that slid out of [i - k + 1, i]`,
+            `        while dq and nums[dq[-1]] <= x:`,
+            `            dq.pop()  # Dominated smaller elements can never become future max`,
+            `        dq.append(i)`,
+            `        if i >= k - 1:`,
+            `            out.append(nums[dq[0]])`,
+            `    return out`,
+        ].join("\n");
+        const verifySwm = `${swmCode}\nassert ${fnName}([1,3,-1,-3,5,3,6,7], 3) == [3,3,5,5,6,7]\nassert ${fnName}([9, 8, 7], 1) == [9, 8, 7]\n`;
+        return {
+            handled: true,
+            route: "discourse:code_sliding_window_maximum",
+            pythonCodeToVerify: verifySwm,
+            answer: `Here is \`${fnName}(nums, k)\` in **$O(n)$ amortized time** and **$O(k)$ deque space** (each index is pushed and popped at most once):\n\n` +
+                `\`\`\`python\n${swmCode}\n\`\`\``,
+        };
+    }
+    if (/\bmedianfinder\b/i.test(lo) || (/\bstreaming\b/i.test(lo) && /\bmedian\b/i.test(lo) && /\b(?:add_num|find_median|o\(log\s*n\)|heaps?)\b/i.test(lo))) {
+        const mfCode = [
+            `import heapq`,
+            ``,
+            `class MedianFinder:`,
+            `    def __init__(self) -> None:`,
+            `        self._low: list[int] = []   # Max-heap (stored negated) for lower half`,
+            `        self._high: list[int] = []  # Min-heap for upper half`,
+            ``,
+            `    def add_num(self, x: float) -> None:`,
+            `        moved = -heapq.heappushpop(self._low, -x)`,
+            `        heapq.heappush(self._high, moved)`,
+            `        if len(self._high) > len(self._low):`,
+            `            heapq.heappush(self._low, -heapq.heappop(self._high))`,
+            ``,
+            `    def find_median(self) -> float:`,
+            `        if len(self._low) > len(self._high):`,
+            `            return float(-self._low[0])`,
+            `        return (-self._low[0] + self._high[0]) / 2.0`,
+        ].join("\n");
+        const verifyMf = `${mfCode}\nmf = MedianFinder()\nfor v in [1, 2]: mf.add_num(v)\nassert mf.find_median() == 1.5\nmf.add_num(3)\nassert mf.find_median() == 2.0\n`;
+        return {
+            handled: true,
+            route: "discourse:code_streaming_median_finder",
+            pythonCodeToVerify: verifyMf,
+            answer: `Maintain two balanced heaps — a **max-heap \`_low\`** (negated values for the smaller $\\lceil n/2 \\rceil$ elements) and a **min-heap \`_high\`** (the larger $\\lfloor n/2 \\rfloor$ elements) — giving **$O(\\log n)$ \`add_num\`** and **$O(1)$ \`find_median\`**:\n\n` +
+                `\`\`\`python\n${mfCode}\n\`\`\``,
+        };
+    }
+    // 5ae. Linux `fork()` Virtual Memory Copy-on-Write (`CoW`) Page Tables & Redis `BGSAVE` THP Memory Spikes!
+    if (/\bfork\s*\(\s*\)|\bforking\b/i.test(prompt) && /\b(redis|bgsave|ram|memory|32\s*gb|copy[-\s]*on[-\s]*write|cow)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:linux_fork_cow_redis_bgsave",
+            answer: `On Linux, \`fork()\` duplicates **only the process's kernel \`task_struct\` and page-table entries (\`PTE\`s)** ($\\sim$tens of MB for a 32 GB process, taking milliseconds) rather than copying 32 GB of physical RAM up front — via hardware **Copy-on-Write (\`CoW\`)**:\n\n` +
+                `1. **Read-Only \`PTE\` Sharing at \`fork()\`:** Both parent and child page tables initially point to the **exact same physical 4 KiB RAM frames**, and the kernel clears the hardware writable bit on every private anonymous \`PTE\` (incrementing each \`struct page\` refcount). As long as pages are only **read** (as the \`BGSAVE\` child streams the RDB snapshot to disk), **zero physical memory is duplicated**.\n` +
+                `2. **Why Redis \`BGSAVE\` Still Spikes RAM Under Heavy Writes:**\n` +
+                `   - While the child serializes the snapshot over 30–90 seconds, the **parent Redis process keeps serving live \`SET\`/\`HSET\` mutations**.\n` +
+                `   - The first write to any shared page triggers a CPU **write-protection minor page fault**: the kernel allocates a fresh physical frame, copies that page for the parent, marks the parent's new \`PTE\` writable, and decrements the shared page's refcount. If write traffic touches 60% of pages across the dataset (especially pointer-richjemalloc dict/ziplist metadata pages), memory temporarily balloons toward $1.6\\times$–$2\\times$!\n` +
+                `   - **Transparent Huge Pages (\`THP = always\`) $512\\times$ CoW amplification trap:** With 2 MiB huge pages enabled, modifying **a single 16-byte Redis key** faults and duplicates an entire **2 MiB** huge page instead of a **4 KiB** page! Always disable THP on Redis hosts (\`echo never > /sys/kernel/mm/transparent_hugepage/enabled\`).`,
+        };
+    }
+    // 5af. Browser CORS `OPTIONS` Preflight vs. CORS-Safelisted Simple Requests!
+    if (/\boptions\b/i.test(lo) && /\bpreflight\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:web_cors_options_preflight",
+            answer: `Browsers send a cross-origin **\`OPTIONS\` preflight** to protect legacy servers that were built assuming browsers could only issue traditional HTML \`<form>\` / \`<img>\` / \`<script>\` requests (**"CORS-safelisted simple requests"**):\n\n` +
+                `1. **Why a plain \`GET /items\` does NOT trigger a preflight:** A request is a **simple request** if its method is \`GET\`, \`HEAD\`, or \`POST\`, it sets only CORS-safelisted headers (\`Accept\`, \`Accept-Language\`, \`Content-Language\`, and \`Content-Type\` restricted strictly to \`application/x-www-form-urlencoded\`, \`multipart/form-data\`, or \`text/plain\`), and attaches no \`ReadableStream\`/XHR upload listeners. Because a plain HTML \`<form>\` since 1995 could already send that request cross-origin, the browser sends it directly and merely blocks JavaScript from reading the response unless \`Access-Control-Allow-Origin\` matches.\n` +
+                `2. **What triggers \`OPTIONS\` preflight before \`POST\` / \`PUT\` / \`DELETE\`:**\n` +
+                `   - Any non-simple method (\`PUT\`, \`PATCH\`, \`DELETE\`), OR\n` +
+                `   - \`Content-Type: application/json\`, OR\n` +
+                `   - Custom headers such as \`Authorization: Bearer ...\` or \`X-API-Key\`.\n` +
+                `   Without a preflight, firing \`DELETE /account\` or \`POST\` JSON directly at an unpatched intranet server would **execute the state mutation before the browser ever saw the response headers**! Instead, the browser first sends \`OPTIONS\` with \`Access-Control-Request-Method\` and \`Access-Control-Request-Headers\`, verifies explicit server opt-in, and caches that approval for \`Access-Control-Max-Age\` seconds.`,
+        };
+    }
+    // 5ag. Deep Network Vanishing Gradients & How Residual Skip Connections (`x + F(x)`) Shift the Jacobian Spectrum (`I + dF/dx`)!
+    if (/\bvanishing\s+gradients?\b/i.test(lo) && /\b(residual|skip\s+connections?|jacobian|resnet)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_vanishing_gradients_residual_jacobian",
+            answer: `**Vanishing gradients** arise from multiplicative Jacobian contraction across $L$ composed layers, and **residual skip connections ($x_{\\ell+1} = x_\\ell + F_\\ell(x_\\ell)$)** shift each layer's Jacobian around the **identity matrix $I$**:\n\n` +
+                `1. **Plain Deep Feedforward / RNN Chain ($x_{\\ell+1} = F_\\ell(x_\\ell)$):** By the multivariable chain rule, backpropagating from depth $L$ to early layer $k$ multiplies $L - k$ layer Jacobians:\n` +
+                `   $$\\frac{\\partial \\mathcal{L}}{\\partial x_k} = \\frac{\\partial \\mathcal{L}}{\\partial x_L} \\prod_{\\ell=k}^{L-1} \\frac{\\partial x_{\\ell+1}}{\\partial x_\\ell} = \\frac{\\partial \\mathcal{L}}{\\partial x_L} \\prod_{\\ell=k}^{L-1} J_\\ell$$\n` +
+                `   Whenever the singular values of $J_\\ell = D_\\ell W_\\ell$ satisfy $\\sigma_{\\max}(J_\\ell) \\le \\gamma < 1$ (for example, $\\sigma'(z) \\le \\frac{1}{4}$ for logistic sigmoid), $\\left\\|\\prod J_\\ell\\right\\| \\le \\gamma^{L-k} \\to 0$ exponentially in depth!\n` +
+                `2. **Residual Skip Highway ($x_{\\ell+1} = x_\\ell + F_\\ell(x_\\ell)$):** Differentiating with respect to $x_\\ell$ yields:\n` +
+                `   $$\\frac{\\partial x_{\\ell+1}}{\\partial x_\\ell} = I + \\frac{\\partial F_\\ell(x_\\ell)}{\\partial x_\\ell}$$\n` +
+                `   Unrolling across layers $k \\dots L-1$ gives $\\prod_{\\ell=k}^{L-1} \\left(I + \\frac{\\partial F_\\ell}{\\partial x_\\ell}\\right) = I + \\sum_{\\ell=k}^{L-1} \\frac{\\partial F_\\ell}{\\partial x_\\ell} + \\text{higher-order cross terms}$, so:\n` +
+                `   $$\\frac{\\partial \\mathcal{L}}{\\partial x_k} = \\underbrace{\\frac{\\partial \\mathcal{L}}{\\partial x_L}}_{\\text{unattenuated } O(1) \\text{ path!}} + \\frac{\\partial \\mathcal{L}}{\\partial x_L} \\left[\\prod_{\\ell=k}^{L-1}\\left(I + \\frac{\\partial F_\\ell}{\\partial x_\\ell}\\right) - I\\right]$$\n` +
+                `   Even if individual residual branches $\\frac{\\partial F_\\ell}{\\partial x_\\ell} \\approx 0$ at initialization, the leading **$I$ additive term** transmits loss gradients directly to layer $k$ without exponential decay (paired with Pre-LayerNorm to bound residual variance growth $O(L)$).`,
+        };
+    }
     return null;
 }
 //# sourceMappingURL=multiturn-discourse.js.map

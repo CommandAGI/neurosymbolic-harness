@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, tables, defeasible specificity, rate*time, or Allen temporal schedules
-                variant = i % 10
+                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, tables, defeasible specificity, rate*time, Allen temporal, disjunctive failover, or P=V*I
+                variant = i % 12
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -301,13 +301,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"The {a} recorder streams data at {rate_mb} MB/s for 30 s."
                     )
                     feats = [1.0, 1.0, 0.75, 0.0, 0.5, 0.0, 0.81, 1.0]
-                else:
+                elif variant == 9:
                     # Valid Allen temporal precedence schedule
                     txt = (
                         f"Phase {a} finishes before Phase {b} starts. "
                         f"Phase {a} finishes at 13:00. Phase {b} starts at 14:15."
                     )
                     feats = [1.0, 1.0, 0.82, 0.0, 0.5, 0.0, 0.82, 1.0]
+                elif variant == 10:
+                    # Valid Disjunctive Failover + Necessary Condition
+                    txt = (
+                        f"Either primary {a} or backup {b} handles telemetry. "
+                        f"Primary {a} is offline. The {b} activates only if {c} validation passes."
+                    )
+                    feats = [1.0, 1.0, 0.84, 0.15, 0.0, 0.0, 0.82, 1.0]
+                else:
+                    # Valid P = V * I electrical law & multi-component additive budget
+                    v_val = rng.choice([12, 24, 48])
+                    i_val = rng.choice([2, 3, 5])
+                    p_val = v_val * i_val
+                    txt = (
+                        f"Supply voltage is {v_val} V. Load current is {i_val} A. "
+                        f"Power dissipation is {p_val} W."
+                    )
+                    feats = [1.0, 1.0, 0.78, 0.0, 0.75, 0.0, 0.83, 1.0]
                 samples.append({"text": txt, "feats": feats, "understood": 1.0, "mode": 0})
 
             elif mode_idx == 1:
@@ -318,8 +335,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 1})
 
             elif mode_idx == 2:
-                # Logical / causal contradiction (unscoped clash, SAME-regime clash, or taxonomic inheritance clash)
-                c_sub = (i // 4) % 3
+                # Logical / causal contradiction (unscoped clash, SAME-regime clash, taxonomic inheritance clash, or mutual-exclusion clash)
+                c_sub = (i // 4) % 4
                 if c_sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}. "
@@ -328,17 +345,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 elif c_sub == 1:
                     same_reg = rng.choice(["Above 80 bar", "Under normal pressure", "In aerobic conditions"])
                     txt = f"{same_reg}, {a} {pv1} {b}. {same_reg}, {a} {nv} {b}."
-                else:
+                elif c_sub == 2:
                     txt = (
                         f"Every {a} is a {a_cls}. {a_cls.capitalize()} cannot {cap}. "
                         f"{a.capitalize()} can {cap}."
+                    )
+                else:
+                    txt = (
+                        f"Primary {a} and backup {b} cannot both be active simultaneously. "
+                        f"Primary {a} is active. Backup {b} is active."
                     )
                 feats = [1.0, 1.0, 0.88, 0.45, 0.0, 0.0, 0.48, 1.0]
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency (bound violation, cross-unit violation, dimensional mismatch, broken ledger, shares > 100%, table mismatch, rate*duration overrun, or Allen temporal inversion)
-                sub = (i // 4) % 8
+                # Quantitative inconsistency (bound violation, cross-unit violation, dimensional mismatch, broken ledger, shares > 100%, table mismatch, rate*duration overrun, Allen temporal inversion, additive budget overrun, or P != V*I)
+                sub = (i // 4) % 10
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -385,11 +407,26 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"Maximum backup buffer size is 2 GB. The {a} recorder streams data at 80 MB/s for 30 s.",
                         f"Maximum battery energy is 100 Wh. The {a} motor draws 40 W for 3 h.",
                     ])
-                else:
+                elif sub == 7:
                     # Allen temporal precedence violation (14:00 > 13:30)
                     txt = (
                         f"Phase {a} finishes before Phase {b} starts. "
                         f"Phase {a} finishes at 14:00. Phase {b} starts at 13:30."
+                    )
+                elif sub == 8:
+                    # Multi-component additive power budget overrun (450 + 380 + 260 = 1090 W > 1 kW)
+                    txt = (
+                        f"Maximum rack power budget is 1 kW. "
+                        f"Server {a} draws 450 W. Server {b} draws 380 W. Server {c} draws 260 W."
+                    )
+                else:
+                    # Physical-law P = V * I violation (12 V * 3 A = 36 W != 55 W)
+                    v_val = rng.choice([12, 24])
+                    i_val = rng.choice([3, 4])
+                    bad_p = v_val * i_val + rng.choice([15, 22, -14])
+                    txt = (
+                        f"Supply voltage is {v_val} V. Load current is {i_val} A. "
+                        f"Power dissipation is {bad_p} W."
                     )
                 feats = [1.0, 1.0, 0.76, 0.05, 0.75, 0.0, 0.52, 1.0]
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 3})

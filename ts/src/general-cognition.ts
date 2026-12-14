@@ -38,14 +38,51 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Unit-Economics Contribution Margin & Break-Even Volume ("sells lattes for $5.50 with $1.70 variable cost ... $6,840 per month fixed ... how many per day to break even?")
+  const sellPriceM = /\bsells?\s+([a-z][a-z0-9\s-]{0,24}?)\s+for\s+\$([\d,]+(?:\.\d+)?)/i.exec(prompt);
+  const varCostM = /\$([\d,]+(?:\.\d+)?)\s+(?:in\s+)?variable\s+costs?(?:\s+per\s+[a-z]+)?|\bvariable\s+costs?(?:\s+per\s+[a-z]+)?\s+(?:of\s+|is\s+)?\$([\d,]+(?:\.\d+)?)/i.exec(
+    prompt,
+  );
+  const fixedCostM =
+    /\$([\d,]+(?:\.\d+)?[kmb]?)\s*(?:\/|\s+per\s+|\s+a\s+|\s+in\s+)?(month|year|week|day)?[\s\S]{0,35}?\bfixed\b|\bfixed\s+[a-z\s,]{0,30}?(?:of\s+|is\s+|at\s+)?\$([\d,]+(?:\.\d+)?[kmb]?)/i.exec(
+      prompt,
+    );
+  if (sellPriceM && varCostM && fixedCostM && /\bbreak[-\s]*even\b/i.test(lo)) {
+    const itemLabel = sellPriceM[1].trim() || "units";
+    const unitPrice = parseMoneyOrNum(sellPriceM[2]);
+    const varCost = parseMoneyOrNum(varCostM[1] || varCostM[2] || "");
+    const fixedCost = parseMoneyOrNum(fixedCostM[1] || fixedCostM[3] || "");
+    const margin = Number((unitPrice - varCost).toFixed(4));
+    if (margin > 0 && fixedCost > 0) {
+      const periodUnits = fixedCost / margin;
+      const daysM = /\b(\d+)[-\s]*day\s+month\b/i.exec(lo);
+      const asksPerDay = /\bper\s+day\b|\ba\s+day\b|\bdaily\b/i.test(lo);
+      const daysInPeriod = daysM ? Number(daysM[1]) : 30;
+      const dailyUnits = periodUnits / daysInPeriod;
+      return {
+        handled: true,
+        route: "general:unit_economics_breakeven",
+        answer:
+          `Computing **unit-economics break-even volume** for **${itemLabel}**:\n\n` +
+          `• **Unit contribution margin:** $$P - c_v = \\$${unitPrice.toFixed(2)} - \\$${varCost.toFixed(2)} = \\mathbf{\\$${margin.toFixed(2)}}\\text{ per unit}$$\n` +
+          `• **Monthly break-even volume:** $$\\frac{\\text{Fixed Costs}}{P - c_v} = \\frac{\\$${fixedCost.toLocaleString()}}{\\$${margin.toFixed(2)}} = \\mathbf{${Math.ceil(periodUnits).toLocaleString()}\\text{ ${itemLabel}/month}}$$` +
+          (asksPerDay
+            ? `\n• **Daily break-even volume (${daysInPeriod}-day month):** $$\\frac{${Number(periodUnits.toFixed(2))}}{${daysInPeriod}\\text{ days}} = \\mathbf{${Number.isInteger(Number(dailyUnits.toFixed(4))) ? dailyUnits.toFixed(0) : Math.ceil(dailyUnits)}\\text{ ${itemLabel}/day}}$$`
+            : ""),
+      };
+    }
+  }
+
   // Runway / burn / savings + optional MRR & MoM growth simulation!
   // Covers:
   //   - "if i have $50,000 saved and spend $4,200 per month, how many months..."
   //   - "we have $1.8M in the bank, $210k monthly burn, and $65k MRR growing 8% MoM. what is our net burn and runway?"
-  const cashM =
-    /(?:(?:have|with|saved|cash|balance|budget)\s+(?:of\s+|around\s+)?(\$[\d,]+(?:\.\d+)?[kmb]?|\d[\d,]*(?:\.\d+)?[kmb]))|((?:\$[\d,]+(?:\.\d+)?[kmb]?|\d[\d,]*(?:\.\d+)?[kmb])\s+(?:in\s+(?:the\s+)?bank|cash(?:\s+on\s+hand)?|saved|in\s+savings|balance))/i.exec(
-      prompt,
-    );
+  const isPerUnitCostPrompt = /\bvariable\s+costs?\b|\bper\s+(?:cup|unit|item|order|ticket|seat)\b/i.test(lo);
+  const cashM = !isPerUnitCostPrompt
+    ? /(?:(?:have|with|saved|cash|balance|budget)\s+(?:of\s+|around\s+)?(\$[\d,]+(?:\.\d+)?[kmb]?|\d[\d,]*(?:\.\d+)?[kmb]))|((?:\$[\d,]+(?:\.\d+)?[kmb]?|\d[\d,]*(?:\.\d+)?[kmb])\s+(?:in\s+(?:the\s+)?bank|cash(?:\s+on\s+hand)?|saved|in\s+savings|balance))/i.exec(
+        prompt,
+      )
+    : null;
   const burnM =
     /(?:(?:spend|burn|cost|pay|expense|use)s?\s+(?:of\s+|about\s+|is\s+)?(\$?[\d,]+(?:\.\d+)?[kmb]?)\s*(?:per|a|\/|each)\s*(month|week|day|year|hour))|(?:(\$?[\d,]+(?:\.\d+)?[kmb]?)\s+(?:monthly|weekly|annual|yearly|daily)\s+(?:gross\s+)?(?:burn|spend|expenses?))|(?:(?:monthly|weekly|annual|yearly)\s+(?:gross\s+)?(?:burn|spend|expenses?)\s+(?:of\s+|is\s+|at\s+)?(\$?[\d,]+(?:\.\d+)?[kmb]?))/i.exec(
       prompt,

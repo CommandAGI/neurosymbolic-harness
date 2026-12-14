@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 720;
+  const totalFamilies = 900;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 8;
+    const kind = i % 10;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -248,7 +248,7 @@ async function main() {
           family: "defeasible_specificity_override",
         });
       }
-    } else {
+    } else if (kind === 7) {
       // 8. Allen Temporal Precedence Violation -> quarantine -> Socratic timestamp repair -> UNDERSTOOD!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Phase ${a} finishes before Phase ${b} starts. Phase ${a} finishes at 14:00. Phase ${b} starts at 13:30.`;
@@ -261,6 +261,36 @@ async function main() {
             [`Phase ${b} starts at 14:30`, r2.answer],
           ],
           family: "temporal_precedence_and_repair",
+        });
+      }
+    } else if (kind === 8) {
+      // 9. Necessary-vs-Sufficient ('only if') asymmetry -> UNDERSTOOD + rejecting affirming-the-consequent QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `The ${a} activates only if ${b} validation passes.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that policy, if ${b} validation passes, is the ${a} guaranteed to activate?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Read and verify this policy: ${passage}`, conciseReportReply(r1)],
+            [`Based on that policy, if ${b} validation passes, is the ${a} guaranteed to activate?`, r2.answer],
+          ],
+          family: "necessary_only_if_non_sufficiency",
+        });
+      }
+    } else {
+      // 10. Disjunctive Syllogism ('Either A or B ... A is offline') -> UNDERSTOOD + Modus Tollendo Ponens QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Either primary ${a} or backup ${b} handles telemetry. Primary ${a} is offline.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that rule, which link handles telemetry?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Read and verify this failover rule: ${passage}`, conciseReportReply(r1)],
+            [`Based on that rule, which link handles telemetry?`, r2.answer],
+          ],
+          family: "disjunctive_syllogism_failover",
         });
       }
     }

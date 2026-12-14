@@ -948,8 +948,19 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
       .all(`${mappedBase} (%)`, `${mappedSing} (%)`);
     const pool = [];
     const seen = new Set();
+    const isPopCultureMediaCtx = /\b(album|song|film|movie|band|music|tv\s+series|novel|lyrics|actor|director|discography)\b/.test(
+      ctxLo,
+    );
     for (const r of [aliasRow, baseRow, singRow, ...parenRows]) {
       if (r && isEncyclopedicSynthesisRow(r) && !seen.has(r.key)) {
+        if (
+          !isPopCultureMediaCtx &&
+          /\((?:[^)]*\b(?:album|song|single|ep|film|movie|band|tv\s+series|novel|video\s+game|magazine|podcast|comic|character)\b[^)]*)\)/i.test(
+            r.key,
+          )
+        ) {
+          continue; // Never match pop-culture media articles like "Suffer (album)" in non-media prompts!
+        }
         if (
           isTechOrWebCtx &&
           /\b(herbivorous|mammal|shrubs rather than grass|species of (?:bird|plant|fish|insect)|genus of)\b/i.test(

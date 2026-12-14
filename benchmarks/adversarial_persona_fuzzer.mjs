@@ -2280,6 +2280,88 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 85. Wave 26A: Physical-Law P=V*I Conservation + Socratic Repair, Disjunctive Syllogism Failover QA & Mutual-Exclusion Contradictions ──
+  {
+    sessionId: "fuzz_wave26_physlaws_and_disjunctive_failover",
+    category: "wave26_disjunctive_physlaws_pigeonhole_cow_breakeven",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this electrical spec: Supply voltage is 12 V. Load current is 3 A. Power dissipation is 50 W.",
+        mustMatch: /physical_law_conservation[\s\S]*36 W/i,
+      },
+      {
+        prompt: "Power dissipation is 36 W",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "Read and verify this failover rule: Either primary uplink or backup satellite handles telemetry. Primary uplink is offline.",
+        mustMatch: /UNDERSTOOD[\s\S]*disjunctive_syllogism_elimination/,
+      },
+      {
+        prompt: "Based on that rule, which link handles telemetry?",
+        mustMatch: /Modus Tollendo Ponens[\s\S]*backup satellite/i,
+        mustNotMatch: /pieces of metal/i,
+      },
+      {
+        prompt:
+          "Ingest and audit this spec: Primary uplink and backup satellite cannot both be active simultaneously. Primary uplink is active. Backup satellite is active.",
+        mustMatch: /Mutual-exclusion violation/i,
+      },
+    ],
+  },
+
+  // ── 86. Wave 26B: Pigeonhole & Geometric Series Provers, Monotonic Deque -> MedianFinder, Linux fork() CoW, CORS Preflight, Residual Jacobian & Unit Economics ──
+  {
+    sessionId: "fuzz_wave26_pigeonhole_deque_cow_cors_resnet_breakeven",
+    category: "wave26_disjunctive_physlaws_pigeonhole_cow_breakeven",
+    turns: [
+      {
+        prompt: "write a python function `sliding_window_maximum(nums, k)` in O(n) time using `collections.deque`",
+        mustMatch: /def sliding_window_maximum[\s\S]*deque/,
+        pyAssert: "assert sliding_window_maximum([1,3,-1,-3,5,3,6,7], 3) == [3,3,5,5,6,7]",
+      },
+      {
+        prompt:
+          "what if instead of the window max we need a streaming `MedianFinder` supporting `add_num(x)` in O(log n) and `find_median()` in O(1)?",
+        mustMatch: /class MedianFinder[\s\S]*heappushpop/,
+        pyAssert:
+          "mf=MedianFinder(); mf.add_num(10); mf.add_num(20); assert mf.find_median()==15.0; mf.add_num(30); assert mf.find_median()==20.0",
+      },
+      {
+        prompt: "prove that among any 13 people, at least 2 were born in the same month",
+        mustMatch: /HARD_VERIFIED[\s\S]*dirichlet_pigeonhole_principle/i,
+      },
+      {
+        prompt: "prove that the infinite geometric series 1 + 1/2 + 1/4 + 1/8 + ... diverges",
+        mustMatch: /FALSIFIED[\s\S]*= 2/,
+      },
+      {
+        prompt:
+          "what happens inside Linux virtual memory on `fork()` — why doesn't forking a 32 GB Redis process immediately allocate 32 GB of RAM, and why can Redis `BGSAVE` still spike memory under heavy writes?",
+        mustMatch: /Copy-on-Write[\s\S]*Transparent Huge Pages/i,
+      },
+      {
+        prompt:
+          "why do browsers send an HTTP OPTIONS preflight request before certain POST or PUT requests, and why doesn't a plain GET trigger one?",
+        mustMatch: /simple request[\s\S]*Access-Control-Request-Method/i,
+      },
+      {
+        prompt:
+          "why do deep neural networks suffer from vanishing gradients, and how do residual skip connections (x + F(x)) fix the Jacobian?",
+        mustMatch: /Jacobian[\s\S]*I \+/i,
+        mustNotMatch: /Bad Religion|Suffer \(album\)/i,
+      },
+      {
+        prompt:
+          "if a coffee shop sells lattes for $5.50 with $1.70 variable cost per cup and pays $6,840 per month in fixed rent and payroll, how many lattes per day in a 30-day month do they need to break even?",
+        mustMatch: /\$3\.80[\s\S]*1,800[\s\S]*60/,
+        mustNotMatch: /0\.00 months/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

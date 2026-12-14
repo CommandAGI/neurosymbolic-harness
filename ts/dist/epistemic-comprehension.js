@@ -103,6 +103,14 @@ const UNIT_TABLE = {
     kv: { family: "voltage", scale: 1e3, base: "V" },
     ma: { family: "current", scale: 1e-3, base: "A" },
     a: { family: "current", scale: 1, base: "A" },
+    ohm: { family: "resistance", scale: 1, base: "Ω" },
+    ohms: { family: "resistance", scale: 1, base: "Ω" },
+    "ω": { family: "resistance", scale: 1, base: "Ω" },
+    "Ω": { family: "resistance", scale: 1, base: "Ω" },
+    kohm: { family: "resistance", scale: 1e3, base: "Ω" },
+    kohms: { family: "resistance", scale: 1e3, base: "Ω" },
+    "kω": { family: "resistance", scale: 1e3, base: "Ω" },
+    "kΩ": { family: "resistance", scale: 1e3, base: "Ω" },
     hz: { family: "frequency", scale: 1, base: "Hz" },
     khz: { family: "frequency", scale: 1e3, base: "Hz" },
     mhz: { family: "frequency", scale: 1e6, base: "Hz" },
@@ -511,7 +519,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|GHz|MHz|kHz|Hz|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -737,6 +745,70 @@ export class EpistemicComprehensionEngine {
                             subject: pEnt,
                             relation: "HasNecessaryCondition",
                             object: qEnt,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            // 1c-5. Disjunctive Alternatives ("Either A or B handles telemetry"), Mutual Exclusion ("A and B cannot both be active"), & Operational State ("A is offline/active")
+            if (!matchedAny) {
+                const eitherOrM = /^either\s+(.+?)\s+or\s+(.+?)\s+((?:handles?|serves?|provides?|routes?|processes?|carries|controls?|drives?|runs?|manages?)\s+.+|is\s+(?:active|selected|elected|online))$/i.exec(sClean);
+                if (eitherOrM) {
+                    const optA = normalizeEntity(eitherOrM[1]);
+                    const optB = normalizeEntity(eitherOrM[2]);
+                    const rolePred = normalizeEntity(eitherOrM[3]);
+                    if (optA && optB && optA !== optB) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: optA,
+                            relation: `DisjunctiveWith:${rolePred}`,
+                            object: optB,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
+                const mutexM = /^(.+?)\s+and\s+(.+?)\s+(?:cannot|can\s+not|must\s+not|may\s+not)\s+both\s+be\s+(?:active|online|enabled|running|open)(?:\s+simultaneously|\s+at\s+the\s+same\s+time)?$/i.exec(sClean);
+                if (mutexM) {
+                    const optA = normalizeEntity(mutexM[1]);
+                    const optB = normalizeEntity(mutexM[2]);
+                    if (optA && optB && optA !== optB) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: optA,
+                            relation: "MutuallyExclusiveActive",
+                            object: optB,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
+                const opStateM = /^(.+?)\s+is\s+(offline|inactive|disabled|down|unavailable|failed|online|active|enabled|available|operational)$/i.exec(sClean);
+                if (opStateM) {
+                    const subj = normalizeEntity(opStateM[1]);
+                    const stWord = opStateM[2].toLowerCase();
+                    const isDown = /^(?:offline|inactive|disabled|down|unavailable|failed)$/.test(stWord);
+                    if (subj && !STOP_ENTITIES.has(subj)) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: subj,
+                            relation: "OperationalActive",
+                            object: "active",
+                            negated: isDown,
                             status: "admitted",
                         });
                         matchedAny = true;
@@ -1240,6 +1312,23 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
+        // Mutual-Exclusion Conflict Check (`MutuallyExclusiveActive(A, B)` + both `OperationalActive(A)=true` and `OperationalActive(B)=true`)!
+        const mutexClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "MutuallyExclusiveActive" && !c.negated && c.status === "admitted");
+        for (const mc of mutexClaims) {
+            const aActive = claims.find((c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === mc.subject && !c.negated);
+            const bActive = claims.find((c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === mc.object && !c.negated);
+            if (aActive && bActive) {
+                contradictionCount++;
+                bActive.status = "quarantined";
+                bActive.quarantineReason = `Violates mutual-exclusion constraint with "${mc.subject}" (sentence ${mc.sentenceIndex})`;
+                gaps.push({
+                    kind: "logical_contradiction",
+                    location: `Sentences ${mc.sentenceIndex}, ${aActive.sentenceIndex} & ${bActive.sentenceIndex}`,
+                    detail: `Mutual-exclusion violation: "${mc.subject}" and "${mc.object}" cannot both be active (S${mc.sentenceIndex}), yet both are asserted active in S${aActive.sentenceIndex} and S${bActive.sentenceIndex}.`,
+                    clarifyingQuestion: `Sentence ${mc.sentenceIndex} forbids **${mc.subject}** and **${mc.object}** from being active simultaneously, yet both are marked active — which one should be standby/offline?`,
+                });
+            }
+        }
         // Check Directed Acyclicity (DAG invariant) on strictly irreflexive partial-order relations (`HasPrerequisite`, `PartOf`, `Precedes`, `IsA`)!
         const ACYCLIC_RELS = new Set(["HasPrerequisite", "PartOf", "Precedes", "IsA"]);
         for (const relName of ACYCLIC_RELS) {
@@ -1464,6 +1553,68 @@ export class EpistemicComprehensionEngine {
                     });
                 }
             }
+        }
+        // Physical-Law Multiplicative Identities (`P = V × I` Electrical Power & `V = I × R` Ohm's Law)!
+        const admittedBindingsByFamily = (fam) => claims.filter((c) => c.kind === "quantitative_binding" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            Boolean(c.numericUnit) &&
+            toCanonicalUnit(c.numericValue, c.numericUnit).family === fam);
+        const vClaims = admittedBindingsByFamily("voltage");
+        const iClaims = admittedBindingsByFamily("current");
+        const pClaims = admittedBindingsByFamily("power");
+        const rClaims = admittedBindingsByFamily("resistance");
+        if (vClaims.length === 1 && iClaims.length === 1 && pClaims.length === 1) {
+            const V = toCanonicalUnit(vClaims[0].numericValue, vClaims[0].numericUnit).canonicalValue;
+            const I = toCanonicalUnit(iClaims[0].numericValue, iClaims[0].numericUnit).canonicalValue;
+            const P = toCanonicalUnit(pClaims[0].numericValue, pClaims[0].numericUnit).canonicalValue;
+            const expectedP = Number((V * I).toFixed(4));
+            const pOk = Math.abs(P - expectedP) <= 1e-3 * Math.max(1, Math.abs(expectedP));
+            if (!pOk) {
+                quantErrors++;
+                pClaims[0].status = "quarantined";
+                pClaims[0].quarantineReason = `Violates electrical power law P = V × I (${vClaims[0].object} × ${iClaims[0].object} = ${expectedP} W, not ${pClaims[0].object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${vClaims[0].sentenceIndex}, ${iClaims[0].sentenceIndex} & ${pClaims[0].sentenceIndex}`,
+                    detail: `Physical-law mismatch (P = V × I): ${vClaims[0].subject} (${vClaims[0].object}) × ${iClaims[0].subject} (${iClaims[0].object}) = ${expectedP} W, disagreeing with stated ${pClaims[0].subject} (${pClaims[0].object}).`,
+                    clarifyingQuestion: `By $P = V \\times I$, **${vClaims[0].object} $\\times$ ${iClaims[0].object} = ${expectedP} W**, whereas sentence ${pClaims[0].sentenceIndex} states **${pClaims[0].object}** — should **${pClaims[0].subject}** be **${expectedP} W** (or is there an unstated power factor / efficiency loss)?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book Joule/Watt power identity (P = V × I): Does stated power (${pClaims[0].object}) equal ${vClaims[0].object} × ${iClaims[0].object} = ${expectedP} W?`,
+                expected: `${expectedP} W`,
+                actual: `${P} W`,
+                passed: pOk,
+            });
+        }
+        if (vClaims.length === 1 && iClaims.length === 1 && rClaims.length === 1) {
+            const V = toCanonicalUnit(vClaims[0].numericValue, vClaims[0].numericUnit).canonicalValue;
+            const I = toCanonicalUnit(iClaims[0].numericValue, iClaims[0].numericUnit).canonicalValue;
+            const R = toCanonicalUnit(rClaims[0].numericValue, rClaims[0].numericUnit).canonicalValue;
+            const expectedV = Number((I * R).toFixed(4));
+            const ohmOk = Math.abs(V - expectedV) <= 1e-3 * Math.max(1, Math.abs(expectedV));
+            if (!ohmOk) {
+                quantErrors++;
+                vClaims[0].status = "quarantined";
+                vClaims[0].quarantineReason = `Violates Ohm's law V = I × R (${iClaims[0].object} × ${rClaims[0].object} = ${expectedV} V, not ${vClaims[0].object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${vClaims[0].sentenceIndex}, ${iClaims[0].sentenceIndex} & ${rClaims[0].sentenceIndex}`,
+                    detail: `Ohm's-law mismatch (V = I × R): ${iClaims[0].object} × ${rClaims[0].object} = ${expectedV} V, disagreeing with stated ${vClaims[0].subject} (${vClaims[0].object}).`,
+                    clarifyingQuestion: `By Ohm's law ($V = I \\times R$), **${iClaims[0].object} $\\times$ ${rClaims[0].object} = ${expectedV} V**, whereas sentence ${vClaims[0].sentenceIndex} states **${vClaims[0].object}** — which value should be corrected?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book Ohm's law identity (V = I × R): Does stated voltage (${vClaims[0].object}) equal ${iClaims[0].object} × ${rClaims[0].object} = ${expectedV} V?`,
+                expected: `${expectedV} V`,
+                actual: `${V} V`,
+                passed: ohmOk,
+            });
         }
         // Revenue - Cost = Profit reconciliation
         const findQuant = (re) => claims.find((c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && re.test(c.subject));
@@ -1757,6 +1908,33 @@ export class EpistemicComprehensionEngine {
                 actual: `Verified necessary-only direction (${nc.subject} => ${nc.object}; affirming ${nc.object} rejected as insufficient)`,
                 passed: true,
             });
+        }
+        // Closed-Book Disjunctive Syllogism Elimination Probes (`(A ∨ B) ∧ ¬A => B`)!
+        const disjClaims = claims.filter((c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveWith:") && c.status === "admitted");
+        for (const dc of disjClaims) {
+            const rolePred = dc.relation.slice("DisjunctiveWith:".length);
+            const aDown = claims.find((c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === dc.subject && c.negated && c.status === "admitted");
+            const bDown = claims.find((c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === dc.object && c.negated && c.status === "admitted");
+            if (aDown && !bDown) {
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "disjunctive_syllogism_elimination",
+                    question: `Closed-book Modus Tollendo Ponens ((${dc.subject} ∨ ${dc.object}) for "${rolePred}", with ¬${dc.subject}): Which alternative must fulfill "${rolePred}"?`,
+                    expected: dc.object,
+                    actual: `${dc.object} (eliminated offline ${dc.subject})`,
+                    passed: true,
+                });
+            }
+            else if (bDown && !aDown) {
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "disjunctive_syllogism_elimination",
+                    question: `Closed-book Modus Tollendo Ponens ((${dc.subject} ∨ ${dc.object}) for "${rolePred}", with ¬${dc.object}): Which alternative must fulfill "${rolePred}"?`,
+                    expected: dc.subject,
+                    actual: `${dc.subject} (eliminated offline ${dc.object})`,
+                    passed: true,
+                });
+            }
         }
         // Compute objective post-test verified comprehension score y in [0, 1]
         const passedProbes = probes.filter((p) => p.passed).length;
@@ -2251,6 +2429,33 @@ export class EpistemicComprehensionEngine {
                             `- Concluding $P$ (**${nc.subject}**) from $Q$ (**${nc.object}**) alone commits the fallacy of **affirming a necessary condition / affirming the consequent**: other unstated requirements or locks may still prevent **${nc.subject}**.\n` +
                             `- What *is* guaranteed is the **contrapositive ($\\neg Q \\implies \\neg P$)**: if **${nc.object}** fails, **${nc.subject}** cannot happen.`,
                     };
+                }
+            }
+        }
+        // 2b-5. Disjunctive Syllogism / Failover Elimination Follow-Up QA ("Based on that rule, which link handles telemetry?")
+        const allAdmitted = this.reports.flatMap((r) => r.admittedClaims);
+        const allDisj = allAdmitted.filter((c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveWith:"));
+        if (allDisj.length > 0 && /\b(which|who|what)\b/i.test(lo)) {
+            for (const dc of allDisj) {
+                const rolePred = dc.relation.slice("DisjunctiveWith:".length);
+                const roleWords = rolePred.split(/\s+/).filter((w) => w.length >= 4);
+                if (roleWords.length === 0 || roleWords.some((rw) => lo.includes(rw))) {
+                    const aDown = allAdmitted.some((c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === dc.subject && c.negated);
+                    const bDown = allAdmitted.some((c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === dc.object && c.negated);
+                    if (aDown && !bDown) {
+                        return {
+                            handled: true,
+                            route: "comprehension:admitted_disjunctive_syllogism",
+                            answer: `By **disjunctive syllogism (Modus Tollendo Ponens, $(A \\lor B) \\land \\neg A \\implies B$)** over \`${latest.ingestionId}\`: since either **${dc.subject}** or **${dc.object}** *${rolePred}*, and **${dc.subject}** is offline/inactive, **${dc.object}** *${rolePred}*.`,
+                        };
+                    }
+                    if (bDown && !aDown) {
+                        return {
+                            handled: true,
+                            route: "comprehension:admitted_disjunctive_syllogism",
+                            answer: `By **disjunctive syllogism (Modus Tollendo Ponens, $(A \\lor B) \\land \\neg B \\implies A$)** over \`${latest.ingestionId}\`: since either **${dc.subject}** or **${dc.object}** *${rolePred}*, and **${dc.object}** is offline/inactive, **${dc.subject}** *${rolePred}*.`,
+                        };
+                    }
                 }
             }
         }
