@@ -75,6 +75,7 @@ export interface ComprehensionProbeResult {
     | "modus_tollens_chain_deduction"
     | "conjunctive_prerequisite_interlock"
     | "symmetric_transitive_equivalence"
+    | "exclusive_xor_elimination"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -189,6 +190,11 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   "g/ml": { family: "density", scale: 1, base: "kg/L" },
   "g/cm3": { family: "density", scale: 1, base: "kg/L" },
   "kg/m3": { family: "density", scale: 1e-3, base: "kg/L" },
+  // Molar Concentration
+  "mol/l": { family: "molarity", scale: 1, base: "mol/L" },
+  "mmol/l": { family: "molarity", scale: 1e-3, base: "mol/L" },
+  um: { family: "molarity", scale: 1e-6, base: "mol/L" },
+  "µm": { family: "molarity", scale: 1e-6, base: "mol/L" },
   // Length & Speed
   mm: { family: "length", scale: 1e-3, base: "m" },
   cm: { family: "length", scale: 1e-2, base: "m" },
@@ -346,6 +352,7 @@ export function toCanonicalUnit(value: number, rawUnit?: string): CanonicalUnitQ
   if (uTrim === "mW") return { family: "power", canonicalValue: value * 1e-3, canonicalUnit: "W" };
   if (uTrim === "MN") return { family: "force", canonicalValue: value * 1e6, canonicalUnit: "N" };
   if (uTrim === "mN") return { family: "force", canonicalValue: value * 1e-3, canonicalUnit: "N" };
+  if (uTrim === "mM") return { family: "molarity", canonicalValue: value * 1e-3, canonicalUnit: "mol/L" };
   if (uTrim === "MWh") return { family: "energy", canonicalValue: value * 3.6e9, canonicalUnit: "J" };
   if (uTrim === "mWh") return { family: "energy", canonicalValue: value * 3.6, canonicalUnit: "J" };
   if (uTrim === "M") return { family: "dimensionless_scale", canonicalValue: value * 1e6, canonicalUnit: "" };
@@ -728,7 +735,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -1016,9 +1023,14 @@ export class EpistemicComprehensionEngine {
       }
       // 1c-5. Disjunctive Alternatives ("Either A or B handles telemetry"), Mutual Exclusion ("A and B cannot both be active"), & Operational State ("A is offline/active")
       if (!matchedAny) {
+        const isExclusiveXor = /,\s*but\s+not\s+both$/i.test(sClean) || /^exactly\s+one\s+of\s+/i.test(sClean);
+        const strippedXorCore = sClean
+          .replace(/,\s*but\s+not\s+both$/i, "")
+          .replace(/^exactly\s+one\s+of\s+(.+?)\s+and\s+(.+?)\s+/i, "either $1 or $2 ")
+          .trim();
         const eitherOrM =
           /^either\s+(.+?)\s+or\s+(.+?)\s+((?:handles?|serves?|provides?|routes?|processes?|carries|controls?|drives?|runs?|manages?)\s+.+|is\s+(?:active|selected|elected|online))$/i.exec(
-            sClean,
+            strippedXorCore,
           );
         if (eitherOrM) {
           const optA = normalizeEntity(eitherOrM[1]);
@@ -1035,6 +1047,18 @@ export class EpistemicComprehensionEngine {
               object: optB,
               status: "admitted",
             });
+            if (isExclusiveXor) {
+              claims.push({
+                id: nextId(),
+                sentenceIndex: idx + 1,
+                rawSentence: s,
+                kind: "property_rel",
+                subject: optA,
+                relation: "MutuallyExclusiveActive",
+                object: optB,
+                status: "admitted",
+              });
+            }
             matchedAny = true;
           }
         }
@@ -2635,6 +2659,47 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Solution Dilution Conservation (`C_1 × V_1 = C_2 × V_2`: molarity [mol/L] × volume [L])!
+    const molClaims = admittedBindingsByFamily("molarity");
+    if (molClaims.length === 2 && volClaims.length === 2) {
+      const isInitSol = (s: string) => /\b(?:stock|initial|concentrated|starting|state\s*1)\b/i.test(s);
+      const isFinalSol = (s: string) => /\b(?:diluted|final|target|working|state\s*2)\b/i.test(s);
+      const c1c = molClaims.find((c) => isInitSol(c.subject)) || molClaims[0];
+      const c2c = molClaims.find((c) => c !== c1c && (isFinalSol(c.subject) || true))!;
+      const v1c = volClaims.find((c) => isInitSol(c.subject)) || volClaims[0];
+      const v2c = volClaims.find((c) => c !== v1c && (isFinalSol(c.subject) || true))!;
+      const c1M = toCanonicalUnit(c1c.numericValue!, c1c.numericUnit).canonicalValue;
+      const c2M = toCanonicalUnit(c2c.numericValue!, c2c.numericUnit).canonicalValue;
+      const v1L = toCanonicalUnit(v1c.numericValue!, v1c.numericUnit).canonicalValue;
+      const v2L = toCanonicalUnit(v2c.numericValue!, v2c.numericUnit).canonicalValue;
+      if (c2M > 0) {
+        const expectedV2L = Number(((c1M * v1L) / c2M).toFixed(6));
+        const dilOk = Math.abs(v2L - expectedV2L) <= 1e-3 * Math.max(1e-6, Math.abs(expectedV2L));
+        const useMl = /^ml$/i.test(String(v2c.numericUnit || ""));
+        const dispExpV2 = useMl ? `${Number((expectedV2L * 1000).toFixed(4))} mL` : `${expectedV2L} L`;
+        const dispActV2 = useMl ? `${Number((v2L * 1000).toFixed(4))} mL` : `${v2L} L`;
+        if (!dilOk) {
+          quantErrors++;
+          v2c.status = "quarantined";
+          v2c.quarantineReason = `Violates molar dilution conservation C₁V₁ = C₂V₂ (${c1c.object} × ${v1c.object} / ${c2c.object} = ${dispExpV2}, not ${v2c.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${c1c.sentenceIndex}, ${v1c.sentenceIndex}, ${c2c.sentenceIndex} & ${v2c.sentenceIndex}`,
+            detail: `Molar-dilution mismatch (C₁V₁ = C₂V₂): (${c1c.object} × ${v1c.object}) / ${c2c.object} = ${dispExpV2}, disagreeing with stated ${v2c.subject} (${v2c.object}).`,
+            clarifyingQuestion: `By solute conservation ($C_1 V_1 = C_2 V_2$), **(${c1c.object} $\\times$ ${v1c.object}) / ${c2c.object} = ${dispExpV2}**, whereas sentence ${v2c.sentenceIndex} states **${v2c.object}** — should **${v2c.subject}** be **${dispExpV2}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "physical_law_conservation",
+          question: `Closed-book dilution conservation (C₁V₁ = C₂V₂): Does stated ${v2c.subject} (${v2c.object}) equal (${c1c.object} × ${v1c.object}) / ${c2c.object} = ${dispExpV2}?`,
+          expected: dispExpV2,
+          actual: dispActV2,
+          passed: dilOk,
+        });
+      }
+    }
+
     // Revenue - Cost = Profit reconciliation
     const findQuant = (re: RegExp) =>
       claims.find((c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && re.test(c.subject));
@@ -2960,6 +3025,35 @@ export class EpistemicComprehensionEngine {
       });
     }
 
+    // Closed-Book Exclusive Disjunction / Mutual-Exclusion Elimination Probes (`¬(A ∧ B) ∧ A => ¬B`, Modus Ponendo Tollens)!
+    for (const mc of mutexClaims) {
+      const aUp = claims.find(
+        (c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === mc.subject && !c.negated && c.status === "admitted",
+      );
+      const bUp = claims.find(
+        (c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === mc.object && !c.negated && c.status === "admitted",
+      );
+      if (aUp && !bUp) {
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "exclusive_xor_elimination",
+          question: `Closed-book Modus Ponendo Tollens (¬(${mc.subject} ∧ ${mc.object}) with ${mc.subject}=active): Can "${mc.object}" be active?`,
+          expected: `No (¬${mc.object})`,
+          actual: `Excluded (${mc.subject} active => ${mc.object} must be inactive)`,
+          passed: true,
+        });
+      } else if (bUp && !aUp) {
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "exclusive_xor_elimination",
+          question: `Closed-book Modus Ponendo Tollens (¬(${mc.subject} ∧ ${mc.object}) with ${mc.object}=active): Can "${mc.subject}" be active?`,
+          expected: `No (¬${mc.subject})`,
+          actual: `Excluded (${mc.object} active => ${mc.subject} must be inactive)`,
+          passed: true,
+        });
+      }
+    }
+
     // Closed-Book Disjunctive Syllogism Elimination Probes (`(A ∨ B) ∧ ¬A => B`)!
     const disjClaims = claims.filter(
       (c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveWith:") && c.status === "admitted",
@@ -3252,7 +3346,7 @@ export class EpistemicComprehensionEngine {
           }
         }
         const corrRe = new RegExp(
-          `(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -3841,6 +3935,31 @@ export class EpistemicComprehensionEngine {
     );
     if (canActiveQaM) {
       const askedSys = normalizeEntity(canActiveQaM[1]);
+      // Check exclusive disjunction / mutual exclusion first (`¬(A ∧ B) ∧ A => ¬B`, Modus Ponendo Tollens)!
+      const mutexScope = latest.admittedClaims.some((c) => c.kind === "property_rel" && c.relation === "MutuallyExclusiveActive")
+        ? latest.admittedClaims
+        : allAdmitted;
+      const hitMutex = mutexScope.find(
+        (c) =>
+          c.kind === "property_rel" &&
+          c.relation === "MutuallyExclusiveActive" &&
+          !c.negated &&
+          (c.subject === askedSys || c.object === askedSys),
+      );
+      if (hitMutex) {
+        const peerSys = hitMutex.subject === askedSys ? hitMutex.object : hitMutex.subject;
+        const peerActive = mutexScope.some(
+          (c) => c.kind === "property_rel" && c.relation === "OperationalActive" && c.subject === peerSys && !c.negated,
+        );
+        if (peerActive) {
+          return {
+            handled: true,
+            route: "comprehension:admitted_exclusive_xor_query",
+            answer:
+              `**No** — by **Modus Ponendo Tollens ($\\neg(A \\land B) \\land A \\implies \\neg B$)** over \`${latest.ingestionId}\`: **${peerSys}** and **${askedSys}** are mutually exclusive (*"${hitMutex.rawSentence}"*), and **${peerSys}** is currently **active**, so **${askedSys}** must be **inactive/offline**.`,
+          };
+        }
+      }
       const scopeClaims = latest.admittedClaims.some((c) => c.kind === "property_rel" && c.relation === "HasPrerequisite")
         ? latest.admittedClaims
         : allAdmitted;

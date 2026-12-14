@@ -2859,6 +2859,101 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 99. Wave 33A: Exclusive XOR ('Either A or B, but not both') Clash + Modus Ponendo Tollens QA & Molar Dilution C1*V1=C2*V2 Repair ──
+  {
+    sessionId: "fuzz_wave33_exclusive_xor_and_molar_dilution",
+    category: "wave33_xor_dilution_4k1_erdosszekeres_segtree_lsm_dpo",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this routing rule: Either primary fiber or backup microwave carries traffic, but not both. Primary fiber is active. Backup microwave is active.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*Mutual-exclusion/i,
+      },
+      {
+        prompt:
+          "Ingest and verify this routing rule: Either primary fiber or backup microwave carries traffic, but not both. Primary fiber is active.",
+        mustMatch: /UNDERSTOOD[\s\S]*exclusive_xor_elimination/,
+      },
+      {
+        prompt: "Based on that rule, is backup microwave active?",
+        mustMatch: /^\*\*No\*\*[\s\S]*Modus Ponendo Tollens/i,
+      },
+      {
+        prompt:
+          "Ingest and audit this wet-lab dilution protocol: Stock solution concentration is 2 mol/L. Stock solution volume is 25 mL. Diluted solution concentration is 0.5 mol/L. Diluted solution volume is 150 mL.",
+        mustMatch: /physical_law_conservation[\s\S]*100 mL/i,
+      },
+      {
+        prompt: "Diluted solution volume is 100 mL",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+    ],
+  },
+
+  // ── 100. Wave 33B (100th Session Milestone!): 4k+1 Primes, Erdos-Szekeres, SegmentTree -> LazySegmentTree, Edmonds-Karp Max Flow, LSM vs B+Tree (No SAT Hijack!), BGP Anycast, DPO, Lenz's Law & Half-Life ──
+  {
+    sessionId: "fuzz_wave33_4k1_erdos_segtree_maxflow_lsm_anycast_dpo_lenz_halflife",
+    category: "wave33_xor_dilution_4k1_erdosszekeres_segtree_lsm_dpo",
+    turns: [
+      {
+        prompt: "write a python `SegmentTree` class supporting point `update(idx, val)` and `range_sum(left, right)` in O(log n) time",
+        mustMatch: /class SegmentTree[\s\S]*def range_sum/,
+        pyAssert:
+          "st = SegmentTree([2,4,6,8,10]); st.update(2, 20); assert st.range_sum(1, 3) == 32 and st.range_sum(0, 4) == 44",
+      },
+      {
+        prompt:
+          "now extend it into a `LazySegmentTree` supporting `range_add(left, right, delta)` and `range_sum(left, right)` in O(log n) time using lazy propagation",
+        mustMatch: /class LazySegmentTree[\s\S]*def _push/,
+        pyAssert:
+          "lst = LazySegmentTree([1,2,3,4,5]); lst.range_add(1, 3, 10); assert lst.range_sum(0, 4) == 45 and lst.range_sum(1, 3) == 39",
+      },
+      {
+        prompt:
+          "write a python function `edmonds_karp_max_flow(graph, source, sink)` computing maximum s-t network flow via BFS augmenting paths",
+        mustMatch: /def edmonds_karp_max_flow[\s\S]*residual/,
+        pyAssert:
+          'g={"S":{"A":10,"B":5},"A":{"B":15,"T":5},"B":{"T":10}}; assert edmonds_karp_max_flow(g,"S","T")==15',
+      },
+      {
+        prompt: "prove that there are infinitely many prime numbers of the form 4k + 1",
+        mustMatch: /HARD_VERIFIED[\s\S]*lagrange_order_4_divisibility/,
+      },
+      {
+        prompt:
+          "prove the Erdos-Szekeres theorem that any sequence of n^2 + 1 distinct real numbers has a monotonic subsequence of length at least n + 1",
+        mustMatch: /HARD_VERIFIED[\s\S]*pigeonhole_injection_on_2d_dp_labels/,
+      },
+      {
+        prompt:
+          "compare LSM-trees (like RocksDB or Cassandra) and B+ trees (like Postgres or InnoDB) across write amplification, read amplification, range scans, and compaction",
+        mustMatch: /SSTable[\s\S]*Bloom filter/i,
+        mustNotMatch: /DPLL Propositional Constraint Verdict/i,
+      },
+      {
+        prompt:
+          "how does BGP Anycast route traffic to the nearest edge server (like 1.1.1.1 or 8.8.8.8), and why doesnt TCP break mid-connection over Anycast?",
+        mustMatch: /AS_PATH[\s\S]*5-Tuple/i,
+      },
+      {
+        prompt:
+          "how does DPO (Direct Preference Optimization) eliminate training a separate reward model and PPO loop compared to RLHF, and how does the partition function Z(x) cancel out?",
+        mustMatch: /Bradley–Terry[\s\S]*Z\(x\)/,
+      },
+      {
+        prompt:
+          "why does a strong magnet fall very slowly when dropped through a non-magnetic copper tube even though copper isnt ferromagnetic?",
+        mustMatch: /eddy[-\s]*current[\s\S]*Joule heat/i,
+        mustNotMatch: /neural network has been trained/i,
+      },
+      {
+        prompt:
+          "if a drug has a biological half-life of 6 hours and a patient takes a 160 mg dose, how many mg remain after 18 hours and how many hours until less than 5 mg remains?",
+        mustMatch: /20 mg[\s\S]*30 hours/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

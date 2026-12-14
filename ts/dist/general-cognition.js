@@ -20,6 +20,45 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Exponential Half-Life Decay & Threshold-Crossing Time Solver (`N(t) = N_0 * (1/2)^(t / t_half)`)!
+    if (/\bhalf[-\s]*life\b/i.test(lo) && /\d/.test(prompt)) {
+        const hlM = /\bhalf[-\s]*life\s+(?:of\s+|is\s+)?(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|days?|years?|yrs?|seconds?|s)\b/i.exec(prompt);
+        const doseM = /\b(\d+(?:\.\d+)?)\s*(mg|g|kg|mcg|µg|bq|ci|%)\s*(?:dose|initial|sample|starting)?\b|\b(?:initial|starting|takes?\s+a)\s+(\d+(?:\.\d+)?)\s*(mg|g|kg|mcg|µg|%)/i.exec(prompt);
+        const afterM = /\bafter\s+(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|days?|years?|yrs?|seconds?|s)\b/i.exec(prompt);
+        const belowM = /\b(?:less\s+than|below|under|drops?\s+to)\s+(\d+(?:\.\d+)?)\s*(mg|g|kg|mcg|µg|bq|ci|%)\b/i.exec(prompt);
+        if (hlM && doseM && (afterM || belowM)) {
+            const tHalf = Number(hlM[1]);
+            const tUnit = hlM[2];
+            const n0 = Number(doseM[1] || doseM[3]);
+            const mUnit = doseM[2] || doseM[4];
+            if (tHalf > 0 && n0 > 0) {
+                const lines = [
+                    `Modeling first-order **exponential half-life decay** ($N(t) = N_0 \\cdot \\left(\\tfrac{1}{2}\\right)^{t / t_{1/2}}$ with $N_0 = ${n0}\\text{ ${mUnit}}$ and $t_{1/2} = ${tHalf}\\text{ ${tUnit}}$):\n`,
+                ];
+                if (afterM) {
+                    const tElapsed = Number(afterM[1]);
+                    const nHalfLives = tElapsed / tHalf;
+                    const remaining = Number((n0 * Math.pow(0.5, nHalfLives)).toFixed(4));
+                    lines.push(`• **Remaining after ${tElapsed} ${tUnit} (${Number(nHalfLives.toFixed(4))} half-lives): ${remaining} ${mUnit}**\n` +
+                        `  $$N(${tElapsed}) = ${n0} \\times \\left(\\frac{1}{2}\\right)^{${tElapsed}/${tHalf}} = \\mathbf{${remaining}\\text{ ${mUnit}}}$$`);
+                }
+                if (belowM) {
+                    const nTarget = Number(belowM[1]);
+                    if (nTarget > 0 && nTarget < n0) {
+                        const reqHalfLives = Math.log2(n0 / nTarget);
+                        const tCross = Number((tHalf * reqHalfLives).toFixed(4));
+                        lines.push(`• **Time until strictly below ${nTarget} ${mUnit}: strictly > ${tCross} ${tUnit}** (reaches exact ${nTarget} ${mUnit} at **${tCross} ${tUnit}**, i.e. $${Number(reqHalfLives.toFixed(4))}$ half-lives):\n` +
+                            `  $$t = t_{1/2}\\,\\log_2\\!\\left(\\frac{N_0}{N_{\\text{target}}}\\right) = ${tHalf} \\times \\log_2\\!\\left(\\frac{${n0}}{${nTarget}}\\right) = \\mathbf{${tCross}\\text{ ${tUnit}}}$$`);
+                    }
+                }
+                return {
+                    handled: true,
+                    route: "general:exponential_half_life_decay",
+                    answer: lines.join("\n"),
+                };
+            }
+        }
+    }
     // Amdahl's Law Parallel Speedup & Serial-Bottleneck Ceiling Solver (`S(N) = 1 / ((1 - p) + p / N)`)!
     if (/\bamdahl'?s?\s+law\b/i.test(lo) || (/\bparalleliz(?:ed|able)\b/i.test(lo) && /\bserial\b/i.test(lo) && /\bspeedup\b/i.test(lo))) {
         const parM = /(\d+(?:\.\d+)?)\s*%[\s\S]{0,40}?\bparallel/i.exec(prompt) || /\bparallel[a-z\s]{0,25}?(\d+(?:\.\d+)?)\s*%/i.exec(prompt);

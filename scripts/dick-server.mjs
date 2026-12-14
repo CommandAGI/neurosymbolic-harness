@@ -5457,54 +5457,37 @@ const server = http.createServer(async (req, res) => {
               { temp: 0.48, promptText: strippedBasePrompt },
               { temp: 0.65, promptText: conciseMbppPrompt },
             ]
-          : [
-              { temp: 0.05, promptText: strippedBasePrompt },
-              { temp: 0.24, promptText: strippedBasePrompt },
-            ];
+          : [];
         for (const { temp, promptText: rolloutPrompt } of rolloutSchedule) {
           const candOut = await queryUnifiedSeriesWeights({
             variant,
             effort: "High",
             prompt: rolloutPrompt,
             history: isSelfContainedCodeAsk ? [] : history,
-            maxNew: wantsCodeGen ? 256 : 168,
+            maxNew: 256,
             temperature: temp,
-            repetitionPenalty: wantsCodeGen ? 1.04 : 1.14,
+            repetitionPenalty: 1.04,
           });
           if (!candOut?.ok) continue;
-          if (wantsCodeGen) {
-            const ver = verifyPythonRolloutSandbox(candOut.text);
-            if (!ver.ok) continue;
-            const eScore = await queryNeuralEnergy({
-              query: effectiveText,
-              stateSummary,
-              candidates: [candOut.text.slice(0, 360)],
-            });
-            const candE = typeof eScore?.candidateEnergies?.[0] === "number" ? eScore.candidateEnergies[0] : 0;
-            if (ver.assertionsVerified > 0) {
-              bestNativeEnergy = candE;
-              chosenNativeCircuit = "native_verified_code_rollout";
-              chosenVerifiedAssertionCount = ver.assertionsVerified;
-              chosenNative = {
-                ...candOut,
-                text: `\`\`\`python\n${ver.pySrc}\n\`\`\`\n\n- **Sandbox Verification:** Executed & passed \`${ver.assertionsVerified}/${ver.assertionsVerified}\` prompt assertion(s) in isolated \`python3 -I\`.`,
-              };
-              break;
-            }
-            // Strict fail-closed invariant: NEVER admit a neural Python code rollout when 0 executable assertions verified its semantics!
-          } else if (isCoherentNativeGeneration(effectiveText, candOut.text)) {
-            const eScore = await queryNeuralEnergy({
-              query: effectiveText,
-              stateSummary,
-              candidates: [candOut.text.slice(0, 360)],
-            });
-            const candE = typeof eScore?.candidateEnergies?.[0] === "number" ? eScore.candidateEnergies[0] : Infinity;
-            if (candE < -1.0) {
-              bestNativeEnergy = candE;
-              chosenNative = candOut;
-              break;
-            }
+          const ver = verifyPythonRolloutSandbox(candOut.text);
+          if (!ver.ok) continue;
+          const eScore = await queryNeuralEnergy({
+            query: effectiveText,
+            stateSummary,
+            candidates: [candOut.text.slice(0, 360)],
+          });
+          const candE = typeof eScore?.candidateEnergies?.[0] === "number" ? eScore.candidateEnergies[0] : 0;
+          if (ver.assertionsVerified > 0) {
+            bestNativeEnergy = candE;
+            chosenNativeCircuit = "native_verified_code_rollout";
+            chosenVerifiedAssertionCount = ver.assertionsVerified;
+            chosenNative = {
+              ...candOut,
+              text: `\`\`\`python\n${ver.pySrc}\n\`\`\`\n\n- **Sandbox Verification:** Executed & passed \`${ver.assertionsVerified}/${ver.assertionsVerified}\` prompt assertion(s) in isolated \`python3 -I\`.`,
+            };
+            break;
           }
+          // Strict fail-closed epistemic invariant: NEVER emit unverified neural prose or unverified code solely from low energy!
         }
       }
 
