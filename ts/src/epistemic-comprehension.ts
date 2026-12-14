@@ -358,6 +358,7 @@ export interface EpistemicComprehensionOptions {
   neuralConsolidateFn?: (
     facts: Array<{ prompt: string; target: string }>,
   ) => Promise<Omit<NeuralPkmConsolidationReport, "consolidated"> | null>;
+  supersedePrior?: boolean;
 }
 
 /**
@@ -376,6 +377,8 @@ export class EpistemicComprehensionEngine {
     polarity: 1 | -1;
     relation: string;
   }> = [];
+  readonly admittedBoundsByMetric = new Map<string, ExtractedTextClaim & { sourceIngestionId: string }>();
+  readonly admittedCausalByScope = new Map<string, ExtractedTextClaim & { sourceIngestionId: string }>();
   readonly definedGlossary = new Map<string, string>();
   readonly admittedQuantities = new Map<string, { value: number; unit: string; sentence: string }>();
   private readonly reports: TextIngestionReport[] = [];
@@ -990,27 +993,41 @@ export class EpistemicComprehensionEngine {
       });
     }
 
-    // Check TMS & Regime-Partitioned Causal consistency
+    // Check TMS & Regime-Partitioned Causal consistency (including cross-passage consistency against prior admitted causal edges!)
     let contradictionCount = 0;
-    const seenCausalByScope = new Map<string, ExtractedTextClaim>();
+    const seenCausalByScope = new Map<string, ExtractedTextClaim & { sourceIngestionId?: string }>();
+    if (!opts.supersedePrior) {
+      for (const [k, priorC] of this.admittedCausalByScope.entries()) {
+        seenCausalByScope.set(k, priorC);
+      }
+    }
     const regimePairsBySubjectObject = new Map<string, ExtractedTextClaim[]>();
     for (const c of claims) {
       if (c.kind === "causal_edge") {
         const scopeKey = c.scopeCondition || "unconditional";
         const scopedPairKey = `${scopeKey}::${c.subject}|${c.object}`;
         const prevSameScope = seenCausalByScope.get(scopedPairKey);
-        // Also check if an UNCONDITIONAL claim clashed with another unconditional claim (whereas two distinct non-empty scopes form a piecewise regime switch!)
         if (prevSameScope && prevSameScope.polarity !== c.polarity) {
           contradictionCount++;
           c.status = "quarantined";
-          prevSameScope.status = "quarantined";
-          c.quarantineReason = `Contradicts sentence ${prevSameScope.sentenceIndex} in regime "${scopeKey}" (${prevSameScope.relation} vs ${c.relation})`;
-          prevSameScope.quarantineReason = `Contradicts sentence ${c.sentenceIndex} in regime "${scopeKey}" (${prevSameScope.relation} vs ${c.relation})`;
+          const isCrossDoc = Boolean(prevSameScope.sourceIngestionId);
+          if (!isCrossDoc) {
+            prevSameScope.status = "quarantined";
+            prevSameScope.quarantineReason = `Contradicts sentence ${c.sentenceIndex} in regime "${scopeKey}" (${prevSameScope.relation} vs ${c.relation})`;
+          }
+          const priorRef = isCrossDoc
+            ? `prior admitted claim in \`${prevSameScope.sourceIngestionId}\` S${prevSameScope.sentenceIndex}`
+            : `sentence ${prevSameScope.sentenceIndex}`;
+          c.quarantineReason = `Contradicts ${priorRef} in regime "${scopeKey}" (${prevSameScope.relation} vs ${c.relation})`;
           gaps.push({
             kind: "logical_contradiction",
-            location: `Sentences ${prevSameScope.sentenceIndex} & ${c.sentenceIndex}`,
-            detail: `Opposite causal polarity on (${c.subject} -> ${c.object}) within the same regime (${scopeKey}): "${prevSameScope.relation}" vs "${c.relation}".`,
-            clarifyingQuestion: `Sentences ${prevSameScope.sentenceIndex} and ${c.sentenceIndex} state that **${c.subject}** both *${prevSameScope.relation.toLowerCase()}* and *${c.relation.toLowerCase()}* **${c.object}** — under what distinct condition does each regime hold?`,
+            location: isCrossDoc
+              ? `${prevSameScope.sourceIngestionId} S${prevSameScope.sentenceIndex} vs. Sentence ${c.sentenceIndex}`
+              : `Sentences ${prevSameScope.sentenceIndex} & ${c.sentenceIndex}`,
+            detail: `Opposite causal polarity on (${c.subject} -> ${c.object}) within regime (${scopeKey}): ${isCrossDoc ? `${prevSameScope.sourceIngestionId} established "${prevSameScope.relation}"` : `"${prevSameScope.relation}"`} vs "${c.relation}".`,
+            clarifyingQuestion: isCrossDoc
+              ? `Sentence ${c.sentenceIndex} states **${c.subject}** *${c.relation.toLowerCase()}* **${c.object}**, contradicting **\`${prevSameScope.sourceIngestionId}\`** (*${prevSameScope.relation.toLowerCase()}*) — does this update **supersede** \`${prevSameScope.sourceIngestionId}\`, or does it apply under a different operating regime?`
+              : `Sentences ${prevSameScope.sentenceIndex} and ${c.sentenceIndex} state that **${c.subject}** both *${prevSameScope.relation.toLowerCase()}* and *${c.relation.toLowerCase()}* **${c.object}** — under what distinct condition does each regime hold?`,
           });
         } else {
           seenCausalByScope.set(scopedPairKey, c);
@@ -1090,12 +1107,17 @@ export class EpistemicComprehensionEngine {
       passed: contradictionCount === 0,
     });
 
-    // Check Quantitative Invariants with Canonical Physical/Digital Unit Normalization:
+    // Check Quantitative Invariants with Canonical Physical/Digital Unit Normalization (including cross-passage bounds from earlier admitted specs!):
     //   (a) Operating value vs stated MaxBound on the same metric (converting MB<->GB, ms<->s, kPa<->bar, etc. & catching dimensional unit mismatches!)
     //   (b) Revenue - Cost == Profit ledger check
     //   (c) Percentage share sum <= 100% when >= 2 percentage shares are stated
     let quantErrors = 0;
-    const boundsByMetric = new Map<string, ExtractedTextClaim>();
+    const boundsByMetric = new Map<string, ExtractedTextClaim & { sourceIngestionId?: string }>();
+    if (!opts.supersedePrior) {
+      for (const [mKey, priorB] of this.admittedBoundsByMetric.entries()) {
+        boundsByMetric.set(mKey, priorB);
+      }
+    }
     for (const c of claims) {
       if (c.kind === "quantitative_bound" && c.boundKind === "max" && typeof c.numericValue === "number") {
         boundsByMetric.set(c.subject, c);
@@ -1105,28 +1127,34 @@ export class EpistemicComprehensionEngine {
       if (c.kind === "quantitative_binding" && typeof c.numericValue === "number") {
         const b = boundsByMetric.get(c.subject);
         if (b && typeof b.numericValue === "number") {
+          const bLoc = b.sourceIngestionId ? `${b.sourceIngestionId} S${b.sentenceIndex}` : `S${b.sentenceIndex}`;
+          const locHeader = b.sourceIngestionId
+            ? `${b.sourceIngestionId} S${b.sentenceIndex} vs. Sentence ${c.sentenceIndex}`
+            : `Sentences ${b.sentenceIndex} & ${c.sentenceIndex}`;
           const canonVal = toCanonicalUnit(c.numericValue, c.numericUnit);
           const canonBound = toCanonicalUnit(b.numericValue, b.numericUnit);
           const bothHaveUnits = Boolean(c.numericUnit) && Boolean(b.numericUnit);
           if (bothHaveUnits && canonVal.family !== canonBound.family) {
             quantErrors++;
             c.status = "quarantined";
-            c.quarantineReason = `Dimensional unit mismatch against max bound in sentence ${b.sentenceIndex} (${c.numericUnit} [${canonVal.family}] vs ${b.numericUnit} [${canonBound.family}])`;
+            c.quarantineReason = `Dimensional unit mismatch against max bound in ${bLoc} (${c.numericUnit} [${canonVal.family}] vs ${b.numericUnit} [${canonBound.family}])`;
             gaps.push({
               kind: "quantitative_inconsistency",
-              location: `Sentences ${b.sentenceIndex} & ${c.sentenceIndex}`,
-              detail: `Dimensional unit mismatch on "${c.subject}": stated as ${c.object} (${canonVal.family}), incompatible with max bound ${b.object} (${canonBound.family}).`,
-              clarifyingQuestion: `Sentence ${c.sentenceIndex} gives **${c.subject}** in **${c.numericUnit}** (${canonVal.family}), whereas sentence ${b.sentenceIndex} bounds it in **${b.numericUnit}** (${canonBound.family}) — what unit should **${c.subject}** use?`,
+              location: locHeader,
+              detail: `Dimensional unit mismatch on "${c.subject}": stated as ${c.object} (${canonVal.family}), incompatible with max bound ${b.object} (${canonBound.family}, ${bLoc}).`,
+              clarifyingQuestion: `Sentence ${c.sentenceIndex} gives **${c.subject}** in **${c.numericUnit}** (${canonVal.family}), whereas ${bLoc} bounds it in **${b.numericUnit}** (${canonBound.family}) — what unit should **${c.subject}** use?`,
             });
           } else if (canonVal.canonicalValue > canonBound.canonicalValue * (1 + 1e-9)) {
             quantErrors++;
             c.status = "quarantined";
-            c.quarantineReason = `Canonical value ${c.object} (${canonVal.canonicalValue} ${canonVal.canonicalUnit}) exceeds stated maximum bound ${b.object} (${canonBound.canonicalValue} ${canonBound.canonicalUnit}, sentence ${b.sentenceIndex})`;
+            c.quarantineReason = `Canonical value ${c.object} (${canonVal.canonicalValue} ${canonVal.canonicalUnit}) exceeds stated maximum bound ${b.object} (${canonBound.canonicalValue} ${canonBound.canonicalUnit}, ${bLoc})`;
             gaps.push({
               kind: "quantitative_inconsistency",
-              location: `Sentences ${b.sentenceIndex} & ${c.sentenceIndex}`,
-              detail: `"${c.subject}" is stated as ${c.object} (S${c.sentenceIndex}), violating max bound ${b.object} (S${b.sentenceIndex}) after unit conversion.`,
-              clarifyingQuestion: `Sentence ${c.sentenceIndex} states **${c.subject} = ${c.object}**, which exceeds the maximum bound **${b.object}** from sentence ${b.sentenceIndex} — is that describing a fault state or a typo in the numbers/units?`,
+              location: locHeader,
+              detail: `"${c.subject}" is stated as ${c.object} (S${c.sentenceIndex}), violating max bound ${b.object} (${bLoc}) after unit conversion.`,
+              clarifyingQuestion: b.sourceIngestionId
+                ? `Sentence ${c.sentenceIndex} states **${c.subject} = ${c.object}**, exceeding the prior admitted max bound **${b.object}** from **\`${b.sourceIngestionId}\`** — does this update supersede \`${b.sourceIngestionId}\`'s max bound, or is ${c.object} out-of-range?`
+                : `Sentence ${c.sentenceIndex} states **${c.subject} = ${c.object}**, which exceeds the maximum bound **${b.object}** from sentence ${b.sentenceIndex} — is that describing a fault state or a typo in the numbers/units?`,
             });
           }
         }
@@ -1320,11 +1348,17 @@ export class EpistemicComprehensionEngine {
     const admittedClaims = claims.filter((c) => c.status === "admitted");
     const quarantinedClaims = claims.filter((c) => c.status === "quarantined");
 
+    const ingestionId = `ing_${this.reports.length + 1}`;
     for (const [k, v] of Object.entries(definedInText)) {
       this.definedGlossary.set(k, v);
     }
     for (const c of admittedClaims) {
       if (c.kind === "causal_edge") {
+        const scopeKey = c.scopeCondition || "unconditional";
+        this.admittedCausalByScope.set(`${scopeKey}::${c.subject}|${c.object}`, {
+          ...c,
+          sourceIngestionId: ingestionId,
+        });
         if (c.scopeCondition) {
           const exists = this.admittedRegimeEdges.some(
             (e) =>
@@ -1352,6 +1386,8 @@ export class EpistemicComprehensionEngine {
           source: `ingested:${c.id}`,
           kg: opts.kgAdapter ?? null,
         });
+      } else if (c.kind === "quantitative_bound" && c.boundKind === "max" && typeof c.numericValue === "number") {
+        this.admittedBoundsByMetric.set(c.subject, { ...c, sourceIngestionId: ingestionId });
       } else if (c.kind === "quantitative_binding" && typeof c.numericValue === "number") {
         this.admittedQuantities.set(c.subject, {
           value: c.numericValue,
@@ -1399,7 +1435,6 @@ export class EpistemicComprehensionEngine {
     }
 
     const clarifyingQuestions = [...new Set(gaps.map((g) => g.clarifyingQuestion))].slice(0, 4);
-    const ingestionId = `ing_${this.reports.length + 1}`;
     const markdownSummary = formatIngestionMarkdown({
       ingestionId,
       verdict,
@@ -1511,7 +1546,11 @@ export class EpistemicComprehensionEngine {
       }
     }
 
-    if (addedDefs.length === 0 && numericPatches.length === 0 && regimePatches.length === 0) {
+    const isExplicitSupersede =
+      latest.gaps.some((g) => /\bing_\d+\b/.test(g.location) || /\bing_\d+\b/.test(g.detail)) &&
+      /\b(supersedes?|override|overrides|replaces?|update\s+replaces|new\s+spec\s+wins)\b/i.test(prompt);
+
+    if (addedDefs.length === 0 && numericPatches.length === 0 && regimePatches.length === 0 && !isExplicitSupersede) {
       return null;
     }
 
@@ -1531,9 +1570,23 @@ export class EpistemicComprehensionEngine {
       patchedPassage = `${prependedDefs} ${patchedPassage}`;
     }
 
+    if (isExplicitSupersede) {
+      for (const qc of latest.quarantinedClaims) {
+        if (qc.kind === "quantitative_binding") {
+          this.admittedBoundsByMetric.delete(qc.subject);
+        } else if (qc.kind === "causal_edge") {
+          const scopeKey = qc.scopeCondition || "unconditional";
+          this.admittedCausalByScope.delete(`${scopeKey}::${qc.subject}|${qc.object}`);
+        }
+      }
+    }
+
     const prevQuarantinedCount = latest.quarantinedClaims.length;
     const prevVerdict = latest.verdict;
-    const updatedRep = await this.ingest(patchedPassage, this.lastIngestOpts);
+    const updatedRep = await this.ingest(patchedPassage, {
+      ...this.lastIngestOpts,
+      supersedePrior: isExplicitSupersede || this.lastIngestOpts.supersedePrior,
+    });
 
     const fixBullets: string[] = [];
     for (const d of addedDefs) {
@@ -1544,6 +1597,9 @@ export class EpistemicComprehensionEngine {
     }
     for (const rp of regimePatches) {
       fixBullets.push(`- Scoped Sentence ${rp.sentenceIndex} to regime **\`${rp.scope}\`**`);
+    }
+    if (isExplicitSupersede) {
+      fixBullets.push(`- Superseded conflicting prior specification bindings via dependency-directed belief revision`);
     }
     const passedProbes = updatedRep.probes.filter((p) => p.passed).length;
 

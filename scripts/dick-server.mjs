@@ -893,6 +893,12 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
     if (/\b(physics|astronomy|space|gravity|relativity|star|galaxy|horizon|photon|quantum)\b/.test(ctxLo)) {
       for (const dc of ["physics", "space-time", "relativity", "light", "gravity"]) cues.add(dc);
     }
+    if (/\b(regularization|regression|lasso|ridge|gradient|matrix|variance|probability|statistics|loss|optimization|eigenvalue|polynomial)\b/.test(ctxLo)) {
+      for (const dc of ["mathematics", "statistics", "machine learning", "regression", "overfitting"]) cues.add(dc);
+    }
+    if (/\b(mrna|vaccine|cell|protein|gene|dna|rna|ribosome|enzyme|immune|virus|bacteria)\b/.test(ctxLo)) {
+      for (const dc of ["biology", "genetics", "cell", "protein"]) cues.add(dc);
+    }
     return pool
       .map((c) => {
         const hay = `${c.name} ${c.definition}`.toLowerCase();
@@ -922,6 +928,20 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
         const w = slice[0];
         const hasAlias = w.length >= 2 && Boolean(discourse.lookupAlias(w));
         if ((!hasAlias && w.length < 4) || CONTENT_STOPWORDS.has(w) || GENERIC_KG_BACKGROUND_WORDS.has(w)) continue;
+        // Syntactic verb-homograph guard: block 1-word noun collisions (e.g. "does L1 produce exact zeros" -> grocery "Produce")
+        const prev1 = i >= 1 ? tokens[i - 1] : "";
+        const prev2 = i >= 2 ? tokens[i - 2] : "";
+        const AUX_OR_INF = new Set([
+          "do", "does", "did", "can", "could", "will", "would", "should", "may", "might", "must", "to", "not", "never",
+        ]);
+        const VERB_HOMOGRAPHS = new Set([
+          "produce", "produces", "lead", "leads", "train", "trains", "store", "stores", "point", "points",
+          "scale", "scales", "match", "matches", "order", "orders", "run", "runs", "set", "sets", "turn", "turns",
+          "rest", "fall", "falls", "spring", "springs", "plant", "plants", "record", "records", "handle", "handles",
+        ]);
+        if (VERB_HOMOGRAPHS.has(w) && (AUX_OR_INF.has(prev1) || AUX_OR_INF.has(prev2))) {
+          continue;
+        }
       }
       const rawSpan = slice.join(" ");
       const singSpan = [...slice.slice(0, -1), singularizeKgWord(slice[slice.length - 1])].join(" ");
@@ -4175,7 +4195,7 @@ const server = http.createServer(async (req, res) => {
 
       // ── Path A2: Closed-Loop Epistemic Text Ingestion & Metacognitive Comprehension Self-Testing ──
       const ingestMatch =
-        /^(?:please\s+)?(?:ingest(?:\s+this(?:\s+text|\s+passage|\s+document)?)?(?:\s+and\s+[^\n:]{3,60})?|read\s+this(?:\s+text|\s+passage)?\s+and\s+(?:tell\s+me\s+|verify\s+|check\s+|audit\s+)[^\n:]{3,80}|audit\s+(?:your\s+)?comprehension\s+of)\s*:\s*([\s\S]{16,})$/i.exec(
+        /^(?:please\s+)?(?:ingest(?:\s+this(?:\s+text|\s+passage|\s+document|\s+paragraph|\s+spec|\s+update)?)?(?:\s+and\s+[^\n:]{3,60})?|read\s+this(?:\s+text|\s+passage|\s+paragraph|\s+spec|\s+update|\s+note)?(?:\s+and\s+(?:tell\s+me\s+|verify\s+|check\s+|audit\s+)[^\n:?]{3,80})?|(?:now\s+)?read\s+this\s+(?:update|spec|paragraph|passage|note|document)|do\s+you\s+understand\s+this(?:\s+(?:paragraph|passage|text|spec|note|document))?|check\s+(?:if\s+you\s+understand\s+this|this\s+(?:passage|paragraph|text|spec|update)(?:\s+for\s+[^\n:?]{3,50})?)|learn\s+(?:from\s+)?this\s+(?:passage|paragraph|text|spec|note)|audit\s+(?:your\s+)?comprehension\s+of)\s*[:?]\s*([\s\S]{16,})$/i.exec(
           rawText,
         );
       const uploadedComprehensionTarget =

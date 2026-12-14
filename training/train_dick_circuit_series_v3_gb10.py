@@ -282,6 +282,29 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
     for q_e, r_e in epistemic_anchors:
         add_sequence([(q_e, r_e)], "epistemic", repeats=30)
 
+    # Load Verified Epistemic Comprehension, Scoped Regimes & Socratic Quarantine-Repair SFT Corpus
+    for ep_cand in [
+        DATA_DIR / "v3" / "epistemic_comprehension_sft_v1.jsonl",
+        ART_DIR / "epistemic_comprehension_sft_v1.jsonl",
+    ]:
+        if ep_cand.exists():
+            with ep_cand.open() as fh:
+                for line in fh:
+                    try:
+                        j = json.loads(line)
+                        raw_turns = j.get("turns")
+                        if isinstance(raw_turns, list) and raw_turns:
+                            t_pairs = [
+                                (str(pair[0]).strip(), str(pair[1]).strip())
+                                for pair in raw_turns
+                                if isinstance(pair, list) and len(pair) == 2
+                            ]
+                            if t_pairs:
+                                add_sequence(t_pairs, "epistemic", repeats=2)
+                    except Exception:
+                        pass
+            break
+
     # ── Pillar 1: AST-Verified Executable Coding (`mbpp_all`, `code_instruct`, `codealpaca20k`) ──
     mbpp_path = DATA_DIR / "v3" / "mbpp_all.jsonl"
     if mbpp_path.exists():

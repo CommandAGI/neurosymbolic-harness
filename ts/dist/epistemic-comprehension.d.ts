@@ -151,6 +151,7 @@ export interface EpistemicComprehensionOptions {
         prompt: string;
         target: string;
     }>) => Promise<Omit<NeuralPkmConsolidationReport, "consolidated"> | null>;
+    supersedePrior?: boolean;
 }
 /**
  * Stateful per-session Epistemic Comprehension & Ingested Knowledge Engine.
@@ -167,6 +168,12 @@ export declare class EpistemicComprehensionEngine {
         object: string;
         polarity: 1 | -1;
         relation: string;
+    }>;
+    readonly admittedBoundsByMetric: Map<string, ExtractedTextClaim & {
+        sourceIngestionId: string;
+    }>;
+    readonly admittedCausalByScope: Map<string, ExtractedTextClaim & {
+        sourceIngestionId: string;
     }>;
     readonly definedGlossary: Map<string, string>;
     readonly admittedQuantities: Map<string, {

@@ -1861,6 +1861,65 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 73. Wave 20A: Natural Unflagged Reading Triggers, Cross-Document Contradiction Detection & Superseding Belief Revision ──
+  {
+    sessionId: "fuzz_wave20_natural_reading_and_cross_doc_revision",
+    category: "wave20_crossdoc_quotientring_ttl_and_systems",
+    turns: [
+      {
+        prompt:
+          "do you understand this paragraph? Maximum turbine speed is 3600 Hz. Coolant pump increases thermal dissipation. Thermal dissipation stabilizes bearing life.",
+        mustMatch: /UNDERSTOOD[\s\S]*3\/3` sentences lifted/,
+      },
+      {
+        prompt:
+          "now read this update: The turbine speed operates at 4200 Hz. Coolant pump decreases thermal dissipation.",
+        mustMatch: /NOT_UNDERSTOOD[\s\S]*logical_contradiction[\s\S]*quantitative_inconsistency/,
+      },
+      {
+        prompt: "Yes, this update supersedes ing_1 — override the previous spec.",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+    ],
+  },
+
+  // ── 74. Wave 20B: LRUCache -> TTL Refactor, Quotient-Ring ℤ/6ℤ Primes Proof, POSIX Unlinked Open FD, L1/L2 Sparsity & mRNA ──
+  {
+    sessionId: "fuzz_wave20_lru_ttl_primes6k_linux_l1l2_mrna",
+    category: "wave20_crossdoc_quotientring_ttl_and_systems",
+    turns: [
+      {
+        prompt: "write an LRUCache class in python with O(1) get and put",
+        mustMatch: /class LRUCache/,
+      },
+      {
+        prompt: "now add TTL expiration (in seconds) to each cache key",
+        mustMatch: /default_ttl[\s\S]*time\.monotonic/,
+        pyAssert:
+          "now=[10.0]; c=LRUCache(2, default_ttl=5.0, clock=lambda: now[0]); c.put('x', 99); assert c.get('x')==99; now[0]=16.0; assert c.get('x')==-1",
+      },
+      {
+        prompt: "prove or disprove: every prime number greater than 3 can be written in the form 6k + 1 or 6k - 1",
+        mustMatch: /HARD_VERIFIED[\s\S]*quotient_ring_residue_exhaustion/i,
+      },
+      {
+        prompt:
+          "what happens in Linux if a process opens a 10 GB log file and i run rm app.log while the process is still running? why didnt disk space free up?",
+        mustMatch: /unlink\(2\)[\s\S]*lsof \+L1[\s\S]*truncate -s 0/i,
+      },
+      {
+        prompt:
+          "what is the difference between L1 (Lasso) and L2 (Ridge) regularization, and why does L1 produce exact zeros?",
+        mustMatch: /subgradient[\s\S]*soft-thresholding/i,
+        mustNotMatch: /fruits and vegetables/i,
+      },
+      {
+        prompt: "how do mRNA vaccines train the immune system without containing live virus?",
+        mustMatch: /ribosom[\s\S]*MHC/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
@@ -1888,8 +1947,10 @@ async function main() {
 
   console.log(`=== DICK Exhaustive Multi-Persona Adversarial Fuzzer (${SERVER}) ===\n`);
 
+  const runStamp = Date.now().toString(36);
   for (const sess of SESSIONS) {
-    const wsDir = path.resolve("demo/.workspaces", `chat-${sess.sessionId}`);
+    const runChatId = `${sess.sessionId}_${runStamp}`;
+    const wsDir = path.resolve("demo/.workspaces", `chat-${runChatId}`);
     if (fs.existsSync(wsDir)) fs.rmSync(wsDir, { recursive: true, force: true });
     const history = [];
     let activeFile = null;
@@ -1900,7 +1961,7 @@ async function main() {
       byCat[sess.category].total++;
       const prevAns = history.length >= 2 ? history[history.length - 1].text : "";
       const r = await runTurn(
-        sess.sessionId,
+        runChatId,
         t.prompt,
         history,
         activeFile,

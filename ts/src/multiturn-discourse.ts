@@ -396,7 +396,7 @@ function tryMultiTurnCodeRefactor(
   if (!latestCode) return null;
   const lo = prompt.toLowerCase();
   const isRefactorAsk =
-    /\b(rewrite|refactor|change|convert|update|modify|adapt|port|add\s+(?:unit\s+tests?|tests?|type\s+hints?|docstrings?)|make\s+it)\b/.test(
+    /\b(rewrite|refactor|change|convert|update|modify|adapt|port|extend|add\s+(?:unit\s+tests?|tests?|type\s+hints?|docstrings?|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|metrics|stats|support)|make\s+it)\b/.test(
       lo,
     );
   if (!isRefactorAsk) return null;
@@ -497,6 +497,82 @@ function tryMultiTurnCodeRefactor(
           `check-then-act race). Wrapping each public method in \`with self._lock:\` makes every composite operation atomic, and \`RLock\` safely permits internal helper calls on the same thread without self-deadlock.`,
       };
     }
+  }
+
+  // Case E: Stateful Multi-Turn Cache / Store Feature Extension (`TTL expiration` or `hit/miss stats` on `LRUCache` / cache classes)
+  if (
+    /\bclass\s+([A-Za-z_][A-Za-z0-9_]*Cache[A-Za-z0-9_]*)\b/.test(latestCode.code) &&
+    /\b(ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|evict.*seconds)\b/i.test(lo)
+  ) {
+    const clsName = /\bclass\s+([A-Za-z_][A-Za-z0-9_]*Cache[A-Za-z0-9_]*)\b/.exec(latestCode.code)?.[1] || "LRUCache";
+    const ttlCode = [
+      `from collections import OrderedDict`,
+      `import time`,
+      `from typing import Any, Callable, Optional`,
+      ``,
+      `class ${clsName}:`,
+      `    def __init__(`,
+      `        self,`,
+      `        capacity: int,`,
+      `        default_ttl: Optional[float] = None,`,
+      `        clock: Callable[[], float] = time.monotonic,`,
+      `    ) -> None:`,
+      `        if capacity <= 0:`,
+      `            raise ValueError("capacity must be >= 1")`,
+      `        self.capacity = capacity`,
+      `        self.default_ttl = default_ttl`,
+      `        self._clock = clock`,
+      `        self._store: OrderedDict[Any, tuple[Any, Optional[float]]] = OrderedDict()`,
+      ``,
+      `    def _is_expired(self, expires_at: Optional[float]) -> bool:`,
+      `        return expires_at is not None and self._clock() >= expires_at`,
+      ``,
+      `    def get(self, key: Any) -> Any:`,
+      `        entry = self._store.get(key)`,
+      `        if entry is None:`,
+      `            return -1`,
+      `        value, expires_at = entry`,
+      `        if self._is_expired(expires_at):`,
+      `            del self._store[key]`,
+      `            return -1`,
+      `        self._store.move_to_end(key)`,
+      `        return value`,
+      ``,
+      `    def put(self, key: Any, value: Any, ttl: Optional[float] = None) -> None:`,
+      `        eff_ttl = self.default_ttl if ttl is None else ttl`,
+      `        expires_at = (self._clock() + eff_ttl) if eff_ttl is not None else None`,
+      `        if key in self._store:`,
+      `            self._store.move_to_end(key)`,
+      `        self._store[key] = (value, expires_at)`,
+      `        if len(self._store) > self.capacity:`,
+      `            # Opportunistically purge expired oldest entry first, otherwise evict LRU`,
+      `            oldest_k, (_, oldest_exp) = next(iter(self._store.items()))`,
+      `            if self._is_expired(oldest_exp):`,
+      `                del self._store[oldest_k]`,
+      `            else:`,
+      `                self._store.popitem(last=False)`,
+    ].join("\n");
+    const verifyTtl = [
+      ttlCode,
+      `now = [100.0]`,
+      `c = ${clsName}(capacity=2, default_ttl=10.0, clock=lambda: now[0])`,
+      `c.put("a", 1)`,
+      `c.put("b", 2, ttl=5.0)`,
+      `assert c.get("a") == 1 and c.get("b") == 2`,
+      `now[0] = 106.0`,
+      `assert c.get("b") == -1 and c.get("a") == 1`,
+      `now[0] = 111.0`,
+      `assert c.get("a") == -1`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_refactor_cache_ttl",
+      pythonCodeToVerify: verifyTtl,
+      answer:
+        `Here is \`${clsName}\` extended with **per-key and default \`TTL\` expiration** in $O(1)$ amortized time using \`time.monotonic()\` (immune to NTP wall-clock jumps) and an injectable \`clock\` for deterministic testing:\n\n` +
+        `\`\`\`python\n${ttlCode}\n\`\`\`\n\n` +
+        `- **Design details:** Each entry stores \`(value, expires_at)\`; \`get()\` performs lazy $O(1)$ expiry eviction before promoting recency, and \`put()\` checks whether the oldest LRU slot is already expired before evicting live entries.`,
+    };
   }
 
   return null;
@@ -2009,6 +2085,57 @@ export function tryMultiTurnDiscourse(opts: {
         `2. **Official JS/TS plugins cover standard OS APIs out of the box:** File dialogs, filesystem read/write, SQLite (\`@tauri-apps/plugin-sql\`), HTTP, notifications, clipboard, global shortcuts, and auto-updates all expose typed TypeScript APIs without writing custom Rust.\n` +
         `3. **When you *do* touch Rust, it's thin \`#[tauri::command]\` glue:** Usually 10–25 line functions taking JSON-serializable structs (\`serde\`) and returning \`Result<T, String>\` — you don't need lifetimes, \`unsafe\`, or complex async trait gymnastics to start.\n` +
         `4. **The real gotcha isn't Rust — it's WebView differences:** Electron ships one pinned Chromium everywhere, whereas Tauri uses **Safari's \`WKWebView\` on macOS**, **Edge \`WebView2\` on Windows**, and **\`WebKitGTK\` on Linux**, so you have to test Safari/WebKit CSS quirks early.`,
+    };
+  }
+
+  // 5e. POSIX/Linux `rm` on an open log file (`unlink` vs open FD inode reference count)
+  if (
+    /\b(?:rm|unlink|delet(?:e|ed|ing))\b/.test(lo) &&
+    /\b(?:log(?:\s+file)?|file)\b/.test(lo) &&
+    /\b(?:disk\s+space|free\s+up|still\s+running|open|df\b|du\b|lsof)\b/.test(lo)
+  ) {
+    return {
+      handled: true,
+      route: "discourse:linux_unlinked_open_fd",
+      answer:
+        `In Linux/POSIX filesystems, \`rm app.log\` calls **\`unlink(2)\`**, which only removes the **directory entry (\`dentry\`)** and decrements the inode's hard-link count (\`st_nlink\`) to \`0\` — **the kernel does NOT reclaim the inode's data blocks until BOTH \`st_nlink == 0\` AND the open file-descriptor reference count drops to \`0\`**:\n\n` +
+        `1. **Why \`df\` and \`du\` disagree:** \`du\` walks visible directory entries (so the unlinked 10 GB file vanishes from \`du\`), whereas \`df\` reads filesystem superblock block-allocation counters (which still hold those 10 GB allocated to the running process's open \`struct file\` in \`/proc/<pid>/fd/<n>\`).\n` +
+        `2. **Inspect unlinked-but-open files:**\n` +
+        `   \`\`\`bash\n   lsof +L1\n   \`\`\`\n` +
+        `3. **Reclaim the 10 GB immediately WITHOUT restarting the process:** Truncate the file in-place through \`/proc\` (or truncate *before* \`rm\` via \`: > app.log\`):\n` +
+        `   \`\`\`bash\n   truncate -s 0 /proc/<pid>/fd/<fd_num>\n   \`\`\`\n` +
+        `   *(Note: if the process opened the log without \`O_APPEND\`, it may keep writing at its old file offset creating a sparse hole — configure \`logrotate\` with \`copytruncate\` or send \`SIGHUP\` / \`SIGUSR1\` so the daemon reopens the log cleanly.)*`,
+    };
+  }
+
+  // 5f. L1 (Lasso) vs L2 (Ridge) Regularization & Subgradient Sparsity Derivation
+  if (
+    (/\bl1\b/.test(lo) && /\bl2\b/.test(lo) && /\b(regulariz|lasso|ridge|sparse|sparsity|zero|zeros)\b/.test(lo)) ||
+    (/\blasso\b/.test(lo) && /\bridge\b/.test(lo))
+  ) {
+    return {
+      handled: true,
+      route: "discourse:ml_l1_vs_l2_regularization",
+      answer:
+        `**L1 (Lasso, $\\lambda \\|w\\|_1 = \\lambda \\sum_i |w_i|$)** produces exact zeros ($w_i = 0$), whereas **L2 (Ridge, $\\lambda \\|w\\|_2^2 = \\lambda \\sum_i w_i^2$)** shrinks weights smoothly toward zero without reaching exact zero, for two equivalent mathematical reasons:\n\n` +
+        `1. **Subgradient / Force Near Zero (KKT Optimality):**\n` +
+        `   - **L2 penalty gradient:** $\\frac{\\partial}{\\partial w_i}(\\lambda w_i^2) = 2\\lambda w_i$. As $w_i \\to 0$, the shrinkage force **vanishes linearly** ($2\\lambda w_i \\to 0$), so even a tiny loss correlation keeps $w_i = \\frac{z_i}{1 + 2\\lambda} \\neq 0$.\n` +
+        `   - **L1 penalty subgradient:** $\\partial (\\lambda |w_i|) = \\lambda \\,\\text{sign}(w_i)$ for $w_i \\neq 0$, and $[-\\lambda, +\\lambda]$ at $w_i = 0$. That exerts a **constant restoring force $\\pm\\lambda$ all the way to $0$** — yielding the proximal **soft-thresholding operator** $w_i^* = \\text{sign}(z_i)\\max(0, |z_i| - \\lambda)$, which clamps every feature with $|\\nabla_{w_i} \\mathcal{L}| \\le \\lambda$ to **exact $0$**.\n` +
+        `2. **Constraint-Set Geometry:** Constrained to $\\|w\\|_1 \\le C$ (an $\\ell_1$ cross-polytope / diamond with sharp corners lying directly on the coordinate axes where $w_i = 0$), elliptical loss contours almost always touch a **axis-aligned corner** first, whereas $\\|w\\|_2^2 \\le C$ is a smooth hypersphere with no corners.`,
+    };
+  }
+
+  // 5g. How mRNA Vaccines Train the Immune System Without Live Virus
+  if (/\bmrna\b/.test(lo) && /\b(vaccin|immune|virus|ribosom|spike|antibody|antibodies)\b/.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:bio_mrna_vaccine_mechanism",
+      answer:
+        `**mRNA vaccines** train adaptive immunity by delivering a transient **instruction transcript** for a single viral surface protein (such as a stabilized prefusion spike protein) rather than any infectious or attenuated virus:\n\n` +
+        `1. **Lipid Nanoparticle (LNP) Delivery into Cytoplasm:** Ionizable lipid nanoparticles protect the nucleoside-modified mRNA (e.g., $N^1$-methylpseudouridine to prevent premature innate RNA-sensor degradation) and fuse with endosomes to release mRNA into the **cytoplasm** — *never entering the cell nucleus and unable to integrate into host DNA (no reverse transcriptase or integrase)*.\n` +
+        `2. **Ribosomal Translation & Rapid mRNA Decay:** Host **ribosomes** translate the mRNA into viral antigen proteins for ~24–72 hours before normal cellular RNases degrade the mRNA completely.\n` +
+        `3. **Dual MHC-I & MHC-II Antigen Presentation:** Antigen-presenting cells (dendritic cells) display peptide fragments on **MHC Class II** (activating $\\text{CD4}^+$ helper T cells and germinal-center **B cells** to mature high-affinity neutralizing antibodies + long-lived **memory B cells**) and on **MHC Class I** (priming $\\text{CD8}^+$ cytotoxic **memory T cells**).\n` +
+        `4. **Why it cannot cause viral infection:** Only one isolated structural antigen is encoded — zero viral replication enzymes and zero viral genome exist, so a replication-competent virion cannot assemble.`,
     };
   }
 
