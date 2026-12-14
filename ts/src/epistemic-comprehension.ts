@@ -82,6 +82,7 @@ export interface ComprehensionProbeResult {
     | "camestres_shared_predicate_exclusion"
     | "darii_ferio_existential_syllogism"
     | "baroco_festino_existential_exclusion"
+    | "darapti_felapton_shared_subtype_witness"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -219,6 +220,10 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   "cm/s2": { family: "acceleration", scale: 1e-2, base: "m/s^2" },
   n: { family: "force", scale: 1, base: "N" },
   kn: { family: "force", scale: 1e3, base: "N" },
+  "n/m": { family: "stiffness", scale: 1, base: "N/m" },
+  "kn/m": { family: "stiffness", scale: 1e3, base: "N/m" },
+  "n/cm": { family: "stiffness", scale: 1e2, base: "N/m" },
+  "n/mm": { family: "stiffness", scale: 1e3, base: "N/m" },
   // Power & Energy
   mw: { family: "power", scale: 1e-3, base: "W" },
   w: { family: "power", scale: 1, base: "W" },
@@ -765,7 +770,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -2207,6 +2212,62 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Aristotle Figure-III Darapti (`Every M is S` ∧ `Every M is P` => `Some S are P`) & Felapton (`Every M is S` ∧ `No M is P` => `Some S are not P`)!
+    const admUnivIsa = claims.filter(
+      (c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier !== "existential" && !c.defeasible && c.status === "admitted",
+    );
+    for (const mIsaS of admUnivIsa) {
+      const mSing = singularizeTaxon(mIsaS.subject);
+      const sSing = singularizeTaxon(mIsaS.object);
+      for (const mPropP of propClaims) {
+        if (
+          mPropP.id !== mIsaS.id &&
+          mPropP.status === "admitted" &&
+          mPropP.quantifier !== "existential" &&
+          !mPropP.defeasible &&
+          singularizeTaxon(mPropP.subject) === mSing &&
+          singularizeTaxon(mPropP.object) !== sSing
+        ) {
+          // Darapti (mPropP positive) entails `Some S have P` (clashes with `No S has P`);
+          // Felapton (mPropP negated) entails `Some S lack P` (clashes with `Every S has P`)!
+          const fig3Mood = mPropP.negated ? "Felapton" : "Darapti";
+          const sUnivOpp = propClaims.find(
+            (sp) =>
+              sp.id !== mIsaS.id &&
+              sp.id !== mPropP.id &&
+              sp.status === "admitted" &&
+              sp.quantifier !== "existential" &&
+              !sp.defeasible &&
+              singularizeTaxon(sp.subject) === sSing &&
+              sp.relation === mPropP.relation &&
+              singularizeTaxon(sp.object) === singularizeTaxon(mPropP.object) &&
+              Boolean(sp.negated) !== Boolean(mPropP.negated),
+          );
+          if (sUnivOpp) {
+            contradictionCount++;
+            const offender = [mIsaS, mPropP, sUnivOpp].sort((a, b) => b.sentenceIndex - a.sentenceIndex)[0];
+            offender.status = "quarantined";
+            offender.quarantineReason = `Violates Figure-III ${fig3Mood} shared-subtype syllogism across sentences ${[mIsaS.sentenceIndex, mPropP.sentenceIndex, sUnivOpp.sentenceIndex].sort((a, b) => a - b).join(", ")}`;
+            gaps.push({
+              kind: "logical_contradiction",
+              location: `Sentences ${mIsaS.sentenceIndex}, ${mPropP.sentenceIndex} & ${sUnivOpp.sentenceIndex}`,
+              detail: `${fig3Mood} syllogism contradiction: Every "${mSing}" is a "${sSing}" (S${mIsaS.sentenceIndex}) and ${mPropP.negated ? `no "${mSing}"` : `every "${mSing}"`} has ${mPropP.relation}(${mPropP.object}) (S${mPropP.sentenceIndex}) ⇒ some "${sSing}" (namely "${mSing}") ${mPropP.negated ? "lack" : "have"} ${mPropP.object}, contradicting universal S${sUnivOpp.sentenceIndex} ("${sUnivOpp.rawSentence}").`,
+              clarifyingQuestion: `Since every **${mSing}** is a **${sSing}** (S${mIsaS.sentenceIndex}) and ${mPropP.negated ? `no **${mSing}** is` : `every **${mSing}** is`} **${mPropP.object}** (S${mPropP.sentenceIndex}), **${fig3Mood}** guarantees some **${sSing}** are ${mPropP.negated ? "**not** " : ""}**${mPropP.object}** — contradicting sentence ${sUnivOpp.sentenceIndex}. Which statement should be revised?`,
+            });
+          } else {
+            probes.push({
+              id: `p_${++probeIdx}`,
+              kind: "darapti_felapton_shared_subtype_witness",
+              question: `Closed-book Figure-III ${fig3Mood} shared-subtype witness (Every "${mSing}" IsA "${sSing}" ∧ ${mPropP.negated ? "No" : "Every"} "${mSing}" -> ${mPropP.object}): What particular conclusion follows on "${sSing}"?`,
+              expected: `Some ${sSing} (witness: ${mSing}) ${mPropP.negated ? "¬" : ""}${mPropP.relation}(${mPropP.object})`,
+              actual: `Verified ${fig3Mood}: witness subtype "${mSing}" ⊆ "${sSing}" carries ${mPropP.negated ? "¬" : ""}${mPropP.relation}(${mPropP.object})`,
+              passed: true,
+            });
+          }
+        }
+      }
+    }
+
     // Fixed-Point Propositional Event Truth Propagation (Forward Modus Ponens + Backward Modus Tollens + Constructive Dilemma / Proof by Cases)!
     const eventFacts = claims.filter(
       (c) => c.kind === "property_rel" && c.relation === "EventOccurred" && c.status === "admitted",
@@ -3353,6 +3414,40 @@ export class EpistemicComprehensionEngine {
       });
     }
 
+    // Hooke's Elastic Spring Force Conservation (`F = k × x`: force [N] == stiffness [N/m] × displacement [m])!
+    const stiffClaims = admittedBindingsByFamily("stiffness");
+    if (stiffClaims.length === 1 && distClaims.length === 1 && forceClaims.length === 1) {
+      const kNpm = toCanonicalUnit(stiffClaims[0].numericValue!, stiffClaims[0].numericUnit).canonicalValue;
+      const xMeters = toCanonicalUnit(distClaims[0].numericValue!, distClaims[0].numericUnit).canonicalValue;
+      const fNewtons = toCanonicalUnit(forceClaims[0].numericValue!, forceClaims[0].numericUnit).canonicalValue;
+      const expectedFN = kNpm * xMeters;
+      const fScale = toCanonicalUnit(1, forceClaims[0].numericUnit).canonicalValue || 1;
+      const expectedStatedF = Number((expectedFN / fScale).toFixed(4));
+      const fUnitLbl = forceClaims[0].numericUnit || "N";
+      const dispExpF = `${expectedStatedF} ${fUnitLbl}`;
+      const dispActF = `${forceClaims[0].numericValue} ${fUnitLbl}`;
+      const hookeOk = Math.abs(fNewtons - expectedFN) <= 1e-3 * Math.max(1e-6, Math.abs(expectedFN));
+      if (!hookeOk) {
+        quantErrors++;
+        forceClaims[0].status = "quarantined";
+        forceClaims[0].quarantineReason = `Violates Hooke's spring law F = k × x (${stiffClaims[0].object} × ${distClaims[0].object} = ${dispExpF}, not ${forceClaims[0].object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${stiffClaims[0].sentenceIndex}, ${distClaims[0].sentenceIndex} & ${forceClaims[0].sentenceIndex}`,
+          detail: `Hooke's-law spring-force mismatch (F = k × x): ${stiffClaims[0].object} × ${distClaims[0].object} = ${dispExpF}, disagreeing with stated ${forceClaims[0].subject} (${forceClaims[0].object}).`,
+          clarifyingQuestion: `By Hooke's elastic spring law ($F = k \\times x$), **${stiffClaims[0].object} $\\times$ ${distClaims[0].object} = ${dispExpF}**, whereas sentence ${forceClaims[0].sentenceIndex} states **${forceClaims[0].object}** — is there a preload offset, or should **${forceClaims[0].subject}** be **${dispExpF}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book Hooke's spring-force identity (F = k × x): Does stated ${forceClaims[0].subject} (${forceClaims[0].object}) equal ${stiffClaims[0].object} × ${distClaims[0].object} = ${dispExpF}?`,
+        expected: dispExpF,
+        actual: dispActF,
+        passed: hookeOk,
+      });
+    }
+
     // Wave Dispersion Conservation (`v = f × λ`: speed [m/s] == frequency [Hz] × wavelength [m])!
     const freqClaims = admittedBindingsByFamily("frequency");
     if (
@@ -4382,7 +4477,7 @@ export class EpistemicComprehensionEngine {
           }
         }
         const corrRe = new RegExp(
-          `(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -5004,6 +5099,47 @@ export class EpistemicComprehensionEngine {
             answer:
               `**No** — by **${fig2Mood} syllogism (${sEx.negated ? "`Every P is M` $\\land$ `Some S are not M`" : "`No P is M` $\\land$ `Some S are M`"} $\\implies$ \`Some S are not P\`)** over \`${latest.ingestionId}\`: ${pUnivMatch.negated ? `no **${qPropSing}**` : `every **${qPropSing}**`} is **${sEx.object}**, whereas some **${qSubj}** are ${sEx.negated ? "**not** " : ""}**${sEx.object}** — proving **some ${qSubj} are not ${qPropSing}**.`,
           };
+        }
+      }
+      // Check Figure-III Darapti (`Every M is qSubj` ∧ `Every M is qProp`) & Felapton (`Every M is qSubj` ∧ `No M is qProp`)!
+      const subtypesOfS = allAdmitted.filter(
+        (c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier !== "existential" && singularizeTaxon(c.object) === qSubj,
+      );
+      for (const subIsa of subtypesOfS) {
+        const mSing = singularizeTaxon(subIsa.subject);
+        const subProp = allAdmitted.find(
+          (p) =>
+            (p.kind === "property_rel" || p.kind === "taxonomic_isa") &&
+            (p.relation === "HasProperty" || p.relation === "IsA") &&
+            p.quantifier !== "existential" &&
+            !p.defeasible &&
+            singularizeTaxon(p.subject) === mSing &&
+            (p.object === qProp || singularizeTaxon(p.object) === qPropSing),
+        );
+        if (subProp) {
+          if (!subProp.negated) {
+            if (asksExist) {
+              return {
+                handled: true,
+                route: "comprehension:admitted_darapti_witness_query",
+                answer:
+                  `**Yes** — by **Darapti shared-subtype syllogism (\`Every M is S\` $\\land$ \`Every M is P\` $\\implies$ \`Some S are P\`)** over \`${latest.ingestionId}\`: **${mSing}** is a **${qSubj}** and every **${mSing}** is **${qProp}**, providing an explicit witness that **some ${qSubj} are ${qProp}**.`,
+              };
+            }
+            return {
+              handled: true,
+              route: "comprehension:admitted_darapti_non_universal_guard",
+              answer:
+                `**No — not guaranteed (illicit minor fallacy).** In \`${latest.ingestionId}\`, **Darapti** proves that **some** **${qSubj}** (specifically **${mSing}**) are **${qProp}**, **not** that **every** **${qSubj}** is **${qProp}**.`,
+            };
+          } else {
+            return {
+              handled: true,
+              route: "comprehension:admitted_felapton_witness_query",
+              answer:
+                `**No** — by **Felapton shared-subtype syllogism (\`Every M is S\` $\\land$ \`No M is P\` $\\implies$ \`Some S are not P\`)** over \`${latest.ingestionId}\`: every **${mSing}** is a **${qSubj}** and no **${mSing}** is **${qProp}**, proving **some ${qSubj} are not ${qProp}**.`,
+            };
+          }
         }
       }
       // Symmetric Cesare check (`No qSubj IsA M` ∧ `Every qProp IsA M` => `No qSubj IsA qProp`)!

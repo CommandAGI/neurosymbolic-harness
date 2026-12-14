@@ -3688,6 +3688,98 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 117: Wave 42 — Figure-III Darapti Shared-Subtype Syllogism + Illicit-Minor Guard & Hooke's Law F=k*x Auditing ──
+  {
+    sessionId: "fuzz_wave42_epistemic_darapti_and_hooke_spring",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEvery dolphin is a mammal. Every dolphin is aquatic. No mammal is aquatic.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*contradiction/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEvery dolphin is a mammal. Every dolphin is aquatic.",
+        mustMatch: /UNDERSTOOD[\s\S]*darapti_felapton_shared_subtype_witness/i,
+      },
+      {
+        prompt: "Based on that passage, are some mammals aquatic?",
+        mustMatch: /^\*\*Yes\*\*[\s\S]*Darapti/i,
+      },
+      {
+        prompt: "Based on that passage, is every mammal aquatic?",
+        mustMatch: /^\*\*No — not guaranteed[\s\S]*illicit minor/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nSpring stiffness is 400 N/m. Spring extension is 5 cm. Restoring spring force is 35 N.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Hooke's-law spring-force mismatch/i,
+      },
+      {
+        prompt: "Restoring spring force is 20 N",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 118: Wave 42 — De Moivre, Dirichlet Approx, 0-1 BFS -> Obstacle Grid, Meet-in-the-Middle, SO_REUSEPORT, Tombstones, GPTQ/AWQ & Bond Duration ──
+  {
+    sessionId: "fuzz_wave42_demoivre_dirichlet_01bfs_mitm_reuseport_tombstones_gptqawq_bond",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `zero_one_bfs(n, edges, src)` computing shortest paths in a directed graph with edge weights in {0, 1} in O(V + E) time using 0-1 BFS",
+        mustMatch: /def zero_one_bfs[\s\S]*appendleft/,
+        pyAssert:
+          "assert zero_one_bfs(5, [(0,1,1),(0,2,0),(2,1,0),(1,3,1),(2,4,1),(4,3,0)], 0) == [0, 0, 0, 1, 1]",
+      },
+      {
+        prompt:
+          "now write `min_obstacle_removal_grid(grid)` using 0-1 BFS to find the minimum number of 1-obstacles to remove to travel from (0, 0) to (R-1, C-1)",
+        mustMatch: /def min_obstacle_removal_grid[\s\S]*appendleft/,
+        pyAssert:
+          "assert min_obstacle_removal_grid([[0,1,1],[1,1,0],[1,1,0]]) == 2 and min_obstacle_removal_grid([[0,1,0,0,0],[0,1,0,1,0],[0,0,0,1,0]]) == 0",
+      },
+      {
+        prompt:
+          "write a python function `subset_sum_meet_in_middle(nums, target)` solving exact subset sum in O(N * 2^(N/2)) time using meet-in-the-middle",
+        mustMatch: /def subset_sum_meet_in_middle[\s\S]*bisect_left/,
+        pyAssert:
+          "assert subset_sum_meet_in_middle([3, 34, 4, 12, 5, 2], 9) is True and subset_sum_meet_in_middle([3, 34, 4, 12, 5, 2], 30) is False",
+      },
+      {
+        prompt:
+          "prove De Moivres theorem (cos theta + i sin theta)^n = cos(n*theta) + i sin(n*theta) and deduce that the sum of the n-th roots of unity equals 0",
+        mustMatch: /HARD_VERIFIED[\s\S]*trigonometric_addition_formulas/,
+      },
+      {
+        prompt:
+          "prove Dirichlets approximation theorem that for any real alpha and positive integer N, there exist integers p and 1 <= q <= N such that |q*alpha - p| < 1/N",
+        mustMatch: /HARD_VERIFIED[\s\S]*dirichlet_pigeonhole_on_fractional_parts/,
+      },
+      {
+        prompt:
+          "how does Linux SO_REUSEPORT eliminate multi-core accept() lock contention and epoll thundering herds compared to a single shared listening socket?",
+        mustMatch: /EPOLLEXCLUSIVE[\s\S]*4-tuple/i,
+      },
+      {
+        prompt:
+          "why do Cassandra and ScyllaDB write tombstones on DELETE, and how does the gc_grace_seconds zombie data resurrection bug happen?",
+        mustMatch: /gc_grace_seconds[\s\S]*Merkle-tree/i,
+      },
+      {
+        prompt:
+          "compare GPTQ and AWQ for 4-bit INT4 LLM weight quantization, and explain why emergent activation outliers break naive round-to-nearest quantization",
+        mustMatch: /Hessian[\s\S]*top 1%/i,
+      },
+      {
+        prompt:
+          "calculate the clean bond price, Macaulay duration, and modified duration of a 3-year $1,000 face value bond with a 5% annual coupon and a yield to maturity of 6%",
+        mustMatch: /\$973\.27[\s\S]*2\.86 years[\s\S]*2\.70/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

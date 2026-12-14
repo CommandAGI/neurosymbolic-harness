@@ -832,6 +832,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "buffer", "buffers", "paged", "lease", "leases", "stale", "block", "blocks", "table", "tables",
   "shard", "shards", "parity", "decay", "lifting", "ancestor", "ancestors", "proper",
   "pressure", "stall", "stalls", "hybrid", "logical", "selective", "scan", "blackbody",
+  "zombie", "zombies", "tombstone", "tombstones", "salient", "outlier", "outliers", "bond", "bonds", "coupon",
 ]);
 
 function singularizeKgWord(w) {

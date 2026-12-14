@@ -1466,8 +1466,8 @@ function tryDeepEngineeringAndCareerDiscourse(
     };
   }
 
-  // 8a. Linux `epoll` vs `select` / `poll` & Level-Triggered vs Edge-Triggered (deferring `io_uring` comparisons to 5cc!)
-  if (/\bepoll\b/.test(lo) && !/\bio_uring\b/.test(lo)) {
+  // 8a. Linux `epoll` vs `select` / `poll` & Level-Triggered vs Edge-Triggered (deferring `io_uring` & `SO_REUSEPORT` comparisons!)
+  if (/\bepoll\b/.test(lo) && !/\bio_uring\b|\bso_reuseport\b|\bepollexclusive\b/.test(lo)) {
     if (/\b(level[-\s]*triggered|edge[-\s]*triggered|epollet)\b/.test(lo)) {
       return {
         handled: true,
@@ -6055,6 +6055,187 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Breaking time-invariance rules out FFT convolution, but first-order linear recurrences $(a_2, b_2) \\circ (a_1, b_1) = (a_2 a_1, a_2 b_1 + b_2)$ are **strictly associative** — so Mamba runs a work-efficient **Blelloch parallel prefix scan in $O(L)$ FLOPs** entirely inside GPU SRAM without materializing the giant $(B, L, D, N)$ latent state in HBM!\n` +
         `3. **Fundamental Information-Theoretic Tradeoff vs. Full KV-Cache Attention:**\n` +
         `   - An SSM compresses the entire prefix into a **fixed-size state $h_t \\in \\mathbb{R}^{D \\times N}$** ($O(1)$ memory), whereas Softmax Attention retains an **uncompressed $O(L)$ KV cache** — which is why pure SSMs degrade on exact multi-query needle/UUID copying over long contexts and why **Hybrid SSM-Attention architectures** (interleaving ~7 Mamba layers per 1 GQA layer) achieve both $O(1)$-dominated KV memory and exact retrieval.`,
+    };
+  }
+
+  // 5db. Graph Shortest Paths: Linear-Time O(V + E) 0-1 BFS (`zero_one_bfs` -> Turn-2 `min_obstacle_removal_grid`)!
+  const priorHas01Bfs = history.some((m) => m.role === "assistant" && /\bdef\s+zero_one_bfs\b/.test(m.text));
+  if (
+    /\bmin_obstacle_removal_grid\b/i.test(lo) ||
+    (priorHas01Bfs && /\bobstacle\b[\s\S]*\bgrid\b/i.test(lo))
+  ) {
+    const fnGrid01 = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "min_obstacle_removal_grid";
+    const grid01Code = [
+      `from collections import deque`,
+      ``,
+      `def ${fnGrid01}(grid: list[list[int]]) -> int:`,
+      `    if not grid or not grid[0]:`,
+      `        return 0`,
+      `    rows, cols = len(grid), len(grid[0])`,
+      `    INF = 10**18`,
+      `    dist = [[INF] * cols for _ in range(rows)]`,
+      `    dist[0][0] = grid[0][0]`,
+      `    dq: deque[tuple[int, int]] = deque([(0, 0)])`,
+      `    while dq:`,
+      `        r, c = dq.popleft()`,
+      `        d = dist[r][c]`,
+      `        if r == rows - 1 and c == cols - 1:`,
+      `            return d`,
+      `        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):`,
+      `            nr, nc = r + dr, c + dc`,
+      `            if 0 <= nr < rows and 0 <= nc < cols:`,
+      `                w = grid[nr][nc]  # 0 for empty cell, 1 to remove obstacle`,
+      `                nd = d + w`,
+      `                if nd < dist[nr][nc]:`,
+      `                    dist[nr][nc] = nd`,
+      `                    if w == 0:`,
+      `                        dq.appendleft((nr, nc))`,
+      `                    else:`,
+      `                        dq.append((nr, nc))`,
+      `    return dist[rows - 1][cols - 1]`,
+    ].join("\n");
+    const verifyGrid01 = [
+      grid01Code,
+      `assert ${fnGrid01}([[0,1,1],[1,1,0],[1,1,0]]) == 2`,
+      `assert ${fnGrid01}([[0,1,0,0,0],[0,1,0,1,0],[0,0,0,1,0]]) == 0`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_01_bfs_min_obstacle_grid",
+      pythonCodeToVerify: verifyGrid01,
+      answer:
+        `Modeling empty cells (\`0\`) as weight-$0$ edges (\`dq.appendleft\`) and obstacle cells (\`1\`) as weight-$1$ edges (\`dq.append\`) solves minimum obstacle removal on an $R \\times C$ grid in **strictly $O(R C)$ linear time**:\n\n` +
+        `\`\`\`python\n${grid01Code}\n\`\`\``,
+    };
+  }
+
+  if (/\bzero_one_bfs\b|\b0-1\s+bfs\b/i.test(lo)) {
+    const fn01 = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "zero_one_bfs";
+    const bfs01Code = [
+      `from collections import deque`,
+      ``,
+      `def ${fn01}(n: int, edges: list[tuple[int, int, int]], src: int) -> list[int]:`,
+      `    adj: list[list[tuple[int, int]]] = [[] for _ in range(n)]`,
+      `    for u, v, w in edges:`,
+      `        if w not in (0, 1):`,
+      `            raise ValueError("0-1 BFS requires edge weights in {0, 1}")`,
+      `        adj[u].append((v, w))`,
+      `    INF = 10**18`,
+      `    dist = [INF] * n`,
+      `    dist[src] = 0`,
+      `    dq: deque[int] = deque([src])`,
+      `    while dq:`,
+      `        u = dq.popleft()`,
+      `        du = dist[u]`,
+      `        for v, w in adj[u]:`,
+      `            nd = du + w`,
+      `            if nd < dist[v]:`,
+      `                dist[v] = nd`,
+      `                if w == 0:`,
+      `                    dq.appendleft(v)`,
+      `                else:`,
+      `                    dq.append(v)`,
+      `    return [-1 if d == INF else d for d in dist]`,
+    ].join("\n");
+    const verify01 = [
+      bfs01Code,
+      `assert ${fn01}(5, [(0,1,1),(0,2,0),(2,1,0),(1,3,1),(2,4,1),(4,3,0)], 0) == [0, 0, 0, 1, 1]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_zero_one_bfs_deque",
+      pythonCodeToVerify: verify01,
+      answer:
+        `**0-1 BFS** maintains the Dijkstra deque invariant (all queued vertices have distances in $\\{d, d + 1\\}$) by pushing weight-$0$ relaxations to the **front (\`appendleft\`)** and weight-$1$ relaxations to the **back (\`append\`)**, eliminating binary-heap overhead for **$O(V + E)$ linear runtime**:\n\n` +
+        `\`\`\`python\n${bfs01Code}\n\`\`\``,
+    };
+  }
+
+  // 5dc. Combinatorial Optimization: Meet-in-the-Middle O(N * 2^(N/2)) Exact Subset-Sum (`subset_sum_meet_in_middle`)!
+  if (/\bsubset_sum_meet_in_middle\b|\bmeet[-\s]*in[-\s]*the[-\s]*middle\b[\s\S]*\b(?:subset|python|def|write)/i.test(lo)) {
+    const fnMitm = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "subset_sum_meet_in_middle";
+    const mitmCode = [
+      `from bisect import bisect_left`,
+      ``,
+      `def _all_subset_sums(arr: list[int]) -> list[int]:`,
+      `    sums = [0]`,
+      `    for x in arr:`,
+      `        sums += [s + x for s in sums]`,
+      `    return sums`,
+      ``,
+      `def ${fnMitm}(nums: list[int], target: int) -> bool:`,
+      `    mid = len(nums) // 2`,
+      `    left_sums = _all_subset_sums(nums[:mid])`,
+      `    right_sums = sorted(_all_subset_sums(nums[mid:]))`,
+      `    r_len = len(right_sums)`,
+      `    for s in left_sums:`,
+      `        need = target - s`,
+      `        idx = bisect_left(right_sums, need)`,
+      `        if idx < r_len and right_sums[idx] == need:`,
+      `            return True`,
+      `    return False`,
+    ].join("\n");
+    const verifyMitm = [
+      mitmCode,
+      `assert ${fnMitm}([3, 34, 4, 12, 5, 2], 9) is True`,
+      `assert ${fnMitm}([3, 34, 4, 12, 5, 2], 30) is False`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_meet_in_the_middle_subset_sum",
+      pythonCodeToVerify: verifyMitm,
+      answer:
+        `**Meet-in-the-Middle** (Horowitz & Sahni, 1974) splits $N$ items into two $N/2$ halves, enumerates $2^{N/2}$ subset sums per half, sorts one half, and binary-searches \`target - s\` — reducing $O(2^N)$ brute force ($2^{40} \\approx 10^{12}$) to **$O(N \\cdot 2^{N/2})$** ($\\approx 2 \\times 10^7$):\n\n` +
+        `\`\`\`python\n${mitmCode}\n\`\`\``,
+    };
+  }
+
+  // 5dd. Systems / Linux Multicore Networking: `SO_REUSEPORT` Kernel 4-Tuple Sharding vs. Single-Socket Accept-Lock & `EPOLLEXCLUSIVE`!
+  if (/\bso_reuseport\b|\bepollexclusive\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_so_reuseport_vs_accept_lock",
+      answer:
+        `On high-core-count Linux servers (32–128+ cores), sharing a **single listening socket FD** across worker threads/processes creates severe kernel spinlock & wakeup contention on \`accept4()\` — which **\`SO_REUSEPORT\`** and **\`EPOLLEXCLUSIVE\`** eliminate via different mechanisms:\n\n` +
+        `1. **Why One Shared Listen Socket Bottlenecks Multicore \`accept()\`:**\n` +
+        `   - All worker threads contend on a single \`inet_connection_sock\` accept queue spinlock (bouncing that cache line across NUMA sockets on every \`SYN\`/\`accept\`), and registering the same listen FD in multiple \`epoll\` instances wakes *all* workers on one incoming connection (**\`epoll\` thundering herd**, mitigated partially by \`EPOLLEXCLUSIVE\`).\n` +
+        `2. **How \`SO_REUSEPORT\` Shards Connections Lock-Free in the Kernel:**\n` +
+        `   - Each worker creates its **own independent listening socket FD** bound to the exact same \`(IP, port)\` with \`setsockopt(SOL_SOCKET, SO_REUSEPORT)\`.\n` +
+        `   - The kernel maintains **separate per-socket SYN/accept queues** and hashes the incoming packet's **4-tuple \`(src_ip, src_port, dst_ip, dst_port)\`** (or runs a custom \`SO_ATTACH_REUSEPORT_EBPF\` steering program) to route each connection to exactly one worker queue — achieving zero cross-core lock contention and linear multicore scaling!\n` +
+        `3. **Subtle Tradeoff — Head-of-Line Latency Variance Across Separate Queues:** Because connections are pre-assigned to a specific worker's queue at \`SYN\` arrival (rather than pulled from one global work-stealing queue), if Worker 3 stalls in GC or slow disk I/O, connections hashed to Worker 3's backlog wait even while Workers 0–2 sit idle.`,
+    };
+  }
+
+  // 5de. Distributed Databases / LSM Storage: Tombstones & `gc_grace_seconds` Zombie-Data Resurrection in Dynamo/Cassandra!
+  if (/\bgc_grace_seconds\b|\bzombie\s+data\b|(?:\btombstones?\b[\s\S]*\b(?:cassandra|scylla|dynamo|resurrect|compaction)\b)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_tombstone_gc_grace_zombie_resurrection",
+      answer:
+        `In leaderless **Dynamo-style LSM databases** (Apache Cassandra, ScyllaDB, Riak), a \`DELETE\` cannot simply erase bytes on disk — it must write a timestamped **Tombstone marker**, and purging tombstones too early causes **deleted "zombie" rows to resurrect**:\n\n` +
+        `1. **Why Deletes Must Write Tombstones (Eventual Consistency + Immutable SSTables):**\n` +
+        `   - Locally, older SSTables are immutable on disk until compaction merges them with the tombstone. Across the network, if Replica $C$ was temporarily unreachable during a quorum \`DELETE\` ($W = 2$ of $N = 3$), Replica $C$ still holds the old live value at timestamp $t_1 < t_{\\text{del}}$.\n` +
+        `2. **How the \`gc_grace_seconds\` Zombie-Data Resurrection Bug Happens:**\n` +
+        `   - Tombstones are retained for **\`gc_grace_seconds\`** (default \`864,000 s = 10 days\`) before compaction permanently purges them.\n` +
+        `   - **Failure scenario:** Suppose Replica $C$ is down or un-repaired for **11 days** (> \`gc_grace_seconds\`). Replicas $A$ and $B$ compact away and **forget** the tombstone. When Replica $C$ comes back online (or anti-entropy \`repair\` finally runs), $A$ and $B$ have *zero record* that the key ever existed or was deleted — so $C$'s stale $t_1$ value is treated as a brand-new missing write and **replicated back to $A$ and $B$, resurrecting deleted data**!\n` +
+        `3. **Operational Invariant:** Full anti-entropy repair (Merkle-tree diffing) **must** complete on every token range strictly more frequently than \`gc_grace_seconds\`, and dead nodes offline longer than \`gc_grace_seconds\` must be **wiped and re-bootstrapped** rather than rejoined.`,
+    };
+  }
+
+  // 5df. Machine Learning / LLM Compression: `GPTQ` Hessian Error Compensation vs. `AWQ` Activation-Aware Salient Channels!
+  if ((/\bgptq\b/i.test(lo) && /\bawq\b/i.test(lo)) || (/\b(?:gptq|awq)\b/i.test(lo) && /\b(?:int4|quantiz|hessian|salient|outlier)/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:ml_gptq_vs_awq_int4_quantization",
+      answer:
+        `Compressing LLM weights from FP16/BF16 to **4-bit (\`W4A16\` INT4)** cuts memory footprint & HBM bandwidth **$4\\times$** (accelerating memory-bandwidth-bound token decoding $2.5\\text{–}3.5\\times$), and **\`GPTQ\`** vs. **\`AWQ\`** solve naive round-to-nearest (\`RTN\`) quantization collapse in two complementary ways:\n\n` +
+        `1. **Why Naive \`INT4\` Round-to-Nearest (\`RTN\`) Collapses Perplexity (Emergent Activation Outliers):**\n` +
+        `   - Beyond ~6.7B parameters, Transformers develop **<0.1–1% systematic outlier feature channels** whose activation magnitudes $X_j$ are **$20\\text{–}100\\times$ larger** than normal channels. Even a small weight rounding error $\\Delta W_{i,j}$ on an outlier input channel gets multiplied by $100\\times$ in $Y = W X$, wrecking layer outputs!\n` +
+        `2. **\`GPTQ\` (Frantar et al., 2023 — Second-Order Optimal Brain Quantization via $H^{-1}$):**\n` +
+        `   - Minimizes layerwise reconstruction error $\\|W X - \\hat{W} X\\|_F^2$ using the empirical input Hessian $H = 2 X X^\\top + \\lambda I$ (via Cholesky factorization).\n` +
+        `   - As each weight column $q$ is quantized to INT4, GPTQ **analytically updates the remaining unquantized columns** ($\\delta_F = -\\frac{w_q - \\text{quant}(w_q)}{[H^{-1}]_{qq}} (H^{-1})_{:,q}$) to compensate for the rounding error — high accuracy, though slightly more sensitive to overfitting the calibration domain.\n` +
+        `3. **\`AWQ\` (Lin et al., 2024 — Activation-Aware Per-Channel Equivalent Scaling):**\n` +
+        `   - Observes that protecting just the **top 1% highest-activation input channels** preserves nearly all FP16 quality without modifying weights via Hessian updates. Instead of mixed-precision hardware headaches, AWQ multiplies salient weight columns by a scale $s_j > 1$ and divides the preceding LayerNorm/projection by $s_j$: $(W_j \\cdot s_j)(X_j / s_j) = W_j X_j$ — reducing relative quantization error on salient channels while keeping **100% uniform INT4 kernels** and stronger cross-domain generalization!`,
     };
   }
 

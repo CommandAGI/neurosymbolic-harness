@@ -38,6 +38,46 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Fixed-Income Coupon Bond Present-Value Pricing, Macaulay Duration & Modified Duration Solver!
+  if (
+    /\bmacaulay\s+duration\b|\bmodified\s+duration\b|(?:\bbond\b[\s\S]*\bcoupon\b[\s\S]*\byield(?:\s+to\s+maturity|\b|\s+of)\b[\s\S]*\b(?:price|duration)\b)/i.test(
+      lo,
+    )
+  ) {
+    const faceM = /\$\s*([\d,]+(?:\.\d+)?)\s*(?:face|par)\b|(?:face|par)\s+value\s*(?:of|=|is)?\s*\$\s*([\d,]+(?:\.\d+)?)/i.exec(prompt);
+    const yrsM = /(\d+)\s*[-\s]*years?\b/i.exec(prompt);
+    const coupM = /(\d+(?:\.\d+)?)\s*%\s*(?:annual\s+)?coupon\b|coupon\s+rate\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*%/i.exec(prompt);
+    const ytmM = /(?:yield(?:\s+to\s+maturity)?|ytm)\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*%|(\d+(?:\.\d+)?)\s*%\s*(?:yield|ytm)\b/i.exec(prompt);
+    if (yrsM && coupM && ytmM) {
+      const F = faceM ? parseMoneyOrNum(faceM[1] || faceM[2]) : 1000;
+      const N = Number(yrsM[1]);
+      const cRate = Number(coupM[1] || coupM[2]) / 100;
+      const y = Number(ytmM[1] || ytmM[2]) / 100;
+      if (F > 0 && N >= 1 && N <= 100 && cRate >= 0 && y > -0.5) {
+        const C = F * cRate;
+        let price = 0;
+        let weightedPv = 0;
+        for (let t = 1; t <= N; t++) {
+          const cf = t === N ? C + F : C;
+          const pv = cf / Math.pow(1 + y, t);
+          price += pv;
+          weightedPv += t * pv;
+        }
+        const macDur = weightedPv / price;
+        const modDur = macDur / (1 + y);
+        return {
+          handled: true,
+          route: "general:bond_price_and_macaulay_duration",
+          answer:
+            `Pricing the **${N}-Year Annual Coupon Bond** ($F = \\$${F.toLocaleString("en-US")}$, coupon $C = \\$${C.toFixed(2)}/\\text{yr}$ [${(cRate * 100).toFixed(2)}%], $\\text{YTM } y = ${(y * 100).toFixed(2)}\\%$):\n\n` +
+            `• **Present-Value Clean Bond Price (\\$${price.toFixed(2)}):** $$P = \\sum_{t=1}^{${N}} \\frac{\\$${C.toFixed(2)}}{(1 + ${y})^t} + \\frac{\\$${F}}{(1 + ${y})^{${N}}} = \\mathbf{\\$${price.toFixed(2)}}$$\n` +
+            `• **Macaulay Duration (${macDur.toFixed(2)} years):** $$D_{\\text{Mac}} = \\frac{1}{P}\\sum_{t=1}^{${N}} \\frac{t \\cdot \\text{CF}_t}{(1 + y)^t} = \\mathbf{${macDur.toFixed(2)}\\text{ years}}$$\n` +
+            `• **Modified Duration (${modDur.toFixed(2)} years):** $$D_{\\text{Mod}} = \\frac{D_{\\text{Mac}}}{1 + y} = \\mathbf{${modDur.toFixed(2)}}$$ ($\\mathrm{d}P / P \\approx -${modDur.toFixed(2)}\\,\\Delta y$ per $+100\\text{ bps}$ yield shift)`,
+        };
+      }
+    }
+  }
+
   // Stefan–Boltzmann Blackbody / Graybody Thermal Radiation (`P = eps * sigma * A * T^4`) & Wien's Peak Wavelength (`lambda_max = b / T`)!
   if (
     (/\bstefan[-\s]*boltzmann\b|\bwien'?s?\s+(?:displacement|law)\b/i.test(lo) ||
