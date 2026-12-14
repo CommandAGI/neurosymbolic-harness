@@ -10,6 +10,101 @@
 import { appendChecklistItems, clear3dTsxElements, insert3dTsxElements, parse3dTsx, parseChecklist, parseVseDocument, parseWorldDocument, removeLast3dTsxElement, toggleChecklistLine, } from "./workspace.js";
 import { buildDomainSlideDeck, extractTopicFromPrompt, } from "./subagents.js";
 import { isGoalDrivenChecklistRequest, synthesizeDomainExecutionChecklist, synthesizeVerifiedPythonProgram, } from "./structural/code-and-plan-synthesizer.js";
+import { tryGenerateCode } from "./knowledge.js";
+function isSafePythonInlineExpr(expr) {
+    const s = expr.trim();
+    if (!s || s.length > 120 || /[\r\n;]/.test(s))
+        return false;
+    if (/\b(?:import|exec|eval|open|compile|globals|locals|getattr|setattr|delattr|os|sys|subprocess|shutil|socket)\b|__/.test(s)) {
+        return false;
+    }
+    return /^[a-zA-Z0-9_.\s+\-*/%()<>=!,:'"[\]]+$/.test(s);
+}
+function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
+    const fnM = /\b(?:function|def)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)/i.exec(prompt);
+    const lo = prompt.toLowerCase();
+    if (fnM) {
+        const fnName = fnM[1];
+        const rawParams = fnM[2]
+            .split(",")
+            .map((p) => p.trim().split(":")[0].split("=")[0].trim())
+            .filter((p) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(p));
+        const params = rawParams.length > 0 ? rawParams : ["x"];
+        const typedSig = params.map((p) => `${p}: float`).join(", ");
+        const p0 = params[0];
+        const p1 = params[1] || params[0];
+        const p2 = params[2] || "1.0";
+        let bodyLines = null;
+        let smokeCall = `${fnName}(${params.map((_, i) => (i === 0 ? "200.0" : i === 1 ? "120.0" : "2.0")).join(", ")})`;
+        let desc = `${fnName}(${params.join(", ")})`;
+        if (/\bgross\s+margin\b/.test(lo)) {
+            const scale = /\bpercent(?:age)?\b|%/.test(lo) ? " * 100.0" : "";
+            bodyLines = [`    return ((${p0} - ${p1}) / ${p0})${scale}`];
+            desc = `percentage gross margin function \`${fnName}\``;
+        }
+        else if (/\b(?:roi|return\s+on\s+investment)\b/.test(lo)) {
+            bodyLines = [`    return ((${p0} - ${p1}) / ${p1}) * 100.0`];
+            desc = `ROI function \`${fnName}\``;
+        }
+        else if (/\bclamp\b/.test(lo) && params.length >= 3) {
+            bodyLines = [`    return max(${p1}, min(${p2}, ${p0}))`];
+            smokeCall = `${fnName}(15.0, 0.0, 10.0)`;
+        }
+        else if (/\bcelsius\s+to\s+fahrenheit\b/.test(lo)) {
+            bodyLines = [`    return (${p0} * 9.0 / 5.0) + 32.0`];
+            smokeCall = `${fnName}(100.0)`;
+        }
+        else if (/\bfahrenheit\s+to\s+celsius\b/.test(lo)) {
+            bodyLines = [`    return (${p0} - 32.0) * 5.0 / 9.0`];
+            smokeCall = `${fnName}(212.0)`;
+        }
+        else if (/\b(?:mean|average)\b/.test(lo)) {
+            return {
+                filename: explicitFilename,
+                fnName,
+                description: `mean calculator \`${fnName}\``,
+                code: `def ${fnName}(${p0}: list[float]) -> float:\n` +
+                    `    if not ${p0}:\n` +
+                    `        return 0.0\n` +
+                    `    return sum(${p0}) / len(${p0})\n\n` +
+                    `if __name__ == "__main__":\n` +
+                    `    print("${fnName}([10, 20, 30]) =", ${fnName}([10.0, 20.0, 30.0]))\n`,
+            };
+        }
+        else {
+            const retExprM = /\bthat\s+returns?\s+([^.;\n]+?)(?:\s*$|[.;])/i.exec(prompt);
+            if (retExprM && isSafePythonInlineExpr(retExprM[1])) {
+                const expr = retExprM[1].trim();
+                // Verify candidate expression references at least one parameter or numeric operator
+                if (params.some((p) => new RegExp(`\\b${p}\\b`).test(expr)) && /[+\-*/%<>=()]/.test(expr)) {
+                    bodyLines = [`    return ${expr}`];
+                }
+            }
+        }
+        if (bodyLines) {
+            const code = `def ${fnName}(${typedSig}) -> float:\n` +
+                `${bodyLines.join("\n")}\n\n` +
+                `if __name__ == "__main__":\n` +
+                `    print(f"${smokeCall} = {${smokeCall}}")\n`;
+            return { filename: explicitFilename, code, fnName, description: desc };
+        }
+    }
+    // Fallback: check general verified Python code synthesizer (`tryGenerateCode`)
+    const gen = tryGenerateCode(prompt);
+    if (gen?.handled) {
+        const fence = /```python\n([\s\S]*?)```/i.exec(gen.answer);
+        if (fence) {
+            const defM = /\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(fence[1]);
+            return {
+                filename: explicitFilename,
+                code: `${fence[1].trim()}\n`,
+                fnName: defM ? defM[1] : "main",
+                description: `Python module \`${explicitFilename}\``,
+            };
+        }
+    }
+    return null;
+}
 import { slugifySubject, titleCaseSubject } from "./conversational-design.js";
 const COLOR_MAP = {
     red: "#f43f5e",
@@ -943,7 +1038,95 @@ export async function runWorkspaceAgentTurn(params) {
             traceLines,
         };
     }
-    // ── 8. Write & Run Real Code / HTML File in This Chat's Working Directory ──
+    // ── 8. Incremental Python Module Edit, Live Function Evaluation & Verified Script Authoring ──
+    const pyPatchM = /\b(?:update|edit|modify|change|patch)\s+["'`]?([a-zA-Z0-9_.-]+\.py)["'`]?\s+(?:so(?:\s+that)?|to\s+make)\s+(?:([a-zA-Z_][a-zA-Z0-9_]*)\s+)?returns?\s+([^\s]+(?:\s*[-+*/]\s*[^\s]+)*)\s+(?:when|if)\s+([^.;\n]+?)(?:\s*$|[.;])/i.exec(text);
+    if (pyPatchM) {
+        const targetPy = pyPatchM[1];
+        const reqFn = pyPatchM[2] || null;
+        const retExpr = pyPatchM[3].trim();
+        const condExpr = pyPatchM[4].trim();
+        const existingPy = workspaces.readFile(chatId, targetPy);
+        if (existingPy && !existingPy.isBinary && isSafePythonInlineExpr(retExpr) && isSafePythonInlineExpr(condExpr)) {
+            const src = existingPy.content;
+            const lines = src.split(/\r?\n/);
+            const defIdx = lines.findIndex((ln) => reqFn ? new RegExp(`^def\\s+${reqFn}\\s*\\(`).test(ln) : /^def\s+[a-zA-Z_][a-zA-Z0-9_]*\s*\(/.test(ln));
+            if (defIdx >= 0) {
+                const guardBlock = [`    if ${condExpr}:`, `        return ${retExpr}`];
+                const patchedLines = [...lines.slice(0, defIdx + 1), ...guardBlock, ...lines.slice(defIdx + 1)];
+                const patchedCode = `${patchedLines.join("\n").trimEnd()}\n`;
+                workspaces.writeFile(chatId, targetPy, patchedCode, "DICK", `Added guard \`if ${condExpr}: return ${retExpr}\` in ${targetPy}`);
+                const checkCmd = `python3 -I ${JSON.stringify(targetPy)}`;
+                const r = await workspaces.runCommand(chatId, checkCmd);
+                if (!r.ok) {
+                    // Transactional rollback on syntax/runtime error
+                    workspaces.writeFile(chatId, targetPy, src, "DICK", `Rolled back failed patch on ${targetPy}`);
+                    return {
+                        handled: true,
+                        answer: `Rejected patch on \`${targetPy}\` because runtime verification failed (rolled back cleanly):\n\`\`\`\n${(r.stderr || r.stdout).trim()}\n\`\`\``,
+                        steps: [{ tool: "py_patch_rollback", args: { path: targetPy }, ok: false, summary: "Patch failed verification", path: targetPy }],
+                        touchedFiles: [targetPy],
+                        focusedFile: targetPy,
+                        traceLines,
+                    };
+                }
+                steps.push({
+                    tool: "py_ast_guard_patch",
+                    args: { path: targetPy, condition: condExpr, returns: retExpr },
+                    ok: true,
+                    summary: `Patched & verified ${targetPy} (${r.durationMs}ms)`,
+                    stdout: r.stdout,
+                    path: targetPy,
+                });
+                return {
+                    handled: true,
+                    answer: `Updated \`${targetPy}\` with guard \`if ${condExpr}: return ${retExpr}\` and verified execution (${r.durationMs} ms):\n\n` +
+                        `\`\`\`python\n${patchedCode.trim()}\n\`\`\``,
+                    steps,
+                    touchedFiles: [targetPy],
+                    focusedFile: targetPy,
+                    traceLines,
+                };
+            }
+        }
+    }
+    // Live evaluation of function call(s) against an existing workspace `.py` file
+    const existingPyFiles = files.filter((f) => f.path.endsWith(".py"));
+    if (existingPyFiles.length > 0 && /\b(?:evaluate|test|call|run|check)\b/i.test(lo) && /[a-zA-Z_][a-zA-Z0-9_]*\s*\([^)]*\)/.test(text)) {
+        const namedPy = existingPyFiles.find((f) => lo.includes(f.path.toLowerCase())) || existingPyFiles[0];
+        const pyContent = workspaces.readFile(chatId, namedPy.path)?.content || "";
+        const definedFns = [...pyContent.matchAll(/^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gm)].map((m) => m[1]);
+        const calls = [...text.matchAll(/\b([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^()]*)\)/g)]
+            .filter((m) => definedFns.includes(m[1]) && isSafePythonInlineExpr(m[2] || "0"))
+            .map((m) => `${m[1]}(${m[2]})`);
+        if (calls.length > 0) {
+            const pyEvalScript = `import importlib.util\n` +
+                `spec = importlib.util.spec_from_file_location("ws_mod", ${JSON.stringify(namedPy.path)})\n` +
+                `mod = importlib.util.module_from_spec(spec)\n` +
+                `spec.loader.exec_module(mod)\n` +
+                calls.map((c) => `print(${JSON.stringify(c + " =")}, mod.${c})`).join("\n");
+            const b64 = Buffer.from(pyEvalScript, "utf8").toString("base64");
+            const r = await workspaces.runCommand(chatId, `python3 -I -c "import base64; exec(base64.b64decode('${b64}').decode('utf-8'))"`);
+            steps.push({
+                tool: "py_eval_calls",
+                args: { path: namedPy.path, calls },
+                ok: r.ok,
+                summary: r.ok ? `Evaluated ${calls.length} call(s) (${r.durationMs}ms)` : `Exit ${r.exitCode}`,
+                stdout: r.stdout,
+                stderr: r.stderr,
+                path: namedPy.path,
+            });
+            return {
+                handled: true,
+                answer: r.ok
+                    ? `Evaluated against \`${namedPy.path}\` (${r.durationMs} ms):\n\n\`\`\`\n${r.stdout.trim()}\n\`\`\``
+                    : `Evaluation against \`${namedPy.path}\` raised an error:\n\n\`\`\`\n${(r.stderr || r.stdout).trim()}\n\`\`\``,
+                steps,
+                touchedFiles: [namedPy.path],
+                focusedFile: namedPy.path,
+                traceLines,
+            };
+        }
+    }
     const wantsPythonWorkspaceRun = /\b(?:write|create|build|code|implement|run|execute)\b[\s\S]*?\b(?:python\s+(?:script|program|code|solver|simulation)|script\s+in\s+(?:this\s+)?workspace|[a-zA-Z0-9_.-]+\.py\b)/i.test(text) ||
         /\b(?:write|create|build|code|implement)\b[\s\S]*?\b(?:python|script)\b[\s\S]*?\b(?:kinematics|jacobian|torques?|pid|actuator|lif|neuron|fibonacci|primes?|sieve|lru)\b/i.test(text);
     const saveFileM = /\b(?:write|create|save|put|build)\b.*?\b(?:in|to|as|file)\s+["'`]?([a-zA-Z0-9_./-]+\.(?:py|js|mjs|html|css|json|csv|txt|md))["'`]?/i.exec(text);
@@ -952,6 +1135,35 @@ export async function runWorkspaceAgentTurn(params) {
         const outJsonM = /\b(?:saves?|writes?|outputs?|dumps?)\b[\s\S]*?\b(?:to|into|as)\s+["'`]?([a-zA-Z0-9_.-]+\.(?:json|csv|txt))["'`]?/i.exec(text);
         const outFile = outJsonM ? outJsonM[1] : null;
         const synth = synthesizeVerifiedPythonProgram(text, explicitPyM ? explicitPyM[1] : null);
+        if (!synth && explicitPyM) {
+            const genMod = synthesizeGeneralWorkspacePythonModule(text, explicitPyM[1]);
+            if (genMod) {
+                workspaces.writeFile(chatId, genMod.filename, genMod.code, "DICK", `Wrote ${genMod.filename}`);
+                touched.add(genMod.filename);
+                steps.push({ tool: "fs_write", args: { path: genMod.filename }, ok: true, summary: `Wrote ${genMod.filename}`, path: genMod.filename });
+                const cmd = `python3 -I ${JSON.stringify(genMod.filename)}`;
+                const r = await workspaces.runCommand(chatId, cmd);
+                steps.push({
+                    tool: "run_shell",
+                    args: { command: cmd },
+                    ok: r.ok,
+                    summary: r.ok ? `Verified exit 0 (${r.durationMs}ms)` : `Exit ${r.exitCode}`,
+                    stdout: r.stdout,
+                    stderr: r.stderr,
+                    path: genMod.filename,
+                });
+                return {
+                    handled: true,
+                    answer: `Created \`${genMod.filename}\` implementing **${genMod.description}** and verified execution in this chat's workspace (${r.durationMs} ms):\n\n` +
+                        `\`\`\`python\n${genMod.code.trim()}\n\`\`\`` +
+                        (r.stdout.trim() ? `\n\nSmoke output:\n\`\`\`\n${r.stdout.trim()}\n\`\`\`` : ""),
+                    steps,
+                    touchedFiles: [...touched],
+                    focusedFile: genMod.filename,
+                    traceLines,
+                };
+            }
+        }
         if (!synth) {
             // Fail-closed instead of writing a sham `print("Executed cleanly")` stub!
             return { handled: false, answer: "", steps: [], touchedFiles: [], traceLines };

@@ -726,6 +726,23 @@ function isCoherentNativeGeneration(prompt, text) {
       return false;
     }
   }
+  // 0c. Prompt-Topic Relevance Guard: pure-native generations must overlap >=1 non-generic prompt stem so off-topic memorized snippets never hijack specific queries!
+  const GENERIC_PROMPT_WORDS = new Set([
+    "python", "javascript", "typescript", "rust", "java", "code", "function", "method", "class", "write",
+    "create", "build", "make", "implement", "explain", "describe", "what", "why", "how", "when", "where",
+    "which", "does", "this", "that", "these", "those", "with", "from", "into", "instead", "print", "prints",
+    "return", "returns", "using", "please", "help", "example", "program", "script", "value", "values",
+  ]);
+  const salientPromptStems = (promptLo.match(/\b[a-z_][a-z0-9_]{3,}\b/g) || [])
+    .filter((w) => !CONTENT_STOPWORDS.has(w) && !GENERIC_PROMPT_WORDS.has(w))
+    .map((w) => w.replace(/(?:ing|ed|es|s)$/, ""))
+    .filter((st) => st.length >= 3);
+  if (salientPromptStems.length >= 2) {
+    const sLo = s.toLowerCase();
+    const hasTopicOverlap = salientPromptStems.some((st) => sLo.includes(st));
+    if (!hasTopicOverlap) return false;
+  }
+
   const explicitlyAsksCode =
     /\b(?:write|implement|code|create)\b[\s\S]{0,48}\b(?:python\s+function|function|class|sql\s+query|regex|regular\s+expression|bash\s+(?:script|one-liner)|worker\s+pool)\b/i.test(
       promptLo
