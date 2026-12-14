@@ -3417,6 +3417,99 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 111: Wave 39 — Destructive Dilemma ('(P=>Q) ∧ (P=>S) ∧ (¬Q ∨ ¬S) |- ¬P') & Joule Heating P=I^2*R Auditing ──
+  {
+    sessionId: "fuzz_wave39_epistemic_destructive_dilemma_and_joule_heating",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nIf reactor scram activates, control rod inserts. If reactor scram activates, primary pump trips. Either control rod does not insert or primary pump does not trip. Reactor scram activates.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Destructive Dilemma/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nIf reactor scram activates, control rod inserts. If reactor scram activates, primary pump trips. Either control rod does not insert or primary pump does not trip.",
+        mustMatch: /UNDERSTOOD[\s\S]*destructive_dilemma_contrapositive/i,
+      },
+      {
+        prompt: "Based on that incident report, did reactor scram activate?",
+        mustMatch: /^\*\*No\*\*[\s\S]*Destructive Dilemma/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nHeater current is 3 A. Heater resistance is 10 ohms. Dissipated power is 120 W.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Joule-heating power mismatch/i,
+      },
+      {
+        prompt: "Dissipated power is 90 W",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 112: Wave 39 — CRT + Falsifier, Lagrange Subgroup, Dinic -> Min Cut, Z-Algorithm, TLB Shootdown, Raft ReadIndex, PagedAttention & Buffer pH ──
+  {
+    sessionId: "fuzz_wave39_crt_lagrange_dinic_zalg_tlb_readindex_pagedattn_bufferph",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `dinic_max_flow(n, edges, source, sink)` computing maximum flow using Dinics BFS level-graph and DFS current-arc blocking-flow algorithm",
+        mustMatch: /def dinic_max_flow[\s\S]*level\[v\] == level\[u\] \+ 1/,
+        pyAssert:
+          "assert dinic_max_flow(4, [(0,1,3),(0,2,2),(1,2,5),(1,3,2),(2,3,3)], 0, 3) == 5",
+      },
+      {
+        prompt:
+          "now write `min_st_cut(n, edges, source, sink)` using residual reachability to return `(max_flow, reachable_s, cut_edges)`",
+        mustMatch: /def min_st_cut[\s\S]*reachable_s/,
+        pyAssert:
+          "cap, s_set, cuts = min_st_cut(4, [(0,1,3),(0,2,2),(1,2,5),(1,3,2),(2,3,3)], 0, 3); assert cap == 5 and sum(c for _,_,c in cuts) == 5",
+      },
+      {
+        prompt:
+          "write a python `z_array(s)` and `z_pattern_search(text, pattern)` implementing the linear-time O(n) Z-algorithm",
+        mustMatch: /def z_array[\s\S]*def z_pattern_search/,
+        pyAssert:
+          'assert z_array("aabcaabxaaaz") == [0,1,0,0,3,1,0,0,2,2,1,0] and z_pattern_search("abracadabra", "abra") == [0, 7]',
+      },
+      {
+        prompt:
+          "prove the Chinese Remainder Theorem that x = a1 (mod m1) and x = a2 (mod m2) has a unique solution modulo m1 * m2 whenever gcd(m1, m2) = 1",
+        mustMatch: /HARD_VERIFIED[\s\S]*bezout_idempotent_construction/,
+      },
+      {
+        prompt:
+          "prove the Chinese Remainder Theorem that x = a1 (mod m1) and x = a2 (mod m2) has a solution for all positive moduli m1 and m2",
+        mustMatch: /FALSIFIED[\s\S]*non_coprime_crt_parity_obstruction/,
+      },
+      {
+        prompt:
+          "prove Lagranges theorem that for every finite group G and subgroup H of G, the order of subgroup H divides the order of G",
+        mustMatch: /HARD_VERIFIED[\s\S]*left_coset_equivalence_partition/,
+      },
+      {
+        prompt:
+          "explain x86-64 4-level page-table walks on a TLB miss, how 2 MiB HugePages expand TLB reach, and why munmap triggers multi-core IPI TLB shootdowns",
+        mustMatch: /PML4[\s\S]*PCID/i,
+      },
+      {
+        prompt:
+          "why can a network-partitioned Raft leader serve stale reads from local memory, and how do ReadIndex and LeaseRead guarantee linearizable reads without disk fsync?",
+        mustMatch: /ReadIndex[\s\S]*LeaseRead/i,
+      },
+      {
+        prompt:
+          "how does PagedAttention in vLLM eliminate GPU KV-cache memory fragmentation using virtual-memory block tables and Copy-on-Write prefix sharing?",
+        mustMatch: /Block Table[\s\S]*Copy-on-Write/i,
+      },
+      {
+        prompt:
+          "using the Henderson-Hasselbalch equation, what is the pH of a 1 L buffer solution containing 0.20 M acetic acid (pKa = 4.76) and 0.50 M sodium acetate, and what is the pH after adding 0.05 mol HCl?",
+        mustMatch: /5\.16[\s\S]*5\.02/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

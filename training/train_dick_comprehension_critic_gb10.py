@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 23 structural families (including Waves 31-35)
-                variant = i % 23
+                # Genuinely understood across 28 structural families (including Waves 31-39)
+                variant = i % 28
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -365,9 +365,37 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Constructive Dilemma Proof-by-Cases
                     txt = f"Either primary {a} or secondary {b} fires. If primary {a} fires, safety {c} closes. If secondary {b} fires, safety {c} closes."
                     feats = [1.0, 1.0, 0.88, 0.0, 0.0, 0.0, 0.86, 1.0]
+                elif variant == 22:
+                    # Valid Figure-II Camestres Shared-Predicate Exclusion ("Every S is M. No P is M.")
+                    txt = f"Every {a} is a {a_cls}. No {b} is a {a_cls}."
+                    feats = [1.0, 1.0, 0.85, 0.20, 0.0, 0.0, 0.84, 1.0]
+                elif variant == 23:
+                    # Valid Symmetric Incompatibility ("Module A is incompatible with Module B. Module A is active.")
+                    txt = f"Module {a} is incompatible with Module {b}. Module {a} is active."
+                    feats = [1.0, 1.0, 0.84, 0.15, 0.0, 0.0, 0.83, 1.0]
+                elif variant == 24:
+                    # Valid Inhibitory Backward Modus Tollens ("If A activates, B does not fire. B fires.")
+                    txt = f"If {a} activates, {b} does not fire. {b.capitalize()} fires."
+                    feats = [1.0, 1.0, 0.85, 0.20, 0.0, 0.0, 0.84, 1.0]
+                elif variant == 25:
+                    # Valid Destructive Dilemma Contrapositive ("If A activates, B inserts. If A activates, C trips. Either B does not insert or C does not trip.")
+                    txt = f"If {a} activates, {b} inserts. If {a} activates, {c} trips. Either {b} does not insert or {c} does not trip."
+                    feats = [1.0, 1.0, 0.88, 0.25, 0.0, 0.0, 0.86, 1.0]
+                elif variant == 26:
+                    # Valid Combined Ideal Gas Law / Parallel Resistors / 1D Momentum / Joule Heating
+                    p_pick = (i // 28) % 4
+                    if p_pick == 0:
+                        txt = "Initial gas pressure is 2 bar. Initial gas volume is 6 L. Initial gas temperature is 300 K. Final gas pressure is 4 bar. Final gas temperature is 450 K. Final gas volume is 4.5 L."
+                    elif p_pick == 1:
+                        txt = "Branch 1 resistance is 60 ohms. Branch 2 resistance is 30 ohms. Parallel equivalent resistance is 20 ohms."
+                    elif p_pick == 2:
+                        txt = "Cart Alpha mass is 4 kg. Cart Alpha initial velocity is 6 m/s. Cart Beta mass is 2 kg. Cart Beta initial velocity is 0 m/s. Final coupled velocity is 4 m/s."
+                    else:
+                        txt = "Heater current is 3 A. Heater resistance is 10 ohms. Dissipated power is 90 W."
+                    feats = [1.0, 1.0, 0.80, 0.0, 0.75, 0.0, 0.84, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
-                    phys_pick = (i // 23) % 3
+                    phys_pick = (i // 28) % 3
                     if phys_pick == 0:
                         v_val = rng.choice([12, 24, 48])
                         i_val = rng.choice([2, 3, 5])
@@ -387,8 +415,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 1})
 
             elif mode_idx == 2:
-                # Logical / causal contradiction across 13 distinct deduction clashes (including Waves 31-35)
-                c_sub = (i // 4) % 13
+                # Logical / causal contradiction across 17 distinct deduction clashes (including Waves 31-39)
+                c_sub = (i // 4) % 17
                 if c_sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}. "
@@ -431,6 +459,17 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"Either primary {a} or secondary {b} fires. If primary {a} fires, safety {c} closes. "
                         f"If secondary {b} fires, safety {c} closes. Safety {c} does not close."
                     )
+                elif c_sub == 12:
+                    txt = f"Every {a} is a {a_cls}. No {b} is a {a_cls}. Every {a} is a {b}."
+                elif c_sub == 13:
+                    txt = f"Module {a} is incompatible with Module {b}. Module {a} is active. Module {b} is active."
+                elif c_sub == 14:
+                    txt = f"If {a} activates, {b} does not fire. {b.capitalize()} fires. {a.capitalize()} activates."
+                elif c_sub == 15:
+                    txt = (
+                        f"If {a} activates, {b} inserts. If {a} activates, {c} trips. "
+                        f"Either {b} does not insert or {c} does not trip. {a.capitalize()} activates."
+                    )
                 else:
                     txt = (
                         f"System {a} is faster than System {b}. System {b} is faster than System {c}. "
@@ -440,8 +479,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 19 physical/conservation/bound laws (including Waves 31-35)
-                sub = (i // 4) % 19
+                # Quantitative inconsistency across 23 physical/conservation/bound laws (including Waves 31-39)
+                sub = (i // 4) % 23
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -512,6 +551,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "Initial chamber pressure is 3 bar. Initial chamber temperature is 300 K. Final chamber temperature is 600 K. Final chamber pressure is 9 bar."
                 elif sub == 17:
                     txt = "Initial gas volume is 4 L. Initial gas temperature is 300 K. Final gas temperature is 450 K. Final gas volume is 8 L."
+                elif sub == 18:
+                    txt = "Initial gas pressure is 2 bar. Initial gas volume is 6 L. Initial gas temperature is 300 K. Final gas pressure is 4 bar. Final gas temperature is 450 K. Final gas volume is 7 L."
+                elif sub == 19:
+                    txt = "Branch 1 resistance is 60 ohms. Branch 2 resistance is 30 ohms. Parallel equivalent resistance is 45 ohms."
+                elif sub == 20:
+                    txt = "Cart Alpha mass is 4 kg. Cart Alpha initial velocity is 6 m/s. Cart Beta mass is 2 kg. Cart Beta initial velocity is 0 m/s. Final coupled velocity is 5 m/s."
+                elif sub == 21:
+                    txt = "Heater current is 3 A. Heater resistance is 10 ohms. Dissipated power is 125 W."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -533,7 +580,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 7600), build_split(val_concepts, 1900)
+    return build_split(train_concepts, 8400), build_split(val_concepts, 2100)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

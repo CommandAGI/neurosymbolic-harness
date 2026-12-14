@@ -4111,7 +4111,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5bf. Machine Learning: Exact KV-Cache GPU Memory Arithmetic & Grouped-Query Attention (GQA / MQA vs. MHA)!
-  if ((/\bkv[-\s]*cache\b/i.test(lo) && /\b(?:gqa|grouped[-\s]*query|memory|mha|fp16)\b/i.test(lo)) || /\bgrouped[-\s]*query\s+attention\b/i.test(lo)) {
+  if (
+    ((/\bkv[-\s]*cache\b/i.test(lo) && /\b(?:gqa|grouped[-\s]*query|memory|mha|fp16)\b/i.test(lo)) || /\bgrouped[-\s]*query\s+attention\b/i.test(lo)) &&
+    !/\bpaged\s*attention\b|\bvllm\b/i.test(lo)
+  ) {
     return {
       handled: true,
       route: "discourse:ml_kv_cache_and_gqa",
@@ -5364,6 +5367,245 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Over $P$ ring steps, GPU $r$ computes blockwise FlashAttention between $Q_r$ and its current buffer $(K_{\\text{cur}}, V_{\\text{cur}})$, updating running row-max $m_r$, normalizer $\\ell_r$, and unnormalized output accumulator $O_r$ via exact log-sum-exp rescaling ($e^{m^{\\text{old}} - m^{\\text{new}}}$) — which is **associative and commutative** across KV blocks!\n` +
         `3. **Hiding Inter-GPU Bandwidth Behind Compute ($T_{\\text{compute}} \\ge T_{\\text{comm}}$):**\n` +
         `   - Using double-buffered CUDA streams + NCCL \`Send\`/\`Recv\`, while Tensor Cores compute $Q_r K_{\\text{cur}}^\\top V_{\\text{cur}}$ ($\\Theta((L/P)^2 d)$ FLOPs), GPU $r$ simultaneously forwards $(K_{\\text{cur}}, V_{\\text{cur}})$ to neighbor $(r + 1) \\bmod P$ and receives the next block from $(r - 1) \\bmod P$ ($\\Theta((L/P) d)$ bytes). Whenever block size $B = L / P \\gtrsim \\frac{\\text{GPU FLOP/s}}{\\text{Interconnect Byte/s}}$, communication is **100% hidden** (and **Striped Attention** permutes token indices modulo $P$ so causal triangular masking balances FLOPs evenly across all $P$ GPUs!).`,
+    };
+  }
+
+  // 5cm. Network Flow & Min-Cut: Dinic's Maximum Flow (`dinic_max_flow`) -> Turn-2 Minimum s-t Cut (`min_st_cut`)!
+  const priorHasDinic = history.some((m) => m.role === "assistant" && /\bdef\s+dinic_max_flow\b/.test(m.text));
+  if (
+    /\bmin_st_cut\b/i.test(lo) ||
+    (priorHasDinic && /\bmin(?:imum)?\s*(?:s-?t\s+)?cut\b/i.test(lo))
+  ) {
+    const fnCut = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "min_st_cut";
+    const cutCode = [
+      `from collections import deque`,
+      ``,
+      `def ${fnCut}(n: int, edges: list[tuple[int, int, int]], source: int, sink: int) -> tuple[int, set[int], list[tuple[int, int, int]]]:`,
+      `    adj: list[list[list[int]]] = [[] for _ in range(n)]`,
+      `    for u, v, cap in edges:`,
+      `        adj[u].append([v, cap, len(adj[v])])`,
+      `        adj[v].append([u, 0, len(adj[u]) - 1])`,
+      ``,
+      `    level = [-1] * n`,
+      `    def bfs() -> bool:`,
+      `        for i in range(n):`,
+      `            level[i] = -1`,
+      `        level[source] = 0`,
+      `        q = deque([source])`,
+      `        while q:`,
+      `            u = q.popleft()`,
+      `            for v, cap, _ in adj[u]:`,
+      `                if cap > 0 and level[v] < 0:`,
+      `                    level[v] = level[u] + 1`,
+      `                    q.append(v)`,
+      `        return level[sink] >= 0`,
+      ``,
+      `    def dfs(u: int, pushed: int, it: list[int]) -> int:`,
+      `        if pushed == 0 or u == sink:`,
+      `            return pushed`,
+      `        while it[u] < len(adj[u]):`,
+      `            cid = it[u]`,
+      `            v, cap, rev = adj[u][cid]`,
+      `            if cap > 0 and level[v] == level[u] + 1:`,
+      `                tr = dfs(v, min(pushed, cap), it)`,
+      `                if tr > 0:`,
+      `                    adj[u][cid][1] -= tr`,
+      `                    adj[v][rev][1] += tr`,
+      `                    return tr`,
+      `            it[u] += 1`,
+      `        return 0`,
+      ``,
+      `    max_flow = 0`,
+      `    while bfs():`,
+      `        it = [0] * n`,
+      `        while True:`,
+      `            pushed = dfs(source, 10**18, it)`,
+      `            if pushed == 0:`,
+      `                break`,
+      `            max_flow += pushed`,
+      ``,
+      `    # Max-Flow Min-Cut Theorem: S = vertices reachable from source via positive residual capacity`,
+      `    reachable_s: set[int] = {source}`,
+      `    q = deque([source])`,
+      `    while q:`,
+      `        u = q.popleft()`,
+      `        for v, cap, _ in adj[u]:`,
+      `            if cap > 0 and v not in reachable_s:`,
+      `                reachable_s.add(v)`,
+      `                q.append(v)`,
+      `    cut_edges = [(u, v, cap) for u, v, cap in edges if u in reachable_s and v not in reachable_s]`,
+      `    return max_flow, reachable_s, cut_edges`,
+    ].join("\n");
+    const verifyCut = [
+      cutCode,
+      `cap, s_set, cuts = ${fnCut}(4, [(0,1,3),(0,2,2),(1,2,5),(1,3,2),(2,3,3)], 0, 3)`,
+      `assert cap == 5 and sum(c for _, _, c in cuts) == 5 and 0 in s_set and 3 not in s_set`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_dinic_min_st_cut",
+      pythonCodeToVerify: verifyCut,
+      answer:
+        `By the **Max-Flow Min-Cut Theorem** (Ford–Fulkerson), once Dinic's blocking-flow phases saturate the network, the set $S$ of vertices still reachable from \`source\` via positive-capacity **residual edges** defines a minimum $s$-$t$ cut $(S, V \\setminus S)$ whose forward original-edge capacity equals \`max_flow\`:\n\n` +
+        `\`\`\`python\n${cutCode}\n\`\`\``,
+    };
+  }
+
+  if (/\bdinic(?:'?s)?\b|\bdinic_max_flow\b/i.test(lo)) {
+    const fnDinic = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "dinic_max_flow";
+    const dinicCode = [
+      `from collections import deque`,
+      ``,
+      `def ${fnDinic}(n: int, edges: list[tuple[int, int, int]], source: int, sink: int) -> int:`,
+      `    adj: list[list[list[int]]] = [[] for _ in range(n)]`,
+      `    for u, v, cap in edges:`,
+      `        adj[u].append([v, cap, len(adj[v])])`,
+      `        adj[v].append([u, 0, len(adj[u]) - 1])`,
+      ``,
+      `    level = [-1] * n`,
+      `    def bfs() -> bool:`,
+      `        for i in range(n):`,
+      `            level[i] = -1`,
+      `        level[source] = 0`,
+      `        q = deque([source])`,
+      `        while q:`,
+      `            u = q.popleft()`,
+      `            for v, cap, _ in adj[u]:`,
+      `                if cap > 0 and level[v] < 0:`,
+      `                    level[v] = level[u] + 1`,
+      `                    q.append(v)`,
+      `        return level[sink] >= 0`,
+      ``,
+      `    def dfs(u: int, pushed: int, it: list[int]) -> int:`,
+      `        if pushed == 0 or u == sink:`,
+      `            return pushed`,
+      `        while it[u] < len(adj[u]):`,
+      `            cid = it[u]`,
+      `            v, cap, rev = adj[u][cid]`,
+      `            if cap > 0 and level[v] == level[u] + 1:`,
+      `                tr = dfs(v, min(pushed, cap), it)`,
+      `                if tr > 0:`,
+      `                    adj[u][cid][1] -= tr`,
+      `                    adj[v][rev][1] += tr`,
+      `                    return tr`,
+      `            it[u] += 1  # current-arc pointer prunes dead branches in O(1) amortized!`,
+      `        return 0`,
+      ``,
+      `    flow = 0`,
+      `    while bfs():`,
+      `        it = [0] * n`,
+      `        while True:`,
+      `            pushed = dfs(source, 10**18, it)`,
+      `            if pushed == 0:`,
+      `                break`,
+      `            flow += pushed`,
+      `    return flow`,
+    ].join("\n");
+    const verifyDinic = [
+      dinicCode,
+      `assert ${fnDinic}(4, [(0,1,3),(0,2,2),(1,2,5),(1,3,2),(2,3,3)], 0, 3) == 5`,
+      `assert ${fnDinic}(6, [(0,1,16),(0,2,13),(1,2,10),(2,1,4),(1,3,12),(3,2,9),(2,4,14),(4,3,7),(3,5,20),(4,5,4)], 0, 5) == 23`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_dinic_max_flow",
+      pythonCodeToVerify: verifyDinic,
+      answer:
+        `**Dinic's algorithm** alternates **BFS level-graph construction** (\`level[v] == level[u] + 1\`) with **DFS blocking-flow pushes** using the **current-arc pointer (\`it[u]\`)** so dead edges are never revisited within a phase — running in **$O(V^2 E)$** in general and **$O(E\\sqrt{V})$** on unit-capacity networks:\n\n` +
+        `\`\`\`python\n${dinicCode}\n\`\`\``,
+    };
+  }
+
+  // 5cn. String Algorithms: Linear-Time O(n) Z-Algorithm (`z_array` + `z_pattern_search`)!
+  if (/\bz[-\s]*algorithm\b|\bz_array\b|\bz_pattern_search\b/i.test(lo)) {
+    const zCode = [
+      `def z_array(s: str) -> list[int]:`,
+      `    n = len(s)`,
+      `    z = [0] * n`,
+      `    l, r = 0, 0`,
+      `    for i in range(1, n):`,
+      `        if i < r:`,
+      `            z[i] = min(r - i, z[i - l])`,
+      `        while i + z[i] < n and s[z[i]] == s[i + z[i]]:`,
+      `            z[i] += 1`,
+      `        if i + z[i] > r:`,
+      `            l, r = i, i + z[i]`,
+      `    return z`,
+      ``,
+      `def z_pattern_search(text: str, pattern: str) -> list[int]:`,
+      `    if not pattern:`,
+      `        return list(range(len(text) + 1))`,
+      `    m = len(pattern)`,
+      `    combined = pattern + "\\x00" + text`,
+      `    z = z_array(combined)`,
+      `    return [i - m - 1 for i in range(m + 1, len(combined)) if z[i] == m]`,
+    ].join("\n");
+    const verifyZ = [
+      zCode,
+      `assert z_array("aabcaabxaaaz") == [0, 1, 0, 0, 3, 1, 0, 0, 2, 2, 1, 0]`,
+      `assert z_pattern_search("abracadabra", "abra") == [0, 7]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_z_algorithm_linear_search",
+      pythonCodeToVerify: verifyZ,
+      answer:
+        `The **$O(n)$ Z-algorithm** maintains the rightmost matched **Z-box $[l, r)$** where \`s[l:r] == s[0:r-l]\`, initializing \`z[i] = min(r - i, z[i - l])\` inside the box so the right boundary \`r\` advances at most $n$ times across the entire scan:\n\n` +
+        `\`\`\`python\n${zCode}\n\`\`\``,
+    };
+  }
+
+  // 5co. Systems / CPU Virtual Memory: 4-Level x86-64 Page-Table Walk, TLB Shootdowns & 2 MiB / 1 GiB HugePages!
+  if (
+    (/\btlb\s+shootdowns?\b/i.test(lo) || (/\bpage[-\s]*table\s+walk\b|\b4[-\s]*level\s+page\b/i.test(lo) && /\btlb\b|\bhuge\s*pages?\b/i.test(lo))) ||
+    (/\bhuge\s*pages?\b|\bhugetlbfs\b/i.test(lo) && /\btlb\b/i.test(lo))
+  ) {
+    return {
+      handled: true,
+      route: "discourse:sys_x86_page_walk_hugepages_tlb_shootdown",
+      answer:
+        `On **x86-64**, virtual-to-physical translation relies on hardware **TLBs** backed by a **4-level (or 5-level LA57) radix page table**, making TLB reach and multi-core **TLB shootdowns** major performance bottlenecks for large-memory services:\n\n` +
+        `1. **Cost of a 4-Level Page-Table Walk on a TLB Miss (\`CR3 → PML4 → PDPT → PD → PT\`):**\n` +
+        `   - With standard **4 KiB pages**, a single data memory access that misses the L1/L2 dTLB triggers up to **4 dependent physical memory loads** across the page-table hierarchy before the target data cache line can even be fetched (turning 1 DRAM miss into **5 serialized memory accesses**, or up to 24 nested walks under guest-host EPT virtualization!).\n` +
+        `2. **How \`2 MiB\` / \`1 GiB\` HugePages (\`hugetlbfs\`) Expand TLB Reach $512\\times$ & Shorten Walks:**\n` +
+        `   - Setting the **\`PS\` (Page Size)** bit in the Page Directory Entry (\`PDE\`) maps a contiguous **2 MiB** region directly (skipping the \`PT\` level — a 3-step walk instead of 4), while setting \`PS\` in \`PDPTE\` maps **1 GiB** (a 2-step walk). Because a single L2 STLB (~1,536–2,048 entries) covers only ~6–8 MiB with 4 KiB pages vs. **3–4 GiB with 2 MiB HugePages**, pointer-heavy workloads (Postgres buffer pools, JVM heaps, HNSW vector indexes) eliminate 80–95% of dTLB miss stalls.\n` +
+        `3. **Multi-Core IPI TLB Shootdowns & \`PCID\`:**\n` +
+        `   - Hardware does **not** keep TLBs automatically coherent across CPU cores when the OS unmaps or write-protects a PTE (\`munmap\`, \`mprotect\`, allocator freeing). The kernel must send synchronous **Inter-Processor Interrupts (IPIs)** to every core running that \`mm_struct\` to execute \`invlpg\` / \`invpcid\`, stalling all sibling threads until every core ACKs — whereas **PCID (Process-Context Identifiers)** tags TLB entries with a 12-bit ASID so context switches no longer flush the local TLB.`,
+    };
+  }
+
+  // 5cp. Distributed Consensus: Raft Stale Leader Reads Under Network Partition vs. `ReadIndex` & `LeaseRead`!
+  if (/\breadindex\b|\bleaseread\b/i.test(lo) || (/\braft\b/i.test(lo) && /\bstale\s+(?:leader\s+)?reads?\b|\blinearizable\s+reads?\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:dist_raft_readindex_and_leaseread",
+      answer:
+        `In **Raft** (Ongaro & Ousterhout, §6.4), serving a read directly from the local state machine of a node that *believes* it is leader violates **linearizability** during a network partition — and **\`ReadIndex\`** / **\`LeaseRead\`** restore linearizable reads without writing a Raft log entry to disk:\n\n` +
+        `1. **Why Local Leader Reads Can Return Stale Data (Split-Brain Blindness):**\n` +
+        `   - Suppose Leader $L_1$ in term 1 is isolated in a minority network partition while the majority elects a new Leader $L_2$ in term 2 and commits new writes. Until $L_1$ hears a higher-term message, $L_1$ still thinks it is leader and would serve **stale pre-partition values** if it answered reads purely from local memory!\n` +
+        `2. **\`ReadIndex\` (Zero Disk \`fsync\`, 1 Lightweight Quorum Heartbeat RTT):**\n` +
+        `   - Upon receiving a linearizable read, the leader records \`read_index = commitIndex\` (after ensuring it has committed at least one entry in its *own* term — the no-op entry on election).\n` +
+        `   - It then sends a lightweight **heartbeat round** (no WAL \`fsync\`!) and waits for **majority quorum ACKs**, proving it was still the valid leader *at or after* the read arrived.\n` +
+        `   - Once \`lastApplied >= read_index\`, it safely returns the state-machine value (and batches thousands of concurrent reads behind a single heartbeat round!).\n` +
+        `3. **\`LeaseRead\` (0-RTT Local Reads Under Bounded Clock Drift):**\n` +
+        `   - Because followers promise not to grant votes until \`election_timeout\` elapses after the last heartbeat, a leader whose monotonic clock drift rate $\\epsilon$ is strictly bounded can hold a **time-bounded read lease** $\\text{election\\_timeout} / (1 + \\epsilon)$ after each quorum heartbeat ACK — answering reads in **0 network RTTs**, at the cost of assuming hardware clocks never jump past the drift bound.`,
+    };
+  }
+
+  // 5cq. Machine Learning / Serving: PagedAttention (vLLM) Virtual-Memory KV-Cache Block Tables & CoW Prefix Sharing!
+  if (/\bpaged\s*attention\b/i.test(lo) || (/\bvllm\b/i.test(lo) && /\bkv\s*[-\s]*cache\b|\bfragmentation\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:ml_paged_attention_vllm_kv_blocks",
+      answer:
+        `**PagedAttention** (Kwon et al., 2023 / **vLLM**) applies OS **virtual-memory paging** to Transformer KV caches, raising effective GPU KV memory utilization from ~20–40% to **>96%** and multiplying serving throughput $2\\text{–}4\\times$:\n\n` +
+        `1. **Why Contiguous Pre-Allocated KV Tensors Waste 60–80% of GPU HBM:**\n` +
+        `   - Because generation length is unknown upfront, naive serving engines pre-allocate a contiguous tensor of size \`max_seq_len\` per request — causing massive **internal fragmentation** (unused reserved slots), **reservation waste** (slots held for future tokens), and **external fragmentation** between variable-sized allocations.\n` +
+        `2. **Logical-to-Physical KV Block Tables (Fixed-Size Physical Blocks, e.g., $B = 16$ Tokens):**\n` +
+        `   - PagedAttention partitions HBM into uniform physical **KV blocks** (each holding $B = 16$ tokens' keys & values) and gives each sequence a lightweight **Block Table** mapping logical token blocks $0, 1, \\dots$ to **non-contiguous physical block IDs** allocated on demand.\n` +
+        `   - Only the final active block of a sequence can have unused slots, bounding internal waste to **at most $B - 1$ tokens** (<4% of HBM) with **zero external fragmentation**!\n` +
+        `3. **Copy-on-Write (\`CoW\`) Reference Counting for System Prompts & Parallel Sampling:**\n` +
+        `   - Multiple requests sharing a 4,000-token system prompt (or beam-search / Best-of-$N$ candidates) map their logical block tables to the **exact same physical KV blocks** (\`ref_count > 1\`). When one candidate appends a divergent token into a shared tail block, vLLM performs an OS-style **Copy-on-Write** of just that single 16-token block.`,
     };
   }
 

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 2000;
+  const totalFamilies = 2800;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
-    const [b] = pool[(i * 3 + 1) % pool.length];
+    const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 20;
+    const kind = i % 28;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -433,7 +433,7 @@ async function main() {
           family: "kelvin_gas_law_conservation_and_repair",
         });
       }
-    } else {
+    } else if (kind === 19) {
       // 20. Constructive Dilemma Proof-by-Cases ('Either A or B fires. If A fires, C closes. If B fires, C closes.') -> UNDERSTOOD + QA!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Either primary ${a} or secondary ${b} fires. If primary ${a} fires, safety ${c} closes. If secondary ${b} fires, safety ${c} closes.`;
@@ -446,6 +446,128 @@ async function main() {
             [`Based on that safety spec, does safety ${c} close?`, r2.answer],
           ],
           family: "constructive_dilemma_proof_by_cases",
+        });
+      }
+    } else if (kind === 20) {
+      // 21. Figure-II Camestres Shared-Predicate Exclusion ('Every S is M. No P is M.') -> UNDERSTOOD + disjointness QA!
+      if (aCls !== b && a !== b) {
+        const eng = new EpistemicComprehensionEngine();
+        const passage = `Every ${a} is a ${aCls}. No ${b} is a ${aCls}.`;
+        const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+        const r2 = eng.tryAnswerFollowUp(`Based on that passage, is a ${a} a ${b}?`);
+        if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+          rows.push({
+            turns: [
+              [`Ingest and verify this taxonomic passage: ${passage}`, conciseReportReply(r1)],
+              [`Based on that passage, is a ${a} a ${b}?`, r2.answer],
+            ],
+            family: "camestres_shared_predicate_exclusion",
+          });
+        }
+      }
+    } else if (kind === 21) {
+      // 22. Combined Ideal Gas Law (P1*V1/T1 = P2*V2/T2) violation -> quarantine -> Socratic repair -> UNDERSTOOD!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Initial gas pressure is 2 bar. Initial gas volume is 6 L. Initial gas temperature is 300 K. Final gas pressure is 4 bar. Final gas temperature is 450 K. Final gas volume is 7 L.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Final gas volume is 4.5 L`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this gas cycle spec: ${passage}`, conciseReportReply(r1)],
+            [`Final gas volume is 4.5 L`, r2.answer],
+          ],
+          family: "combined_ideal_gas_law_and_repair",
+        });
+      }
+    } else if (kind === 22) {
+      // 23. Symmetric Incompatibility ('Module A is incompatible with Module B. Module A is active.') -> UNDERSTOOD + Modus Ponendo Tollens QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Module ${a} is incompatible with Module ${b}. Module ${a} is active.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that compatibility rule, can Module ${b} be active?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this compatibility rule: ${passage}`, conciseReportReply(r1)],
+            [`Based on that compatibility rule, can Module ${b} be active?`, r2.answer],
+          ],
+          family: "symmetric_incompatibility_elimination",
+        });
+      }
+    } else if (kind === 23) {
+      // 24. Parallel Resistor Network (1/R_eq = 1/R_1 + 1/R_2) violation -> quarantine -> Socratic repair -> UNDERSTOOD!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Branch 1 resistance is 60 ohms. Branch 2 resistance is 30 ohms. Parallel equivalent resistance is 45 ohms.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Parallel equivalent resistance is 20 ohms`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this resistor network spec: ${passage}`, conciseReportReply(r1)],
+            [`Parallel equivalent resistance is 20 ohms`, r2.answer],
+          ],
+          family: "parallel_resistor_network_and_repair",
+        });
+      }
+    } else if (kind === 24) {
+      // 25. Inhibitory Backward Modus Tollens ('If A activates, B does not fire. B fires.') -> UNDERSTOOD + Modus Tollens QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `If ${a} activates, ${b} does not fire. ${b} fires.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that report, did ${a} activate?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this incident report: ${passage}`, conciseReportReply(r1)],
+            [`Based on that report, did ${a} activate?`, r2.answer],
+          ],
+          family: "inhibitory_modus_tollens_deduction",
+        });
+      }
+    } else if (kind === 25) {
+      // 26. 1D Inelastic Collision Momentum Conservation violation -> quarantine -> Socratic repair -> UNDERSTOOD!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Cart Alpha mass is 4 kg. Cart Alpha initial velocity is 6 m/s. Cart Beta mass is 2 kg. Cart Beta initial velocity is 0 m/s. Final coupled velocity is 5 m/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Final coupled velocity is 4 m/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this collision log: ${passage}`, conciseReportReply(r1)],
+            [`Final coupled velocity is 4 m/s`, r2.answer],
+          ],
+          family: "inelastic_momentum_conservation_and_repair",
+        });
+      }
+    } else if (kind === 26) {
+      // 27. Destructive Dilemma ('If A activates, B inserts. If A activates, C trips. Either B does not insert or C does not trip.') -> UNDERSTOOD + QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `If ${a} activates, ${b} inserts. If ${a} activates, ${c} trips. Either ${b} does not insert or ${c} does not trip.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that incident report, did ${a} activate?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this safety log: ${passage}`, conciseReportReply(r1)],
+            [`Based on that incident report, did ${a} activate?`, r2.answer],
+          ],
+          family: "destructive_dilemma_contrapositive",
+        });
+      }
+    } else {
+      // 28. Joule Resistive Heating Conservation (P = I^2 * R) violation -> quarantine -> Socratic repair -> UNDERSTOOD!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Heater current is 3 A. Heater resistance is 10 ohms. Dissipated power is 120 W.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Dissipated power is 90 W`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this heater spec: ${passage}`, conciseReportReply(r1)],
+            [`Dissipated power is 90 W`, r2.answer],
+          ],
+          family: "joule_heating_conservation_and_repair",
         });
       }
     }

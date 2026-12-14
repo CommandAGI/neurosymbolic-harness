@@ -38,6 +38,59 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Henderson–Hasselbalch Buffer pH Solver (`pH = pK_a + log_10([A^-] / [HA])`)!
+  if (
+    (/\bhenderson[-\s]*hasselbalch\b/i.test(lo) || (/\bpka\b/i.test(lo) && /\bbuffer\b/i.test(lo) && /\bph\b/i.test(lo))) &&
+    /\d/.test(prompt)
+  ) {
+    const pkaM = /\bpka\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+    const acidM =
+      /(\d+(?:\.\d+)?)\s*(?:m\b|mol\/l\b|mm\b)\s+(?:weak\s+acid|acetic\s+acid|ha\b|acid\b)/i.exec(prompt) ||
+      /(?:weak\s+acid|acetic\s+acid|\[ha\])\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*(?:m\b|mol\/l\b|mm\b)/i.exec(prompt);
+    const baseM =
+      /(\d+(?:\.\d+)?)\s*(?:m\b|mol\/l\b|mm\b)\s+(?:conjugate\s+base|sodium\s+acetate|acetate|a-\b|salt\b|base\b)/i.exec(prompt) ||
+      /(?:conjugate\s+base|sodium\s+acetate|\[a-\])\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*(?:m\b|mol\/l\b|mm\b)/i.exec(prompt);
+    if (pkaM && acidM && baseM) {
+      const pka = Number(pkaM[1]);
+      const ha = Number(acidM[1]);
+      const aMinus = Number(baseM[1]);
+      if (Number.isFinite(pka) && ha > 0 && aMinus > 0) {
+        const ratio = aMinus / ha;
+        const ph = pka + Math.log10(ratio);
+        const addHclM = /add(?:ing)?\s+(\d+(?:\.\d+)?)\s*mol\s+(?:of\s+)?(?:hcl|strong\s+acid)/i.exec(prompt);
+        const addNaohM = /add(?:ing)?\s+(\d+(?:\.\d+)?)\s*mol\s+(?:of\s+)?(?:naoh|strong\s+base)/i.exec(prompt);
+        const volM = /(\d+(?:\.\d+)?)\s*(?:l\b|liter)/i.exec(prompt);
+        const volL = volM ? Number(volM[1]) : 1.0;
+        const lines: string[] = [
+          `Applying the **Henderson–Hasselbalch Equation** ($\\text{pH} = \\text{p}K_a + \\log_{10}\\!\\left(\\frac{[\\text{A}^-]}{[\\text{HA}]}\\right)$ with $\\text{p}K_a = ${pka}$, $[\\text{HA}] = ${ha}\\text{ M}$, $[\\text{A}^-] = ${aMinus}\\text{ M}$):\n`,
+          `• **Initial Buffer pH (${ph.toFixed(2)}):** $$\\text{pH} = ${pka} + \\log_{10}\\!\\left(\\frac{${aMinus}}{${ha}}\\right) = ${pka} + (${Math.log10(ratio).toFixed(4)}) = \\mathbf{${ph.toFixed(2)}}$$`,
+        ];
+        if (addHclM && volL > 0) {
+          const dn = Number(addHclM[1]) / volL;
+          if (aMinus - dn > 0) {
+            const phAfter = pka + Math.log10((aMinus - dn) / (ha + dn));
+            lines.push(
+              `• **pH after adding ${addHclM[1]} mol strong acid in ${volL} L (${phAfter.toFixed(2)}, $\\Delta\\text{pH} = ${(phAfter - ph).toFixed(2)}$):** $$\\text{pH}_{\\text{after}} = ${pka} + \\log_{10}\\!\\left(\\frac{${(aMinus - dn).toFixed(4)}}{${(ha + dn).toFixed(4)}}\\right) = \\mathbf{${phAfter.toFixed(2)}}$$`,
+            );
+          }
+        } else if (addNaohM && volL > 0) {
+          const dn = Number(addNaohM[1]) / volL;
+          if (ha - dn > 0) {
+            const phAfter = pka + Math.log10((aMinus + dn) / (ha - dn));
+            lines.push(
+              `• **pH after adding ${addNaohM[1]} mol strong base in ${volL} L (${phAfter.toFixed(2)}, $+\\Delta\\text{pH} = +${(phAfter - ph).toFixed(2)}$):** $$\\text{pH}_{\\text{after}} = ${pka} + \\log_{10}\\!\\left(\\frac{${(aMinus + dn).toFixed(4)}}{${(ha - dn).toFixed(4)}}\\right) = \\mathbf{${phAfter.toFixed(2)}}$$`,
+            );
+          }
+        }
+        return {
+          handled: true,
+          route: "general:henderson_hasselbalch_buffer_ph",
+          answer: lines.join("\n"),
+        };
+      }
+    }
+  }
+
   // Snell's Law Optical Refraction (`n_1 sin(theta_1) = n_2 sin(theta_2)`) & Critical Total-Internal-Reflection Angle (`arcsin(n_2 / n_1)`)!
   if (
     (/\bsnell'?s?\s+law\b/i.test(lo) || (/\brefractive\s+index\b|\bn_?1\s*=/i.test(lo) && /\b(?:refract|incidence|critical\s+angle|internal\s+reflection)\b/i.test(lo))) &&
