@@ -5747,6 +5747,200 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 159: Wave 63 — Hypergeometric FPC Variance + FPC QA & Fick's First Law Molar Diffusion ──
+  {
+    sessionId: "fuzz_wave63_epistemic_hypergeometric_fpc_and_fick_diffusion",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA sample of 10 wafers is drawn without replacement from a lot of 25 containing 5 defective. Variance of defective wafers is 1.6.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*expected 1\b/i,
+      },
+      {
+        prompt: "Variance of defective wafers is 1",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that hypergeometric audit spec, what is the finite-population correction factor?",
+        mustMatch: /FPC = 0\.625\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nMembrane diffusivity is 2 cm^2/s. Membrane area is 50 cm^2. Concentration gradient drop is 0.4 mol/L. Membrane thickness is 2 mm. Molar diffusion rate is 500 mmol/s.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*200 mmol\/s/i,
+      },
+      {
+        prompt: "Molar diffusion rate is 200 mmol/s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 160: Wave 63 — Gronwall, Schur Product, DualFenwick -> Binary Lifting, Neumaier Sum, Raft Pre-Vote, DuckDB, EAGLE-2 & Venturi ──
+  {
+    sessionId: "fuzz_wave63_gronwall_schurproduct_dualfenwick_neumaier_prevote_duckdb_eagle2_venturi",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `DualFenwickRangeSum` supporting O(log n) `range_add` and `range_sum` using a dual Fenwick tree",
+        mustMatch: /class DualFenwickRangeSum/,
+        pyAssert:
+          "dfw = DualFenwickRangeSum(6); dfw.range_add(1, 4, 5); dfw.range_add(2, 5, 3); assert dfw.range_sum(0, 5) == 32 and dfw.range_sum(2, 3) == 16",
+      },
+      {
+        prompt:
+          "now extend `DualFenwickRangeSum` with `lower_bound_prefix_dual_fenwick(dfw, target)` using single-pass binary lifting",
+        mustMatch: /def lower_bound_prefix_dual_fenwick/,
+        pyAssert:
+          "dfw = DualFenwickRangeSum(5); dfw.range_add(0, 4, 2); dfw.range_add(1, 3, 3); assert [lower_bound_prefix_dual_fenwick(dfw, t) for t in [2, 8, 17, 20]] == [0, 2, 3, 5]",
+      },
+      {
+        prompt:
+          "write a python function `neumaier_compensated_sum(values)` implementing Neumaier's improvement over Kahan floating-point summation",
+        mustMatch: /def neumaier_compensated_sum/,
+        pyAssert:
+          "assert neumaier_compensated_sum([1.0, 1e100, 1.0, -1e100]) == 2.0",
+      },
+      {
+        prompt:
+          "prove Discrete Gronwall's inequality u_n <= alpha * prod (1 + beta_k) <= alpha * exp(sum beta_k)",
+        mustMatch: /HARD_VERIFIED[\s\S]*4\.68[\s\S]*5\.4366/,
+      },
+      {
+        prompt:
+          "prove Gronwall's inequality bounds superlinear ODEs u' = u^2 globally on [0, infinity)",
+        mustMatch: /FALSIFIED[\s\S]*1 \/ \(1 − t\)/,
+      },
+      {
+        prompt:
+          "prove Schur's product theorem that the Hadamard product of two positive semidefinite matrices is positive semidefinite",
+        mustMatch: /HARD_VERIFIED[\s\S]*det = 32 > 0/,
+      },
+      {
+        prompt:
+          "prove Schur's product theorem implies the standard matrix product A B of any two positive semidefinite matrices is also positive semidefinite",
+        mustMatch: /FALSIFIED[\s\S]*\[\[2, 4\], \[1, 4\]\]/,
+      },
+      {
+        prompt:
+          "how do Raft Pre-Vote and CheckQuorum prevent a partitioned stale follower from disrupting a healthy leader via term inflation?",
+        mustMatch: /Pre-Vote[\s\S]*CheckQuorum/i,
+      },
+      {
+        prompt:
+          "how does DuckDB combine 2,048-tuple vectorized DataChunks, morsel-driven parallelism, out-of-core spilling, and zone maps to outperform SQLite and Pandas?",
+        mustMatch: /2,048[\s\S]*Morsel[\s\S]*Zone Maps/i,
+      },
+      {
+        prompt:
+          "compare EAGLE-2 dynamic draft trees and Medusa parallel heads for feature-level speculative decoding",
+        mustMatch: /Medusa[\s\S]*EAGLE-2/i,
+      },
+      {
+        prompt:
+          "A Venturi meter with inlet area 100 cm^2, throat area 25 cm^2, and discharge coefficient 0.98 measures a pressure drop of 30 kPa in water of fluid density 1000 kg/m^3. Calculate the volumetric flow rate.",
+        mustMatch: /19\.600/,
+      },
+    ],
+  },
+  // ── Session 161: Wave 64 — Negative Binomial Waiting Mean + Failures QA & Hydraulic Fluid Power Conservation ──
+  {
+    sessionId: "fuzz_wave64_epistemic_negative_binomial_and_hydraulic_power",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nIndependent packet probes with success probability 25% repeat until 5 successes occur. Expected total trials is 30.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*= 20\b/i,
+      },
+      {
+        prompt: "Expected total trials is 20",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that negative binomial spec, what is the expected number of failures before 5 successes?",
+        mustMatch: /Expected Failures = 15, Waiting Variance = 60/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nPump differential pressure is 200 bar. Hydraulic volumetric flow is 3 L/s. Delivered hydraulic power is 90 kW.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*60 kW/i,
+      },
+      {
+        prompt: "Delivered hydraulic power is 60 kW",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 162: Wave 64 — Hilbert Projection, Euler Homogeneous, Brent Cycle -> 10^18 Step, Hopcroft DFA, SPDK, Aurora 4/6, NaViT/M-RoPE & CSTR ──
+  {
+    sessionId: "fuzz_wave64_hilbertproj_eulerhomog_brentcycle_hopcroftdfa_spdk_aurora_mrope_cstr",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `brent_cycle_find(f, x0)` implementing Brent's teleporting cycle-detection algorithm returning (mu, lambda)",
+        mustMatch: /def brent_cycle_find/,
+        pyAssert:
+          "nxt = {0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 2}; assert brent_cycle_find(lambda x: nxt[x], 0) == (2, 4)",
+      },
+      {
+        prompt:
+          "now extend `brent_cycle_find` with `functional_graph_kth_step(f, x0, k)` handling k = 10**18 in O(mu + lambda) time",
+        mustMatch: /def functional_graph_kth_step/,
+        pyAssert:
+          "nxt = {0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 2}; assert functional_graph_kth_step(lambda x: nxt[x], 0, 10**18) == 4",
+      },
+      {
+        prompt:
+          "write a python function `minimize_dfa_hopcroft(alphabet, transitions, start, accepting)` implementing Hopcroft's DFA minimization",
+        mustMatch: /def minimize_dfa_hopcroft/,
+        pyAssert:
+          "tr = {(0,'0'):0, (0,'1'):1, (1,'0'):1, (1,'1'):2, (2,'0'):2, (2,'1'):3, (3,'0'):3, (3,'1'):0}; assert minimize_dfa_hopcroft(['0', '1'], tr, 0, {0, 2}) == 2",
+      },
+      {
+        prompt:
+          "prove the Hilbert space projection theorem onto a nonempty closed convex subset",
+        mustMatch: /HARD_VERIFIED[\s\S]*Parallelogram Law[\s\S]*−1\.2 ≤ 0/,
+      },
+      {
+        prompt:
+          "prove the Hilbert space projection theorem guarantees a unique closest point for every non-convex closed subset",
+        mustMatch: /FALSIFIED[\s\S]*\{−1, \+1\}/,
+      },
+      {
+        prompt:
+          "prove Euler's homogeneous function theorem x . grad f(x) = k f(x) for degree-k homogeneous C^1 functions",
+        mustMatch: /HARD_VERIFIED[\s\S]*15 = 3 · 5/,
+      },
+      {
+        prompt:
+          "prove Euler's homogeneous function theorem holds for inhomogeneous mixed-degree f(x, y) = x^3 + x y",
+        mustMatch: /FALSIFIED[\s\S]*5 ≠ 3·2 = 6/,
+      },
+      {
+        prompt:
+          "compare SPDK user-space NVMe queue pairs and Linux io_uring IORING_SETUP_IOPOLL against POSIX pread/pwrite on sub-10us NVMe SSDs",
+        mustMatch: /VFIO[\s\S]*IORING_SETUP_IOPOLL/i,
+      },
+      {
+        prompt:
+          "how does Amazon Aurora's 'The Log Is the Database' 4/6 cross-AZ redo-log storage quorum eliminate full-page writes and checkpoint network I/O?",
+        mustMatch: /V_W = 4[\s\S]*V_R = 3/,
+      },
+      {
+        prompt:
+          "how do NaViT native-resolution patch packing and Qwen2-VL 3D M-RoPE improve OCR and GUI grounding over fixed 224x224 ViT resizing?",
+        mustMatch: /NaViT[\s\S]*M-RoPE[\s\S]*temporal t, height h, width w/,
+      },
+      {
+        prompt:
+          "A steady-state CSTR of reactor volume 200 L processes a liquid feed at feed flow rate 50 L/min with first-order rate constant 0.75 1/min and inlet concentration 2.0 mol/L. Calculate space-time, Damkohler number, conversion, and effluent concentration.",
+        mustMatch: /4\.00[\s\S]*3\.000[\s\S]*75\.00\\?%[\s\S]*0\.5000/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

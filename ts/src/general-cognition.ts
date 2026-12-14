@@ -38,6 +38,62 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
+  if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
+    const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);
+    const a2M = /\b(?:throat\s+area|constriction\s+area|area\s+a_?2)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);
+    const dpM = /\b(?:pressure\s+drop|differential\s+pressure|delta\s*p)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(kpa|pa)\b/i.exec(prompt);
+    const rhoM = /\b(?:fluid\s+density|density)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/i.exec(prompt);
+    const cdM = /\bdischarge\s+coefficient(?:\s+c_?d)?(?:\s*(?:of|is|=|:))?\s*(0\.\d+|1(?:\.0+)?)\b/i.exec(prompt);
+    if (a1M && a2M && dpM && rhoM) {
+      const toM2 = (v: string, u: string) => Number(v) * (/^cm/i.test(u) ? 1e-4 : 1);
+      const a1 = toM2(a1M[1], a1M[2]);
+      const a2 = toM2(a2M[1], a2M[2]);
+      const dpPa = Number(dpM[1]) * (dpM[2].toLowerCase() === "kpa" ? 1e3 : 1);
+      const rho = Number(rhoM[1]);
+      const cd = cdM ? Number(cdM[1]) : 1.0;
+      if (a1 > a2 && a2 > 0 && dpPa > 0 && rho > 0) {
+        const betaSq = Math.pow(a2 / a1, 2);
+        const qM3s = cd * a2 * Math.sqrt((2 * dpPa) / (rho * (1 - betaSq)));
+        const qLs = qM3s * 1000;
+        return {
+          handled: true,
+          route: "general:venturi_meter_flow_rate",
+          answer:
+            `Applying the **Venturi Meter Continuity–Bernoulli Equation** ($Q = C_d A_2 \\sqrt{\\frac{2 \\Delta P}{\\rho (1 - (A_2/A_1)^2)}}$ with $C_d = ${cd}$, $A_1 = ${a1M[1]}\\text{ ${a1M[2]}}$, $A_2 = ${a2M[1]}\\text{ ${a2M[2]}}$, $\\Delta P = ${dpPa}\\text{ Pa}$, $\\rho = ${rho}\\text{ kg/m}^3$):\n\n` +
+            `• **Volumetric Flow Rate ($Q = ${qLs.toFixed(3)}\\text{ L/s}$):** $$Q = \\mathbf{${qM3s.toFixed(5)}\\text{ m}^3\\text{/s}} = \\mathbf{${qLs.toFixed(3)}\\text{ L/s}}$$`,
+        };
+      }
+    }
+  }
+
+  // Chemical Reaction Engineering First-Order `CSTR` Conversion (`X = (k * tau) / (1 + k * tau)`, `tau = V / Q_0`, `C_A = C_A0 * (1 - X)`) Solver!
+  if (/\bcstr\b|\bcontinuous\s+stirred[-\s]*tank\s+reactor\b/i.test(lo) && /\d/.test(prompt)) {
+    const vM = /\b(?:reactor\s+volume|volume\s+v)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*l\b/i.exec(prompt);
+    const qM = /\b(?:feed\s+flow\s+rate|volumetric\s+flow\s+rate|flow\s+rate\s+q_?0?)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*l\/min\b/i.exec(prompt);
+    const kM = /\b(?:rate\s+constant|first[-\s]*order\s+k)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:1\/min|min\^-1)\b/i.exec(prompt);
+    const ca0M = /\b(?:inlet\s+concentration|feed\s+concentration|c_?a0)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*mol\/l\b/i.exec(prompt);
+    if (vM && qM && kM) {
+      const vol = Number(vM[1]);
+      const q0 = Number(qM[1]);
+      const kRate = Number(kM[1]);
+      if (vol > 0 && q0 > 0 && kRate > 0) {
+        const tau = vol / q0;
+        const da = kRate * tau;
+        const conv = da / (1 + da);
+        const caOut = ca0M ? Number(ca0M[1]) * (1 - conv) : null;
+        return {
+          handled: true,
+          route: "general:cstr_first_order_conversion",
+          answer:
+            `Applying the **Steady-State First-Order \`CSTR\` Design Equation** ($\\tau = V / Q_0$, $\\text{Da} = k \\tau$, $X = \\frac{\\text{Da}}{1 + \\text{Da}}$ with $V = ${vol}\\text{ L}$, $Q_0 = ${q0}\\text{ L/min}$, $k = ${kRate}\\text{ min}^{-1}$):\n\n` +
+            `• **Space-Time ($\\tau = ${tau.toFixed(2)}\\text{ min}$) & Damköhler Number ($\\text{Da} = ${da.toFixed(3)}$):** $$X = \\frac{${da.toFixed(3)}}{1 + ${da.toFixed(3)}} = \\mathbf{${(conv * 100).toFixed(2)}\\%}\\;(${conv.toFixed(4)})$$` +
+            (caOut !== null ? `\n• **Effluent Concentration ($C_A = C_{A0}(1 - X) = ${caOut.toFixed(4)}\\text{ mol/L}$):** $$C_A = \\mathbf{${caOut.toFixed(4)}\\text{ mol/L}}$$` : ""),
+        };
+      }
+    }
+  }
+
   // Open-Channel Hydraulics `Manning's Equation` (`v = (1/n) * R_h^(2/3) * S^(1/2)` & Volumetric Discharge `Q = A * v`) Solver!
   if (/\bmanning(?:'s?)?\s+(?:equation|formula|open[-\s]*channel|roughness)\b/i.test(lo) && /\d/.test(prompt)) {
     const nM = /\b(?:manning(?:'s?)?\s+(?:roughness|n)|roughness\s+coefficient(?:\s+n)?)(?:\s*(?:of|is|=|:))?\s*(0\.\d+)\b/i.exec(prompt);

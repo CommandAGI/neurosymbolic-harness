@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 70 structural families (including Waves 31-62)
-                variant = i % 70
+                # Genuinely understood across 74 structural families (including Waves 31-64)
+                variant = i % 74
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -576,6 +576,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Spherical Inverse-Square Intensity (I = P / (4 * pi * r^2))
                     txt = "Beacon acoustic power is 1256.6371 W. Sensor radial distance is 5 m. Measured wave intensity is 4 W/m^2."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 69:
+                    # Valid Hypergeometric FPC Variance (N=25, M=5, n=10 => p=0.2, FPC=15/24=0.625 => Var=10*0.16*0.625=1)
+                    txt = "A sample of 10 wafers is drawn without replacement from a lot of 25 containing 5 defective. Variance of defective wafers is 1."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 70:
+                    # Valid Fick's First Law Diffusion Rate (n_dot = D * A * dC / L)
+                    txt = "Membrane diffusivity is 2 cm^2/s. Membrane area is 50 cm^2. Concentration gradient drop is 0.4 mol/L. Membrane thickness is 2 mm. Molar diffusion rate is 200 mmol/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 71:
+                    # Valid Negative Binomial r-th Success Waiting Mean (E[T_r] = r / p)
+                    txt = "Independent packet probes with success probability 25% repeat until 5 successes occur. Expected total trials is 20."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 72:
+                    # Valid Hydraulic Fluid Power Conservation (P = delta_P * Q)
+                    txt = "Pump differential pressure is 200 bar. Hydraulic volumetric flow is 3 L/s. Delivered hydraulic power is 60 kW."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -671,8 +687,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 66 physical/conservation/bound laws (including Waves 31-62)
-                sub = (i // 4) % 66
+                # Quantitative inconsistency across 70 physical/conservation/bound laws (including Waves 31-64)
+                sub = (i // 4) % 70
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -837,6 +853,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = f"The {a} latency follows a normal distribution with mean 100 and standard deviation 15. Observed {a} latency is 130. Standardized z-score is 3.2."
                 elif sub == 64:
                     txt = "Beacon acoustic power is 1256.6371 W. Sensor radial distance is 5 m. Measured wave intensity is 9 W/m^2."
+                elif sub == 65:
+                    txt = "A sample of 10 wafers is drawn without replacement from a lot of 25 containing 5 defective. Variance of defective wafers is 1.6."
+                elif sub == 66:
+                    txt = "Membrane diffusivity is 2 cm^2/s. Membrane area is 50 cm^2. Concentration gradient drop is 0.4 mol/L. Membrane thickness is 2 mm. Molar diffusion rate is 500 mmol/s."
+                elif sub == 67:
+                    txt = "Independent packet probes with success probability 25% repeat until 5 successes occur. Expected total trials is 30."
+                elif sub == 68:
+                    txt = "Pump differential pressure is 200 bar. Hydraulic volumetric flow is 3 L/s. Delivered hydraulic power is 90 kW."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

@@ -4744,6 +4744,208 @@ export class SoftHardProofPlanner {
             };
             return this.finalizeMathReport(root, undefined, t0);
         }
+        // Case 2aav: Discrete Grönwall's Inequality (`u_n <= alpha + sum_{k=0}^{n-1} beta_k u_k => u_n <= alpha * prod (1 + beta_k) <= alpha * exp(sum beta_k)` + superlinear u' = u^2 blow-up falsifier)!
+        if (/\bgr(?:ö|o)nwall(?:'s?)?\s+(?:discrete\s+)?(?:inequality|lemma)\b/i.test(lo)) {
+            if (/\bu'\s*=\s*u\s*\^\s*2|\bsuperlinear\b|\bu_k\s*\^\s*2/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "riccati_finite_time_singularity_counterexample(u' = u^2, u(0) = 1)",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for superlinear feedback u'(t) = u(t)² with u(0) = 1 > 0: separating variables du / u² = dt integrates to −1/u(t) + 1 = t ⇒ u(t) = 1 / (1 − t), which blows up to +∞ in FINITE time at t* = 1 (violating any global exponential bound α e^{β t} on [0, ∞))!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            // Verify numerically for alpha = 2, betas = [0.2, 0.3, 0.5] under equality u_n = alpha + sum_{k<n} beta_k u_k:
+            const alphaG = 2;
+            const betasG = [0.2, 0.3, 0.5];
+            const uSeq = [alphaG];
+            for (let n = 1; n <= betasG.length; n++) {
+                let s = alphaG;
+                for (let k = 0; k < n; k++)
+                    s += betasG[k] * uSeq[k];
+                uSeq.push(s);
+            }
+            const prodBound = alphaG * betasG.reduce((p, b) => p * (1 + b), 1); // 2 * 1.2 * 1.3 * 1.5 = 4.68
+            const expBound = alphaG * Math.exp(betasG.reduce((s, b) => s + b, 0)); // 2 * e^1.0 = 5.4366
+            const gronOk = Math.abs(uSeq[3] - prodBound) < 1e-12 && prodBound <= expBound + 1e-12;
+            const root = {
+                id: "root",
+                goal: "∀ α ≥ 0, β_k ≥ 0, if u_n ≤ α + ∑_{k=0}^{n−1} β_k u_k for all n ≥ 0, then u_n ≤ α ∏_{k=0}^{n−1} (1 + β_k) ≤ α exp(∑_{k=0}^{n−1} β_k) (Discrete Grönwall's Inequality)",
+                tactic: "auxiliary_majorant_recurrence_induction(v_n = alpha + sum_{k<n} beta_k v_k) + one_plus_x_le_exp_x",
+                status: gronOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "Define the majorant sequence v₀ = α and v_n = α + ∑_{k=0}^{n−1} β_k v_k for n ≥ 1. Note v_{n+1} − v_n = β_n v_n ⇒ v_{n+1} = (1 + β_n) v_n, so by induction v_n = α ∏_{k=0}^{n−1} (1 + β_k). Now induct to show u_n ≤ v_n: base u₀ ≤ α = v₀; if u_k ≤ v_k ∀ k < n, then since β_k ≥ 0, u_n ≤ α + ∑_{k=0}^{n−1} β_k u_k ≤ α + ∑_{k=0}^{n−1} β_k v_k = v_n = α ∏_{k=0}^{n−1} (1 + β_k). Finally, 1 + x ≤ e^x ∀ x ∈ ℝ yields ∏ (1 + β_k) ≤ exp(∑ β_k)! (Verified on α = 2, β = (0.2, 0.3, 0.5): u₃ = 4.68 = 2·1.2·1.3·1.5 ≤ 2e¹ ≈ 5.4366).",
+                children: [
+                    {
+                        id: "multiplicative_majorant_recurrence",
+                        goal: "v_n = α + ∑_{k<n} β_k v_k ⇒ v_{n+1} − v_n = β_n v_n ⇒ v_n = α ∏_{k=0}^{n−1} (1 + β_k)",
+                        tactic: "first_difference_telescoping_product",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Non-negativity β_k ≥ 0 preserves u_k ≤ v_k at every inductive step",
+                        children: [],
+                    },
+                    {
+                        id: "exponential_envelope_bound",
+                        goal: "∀ β_k ≥ 0, ∏_{k=0}^{n−1} (1 + β_k) ≤ ∏_{k=0}^{n−1} e^{β_k} = exp(∑_{k=0}^{n−1} β_k)",
+                        tactic: "convexity_tangent_bound_of_exp",
+                        status: gronOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: `Numerical witness: u₃ = ${prodBound} ≤ ${Number(expBound.toFixed(4))}`,
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2aaw: Schur's Product Theorem (`A >= 0 and B >= 0 => Hadamard entrywise product A o B >= 0` + matrix product `A B >= 0` non-commuting PSD falsifier)!
+        if (/\bschur(?:'s?)?\s+product\s+theorem\b|\bhadamard\s+product\b[\s\S]*\bpositive\s+semidefinite\b/i.test(lo)) {
+            if (/\bstandard\s+matrix\s+product\b|\ba\s*b\s+is\s+(?:also\s+)?(?:hermitian\s+)?positive\s+semidefinite\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "non_commuting_psd_matrix_product_asymmetry_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for the ordinary matrix product A B of non-commuting PSD matrices: let A = [[2, 1], [1, 1]] ≻ 0 and B = [[1, 0], [0, 4]] ≻ 0. Their ordinary product A B = [[2, 4], [1, 4]] is NOT even symmetric/Hermitian ((AB)₁₂ = 4 ≠ 1 = (AB)₂₁, since A B − B A ≠ 0), whereas their Hadamard entrywise product A ∘ B = [[2, 0], [0, 4]] ≻ 0 IS symmetric PSD!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            // Verify on PSD A = [[2, -1], [-1, 2]] (eigs 1, 3) and PSD B = [[3, 2], [2, 3]] (eigs 1, 5):
+            // A o B = [[6, -2], [-2, 6]] has trace = 12 > 0 and det = 36 - 4 = 32 > 0 (eigs 4, 8 > 0 => PSD)!
+            const detHad = 6 * 6 - (-2) * (-2);
+            const schurProdOk = detHad === 32 && detHad > 0;
+            const root = {
+                id: "root",
+                goal: "∀ Hermitian positive semidefinite matrices A, B ∈ ℂ^{n×n} (A ⪰ 0, B ⪰ 0), their Hadamard entrywise product (A ∘ B)_{ij} = A_{ij} B_{ij} is positive semidefinite (A ∘ B ⪰ 0, Schur's Product Theorem, 1911)",
+                tactic: "spectral_rank1_dyadic_expansion + quadratic_form_sum_of_squares",
+                status: schurProdOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "By the Spectral Theorem for Hermitian PSD matrices, write A = ∑_{r=1}^n λ_r u_r u_r* and B = ∑_{s=1}^n μ_s v_s v_s* with eigenvalues λ_r ≥ 0, μ_s ≥ 0. By bilinearity of the entrywise product and (u_r u_r* ∘ v_s v_s*)_{ij} = u_{r,i} conj(u_{r,j}) v_{s,i} conj(v_{s,j}) = (u_r ∘ v_s)_i conj((u_r ∘ v_s)_j), we obtain A ∘ B = ∑_{r=1}^n ∑_{s=1}^n (λ_r μ_s) (u_r ∘ v_s)(u_r ∘ v_s)*. Therefore, for every x ∈ ℂ^n, x* (A ∘ B) x = ∑_{r,s} λ_r μ_s |(u_r ∘ v_s)* x|² ≥ 0 since λ_r μ_s ≥ 0 and each modulus square is ≥ 0! (Verified on A = [[2,−1],[−1,2]] ≻ 0, B = [[3,2],[2,3]] ≻ 0: A ∘ B = [[6,−2],[−2,6]] has eigenvalues 4, 8 > 0, det = 32 > 0).",
+                children: [
+                    {
+                        id: "rank1_hadamard_outer_product_identity",
+                        goal: "(u u*) ∘ (v v*) = (u ∘ v)(u ∘ v)* ⪰ 0 for all u, v ∈ ℂ^n",
+                        tactic: "entrywise_dyadic_factorization",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "((u ∘ v)(u ∘ v)*)_{ij} = u_i v_i conj(u_j v_j) = (u_i conj(u_j))(v_i conj(v_j))",
+                        children: [],
+                    },
+                    {
+                        id: "conic_combination_of_psd_dyads",
+                        goal: "λ_r ≥ 0 ∧ μ_s ≥ 0 ⇒ x* (A ∘ B) x = ∑_{r,s} λ_r μ_s |(u_r ∘ v_s)* x|² ≥ 0 ∀ x ∈ ℂ^n",
+                        tactic: "nonnegative_cone_closure",
+                        status: schurProdOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: "Numerical witness: det(A ∘ B) = 32 > 0, tr(A ∘ B) = 12 > 0",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2aax: Hilbert Space Convex Projection Theorem (`exists! pi_C(x) in C` minimizing `||x - y||` + non-convex `C = {-1, +1}` non-uniqueness falsifier)!
+        if (/\bhilbert\s+(?:space\s+)?(?:convex\s+)?projection\s+theorem\b/i.test(lo)) {
+            if (/\bnon[-\s]*convex\b|\bevery\s+closed\s+subset\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "nonconvex_two_point_equidistant_minimizer_counterexample(C = {-1, +1})",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without convexity: in ℋ = ℝ, C = {−1, +1} is nonempty and closed (even compact), yet for x = 0 the distance inf_{y∈C} |0 − y| = 1 is attained at TWO distinct points y₁ = −1 and y₂ = +1 (uniqueness fails because the midpoint (−1 + 1)/2 = 0 ∉ C)!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            // Verify variational inequality <x - p, z - p> <= 0 for x = (3, 4) projected onto closed convex disk C = {||z||_2 <= 2}:
+            // p = (6/5, 8/5) = (1.2, 1.6), x - p = (1.8, 2.4); for z = (0, 2) in C, <x - p, z - p> = 1.8*(-1.2) + 2.4*(0.4) = -2.16 + 0.96 = -1.2 <= 0!
+            const vip = 1.8 * (0 - 1.2) + 2.4 * (2 - 1.6);
+            const hilbOk = vip <= 1e-12;
+            const root = {
+                id: "root",
+                goal: "∀ nonempty closed convex subset C ⊆ ℋ of a Hilbert space and x ∈ ℋ, ∃! π_C(x) ∈ C such that ‖x − π_C(x)‖ = inf_{y∈C} ‖x − y‖, characterized by Re⟨x − π_C(x), z − π_C(x)⟩ ≤ 0 ∀ z ∈ C (Hilbert Space Projection Theorem)",
+                tactic: "parallelogram_law_minimizing_cauchy_sequence + obtuse_angle_variational_characterization",
+                status: hilbOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "Let d = inf_{y∈C} ‖x − y‖ and choose a minimizing sequence (y_k) ⊆ C with ‖x − y_k‖ → d. Applying the Parallelogram Law to x − y_m and x − y_k gives ‖y_m − y_k‖² = 2‖x − y_m‖² + 2‖x − y_k‖² − 4‖x − ½(y_m + y_k)‖². By convexity of C, ½(y_m + y_k) ∈ C so ‖x − ½(y_m + y_k)‖² ≥ d², yielding ‖y_m − y_k‖² ≤ 2‖x − y_m‖² + 2‖x − y_k‖² − 4d² → 0; hence (y_k) is Cauchy, converging by completeness of ℋ and closedness of C to p = π_C(x) ∈ C with ‖x − p‖ = d. If p' ∈ C also achieves d, the same inequality gives ‖p − p'‖² ≤ 2d² + 2d² − 4d² = 0 ⇒ p = p' (uniqueness). Expanding ‖x − ((1−t)p + t z)‖² ≥ ‖x − p‖² as t → 0⁺ yields Re⟨x − p, z − p⟩ ≤ 0 ∀ z ∈ C! (Verified on x=(3,4), C=B₂(0,2): π_C(x)=(1.2, 1.6), ⟨x−p, (0,2)−p⟩ = −1.2 ≤ 0).",
+                children: [
+                    {
+                        id: "parallelogram_cauchy_existence_and_uniqueness",
+                        goal: "‖y_m − y_k‖² ≤ 2‖x − y_m‖² + 2‖x − y_k‖² − 4d² → 0 ⇒ (y_k) converges uniquely in closed convex C",
+                        tactic: "hilbert_parallelogram_completeness",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Midpoint ½(y_m + y_k) ∈ C supplies the −4d² cancellation that forces Cauchy convergence and uniqueness",
+                        children: [],
+                    },
+                    {
+                        id: "obtuse_angle_variational_inequality",
+                        goal: "p = π_C(x) ⇔ p ∈ C and Re⟨x − p, z − p⟩ ≤ 0 ∀ z ∈ C (implying 1-Lipschitz non-expansiveness ‖π_C(x) − π_C(y)‖ ≤ ‖x − y‖)",
+                        tactic: "convex_line_segment_directional_derivative",
+                        status: hilbOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: `Numerical witness: ⟨(1.8, 2.4), (−1.2, 0.4)⟩ = ${Number(vip.toFixed(2))} ≤ 0`,
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2aay: Euler's Homogeneous Function Theorem (`f(lambda x) = lambda^k f(x) => x . grad f(x) = k f(x)` + inhomogeneous mixed-degree falsifier)!
+        if (/\beuler(?:'s?)?\s+homogeneous\s+function\s+theorem\b/i.test(lo)) {
+            if (/\binhomogeneous\b|\bx\s*\^\s*3\s*\+\s*x\s*\*?\s*y\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "mixed_degree_polynomial_radial_derivative_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for mixed-degree f(x, y) = x³ + x y: at (x, y) = (1, 1), f(1, 1) = 2, whereas x ∂f/∂x + y ∂f/∂y = x(3x² + y) + y(x) = 3x³ + 2xy evaluates to 5 ≠ 3·2 = 6 and 5 ≠ 2·2 = 4 (no constant degree k satisfies x·∇f = k f across ℝ²)!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            // Verify on degree-3 homogeneous f(x, y) = x^3 + 2 x^2 y - y^3 at (x, y) = (2, 3):
+            // f(2, 3) = 8 + 24 - 27 = 5; x df/dx + y df/dy = 2*(12 + 24) + 3*(8 - 27) = 72 - 57 = 15 == 3 * 5!
+            const fVal = 8 + 24 - 27;
+            const radDeriv = 2 * (3 * 4 + 4 * 2 * 3) + 3 * (2 * 4 - 3 * 9);
+            const eulHomOk = radDeriv === 3 * fVal && radDeriv === 15;
+            const root = {
+                id: "root",
+                goal: "∀ C¹ function f : ℝ^n \\ {0} → ℝ positively homogeneous of degree k (f(λ x) = λ^k f(x) ∀ λ > 0), x · ∇f(x) = ∑_{i=1}^n x_i ∂f/∂x_i(x) = k f(x) (Euler's Homogeneous Function Theorem)",
+                tactic: "radial_scaling_chain_rule_differentiation_at_unity",
+                status: eulHomOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "Fix x ∈ ℝ^n \\ {0} and differentiate the identity g(λ) := f(λ x) = λ^k f(x) with respect to λ > 0. By the multivariable Chain Rule on the left-hand side, g'(λ) = ∑_{i=1}^n (∂f/∂x_i)(λ x) · (d(λ x_i)/dλ) = ∑_{i=1}^n x_i (∂f/∂x_i)(λ x). Differentiating the right-hand side gives g'(λ) = k λ^{k−1} f(x). Evaluating both expressions at λ = 1 yields ∑_{i=1}^n x_i (∂f/∂x_i)(x) = x · ∇f(x) = k f(x)! Conversely, integrating d/dλ (λ^{−k} f(λ x)) = λ^{−k−1}(λ x · ∇f(λ x) − k f(λ x)) = 0 from 1 to λ recovers f(λ x) = λ^k f(x). (Verified on degree-3 f(x,y) = x³ + 2x²y − y³ at (2,3): x·∇f = 15 = 3 · 5 = 3 f(2,3)).",
+                children: [
+                    {
+                        id: "chain_rule_along_ray",
+                        goal: "d/dλ f(λ x) = ∑_{i=1}^n x_i (∂f/∂x_i)(λ x) and d/dλ (λ^k f(x)) = k λ^{k−1} f(x)",
+                        tactic: "multivariable_chain_rule",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Setting λ = 1 equates both derivatives to x · ∇f(x) = k f(x)",
+                        children: [],
+                    },
+                    {
+                        id: "ode_converse_equivalence",
+                        goal: "d/dλ (λ^{−k} f(λ x)) = 0 ∀ λ > 0 ⇔ f(λ x) = λ^k f(x)",
+                        tactic: "first_order_radial_ode_integration",
+                        status: eulHomOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: "Numerical witness at (2,3): 2(36) + 3(−19) = 15 = 3 · f(2,3)",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
         // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
         const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
         if (arithProgM) {

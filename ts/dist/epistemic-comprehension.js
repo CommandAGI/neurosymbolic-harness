@@ -170,6 +170,16 @@ const UNIT_TABLE = {
     "kw/m2": { family: "irradiance", scale: 1e3, base: "W/m^2" },
     "mw/cm^2": { family: "irradiance", scale: 10, base: "W/m^2" },
     "mw/cm2": { family: "irradiance", scale: 10, base: "W/m^2" },
+    "m^2/s": { family: "diffusivity", scale: 1, base: "m^2/s" },
+    "m2/s": { family: "diffusivity", scale: 1, base: "m^2/s" },
+    "cm^2/s": { family: "diffusivity", scale: 1e-4, base: "m^2/s" },
+    "cm2/s": { family: "diffusivity", scale: 1e-4, base: "m^2/s" },
+    "mm^2/s": { family: "diffusivity", scale: 1e-6, base: "m^2/s" },
+    "mm2/s": { family: "diffusivity", scale: 1e-6, base: "m^2/s" },
+    "mol/s": { family: "molar_flux_rate", scale: 1, base: "mol/s" },
+    "mmol/s": { family: "molar_flux_rate", scale: 1e-3, base: "mol/s" },
+    "umol/s": { family: "molar_flux_rate", scale: 1e-6, base: "mol/s" },
+    "µmol/s": { family: "molar_flux_rate", scale: 1e-6, base: "mol/s" },
     turn: { family: "turns", scale: 1, base: "turns" },
     turns: { family: "turns", scale: 1, base: "turns" },
     bit: { family: "information", scale: 1, base: "bits" },
@@ -343,7 +353,7 @@ const STOP_ENTITIES = new Set([
     "therefore", "however", "moreover", "furthermore", "although", "unless", "if", "then", "every",
     "all", "any", "each", "some", "most", "many", "none", "both", "system", "process", "value",
     "total", "amount", "number", "rate", "level", "state", "result", "effect", "cause", "part",
-    "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal",
+    "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity",
 ]);
 function normalizeEntity(raw) {
     return raw
@@ -1142,6 +1152,53 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const hypergeomM = !matchedAny
+                ? /^(?:a\s+|the\s+)?sample\s+of\s+(\d+)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\s+is\s+drawn\s+without\s+replacement\s+from\s+(?:a\s+lot\s+of\s+|a\s+population\s+of\s+)?(\d+)\s+containing\s+(\d+)\s+defective\b.*$/i.exec(sClean)
+                : null;
+            if (hypergeomM) {
+                const nDraw = Number(hypergeomM[1]);
+                const hSubj = normalizeEntity(hypergeomM[2]);
+                const nPop = Number(hypergeomM[3]);
+                const mDef = Number(hypergeomM[4]);
+                if (hSubj && nPop > 1 && nDraw > 0 && nDraw <= nPop && mDef >= 0 && mDef <= nPop) {
+                    definedInText[hSubj] = definedInText[hSubj] || "hypergeometric sample";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: hSubj,
+                        relation: `HypergeomSpec:${hSubj}|${nPop}|${mDef}|${nDraw}`,
+                        object: `Hypergeometric(N=${nPop}, M=${mDef}, n=${nDraw})`,
+                        numericValue: (nDraw * mDef) / nPop,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const negBinomM = !matchedAny
+                ? /^(?:independent\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\s+with\s+success\s+probability\s+(\d+(?:\.\d+)?)\s*%\s+repeat\s+until\s+(\d+)\s+successes?\s+occur$/i.exec(sClean)
+                : null;
+            if (negBinomM) {
+                const nbSubj = normalizeEntity(negBinomM[1]);
+                const pPct = Number(negBinomM[2]);
+                const rSucc = Number(negBinomM[3]);
+                if (nbSubj && pPct > 0 && pPct <= 100 && rSucc > 0) {
+                    definedInText[nbSubj] = definedInText[nbSubj] || "negative binomial trial process";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: nbSubj,
+                        relation: `NegBinomSpec:${nbSubj}|${rSucc}|${pPct}`,
+                        object: `NegBinomial(r=${rSucc}, p=${pPct}%)`,
+                        numericValue: rSucc / (pPct / 100),
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -1165,7 +1222,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -5408,6 +5465,173 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Hypergeometric Without-Replacement Mean & Finite-Population Correction Variance (`Var(K) = n*(M/N)*(1 - M/N)*((N - n)/(N - 1))`)!
+        const hyperSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("HypergeomSpec:") && c.status === "admitted");
+        if (hyperSpecs.length === 1) {
+            const hs = hyperSpecs[0];
+            const [, nPopStr, mDefStr, nDrawStr] = hs.relation.slice("HypergeomSpec:".length).split("|");
+            const nPop = Number(nPopStr);
+            const mDef = Number(mDefStr);
+            const nDraw = Number(nDrawStr);
+            if (nPop > 1 && nDraw > 0) {
+                const pDef = mDef / nPop;
+                const fpc = (nPop - nDraw) / (nPop - 1);
+                const expHVar = Number((nDraw * pDef * (1 - pDef) * fpc).toFixed(4));
+                const hVarClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                    c.relation === "HasQuantity" &&
+                    c.status === "admitted" &&
+                    typeof c.numericValue === "number" &&
+                    /\bvariance\b/i.test(c.subject));
+                if (hVarClaim) {
+                    const hvOk = Math.abs(hVarClaim.numericValue - expHVar) <= 2e-2;
+                    if (!hvOk) {
+                        quantErrors++;
+                        hVarClaim.status = "quarantined";
+                        hVarClaim.quarantineReason = `Violates Hypergeometric FPC variance n·(M/N)(1−M/N)·(N−n)/(N−1) = ${expHVar} (stated ${hVarClaim.numericValue})`;
+                        gaps.push({
+                            kind: "quantitative_inconsistency",
+                            location: `Sentences ${hs.sentenceIndex} & ${hVarClaim.sentenceIndex}`,
+                            detail: `Hypergeometric-variance mismatch (with FPC (N−n)/(N−1) = ${Number(fpc.toFixed(4))}): expected ${expHVar}, disagreeing with stated ${hVarClaim.subject} (${hVarClaim.numericValue}).`,
+                            clarifyingQuestion: `For sampling without replacement $K \\sim \\operatorname{Hypergeometric}(N=${nPop}, M=${mDef}, n=${nDraw})$, finite-population correction gives **$\\operatorname{Var}(K) = n p(1-p)\\frac{N-n}{N-1} = ${expHVar}$**, whereas sentence ${hVarClaim.sentenceIndex} states **${hVarClaim.numericValue}** — should **${hVarClaim.subject}** be **${expHVar}**?`,
+                        });
+                    }
+                    probes.push({
+                        id: `p_${++probeIdx}`,
+                        kind: "hypergeometric_fpc_moment_reconciliation",
+                        question: `Closed-book Hypergeometric FPC variance: Does stated ${hVarClaim.subject} (${hVarClaim.numericValue}) equal ${expHVar}?`,
+                        expected: `${expHVar}`,
+                        actual: `${hVarClaim.numericValue}`,
+                        passed: hvOk,
+                    });
+                }
+            }
+        }
+        // Fick's First Law Steady-State Molar Diffusion Rate Conservation (`n_dot = D * A * delta_C / L`)!
+        const fickDClaims = admittedBindingsByFamily("diffusivity");
+        const fickAClaims = admittedBindingsByFamily("area");
+        const fickCClaims = admittedBindingsByFamily("molarity");
+        const fickLClaims = admittedBindingsByFamily("length");
+        const fickFluxClaims = admittedBindingsByFamily("molar_flux_rate");
+        if (fickDClaims.length === 1 &&
+            fickAClaims.length === 1 &&
+            fickCClaims.length === 1 &&
+            fickLClaims.length === 1 &&
+            fickFluxClaims.length === 1) {
+            const dc = fickDClaims[0];
+            const ac = fickAClaims[0];
+            const cc = fickCClaims[0];
+            const lc = fickLClaims[0];
+            const fc = fickFluxClaims[0];
+            const dM2s = toCanonicalUnit(dc.numericValue, dc.numericUnit).canonicalValue;
+            const aM2 = toCanonicalUnit(ac.numericValue, ac.numericUnit).canonicalValue;
+            const cMolM3 = toCanonicalUnit(cc.numericValue, cc.numericUnit).canonicalValue * 1e3; // mol/L -> mol/m^3
+            const lM = toCanonicalUnit(lc.numericValue, lc.numericUnit).canonicalValue;
+            const fMolS = toCanonicalUnit(fc.numericValue, fc.numericUnit).canonicalValue;
+            if (lM > 0) {
+                const expFMolS = (dM2s * aM2 * cMolM3) / lM;
+                const fScale = toCanonicalUnit(1, fc.numericUnit).canonicalValue || 1;
+                const expStatedF = Number((expFMolS / fScale).toFixed(4));
+                const fUnitLbl = fc.numericUnit || "mmol/s";
+                const dispExpF = `${expStatedF} ${fUnitLbl}`;
+                const dispActF = `${fc.numericValue} ${fUnitLbl}`;
+                const fickOk = Math.abs(fMolS - expFMolS) <= 2e-3 * Math.max(1e-9, Math.abs(expFMolS));
+                if (!fickOk) {
+                    quantErrors++;
+                    fc.status = "quarantined";
+                    fc.quarantineReason = `Violates Fick's First Law molar diffusion rate ṅ = D·A·ΔC/L = ${dispExpF} (stated ${fc.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${dc.sentenceIndex}, ${ac.sentenceIndex}, ${cc.sentenceIndex}, ${lc.sentenceIndex} & ${fc.sentenceIndex}`,
+                        detail: `Fick's-Law diffusion mismatch (ṅ = D·A·ΔC/L): expected ${dispExpF}, disagreeing with stated ${fc.subject} (${fc.object}).`,
+                        clarifyingQuestion: `By **Fick's First Law of Diffusion** ($\\dot{n} = D A \\frac{\\Delta C}{L}$), **$\\dot{n} = ${dispExpF}$**, whereas sentence ${fc.sentenceIndex} states **${fc.object}** — should **${fc.subject}** be **${dispExpF}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "physical_law_conservation",
+                    question: `Closed-book Fick's First Law diffusion (ṅ = D·A·ΔC/L): Does stated ${fc.subject} (${fc.object}) equal ${dispExpF}?`,
+                    expected: dispExpF,
+                    actual: dispActF,
+                    passed: fickOk,
+                });
+            }
+        }
+        // Negative Binomial / Pascal r-th Success Waiting-Time Mean (`r / p`) & Variance (`r*(1 - p) / p^2`) Reconciliation!
+        const negBinomSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("NegBinomSpec:") && c.status === "admitted");
+        if (negBinomSpecs.length === 1) {
+            const nbs = negBinomSpecs[0];
+            const [, rStr, pPctStr] = nbs.relation.slice("NegBinomSpec:".length).split("|");
+            const rTarget = Number(rStr);
+            const pFrac = Number(pPctStr) / 100;
+            if (rTarget > 0 && pFrac > 0 && pFrac <= 1) {
+                const expNbMean = Number((rTarget / pFrac).toFixed(4));
+                const nbMeanClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                    c.relation === "HasQuantity" &&
+                    c.status === "admitted" &&
+                    typeof c.numericValue === "number" &&
+                    /\bexpected\s+total\s+(?:trials|attempts)\b/i.test(c.subject));
+                if (nbMeanClaim) {
+                    const nbmOk = Math.abs(nbMeanClaim.numericValue - expNbMean) <= 2e-2;
+                    if (!nbmOk) {
+                        quantErrors++;
+                        nbMeanClaim.status = "quarantined";
+                        nbMeanClaim.quarantineReason = `Violates Negative Binomial waiting expectation E[T_r] = r/p = ${rTarget}/${pFrac} = ${expNbMean} (stated ${nbMeanClaim.numericValue})`;
+                        gaps.push({
+                            kind: "quantitative_inconsistency",
+                            location: `Sentences ${nbs.sentenceIndex} & ${nbMeanClaim.sentenceIndex}`,
+                            detail: `Negative-Binomial waiting-mean mismatch (E[T_r] = r/p): ${rTarget} / ${pFrac} = ${expNbMean}, disagreeing with stated ${nbMeanClaim.subject} (${nbMeanClaim.numericValue}).`,
+                            clarifyingQuestion: `For $T_r \\sim \\operatorname{NegBinomial}(r=${rTarget}, p=${pFrac})$, **$E[T_r] = r / p = ${expNbMean}$**, whereas sentence ${nbMeanClaim.sentenceIndex} states **${nbMeanClaim.numericValue}** — should **${nbMeanClaim.subject}** be **${expNbMean}**?`,
+                        });
+                    }
+                    probes.push({
+                        id: `p_${++probeIdx}`,
+                        kind: "negative_binomial_waiting_reconciliation",
+                        question: `Closed-book Negative Binomial expectation (E[T_r] = r/p): Does stated ${nbMeanClaim.subject} (${nbMeanClaim.numericValue}) equal ${expNbMean}?`,
+                        expected: `${expNbMean}`,
+                        actual: `${nbMeanClaim.numericValue}`,
+                        passed: nbmOk,
+                    });
+                }
+            }
+        }
+        // Hydraulic Fluid Power Conservation (`P_hyd = delta_P * Q`: pressure [Pa] × flow_rate [m³/s] == power [W])!
+        const hydPresClaims = admittedBindingsByFamily("pressure");
+        const hydFlowClaims = admittedBindingsByFamily("flow_rate");
+        const hydPowClaims = admittedBindingsByFamily("power");
+        if (hydPresClaims.length === 1 && hydFlowClaims.length === 1 && hydPowClaims.length === 1) {
+            const pc = hydPresClaims[0];
+            const qc = hydFlowClaims[0];
+            const pwc = hydPowClaims[0];
+            const pPa = toCanonicalUnit(pc.numericValue, pc.numericUnit).canonicalValue;
+            const qM3s = toCanonicalUnit(qc.numericValue, qc.numericUnit).canonicalValue * 1e-3; // canonical L/s -> m^3/s
+            const pwWatts = toCanonicalUnit(pwc.numericValue, pwc.numericUnit).canonicalValue;
+            const expPwW = pPa * qM3s;
+            const pwScale = toCanonicalUnit(1, pwc.numericUnit).canonicalValue || 1;
+            const expStatedPw = Number((expPwW / pwScale).toFixed(4));
+            const pwUnitLbl = pwc.numericUnit || "kW";
+            const dispExpPw = `${expStatedPw} ${pwUnitLbl}`;
+            const dispActPw = `${pwc.numericValue} ${pwUnitLbl}`;
+            const hydOk = Math.abs(pwWatts - expPwW) <= 1.5e-3 * Math.max(1e-6, Math.abs(expPwW));
+            if (!hydOk) {
+                quantErrors++;
+                pwc.status = "quarantined";
+                pwc.quarantineReason = `Violates hydraulic fluid power P = ΔP·Q (${pc.object} × ${qc.object} = ${dispExpPw}, not ${pwc.object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${pc.sentenceIndex}, ${qc.sentenceIndex} & ${pwc.sentenceIndex}`,
+                    detail: `Hydraulic-power mismatch (P = ΔP·Q): ${pc.object} × ${qc.object} = ${dispExpPw}, disagreeing with stated ${pwc.subject} (${pwc.object}).`,
+                    clarifyingQuestion: `By **hydraulic power conservation** ($P = \\Delta P \\cdot Q$), **${pc.object} $\\times$ ${qc.object} = ${dispExpPw}**, whereas sentence ${pwc.sentenceIndex} states **${pwc.object}** — should **${pwc.subject}** be **${dispExpPw}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book hydraulic fluid power (P = ΔP·Q): Does stated ${pwc.subject} (${pwc.object}) equal ${dispExpPw}?`,
+                expected: dispExpPw,
+                actual: dispActPw,
+                passed: hydOk,
+            });
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -6573,7 +6797,7 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
-                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -7819,6 +8043,37 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_inverse_square_intensity_query",
                     answer: `**${dispI} ${iUnit}** — by **spherical inverse-square spreading** ($I(r) = \\frac{P}{4\\pi r^2}$) over \`${latest.ingestionId}\` at $r = ${isoAtM[1]}\\text{ ${isoAtM[2]}}$.`,
+                };
+            }
+        }
+        // 2b-29. Hypergeometric Finite-Population Correction Factor Follow-Up QA
+        if (/\bfinite[-\s]*population\s+correction\b/i.test(prompt)) {
+            const admHyp = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("HypergeomSpec:"));
+            if (admHyp) {
+                const [, nPopStr, , nDrawStr] = admHyp.relation.slice("HypergeomSpec:".length).split("|");
+                const nPop = Number(nPopStr);
+                const nDraw = Number(nDrawStr);
+                const fpc = Number(((nPop - nDraw) / (nPop - 1)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_hypergeometric_fpc_query",
+                    answer: `**FPC = ${fpc}** — for admitted $\\operatorname{Hypergeometric}(N=${nPop}, n=${nDraw})$ in \`${latest.ingestionId}\`, $\\text{FPC} = \\frac{N - n}{N - 1} = \\frac{${nPop - nDraw}}{${nPop - 1}} = ${fpc}$.`,
+                };
+            }
+        }
+        // 2b-30. Negative Binomial Expected Failures Before r-th Success Follow-Up QA
+        if (/\bexpected\s+(?:number\s+of\s+)?failures\b/i.test(prompt)) {
+            const admNb = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("NegBinomSpec:"));
+            if (admNb) {
+                const [, rStr, pPctStr] = admNb.relation.slice("NegBinomSpec:".length).split("|");
+                const rTarget = Number(rStr);
+                const pFrac = Number(pPctStr) / 100;
+                const expFail = Number(((rTarget * (1 - pFrac)) / pFrac).toFixed(4));
+                const expVar = Number(((rTarget * (1 - pFrac)) / (pFrac * pFrac)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_negbinom_failures_query",
+                    answer: `**Expected Failures = ${expFail}, Waiting Variance = ${expVar}** — for admitted $\\operatorname{NegBinomial}(r=${rTarget}, p=${pFrac})$ in \`${latest.ingestionId}\`, $E[F_r] = \\frac{r(1-p)}{p} = ${expFail}$ and $\\operatorname{Var}(T_r) = \\frac{r(1-p)}{p^2} = ${expVar}$.`,
                 };
             }
         }

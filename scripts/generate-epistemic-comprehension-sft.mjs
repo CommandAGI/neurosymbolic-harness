@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 7400;
+  const totalFamilies = 7800;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 74;
+    const kind = i % 78;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1247,7 +1247,7 @@ async function main() {
           family: "gaussian_zscore_standardization_and_repair",
         });
       }
-    } else {
+    } else if (kind === 73) {
       // 74. Spherical Inverse-Square Wave Intensity (I = P / (4 * pi * r^2)) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Beacon acoustic power is 1256.6371 W. Sensor radial distance is 5 m. Measured wave intensity is 9 W/m^2.`;
@@ -1260,6 +1260,66 @@ async function main() {
             [`Measured wave intensity is 4 W/m^2`, r2.answer],
           ],
           family: "spherical_inverse_square_intensity_and_repair",
+        });
+      }
+    } else if (kind === 74) {
+      // 75. Hypergeometric Sampling-Without-Replacement FPC Variance violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A sample of 10 wafers is drawn without replacement from a lot of 25 containing 5 defective. Variance of defective wafers is 1.6.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Variance of defective wafers is 1`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this wafer lot hypergeometric audit: ${passage}`, conciseReportReply(r1)],
+            [`Variance of defective wafers is 1`, r2.answer],
+          ],
+          family: "hypergeometric_fpc_variance_and_repair",
+        });
+      }
+    } else if (kind === 75) {
+      // 76. Fick's First Law Molar Diffusion Rate (n_dot = D * A * dC / L) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Membrane diffusivity is 2 cm^2/s. Membrane area is 50 cm^2. Concentration gradient drop is 0.4 mol/L. Membrane thickness is 2 mm. Molar diffusion rate is 500 mmol/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Molar diffusion rate is 200 mmol/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this membrane diffusion spec: ${passage}`, conciseReportReply(r1)],
+            [`Molar diffusion rate is 200 mmol/s`, r2.answer],
+          ],
+          family: "ficks_first_law_diffusion_and_repair",
+        });
+      }
+    } else if (kind === 76) {
+      // 77. Negative Binomial r-th Success Waiting Mean (E[T_r] = r / p) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Independent packet probes with success probability 25% repeat until 5 successes occur. Expected total trials is 30.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Expected total trials is 20`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this negative binomial probe model: ${passage}`, conciseReportReply(r1)],
+            [`Expected total trials is 20`, r2.answer],
+          ],
+          family: "negative_binomial_waiting_and_repair",
+        });
+      }
+    } else {
+      // 78. Hydraulic Fluid Power Conservation (P = delta_P * Q) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Pump differential pressure is 200 bar. Hydraulic volumetric flow is 3 L/s. Delivered hydraulic power is 90 kW.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Delivered hydraulic power is 60 kW`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this hydraulic pump spec: ${passage}`, conciseReportReply(r1)],
+            [`Delivered hydraulic power is 60 kW`, r2.answer],
+          ],
+          family: "hydraulic_fluid_power_and_repair",
         });
       }
     }
