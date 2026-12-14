@@ -4102,7 +4102,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5be. Linux Kernel I/O: Zero-Copy `sendfile(2)` / Scatter-Gather DMA vs. `read(2)` + `write(2)`!
   if (
-    !/\bapache\s+arrow\b|\barrow\s+flight\b|\baf_xdp\b|\bxsk\b|\bumem\b|\bdpdk\b/i.test(lo) &&
+    !/(?:\bapache\s+arrow\b|\barrow\s+flight\b|\baf_xdp\b|\bxsk\b|\bumem\b|\bdpdk\b|msg_zerocopy|so_ee_origin_zerocopy)/i.test(lo) &&
     (/\bsendfile\b/i.test(lo) || (/\bzero[-\s]*copy\b/i.test(lo) && /\b(?:read|write|dma|kernel|socket)\b/i.test(lo)))
   ) {
     return {
@@ -5891,7 +5891,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5cv. Machine Learning / Optimization: Decoupled Weight Decay (`AdamW`) vs. L2-Regularized `Adam`!
-  if (/\badamw\b/i.test(lo) && /\b(?:adam\b|weight\s+decay|l2\s+regularization|decoupled)/i.test(lo)) {
+  if (!/(?:\bpaged\s*adamw\b|\bzero[-\s]*offload\b)/i.test(lo) && /\badamw\b/i.test(lo) && /\b(?:adam\b|weight\s+decay|l2\s+regularization|decoupled)/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:ml_adamw_decoupled_weight_decay",
@@ -7219,7 +7219,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5dy. Analytical Databases: Columnar `Parquet` Encodings (`Dictionary` + `RLE` + `Bit-Packing`), Zone-Map Row-Group Skipping & Late Materialization!
   if (
-    !/\bfastlanes\b|\blance\b|\bvortex\b|\biceberg\b|\bdelta\s+lake\b/i.test(lo) &&
+    !/(?:\bfastlanes\b|\blance\b|\bvortex\b|\biceberg\b|\bdelta\s+lake\b|\bdremel\b|\brepetition\s+levels?\b|\bdefinition\s+levels?\b|\bclickhouse\b|\bsparse\s+primary\s+index)/i.test(lo) &&
     (/\bparquet\b|\bcolumnar\b[\s\S]*\b(?:row[-\s]*oriented|late\s+materialization|zone\s+maps?|dictionary|rle)\b/i.test(lo))
   ) {
     return {
@@ -13720,6 +13720,593 @@ export function tryMultiTurnDiscourse(opts: {
         `   - \`torch.compile\` lowers arbitrary Python scalar transformations (e.g. Gemma-2 \`softcap * tanh(score / softcap)\` or ALiBi \`score - slope * (q_idx - kv_idx)\`) directly into the **on-chip SRAM inner loop** of a generated FlashAttention Triton kernel — **zero $L \\times L$ bias matrix allocation** and auto-generated backward \`vjp\`!\n` +
         `2. **Two-Tier \`BlockMask\` Skipping 100%-Masked Tiles ($O(\\text{active blocks})$ FLOPs):**\n` +
         `   - Precomputes a coarse $128 \\times 128$ tile classification: **Empty tiles** are skipped completely (**zero GEMM FLOPs and zero HBM loads!**), **Full tiles** run unmasked fast-path Tensor-Core GEMMs without branch checks, and **Partial boundary tiles** apply the exact elementwise \`mask_mod\`!`,
+    };
+  }
+
+  // 5gch. Multi-Turn `ScapegoatTree` (Alpha-Weight-Balanced BST Rebuild) -> Turn 2 `scapegoat_kth_element`!
+  const priorSgMsg = [...history].reverse().find((m) => m.role === "assistant" && /class\s+ScapegoatTree\b/.test(m.text));
+  if (
+    priorSgMsg &&
+    /\b(?:scapegoat_kth_element|k[-\s]*th\s+smallest|order[-\s]*statistic|rank\s+lookup)\b/i.test(lo)
+  ) {
+    const priorFence = /```python\n([\s\S]*?)```/.exec(priorSgMsg.text);
+    const baseCode = priorFence ? priorFence[1].trim() : "";
+    const extCode = [
+      `def scapegoat_kth_element(tree: ScapegoatTree, k: int) -> int:`,
+      `    """0-indexed k-th smallest element in O(log n) using subtree sizes."""`,
+      `    node = tree.root`,
+      `    if node is None or k < 0 or k >= node.size:`,
+      `        raise IndexError("k out of bounds")`,
+      `    while node is not None:`,
+      `        left_sz = node.left.size if node.left is not None else 0`,
+      `        if k == left_sz:`,
+      `            return node.key`,
+      `        elif k < left_sz:`,
+      `            node = node.left`,
+      `        else:`,
+      `            k -= left_sz + 1`,
+      `            node = node.right`,
+      `    raise IndexError("k out of bounds")`,
+    ].join("\n");
+    const fullCode = `${baseCode}\n\n${extCode}`;
+    const verifyCode = [
+      fullCode,
+      `_sg = ScapegoatTree(0.65)`,
+      `for _v in [40, 10, 20, 30, 50, 25, 27, 26, 5]:`,
+      `    _sg.insert(_v)`,
+      `assert [scapegoat_kth_element(_sg, _i) for _i in range(9)] == [5, 10, 20, 25, 26, 27, 30, 40, 50]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_scapegoat_kth_element",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        `Here is \`scapegoat_kth_element(tree, k)\`, descending \`ScapegoatTree\` subtree sizes in **$O(\\log_{1/\\alpha} n)$ worst-case time**:\n\n` +
+        `\`\`\`python\n${fullCode}\n\`\`\``,
+    };
+  }
+
+  if (/\bscapegoattree\b|\bscapegoat\s+tree\b[\s\S]*\b(?:python|class|insert|rebuild|alpha)\b/i.test(lo)) {
+    const sgCode = [
+      `import math`,
+      ``,
+      `class _SGNode:`,
+      `    __slots__ = ("key", "left", "right", "size")`,
+      `    def __init__(self, key: int):`,
+      `        self.key = key`,
+      `        self.left = None`,
+      `        self.right = None`,
+      `        self.size = 1`,
+      ``,
+      `class ScapegoatTree:`,
+      `    """Galperin & Rivest alpha-weight-balanced BST with O(log n) amortized rebuilds and zero per-node color/height bits."""`,
+      `    def __init__(self, alpha: float = 0.67):`,
+      `        assert 0.5 < alpha < 1.0`,
+      `        self.alpha = alpha`,
+      `        self.root = None`,
+      ``,
+      `    @staticmethod`,
+      `    def _sz(node) -> int:`,
+      `        return node.size if node is not None else 0`,
+      ``,
+      `    @classmethod`,
+      `    def _pull(cls, node) -> None:`,
+      `        node.size = 1 + cls._sz(node.left) + cls._sz(node.right)`,
+      ``,
+      `    def _flatten(self, node, out: list) -> None:`,
+      `        if node is None:`,
+      `            return`,
+      `        self._flatten(node.left, out)`,
+      `        out.append(node)`,
+      `        self._flatten(node.right, out)`,
+      ``,
+      `    def _build_balanced(self, arr: list, lo: int, hi: int):`,
+      `        if lo > hi:`,
+      `            return None`,
+      `        mid = (lo + hi) // 2`,
+      `        root = arr[mid]`,
+      `        root.left = self._build_balanced(arr, lo, mid - 1)`,
+      `        root.right = self._build_balanced(arr, mid + 1, hi)`,
+      `        self._pull(root)`,
+      `        return root`,
+      ``,
+      `    def insert(self, key: int) -> bool:`,
+      `        if self.root is None:`,
+      `            self.root = _SGNode(key)`,
+      `            return True`,
+      `        path = []`,
+      `        cur = self.root`,
+      `        while True:`,
+      `            path.append(cur)`,
+      `            if key == cur.key:`,
+      `                return False`,
+      `            elif key < cur.key:`,
+      `                if cur.left is None:`,
+      `                    cur.left = _SGNode(key)`,
+      `                    path.append(cur.left)`,
+      `                    break`,
+      `                cur = cur.left`,
+      `            else:`,
+      `                if cur.right is None:`,
+      `                    cur.right = _SGNode(key)`,
+      `                    path.append(cur.right)`,
+      `                    break`,
+      `                cur = cur.right`,
+      `        for anc in reversed(path[:-1]):`,
+      `            self._pull(anc)`,
+      `        depth = len(path) - 1`,
+      `        max_depth = math.floor(math.log(self.root.size, 1.0 / self.alpha))`,
+      `        if depth > max_depth:`,
+      `            for idx in range(len(path) - 2, -1, -1):`,
+      `                u = path[idx]`,
+      `                if max(self._sz(u.left), self._sz(u.right)) > self.alpha * u.size:`,
+      `                    nodes = []`,
+      `                    self._flatten(u, nodes)`,
+      `                    rebuilt = self._build_balanced(nodes, 0, len(nodes) - 1)`,
+      `                    if idx == 0:`,
+      `                        self.root = rebuilt`,
+      `                    else:`,
+      `                        parent = path[idx - 1]`,
+      `                        if parent.left is u:`,
+      `                            parent.left = rebuilt`,
+      `                        else:`,
+      `                            parent.right = rebuilt`,
+      `                    break`,
+      `        return True`,
+      ``,
+      `    def search(self, key: int) -> bool:`,
+      `        cur = self.root`,
+      `        while cur is not None:`,
+      `            if key == cur.key:`,
+      `                return True`,
+      `            cur = cur.left if key < cur.key else cur.right`,
+      `        return False`,
+      ``,
+      `    def height(self) -> int:`,
+      `        def _h(n):`,
+      `            return 0 if n is None else 1 + max(_h(n.left), _h(n.right))`,
+      `        return _h(self.root)`,
+      ``,
+      `    def inorder(self) -> list:`,
+      `        nodes = []`,
+      `        self._flatten(self.root, nodes)`,
+      `        return [n.key for n in nodes]`,
+    ].join("\n");
+    const verifySg = [
+      sgCode,
+      `_t = ScapegoatTree(0.65)`,
+      `for _x in range(1, 33):`,
+      `    assert _t.insert(_x) is True`,
+      `assert _t.inorder() == list(range(1, 33))`,
+      `assert _t.height() <= 9`,
+      `assert _t.search(17) is True and _t.search(99) is False`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_scapegoat_tree_alpha_balanced",
+      pythonCodeToVerify: verifySg,
+      answer:
+        `Here is a **Galperin–Rivest \`ScapegoatTree\`** ($\\alpha$-weight-balanced BST), maintaining **$O(\\log_{1/\\alpha} n)$ worst-case search height** and **$O(\\log n)$ amortized insertion** via flat-array subtree rebuilds whenever insertion depth exceeds $\\lfloor \\log_{1/\\alpha} n \\rfloor$:\n\n` +
+        `\`\`\`python\n${sgCode}\n\`\`\``,
+    };
+  }
+
+  // 5gci. String Algorithms: Booth's O(n) Lexicographically Minimal Cyclic String Rotation (`booth_min_cyclic_rotation`)!
+  if (/\bbooth_min_cyclic_rotation\b|\bbooth(?:'s?)?\b[\s\S]*\b(?:rotation|lexicograph|cyclic|string)/i.test(lo)) {
+    const boothCode = [
+      `def booth_min_cyclic_rotation(s: str) -> str:`,
+      `    """Booth's (1980) O(n) KMP-failure-function lexicographically minimal cyclic rotation."""`,
+      `    n = len(s)`,
+      `    if n <= 1:`,
+      `        return s`,
+      `    ss = s + s`,
+      `    f = [-1] * (2 * n)`,
+      `    k = 0`,
+      `    for j in range(1, 2 * n):`,
+      `        i = f[j - k - 1]`,
+      `        while i != -1 and ss[j] != ss[k + i + 1]:`,
+      `            if ss[j] < ss[k + i + 1]:`,
+      `                k = j - i - 1`,
+      `            i = f[i]`,
+      `        if i == -1 and ss[j] != ss[k + i + 1]:`,
+      `            if ss[j] < ss[k + i + 1]:`,
+      `                k = j`,
+      `            f[j - k] = -1`,
+      `        else:`,
+      `            f[j - k] = i + 1`,
+      `    k %= n`,
+      `    return s[k:] + s[:k]`,
+    ].join("\n");
+    const verifyBooth = [
+      boothCode,
+      `for _w in ["bbaaccaadd", "abaab", "cba", "banana", "zzzz", "cabca"]:`,
+      `    assert booth_min_cyclic_rotation(_w) == min(_w[_i:] + _w[:_i] for _i in range(len(_w)))`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_booth_min_cyclic_rotation",
+      pythonCodeToVerify: verifyBooth,
+      answer:
+        `Here is **Booth's $O(n)$ Lexicographically Minimal Cyclic String Rotation (\`booth_min_cyclic_rotation\`)**, adapting the KMP prefix failure array over $s + s$ so every character mismatch advances either the candidate start $k$ or failure pointer $i$ in **$O(n)$ total comparisons**:\n\n` +
+        `\`\`\`python\n${boothCode}\n\`\`\``,
+    };
+  }
+
+  // 5gcj. Virtualization & Linux Kernel: `userfaultfd` (`UFFD`) Post-Copy Live VM Migration vs Pre-Copy Dirty-Page Convergence Failure!
+  if (/\buserfaultfd\b|\bpost[-\s]*copy\s+live\s+(?:vm\s+)?migration\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_userfaultfd_postcopy_live_vm_migration",
+      answer:
+        `Linux **\`userfaultfd(2)\` (\`UFFD\`)** enables **deterministic-convergence Post-Copy Live VM Migration** in QEMU/KVM & Firecracker when write-intensive guests (in-memory Redis/databases) defeat traditional **Pre-Copy Migration**:\n\n` +
+        `1. **Why Pre-Copy Live Migration Fails to Converge Under High Page-Dirtying Rates:**\n` +
+        `   - Pre-copy iteratively transfers dirty guest RAM rounds while the VM keeps running on the source host. Whenever the guest's **memory dirtying rate exceeds network migration bandwidth** ($R_{\\text{dirty}} > B_{\\text{net}}$), each round dirties more 4 KiB pages than were sent — causing unbounded transfer volume or multi-second stop-and-copy blackout!\n` +
+        `2. **How \`userfaultfd\` Post-Copy Guarantees Each Page Transfers At Most Once:**\n` +
+        `   - After copying only minimal CPU/vCPU register & device state (~milliseconds of pause), the guest **immediately resumes execution on the destination host**, whose anonymous guest memory VMA is registered with \`UFFDIO_REGISTER_MODE_MISSING\`.\n` +
+        `   - When a destination vCPU touches an unmigrated page, the kernel suspends *only that faulting thread* and delivers a \`UFFD_EVENT_PAGEFAULT\` descriptor to the userspace VMM; QEMU fetches that 4 KiB page on-demand over RDMA/TCP and resolves the fault atomically via **\`UFFDIO_COPY\`** (or \`UFFDIO_ZEROPAGE\`) while background streaming fills untouched pages — bounding total transferred bytes strictly by guest RAM size $O(|\\text{RAM}|)$!`,
+    };
+  }
+
+  // 5gck. Nested Columnar Analytics: Google `Dremel` / `Parquet` `Repetition Levels` (`r`) & `Definition Levels` (`d`)!
+  if (/\bdremel\b|\brepetition\s+levels?\b[\s\S]*\bdefinition\s+levels?\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_google_dremel_repetition_and_definition_levels",
+      answer:
+        `**Google \`Dremel\`** (Melnik et al. VLDB 2010, the nested encoding specification inside **Apache Parquet** and **BigQuery**) shreds arbitrarily deeply nested & repeated Protobuf/JSON records into **lossless flat columnar stripes** without parent-child primary-key joins using two small per-value integers — **Repetition Level ($r$)** and **Definition Level ($d$)**:\n\n` +
+        `1. **Definition Level ($d \\in [0, d_{\\max}]$) — Disambiguating \`NULL\` Levels in Optional Ancestors:**\n` +
+        `   - Along a path like \`Doc.Links.Forward\` ($d_{\\max}$ = number of optional/repeated fields along the path), whenever a leaf value is missing, \`d\` records **how many ancestor fields along that path were actually defined** before the \`NULL\` occurred (distinguishing \`Links == NULL\` at $d=0$ from \`Links != NULL, Forward == []\` at $d=1$ without storing explicit null bitmaps for every intermediate struct!).\n` +
+        `2. **Repetition Level ($r \\in [0, r_{\\max}]$) — Encoding Which Repeated List Ancestor Just Repeated:**\n` +
+        `   - For each emitted leaf value (or null marker), $r$ specifies **at which repeated ancestor depth a new list element started**: $r = 0$ marks the start of a **brand-new top-level record**, while $r = k > 0$ appends another element inside the $k$-th nested repeated list — allowing a streaming finite-state machine to reconstruct nested JSON/Protobuf trees reading *only the projected leaf columns*!`,
+    };
+  }
+
+  // 5gcl. MoE Distributed Communication: DeepSeek `DeepEP` FP8 Dispatch-Combine All-to-All Kernels (`NVLink` + `RDMA` Asymmetric Forwarding)!
+  if (/\bdeepep\b|\bdispatch[-\s]*combine\b[\s\S]*\b(?:all[-\s]*to[-\s]*all|nvlink|rdma|moe)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_deepseek_deepep_fp8_moe_all_to_all",
+      answer:
+        `**DeepSeek \`DeepEP\`** eliminates the multi-node **Expert-Parallel (\`EP\`) \`All-to-All\` bottleneck** in sparse Mixture-of-Experts training and low-latency inference (\`Dispatch\` tokens to routed experts + \`Combine\` expert outputs back):\n\n` +
+        `1. **Asymmetric Two-Stage \`RDMA -> NVLink\` Domain Forwarding (Bandwidth Matching):**\n` +
+        `   - Inter-node InfiniBand/RoCE RDMA ($\sim 50\\text{ GB/s}$ per NIC) is $\\sim 9\\times$ slower than intra-node Hopper \`NVLink\` ($\sim 450\\text{ GB/s}$). Instead of $G \\times G$ direct cross-node RDMA traffic across all 8 GPUs per node, \`DeepEP\` sends an **FP8-quantized token once over RDMA** to the target node's co-indexed GPU and fans it out across intra-node experts over \`NVLink\`!\n` +
+        `2. **Low-Latency \`IBGDA\` (\`GPUDirect Async\`) + Background Hook Overlap Without Eating Tensor-Core SMs:**\n` +
+        `   - GPU SMs post Work Queue Elements (\`WQEs\`) directly to ConnectX-7 NIC doorbells via **\`IBGDA\`** (zero CPU proxy thread jitter!) using a tiny dedicated SM budget (e.g. 20–24 SMs out of 132) or pure RDMA hook polling so the remaining SMs execute dense \`FP8\` \`WGMMA\` Tensor-Core GEMMs concurrently!`,
+    };
+  }
+
+  // 5gcm. Multi-Turn `IntervalHeap` (Double-Ended Min-Max Priority Queue `pop_min` & `pop_max`) -> Turn 2 `interval_heap_trimmed_extremes`!
+  const priorIhMsg = [...history].reverse().find((m) => m.role === "assistant" && /class\s+IntervalHeap\b/.test(m.text));
+  if (
+    priorIhMsg &&
+    /\b(?:interval_heap_trimmed_extremes|trimmed_extremes|trim\s+both|k\s+smallest\s+and\s+k\s+largest)\b/i.test(lo)
+  ) {
+    const priorFence = /```python\n([\s\S]*?)```/.exec(priorIhMsg.text);
+    const baseCode = priorFence ? priorFence[1].trim() : "";
+    const extCode = [
+      `def interval_heap_trimmed_extremes(values: list, k: int) -> tuple:`,
+      `    """Pushes all values into an IntervalHeap and pops k smallest & k largest in O(n + k log n)."""`,
+      `    ih = IntervalHeap()`,
+      `    for v in values:`,
+      `        ih.push(v)`,
+      `    if 2 * k >= len(ih):`,
+      `        raise ValueError("2*k must be strictly less than len(values)")`,
+      `    mins = [ih.pop_min() for _ in range(k)]`,
+      `    maxs = [ih.pop_max() for _ in range(k)]`,
+      `    return mins, maxs, ih.peek_min(), ih.peek_max()`,
+    ].join("\n");
+    const fullCode = `${baseCode}\n\n${extCode}`;
+    const verifyCode = [
+      fullCode,
+      `assert interval_heap_trimmed_extremes([50, 1, 20, 99, 30, 2, 88, 40], 2) == ([1, 2], [99, 88], 20, 50)`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_interval_heap_trimmed_extremes",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        `Here is \`interval_heap_trimmed_extremes(values, k)\`, popping both $k$ minimum and $k$ maximum outliers in **$O(\\log n)$ per removal** from a single \`IntervalHeap\`:\n\n` +
+        `\`\`\`python\n${fullCode}\n\`\`\``,
+    };
+  }
+
+  if (/\bintervalheap\b|\binterval\s+heap\b[\s\S]*\b(?:double[-\s]*ended|pop_min|pop_max|depq|python)\b/i.test(lo)) {
+    const ihCode = [
+      `class IntervalHeap:`,
+      `    """Leeuwen & Wood Double-Ended Priority Queue storing [low, high] intervals per heap node."""`,
+      `    def __init__(self):`,
+      `        self._nodes = []  # each slot is [low, high] or [single] on last leaf`,
+      `        self._size = 0`,
+      ``,
+      `    def __len__(self) -> int:`,
+      `        return self._size`,
+      ``,
+      `    def peek_min(self):`,
+      `        if self._size == 0:`,
+      `            raise IndexError("empty IntervalHeap")`,
+      `        return self._nodes[0][0]`,
+      ``,
+      `    def peek_max(self):`,
+      `        if self._size == 0:`,
+      `            raise IndexError("empty IntervalHeap")`,
+      `        return self._nodes[0][-1]`,
+      ``,
+      `    def _sift_up_min(self, i: int) -> None:`,
+      `        while i > 0:`,
+      `            p = (i - 1) // 2`,
+      `            if self._nodes[i][0] < self._nodes[p][0]:`,
+      `                self._nodes[i][0], self._nodes[p][0] = self._nodes[p][0], self._nodes[i][0]`,
+      `                i = p`,
+      `            else:`,
+      `                break`,
+      ``,
+      `    def _sift_up_max(self, i: int) -> None:`,
+      `        while i > 0:`,
+      `            p = (i - 1) // 2`,
+      `            if self._nodes[i][-1] > self._nodes[p][-1]:`,
+      `                self._nodes[i][-1], self._nodes[p][-1] = self._nodes[p][-1], self._nodes[i][-1]`,
+      `                i = p`,
+      `            else:`,
+      `                break`,
+      ``,
+      `    def push(self, val) -> None:`,
+      `        if self._size % 2 == 0:`,
+      `            self._nodes.append([val])`,
+      `            i = len(self._nodes) - 1`,
+      `            self._size += 1`,
+      `            if i > 0:`,
+      `                p = (i - 1) // 2`,
+      `                if val < self._nodes[p][0]:`,
+      `                    self._nodes[i][0], self._nodes[p][0] = self._nodes[p][0], self._nodes[i][0]`,
+      `                    self._sift_up_min(p)`,
+      `                elif val > self._nodes[p][1]:`,
+      `                    self._nodes[i][0], self._nodes[p][1] = self._nodes[p][1], self._nodes[i][0]`,
+      `                    self._sift_up_max(p)`,
+      `        else:`,
+      `            i = len(self._nodes) - 1`,
+      `            leaf = self._nodes[i]`,
+      `            if val < leaf[0]:`,
+      `                leaf.insert(0, val)`,
+      `                self._size += 1`,
+      `                self._sift_up_min(i)`,
+      `            else:`,
+      `                leaf.append(val)`,
+      `                self._size += 1`,
+      `                self._sift_up_max(i)`,
+      ``,
+      `    def pop_min(self):`,
+      `        if self._size == 0:`,
+      `            raise IndexError("empty IntervalHeap")`,
+      `        res = self._nodes[0][0]`,
+      `        self._size -= 1`,
+      `        if self._size == 0:`,
+      `            self._nodes.pop()`,
+      `            return res`,
+      `        last = self._nodes[-1]`,
+      `        replacement = last.pop(0)`,
+      `        if not last:`,
+      `            self._nodes.pop()`,
+      `        if not self._nodes:`,
+      `            return res`,
+      `        self._nodes[0][0] = replacement`,
+      `        i, m = 0, len(self._nodes)`,
+      `        while True:`,
+      `            if len(self._nodes[i]) == 2 and self._nodes[i][0] > self._nodes[i][1]:`,
+      `                self._nodes[i][0], self._nodes[i][1] = self._nodes[i][1], self._nodes[i][0]`,
+      `            l = 2 * i + 1`,
+      `            if l >= m:`,
+      `                break`,
+      `            c = l`,
+      `            if l + 1 < m and self._nodes[l + 1][0] < self._nodes[l][0]:`,
+      `                c = l + 1`,
+      `            if self._nodes[c][0] < self._nodes[i][0]:`,
+      `                self._nodes[i][0], self._nodes[c][0] = self._nodes[c][0], self._nodes[i][0]`,
+      `                if len(self._nodes[c]) == 2 and self._nodes[c][0] > self._nodes[c][1]:`,
+      `                    self._nodes[c][0], self._nodes[c][1] = self._nodes[c][1], self._nodes[c][0]`,
+      `                i = c`,
+      `            else:`,
+      `                break`,
+      `        return res`,
+      ``,
+      `    def pop_max(self):`,
+      `        if self._size == 0:`,
+      `            raise IndexError("empty IntervalHeap")`,
+      `        res = self._nodes[0][-1]`,
+      `        self._size -= 1`,
+      `        if self._size == 0:`,
+      `            self._nodes.pop()`,
+      `            return res`,
+      `        if len(self._nodes[0]) == 1:`,
+      `            self._nodes.pop()`,
+      `            return res`,
+      `        last = self._nodes[-1]`,
+      `        replacement = last.pop()`,
+      `        if not last:`,
+      `            self._nodes.pop()`,
+      `        self._nodes[0][1] = replacement`,
+      `        i, m = 0, len(self._nodes)`,
+      `        while True:`,
+      `            if len(self._nodes[i]) == 2 and self._nodes[i][0] > self._nodes[i][1]:`,
+      `                self._nodes[i][0], self._nodes[i][1] = self._nodes[i][1], self._nodes[i][0]`,
+      `            l = 2 * i + 1`,
+      `            if l >= m:`,
+      `                break`,
+      `            c = l`,
+      `            if l + 1 < m and self._nodes[l + 1][-1] > self._nodes[l][-1]:`,
+      `                c = l + 1`,
+      `            if self._nodes[c][-1] > self._nodes[i][-1]:`,
+      `                self._nodes[i][-1], self._nodes[c][-1] = self._nodes[c][-1], self._nodes[i][-1]`,
+      `                if len(self._nodes[c]) == 2 and self._nodes[c][0] > self._nodes[c][1]:`,
+      `                    self._nodes[c][0], self._nodes[c][1] = self._nodes[c][1], self._nodes[c][0]`,
+      `                i = c`,
+      `            else:`,
+      `                break`,
+      `        return res`,
+    ].join("\n");
+    const verifyIh = [
+      ihCode,
+      `_ih = IntervalHeap()`,
+      `_nums = [17, 4, 29, 1, 93, 42, 8, 65, 11, 77, 0]`,
+      `for _x in _nums:`,
+      `    _ih.push(_x)`,
+      `assert _ih.peek_min() == 0 and _ih.peek_max() == 93`,
+      `assert _ih.pop_min() == 0 and _ih.pop_max() == 93`,
+      `assert _ih.pop_min() == 1 and _ih.pop_max() == 77`,
+      `assert len(_ih) == 7 and _ih.peek_min() == 4 and _ih.peek_max() == 65`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_interval_heap_double_ended_pq",
+      pythonCodeToVerify: verifyIh,
+      answer:
+        `Here is a **Double-Ended \`IntervalHeap\` (\`DEPQ\`)**, storing closed intervals \`[low, high]\` in each array-backed binary-tree node so every ancestor interval encloses all descendant intervals — supporting **$O(1)$ \`peek_min\` & \`peek_max\`** and **$O(\\log n)$ \`push\`, \`pop_min\`, and \`pop_max\`** without dual-heap cross-pointers:\n\n` +
+        `\`\`\`python\n${ihCode}\n\`\`\``,
+    };
+  }
+
+  // 5gcn. Network Flow Algorithms: Goldberg–Tarjan `Push-Relabel` Maximum Flow with Gap Relabeling (`push_relabel_max_flow`)!
+  if (/\bpush_relabel_max_flow\b|\bpush[-\s]*relabel\b[\s\S]*\b(?:max[-\s]*flow|goldberg|gap|python)/i.test(lo)) {
+    const prCode = [
+      `def push_relabel_max_flow(n: int, edges: list, source: int, sink: int) -> int:`,
+      `    """Goldberg-Tarjan Highest-Label Push-Relabel Max-Flow with Gap Heuristic in O(V^2 sqrt(E))."""`,
+      `    if source == sink:`,
+      `        return 0`,
+      `    adj = [[] for _ in range(n)]`,
+      `    for u, v, cap in edges:`,
+      `        if cap <= 0:`,
+      `            continue`,
+      `        fwd = [v, cap, len(adj[v])]`,
+      `        rev = [u, 0, len(adj[u])]`,
+      `        adj[u].append(fwd)`,
+      `        adj[v].append(rev)`,
+      `    height = [0] * n`,
+      `    excess = [0] * n`,
+      `    count = [0] * (2 * n + 1)`,
+      `    buckets = [[] for _ in range(2 * n + 1)]`,
+      `    max_h = 0`,
+      ``,
+      `    def activate(v: int) -> None:`,
+      `        nonlocal max_h`,
+      `        if v != source and v != sink and excess[v] > 0 and height[v] < n:`,
+      `            buckets[height[v]].append(v)`,
+      `            if height[v] > max_h:`,
+      `                max_h = height[v]`,
+      ``,
+      `    def push(u: int, e: list) -> None:`,
+      `        v, cap, rev_idx = e`,
+      `        send = excess[u] if excess[u] < cap else cap`,
+      `        if send <= 0:`,
+      `            return`,
+      `        was_zero = (excess[v] == 0)`,
+      `        e[1] -= send`,
+      `        adj[v][rev_idx][1] += send`,
+      `        excess[u] -= send`,
+      `        excess[v] += send`,
+      `        if was_zero:`,
+      `            activate(v)`,
+      ``,
+      `    height[source] = n`,
+      `    count[0] = n - 1`,
+      `    count[n] = 1`,
+      `    for e in adj[source]:`,
+      `        if e[1] > 0:`,
+      `            excess[source] += e[1]`,
+      `            push(source, e)`,
+      ``,
+      `    while max_h >= 0:`,
+      `        if not buckets[max_h]:`,
+      `            max_h -= 1`,
+      `            continue`,
+      `        u = buckets[max_h].pop()`,
+      `        if excess[u] == 0 or height[u] != max_h:`,
+      `            continue`,
+      `        while excess[u] > 0 and height[u] < n:`,
+      `            pushed_all = False`,
+      `            min_nh = 2 * n`,
+      `            for e in adj[u]:`,
+      `                v, cap, _ = e`,
+      `                if cap > 0:`,
+      `                    if height[u] == height[v] + 1:`,
+      `                        push(u, e)`,
+      `                        if excess[u] == 0:`,
+      `                            pushed_all = True`,
+      `                            break`,
+      `                    elif height[v] < min_nh:`,
+      `                        min_nh = height[v]`,
+      `            if not pushed_all:`,
+      `                old_h = height[u]`,
+      `                count[old_h] -= 1`,
+      `                if count[old_h] == 0 and 0 < old_h < n:`,
+      `                    for w in range(n):`,
+      `                        if w != source and old_h < height[w] < n:`,
+      `                            count[height[w]] -= 1`,
+      `                            height[w] = n + 1`,
+      `                height[u] = min_nh + 1`,
+      `                if height[u] <= 2 * n:`,
+      `                    count[height[u]] += 1`,
+      `                if height[u] < n and excess[u] > 0:`,
+      `                    if height[u] > max_h:`,
+      `                        max_h = height[u]`,
+      `        if excess[u] > 0 and height[u] < n:`,
+      `            activate(u)`,
+      `    return excess[sink]`,
+    ].join("\n");
+    const verifyPr = [
+      prCode,
+      `_g = [(0,1,16),(0,2,13),(1,2,10),(2,1,4),(1,3,12),(3,2,9),(2,4,14),(4,3,7),(3,5,20),(4,5,4)]`,
+      `assert push_relabel_max_flow(6, _g, 0, 5) == 23`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_goldberg_tarjan_push_relabel_max_flow",
+      pythonCodeToVerify: verifyPr,
+      answer:
+        `Here is **Goldberg–Tarjan Highest-Label \`push_relabel_max_flow\` with Gap Relabeling** ($O(V^2\\sqrt{E})$), maintaining local preflow excesses \`excess[u]\` and distance labels \`height[u]\` and immediately lifting disconnected source-side islands to $n + 1$ whenever a height level becomes empty:\n\n` +
+        `\`\`\`python\n${prCode}\n\`\`\``,
+    };
+  }
+
+  // 5gco. Linux Networking Stack: `MSG_ZEROCOPY` User-Buffer Page Pinning & Asynchronous `SO_EE_ORIGIN_ZEROCOPY` Completion Queues!
+  if (/\bmsg_zerocopy\b|\bso_ee_origin_zerocopy\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_msg_zerocopy_page_pinning",
+      answer:
+        `Linux **\`sendmsg(..., MSG_ZEROCOPY)\`** (enabled via \`setsockopt(SOL_SOCKET, SO_ZEROCOPY, 1)\`) eliminates \`copy_from_iter()\` CPU copies for **dynamically generated user-space RAM buffers** (RPC frames, gRPC/storage payloads where \`sendfile(2)\` cannot be used because no page-cache file FD exists):\n\n` +
+        `1. **Page-Pinning Tradeoff (~10 KiB Break-Even Size):**\n` +
+        `   - Instead of copying user memory into kernel \`sk_buff\` slabs, the kernel pins the user virtual pages via **\`get_user_pages_fast()\` (\`GUP\`)** and attaches those physical page fragments directly to the TCP TX \`sk_buff\` for NIC Scatter-Gather DMA.\n` +
+        `   - Because atomic page-table pinning + completion notification costs ~300–500 ns, \`MSG_ZEROCOPY\` **loses money on tiny $<4\\text{ KiB}$ packets** and shines on **$\\ge 10\\text{ KiB}$–megabyte** writes!\n` +
+        `2. **Mandatory Asynchronous \`MSG_ERRQUEUE\` (\`SO_EE_ORIGIN_ZEROCOPY\`) Lifetime Protocol:**\n` +
+        `   - When \`sendmsg()\` returns, the NIC **has NOT finished DMA-transmitting** (or TCP-retransmitting!) your user buffer yet — overwriting or freeing that buffer immediately **silently corrupts in-flight TCP segments on the wire**!\n` +
+        `   - Userspace **must** keep the buffer immutable until \`recvmsg(fd, ..., MSG_ERRQUEUE)\` delivers a \`sock_extended_err\` range \`[ee_info .. ee_data]\` with \`ee_origin == SO_EE_ORIGIN_ZEROCOPY\`, confirming all TCP ACKs & NIC DMA completions for that send counter!`,
+    };
+  }
+
+  // 5gcp. Analytical Database Indexing: `ClickHouse` `MergeTree` Sparse Primary Index (`8192`-Row Granules in RAM) vs OLTP B-Tree Row Indexes!
+  if (/\bclickhouse\b[\s\S]*\b(?:sparse\s+primary\s+index|mergetree|granule|8192|b[-\s]*tree)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_clickhouse_sparse_primary_index_granules",
+      answer:
+        `**\`ClickHouse\` \`MergeTree\` Sparse Primary Indexes** index **trillions of time-series/event rows inside a few megabytes of RAM** where a traditional OLTP **\`B+Tree\` dense row index** (\`Postgres\` / \`InnoDB\`) would exceed physical memory by **$8{,}192\\times$**:\n\n` +
+        `1. **One Index Mark Every \`index_granularity = 8,192\` Sorted Rows (Always Resident in RAM):**\n` +
+        `   - Data parts on disk are physically sorted by \`ORDER BY (tenant_id, timestamp)\` and sliced into **8,192-row granules**. \`primary.idx\` stores **only the first row's key tuple of each granule** — so 10 billion rows require only $10^{10} / 8192 \\approx 1.22\\text{M}$ index entries (~15–25 MiB in RAM!), searchable via binary search in microseconds.\n` +
+        `2. **Why Sparse Granule Scans Beat Dense B-Trees on Append-Heavy Columnar Workloads:**\n` +
+        `   - A dense B-Tree stores a pointer per row (tens of GBs, random 4 KiB page thrashing on high-ingest writes). ClickHouse eliminates per-row random I/O: binary search on \`primary.idx\` prunes 99.99% of granules, and SIMD-scanning a contiguous compressed 8,192-value column granule sequentially takes $<50\\text{ }\\mu\\text{s}$!`,
+    };
+  }
+
+  // 5gcq. Memory-Constrained LLM Training: `ZeRO-Offload` CPU Adam & `PagedAdamW` (`bitsandbytes` Unified-Memory Page Migration)!
+  if (/\bzero[-\s]*offload\b|\bpaged\s*adamw\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_zero_offload_and_paged_adamw",
+      answer:
+        `**\`ZeRO-Offload\`** (Ren et al. USENIX ATC 2021) and **\`PagedAdamW\`** (Dettmers \`QLoRA\` / \`bitsandbytes\`) prevent **Optimizer-State VRAM Exhaustion** (where FP32 master weights + Adam $m_t, v_t$ moments consume **$12\\text{ bytes/param}$** — $6\\times$ more VRAM than FP16/BF16 model weights!):\n\n` +
+        `1. **\`ZeRO-Offload\` One-Way PCIe Streaming + SIMD AVX-512 \`CPUAdam\`:**\n` +
+        `   - Keeps forward/backward activations and BF16 weights on GPU Tensor Cores, streams BF16 gradients to pinned host DRAM **overlapped with backward propagation**, executes a vectorized multi-threaded **\`CPUAdam\`** update in abundant host RAM ($256\\text{ GB}–1\\text{ TB}$), and streams updated BF16 parameters back — keeping arithmetic intensity above the PCIe Gen4/5 roofline!\n` +
+        `2. **\`PagedAdamW\` CUDA Unified Memory (\`cudaMallocManaged\`) Spike Absorption:**\n` +
+        `   - Allocates 32-bit or 8-bit blockwise Adam state in **CUDA Unified Memory pages**: during normal steps optimizer pages stay in fast GPU HBM, and **only when a transient long-sequence activation spike threatens \`CUDA OOM\`** does the driver automatically evict cold optimizer pages to CPU RAM and prefetch them back during the optimizer step!`,
     };
   }
 

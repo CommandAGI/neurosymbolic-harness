@@ -270,6 +270,53 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 75: Thermodynamics Ideal `Otto Cycle` Thermal Efficiency & Compression Temperature (`eta = 1 - r^(1 - gamma)`, `T_2 = T_1 * r^(gamma - 1)`) Solver!
+    if (/\botto\s+cycle\b/i.test(lo) && /\d/.test(prompt)) {
+        const crM = /\bcompression\s+ratio(?:\s+r)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const gamM = /\b(?:specific[-\s]*heat\s+ratio|adiabatic\s+index|gamma)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const t1M = /\b(?:intake\s+temperature|initial\s+temperature|t_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        if (crM) {
+            const rComp = Number(crM[1]);
+            const gamma = gamM ? Number(gamM[1]) : 1.4;
+            const t1K = t1M ? Number(t1M[1]) : 300;
+            if (rComp > 1 && gamma > 1 && t1K > 0) {
+                const factor = Math.pow(rComp, gamma - 1);
+                const etaPct = (1 - 1 / factor) * 100;
+                const t2K = t1K * factor;
+                return {
+                    handled: true,
+                    route: "general:otto_cycle_thermal_efficiency",
+                    answer: `For an **Ideal Air-Standard Otto Cycle** ($r = V_1 / V_2 = ${rComp}$, $\\gamma = c_p / c_v = ${gamma}$, intake $T_1 = ${t1K}\\text{ K}$):\n\n` +
+                        `• **Ideal Otto Thermal Efficiency ($\\eta_{\\text{Otto}}$):** $$\\eta_{\\text{Otto}} = 1 - \\frac{1}{r^{\\gamma - 1}} = 1 - ${rComp}^{-${Number((gamma - 1).toFixed(4))}} = \\mathbf{${etaPct.toFixed(2)}\\%}$$\n` +
+                        `• **Isentropic End-of-Compression Temperature ($T_2$):** $$T_2 = T_1 r^{\\gamma - 1} = ${t1K} \\times ${factor.toFixed(4)} = \\mathbf{${t2K.toFixed(2)}\\text{ K}}$$`,
+                };
+            }
+        }
+    }
+    // Wave 76: Gas-Turbine Ideal `Brayton Cycle` Pressure-Ratio Thermal Efficiency & Compressor Exit Temperature (`eta = 1 - r_p^(-(gamma-1)/gamma)`) Solver!
+    if (/\bbrayton\s+cycle\b/i.test(lo) && /\d/.test(prompt)) {
+        const rpM = /\bpressure\s+ratio(?:\s+r_?p)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const gamM = /\b(?:specific[-\s]*heat\s+ratio|adiabatic\s+index|gamma)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const t1M = /\b(?:inlet\s+temperature|intake\s+temperature|t_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        if (rpM) {
+            const rp = Number(rpM[1]);
+            const gamma = gamM ? Number(gamM[1]) : 1.4;
+            const t1K = t1M ? Number(t1M[1]) : 288;
+            if (rp > 1 && gamma > 1 && t1K > 0) {
+                const expIso = (gamma - 1) / gamma;
+                const factor = Math.pow(rp, expIso);
+                const etaPct = (1 - 1 / factor) * 100;
+                const t2K = t1K * factor;
+                return {
+                    handled: true,
+                    route: "general:brayton_cycle_thermal_efficiency",
+                    answer: `For an **Ideal Gas-Turbine Brayton Cycle** (compressor pressure ratio $r_p = P_2 / P_1 = ${rp}$, $\\gamma = ${gamma}$, inlet $T_1 = ${t1K}\\text{ K}$):\n\n` +
+                        `• **Ideal Brayton Thermal Efficiency ($\\eta_{\\text{Brayton}}$):** $$\\eta_{\\text{Brayton}} = 1 - r_p^{-(\\gamma - 1)/\\gamma} = 1 - ${rp}^{-${expIso.toFixed(4)}} = \\mathbf{${etaPct.toFixed(2)}\\%}$$\n` +
+                        `• **Isentropic Compressor Exit Temperature ($T_2$):** $$T_2 = T_1 r_p^{(\\gamma - 1)/\\gamma} = ${t1K} \\times ${factor.toFixed(4)} = \\mathbf{${t2K.toFixed(2)}\\text{ K}}$$`,
+                };
+            }
+        }
+    }
     // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
     if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
         const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

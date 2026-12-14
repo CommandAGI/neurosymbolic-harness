@@ -1402,6 +1402,51 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const laplaceM = !matchedAny
+                ? /^(?:a\s+|the\s+)?laplace\s+(?:distribution|noise|variable)\s+has\s+location\s+(-?\d+(?:\.\d+)?)\s+and\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (laplaceM) {
+                const muLap = Number(laplaceM[1]);
+                const bLap = Number(laplaceM[2]);
+                if (bLap > 0) {
+                    definedInText["laplace distribution"] = "double-exponential distribution Laplace(mu, b)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "laplace distribution",
+                        relation: `LaplaceSpec:${muLap}|${bLap}`,
+                        object: `Laplace(mu=${muLap}, b=${bLap})`,
+                        numericValue: 2 * bLap * bLap,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const multinomM = !matchedAny
+                ? /^(?:a\s+|the\s+)?multinomial\s+(?:experiment|draw|model)\s+of\s+(\d+)\s+trials\s+has\s+category\s+probabilities\s+(\d+(?:\.\d+)?)%\s+and\s+(\d+(?:\.\d+)?)%$/i.exec(sClean)
+                : null;
+            if (multinomM) {
+                const nTr = Number(multinomM[1]);
+                const pAPct = Number(multinomM[2]);
+                const pBPct = Number(multinomM[3]);
+                if (nTr >= 1 && pAPct > 0 && pBPct > 0 && pAPct + pBPct <= 100) {
+                    definedInText["multinomial experiment"] = "multinomial count vector (X_A, X_B, ...)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "multinomial experiment",
+                        relation: `MultinomialCovSpec:${nTr}|${pAPct}|${pBPct}`,
+                        object: `Multinomial(n=${nTr}, pA=${pAPct}%, pB=${pBPct}%)`,
+                        numericValue: -nTr * (pAPct / 100) * (pBPct / 100),
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -6593,6 +6638,170 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 75a (99th Family): Laplace Double-Exponential Variance Reconciliation (`Var(X) = 2 * b^2`)!
+        const lapSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("LaplaceSpec:") && c.status === "admitted");
+        if (lapSpecs.length === 1) {
+            const ls = lapSpecs[0];
+            const [muStr, bStr] = ls.relation.slice("LaplaceSpec:".length).split("|");
+            const muLap = Number(muStr);
+            const bLap = Number(bStr);
+            const expVar = Number((2 * bLap * bLap).toFixed(4));
+            const lapVarClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\blaplace\s+variance\b/i.test(c.subject));
+            if (lapVarClaim) {
+                const lapOk = Math.abs(lapVarClaim.numericValue - expVar) <= 1e-2;
+                if (!lapOk) {
+                    quantErrors++;
+                    lapVarClaim.status = "quarantined";
+                    lapVarClaim.quarantineReason = `Violates Laplace double-exponential variance Var(X) = 2*b^2 = ${expVar} for Laplace(${muLap}, ${bLap}) (stated ${lapVarClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ls.sentenceIndex} & ${lapVarClaim.sentenceIndex}`,
+                        detail: `Laplace variance mismatch (2 * b^2 = 2 * ${bLap}^2 = ${expVar}): disagrees with stated ${lapVarClaim.subject} (${lapVarClaim.object}).`,
+                        clarifyingQuestion: `For $\\operatorname{Laplace}(\\mu=${muLap}, b=${bLap})$, the **two-sided exponential variance** is $\\operatorname{Var}(X) = 2 b^2 = 2(${bLap})^2 = ${expVar}$ (twice a single Exponential$(1/b)$ variance $b^2$), whereas sentence ${lapVarClaim.sentenceIndex} states **${lapVarClaim.object}** — should **${lapVarClaim.subject}** be **${expVar}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "laplace_double_exponential_variance_reconciliation",
+                    question: `Closed-book Laplace variance: Does stated ${lapVarClaim.subject} (${lapVarClaim.object}) equal 2*b^2 = ${expVar}?`,
+                    expected: `${expVar}`,
+                    actual: `${lapVarClaim.numericValue}`,
+                    passed: lapOk,
+                });
+            }
+        }
+        // Wave 75b (100th Epistemic Family!): Harmonic Spring-Mass Oscillation Period Conservation (`T = 2 * pi * sqrt(m / k)`)!
+        const shmMassClaims = admittedBindingsByFamily("mass");
+        const shmStiffClaims = admittedBindingsByFamily("stiffness");
+        const shmTimeClaims = admittedBindingsByFamily("time");
+        if (shmMassClaims.length === 1 &&
+            shmStiffClaims.length === 1 &&
+            shmTimeClaims.length === 1 &&
+            admittedBindingsByFamily("force").length === 0 &&
+            admittedBindingsByFamily("length").length === 0 &&
+            admittedBindingsByFamily("energy").length === 0 &&
+            admittedBindingsByFamily("speed").length === 0 &&
+            admittedBindingsByFamily("angular_velocity").length === 0) {
+            const mClaim = shmMassClaims[0];
+            const kClaim = shmStiffClaims[0];
+            const tClaim = shmTimeClaims[0];
+            const mKg = toCanonicalUnit(mClaim.numericValue, mClaim.numericUnit).canonicalValue;
+            const kNpm = toCanonicalUnit(kClaim.numericValue, kClaim.numericUnit).canonicalValue;
+            const tSec = toCanonicalUnit(tClaim.numericValue, tClaim.numericUnit).canonicalValue;
+            if (mKg > 0 && kNpm > 0 && tSec > 0) {
+                const expTSec = 2 * Math.PI * Math.sqrt(mKg / kNpm);
+                const tScale = toCanonicalUnit(1, tClaim.numericUnit).canonicalValue || 1;
+                const expStatedT = Number((expTSec / tScale).toFixed(4));
+                const unitLbl = tClaim.numericUnit || "s";
+                const dispExp = `${expStatedT} ${unitLbl}`;
+                const shmOk = Math.abs(tSec - expTSec) / Math.max(expTSec, 1e-9) <= 0.005;
+                if (!shmOk) {
+                    quantErrors++;
+                    tClaim.status = "quarantined";
+                    tClaim.quarantineReason = `Violates harmonic oscillator period T = 2*pi*sqrt(m/k) = ${dispExp} (stated ${tClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${mClaim.sentenceIndex}, ${kClaim.sentenceIndex} & ${tClaim.sentenceIndex}`,
+                        detail: `Spring-mass period mismatch (2*pi*sqrt(${mClaim.object} / ${kClaim.object}) = ${dispExp}): disagrees with stated ${tClaim.subject} (${tClaim.object}).`,
+                        clarifyingQuestion: `By **simple harmonic oscillator dynamics** ($T = 2\\pi\\sqrt{m / k}$), **${tClaim.subject} = ${dispExp}**, whereas sentence ${tClaim.sentenceIndex} states **${tClaim.object}** — should **${tClaim.subject}** be **${dispExp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "spring_mass_oscillation_period_conservation",
+                    question: `Closed-book spring-mass period: Does stated ${tClaim.subject} (${tClaim.object}) equal ${dispExp}?`,
+                    expected: dispExp,
+                    actual: tClaim.object,
+                    passed: shmOk,
+                });
+            }
+        }
+        // Wave 76a (101st Family): Multinomial Two-Category Negative Covariance Reconciliation (`Cov(X_A, X_B) = -n * p_A * p_B`)!
+        const multSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MultinomialCovSpec:") && c.status === "admitted");
+        if (multSpecs.length === 1) {
+            const ms = multSpecs[0];
+            const [nStr, pAStr, pBStr] = ms.relation.slice("MultinomialCovSpec:".length).split("|");
+            const nTr = Number(nStr);
+            const pA = Number(pAStr) / 100;
+            const pB = Number(pBStr) / 100;
+            const expCov = Number((-nTr * pA * pB).toFixed(4));
+            const covClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bcategory\s+covariance\b/i.test(c.subject));
+            if (covClaim) {
+                const covOk = Math.abs(covClaim.numericValue - expCov) <= 1e-2;
+                if (!covOk) {
+                    quantErrors++;
+                    covClaim.status = "quarantined";
+                    covClaim.quarantineReason = `Violates multinomial negative covariance Cov(X_A, X_B) = -n*p_A*p_B = ${expCov} (stated ${covClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ms.sentenceIndex} & ${covClaim.sentenceIndex}`,
+                        detail: `Multinomial covariance mismatch (-n * p_A * p_B = -${nTr} * ${pA} * ${pB} = ${expCov}): disagrees with stated ${covClaim.subject} (${covClaim.object}).`,
+                        clarifyingQuestion: `Under a fixed-total **$\\operatorname{Multinomial}(n=${nTr}; p_A=${pA}, p_B=${pB})$**, categories compete for the same $n$ trials so $\\operatorname{Cov}(X_A, X_B) = -n p_A p_B = ${expCov}$ (strictly negative!), whereas sentence ${covClaim.sentenceIndex} states **${covClaim.object}** — should **${covClaim.subject}** be **${expCov}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "multinomial_negative_covariance_reconciliation",
+                    question: `Closed-book multinomial covariance: Does stated ${covClaim.subject} (${covClaim.object}) equal -n*p_A*p_B = ${expCov}?`,
+                    expected: `${expCov}`,
+                    actual: `${covClaim.numericValue}`,
+                    passed: covOk,
+                });
+            }
+        }
+        // Wave 76b (102nd Family): Torricelli Hydrostatic Orifice Efflux Speed Conservation (`v = sqrt(2 * g * h)`, `g = 9.80665 m/s^2`)!
+        const torrLenClaims = admittedBindingsByFamily("length");
+        const torrSpdClaims = admittedBindingsByFamily("speed");
+        if (torrLenClaims.length === 1 &&
+            torrSpdClaims.length === 1 &&
+            admittedBindingsByFamily("time").length === 0 &&
+            admittedBindingsByFamily("mass").length === 0 &&
+            admittedBindingsByFamily("force").length === 0 &&
+            admittedBindingsByFamily("energy").length === 0 &&
+            admittedBindingsByFamily("frequency").length === 0 &&
+            (/\b(?:head|depth|tank|reservoir|water|liquid|orifice|efflux)\b/i.test(torrLenClaims[0].subject) ||
+                /\b(?:efflux|orifice|jet|outflow|discharge)\b/i.test(torrSpdClaims[0].subject))) {
+            const hClaim = torrLenClaims[0];
+            const vClaim = torrSpdClaims[0];
+            const hMeters = toCanonicalUnit(hClaim.numericValue, hClaim.numericUnit).canonicalValue;
+            const vMps = toCanonicalUnit(vClaim.numericValue, vClaim.numericUnit).canonicalValue;
+            if (hMeters > 0 && vMps > 0) {
+                const G0 = 9.80665;
+                const expVMps = Math.sqrt(2 * G0 * hMeters);
+                const vScale = toCanonicalUnit(1, vClaim.numericUnit).canonicalValue || 1;
+                const expStatedV = Number((expVMps / vScale).toFixed(4));
+                const unitLbl = vClaim.numericUnit || "m/s";
+                const dispExp = `${expStatedV} ${unitLbl}`;
+                const torrOk = Math.abs(vMps - expVMps) / Math.max(expVMps, 1e-9) <= 0.005;
+                if (!torrOk) {
+                    quantErrors++;
+                    vClaim.status = "quarantined";
+                    vClaim.quarantineReason = `Violates Torricelli's hydrostatic efflux law v = sqrt(2*g*h) = ${dispExp} (stated ${vClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${hClaim.sentenceIndex} & ${vClaim.sentenceIndex}`,
+                        detail: `Torricelli efflux-speed mismatch (sqrt(2 * 9.80665 * ${hClaim.object}) = ${dispExp}): disagrees with stated ${vClaim.subject} (${vClaim.object}).`,
+                        clarifyingQuestion: `By **Torricelli's Theorem** ($v = \\sqrt{2 g h}$ from Bernoulli conservation), **${vClaim.subject} = ${dispExp}**, whereas sentence ${vClaim.sentenceIndex} states **${vClaim.object}** — should **${vClaim.subject}** be **${dispExp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "torricelli_efflux_speed_conservation",
+                    question: `Closed-book Torricelli efflux speed: Does stated ${vClaim.subject} (${vClaim.object}) equal ${dispExp}?`,
+                    expected: dispExp,
+                    actual: vClaim.object,
+                    passed: torrOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -9185,6 +9394,37 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_hash_key_pairs_query",
                     answer: `**$\\binom{${nKeys}}{2} = ${pairs}$ distinct key pairs** — across ${nKeys} keys in \`${latest.ingestionId}\`, $\\frac{${nKeys} \\times ${nKeys - 1}}{2} = ${pairs}$ indicator pairs contribute equally to $E[C]$.`,
+                };
+            }
+        }
+        // 2b-40. Laplace Mean Absolute Deviation `E[|X - mu|] = b` Follow-Up QA
+        if (/\bmean\s+absolute\s+deviation\b/i.test(prompt)) {
+            const admLap = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("LaplaceSpec:"));
+            if (admLap) {
+                const [muStr, bStr] = admLap.relation.slice("LaplaceSpec:".length).split("|");
+                const muLap = Number(muStr);
+                const bLap = Number(bStr);
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_laplace_mad_query",
+                    answer: `**Mean Absolute Deviation = ${bLap}** — for admitted $\\operatorname{Laplace}(\\mu=${muLap}, b=${bLap})$ in \`${latest.ingestionId}\`, $E[|X - \\mu|] = \\int_{-\\infty}^{\\infty} |x - \\mu| \\frac{1}{2b} e^{-|x-\\mu|/b}\\,dx = b = ${bLap}$.`,
+                };
+            }
+        }
+        // 2b-41. Multinomial Pooled Two-Category Sum Variance `Var(X_A + X_B) = n * (p_A + p_B) * (1 - p_A - p_B)` Follow-Up QA
+        if (/\b(?:pooled|combined|sum)\s+(?:category\s+)?variance\b|\bvariance\s+of\s+(?:the\s+)?sum\b/i.test(prompt)) {
+            const admMult = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MultinomialCovSpec:"));
+            if (admMult) {
+                const [nStr, pAStr, pBStr] = admMult.relation.slice("MultinomialCovSpec:".length).split("|");
+                const nTr = Number(nStr);
+                const pA = Number(pAStr) / 100;
+                const pB = Number(pBStr) / 100;
+                const pSum = pA + pB;
+                const sumVar = Number((nTr * pSum * (1 - pSum)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_multinomial_pooled_variance_query",
+                    answer: `**Pooled Sum Variance = ${sumVar}** — for admitted $\\operatorname{Multinomial}(n=${nTr}; p_A=${pA}, p_B=${pB})$ in \`${latest.ingestionId}\`, $X_A + X_B \\sim \\operatorname{Binomial}(${nTr}, ${Number(pSum.toFixed(4))})$ so $\\operatorname{Var}(X_A + X_B) = \\operatorname{Var}(X_A) + \\operatorname{Var}(X_B) + 2\\operatorname{Cov}(X_A, X_B) = n(p_A + p_B)(1 - p_A - p_B) = ${sumVar}$.`,
                 };
             }
         }

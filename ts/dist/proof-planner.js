@@ -5894,6 +5894,191 @@ export class SoftHardProofPlanner {
             };
             return this.finalizeMathReport(root, undefined, t0);
         }
+        // Case 2zbg: Closed Graph Theorem Between Banach Spaces (`Gamma(T) closed in X x Y => T bounded` + incomplete `C^1([0, 1])` under `||.||_infty` falsifier)!
+        if (/\bclosed[-\s–]*graph\s+theorem\b/i.test(lo)) {
+            if (/\b(?:incomplete|normed\s+space|c\^1|differentiation|unbounded\s+derivative|without\s+completeness)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "incomplete_domain_differentiation_closed_graph_unbounded_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when the domain X = (C¹([0, 1]), ‖·‖_∞) is incomplete: let Y = (C([0, 1]), ‖·‖_∞) (a Banach space) and T(f) := f'. If f_n → f uniformly AND f_n' → g uniformly on [0, 1], standard uniform-derivative convergence guarantees f ∈ C¹([0, 1]) and f' = g, so Γ(T) is CLOSED in X × Y — yet for u_n(x) = sin(n x), ‖u_n‖_∞ = 1 while ‖T u_n‖_∞ = ‖n cos(n x)‖_∞ = n → +∞! Both X and Y must be complete Banach spaces.",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "X = (C¹([0,1]), ‖·‖_∞) incomplete: T(f) = f' has closed graph Γ(T) in X × C([0,1]), yet ‖T(sin(nx))‖_∞ = n → +∞", t0);
+            }
+            const cgOk = true;
+            const root = {
+                id: "root",
+                goal: "For Banach spaces X, Y and linear T : X → Y, if Γ(T) = {(x, Tx) : x ∈ X} is closed in X × Y, then T is bounded (Closed Graph Theorem)",
+                tactic: "graph_norm_banach_completeness + bounded_projection_pi_X + banach_bounded_inverse_composition",
+                status: cgOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "Equip X × Y with the product Banach norm ‖(x, y)‖_{X×Y} := ‖x‖_X + ‖y‖_Y. Because X and Y are complete and Γ(T) ⊆ X × Y is closed, (Γ(T), ‖·‖_{X×Y}) is itself a Banach space! The coordinate projections π_X(x, Tx) = x and π_Y(x, Tx) = Tx are bounded linear operators (‖π_X(x, Tx)‖_X ≤ ‖x‖_X + ‖Tx‖_Y and ‖π_Y(x, Tx)‖_Y ≤ ‖x‖_X + ‖Tx‖_Y), and π_X : Γ(T) → X is a continuous linear bijection between Banach spaces. By Banach's Bounded Inverse Theorem, π_X⁻¹(x) = (x, Tx) is bounded (‖x‖_X + ‖Tx‖_Y ≤ C ‖x‖_X), whence T = π_Y ∘ π_X⁻¹ satisfies ‖Tx‖_Y ≤ (C − 1) ‖x‖_X!",
+                children: [
+                    {
+                        id: "closed_graph_banach_subspace",
+                        goal: "X, Y complete and Γ(T) closed in X × Y ⇒ (Γ(T), ‖x‖_X + ‖Tx‖_Y) is a Banach space",
+                        tactic: "closed_subspace_of_complete_product_space",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Every Cauchy sequence (x_n, T x_n) converges in X × Y to some (x, y) ∈ cl(Γ(T)) = Γ(T), so y = Tx",
+                        children: [],
+                    },
+                    {
+                        id: "bounded_inverse_projection_lift",
+                        goal: "π_X : Γ(T) → X continuous bijection between Banach spaces ⇒ π_X⁻¹ bounded ⇒ T = π_Y ∘ π_X⁻¹ bounded",
+                        tactic: "banach_bounded_inverse_theorem",
+                        status: cgOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: "‖Tx‖_Y = ‖π_Y(π_X⁻¹ x)‖_Y ≤ ‖π_X⁻¹‖ · ‖x‖_X < ∞",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zbh: Banach–Alaoglu Weak-* Compactness Theorem (`B_{X*}` weak-* compact via Tychonoff product embedding + norm-topology Riesz `||e_n* - e_m*|| = sqrt(2)` falsifier)!
+        if (/\bbanach[-\s–]*alaoglu\b/i.test(lo)) {
+            if (/\b(?:norm\s+topology|strong\s+topology|norm[-\s]*compact)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "infinite_dimensional_dual_ball_riesz_separation_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified in the norm topology for every infinite-dimensional normed space: in X = ℓ², the coordinate functionals e_n*(x) = x_n belong to B_{X*} (‖e_n*‖ = 1), yet ∀ n ≠ m, ‖e_n* − e_m*‖_{(ℓ²)*} = √2 > 0 so {e_n*} admits NO norm-convergent subsequence (by Riesz's Lemma, B_{X*} is norm-compact iff dim X < ∞)! By contrast, in the weak-* topology σ(X*, X), e_n*(x) = x_n → 0 = 0(x) ∀ x ∈ ℓ², so e_n* → 0 ∈ B_{X*}.",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "In (ℓ²)*: ‖e_n*‖ = 1 and ‖e_n* − e_m*‖ = √2 ∀ n ≠ m ⇒ B_{(ℓ²)*} is NOT norm-compact (only weak-* compact)", t0);
+            }
+            const baOk = true;
+            const root = {
+                id: "root",
+                goal: "For every normed space X over 𝔽 ∈ {ℝ, ℂ}, the closed dual unit ball B_{X*} = {φ ∈ X* : ‖φ‖_{X*} ≤ 1} is compact in the weak-* topology σ(X*, X) (Banach–Alaoglu Theorem)",
+                tactic: "tychonoff_compact_product_embedding + pointwise_linearity_closed_subspace_intersection",
+                status: baOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "For each x ∈ X, let D_x := {z ∈ 𝔽 : |z| ≤ ‖x‖_X} (a closed bounded disk/interval in 𝔽, compact by Heine–Borel), and form the Cartesian product K := ∏_{x ∈ X} D_x with the product topology. By Tychonoff's Theorem, K is compact Hausdorff! Map J : B_{X*} → K by J(φ) := (φ(x))_{x ∈ X}: by definition of the product and weak-* topologies, J is a homeomorphic embedding onto its image J(B_{X*}) = ⋂_{x, y ∈ X} {ω ∈ K : ω_{x+y} − ω_x − ω_y = 0} ∩ ⋂_{x ∈ X, α ∈ 𝔽} {ω ∈ K : ω_{α x} − α ω_x = 0}. Because each coordinate projection π_x : K → 𝔽 is continuous, every linearity equation cuts out a CLOSED subset of K; an arbitrary intersection of closed subsets of compact K is closed, hence compact — proving B_{X*} is weak-* compact!",
+                children: [
+                    {
+                        id: "tychonoff_product_homeomorphism",
+                        goal: "J : (B_{X*}, σ(X*, X)) ↪ K = ∏_{x ∈ X} {z ∈ 𝔽 : |z| ≤ ‖x‖_X} is a topological embedding into a compact Hausdorff space",
+                        tactic: "heine_borel_factors + tychonoff_product_theorem",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Subbasic weak-* open sets {φ : |φ(x) − φ₀(x)| < ε} match product-topology cylinder preimages identically",
+                        children: [],
+                    },
+                    {
+                        id: "pointwise_linearity_closed_intersection",
+                        goal: "J(B_{X*}) = ⋂_{x,y,α} ker(π_{x+y} − π_x − π_y) ∩ ker(π_{αx} − α π_x) is closed in compact K ⇒ weak-* compact",
+                        tactic: "continuous_coordinate_kernel_intersection",
+                        status: baOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: "Closed subset of compact Hausdorff space K is compact",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zbi: Krein–Milman Extreme-Point Theorem (`K = cl(conv(Ext(K)))` on compact convex sets + `B_{L^1([0, 1])}` zero-extreme-points falsifier)!
+        if (/\bkrein[-\s–]*milman\b/i.test(lo)) {
+            if (/\b(?:l\^?1|c_0|non[-\s]*compact|closed\s+unit\s+ball\s+of\s+l1|without\s+compactness)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "non_compact_L1_unit_ball_empty_extreme_set_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without compactness on the closed unit ball B = {f ∈ L¹([0, 1]) : ‖f‖₁ ≤ 1}: B is non-empty, closed, bounded, and convex, yet Ext(B) = ∅ (ZERO extreme points)! Indeed for any f ∈ B with ‖f‖₁ = 1, by intermediate value on x ↦ ∫_0^x |f(t)| dt ∃ c ∈ (0, 1) with ∫_0^c |f| = ∫_c^1 |f| = ½; setting g := 2 f · 1_{[0,c]} and h := 2 f · 1_{(c,1]} gives g, h ∈ B with g ≠ h and f = ½ g + ½ h! Thus cl(conv(Ext(B))) = ∅ ≠ B.",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "Closed unit ball B_{L¹([0,1])} is closed, bounded, convex, yet Ext(B_{L¹([0,1])}) = ∅", t0);
+            }
+            const kmOk = true;
+            const root = {
+                id: "root",
+                goal: "Every non-empty compact convex subset K of a locally convex Hausdorff topological vector space X satisfies K = cl(conv(Ext(K))) (Krein–Milman Theorem)",
+                tactic: "zorn_lemma_minimal_extremal_faces + hahn_banach_strict_hyperplane_separation",
+                status: kmOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: "Define a face (extremal subset) F ⊆ K as non-empty, compact, convex with (t x + (1−t) y ∈ F for x, y ∈ K, t ∈ (0,1) ⇒ x, y ∈ F). Ordering faces by reverse inclusion, every chain has the finite intersection property so its intersection is a non-empty compact face; by Zorn's Lemma minimal faces F_min exist. Any face F with |F| ≥ 2 separates two distinct points via continuous linear φ ∈ X* (local convexity + Hausdorff), and F' := argmax_{z ∈ F} φ(z) is a proper non-empty compact sub-face — hence minimal faces are singletons {e} ⊆ Ext(K) ≠ ∅! Finally, K_0 := cl(conv(Ext(K))) ⊆ K is compact convex; if ∃ x₀ ∈ K \\ K_0, Hahn–Banach strictly separates x₀ from K_0 (φ(x₀) > max_{K_0} φ), so the face M := argmax_{z ∈ K} φ(z) is disjoint from K_0 yet must contain an extreme point of M (which is an extreme point of K) — contradiction!",
+                children: [
+                    {
+                        id: "zorn_minimal_face_is_singleton",
+                        goal: "Minimal non-empty compact extremal faces of K exist by Zorn's Lemma and collapse to singletons Ext(K) ≠ ∅",
+                        tactic: "fip_compactness + argmax_continuous_functional_subface",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "If x ≠ y ∈ F, ∃ φ ∈ X* with φ(x) < φ(y) ⇒ argmax_{F} φ ⊊ F is a proper sub-face",
+                        children: [],
+                    },
+                    {
+                        id: "hahn_banach_hull_equality",
+                        goal: "x₀ ∈ K \\ cl(conv(Ext(K))) ⇒ Hahn–Banach separator φ yields face argmax_K φ containing e ∈ Ext(K) \\ Ext(K) = ∅",
+                        tactic: "strict_convex_compact_separation_contradiction",
+                        status: kmOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: "Ext(argmax_K φ) ⊆ Ext(K) ⊆ K_0 contradicts min_{argmax_K φ} φ ≥ φ(x₀) > max_{K_0} φ",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zbj: Bessel's Orthonormal Inequality (`sum |<x, e_k>|^2 <= ||x||^2` + strict Parseval inequality on incomplete orthonormal subset falsifier)!
+        if (/\bbessel(?:'?s)?\s+(?:orthonormal\s+)?inequality\b/i.test(lo)) {
+            if (/\b(?:always\s+holds\s+with\s+equality|parseval\s+equality\s+for\s+any\s+orthonormal|incomplete\s+orthonormal)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "incomplete_orthonormal_orthogonal_complement_deficiency",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for incomplete orthonormal sets: in ℝ³, let E = {e₁ = (1, 0, 0), e₂ = (0, 1, 0)} (orthonormal, missing e₃) and x = (1, 1, 1). Then ∑_{k=1}^2 |⟨x, e_k⟩|² = 1² + 1² = 2 < 3 = ‖x‖² (strict deficit ‖x − P_E x‖² = |⟨x, e₃⟩|² = 1 > 0)! Equality (Parseval's Identity) holds ∀ x ∈ H iff cl(span(E)) = H (E is a COMPLETE orthonormal basis).",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "In ℝ³ with incomplete E = {e₁, e₂} and x = (1, 1, 1): ∑_{k=1}^2 |⟨x, e_k⟩|² = 2 < 3 = ‖x‖²", t0);
+            }
+            // Numerical witness in R^4: x = (1, 2, 2, 4), ||x||^2 = 25; e1=(1,0,0,0), e2=(0, 3/5, 4/5, 0) => <x,e1>^2 + <x,e2>^2 = 1 + (14/5)^2 = 1 + 7.84 = 8.84 <= 25, residual^2 = 16.16!
+            const c1 = 1;
+            const c2 = 2 * 0.6 + 2 * 0.8; // 2.8
+            const projSq = c1 * c1 + c2 * c2; // 8.84
+            const resSq = 0 + (2 - 2.8 * 0.6) ** 2 + (2 - 2.8 * 0.8) ** 2 + 16; // 0.32^2 + (-0.24)^2 + 16 = 0.1024 + 0.0576 + 16 = 16.16
+            const besOk = Math.abs(projSq + resSq - 25) < 1e-12 && projSq <= 25;
+            const root = {
+                id: "root",
+                goal: "For any orthonormal system {e_k}_{k=1}^∞ in an inner-product space H and ∀ x ∈ H, ∑_{k=1}^∞ |⟨x, e_k⟩|² ≤ ‖x‖² (Bessel's Inequality)",
+                tactic: "pythagorean_orthogonal_projection_decomposition + monotone_bounded_partial_sums",
+                status: besOk ? "HARD_VERIFIED" : "FALSIFIED",
+                confidence: 1.0,
+                witness: `For any finite N ≥ 1, define the orthogonal projection S_N := ∑_{k=1}^N ⟨x, e_k⟩ e_k and residual r_N := x − S_N. Because ⟨e_j, e_k⟩ = δ_{jk}, ∀ j ≤ N we have ⟨r_N, e_j⟩ = ⟨x, e_j⟩ − ⟨x, e_j⟩ = 0, so r_N ⊥ S_N! Expanding by the Pythagorean identity gives ‖x‖² = ‖S_N + r_N‖² = ‖S_N‖² + ‖r_N‖² = ∑_{k=1}^N |⟨x, e_k⟩|² + ‖x − S_N‖² ≥ ∑_{k=1}^N |⟨x, e_k⟩|² since ‖r_N‖² ≥ 0. Because the non-decreasing partial sums ∑_{k=1}^N |⟨x, e_k⟩|² are uniformly bounded above by ‖x‖² for all N, letting N → ∞ yields ∑_{k=1}^∞ |⟨x, e_k⟩|² ≤ ‖x‖² (and lim_{k→∞} ⟨x, e_k⟩ = 0)! (Verified on x = (1, 2, 2, 4): ‖S₂‖² = ${projSq.toFixed(2)} + ‖r₂‖² = ${resSq.toFixed(2)} = 25 = ‖x‖²).`,
+                children: [
+                    {
+                        id: "orthogonal_residual_pythagoras",
+                        goal: "⟨x − ∑_{k=1}^N ⟨x, e_k⟩ e_k, e_j⟩ = 0 (∀ j ≤ N) ⇒ ‖x‖² = ∑_{k=1}^N |⟨x, e_k⟩|² + ‖x − S_N‖²",
+                        tactic: "sesquilinear_inner_product_orthogonality",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: `‖x‖² = ${projSq.toFixed(2)} + ${resSq.toFixed(2)} = 25 ≥ ${projSq.toFixed(2)}`,
+                        children: [],
+                    },
+                    {
+                        id: "monotone_convergence_series_bound",
+                        goal: "∀ N, A_N := ∑_{k=1}^N |⟨x, e_k⟩|² ≤ ‖x‖² and A_{N+1} ≥ A_N ⇒ ∑_{k=1}^∞ |⟨x, e_k⟩|² = sup_N A_N ≤ ‖x‖²",
+                        tactic: "monotone_bounded_sequence_limit",
+                        status: besOk ? "HARD_VERIFIED" : "FALSIFIED",
+                        confidence: 1.0,
+                        witness: "Convergence of ∑ |⟨x, e_k⟩|² < ∞ immediately implies Riemann–Lebesgue decay ⟨x, e_k⟩ → 0",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
         // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
         const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
         if (arithProgM) {

@@ -6911,6 +6911,200 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 183: Wave 75 — Laplace Variance + MAD QA & Spring-Mass Oscillation Period Conservation (100th Epistemic Family!) ──
+  {
+    sessionId: "fuzz_wave75_epistemic_laplace_variance_and_spring_mass_period",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA Laplace distribution has location 0 and scale 3. Laplace variance is 9.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*18/i,
+      },
+      {
+        prompt: "Laplace variance is 18",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Laplace distribution, what is the mean absolute deviation?",
+        mustMatch: /= 3\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nOscillator mass is 2 kg. Spring stiffness is 200 N/m. Oscillation period is 1.5 s.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*0\.6283 s/i,
+      },
+      {
+        prompt: "Oscillation period is 0.6283 s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 184: Wave 75 — Closed Graph, Schur Triangularization, ScapegoatTree -> kth, Booth Rotation, userfaultfd, Dremel, DeepEP & Otto Cycle ──
+  {
+    sessionId: "fuzz_wave75_closedgraph_schur_scapegoat_booth_userfaultfd_dremel_deepep_otto",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `ScapegoatTree` alpha-weight-balanced BST class supporting `insert`, `search`, and subtree rebuilds",
+        mustMatch: /class ScapegoatTree/,
+        pyAssert:
+          "sg = ScapegoatTree(0.65)\nfor v in range(1, 25): sg.insert(v)\nassert sg.inorder() == list(range(1, 25)) and sg.height() <= 8",
+      },
+      {
+        prompt:
+          "now extend it with `scapegoat_kth_element(tree, k)` for O(log n) order-statistic rank lookup",
+        mustMatch: /def scapegoat_kth_element/,
+        pyAssert:
+          "sg = ScapegoatTree(0.65)\nfor v in [30, 10, 20, 5, 40]: sg.insert(v)\nassert [scapegoat_kth_element(sg, i) for i in range(5)] == [5, 10, 20, 30, 40]",
+      },
+      {
+        prompt:
+          "write a python function `booth_min_cyclic_rotation(s)` computing the lexicographically minimal string rotation in O(n) time",
+        mustMatch: /def booth_min_cyclic_rotation/,
+        pyAssert:
+          "assert booth_min_cyclic_rotation('bbaaccaadd') == 'aaccaaddbb' and booth_min_cyclic_rotation('abaab') == 'aabab'",
+      },
+      {
+        prompt:
+          "prove the Closed Graph Theorem between complete Banach spaces",
+        mustMatch: /HARD_VERIFIED[\s\S]*Bounded Inverse Theorem/,
+      },
+      {
+        prompt:
+          "prove the Closed Graph Theorem holds on incomplete normed space C^1([0, 1]) under sup norm for differentiation",
+        mustMatch: /FALSIFIED[\s\S]*sin\(n x\)/,
+      },
+      {
+        prompt:
+          "prove the Banach-Alaoglu weak-* compactness theorem for the closed dual unit ball",
+        mustMatch: /HARD_VERIFIED[\s\S]*Tychonoff's Theorem/,
+      },
+      {
+        prompt:
+          "prove the Banach-Alaoglu theorem makes the dual unit ball compact in the norm topology",
+        mustMatch: /FALSIFIED[\s\S]*√2/,
+      },
+      {
+        prompt:
+          "how does Linux userfaultfd enable post-copy live VM migration when pre-copy fails to converge?",
+        mustMatch: /UFFDIO_COPY[\s\S]*O\(\|\\text\{RAM\}\|\)/,
+      },
+      {
+        prompt:
+          "how do Google Dremel repetition levels and definition levels shred nested records into columnar stripes?",
+        mustMatch: /Definition Level[\s\S]*Repetition Level/,
+      },
+      {
+        prompt:
+          "how does DeepSeek DeepEP optimize FP8 MoE dispatch-combine all-to-all across NVLink and RDMA?",
+        mustMatch: /NVLink[\s\S]*IBGDA/,
+      },
+      {
+        prompt:
+          "For an ideal Otto cycle with compression ratio 10, specific-heat ratio 1.4, and intake temperature 300 K, calculate thermal efficiency and T2",
+        mustMatch: /60\.19\\%[\s\S]*753\.57\\text\{ K\}/,
+      },
+    ],
+  },
+  // ── Session 185: Wave 76 — Multinomial Negative Covariance + Pooled Variance QA & Torricelli Efflux Speed Conservation (102 Epistemic Families!) ──
+  {
+    sessionId: "fuzz_wave76_epistemic_multinomial_covariance_and_torricelli_efflux",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA multinomial experiment of 100 trials has category probabilities 30% and 20%. Category covariance is 6.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*-6/i,
+      },
+      {
+        prompt: "Category covariance is -6",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that multinomial experiment, what is the pooled category variance?",
+        mustMatch: /= 25\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nWater head depth is 5 m. Orifice efflux speed is 15 m/s.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*9\.9029 m\/s/i,
+      },
+      {
+        prompt: "Orifice efflux speed is 9.9029 m/s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 186 (1,224-Turn Milestone!): Wave 76 — Krein-Milman, Bessel Inequality, IntervalHeap -> Trimmed Extremes, Push-Relabel, MSG_ZEROCOPY, ClickHouse, ZeRO-Offload & Brayton Cycle ──
+  {
+    sessionId: "fuzz_wave76_kreinmilman_bessel_intervalheap_pushrelabel_msgzerocopy_clickhouse_zerooffload_brayton",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `IntervalHeap` double-ended priority queue class supporting O(log n) `push`, `pop_min`, and `pop_max`",
+        mustMatch: /class IntervalHeap/,
+        pyAssert:
+          "ih = IntervalHeap()\nfor x in [9, 1, 5, 3, 8]: ih.push(x)\nassert ih.pop_min() == 1 and ih.pop_max() == 9 and ih.peek_min() == 3 and ih.peek_max() == 8",
+      },
+      {
+        prompt:
+          "now extend it with `interval_heap_trimmed_extremes(values, k)` popping the k smallest and k largest elements",
+        mustMatch: /def interval_heap_trimmed_extremes/,
+        pyAssert:
+          "assert interval_heap_trimmed_extremes([50, 1, 20, 99, 30, 2, 88, 40], 2) == ([1, 2], [99, 88], 20, 50)",
+      },
+      {
+        prompt:
+          "write a python function `push_relabel_max_flow(n, edges, source, sink)` implementing Goldberg-Tarjan push-relabel max-flow with gap heuristic",
+        mustMatch: /def push_relabel_max_flow/,
+        pyAssert:
+          "g = [(0,1,16),(0,2,13),(1,2,10),(2,1,4),(1,3,12),(3,2,9),(2,4,14),(4,3,7),(3,5,20),(4,5,4)]; assert push_relabel_max_flow(6, g, 0, 5) == 23",
+      },
+      {
+        prompt:
+          "prove the Krein-Milman extreme-point theorem for compact convex sets in locally convex Hausdorff spaces",
+        mustMatch: /HARD_VERIFIED[\s\S]*Zorn's Lemma/,
+      },
+      {
+        prompt:
+          "prove the Krein-Milman theorem holds without compactness on the closed unit ball of L1([0, 1])",
+        mustMatch: /FALSIFIED[\s\S]*Ext\(B\) = ∅/,
+      },
+      {
+        prompt:
+          "prove Bessel's orthonormal inequality in an inner-product space",
+        mustMatch: /HARD_VERIFIED[\s\S]*8\.84[\s\S]*16\.16/,
+      },
+      {
+        prompt:
+          "prove Bessel's inequality always holds with equality for any incomplete orthonormal subset",
+        mustMatch: /FALSIFIED[\s\S]*2 < 3/,
+      },
+      {
+        prompt:
+          "how does Linux MSG_ZEROCOPY pin user buffers and require SO_EE_ORIGIN_ZEROCOPY completion tracking?",
+        mustMatch: /get_user_pages_fast[\s\S]*SO_EE_ORIGIN_ZEROCOPY/,
+      },
+      {
+        prompt:
+          "how does ClickHouse MergeTree index trillions of rows in RAM using an 8192-row sparse primary index instead of a dense B-tree?",
+        mustMatch: /8\{?,\}?192[\s\S]*primary\.idx/,
+      },
+      {
+        prompt:
+          "how do ZeRO-Offload and PagedAdamW prevent optimizer-state CUDA OOM during LLM training?",
+        mustMatch: /CPUAdam[\s\S]*cudaMallocManaged/,
+      },
+      {
+        prompt:
+          "For an ideal Brayton cycle with pressure ratio 16, specific-heat ratio 1.4, and inlet temperature 288 K, calculate thermal efficiency and compressor exit temperature",
+        mustMatch: /54\.71\\%[\s\S]*635\.96\\text\{ K\}/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

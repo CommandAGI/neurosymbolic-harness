@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 9800;
+  const totalFamilies = 10200;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 98;
+    const kind = i % 102;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1607,7 +1607,7 @@ async function main() {
           family: "hash_pairwise_collision_and_repair",
         });
       }
-    } else {
+    } else if (kind === 97) {
       // 98. Uniform Circular Rotation Angular-Velocity & Period (omega * T = 2*pi) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Rotor angular velocity is 120 rpm. Rotation period is 2 s.`;
@@ -1620,6 +1620,66 @@ async function main() {
             [`Rotation period is 0.5 s`, r2.answer],
           ],
           family: "angular_velocity_period_and_repair",
+        });
+      }
+    } else if (kind === 98) {
+      // 99. Laplace Double-Exponential Variance (Var(X) = 2 * b^2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Laplace distribution has location 0 and scale 3. Laplace variance is 9.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Laplace variance is 18`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Laplace noise spec: ${passage}`, conciseReportReply(r1)],
+            [`Laplace variance is 18`, r2.answer],
+          ],
+          family: "laplace_double_exponential_variance_and_repair",
+        });
+      }
+    } else if (kind === 99) {
+      // 100. Harmonic Spring-Mass Oscillation Period (T = 2*pi*sqrt(m/k)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Oscillator mass is 2 kg. Spring stiffness is 200 N/m. Oscillation period is 1.5 s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Oscillation period is 0.6283 s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spring-mass oscillator spec: ${passage}`, conciseReportReply(r1)],
+            [`Oscillation period is 0.6283 s`, r2.answer],
+          ],
+          family: "spring_mass_oscillation_period_and_repair",
+        });
+      }
+    } else if (kind === 100) {
+      // 101. Multinomial Two-Category Negative Covariance (Cov(X_A, X_B) = -n*p_A*p_B) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A multinomial experiment of 100 trials has category probabilities 30% and 20%. Category covariance is 6.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Category covariance is -6`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this multinomial covariance spec: ${passage}`, conciseReportReply(r1)],
+            [`Category covariance is -6`, r2.answer],
+          ],
+          family: "multinomial_negative_covariance_and_repair",
+        });
+      }
+    } else {
+      // 102. Torricelli Hydrostatic Orifice Efflux Speed (v = sqrt(2*g*h)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Water head depth is 5 m. Orifice efflux speed is 15 m/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Orifice efflux speed is 9.9029 m/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Torricelli efflux spec: ${passage}`, conciseReportReply(r1)],
+            [`Orifice efflux speed is 9.9029 m/s`, r2.answer],
+          ],
+          family: "torricelli_efflux_speed_and_repair",
         });
       }
     }
