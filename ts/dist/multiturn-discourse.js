@@ -3610,8 +3610,10 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5bh. Multi-Turn `SegmentTree` (Point Update + Range Sum) -> `LazySegmentTree` (`range_add` + `range_sum`)!
-    if ((/\b(?:lazy\s*)?segment\s*tree\b/i.test(lo) && /\b(?:python|class|def|range_sum|update|range_add|lazy)\b/i.test(lo)) ||
-        (latestCode && /\bclass SegmentTree\b/.test(latestCode.code) && /\b(?:lazy|range_add)\b/i.test(lo))) {
+    if ((!/\bpersistent\b/i.test(lo) &&
+        /\b(?:lazy\s*)?segment\s*tree\b/i.test(lo) &&
+        /\b(?:python|class|def|range_sum|update|range_add|lazy)\b/i.test(lo)) ||
+        (latestCode && /\bclass SegmentTree\b/.test(latestCode.code) && !/\bPersistentSegmentTree\b/.test(latestCode.code) && /\b(?:lazy|range_add)\b/i.test(lo))) {
         const wantsLazy = /\blazy\s*segment\s*tree\b|\blazy\s+propagation\b|\brange_add\b/i.test(lo);
         if (wantsLazy) {
             const lazySegCode = [
@@ -7787,6 +7789,230 @@ export function tryMultiTurnDiscourse(opts) {
                 `2. **Why \`RoPE\` Breaks Naive Matrix Absorption & How Decoupled RoPE Fixes It:**\n` +
                 `   - Position-dependent rotation $R_t$ sits *between* $W^Q$ and $W^{UK}$ ($q_t^\\top R_{t-s} k_s$), preventing static matrix absorption $(W^{UK})^\\top W^Q$!\n` +
                 `   - **Decoupled Rotary Key ($k_t^R$):** \`MLA\` splits off a small shared single-head rotary key $k_t^R = \\operatorname{RoPE}(W^{KR} h_t) \\in \\mathbb{R}^{d_R}$ ($d_R = 64$) concatenated onto the unrotated absorbed content query/key — caching just $d_c + d_R = 576$ scalars per token per layer.`,
+        };
+    }
+    // 5ez. Multi-Turn `PersistentSegmentTree` (Path-Copying Versioned Roots) -> `kth_smallest_in_subarray(arr, l, r, k)`!
+    if ((/\bpersistent\s+segment\s+tree\b|\bpersistentsegmenttree\b/i.test(lo) &&
+        /\b(?:python|class|def|implement|write|update|range_sum|kth_smallest)/i.test(lo)) ||
+        (/\bkth_smallest_in_subarray\b/i.test(lo) &&
+            (Boolean(latestCode && /\bclass PersistentSegmentTree\b/.test(latestCode.code)) || /\b(?:python|def|implement|write)/i.test(lo)))) {
+        const wantsKth = /\bkth_smallest_in_subarray\b|\bk[-\s]*th\s+smallest\b/i.test(lo);
+        const pstCode = [
+            `class _PSTNode:`,
+            `    __slots__ = ("left", "right", "val")`,
+            `    def __init__(self, val: int = 0, left=None, right=None) -> None:`,
+            `        self.val = val`,
+            `        self.left = left`,
+            `        self.right = right`,
+            ``,
+            `class PersistentSegmentTree:`,
+            `    def __init__(self, nums: list[int]) -> None:`,
+            `        self.n = len(nums)`,
+            `        self.roots: list[_PSTNode | None] = []`,
+            `        if self.n > 0:`,
+            `            self.roots.append(self._build(0, self.n - 1, nums))`,
+            `        else:`,
+            `            self.roots.append(None)`,
+            ``,
+            `    def _build(self, l: int, r: int, nums: list[int]) -> _PSTNode:`,
+            `        if l == r:`,
+            `            return _PSTNode(nums[l])`,
+            `        mid = (l + r) // 2`,
+            `        left = self._build(l, mid, nums)`,
+            `        right = self._build(mid + 1, r, nums)`,
+            `        return _PSTNode(left.val + right.val, left, right)`,
+            ``,
+            `    def _update(self, node: _PSTNode, l: int, r: int, idx: int, new_val: int) -> _PSTNode:`,
+            `        if l == r:`,
+            `            return _PSTNode(new_val)`,
+            `        mid = (l + r) // 2`,
+            `        if idx <= mid:`,
+            `            nl = self._update(node.left, l, mid, idx, new_val)`,
+            `            return _PSTNode(nl.val + node.right.val, nl, node.right)`,
+            `        nr = self._update(node.right, mid + 1, r, idx, new_val)`,
+            `        return _PSTNode(node.left.val + nr.val, node.left, nr)`,
+            ``,
+            `    def update(self, version: int, idx: int, new_val: int) -> int:`,
+            `        new_root = self._update(self.roots[version], 0, self.n - 1, idx, new_val)`,
+            `        self.roots.append(new_root)`,
+            `        return len(self.roots) - 1`,
+            ``,
+            `    def _query(self, node: _PSTNode | None, l: int, r: int, ql: int, qr: int) -> int:`,
+            `        if node is None or qr < l or r < ql:`,
+            `            return 0`,
+            `        if ql <= l and r <= qr:`,
+            `            return node.val`,
+            `        mid = (l + r) // 2`,
+            `        return self._query(node.left, l, mid, ql, qr) + self._query(node.right, mid + 1, r, ql, qr)`,
+            ``,
+            `    def range_sum(self, version: int, ql: int, qr: int) -> int:`,
+            `        if self.n == 0 or ql > qr:`,
+            `            return 0`,
+            `        return self._query(self.roots[version], 0, self.n - 1, ql, qr)`,
+        ].join("\n");
+        if (wantsKth) {
+            const kthCode = [
+                pstCode,
+                ``,
+                `def kth_smallest_in_subarray(arr: list[int], l: int, r: int, k: int) -> int:`,
+                `    if not (0 <= l <= r < len(arr)) or not (1 <= k <= r - l + 1):`,
+                `        raise ValueError("Invalid subarray bounds or rank k")`,
+                `    vals = sorted(set(arr))`,
+                `    m = len(vals)`,
+                `    rank = {v: i for i, v in enumerate(vals)}`,
+                `    pst = PersistentSegmentTree([0] * m)`,
+                `    counts = [0] * m`,
+                `    ver_roots = [pst.roots[0]]`,
+                `    for x in arr:`,
+                `        ri = rank[x]`,
+                `        counts[ri] += 1`,
+                `        v_id = pst.update(len(pst.roots) - 1, ri, counts[ri])`,
+                `        ver_roots.append(pst.roots[v_id])`,
+                `    def descend(u: _PSTNode, v: _PSTNode, lo_i: int, hi_i: int, rem: int) -> int:`,
+                `        if lo_i == hi_i:`,
+                `            return vals[lo_i]`,
+                `        mid = (lo_i + hi_i) // 2`,
+                `        left_cnt = v.left.val - u.left.val`,
+                `        if rem <= left_cnt:`,
+                `            return descend(u.left, v.left, lo_i, mid, rem)`,
+                `        return descend(u.right, v.right, mid + 1, hi_i, rem - left_cnt)`,
+                `    return descend(ver_roots[l], ver_roots[r + 1], 0, m - 1, k)`,
+            ].join("\n");
+            const verifyKth = [
+                kthCode,
+                `a = [7, 1, 5, 3, 9, 2, 5]`,
+                `for ql in range(len(a)):`,
+                `    for qr in range(ql, len(a)):`,
+                `        s = sorted(a[ql:qr + 1])`,
+                `        for kk in range(1, len(s) + 1):`,
+                `            assert kth_smallest_in_subarray(a, ql, qr, kk) == s[kk - 1]`,
+            ].join("\n");
+            return {
+                handled: true,
+                route: "discourse:code_persistent_segtree_kth_smallest",
+                pythonCodeToVerify: verifyKth,
+                answer: `Building a coordinate-compressed frequency **\`PersistentSegmentTree\`** across prefix versions $v_0, v_1, \\dots, v_n$ lets \`ver_roots[r + 1] - ver_roots[l]\` represent the exact value-frequency tree of \`arr[l..r]\`, answering \`kth_smallest_in_subarray(arr, l, r, k)\` by descending $O(\\log |\\Sigma|)$ levels:\n\n` +
+                    `\`\`\`python\n${kthCode}\n\`\`\``,
+            };
+        }
+        const verifyPst = [
+            pstCode,
+            `pst = PersistentSegmentTree([1, 2, 3, 4])`,
+            `v1 = pst.update(0, 1, 10)  # [1, 10, 3, 4]`,
+            `v2 = pst.update(v1, 3, 20) # [1, 10, 3, 20]`,
+            `v3 = pst.update(0, 0, 99)  # branched from v0 -> [99, 2, 3, 4]`,
+            `assert pst.range_sum(0, 0, 3) == 10`,
+            `assert pst.range_sum(v1, 0, 3) == 18`,
+            `assert pst.range_sum(v2, 1, 3) == 33`,
+            `assert pst.range_sum(v3, 0, 2) == 104`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_persistent_segment_tree",
+            pythonCodeToVerify: verifyPst,
+            answer: `**Functional Path-Copying \`PersistentSegmentTree\`** allocates only the $O(\\log n)$ root-to-leaf spine nodes touched by each \`update(version, idx, new_val)\` while structurally sharing all untouched child subtrees across arbitrary branched historical versions:\n\n` +
+                `\`\`\`python\n${pstCode}\n\`\`\``,
+        };
+    }
+    // 5fa. Johnson's Sparse All-Pairs Shortest Paths (`johnson_all_pairs_shortest_paths(n, edges)`)!
+    if ((/\bjohnson(?:'s)?\s+(?:all[-\s]*pairs|apsp|algorithm|shortest\s+paths?)\b|\bjohnson_all_pairs_shortest_paths\b/i.test(lo)) &&
+        /\b(?:python|def|implement|write|negative)/i.test(lo)) {
+        const fnM = /\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)|`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(prompt);
+        const fnName = fnM ? fnM[1] || fnM[2] : "johnson_all_pairs_shortest_paths";
+        const johnsonCode = [
+            `import heapq`,
+            `from math import inf`,
+            ``,
+            `def ${fnName}(n: int, edges: list[tuple[int, int, float]]) -> list[list[float]] | None:`,
+            `    # Step 1: Bellman-Ford from virtual super-source with 0-weight edges to all vertices`,
+            `    h = [0.0] * n`,
+            `    for _ in range(n - 1):`,
+            `        updated = False`,
+            `        for u, v, w in edges:`,
+            `            if h[u] + w < h[v]:`,
+            `                h[v] = h[u] + w`,
+            `                updated = True`,
+            `        if not updated:`,
+            `            break`,
+            `    for u, v, w in edges:`,
+            `        if h[u] + w < h[v]:`,
+            `            return None  # Negative-weight cycle detected`,
+            `    # Step 2: Reweight edges w_hat(u, v) = w(u, v) + h[u] - h[v] >= 0`,
+            `    adj: list[list[tuple[int, float]]] = [[] for _ in range(n)]`,
+            `    for u, v, w in edges:`,
+            `        adj[u].append((v, w + h[u] - h[v]))`,
+            `    # Step 3: Run O(E log V) Dijkstra from every source s in 0..n-1`,
+            `    dist = [[inf] * n for _ in range(n)]`,
+            `    for s in range(n):`,
+            `        d_hat = [inf] * n`,
+            `        d_hat[s] = 0.0`,
+            `        pq: list[tuple[float, int]] = [(0.0, s)]`,
+            `        while pq:`,
+            `            du, u = heapq.heappop(pq)`,
+            `            if du > d_hat[u]:`,
+            `                continue`,
+            `            for v, wh in adj[u]:`,
+            `                nd = du + wh`,
+            `                if nd < d_hat[v]:`,
+            `                    d_hat[v] = nd`,
+            `                    heapq.heappush(pq, (nd, v))`,
+            `        for v in range(n):`,
+            `            if d_hat[v] < inf:`,
+            `                dist[s][v] = d_hat[v] - h[s] + h[v]`,
+            `    return dist`,
+        ].join("\n");
+        const verifyJohnson = [
+            johnsonCode,
+            `es = [(0, 1, -2), (1, 2, -1), (2, 0, 4), (0, 3, 5), (2, 3, 3)]`,
+            `d = ${fnName}(4, es)`,
+            `assert d is not None and d[0] == [0.0, -2.0, -3.0, 0.0] and d[2][1] == 2.0`,
+            `assert ${fnName}(3, [(0, 1, 1), (1, 2, -3), (2, 0, 1)]) is None`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_johnson_apsp",
+            pythonCodeToVerify: verifyJohnson,
+            answer: `**Johnson's All-Pairs Shortest Paths Algorithm ($O(VE + V^2 \\log V)$)** computes Bellman–Ford vertex potentials $h(v)$ from a virtual $0$-weight super-source so every reweighted edge $\\hat{w}(u, v) = w(u, v) + h(u) - h(v) \\ge 0$ telescopically preserves shortest-path rankings while allowing $n$ fast non-negative Dijkstra runs:\n\n` +
+                `\`\`\`python\n${johnsonCode}\n\`\`\``,
+        };
+    }
+    // 5fb. High-Speed Packet Processing: `DPDK` Poll-Mode Drivers (`PMD`), `VFIO` DMA & HugePages vs. Kernel `sk_buff` Stack!
+    if (/\bdpdk\b[\s\S]*\b(?:kernel|sk_buff|skb|poll[-\s]*mode|pmd|vfio|hugepages?|interrupt)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:sys_dpdk_kernel_bypass_pmd",
+            answer: `**\`DPDK\` (Data Plane Development Kit)** achieves **$14.88+\\text{ Mpps}$** ($64$-byte 10GbE line rate per core, vs. $\\sim 1\\text{–}2\\text{ Mpps}$ in the standard Linux socket stack) by eliminating **four per-packet kernel overheads**:\n\n` +
+                `1. **Poll-Mode Drivers (\`PMD\`) vs. Hardware IRQ / \`NAPI\` Context Switches:**\n` +
+                `   - Instead of taking hardware interrupts and user$\\leftrightarrow$kernel syscall transitions (\`recvmsg\`/\`sendmsg\` + Spectre/Meltdown page-table overhead), a \`DPDK\` worker thread is **CPU-pinned (\`isolcpus\`)** in user space and continuously polls the NIC's RX/TX descriptor rings in L1/L3 cache (\`DDIO\`) with zero context switches.\n` +
+                `2. **\`VFIO-PCI\` Zero-Copy DMA + \`2 MB\`/\`1 GB\` HugePage \`rte_mbuf\` Mempools vs. \`sk_buff\`:**\n` +
+                `   - The Linux kernel dynamically allocates/frees heavy ~256-byte \`sk_buff\` metadata structs per packet and copies payloads across the kernel-user boundary.\n` +
+                `   - \`DPDK\` maps NIC PCIe BARs directly into user space via **\`VFIO\` (IOMMU-protected DMA)** and recycles fixed-size \`rte_mbuf\` buffers from lockless ring pools backed by **HugePages** (eliminating TLB misses across multi-GB packet pools) while processing batches of 32 packets with **AVX2/AVX-512 SIMD** vectorization.`,
+        };
+    }
+    // 5fc. Columnar In-Memory Analytics: `Apache Arrow` Zero-Copy IPC Layout & `Arrow Flight` vs. `JSON`/`Protobuf` Row Serialization!
+    if (/\bapache\s+arrow\b|\barrow\s+flight\b/i.test(lo) && /\b(?:zero[-\s]*copy|columnar|ipc|protobuf|json|jdbc|odbc|serialization)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_apache_arrow_zero_copy_flight",
+            answer: `**\`Apache Arrow\`** and **\`Arrow Flight\`** eliminate the **$70\\text{–}80\\%$ CPU serialization/deserialization bottleneck** that dominates cross-language data pipelines (\`Python\`/\`Pandas\` $\\leftrightarrow$ \`Spark\`/\`DuckDB\`/\`C++\`/\`Rust\`):\n\n` +
+                `1. **Standardized 64-Byte SIMD-Aligned Columnar Memory Layout (Zero-Copy \`IPC\`):**\n` +
+                `   - Row formats (\`JSON\`, \`Protobuf\`, \`JDBC\`/\`ODBC\`) box values into pointer-chasing per-row objects that must be parsed and re-materialized on every process or FFI boundary.\n` +
+                `   - \`Arrow\` specifies an exact **language-independent physical buffer layout** per column (a packed **validity bitmap** + contiguous 64-byte-aligned fixed-width value buffer, or \`int32\`/\`int64\` offset array + contiguous UTF-8 byte buffer). Two processes on the same host share a multi-gigabyte \`RecordBatch\` via \`mmap\`/shared memory in **$O(1)$ pointer handoff ($0$ bytes copied, $0$ CPU parsing)** and immediately run AVX-512 / GPU kernels over the raw buffers!\n` +
+                `2. **\`Arrow Flight\` (\`gRPC\` Parallel \`RecordBatch\` Streaming):**\n` +
+                `   - Over the network, \`Arrow Flight\` streams exact \`Arrow IPC\` buffers directly off the wire into target RAM without transcoding through row structs, supporting parallel multi-endpoint \`FlightInfo\` partition tickets at multi-GB/s throughput.`,
+        };
+    }
+    // 5fd. LLM KV-Cache Quantization: `KIVI` Asymmetric 2-Bit Quantization (Per-Channel Keys vs. Per-Token Values)!
+    if (/\bkivi\b[\s\S]*\b(?:kv[-\s]*cache|per[-\s]*channel|per[-\s]*token|2[-\s]*bit|quantiz)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_kivi_asymmetric_2bit_kv_quantization",
+            answer: `**\`KIVI\` (Tuning-Free Asymmetric 2-Bit KV-Cache Quantization, Liu et al. ICML 2024)** compresses LLM KV caches to **2 bits** ($\\sim 2.6\\times$ peak memory reduction, up to $4\\times$ larger batch sizes) with near-zero perplexity loss by exploiting a **structural asymmetry between Key and Value tensors**:\n\n` +
+                `1. **Why Key ($K$) Tensors Require *Per-Channel* Quantization:**\n` +
+                `   - Empirically, \`Key\` activations exhibit **extreme fixed-channel outliers** — specific feature channels consistently carry $10\\times$–$50\\times$ larger magnitudes across *every* token! Quantizing \`K\` *per-token* forces one outlier channel to blow up the scale factor for all normal channels, destroying 2-bit precision. Quantizing \`K\` **per-channel** isolates each outlier channel to its own scale/zero-point.\n` +
+                `2. **Why Value ($V$) Tensors Require *Per-Token* Quantization + Sliding FP16 Residual Window:**\n` +
+                `   - \`Value\` tensors lack fixed channel outliers and are linearly mixed across sequence positions ($\\sum_s A_{t,s} V_s$), so **per-token** quantization immediately quantizes each newly appended $v_t$ on-the-fly with minimal error.\n` +
+                `   - Because per-channel \`K\` quantization groups along the *token* axis ($G = 32$ or $64$ tokens), \`KIVI\` keeps the most recent $R \\le 128$ tokens in a small **FP16 residual ring buffer** and flushes completed chunks into packed 2-bit per-channel blocks!`,
         };
     }
     return null;

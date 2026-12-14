@@ -20,6 +20,47 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Ideal Operational Amplifier (`Op-Amp`) Inverting (`Av = -Rf / Rin`) & Non-Inverting (`Av = 1 + Rf / Rg`) Closed-Loop Gain & Rail-Clipping Solver!
+    if (/\b(?:op[-\s]*amp|operational\s+amplifier)\b/i.test(lo) && /\b(?:inverting|non[-\s]*inverting|feedback\s+resistor|r_?f\b)/i.test(lo) && /\d/.test(prompt)) {
+        const parseOhm = (v, u) => {
+            const lu = u.toLowerCase();
+            const mult = lu.startsWith("m") ? 1e6 : lu.startsWith("k") ? 1e3 : 1;
+            return Number(v) * mult;
+        };
+        const rfM = /\b(?:feedback\s+resistor(?:\s+r_?f)?|r_?f)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(k\s*(?:ohms?|Ω)|m\s*(?:ohms?|Ω)|ohms?|Ω|kΩ|MΩ|k|m)\b/i.exec(prompt);
+        const rinM = /\b(?:(?:input|ground|shunt)\s+resistor(?:\s+r_?(?:in|g|1))?|r_?(?:in|g|1))(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(k\s*(?:ohms?|Ω)|m\s*(?:ohms?|Ω)|ohms?|Ω|kΩ|MΩ|k|m)\b/i.exec(prompt);
+        const vinM = /\b(?:input\s+voltage(?:\s+v_?in)?|v_?in)(?:\s*(?:of|is|=|:))?\s*([+-]?\d+(?:\.\d+)?)\s*(mv|v)\b/i.exec(prompt);
+        const railM = /\b(?:supply\s+rails?|rails?|powered\s+by)(?:\s*(?:of|at|are|=|:))?\s*(?:±|\+\/-|\+-)\s*(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+        if (rfM && rinM) {
+            const rf = parseOhm(rfM[1], rfM[2]);
+            const rin = parseOhm(rinM[1], rinM[2]);
+            const isNonInv = /\bnon[-\s]*inverting\b/i.test(lo);
+            if (rf > 0 && rin > 0) {
+                const gain = isNonInv ? 1 + rf / rin : -(rf / rin);
+                const gainDb = 20 * Math.log10(Math.abs(gain));
+                let vBlock = "";
+                if (vinM) {
+                    const vinV = Number(vinM[1]) * (vinM[2].toLowerCase() === "mv" ? 1e-3 : 1);
+                    const vIdeal = gain * vinV;
+                    const rail = railM ? Number(railM[1]) : null;
+                    const vActual = rail !== null ? Math.max(-rail, Math.min(rail, vIdeal)) : vIdeal;
+                    const clipped = rail !== null && Math.abs(vIdeal) > rail + 1e-9;
+                    vBlock =
+                        `\n• **Ideal Unclipped Output ($V_{\\text{out,ideal}} = ${vIdeal.toFixed(3)}\\text{ V}$):** $$V_{\\text{out,ideal}} = A_v \\cdot V_{\\text{in}} = ${gain.toFixed(3)} \\times ${vinV}\\text{ V} = \\mathbf{${vIdeal.toFixed(3)}\\text{ V}}$$` +
+                            (rail !== null
+                                ? `\n• **Rail-Clamped Output ($\\pm ${rail}\\text{ V}$ rails):** **$\\mathbf{${vActual.toFixed(3)}\\text{ V}}$** (${clipped ? `**CLIPPED / SATURATED** at ${vActual >= 0 ? "+" : ""}${rail} V supply rail!` : "linear / unclipped within supply rails"})`
+                                : "");
+                }
+                return {
+                    handled: true,
+                    route: isNonInv ? "general:op_amp_non_inverting" : "general:op_amp_inverting",
+                    answer: `Analyzing the ideal **${isNonInv ? "Non-Inverting" : "Inverting"} Operational Amplifier** ($R_f = ${(rf / 1000).toFixed(2)}\\text{ k}\\Omega$, $R_{${isNonInv ? "g" : "\\text{in}"}} = ${(rin / 1000).toFixed(2)}\\text{ k}\\Omega$):\n\n` +
+                        `• **Closed-Loop Voltage Gain ($A_v = ${gain.toFixed(3)}$, $|A_v|_{\\text{dB}} = ${gainDb.toFixed(2)}\\text{ dB}$):** $$A_v = ${isNonInv ? `1 + \\frac{R_f}{R_g}` : `-\\frac{R_f}{R_{\\text{in}}}`} = \\mathbf{${gain.toFixed(3)}} \\; (${gainDb.toFixed(2)}\\text{ dB})$$` +
+                        vBlock,
+                };
+            }
+        }
+    }
     // Beer–Lambert Spectrophotometric Absorbance, Transmittance & Molar Concentration Solver (`A = eps * l * c = -log10(T)`)!
     if (/\bbeer[-\s]*lambert\b/i.test(lo) && /\d/.test(prompt)) {
         const epsM = /\b(?:molar\s+(?:absorptivity|extinction(?:\s+coefficient)?)|epsilon)(?:\s*(?:of|is|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(?:l\s*\/?\s*\(?mol\s*[*·.]?\s*cm\)?|m\^-?1\s*cm\^-?1)/i.exec(prompt);

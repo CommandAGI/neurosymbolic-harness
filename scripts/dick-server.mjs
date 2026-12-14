@@ -842,6 +842,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "chebyshev", "markov", "brouwer", "helly", "splay", "misra", "gries", "vxlan", "geneve", "pmtud", "morsel", "volcano", "turns", "winding",
   "covariance", "ptolemy", "concyclic", "egervary", "hyperloglog", "matryoshka", "buoyant", "buoyancy", "submerged", "displaced", "decibel", "decibels",
   "farkas", "birkhoff", "wavelet", "bufferbloat", "absorptivity", "cuvette", "absorbance", "stationary",
+  "dilworth", "gershgorin", "dpdk", "vfio", "kivi", "opamp", "inverting", "noninverting",
 ]);
 
 function singularizeKgWord(w) {
@@ -4584,7 +4585,12 @@ const server = http.createServer(async (req, res) => {
           structExtracted.domainSignals.length > 0 ||
           structAffordances.inferredDomainSignals.length > 0 ||
           hasQuarantineTrigger;
-        if (sTurn.handled && (sTurn.outcome.status !== "unknown" || hasDirectDomainCue)) {
+        const isSpuriousCrossDomainMissingInputs =
+          sTurn.outcome.status === "missing_inputs" &&
+          !activeTaskFrame &&
+          sTurn.selectedPlan[0]?.startsWith("finance.unit_economics") &&
+          !structAffordances.inferredDomainSignals.includes("finance.unit_economics");
+        if (sTurn.handled && !isSpuriousCrossDomainMissingInputs && (sTurn.outcome.status !== "unknown" || hasDirectDomainCue)) {
           for (const mut of sTurn.workspaceMutations || []) {
             const meta = workspaces.writeFile(chatId, mut.path, mut.content, "DICK", mut.reason);
             if (!touchedFiles.includes(meta.path)) touchedFiles.push(meta.path);

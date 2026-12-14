@@ -92,6 +92,7 @@ export interface ComprehensionProbeResult {
     | "markov_chebyshev_tail_probability_bound"
     | "variance_covariance_psd_reconciliation"
     | "markov_stationary_detailed_balance"
+    | "shannon_entropy_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -313,6 +314,8 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   henries: { family: "inductance", scale: 1, base: "H" },
   turn: { family: "turns", scale: 1, base: "turns" },
   turns: { family: "turns", scale: 1, base: "turns" },
+  bit: { family: "information", scale: 1, base: "bits" },
+  bits: { family: "information", scale: 1, base: "bits" },
   "j/(kg*k)": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kg*k": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kgk": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
@@ -1034,7 +1037,7 @@ export class EpistemicComprehensionEngine {
           matchedAny = true;
         }
       }
-      const indepEventsM =
+      const entropySymM =
         !jointProbM &&
         !unionProbM &&
         !condProbNegM &&
@@ -1044,6 +1047,41 @@ export class EpistemicComprehensionEngine {
         !statCovCombM &&
         !markovTransM &&
         !markovStatM
+          ? /^(?:symbol|category|token)\s+([a-zA-Z0-9_-]{1,24})\s+(?:occurs\s+with\s+probability|has\s+probability)\s+(\d+(?:\.\d+)?)\s*%$/i.exec(
+              sClean,
+            )
+          : null;
+      if (entropySymM) {
+        const symName = normalizeEntity(entropySymM[1]);
+        const pctVal = Number(entropySymM[2]);
+        if (symName) {
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: `symbol ${symName}`,
+            relation: `EntropyProb:${symName}`,
+            object: `${pctVal}%`,
+            numericValue: pctVal,
+            numericUnit: "%",
+            status: "admitted",
+          });
+          definedInText[`symbol ${symName}`] = "discrete source symbol";
+          matchedAny = true;
+        }
+      }
+      const indepEventsM =
+        !jointProbM &&
+        !unionProbM &&
+        !condProbNegM &&
+        !condProbM &&
+        !lotteryOutcomeM &&
+        !tailProbM &&
+        !statCovCombM &&
+        !markovTransM &&
+        !markovStatM &&
+        !entropySymM
           ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(
               sClean,
             )
@@ -1071,7 +1109,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -4568,6 +4606,97 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Shannon Discrete Categorical Entropy Reconciliation (`H(X) = -sum_i p_i log2(p_i)` bits, `0 <= H(X) <= log2(k)`)!
+    const entropySymClaims = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("EntropyProb:") && c.status === "admitted" && typeof c.numericValue === "number",
+    );
+    const entropyValClaim = claims.find(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        c.relation === "HasQuantity" &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number" &&
+        /\b(?:shannon\s+)?entropy\b/i.test(c.subject),
+    );
+    if (entropySymClaims.length >= 2 && entropyValClaim) {
+      const pSum = entropySymClaims.reduce((a, c) => a + c.numericValue!, 0);
+      if (Math.abs(pSum - 100) <= 1e-2) {
+        let hBits = 0;
+        for (const c of entropySymClaims) {
+          const p = c.numericValue! / 100;
+          if (p > 0) hBits -= p * Math.log2(p);
+        }
+        const expH = Number(hBits.toFixed(4));
+        const maxH = Number(Math.log2(entropySymClaims.length).toFixed(4));
+        const hOk = Math.abs(entropyValClaim.numericValue! - expH) <= 2e-2;
+        if (!hOk) {
+          quantErrors++;
+          entropyValClaim.status = "quarantined";
+          entropyValClaim.quarantineReason = `Violates Shannon entropy H(X) = −∑ p_i log₂(p_i) = ${expH} bits (stated ${entropyValClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentence ${entropyValClaim.sentenceIndex}`,
+            detail: `Shannon-entropy mismatch (H(X) = −∑ p_i log₂ p_i): distribution yields ${expH} bits (uniform ceiling log₂(${entropySymClaims.length}) = ${maxH} bits), disagreeing with stated ${entropyValClaim.object}.`,
+            clarifyingQuestion: `By **Shannon's Entropy Formula** ($H(X) = -\\sum p_i \\log_2 p_i$), this ${entropySymClaims.length}-symbol distribution has entropy **${expH} bits** (max uniform ceiling $\\log_2(${entropySymClaims.length}) = ${maxH}$ bits), whereas sentence ${entropyValClaim.sentenceIndex} states **${entropyValClaim.object}** — should **${entropyValClaim.subject}** be **${expH} bits**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "shannon_entropy_reconciliation",
+          question: `Closed-book Shannon entropy: Does stated ${entropyValClaim.subject} (${entropyValClaim.object}) equal ${expH} bits?`,
+          expected: `${expH} bits`,
+          actual: `${entropyValClaim.numericValue} bits`,
+          passed: hOk,
+        });
+      }
+    }
+
+    // Gravitational Potential Energy Conservation (`U = m * g * h` with `g = 9.81 m/s^2`: mass × 9.81 × elevation/height = energy)!
+    const gpeMassClaims = admittedBindingsByFamily("mass");
+    const gpeHeightClaims = admittedBindingsByFamily("length");
+    const gpeEnergyClaims = admittedBindingsByFamily("energy");
+    if (
+      gpeMassClaims.length === 1 &&
+      gpeHeightClaims.length === 1 &&
+      gpeEnergyClaims.length === 1 &&
+      admittedBindingsByFamily("speed").length === 0 &&
+      admittedBindingsByFamily("force").length === 0 &&
+      admittedBindingsByFamily("stiffness").length === 0
+    ) {
+      const mc = gpeMassClaims[0];
+      const hc = gpeHeightClaims[0];
+      const uc = gpeEnergyClaims[0];
+      const mKg = toCanonicalUnit(mc.numericValue!, mc.numericUnit).canonicalValue;
+      const hMeters = toCanonicalUnit(hc.numericValue!, hc.numericUnit).canonicalValue;
+      const uJoules = toCanonicalUnit(uc.numericValue!, uc.numericUnit).canonicalValue;
+      const expUJoules = mKg * 9.81 * hMeters;
+      const uScale = toCanonicalUnit(1, uc.numericUnit).canonicalValue || 1;
+      const expStatedU = Number((expUJoules / uScale).toFixed(4));
+      const uUnitLbl = uc.numericUnit || "J";
+      const dispExpU = `${expStatedU} ${uUnitLbl}`;
+      const dispActU = `${uc.numericValue} ${uUnitLbl}`;
+      const gpeOk = Math.abs(uJoules - expUJoules) <= 1.5e-3 * Math.max(1e-6, Math.abs(expUJoules));
+      if (!gpeOk) {
+        quantErrors++;
+        uc.status = "quarantined";
+        uc.quarantineReason = `Violates gravitational potential energy U = m·g·h (expected ${dispExpU}, not ${uc.object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${mc.sentenceIndex}, ${hc.sentenceIndex} & ${uc.sentenceIndex}`,
+          detail: `Gravitational potential-energy mismatch (U = m·g·h): ${mc.object} × 9.81 m/s² × ${hc.object} = ${dispExpU}, disagreeing with stated ${uc.subject} (${uc.object}).`,
+          clarifyingQuestion: `By gravitational potential energy conservation ($U = m g h$ with $g = 9.81\\text{ m/s}^2$), **${mc.object} $\\times$ 9.81 m/s² $\\times$ ${hc.object} = ${dispExpU}**, whereas sentence ${uc.sentenceIndex} states **${uc.object}** — should **${uc.subject}** be **${dispExpU}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book gravitational potential energy (U = m·g·h): Does stated ${uc.subject} (${uc.object}) equal ${dispExpU}?`,
+        expected: dispExpU,
+        actual: dispActU,
+        passed: gpeOk,
+      });
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -5846,7 +5975,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -7079,6 +7208,31 @@ export class EpistemicComprehensionEngine {
             route: "comprehension:admitted_markov_stationary_query",
             answer:
               `**${piSt}%** — by **2-state Markov detailed balance ($\\pi_{\\text{${qSt}}} = \\frac{p_{\\text{${otherSt}\\to ${qSt}}}}{p_{\\text{${qSt}\\to ${otherSt}}} + p_{\\text{${otherSt}\\to ${qSt}}}}$)** over \`${latest.ingestionId}\`: **${backT.numericValue}% / (${outT.numericValue}% + ${backT.numericValue}%) = ${piSt}%**.`,
+          };
+        }
+      }
+    }
+
+    // 2b-17. Shannon Entropy Follow-Up QA ("Based on that symbol distribution, what is the Shannon entropy?")
+    if (/\bwhat\s+is\s+(?:the\s+)?(?:shannon\s+)?entropy\b/i.test(prompt)) {
+      const admSyms = latest.admittedClaims.filter(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("EntropyProb:") && typeof c.numericValue === "number",
+      );
+      if (admSyms.length >= 2) {
+        const pSum = admSyms.reduce((a, c) => a + c.numericValue!, 0);
+        if (Math.abs(pSum - 100) <= 1e-2) {
+          let hBits = 0;
+          for (const c of admSyms) {
+            const p = c.numericValue! / 100;
+            if (p > 0) hBits -= p * Math.log2(p);
+          }
+          const expH = Number(hBits.toFixed(4));
+          const maxH = Number(Math.log2(admSyms.length).toFixed(4));
+          return {
+            handled: true,
+            route: "comprehension:admitted_shannon_entropy_query",
+            answer:
+              `**${expH} bits** — by **Shannon's Discrete Entropy ($H(X) = -\\sum_{i=1}^{${admSyms.length}} p_i \\log_2 p_i$)** over \`${latest.ingestionId}\` (vs. uniform maximum $\\log_2(${admSyms.length}) = ${maxH}$ bits).`,
           };
         }
       }

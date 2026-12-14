@@ -4671,6 +4671,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 137: Wave 52 — Shannon Discrete Entropy Reconciliation + QA & Gravitational Potential Energy U=mgh ──
+  {
+    sessionId: "fuzz_wave52_epistemic_shannon_entropy_and_gpe",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nSymbol A occurs with probability 50%. Symbol B occurs with probability 25%. Symbol C occurs with probability 25%. Shannon entropy is 1.9 bits.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*1\.5\s*bits/i,
+      },
+      {
+        prompt: "Shannon entropy is 1.5 bits",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that symbol distribution, what is the Shannon entropy?",
+        mustMatch: /^\*\*1\.5 bits\*\*[\s\S]*Shannon/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nPayload mass is 10 kg. Elevation height is 20 m. Gravitational potential energy is 2500 J.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*1962\s*J/i,
+      },
+      {
+        prompt: "Gravitational potential energy is 1962 J",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 138: Wave 52 — Dilworth, Gershgorin, PersistentSegmentTree -> kth_smallest, Johnson APSP, DPDK, Arrow Flight, KIVI & Op-Amp ──
+  {
+    sessionId: "fuzz_wave52_dilworth_gershgorin_persistentsegtree_johnson_dpdk_arrow_kivi_opamp",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `PersistentSegmentTree` supporting path-copying `update(version, idx, new_val)` and `range_sum(version, ql, qr)`",
+        mustMatch: /class PersistentSegmentTree/,
+        pyAssert:
+          "pst = PersistentSegmentTree([1, 2, 3, 4]); v1 = pst.update(0, 1, 10); v2 = pst.update(0, 3, 20); assert pst.range_sum(0, 0, 3) == 10 and pst.range_sum(v1, 0, 3) == 18 and pst.range_sum(v2, 0, 3) == 26",
+      },
+      {
+        prompt:
+          "now extend it with `kth_smallest_in_subarray(arr, l, r, k)` returning the k-th smallest element in `arr[l..r]`",
+        mustMatch: /def kth_smallest_in_subarray/,
+        pyAssert:
+          "assert kth_smallest_in_subarray([7, 1, 5, 3, 9, 2], 1, 4, 2) == 3 and kth_smallest_in_subarray([7, 1, 5, 3, 9, 2], 0, 5, 4) == 5",
+      },
+      {
+        prompt:
+          "write a python function `johnson_all_pairs_shortest_paths(n, edges)` handling negative edge weights and returning None on negative cycles",
+        mustMatch: /def johnson_all_pairs_shortest_paths/,
+        pyAssert:
+          "d = johnson_all_pairs_shortest_paths(4, [(0,1,-2),(1,2,-1),(2,0,4),(0,3,5),(2,3,3)]); assert d[0] == [0.0, -2.0, -3.0, 0.0] and johnson_all_pairs_shortest_paths(2, [(0,1,-1),(1,0,-1)]) is None",
+      },
+      {
+        prompt:
+          "prove Dilworth's theorem that in any finite partially ordered set the maximum antichain size equals the minimum chain partition size",
+        mustMatch: /HARD_VERIFIED[\s\S]*Fulkerson[\s\S]*Kőnig/,
+      },
+      {
+        prompt:
+          "prove Dilworth's theorem holds on every non-transitive reflexive antisymmetric relation",
+        mustMatch: /FALSIFIED[\s\S]*T_3/,
+      },
+      {
+        prompt:
+          "prove Gershgorin's circle theorem bounding all eigenvalues of a complex square matrix",
+        mustMatch: /HARD_VERIFIED[\s\S]*Levy–Desplanques[\s\S]*6,090/,
+      },
+      {
+        prompt:
+          "prove Gershgorin's circle theorem implies every Gershgorin disc contains at least one eigenvalue",
+        mustMatch: /FALSIFIED[\s\S]*ZERO eigenvalues/,
+      },
+      {
+        prompt:
+          "how does DPDK achieve multi-Mpps line-rate packet processing via Poll-Mode Drivers (PMD), VFIO DMA, and HugePages compared to the Linux kernel sk_buff stack?",
+        mustMatch: /Poll-Mode Drivers[\s\S]*VFIO[\s\S]*HugePages/i,
+      },
+      {
+        prompt:
+          "how do Apache Arrow zero-copy IPC columnar buffers and Arrow Flight eliminate JSON and Protobuf row serialization overhead?",
+        mustMatch: /validity bitmap[\s\S]*Arrow Flight/i,
+      },
+      {
+        prompt:
+          "why does KIVI 2-bit KV-cache quantization quantize Key tensors per-channel and Value tensors per-token?",
+        mustMatch: /fixed-channel outliers[\s\S]*FP16 residual/i,
+      },
+      {
+        prompt:
+          "An ideal inverting op-amp has feedback resistor Rf = 100 kΩ, input resistor Rin = 10 kΩ, input voltage Vin = 1.5 V, and supply rails ±12 V. What are its closed-loop gain and output voltage?",
+        mustMatch: /-10\.000[\s\S]*-15\.000[\s\S]*-12\.000[\s\S]*CLIPPED/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
@@ -4699,7 +4796,9 @@ async function main() {
   console.log(`=== DICK Exhaustive Multi-Persona Adversarial Fuzzer (${SERVER}) ===\n`);
 
   const runStamp = Date.now().toString(36);
+  const filterRe = process.env.DICK_FUZZ_FILTER ? new RegExp(process.env.DICK_FUZZ_FILTER, "i") : null;
   for (const sess of SESSIONS) {
+    if (filterRe && !filterRe.test(sess.sessionId) && !filterRe.test(sess.category)) continue;
     const runChatId = `${sess.sessionId}_${runStamp}`;
     const wsDir = path.resolve("demo/.workspaces", `chat-${runChatId}`);
     if (fs.existsSync(wsDir)) fs.rmSync(wsDir, { recursive: true, force: true });

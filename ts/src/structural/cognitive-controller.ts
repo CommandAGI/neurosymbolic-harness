@@ -240,7 +240,12 @@ export function extractTypedBindingsFromPrompt(prompt: string): {
   // Domain signals (for structural card alignment when neural daemon is offline)
   if (/\bpendulum\b/.test(lower)) domainSignals.push("pendulum", "physics.mechanics");
   if (/\bspring|oscillator|stiffness\b/.test(lower)) domainSignals.push("spring", "physics.mechanics");
-  if (/\bresistor|capacitor|rc\s+circuit|cutoff\s+frequency|time\s+constant\b/.test(lower)) {
+  if (
+    !/\b(?:op[-\s]*amp|operational\s+amplifier|rlc|inductor)\b/.test(lower) &&
+    (/\bresist(?:or|ance)\b[\s\S]*\bcapacit(?:or|ance)\b|\bcapacit(?:or|ance)\b[\s\S]*\bresist(?:or|ance)\b|\brc\s+(?:circuit|filter|network|low[-\s]*pass|high[-\s]*pass)\b|\bcutoff\s+frequency\b|\btime\s+constant\b/.test(
+      lower,
+    ))
+  ) {
     domainSignals.push("rc", "physics.electronics");
   }
   if (/\bideal\s+gas|moles?\b.*\bkelvin|\bpv\s*=\s*nrt|stoichiometr/i.test(lower)) {
