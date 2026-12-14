@@ -86,6 +86,7 @@ export interface ComprehensionProbeResult {
     | "subset_cardinality_monotonicity"
     | "frechet_conjunction_probability_bound"
     | "inclusion_exclusion_union_probability"
+    | "bayes_conditional_probability_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -832,8 +833,34 @@ export class EpistemicComprehensionEngine {
           matchedAny = true;
         }
       }
-      const indepEventsM =
+      const condProbM =
         !jointProbM && !unionProbM
+          ? /^(?:the\s+)?(?:conditional\s+)?probability\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+given\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:is|equals|operates\s+at)\s+(-?\d+(?:\.\d+)?)\s*%$/i.exec(
+              sClean,
+            )
+          : null;
+      if (condProbM) {
+        const evA = normalizeEntity(condProbM[1]);
+        const evB = normalizeEntity(condProbM[2]);
+        const pctVal = Number(condProbM[3]);
+        if (evA && evB && evA !== evB) {
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: `conditional probability of ${evA} given ${evB}`,
+            relation: `CondProb:${evA}|${evB}`,
+            object: `${pctVal}%`,
+            numericValue: pctVal,
+            numericUnit: "%",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+      const indepEventsM =
+        !jointProbM && !unionProbM && !condProbM
           ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(
               sClean,
             )
@@ -4224,6 +4251,143 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Bayes' Theorem & Chain-Rule Conditional Probability Reconciliation (`P(A | B) * P(B) = P(B | A) * P(A) = P(A ∧ B)`)!
+    const condProbClaims = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("CondProb:") && c.status === "admitted" && typeof c.numericValue === "number",
+    );
+    const checkedBayesPairs = new Set<string>();
+    for (const cpc of condProbClaims) {
+      if (cpc.status !== "admitted") continue;
+      const [evA, evB] = cpc.relation.slice("CondProb:".length).split("|");
+      const findEventProb = (ev: string) =>
+        claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.numericUnit === "%" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            normalizeEntity(c.subject.replace(/^probability\s+of\s+/i, "")) === ev,
+        );
+      const paC = findEventProb(evA);
+      const pbC = findEventProb(evB);
+      const pAgivenB = cpc.numericValue!;
+      // 1. Chain Rule check against JointProb(A, B) if present: P(A ∧ B) = P(A | B) * P(B) / 100
+      const jpC = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          (c.relation === `JointProb:${evA}|${evB}` || c.relation === `JointProb:${evB}|${evA}`),
+      );
+      if (pbC && jpC && pbC.numericValue! > 0) {
+        const expCond = Number(((jpC.numericValue! / pbC.numericValue!) * 100).toFixed(4));
+        const chainOk = Math.abs(pAgivenB - expCond) <= 2e-2;
+        if (!chainOk) {
+          quantErrors++;
+          cpc.status = "quarantined";
+          cpc.quarantineReason = `Violates conditional probability chain rule P(A | B) = P(A ∧ B) / P(B) (${jpC.numericValue}% / ${pbC.numericValue}% = ${expCond}%, not ${pAgivenB}%)`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${pbC.sentenceIndex}, ${jpC.sentenceIndex} & ${cpc.sentenceIndex}`,
+            detail: `Conditional-probability chain-rule mismatch: P(${evA} | ${evB}) = P(${evA} ∧ ${evB}) / P(${evB}) = ${jpC.numericValue}% / ${pbC.numericValue}% = ${expCond}%, disagreeing with stated ${pAgivenB}%.`,
+            clarifyingQuestion: `By Kolmogorov's definition ($P(A \\mid B) = P(A \\land B) / P(B)$), **${jpC.numericValue}% / ${pbC.numericValue}% = ${expCond}%**, whereas sentence ${cpc.sentenceIndex} states **${pAgivenB}%** — should the conditional probability of **${evA}** given **${evB}** be **${expCond}%**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "bayes_conditional_probability_reconciliation",
+          question: `Closed-book conditional chain rule: Does stated P(${evA} | ${evB}) (${pAgivenB}%) equal P(A ∧ B) / P(B) = ${expCond}%?`,
+          expected: `${expCond}%`,
+          actual: `${pAgivenB}%`,
+          passed: chainOk,
+        });
+      }
+      // 2. Bayes' Theorem Symmetry (`P(A | B) * P(B) = P(B | A) * P(A)` — Base-Rate Neglect / Prosecutor's Fallacy Detector!)
+      const revCond = condProbClaims.find((c) => c.status === "admitted" && c.relation === `CondProb:${evB}|${evA}`);
+      const pairKey = [evA, evB].sort().join("|");
+      if (revCond && paC && pbC && pbC.numericValue! > 0 && !checkedBayesPairs.has(pairKey)) {
+        checkedBayesPairs.add(pairKey);
+        const laterC = cpc.sentenceIndex >= revCond.sentenceIndex ? cpc : revCond;
+        const earlierC = laterC === cpc ? revCond : cpc;
+        const [latA, latB] = laterC.relation.slice("CondProb:".length).split("|");
+        const pLatA = findEventProb(latA)!.numericValue!;
+        const pLatB = findEventProb(latB)!.numericValue!;
+        const expBayes = Number(((earlierC.numericValue! * pLatA) / pLatB).toFixed(4));
+        const bayesOk = Math.abs(laterC.numericValue! - expBayes) <= 2e-2;
+        if (!bayesOk) {
+          quantErrors++;
+          laterC.status = "quarantined";
+          laterC.quarantineReason = `Violates Bayes' Theorem P(${latA} | ${latB}) = P(${latB} | ${latA})·P(${latA})/P(${latB}) (expected ${expBayes}%, not ${laterC.numericValue}%)`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${paC.sentenceIndex}, ${pbC.sentenceIndex}, ${earlierC.sentenceIndex} & ${laterC.sentenceIndex}`,
+            detail: `Bayes' Theorem base-rate mismatch: P(${latA} | ${latB}) = (${earlierC.numericValue}% × ${pLatA}%) / ${pLatB}% = ${expBayes}%, disagreeing with stated ${laterC.numericValue}%.`,
+            clarifyingQuestion: `By **Bayes' Theorem** ($P(${latA} \\mid ${latB}) = P(${latB} \\mid ${latA}) P(${latA}) / P(${latB})$), **(${earlierC.numericValue}% $\\times$ ${pLatA}%) / ${pLatB}% = ${expBayes}%**, whereas sentence ${laterC.sentenceIndex} states **${laterC.numericValue}%** (base-rate fallacy) — should **${laterC.subject}** be **${expBayes}%**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "bayes_conditional_probability_reconciliation",
+          question: `Closed-book Bayes' Theorem reconciliation: Does stated P(${latA} | ${latB}) (${laterC.numericValue}%) equal ${expBayes}%?`,
+          expected: `${expBayes}%`,
+          actual: `${laterC.numericValue}%`,
+          passed: bayesOk,
+        });
+      }
+    }
+
+    // Centripetal Force Conservation (`F_c = m * v^2 / r`: mass [kg] × speed² [m²/s²] / radius [m] = force [N])!
+    const centMassClaims = admittedBindingsByFamily("mass");
+    const centSpeedClaims = admittedBindingsByFamily("speed");
+    const centRadiusClaims = admittedBindingsByFamily("length");
+    const centForceClaims = admittedBindingsByFamily("force");
+    if (
+      centMassClaims.length === 1 &&
+      centSpeedClaims.length === 1 &&
+      centRadiusClaims.length === 1 &&
+      centForceClaims.length === 1 &&
+      (/\b(?:radius|orbit|turn|curve|loop|track)\b/i.test(centRadiusClaims[0].subject) ||
+        /\b(?:centripetal|radial)\b/i.test(centForceClaims[0].subject))
+    ) {
+      const mc = centMassClaims[0];
+      const vc = centSpeedClaims[0];
+      const rc = centRadiusClaims[0];
+      const fc = centForceClaims[0];
+      const mKg = toCanonicalUnit(mc.numericValue!, mc.numericUnit).canonicalValue;
+      const vMps = toCanonicalUnit(vc.numericValue!, vc.numericUnit).canonicalValue;
+      const rMeters = toCanonicalUnit(rc.numericValue!, rc.numericUnit).canonicalValue;
+      const fNewtons = toCanonicalUnit(fc.numericValue!, fc.numericUnit).canonicalValue;
+      if (rMeters > 0) {
+        const expFNewtons = (mKg * vMps * vMps) / rMeters;
+        const fScale = toCanonicalUnit(1, fc.numericUnit).canonicalValue || 1;
+        const expStatedF = Number((expFNewtons / fScale).toFixed(4));
+        const fUnitLbl = fc.numericUnit || "N";
+        const dispExpF = `${expStatedF} ${fUnitLbl}`;
+        const dispActF = `${fc.numericValue} ${fUnitLbl}`;
+        const centOk = Math.abs(fNewtons - expFNewtons) <= 1e-3 * Math.max(1e-6, Math.abs(expFNewtons));
+        if (!centOk) {
+          quantErrors++;
+          fc.status = "quarantined";
+          fc.quarantineReason = `Violates centripetal force conservation F_c = m v² / r (expected ${dispExpF}, not ${fc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${mc.sentenceIndex}, ${vc.sentenceIndex}, ${rc.sentenceIndex} & ${fc.sentenceIndex}`,
+            detail: `Centripetal-force mismatch (F_c = m v² / r): ${mc.object} × (${vc.object})² / ${rc.object} = ${dispExpF}, disagreeing with stated ${fc.subject} (${fc.object}).`,
+            clarifyingQuestion: `By centripetal force mechanics ($F_c = m v^2 / r$), **${mc.object} $\\times$ (${vc.object})^2 / ${rc.object} = ${dispExpF}**, whereas sentence ${fc.sentenceIndex} states **${fc.object}** — should **${fc.subject}** be **${dispExpF}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "physical_law_conservation",
+          question: `Closed-book centripetal force (F_c = m v² / r): Does stated ${fc.subject} (${fc.object}) equal ${dispExpF}?`,
+          expected: dispExpF,
+          actual: dispActF,
+          passed: centOk,
+        });
+      }
+    }
+
     // Magnetic Inductor Stored Energy Conservation (`E = 1/2 * L * I^2`: inductance [H] × current² [A²] = 2E [J])!
     const indClaims = admittedBindingsByFamily("inductance");
     const indCurrClaims = admittedBindingsByFamily("current");
@@ -4965,6 +5129,9 @@ export class EpistemicComprehensionEngine {
         } else if (qClaim.relation.startsWith("UnionProb:")) {
           const [upA, upB] = qClaim.relation.slice("UnionProb:".length).split("|").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
           subjPattern = `(?:${escSubj}|(?:the\\s+)?(?:union\\s+probability\\s+of\\s+${upA}\\s+(?:and|or)\\s+${upB}|probability\\s+of\\s+either\\s+${upA}\\s+or\\s+${upB}))`;
+        } else if (qClaim.relation.startsWith("CondProb:")) {
+          const [cpA, cpB] = qClaim.relation.slice("CondProb:".length).split("|").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+          subjPattern = `(?:${escSubj}|(?:the\\s+)?(?:conditional\\s+)?probability\\s+of\\s+${cpA}\\s+given\\s+${cpB})`;
         }
         const corrRe = new RegExp(
           `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
@@ -5993,6 +6160,54 @@ export class EpistemicComprehensionEngine {
               `**${pUnion}%** — by **Inclusion–Exclusion ($P(A \\lor B) = P(A) + P(B) - P(A \\land B)$)** over \`${latest.ingestionId}\`: **${pA}% + ${pB}% - ${joint}% = ${pUnion}%**.`,
           };
         }
+      }
+    }
+
+    // 2b-12. Bayes' Theorem Posterior Conditional Probability Follow-Up QA ("Based on that diagnostic audit, what is the probability of infection given positive test?")
+    const bayesQaM =
+      /\bwhat\s+is\s+(?:the\s+)?(?:conditional\s+)?probability\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+given\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\??$/i.exec(
+        prompt,
+      );
+    if (bayesQaM) {
+      const qA = normalizeEntity(bayesQaM[1]);
+      const qB = normalizeEntity(bayesQaM[2]);
+      const findAdmProb = (ev: string) =>
+        latest.admittedClaims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.numericUnit === "%" &&
+            typeof c.numericValue === "number" &&
+            normalizeEntity(c.subject.replace(/^probability\s+of\s+/i, "")) === ev,
+        );
+      const paC = findAdmProb(qA);
+      const pbC = findAdmProb(qB);
+      const revCond = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && c.relation === `CondProb:${qB}|${qA}`,
+      );
+      const jpC = latest.admittedClaims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          typeof c.numericValue === "number" &&
+          (c.relation === `JointProb:${qA}|${qB}` || c.relation === `JointProb:${qB}|${qA}`),
+      );
+      if (revCond && paC && pbC && pbC.numericValue! > 0) {
+        const post = Number(((revCond.numericValue! * paC.numericValue!) / pbC.numericValue!).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_bayes_posterior_query",
+          answer:
+            `**${post}%** — by **Bayes' Theorem ($P(A \\mid B) = \\frac{P(B \\mid A)\\,P(A)}{P(B)}$)** over \`${latest.ingestionId}\`: **(${revCond.numericValue}% $\\times$ ${paC.numericValue}%) / ${pbC.numericValue}% = ${post}%**.`,
+        };
+      }
+      if (jpC && pbC && pbC.numericValue! > 0) {
+        const post = Number(((jpC.numericValue! / pbC.numericValue!) * 100).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_bayes_posterior_query",
+          answer:
+            `**${post}%** — by **conditional probability ($P(A \\mid B) = \\frac{P(A \\land B)}{P(B)}$)** over \`${latest.ingestionId}\`: **${jpC.numericValue}% / ${pbC.numericValue}% = ${post}%**.`,
+        };
       }
     }
 

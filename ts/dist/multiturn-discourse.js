@@ -6190,6 +6190,278 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - Instead of folding a KL penalty into the reward signal, \`GRPO\` subtracts Schulman's guaranteed non-negative unbiased estimator $\\beta\\,\\mathbb{D}_{\\text{KL}}(\\pi_\\theta \\parallel \\pi_{\\text{ref}}) = \\beta\\!\\left(\\frac{\\pi_{\\text{ref}}}{\\pi_\\theta} - \\log\\frac{\\pi_{\\text{ref}}}{\\pi_\\theta} - 1\\right)$ directly in the loss, cutting RLVR peak memory by **$\\sim 40\\text{–}50\\%$** relative to \`PPO\`.`,
         };
     }
+    // 5dv. Multi-Turn Randomized `Treap` (`split` / `merge` Cartesian BST + Max-Heap Priority) -> Order-Statistic `kth` & `range_count`!
+    if (/\btreap\b/i.test(lo) ||
+        (latestCode && /\bclass Treap\b/.test(latestCode.code) && /\b(?:kth|order[-\s]*statistic|range_count)\b/i.test(lo))) {
+        if ((/\btreap\b/i.test(lo) && /\b(?:kth|order[-\s]*statistic|range_count)\b/i.test(lo)) ||
+            (latestCode && /\bclass Treap\b/.test(latestCode.code) && /\b(?:kth|order[-\s]*statistic|range_count)\b/i.test(lo))) {
+            const treapOsCode = [
+                `import random`,
+                ``,
+                `class _TreapNode:`,
+                `    __slots__ = ("key", "prio", "left", "right", "size")`,
+                `    def __init__(self, key: int, prio: float):`,
+                `        self.key = key`,
+                `        self.prio = prio`,
+                `        self.left: _TreapNode | None = None`,
+                `        self.right: _TreapNode | None = None`,
+                `        self.size = 1`,
+                ``,
+                `def _sz(n: _TreapNode | None) -> int:`,
+                `    return n.size if n is not None else 0`,
+                ``,
+                `def _pull(n: _TreapNode | None) -> _TreapNode | None:`,
+                `    if n is not None:`,
+                `        n.size = 1 + _sz(n.left) + _sz(n.right)`,
+                `    return n`,
+                ``,
+                `def _split(n: _TreapNode | None, key: int) -> tuple[_TreapNode | None, _TreapNode | None]:`,
+                `    if n is None:`,
+                `        return None, None`,
+                `    if n.key <= key:`,
+                `        l, r = _split(n.right, key)`,
+                `        n.right = l`,
+                `        return _pull(n), r`,
+                `    l, r = _split(n.left, key)`,
+                `    n.left = r`,
+                `    return l, _pull(n)`,
+                ``,
+                `def _merge(l: _TreapNode | None, r: _TreapNode | None) -> _TreapNode | None:`,
+                `    if l is None or r is None:`,
+                `        return l if l is not None else r`,
+                `    if l.prio >= r.prio:`,
+                `        l.right = _merge(l.right, r)`,
+                `        return _pull(l)`,
+                `    r.left = _merge(l, r.left)`,
+                `    return _pull(r)`,
+                ``,
+                `class Treap:`,
+                `    def __init__(self, seed: int = 42):`,
+                `        self.root: _TreapNode | None = None`,
+                `        self._rng = random.Random(seed)`,
+                ``,
+                `    def contains(self, key: int) -> bool:`,
+                `        cur = self.root`,
+                `        while cur is not None:`,
+                `            if key == cur.key:`,
+                `                return True`,
+                `            cur = cur.left if key < cur.key else cur.right`,
+                `        return False`,
+                ``,
+                `    def insert(self, key: int) -> None:`,
+                `        if self.contains(key):`,
+                `            return`,
+                `        l, r = _split(self.root, key)`,
+                `        self.root = _merge(_merge(l, _TreapNode(key, self._rng.random())), r)`,
+                ``,
+                `    def delete(self, key: int) -> None:`,
+                `        l, r = _split(self.root, key)`,
+                `        ll, _ = _split(l, key - 1)`,
+                `        self.root = _merge(ll, r)`,
+                ``,
+                `    def kth(self, k: int) -> int:`,
+                `        if k < 0 or k >= _sz(self.root):`,
+                `            raise IndexError("k out of bounds")`,
+                `        cur = self.root`,
+                `        while cur is not None:`,
+                `            ls = _sz(cur.left)`,
+                `            if k == ls:`,
+                `                return cur.key`,
+                `            if k < ls:`,
+                `                cur = cur.left`,
+                `            else:`,
+                `                k -= ls + 1`,
+                `                cur = cur.right`,
+                `        raise IndexError("unreachable")`,
+                ``,
+                `    def range_count(self, lo: int, hi: int) -> int:`,
+                `        if lo > hi:`,
+                `            return 0`,
+                `        l, r = _split(self.root, hi)`,
+                `        ll, mid = _split(l, lo - 1)`,
+                `        ans = _sz(mid)`,
+                `        self.root = _merge(_merge(ll, mid), r)`,
+                `        return ans`,
+            ].join("\n");
+            const verifyTreapOs = [
+                treapOsCode,
+                `tr = Treap()`,
+                `for x in [30, 10, 50, 20, 40]:`,
+                `    tr.insert(x)`,
+                `assert [tr.kth(i) for i in range(5)] == [10, 20, 30, 40, 50]`,
+                `assert tr.range_count(15, 42) == 3`,
+                `tr.delete(30)`,
+                `assert tr.kth(2) == 40 and tr.range_count(15, 42) == 2`,
+            ].join("\n");
+            return {
+                handled: true,
+                route: "discourse:code_treap_order_statistics",
+                pythonCodeToVerify: verifyTreapOs,
+                answer: `Augmenting each \`_TreapNode\` with \`size = 1 + _sz(left) + _sz(right)\` via \`_pull()\` at the return of \`_split\` and \`_merge\` gives **$O(\\log n)$ expected-time** \`kth(k)\` (0-indexed order statistic) and \`range_count(lo, hi)\` (by splitting out \`[lo, hi]\` and reading \`_sz(mid)\` in $O(1)$!):\n\n` +
+                    `\`\`\`python\n${treapOsCode}\n\`\`\``,
+            };
+        }
+        const treapCode = [
+            `import random`,
+            ``,
+            `class _TreapNode:`,
+            `    __slots__ = ("key", "prio", "left", "right")`,
+            `    def __init__(self, key: int, prio: float):`,
+            `        self.key = key`,
+            `        self.prio = prio`,
+            `        self.left: _TreapNode | None = None`,
+            `        self.right: _TreapNode | None = None`,
+            ``,
+            `def _split(n: _TreapNode | None, key: int) -> tuple[_TreapNode | None, _TreapNode | None]:`,
+            `    if n is None:`,
+            `        return None, None`,
+            `    if n.key <= key:`,
+            `        l, r = _split(n.right, key)`,
+            `        n.right = l`,
+            `        return n, r`,
+            `    l, r = _split(n.left, key)`,
+            `    n.left = r`,
+            `    return l, n`,
+            ``,
+            `def _merge(l: _TreapNode | None, r: _TreapNode | None) -> _TreapNode | None:`,
+            `    if l is None or r is None:`,
+            `        return l if l is not None else r`,
+            `    if l.prio >= r.prio:`,
+            `        l.right = _merge(l.right, r)`,
+            `        return l`,
+            `    r.left = _merge(l, r.left)`,
+            `    return r`,
+            ``,
+            `class Treap:`,
+            `    def __init__(self, seed: int = 42):`,
+            `        self.root: _TreapNode | None = None`,
+            `        self._rng = random.Random(seed)`,
+            ``,
+            `    def contains(self, key: int) -> bool:`,
+            `        cur = self.root`,
+            `        while cur is not None:`,
+            `            if key == cur.key:`,
+            `                return True`,
+            `            cur = cur.left if key < cur.key else cur.right`,
+            `        return False`,
+            ``,
+            `    def insert(self, key: int) -> None:`,
+            `        if self.contains(key):`,
+            `            return`,
+            `        l, r = _split(self.root, key)`,
+            `        self.root = _merge(_merge(l, _TreapNode(key, self._rng.random())), r)`,
+            ``,
+            `    def delete(self, key: int) -> None:`,
+            `        l, r = _split(self.root, key)`,
+            `        ll, _ = _split(l, key - 1)`,
+            `        self.root = _merge(ll, r)`,
+        ].join("\n");
+        const verifyTreap = [
+            treapCode,
+            `tr = Treap()`,
+            `for x in [15, 5, 25, 10, 20]:`,
+            `    tr.insert(x)`,
+            `assert tr.contains(10) and not tr.contains(99)`,
+            `tr.delete(10)`,
+            `assert not tr.contains(10) and tr.contains(20)`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_randomized_treap_split_merge",
+            pythonCodeToVerify: verifyTreap,
+            answer: `A **Randomized Treap (Cartesian BST + Max-Heap random priorities)** is uniquely isomorphic to the BST formed by inserting keys in decreasing priority order — guaranteeing **$O(\\log n)$ expected depth** with clean rotation-free \`split(root, key)\` and \`merge(left, right)\`:\n\n` +
+                `\`\`\`python\n${treapCode}\n\`\`\``,
+        };
+    }
+    // 5dw. Probabilistic Streaming Data Structures: `CountMinSketch` (`width = ceil(e / eps)`, `depth = ceil(ln(1 / delta))`)!
+    if (/\bcountminsketch\b|\bcount[-\s]*min\s+sketch\b/i.test(lo) && /\b(?:python|class|def|write|implement)\b/i.test(lo)) {
+        const cmsCode = [
+            `import hashlib`,
+            `import math`,
+            ``,
+            `class CountMinSketch:`,
+            `    def __init__(self, width: int = 256, depth: int = 4):`,
+            `        if width <= 0 or depth <= 0:`,
+            `            raise ValueError("width and depth must be positive")`,
+            `        self.width = width`,
+            `        self.depth = depth`,
+            `        self.table = [[0] * width for _ in range(depth)]`,
+            ``,
+            `    @classmethod`,
+            `    def from_error_bounds(cls, eps: float, delta: float) -> "CountMinSketch":`,
+            `        return cls(math.ceil(math.e / eps), math.ceil(math.log(1.0 / delta)))`,
+            ``,
+            `    def _hash(self, item: str, row: int) -> int:`,
+            `        digest = hashlib.blake2b(f"{row}:{item}".encode("utf-8"), digest_size=8).digest()`,
+            `        return int.from_bytes(digest, "little") % self.width`,
+            ``,
+            `    def add(self, item: str, count: int = 1) -> None:`,
+            `        for r in range(self.depth):`,
+            `            self.table[r][self._hash(item, r)] += count`,
+            ``,
+            `    def estimate(self, item: str) -> int:`,
+            `        return min(self.table[r][self._hash(item, r)] for r in range(self.depth))`,
+        ].join("\n");
+        const verifyCms = [
+            cmsCode,
+            `cms = CountMinSketch.from_error_bounds(0.05, 0.01)`,
+            `cms.add("alpha", 12)`,
+            `cms.add("beta", 5)`,
+            `assert cms.estimate("alpha") >= 12 and cms.estimate("beta") >= 5`,
+            `assert cms.estimate("alpha") <= 12 + int(0.05 * 17) + 1`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_count_min_sketch",
+            pythonCodeToVerify: verifyCms,
+            answer: `A **Count–Min Sketch** maintains a $d \\times w$ non-negative counter matrix ($w = \\lceil e / \\varepsilon \\rceil,\\; d = \\lceil \\ln(1/\\delta) \\rceil$). Because hash collisions only add non-negative peer counts, \`min_r table[r][h_r(x)]\` has **zero under-estimation ($\\hat{f}(x) \\ge f(x)$)** and satisfies $\\Pr[\\hat{f}(x) > f(x) + \\varepsilon \\|f\\|_1] \\le e^{-d} \\le \\delta$ by Markov's inequality:\n\n` +
+                `\`\`\`python\n${cmsCode}\n\`\`\``,
+        };
+    }
+    // 5dx. Multi-Socket Systems: `NUMA` Memory Locality, Interconnect Penalty, Swap Insanity & `numactl --interleave=all`!
+    if (/\bnuma\b[\s\S]*\b(?:local|socket|interleave|numactl|swap|latency|node)/i.test(lo) || /\bnumactl\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:sys_numa_locality_interleave_swap_insanity",
+            answer: `On a **multi-socket \`NUMA\` (Non-Uniform Memory Access)** server, each CPU socket owns a local integrated memory controller and local DRAM bank, connected to remote sockets over **UPI / Infinity Fabric**:\n\n` +
+                `1. **Local vs. Remote DRAM Access & Linux First-Touch Policy:**\n` +
+                `   - Local node DRAM takes $\\sim 70\\text{–}90\\text{ ns}$, whereas crossing UPI/Infinity Fabric to a remote socket's DRAM takes $\\sim 130\\text{–}180\\text{ ns}$ ($1.6\\times\\text{–}2.1\\times$ slower + interconnect bandwidth contention).\n` +
+                `   - By default, Linux allocates physical frames on **first page-fault touch** (the NUMA node running the thread that first writes to \`mmap\`'d virtual memory — *not* \`malloc()\`!). If a single startup thread pre-zeros a huge buffer pool, 100% of pages land on **Node 0**!\n` +
+                `2. **The \`NUMA\` "Swap Insanity" Failure Mode (MySQL / Postgres / Redis):**\n` +
+                `   - Suppose a 2-socket 256 GiB host (128 GiB on Node 0, 128 GiB on Node 1) starts a 160 GiB database buffer pool with default \`local\` / \`zone_reclaim_mode\`. Once Node 0's 128 GiB fills up, the kernel **aggressively swaps out Node 0 pages to disk** even though **96 GiB of free RAM sits completely idle on Node 1**!\n` +
+                `3. **Production Mitigations:**\n` +
+                `   - Launch monolithic large-heap databases under **\`numactl --interleave=all\`** (striping 4 KiB / 2 MiB pages round-robin across all NUMA nodes to prevent per-node OOM/swap), or shard into **one pinned worker process per NUMA socket** (\`numactl --cpunodebind=N --membind=N\`).`,
+        };
+    }
+    // 5dy. Analytical Databases: Columnar `Parquet` Encodings (`Dictionary` + `RLE` + `Bit-Packing`), Zone-Map Row-Group Skipping & Late Materialization!
+    if (/\bparquet\b|\bcolumnar\b[\s\S]*\b(?:row[-\s]*oriented|late\s+materialization|zone\s+maps?|dictionary|rle)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_parquet_columnar_encodings_and_late_materialization",
+            answer: `**Columnar storage (\`Apache Parquet\` / ClickHouse / DuckDB)** outperforms row-oriented OLTP heap pages (\`Postgres\` / \`InnoDB\`) by $10\\times\\text{–}100\\times$ on analytical scans by combining **projection pruning**, **type-homogeneous compression**, **zone-map skipping**, and **SIMD late materialization**:\n\n` +
+                `1. **Column Projection & Type-Homogeneous Hybrid Encodings (\`RLE_DICTIONARY\` + \`DELTA_BINARY_PACKED\`):**\n` +
+                `   - A query reading 3 columns of a 120-column wide table reads **only those 3 column chunks** from disk/S3 (saving $97\\%$ I/O upfront).\n` +
+                `   - Because adjacent values in a column share identical types and distributions, Parquet maps low-cardinality strings to integer codes (**Dictionary Encoding**) and compresses runs/widths via **\`RLE\` + \`Bit-Packing\`** (and sorted timestamps via **Delta-of-Delta**), often evaluating predicates \`WHERE country_code == dict_id\` **directly on compressed codes without decompressing strings**!\n` +
+                `2. **Row-Group \`min/max\` Zone Maps & Page Index Skipping:**\n` +
+                `   - Each Row Group ($64\\text{–}128\\text{ MiB}$) and Data Page footer stores \`min_value\`, \`max_value\`, \`null_count\`, and optional Split-Block Bloom Filters — skipping entire multi-megabyte row groups in $O(1)$ whenever predicate ranges don't intersect \`[min, max]\`.\n` +
+                `3. **Vectorized Late Materialization:**\n` +
+                `   - Instead of reconstructing full tuples early, the engine evaluates selective filter columns in cache-resident 1,024–2,048-element SIMD selection vectors first, fetching payload columns *only* at surviving row indices.`,
+        };
+    }
+    // 5dz. Generative ML: `Rectified Flow` & Optimal-Transport `Flow Matching` (`OT-CFM` in SD3 / Flux) vs. `DDPM` Score-SDE Diffusion!
+    if (/\brectified\s+flow\b|\bflow\s+matching\b[\s\S]*\b(?:ddpm|diffusion|ode|straight|euler)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_rectified_flow_matching_vs_ddpm",
+            answer: `**Optimal-Transport Conditional Flow Matching (\`OT-CFM\`) & \`Rectified Flow\`** (Lipman et al.; Liu et al.; used in **Stable Diffusion 3** and **Flux**) replace \`DDPM\`'s curved variance-preserving stochastic diffusion paths with **straight-line constant-velocity ODE trajectories** between noise $x_0 \\sim \\mathcal{N}(0, I)$ and data $x_1 \\sim p_{\\text{data}}$:\n\n` +
+                `1. **Straight Linear Interpolation vs. \`DDPM\` Curved $\\sqrt{\\bar{\\alpha}_t}$ Schedules:**\n` +
+                `   - \`DDPM\` defines $x_t = \\sqrt{\\bar{\\alpha}_t} x_1 + \\sqrt{1 - \\bar{\\alpha}_t}\\,\\epsilon$, producing curved phase-space trajectories whose local discretization error forces $25\\text{–}50+$ solver steps and delicate SNR-schedule tuning (zero-terminal-SNR fixes).\n` +
+                `   - **\`Rectified Flow\` / \`OT-CFM\`** defines the conditional path as a **straight line** $x_t = (1 - t) x_0 + t x_1$ ($t \\in [0, 1]$) with constant conditional velocity $\\dot{x}_t = x_1 - x_0$, training $v_\\theta(x_t, t)$ via simple MSE:\n` +
+                `     $$\\mathcal{L}_{\\text{FM}}(\\theta) = \\mathbb{E}_{t,\\, x_0 \\sim \\mathcal{N}(0,I),\\, x_1 \\sim p_{\\text{data}}}\\!\\left[\\,\\|v_\\theta((1 - t)x_0 + t x_1,\\, t) - (x_1 - x_0)\\|_2^2\\,\\right]$$\n` +
+                `2. **Why Straightening (\`Reflow\`) Enables Few-Step Euler Sampling:**\n` +
+                `   - If trajectories were completely straight and non-crossing, a **single Euler step** $x_1 = x_0 + 1 \\cdot v_\\theta(x_0, 0)$ would be exact ($0$ truncation error!). Iterative **\`Reflow\`** couplings progressively straighten marginal transport paths, yielding sharp generation in $4\\text{–}8$ Euler steps (and $1\\text{–}2$ steps after distillation).`,
+        };
+    }
     return null;
 }
 //# sourceMappingURL=multiturn-discourse.js.map

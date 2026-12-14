@@ -4061,6 +4061,108 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 125: Wave 46 — Bayes' Theorem Base-Rate Fallacy + Posterior QA & Centripetal Force F_c=m*v^2/r Auditing ──
+  {
+    sessionId: "fuzz_wave46_epistemic_bayes_condprob_and_centripetal",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe probability of hardware fault is 1%. The probability of alert trigger is 5%. The probability of alert trigger given hardware fault is 95%. The probability of hardware fault given alert trigger is 90%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*19%/i,
+      },
+      {
+        prompt: "Probability of hardware fault given alert trigger is 19%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe probability of intrusion is 2%. The probability of anomaly flag is 10%. The probability of anomaly flag given intrusion is 90%.",
+        mustMatch: /UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that security audit, what is the probability of intrusion given anomaly flag?",
+        mustMatch: /^\*\*18%\*\*[\s\S]*Bayes/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nVehicle mass is 1000 kg. Tangential speed is 20 m/s. Turn radius is 50 m. Centripetal force is 12 kN.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*8 kN/i,
+      },
+      {
+        prompt: "Centripetal force is 8 kN",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 126: Wave 46 — Pick's Theorem (+ Falsifier), Lucas's Theorem (+ Falsifier), Treap -> Order-Statistics, CountMinSketch, NUMA, Parquet, Rectified Flow & Black-Scholes ──
+  {
+    sessionId: "fuzz_wave46_pick_lucas_treap_cms_numa_parquet_rectifiedflow_blackscholes",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `Treap` class using `split` and `merge` supporting `insert(key)`, `delete(key)`, and `contains(key)` in O(log n) expected time",
+        mustMatch: /class Treap:/,
+        pyAssert:
+          "tr = Treap();\nfor x in [20, 5, 15, 10]: tr.insert(x)\nassert tr.contains(15) and not tr.contains(99)\ntr.delete(15)\nassert not tr.contains(15)",
+      },
+      {
+        prompt:
+          "now augment the Treap nodes with subtree size to support 0-indexed `kth(k)` order statistics and `range_count(lo, hi)`",
+        mustMatch: /def kth[\s\S]*def range_count/,
+        pyAssert:
+          "tr = Treap();\nfor x in [30, 10, 50, 20, 40]: tr.insert(x)\nassert [tr.kth(i) for i in range(5)] == [10, 20, 30, 40, 50] and tr.range_count(15, 45) == 3",
+      },
+      {
+        prompt:
+          "write a python `CountMinSketch` class with `from_error_bounds(eps, delta)`, `add(item, count=1)`, and `estimate(item)`",
+        mustMatch: /class CountMinSketch:/,
+        pyAssert:
+          'cms = CountMinSketch.from_error_bounds(0.05, 0.01); cms.add("pkt_a", 9); cms.add("pkt_b", 3); assert cms.estimate("pkt_a") >= 9 and cms.estimate("pkt_b") >= 3',
+      },
+      {
+        prompt:
+          "prove Picks theorem that the area of any simple integer lattice polygon is A = I + B / 2 - 1",
+        mustMatch: /HARD_VERIFIED[\s\S]*non-convex lattice pentagon/,
+      },
+      {
+        prompt:
+          "prove Picks theorem variant that for any simple lattice polygon, A = I + B / 2",
+        mustMatch: /FALSIFIED[\s\S]*unit square/i,
+      },
+      {
+        prompt:
+          "prove Lucass theorem that C(m, n) mod prime p is congruent to the product of C(m_k, n_k) of its base-p digits",
+        mustMatch: /HARD_VERIFIED[\s\S]*2,660\/2,660/,
+      },
+      {
+        prompt:
+          "prove Lucass theorem holds for composite modulus 4",
+        mustMatch: /FALSIFIED[\s\S]*C\(4, 2\) = 6/,
+      },
+      {
+        prompt:
+          "explain Linux NUMA first-touch memory allocation, why large single-instance databases suffer NUMA swap insanity, and how `numactl --interleave=all` fixes it",
+        mustMatch: /first page-fault touch[\s\S]*numactl --interleave=all/i,
+      },
+      {
+        prompt:
+          "why is Apache Parquet columnar storage 10x-100x faster than row-oriented OLTP tables on analytical scans, and how do Dictionary+RLE encodings, Zone Maps, and Late Materialization work?",
+        mustMatch: /Dictionary Encoding[\s\S]*min_value[\s\S]*Late Materialization/i,
+      },
+      {
+        prompt:
+          "compare Rectified Flow and Optimal-Transport Flow Matching against DDPM diffusion schedules for few-step Euler generation",
+        mustMatch: /x_1 - x_0[\s\S]*Reflow/i,
+      },
+      {
+        prompt:
+          "using the Black-Scholes model, price a 1-year European call and put option on a non-dividend stock trading at $100 with strike $100, risk-free rate 5%, and annual volatility 20%",
+        mustMatch: /0\.3500[\s\S]*\$10\.45[\s\S]*\$5\.57/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

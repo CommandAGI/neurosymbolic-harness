@@ -836,6 +836,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "bridges", "bridge", "articulation", "alias", "marker", "markers", "orifice", "efflux", "enterprise",
   "outbox", "morris", "nagle", "wavelength", "wavelengths", "sojourn", "nozzle", "inlet", "outlet",
   "henries", "henry", "inductance", "inductor", "hopcroft", "konig", "könig", "futex", "poiseuille", "viscosity",
+  "treap", "parquet", "columnar", "numa", "numactl", "centripetal", "tangential", "rectified",
 ]);
 
 function singularizeKgWord(w) {

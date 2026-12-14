@@ -38,6 +38,52 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Black–Scholes–Merton European Call & Put Option Pricing + Greeks (`Delta`) Solver!
+  if (/\bblack[-\s]*scholes\b/i.test(lo) && /\d/.test(prompt)) {
+    const spotM = /\b(?:stock|spot|asset|underlying)(?:\s+price)?(?:\s+trad(?:es|ing)\s+at|\s+priced\s+at|\s+at|\s+is|\s+of|\s*=)?\s*\$\s*([\d,]+(?:\.\d+)?)|\bs_?0\s*=\s*\$?\s*([\d,]+(?:\.\d+)?)/i.exec(prompt);
+    const strikeM = /\bstrike(?:\s+price)?(?:\s+is|\s+of|\s*=)?\s*\$\s*([\d,]+(?:\.\d+)?)|\bk\s*=\s*\$?\s*([\d,]+(?:\.\d+)?)/i.exec(prompt);
+    const rateM = /\brisk[-\s]*free(?:\s+interest)?\s+rate(?:\s+is|\s+of|\s*=)?\s*(\d+(?:\.\d+)?)\s*%|\br\s*=\s*(\d+(?:\.\d+)?)\s*%/i.exec(prompt);
+    const volM = /\bvolatility(?:\s+sigma|\s+is|\s+of|\s*=)?\s*(\d+(?:\.\d+)?)\s*%|\bsigma\s*=\s*(\d+(?:\.\d+)?)\s*%/i.exec(prompt);
+    const timeYrM = /\b(\d+(?:\.\d+)?)[-\s]*(?:year|yr)s?\b/i.exec(prompt);
+    const timeMoM = !timeYrM ? /\b(\d+(?:\.\d+)?)[-\s]*months?\b/i.exec(prompt) : null;
+    if (spotM && strikeM && rateM && volM) {
+      const S = Number((spotM[1] || spotM[2]).replace(/,/g, ""));
+      const K = Number((strikeM[1] || strikeM[2]).replace(/,/g, ""));
+      const r = Number(rateM[1] || rateM[2]) / 100;
+      const sigma = Number(volM[1] || volM[2]) / 100;
+      const T = timeYrM ? Number(timeYrM[1]) : timeMoM ? Number(timeMoM[1]) / 12 : 1.0;
+      if (S > 0 && K > 0 && sigma > 0 && T > 0) {
+        const normCdf = (x: number): number => {
+          const sign = x < 0 ? -1 : 1;
+          const z = Math.abs(x) / Math.SQRT2;
+          const t = 1 / (1 + 0.3275911 * z);
+          const erf =
+            1 -
+            (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t) *
+              Math.exp(-z * z);
+          return 0.5 * (1 + sign * erf);
+        };
+        const sqrtT = Math.sqrt(T);
+        const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
+        const d2 = d1 - sigma * sqrtT;
+        const nd1 = normCdf(d1);
+        const nd2 = normCdf(d2);
+        const pvK = K * Math.exp(-r * T);
+        const callPrice = S * nd1 - pvK * nd2;
+        const putPrice = pvK * normCdf(-d2) - S * normCdf(-d1);
+        return {
+          handled: true,
+          route: "general:black_scholes_option_pricing",
+          answer:
+            `Pricing via **Black–Scholes–Merton** ($S_0 = \\$${S.toFixed(2)}$, $K = \\$${K.toFixed(2)}$, $r = ${(r * 100).toFixed(2)}\\%$, $\\sigma = ${(sigma * 100).toFixed(2)}\\%$, $T = ${Number(T.toFixed(4))}\\text{ yr}$):\n\n` +
+            `• **Log-Moneyness Factors:** $d_1 = \\mathbf{${d1.toFixed(4)}}$, $d_2 = \\mathbf{${d2.toFixed(4)}}$, $\\Phi(d_1) = ${nd1.toFixed(4)}$, $\\Phi(d_2) = ${nd2.toFixed(4)}$\n` +
+            `• **European Call Price ($C = \\$${callPrice.toFixed(2)}$) & Delta ($\\Delta_C = ${nd1.toFixed(4)}$):** $$C = S_0 \\Phi(d_1) - K e^{-r T} \\Phi(d_2) = \\mathbf{\\$${callPrice.toFixed(2)}}$$\n` +
+            `• **European Put Price ($P = \\$${putPrice.toFixed(2)}$) & Delta ($\\Delta_P = ${(nd1 - 1).toFixed(4)}$):** $$P = K e^{-r T} \\Phi(-d_2) - S_0 \\Phi(-d_1) = \\mathbf{\\$${putPrice.toFixed(2)}}$$`,
+        };
+      }
+    }
+  }
+
   // Hagen–Poiseuille Laminar Pipe Flow Solver (`Q = (pi * r^4 * dP) / (8 * mu * L)`)!
   if (
     (/\b(?:hagen[-\s]*)?poiseuille(?:'?s)?\b/i.test(lo) || (/\blaminar\b/i.test(lo) && /\bviscosity\b/i.test(lo) && /\bradius\b/i.test(lo))) &&
