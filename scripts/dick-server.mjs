@@ -343,8 +343,13 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
         )
         .all(ftsExpr, reqLang);
       let best = null;
+      // Block polarity / quantifier inversion (e.g. user asks for "zero / no / without orders" vs motif "more than two orders")
+      const asksZeroOrMissing = /\b(?:zero|no|without|never|missing|unmatched)\b/i.test(lo);
       for (const c of cands) {
         const nk = String(c.norm_key);
+        if (asksZeroOrMissing && /\b(?:more\s+than|at\s+least|greater\s+than|top\s+\d+|highest)\b/i.test(c.prompt)) {
+          continue;
+        }
         const candStems = nk
           .split(/\s+/)
           .filter((w) => (w.length >= 3 || /^\d{2,4}$/.test(w)) && !STOP.has(w))
@@ -669,10 +674,15 @@ function isUngroundedExtrinsicFactoidQuery(prompt) {
     return true;
   }
   if (
-    /\b(?:what\s+(?:is|was)\s+the\s+(?:population|capital|gdp|elevation|altitude|mayor|ceo|president|ticker|stock\s+price|phone\s+number|address|birthday|birthplace|winner|score)\s+of)\b/i.test(
+    /\b(?:what\s+(?:is|was)\s+the\s+(?:[a-z-]+\s+){0,4}(?:population|capital|gdp|elevation|altitude|mayor|ceo|president|ticker|stock\s+price|share\s+price|closing\s+price|phone\s+number|address|street\s+address|residence|email|bank\s+balance|net\s+worth|salary|birthday|birthplace|winner|score)\s+of)\b/i.test(
       lo,
     )
   ) {
+    return true;
+  }
+  // Future calendar year factoid queries (> 2026) cannot have occurred yet -> fail closed!
+  const futureYearM = /\b(202[7-9]|20[3-9]\d)\b/.exec(lo);
+  if (futureYearM && (/^(?:who|what|when|where|which)\b/i.test(lo) || /[?]\s*$/.test(p)) && !/\b(?:calculate|compute|amortiz|compound|interest|mortgage|loan|solve|prove|code|python)\b/i.test(lo)) {
     return true;
   }
   if (/\bwhere\s+(?:was|were)\b[\s\S]{1,80}\b(?:born|founded|held|signed|fought|buried|filmed)\b/i.test(lo)) {
@@ -3813,8 +3823,13 @@ const server = http.createServer(async (req, res) => {
         }
         const isStandaloneSqlAlgorithmQuery =
           /\bwrite\s+(?:a\s+|an\s+)?sql\s+query\s+to\s+(?:find|get|select|rank|calculate|compute)\b/i.test(effectiveText);
+        const isProseOrCommsRequest =
+          /\b(?:status\s+page|incident\s+update|postmortem|email|memo|agenda|pros\s+and\s+cons|plain\s+(?:simple\s+)?english|blog\s+post|press\s+release)\b/i.test(
+            effectiveText
+          );
         if (
           !isStandaloneSqlAlgorithmQuery &&
+          !isProseOrCommsRequest &&
           !grounded.detectedUnknownTarget &&
           codingRlPolicy.isCodingOrEditIntent(grounded.correctedPrompt, priorState)
         ) {
@@ -3990,26 +4005,29 @@ const server = http.createServer(async (req, res) => {
       if (ungroundedFactoid) {
         traceLines.push("epistemic_guard: ungrounded_extrinsic_factoid -> fail-closed abstention (skip unverified small-LM weights)");
       }
-      const candOut = ungroundedFactoid
-        ? null
-        : await queryUnifiedSeriesWeights({
+      if (!ungroundedFactoid) {
+        for (const temp of [0.05, 0.24]) {
+          const candOut = await queryUnifiedSeriesWeights({
             variant,
             effort: "Medium",
             prompt: effectiveText,
             history,
-            maxNew: 88,
-            temperature: 0.08,
+            maxNew: 168,
+            temperature: temp,
           });
-      if (candOut?.ok && isCoherentNativeGeneration(effectiveText, candOut.text)) {
-        const eScore = await queryNeuralEnergy({
-          query: effectiveText,
-          stateSummary,
-          candidates: [candOut.text.slice(0, 340)],
-        });
-        const candE = typeof eScore?.candidateEnergies?.[0] === "number" ? eScore.candidateEnergies[0] : Infinity;
-        if (candE < -1.0) {
-          bestNativeEnergy = candE;
-          chosenNative = candOut;
+          if (candOut?.ok && isCoherentNativeGeneration(effectiveText, candOut.text)) {
+            const eScore = await queryNeuralEnergy({
+              query: effectiveText,
+              stateSummary,
+              candidates: [candOut.text.slice(0, 360)],
+            });
+            const candE = typeof eScore?.candidateEnergies?.[0] === "number" ? eScore.candidateEnergies[0] : Infinity;
+            if (candE < -1.0) {
+              bestNativeEnergy = candE;
+              chosenNative = candOut;
+              break;
+            }
+          }
         }
       }
 

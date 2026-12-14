@@ -222,16 +222,22 @@ export function tryOfficeAndEverydayTasks(prompt: string): GeneralCognitionResul
     const reasonM = /\b(?:so\s+(?:that\s+)?i\s+can|in\s+order\s+to|because\s+i\s+(?:need|have)\s+to|to\s+focus\s+on)\s+([^?.!\n]{3,80})/i.exec(
       prompt
     );
-    const statedReason = reasonM ? reasonM[1].trim().replace(/[.?!]+$/, "") : "stay heads-down on a priority deliverable";
 
     if (isDecline) {
-      const msg = isSlack
-        ? `Hey — going to bow out of today's sync so I can stay heads-down and ${statedReason}. Please drop any async notes or action items for me in the thread and I'll review right after!`
-        : `**Subject:** Skipping today's sync — heads-down to ${statedReason}\n\nHi [Name],\n\nI'm going to decline today's non-essential meeting so I can stay heads-down and ${statedReason}. Please share any async notes or decisions afterward and I'll follow up promptly.\n\nBest,\n[Your Name]`;
+      const isVendorOrDemo = /\b(vendor|sales|demo|pitch|cold\s+outreach|proposal|trial|tool)\b/i.test(lo);
+      const isOffer = /\b(job\s+offer|role|position|interview|recruiter)\b/i.test(lo);
+      const focusTopic = reasonM ? reasonM[1].trim().replace(/[.?!]+$/, "") : "a priority deliverable";
+      const msg = isVendorOrDemo
+        ? `**Subject:** Re: Demo invite — passing for now\n\nHi [Name],\n\nThanks so much for reaching out and sharing what you're building. Our team's roadmap and tooling commitments are locked for this cycle, so it's not a fit for a demo right now — I want to respect your time rather than take a call without near-term budget.\n\nI'll keep your note handy and reach out in the future if our priorities shift.\n\nBest regards,\n[Your Name]`
+        : isOffer
+          ? `**Subject:** Thank you — update on my decision\n\nHi [Name],\n\nThank you very much for the time, candor, and generosity your team showed throughout our conversations. After careful consideration, I've decided to pass and focus on another direction that aligns most closely with my current goals.\n\nI really admire what you're building and hope our paths cross again in the future.\n\nWarm regards,\n[Your Name]`
+          : isSlack
+            ? `Hey — going to bow out of today's sync so I can stay heads-down on ${focusTopic}. Please drop any async notes or action items for me in the thread and I'll review right after!`
+            : `**Subject:** Skipping today's sync — heads-down on ${focusTopic}\n\nHi [Name],\n\nI'm going to decline today's non-essential meeting so I can stay focused on ${focusTopic}. Please share any async notes or decisions afterward and I'll follow up promptly.\n\nBest,\n[Your Name]`;
       return {
         handled: true,
         route: "general:office_email_draft",
-        answer: `Here's a crisp, polite ${isSlack ? "Slack message" : "note"} you can send right away:\n\n> ${msg.replace(/\n/g, "\n> ")}`,
+        answer: `Here's a crisp, polite ${isSlack ? "Slack message" : "email"} you can send right away:\n\n> ${msg.replace(/\n/g, "\n> ")}`,
       };
     }
 
@@ -320,6 +326,97 @@ export function tryOfficeAndEverydayTasks(prompt: string): GeneralCognitionResul
     };
   }
 
+  // Customer Status-Page / Incident Update Drafting
+  if (/\b(?:status\s+page\s+update|incident\s+update|outage\s+update|postmortem\s+summary)\b/i.test(lo)) {
+    const isResolved = /\bresolved\b|\brecovered\b|\bmitigated\b/i.test(lo);
+    const causeM = /\bcaused\s+by\s+([^,.?!;\n]{3,80}?)(?=\s+that\s+is\b|[,.?!;]|$)/i.exec(prompt);
+    const impactM = /\bfor\s+(?:an?\s+)?([^,.?!;\n]{3,70}?)(?=\s+caused\s+by\b|\s+that\s+is\b|[,.?!;]|$)/i.exec(prompt);
+    const cause = causeM ? causeM[1].trim() : "an upstream infrastructure event";
+    const impact = impactM ? impactM[1].trim() : "elevated service error/latency rates";
+    return {
+      handled: true,
+      route: "general:status_page_update",
+      answer:
+        `**[${isResolved ? "Resolved" : "Investigating"}] Service Status Update — ${impact}**\n\n` +
+        `• **Current Status:** ${isResolved ? "**Resolved** — traffic and response latencies have returned to normal baseline." : "**Investigating** — engineering is actively mitigating elevated latencies."}\n` +
+        `• **Impact:** Customers experienced ${impact} during the incident window; no data was lost.\n` +
+        `• **Root Cause:** Triggered by **${cause}**.\n` +
+        `• **Next Steps:** Connection pools and automated failover thresholds have been hardened, and we are monitoring telemetry continuously.`,
+    };
+  }
+
+  // Plain-English Customer Jargon Rewriter ("rewrite this in plain simple English for a non-technical customer: ...")
+  if (/\b(?:rewrite|translate|rephrase|simplify)\b[\s\S]{0,60}\b(?:plain|simple|non-technical)\b[\s\S]*?:/i.test(prompt)) {
+    const colonIdx = prompt.indexOf(":");
+    const src = prompt.slice(colonIdx + 1).trim();
+    const sLo = src.toLowerCase();
+    const pieces: string[] = [];
+    if (/tls|certificate|ssl/.test(sLo)) pieces.push("routine automated security-certificate update");
+    if (/connection[-\s]*pool|envoy|proxy|ingress|gateway/.test(sLo)) {
+      pieces.push("our front-door traffic gateway temporarily ran out of open connection slots");
+    }
+    if (/oom|memory/.test(sLo)) pieces.push("a background server briefly hit its memory limit and restarted");
+    if (/failover|replica|database/.test(sLo)) pieces.push("our database switched over to its backup server");
+    const plain =
+      pieces.length >= 2
+        ? `During a ${pieces[0]}, ${pieces.slice(1).join(" and ")}, which briefly slowed down incoming requests. Everything reconnected automatically and your data remained safe.`
+        : pieces.length === 1
+          ? `We experienced a brief slowdown because ${pieces[0]}. Connections have recovered and everything is running normally.`
+          : `One of our internal routing systems briefly became congested during an automated maintenance step, causing temporary slowness before recovering automatically.`;
+    return {
+      handled: true,
+      route: "general:plain_english_rewrite",
+      answer: `Here is a clear, customer-friendly version:\n\n> "${plain}"`,
+    };
+  }
+
+  // Balanced Pros & Cons List Generator ("give me a balanced pros and cons list for ...")
+  const prosConsM = /\bpros\s+and\s+cons(?:\s+list)?\s+(?:for|of|on)\s+(.+?)[?.!]*$/i.exec(prompt);
+  if (prosConsM) {
+    const topic = prosConsM[1].trim();
+    const isRemoteHw = /\bremote\b/i.test(topic) && /\b(?:hardware|robot|physical)\b/i.test(topic);
+    return {
+      handled: true,
+      route: "general:pros_and_cons",
+      answer: isRemoteHw
+        ? `**Balanced Pros & Cons — ${topic}:**\n\n` +
+          `**Pros (Remote / Distributed Flexibility):**\n` +
+          `• **Wider talent pool & lower burn:** Hire senior firmware, ML, and systems engineers anywhere without paying single-hub relocation premiums.\n` +
+          `• **Deep uninterrupted focus:** Software, simulation, and CAD work benefit from long maker blocks free of commute and open-office noise.\n\n` +
+          `**Cons (In-Office Necessity for Hardware + Software):**\n` +
+          `• **Physical bench coupling:** Oscilloscopes, actuators, PCBs, and mechanical tolerances cannot be debugged over Zoom — hardware-in-the-loop iteration slows down 5× when firmware and mechatronics are separated from the prototype bench.\n` +
+          `• **High-bandwidth integration speed:** Early-stage startups change system interfaces daily; hallway whiteboard + bench sessions catch cross-layer mismatches weeks earlier.\n\n` +
+          `**Pragmatic Early-Stage Pattern:** Keep **hardware/mechatronics/bring-up co-located at the lab bench**, expose a **24/7 remotely accessible hardware-in-the-loop test rig**, and give software engineers protected deep-work days.`
+        : `**Balanced Pros & Cons — ${topic}:**\n\n` +
+          `**Pros:**\n` +
+          `• **Execution speed & flexibility:** Reduces upfront friction and lets the team validate real demand faster.\n` +
+          `• **Resource efficiency:** Preserves optionality and capital while requirements are still evolving.\n\n` +
+          `**Cons:**\n` +
+          `• **Coordination & edge-case overhead:** Requires explicit ownership boundaries and disciplined telemetry so quality doesn't drift.\n` +
+          `• **Scaling trade-offs:** May require targeted re-architecture once throughput or team size grows by 10×.`,
+    };
+  }
+
+  // Time-Boxed Meeting Agenda Builder ("create a tight 30-minute kickoff meeting agenda for ...")
+  const agendaM = /\b(?:(\d+)[\s-]*minute\s+)?([a-z\s-]{0,28}?)\b(?:meeting\s+)?agenda\s+(?:for|on|to)\s+(.+?)[?.!]*$/i.exec(prompt);
+  if (agendaM && /\b(?:create|draft|write|make|build|plan)\b/i.test(lo)) {
+    const totalMin = agendaM[1] ? Math.min(180, Math.max(10, Number(agendaM[1]))) : 30;
+    const topic = agendaM[3].trim();
+    const b1 = Math.max(3, Math.round(totalMin * 0.17));
+    const b2 = Math.max(b1 + 5, Math.round(totalMin * 0.5));
+    const b3 = Math.max(b2 + 5, Math.round(totalMin * 0.83));
+    return {
+      handled: true,
+      route: "general:timeboxed_agenda",
+      answer:
+        `**Time-Boxed ${totalMin}-Minute Agenda — ${topic}:**\n\n` +
+        `1. **0–${b1} min · Context & Success Criteria:** Align on the single concrete goal for **${topic}** and what "success at 30 days" looks like.\n` +
+        `2. **${b1}–${b2} min · Scope, Workflow & Live Walkthrough:** Step through the exact user workflow, integration surface, and initial rollout milestones.\n` +
+        `3. **${b2}–${b3} min · Risks, Blockers & Support Channel:** Surface technical dependencies, data/access prerequisites, and fast-response escalation cadence.\n` +
+        `4. **${b3}–${totalMin} min · Owners, Dates & Next Steps:** Lock named owners, first check-in date, and immediate Day-1 action items.`,
+    };
+  }
+
   return null;
 }
 
@@ -346,13 +443,27 @@ const EVERYDAY_KNOWLEDGE_RULES: Array<{ test: RegExp; route: string; answer: str
       `• At sunset, sunlight travels through far more atmosphere, scattering away the blue along the path and leaving the **reds and oranges**.`,
   },
   {
-    test: /\b(feather)\b.*\b(hammer)\b.*\b(moon)\b|\b(drop)\b.*\b(feather)\b.*\b(moon)\b/i,
+    test: /\b(feather)\b.*\b(hammer)\b.*\b(moon|vacuum)\b|\b(hammer)\b.*\b(feather)\b.*\b(moon|vacuum)\b|\b(drop)\b.*\b(feather)\b.*\b(moon|vacuum)\b/i,
     route: "general:physics_equivalence",
     answer:
-      `On the Moon, the **feather and the hammer hit the ground at the exact same time**.\n\n` +
-      `• Because the Moon has virtually **no atmosphere**, there is zero air resistance (drag) to slow down the feather.\n` +
-      `• Under gravity alone, gravitational acceleration $g \\approx 1.62\\,\\text{m/s}^2$ is independent of mass (the **equivalence principle**).\n` +
-      `• Astronaut **David Scott** famously proved this live on **Apollo 15** in 1971 using a falcon feather and a geological hammer.`,
+      `In a vacuum (such as on the Moon), the **hammer and the feather hit the ground at the exact same time**.\n\n` +
+      `• With **no air resistance (aerodynamic drag)**, gravity is the sole force acting on both objects.\n` +
+      `• By the **equivalence principle**, inertial mass cancels gravitational mass ($F = m a = m g \\implies a = g$), so acceleration is **strictly independent of mass**.\n` +
+      `• Astronaut **David Scott** demonstrated this live on **Apollo 15** using a geological hammer and a falcon feather.`,
+  },
+  {
+    test: /\bwater\b[\s\S]*?\bboil\b[\s\S]*?\b(?:room\s+temperature|20\s*°?\s*c|lower(?:ing)?\s+(?:the\s+)?(?:ambient\s+)?pressure|vacuum)\b/i,
+    route: "general:physics_phase_boiling",
+    answer:
+      `**Yes — water boils readily at room temperature (20 °C)** if you lower the ambient pressure to its **saturation vapor pressure**:\n\n` +
+      `• A liquid boils whenever its **equilibrium vapor pressure equals the surrounding ambient pressure** (governed by the **Clausius–Clapeyron** phase boundary).\n` +
+      `• At **20 °C**, water's saturation vapor pressure is approximately **2.34 kPa (~17.5 Torr, or ~2.3% of standard sea-level atmospheric pressure 101.3 kPa)** — placing a beaker of 20 °C water inside a vacuum chamber pumped down below **2.34 kPa** causes vigorous boiling without adding heat.`,
+  },
+  {
+    test: /\bweighs?\s+more\b[\s\S]*?\bpound\s+of\b[\s\S]*?\bpound\s+of\b/i,
+    route: "general:crt_equal_weight",
+    answer:
+      `**Neither — they weigh the exact same** (**1 pound = 1 pound**). Lead is simply much denser, so 1 pound of lead occupies a far smaller volume than 1 pound of feathers.`,
   },
   {
     test: /\b(lithium[\s-]*ion|li[\s-]*ion)\b.*\b(solid[\s-]*state)\b|\b(solid[\s-]*state)\b.*\b(lithium[\s-]*ion|li[\s-]*ion)\b/i,

@@ -22,6 +22,53 @@ const META_STOPWORDS = new Set([
     "give", "make", "made", "take", "took", "come", "came", "want", "need", "like", "good", "great", "nice", "best",
     "chat", "talk", "talking", "question", "answer", "reply", "explain", "describe", "compare", "difference",
 ]);
+function normalizeFactKey(raw) {
+    return raw
+        .trim()
+        .replace(/^(?:that\s+)?(?:our|my|the|a|an)\s+/i, "")
+        .replace(/\s+(?:now|currently|right\s+now|today)$/i, "")
+        .replace(/['’]s\b/g, "")
+        .replace(/[^a-zA-Z0-9\s_-]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+}
+function extractTaughtFactPairs(utterance) {
+    const out = [];
+    const u = utterance.trim();
+    // Pattern A: "remember (that) our/my X is V [and Y is W]" (skip taxonomic `is a/an <species>` assertions owned by ProbabilisticLogicTMS!)
+    const remM = /^(?:please\s+)?(?:remember|note|store|save|record)\s+(?:that\s+)?(.+?)[.!]*$/i.exec(u);
+    if (remM) {
+        const body = remM[1];
+        if (!/^(?:all|every|no|none)\s+/i.test(body) && !/\bis\s+(?:a|an)\s+[a-z]+\s*$/i.test(body)) {
+            const clauses = body.split(/\s+\band\b\s+|;\s*/i);
+            for (const cl of clauses) {
+                if (/\bis\s+(?:a|an)\s+[a-z]+$/i.test(cl.trim()))
+                    continue;
+                const kv = /^(.{2,64}?)\s+(?:is|equals|=|runs\s+at)\s+(.{1,64})$/i.exec(cl.trim());
+                if (kv) {
+                    const disp = kv[1].trim().replace(/^(?:that\s+)?(?:our|my|the)\s+/i, "");
+                    const nk = normalizeFactKey(kv[1]);
+                    const val = kv[2].trim().replace(/[.!]+$/, "");
+                    if (nk.length >= 2 && val.length >= 1) {
+                        out.push({ normKey: nk, displayKey: disp, value: val });
+                    }
+                }
+            }
+        }
+    }
+    // Pattern B: "update/change/set (our|my|the) X to V" (excluding file paths like `pricing.py`)
+    const updM = /^(?:actually\s+|please\s+)?(?:update|change|set)\s+(?:our|my|the)\s+([a-zA-Z][a-zA-Z0-9\s_-]{2,60}?)\s+to\s+([^.;!\n]{1,64})[.!]*$/i.exec(u);
+    if (updM && !/\.[a-z0-9]{1,5}\b/i.test(updM[1])) {
+        const disp = updM[1].trim();
+        const nk = normalizeFactKey(updM[1]);
+        const val = updM[2].trim();
+        if (nk.length >= 2 && val.length >= 1) {
+            out.push({ normKey: nk, displayKey: disp, value: val });
+        }
+    }
+    return out;
+}
 export function extractSalientEntities(text) {
     const clean = String(text || "").replace(/[^a-zA-Z0-9\s'-]/g, " ");
     const words = clean.split(/\s+/).filter(Boolean);
@@ -131,6 +178,51 @@ export function resolveEpisodicMemory(prompt, history) {
             resolvedEntities: target.entities,
             wasResolved: true,
         };
+    }
+    // 1c. Multi-Clause Conversational Parameter & Fact Memory ("remember that our X is Y and Z is W", "update our Z to V", "what is our X?")
+    const currentFactUpdates = extractTaughtFactPairs(text);
+    if (currentFactUpdates.length > 0) {
+        const isUpdate = /^(?:actually\s+|please\s+)?(?:update|change|set)\b/i.test(text);
+        return {
+            directAnswer: `${isUpdate ? "Updated" : "Recorded in session working memory"}:\n\n` +
+                currentFactUpdates.map((f) => `• **${f.displayKey}:** **${f.value}**`).join("\n"),
+            route: isUpdate ? "episodic_memory:fact_update" : "episodic_memory:fact_store",
+            resolvedPrompt: text,
+            resolvedEntities: currentFactUpdates.map((f) => f.normKey),
+            wasResolved: true,
+        };
+    }
+    const sessionFacts = new Map();
+    for (const ut of priorUserTurns) {
+        for (const pair of extractTaughtFactPairs(ut.text)) {
+            sessionFacts.set(pair.normKey, { displayKey: pair.displayKey, value: pair.value });
+        }
+    }
+    if (sessionFacts.size > 0) {
+        const factQueryM = /^(?:what\s+(?:is|was|does)|tell\s+me)\s+(?:our|my|the)\s+(.+?)(?:\s+(?:run\s+at|set\s+to))?(?:\s+(?:now|currently|right\s+now))?[?.!]*$/i.exec(text);
+        if (factQueryM) {
+            const qKey = normalizeFactKey(factQueryM[1]);
+            let hit = sessionFacts.get(qKey);
+            if (!hit) {
+                const qWords = qKey.split(/\s+/).filter((w) => w.length >= 2);
+                for (const [k, v] of sessionFacts.entries()) {
+                    const kWords = k.split(/\s+/);
+                    if (qWords.length >= 2 && qWords.every((qw) => kWords.includes(qw))) {
+                        hit = v;
+                        break;
+                    }
+                }
+            }
+            if (hit) {
+                return {
+                    directAnswer: `**${hit.displayKey}** is **${hit.value}**.`,
+                    route: "episodic_memory:fact_recall",
+                    resolvedPrompt: text,
+                    resolvedEntities: [qKey],
+                    wasResolved: true,
+                };
+            }
+        }
     }
     // 2. Anaphoric Entity Binding ("those animals", "both of them", "them", "these topics")
     // Hobbs' Intra-Sentential Antecedent Guard: bare "them" preceded by a plural noun phrase in the SAME sentence

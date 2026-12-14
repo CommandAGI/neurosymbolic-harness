@@ -707,6 +707,127 @@ export function trySymbolicMathAndPuzzles(prompt) {
             };
         }
     }
+    // 2e. Combinatorics C(n, k) & Permutations P(n, k)
+    const combM = /\b(?:choose|select|pick)\s+(\d+)\s+[a-z0-9\s-]{0,36}?\bfrom\s+(\d+)\b|\b(\d+)\s+choose\s+(\d+)\b|\bc\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/i.exec(prompt);
+    if (combM) {
+        const k = Number(combM[1] || combM[4] || combM[6]);
+        const n = Number(combM[2] || combM[3] || combM[5]);
+        if (Number.isInteger(n) && Number.isInteger(k) && n >= 0 && k >= 0 && k <= n && n <= 60) {
+            let c = 1;
+            const kk = Math.min(k, n - k);
+            for (let i = 1; i <= kk; i++)
+                c = (c * (n - kk + i)) / i;
+            const rounded = Math.round(c);
+            return {
+                handled: true,
+                route: "math:combinatorics_n_choose_k",
+                answer: `**${rounded.toLocaleString("en-US")} ways**.\n\n` +
+                    `$$\\binom{${n}}{${k}} = \\frac{${n}!}{${k}!(${n} - ${k})!} = ${rounded.toLocaleString("en-US")}$$`,
+            };
+        }
+    }
+    const permM = /\b(\d+)[-\s]*(?:letter|digit|item|element|character)?\s*permutations?\b[\s\S]*?\bfrom\s+(\d+)\b|\bp\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/i.exec(prompt);
+    if (permM) {
+        const k = Number(permM[1] || permM[4]);
+        const n = Number(permM[2] || permM[3]);
+        if (Number.isInteger(n) && Number.isInteger(k) && n >= 0 && k >= 0 && k <= n && k <= 20) {
+            let p = 1;
+            for (let i = 0; i < k; i++)
+                p *= n - i;
+            return {
+                handled: true,
+                route: "math:permutations_n_p_k",
+                answer: `**${p.toLocaleString("en-US")} permutations**.\n\n` +
+                    `$$P(${n}, ${k}) = \\frac{${n}!}{(${n} - ${k})!} = ${Array.from({ length: k }, (_, i) => n - i).join(" \\times ")} = ${p.toLocaleString("en-US")}$$`,
+            };
+        }
+    }
+    // 2f. 2x2 Matrix Determinant & Inverse ("what is the determinant and inverse of [[4, 7], [2, 6]]?")
+    const mat2M = /\[\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*,\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*\]/.exec(prompt);
+    if (mat2M && /\b(?:determinant|det\b|inverse|invert)\b/i.test(lo)) {
+        const a = Number(mat2M[1]);
+        const b = Number(mat2M[2]);
+        const c = Number(mat2M[3]);
+        const d = Number(mat2M[4]);
+        const det = a * d - b * c;
+        if (Math.abs(det) < 1e-12) {
+            return {
+                handled: true,
+                route: "math:matrix_2x2_singular",
+                answer: `• **Determinant:** $\\det(A) = (${fmtNum(a)})(${fmtNum(d)}) - (${fmtNum(b)})(${fmtNum(c)}) = \\mathbf{0}$\n• **Inverse:** **Does not exist** ($A$ is singular because $\\det(A) = 0$).`,
+            };
+        }
+        const i00 = fmtNum(d / det, 6);
+        const i01 = fmtNum(-b / det, 6);
+        const i10 = fmtNum(-c / det, 6);
+        const i11 = fmtNum(a / det, 6);
+        return {
+            handled: true,
+            route: "math:matrix_2x2_det_inverse",
+            answer: `For $A = \\begin{bmatrix} ${fmtNum(a)} & ${fmtNum(b)} \\\\ ${fmtNum(c)} & ${fmtNum(d)} \\end{bmatrix}$:\n\n` +
+                `• **Determinant:** $\\det(A) = ad - bc = (${fmtNum(a)})(${fmtNum(d)}) - (${fmtNum(b)})(${fmtNum(c)}) =$ **${fmtNum(det)}**\n` +
+                `• **Inverse:** $A^{-1} = \\frac{1}{${fmtNum(det)}} \\begin{bmatrix} ${fmtNum(d)} & ${fmtNum(-b)} \\\\ ${fmtNum(-c)} & ${fmtNum(a)} \\end{bmatrix} =$ \`[[${i00}, ${i01}], [${i10}, ${i11}]]\``,
+        };
+    }
+    // 2g. Vector Dot Product & Cosine Similarity ("compute the dot product and cosine similarity of [3, 4, 0] and [4, 3, 0]")
+    if (/\b(?:dot\s+product|cosine\s+similarity)\b/i.test(lo)) {
+        const vecMatches = [...prompt.matchAll(/\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+)\s*\]/g)];
+        if (vecMatches.length >= 2) {
+            const u = vecMatches[0][1].split(",").map((x) => Number(x.trim()));
+            const v = vecMatches[1][1].split(",").map((x) => Number(x.trim()));
+            if (u.length === v.length && u.length >= 2 && u.every(Number.isFinite) && v.every(Number.isFinite)) {
+                const dot = u.reduce((acc, ui, idx) => acc + ui * v[idx], 0);
+                const normU = Math.sqrt(u.reduce((acc, ui) => acc + ui * ui, 0));
+                const normV = Math.sqrt(v.reduce((acc, vi) => acc + vi * vi, 0));
+                const cos = normU > 0 && normV > 0 ? dot / (normU * normV) : NaN;
+                return {
+                    handled: true,
+                    route: "math:vector_dot_cosine",
+                    answer: `For $\\mathbf{u} = [${u.join(", ")}]$ and $\\mathbf{v} = [${v.join(", ")}]$:\n\n` +
+                        `• **Dot Product:** $\\mathbf{u} \\cdot \\mathbf{v} =$ **${fmtNum(dot, 6)}**\n` +
+                        `• **Norms:** $\\|\\mathbf{u}\\|_2 = ${fmtNum(normU, 6)}$, $\\|\\mathbf{v}\\|_2 = ${fmtNum(normV, 6)}$\n` +
+                        `• **Cosine Similarity:** $\\cos\\theta = \\frac{\\mathbf{u} \\cdot \\mathbf{v}}{\\|\\mathbf{u}\\|_2 \\|\\mathbf{v}\\|_2} =$ **${Number.isFinite(cos) ? fmtNum(cos, 6) : "undefined (zero vector)"}**`,
+                };
+            }
+        }
+    }
+    // 2h. Independent Trials / Gambler's Fallacy Guard ("a fair coin lands heads 6 times in a row. what is the probability the 7th flip is heads?")
+    if (/\bfair\s+coin\b/i.test(lo) &&
+        /\bin\s+a\s+row\b/i.test(lo) &&
+        /\bprobability\b[\s\S]*?\b(?:heads|tails)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "math:gamblers_fallacy_independence",
+            answer: `**50% (\`0.5\` or \`1/2\`)**.\n\n` +
+                `• Because flips of a **fair coin** are independent and identically distributed (i.i.d.), the coin has no memory of the previous streak (*refuting the Gambler's Fallacy*: $P(H_n \\mid H_1,\\dots,H_{n-1}) = P(H_n) = \\mathbf{1/2}$).`,
+        };
+    }
+    // 2i. Frequency <-> Period Conversion ("at 1000 Hz, how many milliseconds is one control cycle?")
+    const freqToPeriodM = /\b(\d+(?:\.\d+)?)\s*(ghz|mhz|khz|hz)\b[\s\S]*?\bhow\s+many\s+(nanoseconds?|ns|microseconds?|µs|us|milliseconds?|ms|seconds?|s)\b/i.exec(prompt);
+    if (freqToPeriodM) {
+        const val = Number(freqToPeriodM[1]);
+        const fUnit = freqToPeriodM[2].toLowerCase();
+        const tUnitRaw = freqToPeriodM[3].toLowerCase();
+        const hzMult = fUnit === "ghz" ? 1e9 : fUnit === "mhz" ? 1e6 : fUnit === "khz" ? 1e3 : 1;
+        const hz = val * hzMult;
+        if (hz > 0) {
+            const sec = 1 / hz;
+            const [outMult, outSym] = /^nano|^ns$/.test(tUnitRaw)
+                ? [1e9, "ns"]
+                : /^micro|^µs$|^us$/.test(tUnitRaw)
+                    ? [1e6, "µs"]
+                    : /^milli|^ms$/.test(tUnitRaw)
+                        ? [1e3, "ms"]
+                        : [1, "s"];
+            const period = sec * outMult;
+            return {
+                handled: true,
+                route: "math:frequency_to_period",
+                answer: `**${fmtNum(period, 6)} ${outSym}** per cycle.\n\n` +
+                    `$$T = \\frac{1}{f} = \\frac{1}{${fmtNum(hz)}\\text{ Hz}} = ${fmtNum(period, 6)}\\text{ ${outSym}}$$`,
+            };
+        }
+    }
     // 3. Compound Interest ("If I invest $10,000 at 8% annual compound interest for 10 years...")
     const ciM = /\$\s*([\d,]+(?:\.\d+)?)\b[\s\S]*?(\d+(?:\.\d+)?)\s*%[\s\S]*?\b(?:compound|interest)\b[\s\S]*?(\d+(?:\.\d+)?)\s*years?/i.exec(prompt);
     if (ciM) {
@@ -1123,6 +1244,17 @@ export function trySystemsAndMechanismReasoning(prompt) {
             handled: true,
             route: "systems:git_cherry_pick_vs_revert",
             answer: bullets.slice(0, n).join("\n"),
+        };
+    }
+    // 0c. SQL Transaction Isolation Anomalies (Dirty Read vs Non-Repeatable Read vs Phantom Read)
+    if (/\bdirty\s+reads?\b[\s\S]*?\bphantom\s+reads?\b|\bnon[-\s]*repeatable\s+reads?\b[\s\S]*?\bphantom\s+reads?\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:sql_isolation_anomalies",
+            answer: `**SQL Transaction Read Anomalies (from weakest to strictest isolation):**\n\n` +
+                `• **Dirty Read** *(prevented by \`READ COMMITTED\`)*: Transaction $T_1$ reads uncommitted row modifications written by $T_2$; if $T_2$ rolls back, $T_1$ observed data that never existed.\n` +
+                `• **Non-Repeatable Read** *(prevented by \`REPEATABLE READ\`)*: $T_1$ reads the **same existing row** twice and gets different column values because $T_2$ committed an \`UPDATE\` or \`DELETE\` on that row in between.\n` +
+                `• **Phantom Read** *(prevented by \`SERIALIZABLE\`, and by MVCC snapshot isolation in PostgreSQL)*: $T_1$ re-runs a **range/predicate query** (\`WHERE amount > 100\`) and sees **newly inserted or deleted rows** committed by $T_2$ that were absent on the first scan.`,
         };
     }
     // 1. Node.js / V8 Memory Leak Debugging

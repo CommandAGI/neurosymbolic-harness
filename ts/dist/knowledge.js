@@ -426,17 +426,94 @@ export function tryGenerateCode(rawInput) {
             : `function throttle(fn, intervalMs) {\n  let lastRun = 0;\n  let trailing = null;\n  return function (...args) {\n    const now = Date.now();\n    const remaining = intervalMs - (now - lastRun);\n    if (remaining <= 0) {\n      if (trailing) { clearTimeout(trailing); trailing = null; }\n      lastRun = now;\n      fn.apply(this, args);\n    } else if (!trailing) {\n      trailing = setTimeout(() => {\n        lastRun = Date.now();\n        trailing = null;\n        fn.apply(this, args);\n      }, remaining);\n    }\n  };\n}`;
         return { handled: true, answer: wrapCode(isTs ? "typescript" : "javascript", code, `Leading + trailing **throttle** function in **${isTs ? "typescript" : "javascript"}**:`), steps, confidence: 0.98 };
     }
-    if (/\bsql\b[\s\S]*?\btop\s+(\d+)\b[\s\S]*?\b(?:each|per)\s+([a-z_]+)/i.test(lower)) {
-        const mSql = /\btop\s+(\d+)\b[\s\S]*?\b(?:each|per)\s+([a-z_]+)/i.exec(lower);
-        const topK = Number(mSql[1]);
-        const groupCol = `${mSql[2].replace(/s$/, "")}_id`;
-        const code = `WITH ranked AS (\n  SELECT\n    employee_id,\n    name,\n    ${groupCol},\n    salary,\n    DENSE_RANK() OVER (\n      PARTITION BY ${groupCol}\n      ORDER BY salary DESC\n    ) AS salary_rank\n  FROM employees\n)\nSELECT employee_id, name, ${groupCol}, salary, salary_rank\nFROM ranked\nWHERE salary_rank <= ${topK}\nORDER BY ${groupCol}, salary_rank, employee_id;`;
-        return {
-            handled: true,
-            answer: wrapCode("sql", code, `Window-function **Top-${topK} per \`${groupCol}\`** query using \`DENSE_RANK() OVER (PARTITION BY ...)\` (handles salary ties cleanly):`),
-            steps,
-            confidence: 0.99,
-        };
+    if (lang === "sql" || /\bsql\s+query\b/i.test(lower)) {
+        const schemaTables = [...text.matchAll(/\b([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]+)\)/g)]
+            .filter((m) => !/^(?:count|sum|avg|min|max|over|partition|dense_rank|row_number)$/i.test(m[1]))
+            .map((m) => ({
+            table: m[1],
+            cols: m[2].split(",").map((c) => c.trim().split(/\s+/)[0]).filter(Boolean),
+        }));
+        // SQL 1: Top-K per group window function
+        const mSqlTop = /\btop\s+(\d+)\b[\s\S]*?\b(?:each|per)\s+([a-z_]+)/i.exec(lower);
+        if (mSqlTop) {
+            const topK = Number(mSqlTop[1]);
+            const groupHint = mSqlTop[2].replace(/s$/, "");
+            const tbl = schemaTables[0]?.table || "employees";
+            const cols = schemaTables[0]?.cols || ["employee_id", "name", `${groupHint}_id`, "salary"];
+            const pkCol = cols[0] || "id";
+            const groupCol = cols.find((c) => c.toLowerCase().includes(groupHint.slice(0, 4))) ||
+                cols.find((c) => /dept|department|category|group|team/i.test(c)) ||
+                `${groupHint}_id`;
+            const metricCol = cols.find((c) => /salary|pay|revenue|amount|score|total|price/i.test(c)) || cols[cols.length - 1] || "salary";
+            const selectCols = cols.join(", ");
+            const code = `WITH ranked AS (\n` +
+                `  SELECT\n` +
+                `    ${selectCols},\n` +
+                `    DENSE_RANK() OVER (\n` +
+                `      PARTITION BY ${groupCol}\n` +
+                `      ORDER BY ${metricCol} DESC\n` +
+                `    ) AS rnk\n` +
+                `  FROM ${tbl}\n` +
+                `)\n` +
+                `SELECT ${selectCols}, rnk\n` +
+                `FROM ranked\n` +
+                `WHERE rnk <= ${topK}\n` +
+                `ORDER BY ${groupCol}, rnk, ${pkCol};`;
+            return {
+                handled: true,
+                answer: wrapCode("sql", code, `Window-function **Top-${topK} per \`${groupCol}\`** query over \`${tbl}\` using \`DENSE_RANK() OVER (PARTITION BY ${groupCol} ORDER BY ${metricCol} DESC)\`:`),
+                steps,
+                confidence: 0.99,
+            };
+        }
+        // SQL 2: Duplicate column detection (`GROUP BY ... HAVING COUNT(*) > 1`)
+        if (/\bduplicates?\b/i.test(lower)) {
+            const tbl = schemaTables[0]?.table || (/\bin\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/i.exec(text)?.[1] ?? "users");
+            const cols = schemaTables[0]?.cols || [];
+            const lowerWithoutSchema = lower.replace(/\b[a-z_][a-z0-9_]*\s*\([^)]*\)/g, " ");
+            const explicitDupWord = /\bduplicates?\s+([a-zA-Z_][a-zA-Z0-9_]*)/i.exec(lowerWithoutSchema)?.[1];
+            const dupCol = (explicitDupWord && cols.find((c) => c.toLowerCase() === explicitDupWord.toLowerCase())) ||
+                cols.find((c) => c.toLowerCase() !== "id" && new RegExp(`\\b${c.toLowerCase()}`).test(lowerWithoutSchema)) ||
+                explicitDupWord ||
+                "email";
+            const code = `SELECT\n` +
+                `  ${dupCol},\n` +
+                `  COUNT(*) AS duplicate_count\n` +
+                `FROM ${tbl}\n` +
+                `GROUP BY ${dupCol}\n` +
+                `HAVING COUNT(*) > 1\n` +
+                `ORDER BY duplicate_count DESC, ${dupCol};`;
+            return {
+                handled: true,
+                answer: wrapCode("sql", code, `Aggregate **duplicate \`${dupCol}\`** query on \`${tbl}\`:`),
+                steps,
+                confidence: 0.99,
+            };
+        }
+        // SQL 3: Anti-Join / Zero matching child records (`LEFT JOIN ... WHERE child.id IS NULL`)
+        if (/\b(?:zero|no|without|never\s+placed|missing)\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/i.test(lower) && schemaTables.length >= 2) {
+            const parent = schemaTables[0];
+            const child = schemaTables[1];
+            const pPk = parent.cols[0] || "id";
+            const cPk = child.cols[0] || "id";
+            const parentStem = parent.table.replace(/s$/i, "").toLowerCase();
+            const cFk = child.cols.find((c) => c.toLowerCase().includes(parentStem)) ||
+                child.cols.find((c) => /_id$/i.test(c) && c !== cPk) ||
+                `${parentStem}_id`;
+            const pSelect = parent.cols.map((c) => `p.${c}`).join(", ");
+            const code = `SELECT ${pSelect}\n` +
+                `FROM ${parent.table} p\n` +
+                `LEFT JOIN ${child.table} c\n` +
+                `  ON c.${cFk} = p.${pPk}\n` +
+                `WHERE c.${cPk} IS NULL\n` +
+                `ORDER BY p.${pPk};`;
+            return {
+                handled: true,
+                answer: wrapCode("sql", code, `Relational anti-join (**zero \`${child.table}\`**) query between \`${parent.table}\` and \`${child.table}\`:`),
+                steps,
+                confidence: 0.99,
+            };
+        }
     }
     if (lang === "rust" && /\b(thread-?safe|mutex|arc|producer|consumer|channel|mpsc|counter)\b/i.test(lower)) {
         const code = `use std::sync::{mpsc, Arc, Mutex};\nuse std::thread;\n\nfn main() {\n    let counter = Arc::new(Mutex::new(0_u64));\n    let (tx, rx) = mpsc::channel::<u64>();\n    let mut handles = Vec::new();\n\n    for worker_id in 0..4_u64 {\n        let counter_ref = Arc::clone(&counter);\n        let tx_worker = tx.clone();\n        handles.push(thread::spawn(move || {\n            let mut guard = counter_ref.lock().expect("mutex poisoned");\n            *guard += 1;\n            tx_worker.send(worker_id * 10 + *guard).expect("receiver alive");\n        }));\n    }\n    drop(tx);\n    for msg in rx {\n        println!("received: {msg}");\n    }\n    for h in handles { h.join().unwrap(); }\n    println!("final counter = {}", *counter.lock().unwrap());\n}`;

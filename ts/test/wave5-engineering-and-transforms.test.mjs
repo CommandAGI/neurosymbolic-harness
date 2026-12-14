@@ -4,6 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  resolveEpisodicMemory,
+  tryGeneralCognition,
+  tryGenerateCode,
   trySymbolicMathAndPuzzles,
   trySystemsAndMechanismReasoning,
 } from "../dist/index.js";
@@ -148,4 +151,42 @@ test("Wave 6: mortgage amortization, syllogistic set proofs, 1D SUVAT kinematics
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("Wave 7: combinatorics, 2x2 matrix inverse, vector cosine, schema-aware SQL, and multi-turn parameter teaching/updating", () => {
+  assert.match(trySymbolicMathAndPuzzles("how many ways can you choose 3 committee members from 10 people?")?.answer || "", /\b120\b/);
+  assert.match(
+    trySymbolicMathAndPuzzles("what is the determinant and inverse of [[4, 7], [2, 6]]?")?.answer || "",
+    /10[\s\S]*\[\[0\.6, -0\.7\], \[-0\.2, 0\.4\]\]/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("compute the dot product and cosine similarity of [3, 4, 0] and [4, 3, 0]")?.answer || "",
+    /24[\s\S]*0\.96/
+  );
+
+  const sqlAnti = tryGenerateCode(
+    "write a SQL query to find all customers from customers(id, name) who have zero orders in orders(id, customer_id, total)"
+  );
+  assert.ok(sqlAnti?.handled);
+  assert.match(sqlAnti.answer, /LEFT JOIN orders c[\s\S]*ON c\.customer_id = p\.id[\s\S]*WHERE c\.id IS NULL/);
+
+  const history = [];
+  const u1 = "remember that our robot CAN bus bitrate is 1 Mbps and our control loop frequency is 500 Hz";
+  const m1 = resolveEpisodicMemory(u1, history);
+  assert.ok(m1.directAnswer);
+  history.push({ role: "user", text: u1 }, { role: "assistant", text: m1.directAnswer });
+
+  const u2 = "update our control loop frequency to 1000 Hz";
+  const m2 = resolveEpisodicMemory(u2, history);
+  assert.ok(m2.directAnswer);
+  history.push({ role: "user", text: u2 }, { role: "assistant", text: m2.directAnswer });
+
+  const m3 = resolveEpisodicMemory("what is our control loop frequency now?", history);
+  assert.match(m3.directAnswer || "", /1000 Hz/);
+
+  const statusUpd = tryGeneralCognition(
+    "write a concise customer status page update for an API latency spike caused by a database failover that is now resolved"
+  );
+  assert.equal(statusUpd?.route, "general:status_page_update");
+  assert.match(statusUpd?.answer || "", /\[Resolved\]/);
 });
