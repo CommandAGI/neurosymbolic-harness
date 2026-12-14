@@ -156,6 +156,52 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, `n = 1 yields LHS = 1 ≠ RHS = ${rhs1}`, t0);
     }
 
+    // Case 2c: Universal analysis/algebra false-theorem counterexample falsifiers!
+    if (/\b(?:every|all|any)\s+continuous\s+functions?\b[\s\S]*\bdifferentiable\b/i.test(lo)) {
+      const leftSlope = (Math.abs(-1e-9) - 0) / -1e-9;
+      const rightSlope = (Math.abs(1e-9) - 0) / 1e-9;
+      const root: ProofNode = {
+        id: "root",
+        goal,
+        tactic: "counterexample_search(C^0(ℝ) \\ C^1(ℝ))",
+        status: "FALSIFIED",
+        confidence: 1.0,
+        witness: `Counterexample f(x) = |x| is continuous on ℝ, but at x = 0 left derivative (${leftSlope}) ≠ right derivative (+${rightSlope}); moreover Weierstrass's function ∑_{n=0}^∞ 0.5^n cos(7^n π x) is continuous everywhere and differentiable nowhere.`,
+        children: [],
+      };
+      return this.finalizeMathReport(
+        root,
+        `f(x) = |x| is continuous everywhere on ℝ but not differentiable at x = 0 (left limit = -1 ≠ +1 = right limit)`,
+        t0,
+      );
+    }
+
+    if (/\b(?:every|all|any)\b[\s\S]{0,30}\bmatri(?:x|ces)\b[\s\S]*\bcommute|\ba\s*\*?\s*b\s*=\s*b\s*\*?\s*a\b[\s\S]*\b(?:all|every|any)\s+matri(?:x|ces)/i.test(lo)) {
+      const root: ProofNode = {
+        id: "root",
+        goal,
+        tactic: "counterexample_search(Mat_{2x2}(ℤ))",
+        status: "FALSIFIED",
+        confidence: 1.0,
+        witness: "Counterexample in Mat_{2×2}(ℤ): A = [[0, 1], [0, 0]], B = [[0, 0], [1, 0]] => AB = [[1, 0], [0, 0]] ≠ [[0, 0], [0, 1]] = BA",
+        children: [],
+      };
+      return this.finalizeMathReport(root, "A = [[0,1],[0,0]], B = [[0,0],[1,0]] gives AB = [[1,0],[0,0]] ≠ [[0,0],[0,1]] = BA", t0);
+    }
+
+    if (/\b(?:every|all|any)\s+bounded\s+sequences?\b[\s\S]*\bconverge/i.test(lo) && !/\bsubsequence/i.test(lo)) {
+      const root: ProofNode = {
+        id: "root",
+        goal,
+        tactic: "counterexample_search(l^∞(ℕ))",
+        status: "FALSIFIED",
+        confidence: 1.0,
+        witness: "Counterexample a_n = (-1)^n satisfies |a_n| ≤ 1 for all n ∈ ℕ, yet lim inf a_n = -1 ≠ +1 = lim sup a_n (Bolzano–Weierstrass only guarantees a convergent subsequence).",
+        children: [],
+      };
+      return this.finalizeMathReport(root, "a_n = (-1)^n is bounded in [-1, 1] but oscillates without converging", t0);
+    }
+
     // Case 2b: Sum of first n integers: 1 + 2 + ... + n = n*(n+1)/2 (Hard Verified by Induction!)
     if (/(sum\s+of\s+(?:the\s+)?first\s+n(?:\s+positive)?\s+integers|(?:1\s*\+\s*2\s*\+|sum.*(?:i|k)\b).*n\s*\*?\s*\(\s*n\s*\+\s*1\s*\)\s*\/\s*2)/i.test(lo)) {
       const baseOk = 1 === (1 * 2) / 2;

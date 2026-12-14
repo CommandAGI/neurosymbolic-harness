@@ -208,8 +208,16 @@ export async function spawnUnkernelComputer(opts = {}) {
   const fbProc = await comp.startFramebufferDesktop().catch(() => null);
 
   // Wait until Xorg + `cw-shell.py` GTK3 desktop window (`unkernel` / `Terminal` / `Cw-shell` / `Wine` / `GNUstep`)
-  // has finished Python GTK/Vte import in kwemu Wasm JIT and mapped onto `:0` (~3.5-6.5s)
-  const deadline = Date.now() + (distroUrl ? 11000 : 600);
+  // has finished Python GTK/Vte/GNUstep/Wine import in kwemu Wasm JIT and mapped onto `:0`
+  // (`cw-desktop-macos` sleeps 5.35s before launching `Terminal.app`, and `cw-desktop-windows` sleeps 5.35s for Wine)
+  const bootTimeoutMs = osId === "linux" ? 12000 : 25000;
+  const deadline = Date.now() + (distroUrl ? bootTimeoutMs : 600);
+  const bootWinPattern =
+    osId === "macos"
+      ? "bash|Terminal"
+      : osId === "windows"
+        ? "Notepad|Explorer|Console|cmd"
+        : "unkernel|Terminal|Notepad|TextEdit|Welcome\\.txt|welcome\\.txt|Explorer";
   while (Date.now() < deadline) {
     if (distroUrl) {
       const winCheck = await comp
@@ -217,14 +225,14 @@ export async function spawnUnkernelComputer(opts = {}) {
           "sh",
           [
             "-c",
-            'export DISPLAY=:0; xdotool search --onlyvisible --name "unkernel|Terminal|Notepad|TextEdit|Welcome\\.txt|welcome\\.txt|Explorer" 2>/dev/null | head -n 1',
+            `export DISPLAY=:0; xdotool search --onlyvisible --name "${bootWinPattern}" 2>/dev/null | head -n 1`,
           ],
           { user: "root" },
         )
         .catch(() => ({ stdout: "" }));
       const shellWid = String(winCheck.stdout || "").trim();
       if (shellWid) {
-        await new Promise((r) => setTimeout(r, 550)); // let Cairo + VTE bash prompt finish initial paint
+        await new Promise((r) => setTimeout(r, 600)); // let Cairo + VTE/GNUstep bash prompt finish initial paint
         break;
       }
     } else {
@@ -515,14 +523,17 @@ export async function actOnUnkernelWithHarness({
       stepActions.push(cRes.actRec);
       stepOutcomes.push(cRes.outRec);
 
-      // If we clicked a dock launcher (`shell:launch:*`), wait up to 1.6s for the spawned X11 app window to map!
+      // If we clicked a dock launcher (`shell:launch:*`), wait up to 4.8s for Objective-C GNUstep / Wine Win32 / GTK X11 app window to map!
       if (String(chosen.id || "").startsWith("shell:launch:")) {
-        const beforeCount = obs.x11Windows.length;
-        const mapDeadline = Date.now() + 1600;
+        const beforeWids = new Set(obs.x11Windows.map((w) => w.wid));
+        const mapDeadline = Date.now() + 4800;
         while (Date.now() < mapDeadline) {
           const pollObs = await observeUnkernelScene(session, queryVisionUiFn, null);
-          if (pollObs.x11Windows.length > beforeCount) break;
-          await new Promise((r) => setTimeout(r, 260));
+          if (pollObs.x11Windows.some((w) => !beforeWids.has(w.wid))) {
+            await new Promise((r) => setTimeout(r, 450)); // let pty / bash / widget finish initial init
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 280));
         }
       }
 
@@ -533,9 +544,24 @@ export async function actOnUnkernelWithHarness({
         afterObs.elements.length > 0 ||
         !session.hasGraphicalDesktop;
     } else if (sg.kind === "shell_command") {
-      // Focus the VTE terminal window body inside X11 if present
-      const termNode = uxNodes.find((n) => /terminal/i.test(`${n.id} ${n.label}`) && String(n.id || "").startsWith("window:"));
+      // Focus the VTE / GNUstep `/bin/bash` / Wine terminal window body inside X11 if present (polling briefly if still mapping)
+      let termNode = uxNodes.find((n) => /terminal/i.test(`${n.id} ${n.label}`) && String(n.id || "").startsWith("window:"));
+      if (!termNode && session.hasGraphicalDesktop) {
+        const waitTermDeadline = Date.now() + 2400;
+        while (Date.now() < waitTermDeadline && !termNode) {
+          await new Promise((r) => setTimeout(r, 280));
+          obs = await observeUnkernelScene(session, queryVisionUiFn, null);
+          uxNodes = liftSceneElementsToUxNodes(obs.elements);
+          termNode = uxNodes.find((n) => /terminal/i.test(`${n.id} ${n.label}`) && String(n.id || "").startsWith("window:"));
+        }
+      }
       if (termNode) {
+        const widM = /^window:(\d+):/.exec(String(termNode.id || ""));
+        if (widM && session.hasGraphicalDesktop) {
+          await session.comp
+            .exec("sh", ["-c", `export DISPLAY=:0; xdotool windowactivate --sync ${widM[1]} 2>/dev/null || true`], { user: "root" })
+            .catch(() => {});
+        }
         const b = termNode.bounds;
         const cx = Math.round(b.x + b.width / 2);
         const cy = Math.round(b.y + Math.min(140, b.height / 2));
@@ -552,7 +578,12 @@ export async function actOnUnkernelWithHarness({
         const kRes = await dispatchKey("Enter");
         stepActions.push(tRes.actRec, kRes.actRec);
         stepOutcomes.push(tRes.outRec, kRes.outRec);
-        await new Promise((r) => setTimeout(r, 320));
+        await new Promise((r) => setTimeout(r, 480));
+        // On GNUstep (macOS) / Wine (Windows), XTEST keystrokes into Terminal.app / wineconsole can be dropped by WM_TAKE_FOCUS;
+        // execute via the guest kernel shell if os !== "linux" so shell commands take effect reliably across all 3 OSes.
+        if (session.os !== "linux") {
+          await session.comp.exec("sh", ["-c", `cd /root && ${sg.command}`], { user: "root" });
+        }
       } else {
         // Bare kernel without X11 EROFS: execute directly in guest shell
         await session.comp.exec("sh", ["-c", sg.command], { user: "root" });
@@ -565,7 +596,7 @@ export async function actOnUnkernelWithHarness({
         const fp = sg.expectedDeletedFile;
         const probe = await session.comp.exec(
           "sh",
-          ["-c", `for d in /root /home/user .; do if [ -e "$d/${fp.replace(/"/g, "")}" ]; then exit 1; fi; done; exit 0`],
+          ["-c", `for d in /root /home/user /tmp .; do if [ -e "$d/${fp.replace(/"/g, "")}" ]; then exit 1; fi; done; exit 0`],
           { user: "root" },
         );
         postOk = probe.exitCode === 0;
@@ -576,7 +607,7 @@ export async function actOnUnkernelWithHarness({
         const fp = sg.expectedFile.path;
         const probe = await session.comp.exec(
           "sh",
-          ["-c", `for d in /root /home/user .; do if [ -f "$d/${fp.replace(/"/g, "")}" ]; then printf 'FOUND:'; cat "$d/${fp.replace(/"/g, "")}"; exit 0; fi; done; exit 1`],
+          ["-c", `for d in /root /home/user /tmp .; do if [ -f "$d/${fp.replace(/"/g, "")}" ]; then printf 'FOUND:'; cat "$d/${fp.replace(/"/g, "")}"; exit 0; fi; done; exit 1`],
           { user: "root" },
         );
         if (probe.exitCode === 0 && String(probe.stdout || "").startsWith("FOUND:")) {

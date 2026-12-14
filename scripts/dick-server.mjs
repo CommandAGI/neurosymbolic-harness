@@ -966,7 +966,7 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
 
   const allConcepts = priorAnchor ? [...currentConcepts.slice(0, 2), priorAnchor] : currentConcepts.slice(0, 3);
 
-  // Independent DickCircuitEnergyNet verification on each constituent grounded concept (fail-closed!)
+  // Independent DickCircuitEnergyNet verification & pruning on each constituent grounded concept (fail-closed!)
   const energyChecks = await Promise.all(
     allConcepts.map((c) =>
       queryNeuralEnergy({
@@ -977,21 +977,28 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
     ),
   );
   let maxEnergy = -Infinity;
-  for (const ec of energyChecks) {
+  const verifiedConcepts = [];
+  for (let idx = 0; idx < allConcepts.length; idx++) {
+    const ec = energyChecks[idx];
     const val = ec?.ok && typeof ec.candidateEnergies?.[0] === "number" ? ec.candidateEnergies[0] : Infinity;
-    if (val >= 0.8) return null;
-    if (val > maxEnergy) maxEnergy = val;
+    if (val < 0.8) {
+      verifiedConcepts.push(allConcepts[idx]);
+      if (val > maxEnergy) maxEnergy = val;
+    }
   }
+  // Require at least one verified concept from the current turn (not solely a prior-turn anchor)
+  const hasCurrentVerified = verifiedConcepts.some((vc) => currentConcepts.some((cc) => cc.key === vc.key));
+  if (verifiedConcepts.length === 0 || !hasCurrentVerified) return null;
 
   // Build grounded multi-concept & relational explanation
   const sections = [];
-  for (const c of allConcepts) {
+  for (const c of verifiedConcepts) {
     const isPrior = priorAnchor && c.key === priorAnchor.key;
     const summary = cleanEncyclopedicSummary(c.definition, 3);
     sections.push(
       isPrior
         ? `- **${c.name}** *(context from previous turn)*: ${summary}`
-        : allConcepts.length === 1
+        : verifiedConcepts.length === 1
           ? `**${c.name}** — ${summary}`
           : `- **${c.name}**: ${summary}`,
     );
@@ -999,12 +1006,12 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
 
   // Extract direct cross-concept textual bridges & structural ConceptNet triples
   const bridgeNotes = [];
-  if (allConcepts.length >= 2) {
-    for (let i = 0; i < allConcepts.length; i++) {
-      for (let j = 0; j < allConcepts.length; j++) {
+  if (verifiedConcepts.length >= 2) {
+    for (let i = 0; i < verifiedConcepts.length; i++) {
+      for (let j = 0; j < verifiedConcepts.length; j++) {
         if (i === j) continue;
-        const a = allConcepts[i];
-        const b = allConcepts[j];
+        const a = verifiedConcepts[i];
+        const b = verifiedConcepts[j];
         const bBase = b.name.replace(/\s*\([^)]*\)\s*$/, "").toLowerCase();
         const bStem = singularizeKgWord(bBase);
         const matchingSents = String(a.definition)
@@ -1019,7 +1026,7 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
   }
 
   const relBadges = [];
-  for (const c of allConcepts.slice(0, 2)) {
+  for (const c of verifiedConcepts.slice(0, 2)) {
     const rels = sanitizeKgTriples(
       kgDb
         .prepare(
@@ -1034,7 +1041,7 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
 
   if (sess?.spreading) {
     sess.spreading.activate(
-      allConcepts.map((c) => c.key),
+      verifiedConcepts.map((c) => c.key),
       kgAdapter,
       0.9,
     );
@@ -1049,7 +1056,7 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
   }
 
   return {
-    concepts: allConcepts.map((c) => c.name),
+    concepts: verifiedConcepts.map((c) => c.name),
     maxEnergy: Number.isFinite(maxEnergy) ? maxEnergy : 0,
     answer: answerParts.join("\n\n"),
   };
@@ -4919,13 +4926,49 @@ const server = http.createServer(async (req, res) => {
         traceLines.push("epistemic_guard: ungrounded_extrinsic_factoid -> fail-closed abstention (skip unverified small-LM weights)");
       }
       if (!ungroundedFactoid) {
+        const wantsCodeGen = /\b(python|code|function|class|script|simulate|simulation|implement|algorithm)\b/i.test(effectiveText);
+        const verifyCleanPythonFence = (genText) => {
+          const fenceM = /```(?:python|py)\n([\s\S]*?)```/i.exec(String(genText || ""));
+          if (!fenceM || fenceM[1].trim().length < 24) return false;
+          const checker =
+            "import ast, builtins, sys\n" +
+            "src = sys.stdin.read()\n" +
+            "tree = ast.parse(src)\n" +
+            "bound = set(dir(builtins)) | {'self', 'cls', '__name__'}\n" +
+            "for node in ast.walk(tree):\n" +
+            "    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):\n" +
+            "        bound.add(node.name)\n" +
+            "        for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs:\n" +
+            "            bound.add(a.arg)\n" +
+            "        if node.args.vararg: bound.add(node.args.vararg.arg)\n" +
+            "        if node.args.kwarg: bound.add(node.args.kwarg.arg)\n" +
+            "    elif isinstance(node, ast.ClassDef):\n" +
+            "        bound.add(node.name)\n" +
+            "    elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):\n" +
+            "        bound.add(node.id)\n" +
+            "    elif isinstance(node, (ast.Import, ast.ImportFrom)):\n" +
+            "        for al in node.names:\n" +
+            "            bound.add((al.asname or al.name).split('.')[0])\n" +
+            "    elif isinstance(node, ast.ExceptHandler) and node.name:\n" +
+            "        bound.add(node.name)\n" +
+            "for node in ast.walk(tree):\n" +
+            "    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id not in bound:\n" +
+            "        sys.exit(2)\n";
+          try {
+            execFileSync("python3", ["-I", "-c", checker], { input: fenceM[1], timeout: 1000, stdio: "pipe" });
+            return true;
+          } catch {
+            return false;
+          }
+        };
+
         for (const temp of [0.05, 0.24]) {
           const candOut = await queryUnifiedSeriesWeights({
             variant,
             effort: "Medium",
             prompt: effectiveText,
             history,
-            maxNew: 168,
+            maxNew: wantsCodeGen ? 256 : 168,
             temperature: temp,
           });
           if (candOut?.ok && isCoherentNativeGeneration(effectiveText, candOut.text)) {
@@ -4935,7 +4978,8 @@ const server = http.createServer(async (req, res) => {
               candidates: [candOut.text.slice(0, 360)],
             });
             const candE = typeof eScore?.candidateEnergies?.[0] === "number" ? eScore.candidateEnergies[0] : Infinity;
-            if (candE < -1.0) {
+            const energyThreshold = wantsCodeGen && verifyCleanPythonFence(candOut.text) ? -0.5 : -1.0;
+            if (candE < energyThreshold) {
               bestNativeEnergy = candE;
               chosenNative = candOut;
               break;

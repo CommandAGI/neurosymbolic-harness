@@ -1668,6 +1668,62 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 66. Wave 16A: Database Performance (Postgres SARGability / Expression Index, N+1 ORM), Web Auth Security (JWT XSS vs Cookie CSRF) & ReDoS ──
+  {
+    sessionId: "fuzz_wave16_db_security_and_redos",
+    category: "wave16_db_security_stats_and_falsification",
+    turns: [
+      {
+        prompt:
+          "my Postgres query takes 4 seconds on a 5M-row users table with `WHERE LOWER(email) = 'alice@example.com'` even though i already created an index on `email`. why isn't Postgres using my index and how do i fix it?",
+        mustMatch: /CREATE INDEX CONCURRENTLY users_email_lower_idx[\s\S]*LOWER\(email\)/i,
+      },
+      {
+        prompt:
+          "our `/api/orders` endpoint executes 201 SQL queries to render 200 orders with their customer names. what is this bug called and how do you fix it in SQL or an ORM?",
+        mustMatch: /N\+1 Query Problem[\s\S]*JOIN/i,
+      },
+      {
+        prompt:
+          "why do security engineers warn against storing auth JWTs in localStorage, and what CSRF gotcha do i have to handle if i move them to HttpOnly cookies instead?",
+        mustMatch: /localStorage[\s\S]*SameSite=Lax[\s\S]*CSRF/i,
+      },
+      {
+        prompt: "why did my Node.js server freeze at 100% CPU on a 40-character string matching `/^(a+)+$/`?",
+        mustMatch: /ReDoS[\s\S]*\/\^a\+\$\//i,
+      },
+    ],
+  },
+
+  // ── 67. Wave 16B: Multi-Turn Outlier Vector Statistics, Concept -> Python Simulation Follow-Up & Counterexample Proof Falsification ──
+  {
+    sessionId: "fuzz_wave16_stats_sim_and_falsifiers",
+    category: "wave16_db_security_stats_and_falsification",
+    turns: [
+      {
+        prompt: "compute the mean and median of [12, 14, 15, 13, 16, 290]",
+        mustMatch: /Mean:\*\*\s*\*\*60\*\*[\s\S]*Median:\*\*\s*\*\*14\.5\*\*/,
+      },
+      {
+        prompt: "now drop the outlier 290 and recompute the mean and median",
+        mustMatch: /Mean:\*\*\s*\*\*14\*\*[\s\S]*Median:\*\*\s*\*\*14\*\*/,
+      },
+      {
+        prompt: "compare osmosis and diffusion",
+        mustMatch: /Osmosis[\s\S]*Diffusion/,
+      },
+      {
+        prompt: "can you write a tiny Python simulation of 1D discrete diffusion across a 5-cell array over 10 steps?",
+        mustMatch: /def simulate_1d_diffusion/,
+        pyAssert: "traj = simulate_1d_diffusion(5, 10, 0.25); assert len(traj) == 11 and abs(sum(traj[-1]) - 1.0) < 1e-9",
+      },
+      {
+        prompt: "prove that every continuous function f: R -> R is differentiable everywhere",
+        mustMatch: /FALSIFIED[\s\S]*\|x\|/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
