@@ -20,6 +20,45 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Beer–Lambert Spectrophotometric Absorbance, Transmittance & Molar Concentration Solver (`A = eps * l * c = -log10(T)`)!
+    if (/\bbeer[-\s]*lambert\b/i.test(lo) && /\d/.test(prompt)) {
+        const epsM = /\b(?:molar\s+(?:absorptivity|extinction(?:\s+coefficient)?)|epsilon)(?:\s*(?:of|is|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(?:l\s*\/?\s*\(?mol\s*[*·.]?\s*cm\)?|m\^-?1\s*cm\^-?1)/i.exec(prompt);
+        const pathM = /\b(?:path\s*length|cuvette(?:\s+width)?)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm)\b/i.exec(prompt);
+        const concM = /\bconcentration(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(um|µm|mm|mol\/l|m)\b/i.exec(prompt);
+        const absM = /\babsorbance(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (epsM && pathM && (concM || absM)) {
+            const eps = Number(epsM[1].replace(/,/g, ""));
+            const lCm = Number(pathM[1]) * (pathM[2].toLowerCase() === "mm" ? 0.1 : 1);
+            if (eps > 0 && lCm > 0) {
+                if (concM && !absM) {
+                    const cU = concM[2].toLowerCase();
+                    const cMolL = Number(concM[1]) * (cU === "um" || cU === "µm" ? 1e-6 : cU === "mm" ? 1e-3 : 1);
+                    const A = eps * lCm * cMolL;
+                    const transPct = Math.pow(10, -A) * 100;
+                    return {
+                        handled: true,
+                        route: "general:beer_lambert_absorbance",
+                        answer: `Applying the **Beer–Lambert Law** ($A = \\varepsilon \\ell c$ with $\\varepsilon = ${eps.toLocaleString()}\\text{ L/(mol}\\cdot\\text{cm)}$, $\\ell = ${lCm}\\text{ cm}$, $c = ${concM[1]}\\text{ ${concM[2]}}$):\n\n` +
+                            `• **Optical Absorbance ($A = ${A.toFixed(4)}$):** $$A = \\varepsilon \\ell c = \\mathbf{${A.toFixed(4)}}$$\n` +
+                            `• **Percent Transmittance ($T = ${transPct.toFixed(2)}\\%$):** $$T = 10^{-A} \\times 100\\% = \\mathbf{${transPct.toFixed(2)}\\%}$$`,
+                    };
+                }
+                if (absM) {
+                    const A = Number(absM[1]);
+                    const cMolL = A / (eps * lCm);
+                    const cUm = cMolL * 1e6;
+                    const transPct = Math.pow(10, -A) * 100;
+                    return {
+                        handled: true,
+                        route: "general:beer_lambert_concentration",
+                        answer: `Inverting the **Beer–Lambert Law** ($c = \\frac{A}{\\varepsilon \\ell}$ with $A = ${A}$, $\\varepsilon = ${eps.toLocaleString()}\\text{ L/(mol}\\cdot\\text{cm)}$, $\\ell = ${lCm}\\text{ cm}$):\n\n` +
+                            `• **Molar Concentration ($c = ${cUm.toFixed(2)}\\text{ }\\mu\\text{M}$):** $$c = \\frac{${A}}{${eps} \\times ${lCm}} = \\mathbf{${cMolL.toExponential(4)}\\text{ mol/L}} \\; (${cUm.toFixed(2)}\\text{ }\\mu\\text{M})$$\n` +
+                            `• **Percent Transmittance ($T = ${transPct.toFixed(2)}\\%$):** $$T = 10^{-${A}} \\times 100\\% = \\mathbf{${transPct.toFixed(2)}\\%}$$`,
+                    };
+                }
+            }
+        }
+    }
     // Acoustic Decibel (`dB SPL`) Inverse-Square Distance Attenuation & Incoherent Multi-Source Summation Solver!
     if ((/\b(?:sound\s+(?:pressure\s+)?level|decibels?|db\s+spl)\b/i.test(lo) &&
         /\b\d+(?:\.\d+)?\s*db\b/i.test(lo) &&

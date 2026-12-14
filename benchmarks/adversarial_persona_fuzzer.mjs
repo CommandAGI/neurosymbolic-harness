@@ -4569,6 +4569,108 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 135: Wave 51 — 2-State Markov Stationary Detailed-Balance + QA & Electric Charge Q=I*t Auditing ──
+  {
+    sessionId: "fuzz_wave51_epistemic_markov_stationary_and_charge",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe transition probability from healthy node to degraded node is 10%. The transition probability from degraded node to healthy node is 40%. The stationary probability of healthy node is 65%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*80%/i,
+      },
+      {
+        prompt: "Stationary probability of healthy node is 80%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe transition rate from active state to idle state is 15%. The transition rate from idle state to active state is 45%.",
+        mustMatch: /UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Markov model, what is the stationary probability of active state?",
+        mustMatch: /^\*\*75%\*\*/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nCharging current is 2.5 A. Charging duration is 40 s. Transferred electric charge is 150 coulombs.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*100 coulombs/i,
+      },
+      {
+        prompt: "Transferred electric charge is 100 coulombs",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 136: Wave 51 — Farkas' Lemma (+ Falsifier), Birkhoff-von Neumann (+ Falsifier), WaveletTree -> range_less_equal, MCMF, TCP BBR, OCC vs 2PL, DeepSeek MLA & Beer-Lambert ──
+  {
+    sessionId: "fuzz_wave51_farkas_birkhoff_wavelet_mcmf_bbr_occ_mla_beerlambert",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `WaveletTree` class supporting 1-indexed subarray order statistics `range_kth(l, r, k)` in O(log sigma) time",
+        mustMatch: /class WaveletTree:/,
+        pyAssert:
+          "wt = WaveletTree([7, 2, 9, 1, 5, 3, 8]); assert wt.range_kth(1, 5, 1) == 1 and wt.range_kth(1, 5, 3) == 3",
+      },
+      {
+        prompt:
+          "now add `range_less_equal(l, r, upper)` counting elements <= upper in `arr[l..r]` in O(log sigma) time",
+        mustMatch: /def range_less_equal/,
+        pyAssert:
+          "wt = WaveletTree([7, 2, 9, 1, 5, 3, 8]); assert wt.range_less_equal(1, 5, 5) == 4 and wt.range_less_equal(0, 6, 4) == 3",
+      },
+      {
+        prompt:
+          "write a python function `min_cost_max_flow(n, edges, source, sink)` returning `(total_flow, min_cost)` via successive shortest augmenting paths",
+        mustMatch: /def min_cost_max_flow/,
+        pyAssert:
+          "assert min_cost_max_flow(4, [(0, 1, 3, 1), (0, 2, 2, 5), (1, 2, 2, 1), (1, 3, 2, 4), (2, 3, 3, 1)], 0, 3) == (5, 25)",
+      },
+      {
+        prompt:
+          "prove Farkas Lemma that either Ax = b has a non-negative solution x >= 0 or there exists y such that A^T y >= 0 and b^T y < 0",
+        mustMatch: /HARD_VERIFIED[\s\S]*b\^T y = -2 < 0/,
+      },
+      {
+        prompt:
+          "prove Farkas Lemma holds for unconstrained x in R^n with A^T y >= 0 and b^T y < 0",
+        mustMatch: /FALSIFIED[\s\S]*Fredholm alternative/,
+      },
+      {
+        prompt:
+          "prove the Birkhoff-von Neumann theorem that every doubly stochastic matrix is a convex combination of permutation matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*0\.5 I \+ 0\.3 C_3 \+ 0\.2 C_3²/,
+      },
+      {
+        prompt:
+          "prove the Birkhoff-von Neumann theorem holds for every row-stochastic matrix",
+        mustMatch: /FALSIFIED[\s\S]*column-1 sum = 2/,
+      },
+      {
+        prompt:
+          "compare TCP BBR model-based pacing against loss-based CUBIC congestion control under deep router buffers (bufferbloat) and shallow wireless loss",
+        mustMatch: /BtlBw[\s\S]*RTprop[\s\S]*ProbeBW/,
+      },
+      {
+        prompt:
+          "compare Kung-Robinson Optimistic Concurrency Control (OCC) against pessimistic Two-Phase Locking (2PL) under read-mostly vs hot-row contention",
+        mustMatch: /Validation Phase[\s\S]*thrashing/i,
+      },
+      {
+        prompt:
+          "how does Multi-Head Latent Attention (MLA) in DeepSeek-V2 and DeepSeek-V3 compress the KV-cache beyond GQA while handling RoPE?",
+        mustMatch: /Matrix Absorption[\s\S]*Decoupled Rotary Key/i,
+      },
+      {
+        prompt:
+          "using the Beer-Lambert law, calculate the optical absorbance and percent transmittance of a solution with molar absorptivity 25000 L/(mol*cm), cuvette pathlength 1 cm, and concentration 40 uM",
+        mustMatch: /1\.0000[\s\S]*10\.00\\?%/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

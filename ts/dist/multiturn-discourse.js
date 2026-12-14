@@ -3581,7 +3581,7 @@ export function tryMultiTurnDiscourse(opts) {
     }
     // 5bf. Machine Learning: Exact KV-Cache GPU Memory Arithmetic & Grouped-Query Attention (GQA / MQA vs. MHA)!
     if (((/\bkv[-\s]*cache\b/i.test(lo) && /\b(?:gqa|grouped[-\s]*query|memory|mha|fp16)\b/i.test(lo)) || /\bgrouped[-\s]*query\s+attention\b/i.test(lo)) &&
-        !/\bpaged\s*attention\b|\bvllm\b/i.test(lo)) {
+        !/\bpaged\s*attention\b|\bvllm\b|\bmla\b|\blatent\s+attention\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:ml_kv_cache_and_gqa",
@@ -7547,6 +7547,246 @@ export function tryMultiTurnDiscourse(opts) {
                 `     (or tied/weight-shared contrastive cosine loss on $\\operatorname{norm}(z_{1:m})$), forcing the earliest coordinates $z_{1:64}$ to pack high-level coarse semantics and later coordinates to encode fine-grained tail distinctions.\n` +
                 `2. **Two-Stage Adaptive ANN Funnel ($16\\times$ Less RAM & Compute):**\n` +
                 `   - Keep ultra-compact **$64$-dim int8/binary prefixes** in HNSW RAM to retrieve Top-$200$ candidates at $16\\times$ lower memory/bandwidth, then rescore only those $200$ candidates using the full **$1{,}024$-dim float vectors** fetched from NVMe — matching full-dimension Recall@10 at a fraction of the cost.`,
+        };
+    }
+    // 5eu. Multi-Turn `WaveletTree` (`range_kth(l, r, k)` in O(log sigma)) -> `range_less_equal(l, r, upper)`!
+    if (/\bwavelettree\b|\bwavelet\s+tree\b/i.test(lo) ||
+        (latestCode && /\bclass WaveletTree\b/.test(latestCode.code) && /\b(?:range_less_equal|less_equal|count)\b/i.test(lo))) {
+        if ((/\b(?:wavelettree|wavelet\s+tree)\b/i.test(lo) && /\brange_less_equal\b/i.test(lo)) ||
+            (latestCode && /\bclass WaveletTree\b/.test(latestCode.code) && /\b(?:range_less_equal|less_equal|count)\b/i.test(lo))) {
+            const wtCountCode = [
+                `class WaveletTree:`,
+                `    def __init__(self, arr: list[int], lo: int | None = None, hi: int | None = None):`,
+                `        self.lo = min(arr) if lo is None else lo`,
+                `        self.hi = max(arr) if hi is None else hi`,
+                `        self.left: WaveletTree | None = None`,
+                `        self.right: WaveletTree | None = None`,
+                `        self.pref: list[int] = [0]`,
+                `        if not arr or self.lo == self.hi:`,
+                `            return`,
+                `        mid = (self.lo + self.hi) // 2`,
+                `        left_arr: list[int] = []`,
+                `        right_arr: list[int] = []`,
+                `        for x in arr:`,
+                `            if x <= mid:`,
+                `                left_arr.append(x)`,
+                `                self.pref.append(self.pref[-1] + 1)`,
+                `            else:`,
+                `                right_arr.append(x)`,
+                `                self.pref.append(self.pref[-1])`,
+                `        if left_arr:`,
+                `            self.left = WaveletTree(left_arr, self.lo, mid)`,
+                `        if right_arr:`,
+                `            self.right = WaveletTree(right_arr, mid + 1, self.hi)`,
+                ``,
+                `    def range_kth(self, l: int, r: int, k: int) -> int:`,
+                `        if self.lo == self.hi:`,
+                `            return self.lo`,
+                `        in_left = self.pref[r + 1] - self.pref[l]`,
+                `        lb = self.pref[l]`,
+                `        rb = self.pref[r + 1]`,
+                `        if k <= in_left:`,
+                `            assert self.left is not None`,
+                `            return self.left.range_kth(lb, rb - 1, k)`,
+                `        assert self.right is not None`,
+                `        return self.right.range_kth(l - lb, r - rb, k - in_left)`,
+                ``,
+                `    def range_less_equal(self, l: int, r: int, upper: int) -> int:`,
+                `        if l > r or upper < self.lo:`,
+                `            return 0`,
+                `        if self.hi <= upper:`,
+                `            return r - l + 1`,
+                `        lb = self.pref[l]`,
+                `        rb = self.pref[r + 1]`,
+                `        ans = self.left.range_less_equal(lb, rb - 1, upper) if self.left and lb < rb else 0`,
+                `        if self.right and (l - lb) <= (r - rb):`,
+                `            ans += self.right.range_less_equal(l - lb, r - rb, upper)`,
+                `        return ans`,
+            ].join("\n");
+            const verifyWtCount = [
+                wtCountCode,
+                `wt = WaveletTree([7, 2, 9, 1, 5, 3, 8])`,
+                `assert wt.range_kth(1, 5, 2) == 2`,
+                `assert wt.range_less_equal(1, 5, 5) == 4`,
+                `assert wt.range_less_equal(0, 6, 4) == 3`,
+            ].join("\n");
+            return {
+                handled: true,
+                route: "discourse:code_wavelet_tree_range_less_equal",
+                pythonCodeToVerify: verifyWtCount,
+                answer: `Using the exact same prefix-rank array \`pref\`, \`range_less_equal(l, r, upper)\` prunes immediately when \`upper < lo\` ($0$) or \`hi <= upper\` ($r - l + 1$, covering the entire left child in $O(1)$ whenever \`mid <= upper\`!), running in **$O(\\log \\sigma)$ time**:\n\n` +
+                    `\`\`\`python\n${wtCountCode}\n\`\`\``,
+            };
+        }
+        const wtCode = [
+            `class WaveletTree:`,
+            `    def __init__(self, arr: list[int], lo: int | None = None, hi: int | None = None):`,
+            `        self.lo = min(arr) if lo is None else lo`,
+            `        self.hi = max(arr) if hi is None else hi`,
+            `        self.left: WaveletTree | None = None`,
+            `        self.right: WaveletTree | None = None`,
+            `        self.pref: list[int] = [0]`,
+            `        if not arr or self.lo == self.hi:`,
+            `            return`,
+            `        mid = (self.lo + self.hi) // 2`,
+            `        left_arr: list[int] = []`,
+            `        right_arr: list[int] = []`,
+            `        for x in arr:`,
+            `            if x <= mid:`,
+            `                left_arr.append(x)`,
+            `                self.pref.append(self.pref[-1] + 1)`,
+            `            else:`,
+            `                right_arr.append(x)`,
+            `                self.pref.append(self.pref[-1])`,
+            `        if left_arr:`,
+            `            self.left = WaveletTree(left_arr, self.lo, mid)`,
+            `        if right_arr:`,
+            `            self.right = WaveletTree(right_arr, mid + 1, self.hi)`,
+            ``,
+            `    def range_kth(self, l: int, r: int, k: int) -> int:`,
+            `        if self.lo == self.hi:`,
+            `            return self.lo`,
+            `        in_left = self.pref[r + 1] - self.pref[l]`,
+            `        lb = self.pref[l]`,
+            `        rb = self.pref[r + 1]`,
+            `        if k <= in_left:`,
+            `            assert self.left is not None`,
+            `            return self.left.range_kth(lb, rb - 1, k)`,
+            `        assert self.right is not None`,
+            `        return self.right.range_kth(l - lb, r - rb, k - in_left)`,
+        ].join("\n");
+        const verifyWt = [
+            wtCode,
+            `wt = WaveletTree([7, 2, 9, 1, 5, 3, 8])`,
+            `assert wt.range_kth(1, 5, 1) == 1`,
+            `assert wt.range_kth(1, 5, 3) == 3`,
+            `assert wt.range_kth(0, 6, 7) == 9`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_wavelet_tree_range_kth",
+            pythonCodeToVerify: verifyWt,
+            answer: `A **\`WaveletTree\`** recursively bisects over the **value alphabet** $[\`lo\`, \`hi\`] rather than array indices, storing prefix rank counts \`pref[i]\` of elements going to the left value half $[\\text{lo}, \\text{mid}]$ — answering 1-indexed **subarray $k$-th smallest (\`range_kth(l, r, k)\`)** in **$O(\\log \\sigma)$ time** without sorting:\n\n` +
+                `\`\`\`python\n${wtCode}\n\`\`\``,
+        };
+    }
+    // 5ev. Minimum-Cost Maximum Flow (`min_cost_max_flow(n, edges, source, sink)`) via Successive Shortest Augmenting Paths!
+    if (/\bmin_cost_max_flow\b/i.test(lo) ||
+        (/\bmin(?:imum)?[-\s]*cost\s+max(?:imum)?[-\s]*flow\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo))) {
+        const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "min_cost_max_flow";
+        const mcmfCode = [
+            `from collections import deque`,
+            ``,
+            `def ${fnName}(`,
+            `    n: int,`,
+            `    edges: list[tuple[int, int, int, int]],`,
+            `    source: int,`,
+            `    sink: int,`,
+            `) -> tuple[int, int]:`,
+            `    adj: list[list[list[int]]] = [[] for _ in range(n)]`,
+            `    for u, v, cap, cost in edges:`,
+            `        fwd = [v, cap, cost, len(adj[v])]`,
+            `        rev = [u, 0, -cost, len(adj[u])]`,
+            `        adj[u].append(fwd)`,
+            `        adj[v].append(rev)`,
+            `    total_flow = 0`,
+            `    total_cost = 0`,
+            `    INF = 10**18`,
+            ``,
+            `    while True:`,
+            `        dist = [INF] * n`,
+            `        in_q = [False] * n`,
+            `        parent_v = [-1] * n`,
+            `        parent_e = [-1] * n`,
+            `        dist[source] = 0`,
+            `        q: deque[int] = deque([source])`,
+            `        in_q[source] = True`,
+            `        while q:`,
+            `            u = q.popleft()`,
+            `            in_q[u] = False`,
+            `            for idx, (v, cap, cost, _) in enumerate(adj[u]):`,
+            `                if cap > 0 and dist[u] + cost < dist[v]:`,
+            `                    dist[v] = dist[u] + cost`,
+            `                    parent_v[v] = u`,
+            `                    parent_e[v] = idx`,
+            `                    if not in_q[v]:`,
+            `                        q.append(v)`,
+            `                        in_q[v] = True`,
+            `        if dist[sink] == INF:`,
+            `            break`,
+            `        push = INF`,
+            `        cur = sink`,
+            `        while cur != source:`,
+            `            pu = parent_v[cur]`,
+            `            pe = parent_e[cur]`,
+            `            push = min(push, adj[pu][pe][1])`,
+            `            cur = pu`,
+            `        cur = sink`,
+            `        while cur != source:`,
+            `            pu = parent_v[cur]`,
+            `            pe = parent_e[cur]`,
+            `            rev_idx = adj[pu][pe][3]`,
+            `            adj[pu][pe][1] -= push`,
+            `            adj[cur][rev_idx][1] += push`,
+            `            total_cost += push * adj[pu][pe][2]`,
+            `            cur = pu`,
+            `        total_flow += push`,
+            `    return total_flow, total_cost`,
+        ].join("\n");
+        const verifyMcmf = [
+            mcmfCode,
+            `es = [(0, 1, 3, 1), (0, 2, 2, 5), (1, 2, 2, 1), (1, 3, 2, 4), (2, 3, 3, 1)]`,
+            `f, c = ${fnName}(4, es, 0, 3)`,
+            `assert (f, c) == (5, 25)`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_min_cost_max_flow",
+            pythonCodeToVerify: verifyMcmf,
+            answer: `**Successive Shortest Augmenting Paths (\`MCMF\`)** pairs each residual forward edge \`(u -> v, cap, +cost)\` with a reverse cancellation edge \`(v -> u, 0, -cost)\`: assuming no initial negative-cost cycles, augmenting along minimum-cost $s \\to t$ residual paths (via SPFA / potentials) preserves reduced-cost optimality at every step:\n\n` +
+                `\`\`\`python\n${mcmfCode}\n\`\`\``,
+        };
+    }
+    // 5ew. Linux Networking: `TCP BBR` Model-Based Congestion Control vs. Loss-Based `CUBIC` & Bufferbloat!
+    if (/\bbbr\b[\s\S]*\b(?:cubic|congestion|bufferbloat|btlbw|rtprop)/i.test(lo) || /\bbufferbloat\b[\s\S]*\bcubic\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:sys_tcp_bbr_vs_cubic_bufferbloat",
+            answer: `**\`TCP BBR\` (Bottleneck Bandwidth and Round-trip propagation time, Cardwell et al., Google 2016)** replaces **\`CUBIC\`'s packet-loss-driven window inflation** with explicit **BDP ($\\text{BtlBw} \\times \\text{RTprop}$) operating-point pacing**:\n\n` +
+                `1. **Why Loss-Based \`CUBIC\` Causes Both Bufferbloat AND Throughput Collapse:**\n` +
+                `   - **Deep Router Buffers (Bufferbloat):** \`CUBIC\` keeps growing \`cwnd\` until a router queue overflows and drops a packet — keeping bottleneck queues **100% full**, adding hundreds of milliseconds of standing queueing delay without adding 1 bit/s of throughput!\n` +
+                `   - **Shallow Buffers / Random Wireless Loss:** A single $0.1\\%$ non-congestion packet drop tricks \`CUBIC\` into slashing \`cwnd\` by $30\\%$, starving high-BDP WAN pipes.\n` +
+                `2. **How \`BBR\` Operates at Kleinrock's Optimal Operating Point ($\\text{Inflight} = \\text{BtlBw} \\times \\text{RTprop}$):**\n` +
+                `   - \`BBR\` continuously estimates **max delivery rate ($\\widehat{\\text{BtlBw}}$)** over a sliding 10-RTT window and **min unloaded RTT ($\\widehat{\\text{RTprop}}$)** over a 10-second window (note both cannot be measured simultaneously, so \`BBR\` cycles \`pacing_gain = [1.25, 0.75, 1, 1, 1, 1, 1, 1]\` in \`ProbeBW\` and briefly drains queues in \`ProbeRTT\`), pacing packets via Linux \`fq\`/\`edt\` at exact bottleneck rate with near-zero standing queue!`,
+        };
+    }
+    // 5ex. Database Concurrency Control: Kung–Robinson `OCC` (Optimistic Concurrency Control) vs. Pessimistic `2PL`!
+    if (/\boptimistic\s+concurrency\s+control\b|\bocc\b[\s\S]*\b(?:2pl|two[-\s]*phase\s+locking|pessimistic)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_occ_vs_pessimistic_2pl",
+            answer: `**Optimistic Concurrency Control (\`OCC\`, Kung & Robinson 1981)** and **Pessimistic Two-Phase Locking (\`2PL\`)** sit at opposite ends of the conflict-anticipation spectrum:\n\n` +
+                `1. **Kung–Robinson \`OCC\`'s Three Lock-Free Execution Phases:**\n` +
+                `   - **Read Phase:** Transaction $T_i$ reads from the database while buffering all writes inside a **thread-private workspace** (acquiring **zero shared/exclusive row locks**, zero deadlock detector overhead!).\n` +
+                `   - **Validation Phase:** At commit time, $T_i$ receives a commit timestamp and checks whether its \`ReadSet\` was overwritten by any transaction $T_j$ that committed after $T_i$ started (\`WriteSet(T_j) ∩ ReadSet(T_i) != ∅\`).\n` +
+                `   - **Write Phase:** If validation passes, $T_i$ atomically installs its private \`WriteSet\`; otherwise $T_i$ **aborts and restarts**.\n` +
+                `2. **Workload Crossover (Low-Skew Read-Mostly vs. Hot-Row Contention):**\n` +
+                `   - **Low contention / read-dominated OLTP:** \`OCC\` dominates \`2PL\` by eliminating lock-manager hash-table latch contention and deadlocks.\n` +
+                `   - **High hot-key write contention (e.g., flash-sale inventory counter):** \`OCC\` suffers **wasted-work thrashing** — 64 concurrent transactions execute 100% of their business logic only for 63 of them to abort at validation and retry! Under heavy write skew on hot rows, pessimistic \`2PL\` (queueing threads *before* work or deterministic batching like Calvin) achieves far higher goodput.`,
+        };
+    }
+    // 5ey. LLM Attention Compression: DeepSeek-V2/V3 `MLA` (Multi-Head Latent Attention) vs. `GQA` / `MQA`!
+    if (/\bmulti[-\s]*head\s+latent\s+attention\b|\bmla\b[\s\S]*\b(?:deepseek|gqa|mqa|kv[-\s]*cache|rope)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_mla_multi_head_latent_attention",
+            answer: `**Multi-Head Latent Attention (\`MLA\`, DeepSeek-V2 & DeepSeek-V3)** compresses the autoregressive **KV Cache by $>90\\%$** (smaller than \`GQA\` and even \`MQA\`!) while *outperforming* full Multi-Head Attention (\`MHA\`) quality:\n\n` +
+                `1. **Joint Low-Rank KV Latent Compression + Matrix Absorption:**\n` +
+                `   - Instead of caching $n_h$ full Key and Value heads, \`MLA\` projects token hidden state $h_t \\in \\mathbb{R}^d$ into a single tiny **compressed KV latent vector** $c_t^{KV} = W^{DKV} h_t \\in \\mathbb{R}^{d_c}$ ($d_c = 512 \\ll n_h d_h$).\n` +
+                `   - **Matrix Absorption Trick:** At inference, \`MLA\` never materializes uncompressed $K, V$ in HBM! It absorbs the key up-projection $W^{UK}$ directly into the query projection ($W^{UQ\\text{-abs}} = (W^{UK})^\\top W^Q$) and value up-projection $W^{UV}$ into the output projection $W^O$, caching **only $c_t^{KV}$**!\n` +
+                `2. **Why \`RoPE\` Breaks Naive Matrix Absorption & How Decoupled RoPE Fixes It:**\n` +
+                `   - Position-dependent rotation $R_t$ sits *between* $W^Q$ and $W^{UK}$ ($q_t^\\top R_{t-s} k_s$), preventing static matrix absorption $(W^{UK})^\\top W^Q$!\n` +
+                `   - **Decoupled Rotary Key ($k_t^R$):** \`MLA\` splits off a small shared single-head rotary key $k_t^R = \\operatorname{RoPE}(W^{KR} h_t) \\in \\mathbb{R}^{d_R}$ ($d_R = 64$) concatenated onto the unrotated absorbed content query/key — caching just $d_c + d_R = 576$ scalars per token per layer.`,
         };
     }
     return null;

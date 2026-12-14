@@ -756,7 +756,63 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
-            const indepEventsM = !jointProbM && !unionProbM && !condProbNegM && !condProbM && !lotteryOutcomeM && !tailProbM && !statCovCombM
+            const markovTransM = !jointProbM && !unionProbM && !condProbNegM && !condProbM && !lotteryOutcomeM && !tailProbM && !statCovCombM
+                ? /^(?:the\s+)?transition\s+(?:probability|rate)\s+from\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\s+to\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\s+(?:is|equals|operates\s+at)\s+(\d+(?:\.\d+)?)\s*%$/i.exec(sClean)
+                : null;
+            if (markovTransM) {
+                const stA = normalizeEntity(markovTransM[1]);
+                const stB = normalizeEntity(markovTransM[2]);
+                const pctVal = Number(markovTransM[3]);
+                if (stA && stB && stA !== stB) {
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: `transition probability from ${stA} to ${stB}`,
+                        relation: `MarkovTrans:${stA}|${stB}`,
+                        object: `${pctVal}%`,
+                        numericValue: pctVal,
+                        numericUnit: "%",
+                        status: "admitted",
+                    });
+                    definedInText[stA] = definedInText[stA] || "Markov state";
+                    definedInText[stB] = definedInText[stB] || "Markov state";
+                    matchedAny = true;
+                }
+            }
+            const markovStatM = !jointProbM && !unionProbM && !condProbNegM && !condProbM && !lotteryOutcomeM && !tailProbM && !statCovCombM && !markovTransM
+                ? /^(?:the\s+)?(?:stationary\s+probability|steady[-\s]*state\s+(?:probability|share))\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\s+(?:is|equals|operates\s+at)\s+(\d+(?:\.\d+)?)\s*%$/i.exec(sClean)
+                : null;
+            if (markovStatM) {
+                const stName = normalizeEntity(markovStatM[1]);
+                const pctVal = Number(markovStatM[2]);
+                if (stName) {
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: `stationary probability of ${stName}`,
+                        relation: `MarkovStat:${stName}`,
+                        object: `${pctVal}%`,
+                        numericValue: pctVal,
+                        numericUnit: "%",
+                        status: "admitted",
+                    });
+                    definedInText[stName] = definedInText[stName] || "Markov state";
+                    matchedAny = true;
+                }
+            }
+            const indepEventsM = !jointProbM &&
+                !unionProbM &&
+                !condProbNegM &&
+                !condProbM &&
+                !lotteryOutcomeM &&
+                !tailProbM &&
+                !statCovCombM &&
+                !markovTransM &&
+                !markovStatM
                 ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(sClean)
                 : null;
             if (indepEventsM) {
@@ -3990,6 +4046,82 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
+        const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
+        const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
+        for (const msc of mStatClaims) {
+            const stA = msc.relation.slice("MarkovStat:".length);
+            const outTrans = mTransClaims.find((t) => t.relation.startsWith(`MarkovTrans:${stA}|`));
+            if (outTrans) {
+                const stB = outTrans.relation.split("|")[1];
+                const backTrans = mTransClaims.find((t) => t.relation === `MarkovTrans:${stB}|${stA}`);
+                if (backTrans) {
+                    const pAB = outTrans.numericValue;
+                    const pBA = backTrans.numericValue;
+                    if (pAB > 0 && pBA > 0 && pAB <= 100 && pBA <= 100) {
+                        const expPiA = Number(((100 * pBA) / (pAB + pBA)).toFixed(4));
+                        const statOk = Math.abs(msc.numericValue - expPiA) <= 2e-2;
+                        if (!statOk) {
+                            quantErrors++;
+                            msc.status = "quarantined";
+                            msc.quarantineReason = `Violates 2-state Markov detailed balance π_A = p_{BA}/(p_{AB}+p_{BA}) = ${expPiA}% (stated ${msc.numericValue}%)`;
+                            gaps.push({
+                                kind: "quantitative_inconsistency",
+                                location: `Sentences ${outTrans.sentenceIndex}, ${backTrans.sentenceIndex} & ${msc.sentenceIndex}`,
+                                detail: `Markov stationary-balance mismatch (π_A·p_{AB} = π_B·p_{BA}): ${pBA}% / (${pAB}% + ${pBA}%) = ${expPiA}%, disagreeing with stated ${msc.numericValue}%.`,
+                                clarifyingQuestion: `By 2-state Markov detailed balance ($\\pi_{\\text{${stA}}} p_{AB} = \\pi_{\\text{${stB}}} p_{BA}$ with $\\pi_A + \\pi_B = 100\\%$), $\\pi_{\\text{${stA}}} = \\frac{${pBA}}{${pAB} + ${pBA}} = \\mathbf{${expPiA}\\%}$, whereas sentence ${msc.sentenceIndex} states **${msc.numericValue}%** — should **${msc.subject}** be **${expPiA}%**?`,
+                            });
+                        }
+                        probes.push({
+                            id: `p_${++probeIdx}`,
+                            kind: "markov_stationary_detailed_balance",
+                            question: `Closed-book Markov stationary balance: Does stated π(${stA}) (${msc.numericValue}%) equal p_{BA}/(p_{AB}+p_{BA}) = ${expPiA}%?`,
+                            expected: `${expPiA}%`,
+                            actual: `${msc.numericValue}%`,
+                            passed: statOk,
+                        });
+                    }
+                }
+            }
+        }
+        // Electric Charge-Current-Time Conservation (`Q = I * t`: constant current [A] × duration [s] = charge [C])!
+        const qitCurrClaims = admittedBindingsByFamily("current");
+        const qitTimeClaims = admittedBindingsByFamily("time");
+        const qitChargeClaims = admittedBindingsByFamily("charge");
+        if (qitCurrClaims.length === 1 && qitTimeClaims.length === 1 && qitChargeClaims.length === 1) {
+            const ic = qitCurrClaims[0];
+            const tc = qitTimeClaims[0];
+            const qc = qitChargeClaims[0];
+            const iAmps = toCanonicalUnit(ic.numericValue, ic.numericUnit).canonicalValue;
+            const tSecs = toCanonicalUnit(tc.numericValue, tc.numericUnit).canonicalValue;
+            const qCoulombs = toCanonicalUnit(qc.numericValue, qc.numericUnit).canonicalValue;
+            const expQCoulombs = iAmps * tSecs;
+            const qScale = toCanonicalUnit(1, qc.numericUnit).canonicalValue || 1;
+            const expStatedQ = Number((expQCoulombs / qScale).toFixed(4));
+            const qUnitLbl = qc.numericUnit || "coulombs";
+            const dispExpQ = `${expStatedQ} ${qUnitLbl}`;
+            const dispActQ = `${qc.numericValue} ${qUnitLbl}`;
+            const qitOk = Math.abs(qCoulombs - expQCoulombs) <= 1e-3 * Math.max(1e-6, Math.abs(expQCoulombs));
+            if (!qitOk) {
+                quantErrors++;
+                qc.status = "quarantined";
+                qc.quarantineReason = `Violates charge conservation Q = I · t (expected ${dispExpQ}, not ${qc.object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${ic.sentenceIndex}, ${tc.sentenceIndex} & ${qc.sentenceIndex}`,
+                    detail: `Electric-charge mismatch (Q = I · t): ${ic.object} × ${tc.object} = ${dispExpQ}, disagreeing with stated ${qc.subject} (${qc.object}).`,
+                    clarifyingQuestion: `By electric charge conservation ($Q = I \\cdot t$), **${ic.object} $\\times$ ${tc.object} = ${dispExpQ}**, whereas sentence ${qc.sentenceIndex} states **${qc.object}** — should **${qc.subject}** be **${dispExpQ}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book electric charge conservation (Q = I · t): Does stated ${qc.subject} (${qc.object}) equal ${dispExpQ}?`,
+                expected: dispExpQ,
+                actual: dispActQ,
+                passed: qitOk,
+            });
+        }
         // Variance-Covariance Bilinear Sum (`Var(A + B) = Var(A) + Var(B) + 2*Cov(A, B)`) & Cauchy-Schwarz PSD Bound (`|Cov(A, B)| <= sqrt(Var(A)*Var(B))`)!
         const findVarClaim = (ev) => claims.find((c) => c.kind === "quantitative_binding" &&
             c.relation === "HasQuantity" &&
@@ -5076,6 +5208,9 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("StatCov:") || qClaim.relation.startsWith("StatCombinedVar:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
+                else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
+                    subjPattern = `(?:(?:the\\s+)?${escSubj})`;
+                }
                 const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
@@ -6073,6 +6208,25 @@ export class EpistemicComprehensionEngine {
                     route: "comprehension:admitted_combined_variance_query",
                     answer: `**${combVar}** — by **bilinear variance addition ($\\operatorname{Var}(A + B) = \\operatorname{Var}(A) + \\operatorname{Var}(B) + 2\\operatorname{Cov}(A, B)$)** over \`${latest.ingestionId}\`: **${vaC.numericValue} + ${vbC.numericValue} + 2(${covVal}) = ${combVar}** (combined $\\sigma = \\mathbf{${combStd}}$).`,
                 };
+            }
+        }
+        // 2b-16. 2-State Markov Stationary Probability Follow-Up QA ("Based on that Markov model, what is the stationary probability of healthy state?")
+        const markovStatQaM = /\bwhat\s+is\s+(?:the\s+)?(?:stationary\s+probability|steady[-\s]*state\s+(?:probability|share))\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\??$/i.exec(prompt);
+        if (markovStatQaM) {
+            const qSt = normalizeEntity(markovStatQaM[1]);
+            const admTrans = latest.admittedClaims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && typeof c.numericValue === "number");
+            const outT = admTrans.find((t) => t.relation.startsWith(`MarkovTrans:${qSt}|`));
+            if (outT) {
+                const otherSt = outT.relation.split("|")[1];
+                const backT = admTrans.find((t) => t.relation === `MarkovTrans:${otherSt}|${qSt}`);
+                if (backT && outT.numericValue + backT.numericValue > 0) {
+                    const piSt = Number(((100 * backT.numericValue) / (outT.numericValue + backT.numericValue)).toFixed(4));
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_markov_stationary_query",
+                        answer: `**${piSt}%** — by **2-state Markov detailed balance ($\\pi_{\\text{${qSt}}} = \\frac{p_{\\text{${otherSt}\\to ${qSt}}}}{p_{\\text{${qSt}\\to ${otherSt}}} + p_{\\text{${otherSt}\\to ${qSt}}}}$)** over \`${latest.ingestionId}\`: **${backT.numericValue}% / (${outT.numericValue}% + ${backT.numericValue}%) = ${piSt}%**.`,
+                    };
+                }
             }
         }
         // 2c. Fail-Closed Quarantined Claim Guard: NEVER let downstream unverified neural weights hallucinate over a currently quarantined claim!
