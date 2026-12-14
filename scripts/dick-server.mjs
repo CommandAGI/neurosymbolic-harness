@@ -837,6 +837,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "outbox", "morris", "nagle", "wavelength", "wavelengths", "sojourn", "nozzle", "inlet", "outlet",
   "henries", "henry", "inductance", "inductor", "hopcroft", "konig", "könig", "futex", "poiseuille", "viscosity",
   "treap", "parquet", "columnar", "numa", "numactl", "centripetal", "tangential", "rectified",
+  "mantel", "sperner", "antichain", "burrows", "wheeler", "jemalloc", "tcmalloc", "ptmalloc", "dora", "qlora", "tsiolkovsky", "propellant",
 ]);
 
 function singularizeKgWord(w) {

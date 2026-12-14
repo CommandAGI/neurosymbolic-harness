@@ -3690,7 +3690,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5au. Machine Learning: LoRA (Low-Rank Adaptation `W_0 + (alpha/r) B A`, `B = 0` & `A ~ N(0, sigma^2)`, Zero Inference Latency)!
-  if (/\blora\b|\blow[-\s]*rank\s+adaptation\b/i.test(lo)) {
+  if (!/\b(?:dora|qlora|nf4)\b|\bweight[-\s]*decomposed\b/i.test(lo) && (/\blora\b|\blow[-\s]*rank\s+adaptation\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_lora_low_rank_adaptation",
@@ -7214,6 +7214,190 @@ export function tryMultiTurnDiscourse(opts: {
         `     $$\\mathcal{L}_{\\text{FM}}(\\theta) = \\mathbb{E}_{t,\\, x_0 \\sim \\mathcal{N}(0,I),\\, x_1 \\sim p_{\\text{data}}}\\!\\left[\\,\\|v_\\theta((1 - t)x_0 + t x_1,\\, t) - (x_1 - x_0)\\|_2^2\\,\\right]$$\n` +
         `2. **Why Straightening (\`Reflow\`) Enables Few-Step Euler Sampling:**\n` +
         `   - If trajectories were completely straight and non-crossing, a **single Euler step** $x_1 = x_0 + 1 \\cdot v_\\theta(x_0, 0)$ would be exact ($0$ truncation error!). Iterative **\`Reflow\`** couplings progressively straighten marginal transport paths, yielding sharp generation in $4\\text{–}8$ Euler steps (and $1\\text{–}2$ steps after distillation).`,
+    };
+  }
+
+  // 5ea. Multi-Turn Burrows–Wheeler Transform (`bwt_encode`) -> Inverse LF-Mapping (`bwt_decode`)!
+  if (
+    /\bbwt_encode\b|\bbwt_decode\b|\bburrows[-\s]*wheeler\b/i.test(lo) ||
+    (latestCode && /\bdef bwt_encode\b/.test(latestCode.code) && /\b(?:decode|invert|inverse|lf[-\s]*mapping|reconstruct)\b/i.test(lo))
+  ) {
+    if (
+      /\bbwt_decode\b/i.test(lo) ||
+      (/\bburrows[-\s]*wheeler\b/i.test(lo) && /\b(?:decode|invert|inverse|lf[-\s]*mapping)\b/i.test(lo) && !/\bbwt_encode\b/i.test(lo)) ||
+      (latestCode && /\bdef bwt_encode\b/.test(latestCode.code) && /\b(?:decode|invert|inverse|lf[-\s]*mapping|reconstruct)\b/i.test(lo))
+    ) {
+      const bwtDecCode = [
+        `def bwt_encode(text: str, sentinel: str = "$") -> str:`,
+        `    if sentinel in text:`,
+        `        raise ValueError("sentinel must not appear in text")`,
+        `    s = text + sentinel`,
+        `    n = len(s)`,
+        `    rotations = sorted(range(n), key=lambda i: s[i:] + s[:i])`,
+        `    return "".join(s[(i - 1) % n] for i in rotations)`,
+        ``,
+        `def bwt_decode(bwt: str, sentinel: str = "$") -> str:`,
+        `    n = len(bwt)`,
+        `    totals: dict[str, int] = {}`,
+        `    ranks = [0] * n`,
+        `    for i, ch in enumerate(bwt):`,
+        `        ranks[i] = totals.get(ch, 0)`,
+        `        totals[ch] = ranks[i] + 1`,
+        `    first_col: dict[str, int] = {}`,
+        `    cum = 0`,
+        `    for ch in sorted(totals):`,
+        `        first_col[ch] = cum`,
+        `        cum += totals[ch]`,
+        `    row = bwt.index(sentinel)`,
+        `    out: list[str] = []`,
+        `    for _ in range(n - 1):`,
+        `        row = first_col[bwt[row]] + ranks[row]`,
+        `        out.append(bwt[row])`,
+        `    out.reverse()`,
+        `    return "".join(out)`,
+      ].join("\n");
+      const verifyBwtDec = [
+        bwtDecCode,
+        `enc = bwt_encode("banana")`,
+        `assert enc == "annb$aa"`,
+        `assert bwt_decode(enc) == "banana"`,
+        `assert bwt_decode(bwt_encode("abracadabra")) == "abracadabra"`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_bwt_lf_mapping_decode",
+        pythonCodeToVerify: verifyBwtDec,
+        answer:
+          `**Inverse Burrows–Wheeler Transform** exploits the **LF-Mapping Property** (the $k$-th occurrence of character \`c\` in the Last column \`L\` corresponds to the **exact same text character** as the $k$-th occurrence of \`c\` in the sorted First column \`F\`), reconstructing the original string backward in **$O(n)$ time and $O(n)$ space** without rebuilding the $n \\times n$ rotation matrix:\n\n` +
+          `\`\`\`python\n${bwtDecCode}\n\`\`\``,
+      };
+    }
+    const bwtEncCode = [
+      `def bwt_encode(text: str, sentinel: str = "$") -> str:`,
+      `    if sentinel in text:`,
+      `        raise ValueError("sentinel must not appear in text")`,
+      `    s = text + sentinel`,
+      `    n = len(s)`,
+      `    rotations = sorted(range(n), key=lambda i: s[i:] + s[:i])`,
+      `    return "".join(s[(i - 1) % n] for i in rotations)`,
+    ].join("\n");
+    const verifyBwtEnc = [
+      bwtEncCode,
+      `assert bwt_encode("banana") == "annb$aa"`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_bwt_encode",
+      pythonCodeToVerify: verifyBwtEnc,
+      answer:
+        `The **Burrows–Wheeler Transform (\`BWT\`)** appends an end-of-string sentinel \`$\` (lexicographically smaller than alphabet symbols), sorts all cyclic rotations, and emits the **last column** — clustering characters that precede identical contexts into long homogeneous runs (\`"banana"\` $\\to$ \`"annb$aa"\`) ideal for Move-to-Front + RLE compression:\n\n` +
+        `\`\`\`python\n${bwtEncCode}\n\`\`\``,
+    };
+  }
+
+  // 5eb. Knuth's Algorithm X Exact Cover (`exact_cover(universe, subsets)`) with Minimum-Remaining-Values Column Heuristic!
+  if (
+    /\bexact_cover\b/i.test(lo) ||
+    (/\b(?:algorithm\s+x|dancing\s+links|exact\s+cover)\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo))
+  ) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "exact_cover";
+    const ecCode = [
+      `def ${fnName}(`,
+      `    universe: set[int] | list[int],`,
+      `    subsets: dict[str, list[int] | set[int]],`,
+      `) -> list[str] | None:`,
+      `    u_set = set(universe)`,
+      `    sub_sets = {k: set(v) for k, v in subsets.items() if set(v) <= u_set}`,
+      `    col_to_rows: dict[int, set[str]] = {c: set() for c in u_set}`,
+      `    for r_name, cols in sub_sets.items():`,
+      `        for c in cols:`,
+      `            col_to_rows[c].add(r_name)`,
+      ``,
+      `    def solve(uncovered: set[int], active_rows: set[str], chosen: list[str]) -> list[str] | None:`,
+      `        if not uncovered:`,
+      `            return list(chosen)`,
+      `        best_col = min(uncovered, key=lambda c: sum(1 for r in col_to_rows[c] if r in active_rows))`,
+      `        candidates = sorted(r for r in col_to_rows[best_col] if r in active_rows)`,
+      `        if not candidates:`,
+      `            return None`,
+      `        for r in candidates:`,
+      `            covered = sub_sets[r]`,
+      `            conflicting_rows = set()`,
+      `            for c in covered:`,
+      `                conflicting_rows |= col_to_rows[c]`,
+      `            res = solve(uncovered - covered, active_rows - conflicting_rows, chosen + [r])`,
+      `            if res is not None:`,
+      `                return res`,
+      `        return None`,
+      ``,
+      `    return solve(u_set, set(sub_sets.keys()), [])`,
+    ].join("\n");
+    const verifyEc = [
+      ecCode,
+      `U = [1, 2, 3, 4, 5, 6, 7]`,
+      `S = {"A": [1, 4, 7], "B": [1, 4], "C": [4, 5, 7], "D": [3, 5, 6], "E": [2, 3, 6, 7], "F": [2, 7]}`,
+      `ans = ${fnName}(U, S)`,
+      `assert ans is not None and set(ans) == {"B", "D", "F"}`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_knuth_algorithm_x_exact_cover",
+      pythonCodeToVerify: verifyEc,
+      answer:
+        `**Knuth's Algorithm X for Exact Cover** deterministically selects the uncovered universe element with the **minimum remaining candidate rows** (the \`S\` / MRV branching heuristic — pruning dead branches immediately when count $= 0$) and eliminates all rows intersecting covered columns at each recursive step:\n\n` +
+        `\`\`\`python\n${ecCode}\n\`\`\``,
+    };
+  }
+
+  // 5ec. Linux Memory Allocators: `jemalloc` / `tcmalloc` Thread-Local Size-Class Caches vs. `glibc ptmalloc2` RSS Fragmentation!
+  if (/\b(?:jemalloc|tcmalloc|ptmalloc2?)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_jemalloc_tcmalloc_vs_glibc_ptmalloc",
+      answer:
+        `Long-running multi-threaded services (Rust/C++/Python/Node/Redis) frequently suffer **multi-gigabyte RSS memory bloat** under **\`glibc ptmalloc2\`** even after freeing objects — which **\`jemalloc\`** and **\`tcmalloc\`** solve via **size-class slab runs**, **lock-free thread-local caches (\`tcache\`)**, and **\`MADV_DONTNEED\` / \`MADV_FREE\` dirty-page decay**:\n\n` +
+        `1. **Why \`glibc ptmalloc2\` Retains High RSS Under Multi-Threaded Churn:**\n` +
+        `   - \`ptmalloc2\` creates up to $8 \\times \\text{cores}$ arenas backed by linear \`brk\`/sub-heap growth and releases memory back to the OS primarily from the **top of a heap chunk**. A single long-lived 64-byte allocation sitting near the top of an arena pins hundreds of megabytes of freed interior holes in resident physical RAM!\n` +
+        `2. **How \`jemalloc\` & \`tcmalloc\` Bound External Fragmentation & Contention:**\n` +
+        `   - **Lock-Free Per-Thread Cache (\`tcache\`):** Small allocations ($\\le 32\\text{ KiB}$) pop/push directly from thread-local size-class bins with **zero mutex locking**.\n` +
+        `   - **Fine-Grained Logarithmically Spaced Size Classes ($16\\text{ B}, 32\\text{ B}, 48\\text{ B}, \\dots$, $\\le 12.5\\%$ internal overhead):** Objects of the same size class pack contiguously into dedicated page extents/spans, preventing small long-lived objects from fragmenting large-allocation spans.\n` +
+        `   - **Time-Based Dirty/Muzzy Page Decay:** \`jemalloc\` tracks completely empty 4 KiB pages inside extents and periodically issues \`madvise(..., MADV_DONTNEED / MADV_FREE)\` (\`dirty_decay_ms\`), returning physical frames directly to the Linux kernel regardless of heap address order.`,
+    };
+  }
+
+  // 5ed. Cloud Data Warehouses: Decoupled Compute & Object-Store Micro-Partitions (`Snowflake` / `BigQuery`) vs. Shared-Nothing MPP!
+  if (
+    /\bmicro[-\s]*partitions?\b/i.test(lo) ||
+    (/\b(?:snowflake|bigquery)\b[\s\S]*\b(?:decoupl|separat|shared[-\s]*nothing|compute[\s\S]*storage)\b/i.test(lo))
+  ) {
+    return {
+      handled: true,
+      route: "discourse:db_decoupled_compute_storage_micropartitions",
+      answer:
+        `Cloud-native analytical warehouses (**Snowflake**, **BigQuery**, **Databricks Photon**) replace classic **coupled shared-nothing MPP** clusters (Redshift RA3-predecessor / Teradata / Greenplum) by **decoupling stateless elastic compute warehouses from immutable object-store micro-partitions** + an ACID metadata catalog:\n\n` +
+        `1. **Why Coupled Shared-Nothing MPP Struggles Under Elastic & Mixed Workloads:**\n` +
+        `   - When each node tightly couples CPUs with local SSD shards, scaling compute forces **hours of multi-terabyte shard rebalancing** across the network, idle overnight clusters still bill for full compute to keep data online, and one heavy ETL job starves concurrent BI dashboards on the same nodes.\n` +
+        `2. **Immutable Micro-Partitions + Ephemeral Local NVMe Cache + ACID Metadata Service:**\n` +
+        `   - Tables are stored in S3/GCS as immutable **$16\\text{–}128\\text{ MiB}$ PAX/columnar micro-partitions**.\n` +
+        `   - A centralized transactional metadata layer (e.g., Snowflake's **FoundationDB**-backed catalog) records rich per-micro-partition \`min/max\` zone maps, distinct counts, and MVCC snapshot versions — enabling **zero-copy time-travel / instant table clones** and pruning $99\\%$ of S3 objects *before* workers launch!\n` +
+        `   - Multiple isolated virtual warehouses (ETL vs. BI) spin up in seconds against the **exact same S3 micro-partitions** with zero lock contention, caching hot column ranges on local worker NVMe SSDs via consistent hashing.`,
+    };
+  }
+
+  // 5ee. Machine Learning / PEFT: `DoRA` (Weight-Decomposed Low-Rank Adaptation) & `QLoRA` (`NF4` + Double Quantization) vs. `LoRA`!
+  if (/\bdora\b[\s\S]*\b(?:lora|magnitude|direction|weight)/i.test(lo) || /\bqlora\b|\bnf4\b[\s\S]*\bquantiz/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_dora_and_qlora_nf4_vs_lora",
+      answer:
+        `**\`DoRA\` (Weight-Decomposed Low-Rank Adaptation)** and **\`QLoRA\` (4-bit \`NF4\` + Double Quantization)** address two orthogonal limitations of standard \`LoRA\` ($W' = W_0 + \\frac{\\alpha}{r} B A$):\n\n` +
+        `1. **\`DoRA\` (Liu et al., ICML 2024 — Closing the Full-FT Accuracy Gap via Magnitude/Direction Decomposition):**\n` +
+        `   - Full fine-tuning frequently makes **negatively correlated** adjustments to weight column magnitudes and directions, whereas standard \`LoRA\` couples both proportionally. \`DoRA\` decomposes $W$ into a trainable scalar column-magnitude vector $m \\in \\mathbb{R}^{1 \\times k}$ and a LoRA-adapted unit directional matrix:\n` +
+        `     $$W' = m \\odot \\frac{W_0 + B A}{\\|W_0 + B A\\|_c}$$\n` +
+        `   - Adding just $k$ parameters ($<0.01\\%$) lets direction update via low-rank $BA$ independently of scale $m$, matching full fine-tuning at lower ranks — and still **merges into $W'$ with zero inference latency overhead**!\n` +
+        `2. **\`QLoRA\` (Dettmers et al., 2023 — Fitting 65B/70B Fine-Tuning on One GPU):**\n` +
+        `   - **4-Bit NormalFloat (\`NF4\`):** Information-theoretically optimal 16-level quantile codebook for zero-mean Gaussian pretrained weights $\\mathcal{N}(0, \\sigma^2)$.\n` +
+        `   - **Double Quantization & Paged Optimizers:** Quantizing the FP32 blockwise scales ($64$-weight blocks) into FP8 saves an additional $\\sim 0.37\\text{ bits/param}$, while CUDA unified-memory paged AdamW states prevent OOM spikes on long sequence batches.`,
     };
   }
 

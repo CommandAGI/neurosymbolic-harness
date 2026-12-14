@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 34 structural families (including Waves 31-44)
-                variant = i % 34
+                # Genuinely understood across 40 structural families (including Waves 31-47)
+                variant = i % 40
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -432,6 +432,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Incompressible Pipe Continuity Conservation (A_1 * v_1 = A_2 * v_2)
                     txt = "The inlet area is 20 cm^2. The inlet flow speed is 3 m/s. The nozzle area is 5 cm^2. The nozzle outlet speed is 12 m/s."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 33:
+                    # Valid Inclusion-Exclusion Union Probability
+                    txt = f"The probability of {a} is 30%. The probability of {b} is 25%. The joint probability of {a} and {b} is 10%. The probability of either {a} or {b} is 45%."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 34:
+                    # Valid Magnetic Inductor Stored Energy (E = 1/2 * L * I^2)
+                    txt = "Coil inductance is 400 mH. Winding current is 5 A. Stored magnetic energy is 5 J."
+                    feats = [1.0, 1.0, 0.80, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 35:
+                    # Valid Bayes' Theorem Conditional Probability Reconciliation
+                    txt = f"The probability of {a} is 1%. The probability of {b} is 5%. The probability of {b} given {a} is 95%. The probability of {a} given {b} is 19%."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 36:
+                    # Valid Centripetal Force Conservation (F_c = m * v^2 / r)
+                    txt = "Vehicle mass is 1000 kg. Tangential speed is 20 m/s. Turn radius is 50 m. Centripetal force is 8 kN."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 37:
+                    # Valid Law of Total Probability Binary Partition
+                    txt = f"The probability of {a} is 10%. The probability of {b} given {a} is 90%. The probability of {b} given no {a} is 5%. The probability of {b} is 13.5%."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 38:
+                    # Valid Mechanical Work Conservation (W = F * d)
+                    txt = "Applied actuator force is 250 N. Piston displacement is 40 cm. Mechanical work is 100 J."
+                    feats = [1.0, 1.0, 0.80, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -527,8 +551,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 30 physical/conservation/bound laws (including Waves 31-44)
-                sub = (i // 4) % 30
+                # Quantitative inconsistency across 36 physical/conservation/bound laws (including Waves 31-47)
+                sub = (i // 4) % 36
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -621,6 +645,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = f"The probability of {a} is 15%. The probability of {b} is 8%. The joint probability of {a} and {b} is 20%."
                 elif sub == 28:
                     txt = "The inlet area is 20 cm^2. The inlet flow speed is 3 m/s. The nozzle area is 5 cm^2. The nozzle outlet speed is 18 m/s."
+                elif sub == 29:
+                    txt = f"The probability of {a} is 30%. The probability of {b} is 25%. The joint probability of {a} and {b} is 10%. The probability of either {a} or {b} is 55%."
+                elif sub == 30:
+                    txt = "Coil inductance is 400 mH. Winding current is 5 A. Stored magnetic energy is 9 J."
+                elif sub == 31:
+                    txt = f"The probability of {a} is 1%. The probability of {b} is 5%. The probability of {b} given {a} is 95%. The probability of {a} given {b} is 90%."
+                elif sub == 32:
+                    txt = "Vehicle mass is 1000 kg. Tangential speed is 20 m/s. Turn radius is 50 m. Centripetal force is 12 kN."
+                elif sub == 33:
+                    txt = f"The probability of {a} is 10%. The probability of {b} given {a} is 90%. The probability of {b} given no {a} is 5%. The probability of {b} is 25%."
+                elif sub == 34:
+                    txt = "Applied actuator force is 250 N. Piston displacement is 40 cm. Mechanical work is 160 J."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -642,7 +678,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 9600), build_split(val_concepts, 2400)
+    return build_split(train_concepts, 10800), build_split(val_concepts, 2700)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

@@ -87,6 +87,7 @@ export interface ComprehensionProbeResult {
     | "frechet_conjunction_probability_bound"
     | "inclusion_exclusion_union_probability"
     | "bayes_conditional_probability_reconciliation"
+    | "total_probability_partition_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -833,8 +834,34 @@ export class EpistemicComprehensionEngine {
           matchedAny = true;
         }
       }
-      const condProbM =
+      const condProbNegM =
         !jointProbM && !unionProbM
+          ? /^(?:the\s+)?(?:conditional\s+)?probability\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:given\s+(?:no|not)\s+|without\s+)([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:is|equals|operates\s+at)\s+(-?\d+(?:\.\d+)?)\s*%$/i.exec(
+              sClean,
+            )
+          : null;
+      if (condProbNegM) {
+        const evB = normalizeEntity(condProbNegM[1]);
+        const evA = normalizeEntity(condProbNegM[2]);
+        const pctVal = Number(condProbNegM[3]);
+        if (evB && evA && evB !== evA) {
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: `conditional probability of ${evB} given not ${evA}`,
+            relation: `CondProbNeg:${evB}|${evA}`,
+            object: `${pctVal}%`,
+            numericValue: pctVal,
+            numericUnit: "%",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+      const condProbM =
+        !jointProbM && !unionProbM && !condProbNegM
           ? /^(?:the\s+)?(?:conditional\s+)?probability\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+given\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:is|equals|operates\s+at)\s+(-?\d+(?:\.\d+)?)\s*%$/i.exec(
               sClean,
             )
@@ -860,7 +887,7 @@ export class EpistemicComprehensionEngine {
         }
       }
       const indepEventsM =
-        !jointProbM && !unionProbM && !condProbM
+        !jointProbM && !unionProbM && !condProbNegM && !condProbM
           ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(
               sClean,
             )
@@ -4337,6 +4364,99 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Law of Total Probability Binary Partition (`P(B) = P(B | A)*P(A) + P(B | ¬A)*(100% - P(A))`)!
+    const condProbNegClaims = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("CondProbNeg:") && c.status === "admitted" && typeof c.numericValue === "number",
+    );
+    for (const cpnc of condProbNegClaims) {
+      const [evB, evA] = cpnc.relation.slice("CondProbNeg:".length).split("|");
+      const posC = condProbClaims.find((c) => c.status === "admitted" && c.relation === `CondProb:${evB}|${evA}`);
+      const findEventProb = (ev: string) =>
+        claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.numericUnit === "%" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            normalizeEntity(c.subject.replace(/^probability\s+of\s+/i, "")) === ev,
+        );
+      const paC = findEventProb(evA);
+      const pbC = findEventProb(evB);
+      if (posC && paC && pbC) {
+        const pA = paC.numericValue!;
+        const pB = pbC.numericValue!;
+        const pBgivenA = posC.numericValue!;
+        const pBgivenNotA = cpnc.numericValue!;
+        const expPB = Number(((pBgivenA * pA + pBgivenNotA * (100 - pA)) / 100).toFixed(4));
+        const totOk = Math.abs(pB - expPB) <= 2e-2;
+        if (!totOk) {
+          quantErrors++;
+          pbC.status = "quarantined";
+          pbC.quarantineReason = `Violates Law of Total Probability P(${evB}) = P(${evB}|${evA})·P(${evA}) + P(${evB}|¬${evA})·(1−P(${evA})) (expected ${expPB}%, not ${pB}%)`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${paC.sentenceIndex}, ${posC.sentenceIndex}, ${cpnc.sentenceIndex} & ${pbC.sentenceIndex}`,
+            detail: `Law-of-Total-Probability mismatch: P(${evB}) = (${pBgivenA}% × ${pA}% + ${pBgivenNotA}% × ${(100 - pA).toFixed(2).replace(/\.00$/, "")}%) = ${expPB}%, disagreeing with stated ${pB}%.`,
+            clarifyingQuestion: `By the **Law of Total Probability** ($P(B) = P(B \\mid A) P(A) + P(B \\mid \\neg A)(1 - P(A))$), **${pBgivenA}% $\\times$ ${pA}% + ${pBgivenNotA}% $\\times$ ${Number((100 - pA).toFixed(4))}% = ${expPB}%**, whereas sentence ${pbC.sentenceIndex} states **${pB}%** — should **${pbC.subject}** be **${expPB}%**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "total_probability_partition_reconciliation",
+          question: `Closed-book Law of Total Probability: Does stated P(${evB}) (${pB}%) equal P(B|A)P(A) + P(B|¬A)(1−P(A)) = ${expPB}%?`,
+          expected: `${expPB}%`,
+          actual: `${pB}%`,
+          passed: totOk,
+        });
+      }
+    }
+
+    // Mechanical Work Conservation (`W = F * d`: constant collinear force [N] × displacement [m] = mechanical work [J])!
+    const workForceClaims = admittedBindingsByFamily("force");
+    const workDispClaims = admittedBindingsByFamily("length");
+    const workEnergyClaims = admittedBindingsByFamily("energy");
+    if (
+      workForceClaims.length === 1 &&
+      workDispClaims.length === 1 &&
+      workEnergyClaims.length === 1 &&
+      admittedBindingsByFamily("mass").length === 0 &&
+      admittedBindingsByFamily("stiffness").length === 0
+    ) {
+      const fc = workForceClaims[0];
+      const dc = workDispClaims[0];
+      const wc = workEnergyClaims[0];
+      const fNewtons = toCanonicalUnit(fc.numericValue!, fc.numericUnit).canonicalValue;
+      const dMeters = toCanonicalUnit(dc.numericValue!, dc.numericUnit).canonicalValue;
+      const wJoules = toCanonicalUnit(wc.numericValue!, wc.numericUnit).canonicalValue;
+      const expWJoules = fNewtons * dMeters;
+      const wScale = toCanonicalUnit(1, wc.numericUnit).canonicalValue || 1;
+      const expStatedW = Number((expWJoules / wScale).toFixed(4));
+      const wUnitLbl = wc.numericUnit || "J";
+      const dispExpW = `${expStatedW} ${wUnitLbl}`;
+      const dispActW = `${wc.numericValue} ${wUnitLbl}`;
+      const workOk = Math.abs(wJoules - expWJoules) <= 1e-3 * Math.max(1e-6, Math.abs(expWJoules));
+      if (!workOk) {
+        quantErrors++;
+        wc.status = "quarantined";
+        wc.quarantineReason = `Violates mechanical work conservation W = F · d (expected ${dispExpW}, not ${wc.object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${fc.sentenceIndex}, ${dc.sentenceIndex} & ${wc.sentenceIndex}`,
+          detail: `Mechanical-work mismatch (W = F · d): ${fc.object} × ${dc.object} = ${dispExpW}, disagreeing with stated ${wc.subject} (${wc.object}).`,
+          clarifyingQuestion: `By mechanical work conservation ($W = F \\cdot d$), **${fc.object} $\\times$ ${dc.object} = ${dispExpW}**, whereas sentence ${wc.sentenceIndex} states **${wc.object}** — was the force applied at an oblique angle $\\theta$, or should **${wc.subject}** be **${dispExpW}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book mechanical work (W = F · d): Does stated ${wc.subject} (${wc.object}) equal ${dispExpW}?`,
+        expected: dispExpW,
+        actual: dispActW,
+        passed: workOk,
+      });
+    }
+
     // Centripetal Force Conservation (`F_c = m * v^2 / r`: mass [kg] × speed² [m²/s²] / radius [m] = force [N])!
     const centMassClaims = admittedBindingsByFamily("mass");
     const centSpeedClaims = admittedBindingsByFamily("speed");
@@ -5132,6 +5252,9 @@ export class EpistemicComprehensionEngine {
         } else if (qClaim.relation.startsWith("CondProb:")) {
           const [cpA, cpB] = qClaim.relation.slice("CondProb:".length).split("|").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
           subjPattern = `(?:${escSubj}|(?:the\\s+)?(?:conditional\\s+)?probability\\s+of\\s+${cpA}\\s+given\\s+${cpB})`;
+        } else if (qClaim.relation.startsWith("CondProbNeg:")) {
+          const [cpnB, cpnA] = qClaim.relation.slice("CondProbNeg:".length).split("|").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+          subjPattern = `(?:${escSubj}|(?:the\\s+)?(?:conditional\\s+)?probability\\s+of\\s+${cpnB}\\s+(?:given\\s+(?:no|not)\\s+|without\\s+)${cpnA})`;
         }
         const corrRe = new RegExp(
           `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
@@ -6185,6 +6308,9 @@ export class EpistemicComprehensionEngine {
       const revCond = latest.admittedClaims.find(
         (c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && c.relation === `CondProb:${qB}|${qA}`,
       );
+      const revCondNeg = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && c.relation === `CondProbNeg:${qB}|${qA}`,
+      );
       const jpC = latest.admittedClaims.find(
         (c) =>
           c.kind === "quantitative_binding" &&
@@ -6199,6 +6325,21 @@ export class EpistemicComprehensionEngine {
           answer:
             `**${post}%** — by **Bayes' Theorem ($P(A \\mid B) = \\frac{P(B \\mid A)\\,P(A)}{P(B)}$)** over \`${latest.ingestionId}\`: **(${revCond.numericValue}% $\\times$ ${paC.numericValue}%) / ${pbC.numericValue}% = ${post}%**.`,
         };
+      }
+      if (revCond && revCondNeg && paC) {
+        const pA = paC.numericValue!;
+        const pBgA = revCond.numericValue!;
+        const pBgNotA = revCondNeg.numericValue!;
+        const synthPB = (pBgA * pA + pBgNotA * (100 - pA)) / 100;
+        if (synthPB > 0) {
+          const post = Number(((pBgA * pA) / synthPB).toFixed(4));
+          return {
+            handled: true,
+            route: "comprehension:admitted_bayes_total_prob_posterior_query",
+            answer:
+              `**${post}%** — by **Two-Branch Bayes' Theorem + Law of Total Probability** over \`${latest.ingestionId}\`: marginal $P(\\text{${qB}}) = ${pBgA}\\% \\cdot ${pA}\\% + ${pBgNotA}\\% \\cdot ${Number((100 - pA).toFixed(4))}\\% = ${Number(synthPB.toFixed(4))}\\%$, so $P(\\text{${qA}} \\mid \\text{${qB}}) = (${pBgA}\\% \\times ${pA}\\%) / ${Number(synthPB.toFixed(4))}\\% = \\mathbf{${post}\\%}$.`,
+          };
+        }
       }
       if (jpC && pbC && pbC.numericValue! > 0) {
         const post = Number(((jpC.numericValue! / pbC.numericValue!) * 100).toFixed(4));

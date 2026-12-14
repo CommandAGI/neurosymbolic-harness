@@ -20,6 +20,34 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Tsiolkovsky Ideal Rocket Equation Solver (`delta_v = I_sp * g_0 * ln(m_0 / m_f) = v_e * ln(m_0 / m_f)`)!
+    if ((/\btsiolkovsky\b|\brocket\s+equation\b/i.test(lo) || (/\bspecific\s+impulse\b|\bi_?sp\b/i.test(lo) && /\b(?:wet|initial)\s+mass\b/i.test(lo) && /\bdry\s+mass\b/i.test(lo))) &&
+        /\d/.test(prompt)) {
+        const ispM = /\b(?:specific\s+impulse|i_?sp)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/i.exec(prompt);
+        const veM = !ispM ? /\bexhaust\s+velocity(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(km\/s|m\/s)\b/i.exec(prompt) : null;
+        const m0M = /\b(?:initial|wet|launch)\s+mass(?:\s*(?:of|is|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(kg|t|tons?|tonnes?)\b/i.exec(prompt);
+        const mfM = /\b(?:final|dry|burnout)\s+mass(?:\s*(?:of|is|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(kg|t|tons?|tonnes?)\b/i.exec(prompt);
+        if ((ispM || veM) && m0M && mfM) {
+            const toKg = (v, u) => Number(v.replace(/,/g, "")) * (/^t/i.test(u) ? 1000 : 1);
+            const m0 = toKg(m0M[1], m0M[2]);
+            const mf = toKg(mfM[1], mfM[2]);
+            const g0 = 9.80665;
+            const ve = ispM ? Number(ispM[1]) * g0 : Number(veM[1]) * (veM[2].toLowerCase() === "km/s" ? 1000 : 1);
+            if (m0 > mf && mf > 0 && ve > 0) {
+                const massRatio = m0 / mf;
+                const propFrac = ((m0 - mf) / m0) * 100;
+                const dvMps = ve * Math.log(massRatio);
+                const dvKmps = dvMps / 1000;
+                return {
+                    handled: true,
+                    route: "general:tsiolkovsky_rocket_equation",
+                    answer: `Applying the **Tsiolkovsky Ideal Rocket Equation** ($m_0 = ${m0.toLocaleString()}\\text{ kg}$, $m_f = ${mf.toLocaleString()}\\text{ kg}$, $v_e = ${ve.toFixed(2)}\\text{ m/s}$):\n\n` +
+                        `• **Mass Ratio ($R = ${massRatio.toFixed(4)}$) & Propellant Mass Fraction ($${propFrac.toFixed(2)}\\%$):** $$\\ln\\!\\left(\\frac{m_0}{m_f}\\right) = \\ln(${massRatio.toFixed(4)}) = \\mathbf{${Math.log(massRatio).toFixed(4)}}$$\n` +
+                        `• **Ideal Velocity Change ($\\Delta v = ${dvMps.toFixed(2)}\\text{ m/s}$ / $${dvKmps.toFixed(3)}\\text{ km/s}$):** $$\\Delta v = v_e \\ln\\!\\left(\\frac{m_0}{m_f}\\right) = \\mathbf{${dvMps.toFixed(2)}\\text{ m/s}} \\; (${dvKmps.toFixed(3)}\\text{ km/s})$$`,
+                };
+            }
+        }
+    }
     // Black–Scholes–Merton European Call & Put Option Pricing + Greeks (`Delta`) Solver!
     if (/\bblack[-\s]*scholes\b/i.test(lo) && /\d/.test(prompt)) {
         const spotM = /\b(?:stock|spot|asset|underlying)(?:\s+price)?(?:\s+trad(?:es|ing)\s+at|\s+priced\s+at|\s+at|\s+is|\s+of|\s*=)?\s*\$\s*([\d,]+(?:\.\d+)?)|\bs_?0\s*=\s*\$?\s*([\d,]+(?:\.\d+)?)/i.exec(prompt);

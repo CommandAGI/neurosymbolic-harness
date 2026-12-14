@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 3800;
+  const totalFamilies = 4400;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 38;
+    const kind = i % 44;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -707,7 +707,7 @@ async function main() {
           family: "frechet_conjunction_probability_and_repair",
         });
       }
-    } else {
+    } else if (kind === 37) {
       // 38. Incompressible Pipe Continuity Conservation (A_1 * v_1 = A_2 * v_2) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `The inlet area is 20 cm^2. The inlet flow speed is 3 m/s. The nozzle area is 5 cm^2. The nozzle outlet speed is 18 m/s.`;
@@ -720,6 +720,96 @@ async function main() {
             [`Nozzle outlet speed is 12 m/s`, r2.answer],
           ],
           family: "pipe_continuity_conservation_and_repair",
+        });
+      }
+    } else if (kind === 38) {
+      // 39. Inclusion-Exclusion Union Probability violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `The probability of disk failure is 30%. The probability of fan failure is 25%. The joint probability of disk failure and fan failure is 10%. The probability of either disk failure or fan failure is 55%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Probability of either disk failure or fan failure is 45%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this hardware failure probability spec: ${passage}`, conciseReportReply(r1)],
+            [`Probability of either disk failure or fan failure is 45%`, r2.answer],
+          ],
+          family: "inclusion_exclusion_union_probability_and_repair",
+        });
+      }
+    } else if (kind === 39) {
+      // 40. Magnetic Inductor Stored Energy Conservation (E = 1/2 * L * I^2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Coil inductance is 400 mH. Winding current is 5 A. Stored magnetic energy is 9 J.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Stored magnetic energy is 5 J`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this inductor spec: ${passage}`, conciseReportReply(r1)],
+            [`Stored magnetic energy is 5 J`, r2.answer],
+          ],
+          family: "inductor_magnetic_energy_conservation_and_repair",
+        });
+      }
+    } else if (kind === 40) {
+      // 41. Bayes' Theorem Base-Rate Fallacy violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `The probability of hardware fault is 1%. The probability of alert trigger is 5%. The probability of alert trigger given hardware fault is 95%. The probability of hardware fault given alert trigger is 90%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Probability of hardware fault given alert trigger is 19%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this alert diagnostic model: ${passage}`, conciseReportReply(r1)],
+            [`Probability of hardware fault given alert trigger is 19%`, r2.answer],
+          ],
+          family: "bayes_base_rate_fallacy_and_repair",
+        });
+      }
+    } else if (kind === 41) {
+      // 42. Centripetal Force Conservation (F_c = m * v^2 / r) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Vehicle mass is 1000 kg. Tangential speed is 20 m/s. Turn radius is 50 m. Centripetal force is 12 kN.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Centripetal force is 8 kN`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this cornering dynamics report: ${passage}`, conciseReportReply(r1)],
+            [`Centripetal force is 8 kN`, r2.answer],
+          ],
+          family: "centripetal_force_conservation_and_repair",
+        });
+      }
+    } else if (kind === 42) {
+      // 43. Two-Branch Diagnostic Bayes + Law of Total Probability Posterior QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `The probability of wafer defect is 20%. The probability of positive scan given wafer defect is 90%. The probability of positive scan given no wafer defect is 15%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that fab inspection model, what is the probability of wafer defect given positive scan?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this fab inspection model: ${passage}`, conciseReportReply(r1)],
+            [`Based on that fab inspection model, what is the probability of wafer defect given positive scan?`, r2.answer],
+          ],
+          family: "two_branch_total_probability_bayes_qa",
+        });
+      }
+    } else {
+      // 44. Mechanical Work Conservation (W = F * d) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Applied actuator force is 250 N. Piston displacement is 40 cm. Mechanical work is 160 J.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Mechanical work is 100 J`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this actuator work spec: ${passage}`, conciseReportReply(r1)],
+            [`Mechanical work is 100 J`, r2.answer],
+          ],
+          family: "mechanical_work_conservation_and_repair",
         });
       }
     }

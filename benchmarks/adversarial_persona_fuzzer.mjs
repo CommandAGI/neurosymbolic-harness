@@ -4163,6 +4163,106 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 127: Wave 47 (750+ Turn Milestone) — Law of Total Probability + Two-Branch Bayes QA & Mechanical Work W=F*d Auditing ──
+  {
+    sessionId: "fuzz_wave47_epistemic_total_prob_two_branch_bayes_and_work",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe probability of fire is 10%. The probability of alarm given fire is 90%. The probability of alarm given no fire is 5%. The probability of alarm is 25%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*13\.5%/i,
+      },
+      {
+        prompt: "Probability of alarm is 13.5%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe probability of wafer defect is 20%. The probability of positive scan given wafer defect is 90%. The probability of positive scan given no wafer defect is 15%.",
+        mustMatch: /UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that fab inspection model, what is the probability of wafer defect given positive scan?",
+        mustMatch: /^\*\*60%\*\*[\s\S]*Two-Branch Bayes/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nApplied actuator force is 250 N. Piston displacement is 40 cm. Mechanical work is 160 J.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*100 J/i,
+      },
+      {
+        prompt: "Mechanical work is 100 J",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 128: Wave 47 — Mantel (+ Falsifier), Sperner (+ Falsifier), BWT Encode -> LF Decode, Algorithm X Exact Cover, jemalloc, Micro-Partitions, DoRA/QLoRA & Tsiolkovsky ──
+  {
+    sessionId: "fuzz_wave47_mantel_sperner_bwt_exactcover_jemalloc_micropartitions_dora_tsiolkovsky",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `bwt_encode(text)` computing the Burrows-Wheeler Transform with end-of-string sentinel `$`",
+        mustMatch: /def bwt_encode/,
+        pyAssert: 'assert bwt_encode("banana") == "annb$aa"',
+      },
+      {
+        prompt:
+          "now implement the inverse `bwt_decode(bwt)` using O(n) LF-mapping without reconstructing the full rotation matrix",
+        mustMatch: /def bwt_decode/,
+        pyAssert: 'assert bwt_decode("annb$aa") == "banana" and bwt_decode(bwt_encode("abracadabra")) == "abracadabra"',
+      },
+      {
+        prompt:
+          "write a python function `exact_cover(universe, subsets)` implementing Knuths Algorithm X with the minimum-remaining-values column heuristic",
+        mustMatch: /def exact_cover/,
+        pyAssert:
+          'ans = exact_cover([1, 2, 3, 4], {"R1": [1, 3], "R2": [2, 4], "R3": [1, 2, 4]}); assert ans is not None and set(ans) == {"R1", "R2"}',
+      },
+      {
+        prompt:
+          "prove Mantels theorem that every triangle-free simple graph on n vertices has at most floor(n^2 / 4) edges",
+        mustMatch: /HARD_VERIFIED[\s\S]*1,024 5-vertex graphs/,
+      },
+      {
+        prompt:
+          "prove Mantels theorem variant that a triangle-free graph on 5 vertices can have 7 edges",
+        mustMatch: /FALSIFIED[\s\S]*EVERY graph with \|E\| ≥ 7 edges/,
+      },
+      {
+        prompt:
+          "prove Sperners theorem via the LYM inequality that any antichain in 2^[n] has size at most C(n, floor(n/2))",
+        mustMatch: /HARD_VERIFIED[\s\S]*C\(4, 2\) = 6/,
+      },
+      {
+        prompt:
+          "prove Sperners theorem variant that 2^[n] for n = 4 admits an antichain of size 7",
+        mustMatch: /FALSIFIED[\s\S]*6 symmetric maximal chains/,
+      },
+      {
+        prompt:
+          "why do multi-threaded services suffer RSS memory bloat under glibc ptmalloc2, and how do jemalloc and tcmalloc fix fragmentation and lock contention?",
+        mustMatch: /tcache[\s\S]*MADV_DONTNEED/i,
+      },
+      {
+        prompt:
+          "compare Snowflake and BigQuery decoupled compute over immutable S3 micro-partitions against coupled shared-nothing MPP data warehouses",
+        mustMatch: /FoundationDB[\s\S]*NVMe/i,
+      },
+      {
+        prompt:
+          "how do DoRA (Weight-Decomposed Low-Rank Adaptation) and QLoRA (4-bit NF4 + Double Quantization) improve upon standard LoRA?",
+        mustMatch: /NF4[\s\S]*Double Quantization/i,
+      },
+      {
+        prompt:
+          "using the Tsiolkovsky rocket equation, calculate delta-v for a stage with specific impulse 350 s, initial wet mass 100 tonnes, and final dry mass 20 tonnes",
+        mustMatch: /80\.00\\?%[\s\S]*5524\.12\\text\{ m\/s\}[\s\S]*5\.524\\text\{ km\/s\}/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
