@@ -99,6 +99,7 @@ export interface ComprehensionProbeResult {
     | "geometric_first_success_reconciliation"
     | "mutual_information_entropy_reconciliation"
     | "littles_queueing_law_reconciliation"
+    | "exponential_memoryless_hazard_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -1262,7 +1263,7 @@ export class EpistemicComprehensionEngine {
           matchedAny = true;
         }
       }
-      const indepEventsM =
+      const expHazardM =
         !jointProbM &&
         !unionProbM &&
         !condProbNegM &&
@@ -1277,6 +1278,49 @@ export class EpistemicComprehensionEngine {
         !poissonSpecM &&
         !klAssignTwoM &&
         !geomSpecM
+          ? /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+follows\s+an\s+exponential\s+distribution\s+with\s+(?:failure|hazard|decay)\s+rate\s+(\d+(?:\.\d+)?)\s*(?:per\s+(hour|hr|minute|min|second|sec|s)|1\/(hr|h|min|s))\b$/i.exec(
+              sClean,
+            )
+          : null;
+      if (expHazardM) {
+        const eSubj = normalizeEntity(expHazardM[1]);
+        const lam = Number(expHazardM[2]);
+        const rawTimeUnit = (expHazardM[3] || expHazardM[4] || "hr").toLowerCase();
+        const canonRateTime =
+          rawTimeUnit.startsWith("h") ? "hr" : rawTimeUnit.startsWith("m") ? "min" : "s";
+        if (eSubj && lam > 0) {
+          definedInText[eSubj] = definedInText[eSubj] || "exponential lifetime variable";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: eSubj,
+            relation: `ExpHazardRate:${eSubj}|${canonRateTime}`,
+            object: `${lam} per ${canonRateTime}`,
+            numericValue: lam,
+            numericUnit: `1/${canonRateTime}`,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+      const indepEventsM =
+        !jointProbM &&
+        !unionProbM &&
+        !condProbNegM &&
+        !condProbM &&
+        !lotteryOutcomeM &&
+        !tailProbM &&
+        !statCovCombM &&
+        !markovTransM &&
+        !markovStatM &&
+        !entropySymM &&
+        !binomTrialM &&
+        !poissonSpecM &&
+        !klAssignTwoM &&
+        !geomSpecM &&
+        !expHazardM
           ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(
               sClean,
             )
@@ -3876,6 +3920,44 @@ export class EpistemicComprehensionEngine {
         actual: dispActQ,
         passed: capQOk,
       });
+    } else if (capClaims.length === 3 && vClaims.length === 0) {
+      // Series Capacitor Reciprocal Equivalence (`1/C_eq = 1/C_1 + 1/C_2 => C_eq = (C_1 * C_2) / (C_1 + C_2)`)!
+      const eqCapIdx = capClaims.findIndex((c) => /\b(?:series\s+equivalent|equivalent\s+series|total\s+series)\s+capacitance\b/i.test(c.subject));
+      if (eqCapIdx >= 0) {
+        const eqCap = capClaims[eqCapIdx];
+        const branches = capClaims.filter((_, idx) => idx !== eqCapIdx);
+        const c1F = toCanonicalUnit(branches[0].numericValue!, branches[0].numericUnit).canonicalValue;
+        const c2F = toCanonicalUnit(branches[1].numericValue!, branches[1].numericUnit).canonicalValue;
+        const eqF = toCanonicalUnit(eqCap.numericValue!, eqCap.numericUnit).canonicalValue;
+        if (c1F > 0 && c2F > 0) {
+          const expEqF = (c1F * c2F) / (c1F + c2F);
+          const eqScale = toCanonicalUnit(1, eqCap.numericUnit).canonicalValue || 1;
+          const expStatedEq = Number((expEqF / eqScale).toFixed(4));
+          const eqUnitLbl = eqCap.numericUnit || "uF";
+          const dispExpEq = `${expStatedEq} ${eqUnitLbl}`;
+          const dispActEq = `${eqCap.numericValue} ${eqUnitLbl}`;
+          const serCapOk = Math.abs(eqF - expEqF) <= 1.5e-3 * Math.max(1e-12, Math.abs(expEqF));
+          if (!serCapOk) {
+            quantErrors++;
+            eqCap.status = "quarantined";
+            eqCap.quarantineReason = `Violates series capacitor reciprocal law 1/C_eq = 1/C₁ + 1/C₂ (expected ${dispExpEq}, not ${eqCap.object})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${branches[0].sentenceIndex}, ${branches[1].sentenceIndex} & ${eqCap.sentenceIndex}`,
+              detail: `Series-capacitor mismatch (C_eq = C₁·C₂/(C₁+C₂)): (${branches[0].object} × ${branches[1].object}) / (${branches[0].object} + ${branches[1].object}) = ${dispExpEq}, disagreeing with stated ${eqCap.subject} (${eqCap.object}).`,
+              clarifyingQuestion: `By **series capacitor reciprocal equivalence** ($\\frac{1}{C_{\\text{eq}}} = \\frac{1}{C_1} + \\frac{1}{C_2} \\implies C_{\\text{eq}} = \\frac{C_1 C_2}{C_1 + C_2}$), **$C_{\\text{eq}} = ${dispExpEq}$**, whereas sentence ${eqCap.sentenceIndex} states **${eqCap.object}** — were the capacitors wired in parallel, or should **${eqCap.subject}** be **${dispExpEq}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "physical_law_conservation",
+            question: `Closed-book series capacitor equivalence (C_eq = C₁·C₂/(C₁+C₂)): Does stated ${eqCap.subject} (${eqCap.object}) equal ${dispExpEq}?`,
+            expected: dispExpEq,
+            actual: dispActEq,
+            passed: serCapOk,
+          });
+        }
+      }
     }
 
     // Specific Heat Thermal Calorimetry Conservation (`Q = m × c × ΔT`: energy [J] == mass [kg] × specific_heat [J/(kg·K)] × ΔT [K])!
@@ -5532,6 +5614,55 @@ export class EpistemicComprehensionEngine {
           expected: dispExpP,
           actual: dispActP,
           passed: igOk,
+        });
+      }
+    }
+
+    // Exponential Memoryless Lifetime / Constant Hazard Rate Reconciliation (`T ~ Exponential(lambda)` => `MTTF = E[T] = 1 / lambda`)!
+    const expHazardClaims = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ExpHazardRate:") && c.status === "admitted" && typeof c.numericValue === "number",
+    );
+    if (expHazardClaims.length === 1) {
+      const eh = expHazardClaims[0];
+      const [, rateTimeUnit] = eh.relation.slice("ExpHazardRate:".length).split("|");
+      const rateScaleSec = toCanonicalUnit(1, rateTimeUnit).canonicalValue || 3600;
+      const lamPerSec = eh.numericValue! / rateScaleSec;
+      const mttfClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          toCanonicalUnit(1, c.numericUnit).family === "time" &&
+          /\b(?:mean\s+time\s+to\s+failure|mttf|mean\s+lifetime|expected\s+lifetime)\b/i.test(c.subject),
+      );
+      if (lamPerSec > 0 && mttfClaim) {
+        const expMttfSec = 1 / lamPerSec;
+        const mttfScale = toCanonicalUnit(1, mttfClaim.numericUnit).canonicalValue || 1;
+        const expStatedMttf = Number((expMttfSec / mttfScale).toFixed(4));
+        const statedMttfSec = toCanonicalUnit(mttfClaim.numericValue!, mttfClaim.numericUnit).canonicalValue;
+        const mttfUnitLbl = mttfClaim.numericUnit || rateTimeUnit;
+        const dispExpMttf = `${expStatedMttf} ${mttfUnitLbl}`;
+        const dispActMttf = `${mttfClaim.numericValue} ${mttfUnitLbl}`;
+        const expOk = Math.abs(statedMttfSec - expMttfSec) <= 2e-3 * Math.max(1e-6, Math.abs(expMttfSec));
+        if (!expOk) {
+          quantErrors++;
+          mttfClaim.status = "quarantined";
+          mttfClaim.quarantineReason = `Violates Exponential expectation MTTF = 1/λ = ${dispExpMttf} (stated ${mttfClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${eh.sentenceIndex} & ${mttfClaim.sentenceIndex}`,
+            detail: `Exponential-lifetime MTTF mismatch (E[T] = 1/λ): 1 / (${eh.object}) = ${dispExpMttf}, disagreeing with stated ${mttfClaim.subject} (${mttfClaim.object}).`,
+            clarifyingQuestion: `For $T \\sim \\operatorname{Exponential}(\\lambda = ${eh.numericValue}\\text{ ${rateTimeUnit}}^{-1})$, **$\\text{MTTF} = E[T] = 1 / \\lambda = ${dispExpMttf}$**, whereas sentence ${mttfClaim.sentenceIndex} states **${mttfClaim.object}** — should **${mttfClaim.subject}** be **${dispExpMttf}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "exponential_memoryless_hazard_reconciliation",
+          question: `Closed-book Exponential lifetime MTTF (E[T] = 1/λ): Does stated ${mttfClaim.subject} (${mttfClaim.object}) equal ${dispExpMttf}?`,
+          expected: dispExpMttf,
+          actual: dispActMttf,
+          passed: expOk,
         });
       }
     }
@@ -8204,6 +8335,28 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_littles_law_query",
           answer:
             `**${expL} concurrent requests** — by **Little's Queueing Law ($L = \\lambda W$)** over \`${latest.ingestionId}\`: **${admArr.object} $\\times$ ${admTime.object} = ${expL}**.`,
+        };
+      }
+    }
+
+    // 2b-24. Exponential Survival Probability Follow-Up QA ("Based on that exponential lifetime spec, what is the survival probability beyond 50 hr?")
+    const expSurvM = /\bsurvival\s+probability\s+(?:beyond|past|after|at)\s+(\d+(?:\.\d+)?)\s*(hr|h|min|s)\b/i.exec(prompt);
+    if (expSurvM) {
+      const admExp = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ExpHazardRate:") && typeof c.numericValue === "number",
+      );
+      if (admExp) {
+        const [, rateTimeUnit] = admExp.relation.slice("ExpHazardRate:".length).split("|");
+        const rateScaleSec = toCanonicalUnit(1, rateTimeUnit).canonicalValue || 3600;
+        const lamPerSec = admExp.numericValue! / rateScaleSec;
+        const tHorizonSec = toCanonicalUnit(Number(expSurvM[1]), expSurvM[2]).canonicalValue;
+        const survProb = Math.exp(-lamPerSec * tHorizonSec);
+        const survPct = Number((survProb * 100).toFixed(2));
+        return {
+          handled: true,
+          route: "comprehension:admitted_exponential_survival_query",
+          answer:
+            `**${survPct}% (${survProb.toFixed(4)})** — by the **Exponential survival function** $S(t) = P(T > t) = e^{-\\lambda t} = e^{-${(lamPerSec * tHorizonSec).toFixed(4)}} = ${survProb.toFixed(4)}$ over \`${latest.ingestionId}\`.`,
         };
       }
     }

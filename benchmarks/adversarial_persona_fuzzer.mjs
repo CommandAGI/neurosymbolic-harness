@@ -5350,6 +5350,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 151: Wave 59 — Exponential Hazard MTTF + Survival QA & Series Capacitor Equivalence ──
+  {
+    sessionId: "fuzz_wave59_epistemic_exponential_hazard_and_series_capacitors",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nComponent lifetime follows an exponential distribution with failure rate 0.02 per hour. Mean time to failure is 80 hr.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*50 hr/i,
+      },
+      {
+        prompt: "Mean time to failure is 50 hr",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that exponential lifetime spec, what is the survival probability beyond 50 hr?",
+        mustMatch: /36\.79% \(0\.3679\)/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nStage 1 capacitance is 60 uF. Stage 2 capacitance is 30 uF. Series equivalent capacitance is 90 uF.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*20 uF/i,
+      },
+      {
+        prompt: "Series equivalent capacitance is 20 uF",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 152: Wave 59 — Schur, Holder, DisjointSparseTable -> Affine Composition, NTT, Intel RDT, Roaring Bitmaps, FlashAttention-3 & Pitot-Static ──
+  {
+    sessionId: "fuzz_wave59_schur_holder_dst_ntt_rdt_roaring_fa3_pitot",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `DisjointSparseTable` answering associative semigroup range queries in O(1) time",
+        mustMatch: /class DisjointSparseTable/,
+        pyAssert:
+          "dst = DisjointSparseTable([3, 1, 4, 1, 5, 9, 2], lambda a, b: a * b); assert dst.query(1, 4) == 20 and dst.query(0, 6) == 1080 and dst.query(3, 3) == 1",
+      },
+      {
+        prompt:
+          "now extend `DisjointSparseTable` with `range_affine_composition_dst(affines, queries, mod)` composing affine maps in O(1) per query",
+        mustMatch: /def range_affine_composition_dst/,
+        pyAssert:
+          "assert range_affine_composition_dst([(2, 1), (3, 4), (5, 2), (7, 3)], [(0, 2, 10), (1, 3, 5), (2, 2, 6)], 1000000007) == [337, 682, 32]",
+      },
+      {
+        prompt:
+          "write a python function `ntt_poly_multiply(a, b)` using the Number-Theoretic Transform modulo 998244353",
+        mustMatch: /def ntt_poly_multiply/,
+        pyAssert:
+          "assert ntt_poly_multiply([1, 2, 3], [4, 5, 6]) == [4, 13, 28, 27, 18]",
+      },
+      {
+        prompt:
+          "prove Schur's unitary triangularization theorem for complex square matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*\[\[3, 5\], \[0, 3\]\]/,
+      },
+      {
+        prompt:
+          "prove Schur's triangularization theorem guarantees every real matrix is orthogonally similar via a real orthogonal matrix to a real upper-triangular matrix",
+        mustMatch: /FALSIFIED[\s\S]*90° rotation/,
+      },
+      {
+        prompt:
+          "prove Holder's inequality for conjugate exponents 1/p + 1/q = 1 via Young's inequality",
+        mustMatch: /HARD_VERIFIED[\s\S]*17\.1613/,
+      },
+      {
+        prompt:
+          "prove Holder's inequality holds for non-conjugate exponents p = 3, q = 3 where 1/p + 1/q < 1",
+        mustMatch: /FALSIFIED[\s\S]*2 · 2 = 4 < 8/,
+      },
+      {
+        prompt:
+          "how does Intel RDT (Cache Allocation Technology CAT and Memory Bandwidth Allocation MBA via Linux resctrl) isolate L3 cache and DRAM bandwidth from noisy neighbors?",
+        mustMatch: /CLOSID[\s\S]*way-bitmask[\s\S]*MBA/i,
+      },
+      {
+        prompt:
+          "how do Roaring Bitmaps combine 16-bit Array, Bitmap, and Run containers to outperform uncompressed bitsets and WAH?",
+        mustMatch: /ArrayContainer[\s\S]*BitmapContainer[\s\S]*RunContainer/i,
+      },
+      {
+        prompt:
+          "how does FlashAttention-3 on Hopper H100 use warp-specialized TMA, asynchronous WGMMA ping-pong overlapping, and incoherent block FP8?",
+        mustMatch: /TMA[\s\S]*WGMMA[\s\S]*Hadamard/i,
+      },
+      {
+        prompt:
+          "A Pitot-static tube on an aircraft measures a differential pressure of 3000 Pa in air of air density 1.2 kg/m^3. Calculate the true airspeed in m/s and knots.",
+        mustMatch: /70\.71[\s\S]*137\.45/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

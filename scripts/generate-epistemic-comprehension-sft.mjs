@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 6200;
+  const totalFamilies = 6800;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 62;
+    const kind = i % 68;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1067,7 +1067,7 @@ async function main() {
           family: "geometric_first_success_and_repair",
         });
       }
-    } else {
+    } else if (kind === 61) {
       // 62. Elastic Potential Energy Conservation (U_s = 0.5 * k * x^2) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Spring stiffness is 400 N/m. Spring compression is 50 cm. Stored elastic energy is 90 J.`;
@@ -1080,6 +1080,96 @@ async function main() {
             [`Stored elastic energy is 50 J`, r2.answer],
           ],
           family: "elastic_potential_energy_and_repair",
+        });
+      }
+    } else if (kind === 62) {
+      // 63. Mutual Information & Joint Entropy Subadditivity (I(X;Y) = H(X)+H(Y)-H(X,Y)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Marginal entropy of X is 2.5 bits. Marginal entropy of Y is 2.0 bits. Joint entropy of X and Y is 3.8 bits. Mutual information of X and Y is 1.2 bits.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Mutual information of X and Y is 0.7 bits`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this joint entropy channel spec: ${passage}`, conciseReportReply(r1)],
+            [`Mutual information of X and Y is 0.7 bits`, r2.answer],
+          ],
+          family: "mutual_information_entropy_and_repair",
+        });
+      }
+    } else if (kind === 63) {
+      // 64. Stefan-Boltzmann Blackbody Radiation (P = sigma * A * T^4) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Blackbody radiator area is 2 m^2. Radiator temperature is 1000 K. Emitted thermal power is 180 kW.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Emitted thermal power is 113.4075 kW`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this blackbody radiator spec: ${passage}`, conciseReportReply(r1)],
+            [`Emitted thermal power is 113.4075 kW`, r2.answer],
+          ],
+          family: "stefan_boltzmann_radiation_and_repair",
+        });
+      }
+    } else if (kind === 64) {
+      // 65. Little's Queueing Law (L = lambda * W) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Arrival rate is 50 req/s. Mean sojourn latency is 200 ms. Mean in-flight concurrency is 25.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Mean in-flight concurrency is 10`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this queueing telemetry spec: ${passage}`, conciseReportReply(r1)],
+            [`Mean in-flight concurrency is 10`, r2.answer],
+          ],
+          family: "littles_queueing_law_and_repair",
+        });
+      }
+    } else if (kind === 65) {
+      // 66. Ideal Gas Molar Equation of State (P * V = n * R * T) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Gas molar amount is 2 mol. Chamber temperature is 300 K. Chamber volume is 25 L. Chamber pressure is 320 kPa.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Chamber pressure is 199.5471 kPa`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this ideal gas vessel spec: ${passage}`, conciseReportReply(r1)],
+            [`Chamber pressure is 199.5471 kPa`, r2.answer],
+          ],
+          family: "ideal_gas_molar_law_and_repair",
+        });
+      }
+    } else if (kind === 66) {
+      // 67. Exponential Memoryless Lifetime / Hazard Rate MTTF (E[T] = 1 / lambda) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Component lifetime follows an exponential distribution with failure rate 0.02 per hour. Mean time to failure is 80 hr.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Mean time to failure is 50 hr`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this component reliability model: ${passage}`, conciseReportReply(r1)],
+            [`Mean time to failure is 50 hr`, r2.answer],
+          ],
+          family: "exponential_hazard_mttf_and_repair",
+        });
+      }
+    } else {
+      // 68. Series Capacitor Reciprocal Equivalence (1/C_eq = 1/C_1 + 1/C_2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Stage 1 capacitance is 60 uF. Stage 2 capacitance is 30 uF. Series equivalent capacitance is 90 uF.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Series equivalent capacitance is 20 uF`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this series capacitor network: ${passage}`, conciseReportReply(r1)],
+            [`Series equivalent capacitance is 20 uF`, r2.answer],
+          ],
+          family: "series_capacitor_equivalence_and_repair",
         });
       }
     }

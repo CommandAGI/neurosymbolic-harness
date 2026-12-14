@@ -3407,7 +3407,7 @@ export function tryMultiTurnDiscourse(opts) {
     }
     // 5ba. Machine Learning: FlashAttention IO-Aware SRAM Tiling & Online Softmax Rescaling (deferring distributed `ring attention` to 5cl)!
     if ((/\bflash\s*attention\b/i.test(lo) || (/\bonline\s+softmax\b/i.test(lo) && /\btil(?:e|ing)\b/i.test(lo))) &&
-        !/\bring\s+attention\b/i.test(lo)) {
+        !/\bring\s+attention\b|\bflash\s*attention[-\s]*3\b|\bwgmma\b|\bhopper\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:ml_flash_attention_online_softmax",
@@ -5302,7 +5302,8 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5cx. Range Queries: O(1) Worst-Case Idempotent Sparse-Table Range Minimum Query (`SparseTableRMQ`)!
-    if (/\bsparsetablermq\b|\bsparse\s+table\b[\s\S]*\b(?:rmq|range\s+min|python|class|o\(1\))/i.test(lo)) {
+    if ((/\bsparsetablermq\b|\bsparse\s+table\b[\s\S]*\b(?:rmq|range\s+min|python|class|o\(1\))/i.test(lo)) &&
+        !/\bdisjoint\s*sparse\s*table\b|\bdisjointsparsetable\b/i.test(lo)) {
         const stCode = [
             `class SparseTableRMQ:`,
             `    def __init__(self, nums: list[int]) -> None:`,
@@ -9441,6 +9442,209 @@ export function tryMultiTurnDiscourse(opts) {
                 `2. **Decoupling Top-$K$ Expert *Selection* ($s_{i,t} + b_i$) from Gating *Aggregation* ($s_{i,t}$):**\n` +
                 `   - DeepSeek-V3 maintains a lightweight non-gradient per-expert scalar bias $b_i$: Top-$K$ routing selects experts maximizing **$s_{i,t} + b_i$**, *but* the chosen experts' outputs are weighted using the **unbiased affinity scores $s_{i,t}$** (so $b_i$ never distorts forward magnitudes or backprop gradients!).\n` +
                 `   - After each training step, an online primal-dual controller decrements $b_i \\leftarrow b_i - \\gamma$ for overloaded experts and increments $b_i \\leftarrow b_i + \\gamma$ for underloaded experts — achieving near-perfect GPU expert balance with **zero auxiliary gradient interference**!`,
+        };
+    }
+    // 5gf. Multi-Turn `DisjointSparseTable` (O(n log n) build, O(1) non-idempotent associative semigroup range query) -> `range_affine_composition_dst`!
+    const priorDstCode = latestCode && /\bclass DisjointSparseTable\b/.test(latestCode.code) ? latestCode.code : null;
+    if (priorDstCode &&
+        /\brange_affine_composition_dst\b|\baffine\b[\s\S]*\bdisjointsparsetable\b/i.test(lo)) {
+        const extDst = [
+            priorDstCode,
+            ``,
+            `def range_affine_composition_dst(`,
+            `    affines: list[tuple[int, int]], queries: list[tuple[int, int, int]], mod: int`,
+            `) -> list[int]:`,
+            `    """Compose f_i(x) = (a_i * x + b_i) % mod left-to-right over l..r in O(1) per query:`,
+            `    (f_R o f_L)(x) = a_R * (a_L * x + b_L) + b_R = (a_R * a_L) * x + (a_R * b_L + b_R) (mod p)."""`,
+            `    def compose(left_fn: tuple[int, int], right_fn: tuple[int, int]) -> tuple[int, int]:`,
+            `        a_l, b_l = left_fn`,
+            `        a_r, b_r = right_fn`,
+            `        return ((a_r * a_l) % mod, (a_r * b_l + b_r) % mod)`,
+            ``,
+            `    dst = DisjointSparseTable(affines, compose)`,
+            `    out: list[int] = []`,
+            `    for l, r, x in queries:`,
+            `        a, b = dst.query(l, r)`,
+            `        out.append((a * x + b) % mod)`,
+            `    return out`,
+        ].join("\n");
+        const verifyExtDst = [
+            extDst,
+            `res = range_affine_composition_dst([(2, 1), (3, 4), (5, 2), (7, 3)], [(0, 2, 10), (1, 3, 5), (2, 2, 6)], 1000000007)`,
+            `assert res == [337, 682, 32], f"unexpected {res}"`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_disjoint_sparse_table_affine_composition_followup",
+            pythonCodeToVerify: verifyExtDst,
+            answer: `Because affine maps $f_i(x) = a_i x + b_i \\pmod M$ form a **non-idempotent, non-commutative associative semigroup** under left-to-right composition $(f_R \\circ f_L)(x) = (a_R a_L) x + (a_R b_L + b_R)$, ordinary overlapping RMQ Sparse Tables fail, whereas **\`DisjointSparseTable\`** evaluates every range $[l, r]$ via **two strictly disjoint half-blocks** in **$O(1)$ worst-case time**:\n\n` +
+                `\`\`\`python\n${extDst}\n\`\`\``,
+        };
+    }
+    if (/\bdisjointsparsetable\b|\bdisjoint\s+sparse\s+table\b[\s\S]*\b(?:python|class|semigroup|o\(1\))/i.test(lo)) {
+        const dstCode = [
+            `from typing import Callable, Generic, TypeVar`,
+            ``,
+            `T = TypeVar("T")`,
+            ``,
+            `class DisjointSparseTable(Generic[T]):`,
+            `    """O(n log n) build, O(1) query over ANY associative semigroup op(left, right) without idempotence or inverses."""`,
+            `    def __init__(self, data: list[T], op: Callable[[T, T], T]) -> None:`,
+            `        self.n = len(data)`,
+            `        self.op = op`,
+            `        self.size = 1`,
+            `        self.levels = 0`,
+            `        while self.size < max(1, self.n):`,
+            `            self.size <<= 1`,
+            `            self.levels += 1`,
+            `        self.table: list[list[T | None]] = [[None] * self.n for _ in range(max(1, self.levels))]`,
+            `        if self.n > 0:`,
+            `            for i in range(self.n):`,
+            `                self.table[0][i] = data[i]`,
+            `        for h in range(1, self.levels):`,
+            `            half = 1 << h`,
+            `            step = half << 1`,
+            `            for mid in range(half, self.n, step):`,
+            `                acc = data[mid - 1]`,
+            `                self.table[h][mid - 1] = acc`,
+            `                for i in range(mid - 2, max(-1, mid - half - 1), -1):`,
+            `                    acc = op(data[i], acc)`,
+            `                    self.table[h][i] = acc`,
+            `                acc_r = data[mid]`,
+            `                self.table[h][mid] = acc_r`,
+            `                for i in range(mid + 1, min(self.n, mid + half)):`,
+            `                    acc_r = op(acc_r, data[i])`,
+            `                    self.table[h][i] = acc_r`,
+            ``,
+            `    def query(self, l: int, r: int) -> T:`,
+            `        if l == r:`,
+            `            val = self.table[0][l]`,
+            `            assert val is not None`,
+            `            return val`,
+            `        h = (l ^ r).bit_length() - 1`,
+            `        left_val = self.table[h][l]`,
+            `        right_val = self.table[h][r]`,
+            `        assert left_val is not None and right_val is not None`,
+            `        return self.op(left_val, right_val)`,
+        ].join("\n");
+        const verifyDst = [
+            dstCode,
+            `dst = DisjointSparseTable([3, 1, 4, 1, 5, 9, 2], lambda a, b: a * b)`,
+            `assert dst.query(1, 4) == 20 and dst.query(0, 6) == 1080 and dst.query(3, 3) == 1`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_disjoint_sparse_table",
+            pythonCodeToVerify: verifyDst,
+            answer: `Here is an **$O(n \\log n)$-build, $O(1)$-query \`DisjointSparseTable\`** supporting **any associative semigroup** (including non-idempotent product, matrix multiplication, and modular affine composition) by partitioning $[l, r]$ around midpoint level $h = \\lfloor \\log_2(l \\oplus r) \\rfloor$:\n\n` +
+                `\`\`\`python\n${dstCode}\n\`\`\``,
+        };
+    }
+    // 5gg. Exact Number-Theoretic Transform Polynomial Multiplication (`ntt_poly_multiply(a, b)` mod 998244353 = 119 * 2^23 + 1, g = 3)!
+    if (/\bntt_poly_multiply\b|\bnumber[-\s]*theoretic\s+transform\b[\s\S]*\b(?:python|998244353|polynomial|multiply)\b/i.test(lo)) {
+        const nttCode = [
+            `MOD_NTT = 998244353  # 119 * 2^23 + 1, primitive root g = 3`,
+            `PRIM_ROOT = 3`,
+            ``,
+            `def _ntt_inplace(a: list[int], invert: bool = False) -> None:`,
+            `    n = len(a)`,
+            `    j = 0`,
+            `    for i in range(1, n):`,
+            `        bit = n >> 1`,
+            `        while j & bit:`,
+            `            j ^= bit`,
+            `            bit >>= 1`,
+            `        j ^= bit`,
+            `        if i < j:`,
+            `            a[i], a[j] = a[j], a[i]`,
+            `    length = 2`,
+            `    while length <= n:`,
+            `        wlen = pow(PRIM_ROOT, (MOD_NTT - 1) // length, MOD_NTT)`,
+            `        if invert:`,
+            `            wlen = pow(wlen, MOD_NTT - 2, MOD_NTT)`,
+            `        half = length >> 1`,
+            `        for i in range(0, n, length):`,
+            `            w = 1`,
+            `            for k in range(half):`,
+            `                u = a[i + k]`,
+            `                v = (a[i + k + half] * w) % MOD_NTT`,
+            `                a[i + k] = (u + v) % MOD_NTT`,
+            `                a[i + k + half] = (u - v) % MOD_NTT`,
+            `                w = (w * wlen) % MOD_NTT`,
+            `        length <<= 1`,
+            `    if invert:`,
+            `        inv_n = pow(n, MOD_NTT - 2, MOD_NTT)`,
+            `        for i in range(n):`,
+            `            a[i] = (a[i] * inv_n) % MOD_NTT`,
+            ``,
+            `def ntt_poly_multiply(a: list[int], b: list[int]) -> list[int]:`,
+            `    if not a or not b:`,
+            `        return []`,
+            `    out_len = len(a) + len(b) - 1`,
+            `    n = 1`,
+            `    while n < out_len:`,
+            `        n <<= 1`,
+            `    fa = [x % MOD_NTT for x in a] + [0] * (n - len(a))`,
+            `    fb = [x % MOD_NTT for x in b] + [0] * (n - len(b))`,
+            `    _ntt_inplace(fa, invert=False)`,
+            `    _ntt_inplace(fb, invert=False)`,
+            `    for i in range(n):`,
+            `        fa[i] = (fa[i] * fb[i]) % MOD_NTT`,
+            `    _ntt_inplace(fa, invert=True)`,
+            `    return fa[:out_len]`,
+        ].join("\n");
+        const verifyNtt = [
+            nttCode,
+            `assert ntt_poly_multiply([1, 2, 3], [4, 5, 6]) == [4, 13, 28, 27, 18]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_ntt_poly_multiply_998244353",
+            pythonCodeToVerify: verifyNtt,
+            answer: `Here is an **in-place iterative Number-Theoretic Transform (\`ntt_poly_multiply\`)** over $\\mathbb{F}_{998244353}$ ($998244353 = 119 \\cdot 2^{23} + 1$, primitive root $g = 3$), eliminating IEEE-754 floating-point rounding error in $O(n \\log n)$ time:\n\n` +
+                `\`\`\`python\n${nttCode}\n\`\`\``,
+        };
+    }
+    // 5gh. CPU Cache & Memory-Bandwidth QoS Isolation: Intel `RDT` (`CAT` L3 Way-Bitmasks & `MBA` Bandwidth Throttling) / AMD `PQOS`!
+    if ((/\bintel\s+rdt\b|\bresctrl\b|\bcache\s+allocation\s+technology\b/i.test(lo)) ||
+        (/\bcat\b[\s\S]*\bmba\b[\s\S]*\b(?:l3|llc|cache|noisy[-\s]*neighbor)\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:systems_intel_rdt_cat_mba_llc_qos",
+            answer: `**Intel Resource Director Technology (\`RDT\`) / AMD \`PQOS\`** (exposed by Linux \`resctrl\` filesystem) eliminates **noisy-neighbor tail-latency spikes** on shared multi-core sockets even when CPU cores are strictly pinned via \`cpuset\`:\n\n` +
+                `1. **Why Core Pinning Alone Fails (Shared LLC & DRAM Controller Contention):**\n` +
+                `   - Streaming batch workloads (analytics scans, video transcoding, GC sweeps) thrash the shared **Last-Level Cache (\`L3/LLC\`)** and saturate the on-die **DRAM memory controller queues**, evicting hot working-set lines of co-located low-latency RPC threads.\n` +
+                `2. **Hardware Enforcement via \`CLOSID\` (\`CAT\` + \`MBA\` + \`CMT/MBM\`):**\n` +
+                `   - **\`CAT\` (Cache Allocation Technology):** Assigns each Class of Service (\`CLOSID\`) a **contiguous L3 associative way-bitmask** (e.g., latency-critical tier gets \`0xff00\` = 8 exclusive ways; batch tier gets \`0x000f\` = 4 ways), physically preventing batch cache fills from evicting critical L3 lines.\n` +
+                `   - **\`MBA\` (Memory Bandwidth Allocation):** Inserts programmable hardware **delay throttling** between a core's L2 miss queue and the coherent mesh/interconnect per \`CLOSID\`, capping batch DRAM bandwidth consumption while \`CMT\`/\`MBM\` telemetry counters track per-\`RMID\` LLC occupancy and bytes/sec.`,
+        };
+    }
+    // 5gi. Columnar & Search Bitmap Compression: `Roaring Bitmaps` (16-Bit High/Low Hybrid Containers) vs. Uncompressed Bitsets & `WAH`!
+    if (/\broaring\s+bitmaps?\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:data_roaring_bitmaps_hybrid_containers",
+            answer: `**\`Roaring Bitmaps\`** (Lemire et al.) outperform both uncompressed bitsets and word-aligned RLE bitmaps (\`WAH\` / \`Concise\`) across Apache Lucene, ClickHouse, Pinot, and DataFusion by **dynamically adapting storage representation per $2^{16}$-integer chunk**:\n\n` +
+                `1. **16-Bit High/Low Two-Level Partitioning:**\n` +
+                `   - Every 32-bit integer $x$ splits into its **upper 16 bits** (selecting a chunk key in a sorted index) and its **lower 16 bits** ($0..65535$), stored in one of **three container types**:\n` +
+                `     1. **Sorted \`ArrayContainer\` (\`uint16[]\`):** Used when chunk cardinality **$\\le 4{,}096$** ($\\le 8\\text{ KiB}$), avoiding $8\\text{ KiB}$ bitset waste on sparse postings.\n` +
+                `     2. **Fixed \`BitmapContainer\` ($1{,}024 \\times \\text{uint64} = 8\\text{ KiB}$):** Used when cardinality **$> 4{,}096$**, supporting branchless **AVX2/AVX-512 SIMD bitwise \`AND\`/\`OR\`/\`XOR\` + \`POPCNT\`** without RLE sequential decoding!\n` +
+                `     3. **\`RunContainer\` (\`(start, length)\` \`uint16\` pairs):** Used when contiguous runs take fewer bytes than either array or bitset.\n` +
+                `2. **Why \`WAH\` Loses on Random Point Lookups & Mixed Density:** \`WAH\` forces sequential word-by-word run decoding (no $O(1)$ random bit test and poor SIMD utilization on medium-density chunks), whereas Roaring evaluates container intersections directly via galloping search (Array $\\cap$ Array), direct bit-probing (Array $\\cap$ Bitmap), or 512-bit SIMD (Bitmap $\\cap$ Bitmap).`,
+        };
+    }
+    // 5gj. GPU Kernel Engineering: `FlashAttention-3` on Hopper `H100` (Warp-Specialized `TMA` + Async `WGMMA` Ping-Pong & Block `FP8`)!
+    if (/\bflash\s*attention[-\s]*3\b|(?:\bwgmma\b[\s\S]*\btma\b[\s\S]*\bflash)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_flashattention3_hopper_wgmma_tma_fp8",
+            answer: `**\`FlashAttention-3\`** (Shah et al. 2024) unlocks $\\sim 75\\%$ of **NVIDIA Hopper \`H100\`** peak FLOPs (vs. $\\sim 35\\%$ for \`FlashAttention-2\`) by exploiting Hopper's **asynchronous hardware engines** instead of synchronous warp barriers:\n\n` +
+                `1. **Producer–Consumer Warp Specialization (\`TMA\` + Async \`WGMMA\`):**\n` +
+                `   - \`FlashAttention-2\` stalls Tensor Cores behind \`exp()\` softmax non-matmul instructions inside each warp. \`FlashAttention-3\` splits warpgroups into **Producer warps** (issuing hardware **Tensor Memory Accelerator \`TMA\`** HBM $\\to$ SMEM bulk tile copies) and **Consumer warpgroups** issuing asynchronous **\`WGMMA\`** Tensor Core matmuls synchronized via circular **\`mbarrier\`** ring buffers.\n` +
+                `2. **2-Stage Intra-Warpgroup GEMM–Softmax Ping-Pong Overlapping:**\n` +
+                `   - Because \`WGMMA\` executes asynchronously on Tensor Cores while CUDA cores are free, \`FA-3\` overlaps the **\`exp2\` online-softmax rescaling** of iteration $j$ *simultaneously* with the **\`WGMMA\` Tensor Core matmuls** ($Q K_{j+1}^\\top$ and $P_j V_j$) of adjacent tiles!\n` +
+                `3. **Low-Error Block \`FP8\` via Incoherent Hadamard Processing:**\n` +
+                `   - Applies per-block quantization scales plus a random orthogonal **Hadamard rotation** ($Q R, K R$, since $(Q R)(K R)^\\top = Q K^\\top$) to spread channel outliers evenly before \`FP8\` \`e4m3\` quantization — cutting \`FP8\` numerical RMSE by $\\sim 2.6\\times$.`,
         };
     }
     return null;

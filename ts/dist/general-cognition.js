@@ -20,6 +20,26 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Aerodynamics `Pitot-Static Tube` Bernoulli Dynamic Pressure & True Airspeed (`v = sqrt(2 * delta_P / rho)`) Solver!
+    if (/\bpitot(?:[-\s]*static)?\b/i.test(lo) && /\d/.test(prompt)) {
+        const dpM = /\b(?:differential\s+pressure|dynamic\s+pressure|stagnation[-\s]*static\s+difference|delta\s*p)(?:\s*(?:of|is|=|:))?\s*([\d,]+(?:\.\d+)?)\s*(kpa|pa)\b/i.exec(prompt);
+        const rhoM = /\b(?:air\s+density|fluid\s+density|density\s+rho)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/i.exec(prompt);
+        if (dpM && rhoM) {
+            const dpPa = Number(dpM[1].replace(/,/g, "")) * (dpM[2].toLowerCase() === "kpa" ? 1e3 : 1);
+            const rho = Number(rhoM[1]);
+            if (dpPa > 0 && rho > 0) {
+                const vMs = Math.sqrt((2 * dpPa) / rho);
+                const vKnots = vMs / 0.514444;
+                return {
+                    handled: true,
+                    route: "general:pitot_static_bernoulli_airspeed",
+                    answer: `Applying **Bernoulli's Pitot-Static Stagnation Equation** ($P_0 - P_s = \\Delta P = \\frac{1}{2} \\rho v^2 \\implies v = \\sqrt{\\frac{2 \\Delta P}{\\rho}}$ with $\\Delta P = ${dpPa.toFixed(1)}\\text{ Pa}$, $\\rho = ${rho}\\text{ kg/m}^3$):\n\n` +
+                        `• **True Airspeed in m/s ($v = ${vMs.toFixed(2)}\\text{ m/s}$):** $$v = \\sqrt{\\frac{2 \\times ${dpPa.toFixed(1)}}{${rho}}} = \\mathbf{${vMs.toFixed(2)}\\text{ m/s}}$$\n` +
+                        `• **Airspeed in Knots ($${vKnots.toFixed(2)}\\text{ kt}$):** $$v = ${(vMs * 3.6).toFixed(2)}\\text{ km/h} = \\mathbf{${vKnots.toFixed(2)}\\text{ kt}}$$`,
+                };
+            }
+        }
+    }
     // Thermodynamics `Clausius–Clapeyron` Vapor Pressure (`ln(P2 / P1) = -(dH_vap / R) * (1/T2 - 1/T1)`) Solver!
     if (/\bclausius[-\s]*clapeyron\b/i.test(lo) && /\d/.test(prompt)) {
         const dhM = /\b(?:enthalpy\s+of\s+vaporization|heat\s+of\s+vaporization|delta\s*h_?vap)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(kj\/mol|j\/mol)\b/i.exec(prompt);

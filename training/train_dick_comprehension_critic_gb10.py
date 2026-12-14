@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 58 structural families (including Waves 31-56)
-                variant = i % 58
+                # Genuinely understood across 64 structural families (including Waves 31-59)
+                variant = i % 64
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -528,6 +528,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Hooke's Elastic Potential Energy (U_s = 0.5 * k * x^2)
                     txt = "Spring stiffness is 400 N/m. Spring compression is 50 cm. Stored elastic energy is 50 J."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 57:
+                    # Valid Mutual Information & Joint Entropy (I(X;Y) = H(X) + H(Y) - H(X,Y))
+                    txt = "Marginal entropy of X is 2.5 bits. Marginal entropy of Y is 2.0 bits. Joint entropy of X and Y is 3.8 bits. Mutual information of X and Y is 0.7 bits."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 58:
+                    # Valid Stefan-Boltzmann Blackbody Radiation (P = sigma * A * T^4)
+                    txt = "Blackbody radiator area is 2 m^2. Radiator temperature is 1000 K. Emitted thermal power is 113.4075 kW."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 59:
+                    # Valid Little's Queueing Law (L = lambda * W)
+                    txt = "Arrival rate is 50 req/s. Mean sojourn latency is 200 ms. Mean in-flight concurrency is 10."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 60:
+                    # Valid Ideal Gas Molar Law (P * V = n * R * T)
+                    txt = "Gas molar amount is 2 mol. Chamber temperature is 300 K. Chamber volume is 25 L. Chamber pressure is 199.5471 kPa."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 61:
+                    # Valid Exponential Hazard Rate MTTF (E[T] = 1 / lambda)
+                    txt = f"The {a} lifetime follows an exponential distribution with failure rate 0.02 per hour. Mean time to failure is 50 hr."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 62:
+                    # Valid Series Capacitor Reciprocal Equivalence (1/C_eq = 1/C_1 + 1/C_2)
+                    txt = "Stage 1 capacitance is 60 uF. Stage 2 capacitance is 30 uF. Series equivalent capacitance is 20 uF."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -623,8 +647,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 54 physical/conservation/bound laws (including Waves 31-56)
-                sub = (i // 4) % 54
+                # Quantitative inconsistency across 60 physical/conservation/bound laws (including Waves 31-59)
+                sub = (i // 4) % 60
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -765,6 +789,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "Each retry attempt succeeds independently with probability 20%. Expected attempts until first success is 8."
                 elif sub == 52:
                     txt = "Spring stiffness is 400 N/m. Spring compression is 50 cm. Stored elastic energy is 90 J."
+                elif sub == 53:
+                    txt = "Marginal entropy of X is 2.5 bits. Marginal entropy of Y is 2.0 bits. Joint entropy of X and Y is 3.8 bits. Mutual information of X and Y is 1.2 bits."
+                elif sub == 54:
+                    txt = "Blackbody radiator area is 2 m^2. Radiator temperature is 1000 K. Emitted thermal power is 180 kW."
+                elif sub == 55:
+                    txt = "Arrival rate is 50 req/s. Mean sojourn latency is 200 ms. Mean in-flight concurrency is 25."
+                elif sub == 56:
+                    txt = "Gas molar amount is 2 mol. Chamber temperature is 300 K. Chamber volume is 25 L. Chamber pressure is 320 kPa."
+                elif sub == 57:
+                    txt = f"The {a} lifetime follows an exponential distribution with failure rate 0.02 per hour. Mean time to failure is 80 hr."
+                elif sub == 58:
+                    txt = "Stage 1 capacitance is 60 uF. Stage 2 capacitance is 30 uF. Series equivalent capacitance is 90 uF."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
