@@ -37,5 +37,6 @@ export { tryConversationalAndMissionGateway, tryEverydayScienceAndEngineering, t
 export { extractSalientEntities, resolveEpisodicMemory, } from "./episodic-memory.js";
 export { classifyDesignDomain, composeProjectAndSubsystem, extractExplicitArchitectureSubject, extractExplicitDesignKickoffSubject, extractSketchRequest, inferDesignDialogueFrame, runDesignDialogueTurn, slugifySubject, synthesizeVectorBlueprintSvg, titleCaseSubject, } from "./conversational-design.js";
 export { tryEverydayBrainstormingAndPlanning, trySymbolicMathAndPuzzles, trySystemsAndMechanismReasoning, } from "./systems-and-life.js";
+export { analyzeWorkspaceOrUploadedFiles, } from "./uploaded-file-intelligence.js";
 export * from "./structural/index.js";
 //# sourceMappingURL=index.js.map

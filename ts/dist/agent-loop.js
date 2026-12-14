@@ -474,9 +474,12 @@ export async function runWorkspaceAgentTurn(params) {
             });
         }
         else {
-            const topic = extractTopicFromPrompt(text);
+            const rawTopic = extractTopicFromPrompt(text);
+            const usesAnaphoricTarget = /\b(?:for|of|on|about)\s+(?:it|this|that|this\s+project|this\s+system|our\s+project)\b/i.test(lo) ||
+                /^(?:it|this|that|core\s+project|this\s+project|this\s+system|the\s+project|our\s+project|workspace\s+item|untitled)$/i.test(rawTopic.trim());
+            const topic = usesAnaphoricTarget && contextSubject ? titleCaseSubject(contextSubject) : rawTopic;
             const facts = researchFn ? (researchFn(topic) || []) : [];
-            deck = buildDomainSlideDeck(text, facts);
+            deck = buildDomainSlideDeck(usesAnaphoricTarget && contextSubject ? `pitch deck for ${topic}` : text, facts, topic);
         }
         workspaces.writeFile(chatId, target, `${JSON.stringify(deck, null, 2)}\n`, "DICK", `Authored ${deck.slides.length}-slide deck in ${target}`);
         touched.add(target);
@@ -544,8 +547,12 @@ export async function runWorkspaceAgentTurn(params) {
     const activeEda = files.find((f) => f.path.endsWith(".eda.json"))?.path ?? null;
     if (!asksSubagents && (/\b(\.eda\.json|schematic|pcb\s+layout|circuit\s+board)\b/i.test(lo) || (Boolean(activeEda) && /\b(add|place|wire|connect|lay\s*out)\b.*\b(mcu|resistor|capacitor|sensor|driver|regulator|board|circuit)\b/i.test(lo)))) {
         const target = activeEda || "board.eda.json";
+        const rawEdaTopic = extractTopicFromPrompt(text);
+        const usesAnaphoricEda = /\b(?:for|of|on)\s+(?:it|this|that|this\s+project|this\s+system)\b/i.test(lo) ||
+            /^(?:it|this|that|core\s+project|workspace\s+item|lay\s+out\s+circuit\s+schematic|circuit\s+schematic)$/i.test(rawEdaTopic.trim());
+        const edaTopic = usesAnaphoricEda && contextSubject ? titleCaseSubject(contextSubject) : rawEdaTopic;
         const eda = {
-            name: `${extractTopicFromPrompt(text)} Rev A`,
+            name: `${edaTopic} Rev A`,
             gridMm: 2.54,
             components: [
                 { id: "u1", designator: "U1", kind: "ic", label: "RP2040 MCU", value: "133MHz", x: 220, y: 110, width: 116, height: 96, pins: [{ number: "1", name: "VDD", side: "left" }, { number: "2", name: "GND", side: "left" }, { number: "3", name: "SDA", side: "right" }, { number: "4", name: "PWM", side: "right" }] },
@@ -576,7 +583,10 @@ export async function runWorkspaceAgentTurn(params) {
         /\bsummarize\b.*\b(workspace|files)\b/i.test(lo);
     const asksOtherArtifactFormat = isPureNoteCommand ||
         /\b(\.slides\.json|\.vse\.json|\.eda\.json|\.world\.json|\.py\b|\.csv\b|vse|video|timeline|clips?|schematic|pcb|circuit\s+board|3d\s+world|physics\s+world|simulation\s+world|checklist|pitch\s*deck|slide\s*deck|python\s+script|sketch|2d\s+blueprint|\.svg\b)\b/i.test(lo);
+    const isCollaborativeDesignKickoffOrPivot = /\b(?:let'?s|lets|switch\s+to|pivot\s+to|help\s+me)\s+(?:design(?:ing)?|architect(?:ing)?|engineer(?:ing)?)\b/i.test(lo) &&
+        !/\b(\.3d\.tsx|3d\b|scene\b|cad\b)\b/i.test(lo);
     const wants3dAction = !asksOtherArtifactFormat &&
+        !isCollaborativeDesignKickoffOrPivot &&
         (/\b(\.3d\.tsx|3d\s+(?:file|scene|model|design|assembly|workspace|cad|object|part|version|view)|in\s+3d|make\s+it\s+3d|gearbox|planetary\s+gear|pedestal|solar\s+system|robot(?:ic)?\s*(?:arm|hand)|dexterous\s+hand|manipulator|gripper|rover)\b/i.test(lo) ||
             (is3dCurrentlyFocused &&
                 /\b(add|attach|mount|place|put|insert|build|create|recolor|paint|color|clear|empty|remove|delete|scale|populate)\b/i.test(lo)));

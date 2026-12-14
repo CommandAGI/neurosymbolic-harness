@@ -1,0 +1,375 @@
+/**
+ * Universal Grounded Uploaded-File & Workspace-Document Analytics & QA Engine
+ * (`ts/src/uploaded-file-intelligence.ts`).
+ *
+ * Pure browser- & Node-compatible TypeScript module (zero external LLMs, zero `node:fs`).
+ * Provides deterministic, 100% file-grounded answers when a user uploads or queries:
+ *   1. Tabular `.csv` / `.tsv` files (exact column sums, means, extrema, argmax/argmin row queries)
+ *   2. Application `.log` files & Python/JS/Rust/Go stack traces (exception, faulting frame, line, fix)
+ *   3. Arbitrary `.json` data payloads (schema, record counts, numeric aggregates, key lookup)
+ *   4. Reference `.md` / `.txt` / source-code documents (TF-IDF + exact-term passage QA & summarization)
+ */
+
+export interface TextFileInput {
+  path: string;
+  content: string;
+}
+
+export interface FileIntelligenceResult {
+  handled: boolean;
+  route: string;
+  answer: string;
+  targetFile: string;
+}
+
+function fmtVal(n: number): string {
+  if (!Number.isFinite(n)) return String(n);
+  if (Math.abs(n - Math.round(n)) < 1e-9) return Math.round(n).toLocaleString("en-US");
+  return Number(n.toFixed(2)).toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+function parseDelimitedLine(line: string, delim: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delim && !inQuotes) {
+      out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseCleanNumber(raw: string): number | null {
+  const s = raw.trim();
+  if (!s || s.startsWith("=")) return null;
+  const cleaned = s.replace(/^[$€£]/, "").replace(/,/g, "").replace(/%$/, "").trim();
+  if (!/^-?\d+(?:\.\d+)?$/.test(cleaned)) return null;
+  const v = Number(cleaned);
+  return Number.isFinite(v) ? v : null;
+}
+
+function analyzeTabularCsv(file: TextFileInput, prompt: string): FileIntelligenceResult | null {
+  const delim = file.path.toLowerCase().endsWith(".tsv") ? "\t" : ",";
+  const lines = file.content
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  if (lines.length < 2) return null;
+
+  const headers = parseDelimitedLine(lines[0], delim);
+  if (headers.length < 2) return null;
+
+  const rows = lines
+    .slice(1)
+    .map((l) => parseDelimitedLine(l, delim))
+    .filter((r) => r.length >= 2 && !/^(?:total|sum|subtotal|grand\s+total)\b/i.test(r[0] || "") && !r.some((c) => c.trim().startsWith("=")));
+  if (rows.length === 0) return null;
+
+  // Identify label columns vs numeric columns
+  const colStats: Array<{
+    idx: number;
+    name: string;
+    values: Array<{ rowIdx: number; label: string; val: number }>;
+    sum: number;
+    mean: number;
+    maxRow: { label: string; val: number };
+    minRow: { label: string; val: number };
+  }> = [];
+
+  for (let c = 0; c < headers.length; c++) {
+    const vals: Array<{ rowIdx: number; label: string; val: number }> = [];
+    for (let r = 0; r < rows.length; r++) {
+      const num = parseCleanNumber(rows[r][c] ?? "");
+      if (num !== null) {
+        vals.push({ rowIdx: r, label: rows[r][0] || `Row ${r + 1}`, val: num });
+      }
+    }
+    if (vals.length >= Math.ceil(rows.length * 0.6)) {
+      const sum = vals.reduce((a, b) => a + b.val, 0);
+      const mean = sum / vals.length;
+      const sorted = [...vals].sort((a, b) => b.val - a.val);
+      colStats.push({
+        idx: c,
+        name: headers[c],
+        values: vals,
+        sum,
+        mean,
+        maxRow: { label: sorted[0].label, val: sorted[0].val },
+        minRow: { label: sorted[sorted.length - 1].label, val: sorted[sorted.length - 1].val },
+      });
+    }
+  }
+
+  const lo = prompt.toLowerCase();
+  // Match specific column mentioned in prompt, or default to primary metric column (last or highest-magnitude numeric column)
+  const matchedCol =
+    colStats.find((cs) => lo.includes(cs.name.toLowerCase().replace(/_/g, " ")) || lo.includes(cs.name.toLowerCase())) ||
+    colStats.find((cs) => cs.name.toLowerCase().split(/[_\s]+/).some((w) => w.length >= 3 && lo.includes(w))) ||
+    colStats[colStats.length - 1];
+
+  if (!matchedCol) {
+    return {
+      handled: true,
+      route: "file_intel:csv_profile",
+      targetFile: file.path,
+      answer:
+        `Parsed \`${file.path}\` (**${rows.length} rows × ${headers.length} columns**: ${headers.map((h) => `\`${h}\``).join(", ")}).\n\n` +
+        rows
+          .slice(0, 5)
+          .map((r) => `• ${r.join(" · ")}`)
+          .join("\n"),
+    };
+  }
+
+  const asksHighest = /\b(highest|largest|top|max(?:imum)?|most|best|biggest|leader)\b/i.test(lo);
+  const asksLowest = /\b(lowest|smallest|min(?:imum)?|least|worst|bottom)\b/i.test(lo);
+  const asksTotal = /\b(total|sum|overall|combined)\b/i.test(lo);
+  const asksAvg = /\b(average|mean)\b/i.test(lo);
+
+  const parts: string[] = [];
+  if (asksHighest) {
+    parts.push(`• **Highest \`${matchedCol.name}\`:** **${matchedCol.maxRow.label}** at **${fmtVal(matchedCol.maxRow.val)}**`);
+  }
+  if (asksLowest) {
+    parts.push(`• **Lowest \`${matchedCol.name}\`:** **${matchedCol.minRow.label}** at **${fmtVal(matchedCol.minRow.val)}**`);
+  }
+  if (asksTotal || (!asksHighest && !asksLowest && !asksAvg)) {
+    parts.push(`• **Total \`${matchedCol.name}\`:** **${fmtVal(matchedCol.sum)}** *(across ${matchedCol.values.length} rows)*`);
+  }
+  if (asksAvg || (!asksHighest && !asksLowest)) {
+    parts.push(`• **Mean \`${matchedCol.name}\`:** **${fmtVal(matchedCol.mean)}**`);
+  }
+  if (!asksHighest && !asksLowest) {
+    parts.push(
+      `• **Range:** max **${matchedCol.maxRow.label}** (${fmtVal(matchedCol.maxRow.val)}) · min **${matchedCol.minRow.label}** (${fmtVal(matchedCol.minRow.val)})`
+    );
+  }
+
+  // Include concise summary of any additional numeric columns when doing a general file profile
+  const extraCols =
+    !asksHighest && !asksLowest && colStats.length > 1
+      ? "\n\n**All Numeric Columns:**\n" +
+        colStats
+          .map(
+            (cs) =>
+              `• \`${cs.name}\`: sum = **${fmtVal(cs.sum)}**, mean = **${fmtVal(cs.mean)}**, top = **${cs.maxRow.label}** (${fmtVal(cs.maxRow.val)})`
+          )
+          .join("\n")
+      : "";
+
+  return {
+    handled: true,
+    route: "file_intel:csv_analytics",
+    targetFile: file.path,
+    answer: `Grounded analysis of \`${file.path}\` (**${rows.length} data rows**, columns: ${headers.map((h) => `\`${h}\``).join(", ")}):\n\n${parts.join("\n")}${extraCols}`,
+  };
+}
+
+function analyzeStackTraceOrLog(file: TextFileInput): FileIntelligenceResult | null {
+  const txt = file.content;
+  const lines = txt.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length === 0) return null;
+
+  // Python Traceback
+  const pyExcM = /^([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception|Warning|Interrupt)):\s*(.+)$/m.exec(txt);
+  const pyFrames = [...txt.matchAll(/File\s+"([^"]+)",\s+line\s+(\d+),\s+in\s+([A-Za-z0-9_<>]+)/g)];
+  if (pyExcM && pyFrames.length > 0) {
+    const lastFrame = pyFrames[pyFrames.length - 1];
+    return {
+      handled: true,
+      route: "file_intel:log_stacktrace",
+      targetFile: file.path,
+      answer:
+        `Root-cause analysis of \`${file.path}\`:\n\n` +
+        `• **Exception:** \`${pyExcM[1]}: ${pyExcM[2].trim()}\`\n` +
+        `• **Faulting Frame:** \`${lastFrame[1]}:${lastFrame[2]}\` inside \`${lastFrame[3]}()\`\n` +
+        `• **Call Depth:** ${pyFrames.length} stack frame${pyFrames.length === 1 ? "" : "s"}\n` +
+        `• **Fix Direction:** Guard the failing operation at \`${lastFrame[1]}:${lastFrame[2]}\` against the input/state condition reported in \`${pyExcM[2].trim()}\`.`,
+    };
+  }
+
+  // JS / TS / Node / General Error Log
+  const jsErrM = /^((?:Type|Reference|Syntax|Range|URI|UnhandledPromiseRejection)?Error[^\n:]*):\s*(.+)$/m.exec(txt);
+  const jsFrameM = /at\s+([^\n(]+?)\s*\(([^):\n]+):(\d+):(\d+)\)|at\s+([^:\s]+\.(?:js|mjs|ts|tsx)):(\d+):(\d+)/.exec(txt);
+  const errLines = lines.filter((l) => /\b(ERROR|FATAL|CRITICAL|Exception|panic:|OOM|Segmentation fault)\b/.test(l));
+  if (jsErrM || errLines.length > 0) {
+    const headline = jsErrM ? `\`${jsErrM[1].trim()}: ${jsErrM[2].trim()}\`` : `\`${errLines[errLines.length - 1].slice(0, 160)}\``;
+    const loc = jsFrameM
+      ? jsFrameM[2]
+        ? `\`${jsFrameM[2]}:${jsFrameM[3]}\` (in \`${jsFrameM[1].trim()}\`)`
+        : `\`${jsFrameM[5]}:${jsFrameM[6]}\``
+      : null;
+    return {
+      handled: true,
+      route: "file_intel:log_stacktrace",
+      targetFile: file.path,
+      answer:
+        `Log & crash diagnosis for \`${file.path}\` (${lines.length} lines, **${errLines.length}** error/fatal entries):\n\n` +
+        `• **Primary Failure:** ${headline}\n` +
+        (loc ? `• **Faulting Location:** ${loc}\n` : "") +
+        (errLines.length > 1 ? `• **First Error Seen:** \`${errLines[0].slice(0, 140)}\`\n` : ""),
+    };
+  }
+  return null;
+}
+
+function analyzeReferenceProseOrJson(file: TextFileInput, prompt: string): FileIntelligenceResult | null {
+  const lo = file.path.toLowerCase();
+  if (lo.endsWith(".json") && !/\.(?:slides|vse|eda|world|sim)\.json$/.test(lo)) {
+    try {
+      const parsed = JSON.parse(file.content);
+      if (Array.isArray(parsed)) {
+        const sampleKeys = parsed[0] && typeof parsed[0] === "object" ? Object.keys(parsed[0]).slice(0, 8) : [];
+        return {
+          handled: true,
+          route: "file_intel:json_inspect",
+          targetFile: file.path,
+          answer:
+            `Parsed \`${file.path}\`: JSON array with **${parsed.length} records**` +
+            (sampleKeys.length ? ` (fields: ${sampleKeys.map((k) => `\`${k}\``).join(", ")})` : "") +
+            `.`,
+        };
+      }
+      if (parsed && typeof parsed === "object") {
+        const keys = Object.keys(parsed);
+        const qWords = prompt
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length >= 3);
+        const matchedKeys = keys.filter((k) => qWords.some((w) => k.toLowerCase().includes(w)));
+        const previewKeys = (matchedKeys.length > 0 ? matchedKeys : keys).slice(0, 8);
+        return {
+          handled: true,
+          route: "file_intel:json_inspect",
+          targetFile: file.path,
+          answer:
+            `Grounded fields from \`${file.path}\` (${keys.length} top-level keys):\n\n` +
+            previewKeys.map((k) => `• **\`${k}\`:** \`${JSON.stringify(parsed[k]).slice(0, 160)}\``).join("\n"),
+        };
+      }
+    } catch {}
+  }
+
+  // Extractive Grounded Passage QA over `.md` / `.txt` / source docs
+  const units = file.content
+    .split(/(?<=[.!?])\s+|\r?\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 16);
+  if (units.length === 0) return null;
+
+  const STOP = new Set([
+    "what", "which", "where", "when", "who", "why", "how", "does", "did", "the", "and", "for", "from",
+    "this", "that", "file", "document", "doc", "notes", "according", "tell", "about", "summarize", "summary",
+    "spec", "txt", "json", "csv", "tsv", "log",
+  ]);
+  const fileBase = file.path.split("/").pop() || file.path;
+  const fileStem = fileBase.replace(/\.[^.]+$/, "");
+  const fileNameTokens = new Set(
+    `${file.path} ${fileBase} ${fileStem}`
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 2)
+  );
+  const promptWithoutFile = prompt
+    .replace(new RegExp(file.path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ")
+    .replace(new RegExp(fileBase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ");
+  const rawPromptToks = promptWithoutFile
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOP.has(w));
+  const nonFilenameToks = rawPromptToks.filter((w) => !fileNameTokens.has(w));
+  const qToks = nonFilenameToks.length > 0 ? nonFilenameToks : rawPromptToks;
+
+  const scored = units.map((u, idx) => {
+    const uLo = u.toLowerCase();
+    let score = 0;
+    let hits = 0;
+    for (const qt of qToks) {
+      if (uLo.includes(qt)) {
+        score += 2.0;
+        hits += 1;
+      }
+    }
+    if (/\d+%|\$[\d,.]+|\b\d+\s*(?:ms|s|min|hours?|days?|gb|mb|req\/s)\b/i.test(u)) score += 0.4;
+    return { u, idx, score, hits };
+  });
+
+  scored.sort((a, b) => b.hits - a.hits || b.score - a.score || a.idx - b.idx);
+  const minRequiredHits = qToks.length <= 1 ? qToks.length : Math.ceil(qToks.length * 0.6);
+  if (
+    qToks.length > 0 &&
+    scored[0].hits < minRequiredHits &&
+    !/\b(summarize|summary|what(?:'s|\s+is)\s+in)\b/i.test(prompt)
+  ) {
+    return {
+      handled: true,
+      route: "file_intel:doc_abstain_ungrounded",
+      targetFile: file.path,
+      answer: `\`${file.path}\` does not contain a grounded mention of **${qToks.join(" ")}** (fail-closed document check across ${units.length} passages).`,
+    };
+  }
+
+  const chosen = scored.slice(0, 3).sort((a, b) => a.idx - b.idx);
+  return {
+    handled: true,
+    route: "file_intel:doc_grounded_qa",
+    targetFile: file.path,
+    answer:
+      `From \`${file.path}\`:\n\n` +
+      chosen.map((c) => `• ${c.u}`).join("\n"),
+  };
+}
+
+export function analyzeWorkspaceOrUploadedFiles(params: {
+  prompt: string;
+  newlyUploadedFiles: TextFileInput[];
+  workspaceTextFiles?: TextFileInput[];
+}): FileIntelligenceResult | null {
+  const { prompt, newlyUploadedFiles, workspaceTextFiles = [] } = params;
+  const lo = prompt.toLowerCase();
+
+  // Target selection:
+  //   1. Any newly uploaded file in this turn!
+  //   2. Or an existing workspace file explicitly named in the prompt OR referenced via "in the csv / log / uploaded file / document"
+  let target: TextFileInput | null = newlyUploadedFiles[0] || null;
+  if (!target && workspaceTextFiles.length > 0) {
+    target =
+      workspaceTextFiles.find((f) => lo.includes(f.path.toLowerCase())) ||
+      (/\b(in\s+the\s+(?:csv|spreadsheet|table|dataset)|highest|lowest|total\s+revenue)\b/i.test(lo)
+        ? workspaceTextFiles.find((f) => /\.(?:csv|tsv)$/i.test(f.path)) || null
+        : null) ||
+      (/\b(stack\s*trace|log\s+file|crash\s+log|in\s+the\s+log)\b/i.test(lo)
+        ? workspaceTextFiles.find((f) => /\.log$/i.test(f.path)) || null
+        : null) ||
+      (/\b(according\s+to\s+the\s+(?:doc|document|file)|in\s+the\s+(?:uploaded|attached)\s+(?:doc|document|file))\b/i.test(lo)
+        ? workspaceTextFiles[0]
+        : null);
+  }
+  if (!target) return null;
+
+  const pLo = target.path.toLowerCase();
+  if (pLo.endsWith(".csv") || pLo.endsWith(".tsv")) {
+    return analyzeTabularCsv(target, prompt);
+  }
+  if (pLo.endsWith(".log") || /Traceback \(most recent call last\):|^\s*at\s+\S+\s+\([^)]+:\d+:\d+\)/m.test(target.content)) {
+    const logRes = analyzeStackTraceOrLog(target);
+    if (logRes) return logRes;
+  }
+  return analyzeReferenceProseOrJson(target, prompt);
+}

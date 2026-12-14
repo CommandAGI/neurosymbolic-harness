@@ -304,9 +304,92 @@ const SESSIONS = [
       { prompt: "if it rained, would the sidewalk have been slippery if we intervened to keep the grass dry?", mustMatch: /No|not|0\.00|dry/i },
     ],
   },
+
+  // ── 18. Wave 4A: Universal Uploaded-File Analytics (`.csv`, `.log` Stacktrace, `.md` Reference Doc + Fail-Closed Missing-Term Check) ──
+  {
+    sessionId: "fuzz_wave4_file_uploads",
+    category: "wave4_uploaded_file_intelligence",
+    turns: [
+      {
+        prompt: "which region had the highest revenue and what is the total revenue?",
+        files: [
+          {
+            name: "q4_sales.csv",
+            textContent: "Region,Units,Revenue_USD\nNorth_America,420,168000\nEurope,310,124000\nAPAC,590,236000\nLATAM,180,72000\n",
+          },
+        ],
+        mustMatch: /APAC[\s\S]*236,?000[\s\S]*600,?000|600,?000[\s\S]*APAC/i,
+        expectFile: "q4_sales.csv",
+      },
+      {
+        prompt: "which region had the lowest units in q4_sales.csv?",
+        mustMatch: /LATAM[\s\S]*180/i,
+      },
+      {
+        prompt: "why did our worker crash in this log?",
+        files: [
+          {
+            name: "worker_crash.log",
+            textContent:
+              "2026-12-13T19:01:02Z INFO Starting ingestion batch 44\nTraceback (most recent call last):\n  File \"/srv/pipeline/run.py\", line 42, in main\n    process_shard(batch)\n  File \"/srv/pipeline/transform.py\", line 118, in process_shard\n    ratio = total_bytes / record_count\nZeroDivisionError: division by zero\n",
+          },
+        ],
+        mustMatch: /ZeroDivisionError[\s\S]*transform\.py:118/i,
+        expectFile: "worker_crash.log",
+      },
+      {
+        prompt: "what is the p99 latency SLA target in this spec?",
+        files: [
+          {
+            name: "service_sla.md",
+            textContent:
+              "# Gateway SLA Specification\n\nAll edge read endpoints must maintain a p99 latency below 18 ms under 25,000 req/s steady load. Failover recovery budget is 4 seconds.\n",
+          },
+        ],
+        mustMatch: /18\s*ms/i,
+        expectFile: "service_sla.md",
+      },
+      {
+        prompt: "according to service_sla.md, what is the annual cloud budget?",
+        allowAbstain: true,
+        mustMatch: /does not contain a grounded mention/i,
+      },
+    ],
+  },
+
+  // ── 19. Wave 4B: Mid-Chat Project Pivot + Pronoun Topic Inheritance Across Slides & EDA ──
+  {
+    sessionId: "fuzz_wave4_pivots_and_pronouns",
+    category: "wave4_pivots_and_pronoun_grounding",
+    turns: [
+      { prompt: "lets design a smart espresso machine", mustMatch: /4 coupled layers/i },
+      { prompt: "actually scratch that, let's switch to designing a 6-DOF surgical robot arm", mustMatch: /6-DOF Surgical Robot Arm|Surgical Robot Arm/i },
+      { prompt: "make a pitch deck for it", expectFile: "deck.slides.json", mustMatch: /Surgical Robot Arm/i, mustNotMatch: /Built \*\*It\*\*/i },
+      { prompt: "lay out a circuit schematic for it", expectFile: "board.eda.json", mustMatch: /Surgical Robot Arm Rev A/i },
+    ],
+  },
+
+  // ── 20. Wave 4C: Heavy Human Typos + Chained Substitution + Multi-Target Units + Percentage Chains ──
+  {
+    sessionId: "fuzz_wave4_typos_and_chained_math",
+    category: "wave4_typos_and_chained_math",
+    turns: [
+      {
+        prompt: "cna u write a pyhton fn to revrese a linkedlist",
+        pyAssert:
+          "n = ListNode(1, ListNode(2, ListNode(3))); r = reverse_linked_list(n); assert (r.val, r.next.val, r.next.next.val) == (3, 2, 1)",
+      },
+      { prompt: "if 3x + 7 = 22 and y = 4x - 5 what is y?", mustMatch: /y\s*=\s*15\b/i },
+      { prompt: "whats 18% of 450 plus 12% tax", mustMatch: /\b90\.72\b/i },
+      { prompt: "what percent of 250 is 45?", mustMatch: /\b18%/i },
+      { prompt: "convert 100 celsius to fahrenheit and kelvin", mustMatch: /212\s*°F[\s\S]*373\.15\s*K/i },
+      { prompt: "convert 5 miles to km and meters", mustMatch: /8\.0467\s*km[\s\S]*8046\.72\s*m/i },
+      { prompt: "how many gigabytes is 4096 megabytes?", mustMatch: /\b4\s*GB\b/i },
+    ],
+  },
 ];
 
-async function runTurn(chatId, prompt, history, activeFile) {
+async function runTurn(chatId, prompt, history, activeFile, files = []) {
   const res = await fetch(`${SERVER}/api/chat/turn`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -317,6 +400,7 @@ async function runTurn(chatId, prompt, history, activeFile) {
       prompt,
       history,
       activeFile,
+      files,
     }),
   });
   return res.json();
@@ -339,7 +423,7 @@ async function main() {
       total++;
       byCat[sess.category].total++;
       const prevAns = history.length >= 2 ? history[history.length - 1].text : "";
-      const r = await runTurn(sess.sessionId, t.prompt, history, activeFile);
+      const r = await runTurn(sess.sessionId, t.prompt, history, activeFile, t.files || []);
       if (r.focusedFile) activeFile = r.focusedFile;
       const ans = String(r.answer || "");
       const circuit = String(r.circuit || "");

@@ -191,8 +191,23 @@ function detectLanguage(lower, framework) {
 function wrapCode(lang, code, note) {
     return `${note ? note + "\n\n" : ""}\`\`\`${lang}\n${code.trim()}\n\`\`\``;
 }
+function normalizeCodingTypos(s) {
+    return s
+        .replace(/\bcna\b/gi, "can")
+        .replace(/\bplz\b|\bpls\b/gi, "please")
+        .replace(/\bpyhton\b|\bphyton\b|\bpyton\b/gi, "python")
+        .replace(/\bjavscript\b|\bjavasript\b/gi, "javascript")
+        .replace(/\btypscript\b|\btypescipt\b/gi, "typescript")
+        .replace(/\bfunctoin\b|\bfucntion\b|\bfunciton\b|\bfn\b/gi, "function")
+        .replace(/\brevrese\b|\brevese\b/gi, "reverse")
+        .replace(/\bfibonaci\b|\bfibonnaci\b/gi, "fibonacci")
+        .replace(/\bpalindrom\b/gi, "palindrome")
+        .replace(/\bbinray\b/gi, "binary")
+        .replace(/\banagarm\b/gi, "anagram")
+        .replace(/\blinkedlist\b/gi, "linked list");
+}
 export function tryGenerateCode(rawInput) {
-    const text = rawInput.trim();
+    const text = normalizeCodingTypos(rawInput.trim());
     const lower = text.toLowerCase();
     const framework = detectFramework(lower);
     const { lang } = detectLanguage(lower, framework);
@@ -370,6 +385,10 @@ export function tryGenerateCode(rawInput) {
     if (/\blongest\s+common\s+subsequence\b|\blcs\b/i.test(lower)) {
         const code = `def longest_common_subsequence(a: str, b: str) -> str:\n    m, n = len(a), len(b)\n    dp = [[0] * (n + 1) for _ in range(m + 1)]\n    for i in range(m - 1, -1, -1):\n        for j in range(n - 1, -1, -1):\n            dp[i][j] = 1 + dp[i + 1][j + 1] if a[i] == b[j] else max(dp[i + 1][j], dp[i][j + 1])\n    i, j, out = 0, 0, []\n    while i < m and j < n:\n        if a[i] == b[j]:\n            out.append(a[i])\n            i += 1\n            j += 1\n        elif dp[i + 1][j] >= dp[i][j + 1]:\n            i += 1\n        else:\n            j += 1\n    return "".join(out)`;
         return { handled: true, answer: wrapCode("python", code, `$O(m \\cdot n)$ dynamic-programming **Longest Common Subsequence** in **python**:`), steps, confidence: 0.98 };
+    }
+    if (/\breverse\b[\s\S]*?\blinked\s+list\b|\blinked\s+list\b[\s\S]*?\breverse\b/i.test(lower)) {
+        const code = `class ListNode:\n    def __init__(self, val: int = 0, next: "ListNode | None" = None):\n        self.val = val\n        self.next = next\n\ndef reverse_linked_list(head: ListNode | None) -> ListNode | None:\n    prev: ListNode | None = None\n    curr = head\n    while curr is not None:\n        nxt = curr.next\n        curr.next = prev\n        prev = curr\n        curr = nxt\n    return prev`;
+        return { handled: true, answer: wrapCode("python", code, `$O(n)$ time, $O(1)$ space iterative **linked-list reversal** in **python**:`), steps, confidence: 0.99 };
     }
     if (/\bcycle\b[\s\S]*?\blinked\s+list\b|\blinked\s+list\b[\s\S]*?\bcycle\b/i.test(lower)) {
         const code = `class ListNode:\n    def __init__(self, val: int = 0, next: "ListNode | None" = None):\n        self.val = val\n        self.next = next\n\ndef has_cycle(head: ListNode | None) -> bool:\n    slow, fast = head, head\n    while fast is not None and fast.next is not None:\n        slow = slow.next\n        fast = fast.next.next\n        if slow is fast:\n            return True\n    return False`;

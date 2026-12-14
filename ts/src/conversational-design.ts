@@ -179,8 +179,8 @@ export function extractExplicitDesignKickoffSubject(text: string): string | null
   }
 
   const patterns: RegExp[] = [
-    /^(?:hey\s+|hi\s+|ok\s+|so\s+)?(?:let'?s|lets|we\s+should|can\s+we|could\s+we|shall\s+we)\s+(?:design|build|make|create|architect|engineer|prototype|invent|develop)\s+(.+)$/i,
-    /^(?:i\s+want\s+to|i'?d\s+like\s+to|i\s+am\s+trying\s+to|i'?m\s+building|we'?re\s+designing|we'?re\s+building|help\s+me)\s+(?:design|build|architect|engineer|prototype|invent)?\s*(.+)$/i,
+    /^(?:(?:hey|hi|ok|okay|so|wait|actually|scratch\s+that|never\s*mind)[,.\s—–-]*)*(?:let'?s|lets|we\s+should|can\s+we|could\s+we|shall\s+we)\s+(?:switch\s+to\s+(?:designing|building|making)?|pivot\s+to\s+(?:designing|building|making)?|design|build|make|create|architect|engineer|prototype|invent|develop)\s+(.+)$/i,
+    /^(?:(?:actually|scratch\s+that|instead)[,.\s—–-]*)*(?:i\s+want\s+to|i'?d\s+like\s+to|i\s+am\s+trying\s+to|i'?m\s+building|we'?re\s+designing|we'?re\s+building|help\s+me|switch\s+to)\s+(?:design(?:ing)?|build(?:ing)?|architect(?:ing)?|engineer(?:ing)?|prototype|invent)?\s*(.+)$/i,
   ];
   for (const rx of patterns) {
     const m = rx.exec(t);

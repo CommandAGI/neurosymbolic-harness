@@ -44,6 +44,7 @@ import {
   ToolRegistry,
   UnifiedWorkspaceWorld,
   WorkingMemory,
+  analyzeWorkspaceOrUploadedFiles,
   buildGroundedFactHypothesis,
   compileContractFromTraces,
   createHeldOutSciencePack,
@@ -697,8 +698,34 @@ function isCoherentNativeGeneration(prompt, text) {
     if (digits && !promptLo.includes(digits)) return false;
   }
 
-  // 0b. Block academic paper-cluster abstract leaks and prose-for-code mismatches!
+  // 0b. Block academic paper-cluster abstract leaks, fabricated OOV nonsense words, and prose-for-code mismatches!
   if (/\bthis\s+cluster\s+of\s+papers\s+focuses\s+on\b/i.test(s)) return false;
+  if (kgDb && /^(?:what\s+(?:is|are)|explain|describe|define|tell\s+me\s+about|how\s+(?:does|do))\b/i.test(promptLo)) {
+    const alphaWords = promptLo.match(/\b[a-z]{7,}\b/g) || [];
+    const isKnownLexeme = (w) => {
+      if (CONTENT_STOPWORDS.has(w) || discourse.lookupAlias(w)) return true;
+      const stems = [
+        w,
+        w.replace(/s$/, ""),
+        w.replace(/es$/, ""),
+        w.replace(/ies$/, "y"),
+        w.replace(/ing$/, ""),
+        w.replace(/ing$/, "e"),
+        w.replace(/ed$/, ""),
+        w.replace(/ed$/, "e"),
+        w.replace(/ly$/, ""),
+      ];
+      for (const st of stems) {
+        if (st.length < 3) continue;
+        if (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st)) return true;
+        if (kgDb.prepare("SELECT 1 FROM senses WHERE lower(lemma) = ? LIMIT 1").get(st)) return true;
+      }
+      return false;
+    };
+    if (alphaWords.some((w) => !isKnownLexeme(w))) {
+      return false;
+    }
+  }
   const explicitlyAsksCode =
     /\b(?:write|implement|code|create)\b[\s\S]{0,48}\b(?:python\s+function|function|class|sql\s+query|regex|regular\s+expression|bash\s+(?:script|one-liner)|worker\s+pool)\b/i.test(
       promptLo
@@ -3282,7 +3309,6 @@ const server = http.createServer(async (req, res) => {
           })),
         });
         const hasDirectDomainCue =
-          newlyUploadedTextFiles.length > 0 ||
           structExtracted.domainSignals.length > 0 ||
           structAffordances.inferredDomainSignals.length > 0 ||
           hasQuarantineTrigger;
@@ -3311,6 +3337,48 @@ const server = http.createServer(async (req, res) => {
             traceLines,
             touchedFiles,
             focusedFile,
+            files: workspaces.listFiles(chatId),
+          });
+        }
+      }
+
+      // ── Path A2: Universal Grounded Uploaded-File & Workspace-Document Analytics (`.csv`, `.tsv`, `.log`, `.json`, `.md`, `.txt`) ──
+      const asksAboutExistingFile =
+        newlyUploadedTextFiles.length === 0 &&
+        wsFiles.length > 0 &&
+        !/\b(make|create|build|write|edit|update|add|delete|remove|run|execute)\b/i.test(lo) &&
+        (wsFiles.some((f) => lo.includes(f.path.toLowerCase())) ||
+          /\b(in\s+the\s+(?:csv|spreadsheet|table|dataset|log|uploaded\s+file|attached\s+file|document)|according\s+to\s+the\s+(?:doc|document|file)|stack\s*trace|crash\s+log)\b/i.test(
+            lo
+          ));
+      if (newlyUploadedTextFiles.length > 0 || asksAboutExistingFile) {
+        const readableWsFiles = asksAboutExistingFile
+          ? wsFiles
+              .filter((f) => /\.(?:csv|tsv|log|json|md|txt)$/i.test(f.path) && !/\.(?:slides|vse|eda|world)\.json$/i.test(f.path))
+              .slice(0, 6)
+              .map((f) => {
+                const rf = workspaces.readFile(chatId, f.path);
+                return rf && !rf.isBinary ? { path: f.path, content: rf.content } : null;
+              })
+              .filter(Boolean)
+          : [];
+        const fileIntel = analyzeWorkspaceOrUploadedFiles({
+          prompt: rawText || "Analyze this uploaded file.",
+          newlyUploadedFiles: newlyUploadedTextFiles,
+          workspaceTextFiles: readableWsFiles,
+        });
+        if (fileIntel?.handled) {
+          traceLines.push(`file_intelligence: ${fileIntel.route} -> ${fileIntel.targetFile}`);
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: fileIntel.route,
+            provenanceMode:
+              fileIntel.route === "file_intel:doc_abstain_ungrounded" ? "abstained_unknown" : "retrieved_knowledge",
+            answer: fileIntel.answer,
+            traceLines,
+            touchedFiles: touchedFiles.length ? touchedFiles : [fileIntel.targetFile],
+            focusedFile: fileIntel.targetFile,
             files: workspaces.listFiles(chatId),
           });
         }

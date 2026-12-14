@@ -325,6 +325,129 @@ export function trySymbolicMathAndPuzzles(prompt) {
             };
         }
     }
+    // 1f. Chained Natural-English Equation Substitution ("if 3x + 7 = 22 and y = 4x - 5 what is y?")
+    const chainM = /\bif\s+([0-9a-zA-Z+\-*=\s.]+?)\s+and\s+([a-zA-Z])\s*=\s*([0-9a-zA-Z+\-*\s.]+?)\s*(?:,\s*|\s+)(?:what\s+is|find|compute|evaluate)\s+\2\b/i.exec(prompt);
+    if (chainM) {
+        const eq1 = chainM[1].trim();
+        const targetVar = chainM[2].toLowerCase();
+        const expr2 = chainM[3].trim();
+        const otherVars = [...new Set((eq1.match(/[a-zA-Z]/g) || []).map((c) => c.toLowerCase()))];
+        if (otherVars.length === 1 && otherVars[0] !== targetVar && eq1.includes("=")) {
+            const v1 = otherVars[0];
+            const [l1, r1] = eq1.split("=");
+            const pL1 = parseUnivariatePolynomial(l1, v1);
+            const pR1 = parseUnivariatePolynomial(r1, v1);
+            if (pL1 && pR1) {
+                const getC = (ts, p) => ts.find((t) => t.power === p)?.coeff || 0;
+                const a1 = getC(pL1, 1) - getC(pR1, 1);
+                const c1 = getC(pR1, 0) - getC(pL1, 0);
+                if (Math.abs(a1) > 1e-12) {
+                    const val1 = c1 / a1;
+                    const pExpr2 = parseUnivariatePolynomial(expr2, v1);
+                    if (pExpr2) {
+                        const val2 = pExpr2.reduce((acc, t) => acc + t.coeff * Math.pow(val1, t.power), 0);
+                        return {
+                            handled: true,
+                            route: "math:chained_substitution",
+                            answer: `**${targetVar} = ${fmtNum(val2)}**\n\n` +
+                                `1. Solve \`${eq1}\` $\\implies$ **${v1} = ${fmtNum(val1)}**\n` +
+                                `2. Substitute \`${v1} = ${fmtNum(val1)}\` into \`${targetVar} = ${expr2}\` $\\implies$ **${targetVar} = ${fmtNum(val2)}**`,
+                        };
+                    }
+                }
+            }
+        }
+    }
+    // 1g. Natural Percentage + Optional Tax/Markup Chain ("whats 18% of 450 plus 12% tax", "what percent of 250 is 45?")
+    const pctOfM = /^(?:what(?:'?s|\s+is)|compute|calculate)\s+(\d+(?:\.\d+)?)\s*%\s+of\s+\$?([\d,]+(?:\.\d+)?)(?:\s+(?:plus|\+|with)\s+(\d+(?:\.\d+)?)\s*%\s*(?:tax|tip|fee|markup)?)?[?.!]*$/i.exec(prompt.trim());
+    if (pctOfM) {
+        const p1 = Number(pctOfM[1]);
+        const base = Number(pctOfM[2].replace(/,/g, ""));
+        const sub = (p1 / 100) * base;
+        if (pctOfM[3] !== undefined) {
+            const p2 = Number(pctOfM[3]);
+            const finalVal = sub * (1 + p2 / 100);
+            return {
+                handled: true,
+                route: "math:percentage_chain",
+                answer: `**${fmtNum(finalVal, 4)}**\n\n` +
+                    `• \`${p1}%\` of \`${fmtNum(base)}\` $= ${fmtNum(sub, 4)}$\n` +
+                    `• Plus \`${p2}%\` $= ${fmtNum(sub, 4)} \\times ${fmtNum(1 + p2 / 100, 4)} = \\mathbf{${fmtNum(finalVal, 4)}}$`,
+            };
+        }
+        return {
+            handled: true,
+            route: "math:percentage_chain",
+            answer: `**${fmtNum(sub, 4)}** (\`${p1}% × ${fmtNum(base)} = ${fmtNum(sub, 4)}\`)`,
+        };
+    }
+    const whatPctM = /^what\s+percent(?:age)?\s+of\s+\$?([\d,]+(?:\.\d+)?)\s+is\s+\$?([\d,]+(?:\.\d+)?)[?.!]*$/i.exec(prompt.trim());
+    if (whatPctM) {
+        const denom = Number(whatPctM[1].replace(/,/g, ""));
+        const numer = Number(whatPctM[2].replace(/,/g, ""));
+        if (denom !== 0) {
+            const pct = (numer / denom) * 100;
+            return {
+                handled: true,
+                route: "math:percentage_ratio",
+                answer: `**${fmtNum(pct, 4)}%** (\`${numer} / ${denom} × 100% = ${fmtNum(pct, 4)}%\`)`,
+            };
+        }
+    }
+    // 1h. Multi-Target Physical & Digital Unit Conversions ("convert 100 celsius to fahrenheit and kelvin", "convert 5 miles to km and meters", "how many gigabytes is 4096 megabytes?")
+    const tempMultiM = /\bconvert\s+(-?\d+(?:\.\d+)?)\s*°?\s*(celsius|c|fahrenheit|f|kelvin|k)\s+to\s+(celsius|fahrenheit|kelvin)(?:\s+and\s+(celsius|fahrenheit|kelvin))?\b/i.exec(lo);
+    if (tempMultiM) {
+        const v = Number(tempMultiM[1]);
+        const from = tempMultiM[2][0].toLowerCase();
+        const cVal = from === "c" ? v : from === "f" ? ((v - 32) * 5) / 9 : v - 273.15;
+        const targets = [tempMultiM[3], tempMultiM[4]].filter(Boolean).map((t) => t.toLowerCase());
+        const outs = targets.map((t) => {
+            if (t.startsWith("f"))
+                return `**${fmtNum((cVal * 9) / 5 + 32, 2)} °F**`;
+            if (t.startsWith("k"))
+                return `**${fmtNum(cVal + 273.15, 2)} K**`;
+            return `**${fmtNum(cVal, 2)} °C**`;
+        });
+        return {
+            handled: true,
+            route: "math:multi_unit_temperature",
+            answer: `${v} °${from.toUpperCase()} = ${outs.join(" and ")}`,
+        };
+    }
+    const distMultiM = /\bconvert\s+(\d+(?:\.\d+)?)\s*(miles?|mi|km|kilometers?|meters?|m|feet|ft)\s+to\s+(km|kilometers?|meters?|m|miles?|mi|feet|ft)(?:\s+and\s+(km|kilometers?|meters?|m|miles?|mi|feet|ft))?\b/i.exec(lo);
+    if (distMultiM) {
+        const toMeters = (val, u) => /^mi/.test(u) ? val * 1609.344 : /^k/.test(u) ? val * 1000 : /^f/.test(u) ? val * 0.3048 : val;
+        const fromMeters = (mVal, u) => /^mi/.test(u)
+            ? `${fmtNum(mVal / 1609.344, 4)} miles`
+            : /^k/.test(u)
+                ? `${fmtNum(mVal / 1000, 4)} km`
+                : /^f/.test(u)
+                    ? `${fmtNum(mVal / 0.3048, 2)} ft`
+                    : `${fmtNum(mVal, 2)} m`;
+        const baseM = toMeters(Number(distMultiM[1]), distMultiM[2].toLowerCase());
+        const targets = [distMultiM[3], distMultiM[4]].filter(Boolean).map((t) => `**${fromMeters(baseM, t.toLowerCase())}**`);
+        return {
+            handled: true,
+            route: "math:multi_unit_distance",
+            answer: `${distMultiM[1]} ${distMultiM[2]} = ${targets.join(" (")}${targets.length > 1 ? ")" : ""}`,
+        };
+    }
+    const bytesM = /\bhow\s+many\s+(gigabytes?|gb|gib|megabytes?|mb|mib|terabytes?|tb)\s+(?:is|are\s+in)\s+(\d+(?:\.\d+)?)\s*(megabytes?|mb|mib|gigabytes?|gb|gib|kilobytes?|kb|kib)\b/i.exec(lo);
+    if (bytesM) {
+        const rank = (u) => (/^t/.test(u) ? 4 : /^g/.test(u) ? 3 : /^m/.test(u) ? 2 : 1);
+        const dstU = bytesM[1].toLowerCase();
+        const val = Number(bytesM[2]);
+        const srcU = bytesM[3].toLowerCase();
+        const diff = rank(srcU) - rank(dstU);
+        const binVal = val * Math.pow(1024, diff);
+        const decVal = val * Math.pow(1000, diff);
+        const label = dstU.startsWith("g") ? "GB" : dstU.startsWith("t") ? "TB" : "MB";
+        return {
+            handled: true,
+            route: "math:digital_storage_units",
+            answer: `**${fmtNum(binVal, 4)} ${label}** *(binary $1024$-base GiB/MiB; **${fmtNum(decVal, 4)} ${label}** in SI decimal $1000$-base)*.`,
+        };
+    }
     // 2. Symbolic Univariate Polynomial Derivative & Integral ("What is the derivative and integral of x^3 + 4x?")
     const calcHit = trySolvePolynomialCalculus(prompt);
     if (calcHit)

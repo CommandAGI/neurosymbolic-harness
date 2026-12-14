@@ -332,4 +332,10 @@ export {
   trySystemsAndMechanismReasoning,
 } from "./systems-and-life.js";
 
+export {
+  analyzeWorkspaceOrUploadedFiles,
+  type FileIntelligenceResult,
+  type TextFileInput,
+} from "./uploaded-file-intelligence.js";
+
 export * from "./structural/index.js";
