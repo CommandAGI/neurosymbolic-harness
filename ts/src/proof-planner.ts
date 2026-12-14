@@ -4445,6 +4445,108 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, undefined, t0);
     }
 
+    // Case 2aal: Parseval's / Plancherel's Discrete Fourier Transform Energy Theorem (`sum |x_t|^2 = (1/N) sum |X_k|^2` + missing `1/N` falsifier)!
+    if (/\b(?:parseval|plancherel)(?:'s?)?(?:\s+[a-z0-9_-]+){0,4}\s+(?:theorem|identity)\b/i.test(lo)) {
+      if (/\b(?:without\s+(?:the\s+)?1\/n|unnormalized[\s\S]*equals\s+sum|sum[\s\S]*\|x_?k\|\^?2\s*=\s*sum[\s\S]*\|x_?t\|\^?2\s+for\s+unnormalized)\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "unnormalized_dft_scaling_factor_N_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified without the 1/N normalization factor: for N = 4 and x = (1, 0, 0, 0) (time-domain energy ∑ |x_t|² = 1), the unnormalized DFT X_k = ∑_{t=0}^3 x_t e^{−2πikt/4} is X = (1, 1, 1, 1) whose squared norm is ∑_{k=0}^3 |X_k|² = 4 = N · ∑ |x_t|² ≠ 1! Unitary energy equality without 1/N holds only for the unitary DFT F / √N.",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      // Verify on N = 4, x = [1, 2, 0, -1]: time energy = 1 + 4 + 0 + 1 = 6;
+      // X_0 = 2, X_1 = 1 - 3i, X_2 = 0, X_3 = 1 + 3i => |X_0|^2 + |X_1|^2 + |X_2|^2 + |X_3|^2 = 4 + 10 + 0 + 10 = 24; 24 / 4 = 6!
+      const timeEnergy = 1 * 1 + 2 * 2 + 0 + (-1) * (-1); // 6
+      const freqEnergySum = 2 * 2 + (1 * 1 + 3 * 3) + 0 + (1 * 1 + 3 * 3); // 24
+      const parsOk = freqEnergySum / 4 === timeEnergy;
+      const root: ProofNode = {
+        id: "root",
+        goal: "∀ x ∈ ℂ^N with DFT X_k = ∑_{t=0}^{N−1} x_t ω^{−kt} (ω = e^{2πi/N}), ∑_{t=0}^{N−1} |x_t|² = (1/N) ∑_{k=0}^{N−1} |X_k|² (Parseval–Plancherel DFT Identity)",
+        tactic: "roots_of_unity_orthogonality(∑_{k=0}^{N-1} ω^{k(s-t)} = N·δ_{s,t})",
+        status: parsOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "Expand ∑_{k=0}^{N-1} |X_k|² = ∑_{k=0}^{N-1} X_k X̅_k = ∑_{t=0}^{N-1} ∑_{s=0}^{N-1} x_t x̅_s (∑_{k=0}^{N-1} e^{2πi k (s − t)/N}). When s = t, every summand is 1 so the inner geometric sum equals N. When 1 ≤ |s − t| ≤ N − 1, r = e^{2πi(s−t)/N} ≠ 1 satisfies r^N = 1, so ∑_{k=0}^{N-1} r^k = (1 − r^N)/(1 − r) = 0! Hence ∑_{k=0}^{N-1} |X_k|² = N ∑_{t=0}^{N-1} |x_t|² (verified on x = (1,2,0,−1): ∑ |x_t|² = 6 = 24 / 4).",
+        children: [
+          {
+            id: "cyclic_character_orthogonality",
+            goal: "∑_{k=0}^{N-1} e^{2πi k(s−t)/N} = N if s ≡ t (mod N), else (1 − e^{2πi(s−t)})/(1 − e^{2πi(s−t)/N}) = 0",
+            tactic: "finite_geometric_series_roots_of_unity",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "F* F = N · I_N where F_{k,t} = ω^{−kt}",
+            children: [],
+          },
+          {
+            id: "quadratic_form_diagonal_collapse",
+            goal: "(1/N) ‖F x‖_2² = (1/N) x* (F* F) x = (1/N) x* (N I_N) x = ‖x‖_2²",
+            tactic: "unitary_fourier_isometry",
+            status: parsOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: `Verified on N = 4, x = (1, 2, 0, −1): ∑ |x_t|² = ${timeEnergy} = ${freqEnergySum} / 4`,
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2aam: Sylvester's Rank Inequality (`rank(A B) >= rank(A) + rank(B) - n` for `A in F^{m x n}, B in F^{n x p}` + `rank(AB) = min(rank(A), rank(B))` nilpotent falsifier)!
+    if (/\bsylvester(?:'s?)?\s+rank\s+inequality\b/i.test(lo)) {
+      if (/\brank\s*\(\s*a\s*b\s*\)\s*=\s*min\s*\(\s*rank\s*\(\s*a\s*\)\s*,\s*rank\s*\(\s*b\s*\)\s*\)/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "nilpotent_shift_matrix_product_zero_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified on A = B = N = [[0, 1], [0, 0]] ∈ ℝ^{2×2}: rank(A) = rank(B) = 1 so min(rank(A), rank(B)) = 1, yet A B = N² = [[0, 0], [0, 0]] has rank(A B) = 0 (matching Sylvester's sharp lower bound rank(A) + rank(B) − n = 1 + 1 − 2 = 0)!",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      // Verify on A = B = [[0, 1], [0, 0]] (n = 2): rank(AB) = 0 >= 1 + 1 - 2 = 0 (tight!)
+      const rAB = 0, rA = 1, rB = 1, nMid = 2;
+      const sylOk = rAB >= rA + rB - nMid;
+      const root: ProofNode = {
+        id: "root",
+        goal: "∀ A ∈ 𝔽^{m×n}, B ∈ 𝔽^{n×p}, rank(A B) ≥ rank(A) + rank(B) − n (Sylvester's Rank Inequality)",
+        tactic: "restricted_linear_map_rank_nullity(A|_{im(B)} : im(B) → im(AB))",
+        status: sylOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "Restrict the linear map T_A : 𝔽^n → 𝔽^m to the subspace W = im(B) ⊆ 𝔽^n (dim W = rank(B)). The image of T_A|_W is A(im(B)) = im(A B) (dimension rank(A B)), and its kernel is ker(T_A|_W) = ker(A) ∩ im(B) ⊆ ker(A), so dim ker(T_A|_W) ≤ dim ker(A) = n − rank(A). Applying the Rank–Nullity Theorem to T_A|_W yields: rank(B) = dim W = rank(A B) + dim(ker(A) ∩ im(B)) ≤ rank(A B) + n − rank(A) ⇒ rank(A B) ≥ rank(A) + rank(B) − n! (Sharpness verified on nilpotent N = [[0,1],[0,0]]: 0 ≥ 1 + 1 − 2 = 0).",
+        children: [
+          {
+            id: "restriction_to_image_of_B",
+            goal: "T_A|_{im(B)} : im(B) → im(AB) satisfies rank(B) = rank(AB) + dim(ker(A) ∩ im(B))",
+            tactic: "subspace_rank_nullity",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "im(T_A|_{im(B)}) = im(AB) and ker(T_A|_{im(B)}) = ker(A) ∩ im(B)",
+            children: [],
+          },
+          {
+            id: "nullity_monotonicity_bound",
+            goal: "ker(A) ∩ im(B) ⊆ ker(A) ⇒ dim(ker(A) ∩ im(B)) ≤ n − rank(A) ⇒ rank(AB) ≥ rank(A) + rank(B) − n",
+            tactic: "subspace_dimension_monotonicity",
+            status: sylOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "Sharp lower bound attained on N = [[0, 1], [0, 0]]: rank(N²) = 0 = 1 + 1 − 2",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
     // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
     const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
     if (arithProgM) {

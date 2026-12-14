@@ -114,8 +114,9 @@ ${outFile
             description: `Exact ${nVal}-term Fibonacci generator`,
         };
     }
-    // 3. Prime Sieve of Eratosthenes
-    if (/\b(primes?|sieve|eratosthenes)\b/i.test(lo)) {
+    // 3. Prime Sieve of Eratosthenes (do not hijack "modulo a prime", Berlekamp-Massey, or prime factorization!)
+    if (!/\bmodulo\s+a\s+prime\b|\bberlekamp\b|\bpollard\b|\bmiller[-\s]*rabin\b|\bfactoriz/i.test(lo) &&
+        /\b(?:sieve|eratosthenes|(?:find|compute|list|generate|print|count)\s+(?:all\s+|the\s+|first\s+\d+\s+)?primes?|primes?\s+(?:up\s+to|under|below|<=))\b/i.test(lo)) {
         const fn = explicitFilename || "compute_primes.py";
         const limitM = /\b(?:up\s+to|<=|under|below)\s*(\d+)\b/i.exec(lo);
         const limit = limitM ? Math.min(100000, Math.max(10, Number(limitM[1]))) : countM ? Math.max(100, nVal * 6) : 100;

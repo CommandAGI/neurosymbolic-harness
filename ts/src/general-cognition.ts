@@ -38,6 +38,36 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Thermodynamics `Clausius–Clapeyron` Vapor Pressure (`ln(P2 / P1) = -(dH_vap / R) * (1/T2 - 1/T1)`) Solver!
+  if (/\bclausius[-\s]*clapeyron\b/i.test(lo) && /\d/.test(prompt)) {
+    const dhM = /\b(?:enthalpy\s+of\s+vaporization|heat\s+of\s+vaporization|delta\s*h_?vap)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(kj\/mol|j\/mol)\b/i.exec(
+      prompt,
+    );
+    const p1M = /\b(?:vapor\s+pressure|p_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(kpa|pa|atm|bar|mmhg|torr)\b/i.exec(prompt);
+    const tMatches = [...prompt.matchAll(/\b(\d+(?:\.\d+)?)\s*(k|°c)\b/gi)];
+    if (dhM && p1M && tMatches.length >= 2) {
+      const dHJ = Number(dhM[1]) * (dhM[2].toLowerCase() === "kj/mol" ? 1e3 : 1);
+      const p1 = Number(p1M[1]);
+      const pUnit = p1M[2];
+      const toK = (v: string, u: string) => Number(v) + (/c$/i.test(u) ? 273.15 : 0);
+      const t1K = toK(tMatches[0][1], tMatches[0][2]);
+      const t2K = toK(tMatches[1][1], tMatches[1][2]);
+      const R = 8.314462618;
+      if (dHJ > 0 && p1 > 0 && t1K > 0 && t2K > 0) {
+        const lnRatio = -(dHJ / R) * (1 / t2K - 1 / t1K);
+        const p2 = p1 * Math.exp(lnRatio);
+        return {
+          handled: true,
+          route: "general:clausius_clapeyron_vapor_pressure",
+          answer:
+            `Applying the **Clausius–Clapeyron Equation** ($\\ln\\!\\left(\\frac{P_2}{P_1}\\right) = -\\frac{\\Delta H_{\\text{vap}}}{R}\\!\\left(\\frac{1}{T_2} - \\frac{1}{T_1}\\right)$ with $\\Delta H_{\\text{vap}} = ${(dHJ / 1000).toFixed(2)}\\text{ kJ/mol}$, $P_1 = ${p1}\\text{ ${pUnit}}$ at $T_1 = ${t1K.toFixed(2)}\\text{ K}$, target $T_2 = ${t2K.toFixed(2)}\\text{ K}$):\n\n` +
+            `• **Log Pressure Ratio ($\\ln(P_2/P_1) = ${lnRatio.toFixed(4)}$):** $$\\frac{P_2}{P_1} = e^{${lnRatio.toFixed(4)}} = ${Math.exp(lnRatio).toFixed(4)}$$\n` +
+            `• **Equilibrium Vapor Pressure at $T_2$ ($P_2 = ${p2.toFixed(3)}\\text{ ${pUnit}}$):** $$P_2 = \\mathbf{${p2.toFixed(3)}\\text{ ${pUnit}}}$$`,
+        };
+      }
+    }
+  }
+
   // Orbital Mechanics `Kepler's Third Law` Orbital Period (`T = 2*pi*sqrt(r^3 / mu)`), Circular Velocity (`sqrt(mu / r)`) & Escape Velocity (`sqrt(2*mu / r)`) Solver!
   if (
     (/\bkepler(?:'s?)?\s+third\s+law\b/i.test(lo) || (/\borbital\s+period\b/i.test(lo) && /\b(?:circular\s+orbit|altitude|orbital\s+radius)\b/i.test(lo))) &&

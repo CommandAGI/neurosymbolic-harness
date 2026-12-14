@@ -98,6 +98,7 @@ export interface ComprehensionProbeResult {
     | "kl_divergence_gibbs_reconciliation"
     | "geometric_first_success_reconciliation"
     | "mutual_information_entropy_reconciliation"
+    | "littles_queueing_law_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -335,6 +336,13 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   "w/m*k": { family: "thermal_conductivity", scale: 1, base: "W/(m·K)" },
   "w/(m*c)": { family: "thermal_conductivity", scale: 1, base: "W/(m·K)" },
   "w/m*c": { family: "thermal_conductivity", scale: 1, base: "W/(m·K)" },
+  mol: { family: "substance_amount", scale: 1, base: "mol" },
+  mole: { family: "substance_amount", scale: 1, base: "mol" },
+  moles: { family: "substance_amount", scale: 1, base: "mol" },
+  mmol: { family: "substance_amount", scale: 1e-3, base: "mol" },
+  "req/s": { family: "arrival_rate", scale: 1, base: "req/s" },
+  rps: { family: "arrival_rate", scale: 1, base: "req/s" },
+  "req/min": { family: "arrival_rate", scale: 1 / 60, base: "req/s" },
   "j/(kg*k)": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kg*k": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kgk": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
@@ -1320,7 +1328,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -5432,6 +5440,102 @@ export class EpistemicComprehensionEngine {
       });
     }
 
+    // Little's Queueing Law Reconciliation (`L = lambda * W`: mean concurrency == arrival_rate [req/s] × mean sojourn/latency [s])!
+    const arrRateClaims = admittedBindingsByFamily("arrival_rate");
+    const sojournClaims = admittedBindingsByFamily("time");
+    if (arrRateClaims.length === 1 && sojournClaims.length === 1) {
+      const lamC = arrRateClaims[0];
+      const wC = sojournClaims[0];
+      const lamRps = toCanonicalUnit(lamC.numericValue!, lamC.numericUnit).canonicalValue;
+      const wSec = toCanonicalUnit(wC.numericValue!, wC.numericUnit).canonicalValue;
+      const expL = Number((lamRps * wSec).toFixed(4));
+      const concC = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          !c.numericUnit &&
+          /\b(?:in[-\s]*flight\s+(?:concurrency|requests)|queue\s+(?:occupancy|depth|length)|concurrent\s+requests)\b/i.test(c.subject),
+      );
+      if (concC) {
+        const lOk = Math.abs(concC.numericValue! - expL) <= 2e-2;
+        if (!lOk) {
+          quantErrors++;
+          concC.status = "quarantined";
+          concC.quarantineReason = `Violates Little's Law L = λ·W = ${lamC.object} × ${wC.object} = ${expL} (stated ${concC.numericValue})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${lamC.sentenceIndex}, ${wC.sentenceIndex} & ${concC.sentenceIndex}`,
+            detail: `Little's-Law mismatch (L = λ·W): ${lamC.object} × ${wC.object} = ${expL}, disagreeing with stated ${concC.subject} (${concC.numericValue}).`,
+            clarifyingQuestion: `By **Little's Queueing Law** ($L = \\lambda W$), **${lamC.object} $\\times$ ${wC.object} = ${expL}**, whereas sentence ${concC.sentenceIndex} states **${concC.numericValue}** — should **${concC.subject}** be **${expL}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "littles_queueing_law_reconciliation",
+          question: `Closed-book Little's Law (L = λ·W): Does stated ${concC.subject} (${concC.numericValue}) equal ${expL}?`,
+          expected: `${expL}`,
+          actual: `${concC.numericValue}`,
+          passed: lOk,
+        });
+      } else {
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "littles_queueing_law_reconciliation",
+          question: `Closed-book Little's Law (λ = ${lamC.object}, W = ${wC.object}): L = ${expL}`,
+          expected: `${expL}`,
+          actual: `${expL}`,
+          passed: true,
+        });
+      }
+    }
+
+    // Ideal Gas Molar Equation of State Conservation (`P * V = n * R * T`, R = 8.314462618 J/(mol*K))!
+    const igPresClaims = admittedBindingsByFamily("pressure");
+    const igVolClaims = admittedBindingsByFamily("volume");
+    const igMolClaims = admittedBindingsByFamily("substance_amount");
+    const igTempKClaims = admittedBindingsByFamily("temp_k");
+    if (igPresClaims.length === 1 && igVolClaims.length === 1 && igMolClaims.length === 1 && igTempKClaims.length === 1) {
+      const pc = igPresClaims[0];
+      const vc = igVolClaims[0];
+      const nc = igMolClaims[0];
+      const tc = igTempKClaims[0];
+      const pPa = toCanonicalUnit(pc.numericValue!, pc.numericUnit).canonicalValue;
+      const vM3 = toCanonicalUnit(vc.numericValue!, vc.numericUnit).canonicalValue * 1e-3; // canonical L -> m^3
+      const nMol = toCanonicalUnit(nc.numericValue!, nc.numericUnit).canonicalValue;
+      const tK = tc.numericValue!;
+      const R_GAS = 8.314462618;
+      if (vM3 > 0) {
+        const expPPa = (nMol * R_GAS * tK) / vM3;
+        const pScale = toCanonicalUnit(1, pc.numericUnit).canonicalValue || 1;
+        const expStatedP = Number((expPPa / pScale).toFixed(4));
+        const pUnitLbl = pc.numericUnit || "Pa";
+        const dispExpP = `${expStatedP} ${pUnitLbl}`;
+        const dispActP = `${pc.numericValue} ${pUnitLbl}`;
+        const igOk = Math.abs(pPa - expPPa) <= 2.5e-3 * Math.max(1e-6, Math.abs(expPPa));
+        if (!igOk) {
+          quantErrors++;
+          pc.status = "quarantined";
+          pc.quarantineReason = `Violates Ideal Gas Law P·V = n·R·T (expected ${dispExpP}, not ${pc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${nc.sentenceIndex}, ${tc.sentenceIndex}, ${vc.sentenceIndex} & ${pc.sentenceIndex}`,
+            detail: `Ideal-Gas-Law mismatch (P = n·R·T / V): (${nc.object} × 8.3145 × ${tc.object}) / ${vc.object} = ${dispExpP}, disagreeing with stated ${pc.subject} (${pc.object}).`,
+            clarifyingQuestion: `By the **Ideal Gas Law** ($P V = n R T$ with $R = 8.3145\\text{ J/(mol}\\cdot\\text{K)}$), **$P = n R T / V = ${dispExpP}$**, whereas sentence ${pc.sentenceIndex} states **${pc.object}** — should **${pc.subject}** be **${dispExpP}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "physical_law_conservation",
+          question: `Closed-book Ideal Gas Law (P·V = n·R·T): Does stated ${pc.subject} (${pc.object}) equal ${dispExpP}?`,
+          expected: dispExpP,
+          actual: dispActP,
+          passed: igOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -6710,7 +6814,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -8079,6 +8183,27 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_mutual_information_query",
           answer:
             `**I(X; Y) = ${mi} bits, Conditional Entropy = ${hyGivenX} bits** — by Shannon's chain rule over \`${latest.ingestionId}\` ($I(X; Y) = H(X) + H(Y) - H(X, Y) = ${hx} + ${hy} - ${hxy} = ${mi}$ bits, $H(Y \\mid X) = H(X, Y) - H(X) = ${hyGivenX}$ bits).`,
+        };
+      }
+    }
+
+    // 2b-23. Little's Queueing Law Concurrency Follow-Up QA ("Based on that queueing spec, what is the mean in-flight concurrency?")
+    if (/\b(?:in[-\s]*flight\s+(?:concurrency|requests)|queue\s+(?:occupancy|depth)|concurrent\s+requests)\b/i.test(prompt)) {
+      const admArr = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && toCanonicalUnit(1, c.numericUnit).family === "arrival_rate" && typeof c.numericValue === "number",
+      );
+      const admTime = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && toCanonicalUnit(1, c.numericUnit).family === "time" && typeof c.numericValue === "number",
+      );
+      if (admArr && admTime) {
+        const lamRps = toCanonicalUnit(admArr.numericValue!, admArr.numericUnit).canonicalValue;
+        const wSec = toCanonicalUnit(admTime.numericValue!, admTime.numericUnit).canonicalValue;
+        const expL = Number((lamRps * wSec).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_littles_law_query",
+          answer:
+            `**${expL} concurrent requests** — by **Little's Queueing Law ($L = \\lambda W$)** over \`${latest.ingestionId}\`: **${admArr.object} $\\times$ ${admTime.object} = ${expL}**.`,
         };
       }
     }

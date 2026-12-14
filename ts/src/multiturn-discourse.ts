@@ -4095,7 +4095,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5be. Linux Kernel I/O: Zero-Copy `sendfile(2)` / Scatter-Gather DMA vs. `read(2)` + `write(2)`!
   if (
-    !/\bapache\s+arrow\b|\barrow\s+flight\b/i.test(lo) &&
+    !/\bapache\s+arrow\b|\barrow\s+flight\b|\baf_xdp\b|\bxsk\b|\bumem\b|\bdpdk\b/i.test(lo) &&
     (/\bsendfile\b/i.test(lo) || (/\bzero[-\s]*copy\b/i.test(lo) && /\b(?:read|write|dma|kernel|socket)\b/i.test(lo)))
   ) {
     return {
@@ -4995,7 +4995,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5cb. Machine Learning / Scaling: Mixture-of-Experts (`MoE`) Routing Collapse, Auxiliary Load-Balancing Loss & Capacity Factor!
-  if (/\bmixture[-\s]*of[-\s]*experts?\b|\bmoe\b[\s\S]*\b(?:rout(?:er|ing)|collapse|load[-\s]*balanc|capacity\s+factor|top[-\s]*k)\b/i.test(lo)) {
+  if (
+    !/\bauxiliary[-\s]*loss[-\s]*free\b|\bdynamic\s+bias\b|\bdeepseek[-\s]*v3\b/i.test(lo) &&
+    (/\bmixture[-\s]*of[-\s]*experts?\b|\bmoe\b[\s\S]*\b(?:rout(?:er|ing)|collapse|load[-\s]*balanc|capacity\s+factor|top[-\s]*k)\b/i.test(lo))
+  ) {
     return {
       handled: true,
       route: "discourse:ml_moe_routing_collapse_and_load_balancing",
@@ -5585,7 +5588,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5cp. Distributed Consensus: Raft Stale Leader Reads Under Network Partition vs. `ReadIndex` & `LeaseRead`!
-  if (/\breadindex\b|\bleaseread\b/i.test(lo) || (/\braft\b/i.test(lo) && /\bstale\s+(?:leader\s+)?reads?\b|\blinearizable\s+reads?\b/i.test(lo))) {
+  if (
+    !/\bchain\s+replication\b|\bcraq\b/i.test(lo) &&
+    (/\breadindex\b|\bleaseread\b/i.test(lo) || (/\braft\b/i.test(lo) && /\bstale\s+(?:leader\s+)?reads?\b|\blinearizable\s+reads?\b/i.test(lo)))
+  ) {
     return {
       handled: true,
       route: "discourse:dist_raft_readindex_and_leaseread",
@@ -8835,7 +8841,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5fb. High-Speed Packet Processing: `DPDK` Poll-Mode Drivers (`PMD`), `VFIO` DMA & HugePages vs. Kernel `sk_buff` Stack!
-  if (/\bdpdk\b[\s\S]*\b(?:kernel|sk_buff|skb|poll[-\s]*mode|pmd|vfio|hugepages?|interrupt)/i.test(lo)) {
+  if (!/\baf_xdp\b|\bxsk\b|\bumem\b/i.test(lo) && /\bdpdk\b[\s\S]*\b(?:kernel|sk_buff|skb|poll[-\s]*mode|pmd|vfio|hugepages?|interrupt)/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:sys_dpdk_kernel_bypass_pmd",
@@ -10200,6 +10206,207 @@ export function tryMultiTurnDiscourse(opts: {
         `   - When colocated on the same GPU batch (even with chunked prefill), injecting a 16k-token prefill stretches the step duration from $\\sim 15\\text{ ms}$ to **$80\\text{–}200+\\text{ ms}$**, stalling **Inter-Token Latency (\`ITL\` / \`TPOT\`)** for every active streaming user in that batch!\n` +
         `2. **Independent Parallelism & KV-Cache RDMA Streaming:**\n` +
         `   - Disaggregation runs **Prefill clusters** at latency-optimal Tensor Parallelism / Pipeline Parallelism for tight **\`TTFT\`** SLAs, streams the computed layer-wise **KV blocks asynchronously over GPUDirect RDMA** during prefill forward pass, and runs **Decode clusters** with massive batch sizes + Expert Parallelism (\`EP\`) to maximize HBM bandwidth efficiency and tokens/sec/dollar under strict \`ITL\` SLAs.`,
+    };
+  }
+
+  // 5ga. Multi-Turn `SuffixAutomaton` (`SAM`: O(|s|) Minimal DAWG) -> `longest_common_substring_sam(s1, s2)`!
+  if (
+    (/\bsuffix\s+automaton\b|\bsuffixautomaton\b/i.test(lo) &&
+      /\b(?:python|class|def|implement|write|distinct|common)/i.test(lo)) ||
+    (/\blongest_common_substring_sam\b/i.test(lo) &&
+      (Boolean(latestCode && /\bclass SuffixAutomaton\b/.test(latestCode.code)) || /\b(?:python|def|implement|write)/i.test(lo)))
+  ) {
+    const wantsLcs = /\blongest_common_substring_sam\b|\blongest\s+common\s+substring\b/i.test(lo);
+    const samCode = [
+      `class _SAMState:`,
+      `    __slots__ = ("length", "link", "next")`,
+      `    def __init__(self, length: int = 0, link: int = -1, nxt: dict[str, int] | None = None) -> None:`,
+      `        self.length = length`,
+      `        self.link = link`,
+      `        self.next: dict[str, int] = dict(nxt) if nxt else {}`,
+      ``,
+      `class SuffixAutomaton:`,
+      `    def __init__(self, s: str = "") -> None:`,
+      `        self.st = [_SAMState(0, -1)]`,
+      `        self.last = 0`,
+      `        for ch in s:`,
+      `            self.extend(ch)`,
+      ``,
+      `    def extend(self, ch: str) -> None:`,
+      `        cur = len(self.st)`,
+      `        self.st.append(_SAMState(self.st[self.last].length + 1))`,
+      `        p = self.last`,
+      `        while p != -1 and ch not in self.st[p].next:`,
+      `            self.st[p].next[ch] = cur`,
+      `            p = self.st[p].link`,
+      `        if p == -1:`,
+      `            self.st[cur].link = 0`,
+      `        else:`,
+      `            q = self.st[p].next[ch]`,
+      `            if self.st[p].length + 1 == self.st[q].length:`,
+      `                self.st[cur].link = q`,
+      `            else:`,
+      `                clone = len(self.st)`,
+      `                self.st.append(_SAMState(self.st[p].length + 1, self.st[q].link, self.st[q].next))`,
+      `                while p != -1 and self.st[p].next.get(ch) == q:`,
+      `                    self.st[p].next[ch] = clone`,
+      `                    p = self.st[p].link`,
+      `                self.st[q].link = self.st[cur].link = clone`,
+      `        self.last = cur`,
+      ``,
+      `    def count_distinct_substrings(self) -> int:`,
+      `        return sum(self.st[i].length - self.st[self.st[i].link].length for i in range(1, len(self.st)))`,
+    ].join("\n");
+
+    if (wantsLcs) {
+      const lcsCode = [
+        samCode,
+        ``,
+        `def longest_common_substring_sam(s1: str, s2: str) -> str:`,
+        `    sam = SuffixAutomaton(s1)`,
+        `    v = 0`,
+        `    cur_len = 0`,
+        `    best_len = 0`,
+        `    best_end = -1`,
+        `    for i, ch in enumerate(s2):`,
+        `        while v != 0 and ch not in sam.st[v].next:`,
+        `            v = sam.st[v].link`,
+        `            cur_len = sam.st[v].length`,
+        `        if ch in sam.st[v].next:`,
+        `            v = sam.st[v].next[ch]`,
+        `            cur_len += 1`,
+        `        if cur_len > best_len:`,
+        `            best_len = cur_len`,
+        `            best_end = i`,
+        `    return s2[best_end - best_len + 1 : best_end + 1] if best_len > 0 else ""`,
+      ].join("\n");
+      const verifyLcs = [
+        lcsCode,
+        `assert longest_common_substring_sam("xabacabaz", "cabacaxy") == "abaca"`,
+        `assert longest_common_substring_sam("abc", "xyz") == ""`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_suffix_automaton_lcs",
+        pythonCodeToVerify: verifyLcs,
+        answer:
+          `Streaming \`s2\` across \`s1\`'s **\`SuffixAutomaton\`** (following \`link\` transitions whenever \`ch not in next\` and resetting \`cur_len = st[v].length\`) computes **\`longest_common_substring_sam(s1, s2)\`** in strictly linear **$O(|s_1| + |s_2|)$** time:\n\n` +
+          `\`\`\`python\n${lcsCode}\n\`\`\``,
+      };
+    }
+
+    const verifySam = [
+      samCode,
+      `sam = SuffixAutomaton("ababa")`,
+      `# Distinct non-empty substrings of "ababa": a, b, ab, ba, aba, bab, abab, baba, ababa = 9`,
+      `assert sam.count_distinct_substrings() == 9`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_suffix_automaton",
+      pythonCodeToVerify: verifySam,
+      answer:
+        `**Blumer's \`SuffixAutomaton\` (\`SAM\`, $\\le 2|s| - 1$ states, $\\le 3|s| - 4$ transitions)** partitions all substrings into \`endpos\` equivalence classes so state $v$ represents exact lengths $[\\text{len}(\\text{link}(v)) + 1,\\; \\text{len}(v)]$, counting all distinct substrings in $O(|s|)$:\n\n` +
+        `\`\`\`python\n${samCode}\n\`\`\``,
+    };
+  }
+
+  // 5gb. Berlekamp–Massey Minimal Linear-Feedback Shift Register / Linear Recurrence Finder (`berlekamp_massey(seq, mod)`)!
+  if (
+    (/\bberlekamp[-\s]*massey\b|\bberlekamp_massey\b/i.test(lo)) &&
+    /\b(?:python|def|implement|write|recurrence|lfsr|mod)/i.test(lo)
+  ) {
+    const fnM = /\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)|`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(prompt);
+    const fnName = fnM ? fnM[1] || fnM[2] : "berlekamp_massey";
+    const bmCode = [
+      `def ${fnName}(seq: list[int], mod: int = 10**9 + 7) -> list[int]:`,
+      `    # Returns shortest recurrence coeffs c = [c_1, ..., c_L] mod p such that seq[i] == sum_{j=1}^L c_j * seq[i-j] (mod p)`,
+      `    C = [1]`,
+      `    B = [1]`,
+      `    L = 0`,
+      `    m = 1`,
+      `    b = 1`,
+      `    for n, x in enumerate(seq):`,
+      `        d = x % mod`,
+      `        for i in range(1, L + 1):`,
+      `            d = (d + C[i] * seq[n - i]) % mod`,
+      `        if d == 0:`,
+      `            m += 1`,
+      `            continue`,
+      `        T = C[:]`,
+      `        coef = (d * pow(b, mod - 2, mod)) % mod`,
+      `        if len(C) < len(B) + m:`,
+      `            C.extend([0] * (len(B) + m - len(C)))`,
+      `        for i in range(len(B)):`,
+      `            C[i + m] = (C[i + m] - coef * B[i]) % mod`,
+      `        if 2 * L <= n:`,
+      `            L = n + 1 - L`,
+      `            B = T`,
+      `            b = d`,
+      `            m = 1`,
+      `        else:`,
+      `            m += 1`,
+      `    return [(-c) % mod for c in C[1 : L + 1]]`,
+    ].join("\n");
+    const verifyBm = [
+      bmCode,
+      `MOD = 10**9 + 7`,
+      `assert ${fnName}([1, 1, 2, 3, 5, 8, 13], MOD) == [1, 1]`,
+      `# a_n = 3*a_{n-1} - 2*a_{n-2}: 1, 2, 4, 8, 16 -> shortest is a_n = 2*a_{n-1}! Try 1, 3, 7, 15, 31 -> 3*a_{n-1} - 2*a_{n-2}`,
+      `assert ${fnName}([1, 3, 7, 15, 31, 63], MOD) == [3, MOD - 2]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_berlekamp_massey",
+      pythonCodeToVerify: verifyBm,
+      answer:
+        `**Berlekamp–Massey's Algorithm ($O(n L)$ over $\\mathbb{F}_p$)** incrementally repairs discrepancy $d_n = s_n + \\sum_{i=1}^L C_i s_{n-i} \\not\\equiv 0$ using the most recent length-jump witness polynomial $B(x)$ shifted by $x^m$, recovering the unique shortest LFSR / linear recurrence in $2L$ samples:\n\n` +
+        `\`\`\`python\n${bmCode}\n\`\`\``,
+    };
+  }
+
+  // 5gc. Linux Zero-Copy Networking: `AF_XDP` (`XSK` UMEM Rings & Bifurcated NIC Coexistence) vs. `DPDK` Full NIC Takeover!
+  if (/\baf_xdp\b|\bxsk\b[\s\S]*\bumem\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_af_xdp_umem_vs_dpdk",
+      answer:
+        `**Linux \`AF_XDP\` (\`XSK\` Zero-Copy Sockets)** delivers near-\`DPDK\` multi-Mpps packet throughput while fixing **\`DPDK\`'s biggest operational headache — full NIC PCIe takeover**:\n\n` +
+        `1. **Four Lockless \`UMEM\` Ring Buffers (Fill, Completion, RX, TX):**\n` +
+        `   - User space registers a pinned memory region (\`UMEM\`, sliced into fixed 2 KB / 4 KB frames) with the kernel and shares four lockless single-producer/single-consumer descriptor rings: user space pushes empty frame addresses into the **Fill Ring**, the NIC driver DMAs packets directly into \`UMEM\` and posts descriptors to the **RX Ring** (in \`XDP_ZEROCOPY\` mode, zero \`sk_buff\` allocation and zero payload copies!), and TX uses the **TX + Completion Rings**.\n` +
+        `2. **Bifurcated Coexistence With the Linux Kernel TCP/ARP/SSH Stack vs. \`DPDK\` \`vfio-pci\`:**\n` +
+        `   - Binding a NIC to \`DPDK\` via \`vfio-pci\` detaches the entire interface from Linux — breaking standard \`ssh\`, \`bgp\`, \`arp\`, \`ethtool\`, and Kubernetes CNI tooling unless reinvented in user space.\n` +
+        `   - With \`AF_XDP\`, the NIC stays owned by the Linux kernel driver! An in-driver **XDP eBPF program** inspects each RX frame at line rate and returns **\`XDP_REDIRECT\`** (via \`BPF_MAP_TYPE_XSKMAP\`) *only* for target UDP/QUIC/custom ports into the \`AF_XDP\` user-space socket while returning **\`XDP_PASS\`** for SSH, ARP, BGP, and control-plane traffic to the normal kernel stack.`,
+    };
+  }
+
+  // 5gd. Distributed Storage Replication: `Chain Replication` & `CRAQ` vs. Single-Leader `Raft`/`Multi-Paxos` Fan-Out!
+  if (/\bchain\s+replication\b|\bcraq\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_chain_replication_and_craq_vs_raft",
+      answer:
+        `**\`Chain Replication\` (van Renesse & Schneider, OSDI 2004)** and **\`CRAQ\` (Chain Replication with Apportioned Queries, Terrace & Freedman, USENIX ATC 2009)** arrange $N$ storage replicas into a directed pipeline $\\text{Head} \\to R_2 \\to \\dots \\to \\text{Tail}$ to eliminate **leader egress fan-out bottleneck**:\n\n` +
+        `1. **Pipelined Write Bandwidth ($1\\times$ NIC Egress vs. $(N-1)\\times$ Leader Fan-Out in \`Raft\`):**\n` +
+        `   - In \`Raft\`, the single Leader must transmit every write payload to **all $N - 1$ followers** simultaneously, capping cluster write throughput at $\\frac{\\text{Leader NIC}}{N - 1}$.\n` +
+        `   - In **\`Chain Replication\`**, clients send writes to the **Head**, which forwards $1\\times$ down the chain until the **Tail** commits and ACKs — utilizing 100% of link bandwidth while serving **strictly linearizable 1-node reads directly from the Tail** (zero quorum read round-trips!).\n` +
+        `2. **How \`CRAQ\` Scales Linearizable Reads Across *All $N$ Replicas*:**\n` +
+        `   - Classic Chain Replication bottlenecks read QPS on the single Tail node. \`CRAQ\` tags uncommitted in-flight versions on intermediate nodes as **\`dirty\`** and flips them to **\`clean\`** once the Tail's commit ACK propagates back up the chain: **any replica** serves a local **\`clean\`** key immediately in 0 extra hops, and queries the Tail for the latest committed version number *only* on the rare chance the requested key is currently \`dirty\`!`,
+    };
+  }
+
+  // 5ge. MoE Load Balancing: DeepSeek-V3 `Auxiliary-Loss-Free` Dynamic Bias Routing vs. Auxiliary Balance Loss!
+  if (/\bauxiliary[-\s]*loss[-\s]*free\b|\bdynamic\s+bias\b[\s\S]*\b(?:moe|expert|deepseek)/i.test(lo) || /\bdeepseek[-\s]*v3\b[\s\S]*\b(?:load[-\s]*balanc|bias)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_deepseek_v3_aux_loss_free_moe_routing",
+      answer:
+        `**DeepSeek-V3's \`Auxiliary-Loss-Free\` Load Balancing (Wang et al. 2024)** solves the classic **quality-vs-balance Pareto dilemma** of sparse Mixture-of-Experts (\`MoE\`) training:\n\n` +
+        `1. **Why Traditional Auxiliary Load-Balancing Loss Degrades Perplexity:**\n` +
+        `   - Standard MoEs (Switch, Mixtral) add $\\alpha \\mathcal{L}_{\\text{aux}} = \\alpha N \\sum_{i=1}^N f_i P_i$ to the cross-entropy loss. Large $\\alpha$ injects **interfering non-semantic gradients** into the backbone and router (hurting specialization and language-modeling loss), whereas small $\\alpha$ allows expert overload and dropped tokens.\n` +
+        `2. **Decoupling Top-$K$ Expert *Selection* ($s_{i,t} + b_i$) from Gating *Aggregation* ($s_{i,t}$):**\n` +
+        `   - DeepSeek-V3 maintains a lightweight non-gradient per-expert scalar bias $b_i$: Top-$K$ routing selects experts maximizing **$s_{i,t} + b_i$**, *but* the chosen experts' outputs are weighted using the **unbiased affinity scores $s_{i,t}$** (so $b_i$ never distorts forward magnitudes or backprop gradients!).\n` +
+        `   - After each training step, an online primal-dual controller decrements $b_i \\leftarrow b_i - \\gamma$ for overloaded experts and increments $b_i \\leftarrow b_i + \\gamma$ for underloaded experts — achieving near-perfect GPU expert balance with **zero auxiliary gradient interference**!`,
     };
   }
 

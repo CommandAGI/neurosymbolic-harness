@@ -5253,6 +5253,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 149: Wave 58 — Little's Queueing Law L=lambda*W + QA & Ideal Gas Molar Law P*V=n*R*T ──
+  {
+    sessionId: "fuzz_wave58_epistemic_littles_law_and_ideal_gas_molar",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nArrival rate is 50 req/s. Mean sojourn latency is 200 ms. Mean in-flight concurrency is 25.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*= 10\b/i,
+      },
+      {
+        prompt: "Mean in-flight concurrency is 10",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that queueing spec, what is the mean in-flight concurrency?",
+        mustMatch: /^\*\*10 concurrent requests\*\*[\s\S]*Little/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nGas molar amount is 2 mol. Chamber temperature is 300 K. Chamber volume is 25 L. Chamber pressure is 320 kPa.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*199\.5471 kPa/i,
+      },
+      {
+        prompt: "Chamber pressure is 199.5471 kPa",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 150: Wave 58 — Parseval DFT, Sylvester Rank, SuffixAutomaton -> LCS, Berlekamp-Massey, AF_XDP, CRAQ, DeepSeek-V3 MoE & Clausius-Clapeyron ──
+  {
+    sessionId: "fuzz_wave58_parseval_sylvester_sam_berlekampmassey_afxdp_craq_deepseekmoe_clausius",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `SuffixAutomaton` counting all distinct substrings of s in O(n) time",
+        mustMatch: /class SuffixAutomaton/,
+        pyAssert:
+          'sam = SuffixAutomaton("ababa"); assert sam.count_distinct_substrings() == 9',
+      },
+      {
+        prompt:
+          "now extend `SuffixAutomaton` with `longest_common_substring_sam(s1, s2)` running in O(|s1| + |s2|) time",
+        mustMatch: /def longest_common_substring_sam/,
+        pyAssert:
+          'assert longest_common_substring_sam("xabacabaz", "cabacaxy") == "abaca"',
+      },
+      {
+        prompt:
+          "write a python function `berlekamp_massey(seq, mod)` finding the shortest linear recurrence modulo a prime",
+        mustMatch: /def berlekamp_massey/,
+        pyAssert:
+          "assert berlekamp_massey([1, 1, 2, 3, 5, 8, 13], 10**9 + 7) == [1, 1]",
+      },
+      {
+        prompt:
+          "prove Parseval's DFT energy theorem for discrete signals in C^N",
+        mustMatch: /HARD_VERIFIED[\s\S]*24 \/ 4/,
+      },
+      {
+        prompt:
+          "prove Parseval's DFT theorem holds without the 1/N factor for unnormalized DFT",
+        mustMatch: /FALSIFIED[\s\S]*N · ∑ \|x_t\|²/,
+      },
+      {
+        prompt:
+          "prove Sylvester's rank inequality rank(A B) >= rank(A) + rank(B) - n",
+        mustMatch: /HARD_VERIFIED[\s\S]*ker\(A\) ∩ im\(B\)/,
+      },
+      {
+        prompt:
+          "prove Sylvester's rank inequality implies rank(A B) = min(rank(A), rank(B)) for all matrices",
+        mustMatch: /FALSIFIED[\s\S]*\[\[0, 1\], \[0, 0\]\]/,
+      },
+      {
+        prompt:
+          "how does Linux AF_XDP (XSK sockets and UMEM rings) achieve zero-copy packet processing while coexisting with the kernel TCP/SSH stack unlike DPDK?",
+        mustMatch: /Fill Ring[\s\S]*XDP_REDIRECT[\s\S]*XDP_PASS/i,
+      },
+      {
+        prompt:
+          "how do Chain Replication and CRAQ eliminate single-leader Raft write fan-out and scale linearizable reads across all replicas?",
+        mustMatch: /Head[\s\S]*Tail[\s\S]*dirty/i,
+      },
+      {
+        prompt:
+          "how does DeepSeek-V3 auxiliary-loss-free dynamic bias MoE routing balance experts without degrading language-modeling perplexity?",
+        mustMatch: /s_\{i,t\} \+ b_i[\s\S]*unbiased/i,
+      },
+      {
+        prompt:
+          "Using the Clausius-Clapeyron equation, calculate the vapor pressure of water (enthalpy of vaporization 40.7 kJ/mol, vapor pressure 101.325 kPa at 373.15 K) when cooled to 353.15 K.",
+        mustMatch: /48\.202/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
