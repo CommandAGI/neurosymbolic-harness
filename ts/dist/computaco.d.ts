@@ -64,6 +64,7 @@ export type GuiSubgoal = {
         path: string;
         content?: string;
     };
+    expectedDeletedFile?: string;
     rawClause: string;
 } | {
     kind: "type_text";
