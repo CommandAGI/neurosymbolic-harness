@@ -26,6 +26,7 @@ import {
   DIM_TEMPERATURE,
   DIM_TIME,
   DIM_VELOCITY,
+  DIM_VOLTAGE,
   DIM_VOLUME,
   dimsEqual,
   emptyCostBreakdown,
@@ -138,13 +139,17 @@ export function groundAffordancesAndRoles(
     if (bindings.mass === undefined) bindings.mass = massMention.rawToken;
   }
 
-  // 3. Lumped RC Circuit Affordance
+  // 3. Lumped RC Circuit Affordance (including optional step supply voltage `v_supply` and transient evaluation time `time`!)
   const resMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_RESISTANCE));
   const capMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_CAPACITANCE));
   if (resMention && capMention) {
     signals.push("rc", "physics.electronics");
     if (bindings.resistance === undefined) bindings.resistance = resMention.rawToken;
     if (bindings.capacitance === undefined) bindings.capacitance = capMention.rawToken;
+    const voltMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_VOLTAGE));
+    if (bindings.v_supply === undefined && voltMention) bindings.v_supply = voltMention.rawToken;
+    const rcTimeMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_TIME));
+    if (bindings.time === undefined && rcTimeMention) bindings.time = rcTimeMention.rawToken;
   }
 
   // 4. Ideal Gas Stoichiometry Affordance

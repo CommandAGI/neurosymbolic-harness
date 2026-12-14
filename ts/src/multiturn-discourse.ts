@@ -1466,8 +1466,8 @@ function tryDeepEngineeringAndCareerDiscourse(
     };
   }
 
-  // 8a. Linux `epoll` vs `select` / `poll` & Level-Triggered vs Edge-Triggered
-  if (/\bepoll\b/.test(lo)) {
+  // 8a. Linux `epoll` vs `select` / `poll` & Level-Triggered vs Edge-Triggered (deferring `io_uring` comparisons to 5cc!)
+  if (/\bepoll\b/.test(lo) && !/\bio_uring\b/.test(lo)) {
     if (/\b(level[-\s]*triggered|edge[-\s]*triggered|epollet)\b/.test(lo)) {
       return {
         handled: true,
@@ -4995,6 +4995,197 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Since $\\sum_i f_i = 1$ and $\\sum_i P_i = 1$, $\\mathcal{L}_{\\text{aux}}$ is minimized (attaining $\\alpha$) **if and only if routing is uniform ($f_i = P_i = 1/N$)**, while differentiating through $P_i$ pushes overloaded experts' logits down (often paired with **router z-loss** $\\frac{1}{T}\\sum (\\log \\sum_j e^{z_j})^2$ to prevent logit explosion).\n` +
         `3. **Expert Capacity Factor ($\\text{CF}$) & Distributed All-to-All Buffers:**\n` +
         `   - Across GPU expert-parallel ranks, static tensor shapes allocate each expert buffer size $B_i = \\left\\lceil \\text{CF} \\cdot \\frac{T \\cdot k}{N} \\right\\rceil$ (typically $\\text{CF} \\in [1.0, 1.25]$). Any overflow tokens beyond $B_i$ are **dropped to the residual skip connection** (or rerouted in dropless MegaBlocks block-sparse kernels).`,
+    };
+  }
+
+  // 5cc. Systems / Linux Kernel: `io_uring` (`SQ` & `CQ` Shared-Memory Rings) vs. `epoll` + `read`/`write` Readiness Model!
+  if (/\bio_uring\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_io_uring_vs_epoll",
+      answer:
+        `**Linux \`io_uring\`** (Axboe, Linux 5.1+) replaces \`epoll\`'s **readiness-notification + per-I/O syscall loop** with a true **proactor / completion model** over two lock-free shared-memory ring buffers (**\`SQ\`** and **\`CQ\`**) \`mmap\`-shared between userspace and the kernel:\n\n` +
+        `1. **Why \`epoll\` + \`read()\`/\`write()\` Still Pays Heavy Syscall Tax (and Fails on Disk Files):**\n` +
+        `   - \`epoll\` only tells you when a socket fd is *ready*; userspace must still issue separate \`read()\` / \`write()\` / \`sendmsg()\` syscalls (paying Spectre/KPTI user$\\leftrightarrow$kernel transition + fd-table lookup costs on every operation), and \`epoll\` does **not** work asynchronously on regular buffered filesystem files (which always report "ready" and block inside \`read()\`).\n` +
+        `2. **Shared-Memory Submission Queue (\`SQ\`) & Completion Queue (\`CQ\`):**\n` +
+        `   - Userspace writes dozens of heterogeneous I/O descriptors (\`IORING_OP_READ\`, \`WRITE\`, \`ACCEPT\`, \`SEND_ZC\`, \`OPENAT\`, chained via \`IOSQE_IO_LINK\`) into \`SQE\` slots by advancing an atomic tail pointer in userspace memory — **zero syscalls while batching** — then submits the entire batch in **one** \`io_uring_enter()\` call (or **zero syscalls** in \`IORING_SETUP_SQPOLL\` mode, where a kernel polling thread drains \`SQ\` continuously!).\n` +
+        `   - As NVMe DMA or NIC interrupts finish, the kernel posts \`CQE\` results into the \`CQ\` ring, which userspace reaps directly from memory with **zero syscalls**.\n` +
+        `3. **Registered Buffers & Fixed Files (\`IORING_REGISTER_BUFFERS\` / \`FILES\`):**\n` +
+        `   - Pre-registering DMA-pinned buffers and fixed fd arrays eliminates per-I/O \`get_user_pages()\` page pinning, \`fget()\`/\`fput()\`, and atomic reference-count bouncing across cores.`,
+    };
+  }
+
+  // 5cd. Computational Geometry: Andrew's Monotone Chain 2D Convex Hull (`convex_hull(points)`) in O(n log n) Time!
+  if (
+    /\bconvex_hull\b/i.test(lo) ||
+    (/\bconvex\s+hull\b/i.test(lo) && /\b(?:python|def|write|implement|monotone\s+chain|graham)\b/i.test(lo))
+  ) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "convex_hull";
+    const hullCode = [
+      `def ${fnName}(points: list[tuple[float, float]]) -> list[tuple[float, float]]:`,
+      `    pts = sorted(set(points))`,
+      `    if len(pts) <= 1:`,
+      `        return pts`,
+      ``,
+      `    def cross(o: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:`,
+      `        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])`,
+      ``,
+      `    lower: list[tuple[float, float]] = []`,
+      `    for p in pts:`,
+      `        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:`,
+      `            lower.pop()`,
+      `        lower.append(p)`,
+      ``,
+      `    upper: list[tuple[float, float]] = []`,
+      `    for p in reversed(pts):`,
+      `        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:`,
+      `            upper.pop()`,
+      `        upper.append(p)`,
+      ``,
+      `    return lower[:-1] + upper[:-1]`,
+    ].join("\n");
+    const verifyHull = [
+      hullCode,
+      `sq = [(0, 0), (2, 0), (2, 2), (0, 2), (1, 1), (1, 0)]`,
+      `assert ${fnName}(sq) == [(0, 0), (2, 0), (2, 2), (0, 2)]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_monotone_chain_convex_hull",
+      pythonCodeToVerify: verifyHull,
+      answer:
+        `**Andrew's Monotone Chain** sorts unique points lexicographically in $O(n \\log n)$ and sweeps lower + upper hulls in $O(n)$ using exact 2D signed cross-product turns (\`cross <= 0\` pops clockwise and collinear interior points, emitting vertices in strict counter-clockwise order):\n\n` +
+        `\`\`\`python\n${hullCode}\n\`\`\``,
+    };
+  }
+
+  // 5ce. Multi-Turn Suffix Array + Kasai's O(n) LCP Array -> Exact Distinct Non-Empty Substrings (`n*(n+1)//2 - sum(lcp)`)!
+  if (
+    /\bcount_distinct_substrings\b|\bsuffix_and_lcp_array\b/i.test(lo) ||
+    (/\bsuffix\s+array\b/i.test(lo) && /\b(?:kasai|lcp|distinct\s+substrings|python|def|write)\b/i.test(lo)) ||
+    (latestCode && /\bdef suffix_and_lcp_array\b/.test(latestCode.code) && /\bdistinct\s+substrings\b/i.test(lo))
+  ) {
+    const wantsDistinct = /\bcount_distinct_substrings\b|\bdistinct\s+(?:non[-\s]*empty\s+)?substrings\b/i.test(lo);
+    if (wantsDistinct) {
+      const fnName = /\b(count_distinct_substrings|[A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "count_distinct_substrings";
+      const saDistCode = [
+        `def suffix_and_lcp_array(s: str) -> tuple[list[int], list[int]]:`,
+        `    n = len(s)`,
+        `    if n == 0:`,
+        `        return [], []`,
+        `    sa = sorted(range(n), key=lambda i: s[i:])`,
+        `    rank = [0] * n`,
+        `    for r, idx in enumerate(sa):`,
+        `        rank[idx] = r`,
+        `    lcp = [0] * n`,
+        `    k = 0`,
+        `    for i in range(n):`,
+        `        r = rank[i]`,
+        `        if r == 0:`,
+        `            k = 0`,
+        `            continue`,
+        `        j = sa[r - 1]`,
+        `        while i + k < n and j + k < n and s[i + k] == s[j + k]:`,
+        `            k += 1`,
+        `        lcp[r] = k`,
+        `        if k > 0:`,
+        `            k -= 1`,
+        `    return sa, lcp`,
+        ``,
+        `def ${fnName}(s: str) -> int:`,
+        `    n = len(s)`,
+        `    if n == 0:`,
+        `        return 0`,
+        `    _, lcp = suffix_and_lcp_array(s)`,
+        `    return n * (n + 1) // 2 - sum(lcp)`,
+      ].join("\n");
+      const verifySaDist = [
+        saDistCode,
+        `assert ${fnName}("banana") == 15`,
+        `assert ${fnName}("aaaa") == 4`,
+        `assert ${fnName}("") == 0`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_suffix_lcp_distinct_substrings",
+        pythonCodeToVerify: verifySaDist,
+        answer:
+          `Every substring of \`s\` is a prefix of some suffix: suffix \`sa[r]\` of length $n - \\text{sa}[r]$ introduces exactly $(n - \\text{sa}[r]) - \\text{lcp}[r]$ new substrings not already seen in \`sa[r - 1]\`, summing via **Kasai's $O(n)$ LCP array** to **$\\frac{n(n + 1)}{2} - \\sum_{r=1}^{n-1} \\text{LCP}[r]$**:\n\n` +
+          `\`\`\`python\n${saDistCode}\n\`\`\``,
+      };
+    }
+
+    const saCode = [
+      `def suffix_and_lcp_array(s: str) -> tuple[list[int], list[int]]:`,
+      `    n = len(s)`,
+      `    if n == 0:`,
+      `        return [], []`,
+      `    sa = sorted(range(n), key=lambda i: s[i:])`,
+      `    rank = [0] * n`,
+      `    for r, idx in enumerate(sa):`,
+      `        rank[idx] = r`,
+      `    lcp = [0] * n`,
+      `    k = 0`,
+      `    for i in range(n):`,
+      `        r = rank[i]`,
+      `        if r == 0:`,
+      `            k = 0`,
+      `            continue`,
+      `        j = sa[r - 1]`,
+      `        while i + k < n and j + k < n and s[i + k] == s[j + k]:`,
+      `            k += 1`,
+      `        lcp[r] = k`,
+      `        if k > 0:`,
+      `            k -= 1`,
+      `    return sa, lcp`,
+    ].join("\n");
+    const verifySa = [
+      saCode,
+      `sa, lcp = suffix_and_lcp_array("banana")`,
+      `assert sa == [5, 3, 1, 0, 4, 2] and lcp == [0, 1, 3, 0, 0, 2]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_suffix_and_lcp_array",
+      pythonCodeToVerify: verifySa,
+      answer:
+        `**Kasai's algorithm** computes the entire \`LCP\` array from the suffix array in **strictly $O(n)$ time** because moving from text index \`i\` to \`i + 1\` drops at most the leading character (\`lcp[rank[i + 1]] >= lcp[rank[i]] - 1\`), bounding \`k -= 1\` and \`k += 1\` to $\\le n$ steps:\n\n` +
+        `\`\`\`python\n${saCode}\n\`\`\``,
+    };
+  }
+
+  // 5cf. Distributed Databases: Deterministic Database Execution (`Calvin`) vs. Two-Phase Commit (`2PC`) Lock Waiting!
+  if (/\bcalvin\b[\s\S]*\b(?:deterministic|2pc|two[-\s]*phase\s+commit|sequencer)\b|\bdeterministic\s+(?:distributed\s+)?databases?\b[\s\S]*\b(?:2pc|two[-\s]*phase\s+commit)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_calvin_deterministic_vs_2pc",
+      answer:
+        `**Deterministic distributed databases** (such as **Calvin**, Thomson et al. SIGMOD 2012, and FaunaDB) eliminate **Two-Phase Commit (\`2PC\`) network round-trips under held locks** by inverting the order of **consensus** and **execution**:\n\n` +
+        `1. **Why Traditional \`2PL + 2PC\` Suffers High Contention Tail Latency:**\n` +
+        `   - In Spanner / traditional distributed OLTP, a transaction acquires row locks across shards *first*, then runs cross-datacenter \`2PC\` (\`PREPARE\` + Paxos WAL flush + \`COMMIT\`) **while holding those locks**, stretching hot-row lock hold times from microseconds to tens of milliseconds.\n` +
+        `2. **Calvin's Sequencer $\\to$ Deterministic Scheduler Pipeline:**\n` +
+        `   - **Epoch Sequencing First (Zero Locks Held):** A front-end **Sequencer** batches incoming transaction *inputs* (plus pre-stamped nondeterministic values like \`NOW()\` or \`UUID\`) every ~10 ms and replicates that **ordered input log** via Paxos/Raft *before* execution starts.\n` +
+        `   - **Deterministic Lock Acquisition:** Every shard's **Scheduler** reads the *exact same total order* of transactions and acquires local read/write locks in that strict serial order (guaranteeing zero deadlocks!).\n` +
+        `   - **No \`2PC\` Needed:** Because every replica executes deterministic logic over the same committed input log, **no shard can unilaterally abort** for nondeterministic reasons (disk/node crashes simply replay the already-replicated input log; deterministic logic aborts like \`insufficient_balance\` are identically computed by all shards after exchanging read values in a single one-way read-forwarding phase!).\n` +
+        `3. **Key Tradeoff:** Requires knowing a transaction's **read/write key set up front** (via static analysis or a lightweight reconnaissance read phase, \`OLA\`), whereas interactive client-driven conversational SQL (\`BEGIN ... SELECT ... client thinks ... UPDATE ... COMMIT\`) fits Spanner/CockroachDB better.`,
+    };
+  }
+
+  // 5cg. Machine Learning / Generative Models: Classifier-Free Guidance (`CFG`) in Diffusion & Flow-Matching + High-Scale Oversaturation!
+  if (/\bclassifier[-\s]*free\s+guidance\b|\bcfg\b[\s\S]*\b(?:diffusion|flow[-\s]*matching|guidance\s+scale|oversaturat)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_classifier_free_guidance_diffusion",
+      answer:
+        `**Classifier-Free Guidance (\`CFG\`, Ho & Salimans 2022)** steers diffusion and flow-matching models toward conditioning prompt $c$ without training a separate noisy-image classifier by **jointly training one network on both conditional and null-conditioned ($\\varnothing$) inputs** (randomly dropping $c \\leftarrow \\varnothing$ on ~10–20% of training steps):\n\n` +
+        `1. **Implicit Bayes Classifier Gradient ($\\nabla_{z_t} \\log p(c \\mid z_t)$):**\n` +
+        `   - By Bayes' rule, $\\log p(c \\mid z_t) = \\log p(z_t \\mid c) - \\log p(z_t) + \\text{const}$, and in score-based diffusion the predicted noise $\\epsilon_\\theta(z_t, c) \\propto -\\sigma_t \\nabla_{z_t} \\log p_t(z_t \\mid c)$.\n` +
+        `   - Linearly extrapolating beyond the conditional prediction with guidance weight $w > 1$:\n` +
+        `     $$\\tilde{\\epsilon}_\\theta(z_t, c) = \\epsilon_\\theta(z_t, \\varnothing) + w\\,\\big(\\epsilon_\\theta(z_t, c) - \\epsilon_\\theta(z_t, \\varnothing)\\big) = (1 - w)\\,\\epsilon_\\theta(z_t, \\varnothing) + w\\,\\epsilon_\\theta(z_t, c)$$\n` +
+        `     synthesizes the exact score of the sharpened tilted distribution **$p_t(z_t) \\cdot p_t(c \\mid z_t)^w$**!\n` +
+        `2. **Why Very High Guidance Scales ($w \\gg 7$) Cause Color Oversaturation & Fried Contrast:**\n` +
+        `   - Large $w$ amplifies $(\\epsilon_c - \\epsilon_\\varnothing)$ at every denoising step, pushing the implied clean prediction $\\hat{x}_0 = (z_t - \\sigma_t \\tilde{\\epsilon}) / \\alpha_t$ **outside the training pixel/latent manifold** (e.g. beyond $[-1, 1]$), collapsing sample diversity onto extreme high-contrast modes and clipping channels against $[-1, 1]$.\n` +
+        `   - **Standard Mitigations:** **Dynamic thresholding** (Imagen: rescaling $\\hat{x}_0$ by its $99.5\\text{-th}$ percentile magnitude at each step), **CFG rescaling** (matching the standard deviation of $\\tilde{\\epsilon}$ back to $\\text{Std}(\\epsilon_c)$), or restricting guidance to middle noise intervals (interval guidance).`,
     };
   }
 

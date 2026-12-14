@@ -8,7 +8,7 @@
  * into typed operator port bindings, counterfactual re-executions, and invariance proofs.
  */
 import { extractReactionEquationFromPrompt } from "./science-and-code-packs.js";
-import { DIM_ACCELERATION, DIM_CAPACITANCE, DIM_LENGTH, DIM_MASS, DIM_RESISTANCE, DIM_STIFFNESS, DIM_SUBSTANCE, DIM_TEMPERATURE, DIM_TIME, DIM_VELOCITY, DIM_VOLUME, dimsEqual, emptyCostBreakdown, parseQuantity, } from "./types-and-units.js";
+import { DIM_ACCELERATION, DIM_CAPACITANCE, DIM_LENGTH, DIM_MASS, DIM_RESISTANCE, DIM_STIFFNESS, DIM_SUBSTANCE, DIM_TEMPERATURE, DIM_TIME, DIM_VELOCITY, DIM_VOLTAGE, DIM_VOLUME, dimsEqual, emptyCostBreakdown, parseQuantity, } from "./types-and-units.js";
 const QUANTITY_SCAN_RE = /(?:^|[^a-zA-Z0-9_])([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*(m\/s\^2|m\/s2|m\/s|km\/h|N\/m|kg\/s|g\/mol|kg\/mol|kOhm|MOhm|Ohm|ohm|Ω|uF|µF|nF|pF|mF|kPa|MPa|Pa|atm|bar|kHz|MHz|Hz|degC|°C|degrees|degree|deg|°|radians|radian|rad|meters|meter|centimeters|centimeter|millimeters|millimeter|cm|mm|km|in|ft|m|kilograms|kilogram|grams|gram|kg|mg|g|lb|mmol|mol|liters|liter|m\^3|mL|L|seconds|second|sec|minutes|minute|min|hours|hour|hr|ms|s|K|V|mV|A|mA|F)(?=$|[^a-zA-Z0-9_])/gi;
 export function scanQuantitiesInPrompt(prompt) {
     const out = [];
@@ -85,7 +85,7 @@ export function groundAffordancesAndRoles(prompt, baseBindings) {
         if (bindings.mass === undefined)
             bindings.mass = massMention.rawToken;
     }
-    // 3. Lumped RC Circuit Affordance
+    // 3. Lumped RC Circuit Affordance (including optional step supply voltage `v_supply` and transient evaluation time `time`!)
     const resMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_RESISTANCE));
     const capMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_CAPACITANCE));
     if (resMention && capMention) {
@@ -94,6 +94,12 @@ export function groundAffordancesAndRoles(prompt, baseBindings) {
             bindings.resistance = resMention.rawToken;
         if (bindings.capacitance === undefined)
             bindings.capacitance = capMention.rawToken;
+        const voltMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_VOLTAGE));
+        if (bindings.v_supply === undefined && voltMention)
+            bindings.v_supply = voltMention.rawToken;
+        const rcTimeMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_TIME));
+        if (bindings.time === undefined && rcTimeMention)
+            bindings.time = rcTimeMention.rawToken;
     }
     // 4. Ideal Gas Stoichiometry Affordance
     const molMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_SUBSTANCE));

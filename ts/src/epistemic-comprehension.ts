@@ -1149,11 +1149,16 @@ export class EpistemicComprehensionEngine {
         const mutexM =
           /^(.+?)\s+and\s+(.+?)\s+(?:cannot|can\s+not|must\s+not|may\s+not)\s+both\s+be\s+(?:active|online|enabled|running|open)(?:\s+simultaneously|\s+at\s+the\s+same\s+time)?$/i.exec(
             sClean,
+          ) ||
+          /^(.+?)\s+(?:is\s+(?:incompatible|mutually\s+exclusive|in\s+conflict)\s+with|conflicts?\s+with|clashes?\s+with)\s+(.+)$/i.exec(
+            sClean,
           );
         if (mutexM) {
           const optA = normalizeEntity(mutexM[1]);
           const optB = normalizeEntity(mutexM[2]);
           if (optA && optB && optA !== optB) {
+            definedInText[optA] = definedInText[optA] || "mutually-exclusive module/resource";
+            definedInText[optB] = definedInText[optB] || "mutually-exclusive module/resource";
             claims.push({
               id: nextId(),
               sentenceIndex: idx + 1,
@@ -2732,6 +2737,48 @@ export class EpistemicComprehensionEngine {
         actual: `${V} V`,
         passed: ohmOk,
       });
+    }
+
+    // Parallel & Series Resistor Network Equivalent Resistance Conservation (`1/R_eq = ∑ 1/R_i` vs `R_eq = ∑ R_i`)!
+    if (rClaims.length >= 3) {
+      const rEq = rClaims.find((c) => /\b(?:parallel|series)\b[\s\S]*\b(?:equivalent|total|net|combined)\b|\b(?:equivalent|total|net|combined)\s+(?:parallel|series)\b/i.test(c.subject));
+      const branches = rEq ? rClaims.filter((c) => c !== rEq) : [];
+      if (rEq && branches.length >= 2) {
+        const isParallel = /\bparallel\b/i.test(rEq.subject);
+        const branchOhms = branches.map((b) => toCanonicalUnit(b.numericValue!, b.numericUnit).canonicalValue);
+        if (branchOhms.every((ro) => ro > 0)) {
+          const expectedOhm = isParallel
+            ? 1 / branchOhms.reduce((acc, ro) => acc + 1 / ro, 0)
+            : branchOhms.reduce((acc, ro) => acc + ro, 0);
+          const actualOhm = toCanonicalUnit(rEq.numericValue!, rEq.numericUnit).canonicalValue;
+          const rScale = toCanonicalUnit(1, rEq.numericUnit).canonicalValue || 1;
+          const expectedStated = Number((expectedOhm / rScale).toFixed(4));
+          const rUnitLbl = rEq.numericUnit || "ohms";
+          const dispExpR = `${expectedStated} ${rUnitLbl}`;
+          const dispActR = `${rEq.numericValue} ${rUnitLbl}`;
+          const resNetOk = Math.abs(actualOhm - expectedOhm) <= 1e-3 * Math.max(1e-6, Math.abs(expectedOhm));
+          const formulaLbl = isParallel ? "1/R_eq = ∑ (1/R_i)" : "R_eq = ∑ R_i";
+          if (!resNetOk) {
+            quantErrors++;
+            rEq.status = "quarantined";
+            rEq.quarantineReason = `Violates ${isParallel ? "parallel" : "series"} resistor network law ${formulaLbl} (expected ${dispExpR}, not ${rEq.object})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${[...branches.map((b) => b.sentenceIndex), rEq.sentenceIndex].join(", ")}`,
+              detail: `${isParallel ? "Parallel" : "Series"} equivalent-resistance mismatch (${formulaLbl}): branches [${branches.map((b) => b.object).join(", ")}] yield ${dispExpR}, disagreeing with stated ${rEq.subject} (${rEq.object}).`,
+              clarifyingQuestion: `For ${isParallel ? "parallel" : "series"} resistors (**${branches.map((b) => b.object).join(", ")}**), $${isParallel ? "R_{\\text{eq}} = (\\sum 1/R_i)^{-1}" : "R_{\\text{eq}} = \\sum R_i"} = \\mathbf{${dispExpR}}$, whereas sentence ${rEq.sentenceIndex} states **${rEq.object}** — should **${rEq.subject}** be **${dispExpR}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "physical_law_conservation",
+            question: `Closed-book ${isParallel ? "parallel" : "series"} resistor network identity (${formulaLbl}): Does stated ${rEq.subject} (${rEq.object}) equal ${dispExpR}?`,
+            expected: dispExpR,
+            actual: dispActR,
+            passed: resNetOk,
+          });
+        }
+      }
     }
 
     // Kinematics Conservation (`d = v × t`: length == speed × time)!

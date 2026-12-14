@@ -3234,6 +3234,98 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 107: Wave 37 — Symmetric Incompatibility Clash & Parallel Resistor Network 1/R_eq=sum(1/R_i) Auditing ──
+  {
+    sessionId: "fuzz_wave37_epistemic_incompatibility_and_parallel_resistors",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nModule Alpha is incompatible with Module Beta. Module Alpha is active. Module Beta is active.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Mutual-exclusion/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nModule Alpha is incompatible with Module Beta. Module Alpha is active.",
+        mustMatch: /UNDERSTOOD[\s\S]*exclusive_xor_elimination/i,
+      },
+      {
+        prompt: "Based on that compatibility rule, can Module Beta be active?",
+        mustMatch: /^\*\*No\*\*[\s\S]*Modus Ponendo Tollens/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nBranch 1 resistance is 60 ohms. Branch 2 resistance is 30 ohms. Parallel equivalent resistance is 45 ohms.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Parallel equivalent-resistance mismatch/i,
+      },
+      {
+        prompt: "Parallel equivalent resistance is 20 ohms",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 108: Wave 37 — 6k+5 Primes, 6k+3 Falsifier, Inclusion-Exclusion, Convex Hull, Suffix+LCP, io_uring, Calvin, CFG & RC ──
+  {
+    sessionId: "fuzz_wave37_6k5_pie_convexhull_suffixlcp_iouring_calvin_cfg_rc",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `convex_hull(points)` computing the counter-clockwise 2D convex hull of a list of (x, y) points using Andrews monotone chain algorithm in O(n log n) time",
+        mustMatch: /def convex_hull[\s\S]*lower\[:-1\] \+ upper\[:-1\]/,
+        pyAssert:
+          "assert convex_hull([(0,0),(2,0),(2,2),(0,2),(1,1),(1,0)]) == [(0,0),(2,0),(2,2),(0,2)]",
+      },
+      {
+        prompt:
+          "write a python function `suffix_and_lcp_array(s)` computing the suffix array and Kasais O(n) LCP array",
+        mustMatch: /def suffix_and_lcp_array/,
+        pyAssert:
+          'sa, lcp = suffix_and_lcp_array("banana"); assert sa == [5, 3, 1, 0, 4, 2] and lcp == [0, 1, 3, 0, 0, 2]',
+      },
+      {
+        prompt:
+          "now write `count_distinct_substrings(s)` using that suffix array and LCP array to return the exact number of distinct non-empty substrings of s",
+        mustMatch: /def count_distinct_substrings[\s\S]*sum\(lcp\)/,
+        pyAssert: 'assert count_distinct_substrings("banana") == 15 and count_distinct_substrings("aaaa") == 4',
+      },
+      {
+        prompt:
+          "prove that there are infinitely many prime numbers of the form 6k + 5 (congruent to 5 mod 6)",
+        mustMatch: /HARD_VERIFIED[\s\S]*modified_euclid_construction\(N = 6·∏S - 1\)/,
+      },
+      {
+        prompt: "prove that there are infinitely many prime numbers of the form 6k + 3",
+        mustMatch: /FALSIFIED[\s\S]*dirichlet_coprimality_obstruction/,
+      },
+      {
+        prompt:
+          "prove the principle of inclusion-exclusion for three finite sets |A union B union C|",
+        mustMatch: /HARD_VERIFIED[\s\S]*indicator_polynomial_expansion/,
+      },
+      {
+        prompt:
+          "how does Linux io_uring reduce syscall and copy overhead compared to epoll + read/write using shared memory submission and completion ring buffers (SQ and CQ)?",
+        mustMatch: /SQPOLL[\s\S]*IORING_REGISTER_BUFFERS/i,
+        mustNotMatch: /FD_SETSIZE = 1024/i,
+      },
+      {
+        prompt:
+          "how do deterministic distributed databases like Calvin eliminate Two-Phase Commit (2PC) lock waiting during transaction execution by agreeing on input log order beforehand?",
+        mustMatch: /Sequencer[\s\S]*Scheduler/i,
+      },
+      {
+        prompt:
+          "how does Classifier-Free Guidance (CFG) steer diffusion and flow-matching models without a separate classifier network, and why do very high guidance scales w >> 7 cause oversaturation artifacts?",
+        mustMatch: /\\varnothing[\s\S]*Dynamic thresholding/i,
+      },
+      {
+        prompt:
+          "an RC low-pass filter uses a 10 kohm resistor and a 100 nF capacitor driven by a 5 V step input. what is its time constant tau, its -3 dB cutoff frequency f_c, and the capacitor voltage after 2 ms?",
+        mustMatch: /4\.32332 V/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
