@@ -1801,6 +1801,66 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 71. Wave 19A: Piecewise Scoped Causal Regimes, Regime-Conditioned QA, Cross-Unit Bounds & Neural PKM Consolidation ──
+  {
+    sessionId: "fuzz_wave19_scoped_regimes_units_and_pkm",
+    category: "wave19_scoped_causal_units_and_pkm",
+    turns: [
+      {
+        prompt:
+          "ingest this text: Under normal pressure, catalyst alpha increases reaction yield. Above 80 bar, catalyst alpha decreases reaction yield. Maximum memory budget is 4 GB. The memory budget allocates 512 MB.",
+        mustMatch: /UNDERSTOOD[\s\S]*Neural `ProductKeyMemory` Consolidation[\s\S]*regime_switching_counterfactual/,
+      },
+      {
+        prompt: "Above 80 bar, what happens to reaction yield if catalyst alpha increases?",
+        mustMatch: /above 80 bar[\s\S]*prevents \/ decreases/i,
+      },
+      {
+        prompt: "Under normal pressure, what happens to reaction yield if catalyst alpha increases?",
+        mustMatch: /under normal pressure[\s\S]*causes \/ increases/i,
+      },
+      {
+        prompt:
+          "ingest this text: Maximum response latency is 1500 ms. The response latency operates at 2.4 s.",
+        mustMatch: /Blocked neural PKM weight consolidation[\s\S]*quantitative_inconsistency/i,
+      },
+      {
+        prompt:
+          "ingest this text: Maximum chamber pressure is 50 bar. The chamber pressure operates at 30 kg.",
+        mustMatch: /Blocked neural PKM weight consolidation[\s\S]*Dimensional unit mismatch/i,
+      },
+    ],
+  },
+
+  // ── 72. Wave 19B: Unscoped Contradiction Quarantine -> Fail-Closed Quarantine Refusal -> Socratic Causal-Regime Disambiguation Repair ──
+  {
+    sessionId: "fuzz_wave19_causal_regime_socratic_repair",
+    category: "wave19_scoped_causal_units_and_pkm",
+    turns: [
+      {
+        prompt: "ingest this text: Pyruvate increases atp synthesis. Pyruvate decreases atp synthesis.",
+        mustMatch: /NOT_UNDERSTOOD[\s\S]*Blocked neural PKM weight consolidation[\s\S]*logical_contradiction/i,
+      },
+      {
+        prompt: "what happens to atp synthesis if pyruvate increases?",
+        allowAbstain: true,
+        mustMatch: /currently \*\*quarantined\*\*/i,
+      },
+      {
+        prompt: "Sentence 1 holds in aerobic conditions, and sentence 2 holds in anaerobic hypoxia.",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "In anaerobic hypoxia, what happens to atp synthesis if pyruvate increases?",
+        mustMatch: /in anaerobic hypoxia[\s\S]*prevents \/ decreases/i,
+      },
+      {
+        prompt: "In aerobic conditions, what happens to atp synthesis if pyruvate increases?",
+        mustMatch: /in aerobic conditions[\s\S]*causes \/ increases/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

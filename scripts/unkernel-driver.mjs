@@ -573,25 +573,39 @@ export async function actOnUnkernelWithHarness({
         matchedControl = "unkernel guest shell";
       }
 
+      const captureGeneralStdout =
+        !sg.expectedDeletedFile &&
+        !sg.expectedFile?.path &&
+        !sg.expectedDirectory &&
+        !sg.expectedReadFile &&
+        !sg.expectedListDir;
+      const effectiveShellCmd = captureGeneralStdout
+        ? `(${sg.command}) 2>&1 | tee /tmp/.dick_last_stdout`
+        : sg.command;
+
       if (session.hasGraphicalDesktop) {
-        const tRes = await dispatchType(sg.command);
+        if (captureGeneralStdout) {
+          await session.comp.exec("sh", ["-c", "rm -f /tmp/.dick_last_stdout"], { user: "root" }).catch(() => {});
+        }
+        const tRes = await dispatchType(effectiveShellCmd);
         const kRes = await dispatchKey("Enter");
         stepActions.push(tRes.actRec, kRes.actRec);
         stepOutcomes.push(tRes.outRec, kRes.outRec);
-        await new Promise((r) => setTimeout(r, 480));
+        await new Promise((r) => setTimeout(r, 520));
         // On GNUstep (macOS) / Wine (Windows), XTEST keystrokes into Terminal.app / wineconsole can be dropped by WM_TAKE_FOCUS;
         // execute via the guest kernel shell if os !== "linux" so shell commands take effect reliably across all 3 OSes.
         if (session.os !== "linux") {
-          await session.comp.exec("sh", ["-c", `cd /root && ${sg.command}`], { user: "root" });
+          await session.comp.exec("sh", ["-c", `cd /root && ${effectiveShellCmd}`], { user: "root" });
         }
       } else {
         // Bare kernel without X11 EROFS: execute directly in guest shell
-        await session.comp.exec("sh", ["-c", sg.command], { user: "root" });
+        await session.comp.exec("sh", ["-c", effectiveShellCmd], { user: "root" });
         stepActions.push({ family: "terminal.v1", op: "exec", payload: { command: sg.command } });
         stepOutcomes.push({ success: true });
       }
 
-      // Independent guest filesystem postcondition check when a file creation or deletion was requested!
+      // Independent guest filesystem postcondition check & stdout/file capture!
+      let capturedOutput = null;
       if (sg.expectedDeletedFile) {
         const fp = sg.expectedDeletedFile;
         const probe = await session.comp.exec(
@@ -602,6 +616,50 @@ export async function actOnUnkernelWithHarness({
         postOk = probe.exitCode === 0;
         if (!postOk) {
           abortedReason = `Postcondition verification failed on real unkernel filesystem: file "${fp}" still exists.`;
+        }
+      } else if (sg.expectedDirectory) {
+        const dp = sg.expectedDirectory;
+        const probe = await session.comp.exec(
+          "sh",
+          ["-c", `for d in /root /home/user /tmp .; do if [ -d "$d/${dp.replace(/"/g, "")}" ]; then exit 0; fi; done; exit 1`],
+          { user: "root" },
+        );
+        postOk = probe.exitCode === 0;
+        if (!postOk) {
+          abortedReason = `Postcondition verification failed on real unkernel filesystem: directory "${dp}" was not created.`;
+        }
+      } else if (sg.expectedReadFile) {
+        const fp = sg.expectedReadFile;
+        const probe = await session.comp.exec(
+          "sh",
+          ["-c", `for d in /root /home/user /tmp .; do if [ -f "$d/${fp.replace(/"/g, "")}" ]; then printf 'FOUND:'; cat "$d/${fp.replace(/"/g, "")}"; exit 0; fi; done; exit 1`],
+          { user: "root" },
+        );
+        if (probe.exitCode === 0 && String(probe.stdout || "").startsWith("FOUND:")) {
+          capturedOutput = String(probe.stdout).slice("FOUND:".length).trim();
+          postOk = true;
+        } else {
+          postOk = false;
+          abortedReason = `File "${fp}" was not found on real unkernel filesystem.`;
+        }
+      } else if (sg.expectedListDir) {
+        const dp = sg.expectedListDir;
+        const probe = await session.comp.exec(
+          "sh",
+          [
+            "-c",
+            dp === "." || dp === "/root"
+              ? `ls -la /root`
+              : `for d in /root /home/user /tmp .; do if [ -d "$d/${dp.replace(/"/g, "")}" ]; then ls -la "$d/${dp.replace(/"/g, "")}"; exit 0; fi; done; exit 1`,
+          ],
+          { user: "root" },
+        );
+        if (probe.exitCode === 0) {
+          capturedOutput = String(probe.stdout || "").trim();
+          postOk = true;
+        } else {
+          postOk = false;
+          abortedReason = `Directory "${dp}" was not found on real unkernel filesystem.`;
         }
       } else if (sg.expectedFile?.path) {
         const fp = sg.expectedFile.path;
@@ -618,7 +676,15 @@ export async function actOnUnkernelWithHarness({
           abortedReason = `Postcondition verification failed on real unkernel filesystem: file "${fp}" was not created.`;
         }
       } else {
+        const outProbe = await session.comp
+          .exec("sh", ["-c", "if [ -f /tmp/.dick_last_stdout ]; then cat /tmp/.dick_last_stdout; fi"], { user: "root" })
+          .catch(() => ({ stdout: "" }));
+        const txt = String(outProbe.stdout || "").trim();
+        if (txt) capturedOutput = txt;
         postOk = true;
+      }
+      if (capturedOutput !== null) {
+        sg.capturedOutput = capturedOutput;
       }
     } else if (sg.kind === "type_text") {
       if (sg.targetLabel) {

@@ -1009,6 +1009,130 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                     "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
                 })
 
+            if self.path.startswith("/comprehension/consolidate_pkm"):
+                model_id = str(body.get("model") or "zoo:pkm_memory:small")
+                raw_facts = body.get("facts") if isinstance(body.get("facts"), list) else []
+                steps = max(5, min(45, int(body.get("steps") or 28)))
+                facts = [
+                    {"prompt": str(f.get("prompt") or "").strip(), "target": str(f.get("target") or "").strip()}
+                    for f in raw_facts[:6]
+                    if isinstance(f, dict) and str(f.get("prompt") or "").strip() and str(f.get("target") or "").strip()
+                ]
+                if not facts:
+                    return self._send_json(400, {"ok": False, "error": "Non-empty facts=[{prompt, target}] required"})
+
+                entry = get_or_load_model(model_id)
+                tok = get_tokenizer()
+                pad_id = tok.token_to_id("<|pad|>") or 0
+                end_id = tok.token_to_id("<|end|>") or 4
+                model: DickArchitectureModel = entry["model"]
+
+                q_id_rows = []
+                seq_rows = []
+                tgt_rows = []
+                for f in facts:
+                    q_str = f"<|bos|><|user|>\n{f['prompt']}\n<|assistant|>\n"
+                    q_ids = tok.encode(q_str).ids[-(model.cfg.max_seq // 2):]
+                    a_ids = tok.encode(f["target"]).ids[:64] + [end_id]
+                    seq = (q_ids + a_ids)[-model.cfg.max_seq:]
+                    mask_len = max(0, len(seq) - len(a_ids))
+                    tgt = ([-100] * mask_len + a_ids[-(len(seq) - mask_len):])
+                    q_id_rows.append(q_ids)
+                    seq_rows.append(seq)
+                    tgt_rows.append(tgt)
+
+                max_len = max(len(s) for s in seq_rows)
+                bsz = len(facts)
+                x = torch.full((bsz, max_len - 1), pad_id, dtype=torch.long, device=DEVICE)
+                y = torch.full((bsz, max_len - 1), -100, dtype=torch.long, device=DEVICE)
+                for i in range(bsz):
+                    s_i = seq_rows[i]
+                    t_i = tgt_rows[i]
+                    x[i, : len(s_i) - 1] = torch.tensor(s_i[:-1], dtype=torch.long, device=DEVICE)
+                    y[i, : len(t_i) - 1] = torch.tensor(t_i[1:], dtype=torch.long, device=DEVICE)
+
+                t0 = time.perf_counter()
+                with _LOCK:
+                    has_pkm = any(isinstance(m, ProductKeyMemory) for m in model.modules())
+                    for p in model.parameters():
+                        p.requires_grad_(False)
+                    trainable = []
+                    if has_pkm:
+                        for m in model.modules():
+                            if isinstance(m, ProductKeyMemory):
+                                m.values.requires_grad_(True)
+                                for gp in m.gate.parameters():
+                                    gp.requires_grad_(True)
+                                trainable.extend([m.values, *m.gate.parameters()])
+                        lr = 4.2e-2
+                        mode = "localized_pkm_slots"
+                    else:
+                        blocks = list(model.readout) if model.cfg.recurrent else list(model.layers[-1:])
+                        for blk in blocks:
+                            for p in blk.parameters():
+                                p.requires_grad_(True)
+                                trainable.append(p)
+                        lr = 8e-4
+                        mode = "last_layer_dense_finetune"
+
+                    opt = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.0)
+                    model.train()
+                    init_loss = None
+                    final_loss = 0.0
+                    for _ in range(steps):
+                        opt.zero_grad(set_to_none=True)
+                        logits, _, _ = model(x)
+                        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1), ignore_index=-100)
+                        if init_loss is None:
+                            init_loss = float(loss.item())
+                        loss.backward()
+                        opt.step()
+                        final_loss = float(loss.item())
+                    for p in model.parameters():
+                        p.requires_grad_(False)
+                    model.eval()
+                    entry["onlineUpdates"] += 1
+
+                    # Closed-book post-consolidation recall probe (zero passage context in prompt!)
+                    samples = []
+                    verified_cnt = 0
+                    with torch.no_grad():
+                        for i, f in enumerate(facts):
+                            qx = torch.tensor([q_id_rows[i]], dtype=torch.long, device=DEVICE)
+                            out_t, _, _ = model.generate_cached(qx, max_new=22, temperature=0.0, end_id=end_id)
+                            probe_ids = [int(t) for t in out_t[0, qx.size(1):].tolist() if int(t) != end_id]
+                            recalled = tok.decode(probe_ids).strip()
+                            exp_lo = f["target"].lower().rstrip(".")
+                            rec_lo = recalled.lower().rstrip(".")
+                            exp_tokens = [w for w in exp_lo.split() if len(w) >= 3]
+                            hit_ratio = (
+                                sum(1 for w in exp_tokens if w in rec_lo) / max(1, len(exp_tokens))
+                            )
+                            ok_recall = (exp_lo in rec_lo) or (hit_ratio >= 0.75)
+                            if ok_recall:
+                                verified_cnt += 1
+                            samples.append({
+                                "question": f["prompt"],
+                                "expected": f["target"],
+                                "recalled": recalled,
+                                "recalledCleanly": ok_recall,
+                            })
+
+                elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                updated_params = sum(p.numel() for p in trainable)
+                return self._send_json(200, {
+                    "ok": True,
+                    "model": entry["id"],
+                    "plasticityMode": mode,
+                    "consolidatedCount": bsz,
+                    "verifiedRecallCount": verified_cnt,
+                    "updatedParams": updated_params,
+                    "initLoss": round(init_loss or 0.0, 4),
+                    "finalLoss": round(final_loss, 4),
+                    "latencyMs": elapsed_ms,
+                    "samples": samples,
+                })
+
             if self.path.startswith("/teach"):
                 model_id = str(body.get("model") or "zoo:pkm_memory:small")
                 prompt = str(body.get("prompt") or "").strip()

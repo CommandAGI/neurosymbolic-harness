@@ -65,6 +65,9 @@ export type GuiSubgoal = {
         content?: string;
     };
     expectedDeletedFile?: string;
+    expectedDirectory?: string;
+    expectedReadFile?: string;
+    expectedListDir?: string;
     rawClause: string;
 } | {
     kind: "type_text";

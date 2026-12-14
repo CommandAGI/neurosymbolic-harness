@@ -630,6 +630,24 @@ async function queryNativeComprehensionCritic(text, structFeatures = null) {
   }
 }
 
+async function consolidateNativePkmFacts(facts, model = "zoo:pkm_memory:small", steps = 22) {
+  try {
+    const up = await ensureNativeDaemon();
+    if (!up) return null;
+    const r = await fetch(`${NATIVE_DAEMON_URL}/comprehension/consolidate_pkm`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model, facts, steps }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j?.ok ? j : null;
+  } catch {
+    return null;
+  }
+}
+
 async function queryNativeVision({ imagePath, question = "" }) {
   try {
     const up = await ensureNativeDaemon();
@@ -770,6 +788,16 @@ function isKnownKgOrEnglishWord(w) {
     if (st.length < 3) continue;
     if (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st)) return true;
     if (kgDb.prepare("SELECT 1 FROM senses WHERE lemma = ? LIMIT 1").get(st)) return true;
+  }
+  // Chemical `-ate` salt/anion -> `-ic acid` (e.g., pyruvate -> pyruvic acid, lactate -> lactic acid, citrate -> citric acid)
+  if (w.length >= 6 && w.endsWith("ate")) {
+    const icAcid = `${w.slice(0, -3)}ic acid`;
+    if (kgDb.prepare("SELECT 1 FROM senses WHERE lemma = ? LIMIT 1").get(icAcid)) return true;
+    if (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(icAcid)) return true;
+  }
+  // Indexed B-tree first-word multi-word Wikipedia/OpenAlex concept prefix (e.g. "pyruvate carboxylase")
+  if (w.length >= 6 && /^[a-z]+$/.test(w)) {
+    if (kgDb.prepare("SELECT 1 FROM concepts WHERE key >= ? AND key < ? LIMIT 1").get(`${w} `, `${w}!`)) return true;
   }
   return false;
 }
@@ -2289,6 +2317,7 @@ registry.register({
           matchedControl: s.matchedControl,
           postconditionMet: s.postconditionMet,
           note: s.note,
+          capturedOutput: s.subgoal?.capturedOutput ?? null,
         })),
         sceneElementCount: res.sceneElementCount,
         matchedMotif: res.decision?.output?.motifName ?? null,
@@ -4017,6 +4046,10 @@ const server = http.createServer(async (req, res) => {
           const e = typeof eRes?.candidateEnergies?.[0] === "number" ? eRes.candidateEnergies[0] : 0;
           return 1 / (1 + Math.exp(e));
         },
+        neuralConsolidateFn:
+          body.consolidateNeural === false
+            ? undefined
+            : async (facts) => await consolidateNativePkmFacts(facts),
       });
       globalComprehensionCalibrator.loadState(sess.comprehension.calibrator.exportState());
       state.comprehensionCalibrator = globalComprehensionCalibrator.exportState();
@@ -4158,6 +4191,8 @@ const server = http.createServer(async (req, res) => {
           isKnownSymbol: isKnownKgOrEnglishWord,
           kgAdapter,
           neuralCompatibilityFn: async (passage, claimsSummary) => {
+            const nc = await queryNativeComprehensionCritic(passage);
+            if (nc?.ok && typeof nc.probUnderstood === "number") return nc.probUnderstood;
             const eRes = await queryNeuralEnergy({
               query: `Summarize core claims: ${passage}`,
               stateSummary: "[epistemic_ingestion]",
@@ -4166,6 +4201,7 @@ const server = http.createServer(async (req, res) => {
             const e = typeof eRes?.candidateEnergies?.[0] === "number" ? eRes.candidateEnergies[0] : 0;
             return 1 / (1 + Math.exp(e));
           },
+          neuralConsolidateFn: async (facts) => await consolidateNativePkmFacts(facts),
         });
         globalComprehensionCalibrator.loadState(sess.comprehension.calibrator.exportState());
         state.comprehensionCalibrator = globalComprehensionCalibrator.exportState();
@@ -4210,7 +4246,10 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           variant: `DICK-${variant}`,
           circuit: compFollowUp.route,
-          provenanceMode: "executable_reasoning",
+          provenanceMode:
+            compFollowUp.route === "comprehension:quarantined_claim_refusal"
+              ? "abstained_unknown"
+              : "executable_reasoning",
           answer: compFollowUp.answer,
           traceLines,
           files: workspaces.listFiles(chatId),
@@ -4429,14 +4468,26 @@ const server = http.createServer(async (req, res) => {
       }
 
       // ── Path D: Workspace Artifact Authoring Loop (`.slides.json`, `.3d.tsx`, `.vse.json`, `.eda.json`, `.world.json`, `checklist.md`, `.py`) ──
-      const wsTurn = await runWorkspaceAgentTurn({
-        workspaces,
-        chatId,
-        prompt: effectiveText,
-        activeFile,
-        contextSubject: designFrame.effectiveSubject,
-        researchFn: researchFactsForTopic,
-      });
+      const shouldDeferWorkspaceAgentToComputer =
+        state.computers.length > 0 &&
+        Array.isArray(history) &&
+        history.some((m) =>
+          /(?:Booted local \*\*unkernel\*\*|Spawned ComputaCo VM|GUI OS trajectory|Captured live PNG screen|\bunkernel-(?:linux|windows|macos)\b)/i.test(
+            String(m?.text || ""),
+          ),
+        ) &&
+        (/\b(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
+          (/^list\s+(?:the\s+)?(?:files|contents|directory|folder)/i.test(lo) && wsFiles.length === 0));
+      const wsTurn = shouldDeferWorkspaceAgentToComputer
+        ? { handled: false }
+        : await runWorkspaceAgentTurn({
+            workspaces,
+            chatId,
+            prompt: effectiveText,
+            activeFile,
+            contextSubject: designFrame.effectiveSubject,
+            researchFn: researchFactsForTopic,
+          });
       if (wsTurn.handled) {
         traceLines.push(...(wsTurn.traceLines || []));
         for (const st of wsTurn.steps || []) traceLines.push(`step: ${st.tool} -> ${st.summary}`);
@@ -4638,7 +4689,7 @@ const server = http.createServer(async (req, res) => {
         );
       const isNaturalFollowUpOsOp =
         chatHasComputerContext &&
-        /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\b|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?file\s+\S+|append\s+.+\s+to\s+\S+|run\s+`?[^\n]+`?)/i.test(
+        /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir)\b|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?file\s+\S+|append\s+.+\s+to\s+\S+|(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?\S+|list\s+(?:the\s+)?(?:files|contents|directory|folder)\b|(?:run|execute)\s+`?[^\n]+`?)/i.test(
           lo,
         );
       const isComputerActionPrompt =
@@ -4657,7 +4708,13 @@ const server = http.createServer(async (req, res) => {
         toolCalls.push(tc);
         const d = tc.data || {};
         const stepLines = Array.isArray(d.steps) && d.steps.length > 0
-          ? "\n\n" + d.steps.map((s) => `• ${s.note}`).join("\n")
+          ? "\n\n" +
+            d.steps
+              .map((s) => {
+                const cap = s?.capturedOutput ?? s?.subgoal?.capturedOutput;
+                return `• ${s.note}${cap ? `\n\`\`\`text\n${String(cap).slice(0, 1200)}\n\`\`\`` : ""}`;
+              })
+              .join("\n")
           : "";
         const answer = !tc.ok
           ? `Error: ${tc.error}`

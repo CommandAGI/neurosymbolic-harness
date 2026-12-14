@@ -33,6 +33,7 @@ export interface ExtractedTextClaim {
     subject: string;
     relation: string;
     object: string;
+    scopeCondition?: string;
     negated?: boolean;
     polarity?: 1 | -1;
     numericValue?: number;
@@ -43,11 +44,30 @@ export interface ExtractedTextClaim {
 }
 export interface ComprehensionProbeResult {
     id: string;
-    kind: "multihop_causal_entailment" | "causal_mediation_counterfactual" | "anti_fallacy_asymmetry" | "tms_logical_consistency" | "quantitative_invariant" | "referential_grounding";
+    kind: "multihop_causal_entailment" | "causal_mediation_counterfactual" | "anti_fallacy_asymmetry" | "regime_switching_counterfactual" | "tms_logical_consistency" | "quantitative_invariant" | "referential_grounding";
     question: string;
     expected: string;
     actual: string;
     passed: boolean;
+}
+export interface NeuralPkmConsolidationSample {
+    question: string;
+    expected: string;
+    recalled: string;
+    recalledCleanly: boolean;
+}
+export interface NeuralPkmConsolidationReport {
+    consolidated: boolean;
+    blockedReason?: string;
+    model?: string;
+    plasticityMode?: string;
+    consolidatedCount: number;
+    verifiedRecallCount: number;
+    updatedParams?: number;
+    initLoss?: number;
+    finalLoss?: number;
+    latencyMs?: number;
+    samples?: NeuralPkmConsolidationSample[];
 }
 export type ComprehensionGapKind = "ungrounded_symbol" | "logical_contradiction" | "quantitative_inconsistency" | "opaque_unparsed_clause" | "failed_closed_book_probe";
 export interface ComprehensionGap {
@@ -87,8 +107,15 @@ export interface TextIngestionReport {
     gaps: ComprehensionGap[];
     clarifyingQuestions: string[];
     calibration: MetacognitiveCalibrationStep;
+    neuralConsolidation?: NeuralPkmConsolidationReport | null;
     markdownSummary: string;
 }
+export interface CanonicalUnitQuantity {
+    family: string;
+    canonicalValue: number;
+    canonicalUnit: string;
+}
+export declare function toCanonicalUnit(value: number, rawUnit?: string): CanonicalUnitQuantity;
 /**
  * Online Metacognitive Comprehension Calibrator:
  * Predicts P(understood | structural & neural features) BEFORE closed-book verification,
@@ -120,6 +147,10 @@ export interface EpistemicComprehensionOptions {
     isKnownSymbol?: (term: string) => boolean;
     kgAdapter?: KnowledgeGraphAdapter | null;
     neuralCompatibilityFn?: (passage: string, claimsSummary: string) => Promise<number> | number;
+    neuralConsolidateFn?: (facts: Array<{
+        prompt: string;
+        target: string;
+    }>) => Promise<Omit<NeuralPkmConsolidationReport, "consolidated"> | null>;
 }
 /**
  * Stateful per-session Epistemic Comprehension & Ingested Knowledge Engine.
@@ -130,6 +161,13 @@ export declare class EpistemicComprehensionEngine {
     readonly calibrator: OnlineComprehensionCalibrator;
     readonly admittedTms: ProbabilisticLogicTMS;
     readonly admittedScm: StructuralCausalModel;
+    readonly admittedRegimeEdges: Array<{
+        scope: string;
+        subject: string;
+        object: string;
+        polarity: 1 | -1;
+        relation: string;
+    }>;
     readonly definedGlossary: Map<string, string>;
     readonly admittedQuantities: Map<string, {
         value: number;

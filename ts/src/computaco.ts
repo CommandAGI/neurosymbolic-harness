@@ -57,6 +57,9 @@ export type GuiSubgoal =
       command: string;
       expectedFile?: { path: string; content?: string };
       expectedDeletedFile?: string;
+      expectedDirectory?: string;
+      expectedReadFile?: string;
+      expectedListDir?: string;
       rawClause: string;
     }
   | {
@@ -192,7 +195,7 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
   // Split compound clauses on `, then `, ` then `, ` and then `, or ` and <imperative-verb>`
   const rawClauses = masked
     .split(
-      /\s*(?:,\s*then\s+|\s+and\s+then\s+|\s+then\s+|;\s*|\s+and\s+(?=(?:open|launch|start|click|tap|press|hit|type|write|enter|create|make|run|execute|navigate|go\s+to|visit|submit)\b))/i,
+      /\s*(?:,\s*then\s+|\s+and\s+then\s+|\s+then\s+|;\s*|\s+and\s+(?=(?:open|launch|start|click|tap|press|hit|type|write|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list)\b))/i,
     )
     .map((c) => unmask(c).trim())
     .filter(Boolean);
@@ -235,6 +238,46 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
       subgoals.push({
         kind: "shell_command",
         command: `mkdir -p ${shellSingleQuote(dirPath)}`,
+        expectedDirectory: dirPath,
+        rawClause: clause,
+      });
+      continue;
+    }
+
+    // 3a-2. Read/show file contents or list directory contents inside OS:
+    const readFileM =
+      /^(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?([^\s"']+|["'][^"']+["'])$/i.exec(
+        clause,
+      );
+    if (readFileM && !/^(?:files|directory|folder|dir)$/i.test(readFileM[1])) {
+      const filePath = stripOuterQuotes(readFileM[1].trim());
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({
+        kind: "shell_command",
+        command: `cat ${shellSingleQuote(filePath)}`,
+        expectedReadFile: filePath,
+        rawClause: clause,
+      });
+      continue;
+    }
+
+    const listDirM =
+      /^list\s+(?:the\s+)?(?:files|contents|directory|folder)(?:\s+(?:in|of|under)\s+([^\s"']+|["'][^"']+["']))?$/i.exec(
+        clause,
+      );
+    if (listDirM) {
+      const dirPath = listDirM[1] ? stripOuterQuotes(listDirM[1].trim()) : ".";
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({
+        kind: "shell_command",
+        command: `ls -la ${shellSingleQuote(dirPath)}`,
+        expectedListDir: dirPath,
         rawClause: clause,
       });
       continue;

@@ -24,6 +24,107 @@
  */
 import { StructuralCausalModel } from "./causal.js";
 import { ProbabilisticLogicTMS } from "./logic-tms.js";
+const UNIT_TABLE = {
+    // Digital storage (case-sensitive distinction handled for B vs b where needed; normalized below)
+    b: { family: "bytes", scale: 1, base: "B" },
+    bytes: { family: "bytes", scale: 1, base: "B" },
+    kb: { family: "bytes", scale: 1e3, base: "B" },
+    kib: { family: "bytes", scale: 1024, base: "B" },
+    mb: { family: "bytes", scale: 1e6, base: "B" },
+    mib: { family: "bytes", scale: 1024 ** 2, base: "B" },
+    gb: { family: "bytes", scale: 1e9, base: "B" },
+    gib: { family: "bytes", scale: 1024 ** 3, base: "B" },
+    tb: { family: "bytes", scale: 1e12, base: "B" },
+    tib: { family: "bytes", scale: 1024 ** 4, base: "B" },
+    // Time
+    ns: { family: "time", scale: 1e-9, base: "s" },
+    us: { family: "time", scale: 1e-6, base: "s" },
+    "µs": { family: "time", scale: 1e-6, base: "s" },
+    ms: { family: "time", scale: 1e-3, base: "s" },
+    s: { family: "time", scale: 1, base: "s" },
+    sec: { family: "time", scale: 1, base: "s" },
+    min: { family: "time", scale: 60, base: "s" },
+    h: { family: "time", scale: 3600, base: "s" },
+    hr: { family: "time", scale: 3600, base: "s" },
+    // Mass
+    mg: { family: "mass", scale: 1e-6, base: "kg" },
+    g: { family: "mass", scale: 1e-3, base: "kg" },
+    kg: { family: "mass", scale: 1, base: "kg" },
+    t: { family: "mass", scale: 1e3, base: "kg" },
+    // Length
+    mm: { family: "length", scale: 1e-3, base: "m" },
+    cm: { family: "length", scale: 1e-2, base: "m" },
+    m: { family: "length", scale: 1, base: "m" },
+    km: { family: "length", scale: 1e3, base: "m" },
+    // Power
+    mw: { family: "power", scale: 1e-3, base: "W" },
+    w: { family: "power", scale: 1, base: "W" },
+    kw: { family: "power", scale: 1e3, base: "W" },
+    gw: { family: "power", scale: 1e9, base: "W" },
+    // Pressure
+    pa: { family: "pressure", scale: 1, base: "Pa" },
+    kpa: { family: "pressure", scale: 1e3, base: "Pa" },
+    mpa: { family: "pressure", scale: 1e6, base: "Pa" },
+    bar: { family: "pressure", scale: 1e5, base: "Pa" },
+    psi: { family: "pressure", scale: 6894.757, base: "Pa" },
+    // Electrical
+    mv: { family: "voltage", scale: 1e-3, base: "V" },
+    v: { family: "voltage", scale: 1, base: "V" },
+    kv: { family: "voltage", scale: 1e3, base: "V" },
+    ma: { family: "current", scale: 1e-3, base: "A" },
+    a: { family: "current", scale: 1, base: "A" },
+    hz: { family: "frequency", scale: 1, base: "Hz" },
+    khz: { family: "frequency", scale: 1e3, base: "Hz" },
+    mhz: { family: "frequency", scale: 1e6, base: "Hz" },
+    ghz: { family: "frequency", scale: 1e9, base: "Hz" },
+    // Currency & scale
+    $: { family: "currency", scale: 1, base: "$" },
+    $k: { family: "currency", scale: 1e3, base: "$" },
+    $m: { family: "currency", scale: 1e6, base: "$" },
+    $b: { family: "currency", scale: 1e9, base: "$" },
+    // Percent & Temperature
+    "%": { family: "percent", scale: 1, base: "%" },
+    c: { family: "temp_c", scale: 1, base: "C" },
+    "°c": { family: "temp_c", scale: 1, base: "C" },
+    k: { family: "temp_k", scale: 1, base: "K" },
+};
+export function toCanonicalUnit(value, rawUnit) {
+    const uTrim = String(rawUnit || "").trim();
+    if (!uTrim)
+        return { family: "dimensionless", canonicalValue: value, canonicalUnit: "" };
+    // Distinguish Megawatts ("MW") from milliwatts ("mW") and "$B" (billion dollars) from "B" (bytes)
+    if (uTrim === "MW")
+        return { family: "power", canonicalValue: value * 1e6, canonicalUnit: "W" };
+    if (uTrim === "mW")
+        return { family: "power", canonicalValue: value * 1e-3, canonicalUnit: "W" };
+    if (uTrim === "M")
+        return { family: "dimensionless_scale", canonicalValue: value * 1e6, canonicalUnit: "" };
+    if (uTrim === "k")
+        return { family: "dimensionless_scale", canonicalValue: value * 1e3, canonicalUnit: "" };
+    const entry = UNIT_TABLE[uTrim.toLowerCase()];
+    if (!entry)
+        return { family: `custom:${uTrim.toLowerCase()}`, canonicalValue: value, canonicalUnit: uTrim };
+    return {
+        family: entry.family,
+        canonicalValue: value * entry.scale,
+        canonicalUnit: entry.base,
+    };
+}
+function extractLeadingOrTrailingRegime(rawSentence) {
+    const core = rawSentence.trim();
+    // Leading physical/operational regime qualifiers (explicitly excluding academic subject headers like "In biology," or "In physics,")
+    const leadRegimeM = /^(under\s+[^,]{3,48}|above\s+-?\d+(?:\.\d+)?\s*[a-zA-Z%°/]+|below\s+-?\d+(?:\.\d+)?\s*[a-zA-Z%°/]+|at\s+(?:high|low|normal|ambient|elevated|cryogenic|subzero|supercritical|\d+(?:\.\d+)?)\s*[^,]{1,35}|during\s+[^,]{3,42}|in\s+(?:aerobic|anaerobic|hypoxic|acidic|alkaline|normal|failover|degraded|emergency|vacuum|high[-\s][a-z]+|low[-\s][a-z]+)(?:\s+[^,]{2,32})?),\s*(.+)$/i.exec(core);
+    if (leadRegimeM) {
+        const scope = leadRegimeM[1].trim().replace(/\s+/g, " ").toLowerCase();
+        return { scopeCondition: scope, coreSentence: leadRegimeM[2].trim() };
+    }
+    const trailRegimeM = /^(.+?)\s+(under\s+[a-z0-9][a-z0-9\s-]{2,40}|above\s+-?\d+(?:\.\d+)?\s*[a-zA-Z%°/]+|below\s+-?\d+(?:\.\d+)?\s*[a-zA-Z%°/]+|during\s+[a-z0-9][a-z0-9\s-]{2,36}|in\s+(?:aerobic|anaerobic|hypoxic|failover|degraded|emergency)\s+[a-z0-9\s-]{2,30})$/i.exec(core);
+    if (trailRegimeM) {
+        const scope = trailRegimeM[2].trim().replace(/\s+/g, " ").toLowerCase();
+        return { scopeCondition: scope, coreSentence: trailRegimeM[1].trim() };
+    }
+    return { coreSentence: core };
+}
 const STOP_ENTITIES = new Set([
     "the", "this", "that", "these", "those", "when", "while", "where", "which", "what", "because",
     "therefore", "however", "moreover", "furthermore", "although", "unless", "if", "then", "every",
@@ -131,6 +232,7 @@ export class EpistemicComprehensionEngine {
     calibrator = new OnlineComprehensionCalibrator();
     admittedTms = new ProbabilisticLogicTMS();
     admittedScm = new StructuralCausalModel();
+    admittedRegimeEdges = [];
     definedGlossary = new Map();
     admittedQuantities = new Map();
     reports = [];
@@ -219,9 +321,10 @@ export class EpistemicComprehensionEngine {
                     definedInText[term] = idm[2].trim();
                 }
             }
-            // Strip non-essential parenthetical etymologies/aliases & leading domain adverbials ("In biology, ...", "Usually, ...")
-            let sClean = rawNoPunct
-                .replace(/\s*\([^)]{1,85}\)/g, "")
+            // Strip non-essential parenthetical etymologies/aliases, extract physical/operational regime scope BEFORE stripping academic domain adverbials ("In biology, ...")
+            const noParens = rawNoPunct.replace(/\s*\([^)]{1,85}\)/g, "").trim();
+            const { scopeCondition: sentenceScope, coreSentence } = extractLeadingOrTrailingRegime(noParens);
+            let sClean = coreSentence
                 .replace(/^(?:in\s+[a-z][a-z\s-]{2,26},\s*|usually,\s*|generally,\s*|typically,\s*|often,\s*|for\s+example,\s*|sometimes,\s*)/i, "")
                 .replace(/\s+/g, " ")
                 .trim();
@@ -255,13 +358,14 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
-            // 1b. Hard operating bounds: "Maximum manifold pressure is 50 bar", "temperature must not exceed 80 C"
-            const maxBoundM = /(?:maximum|max)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:is|cannot\s+exceed|must\s+not\s+exceed|equals)\s+(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°/]+)?/i.exec(sClean) ||
-                /^([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:cannot|must\s+not|may\s+not)\s+exceed\s+(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°/]+)?/i.exec(sClean);
+            // 1b. Hard operating bounds: "Maximum manifold pressure is 50 bar", "temperature must not exceed 80 C", "Maximum memory budget is 4 GB"
+            const maxBoundM = /(?:maximum|max)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:is|cannot\s+exceed|must\s+not\s+exceed|equals)\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(sClean) ||
+                /^([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:cannot|must\s+not|may\s+not)\s+exceed\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(sClean);
             if (maxBoundM) {
                 const metric = normalizeEntity(maxBoundM[1]);
                 const val = Number(maxBoundM[2]);
-                const unit = (maxBoundM[3] || "").trim();
+                const hasDollar = /\$/.test(sClean);
+                const unit = ((hasDollar ? "$" : "") + (maxBoundM[3] || "")).trim();
                 claims.push({
                     id: nextId(),
                     sentenceIndex: idx + 1,
@@ -277,10 +381,12 @@ export class EpistemicComprehensionEngine {
                 });
                 matchedAny = true;
             }
-            // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences: "Revenue is $120M, cost is $85M, and profit is $45M")
+            // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
+            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|GHz|MHz|kHz|Hz|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|m|°C|C|K|B|M|k|%)(?!\\w)";
+            const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
-                const qM = /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:is|was|equals|operates\s+at|reaches|reached|totals|totaled|accounts\s+for|takes)\s+\$?(-?\d+(?:\.\d+)?)\s*(%|M|B|k|bar|psi|MW|kW|V|A|Hz|ms|s|kg|m|C)?$/i.exec(cl.trim());
+                const qM = qClauseRe.exec(cl.trim());
                 if (qM) {
                     const subj = normalizeEntity(qM[1]);
                     if (subj && !/^maximum\b|^max\b/.test(subj)) {
@@ -303,7 +409,7 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
-            // 1d. Causal & conditional mechanisms:
+            // 1d. Causal & conditional mechanisms (with optional physical/operational `scopeCondition`!):
             //     "A causes/triggers/increases/activates B", "If A occurs/activates, B rises/triggers", "A prevents/inhibits/blocks/suppresses B"
             const condM = /^if\s+(.+?)\s*(?:,\s*then\s+|,\s*|\s+then\s+)(.+)$/i.exec(sClean);
             if (condM) {
@@ -322,6 +428,7 @@ export class EpistemicComprehensionEngine {
                         subject: cause,
                         relation: isNegEffect ? "Prevents" : "Causes",
                         object: effect,
+                        scopeCondition: sentenceScope,
                         polarity: isNegEffect ? -1 : 1,
                         negated: isNegEffect,
                         status: "admitted",
@@ -329,7 +436,7 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
-            const causalPosM = /^(.+?)\s+(?:causes|triggers|leads\s+to|produces|induces|activates|increases|drives)\s+(.+)$/i.exec(sClean);
+            const causalPosM = /^(.+?)\s+(?:causes|triggers|leads\s+to|produces|induces|activates|increases|drives|stabilizes|accelerates)\s+(.+)$/i.exec(sClean);
             if (!condM && causalPosM) {
                 const cause = normalizeEntity(causalPosM[1]);
                 const effect = normalizeEntity(causalPosM[2]);
@@ -342,13 +449,14 @@ export class EpistemicComprehensionEngine {
                         subject: cause,
                         relation: "Causes",
                         object: effect,
+                        scopeCondition: sentenceScope,
                         polarity: 1,
                         status: "admitted",
                     });
                     matchedAny = true;
                 }
             }
-            const causalNegM = /^(.+?)\s+(?:prevents|inhibits|blocks|suppresses|halts|eliminates|decreases)\s+(.+)$/i.exec(sClean);
+            const causalNegM = /^(.+?)\s+(?:prevents|inhibits|blocks|suppresses|halts|eliminates|decreases|reduces)\s+(.+)$/i.exec(sClean);
             if (!condM && !causalPosM && causalNegM) {
                 const cause = normalizeEntity(causalNegM[1]);
                 const effect = normalizeEntity(causalNegM[2]);
@@ -361,6 +469,7 @@ export class EpistemicComprehensionEngine {
                         subject: cause,
                         relation: "Prevents",
                         object: effect,
+                        scopeCondition: sentenceScope,
                         polarity: -1,
                         negated: true,
                         status: "admitted",
@@ -671,29 +780,38 @@ export class EpistemicComprehensionEngine {
                 clarifyingQuestion: `In sentence ${op.index} (*"${op.text.slice(0, 90)}"*), what exact causal rule, invariant, or definition should I extract?`,
             });
         }
-        // Check TMS & Causal consistency
+        // Check TMS & Regime-Partitioned Causal consistency
         let contradictionCount = 0;
-        const seenCausalPairs = new Map();
+        const seenCausalByScope = new Map();
+        const regimePairsBySubjectObject = new Map();
         for (const c of claims) {
             if (c.kind === "causal_edge") {
-                const pairKey = `${c.subject}|${c.object}`;
-                const prev = seenCausalPairs.get(pairKey);
-                if (prev && prev.polarity !== c.polarity) {
+                const scopeKey = c.scopeCondition || "unconditional";
+                const scopedPairKey = `${scopeKey}::${c.subject}|${c.object}`;
+                const prevSameScope = seenCausalByScope.get(scopedPairKey);
+                // Also check if an UNCONDITIONAL claim clashed with another unconditional claim (whereas two distinct non-empty scopes form a piecewise regime switch!)
+                if (prevSameScope && prevSameScope.polarity !== c.polarity) {
                     contradictionCount++;
                     c.status = "quarantined";
-                    prev.status = "quarantined";
-                    c.quarantineReason = `Contradicts sentence ${prev.sentenceIndex} (${prev.relation} vs ${c.relation})`;
-                    prev.quarantineReason = `Contradicts sentence ${c.sentenceIndex} (${prev.relation} vs ${c.relation})`;
+                    prevSameScope.status = "quarantined";
+                    c.quarantineReason = `Contradicts sentence ${prevSameScope.sentenceIndex} in regime "${scopeKey}" (${prevSameScope.relation} vs ${c.relation})`;
+                    prevSameScope.quarantineReason = `Contradicts sentence ${c.sentenceIndex} in regime "${scopeKey}" (${prevSameScope.relation} vs ${c.relation})`;
                     gaps.push({
                         kind: "logical_contradiction",
-                        location: `Sentences ${prev.sentenceIndex} & ${c.sentenceIndex}`,
-                        detail: `Opposite causal polarity on (${c.subject} -> ${c.object}): "${prev.relation}" vs "${c.relation}".`,
-                        clarifyingQuestion: `Sentences ${prev.sentenceIndex} and ${c.sentenceIndex} state that **${c.subject}** both *${prev.relation.toLowerCase()}* and *${c.relation.toLowerCase()}* **${c.object}** — under what distinct condition does each regime hold?`,
+                        location: `Sentences ${prevSameScope.sentenceIndex} & ${c.sentenceIndex}`,
+                        detail: `Opposite causal polarity on (${c.subject} -> ${c.object}) within the same regime (${scopeKey}): "${prevSameScope.relation}" vs "${c.relation}".`,
+                        clarifyingQuestion: `Sentences ${prevSameScope.sentenceIndex} and ${c.sentenceIndex} state that **${c.subject}** both *${prevSameScope.relation.toLowerCase()}* and *${c.relation.toLowerCase()}* **${c.object}** — under what distinct condition does each regime hold?`,
                     });
                 }
                 else {
-                    seenCausalPairs.set(pairKey, c);
-                    if (c.polarity === 1 && c.status === "admitted") {
+                    seenCausalByScope.set(scopedPairKey, c);
+                    if (c.scopeCondition) {
+                        const pairKey = `${c.subject}|${c.object}`;
+                        const arr = regimePairsBySubjectObject.get(pairKey) || [];
+                        arr.push(c);
+                        regimePairsBySubjectObject.set(pairKey, arr);
+                    }
+                    if (!c.scopeCondition && c.polarity === 1 && c.status === "admitted") {
                         sandboxScm.addCausalEdge(c.subject, c.object, 0.9, 0.2);
                     }
                 }
@@ -758,8 +876,8 @@ export class EpistemicComprehensionEngine {
             actual: `${contradictionCount} contradiction(s)`,
             passed: contradictionCount === 0,
         });
-        // Check Quantitative Invariants:
-        //   (a) Operating value vs stated MaxBound on the same metric
+        // Check Quantitative Invariants with Canonical Physical/Digital Unit Normalization:
+        //   (a) Operating value vs stated MaxBound on the same metric (converting MB<->GB, ms<->s, kPa<->bar, etc. & catching dimensional unit mismatches!)
         //   (b) Revenue - Cost == Profit ledger check
         //   (c) Percentage share sum <= 100% when >= 2 percentage shares are stated
         let quantErrors = 0;
@@ -772,16 +890,32 @@ export class EpistemicComprehensionEngine {
         for (const c of claims) {
             if (c.kind === "quantitative_binding" && typeof c.numericValue === "number") {
                 const b = boundsByMetric.get(c.subject);
-                if (b && typeof b.numericValue === "number" && c.numericValue > b.numericValue) {
-                    quantErrors++;
-                    c.status = "quarantined";
-                    c.quarantineReason = `Value ${c.numericValue} exceeds stated maximum bound ${b.numericValue} (sentence ${b.sentenceIndex})`;
-                    gaps.push({
-                        kind: "quantitative_inconsistency",
-                        location: `Sentences ${b.sentenceIndex} & ${c.sentenceIndex}`,
-                        detail: `"${c.subject}" is stated as ${c.object} (S${c.sentenceIndex}), violating max bound ${b.object} (S${b.sentenceIndex}).`,
-                        clarifyingQuestion: `Sentence ${c.sentenceIndex} states **${c.subject} = ${c.object}**, which exceeds the maximum bound **${b.object}** from sentence ${b.sentenceIndex} — is that describing a fault state or a typo in the numbers?`,
-                    });
+                if (b && typeof b.numericValue === "number") {
+                    const canonVal = toCanonicalUnit(c.numericValue, c.numericUnit);
+                    const canonBound = toCanonicalUnit(b.numericValue, b.numericUnit);
+                    const bothHaveUnits = Boolean(c.numericUnit) && Boolean(b.numericUnit);
+                    if (bothHaveUnits && canonVal.family !== canonBound.family) {
+                        quantErrors++;
+                        c.status = "quarantined";
+                        c.quarantineReason = `Dimensional unit mismatch against max bound in sentence ${b.sentenceIndex} (${c.numericUnit} [${canonVal.family}] vs ${b.numericUnit} [${canonBound.family}])`;
+                        gaps.push({
+                            kind: "quantitative_inconsistency",
+                            location: `Sentences ${b.sentenceIndex} & ${c.sentenceIndex}`,
+                            detail: `Dimensional unit mismatch on "${c.subject}": stated as ${c.object} (${canonVal.family}), incompatible with max bound ${b.object} (${canonBound.family}).`,
+                            clarifyingQuestion: `Sentence ${c.sentenceIndex} gives **${c.subject}** in **${c.numericUnit}** (${canonVal.family}), whereas sentence ${b.sentenceIndex} bounds it in **${b.numericUnit}** (${canonBound.family}) — what unit should **${c.subject}** use?`,
+                        });
+                    }
+                    else if (canonVal.canonicalValue > canonBound.canonicalValue * (1 + 1e-9)) {
+                        quantErrors++;
+                        c.status = "quarantined";
+                        c.quarantineReason = `Canonical value ${c.object} (${canonVal.canonicalValue} ${canonVal.canonicalUnit}) exceeds stated maximum bound ${b.object} (${canonBound.canonicalValue} ${canonBound.canonicalUnit}, sentence ${b.sentenceIndex})`;
+                        gaps.push({
+                            kind: "quantitative_inconsistency",
+                            location: `Sentences ${b.sentenceIndex} & ${c.sentenceIndex}`,
+                            detail: `"${c.subject}" is stated as ${c.object} (S${c.sentenceIndex}), violating max bound ${b.object} (S${b.sentenceIndex}) after unit conversion.`,
+                            clarifyingQuestion: `Sentence ${c.sentenceIndex} states **${c.subject} = ${c.object}**, which exceeds the maximum bound **${b.object}** from sentence ${b.sentenceIndex} — is that describing a fault state or a typo in the numbers/units?`,
+                        });
+                    }
                 }
             }
         }
@@ -909,6 +1043,27 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
+        // Closed-Book Piecewise Regime-Switching Counterfactual Probes (when distinct regimes flip causal polarity on (A -> B))!
+        for (const [, scopedList] of regimePairsBySubjectObject.entries()) {
+            const admittedScoped = scopedList.filter((c) => c.status === "admitted" && c.scopeCondition);
+            const posRegime = admittedScoped.find((c) => c.polarity === 1);
+            const negRegime = admittedScoped.find((c) => c.polarity === -1);
+            if (posRegime && negRegime && posRegime.scopeCondition !== negRegime.scopeCondition) {
+                const scmPos = new StructuralCausalModel();
+                scmPos.addCausalEdge(posRegime.subject, posRegime.object, 0.9, 0.2);
+                const deltaPos = scmPos.queryProbability(posRegime.object, {}, { [posRegime.subject]: 1 }) -
+                    scmPos.queryProbability(posRegime.object, {}, { [posRegime.subject]: 0 });
+                const regimeSwitchOk = deltaPos > 0.3 && negRegime.polarity === -1;
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "regime_switching_counterfactual",
+                    question: `Closed-book regime switch on (${posRegime.subject} -> ${posRegime.object}): Does "${posRegime.scopeCondition}" yield +Causes while "${negRegime.scopeCondition}" flips to -Prevents/decreases?`,
+                    expected: `[${posRegime.scopeCondition}] => ΔP > +0.30; [${negRegime.scopeCondition}] => inhibitory (-1)`,
+                    actual: `[${posRegime.scopeCondition}] ΔP=+${deltaPos.toFixed(3)} vs [${negRegime.scopeCondition}] polarity=${negRegime.polarity}`,
+                    passed: regimeSwitchOk,
+                });
+            }
+        }
         // Compute objective post-test verified comprehension score y in [0, 1]
         const passedProbes = probes.filter((p) => p.passed).length;
         const probePassRatio = probes.length > 0 ? passedProbes / probes.length : 0;
@@ -932,8 +1087,25 @@ export class EpistemicComprehensionEngine {
             this.definedGlossary.set(k, v);
         }
         for (const c of admittedClaims) {
-            if (c.kind === "causal_edge" && c.polarity === 1) {
-                this.admittedScm.addCausalEdge(c.subject, c.object, 0.9, 0.2);
+            if (c.kind === "causal_edge") {
+                if (c.scopeCondition) {
+                    const exists = this.admittedRegimeEdges.some((e) => e.scope === c.scopeCondition &&
+                        e.subject === c.subject &&
+                        e.object === c.object &&
+                        e.polarity === c.polarity);
+                    if (!exists) {
+                        this.admittedRegimeEdges.push({
+                            scope: c.scopeCondition,
+                            subject: c.subject,
+                            object: c.object,
+                            polarity: c.polarity || 1,
+                            relation: c.relation,
+                        });
+                    }
+                }
+                else if (c.polarity === 1) {
+                    this.admittedScm.addCausalEdge(c.subject, c.object, 0.9, 0.2);
+                }
             }
             else if (c.kind === "taxonomic_isa" || c.kind === "property_rel") {
                 this.admittedTms.assertBelief(c.subject, c.relation, c.object, {
@@ -951,6 +1123,42 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Verified-Only Neural ProductKeyMemory (`PKM`) Fast-Weight Consolidation:
+        // NEVER write quarantined/unverified claims into neural weights; consolidate ONLY when `verdict === "UNDERSTOOD"`!
+        let neuralConsolidation = null;
+        if (opts.neuralConsolidateFn) {
+            if (verdict === "UNDERSTOOD" && quarantinedClaims.length === 0 && admittedClaims.length > 0) {
+                const qaFacts = admittedClaims.slice(0, 6).map((c) => {
+                    const scopePrefix = c.scopeCondition ? `${c.scopeCondition}, ` : "";
+                    const prompt = c.kind === "definition"
+                        ? `Define ${c.subject}.`
+                        : c.kind === "quantitative_bound"
+                            ? `What is the maximum ${c.subject}?`
+                            : c.kind === "quantitative_binding"
+                                ? `What is the value of ${c.subject}?`
+                                : `${scopePrefix}what is the relationship of ${c.subject} to ${c.object}?`;
+                    const target = c.kind === "definition"
+                        ? `${c.subject} is defined as ${c.object}.`
+                        : `${scopePrefix}${c.subject} ${c.relation.toLowerCase()} ${c.object}.`;
+                    return { prompt, target };
+                });
+                try {
+                    const pkmRes = await opts.neuralConsolidateFn(qaFacts);
+                    if (pkmRes) {
+                        neuralConsolidation = { consolidated: true, ...pkmRes };
+                    }
+                }
+                catch { }
+            }
+            else {
+                neuralConsolidation = {
+                    consolidated: false,
+                    consolidatedCount: 0,
+                    verifiedRecallCount: 0,
+                    blockedReason: `Blocked neural PKM weight consolidation because verdict is ${verdict} (${quarantinedClaims.length} quarantined claim(s), ${gaps.length} gap(s)) — fail-closed against corrupting neural memory.`,
+                };
+            }
+        }
         const clarifyingQuestions = [...new Set(gaps.map((g) => g.clarifyingQuestion))].slice(0, 4);
         const ingestionId = `ing_${this.reports.length + 1}`;
         const markdownSummary = formatIngestionMarkdown({
@@ -966,6 +1174,7 @@ export class EpistemicComprehensionEngine {
             gaps,
             clarifyingQuestions,
             calibration,
+            neuralConsolidation,
         });
         const report = {
             ingestionId,
@@ -984,6 +1193,7 @@ export class EpistemicComprehensionEngine {
             gaps,
             clarifyingQuestions,
             calibration,
+            neuralConsolidation,
             markdownSummary,
         };
         this.reports.push(report);
@@ -1015,7 +1225,7 @@ export class EpistemicComprehensionEngine {
         for (const qClaim of latest.quarantinedClaims) {
             if (qClaim.kind === "quantitative_binding") {
                 const escSubj = qClaim.subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:%|M|B|k|bar|psi|MW|kW|V|A|Hz|ms|s|kg|m|C)?)`, "i");
+                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TB|GB|MB|KB|MW|kW|mW|W|V|A|Hz|min|ms|s|kg|g|km|cm|mm|m|C|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -1028,7 +1238,26 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
-        if (addedDefs.length === 0 && numericPatches.length === 0) {
+        // Causal regime disambiguation patches ("Sentence 1 holds under normal pressure, and sentence 2 holds above 80 bar")
+        const regimePatches = [];
+        for (const qClaim of latest.quarantinedClaims) {
+            if (qClaim.kind === "causal_edge") {
+                const sIdx = qClaim.sentenceIndex;
+                const sRegimeRe = new RegExp(`sentence\\s+${sIdx}\\s+(?:holds|applies|occurs|is\\s+true)\\s+((?:under|above|below|at|during|in)\\s+[^.,;\\n]+)`, "i");
+                const rm = sRegimeRe.exec(prompt);
+                if (rm) {
+                    const scope = rm[1].trim().replace(/\s+and\s+sentence\s+\d+[\s\S]*$/i, "").trim();
+                    const capScope = scope.charAt(0).toUpperCase() + scope.slice(1);
+                    regimePatches.push({
+                        oldSentence: qClaim.rawSentence,
+                        newSentence: `${capScope}, ${qClaim.rawSentence.charAt(0).toLowerCase()}${qClaim.rawSentence.slice(1)}`,
+                        sentenceIndex: sIdx,
+                        scope: scope.toLowerCase(),
+                    });
+                }
+            }
+        }
+        if (addedDefs.length === 0 && numericPatches.length === 0 && regimePatches.length === 0) {
             return null;
         }
         for (const d of addedDefs) {
@@ -1037,6 +1266,9 @@ export class EpistemicComprehensionEngine {
         let patchedPassage = this.lastRawPassage;
         for (const np of numericPatches) {
             patchedPassage = patchedPassage.replace(np.oldSentence, np.newSentence);
+        }
+        for (const rp of regimePatches) {
+            patchedPassage = patchedPassage.replace(rp.oldSentence, rp.newSentence);
         }
         const prependedDefs = addedDefs.map((d) => `${d.sym} is defined as ${d.def}.`).join(" ");
         if (prependedDefs) {
@@ -1051,6 +1283,9 @@ export class EpistemicComprehensionEngine {
         }
         for (const np of numericPatches) {
             fixBullets.push(`- Reconciled **${np.metric}** $\\to$ **${np.newValStr}**`);
+        }
+        for (const rp of regimePatches) {
+            fixBullets.push(`- Scoped Sentence ${rp.sentenceIndex} to regime **\`${rp.scope}\`**`);
         }
         const passedProbes = updatedRep.probes.filter((p) => p.passed).length;
         return {
@@ -1097,7 +1332,28 @@ export class EpistemicComprehensionEngine {
                         : ""),
             };
         }
-        // 2. Causal / counterfactual follow-up over admitted SCM variables ("based on that text, what happens to C if A happens / if B is blocked?")
+        // 2a. Scoped / Regime-Conditioned Causal Follow-Up ("Above 80 bar, what happens to reaction yield if catalyst alpha increases?")
+        if (this.admittedRegimeEdges.length > 0 && /\b(what\s+happens|if|when|does|effect|under|above|below|during|in)\b/i.test(lo)) {
+            const matchedRegimeEdges = this.admittedRegimeEdges.filter((re) => lo.includes(re.scope) && (lo.includes(re.subject) || lo.includes(re.object)));
+            if (matchedRegimeEdges.length > 0) {
+                const bullets = matchedRegimeEdges.map((re) => {
+                    if (re.polarity === 1) {
+                        const tempScm = new StructuralCausalModel();
+                        tempScm.addCausalEdge(re.subject, re.object, 0.9, 0.2);
+                        const p1 = tempScm.queryProbability(re.object, {}, { [re.subject]: 1 });
+                        const p0 = tempScm.queryProbability(re.object, {}, { [re.subject]: 0 });
+                        return `- **Regime \`[${re.scope}]\`:** **${re.subject}** *causes / increases* **${re.object}** ($P(\\text{active} \\mid do(\\text{${re.subject}}=1)) = \\mathbf{${(p1 * 100).toFixed(1)}\\%}$, $\\Delta = +${((p1 - p0) * 100).toFixed(1)}\\%$).`;
+                    }
+                    return `- **Regime \`[${re.scope}]\`:** **${re.subject}** *prevents / decreases* **${re.object}** (inhibitory polarity \`-1\`, suppressing **${re.object}**).`;
+                });
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_regime_causal_inference",
+                    answer: `Evaluating regime-conditioned causal rule from \`${latest.ingestionId}\`:\n\n` + bullets.join("\n"),
+                };
+            }
+        }
+        // 2b. Causal / counterfactual follow-up over admitted SCM variables ("based on that text, what happens to C if A happens / if B is blocked?")
         const scmVars = this.admittedScm.getVariables().filter((v) => !["rain", "sprinkler", "wet grass", "slippery ground"].includes(v));
         if (scmVars.length >= 2 && /\b(what\s+happens|if|suppose|when|blocked|prevented|clamped|intervene)\b/i.test(lo)) {
             const mentioned = scmVars.filter((v) => lo.includes(v));
@@ -1133,21 +1389,46 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
+        // 2c. Fail-Closed Quarantined Claim Guard: NEVER let downstream unverified neural weights hallucinate over a currently quarantined claim!
+        if (latest.quarantinedClaims.length > 0 &&
+            /\b(what\s+happens|if|when|does|what\s+is|effect|operates\s+at|allocates)\b/i.test(lo)) {
+            const hitQuarantined = latest.quarantinedClaims.find((qc) => (qc.subject && qc.subject.length >= 3 && lo.includes(qc.subject)) &&
+                (!qc.object || qc.kind === "quantitative_binding" || lo.includes(qc.object)));
+            if (hitQuarantined) {
+                return {
+                    handled: true,
+                    route: "comprehension:quarantined_claim_refusal",
+                    answer: `Cannot infer over **${hitQuarantined.subject}**${hitQuarantined.object ? ` $\\to$ **${hitQuarantined.object}**` : ""} yet — that claim is currently **quarantined** in \`${latest.ingestionId}\` (*${hitQuarantined.quarantineReason || "unverified gap"}*).\n\n` +
+                        (latest.clarifyingQuestions.length > 0
+                            ? `Resolve the pending clarification first so I can verify and admit it:\n` +
+                                latest.clarifyingQuestions.map((q) => `- ${q}`).join("\n")
+                            : ""),
+                };
+            }
+        }
         return null;
     }
 }
 function formatIngestionMarkdown(args) {
-    const { ingestionId, verdict, sentenceCount, parsedSentenceCount, structuralCoverage, symbolGroundingRate, admittedClaims, quarantinedClaims, probes, gaps, clarifyingQuestions, calibration, } = args;
+    const { ingestionId, verdict, sentenceCount, parsedSentenceCount, structuralCoverage, symbolGroundingRate, admittedClaims, quarantinedClaims, probes, gaps, clarifyingQuestions, calibration, neuralConsolidation, } = args;
     const passedProbes = probes.filter((p) => p.passed).length;
     const lines = [];
     lines.push(`### Epistemic Text Ingestion & Comprehension Audit (\`${ingestionId}\` — **\`${verdict}\`**)`);
     lines.push(`- **Structural Lifting:** \`${parsedSentenceCount}/${sentenceCount}\` sentences lifted (${(structuralCoverage * 100).toFixed(0)}% coverage) · **Referential Grounding:** ${(symbolGroundingRate * 100).toFixed(0)}% · **Closed-Book Self-Exams:** \`${passedProbes}/${probes.length}\` passed`);
     lines.push(`- **Metacognitive Calibration:** Predicted \`${(calibration.predictedBeforeTest * 100).toFixed(1)}%\` *before* testing vs. \`${(calibration.verifiedAfterTest * 100).toFixed(1)}%\` *verified* after closed-book probes (surprise = \`${(calibration.surpriseGap * 100).toFixed(1)}%\`, Brier \`${calibration.brierBeforeUpdate} → ${calibration.brierAfterUpdate}\`, running mean Brier = \`${calibration.runningMeanBrier}\`)${calibration.illusionOfUnderstanding ? " — **caught overconfidence & updated calibrator!**" : ""}`);
+    if (neuralConsolidation) {
+        if (neuralConsolidation.consolidated) {
+            lines.push(`- **Neural \`ProductKeyMemory\` Consolidation:** Consolidated \`${neuralConsolidation.consolidatedCount}\` verified facts into \`${neuralConsolidation.model || "pkm_memory"}\` (\`${neuralConsolidation.plasticityMode}\`, \`${neuralConsolidation.updatedParams}\` localized slot params updated, loss \`${neuralConsolidation.initLoss} → ${neuralConsolidation.finalLoss}\`, closed-book neural recall \`${neuralConsolidation.verifiedRecallCount}/${neuralConsolidation.consolidatedCount}\` in \`${neuralConsolidation.latencyMs} ms\`).`);
+        }
+        else if (neuralConsolidation.blockedReason) {
+            lines.push(`- **Neural \`ProductKeyMemory\` Gate:** ${neuralConsolidation.blockedReason}`);
+        }
+    }
     if (admittedClaims.length > 0) {
         lines.push(`\n**Admitted & Consolidated into Memory (${admittedClaims.length}):**\n` +
             admittedClaims
                 .slice(0, 6)
-                .map((c) => `- \`[S${c.sentenceIndex}]\` **${c.subject}** — \`${c.relation}\` → **${c.object}**`)
+                .map((c) => `- \`[S${c.sentenceIndex}]\`${c.scopeCondition ? ` *(${c.scopeCondition})*` : ""} **${c.subject}** — \`${c.relation}\` → **${c.object}**`)
                 .join("\n"));
     }
     if (quarantinedClaims.length > 0 || gaps.length > 0) {

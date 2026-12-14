@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood: grounded entities (or explicitly defined coined symbol!), consistent causal chain & valid numbers
-                variant = i % 4
+                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, or consistent Markdown tables
+                variant = i % 7
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -248,7 +248,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"{a.capitalize()} {pv1} {b}. Revenue is ${rev}M, cost is ${cost}M, and net profit is ${prof}M."
                     )
                     feats = [1.0, 1.0, 0.75, 0.0, 0.75, 0.0, 0.80, 1.0]
-                else:
+                elif variant == 3:
                     s1 = rng.randint(25, 45)
                     s2 = rng.randint(20, 40)
                     txt = (
@@ -256,6 +256,36 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"{a.capitalize()} accounts for {s1}%, and {b} accounts for {s2}%."
                     )
                     feats = [1.0, 1.0, 0.78, 0.0, 0.5, 0.0, 0.79, 1.0]
+                elif variant == 4:
+                    # Piecewise scoped causal regime (opposite polarities under DISJOINT regimes => valid!)
+                    reg1, reg2 = rng.choice([
+                        ("Under normal pressure", "Above 80 bar"),
+                        ("In aerobic conditions", "In anaerobic hypoxia"),
+                        ("Below 100 C", "Above 100 C"),
+                        ("During normal operation", "During failover mode"),
+                    ])
+                    txt = f"{reg1}, {a} {pv1} {b}. {reg2}, {a} {nv} {b}."
+                    feats = [1.0, 1.0, 1.0, 0.35, 0.0, 0.0, 0.76, 1.0]
+                elif variant == 5:
+                    # Cross-unit valid bound (e.g. 512 MB <= 4 GB, or 450 ms <= 2 s)
+                    cu_metric, max_str, op_str = rng.choice([
+                        ("memory budget", "4 GB", "512 MB"),
+                        ("response latency", "2 s", "450 ms"),
+                        ("chamber pressure", "5 MPa", "32 bar"),
+                        ("payload mass", "3 kg", "750 g"),
+                    ])
+                    txt = f"{a.capitalize()} {pv1} {b}. Maximum {cu_metric} is {max_str}. The {cu_metric} operates at {op_str}."
+                    feats = [1.0, 1.0, 0.78, 0.0, 0.5, 0.0, 0.80, 1.0]
+                else:
+                    # Markdown pipe table matching prose total
+                    r1 = rng.randint(20, 60)
+                    r2 = rng.randint(15, 55)
+                    tot = r1 + r2
+                    txt = (
+                        f"| Segment | Revenue |\n|---|---|\n| {a.capitalize()} | ${r1}M |\n| {b.capitalize()} | ${r2}M |\n"
+                        f"Total revenue reached ${tot}M."
+                    )
+                    feats = [1.0, 1.0, 0.75, 0.0, 0.5, 0.0, 0.81, 1.0]
                 samples.append({"text": txt, "feats": feats, "understood": 1.0, "mode": 0})
 
             elif mode_idx == 1:
@@ -266,12 +296,16 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 1})
 
             elif mode_idx == 2:
-                # Logical / causal contradiction
-                if (i // 4) % 2 == 0:
+                # Logical / causal contradiction (unscoped clash, SAME-regime clash, or taxonomic inheritance clash)
+                c_sub = (i // 4) % 3
+                if c_sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}. "
                         f"{a.capitalize()} {nv} {b}."
                     )
+                elif c_sub == 1:
+                    same_reg = rng.choice(["Above 80 bar", "Under normal pressure", "In aerobic conditions"])
+                    txt = f"{same_reg}, {a} {pv1} {b}. {same_reg}, {a} {nv} {b}."
                 else:
                     txt = (
                         f"Every {a} is a {a_cls}. {a_cls.capitalize()} cannot {cap}. "
@@ -281,8 +315,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency (bound violation, broken profit identity, or shares > 100%)
-                sub = (i // 4) % 3
+                # Quantitative inconsistency (bound violation, cross-unit violation, dimensional mismatch, broken ledger, shares > 100%, or table mismatch)
+                sub = (i // 4) % 6
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -295,9 +329,33 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Revenue is ${rev}M, cost is ${cost}M, and net profit is ${bad_prof}M."
                     )
-                else:
+                elif sub == 2:
                     txt = (
                         f"{a.capitalize()} accounts for 48%, {b} accounts for 39%, and {c} accounts for 28%."
+                    )
+                elif sub == 3:
+                    # Cross-unit bound violation (2.4 s > 1500 ms, or 2500 MB > 2 GB)
+                    cu_m, max_s, bad_s = rng.choice([
+                        ("response latency", "1500 ms", "2.4 s"),
+                        ("memory budget", "2 GB", "2500 MB"),
+                        ("payload mass", "1500 g", "2.2 kg"),
+                    ])
+                    txt = f"Maximum {cu_m} is {max_s}. The {cu_m} operates at {bad_s}."
+                elif sub == 4:
+                    # Dimensional unit mismatch (bar vs kg, GB vs ms)
+                    dm_m, u_a, u_b = rng.choice([
+                        ("chamber pressure", "50 bar", "30 kg"),
+                        ("memory budget", "4 GB", "250 ms"),
+                    ])
+                    txt = f"Maximum {dm_m} is {u_a}. The {dm_m} operates at {u_b}."
+                else:
+                    # Markdown pipe table disagreeing with prose total
+                    r1 = rng.randint(20, 55)
+                    r2 = rng.randint(20, 55)
+                    bad_tot = r1 + r2 + rng.choice([15, 22, -14])
+                    txt = (
+                        f"| Segment | Revenue |\n|---|---|\n| {a.capitalize()} | ${r1}M |\n| {b.capitalize()} | ${r2}M |\n"
+                        f"Total revenue reached ${bad_tot}M."
                     )
                 feats = [1.0, 1.0, 0.76, 0.05, 0.75, 0.0, 0.52, 1.0]
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 3})
@@ -312,7 +370,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 3200), build_split(val_concepts, 800)
+    return build_split(train_concepts, 4800), build_split(val_concepts, 1200)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:
@@ -368,7 +426,7 @@ def main() -> None:
     total_params = sum(p.numel() for p in model.parameters())
     opt = torch.optim.AdamW(model.parameters(), lr=9e-4, weight_decay=0.01)
 
-    steps = 420
+    steps = 620
     bs = 64
     model.train()
     for step in range(1, steps + 1):
@@ -377,12 +435,11 @@ def main() -> None:
         for pg in opt.param_groups:
             pg["lr"] = lr
         opt.zero_grad(set_to_none=True)
-        # Apply 45% structural-feature dropout during training so the BPE cross-sentence encoder
-        # learns to detect contradictions, undefined jargon, and numeric mismatches directly from text tokens too!
+        # Apply 55% structural-feature dropout during training so the BPE cross-sentence encoder
+        # learns to detect scoped regimes, contradictions, cross-unit mismatches, and undefined jargon from BPE tokens alone!
         batch_f = tr_f[ix]
-        if step % 2 == 0:
-            drop_mask = (torch.rand((bs, 1), device=DEVICE) > 0.45).float()
-            batch_f = batch_f * drop_mask
+        drop_mask = (torch.rand((bs, 1), device=DEVICE) > 0.55).float()
+        batch_f = batch_f * drop_mask
         c_logit, m_logits = model(tr_ids[ix], batch_f)
         loss_bin = F.binary_cross_entropy_with_logits(c_logit, tr_y[ix])
         loss_mode = F.cross_entropy(m_logits, tr_m[ix])
@@ -399,8 +456,16 @@ def main() -> None:
         va_pred_modes = va_mlogits.argmax(dim=-1).cpu().tolist()
         va_true_modes = va_m.cpu().tolist()
 
+        # Also evaluate pure BPE text-only comprehension accuracy (zeroed structural features!)
+        zero_f = torch.zeros_like(va_f)
+        va_txt_clogit, va_txt_mlogits = model(va_ids, zero_f)
+        va_txt_probs = torch.sigmoid(va_txt_clogit).cpu().tolist()
+        va_txt_modes = va_txt_mlogits.argmax(dim=-1).cpu().tolist()
+
     bin_acc = sum(1 for p, y in zip(va_probs, va_labels) if (p >= 0.5) == (y >= 0.5)) / len(va_labels)
     mode_acc = sum(1 for pm, tm in zip(va_pred_modes, va_true_modes) if pm == tm) / len(va_true_modes)
+    txt_only_bin_acc = sum(1 for p, y in zip(va_txt_probs, va_labels) if (p >= 0.5) == (y >= 0.5)) / len(va_labels)
+    txt_only_mode_acc = sum(1 for pm, tm in zip(va_txt_modes, va_true_modes) if pm == tm) / len(va_true_modes)
     auroc, ece, brier = compute_auroc_and_ece(va_probs, va_labels)
     elapsed = round(time.time() - t0, 2)
 
@@ -416,6 +481,8 @@ def main() -> None:
             "metrics": {
                 "heldoutBinaryAcc": round(bin_acc, 4),
                 "heldoutModeAcc": round(mode_acc, 4),
+                "heldoutTextOnlyBinaryAcc": round(txt_only_bin_acc, 4),
+                "heldoutTextOnlyModeAcc": round(txt_only_mode_acc, 4),
                 "heldoutAuroc": auroc,
                 "heldoutEce": ece,
                 "heldoutBrier": brier,
@@ -435,6 +502,8 @@ def main() -> None:
         "modes": COMPREHENSION_MODES,
         "heldoutBinaryAcc": round(bin_acc, 4),
         "heldoutModeAcc": round(mode_acc, 4),
+        "heldoutTextOnlyBinaryAcc": round(txt_only_bin_acc, 4),
+        "heldoutTextOnlyModeAcc": round(txt_only_mode_acc, 4),
         "heldoutAuroc": auroc,
         "heldoutEce": ece,
         "heldoutBrier": brier,
