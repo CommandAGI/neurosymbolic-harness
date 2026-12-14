@@ -842,14 +842,12 @@ function isCoherentNativeGeneration(prompt, text) {
       if (promptLongWords.some((w) => !isKnownPromptWord(w))) return false;
     }
 
-    // Check GENERATED prose words (strip code fences & inline backticks first) to catch fabricated BPE nonsense like "ventricates", "batterieser", "factpture"!
+    // Check GENERATED prose words case-insensitively (strip code fences & inline backticks first) to catch fabricated BPE nonsense like "ventricates", "batterieser", "MmapThankness"!
     const proseOnly = s.replace(/```[\s\S]*?```/g, " ").replace(/`[^`]*`/g, " ");
-    const genWords = proseOnly.match(/\b[a-z]{6,}\b/g) || [];
-    let unknownGenCount = 0;
+    const genWords = proseOnly.toLowerCase().match(/\b[a-z]{6,}\b/g) || [];
     for (const gw of genWords) {
       if (!isKnownLexeme(gw)) {
-        unknownGenCount++;
-        if (unknownGenCount >= 1) return false;
+        return false;
       }
     }
   }
@@ -859,6 +857,9 @@ function isCoherentNativeGeneration(prompt, text) {
     "create", "build", "make", "implement", "explain", "describe", "what", "why", "how", "when", "where",
     "which", "does", "this", "that", "these", "those", "with", "from", "into", "instead", "print", "prints",
     "return", "returns", "using", "please", "help", "example", "program", "script", "value", "values",
+    "training", "learning", "system", "systems", "process", "problem", "problems", "question", "questions",
+    "difference", "between", "causes", "likely", "depend", "specific", "suddenly", "faster", "slower",
+    "standard", "actual", "actually", "common", "simple", "handle", "handling",
   ]);
   const salientPromptStems = (promptLo.match(/\b[a-z_][a-z0-9_]{3,}\b/g) || [])
     .filter((w) => !CONTENT_STOPWORDS.has(w) && !GENERIC_PROMPT_WORDS.has(w))

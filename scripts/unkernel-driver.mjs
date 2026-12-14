@@ -217,7 +217,7 @@ export async function spawnUnkernelComputer(opts = {}) {
           "sh",
           [
             "-c",
-            'export DISPLAY=:0; xdotool search --onlyvisible --name "unkernel|Terminal|Notepad|TextEdit|Explorer" 2>/dev/null | head -n 1',
+            'export DISPLAY=:0; xdotool search --onlyvisible --name "unkernel|Terminal|Notepad|TextEdit|Welcome\\.txt|welcome\\.txt|Explorer" 2>/dev/null | head -n 1',
           ],
           { user: "root" },
         )
@@ -290,18 +290,20 @@ export async function observeUnkernelScene(session, queryVisionUiFn = null, temp
   } else if (session.os === "windows") {
     const ty = h - 46;
     elements.push(
-      { interaction: "shell:launch:files", role: "button", label: "Explorer", center: [528, ty + 23], bounds: { x: 510, y: ty + 5, width: 36, height: 36 } },
-      { interaction: "shell:launch:editor", role: "button", label: "Notepad", center: [572, ty + 23], bounds: { x: 554, y: ty + 5, width: 36, height: 36 } },
-      { interaction: "shell:launch:settings", role: "button", label: "Settings", center: [616, ty + 23], bounds: { x: 598, y: ty + 5, width: 36, height: 36 } },
-      { interaction: "shell:launch:terminal", role: "button", label: "Terminal", center: [660, ty + 23], bounds: { x: 642, y: ty + 5, width: 36, height: 36 } },
+      { interaction: "shell:launch:files", role: "button", label: "Explorer", center: [534, ty + 23], bounds: { x: 516, y: ty + 5, width: 36, height: 36 } },
+      { interaction: "shell:launch:editor", role: "button", label: "Notepad", center: [576, ty + 23], bounds: { x: 558, y: ty + 5, width: 36, height: 36 } },
+      { interaction: "shell:launch:settings", role: "button", label: "Settings", center: [620, ty + 23], bounds: { x: 602, y: ty + 5, width: 36, height: 36 } },
+      { interaction: "shell:launch:terminal", role: "button", label: "Terminal", center: [664, ty + 23], bounds: { x: 646, y: ty + 5, width: 36, height: 36 } },
     );
   } else if (session.os === "macos") {
-    const dy = h - 54 - 10;
+    const dx = Math.floor((w - 332) / 2);
+    const dy = h - 56 - 8;
     elements.push(
-      { interaction: "shell:launch:files", role: "button", label: "Finder", center: [430, dy + 27], bounds: { x: 410, y: dy + 7, width: 40, height: 40 } },
-      { interaction: "shell:launch:editor", role: "button", label: "TextEdit", center: [486, dy + 27], bounds: { x: 466, y: dy + 7, width: 40, height: 40 } },
-      { interaction: "shell:launch:terminal", role: "button", label: "Terminal", center: [542, dy + 27], bounds: { x: 522, y: dy + 7, width: 40, height: 40 } },
-      { interaction: "shell:launch:calculator", role: "button", label: "Calculator", center: [598, dy + 27], bounds: { x: 578, y: dy + 7, width: 40, height: 40 } },
+      { interaction: "shell:launch:files", role: "button", label: "Finder", center: [dx + 34, dy + 26], bounds: { x: dx + 16, y: dy + 8, width: 36, height: 36 } },
+      { interaction: "shell:launch:editor", role: "button", label: "TextEdit", center: [dx + 84, dy + 26], bounds: { x: dx + 66, y: dy + 8, width: 36, height: 36 } },
+      { interaction: "shell:launch:terminal", role: "button", label: "Terminal", center: [dx + 134, dy + 26], bounds: { x: dx + 116, y: dy + 8, width: 36, height: 36 } },
+      { interaction: "shell:launch:calculator", role: "button", label: "Calculator", center: [dx + 184, dy + 26], bounds: { x: dx + 166, y: dy + 8, width: 36, height: 36 } },
+      { interaction: "shell:launch:settings", role: "button", label: "Settings", center: [dx + 234, dy + 26], bounds: { x: dx + 216, y: dy + 8, width: 36, height: 36 } },
     );
   }
 
@@ -328,10 +330,12 @@ export async function observeUnkernelScene(session, queryVisionUiFn = null, temp
         if (ww >= 80 && wh >= 60 && title) {
           x11Windows.push({ wid, focused: wid === active, x: wx, y: wy, width: ww, height: wh, title });
           const isTerm = /terminal|console|bash|cmd/i.test(title);
+          const isEditor = /notepad|textedit|welcome\.txt|\.txt/i.test(title);
+          const enrichedLabel = isEditor && !/notepad|textedit/i.test(title) ? `TextEdit (${title})` : title;
           elements.push({
-            interaction: isTerm ? `window:${wid}:terminal` : `window:${wid}:body`,
-            role: isTerm ? "textbox" : "window",
-            label: title,
+            interaction: isTerm ? `window:${wid}:terminal` : isEditor ? `window:${wid}:editor` : `window:${wid}:body`,
+            role: isTerm || isEditor ? "textbox" : "window",
+            label: enrichedLabel,
             focused: wid === active,
             center: [Math.round(wx + ww / 2), Math.round(wy + Math.min(wh / 2 + 20, wh - 20))],
             bounds: { x: wx, y: wy, width: ww, height: wh },
@@ -476,12 +480,15 @@ export async function actOnUnkernelWithHarness({
     let postOk = false;
 
     if (sg.kind === "open_app") {
-      // Check if an X11 window for this app is already open (e.g. `unkernel · Terminal` on boot!)
-      const existingWin = uxNodes.find(
-        (n) =>
-          String(n.id || "").startsWith("window:") &&
-          String(n.label || "").toLowerCase().includes(sg.canonicalApp),
-      );
+      // Check if an X11 window for this app is already open (e.g. `unkernel · Terminal`, GNUstep `TextEdit (Welcome.txt)`, Wine `Notepad`)
+      const existingWin = uxNodes.find((n) => {
+        if (!String(n.id || "").startsWith("window:")) return false;
+        const lblLo = String(n.label || "").toLowerCase();
+        const idLo = String(n.id || "").toLowerCase();
+        if (sg.canonicalApp === "editor" && (idLo.endsWith(":editor") || /textedit|notepad|editor/.test(lblLo))) return true;
+        if (sg.canonicalApp === "terminal" && (idLo.endsWith(":terminal") || /terminal|console|cmd/.test(lblLo))) return true;
+        return lblLo.includes(sg.canonicalApp) || lblLo.includes(sg.app.toLowerCase());
+      });
       const launcher = uxNodes.find(
         (n) =>
           String(n.id || "") === `shell:launch:${sg.canonicalApp}` ||
@@ -507,6 +514,17 @@ export async function actOnUnkernelWithHarness({
       const cRes = await dispatchClick(cx, cy);
       stepActions.push(cRes.actRec);
       stepOutcomes.push(cRes.outRec);
+
+      // If we clicked a dock launcher (`shell:launch:*`), wait up to 1.6s for the spawned X11 app window to map!
+      if (String(chosen.id || "").startsWith("shell:launch:")) {
+        const beforeCount = obs.x11Windows.length;
+        const mapDeadline = Date.now() + 1600;
+        while (Date.now() < mapDeadline) {
+          const pollObs = await observeUnkernelScene(session, queryVisionUiFn, null);
+          if (pollObs.x11Windows.length > beforeCount) break;
+          await new Promise((r) => setTimeout(r, 260));
+        }
+      }
 
       // Re-observe X11 windows or dock presence to confirm the target window/desktop is responsive
       const afterObs = await observeUnkernelScene(session, queryVisionUiFn, null);
@@ -575,16 +593,21 @@ export async function actOnUnkernelWithHarness({
         stepActions.push(cRes.actRec);
         stepOutcomes.push(cRes.outRec);
       } else {
-        // Focus active X11 window body if not focused yet (never click top status bar!)
-        const activeWin = uxNodes.find((n) => String(n.id || "").startsWith("window:"));
-        if (activeWin && !activeWin.focused) {
-          const cx = Math.round(activeWin.bounds.x + activeWin.bounds.width / 2);
-          const cy = Math.round(activeWin.bounds.y + Math.min(140, activeWin.bounds.height / 2));
+        // Focus active X11 editor/terminal window client area (must be `window:*`, NEVER `shell:launch:*`!) before typing!
+        const preferredEditorOrTerm =
+          uxNodes.find((n) => String(n.id || "").startsWith("window:") && String(n.id || "").endsWith(":editor")) ||
+          uxNodes.find((n) => String(n.id || "").startsWith("window:") && String(n.id || "").endsWith(":terminal")) ||
+          uxNodes.find((n) => String(n.id || "").startsWith("window:") && !/^(?:frame|container)$/i.test(String(n.label || "")));
+        if (preferredEditorOrTerm) {
+          const cx = Math.round(preferredEditorOrTerm.bounds.x + preferredEditorOrTerm.bounds.width / 2);
+          const cy = Math.round(preferredEditorOrTerm.bounds.y + Math.min(140, preferredEditorOrTerm.bounds.height / 2));
           const cRes = await dispatchClick(cx, cy);
           stepActions.push(cRes.actRec);
           stepOutcomes.push(cRes.outRec);
+          matchedControl = `${preferredEditorOrTerm.label} (${cx}, ${cy})`;
+        } else {
+          matchedControl = "Focused X11 Window";
         }
-        matchedControl = activeWin ? activeWin.label : "Focused X11 Window";
       }
       const tRes = await dispatchType(sg.text);
       stepActions.push(tRes.actRec);

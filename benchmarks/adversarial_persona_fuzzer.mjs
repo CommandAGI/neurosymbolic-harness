@@ -1467,6 +1467,98 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 58. Wave 13A: Linux Systems I/O (`epoll` O(1) vs `select`/`poll` -> LT vs ET `EAGAIN` -> `mmap` vs `read()`) & Credentialed CORS ──
+  {
+    sessionId: "fuzz_wave13_linux_io_and_cors",
+    category: "wave13_linux_ml_macroecon_biology_and_constraints",
+    turns: [
+      {
+        prompt: "why is epoll so much faster than select or poll when handling 50,000 concurrent sockets on Linux?",
+        mustMatch: /red-black tree[\s\S]*O\(K\)/i,
+      },
+      {
+        prompt: "what is the difference between level-triggered and edge-triggered epoll?",
+        mustMatch: /EPOLLET[\s\S]*EAGAIN/i,
+      },
+      {
+        prompt: "when is mmap faster than standard read() syscalls in Linux, and when does mmap actually backfire?",
+        mustMatch: /page cache[\s\S]*(?:TLB shootdown|SIGBUS)/i,
+      },
+      {
+        prompt:
+          'my frontend at http://localhost:5173 gets a CORS error calling http://localhost:8000 with credentials: "include", even though the server sets Access-Control-Allow-Origin: *. why?',
+        mustMatch: /Access-Control-Allow-Origin:\s*http:\/\/localhost:5173[\s\S]*Access-Control-Allow-Credentials:\s*true/i,
+      },
+    ],
+  },
+
+  // ── 59. Wave 13B: Deep Learning Numerical Precision (`fp16` NaN Spike -> `bf16` 8-Bit Exponent -> `LayerNorm` vs `BatchNorm`) ──
+  {
+    sessionId: "fuzz_wave13_dl_precision_and_norm",
+    category: "wave13_linux_ml_macroecon_biology_and_constraints",
+    turns: [
+      {
+        prompt: "my transformer training loss suddenly spiked to NaN at step 4,000 in fp16. what are the most likely causes and fixes?",
+        mustMatch: /65\{?,\}?504[\s\S]*bf16/i,
+      },
+      {
+        prompt: "why does bf16 avoid most of the overflow issues that fp16 hits without needing GradScaler?",
+        mustMatch: /8-bit exponent[\s\S]*10\^\{38\}/i,
+      },
+      {
+        prompt: "why do transformers use LayerNorm (or RMSNorm) instead of BatchNorm?",
+        mustMatch: /LayerNorm[\s\S]*RMSNorm/i,
+      },
+    ],
+  },
+
+  // ── 60. Wave 13C: Mutable-Default Python Diagnosis -> Verified Type-Hinted Rewrite & Macroeconomics DCF Duration ──
+  {
+    sessionId: "fuzz_wave13_mutable_default_and_macro",
+    category: "wave13_linux_ml_macroecon_biology_and_constraints",
+    turns: [
+      {
+        prompt:
+          "why does this python function keep accumulating items across calls?\n```python\ndef add_tag(tag, tags=[]):\n    tags.append(tag)\n    return tags\n```",
+        mustMatch: /default[\s\S]*once/i,
+      },
+      {
+        prompt: "rewrite add_tag properly with type hints",
+        mustMatch: /def add_tag\(tag:\s*str,\s*tags:\s*Optional\[list\[str\]\]\s*=\s*None\)/,
+        pyAssert: 'assert add_tag("x") == ["x"] and add_tag("y") == ["y"]',
+      },
+      {
+        prompt:
+          "why does raising central bank interest rates slow down inflation, and why does it hurt unprofitable growth startups more than profitable value companies?",
+        mustMatch: /Discounted Cash Flow[\s\S]*\(1 \+ r\)/i,
+      },
+    ],
+  },
+
+  // ── 61. Wave 13D: Microbiology/Evolution (Antibiotics vs Viruses -> Resistance Selection) & Constraint-Aware Fitness Swap ──
+  {
+    sessionId: "fuzz_wave13_biology_and_fitness_constraints",
+    category: "wave13_linux_ml_macroecon_biology_and_constraints",
+    turns: [
+      {
+        prompt: "why dont antibiotics work against viral infections like influenza or the common cold?",
+        mustMatch: /peptidoglycan[\s\S]*70S ribosomes/i,
+      },
+      {
+        prompt: "how does bacterial antibiotic resistance actually evolve when people overuse antibiotics?",
+        mustMatch: /Darwinian[\s\S]*plasmids/i,
+      },
+      {
+        prompt: "i have 35 minutes 3 days a week at home with just adjustable dumbbells. build me a simple full-body routine",
+        mustMatch: /Workout A[\s\S]*Workout B/i,
+      },
+      {
+        prompt: "my left knee hurts on deep lunges — what can i swap in for legs that puts less shear stress on the knee?",
+        mustMatch: /Romanian Deadlifts[\s\S]*Reverse Lunges/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

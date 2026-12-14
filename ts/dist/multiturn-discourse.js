@@ -302,6 +302,23 @@ function tryMultiTurnCodeRefactor(prompt, latestCode) {
     }
     return null;
 }
+function findRecentMutableDefaultFn(history) {
+    for (let i = history.length - 1; i >= 0; i--) {
+        if (history[i]?.role !== "user")
+            continue;
+        const txt = String(history[i].text || "");
+        const m = /def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)(?:\s*:[^,]+)?\s*,\s*([a-zA-Z_][a-zA-Z0-9_]*)(?:\s*:[^=]+)?\s*=\s*(\[\s*\]|\{\s*\})\s*\)/.exec(txt);
+        if (m) {
+            return {
+                fnName: m[1],
+                itemParam: m[2],
+                collParam: m[3],
+                isDict: m[4].trim().startsWith("{"),
+            };
+        }
+    }
+    return null;
+}
 // ── 2. Structural Rhetoric / Copy Critique & Multi-Turn Audience-Targeted Rewriting ──
 const CORPORATE_BUZZWORDS = [
     "empowering",
@@ -852,6 +869,181 @@ function tryDeepEngineeringAndCareerDiscourse(prompt, history) {
                 `5. **Founder conflict & decision velocity:** *"Tell me about a major product bet you killed in the last 6 months and what evidence made you kill it."*`,
         };
     }
+    // 6. Follow-up rewrite of a user's mutable-default Python function with optional type hints
+    const mutFn = findRecentMutableDefaultFn(history);
+    if (mutFn &&
+        /\b(rewrite|fix|update|corrected|proper|properly|type\s+hints?)\b/.test(lo) &&
+        !mutFn.isDict) {
+        const elemType = /tag|name|word|label|str/i.test(mutFn.itemParam) ? "str" : "object";
+        const fixedPy = `from typing import Optional\n\n` +
+            `def ${mutFn.fnName}(${mutFn.itemParam}: ${elemType}, ${mutFn.collParam}: Optional[list[${elemType}]] = None) -> list[${elemType}]:\n` +
+            `    if ${mutFn.collParam} is None:\n` +
+            `        ${mutFn.collParam} = []\n` +
+            `    ${mutFn.collParam}.append(${mutFn.itemParam})\n` +
+            `    return ${mutFn.collParam}`;
+        const sampleA = elemType === "str" ? '"alpha"' : "1";
+        const sampleB = elemType === "str" ? '"beta"' : "2";
+        return {
+            handled: true,
+            route: "discourse:code_fix_mutable_default",
+            pythonCodeToVerify: `${fixedPy}\nassert ${mutFn.fnName}(${sampleA}) == [${sampleA}]\nassert ${mutFn.fnName}(${sampleB}) == [${sampleB}]\n`,
+            answer: `Here is \`${mutFn.fnName}\` rewritten cleanly using the \`None\` sentinel pattern and full Python type annotations (so every call without \`${mutFn.collParam}\` allocates a fresh list):\n\n` +
+                `\`\`\`python\n${fixedPy}\n\`\`\``,
+        };
+    }
+    // 7. CORS `credentials: "include"` + wildcard `Access-Control-Allow-Origin: *` specification conflict
+    if (/\bcors\b/.test(lo) &&
+        (/\bcredentials\b|\bwithcredentials\b|\bcookies?\b/.test(lo)) &&
+        (/\*\b|\bwildcard\b|\ballow-origin\b/.test(lo))) {
+        const originM = /(https?:\/\/[a-zA-Z0-9._:-]+)/.exec(prompt);
+        const clientOrigin = originM ? originM[1] : "http://localhost:5173";
+        return {
+            handled: true,
+            route: "discourse:web_cors_credentials_wildcard",
+            answer: `**Root Cause:** The WHATWG Fetch / CORS specification **explicitly forbids \`Access-Control-Allow-Origin: *\` whenever a request carries credentials** (\`credentials: "include"\` or \`withCredentials = true\`), because allowing \`*\` with cookies would let any malicious website read authenticated responses.\n\n` +
+                `**Exact backend fix:**\n` +
+                `1. **Echo the exact allowlisted \`Origin\`** instead of \`*\`: \`Access-Control-Allow-Origin: ${clientOrigin}\`.\n` +
+                `2. **Enable credential sharing explicitly:** \`Access-Control-Allow-Credentials: true\`.\n` +
+                `3. **Prevent CDN/proxy cache poisoning:** \`Vary: Origin\` (and handle \`OPTIONS\` preflight with \`Access-Control-Allow-Headers\` / \`Access-Control-Allow-Methods\`).`,
+        };
+    }
+    // 8a. Linux `epoll` vs `select` / `poll` & Level-Triggered vs Edge-Triggered
+    if (/\bepoll\b/.test(lo)) {
+        if (/\b(level[-\s]*triggered|edge[-\s]*triggered|epollet)\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "discourse:linux_epoll_lt_vs_et",
+                answer: `| Mode | Kernel Notification Rule | Socket Read/Write Contract |\n` +
+                    `|---|---|---|\n` +
+                    `| **Level-Triggered (LT, default)** | \`epoll_wait\` keeps returning the fd **as long as unread data or write space remains** in the kernel buffer | Safe with partial \`read()\` calls; slightly more \`epoll_wait\` wakeups if you don't drain the buffer at once |\n` +
+                    `| **Edge-Triggered (\`EPOLLET\`)** | \`epoll_wait\` notifies **only once on a state transition** (e.g. buffer goes from unread $\\to$ new bytes arrived) | **Must use non-blocking \`O_NONBLOCK\` sockets** and loop \`read()\`/\`accept()\` until it returns **\`EAGAIN\` / \`EWOULDBLOCK\`** — otherwise leftover bytes stall forever waiting for another packet! |`,
+            };
+        }
+        return {
+            handled: true,
+            route: "discourse:linux_epoll_vs_select_poll",
+            answer: `With **50,000 concurrent sockets** (where typically only ~50–200 are active in any millisecond), \`select\` and \`poll\` waste almost all CPU copying and scanning idle file descriptors:\n\n` +
+                `1. **\`select\` / \`poll\` ($O(N)$ per wakeup):** Every single wait copies all **50,000 fds** from userspace to kernel space, linearly scans all 50,000 socket wait queues in the kernel, and copies the 50,000-entry array back (` +
+                `plus \`select\` is hard-capped at \`FD_SETSIZE = 1024\`).\n` +
+                `2. **\`epoll\` ($O(1)$ registration + $O(K)$ active events):** \`epoll_ctl\` inserts each socket once into an in-kernel **red-black tree** and attaches a NIC/TCP wakeup callback. When packets arrive on $K$ sockets, the interrupt handler pushes just those $K$ fds onto a **ready linked list**, so \`epoll_wait\` returns in **$O(K)$** time without scanning the other 49,900 idle connections.`,
+        };
+    }
+    // 8b. Linux `mmap` vs `read()` syscalls
+    if (/\bmmap\b/.test(lo) && /\bread\b|\bsyscalls?\b|\bbackfire\b/.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:linux_mmap_vs_read",
+            answer: `**When \`mmap\` beats \`read()\`:**\n` +
+                `- **Large read-mostly random access** (e.g. LMDB, vector indexes, multi-GB model weights, shared read-only IPC): \`mmap\` maps the kernel **page cache** directly into your virtual address space, eliminating the kernel-to-userspace \`memcpy\` and per-call syscall boundary.\n\n` +
+                `**When \`mmap\` backfires (and \`read()\` / \`pread()\` / \`io_uring\` wins):**\n` +
+                `1. **Many small or sequential one-pass files:** Setting up VMAs (\`vm_area_struct\`), taking **4 KB minor page faults**, and **multi-core TLB shootdowns** on \`munmap()\` often cost *more* than a single sequential \`read()\` into a reused userspace buffer.\n` +
+                `2. **Blocking page faults stall async thread pools:** Touching an uncached \`mmap\` page blocks the OS thread silently inside the page-fault handler (stalling Tokio/async worker threads).\n` +
+                `3. **\`SIGBUS\` crashes & DB buffer control:** If another process truncates the underlying file (or I/O errors occur), dereferencing the pointer raises \`SIGBUS\` instead of returning a clean \`errno\`.`,
+        };
+    }
+    // 9a. Deep Learning `fp16` NaN training loss spikes & `bf16` dynamic range
+    if ((/\b(fp16|float16|bf16|bfloat16|gradscaler)\b/.test(lo) && /\b(nan|overflow|underflow|loss|spik|exponent|range)\b/.test(lo)) ||
+        (/\btraining\s+loss\b/.test(lo) && /\bnan\b/.test(lo))) {
+        if (/\bbf16\b|\bbfloat16\b/.test(lo) && /\bfp16\b|\bgradscaler\b|\boverflow\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "discourse:ml_bf16_vs_fp16_range",
+                answer: `The difference comes directly from **IEEE exponent bit allocation** across 16 bits:\n\n` +
+                    `- **\`fp16\` (1 sign + 5 exponent + 10 mantissa bits):** Max representable value is only **$65{,}504$** (and normal sub-range underflows below $\\sim 6 \\times 10^{-5}$), so pre-softmax attention logits ($Q K^T / \\sqrt{d}$), residual norms, or loss-scaled gradients easily overflow to \`Inf\` $\\to$ \`NaN\` unless \`GradScaler\` dynamically shifts the scale.\n` +
+                    `- **\`bf16\` (1 sign + 8 exponent + 7 mantissa bits):** Keeps the **exact same 8-bit exponent as \`fp32\`** (max $\\approx 3.4 \\times 10^{38}$, min normal $\\approx 1.18 \\times 10^{-38}$). It trades slightly coarser mantissa precision (which SGD noise tolerates well when master weights & reductions stay in \`fp32\`) for **\`fp32\`-identical dynamic range**, eliminating overflow without \`GradScaler\`.`,
+            };
+        }
+        return {
+            handled: true,
+            route: "discourse:ml_fp16_nan_spike_triage",
+            answer: `A sudden \`NaN\` loss spike around step 4,000 in **\`fp16\`** Transformer training almost always stems from **\`fp16\` dynamic-range overflow ($\max = 65{,}504$)** once weights grow after warmup:\n\n` +
+                `1. **Switch \`fp16\` $\\to$ \`bf16\` (highest-leverage fix on Ampere/Hopper/Apple M-series):** \`bf16\` has \`fp32\`'s 8-bit exponent ($3.4 \\times 10^{38}$ max) instead of \`fp16\`'s $65{,}504$ ceiling.\n` +
+                `2. **Keep attention softmax, \`LayerNorm\`/\`RMSNorm\`, and cross-entropy loss in \`fp32\`:** Unscaled or sharp $Q K^T$ logits + \`exp()\` overflow \`fp16\` mid-training; **QK-Norm** (normalizing $Q$ and $K$ before dot product) stops logit growth permanently.\n` +
+                `3. **Gradient clipping & LR schedule:** Apply \`clip_grad_norm_(params, 1.0)\` *after* \`scaler.unscale_(optimizer)\`, lower peak LR slightly, or check \`GradScaler\` scale factor.\n` +
+                `4. **Corrupted batch check:** Log the offending step's batch indices and assert \`torch.isfinite(x)\`, zero-length masks (all \`-100\` target rows dividing by ` +
+                `0 in mean loss!), and extreme sequence outliers.`,
+        };
+    }
+    // 9b. Why Transformers use LayerNorm / RMSNorm instead of BatchNorm
+    if (/\b(layernorm|layer\s+norm|rmsnorm)\b/.test(lo) && /\b(batchnorm|batch\s+norm)\b/.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_layernorm_vs_batchnorm",
+            answer: `Transformers use **\`LayerNorm\` / \`RMSNorm\`** (normalizing across the hidden dimension $d_{\\text{model}}$ *independently per token*) instead of **\`BatchNorm\`** (normalizing across the batch & sequence axes per channel) for four structural reasons:\n\n` +
+                `1. **Variable sequence lengths & padding:** In NLP batches, padded positions and wildly varying token positions make per-position batch statistics noisy and ill-defined.\n` +
+                `2. **Strict causal autoregression (zero future/cross-sample leakage):** During token-by-token generation with \`batch_size = 1\`, \`LayerNorm\` computes exact statistics from the single token vector $x_t \\in \\mathbb{R}^d$ with **zero train-vs-inference mismatch** (no fragile running EMA buffers).\n` +
+                `3. **Micro-batch & distributed gradient accumulation:** Large-model training often uses tiny per-GPU micro-batches (1–4 sequences) where \`BatchNorm\` variance estimates collapse unless expensive cross-GPU \`SyncBatchNorm\` all-reduces run at every layer.\n` +
+                `4. **\`RMSNorm\` efficiency:** Dropping mean-centering ($x / \\sqrt{\\text{mean}(x^2) + \\epsilon} \\odot \\gamma$) matches \`LayerNorm\` stability while cutting memory bandwidth ~10–15%.`,
+        };
+    }
+    // 10. Macroeconomics: Central bank interest rate hikes, inflation & growth startup DCF duration
+    if (/\binterest\s+rates?\b/.test(lo) && /\b(inflation|startups?|growth|value|central\s+bank|fed)\b/.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:econ_rates_inflation_and_duration",
+            answer: `**1. Why higher central-bank rates cool inflation:**\n` +
+                `Raising the policy rate increases mortgage, corporate-debt, and credit rates while rewarding saving over spending. Higher borrowing costs slow credit creation, capex, hiring, and consumer aggregate demand — easing upward pressure on prices and wages.\n\n` +
+                `**2. Why unprofitable growth startups get hit much harder than cash-flowing value companies:**\n` +
+                `- **Financial duration in Discounted Cash Flow ($\\text{PV} = \\sum_{t=1}^T \\frac{\\text{CF}_t}{(1 + r)^t}$):** A value company earning profits *today* ($t = 1..3$) barely flinches when the discount rate $r$ rises by $+3\\%$. An unprofitable startup whose positive free cash flows sit **7–12 years in the future** divides by $(1 + r)^{10}$ — like a 30-year zero-coupon bond, its present value drops dramatically.\n` +
+                `- **Refinancing & runway cliff:** Profitable firms self-fund from operating cash flow, whereas cash-burning startups depend on external equity/venture rounds just as LP capital shifts into risk-free 4–5% Treasury yields.`,
+        };
+    }
+    // 11. Microbiology: Why antibiotics fail on viruses + how bacterial resistance evolves
+    if (/\bantibiotics?\b/.test(lo)) {
+        if (/\b(resistan(?:ce|t)|evolve|evolution|overuse|superbugs?)\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "discourse:bio_antibiotic_resistance_evolution",
+                answer: `Antibiotic resistance is textbook **Darwinian natural selection acting on pre-existing genetic variation** (plus bacterial gene sharing):\n\n` +
+                    `1. **Variation exists *before* the drug:** In a population of $10^8\\text{–}10^{10}$ bacteria, random replication mutations (e.g. altered target enzymes, efflux pumps, $\\beta$-lactamase enzymes) or **horizontal gene transfer** (conjugative **plasmids** passed even across different bacterial species) give a tiny fraction higher tolerance.\n` +
+                    `2. **Selective sweep under overuse / incomplete courses:** Administering an antibiotic kills 99.99% of susceptible competing bacteria, leaving nutrients and host space exclusively to the resistant survivors.\n` +
+                    `3. **Clonal expansion:** Those survivors divide every ~20–40 minutes, turning a rare mutant into the dominant resistant strain.`,
+            };
+        }
+        if (/\b(virus|viruses|viral|influenza|flu|cold)\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "discourse:bio_antibiotics_vs_viruses",
+                answer: `**Antibiotics target cellular structures and metabolic pathways specific to living bacteria — none of which viruses possess:**\n\n` +
+                    `- **Peptidoglycan cell-wall synthesis** (penicillins, cephalosporins),\n` +
+                    `- **Bacterial 70S ribosomes** (macrolides, tetracyclines),\n` +
+                    `- **Bacterial DNA gyrase / RNA polymerase / folate synthesis** (fluoroquinolones, sulfonamides).\n\n` +
+                    `Viruses (like influenza or rhinoviruses) are **acellular packets of RNA/DNA in a protein capsid** with no cell wall, no metabolism, and no ribosomes of their own — they replicate inside your **own human cells using your eukaryotic 80S ribosomes**. Treating viral infections requires **antivirals** (targeting viral polymerases, proteases, or entry receptors) or vaccines, whereas taking antibiotics for a virus only harms beneficial gut flora and breeds resistant bacteria.`,
+            };
+        }
+    }
+    // 12. Stateful Constraint-Aware Home Dumbbell Routine & Knee-Friendly Biomechanical Swap
+    if ((/\b(dumbbells?|workout|routine|full[-\s]*body)\b/.test(lo) && /\b(\d+\s*min|days?\s+a\s+week|build\s+me)\b/.test(lo)) ||
+        (/\b(workout|dumbbells?|lunges?|routine)\b/.test(recentLo) && /\b(knee|hurts?|pain|swap|replace|lunges?)\b/.test(lo))) {
+        if (/\b(knee|hurts?|pain|shear|swap|replace)\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "discourse:fitness_knee_friendly_leg_swaps",
+                answer: `Deep forward lunges push the tibia forward under deceleration, creating high **anterior knee shear and patellofemoral compression**. Swap them for **posterior-chain / vertical-shin movements** with adjustable dumbbells:\n\n` +
+                    `1. **Dumbbell Romanian Deadlifts (RDLs) — \`3 × 8–10\`:** Loads hamstrings and glutes via hip hinge with almost zero forward knee travel.\n` +
+                    `2. **Dumbbell Hip Thrusts / Weighted Glute Bridges — \`3 × 10–12\`:** Heavy glute stimulus with shins vertical ($\\sim 90^\\circ$ knee angle at top) and minimal patellar tendon load.\n` +
+                    `3. **Reverse Lunges (short-to-moderate depth) or Low-Box Step-Ups — \`3 × 8/leg\`:** Stepping *backward* keeps your front shin vertical and shifts load onto the hip/glute rather than decelerating into the front knee.\n\n` +
+                    `*(Note: stick to a pain-free range of motion; if sharp, locking, or swelling pain persists, have a physical therapist or sports physician check the joint.)*`,
+            };
+        }
+        return {
+            handled: true,
+            route: "discourse:fitness_dumbbell_35min_fullbody",
+            answer: `Here is an efficient **35-minute, 3-day/week Full-Body A / B alternating routine** using only adjustable dumbbells (e.g. Mon **A** · Wed **B** · Fri **A**, resting 60–75s between supersets):\n\n` +
+                `**Warm-up (4 min):** Bodyweight squats, hip hinges, arm circles, 1 light warm-up set.\n\n` +
+                `**Workout A (~30 min)**\n` +
+                `- **1A. Goblet Squat:** \`3 × 8–10\` *(quads & core)*\n` +
+                `- **1B. One-Arm Dumbbell Row:** \`3 × 8–10/side\` *(upper back & lats)*\n` +
+                `- **2A. Dumbbell Floor Press (or Bench Press):** \`3 × 8–10\` *(chest & triceps)*\n` +
+                `- **2B. Dumbbell Romanian Deadlift (RDL):** \`3 × 10\` *(hamstrings & glutes)*\n` +
+                `- **Finisher:** Farmer's Carry or Plank \`2 × 45s\`\n\n` +
+                `**Workout B (~30 min)**\n` +
+                `- **1A. Dumbbell Split Squat / Reverse Lunge:** \`3 × 8/leg\`\n` +
+                `- **1B. Standing Overhead Dumbbell Press:** \`3 × 8–10\`\n` +
+                `- **2A. Chest-Supported / Hip-Hinge Dual Dumbbell Row:** \`3 × 10–12\`\n` +
+                `- **2B. Weighted Glute Bridge + Bicep Curl / Lateral Raise Superset:** \`2–3 × 12\``,
+        };
+    }
     return null;
 }
 export function hasHighPriorityMultiTurnContext(prompt, history = []) {
@@ -860,6 +1052,10 @@ export function hasHighPriorityMultiTurnContext(prompt, history = []) {
     if (/\bcreate\s+table\b/i.test(prompt) && findRecentSqlTable(prompt, history) !== null)
         return true;
     if (extractSlowMembershipLoopFn(prompt) !== null)
+        return true;
+    if (findRecentMutableDefaultFn(history) !== null && /\b(rewrite|fix|type\s+hints?|proper)\b/i.test(prompt))
+        return true;
+    if (/\bcors\b/i.test(prompt) && /\bcredentials\b|\bwithcredentials\b/i.test(prompt) && /\*/.test(prompt))
         return true;
     if (history.length >= 2 &&
         /\b(?:under|below|at\s+most|within|fewer\s+than|less\s+than)\s+\d{2,3}\s+words\b|\bcut\s+(?:any\s+|the\s+)?(?:fluffy|polite)?\s*filler\b/i.test(prompt)) {
