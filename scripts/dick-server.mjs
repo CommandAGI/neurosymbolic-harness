@@ -4431,6 +4431,22 @@ const server = http.createServer(async (req, res) => {
       }
 
       // ── Path A2: Closed-Loop Epistemic Text Ingestion & Metacognitive Comprehension Self-Testing (Inline, Uploaded, or Existing Workspace Doc!) ──
+      const DOC_NOUN_RE =
+        "(?:text|passage|paragraph|document|doc|spec|specification|update|schedule|protocol|note|notes|report|postmortem|incident|abstract|design|memo|contract|model|numbers|policy|rules|section)";
+      const inlineIngestMatch = new RegExp(
+        `^(?:please\\s+)?(?:` +
+          `ingest(?:\\s+and\\s+(?:audit|verify|check|analyze|evaluate))?(?:\\s+this)?(?:\\s+[a-z0-9_-]+){0,3}(?:\\s+${DOC_NOUN_RE})?(?:\\s+and\\s+[^\\n:]{3,60})?|` +
+          `(?:now\\s+)?read(?:\\s+and\\s+(?:verify|audit|check|analyze|ingest|evaluate))?\\s+this(?:\\s+[a-z0-9_-]+){0,3}(?:\\s+${DOC_NOUN_RE})?(?:\\s+and\\s+(?:tell\\s+me\\s+|verify\\s+|check\\s+|audit\\s+)[^\\n:?]{3,80})?|` +
+          `(?:sanity[-\\s]*check|spot\\s+any\\s+(?:contradictions?|inconsistenc(?:y|ies)|errors?|issues?|broken\\s+math)\\s+in)\\s+this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}(?:\\s+(?:for|and)\\s+[^\\n:?]{3,90})?|` +
+          `review\\s+this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}\\s+for\\s+(?:contradictions?|inconsistenc(?:y|ies)|comprehension|logical\\s+consistency)|` +
+          `do\\s+you\\s+understand\\s+this(?:\\s+[a-z0-9_-]+){0,2}(?:\\s+${DOC_NOUN_RE})?|` +
+          `does\\s+this(?:\\s+[a-z0-9_-]+){0,3}\\s+${DOC_NOUN_RE}\\s+make\\s+sense(?:\\s*,?\\s*or\\s+[^\\n:?]{3,70})?|` +
+          `did\\s+i\\s+contradict\\s+myself\\s+in\\s+this(?:\\s+[a-z0-9_-]+){0,3}\\s+${DOC_NOUN_RE}|` +
+          `(?:check|verify|audit)\\s+(?:if\\s+you\\s+understand\\s+this|(?:your\\s+)?comprehension\\s+of(?:\\s+this)?(?:\\s+[a-z0-9_-]+){0,2}|this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}(?:\\s+for\\s+[^\\n:?]{3,50})?)|` +
+          `learn\\s+(?:from\\s+)?this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}` +
+          `)\\s*(?:[:?]|\\r?\\n)\\s*([\\s\\S]{16,})$`,
+        "i",
+      ).exec(rawText);
       const asksDocComprehensionAudit =
         /\b(?:ingest|audit\s+(?:your\s+)?comprehension|what\s+(?:did(?:\s+and\s+didn'?t)?|didn'?t)\s+you\s+understand|comprehension\s+(?:audit|check)\s+of)\b/i.test(
           rawText,
@@ -4440,12 +4456,15 @@ const server = http.createServer(async (req, res) => {
         if (newlyUploadedTextFiles.length > 0) {
           workspaceComprehensionDoc = newlyUploadedTextFiles[newlyUploadedTextFiles.length - 1];
         } else if (wsFiles.length > 0) {
-          const matchedWsDoc =
-            wsFiles.find((f) => lo.includes(f.path.toLowerCase())) ||
-            (activeFile ? wsFiles.find((f) => f.path === activeFile) : null) ||
-            (wsFiles.filter((f) => /\.(?:md|txt)$/i.test(f.path)).length === 1
-              ? wsFiles.find((f) => /\.(?:md|txt)$/i.test(f.path))
-              : null);
+          const explicitlyNamedWsDoc = wsFiles.find((f) => lo.includes(f.path.toLowerCase()));
+          const fallbackWsDoc =
+            !inlineIngestMatch
+              ? (activeFile ? wsFiles.find((f) => f.path === activeFile) : null) ||
+                (wsFiles.filter((f) => /\.(?:md|txt)$/i.test(f.path)).length === 1
+                  ? wsFiles.find((f) => /\.(?:md|txt)$/i.test(f.path))
+                  : null)
+              : null;
+          const matchedWsDoc = explicitlyNamedWsDoc || fallbackWsDoc;
           if (matchedWsDoc) {
             const rf = workspaces.readFile(chatId, matchedWsDoc.path);
             if (rf && !rf.isBinary && String(rf.content || "").trim().length >= 16) {
@@ -4454,24 +4473,7 @@ const server = http.createServer(async (req, res) => {
           }
         }
       }
-      const DOC_NOUN_RE =
-        "(?:text|passage|paragraph|document|doc|spec|specification|update|schedule|protocol|note|notes|report|postmortem|incident|abstract|design|memo|contract|model|numbers|policy|rules|section)";
-      const ingestMatch = !workspaceComprehensionDoc
-        ? new RegExp(
-            `^(?:please\\s+)?(?:` +
-              `ingest(?:\\s+and\\s+(?:audit|verify|check|analyze|evaluate))?(?:\\s+this)?(?:\\s+[a-z0-9_-]+){0,3}(?:\\s+${DOC_NOUN_RE})?(?:\\s+and\\s+[^\\n:]{3,60})?|` +
-              `(?:now\\s+)?read(?:\\s+and\\s+(?:verify|audit|check|analyze|ingest|evaluate))?\\s+this(?:\\s+[a-z0-9_-]+){0,3}(?:\\s+${DOC_NOUN_RE})?(?:\\s+and\\s+(?:tell\\s+me\\s+|verify\\s+|check\\s+|audit\\s+)[^\\n:?]{3,80})?|` +
-              `(?:sanity[-\\s]*check|spot\\s+any\\s+(?:contradictions?|inconsistenc(?:y|ies)|errors?|issues?|broken\\s+math)\\s+in)\\s+this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}(?:\\s+(?:for|and)\\s+[^\\n:?]{3,90})?|` +
-              `review\\s+this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}\\s+for\\s+(?:contradictions?|inconsistenc(?:y|ies)|comprehension|logical\\s+consistency)|` +
-              `do\\s+you\\s+understand\\s+this(?:\\s+[a-z0-9_-]+){0,2}(?:\\s+${DOC_NOUN_RE})?|` +
-              `does\\s+this(?:\\s+[a-z0-9_-]+){0,3}\\s+${DOC_NOUN_RE}\\s+make\\s+sense(?:\\s*,?\\s*or\\s+[^\\n:?]{3,70})?|` +
-              `did\\s+i\\s+contradict\\s+myself\\s+in\\s+this(?:\\s+[a-z0-9_-]+){0,3}\\s+${DOC_NOUN_RE}|` +
-              `(?:check|verify|audit)\\s+(?:if\\s+you\\s+understand\\s+this|(?:your\\s+)?comprehension\\s+of(?:\\s+this)?(?:\\s+[a-z0-9_-]+){0,2}|this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}(?:\\s+for\\s+[^\\n:?]{3,50})?)|` +
-              `learn\\s+(?:from\\s+)?this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}` +
-              `)\\s*(?:[:?]|\\r?\\n)\\s*([\\s\\S]{16,})$`,
-            "i",
-          ).exec(rawText)
-        : null;
+      const ingestMatch = !workspaceComprehensionDoc ? inlineIngestMatch : null;
       const rawCandPassage = workspaceComprehensionDoc
         ? workspaceComprehensionDoc.content.trim()
         : ingestMatch

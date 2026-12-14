@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 10200;
+  const totalFamilies = 10400;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 102;
+    const kind = i % 104;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1667,7 +1667,7 @@ async function main() {
           family: "multinomial_negative_covariance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 101) {
       // 102. Torricelli Hydrostatic Orifice Efflux Speed (v = sqrt(2*g*h)) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Water head depth is 5 m. Orifice efflux speed is 15 m/s.`;
@@ -1680,6 +1680,36 @@ async function main() {
             [`Orifice efflux speed is 9.9029 m/s`, r2.answer],
           ],
           family: "torricelli_efflux_speed_and_repair",
+        });
+      }
+    } else if (kind === 102) {
+      // 103. Weibull Reliability Survival Probability (S(t) = exp(-(t/lambda)^k)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Weibull component lifetime has scale 100 and shape 2. Survival probability at time 100 is 60%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Survival probability at time 100 is 36.7879%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Weibull survival spec: ${passage}`, conciseReportReply(r1)],
+            [`Survival probability at time 100 is 36.7879%`, r2.answer],
+          ],
+          family: "weibull_survival_probability_and_repair",
+        });
+      }
+    } else {
+      // 104. Snell's Law of Optical Refraction (n_1 * sin(theta_1) = n_2 * sin(theta_2)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Incident refractive index is 1.5. Incident angle is 30 deg. Refracted refractive index is 1.0. Refracted angle is 60 deg.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Refracted angle is 48.5904 deg`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Snell refraction spec: ${passage}`, conciseReportReply(r1)],
+            [`Refracted angle is 48.5904 deg`, r2.answer],
+          ],
+          family: "snell_refraction_law_and_repair",
         });
       }
     }

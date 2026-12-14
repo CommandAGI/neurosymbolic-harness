@@ -7105,6 +7105,156 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 187 (Wave 77 — Real-World Unscripted 10-Turn Human Multi-Turn Audit Session!) ──
+  {
+    sessionId: "fuzz_wave77_human_multiturn_audit",
+    category: "everyday_brainstorming_and_life",
+    turns: [
+      {
+        prompt:
+          "honestly i've been sleeping 4 hours a night trying to finish both our hardware board rev and our investor memo and my brain feels completely fried",
+        mustMatch: /hardware board rev[\s\S]*investor memo/i,
+      },
+      {
+        prompt:
+          "if i only have 6 focused hours tomorrow before the partner call, how should i split them so i don't blow both?",
+        mustMatch: /2\.7 hrs[\s\S]*hardware board rev[\s\S]*2\.4 hrs[\s\S]*investor memo/i,
+      },
+      {
+        prompt: "create a checklist.md for tomorrow's 6-hour sprint so i can check items off",
+        expectFile: "checklist.md",
+      },
+      {
+        prompt: "add a 30-minute dry run of the live demo at 2pm to that checklist",
+        expectFile: "checklist.md",
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nOscillator mass is 0.5 kg. Spring stiffness is 200 N/m. Oscillation period is 0.9 s.",
+        mustMatch: /3\/3` sentences lifted[\s\S]*0\.3142 s/i,
+      },
+      {
+        prompt: "Oscillation period is 0.3142 s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt:
+          "write a python function to merge overlapping intervals and test it on [[1,3],[2,6],[8,10],[15,18]]",
+        mustMatch: /def merge_intervals/,
+      },
+      {
+        prompt: "what is its time and space complexity, and what happens if the input list is empty?",
+        mustMatch: /O\(N \\log N\)[\s\S]*Empty-input behavior:[\s\S]*`\[\]`/,
+      },
+      {
+        prompt: "what was the exact closing stock price of Apple on November 19, 2026?",
+        allowAbstain: true,
+      },
+      {
+        prompt:
+          "create an empty lab-bench.3d.tsx and build a robotics test bench with an aluminum frame and camera mast in it",
+        expectFile: "lab-bench.3d.tsx",
+        mustMatch: /8 articulated 3D parts[\s\S]*Aluminum Camera Mast/,
+      },
+    ],
+  },
+  // ── Session 188: Wave 78 — Weibull Survival + Hazard-Rate QA & Snell's Law Refraction Conservation (104 Epistemic Families!) ──
+  {
+    sessionId: "fuzz_wave78_epistemic_weibull_and_snell_refraction",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA Weibull component lifetime has scale 100 and shape 2. Survival probability at time 100 is 60%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*36\.7879%/i,
+      },
+      {
+        prompt: "Survival probability at time 100 is 36.7879%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Weibull lifetime model, what is the hazard rate at time 100?",
+        mustMatch: /= 0\.02\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nIncident refractive index is 1.5. Incident angle is 30 deg. Refracted refractive index is 1.0. Refracted angle is 60 deg.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*48\.5904 deg/i,
+      },
+      {
+        prompt: "Refracted angle is 48.5904 deg",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 189 (1,250-Turn Milestone!): Wave 78 — Mean Ergodic, Mazur Lemma, AATree -> Range Query, Bitap, io_uring Fixed, ART, EAGLE-2 & Hoop Stress ──
+  {
+    sessionId: "fuzz_wave78_ergodic_mazur_aatree_bitap_iouringfixed_art_eagle2_hoop",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python Arne Andersson `AATree` balanced BST class using `skew` and `split`",
+        mustMatch: /class AATree/,
+        pyAssert:
+          "aa = AATree()\nfor x in range(1, 20): aa.insert(x)\nassert aa.inorder() == list(range(1, 20)) and aa.root.level <= 5",
+      },
+      {
+        prompt:
+          "now extend it with `aatree_range_query(tree, lo_key, hi_key)` for pruned inclusive range scans",
+        mustMatch: /def aatree_range_query/,
+        pyAssert:
+          "aa = AATree()\nfor x in [15, 5, 25, 10, 20]: aa.insert(x)\nassert aatree_range_query(aa, 10, 20) == [10, 15, 20]",
+      },
+      {
+        prompt:
+          "write a python function `bitap_k_mismatch(text, pattern, max_k)` implementing bit-parallel Shift-Or / Bitap fuzzy string search",
+        mustMatch: /def bitap_k_mismatch/,
+        pyAssert:
+          "assert bitap_k_mismatch('acgtacgttacgt', 'acgt', 0) == [0, 4, 9] and bitap_k_mismatch('axgt_acxt', 'acgt', 1) == [0, 5]",
+      },
+      {
+        prompt:
+          "prove Von Neumann's L^2 Mean Ergodic Theorem for unitary operators on a Hilbert space",
+        mustMatch: /HARD_VERIFIED[\s\S]*2‖y‖\/N/,
+      },
+      {
+        prompt:
+          "prove the Mean Ergodic Theorem implies time averages always converge to 0 for every unitary operator",
+        mustMatch: /FALSIFIED[\s\S]*\(2, 2\)/,
+      },
+      {
+        prompt:
+          "prove Mazur's convex hull lemma that weak convergence yields norm-convergent convex combinations",
+        mustMatch: /HARD_VERIFIED[\s\S]*Hahn–Banach/,
+      },
+      {
+        prompt:
+          "prove Mazur's lemma implies the weakly convergent sequence itself converges in norm without convex combinations",
+        mustMatch: /FALSIFIED[\s\S]*1\/√N/,
+      },
+      {
+        prompt:
+          "how do IORING_REGISTER_BUFFERS and IOSQE_FIXED_FILE eliminate per-I/O refcount overhead in Linux io_uring?",
+        mustMatch: /get_user_pages[\s\S]*IOSQE_FIXED_FILE/,
+      },
+      {
+        prompt:
+          "how does the Adaptive Radix Tree (ART) in HyPer and DuckDB use Node4, Node16 SIMD, Node48, and Node256 layouts?",
+        mustMatch: /_mm_cmpeq_epi8[\s\S]*Node256/,
+      },
+      {
+        prompt:
+          "how does Maximal Update Parameterization (muP / muTransfer) keep optimal learning rates invariant across model width scaling?",
+        mustMatch: /eta_0 \/ d[\s\S]*invariant across orders of magnitude/,
+      },
+      {
+        prompt:
+          "For a thin-walled cylindrical pressure vessel with internal pressure 2.5 MPa, inner radius 400 mm, and wall thickness 8 mm, calculate hoop stress and longitudinal stress",
+        mustMatch: /125\.00\\text\{ MPa\}[\s\S]*62\.50\\text\{ MPa\}/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
@@ -7136,7 +7286,7 @@ async function main() {
   const filterRe = process.env.DICK_FUZZ_FILTER ? new RegExp(process.env.DICK_FUZZ_FILTER, "i") : null;
   for (const sess of SESSIONS) {
     if (filterRe && !filterRe.test(sess.sessionId) && !filterRe.test(sess.category)) continue;
-    const runChatId = `${sess.sessionId}_${runStamp}`;
+    const runChatId = `${sess.sessionId.slice(0, 48)}_${runStamp}`;
     const wsDir = path.resolve("demo/.workspaces", `chat-${runChatId}`);
     if (fs.existsSync(wsDir)) fs.rmSync(wsDir, { recursive: true, force: true });
     const history = [];

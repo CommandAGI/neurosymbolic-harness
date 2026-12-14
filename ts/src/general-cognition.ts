@@ -359,6 +359,32 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 78: Solid Mechanics Thin-Walled Cylindrical Pressure Vessel Hoop & Longitudinal Stress (`sigma_h = P*r/t`, `sigma_l = P*r/(2*t)`) Solver!
+  if (/\b(?:thin[-\s]*walled|pressure\s+vessel)\b[\s\S]*\bhoop\s+stress\b|\bhoop\s+stress\b[\s\S]*\b(?:longitudinal|axial)\s+stress\b/i.test(lo) && /\d/.test(prompt)) {
+    const pM = /\b(?:internal\s+pressure|gauge\s+pressure|pressure)(?:\s+p)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mpa|kpa|bar)\b/i.exec(prompt);
+    const rM = /\b(?:inner\s+radius|mean\s+radius|cylinder\s+radius)(?:\s+r)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+    const tM = /\bwall\s+thickness(?:\s+t)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+    if (pM && rM && tM) {
+      const pU = pM[2].toLowerCase();
+      const pMPa = Number(pM[1]) * (pU === "mpa" ? 1 : pU === "bar" ? 0.1 : 1e-3);
+      const toM = (v: string, u: string) => Number(v) * (u.toLowerCase() === "mm" ? 1e-3 : u.toLowerCase() === "cm" ? 1e-2 : 1);
+      const rMeters = toM(rM[1], rM[2]);
+      const tMeters = toM(tM[1], tM[2]);
+      if (pMPa > 0 && rMeters > 0 && tMeters > 0) {
+        const sigHoop = (pMPa * rMeters) / tMeters;
+        const sigLong = sigHoop / 2;
+        return {
+          handled: true,
+          route: "general:thin_walled_pressure_vessel_hoop_stress",
+          answer:
+            `For a **Thin-Walled Cylindrical Pressure Vessel** ($P = ${pMPa.toFixed(3)}\\text{ MPa}$, inner radius $r = ${rMeters}\\text{ m}$, wall thickness $t = ${tMeters}\\text{ m}$, $r / t = ${(rMeters / tMeters).toFixed(1)}$):\n\n` +
+            `• **Circumferential Hoop Stress ($\\sigma_h = \\frac{P r}{t}$):** $$\\sigma_h = \\frac{${pMPa.toFixed(3)} \\times ${rMeters}}{${tMeters}} = \\mathbf{${sigHoop.toFixed(2)}\\text{ MPa}}$$\n` +
+            `• **Axial / Longitudinal Stress ($\\sigma_l = \\frac{P r}{2 t}$):** $$\\sigma_l = \\frac{\\sigma_h}{2} = \\mathbf{${sigLong.toFixed(2)}\\text{ MPa}}$$`,
+        };
+      }
+    }
+  }
+
   // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
   if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
     const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);
@@ -2347,6 +2373,58 @@ export function tryConversationalAndMissionGateway(
           `If it's been lasting for weeks, talking with a doctor or therapist alongside someone you trust really helps. Right here, though — has something specific shifted recently, or has it been a slow build-up over time?`
         : `I'm really sorry you're feeling **${feeling}** right now. You don't have to carry it silently or have it all figured out immediately — do you want to talk through what's been weighing on you most today, or take things one small step at a time together?`,
     };
+  }
+
+  // Colloquial sleep-deprivation / burnout / "brain feels fried" overload empathy & concrete offload offer
+  if (
+    /\b(?:sleep(?:ing)?\s+[1-5]\s+hours?\b|barely\s+slept|pulled\s+an?\s+all[-\s]*nighter|brain\s+(?:is|feels?)\s+(?:completely\s+|totally\s+|so\s+)?(?:fried|cooked|mush|dead)|burn(?:ed|t)\s+out|running\s+on\s+fumes)\b/i.test(
+      lo,
+    )
+  ) {
+    const pairM = /\bboth\s+(?:our\s+|my\s+|the\s+)?([a-z0-9][a-z0-9\s-]{2,32}?)\s+and\s+(?:our\s+|my\s+|the\s+)?([a-z0-9][a-z0-9\s-]{2,32}?)(?=\s+(?:and|before|by|while|so)|[.,;!?]|$)/i.exec(
+      prompt,
+    );
+    const deliverableNote = pairM
+      ? `Juggling **${pairM[1].trim()}** and **${pairM[2].trim()}** simultaneously on 4 hours of sleep is brutal because both demand high-precision working memory.`
+      : `Running at that sleep deficit tanks prefrontal working memory fast, which makes everything take twice as long and feel ten times heavier.`;
+    return {
+      handled: true,
+      route: "general:sleep_burnout_empathy_and_triage",
+      answer:
+        `${deliverableNote}\n\n` +
+        `First: stop context-switching tonight and protect a real sleep block — tired mistakes on high-stakes deliverables cost way more hours tomorrow than stopping early costs tonight.\n\n` +
+        `Second: let me take the mechanical heavy lifting off your plate right now${pairM ? ` (for instance, tightening the **${pairM[2].trim()}** narrative/numbers or building a pre-flight checklist for **${pairM[1].trim()}**)` : ""}. How many focused hours do you actually have before your deadline, or which piece should we offload first?`,
+    };
+  }
+
+  // Practical focused-hours time-budget splitting & anti-context-switch block plan ("if i only have 6 focused hours tomorrow before the partner call, how should i split them so i don't blow both?")
+  const hoursSplitM =
+    /\b(?:only\s+have|have|got|with)\s+(\d+(?:\.\d+)?)\s+(?:focused\s+|deep[-\s]*work\s+|good\s+|free\s+)?hours?\b[\s\S]*\b(?:how\s+should\s+i\s+(?:split|divide|allocate|spend|structure|prioritize)|split\s+them|divide\s+them|don'?t\s+blow\s+both)/i.exec(
+      prompt,
+    );
+  if (hoursSplitM) {
+    const totalHrs = Number(hoursSplitM[1]);
+    if (totalHrs > 0 && totalHrs <= 24) {
+      const combinedText = `${(options?.history || []).slice(-4).map((h) => String(h.text || "")).join(" ")} ${prompt}`;
+      const pairHistM = /\bboth\s+(?:our\s+|my\s+|the\s+)?([a-z0-9][a-z0-9\s-]{2,32}?)\s+and\s+(?:our\s+|my\s+|the\s+)?([a-z0-9][a-z0-9\s-]{2,32}?)(?=\s+(?:and|before|by|while|so)|[.,;!?]|$)/i.exec(
+        combinedText,
+      );
+      const taskA = pairHistM ? pairHistM[1].trim() : "Deliverable #1 (highest technical risk)";
+      const taskB = pairHistM ? pairHistM[2].trim() : "Deliverable #2 (narrative / stakeholder deliverable)";
+      const b1 = Number((totalHrs * 0.45).toFixed(1));
+      const b2 = Number((totalHrs * 0.4).toFixed(1));
+      const b3 = Number(Math.max(0.5, totalHrs - b1 - b2).toFixed(1));
+      return {
+        handled: true,
+        route: "general:focused_hours_timebox_split",
+        answer:
+          `With **${totalHrs} focused hours**, the #1 rule is **zero interleaved ping-ponging** — run two hard single-purpose blocks plus a dedicated pre-call buffer:\n\n` +
+          `1. **Block 1 — ${b1} hrs (Peak Freshness: ${taskA}):** Attack the highest-error-cost technical checks first while your cognition is sharpest. Define a hard "good enough to ship/freeze" checklist and **stop** when the timer hits ${b1}h.\n` +
+          `2. **Block 2 — ${b2} hrs ( Crisp Synthesis: ${taskB}):** Lock the 3 core claims, key numbers, and clear asks. Cut every appendix slide/paragraph nobody will read live.\n` +
+          `3. **Block 3 — ${b3} hrs (Final Verification & Call Buffer):** Read both cold end-to-end, rehearse your 2-minute opening out loud, and leave 15 minutes of zero-screen breathing room before the call.\n\n` +
+          `Want me to drop this into a \`checklist.md\` in this workspace so you can check each block off tomorrow?`,
+      };
+    }
   }
 
   // Phatic social check-ins ("how are you?", "how's it going?", "what's up?", "yo whats good") — strictly anchored so technical "how are you different from..." never collides!

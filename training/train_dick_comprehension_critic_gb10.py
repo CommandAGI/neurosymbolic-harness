@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 98 structural families (including Waves 31-76)
-                variant = i % 98
+                # Genuinely understood across 100 structural families (including Waves 31-78)
+                variant = i % 100
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -688,6 +688,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Torricelli Hydrostatic Orifice Efflux Speed (v = sqrt(2*g*h))
                     txt = "Water head depth is 5 m. Orifice efflux speed is 9.9029 m/s."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 97:
+                    # Valid Weibull Survival Probability (S(t) = exp(-(t/lambda)^k))
+                    txt = "A Weibull component lifetime has scale 100 and shape 2. Survival probability at time 100 is 36.7879%."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 98:
+                    # Valid Snell's Law of Optical Refraction (n1 * sin(theta1) = n2 * sin(theta2))
+                    txt = "Incident refractive index is 1.5. Incident angle is 30 deg. Refracted refractive index is 1.0. Refracted angle is 48.5904 deg."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -783,8 +791,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 94 physical/conservation/bound laws (including Waves 31-76)
-                sub = (i // 4) % 94
+                # Quantitative inconsistency across 96 physical/conservation/bound laws (including Waves 31-78)
+                sub = (i // 4) % 96
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1005,6 +1013,10 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A multinomial experiment of 100 trials has category probabilities 30% and 20%. Category covariance is 6."
                 elif sub == 92:
                     txt = "Water head depth is 5 m. Orifice efflux speed is 15 m/s."
+                elif sub == 93:
+                    txt = "A Weibull component lifetime has scale 100 and shape 2. Survival probability at time 100 is 60%."
+                elif sub == 94:
+                    txt = "Incident refractive index is 1.5. Incident angle is 30 deg. Refracted refractive index is 1.0. Refracted angle is 60 deg."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

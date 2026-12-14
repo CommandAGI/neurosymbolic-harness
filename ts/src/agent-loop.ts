@@ -476,6 +476,26 @@ function synthesize3dPartsFromDescription(
     ];
   }
 
+  // Lab Bench / Test Bench / Workbench / Gantry / Optical Table Assembly
+  if (/\b(test\s+bench|workbench|lab\s+bench|optical\s+table|gantry|desk)\b/.test(lo)) {
+    let k = existingCount;
+    const parts: Parsed3DPart[] = [
+      { id: `bench_top_${++k}`, name: "Anodized Fixture Deck", shape: "box", pos: [0, 0, 0], size: [96, 6, 60], rot: [0, 0, 0], color: "#334155" },
+      { id: `frame_leg_fl_${++k}`, name: "80/20 Frame Leg FL", shape: "box", pos: [-44, -20, 26], size: [5, 34, 5], rot: [0, 0, 0], color: "#94a3b8" },
+      { id: `frame_leg_fr_${++k}`, name: "80/20 Frame Leg FR", shape: "box", pos: [44, -20, 26], size: [5, 34, 5], rot: [0, 0, 0], color: "#94a3b8" },
+      { id: `frame_leg_rl_${++k}`, name: "80/20 Frame Leg RL", shape: "box", pos: [-44, -20, -26], size: [5, 34, 5], rot: [0, 0, 0], color: "#94a3b8" },
+      { id: `frame_leg_rr_${++k}`, name: "80/20 Frame Leg RR", shape: "box", pos: [44, -20, -26], size: [5, 34, 5], rot: [0, 0, 0], color: "#94a3b8" },
+    ];
+    if (/\b(mast|camera|sensor|vision|overhead)\b/.test(lo)) {
+      parts.push(
+        { id: `camera_mast_${++k}`, name: "Aluminum Camera Mast", shape: "cylinder", pos: [0, 24, -26], size: [5, 44, 5], rot: [0, 0, 0], color: "#cbd5e1" },
+        { id: `camera_boom_${++k}`, name: "Overhead Boom Arm", shape: "box", pos: [0, 44, -10], size: [5, 4, 34], rot: [0, 0, 0], color: "#94a3b8" },
+        { id: `rgbd_camera_${++k}`, name: "Overhead RGB-D Camera", shape: "box", pos: [0, 41, 4], size: [14, 6, 8], rot: [0.45, 0, 0], color: "#38bdf8" },
+      );
+    }
+    return parts;
+  }
+
   // Generic shape(s) mentioned in the prompt (supports multiple shapes in one sentence!)
   const foundShapes: Array<Parsed3DPart["shape"]> = [];
   const shapeMatchers: Array<[RegExp, Parsed3DPart["shape"]]> = [
@@ -614,8 +634,17 @@ export async function runWorkspaceAgentTurn(params: {
     };
   }
 
-  // ── 2. Explicit Empty Blank Document Creation ──
-  if (/\b(create|new|open|make)\b.*\b(empty|blank)\b.*\b(3d|scene|cad|vse|video|timeline|world|note|notes|checklist|script|html|slides?|deck|presentation|sheet|spreadsheet|csv|eda|circuit|board|doc|document)\b/i.test(lo)) {
+  // ── 2. Explicit Empty Blank Document Creation (unless followed by a compound "and build/populate/add..." action!) ──
+  const hasCompoundPopulateClause =
+    /\b(?:and(?:\s+then)?|then)\s+(?:build|populate|add|draw|design|put|place|assemble|model|write|fill)\b/i.test(lo);
+  if (
+    !hasCompoundPopulateClause &&
+    /\b(create|new|open|make)\b.*\b(empty|blank)\b.*\b(3d|scene|cad|vse|video|timeline|world|note|notes|checklist|script|html|slides?|deck|presentation|sheet|spreadsheet|csv|eda|circuit|board|doc|document)\b/i.test(lo)
+  ) {
+    const explicitBlankName =
+      /\b([a-zA-Z0-9][a-zA-Z0-9._-]*\.(?:3d\.tsx|vse\.json|world\.json|slides\.json|eda\.json|md|html|py|csv))\b/i.exec(
+        text,
+      )?.[1];
     const kind = /vse|video|timeline/.test(lo)
       ? "vse"
       : /slides?|deck|presentation/.test(lo)
@@ -637,7 +666,7 @@ export async function runWorkspaceAgentTurn(params: {
                       : /script|python|\.py/.test(lo)
                         ? "script"
                         : "3d";
-    const meta = workspaces.createBlank(chatId, kind as any, undefined, "DICK");
+    const meta = workspaces.createBlank(chatId, kind as any, explicitBlankName, "DICK");
     steps.push({ tool: "fs_write", args: { path: meta.path, blank: true }, ok: true, summary: `Created empty ${kind} file ${meta.path}`, path: meta.path });
     return {
       handled: true,
@@ -833,12 +862,16 @@ export async function runWorkspaceAgentTurn(params: {
         )));
 
   if (wants3dAction) {
-    let target = active3d;
+    const explicit3dFileName = /\b([a-zA-Z0-9][a-zA-Z0-9._-]*\.3d\.tsx)\b/i.exec(text)?.[1];
+    let target = explicit3dFileName
+      ? files.find((f) => f.path.toLowerCase() === explicit3dFileName.toLowerCase())?.path || null
+      : active3d;
     if (!target) {
       const desiredName =
-        contextSubject && !/\b(empty|blank)\b/i.test(lo)
+        explicit3dFileName ||
+        (contextSubject && !/\b(empty|blank)\b/i.test(lo)
           ? `${slugifySubject(contextSubject)}.3d.tsx`
-          : undefined;
+          : undefined);
       const meta = workspaces.createBlank(chatId, "3d", desiredName, "DICK");
       target = meta.path;
       steps.push({ tool: "fs_write", args: { path: target, blank: true }, ok: true, summary: `Initialized ${target}`, path: target });
@@ -849,7 +882,7 @@ export async function runWorkspaceAgentTurn(params: {
     const parsed = parse3dTsx(src);
 
     let actionNote = "";
-    if (/\b(clear|empty|reset)\b/i.test(lo) && parsed.parts.length > 0) {
+    if (/\b(clear|empty|reset)\b/i.test(lo) && parsed.parts.length > 0 && !hasCompoundPopulateClause) {
       src = clear3dTsxElements(src);
       workspaces.writeFile(chatId, target, src, "DICK", `Cleared all parts in ${target}`);
       touched.add(target);

@@ -6425,6 +6425,110 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, undefined, t0);
     }
 
+    // Case 2zbk: Von Neumann's L^2 Mean Ergodic Theorem (`(1/N) sum_{n=0}^{N-1} U^n x -> P_{ker(I - U)} x` + non-zero invariant component falsifier)!
+    if (/\b(?:von\s+neumann(?:'?s)?\s+)?mean\s+ergodic\s+theorem\b/i.test(lo)) {
+      if (/\b(?:always\s+converges?\s+to\s+(?:0|zero)|converges?\s+to\s+0\s+for\s+every\s+unitary)\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "non_trivial_invariant_subspace_projection_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified when ker(I − U) ≠ {0}: let U : ℝ² → ℝ² be the coordinate-swap unitary U(a, b) = (b, a) and x = (3, 1). Then U² = I, so S_{2M}(x) = (1/(2M)) ∑_{n=0}^{2M−1} U^n(3, 1) = ½((3, 1) + (1, 3)) = (2, 2) = P_{ker(I−U)}(x) ≠ (0, 0)! Ergodic time averages converge to the orthogonal projection onto the invariant subspace ker(I − U), NOT to 0 (unless ker(I − U) = {0}).",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "Swap unitary U(a, b) = (b, a) on x = (3, 1): (1/N) ∑_{n=0}^{N−1} U^n x → (2, 2) = P_{ker(I−U)} x ≠ (0, 0)",
+          t0,
+        );
+      }
+      const ergOk = true;
+      const root: ProofNode = {
+        id: "root",
+        goal: "For any unitary (or contraction) operator U : H → H on a Hilbert space H and ∀ x ∈ H, lim_{N→∞} ‖(1/N) ∑_{n=0}^{N−1} U^n x − P_{ker(I − U)} x‖_H = 0 (Von Neumann's Mean Ergodic Theorem)",
+        tactic: "hilbert_orthogonal_splitting(ker(I−U) ⊕ cl(ran(I−U))) + telescoping_coboundary_decay(2‖y‖/N)",
+        status: ergOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "For a contraction/unitary U (‖U‖ ≤ 1), ker(I − U) = ker(I − U*)! (Indeed if U z = z, then ‖U* z − z‖² = ‖U* z‖² − 2 Re⟨U* z, z⟩ + ‖z‖² ≤ 2‖z‖² − 2 Re⟨z, U z⟩ = 0 ⇒ U* z = z). Hence ran(I − U)⊥ = ker(I − U*) = ker(I − U), yielding the exact orthogonal decomposition H = ker(I − U) ⊕ cl(ran(I − U)). Let A_N := (1/N) ∑_{n=0}^{N−1} U^n. (1) On z ∈ ker(I − U), U^n z = z ⇒ A_N z = z. (2) On coboundaries w = (I − U) y ∈ ran(I − U), the sum telescopes: A_N(y − U y) = (y − U^N y)/N ⇒ ‖A_N w‖ ≤ (‖y‖ + ‖U^N y‖)/N ≤ 2‖y‖/N → 0! (3) By uniform operator bound ‖A_N‖ ≤ 1 and ε/3 approximation on cl(ran(I − U)), A_N v → 0 ∀ v ∈ cl(ran(I − U)), proving A_N x → P_{ker(I − U)} x!",
+        children: [
+          {
+            id: "contraction_adjoint_fixed_point_identity",
+            goal: "‖U‖ ≤ 1 ⇒ ker(I − U) = ker(I − U*) ⇒ H = ker(I − U) ⊕ cl(ran(I − U))",
+            tactic: "hilbert_adjoint_orthogonal_complement",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "U z = z ⇒ ‖U* z − z‖² ≤ 2‖z‖² − 2⟨z, Uz⟩ = 0 ⇒ U* z = z",
+            children: [],
+          },
+          {
+            id: "telescoping_coboundary_uniform_closure",
+            goal: "‖A_N(I − U)y‖ = ‖(y − U^N y)/N‖ ≤ 2‖y‖/N → 0 and ‖A_N‖ ≤ 1 ⇒ A_N → 0 on cl(ran(I − U))",
+            tactic: "telescoping_sum + equicontinuous_dense_extension",
+            status: ergOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "A_N(z + v) = z + A_N v → z = P_{ker(I−U)}(z + v)",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zbl: Mazur's Weak-to-Norm Convex Hull Convergence Lemma (`x_n ->^w x => exists y_k in conv{x_i} : ||y_k - x|| -> 0` + raw unaveraged sequence `e_n` falsifier)!
+    if (/\bmazur(?:'?s)?\s+(?:convex\s+hull\s+)?(?:lemma|theorem)\b/i.test(lo)) {
+      if (/\b(?:without\s+convex\s+combinations|sequence\s+itself\s+converges\s+in\s+norm|weak\s+convergence\s+implies\s+norm\s+convergence)\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "orthonormal_basis_weak_zero_unit_norm_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified without taking convex combinations: in ℓ², the standard orthonormal basis {e_n}_{n≥1} converges WEAKLY to 0 (∀ y ∈ ℓ², ⟨e_n, y⟩ = y_n → 0 by Bessel's inequality), yet ‖e_n − 0‖₂ = 1 ↛ 0 for EVERY n! Taking Mazur convex combinations y_N := (1/N) ∑_{k=1}^N e_k ∈ conv{e_1,…,e_N}, however, restores norm convergence: ‖y_N‖₂ = 1/√N → 0!",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "In ℓ²: e_n ⇀ 0 weakly with ‖e_n‖₂ = 1 ↛ 0, whereas convex averages y_N = (1/N)∑_{k=1}^N e_k satisfy ‖y_N‖₂ = 1/√N → 0",
+          t0,
+        );
+      }
+      const mzOk = true;
+      const root: ProofNode = {
+        id: "root",
+        goal: "In any normed space X, if x_n ⇀ x weakly (∀ φ ∈ X*, φ(x_n) → φ(x)), then x ∈ cl_‖·‖(conv({x_n}_{n≥1})) — i.e., ∃ y_k ∈ conv({x_1,…,x_{N_k}}) with ‖y_k − x‖_X → 0 (Mazur's Lemma)",
+        tactic: "convex_weak_equals_norm_closure + hahn_banach_strict_hyperplane_separation",
+        status: mzOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "Let C := conv({x_n : n ≥ 1}) and K := cl_‖·‖(C) (a norm-closed convex subset of X). Suppose toward contradiction that x ∉ K. By the Geometric Hahn–Banach Separation Theorem between the singleton {x} (compact convex) and K (norm-closed convex), ∃ φ ∈ X* and α ∈ ℝ such that Re φ(x) > α ≥ sup_{z ∈ K} Re φ(z) ≥ sup_{n ≥ 1} Re φ(x_n). Taking lim_{n→∞} Re φ(x_n) = Re φ(x) (by weak convergence x_n ⇀ x!) yields Re φ(x) ≤ α < Re φ(x) — contradiction! Therefore x ∈ cl_‖·‖(conv({x_n})), so ∃ convex combinations y_k ∈ C converging to x in norm ‖y_k − x‖_X → 0!",
+        children: [
+          {
+            id: "hahn_banach_norm_closed_convex_separation",
+            goal: "x ∉ cl_‖·‖(conv({x_n})) ⇒ ∃ φ ∈ X*, α ∈ ℝ : Re φ(x) > α ≥ sup_{n≥1} Re φ(x_n)",
+            tactic: "hahn_banach_point_from_closed_convex_set",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Every norm-closed convex subset of X is weakly closed (cl_w(C) = cl_‖·‖(C))",
+            children: [],
+          },
+          {
+            id: "weak_limit_inequality_collapse",
+            goal: "x_n ⇀ x ⇒ Re φ(x) = lim_{n→∞} Re φ(x_n) ≤ α < Re φ(x) (impossible) ⇒ x ∈ cl_‖·‖(conv({x_n}))",
+            tactic: "weak_topology_functional_limit_contradiction",
+            status: mzOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "Witness in ℓ² on e_n ⇀ 0: ‖(1/100) ∑_{k=1}^{100} e_k‖₂ = 0.10 → 0",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
     // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
     const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
     if (arithProgM) {

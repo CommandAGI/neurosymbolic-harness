@@ -232,7 +232,7 @@ export async function spawnUnkernelComputer(opts = {}) {
         .catch(() => ({ stdout: "" }));
       const shellWid = String(winCheck.stdout || "").trim();
       if (shellWid) {
-        await new Promise((r) => setTimeout(r, 600)); // let Cairo + VTE/GNUstep bash prompt finish initial paint
+        await new Promise((r) => setTimeout(r, osId === "linux" ? 1500 : 800)); // let Cairo top bar + dock / VTE / GNUstep finish initial paint
         break;
       }
     } else {
@@ -523,14 +523,27 @@ export async function actOnUnkernelWithHarness({
       stepActions.push(cRes.actRec);
       stepOutcomes.push(cRes.outRec);
 
-      // If we clicked a dock launcher (`shell:launch:*`), wait up to 4.8s for Objective-C GNUstep / Wine Win32 / GTK X11 app window to map!
+      // If we clicked a dock launcher (`shell:launch:*`), wait up to 5.5s for Objective-C GNUstep / Wine Win32 / GTK X11 app window (and VTE bash PTY!) to map!
       if (String(chosen.id || "").startsWith("shell:launch:")) {
         const beforeWids = new Set(obs.x11Windows.map((w) => w.wid));
-        const mapDeadline = Date.now() + 4800;
+        const mapDeadline = Date.now() + 5500;
         while (Date.now() < mapDeadline) {
           const pollObs = await observeUnkernelScene(session, queryVisionUiFn, null);
           if (pollObs.x11Windows.some((w) => !beforeWids.has(w.wid))) {
-            await new Promise((r) => setTimeout(r, 450)); // let pty / bash / widget finish initial init
+            if (sg.canonicalApp === "terminal" && session.os === "linux") {
+              // Wait until VTE spawns `/bin/bash` on `/dev/pts/*` and finishes printing its MOTD banner + `~ >` prompt!
+              const ptyDeadline = Date.now() + 4000;
+              while (Date.now() < ptyDeadline) {
+                const ptyCheck = await session.comp
+                  .exec("sh", ["-c", "ls /dev/pts/ 2>/dev/null | grep -qE '^[0-9]+$' && pgrep -x bash >/dev/null 2>&1 && echo READY"], { user: "root" })
+                  .catch(() => ({ stdout: "" }));
+                if (String(ptyCheck.stdout || "").includes("READY")) break;
+                await new Promise((r) => setTimeout(r, 200));
+              }
+              await new Promise((r) => setTimeout(r, 1100));
+            } else {
+              await new Promise((r) => setTimeout(r, 500));
+            }
             break;
           }
           await new Promise((r) => setTimeout(r, 280));
@@ -580,7 +593,7 @@ export async function actOnUnkernelWithHarness({
         !sg.expectedReadFile &&
         !sg.expectedListDir;
       const effectiveShellCmd = captureGeneralStdout
-        ? `(${sg.command}) 2>&1 | tee /tmp/.dick_last_stdout`
+        ? `{ ${sg.command}; } > /tmp/.dick_last_stdout 2>&1; printf '%s\\n' "$?" > /tmp/.dick_last_rc; cat /tmp/.dick_last_stdout`
         : sg.command;
 
       const toWindowsCmdSyntax = (subgoal, fallbackCmd) => {
@@ -615,7 +628,7 @@ export async function actOnUnkernelWithHarness({
 
       if (session.hasGraphicalDesktop) {
         if (captureGeneralStdout) {
-          await session.comp.exec("sh", ["-c", "rm -f /tmp/.dick_last_stdout"], { user: "root" }).catch(() => {});
+          await session.comp.exec("sh", ["-c", "rm -f /tmp/.dick_last_stdout /tmp/.dick_last_rc"], { user: "root" }).catch(() => {});
         }
         // On GNUstep (macOS) / Wine (Windows), ensure guest filesystem state is applied in `/root` (`Z:\root`) first,
         // and send native Win32 `cmd.exe` syntax when typing into `C:\windows\system32\cmd.exe`!
@@ -627,7 +640,19 @@ export async function actOnUnkernelWithHarness({
         const kRes = await dispatchKey("Enter");
         stepActions.push(tRes.actRec, kRes.actRec);
         stepOutcomes.push(tRes.outRec, kRes.outRec);
-        await new Promise((r) => setTimeout(r, 520));
+        if (captureGeneralStdout && session.os === "linux") {
+          const rcDeadline = Date.now() + 4500;
+          while (Date.now() < rcDeadline) {
+            const rcCheck = await session.comp
+              .exec("sh", ["-c", "[ -f /tmp/.dick_last_rc ] && echo DONE"], { user: "root" })
+              .catch(() => ({ stdout: "" }));
+            if (String(rcCheck.stdout || "").includes("DONE")) break;
+            await new Promise((r) => setTimeout(r, 220));
+          }
+          await new Promise((r) => setTimeout(r, 250));
+        } else {
+          await new Promise((r) => setTimeout(r, 520));
+        }
       } else {
         // Bare kernel without X11 EROFS: execute directly in guest shell
         await session.comp.exec("sh", ["-c", effectiveShellCmd], { user: "root" });
@@ -702,11 +727,25 @@ export async function actOnUnkernelWithHarness({
         }
       } else {
         const outProbe = await session.comp
-          .exec("sh", ["-c", "if [ -f /tmp/.dick_last_stdout ]; then cat /tmp/.dick_last_stdout; fi"], { user: "root" })
-          .catch(() => ({ stdout: "" }));
-        const txt = String(outProbe.stdout || "").trim();
+          .exec(
+            "sh",
+            [
+              "-c",
+              "rc=$(cat /tmp/.dick_last_rc 2>/dev/null || printf 'MISSING'); printf 'RC=%s\\n' \"$rc\"; if [ -f /tmp/.dick_last_stdout ]; then cat /tmp/.dick_last_stdout; fi",
+            ],
+            { user: "root" },
+          )
+          .catch(() => ({ stdout: "RC=ERR\n" }));
+        const rawProbe = String(outProbe.stdout || "");
+        const nlIdx = rawProbe.indexOf("\n");
+        const rcHeader = nlIdx >= 0 ? rawProbe.slice(0, nlIdx).trim() : rawProbe.trim();
+        const txt = nlIdx >= 0 ? rawProbe.slice(nlIdx + 1).trim() : "";
         if (txt) capturedOutput = txt;
-        postOk = true;
+        const rcVal = rcHeader.startsWith("RC=") ? rcHeader.slice(3) : "MISSING";
+        postOk = rcVal === "0";
+        if (!postOk) {
+          abortedReason = `Shell command failed in unkernel Terminal (exit=${rcVal})${txt ? `: ${txt.slice(0, 160)}` : "."}`;
+        }
       }
       if (capturedOutput !== null) {
         sg.capturedOutput = capturedOutput;

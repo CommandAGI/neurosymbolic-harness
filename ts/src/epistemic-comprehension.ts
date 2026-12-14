@@ -127,6 +127,8 @@ export interface ComprehensionProbeResult {
     | "spring_mass_oscillation_period_conservation"
     | "multinomial_negative_covariance_reconciliation"
     | "torricelli_efflux_speed_conservation"
+    | "weibull_survival_probability_reconciliation"
+    | "snell_refraction_law_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -382,6 +384,7 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   "j*s": { family: "angular_momentum", scale: 1, base: "kg·m²/s" },
   "rad/s": { family: "angular_velocity", scale: 1, base: "rad/s" },
   rpm: { family: "angular_velocity", scale: (2 * Math.PI) / 60, base: "rad/s" },
+  deg: { family: "plane_angle", scale: 1, base: "deg" },
   "kg*m/s": { family: "momentum", scale: 1, base: "kg·m/s" },
   "n*s": { family: "momentum", scale: 1, base: "kg·m/s" },
   ns_mom: { family: "momentum", scale: 1, base: "kg·m/s" },
@@ -1783,6 +1786,31 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const weibullM = !matchedAny
+        ? /^(?:a\s+|the\s+)?weibull\s+(?:component\s+)?lifetime\s+has\s+scale\s+(\d+(?:\.\d+)?)\s+and\s+shape\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (weibullM) {
+        const lamW = Number(weibullM[1]);
+        const kW = Number(weibullM[2]);
+        if (lamW > 0 && kW > 0) {
+          definedInText["weibull lifetime"] = "Weibull(lambda, k) reliability survival distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "weibull lifetime",
+            relation: `WeibullSpec:${lamW}|${kW}`,
+            object: `Weibull(lambda=${lamW}, k=${kW})`,
+            numericValue: lamW,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -1810,7 +1838,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -7609,6 +7637,97 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 78a (103rd Family): Weibull Survival Probability Reconciliation (`S(t) = exp(-(t / lambda)^k) * 100%`)!
+    const weibSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("WeibullSpec:") && c.status === "admitted",
+    );
+    if (weibSpecs.length === 1) {
+      const ws = weibSpecs[0];
+      const [lamStr, kStr] = ws.relation.slice("WeibullSpec:".length).split("|");
+      const lamW = Number(lamStr);
+      const kW = Number(kStr);
+      const survClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bsurvival\s+probability\s+at\s+time\s+\d+/i.test(c.subject),
+      );
+      if (survClaim) {
+        const tM = /\bsurvival\s+probability\s+at\s+time\s+(\d+(?:\.\d+)?)/i.exec(survClaim.subject);
+        if (tM) {
+          const tVal = Number(tM[1]);
+          const expPct = Number((100 * Math.exp(-Math.pow(tVal / lamW, kW))).toFixed(4));
+          const wbOk = Math.abs(survClaim.numericValue! - expPct) <= 0.05;
+          if (!wbOk) {
+            quantErrors++;
+            survClaim.status = "quarantined";
+            survClaim.quarantineReason = `Violates Weibull survival function S(${tVal}) = exp(-(${tVal}/${lamW})^${kW}) = ${expPct}% (stated ${survClaim.object})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${ws.sentenceIndex} & ${survClaim.sentenceIndex}`,
+              detail: `Weibull survival mismatch (exp(-(${tVal}/${lamW})^${kW}) = ${expPct}%): disagrees with stated ${survClaim.subject} (${survClaim.object}).`,
+              clarifyingQuestion: `For **$\\operatorname{Weibull}(\\lambda=${lamW}, k=${kW})$**, $S(${tVal}) = \\exp(-(t / \\lambda)^k) = ${expPct}\\%$, whereas sentence ${survClaim.sentenceIndex} states **${survClaim.object}** — should **${survClaim.subject}** be **${expPct}%**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "weibull_survival_probability_reconciliation",
+            question: `Closed-book Weibull survival: Does stated ${survClaim.subject} (${survClaim.object}) equal ${expPct}%?`,
+            expected: `${expPct}%`,
+            actual: `${survClaim.numericValue}%`,
+            passed: wbOk,
+          });
+        }
+      }
+    }
+
+    // Wave 78b (104th Family): Snell's Law of Optical Refraction Conservation (`n_1 * sin(theta_1) = n_2 * sin(theta_2)`)!
+    const angleClaims = admittedBindingsByFamily("plane_angle");
+    const refrIdxClaims = claims.filter(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        c.relation === "HasQuantity" &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number" &&
+        /\brefractive\s+index\b/i.test(c.subject),
+    );
+    if (angleClaims.length === 2 && refrIdxClaims.length === 2) {
+      const n1c = refrIdxClaims.find((c) => /\bincident\b/i.test(c.subject)) || refrIdxClaims[0];
+      const n2c = refrIdxClaims.find((c) => c !== n1c)!;
+      const th1c = angleClaims.find((c) => /\bincident\b/i.test(c.subject)) || angleClaims[0];
+      const th2c = angleClaims.find((c) => c !== th1c)!;
+      const n1 = n1c.numericValue!;
+      const n2 = n2c.numericValue!;
+      const th1Deg = th1c.numericValue!;
+      const th2Deg = th2c.numericValue!;
+      const sinRatio = (n1 * Math.sin((th1Deg * Math.PI) / 180)) / Math.max(n2, 1e-9);
+      if (n1 > 0 && n2 > 0 && sinRatio >= 0 && sinRatio <= 1) {
+        const expTh2Deg = Number(((Math.asin(sinRatio) * 180) / Math.PI).toFixed(4));
+        const dispExp = `${expTh2Deg} deg`;
+        const snOk = Math.abs(th2Deg - expTh2Deg) <= 0.05;
+        if (!snOk) {
+          quantErrors++;
+          th2c.status = "quarantined";
+          th2c.quarantineReason = `Violates Snell's refraction law n₁ sin(θ₁) = n₂ sin(θ₂) (expected ${dispExp}, stated ${th2c.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${n1c.sentenceIndex}, ${th1c.sentenceIndex}, ${n2c.sentenceIndex} & ${th2c.sentenceIndex}`,
+            detail: `Snell's-law refraction mismatch (arcsin(${n1}*sin(${th1Deg} deg)/${n2}) = ${dispExp}): disagrees with stated ${th2c.subject} (${th2c.object}).`,
+            clarifyingQuestion: `By **Snell's Law of Refraction** ($n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2$), **${th2c.subject} = ${dispExp}**, whereas sentence ${th2c.sentenceIndex} states **${th2c.object}** — should **${th2c.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "snell_refraction_law_conservation",
+          question: `Closed-book Snell's refraction angle: Does stated ${th2c.subject} (${th2c.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: th2c.object,
+          passed: snOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -8887,7 +9006,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -10669,6 +10788,27 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_multinomial_pooled_variance_query",
           answer:
             `**Pooled Sum Variance = ${sumVar}** — for admitted $\\operatorname{Multinomial}(n=${nTr}; p_A=${pA}, p_B=${pB})$ in \`${latest.ingestionId}\`, $X_A + X_B \\sim \\operatorname{Binomial}(${nTr}, ${Number(pSum.toFixed(4))})$ so $\\operatorname{Var}(X_A + X_B) = \\operatorname{Var}(X_A) + \\operatorname{Var}(X_B) + 2\\operatorname{Cov}(X_A, X_B) = n(p_A + p_B)(1 - p_A - p_B) = ${sumVar}$.`,
+        };
+      }
+    }
+
+    // 2b-42. Weibull Instantaneous Hazard Rate `h(t) = (k / lambda) * (t / lambda)^(k - 1)` Follow-Up QA
+    const weibHazM = /\bhazard\s+rate\s+at\s+time\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    if (weibHazM) {
+      const admWeib = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("WeibullSpec:"),
+      );
+      if (admWeib) {
+        const [lamStr, kStr] = admWeib.relation.slice("WeibullSpec:".length).split("|");
+        const lamW = Number(lamStr);
+        const kW = Number(kStr);
+        const tVal = Number(weibHazM[1]);
+        const haz = Number(((kW / lamW) * Math.pow(tVal / lamW, kW - 1)).toFixed(6));
+        return {
+          handled: true,
+          route: "comprehension:admitted_weibull_hazard_rate_query",
+          answer:
+            `**Hazard Rate = ${haz}** — for admitted $\\operatorname{Weibull}(\\lambda=${lamW}, k=${kW})$ at $t = ${tVal}$ in \`${latest.ingestionId}\`, $h(t) = \\frac{k}{\\lambda}\\left(\\frac{t}{\\lambda}\\right)^{k-1} = ${haz}$.`,
         };
       }
     }

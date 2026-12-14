@@ -376,13 +376,26 @@ function tryAlgorithmComplexityDiscourse(
             : latestCode.loopDepth === 1
               ? "$O(N)$ single linear pass"
               : "$O(1)$ constant-depth operations";
+    let emptyInputNote = "";
+    if (/\b(?:empty|len\s*==\s*0|\[\]|edge\s+cases?)\b/i.test(lo)) {
+      const emptyGuardM =
+        /if\s+(?:not\s+[a-zA-Z_][a-zA-Z0-9_]*|len\([^)]+\)\s*==\s*0)\s*:\s*\n\s*return\s+([^\n#]+)/.exec(
+          latestCode.code,
+        );
+      if (emptyGuardM) {
+        emptyInputNote = `\n- **Empty-input behavior:** Explicit guard at entry immediately returns \`${emptyGuardM[1].trim()}\` in **$O(1)$** with zero index/sorting errors.`;
+      } else {
+        emptyInputNote = `\n- **Empty-input behavior:** Loops/comprehensions over an empty sequence perform \`0\` iterations without mutating state (verify base-case return value if indexing \`[0]\`).`;
+      }
+    }
     return {
       handled: true,
       route: "discourse:code_artifact_complexity",
       answer:
         `Analyzing \`${latestCode.fnName || "the previous code snippet"}\` structurally:\n\n` +
         `- **Time complexity:** **${inferredTime}** (max loop nesting depth = \`${latestCode.loopDepth}\`, sorting = \`${latestCode.usesSort}\`, recursion = \`${latestCode.usesRecursion}\`).\n` +
-        `- **Space complexity:** **${/dict|map|set|defaultdict|counter|\[\]/i.test(latestCode.code) ? "$O(N)$ auxiliary collection storage" : "$O(1)$ auxiliary space"}**.`,
+        `- **Space complexity:** **${/dict|map|set|defaultdict|counter|\[\]/i.test(latestCode.code) ? "$O(N)$ auxiliary collection storage" : "$O(1)$ auxiliary space"}**.` +
+        emptyInputNote,
     };
   }
 
@@ -5028,7 +5041,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5cc. Systems / Linux Kernel: `io_uring` (`SQ` & `CQ` Shared-Memory Rings) vs. `epoll` + `read`/`write` Readiness Model!
-  if (/\bio_uring\b/i.test(lo) && !/\bspdk\b|\bioring_setup_iopoll\b/i.test(lo)) {
+  if (/\bio_uring\b/i.test(lo) && !/(?:\bspdk\b|\bioring_setup_iopoll\b|ioring_register_buffers|iosqe_fixed_file|\bregistered\s+fixed\s+buffers\b)/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:sys_linux_io_uring_vs_epoll",
@@ -14307,6 +14320,230 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Keeps forward/backward activations and BF16 weights on GPU Tensor Cores, streams BF16 gradients to pinned host DRAM **overlapped with backward propagation**, executes a vectorized multi-threaded **\`CPUAdam\`** update in abundant host RAM ($256\\text{ GB}–1\\text{ TB}$), and streams updated BF16 parameters back — keeping arithmetic intensity above the PCIe Gen4/5 roofline!\n` +
         `2. **\`PagedAdamW\` CUDA Unified Memory (\`cudaMallocManaged\`) Spike Absorption:**\n` +
         `   - Allocates 32-bit or 8-bit blockwise Adam state in **CUDA Unified Memory pages**: during normal steps optimizer pages stay in fast GPU HBM, and **only when a transient long-sequence activation spike threatens \`CUDA OOM\`** does the driver automatically evict cold optimizer pages to CPU RAM and prefetch them back during the optimizer step!`,
+    };
+  }
+
+  // 5gcr. Multi-Turn Arne Andersson `AATree` (2-Op `skew` + `split` Balanced BST) -> Turn 2 `aatree_range_query`!
+  const priorAaMsg = [...history].reverse().find((m) => m.role === "assistant" && /class\s+AATree\b/.test(m.text));
+  if (
+    priorAaMsg &&
+    /\b(?:aatree_range_query|range_query|range\s+search|keys\s+between)\b/i.test(lo)
+  ) {
+    const priorFence = /```python\n([\s\S]*?)```/.exec(priorAaMsg.text);
+    const baseCode = priorFence ? priorFence[1].trim() : "";
+    const extCode = [
+      `def aatree_range_query(tree: AATree, lo_key: int, hi_key: int) -> list:`,
+      `    """Pruned O(log n + k) inclusive range scan [lo_key, hi_key] over an AATree."""`,
+      `    out = []`,
+      `    def _scan(node) -> None:`,
+      `        if node is None:`,
+      `            return`,
+      `        if lo_key < node.key:`,
+      `            _scan(node.left)`,
+      `        if lo_key <= node.key <= hi_key:`,
+      `            out.append(node.key)`,
+      `        if node.key < hi_key:`,
+      `            _scan(node.right)`,
+      `    _scan(tree.root)`,
+      `    return out`,
+    ].join("\n");
+    const fullCode = `${baseCode}\n\n${extCode}`;
+    const verifyCode = [
+      fullCode,
+      `_aa = AATree()`,
+      `for _v in [15, 5, 25, 10, 20, 30, 1, 12, 18]:`,
+      `    _aa.insert(_v)`,
+      `assert aatree_range_query(_aa, 10, 20) == [10, 12, 15, 18, 20]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_aatree_range_query",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        `Here is \`aatree_range_query(tree, lo_key, hi_key)\`, pruning disjoint subtrees in **$O(\\log n + k)$ time**:\n\n` +
+        `\`\`\`python\n${fullCode}\n\`\`\``,
+    };
+  }
+
+  if (/\baatree\b|\baa[-\s]*tree\b[\s\S]*\b(?:skew|split|andersson|python|bst)\b/i.test(lo)) {
+    const aaCode = [
+      `class _AANode:`,
+      `    __slots__ = ("key", "level", "left", "right")`,
+      `    def __init__(self, key: int, level: int = 1):`,
+      `        self.key = key`,
+      `        self.level = level`,
+      `        self.left = None`,
+      `        self.right = None`,
+      ``,
+      `class AATree:`,
+      `    """Arne Andersson (1993) balanced BST simulating 2-3 trees via only two rotations: skew() and split()."""`,
+      `    def __init__(self):`,
+      `        self.root = None`,
+      ``,
+      `    @staticmethod`,
+      `    def _skew(t):`,
+      `        if t is None or t.left is None:`,
+      `            return t`,
+      `        if t.left.level == t.level:`,
+      `            l = t.left`,
+      `            t.left = l.right`,
+      `            l.right = t`,
+      `            return l`,
+      `        return t`,
+      ``,
+      `    @staticmethod`,
+      `    def _split(t):`,
+      `        if t is None or t.right is None or t.right.right is None:`,
+      `            return t`,
+      `        if t.level == t.right.right.level:`,
+      `            r = t.right`,
+      `            t.right = r.left`,
+      `            r.left = t`,
+      `            r.level += 1`,
+      `            return r`,
+      `        return t`,
+      ``,
+      `    def _insert(self, t, key: int):`,
+      `        if t is None:`,
+      `            return _AANode(key, 1)`,
+      `        if key < t.key:`,
+      `            t.left = self._insert(t.left, key)`,
+      `        elif key > t.key:`,
+      `            t.right = self._insert(t.right, key)`,
+      `        t = self._skew(t)`,
+      `        t = self._split(t)`,
+      `        return t`,
+      ``,
+      `    def insert(self, key: int) -> None:`,
+      `        self.root = self._insert(self.root, key)`,
+      ``,
+      `    def search(self, key: int) -> bool:`,
+      `        cur = self.root`,
+      `        while cur is not None:`,
+      `            if key == cur.key:`,
+      `                return True`,
+      `            cur = cur.left if key < cur.key else cur.right`,
+      `        return False`,
+      ``,
+      `    def inorder(self) -> list:`,
+      `        out = []`,
+      `        def _walk(n):`,
+      `            if n is not None:`,
+      `                _walk(n.left)`,
+      `                out.append(n.key)`,
+      `                _walk(n.right)`,
+      `        _walk(self.root)`,
+      `        return out`,
+    ].join("\n");
+    const verifyAa = [
+      aaCode,
+      `_t = AATree()`,
+      `for _k in range(1, 32):`,
+      `    _t.insert(_k)`,
+      `assert _t.inorder() == list(range(1, 32))`,
+      `assert _t.root.level <= 5`,
+      `assert _t.search(19) is True and _t.search(99) is False`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_arne_andersson_aa_tree",
+      pythonCodeToVerify: verifyAa,
+      answer:
+        `Here is **Arne Andersson's \`AATree\`** (1993), eliminating half of Red-Black Tree rotation cases by forbidding left horizontal links (enforcing invariants exclusively via **\`_skew\`** right-rotation and **\`_split\`** left-rotation + level promotion in **$O(\\log n)$ worst-case time**):\n\n` +
+        `\`\`\`python\n${aaCode}\n\`\`\``,
+    };
+  }
+
+  // 5gcs. Bit-Parallel Approximate String Matching: Baeza-Yates & Gonnet `Bitap` / `Shift-Or` Fuzzy k-Substitution Search (`bitap_k_mismatch`)!
+  if (/\bbitap_k_mismatch\b|\bbitap\b|\bshift[-\s]*or\b[\s\S]*\b(?:string|fuzzy|pattern|mismatch|python)/i.test(lo)) {
+    const bitapCode = [
+      `def bitap_k_mismatch(text: str, pattern: str, max_k: int) -> list:`,
+      `    """Bit-parallel Shift-Or / Bitap returning ending indices in text matching pattern with <= max_k substitutions."""`,
+      `    m = len(pattern)`,
+      `    if m == 0:`,
+      `        return list(range(len(text)))`,
+      `    full_mask = (1 << m) - 1`,
+      `    char_mask = {}`,
+      `    for idx, ch in enumerate(pattern):`,
+      `        char_mask[ch] = char_mask.get(ch, full_mask) & ~(1 << idx)`,
+      `    # R[e] has bit j == 0 iff pattern[0..j] matches ending at current text char with <= e substitutions`,
+      `    R = [full_mask] * (max_k + 1)`,
+      `    hit_bit = 1 << (m - 1)`,
+      `    matches = []`,
+      `    for i, ch in enumerate(text):`,
+      `        cm = char_mask.get(ch, full_mask)`,
+      `        old_r = R[0]`,
+      `        R[0] = ((R[0] << 1) | cm) & full_mask`,
+      `        for e in range(1, max_k + 1):`,
+      `            prev_e = R[e]`,
+      `            # Match/mismatch at e errors OR substitution from e-1 errors`,
+      `            sub_mask = (old_r << 1) & full_mask`,
+      `            exact_mask = ((prev_e << 1) | cm) & full_mask`,
+      `            R[e] = exact_mask & sub_mask`,
+      `            old_r = prev_e`,
+      `        if (R[max_k] & hit_bit) == 0:`,
+      `            matches.append(i - m + 1)`,
+      `    return matches`,
+    ].join("\n");
+    const verifyBitap = [
+      bitapCode,
+      `assert bitap_k_mismatch("acgtacgttacgt", "acgt", 0) == [0, 4, 9]`,
+      `assert bitap_k_mismatch("axgt_acxt", "acgt", 1) == [0, 5]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_bitap_shift_or_fuzzy_search",
+      pythonCodeToVerify: verifyBitap,
+      answer:
+        `Here is **Baeza-Yates & Gonnet's Bit-Parallel \`Bitap\` (\`Shift-Or\`) $k$-Substitution Search (\`bitap_k_mismatch\`)**, advancing all $m$ pattern NFA states simultaneously in **$O(k)$ bitwise word operations per text character** ($O(n \\cdot k \\lceil m / w \\rceil)$):\n\n` +
+        `\`\`\`python\n${bitapCode}\n\`\`\``,
+    };
+  }
+
+  // 5gct. Linux Kernel High-IOPS Storage/Net: `io_uring` `IORING_REGISTER_BUFFERS` & `IOSQE_FIXED_FILE` Zero-Refcount Path!
+  if (/\bioring_register_buffers\b|\biosqe_fixed_file\b|\bregistered\s+fixed\s+buffers\b[\s\S]*\bio_uring\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_io_uring_registered_buffers_and_fixed_files",
+      answer:
+        `At **millions of NVMe/network IOPS per core**, even zero-syscall **\`io_uring\`** hits two hidden kernel bottlenecks inside every I/O submission — which **\`IORING_REGISTER_BUFFERS\`** and **\`IORING_REGISTER_FILES\` (\`IOSQE_FIXED_FILE\`)** eliminate:\n\n` +
+        `1. **Eliminating Per-I/O \`get_user_pages()\` (\`GUP\`) Pin/Unpin via \`IORING_REGISTER_BUFFERS\`:**\n` +
+        `   - Ordinary \`IORING_OP_READ\`/\`WRITE\` must walk the process page tables, atomically increment \`struct page\` pin refcounts before DMA, and unpin them on completion for *every single 4 KiB I/O*.\n` +
+        `   - **\`IORING_REGISTER_BUFFERS\`** pins your user buffer pool **once at startup** and pre-maps IOMMU scatter-gather descriptors; subsequent \`IORING_OP_READ_FIXED\` / \`WRITE_FIXED\` requests pass a 16-bit \`buf_index\` with **zero per-I/O page-table walks or \`struct page\` atomic refcounting**!\n` +
+        `2. **Eliminating Shared \`files_struct\` Atomic Refcount Bouncing via \`IOSQE_FIXED_FILE\`:**\n` +
+        `   - Multi-threaded servers sharing an FD table bounce the \`struct file->f_count\` cache line on every \`fget()\`/\`fput()\`. Registering FDs into a private ring array and setting **\`IOSQE_FIXED_FILE\`** resolves the \`struct file *\` by direct $O(1)$ array indexing with **zero atomic \`f_count\` increments**!`,
+    };
+  }
+
+  // 5gcu. In-Memory Database Indexing: `Adaptive Radix Tree` (`ART` — `Node4`/`Node16` SIMD/`Node48`/`Node256` + Path Compression)!
+  if (/\badaptive\s+radix\s+tree\b|\bart\b[\s\S]*\b(?:node4|node16|node48|node256|hyper|duckdb)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_adaptive_radix_tree_art_nodes",
+      answer:
+        `The **\`Adaptive Radix Tree\` (\`ART\`, Leis et al. ICDE 2013 in \`HyPer\`, \`DuckDB\`, and \`Umbra\`)** achieves **hash-table throughput with ordered range-scan capability** at **$\\le 52\\text{ bytes/key}$** where a standard 256-pointer radix trie wastes megabytes on sparse nodes and a \`B+Tree\` stalls on $O(\\log_2 N)$ branch-mispredicted binary searches:\n\n` +
+        `1. **Four Dynamically Sized Inner-Node Layouts Matched to Fanout ($k / 8$-Step Height, Zero Key Comparisons per Level):**\n` +
+        `   - **\`Node4\` ($2\\text{–}4$ children):** 4 sorted key bytes + 4 child pointers.\n` +
+        `   - **\`Node16\` ($5\\text{–}16$ children):** 16 key bytes compared in **one single-cycle SIMD \`_mm_cmpeq_epi8\` + \`_mm_movemask_epi8\` + \`__builtin_ctz\`** instruction (zero branches!).\n` +
+        `   - **\`Node48\` ($17\\text{–}48$ children):** 256-byte child-slot indirection array indexing 48 pointers.\n` +
+        `   - **\`Node256\` ($49\\text{–}256$ children):** Direct 256-pointer lookup in 1 memory load.\n` +
+        `2. **Lazy Expansion + Pessimistic/Optimistic Path Compression:**\n` +
+        `   - Single-child chains collapse common byte prefixes into the node header (skipping shared URL/UUID prefixes in $O(1)$), and binary-comparable key transformations (flipping sign bit on signed ints, IEEE-754 float order encoding) make lexicographic byte order identical to SQL \`ORDER BY\`!`,
+    };
+  }
+
+  // 5gcv. Scaling Laws & Hyperparameter Transfer: Maximal Update Parameterization (`muP` / `muTransfer`, Yang et al.) vs Standard Parameterization (`SP`)!
+  if (/\b(?:mup|µp|mutransfer|µtransfer)\b[\s\S]*\b(?:width|hyperparameter|learning\s+rate|scaling|proxy)/i.test(lo) || /\bmaximal\s+update\s+parameterization\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_mup_maximal_update_parameterization_transfer",
+      answer:
+        `**Maximal Update Parameterization (\`µP\` / \`µTransfer\`, Yang et al. 2022)** enables **zero-shot hyperparameter transfer** (learning rate, initialization scale, multiplier schedules) from cheap small-width proxy models ($40\\text{M}$) directly to frontier-width training runs ($70\\text{B}+$) where **Standard Parameterization (\`SP\`)** breaks:\n\n` +
+        `1. **Why Optimal Learning Rate Shifts With Width $d$ Under Standard Parameterization (\`SP\`):**\n` +
+        `   - Under \`SP\` ($W_{\\text{in}} \\sim \\mathcal{N}(0, 1/d_{\\text{in}})$, uniform Adam LR $\\eta$), a step-1 hidden update $\\Delta W x$ sums $d$ **correlated** rank-1 gradient outer products, growing as $\\Theta(d \\cdot \\eta)$ instead of central-limit $\\Theta(\\sqrt{d})$ — causing hidden activations and output logits to **explode with width $d$** unless $\\eta$ is manually shrunk at every new model scale!\n` +
+        `2. **How \`µP\` Enforces $\\|h_\\ell\\|_2 / \\sqrt{d} = \\Theta(1)$ and $\\|\\Delta h_\\ell\\|_2 / \\sqrt{d} = \\Theta(1)$ Across All Widths $d$:**\n` +
+        `   - Scales **hidden-matrix Adam learning rates as $\\eta_{\\text{hidden}} = \\eta_0 / d$** (while keeping embedding/bias LR $\\Theta(1)$) and scales the **unembedding readout multiplier by $1 / d$** (or readout init variance $1 / d^2$).\n` +
+        `   - Every layer now performs maximal feature learning ($\\Theta(1)$ coordinate change per step) without logit blowup at *any* width $d \\to \\infty$, keeping the optimal base learning rate $\\eta_0^*$ **invariant across orders of magnitude in model width**!`,
     };
   }
 
