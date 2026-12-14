@@ -6523,6 +6523,200 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 175: Wave 71 — Zipf Rank-Frequency + Rank QA & Radioactive Half-Life Activity Decay Conservation ──
+  {
+    sessionId: "fuzz_wave71_epistemic_zipf_and_radioactive_half_life",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA Zipf corpus has rank-1 frequency 12000 and exponent 1. Rank-4 frequency is 5000.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*3000/i,
+      },
+      {
+        prompt: "Rank-4 frequency is 3000",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Zipf corpus, what is the expected rank-10 frequency?",
+        mustMatch: /= 1200\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nInitial radioisotope activity is 800 MBq. Half-life is 3 hr. Elapsed decay time is 9 hr. Remaining activity is 250 MBq.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*100 MBq/i,
+      },
+      {
+        prompt: "Remaining activity is 100 MBq",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 176: Wave 71 — Hoffman-Wielandt, Lax-Milgram, PairingHeap -> DecreaseKey, XorFilter8, LeanStore, NCCL Double-Binary-Tree, DualPipe & Brewster/Malus ──
+  {
+    sessionId: "fuzz_wave71_hoffmanwielandt_laxmilgram_pairingheap_xorfilter_leanstore_nccl_dualpipe_brewster",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python two-pass `PairingHeap` class supporting `push`, `meld`, and `pop`",
+        mustMatch: /class PairingHeap/,
+        pyAssert:
+          "h1, h2 = PairingHeap(), PairingHeap(); [h1.push(x) for x in [9,3,7]]; [h2.push(x) for x in [1,6,4]]; h1.meld(h2); assert [h1.pop() for _ in range(6)] == [1,3,4,6,7,9]",
+      },
+      {
+        prompt:
+          "now extend that `PairingHeap` with `decrease_key_pairing(heap, node, new_key)`",
+        mustMatch: /def decrease_key_pairing/,
+        pyAssert:
+          "ph = PairingHeap(); n20 = ph.push(20); ph.push(8); n15 = ph.push(15); decrease_key_pairing(ph, n20, 3); decrease_key_pairing(ph, n15, 6); assert [ph.pop(), ph.pop(), ph.pop()] == [3, 6, 8]",
+      },
+      {
+        prompt:
+          "write a python `XorFilter8` class implementing Graf and Lemire's 3-partite hypergraph-peeling static XOR filter",
+        mustMatch: /class XorFilter8/,
+        pyAssert:
+          "keys = [f'k_{i}' for i in range(80)]; xf = XorFilter8(keys); assert all(xf.contains(k) for k in keys)",
+      },
+      {
+        prompt:
+          "prove the Hoffman-Wielandt eigenvalue perturbation inequality for normal matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*1 ≤ 7/,
+      },
+      {
+        prompt:
+          "prove the Hoffman-Wielandt inequality holds for non-normal defective Jordan matrices",
+        mustMatch: /FALSIFIED[\s\S]*0\.02 > 0\.0001/,
+      },
+      {
+        prompt:
+          "prove the Lax-Milgram theorem for bounded coercive bilinear forms on Hilbert spaces",
+        mustMatch: /HARD_VERIFIED[\s\S]*0\.8660 < 1/,
+      },
+      {
+        prompt:
+          "prove the Lax-Milgram theorem holds for non-coercive positive semidefinite bilinear forms",
+        mustMatch: /FALSIFIED[\s\S]*ZERO solutions/,
+      },
+      {
+        prompt:
+          "how does LeanStore pointer swizzling eliminate the buffer-pool page-ID hash-table bottleneck on fast NVMe arrays?",
+        mustMatch: /MSB[\s\S]*Cooling/,
+      },
+      {
+        prompt:
+          "why does NCCL switch from Ring-AllReduce to Double-Binary-Tree AllReduce at large GPU counts?",
+        mustMatch: /2\{,\}046[\s\S]*2 \\log_2 P/,
+      },
+      {
+        prompt:
+          "how does DeepSeek-V3 DualPipe overlap cross-node MoE All-to-All communication while halving pipeline bubbles?",
+        mustMatch: /P\/2 - 1[\s\S]*B_weight/,
+      },
+      {
+        prompt:
+          "Find Brewster's angle for n_1 = 1.0 and n_2 = 1.5, and find the Malus transmitted intensity for incident intensity 100 W/m^2 through analyzer angle 30 degrees",
+        mustMatch: /56\.3099\^\\circ[\s\S]*75\.0000\\text\{ W\/m\}\^2/,
+      },
+    ],
+  },
+  // ── Session 177: Wave 72 — Student-t Variance + Excess Kurtosis QA & Optical Diopter Focal-Length Conservation ──
+  {
+    sessionId: "fuzz_wave72_epistemic_student_t_and_optical_diopter",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA Student-t variable has 6 degrees of freedom. Student-t variance is 3.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*1\.5/i,
+      },
+      {
+        prompt: "Student-t variance is 1.5",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Student-t distribution, what is the excess kurtosis?",
+        mustMatch: /= 3\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nLens focal length is 25 cm. Optical lens power is 2.5 diopters.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*4 diopters/i,
+      },
+      {
+        prompt: "Optical lens power is 4 diopters",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 178 (1,160-Turn Milestone!): Wave 72 — Banach-Steinhaus, Arzela-Ascoli, BinomialHeap -> k-Smallest, Duval Lyndon, THP, S3-FIFO, Rectified Flow & Raoult VLE ──
+  {
+    sessionId: "fuzz_wave72_banachsteinhaus_arzelaascoli_binomialheap_duval_thp_s3fifo_rectifiedflow_raoult",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `BinomialHeap` class supporting binary-carry `push`, `meld`, and `pop`",
+        mustMatch: /class BinomialHeap/,
+        pyAssert:
+          "h1, h2 = BinomialHeap(), BinomialHeap(); [h1.push(v) for v in [12,4,8,1]]; [h2.push(v) for v in [7,2,15]]; h1.meld(h2); assert [h1.pop() for _ in range(7)] == [1,2,4,7,8,12,15]",
+      },
+      {
+        prompt:
+          "now extend that `BinomialHeap` with `k_smallest_binomial_heap(items, k)`",
+        mustMatch: /def k_smallest_binomial_heap/,
+        pyAssert:
+          "assert k_smallest_binomial_heap([14, 3, 9, 1, 11, 5, 2], 4) == [1, 2, 3, 5]",
+      },
+      {
+        prompt:
+          "write a python function `duval_lyndon_factorization(s)` computing the Chen-Fox-Lyndon factorization via Duval's algorithm",
+        mustMatch: /def duval_lyndon_factorization/,
+        pyAssert:
+          "assert duval_lyndon_factorization('bbababaab') == ['b', 'b', 'ab', 'ab', 'aab']",
+      },
+      {
+        prompt:
+          "prove the Banach-Steinhaus uniform boundedness principle on complete Banach spaces",
+        mustMatch: /HARD_VERIFIED[\s\S]*2 m_0 \/ r/,
+      },
+      {
+        prompt:
+          "prove the Banach-Steinhaus uniform boundedness principle holds on the incomplete space c_00",
+        mustMatch: /FALSIFIED[\s\S]*‖T_n‖ = n → \+∞/,
+      },
+      {
+        prompt:
+          "prove the Arzela-Ascoli theorem characterizing relatively compact subsets of C(K)",
+        mustMatch: /HARD_VERIFIED[\s\S]*ε\/3 \+ ε\/3 \+ ε\/3 = ε/,
+      },
+      {
+        prompt:
+          "prove the Arzela-Ascoli theorem holds without equicontinuity for f_n(x) = x^n on [0, 1]",
+        mustMatch: /FALSIFIED[\s\S]*1_\{\{1\}\}/,
+      },
+      {
+        prompt:
+          "explain why Linux Transparent Huge Pages (THP) expand TLB reach 512x yet require THP=madvise for Redis fork() workloads",
+        mustMatch: /512\\times[\s\S]*MADV_HUGEPAGE/,
+      },
+      {
+        prompt:
+          "how does S3-FIFO outperform LRU and W-TinyLFU on Zipf caches using only static FIFO queues?",
+        mustMatch: /one-hit wonders[\s\S]*Ghost FIFO/,
+      },
+      {
+        prompt:
+          "how do Flow Matching and Rectified Flow (used in SD3 and FLUX) achieve 1-4 step Euler generation compared to curved diffusion paths?",
+        mustMatch: /x_1 - x_0[\s\S]*Reflow/,
+      },
+      {
+        prompt:
+          "Using Raoult's law for an ideal binary mixture with liquid mole fraction 0.4 and pure vapor pressures 100 kPa and 40 kPa, find the total vapor pressure and equilibrium vapor mole fraction",
+        mustMatch: /64\.0000\\text\{ kPa\}[\s\S]*0\.6250/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

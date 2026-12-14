@@ -169,6 +169,55 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave Optics `Brewster's Polarization Angle` (`theta_B = arctan(n2 / n1)`) & `Malus's Law` (`I = I_0 * cos^2(phi)`) Solver!
+    if ((/\bbrewster(?:'s?)?\b/i.test(lo) || /\bmalus(?:'s?)?\s+law\b/i.test(lo)) && /\d/.test(prompt)) {
+        const n1M = /\bn_?1(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const n2M = /\bn_?2(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const i0M = /\b(?:incident\s+intensity|polarized\s+intensity|intensity)(?:\s+i_?0?)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*w\/m\^?2\b/i.exec(prompt);
+        const phiM = /\b(?:analyzer\s+angle|polarizer\s+angle|angle)(?:\s+phi)?(?:\s*(?:of|is|at|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:°|deg(?:rees?)?\b)/i.exec(prompt);
+        if (n1M && n2M && i0M && phiM) {
+            const n1 = Number(n1M[1]);
+            const n2 = Number(n2M[1]);
+            const i0 = Number(i0M[1]);
+            const phiDeg = Number(phiM[1]);
+            if (n1 > 0 && n2 > 0 && i0 >= 0) {
+                const thetaB = (Math.atan2(n2, n1) * 180) / Math.PI;
+                const c = Math.cos((phiDeg * Math.PI) / 180);
+                const iOut = i0 * c * c;
+                return {
+                    handled: true,
+                    route: "general:brewster_angle_and_malus_polarization",
+                    answer: `Applying **Brewster's Zero-$p$-Reflection Angle & Malus's Polarizer Law** ($n_1 = ${n1}$, $n_2 = ${n2}$, $I_0 = ${i0}\\text{ W/m}^2$, $\\phi = ${phiDeg}^\\circ$):\n\n` +
+                        `• **Brewster's Angle ($\\theta_B = \\arctan(n_2 / n_1)$, $\\theta_B + \\theta_t = 90^\\circ$):** $$\\theta_B = \\mathbf{${thetaB.toFixed(4)}^\\circ}$$\n` +
+                        `• **Malus Transmitted Intensity ($I = I_0 \\cos^2\\phi$):** $$I = ${i0} \\cos^2(${phiDeg}^\\circ) = \\mathbf{${iOut.toFixed(4)}\\text{ W/m}^2}$$`,
+                };
+            }
+        }
+    }
+    // Chemical Thermodynamics `Raoult's Law` Ideal Binary Vapor–Liquid Equilibrium (`P_tot = x_A P_A* + (1 - x_A) P_B*`, `y_A = x_A P_A* / P_tot`) Solver!
+    if (/\braoult(?:'s?)?\s+law\b/i.test(lo) && /\d/.test(prompt)) {
+        const xaM = /\b(?:liquid\s+mole\s+fraction|mole\s+fraction)(?:\s+x_?a)?(?:\s*(?:of|is|=|:))?\s*(0\.\d+)\b/i.exec(prompt);
+        const pMatches = [...prompt.matchAll(/\b(\d+(?:\.\d+)?)\s*(kpa|mmhg|bar)\b/gi)];
+        if (xaM && pMatches.length >= 2) {
+            const xa = Number(xaM[1]);
+            const paStar = Number(pMatches[0][1]);
+            const pbStar = Number(pMatches[1][1]);
+            const unitLbl = pMatches[0][2];
+            if (xa > 0 && xa < 1 && paStar > 0 && pbStar > 0) {
+                const pa = xa * paStar;
+                const pb = (1 - xa) * pbStar;
+                const pTot = pa + pb;
+                const ya = pa / pTot;
+                return {
+                    handled: true,
+                    route: "general:raoults_law_binary_vle",
+                    answer: `Applying **Raoult's Law & Dalton's Vapor-Phase Mole Fraction** ($x_A = ${xa}$, $P_A^* = ${paStar}\\text{ ${unitLbl}}$, $P_B^* = ${pbStar}\\text{ ${unitLbl}}$):\n\n` +
+                        `• **Bubble-Point Total Vapor Pressure ($P_{\\text{tot}} = x_A P_A^* + (1 - x_A) P_B^*$):** $$P_{\\text{tot}} = ${pa.toFixed(3)} + ${pb.toFixed(3)} = \\mathbf{${pTot.toFixed(4)}\\text{ ${unitLbl}}}$$\n` +
+                        `• **Equilibrium Vapor Mole Fraction ($y_A = \\frac{x_A P_A^*}{P_{\\text{tot}}}$):** $$y_A = \\mathbf{${ya.toFixed(4)}} \\quad (y_B = ${(1 - ya).toFixed(4)})$$`,
+                };
+            }
+        }
+    }
     // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
     if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
         const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 86 structural families (including Waves 31-70)
-                variant = i % 86
+                # Genuinely understood across 90 structural families (including Waves 31-72)
+                variant = i % 90
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -640,6 +640,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid RC First-Order Low-Pass Cutoff Frequency (f_c = 1 / (2*pi*R*C))
                     txt = "Filter resistance is 1 kohm. Filter capacitance is 100 nF. Cutoff frequency is 1.5915 kHz."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 85:
+                    # Valid Zipf Power-Law Rank-Frequency (f(r) = f_1 / r^s)
+                    txt = "A Zipf corpus has rank-1 frequency 12000 and exponent 1. Rank-4 frequency is 3000."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 86:
+                    # Valid Radioactive Half-Life Activity Decay (A(t) = A_0 * 2^(-t/t_half))
+                    txt = "Initial radioisotope activity is 800 MBq. Half-life is 3 hr. Elapsed decay time is 9 hr. Remaining activity is 100 MBq."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 87:
+                    # Valid Student-t Distribution Variance (Var(T) = nu / (nu - 2))
+                    txt = "A Student-t variable has 6 degrees of freedom. Student-t variance is 1.5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 88:
+                    # Valid Optical Thin-Lens Diopter Focal-Length Conservation (P = 1 / f[m])
+                    txt = "Lens focal length is 25 cm. Optical lens power is 4 diopters."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -735,8 +751,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 82 physical/conservation/bound laws (including Waves 31-70)
-                sub = (i // 4) % 82
+                # Quantitative inconsistency across 86 physical/conservation/bound laws (including Waves 31-72)
+                sub = (i // 4) % 86
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -933,6 +949,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A coupon collector draws uniformly across 6 distinct types. Expected total draws is 22."
                 elif sub == 80:
                     txt = "Filter resistance is 1 kohm. Filter capacitance is 100 nF. Cutoff frequency is 5 kHz."
+                elif sub == 81:
+                    txt = "A Zipf corpus has rank-1 frequency 12000 and exponent 1. Rank-4 frequency is 5000."
+                elif sub == 82:
+                    txt = "Initial radioisotope activity is 800 MBq. Half-life is 3 hr. Elapsed decay time is 9 hr. Remaining activity is 250 MBq."
+                elif sub == 83:
+                    txt = "A Student-t variable has 6 degrees of freedom. Student-t variance is 3."
+                elif sub == 84:
+                    txt = "Lens focal length is 25 cm. Optical lens power is 2.5 diopters."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

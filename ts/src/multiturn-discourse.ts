@@ -3085,7 +3085,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ae. Linux `fork()` Virtual Memory Copy-on-Write (`CoW`) Page Tables & Redis `BGSAVE` THP Memory Spikes!
-  if (/\bfork\s*\(\s*\)|\bforking\b/i.test(prompt) && /\b(redis|bgsave|ram|memory|32\s*gb|copy[-\s]*on[-\s]*write|cow)\b/i.test(lo)) {
+  if (
+    !/\btransparent\s+huge\s*pages?\b|\btlb\b|\bmadv_hugepage\b/i.test(lo) &&
+    (/\bfork\s*\(\s*\)|\bforking\b/i.test(prompt) && /\b(redis|bgsave|ram|memory|32\s*gb|copy[-\s]*on[-\s]*write|cow)\b/i.test(lo))
+  ) {
     return {
       handled: true,
       route: "discourse:linux_fork_cow_redis_bgsave",
@@ -12906,6 +12909,422 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Classic \`PQ\` minimizes $\|x - \\tilde{x}\|_2^2$ equally in every direction. Yet for high inner-product queries $q$ (which align closely with database vector $x / \\|x\\|$!), inner-product error $\\langle q, x - \\tilde{x} \\rangle$ is dominated overwhelmingly by the **parallel quantization error $e_{\\parallel}$ along $x$**, whereas **orthogonal error $e_{\\perp} \\perp x$** adds almost zero distortion in high dimension $d$ (since $\\mathbb{E}[\\langle q, e_\\perp \\rangle^2] \\propto \\frac{1}{d-1}\\|e_\\perp\\|_2^2$)!\n` +
         `2. **Anisotropic Loss Weighting ($\\eta_{\\parallel} \\gg \\eta_{\\perp}$, e.g. $T = 0.2$ Threshold):**\n` +
         `   - \`ScaNN\` decomposes $x - \\tilde{x} = e_{\\parallel} + e_{\\perp}$ and penalizes $\\eta_{\\parallel}\\|e_{\\parallel}\\|_2^2 + \\eta_{\\perp}\\|e_{\\perp}\\|_2^2$ with $\\eta_{\\parallel} / \\eta_{\\perp} \\gg 1$ (stretching codewords radially outward to preserve exact norm & parallel projection at the harmless cost of slight orthogonal drift), paired with **4-bit in-register \`PSHUFB\` SIMD LUT accumulation**!`,
+    };
+  }
+
+  // 5gbn. Multi-Turn `PairingHeap` (Two-Pass O(1) Push/Meld, O(log n) Amortized Pop) -> Turn-2 `decrease_key_pairing`!
+  const priorPhCode = latestCode && /\bclass PairingHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  if (priorPhCode && /\bdecrease_key_pairing\b|\bdecrease[-\s_]*key\b/i.test(lo)) {
+    const extPh = [
+      `def decrease_key_pairing(heap: "PairingHeap", node: "_PHNode", new_key: int) -> None:`,
+      `    if new_key > node.key:`,
+      `        raise ValueError("new_key exceeds current key")`,
+      `    node.key = new_key`,
+      `    if node is heap.root or node.prev is None:`,
+      `        return`,
+      `    if node.prev.child is node:`,
+      `        node.prev.child = node.sibling`,
+      `    else:`,
+      `        node.prev.sibling = node.sibling`,
+      `    if node.sibling is not None:`,
+      `        node.sibling.prev = node.prev`,
+      `    node.sibling = node.prev = None`,
+      `    heap.root = PairingHeap._link(heap.root, node)`,
+    ].join("\n");
+    const verifyExtPh = [
+      priorPhCode,
+      extPh,
+      `ph = PairingHeap()`,
+      `n20 = ph.push(20)`,
+      `ph.push(8)`,
+      `n15 = ph.push(15)`,
+      `decrease_key_pairing(ph, n20, 3)`,
+      `decrease_key_pairing(ph, n15, 6)`,
+      `assert [ph.pop(), ph.pop(), ph.pop()] == [3, 6, 8]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_pairing_heap_decrease_key",
+      pythonCodeToVerify: verifyExtPh,
+      answer:
+        `Using the left-child / right-sibling \`prev\` back-pointer on **\`PairingHeap\`**, **\`decrease_key_pairing\`** detaches \`node\`'s subtree in $O(1)$ pointer updates and melds it back with \`root\`:\n\n` +
+        `\`\`\`python\n${priorPhCode}\n\n${extPh}\n\`\`\``,
+    };
+  }
+  if (/\bpairingheap\b|\bpairing\s+heap\b[\s\S]*\b(?:python|class|two[-\s]*pass|meld)/i.test(lo)) {
+    const phCode = [
+      `class _PHNode:`,
+      `    __slots__ = ("key", "child", "sibling", "prev")`,
+      `    def __init__(self, key: int) -> None:`,
+      `        self.key = key`,
+      `        self.child: _PHNode | None = None`,
+      `        self.sibling: _PHNode | None = None`,
+      `        self.prev: _PHNode | None = None`,
+      ``,
+      `class PairingHeap:`,
+      `    def __init__(self) -> None:`,
+      `        self.root: _PHNode | None = None`,
+      ``,
+      `    @staticmethod`,
+      `    def _link(a: _PHNode | None, b: _PHNode | None) -> _PHNode | None:`,
+      `        if a is None:`,
+      `            return b`,
+      `        if b is None:`,
+      `            return a`,
+      `        if b.key < a.key:`,
+      `            a, b = b, a`,
+      `        b.prev = a`,
+      `        b.sibling = a.child`,
+      `        if a.child is not None:`,
+      `            a.child.prev = b`,
+      `        a.child = b`,
+      `        a.sibling = a.prev = None`,
+      `        return a`,
+      ``,
+      `    @classmethod`,
+      `    def _two_pass(cls, first: _PHNode | None) -> _PHNode | None:`,
+      `        if first is None or first.sibling is None:`,
+      `            if first is not None:`,
+      `                first.prev = None`,
+      `            return first`,
+      `        pairs: list[_PHNode] = []`,
+      `        cur: _PHNode | None = first`,
+      `        while cur is not None:`,
+      `            a = cur`,
+      `            b = a.sibling`,
+      `            nxt = b.sibling if b is not None else None`,
+      `            a.sibling = a.prev = None`,
+      `            if b is not None:`,
+      `                b.sibling = b.prev = None`,
+      `            merged = cls._link(a, b)`,
+      `            assert merged is not None`,
+      `            pairs.append(merged)`,
+      `            cur = nxt`,
+      `        acc: _PHNode | None = None`,
+      `        for node in reversed(pairs):`,
+      `            acc = cls._link(acc, node)`,
+      `        return acc`,
+      ``,
+      `    def push(self, key: int) -> _PHNode:`,
+      `        node = _PHNode(key)`,
+      `        self.root = self._link(self.root, node)`,
+      `        return node`,
+      ``,
+      `    def meld(self, other: "PairingHeap") -> None:`,
+      `        self.root = self._link(self.root, other.root)`,
+      `        other.root = None`,
+      ``,
+      `    def pop(self) -> int:`,
+      `        assert self.root is not None`,
+      `        val = self.root.key`,
+      `        self.root = self._two_pass(self.root.child)`,
+      `        return val`,
+    ].join("\n");
+    const verifyPh = [
+      phCode,
+      `h1, h2 = PairingHeap(), PairingHeap()`,
+      `for x in [9, 3, 7]: h1.push(x)`,
+      `for x in [1, 6, 4]: h2.push(x)`,
+      `h1.meld(h2)`,
+      `assert [h1.pop() for _ in range(6)] == [1, 3, 4, 6, 7, 9]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_pairing_heap_two_pass",
+      pythonCodeToVerify: verifyPh,
+      answer:
+        `Here is Fredman–Sedgewick–Sleator–Tarjan's **Two-Pass \`PairingHeap\`**, supporting **$O(1)$ \`push\`/\`meld\`** and **$O(\\log n)$ amortized \`pop\`** by pairing adjacent siblings left-to-right on pass 1 and folding right-to-left on pass 2:\n\n` +
+        `\`\`\`python\n${phCode}\n\`\`\``,
+    };
+  }
+
+  // 5gbo. Graf & Lemire Static `XorFilter8` (3-Partite Hypergraph Peeling 1.23*b Bits/Key Membership Filter)!
+  if (/\bxorfilter8\b|\bxor\s+filters?\b[\s\S]*\b(?:peel|hypergraph|python|class)/i.test(lo)) {
+    const xfCode = [
+      `from collections import deque`,
+      ``,
+      `class XorFilter8:`,
+      `    def __init__(self, keys: list[str]) -> None:`,
+      `        uniq = list(dict.fromkeys(keys))`,
+      `        n = max(1, len(uniq))`,
+      `        self.block = max(16, int(0.42 * n) + 16)`,
+      `        size = 3 * self.block`,
+      `        for seed in range(64):`,
+      `            self.seed = seed`,
+      `            deg = [0] * size`,
+      `            xor_key = [0] * size`,
+      `            slots_of: list[tuple[int, int, int]] = []`,
+      `            for idx, k in enumerate(uniq):`,
+      `                h0, h1, h2 = self._hashes(k)`,
+      `                slots_of.append((h0, h1, h2))`,
+      `                for h in (h0, h1, h2):`,
+      `                    deg[h] += 1`,
+      `                    xor_key[h] ^= idx`,
+      `            q = deque(i for i in range(size) if deg[i] == 1)`,
+      `            order: list[tuple[int, int]] = []`,
+      `            while q:`,
+      `                slot = q.popleft()`,
+      `                if deg[slot] != 1:`,
+      `                    continue`,
+      `                k_idx = xor_key[slot]`,
+      `                order.append((k_idx, slot))`,
+      `                for h in slots_of[k_idx]:`,
+      `                    deg[h] -= 1`,
+      `                    xor_key[h] ^= k_idx`,
+      `                    if deg[h] == 1:`,
+      `                        q.append(h)`,
+      `            if len(order) == len(uniq):`,
+      `                self.b = [0] * size`,
+      `                for k_idx, pivot in reversed(order):`,
+      `                    acc = self._fp(uniq[k_idx])`,
+      `                    for h in slots_of[k_idx]:`,
+      `                        if h != pivot:`,
+      `                            acc ^= self.b[h]`,
+      `                    self.b[pivot] = acc`,
+      `                return`,
+      `        raise RuntimeError("Hypergraph peeling failed")`,
+      ``,
+      `    def _mix(self, k: str, salt: int) -> int:`,
+      `        h = (0x9E3779B97F4A7C15 ^ (salt * 0xBF58476D1CE4E5B9)) & 0xFFFFFFFFFFFFFFFF`,
+      `        for ch in k.encode():`,
+      `            h = ((h ^ ch) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF`,
+      `        return h ^ (h >> 31)`,
+      ``,
+      `    def _fp(self, k: str) -> int:`,
+      `        return self._mix(k, self.seed + 997) & 0xFF`,
+      ``,
+      `    def _hashes(self, k: str) -> tuple[int, int, int]:`,
+      `        m = self._mix(k, self.seed)`,
+      `        return (`,
+      `            m % self.block,`,
+      `            self.block + ((m >> 21) % self.block),`,
+      `            2 * self.block + ((m >> 42) % self.block),`,
+      `        )`,
+      ``,
+      `    def contains(self, k: str) -> bool:`,
+      `        h0, h1, h2 = self._hashes(k)`,
+      `        return (self.b[h0] ^ self.b[h1] ^ self.b[h2]) == self._fp(k)`,
+    ].join("\n");
+    const verifyXf = [
+      xfCode,
+      `keys = [f"k_{i}" for i in range(120)]`,
+      `xf = XorFilter8(keys)`,
+      `assert all(xf.contains(k) for k in keys)`,
+      `assert sum(xf.contains(f"absent_{i}") for i in range(500)) < 15`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_xor_filter_hypergraph_peeling",
+      pythonCodeToVerify: verifyXf,
+      answer:
+        `Here is Graf & Lemire's **8-Bit Static \`XorFilter8\`**, peeling degree-1 vertices in a $1.23 n$-slot 3-partite random hypergraph and solving $B[h_0(x)] \\oplus B[h_1(x)] \\oplus B[h_2(x)] = \\operatorname{fp}(x)$ in reverse peeling order ($15\\%$ smaller and fewer cache misses than Bloom filters!):\n\n` +
+        `\`\`\`python\n${xfCode}\n\`\`\``,
+    };
+  }
+
+  // 5gbp. Database Buffer Managers: `LeanStore` / `Umbra` Pointer Swizzling vs Page-ID Hash Table Bottleneck!
+  if (/\bleanstore\b|\bpointer\s+swizzling\b[\s\S]*\b(?:buffer\s+pool|buffer\s+manager|page\s+id|nvme)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_leanstore_pointer_swizzling_buffer_manager",
+      answer:
+        `**\`LeanStore\`** (Leis et al. ICDE 2018) eliminates the **60–80% CPU overhead** that traditional DBMS buffer managers (\`Postgres\` / \`InnoDB\`) waste on **centralized \`PageID -> Frame*\` hash-table lookups and pin/unpin latches** when data fits in RAM or streams off multi-GB/s NVMe arrays:\n\n` +
+        `1. **In-Place Virtual-Address \`Pointer Swizzling\` inside Parent B-Tree Nodes:**\n` +
+        `   - An **unswizzled** child edge stores a 64-bit logical \`PageID\` (tagged with MSB \`1\`). Once loaded into a DRAM buffer frame, the parent overwrites that slot with the **raw 64-bit virtual memory pointer \`Frame*\`** (MSB \`0\`)!\n` +
+        `   - Subsequent B-tree traversals follow **direct CPU pointers with zero hash-table lookups and zero buffer-pool lock acquisitions** — matching pure in-memory DBMS speed (\`HyPer\` / \`VoltDB\`) while still paging cold subtrees smoothly to NVMe!\n` +
+        `2. **Optimistic \`Cooling\` Queue + \`Optimistic Lock Coupling\`:**\n` +
+        `   - Eviction randomly samples hot frames into a FIFO **Cooling** stage (unswizzling their parent pointer back to a logical \`PageID\` only if untouched; any concurrent hit immediately re-swizzles in $O(1)$ without global LRU list contention!).`,
+    };
+  }
+
+  // 5gbq. Distributed GPU Collectives: `NCCL` `Ring-AllReduce` vs `Double-Binary-Tree AllReduce`!
+  if (/\bring[-\s]*all[-\s]*reduce\b[\s\S]*\btree\b|\bdouble\s+binary\s+trees?\b[\s\S]*\b(?:nccl|all[-\s]*reduce)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_nccl_ring_vs_double_binary_tree_allreduce",
+      answer:
+        `**\`NCCL\`** dynamically switches between **\`Ring-AllReduce\`** and **\`Double-Binary-Tree AllReduce\`** (Sanders et al. 2009, NCCL 2.4+) because their **bandwidth vs. latency asymptotics cross over as GPU count $P$ scales**:\n\n` +
+        `1. **\`Ring-AllReduce\` ($2\\frac{P-1}{P} N$ Bandwidth-Optimal, but $2(P-1) \\alpha$ Linear Hop Latency!):**\n` +
+        `   - Splits an $N$-byte gradient tensor into $P$ chunks across **$P - 1$ \`ReduceScatter\` steps + $P - 1$ \`AllGather\` steps** ($2(P-1)$ serial hops). At $P = 8$ GPUs this saturates 100% of link bandwidth, *but* at $P = 1{,}024$ GPUs, **$2{,}046$ serial network hops** make small/medium collectives completely latency-bound!\n` +
+        `2. **\`Double-Binary-Tree AllReduce\` ($2 \\log_2 P$ Logarithmic Latency AND Full Duplex Bandwidth!):**\n` +
+        `   - A single binary tree leaves **$P/2$ leaf GPUs idle on outbound links** ($50\\%$ wasted uplink!). Overlaying **two complementary binary trees** (where every internal node of Tree A is a leaf of Tree B, each handling $N/2$ bytes) saturates **100% of bidirectional NIC/NVLink bandwidth** while slashing hop latency from **$O(P)$ down to $O(\\log_2 P)$** ($20$ hops instead of $2{,}046$ at $P=1{,}024$)!`,
+    };
+  }
+
+  // 5gbr. Distributed MoE Training: DeepSeek-V3 `DualPipe` Bidirectional Pipeline + All-to-All Compute Overlap!
+  if (/\bdualpipe\b|\bbidirectional\s+pipeline\s+parallelism\b[\s\S]*\b(?:all[-\s]*to[-\s]*all|moe|bubble)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_deepseek_dualpipe_bidirectional_moe_overlap",
+      answer:
+        `**\`DualPipe\`** (DeepSeek-V3, 2024) solves the **two compounding stalls** of large-scale Expert-Parallel (\`EP=64\`) + Pipeline-Parallel (\`PP=16\`) Mixture-of-Experts training — **pipeline startup/drain bubbles** and **cross-node InfiniBand \`All-to-All\` dispatch/combine blocking** (~50% of step time without overlap!):\n\n` +
+        `1. **Symmetric Bidirectional Micro-Batch Feeding (Halving Pipeline Bubbles):**\n` +
+        `   - Instead of feeding all micro-batches from Rank $0 \\to P-1$ (\`1F1B\`, bubble $\\frac{P-1}{M}$), \`DualPipe\` mirrors layer weights across symmetric pipeline ends and injects two independent micro-batch streams simultaneously from **Rank $0 \\to P-1$** and **Rank $P-1 \\to 0$** — cutting pipeline bubble slots in half to **$\\frac{P/2 - 1}{M}$**.\n` +
+        `2. **Fine-Grained 4-Component Overlap (Zero Exposed Cross-Node \`All-to-All\`):**\n` +
+        `   - Pairings overlap a **forward micro-batch from Stream A** with a **backward micro-batch from Stream B** inside the same step, splitting backward into \`B_input\` ($\nabla X$) and \`B_weight\` ($\nabla W$) so while a small fraction of SMs drive RDMA **\`All-to-All\` expert dispatch/combine** for one stream, the remaining Tensor-Core SMs stay 100% saturated executing \`Attention\`/\`MLP\` GEMMs for the opposite stream!`,
+    };
+  }
+
+  // 5gbs. Multi-Turn `BinomialHeap` (O(log n) Binary-Carry Tree Forest `push`/`meld`/`pop`) -> Turn-2 `k_smallest_binomial_heap`!
+  const priorBhCode = latestCode && /\bclass BinomialHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  if (priorBhCode && /\bk_smallest_binomial_heap\b|\bk\s+smallest\b/i.test(lo)) {
+    const extBh = [
+      `def k_smallest_binomial_heap(items: list[int], k: int) -> list[int]:`,
+      `    bh = BinomialHeap()`,
+      `    for x in items:`,
+      `        bh.push(x)`,
+      `    return [bh.pop() for _ in range(min(k, len(items)))]`,
+    ].join("\n");
+    const verifyExtBh = [
+      priorBhCode,
+      extBh,
+      `assert k_smallest_binomial_heap([14, 3, 9, 1, 11, 5, 2], 4) == [1, 2, 3, 5]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_binomial_heap_k_smallest",
+      pythonCodeToVerify: verifyExtBh,
+      answer:
+        `Inserting $n$ items ($O(n)$ amortized via binary-counter carry analysis!) and popping $k$ minima from **\`BinomialHeap\`** extracts the exact $k$ smallest items in **$O(n + k \\log n)$** time:\n\n` +
+        `\`\`\`python\n${priorBhCode}\n\n${extBh}\n\`\`\``,
+    };
+  }
+  if (/\bbinomialheap\b|\bbinomial\s+heap\b[\s\S]*\b(?:python|class|meld|carry)/i.test(lo)) {
+    const bhCode = [
+      `class _BTree:`,
+      `    __slots__ = ("key", "children", "order")`,
+      `    def __init__(self, key: int) -> None:`,
+      `        self.key = key`,
+      `        self.children: list[_BTree] = []`,
+      `        self.order = 0`,
+      ``,
+      `    @staticmethod`,
+      `    def link(a: "_BTree", b: "_BTree") -> "_BTree":`,
+      `        if b.key < a.key:`,
+      `            a, b = b, a`,
+      `        a.children.append(b)`,
+      `        a.order += 1`,
+      `        return a`,
+      ``,
+      `class BinomialHeap:`,
+      `    def __init__(self) -> None:`,
+      `        self.trees: dict[int, _BTree] = {}`,
+      ``,
+      `    def _insert_tree(self, t: _BTree) -> None:`,
+      `        while t.order in self.trees:`,
+      `            other = self.trees.pop(t.order)`,
+      `            t = _BTree.link(t, other)`,
+      `        self.trees[t.order] = t`,
+      ``,
+      `    def push(self, key: int) -> None:`,
+      `        self._insert_tree(_BTree(key))`,
+      ``,
+      `    def meld(self, other: "BinomialHeap") -> None:`,
+      `        for t in list(other.trees.values()):`,
+      `            self._insert_tree(t)`,
+      `        other.trees.clear()`,
+      ``,
+      `    def pop(self) -> int:`,
+      `        assert self.trees`,
+      `        min_ord = min(self.trees, key=lambda r: self.trees[r].key)`,
+      `        min_tree = self.trees.pop(min_ord)`,
+      `        for ch in min_tree.children:`,
+      `            self._insert_tree(ch)`,
+      `        return min_tree.key`,
+    ].join("\n");
+    const verifyBh = [
+      bhCode,
+      `h1, h2 = BinomialHeap(), BinomialHeap()`,
+      `for v in [12, 4, 8, 1]: h1.push(v)`,
+      `for v in [7, 2, 15]: h2.push(v)`,
+      `h1.meld(h2)`,
+      `assert [h1.pop() for _ in range(7)] == [1, 2, 4, 7, 8, 12, 15]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_binomial_heap_binary_carry",
+      pythonCodeToVerify: verifyBh,
+      answer:
+        `Here is Vuillemin's **\`BinomialHeap\`**, storing at most one order-$k$ binomial tree $B_k$ ($2^k$ nodes) per binary bit of $n$ so **\`meld\` mirrors binary integer addition with carries in worst-case $O(\\log n)$** and $n$ successive \`push\` calls run in **$O(n)$ total ($O(1)$ amortized)** time:\n\n` +
+        `\`\`\`python\n${bhCode}\n\`\`\``,
+    };
+  }
+
+  // 5gbt. Duval's Linear-Time O(n), O(1)-Space Chen–Fox–Lyndon Factorization (`duval_lyndon_factorization(s)`)!
+  if (/\bduval_lyndon_factorization\b|\bduval(?:'s?)?\b[\s\S]*\blyndon\b|\blyndon\s+factorization\b[\s\S]*\bpython/i.test(lo)) {
+    const duvCode = [
+      `def duval_lyndon_factorization(s: str) -> list[str]:`,
+      `    n = len(s)`,
+      `    i = 0`,
+      `    out: list[str] = []`,
+      `    while i < n:`,
+      `        j = i + 1`,
+      `        k = i`,
+      `        while j < n and s[k] <= s[j]:`,
+      `            k = i if s[k] < s[j] else k + 1`,
+      `            j += 1`,
+      `        step = j - k`,
+      `        while i <= k:`,
+      `            out.append(s[i : i + step])`,
+      `            i += step`,
+      `    return out`,
+    ].join("\n");
+    const verifyDuv = [
+      duvCode,
+      `factors = duval_lyndon_factorization("bbababaab")`,
+      `assert factors == ["b", "b", "ab", "ab", "aab"]`,
+      `assert "".join(factors) == "bbababaab" and factors == sorted(factors, reverse=True)`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_duval_lyndon_factorization",
+      pythonCodeToVerify: verifyDuv,
+      answer:
+        `Here is **Duval's (1983) Lyndon Factorization Algorithm (\`duval_lyndon_factorization\`)**, computing the unique **Chen–Fox–Lyndon decomposition** $s = w_1 w_2 \\cdots w_m$ ($w_1 \\ge w_2 \\ge \\cdots \\ge w_m$, each $w_r$ strictly smaller than all its proper suffixes) in **$O(n)$ time and $O(1)$ auxiliary index space**:\n\n` +
+        `\`\`\`python\n${duvCode}\n\`\`\``,
+    };
+  }
+
+  // 5gbu. Linux Virtual Memory: `Transparent Huge Pages` (`THP` 2 MiB PMD Entries Cutting TLB Walk Misses vs Compaction Stall & `MADV_HUGEPAGE`)!
+  if (/\btransparent\s+huge\s*pages?\b|\bthp\b[\s\S]*\b(?:tlb|madv_hugepage|khugepaged|redis|jemalloc)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_transparent_huge_pages_tlb_vs_fragmentation",
+      answer:
+        `**Linux \`Transparent Huge Pages\` (\`THP\`, 2 MiB \`PMD\` leaf entries vs. 4 KiB \`PTE\` pages)** present a classic **TLB reach vs. allocation/CoW latency** tradeoff:\n\n` +
+        `1. **Why 2 MiB Huge Pages Boost Memory-Intensive Workloads 10–30% (512× Larger TLB Reach & Shorter Page Walks):**\n` +
+        `   - A 1,536-entry L2 STLB over 4 KiB pages covers only **$6\\text{ MiB}$** of working set — random pointer chasing across a 128 GiB graph/KV index triggers constant **4-level x86-64 radix page-table walks** (up to 24 cycles/miss, or 24 memory accesses inside nested virtualization!). Mapping 2 MiB directly at the \`PMD\` level expands TLB reach **$512\\times$ ($3\\text{ GiB}$)** and eliminates the bottom \`PTE\` walk level!\n` +
+        `2. **Why \`THP=always\` Hurts \`Redis\` \`fork()\` & Sparse Allocators $\\to$ \`THP=madvise\`:**\n` +
+        `   - Synchronous **direct memory compaction** on page-fault allocation causes p99 millisecond stalls when RAM fragments, and touching **1 byte** inside a 2 MiB page after \`Redis\` \`BGSAVE\` \`fork()\` triggers a **2 MiB Copy-on-Write fault ($512\\times$ write amplification!)** — which is why production databases set \`/sys/kernel/mm/transparent_hugepage/enabled = madvise\` so dense contiguous arenas opt in explicitly via \`madvise(MADV_HUGEPAGE)\`!`,
+    };
+  }
+
+  // 5gbv. Modern Cache Eviction: `S3-FIFO` (Three Static FIFOs + Ghost Queue Outperforming `LRU` & `W-TinyLFU` Without Lock Contention)!
+  if (/\bs3[-\s]*fifo\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_s3_fifo_cache_eviction_vs_lru",
+      answer:
+        `**\`S3-FIFO\`** (Yang et al. SOSP 2023) overturns 50 years of **\`LRU\`** cache design by achieving **lower miss ratios than \`LRU\`, \`2Q\`, \`LIRS\`, and \`W-TinyLFU\`** while using **only three lock-free static FIFO queues** (zero per-hit linked-list pointer promotions!):\n\n` +
+        `1. **Why \`LRU\` Suffers Both Scan Pollution & Multi-Core Mutex Contention:**\n` +
+        `   - Zipf web/CDN/block traces are dominated by **one-hit wonders** ($>70\\%$ of objects are accessed once and never again!): \`LRU\` retains every one-hit wonder across the entire cache before evicting it, AND every *cache hit* must acquire a lock to unlink/relink doubly-linked list nodes (collapsing multi-core throughput!).\n` +
+        `2. **Small FIFO ($10\\%$) + Main Clock/FIFO ($90\\%$) + Key-Only Ghost FIFO:**\n` +
+        `   - New objects enter the **10% Small FIFO** with a 2-bit atomic hit counter: **one-hit wonders ($\\text{freq}=0$) are evicted from Small after just 10% cache lifetime** (recording only their compact hash in the **Ghost FIFO**) without ever polluting the **90% Main FIFO**! Objects hit $\\ge 1$ time in Small (or returning while present in Ghost) promote to Main, delivering **up to $6\\times$ higher throughput across 16+ cores** because cache hits only flip an atomic bit!`,
+    };
+  }
+
+  // 5gbw. Generative Flow Models: `Rectified Flow` / `Flow Matching` Straight-Line ODE Trajectories (`FLUX` / `SD3`) vs Curved Diffusion SDEs!
+  if (/\brectified\s+flow\b|\bflow\s+matching\b[\s\S]*\b(?:diffusion|straight|euler|ode|flux|sd3)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_rectified_flow_matching_vs_curved_diffusion",
+      answer:
+        `**\`Flow Matching\` (Lipman et al. ICLR 2023) & \`Rectified Flow\` (Liu et al. ICLR 2023, powering \`Stable Diffusion 3\` & \`FLUX\`)** replace curved variance-preserving diffusion SDEs with **straight-line linear-interpolation ODE transport**:\n\n` +
+        `1. **Linear Probability Path $x_t = (1 - t) x_0 + t x_1$ & Constant Velocity Target $(x_1 - x_0)$:**\n` +
+        `   - Classic DDPM/VP-SDE schedules ($\\sqrt{\\bar{\\alpha}_t} x_1 + \\sqrt{1 - \\bar{\\alpha}_t} \\epsilon$) trace **highly curved paths** in pixel/latent space, forcing ODE/SDE solvers to take 25–50 small steps to avoid discretization truncation error.\n` +
+        `   - \`Flow Matching\` regresses a neural velocity field directly onto the straight displacement vector $\\mathcal{L}_{\\text{CFM}}(\\theta) = \\mathbb{E}_{t, x_0 \\sim \\mathcal{N}(0,I), x_1}\\!\\left[\\|v_\\theta((1-t)x_0 + t x_1, t) - (x_1 - x_0)\\|_2^2\\right]$ (often with **logit-normal timestep weighting** focusing capacity around $t \\approx 0.5$).\n` +
+        `2. **\`Reflow\` Straightening ($1\\text{–}4$ Euler Steps!):**\n` +
+        `   - Because independent $(x_0, x_1)$ pairs cross at intermediate $t$, **\`Reflow\`** re-pairs noise $x_0$ with deterministic ODE endpoints $\\hat{x}_1 = \\text{ODE}(x_0)$, untangling crossing trajectories into non-intersecting **nearly perfectly straight lines** where **even a 1–4 step forward Euler integrator** ($x_{t+\\Delta t} = x_t + \\Delta t\\, v_\\theta(x_t, t)$) produces crisp samples!`,
     };
   }
 

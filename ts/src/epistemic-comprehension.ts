@@ -115,6 +115,10 @@ export interface ComprehensionProbeResult {
     | "lc_resonant_frequency_conservation"
     | "coupon_collector_expected_draws_reconciliation"
     | "rc_cutoff_frequency_conservation"
+    | "zipf_rank_frequency_reconciliation"
+    | "radioactive_half_life_decay_conservation"
+    | "student_t_variance_reconciliation"
+    | "optical_diopter_focal_length_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -404,13 +408,18 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   $k: { family: "currency", scale: 1e3, base: "$" },
   $m: { family: "currency", scale: 1e6, base: "$" },
   $b: { family: "currency", scale: 1e9, base: "$" },
-  // Percent, Temperature, Optical Wavelength & Photon Energy
+  // Percent, Temperature, Optical Wavelength, Photon Energy, Radioactivity & Optical Power
   "%": { family: "percent", scale: 1, base: "%" },
   c: { family: "temp_c", scale: 1, base: "C" },
   "°c": { family: "temp_c", scale: 1, base: "C" },
   k: { family: "temp_k", scale: 1, base: "K" },
   nm: { family: "wavelength", scale: 1, base: "nm" },
   ev: { family: "photon_energy", scale: 1, base: "eV" },
+  bq: { family: "radioactivity", scale: 1, base: "Bq" },
+  kbq: { family: "radioactivity", scale: 1e3, base: "Bq" },
+  mbq: { family: "radioactivity", scale: 1e6, base: "Bq" },
+  diopter: { family: "optical_power", scale: 1, base: "diopters" },
+  diopters: { family: "optical_power", scale: 1, base: "diopters" },
 };
 
 const IRREGULAR_SINGULARS: Record<string, string> = {
@@ -523,7 +532,7 @@ const STOP_ENTITIES = new Set([
   "therefore", "however", "moreover", "furthermore", "although", "unless", "if", "then", "every",
   "all", "any", "each", "some", "most", "many", "none", "both", "system", "process", "value",
   "total", "amount", "number", "rate", "level", "state", "result", "effect", "cause", "part",
-  "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity", "solenoid", "trunk", "erlangs", "wavelength", "blackbody", "photon", "pareto", "coupon", "coupons", "inductor", "capacitor", "resistor", "resonant", "cutoff",
+  "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity", "solenoid", "trunk", "erlangs", "wavelength", "blackbody", "photon", "pareto", "coupon", "coupons", "inductor", "capacitor", "resistor", "resonant", "cutoff", "zipf", "radioisotope", "diopter", "diopters",
 ]);
 
 function normalizeEntity(raw: string): string {
@@ -1615,6 +1624,55 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const zipfM = !matchedAny
+        ? /^(?:a\s+|the\s+)?zipf\s+corpus\s+has\s+rank[-\s]*1\s+frequency\s+(\d+(?:\.\d+)?)\s+and\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (zipfM) {
+        const f1Z = Number(zipfM[1]);
+        const sZ = Number(zipfM[2]);
+        if (f1Z > 0 && sZ > 0) {
+          definedInText["zipf corpus"] = "Zipf power-law rank-frequency distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "zipf corpus",
+            relation: `ZipfSpec:${f1Z}|${sZ}`,
+            object: `Zipf(f1=${f1Z}, s=${sZ})`,
+            numericValue: f1Z,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const studentTM = !matchedAny
+        ? /^(?:a\s+|the\s+)?student[-\s]*t\s+variable\s+has\s+(\d+(?:\.\d+)?)\s+degrees?\s+of\s+freedom$/i.exec(
+            sClean,
+          )
+        : null;
+      if (studentTM) {
+        const nuT = Number(studentTM[1]);
+        if (nuT > 2) {
+          definedInText["student-t variable"] = "Student's t probability distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "student-t variable",
+            relation: `StudentTSpec:${nuT}`,
+            object: `StudentT(nu=${nuT})`,
+            numericValue: nuT,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -1642,7 +1700,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -6938,6 +6996,165 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Zipf Power-Law Rank-Frequency Reconciliation (`f(r) = f_1 / r^s`)!
+    const zipfSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ZipfSpec:") && c.status === "admitted",
+    );
+    if (zipfSpecs.length === 1) {
+      const zs = zipfSpecs[0];
+      const [f1Str, sStr] = zs.relation.slice("ZipfSpec:".length).split("|");
+      const f1Z = Number(f1Str);
+      const sZ = Number(sStr);
+      const rankClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\brank[-\s]*(\d+)\s+frequency\b/i.test(c.subject),
+      );
+      if (rankClaim) {
+        const rNum = Number(/\brank[-\s]*(\d+)\s+frequency\b/i.exec(rankClaim.subject)![1]);
+        if (rNum >= 2) {
+          const expFreq = Number((f1Z / Math.pow(rNum, sZ)).toFixed(4));
+          const zOk = Math.abs(rankClaim.numericValue! - expFreq) <= 1e-2;
+          if (!zOk) {
+            quantErrors++;
+            rankClaim.status = "quarantined";
+            rankClaim.quarantineReason = `Violates Zipf power law f(${rNum}) = ${f1Z} / ${rNum}^${sZ} = ${expFreq} (stated ${rankClaim.object})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${zs.sentenceIndex} & ${rankClaim.sentenceIndex}`,
+              detail: `Zipf rank-frequency mismatch (f_1 / r^s = ${f1Z} / ${rNum}^${sZ} = ${expFreq}): disagrees with stated ${rankClaim.subject} (${rankClaim.object}).`,
+              clarifyingQuestion: `By **Zipf's rank-frequency law** ($f(r) = \\frac{f_1}{r^s} = \\frac{${f1Z}}{${rNum}^{${sZ}}}$), **$f(${rNum}) = ${expFreq}$**, whereas sentence ${rankClaim.sentenceIndex} states **${rankClaim.object}** — should **${rankClaim.subject}** be **${expFreq}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "zipf_rank_frequency_reconciliation",
+            question: `Closed-book Zipf rank-${rNum} frequency: Does stated ${rankClaim.subject} (${rankClaim.object}) equal ${expFreq}?`,
+            expected: `${expFreq}`,
+            actual: `${rankClaim.numericValue}`,
+            passed: zOk,
+          });
+        }
+      }
+    }
+
+    // Radioactive First-Order Half-Life Activity Decay Conservation (`A(t) = A_0 * 2^(-t / t_half)`)!
+    const radActClaims = admittedBindingsByFamily("radioactivity");
+    const radTimeClaims = admittedBindingsByFamily("time");
+    if (radActClaims.length === 2 && radTimeClaims.length === 2) {
+      const a0Claim = radActClaims.find((c) => /\binitial\b/i.test(c.subject)) || radActClaims[0];
+      const atClaim = radActClaims.find((c) => c !== a0Claim)!;
+      const thClaim = radTimeClaims.find((c) => /\bhalf[-\s]*life\b/i.test(c.subject)) || radTimeClaims[0];
+      const elClaim = radTimeClaims.find((c) => c !== thClaim)!;
+      const a0Bq = toCanonicalUnit(a0Claim.numericValue!, a0Claim.numericUnit!).canonicalValue;
+      const atBq = toCanonicalUnit(atClaim.numericValue!, atClaim.numericUnit!).canonicalValue;
+      const thSec = toCanonicalUnit(thClaim.numericValue!, thClaim.numericUnit!).canonicalValue;
+      const elSec = toCanonicalUnit(elClaim.numericValue!, elClaim.numericUnit!).canonicalValue;
+      if (a0Bq > 0 && thSec > 0 && elSec >= 0) {
+        const expAtBq = a0Bq * Math.pow(2, -elSec / thSec);
+        const atScale = toCanonicalUnit(1, atClaim.numericUnit).canonicalValue || 1;
+        const expStatedAt = Number((expAtBq / atScale).toFixed(4));
+        const unitLbl = atClaim.numericUnit || "Bq";
+        const dispExp = `${expStatedAt} ${unitLbl}`;
+        const radOk = Math.abs(atBq - expAtBq) / Math.max(expAtBq, 1e-9) <= 0.005;
+        if (!radOk) {
+          quantErrors++;
+          atClaim.status = "quarantined";
+          atClaim.quarantineReason = `Violates half-life decay A(t) = A_0 * 2^(-t/t_half) = ${dispExp} (stated ${atClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${a0Claim.sentenceIndex}, ${thClaim.sentenceIndex}, ${elClaim.sentenceIndex} & ${atClaim.sentenceIndex}`,
+            detail: `Radioactive half-life decay mismatch (A_0 * 2^(-t/t_half) = ${dispExp}): disagrees with stated ${atClaim.subject} (${atClaim.object}).`,
+            clarifyingQuestion: `By **first-order radioactive half-life decay** ($A(t) = A_0 \\cdot 2^{-t / t_{1/2}}$), **${atClaim.subject} = ${dispExp}**, whereas sentence ${atClaim.sentenceIndex} states **${atClaim.object}** — should **${atClaim.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "radioactive_half_life_decay_conservation",
+          question: `Closed-book half-life decay: Does stated ${atClaim.subject} (${atClaim.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: atClaim.object,
+          passed: radOk,
+        });
+      }
+    }
+
+    // Student's t-Distribution Variance Reconciliation (`T ~ t(nu) => Var(T) = nu / (nu - 2)` for nu > 2)!
+    const stSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("StudentTSpec:") && c.status === "admitted",
+    );
+    if (stSpecs.length === 1) {
+      const sts = stSpecs[0];
+      const nuT = Number(sts.relation.slice("StudentTSpec:".length));
+      const expVar = Number((nuT / (nuT - 2)).toFixed(4));
+      const stVarClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\b(?:student[-\s]*t\s+)?variance\b/i.test(c.subject),
+      );
+      if (stVarClaim) {
+        const stOk = Math.abs(stVarClaim.numericValue! - expVar) <= 1e-2;
+        if (!stOk) {
+          quantErrors++;
+          stVarClaim.status = "quarantined";
+          stVarClaim.quarantineReason = `Violates Student-t(nu=${nuT}) variance nu / (nu - 2) = ${expVar} (stated ${stVarClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${sts.sentenceIndex} & ${stVarClaim.sentenceIndex}`,
+            detail: `Student-t variance mismatch (nu / (nu - 2) = ${nuT} / ${nuT - 2} = ${expVar}): disagrees with stated ${stVarClaim.subject} (${stVarClaim.object}).`,
+            clarifyingQuestion: `For **Student's $t(\\nu=${nuT})$** ($\\nu > 2$), **$\\operatorname{Var}(T) = \\frac{\\nu}{\\nu - 2} = ${expVar}$**, whereas sentence ${stVarClaim.sentenceIndex} states **${stVarClaim.object}** — should **${stVarClaim.subject}** be **${expVar}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "student_t_variance_reconciliation",
+          question: `Closed-book Student-t variance: Does stated ${stVarClaim.subject} (${stVarClaim.object}) equal ${expVar}?`,
+          expected: `${expVar}`,
+          actual: `${stVarClaim.numericValue}`,
+          passed: stOk,
+        });
+      }
+    }
+
+    // Optical Thin-Lens Diopter Power Focal-Length Conservation (`P [diopters] = 1 / f [m]`)!
+    const dioptClaims = admittedBindingsByFamily("optical_power");
+    const focalLenClaims = admittedBindingsByFamily("length");
+    if (dioptClaims.length === 1 && focalLenClaims.length === 1) {
+      const pClaim = dioptClaims[0];
+      const fClaim = focalLenClaims[0];
+      const fMeters = toCanonicalUnit(fClaim.numericValue!, fClaim.numericUnit!).canonicalValue;
+      const actDiopt = toCanonicalUnit(pClaim.numericValue!, pClaim.numericUnit!).canonicalValue;
+      if (fMeters > 0) {
+        const expDiopt = Number((1 / fMeters).toFixed(4));
+        const dioptOk = Math.abs(actDiopt - expDiopt) <= 1e-2;
+        if (!dioptOk) {
+          quantErrors++;
+          pClaim.status = "quarantined";
+          pClaim.quarantineReason = `Violates optical lens power P = 1 / f = ${expDiopt} diopters at f = ${fClaim.object} (stated ${pClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${fClaim.sentenceIndex} & ${pClaim.sentenceIndex}`,
+            detail: `Optical diopter mismatch (1 / f = 1 / ${fMeters} m = ${expDiopt} diopters): disagrees with stated ${pClaim.subject} (${pClaim.object}).`,
+            clarifyingQuestion: `By the **optical diopter reciprocal relation** ($P = \\frac{1}{f} = \\frac{1}{${fMeters}\\text{ m}}$), **$P = ${expDiopt}\\text{ diopters}$**, whereas sentence ${pClaim.sentenceIndex} states **${pClaim.object}** — should **${pClaim.subject}** be **${expDiopt} diopters**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "optical_diopter_focal_length_conservation",
+          question: `Closed-book optical diopter power: Does stated ${pClaim.subject} (${pClaim.object}) equal ${expDiopt} diopters?`,
+          expected: `${expDiopt} diopters`,
+          actual: `${actDiopt} diopters`,
+          passed: dioptOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -8216,7 +8433,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -9883,6 +10100,46 @@ export class EpistemicComprehensionEngine {
           answer:
             `**$E[\\tau_{${nTypes}}] = ${nTypes}$ draws** — once ${nTypes - 1} of ${nTypes} types are collected in \`${latest.ingestionId}\`, each uniform draw hits the last missing coupon with probability $p = 1/${nTypes}$, giving $\\operatorname{Geom}(1/${nTypes})$ mean **${nTypes} draws**.`,
         };
+      }
+    }
+
+    // 2b-37. Zipf Rank-k Expected Frequency `f(k) = f_1 / k^s` Follow-Up QA
+    const zipfRankQ = /\bexpected\s+rank[-\s]*(\d+)\s+frequency\b/i.exec(prompt);
+    if (zipfRankQ) {
+      const admZs = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ZipfSpec:"),
+      );
+      if (admZs) {
+        const [f1Str, sStr] = admZs.relation.slice("ZipfSpec:".length).split("|");
+        const f1Z = Number(f1Str);
+        const sZ = Number(sStr);
+        const kRank = Number(zipfRankQ[1]);
+        const fkVal = Number((f1Z / Math.pow(kRank, sZ)).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_zipf_rank_query",
+          answer:
+            `**$f(${kRank}) = ${fkVal}$** — for admitted $\\operatorname{Zipf}(f_1=${f1Z}, s=${sZ})$ in \`${latest.ingestionId}\`, $f(${kRank}) = \\frac{${f1Z}}{${kRank}^{${sZ}}} = ${fkVal}$.`,
+        };
+      }
+    }
+
+    // 2b-38. Student's t Excess Kurtosis `6 / (nu - 4)` (for nu > 4) Follow-Up QA
+    if (/\bexcess\s+kurtosis\b/i.test(prompt)) {
+      const admSt = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("StudentTSpec:"),
+      );
+      if (admSt) {
+        const nuT = Number(admSt.relation.slice("StudentTSpec:".length));
+        if (nuT > 4) {
+          const kurt = Number((6 / (nuT - 4)).toFixed(4));
+          return {
+            handled: true,
+            route: "comprehension:admitted_student_t_kurtosis_query",
+            answer:
+              `**Excess Kurtosis $= ${kurt}$** — for admitted Student's $t(\\nu=${nuT})$ ($\\nu > 4$) in \`${latest.ingestionId}\`, $\\gamma_2 = \\frac{6}{\\nu - 4} = \\frac{6}{${nuT - 4}} = ${kurt}$.`,
+          };
+        }
       }
     }
 

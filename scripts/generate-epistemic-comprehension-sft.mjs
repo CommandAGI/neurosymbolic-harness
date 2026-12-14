@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 9000;
+  const totalFamilies = 9400;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 90;
+    const kind = i % 94;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1487,7 +1487,7 @@ async function main() {
           family: "coupon_collector_draws_and_repair",
         });
       }
-    } else {
+    } else if (kind === 89) {
       // 90. RC First-Order Low-Pass -3 dB Cutoff Frequency (f_c = 1 / (2*pi*R*C)) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Filter resistance is 1 kohm. Filter capacitance is 100 nF. Cutoff frequency is 5 kHz.`;
@@ -1500,6 +1500,66 @@ async function main() {
             [`Cutoff frequency is 1.5915 kHz`, r2.answer],
           ],
           family: "rc_cutoff_frequency_and_repair",
+        });
+      }
+    } else if (kind === 90) {
+      // 91. Zipf Power-Law Rank-Frequency (f(r) = f_1 / r^s) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Zipf corpus has rank-1 frequency 12000 and exponent 1. Rank-4 frequency is 5000.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Rank-4 frequency is 3000`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Zipf rank-frequency report: ${passage}`, conciseReportReply(r1)],
+            [`Rank-4 frequency is 3000`, r2.answer],
+          ],
+          family: "zipf_rank_frequency_and_repair",
+        });
+      }
+    } else if (kind === 91) {
+      // 92. Radioactive Half-Life Activity Decay (A(t) = A_0 * 2^(-t/t_half)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Initial radioisotope activity is 800 MBq. Half-life is 3 hr. Elapsed decay time is 9 hr. Remaining activity is 250 MBq.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Remaining activity is 100 MBq`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this radioisotope decay log: ${passage}`, conciseReportReply(r1)],
+            [`Remaining activity is 100 MBq`, r2.answer],
+          ],
+          family: "radioactive_half_life_decay_and_repair",
+        });
+      }
+    } else if (kind === 92) {
+      // 93. Student's t-Distribution Variance (Var(T) = nu / (nu - 2)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Student-t variable has 6 degrees of freedom. Student-t variance is 3.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Student-t variance is 1.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Student-t statistics spec: ${passage}`, conciseReportReply(r1)],
+            [`Student-t variance is 1.5`, r2.answer],
+          ],
+          family: "student_t_variance_and_repair",
+        });
+      }
+    } else {
+      // 94. Optical Thin-Lens Diopter Focal-Length Reciprocal (P = 1 / f[m]) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Lens focal length is 25 cm. Optical lens power is 2.5 diopters.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Optical lens power is 4 diopters`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this optical lens diopter spec: ${passage}`, conciseReportReply(r1)],
+            [`Optical lens power is 4 diopters`, r2.answer],
+          ],
+          family: "optical_diopter_focal_length_and_repair",
         });
       }
     }
