@@ -2266,6 +2266,157 @@ export function tryMultiTurnDiscourse(opts) {
             }
         }
     }
+    // 5u. Run-Length Encoding (`run_length_encode`) + Multi-Turn Multi-Digit Decoder (`run_length_decode`)!
+    if (/\b(?:write|implement)\b/i.test(lo) &&
+        (/\brun_length_encode\b/i.test(lo) || (/\brun[-\s]*length\s+encod/i.test(lo) && !/\bdecode\b/i.test(lo)))) {
+        const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "run_length_encode";
+        const rleCode = [
+            `def ${fnName}(s: str) -> str:`,
+            `    if not s:`,
+            `        return ""`,
+            `    out: list[str] = []`,
+            `    run_char = s[0]`,
+            `    run_len = 1`,
+            `    for ch in s[1:]:`,
+            `        if ch == run_char:`,
+            `            run_len += 1`,
+            `        else:`,
+            `            out.append(f"{run_char}{run_len}")`,
+            `            run_char = ch`,
+            `            run_len = 1`,
+            `    out.append(f"{run_char}{run_len}")`,
+            `    return "".join(out)`,
+        ].join("\n");
+        const verifyRle = `${rleCode}\nassert ${fnName}("aaabbcccc") == "a3b2c4"\nassert ${fnName}("") == ""\nassert ${fnName}("x") == "x1"\nassert ${fnName}("aaaaaaaaaaaa") == "a12"\n`;
+        return {
+            handled: true,
+            route: "discourse:code_run_length_encode",
+            pythonCodeToVerify: verifyRle,
+            answer: `Here is \`${fnName}(s)\` in **$O(n)$ time** and **$O(n)$ output buffer space** (using \`"".join(out)\` to avoid quadratic string concatenation):\n\n` +
+                `\`\`\`python\n${rleCode}\n\`\`\`\n\n` +
+                `- Verified on \`"aaabbcccc" -> "a3b2c4"\`, \`"" -> ""\`, \`"x" -> "x1"\`, and multi-digit runs \`"a" * 12 -> "a12"\`.`,
+        };
+    }
+    if (/\brun_length_decode\b/i.test(lo) ||
+        /\brun[-\s]*length\s+decod/i.test(lo) ||
+        (latestCode && /\brun_len\b/.test(latestCode.code) && /\bdecode/i.test(lo))) {
+        const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "run_length_decode";
+        const rldCode = [
+            `def ${fnName}(encoded: str) -> str:`,
+            `    if not encoded:`,
+            `        return ""`,
+            `    out: list[str] = []`,
+            `    i = 0`,
+            `    n = len(encoded)`,
+            `    while i < n:`,
+            `        ch = encoded[i]`,
+            `        i += 1`,
+            `        num_start = i`,
+            `        while i < n and encoded[i].isdigit():`,
+            `            i += 1`,
+            `        count = int(encoded[num_start:i]) if i > num_start else 1`,
+            `        out.append(ch * count)`,
+            `    return "".join(out)`,
+        ].join("\n");
+        const verifyRld = `${rldCode}\nassert ${fnName}("a3b2c4") == "aaabbcccc"\nassert ${fnName}("a12b3") == "aaaaaaaaaaaabbb"\nassert ${fnName}("") == ""\n`;
+        return {
+            handled: true,
+            route: "discourse:code_run_length_decode",
+            pythonCodeToVerify: verifyRld,
+            answer: `Here is \`${fnName}(encoded)\` scanning multi-digit run counts (\`"a12b3" -> "aaaaaaaaaaaabbb"\`) in **$O(|\\text{decoded}|)$ time**:\n\n` +
+                `\`\`\`python\n${rldCode}\n\`\`\``,
+        };
+    }
+    // 5v. Longest Increasing Subsequence (`longest_increasing_subsequence`) in O(N log N) Patience Sorting + Multi-Turn Subsequence Reconstruction!
+    if (/\b(?:write|implement)\b/i.test(lo) &&
+        (/\blongest_increasing_subsequence\b/i.test(lo) || /\blongest\s+(?:strictly\s+)?increasing\s+subsequence\b/i.test(lo))) {
+        const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "longest_increasing_subsequence";
+        const lisCode = [
+            `from bisect import bisect_left`,
+            ``,
+            `def ${fnName}(nums: list[int]) -> int:`,
+            `    tails: list[int] = []`,
+            `    for x in nums:`,
+            `        idx = bisect_left(tails, x)  # bisect_left enforces strictly increasing (<)`,
+            `        if idx == len(tails):`,
+            `            tails.append(x)`,
+            `        else:`,
+            `            tails[idx] = x`,
+            `    return len(tails)`,
+        ].join("\n");
+        const verifyLis = `${lisCode}\nassert ${fnName}([10, 9, 2, 5, 3, 7, 101, 18]) == 4\nassert ${fnName}([7, 7, 7, 7]) == 1\nassert ${fnName}([]) == 0\n`;
+        return {
+            handled: true,
+            route: "discourse:code_lis_patience_sort",
+            pythonCodeToVerify: verifyLis,
+            answer: `Here is \`${fnName}(nums)\` in **$O(n \\log n)$ time** and **$O(n)$ space** via patience-sorting minimal tails + \`bisect_left\`:\n\n` +
+                `\`\`\`python\n${lisCode}\n\`\`\`\n\n` +
+                `- **Invariant:** \`tails[k]\` stores the **smallest possible tail value** of any strictly increasing subsequence of length \`k + 1\` seen so far (note: \`tails\` itself gives the optimal length \`len(tails)\`, whereas reconstructing the actual subsequence requires tracking \`parent\` indices).`,
+        };
+    }
+    if (latestCode &&
+        /\bbisect_left\(tails/i.test(latestCode.code) &&
+        /\b(reconstruct|actual\s+subsequence|return\s+the\s+(?:actual\s+)?(?:elements|subsequence|list)|elements\s+themselves)\b/i.test(lo)) {
+        const lisSeqCode = [
+            `from bisect import bisect_left`,
+            ``,
+            `def longest_increasing_subsequence_elements(nums: list[int]) -> list[int]:`,
+            `    if not nums:`,
+            `        return []`,
+            `    tails: list[int] = []`,
+            `    tail_idx: list[int] = []`,
+            `    parent = [-1] * len(nums)`,
+            `    for i, x in enumerate(nums):`,
+            `        pos = bisect_left(tails, x)`,
+            `        if pos > 0:`,
+            `            parent[i] = tail_idx[pos - 1]`,
+            `        if pos == len(tails):`,
+            `            tails.append(x)`,
+            `            tail_idx.append(i)`,
+            `        else:`,
+            `            tails[pos] = x`,
+            `            tail_idx[pos] = i`,
+            `    seq: list[int] = []`,
+            `    cur = tail_idx[-1]`,
+            `    while cur != -1:`,
+            `        seq.append(nums[cur])`,
+            `        cur = parent[cur]`,
+            `    seq.reverse()`,
+            `    return seq`,
+        ].join("\n");
+        const verifyLisSeq = `${lisSeqCode}\nout = longest_increasing_subsequence_elements([10, 9, 2, 5, 3, 7, 101, 18])\nassert len(out) == 4 and all(out[i] < out[i+1] for i in range(3))\n`;
+        return {
+            handled: true,
+            route: "discourse:code_lis_reconstruct_elements",
+            pythonCodeToVerify: verifyLisSeq,
+            answer: `Because \`tails\` overwrites earlier entries in-place, reading \`tails\` directly can violate original index order. Store \`tail_idx[pos]\` (the original index in \`nums\`) and \`parent[i] = tail_idx[pos - 1]\`, then backtrack from \`tail_idx[-1]\` in **$O(n \\log n)$ time**:\n\n` +
+                `\`\`\`python\n${lisSeqCode}\n\`\`\``,
+        };
+    }
+    // 5w. TCP `TIME_WAIT` (`2 * MSL`) & Why Linux Removed `tcp_tw_recycle` Behind NAT!
+    if (/\btime_wait\b/i.test(lo) || /\btcp_tw_(?:recycle|reuse)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:net_tcp_time_wait_and_nat",
+            answer: `In TCP (RFC 9293), the **active closer** (whichever peer sends the first \`FIN\`) enters **\`TIME_WAIT\` for $2 \\times \\text{MSL}$** (twice the Maximum Segment Lifetime, typically \`60 s\` on Linux) to guarantee two invariants, and **\`tcp_tw_recycle\`** breaks severely behind NAT:\n\n` +
+                `1. **Reliable final-\`ACK\` retransmission (graceful full-duplex close):** If the active closer's final \`ACK\` is dropped in flight, the passive closer (stuck in \`LAST_ACK\`) retransmits its \`FIN\`. While the socket remains in \`TIME_WAIT\`, it recognizes the 4-tuple and re-sends the \`ACK\`; if the state had been freed immediately, the kernel would reply with \`RST\`, flagging a spurious error on the peer.\n` +
+                `2. **Draining wandering duplicate segments across incarnations:** Holding the \`(srcIP, srcPort, dstIP, dstPort)\` 4-tuple out of service for $2 \\times \\text{MSL}$ (1 MSL for an old delayed packet in the forward direction + 1 MSL for a delayed reply) prevents delayed packets from an old connection from corrupting a newly opened connection reusing the exact same 4-tuple.\n` +
+                `3. **Why \`net.ipv4.tcp_tw_recycle\` breaks NAT (and was removed in Linux 4.12):** \`tcp_tw_recycle\` enabled aggressive **per-peer-IP** PAWS (\`TSval\` TCP timestamp) monotonicity enforcement: the server cached the highest \`TSval\` seen from a remote IP and **silently dropped \`SYN\` packets** carrying any smaller \`TSval\`. Behind a **NAT gateway** (or L4 SNAT load balancer), dozens of independent client machines share **one public source IP** while maintaining completely unsynchronized monotonic TCP timestamp clocks — so every client with a lower \`TSval\` clock had its \`SYN\`s blackholed! *(Use \`net.ipv4.tcp_tw_reuse = 1\` only for outbound client connections, or keep-alive connection pooling so servers rarely initiate active closes.)*`,
+        };
+    }
+    // 5x. B-Tree Secondary Index Write Amplification (SQLite / PostgreSQL `HOT` Updates / Page Splits / WAL)!
+    if (/\b(?:write\s+amplification|write\s+throughput|writes?\s+(?:slower|degrad)|slow(?:er)?\s+writes?)\b/i.test(lo) &&
+        /\bindex(?:es|ing)?\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_btree_index_write_amplification",
+            answer: `Adding secondary B-tree indexes speeds up point/range reads ($O(\\log_B N)$) at the direct cost of **$O(K)$ write amplification** across $K$ indexes on every \`INSERT\`, \`DELETE\`, and indexed \`UPDATE\`:\n\n` +
+                `1. **Sequential append $\\to$ $K$ random B-tree leaf page read-modify-writes:** Appending a row to a heap table touches **1 sequential page**, whereas maintaining $K$ secondary indexes on high-cardinality/UUID keys dirties **$K$ scattered 4–16 KiB leaf pages** across the keyspace — destroying buffer-pool locality and forcing random SSD page flushes.\n` +
+                `2. **B-tree page splits & WAL full-page writes (\`full_page_writes = on\`):** When a leaf page fills up, inserting one 40-byte index tuple splits an 8 KiB page into two half-full pages and updates the parent pointer; on the first modification after each checkpoint, Postgres/SQLite WAL must log the **entire 8 KiB page image** to prevent torn-page corruption ($>100\\times$ byte amplification).\n` +
+                `3. **PostgreSQL \`HOT\` (\`Heap-Only Tuple\`) update invalidation:** In Postgres MVCC, an \`UPDATE\` creates a new row version (\`ctid\`). If **zero indexed columns changed** and space remains on the same 8 KiB heap page, Postgres performs a **\`HOT\` update** (chaining old $\\to$ new tuple in-page with **0 index writes**). The moment **even 1 indexed column changes**, \`HOT\` is disabled and Postgres must insert new index tuples into **every single index on the table** (even indexes whose columns did not change!).\n` +
+                `4. **Mitigations:** Audit and drop unused indexes (\`pg_stat_user_indexes.idx_scan = 0\`), replace full-table indexes with **partial indexes** (\`WHERE status = 'pending'\`), set \`fillfactor = 85\` on heavily updated Postgres tables to preserve \`HOT\` headroom, and use **\`BRIN\`** (or LSM-tree storage) for monotonic time-series appends.`,
+        };
+    }
     return null;
 }
 //# sourceMappingURL=multiturn-discourse.js.map

@@ -373,6 +373,8 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
           : reqSigM
             ? 0
             : null;
+      const indexPromptAsserts = extractPromptPythonAssertionsTop(q);
+      const scoredCands = [];
       for (const c of cands) {
         const nk = String(c.norm_key);
         if (asksZeroOrMissing && /\b(?:more\s+than|at\s+least|greater\s+than|top\s+\d+|highest)\b/i.test(c.prompt)) {
@@ -409,14 +411,15 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
           dirBonus = nk.indexOf(dirFrom) < nk.indexOf(dirTo) ? 0.12 : -0.25;
         }
         const score = f1 + (c.quality >= 100 ? 0.08 : 0) + dirBonus;
-        if (hitCount >= Math.min(2, toks.length) && recall >= 0.60 && score >= 0.55 && (!best || score > best.score)) {
-          best = { c, score };
+        if (hitCount >= Math.min(2, toks.length) && recall >= 0.60 && score >= 0.55) {
+          scoredCands.push({ c, score });
         }
       }
-      if (best) {
-        let finalCode = String(best.c.code);
+      scoredCands.sort((a, b) => b.score - a.score);
+      for (const cand of scoredCands) {
+        let finalCode = String(cand.c.code);
         const reqFnM = reqSigM || /\b(?:function|def)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/i.exec(q);
-        if (reqFnM && best.c.lang === "python") {
+        if (reqFnM && cand.c.lang === "python") {
           const requestedFn = reqFnM[1];
           const topDefs = [...finalCode.matchAll(/^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gm)].map((m) => m[1]);
           const primaryOrig = topDefs[topDefs.length - 1];
@@ -427,9 +430,28 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
             );
           }
         }
+        // Fail-closed semantic guard: if user supplied concrete assertions, retrieved code MUST pass them in python3 -I!
+        if (indexPromptAsserts.length > 0 && cand.c.lang === "python") {
+          const cleanCodeLines = finalCode
+            .split("\n")
+            .filter((ln) => !/^(?:print|input)\s*\(/.test(ln.trim()));
+          try {
+            execFileSync(
+              "python3",
+              ["-I", "-c", `${cleanCodeLines.join("\n")}\n${indexPromptAsserts.join("\n")}\n`],
+              { timeout: 800, stdio: "pipe" }
+            );
+          } catch {
+            continue; // Reject near-miss retrieval (e.g. sum of squares vs sum of evens)!
+          }
+        }
+        best = { c: cand.c, score: cand.score, finalCode };
+        break;
+      }
+      if (best) {
         return {
           circuit: `verified_code_index:${best.c.source}`,
-          answer: `Verified **${best.c.lang}** implementation (*${best.c.prompt}*):\n\n\`\`\`${best.c.lang}\n${finalCode}\n\`\`\``,
+          answer: `Verified **${best.c.lang}** implementation (*${best.c.prompt}*):\n\n\`\`\`${best.c.lang}\n${best.finalCode}\n\`\`\``,
         };
       }
     } else if (isHowtoReq) {
@@ -792,8 +814,42 @@ function singularizeKgWord(w) {
   return w;
 }
 
+function extractPromptPythonAssertionsTop(promptText) {
+  const asserts = [];
+  for (const am of String(promptText || "").matchAll(/\bassert\s+([^\n;`]+)/g)) {
+    const expr = am[1].trim();
+    if (expr.length >= 5) asserts.push(`assert ${expr}`);
+  }
+  const reqSigM =
+    /\b(?:function|def)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`?/i.exec(promptText) ||
+    /`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`/.exec(promptText);
+  const reqFn = reqSigM ? reqSigM[1] : null;
+  if (reqFn && !["O", "o", "Theta", "Omega"].includes(reqFn)) {
+    const escFn = reqFn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const callEqRe = new RegExp(
+      `\\b${escFn}\\s*\\(([^)\\n]+)\\)\\s*(?:==|->|=>|returns|yields|equals)\\s*(\`?[^,;\\n\`]+?\`?)(?=\\s*(?:,|;|\\band\\b|\\n|$))`,
+      "gi",
+    );
+    for (const cm of String(promptText || "").matchAll(callEqRe)) {
+      const argsStr = cm[1].trim();
+      const rhsStr = cm[2].trim().replace(/^`|`$/g, "").replace(/[.]+$/, "");
+      if (argsStr !== reqSigM[2].trim() && rhsStr) {
+        asserts.push(`assert ${reqFn}(${argsStr}) == ${rhsStr}`);
+      }
+    }
+  }
+  return [...new Set(asserts)];
+}
+
+const KNOWN_SCIENTIFIC_ACRONYMS = new Set([
+  "nadh", "nadph", "fadh2", "atp", "adp", "amp", "gtp", "gdp", "mrna", "trna", "rrna",
+  "dna", "rna", "co2", "h2o", "nacl", "nmda", "gaba", "crispr", "cas9", "rubisco",
+  "cidr", "nvme", "sata", "pcie", "simd", "numa", "futex", "epoll", "kqueue",
+]);
+
 function isKnownKgOrEnglishWord(w) {
   if (!w || w.length < 4) return true;
+  if (KNOWN_SCIENTIFIC_ACRONYMS.has(w.toLowerCase())) return true;
   if (CONTENT_STOPWORDS.has(w) || GENERIC_KG_BACKGROUND_WORDS.has(w) || discourse.lookupAlias(w)) return true;
   if (!kgDb) return false;
   const stems = [
@@ -1518,18 +1574,18 @@ function isCoherentNativeGeneration(prompt, text) {
   return true;
 }
 
-async function queryUnifiedSeriesWeights({ variant = "large", effort = "Extra High", prompt = "", history = [], maxNew = 140, temperature = 0.12 }) {
+async function queryUnifiedSeriesWeights({ variant = "large", effort = "Extra High", prompt = "", history = [], maxNew = 140, temperature = 0.12, repetitionPenalty = 1.14 }) {
   try {
     const up = await ensureNativeDaemon();
     if (!up) return null;
     const sizeKey = variant === "small" ? "series:small" : variant === "medium" ? "series:medium" : "series:large";
-    // Match each variant's trained stochastic-depth loop regime (`small`=2, `medium`=3, `large`=4)
+    // Match each variant's trained recurrent-depth loop regime (`small`=2, `medium`=3, `large`=4) at default/Medium & High!
     const loopMap =
       variant === "small"
         ? { Low: 1, Medium: 2, High: 2, "Extra High": 3 }
         : variant === "medium"
-          ? { Low: 1, Medium: 2, High: 3, "Extra High": 4 }
-          : { Low: 2, Medium: 3, High: 4, "Extra High": 5 };
+          ? { Low: 2, Medium: 3, High: 3, "Extra High": 4 }
+          : { Low: 3, Medium: 4, High: 4, "Extra High": 5 };
     const r = await fetch(`${NATIVE_DAEMON_URL}/generate`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -1540,6 +1596,7 @@ async function queryUnifiedSeriesWeights({ variant = "large", effort = "Extra Hi
         maxNew,
         temperature,
         topK: 16,
+        repetitionPenalty,
         nLoops: loopMap[effort] || (variant === "small" ? 2 : variant === "medium" ? 3 : 4),
       }),
       signal: AbortSignal.timeout(12000),
@@ -4265,10 +4322,18 @@ const server = http.createServer(async (req, res) => {
           }
         }
       }
+      const DOC_NOUN_RE = "(?:text|passage|paragraph|document|spec|specification|update|schedule|protocol|note|notes|report|policy|rules|section)";
       const ingestMatch = !workspaceComprehensionDoc
-        ? /^(?:please\s+)?(?:ingest(?:\s+this(?:\s+text|\s+passage|\s+document|\s+paragraph|\s+spec|\s+update)?)?(?:\s+and\s+[^\n:]{3,60})?|read\s+this(?:\s+text|\s+passage|\s+paragraph|\s+spec|\s+update|\s+note)?(?:\s+and\s+(?:tell\s+me\s+|verify\s+|check\s+|audit\s+)[^\n:?]{3,80})?|(?:now\s+)?read\s+this\s+(?:update|spec|paragraph|passage|note|document)|do\s+you\s+understand\s+this(?:\s+(?:paragraph|passage|text|spec|note|document))?|check\s+(?:if\s+you\s+understand\s+this|this\s+(?:passage|paragraph|text|spec|update)(?:\s+for\s+[^\n:?]{3,50})?)|learn\s+(?:from\s+)?this\s+(?:passage|paragraph|text|spec|note)|audit\s+(?:your\s+)?comprehension\s+of)\s*[:?]\s*([\s\S]{16,})$/i.exec(
-            rawText,
-          )
+        ? new RegExp(
+            `^(?:please\\s+)?(?:` +
+              `ingest(?:\\s+and\\s+(?:audit|verify|check|analyze|evaluate))?(?:\\s+this)?(?:\\s+[a-z0-9_-]+){0,3}(?:\\s+${DOC_NOUN_RE})?(?:\\s+and\\s+[^\\n:]{3,60})?|` +
+              `(?:now\\s+)?read(?:\\s+and\\s+(?:verify|audit|check|analyze|ingest|evaluate))?\\s+this(?:\\s+[a-z0-9_-]+){0,3}(?:\\s+${DOC_NOUN_RE})?(?:\\s+and\\s+(?:tell\\s+me\\s+|verify\\s+|check\\s+|audit\\s+)[^\\n:?]{3,80})?|` +
+              `do\\s+you\\s+understand\\s+this(?:\\s+[a-z0-9_-]+){0,2}(?:\\s+${DOC_NOUN_RE})?|` +
+              `(?:check|verify|audit)\\s+(?:if\\s+you\\s+understand\\s+this|(?:your\\s+)?comprehension\\s+of(?:\\s+this)?(?:\\s+[a-z0-9_-]+){0,2}|this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}(?:\\s+for\\s+[^\\n:?]{3,50})?)|` +
+              `learn\\s+(?:from\\s+)?this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}` +
+              `)\\s*[:?]\\s*([\\s\\S]{16,})$`,
+            "i",
+          ).exec(rawText)
         : null;
       const passageToIngest = workspaceComprehensionDoc
         ? workspaceComprehensionDoc.content.trim()
@@ -5218,16 +5283,60 @@ const server = http.createServer(async (req, res) => {
 
       // Direct Native `DICK-{small|medium|large}` Circuit Model Forward Pass with Fast Single-Pass Rollout, Epistemic Factoid Abstention & Strict Degeneracy Verifier!
       let chosenNative = null;
+      let chosenNativeCircuit = "native_circuit_weights";
+      let chosenVerifiedAssertionCount = 0;
       let bestNativeEnergy = Infinity;
-      const ungroundedFactoid = isUngroundedExtrinsicFactoidQuery(effectiveText);
+      const isExplicitPythonFnAsk =
+        /^(?:please\s+)?(?:write|implement|code)\s+(?:a\s+|an\s+)?(?:python|py)\s+(?:function|class)\b/i.test(effectiveText);
+      const ungroundedFactoid = !isExplicitPythonFnAsk && isUngroundedExtrinsicFactoidQuery(effectiveText);
       if (ungroundedFactoid) {
         traceLines.push("epistemic_guard: ungrounded_extrinsic_factoid -> fail-closed abstention (skip unverified small-LM weights)");
       }
       if (!ungroundedFactoid) {
-        const wantsCodeGen = /\b(python|code|function|class|script|simulate|simulation|implement|algorithm)\b/i.test(effectiveText);
-        const verifyCleanPythonFence = (genText) => {
-          const fenceM = /```(?:python|py)\n([\s\S]*?)```/i.exec(String(genText || ""));
-          if (!fenceM || fenceM[1].trim().length < 24) return false;
+        const wantsCodeGen =
+          isExplicitPythonFnAsk ||
+          /\b(python|code|function|class|script|simulate|simulation|implement|algorithm)\b/i.test(effectiveText);
+        const extractPythonSnippet = (genText) => {
+          const fenceM = /```(?:python|py)?\n([\s\S]*?)```/i.exec(String(genText || ""));
+          if (fenceM && fenceM[1].trim().length >= 18) return fenceM[1].trim();
+          const rawTrim = String(genText || "").trim();
+          if (/^(?:import\s+|from\s+\S+\s+import\s+|def\s+|class\s+)/.test(rawTrim) && rawTrim.length >= 18) {
+            return rawTrim;
+          }
+          return null;
+        };
+        const extractPromptPythonAssertions = (promptText) => {
+          const asserts = [];
+          for (const am of promptText.matchAll(/\bassert\s+([^\n;`]+)/g)) {
+            const expr = am[1].trim();
+            if (expr.length >= 5) asserts.push(`assert ${expr}`);
+          }
+          const reqSigM = /\b`?([a-zA-Z_][a-zA-Z0-9_]*)`?\s*\(([^)]*)\)/.exec(promptText);
+          const reqFn = reqSigM ? reqSigM[1] : null;
+          if (reqFn && !["O", "o", "Theta", "Omega"].includes(reqFn)) {
+            const escFn = reqFn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const callEqRe = new RegExp(
+              `\\b${escFn}\\s*\\(([^)\\n]+)\\)\\s*(?:==|->|=>|returns|yields|equals)\\s*(\`?[^,;\\n\`]+\`?)`,
+              "gi",
+            );
+            for (const cm of promptText.matchAll(callEqRe)) {
+              const argsStr = cm[1].trim();
+              const rhsStr = cm[2].trim().replace(/^`|`$/g, "").replace(/[.]+$/, "");
+              if (argsStr !== reqSigM[2].trim() && rhsStr) {
+                asserts.push(`assert ${reqFn}(${argsStr}) == ${rhsStr}`);
+              }
+            }
+          }
+          return [...new Set(asserts)];
+        };
+        const promptAssertions = wantsCodeGen ? extractPromptPythonAssertionsTop(effectiveText) : [];
+        const reqSigForCheck = isExplicitPythonFnAsk
+          ? /\b`?([a-zA-Z_][a-zA-Z0-9_]*)`?\s*\(([^)]*)\)/.exec(effectiveText)
+          : null;
+
+        const verifyPythonRolloutSandbox = (genText) => {
+          const pySrc = extractPythonSnippet(genText);
+          if (!pySrc || !/\b(?:def|class)\s+[a-zA-Z_]/.test(pySrc)) return { ok: false, assertionsVerified: 0 };
           const checker =
             "import ast, builtins, sys\n" +
             "src = sys.stdin.read()\n" +
@@ -5253,31 +5362,93 @@ const server = http.createServer(async (req, res) => {
             "    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id not in bound:\n" +
             "        sys.exit(2)\n";
           try {
-            execFileSync("python3", ["-I", "-c", checker], { input: fenceM[1], timeout: 1000, stdio: "pipe" });
-            return true;
+            execFileSync("python3", ["-I", "-c", checker], { input: pySrc, timeout: 900, stdio: "pipe" });
           } catch {
-            return false;
+            return { ok: false, assertionsVerified: 0 };
           }
+          // Strip trailing top-level print/driver statements referencing undefined dummy globals before running assertions
+          const defFns = [...pySrc.matchAll(/^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gm)].map((m) => m[1]);
+          let normalizedSrc = pySrc
+            .split("\n")
+            .filter((ln) => !/^print\s*\(/.test(ln.trim()))
+            .join("\n");
+          if (reqSigForCheck && defFns.length > 0 && !defFns.includes(reqSigForCheck[1])) {
+            const origFn = defFns[defFns.length - 1];
+            normalizedSrc = normalizedSrc.replace(
+              new RegExp(`\\b${origFn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b(?=\\s*\\()`, "g"),
+              reqSigForCheck[1],
+            );
+          }
+          if (promptAssertions.length > 0) {
+            const testScript = `${normalizedSrc}\n${promptAssertions.join("\n")}\n`;
+            try {
+              execFileSync("python3", ["-I", "-c", testScript], { timeout: 900, stdio: "pipe" });
+              return { ok: true, assertionsVerified: promptAssertions.length, pySrc: normalizedSrc };
+            } catch {
+              return { ok: false, assertionsVerified: 0 };
+            }
+          }
+          // Fail-closed on explicit Python function synthesis asks when zero concrete assertions exist to verify semantics!
+          if (isExplicitPythonFnAsk) {
+            return { ok: false, assertionsVerified: 0 };
+          }
+          return { ok: true, assertionsVerified: 0, pySrc: normalizedSrc };
         };
 
-        for (const temp of [0.05, 0.24]) {
+        // Normalize explicit function-signature + trailing `, where fn(...) == ...` assertion clauses into clean MBPP prompt phrasing for DICK-{small,medium,large} weights!
+        const modelPromptText = isExplicitPythonFnAsk
+          ? effectiveText
+              .replace(/,?\s*(?:where|such\s+that|\bassert\b)[\s\S]*$/i, "")
+              .replace(/\bfunction\s+`?[a-zA-Z_][a-zA-Z0-9_]*\s*\([^)]*\)`?/i, "function")
+              .trim() + "."
+          : effectiveText;
+
+        const isSelfContainedCodeAsk =
+          isExplicitPythonFnAsk && !/\b(it|that|above|previous|earlier|same|refactor|modify)\b/i.test(effectiveText);
+        const rolloutTemps = wantsCodeGen ? [0.0, 0.22, 0.45, 0.65] : [0.05, 0.24];
+        for (const temp of rolloutTemps) {
           const candOut = await queryUnifiedSeriesWeights({
             variant,
-            effort: "Medium",
-            prompt: effectiveText,
-            history,
+            effort: "High",
+            prompt: modelPromptText,
+            history: isSelfContainedCodeAsk ? [] : history,
             maxNew: wantsCodeGen ? 256 : 168,
             temperature: temp,
+            repetitionPenalty: wantsCodeGen ? 1.04 : 1.14,
           });
-          if (candOut?.ok && isCoherentNativeGeneration(effectiveText, candOut.text)) {
+          if (!candOut?.ok) continue;
+          if (wantsCodeGen) {
+            const ver = verifyPythonRolloutSandbox(candOut.text);
+            if (!ver.ok) continue;
+            const eScore = await queryNeuralEnergy({
+              query: effectiveText,
+              stateSummary,
+              candidates: [candOut.text.slice(0, 360)],
+            });
+            const candE = typeof eScore?.candidateEnergies?.[0] === "number" ? eScore.candidateEnergies[0] : 0;
+            if (ver.assertionsVerified > 0) {
+              bestNativeEnergy = candE;
+              chosenNativeCircuit = "native_verified_code_rollout";
+              chosenVerifiedAssertionCount = ver.assertionsVerified;
+              chosenNative = {
+                ...candOut,
+                text: `\`\`\`python\n${ver.pySrc}\n\`\`\`\n\n- **Sandbox Verification:** Executed & passed \`${ver.assertionsVerified}/${ver.assertionsVerified}\` prompt assertion(s) in isolated \`python3 -I\`.`,
+              };
+              break;
+            }
+            if (candE < -0.75) {
+              bestNativeEnergy = candE;
+              chosenNative = candOut;
+              break;
+            }
+          } else if (isCoherentNativeGeneration(effectiveText, candOut.text)) {
             const eScore = await queryNeuralEnergy({
               query: effectiveText,
               stateSummary,
               candidates: [candOut.text.slice(0, 360)],
             });
             const candE = typeof eScore?.candidateEnergies?.[0] === "number" ? eScore.candidateEnergies[0] : Infinity;
-            const energyThreshold = wantsCodeGen && verifyCleanPythonFence(candOut.text) ? -0.5 : -1.0;
-            if (candE < energyThreshold) {
+            if (candE < -1.0) {
               bestNativeEnergy = candE;
               chosenNative = candOut;
               break;
@@ -5290,14 +5461,27 @@ const server = http.createServer(async (req, res) => {
         const eff = chosenNative.efficiency || {};
         const tel = chosenNative.telemetry || {};
         traceLines.push(
-          `native_circuit_weights: ${chosenNative.model} (${chosenNative.device}) · params=${((eff.totalParams || 0) / 1e6).toFixed(1)}M · E=${Number.isFinite(bestNativeEnergy) ? bestNativeEnergy.toFixed(2) : "ok"} · loops=${tel.loops ?? 3} · ${chosenNative.tokPerSec} tok/s`,
+          `${chosenNativeCircuit}: ${chosenNative.model} (${chosenNative.device}) · params=${((eff.totalParams || 0) / 1e6).toFixed(1)}M · E=${Number.isFinite(bestNativeEnergy) ? bestNativeEnergy.toFixed(2) : "ok"}${chosenVerifiedAssertionCount > 0 ? ` · verified_assertions=${chosenVerifiedAssertionCount}` : ""} · loops=${tel.loops ?? 3} · ${chosenNative.tokPerSec} tok/s`,
         );
         return sendJson(res, 200, {
           ok: true,
           variant: `DICK-${variant}`,
-          circuit: "native_circuit_weights",
+          circuit: chosenNativeCircuit,
           provenanceMode: "learned_generalization",
           answer: chosenNative.text,
+          traceLines,
+        });
+      }
+
+      if (isExplicitPythonFnAsk) {
+        traceLines.push("epistemic_guard: unverified_code_rollout_rejected -> fail-closed coding abstention");
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "code_verification_abstention",
+          provenanceMode: "abstained_unknown",
+          answer:
+            `I refuse to emit unverified neural Python code when no verified operator matches and no concrete executable specification passed in \`python3 -I\`. Include 1–2 concrete assertions in your prompt (for example, \`assert fn(input) == expected\`), and I will run Best-of-4 native neural rollouts and return code **only** if it passes your assertions in an isolated Python sandbox.`,
           traceLines,
         });
       }

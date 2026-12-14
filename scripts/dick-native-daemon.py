@@ -694,22 +694,33 @@ def get_or_load_model(model_id: str) -> dict:
         return entry
 
 
-def format_chat_prompt(prompt: str, history: list) -> str:
-    turns = []
+def format_chat_prompt(prompt: str, history: list, tok=None, max_tokens: int = 300) -> str:
+    cur_turn = f"<|user|>\n{prompt.strip()}"
+    prior_turns = []
     for h in (history or [])[-6:]:
         role = h.get("role", "")
         txt = (h.get("text") or "").strip()
         if not txt:
             continue
         if role == "user":
-            turns.append(f"<|user|>\n{txt}")
+            prior_turns.append(f"<|user|>\n{txt}")
         elif role == "assistant":
-            turns.append(f"<|assistant|>\n{txt}<|end|>")
-    # Ensure current user turn is at the tail once
-    if not turns or not turns[-1].startswith("<|user|>\n") or turns[-1] != f"<|user|>\n{prompt.strip()}":
-        turns.append(f"<|user|>\n{prompt.strip()}")
-    joined = "\n".join(turns[-5:])
-    return f"<|bos|>{joined}\n<|assistant|>\n"
+            prior_turns.append(f"<|assistant|>\n{txt}<|end|>")
+    if prior_turns and prior_turns[-1] == cur_turn:
+        prior_turns = prior_turns[:-1]
+    if tok is None:
+        joined = "\n".join((prior_turns[-4:] + [cur_turn]))
+        return f"<|bos|>{joined}\n<|assistant|>\n"
+    # Token-budgeted history packing: NEVER slice off `<|bos|>` or truncate current `<|user|>` turn!
+    kept = [cur_turn]
+    base_budget = max(64, max_tokens)
+    for t_str in reversed(prior_turns[-4:]):
+        cand = "<|bos|>" + "\n".join([t_str] + kept) + "\n<|assistant|>\n"
+        if len(tok.encode(cand).ids) <= base_budget:
+            kept.insert(0, t_str)
+        else:
+            break
+    return "<|bos|>" + "\n".join(kept) + "\n<|assistant|>\n"
 
 
 class NativeDaemonHandler(BaseHTTPRequestHandler):
@@ -910,6 +921,7 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                 max_new = max(1, min(256, int(body.get("maxNew") or 128)))
                 temperature = max(0.0, min(1.5, float(body.get("temperature", 0.30))))
                 top_k = max(1, min(100, int(body.get("topK") or 32)))
+                rep_penalty = max(1.0, min(1.5, float(body.get("repetitionPenalty", 1.14))))
                 n_loops = body.get("nLoops")
                 if n_loops is not None:
                     n_loops = max(1, min(12, int(n_loops)))
@@ -917,7 +929,7 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                 entry = get_or_load_model(model_id)
                 tok = get_tokenizer()
                 end_id = tok.token_to_id("<|end|>") or 4
-                formatted = format_chat_prompt(prompt, history)
+                formatted = format_chat_prompt(prompt, history, tok=tok, max_tokens=max(96, entry["cfg"].max_seq - max(64, min(144, max_new))))
                 in_ids = tok.encode(formatted).ids[-(entry["cfg"].max_seq - 16):]
                 x = torch.tensor([in_ids], dtype=torch.long, device=DEVICE)
 
@@ -930,7 +942,7 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                             max_new=max_new,
                             temperature=temperature,
                             top_k=top_k,
-                            repetition_penalty=1.14,
+                            repetition_penalty=rep_penalty,
                             end_id=end_id,
                             n_loops=n_loops,
                         )
@@ -940,7 +952,7 @@ class NativeDaemonHandler(BaseHTTPRequestHandler):
                             max_new=max_new,
                             temperature=temperature,
                             top_k=top_k,
-                            repetition_penalty=1.14,
+                            repetition_penalty=rep_penalty,
                             end_id=end_id,
                             n_loops=n_loops,
                         )

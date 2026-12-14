@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, or consistent Markdown tables
-                variant = i % 7
+                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, tables, defeasible specificity, rate*time, or Allen temporal schedules
+                variant = i % 10
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -276,7 +276,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ])
                     txt = f"{a.capitalize()} {pv1} {b}. Maximum {cu_metric} is {max_str}. The {cu_metric} operates at {op_str}."
                     feats = [1.0, 1.0, 0.78, 0.0, 0.5, 0.0, 0.80, 1.0]
-                else:
+                elif variant == 6:
                     # Markdown pipe table matching prose total
                     r1 = rng.randint(20, 60)
                     r2 = rng.randint(15, 55)
@@ -286,6 +286,28 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"Total revenue reached ${tot}M."
                     )
                     feats = [1.0, 1.0, 0.75, 0.0, 0.5, 0.0, 0.81, 1.0]
+                elif variant == 7:
+                    # Non-monotonic defeasible default + explicit subclass specificity override
+                    txt = (
+                        f"Normally, {a_cls} can {cap}. Every {a} is a {a_cls}. "
+                        f"However, {a} cannot {cap}."
+                    )
+                    feats = [1.0, 1.0, 0.85, 0.25, 0.0, 0.0, 0.80, 1.0]
+                elif variant == 8:
+                    # Valid Rate * Duration integrated data/energy budget
+                    rate_mb = rng.choice([25, 40, 50])
+                    txt = (
+                        f"Maximum backup buffer size is 3 GB. "
+                        f"The {a} recorder streams data at {rate_mb} MB/s for 30 s."
+                    )
+                    feats = [1.0, 1.0, 0.75, 0.0, 0.5, 0.0, 0.81, 1.0]
+                else:
+                    # Valid Allen temporal precedence schedule
+                    txt = (
+                        f"Phase {a} finishes before Phase {b} starts. "
+                        f"Phase {a} finishes at 13:00. Phase {b} starts at 14:15."
+                    )
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.5, 0.0, 0.82, 1.0]
                 samples.append({"text": txt, "feats": feats, "understood": 1.0, "mode": 0})
 
             elif mode_idx == 1:
@@ -315,8 +337,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency (bound violation, cross-unit violation, dimensional mismatch, broken ledger, shares > 100%, or table mismatch)
-                sub = (i // 4) % 6
+                # Quantitative inconsistency (bound violation, cross-unit violation, dimensional mismatch, broken ledger, shares > 100%, table mismatch, rate*duration overrun, or Allen temporal inversion)
+                sub = (i // 4) % 8
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -348,7 +370,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         ("memory budget", "4 GB", "250 ms"),
                     ])
                     txt = f"Maximum {dm_m} is {u_a}. The {dm_m} operates at {u_b}."
-                else:
+                elif sub == 5:
                     # Markdown pipe table disagreeing with prose total
                     r1 = rng.randint(20, 55)
                     r2 = rng.randint(20, 55)
@@ -356,6 +378,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = (
                         f"| Segment | Revenue |\n|---|---|\n| {a.capitalize()} | ${r1}M |\n| {b.capitalize()} | ${r2}M |\n"
                         f"Total revenue reached ${bad_tot}M."
+                    )
+                elif sub == 6:
+                    # Integrated Rate * Duration overrun (80 MB/s * 30 s = 2.4 GB > 2 GB, or 40 W * 3 h = 120 Wh > 100 Wh)
+                    txt = rng.choice([
+                        f"Maximum backup buffer size is 2 GB. The {a} recorder streams data at 80 MB/s for 30 s.",
+                        f"Maximum battery energy is 100 Wh. The {a} motor draws 40 W for 3 h.",
+                    ])
+                else:
+                    # Allen temporal precedence violation (14:00 > 13:30)
+                    txt = (
+                        f"Phase {a} finishes before Phase {b} starts. "
+                        f"Phase {a} finishes at 14:00. Phase {b} starts at 13:30."
                     )
                 feats = [1.0, 1.0, 0.76, 0.05, 0.75, 0.0, 0.52, 1.0]
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 3})
@@ -370,7 +404,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 4800), build_split(val_concepts, 1200)
+    return build_split(train_concepts, 6000), build_split(val_concepts, 1500)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

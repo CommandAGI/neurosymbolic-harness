@@ -67,9 +67,30 @@ const UNIT_TABLE = {
     wh: { family: "energy", scale: 3600, base: "J" },
     kwh: { family: "energy", scale: 3.6e6, base: "J" },
     mwh: { family: "energy", scale: 3.6e9, base: "J" },
-    // Volume
+    // Volume & Flow Rate
     ml: { family: "volume", scale: 1e-3, base: "L" },
     l: { family: "volume", scale: 1, base: "L" },
+    m3: { family: "volume", scale: 1e3, base: "L" },
+    gal: { family: "volume", scale: 3.785411784, base: "L" },
+    "ml/s": { family: "flow_rate", scale: 1e-3, base: "L/s" },
+    "ml/min": { family: "flow_rate", scale: 1e-3 / 60, base: "L/s" },
+    "l/s": { family: "flow_rate", scale: 1, base: "L/s" },
+    "l/min": { family: "flow_rate", scale: 1 / 60, base: "L/s" },
+    "l/h": { family: "flow_rate", scale: 1 / 3600, base: "L/s" },
+    "l/hr": { family: "flow_rate", scale: 1 / 3600, base: "L/s" },
+    "m3/h": { family: "flow_rate", scale: 1e3 / 3600, base: "L/s" },
+    // Data Throughput (base B/s)
+    "b/s": { family: "data_rate", scale: 1, base: "B/s" },
+    "kb/s": { family: "data_rate", scale: 1e3, base: "B/s" },
+    "kib/s": { family: "data_rate", scale: 1024, base: "B/s" },
+    "mb/s": { family: "data_rate", scale: 1e6, base: "B/s" },
+    "mib/s": { family: "data_rate", scale: 1024 ** 2, base: "B/s" },
+    "gb/s": { family: "data_rate", scale: 1e9, base: "B/s" },
+    "gib/s": { family: "data_rate", scale: 1024 ** 3, base: "B/s" },
+    bps: { family: "data_rate", scale: 0.125, base: "B/s" },
+    kbps: { family: "data_rate", scale: 125, base: "B/s" },
+    mbps: { family: "data_rate", scale: 125_000, base: "B/s" },
+    gbps: { family: "data_rate", scale: 125_000_000, base: "B/s" },
     // Pressure
     pa: { family: "pressure", scale: 1, base: "Pa" },
     kpa: { family: "pressure", scale: 1e3, base: "Pa" },
@@ -97,8 +118,63 @@ const UNIT_TABLE = {
     "°c": { family: "temp_c", scale: 1, base: "C" },
     k: { family: "temp_k", scale: 1, base: "K" },
 };
+const IRREGULAR_SINGULARS = {
+    mitochondria: "mitochondrion",
+    bacteria: "bacterium",
+    nuclei: "nucleus",
+    fungi: "fungus",
+    matrices: "matrix",
+    vertices: "vertex",
+    indices: "index",
+    alveoli: "alveolus",
+    chloroplasts: "chloroplast",
+};
+const PROCESS_NOMINAL_TO_VERB = {
+    oxidation: "oxidize",
+    reduction: "reduce",
+    absorption: "absorb",
+    phosphorylation: "phosphorylate",
+    hydrolysis: "hydrolyze",
+    catalysis: "catalyze",
+    synthesis: "synthesize",
+    secretion: "secrete",
+    transcription: "transcribe",
+    translation: "translate",
+    encryption: "encrypt",
+    compression: "compress",
+};
+function normalizeBaseVerb(rawVerb) {
+    const v = rawVerb.trim().toLowerCase();
+    if (v.endsWith("izes"))
+        return v.slice(0, -1); // oxidizes -> oxidize
+    if (v.endsWith("tes"))
+        return v.slice(0, -1); // translates -> translate, phosphorylates -> phosphorylate
+    if (v.endsWith("zes"))
+        return v.slice(0, -1); // hydrolyzes -> hydrolyze, catalyzes -> catalyze
+    if (v.endsWith("ces"))
+        return v.slice(0, -1); // reduces -> reduce, produces -> produce
+    if (v.endsWith("ses") && !v.endsWith("sses"))
+        return v.slice(0, -1);
+    if (v.endsWith("xes"))
+        return v.slice(0, -2); // indexes -> index
+    if (v.endsWith("s") && !v.endsWith("ss"))
+        return v.slice(0, -1);
+    return v;
+}
+function formatClockMinutes(mins) {
+    const hh = Math.floor(mins / 60);
+    const mm = Math.round(mins % 60);
+    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
 function singularizeTaxon(raw) {
     const s = normalizeEntity(raw);
+    if (IRREGULAR_SINGULARS[s])
+        return IRREGULAR_SINGULARS[s];
+    const parts = s.split(" ");
+    const last = parts[parts.length - 1];
+    if (IRREGULAR_SINGULARS[last]) {
+        return [...parts.slice(0, -1), IRREGULAR_SINGULARS[last]].join(" ");
+    }
     if (s.length > 4 && s.endsWith("ies"))
         return `${s.slice(0, -3)}y`;
     if (s.length > 3 && s.endsWith("s") && !s.endsWith("ss") && !s.endsWith("us") && !s.endsWith("is")) {
@@ -461,17 +537,23 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
-            // 1c-2. Rate × Duration Integrated Consumption ("The motor draws 40 W for 3 h", "The heater consumes 2 kW for 45 min")
+            // 1c-2. Universal Rate × Duration Integrated Consumption (`Power × Time -> Energy`, `DataRate × Time -> DataSize`, `FlowRate × Time -> FluidVolume`)
             if (!matchedAny) {
-                const rateDurM = /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:draws|consumes|uses|delivers|outputs|dissipates)\s+(-?\d+(?:\.\d+)?)\s*(GW|MW|kW|mW|W)\s+(?:for|over|during)\s+(\d+(?:\.\d+)?)\s*(sec|min|hr|ms|h|s)(?!\w)/i.exec(sClean);
-                if (rateDurM) {
-                    const actor = normalizeEntity(rateDurM[1]);
-                    const pVal = Number(rateDurM[2]);
-                    const pUnit = rateDurM[3];
-                    const tVal = Number(rateDurM[4]);
-                    const tUnit = rateDurM[5];
-                    const canonP = toCanonicalUnit(pVal, pUnit); // Watts (J/s)
-                    const canonT = toCanonicalUnit(tVal, tUnit); // seconds
+                const powerDurM = /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:draws|consumes|uses|delivers|outputs|dissipates)\s+(-?\d+(?:\.\d+)?)\s*(GW|MW|kW|mW|W)\s+(?:for|over|during)\s+(\d+(?:\.\d+)?)\s*(sec|min|hr|ms|h|s)(?!\w)/i.exec(sClean);
+                const dataRateDurM = !powerDurM
+                    ? /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,36}?)\s+(?:streams|transmits|transfers|records|writes|uploads|downloads|ingests|sends)(?:\s+[a-zA-Z][a-zA-Z0-9_\s-]{0,20}?)?\s+(?:at\s+)?(-?\d+(?:\.\d+)?)\s*(GiB\/s|GB\/s|MiB\/s|MB\/s|KiB\/s|KB\/s|B\/s|Gbps|Mbps|Kbps|bps)\s+(?:for|over|during)\s+(\d+(?:\.\d+)?)\s*(sec|min|hr|ms|h|s)(?!\w)/i.exec(sClean)
+                    : null;
+                const flowRateDurM = !powerDurM && !dataRateDurM
+                    ? /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,36}?)\s+(?:pumps|delivers|flows|drains|injects|dispenses|supplies)(?:\s+[a-zA-Z][a-zA-Z0-9_\s-]{0,20}?)?\s+(?:at\s+)?(-?\d+(?:\.\d+)?)\s*(m3\/h|L\/min|L\/hr|L\/h|L\/s|mL\/min|mL\/s)\s+(?:for|over|during)\s+(\d+(?:\.\d+)?)\s*(sec|min|hr|ms|h|s)(?!\w)/i.exec(sClean)
+                    : null;
+                if (powerDurM) {
+                    const actor = normalizeEntity(powerDurM[1]);
+                    const pVal = Number(powerDurM[2]);
+                    const pUnit = powerDurM[3];
+                    const tVal = Number(powerDurM[4]);
+                    const tUnit = powerDurM[5];
+                    const canonP = toCanonicalUnit(pVal, pUnit);
+                    const canonT = toCanonicalUnit(tVal, tUnit);
                     const energyJoules = canonP.canonicalValue * canonT.canonicalValue;
                     const energyWh = Number((energyJoules / 3600).toFixed(4));
                     claims.push({
@@ -487,6 +569,133 @@ export class EpistemicComprehensionEngine {
                         status: "admitted",
                     });
                     matchedAny = true;
+                }
+                else if (dataRateDurM) {
+                    const actor = normalizeEntity(dataRateDurM[1]);
+                    const rVal = Number(dataRateDurM[2]);
+                    const rUnit = dataRateDurM[3];
+                    const tVal = Number(dataRateDurM[4]);
+                    const tUnit = dataRateDurM[5];
+                    const canonR = toCanonicalUnit(rVal, rUnit); // B/s
+                    const canonT = toCanonicalUnit(tVal, tUnit); // s
+                    const totalBytes = canonR.canonicalValue * canonT.canonicalValue;
+                    const useGB = Math.abs(totalBytes) >= 1e9;
+                    const dispVal = Number((totalBytes / (useGB ? 1e9 : 1e6)).toFixed(4));
+                    const dispUnit = useGB ? "GB" : "MB";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: `${actor} data`,
+                        relation: "HasIntegratedData",
+                        object: `${dispVal} ${dispUnit} (${rVal} ${rUnit} × ${tVal} ${tUnit})`,
+                        numericValue: dispVal,
+                        numericUnit: dispUnit,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+                else if (flowRateDurM) {
+                    const actor = normalizeEntity(flowRateDurM[1]);
+                    const fVal = Number(flowRateDurM[2]);
+                    const fUnit = flowRateDurM[3];
+                    const tVal = Number(flowRateDurM[4]);
+                    const tUnit = flowRateDurM[5];
+                    const canonF = toCanonicalUnit(fVal, fUnit); // L/s
+                    const canonT = toCanonicalUnit(tVal, tUnit); // s
+                    const totalLiters = Number((canonF.canonicalValue * canonT.canonicalValue).toFixed(4));
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: `${actor} volume`,
+                        relation: "HasIntegratedVolume",
+                        object: `${totalLiters} L (${fVal} ${fUnit} × ${tVal} ${tUnit})`,
+                        numericValue: totalLiters,
+                        numericUnit: "L",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // 1c-3. Allen Point/Interval Temporal Precedence & Clock Timestamps ("Phase Alpha finishes before Phase Beta starts", "Phase Alpha finishes at 14:00")
+            if (!matchedAny) {
+                const beforePrecM = /^(.+?)\s+(?:finishes|completes|ends)\s+before\s+(.+?)\s+(?:starts|begins)$/i.exec(sClean);
+                const afterPrecM = !beforePrecM
+                    ? /^(.+?)\s+(?:starts|begins)\s+after\s+(.+?)\s+(?:finishes|completes|ends)$/i.exec(sClean)
+                    : null;
+                if (beforePrecM || afterPrecM) {
+                    const earlier = normalizeEntity(beforePrecM ? beforePrecM[1] : afterPrecM[2]);
+                    const later = normalizeEntity(beforePrecM ? beforePrecM[2] : afterPrecM[1]);
+                    if (earlier && later && earlier !== later) {
+                        definedInText[earlier] = definedInText[earlier] || "scheduled temporal phase/interval";
+                        definedInText[later] = definedInText[later] || "scheduled temporal phase/interval";
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: earlier,
+                            relation: "Precedes",
+                            object: later,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
+                const clockM = /^(.+?)\s+(starts|begins|finishes|completes|ends)\s+at\s+(\d{1,2}):(\d{2})(?!\d)/i.exec(sClean);
+                if (clockM) {
+                    const ev = normalizeEntity(clockM[1]);
+                    const isStart = /^(?:starts|begins)$/i.test(clockM[2]);
+                    const hh = Number(clockM[3]);
+                    const mm = Number(clockM[4]);
+                    if (ev && hh >= 0 && hh <= 24 && mm >= 0 && mm < 60) {
+                        definedInText[ev] = definedInText[ev] || "scheduled temporal phase/interval";
+                        const totalMins = hh * 60 + mm;
+                        const hhmm = formatClockMinutes(totalMins);
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "quantitative_binding",
+                            subject: ev,
+                            relation: isStart ? "TemporalStart" : "TemporalEnd",
+                            object: hhmm,
+                            numericValue: totalMins,
+                            numericUnit: "clock_min",
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
+                const durM = /^(.+?)\s+(?:lasts|runs\s+for|takes)\s+(\d+(?:\.\d+)?)\s*(min|minutes?|hr|hours?|h)(?!\w)/i.exec(sClean);
+                if (durM) {
+                    const ev = normalizeEntity(durM[1]);
+                    const rawVal = Number(durM[2]);
+                    const isHours = /^h/i.test(durM[3]);
+                    const durMins = Number((isHours ? rawVal * 60 : rawVal).toFixed(4));
+                    if (ev) {
+                        definedInText[ev] = definedInText[ev] || "scheduled temporal phase/interval";
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "quantitative_binding",
+                            subject: ev,
+                            relation: "TemporalDuration",
+                            object: `${durMins} min`,
+                            numericValue: durMins,
+                            numericUnit: "min",
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
                 }
             }
             //     "A causes/triggers/increases/activates B", "If A occurs/activates, B rises/triggers", "A prevents/inhibits/blocks/suppresses B"
@@ -721,12 +930,12 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
-            // Concrete scientific/technical transitive action ("Chloroplasts absorb sunlight", "An Abstraction keeps only the most important information...")
+            // Concrete scientific/technical transitive action ("Chloroplasts absorb sunlight", "Mitochondria oxidize pyruvate")
             if (!matchedAny && !isVacuousBuzzwordSentence) {
-                const svoM = /^(?:a|an|the)?\s*([A-Za-z][A-Za-z0-9_-]*(?:\s+[A-Za-z0-9_-]+){0,2})\s+(absorb|absorbs|emit|emits|store|stores|release|releases|convert|converts|translate|translates|generate|generates|consume|consumes|transport|transports|regulate|regulates|catalyze|catalyzes|encode|encodes|encrypt|encrypts|validate|validates|keep|keeps|get|gets|make|makes|provide|provides|separate|separates|control|controls|form|forms)\s+([A-Za-z][A-Za-z0-9_,\s'-]{2,75})$/i.exec(sClean);
+                const svoM = /^(?:a|an|the)?\s*([A-Za-z][A-Za-z0-9_-]*(?:\s+[A-Za-z0-9_-]+){0,2})\s+(oxidize|oxidizes|reduce|reduces|phosphorylate|phosphorylates|hydrolyze|hydrolyzes|synthesize|synthesizes|secrete|secretes|transcribe|transcribes|absorb|absorbs|emit|emits|store|stores|release|releases|convert|converts|translate|translates|generate|generates|consume|consumes|transport|transports|regulate|regulates|catalyze|catalyzes|encode|encodes|encrypt|encrypts|compress|compresses|index|indexes|route|routes|validate|validates|keep|keeps|get|gets|make|makes|provide|provides|separate|separates|control|controls|form|forms)\s+([A-Za-z][A-Za-z0-9_,\s'-]{2,75})$/i.exec(sClean);
                 if (svoM) {
-                    const subj = normalizeEntity(svoM[1]);
-                    const verb = svoM[2].toLowerCase();
+                    const subj = singularizeTaxon(svoM[1]);
+                    const verb = normalizeBaseVerb(svoM[2]);
                     const obj = normalizeEntity(svoM[3]);
                     if (subj && obj && subj !== obj) {
                         claims.push({
@@ -766,14 +975,18 @@ export class EpistemicComprehensionEngine {
                 return !/\b[a-z]*[xzq][a-z]{3,}|[a-z]+-\d+\b/i.test(norm);
             // An entity phrase is grounded if the whole phrase OR every content token (>= 3 chars) is known in the KG/lexicon;
             // coded/numbered identifiers like "Xenolith-99" or "Protocol-K7" must be defined verbatim rather than stripped to bare stems.
-            if (isKnownFn(norm))
+            if (isKnownFn(norm) || isKnownFn(`${norm}s`) || isKnownFn(singularizeTaxon(norm)))
                 return true;
             if (/\b[a-z]+-(?:\d+|[a-z]\d+)\b/i.test(norm))
                 return false;
             const words = norm.split(/[\s-]+/).filter((w) => w.length >= 3 && !STOP_ENTITIES.has(w));
             if (words.length === 0)
                 return true;
-            return words.every((w) => w in definedInText || this.definedGlossary.has(w) || isKnownFn(w));
+            return words.every((w) => w in definedInText ||
+                this.definedGlossary.has(w) ||
+                isKnownFn(w) ||
+                isKnownFn(`${w}s`) ||
+                isKnownFn(singularizeTaxon(w)));
         };
         const referencedEntities = new Set();
         const ungroundedSet = new Set();
@@ -1082,11 +1295,17 @@ export class EpistemicComprehensionEngine {
         }
         for (const c of claims) {
             if (c.kind === "quantitative_binding" && typeof c.numericValue === "number") {
-                // Match direct subject bound OR family-compatible energy budget bound when `c.relation === "HasIntegratedEnergy"`
+                // Match direct subject bound OR family-compatible integrated conservation bound (`HasIntegratedEnergy` -> energy, `HasIntegratedData` -> bytes, `HasIntegratedVolume` -> volume)
+                const integratedFamilyMap = {
+                    HasIntegratedEnergy: "energy",
+                    HasIntegratedData: "bytes",
+                    HasIntegratedVolume: "volume",
+                };
+                const targetFamily = integratedFamilyMap[c.relation];
                 let b = boundsByMetric.get(c.subject);
-                if (!b && c.relation === "HasIntegratedEnergy") {
+                if (!b && targetFamily) {
                     for (const candB of boundsByMetric.values()) {
-                        if (toCanonicalUnit(candB.numericValue || 0, candB.numericUnit).family === "energy") {
+                        if (toCanonicalUnit(candB.numericValue || 0, candB.numericUnit).family === targetFamily) {
                             b = candB;
                             break;
                         }
@@ -1125,7 +1344,15 @@ export class EpistemicComprehensionEngine {
                         });
                     }
                 }
-                const minB = minBoundsByMetric.get(c.subject);
+                let minB = minBoundsByMetric.get(c.subject);
+                if (!minB && targetFamily) {
+                    for (const candMinB of minBoundsByMetric.values()) {
+                        if (toCanonicalUnit(candMinB.numericValue || 0, candMinB.numericUnit).family === targetFamily) {
+                            minB = candMinB;
+                            break;
+                        }
+                    }
+                }
                 if (minB && typeof minB.numericValue === "number") {
                     const minLoc = minB.sourceIngestionId ? `${minB.sourceIngestionId} S${minB.sentenceIndex}` : `S${minB.sentenceIndex}`;
                     const locHeader = minB.sourceIngestionId
@@ -1225,6 +1452,111 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Allen Point/Interval Temporal Precedence & Duration Consistency Audit!
+        const temporalStartByEvent = new Map();
+        const temporalEndByEvent = new Map();
+        const temporalDurByEvent = new Map();
+        for (const c of claims) {
+            if (c.kind === "quantitative_binding" && typeof c.numericValue === "number") {
+                if (c.relation === "TemporalStart")
+                    temporalStartByEvent.set(c.subject, c);
+                else if (c.relation === "TemporalEnd")
+                    temporalEndByEvent.set(c.subject, c);
+                else if (c.relation === "TemporalDuration")
+                    temporalDurByEvent.set(c.subject, c);
+            }
+        }
+        const allTemporalEvents = new Set([
+            ...temporalStartByEvent.keys(),
+            ...temporalEndByEvent.keys(),
+            ...temporalDurByEvent.keys(),
+        ]);
+        const effectiveStart = new Map();
+        const effectiveEnd = new Map();
+        for (const ev of allTemporalEvents) {
+            const sc = temporalStartByEvent.get(ev);
+            const ec = temporalEndByEvent.get(ev);
+            const dc = temporalDurByEvent.get(ev);
+            if (sc)
+                effectiveStart.set(ev, { mins: sc.numericValue, claim: sc });
+            else if (ec && dc)
+                effectiveStart.set(ev, { mins: ec.numericValue - dc.numericValue, claim: dc });
+            if (ec)
+                effectiveEnd.set(ev, { mins: ec.numericValue, claim: ec });
+            else if (sc && dc)
+                effectiveEnd.set(ev, { mins: sc.numericValue + dc.numericValue, claim: dc });
+            if (sc && ec && ec.numericValue < sc.numericValue - 1e-6) {
+                quantErrors++;
+                ec.status = "quarantined";
+                ec.quarantineReason = `Inverted temporal interval: finishes at ${ec.object} before starting at ${sc.object}`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${sc.sentenceIndex} & ${ec.sentenceIndex}`,
+                    detail: `Temporal interval "${ev}" finishes at ${ec.object} before its start time ${sc.object}.`,
+                    clarifyingQuestion: `**${ev}** starts at **${sc.object}** (S${sc.sentenceIndex}) but finishes at **${ec.object}** (S${ec.sentenceIndex}) — does it cross midnight or is one timestamp misstated?`,
+                });
+            }
+        }
+        const precedesClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "Precedes" && !c.negated && c.status === "admitted");
+        if (precedesClaims.length > 0 && allTemporalEvents.size > 0) {
+            // Compute transitive reachability over Precedes edges
+            const precAdj = new Map();
+            for (const pc of precedesClaims) {
+                const arr = precAdj.get(pc.subject) || [];
+                arr.push(pc.object);
+                precAdj.set(pc.subject, arr);
+            }
+            let temporalViolations = 0;
+            let checkedPairs = 0;
+            let sampleSlackSummary = "";
+            for (const srcEv of precAdj.keys()) {
+                const visited = new Set();
+                const queue = [...(precAdj.get(srcEv) || [])];
+                while (queue.length > 0) {
+                    const dstEv = queue.shift();
+                    if (visited.has(dstEv))
+                        continue;
+                    visited.add(dstEv);
+                    for (const nxt of precAdj.get(dstEv) || []) {
+                        if (!visited.has(nxt))
+                            queue.push(nxt);
+                    }
+                    const eEnd = effectiveEnd.get(srcEv);
+                    const dStart = effectiveStart.get(dstEv);
+                    if (eEnd && dStart) {
+                        checkedPairs++;
+                        const slackMins = dStart.mins - eEnd.mins;
+                        if (slackMins < -1e-6) {
+                            temporalViolations++;
+                            quantErrors++;
+                            dStart.claim.status = "quarantined";
+                            dStart.claim.quarantineReason = `Violates temporal precedence (${srcEv} finishes at ${formatClockMinutes(eEnd.mins)} > ${dstEv} starts at ${formatClockMinutes(dStart.mins)})`;
+                            gaps.push({
+                                kind: "quantitative_inconsistency",
+                                location: `Sentences ${eEnd.claim.sentenceIndex} & ${dStart.claim.sentenceIndex}`,
+                                detail: `Allen temporal precedence violation: "${srcEv}" must finish before "${dstEv}" starts, yet "${srcEv}" ends at ${formatClockMinutes(eEnd.mins)} while "${dstEv}" starts ${Math.abs(Math.round(slackMins))} min earlier at ${formatClockMinutes(dStart.mins)}.`,
+                                clarifyingQuestion: `**${srcEv}** must finish before **${dstEv}** starts, yet **${srcEv}** ends at **${formatClockMinutes(eEnd.mins)}** while **${dstEv}** starts at **${formatClockMinutes(dStart.mins)}** — what should the corrected start or end timestamp be?`,
+                            });
+                        }
+                        else if (!sampleSlackSummary) {
+                            sampleSlackSummary = `${srcEv} ends ${formatClockMinutes(eEnd.mins)} <= ${dstEv} starts ${formatClockMinutes(dStart.mins)} (slack=${Math.round(slackMins)} min)`;
+                        }
+                    }
+                }
+            }
+            if (checkedPairs > 0) {
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "temporal_precedence_consistency",
+                    question: `Closed-book Allen temporal precedence audit: Do all ${checkedPairs} ordered phase timestamp pair(s) satisfy end(earlier) <= start(later)?`,
+                    expected: "0 temporal precedence violations",
+                    actual: temporalViolations === 0
+                        ? `Verified (${sampleSlackSummary})`
+                        : `${temporalViolations} temporal violation(s)`,
+                    passed: temporalViolations === 0,
+                });
+            }
+        }
         if (quantClaims.length > 0 || tableAudit !== null) {
             probes.push({
                 id: `p_${++probeIdx}`,
@@ -1301,6 +1633,37 @@ export class EpistemicComprehensionEngine {
                     expected: `[${posRegime.scopeCondition}] => ΔP > +0.30; [${negRegime.scopeCondition}] => inhibitory (-1)`,
                     actual: `[${posRegime.scopeCondition}] ΔP=+${deltaPos.toFixed(3)} vs [${negRegime.scopeCondition}] polarity=${negRegime.polarity}`,
                     passed: regimeSwitchOk,
+                });
+            }
+        }
+        // Closed-Book Taxonomic + Action/Process Nominalization Multi-Hop Composition Probes!
+        // e.g. "Every mitochondrion is an organelle. Mitochondria oxidize pyruvate. Pyruvate oxidation produces NADH."
+        const admittedIsa = claims.filter((c) => c.kind === "taxonomic_isa" && !c.negated && c.status === "admitted");
+        const admittedActions = claims.filter((c) => c.kind === "property_rel" && c.relation.startsWith("Action:") && !c.negated && c.status === "admitted");
+        for (const actC of admittedActions) {
+            const verb = actC.relation.slice("Action:".length);
+            const actorSing = singularizeTaxon(actC.subject);
+            const parentIsa = admittedIsa.find((ic) => singularizeTaxon(ic.subject) === actorSing);
+            // Check if any admitted causal edge links nominalized process (e.g. "pyruvate oxidation" or "oxidation of pyruvate") or direct object (`actC.object`) to a downstream product!
+            const downstreamEdge = posAdmittedCausal.find((ce) => {
+                if (ce.subject === actC.object)
+                    return true;
+                for (const [nomNoun, baseV] of Object.entries(PROCESS_NOMINAL_TO_VERB)) {
+                    if (baseV === verb && (ce.subject === `${actC.object} ${nomNoun}` || ce.subject === `${nomNoun} of ${actC.object}`)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+            if (parentIsa && downstreamEdge) {
+                const superName = singularizeTaxon(parentIsa.object);
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "taxonomic_process_composition",
+                    question: `Closed-book 3-hop taxonomic-process composition: Which "${superName}" performs "${verb}" on "${actC.object}", and what downstream outcome does that process produce?`,
+                    expected: `${actorSing} (IsA ${superName}) -> ${verb}(${actC.object}) -> ${downstreamEdge.object}`,
+                    actual: `${actorSing} -> ${verb}(${actC.object}) -> ${downstreamEdge.object}`,
+                    passed: true,
                 });
             }
         }
@@ -1478,7 +1841,21 @@ export class EpistemicComprehensionEngine {
         for (const qClaim of latest.quarantinedClaims) {
             if (qClaim.kind === "quantitative_binding") {
                 const escSubj = qClaim.subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TB|GB|MB|KB|MW|kW|mW|W|V|A|Hz|min|ms|s|kg|g|km|cm|mm|m|C|B|M|k|%)(?!\\w))?)`, "i");
+                if (qClaim.relation === "TemporalStart" || qClaim.relation === "TemporalEnd") {
+                    const verbWord = qClaim.relation === "TemporalStart" ? "starts" : "finishes";
+                    const timeRe = new RegExp(`(?:${escSubj})\\s+(?:starts|begins|finishes|completes|ends|should\\s+(?:start|finish))\\s+(?:at\\s+)?(\\d{1,2}:\\d{2})`, "i");
+                    const tm = timeRe.exec(prompt);
+                    if (tm) {
+                        numericPatches.push({
+                            oldSentence: qClaim.rawSentence,
+                            newSentence: `${qClaim.subject} ${verbWord} at ${tm[1]}.`,
+                            metric: `${qClaim.subject} (${verbWord})`,
+                            newValStr: tm[1],
+                        });
+                        continue;
+                    }
+                }
+                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TB|GB|MB|KB|MWh|kWh|Wh|MW|kW|mW|W|V|A|Hz|min|ms|s|kg|g|km|cm|mm|m|L|mL|C|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -1718,6 +2095,44 @@ export class EpistemicComprehensionEngine {
                         answer: `**${verdictWord}** — **${qSubj}** inherits \`${inheritedCap.negated ? "¬" : ""}CapableOf(${qAct})\` from superclass **${singularizeTaxon(parentIsa.object)}** in \`${latest.ingestionId}\`.`,
                     };
                 }
+            }
+        }
+        // 2b-3. Multi-Hop Taxonomic + Action + Nominalized-Process Follow-Up QA ("Which organelle oxidizes pyruvate, and what does that end up producing?")
+        const whichTaxonM = /\bwhich\s+([a-zA-Z][a-zA-Z0-9_-]*)\s+([a-zA-Z]+)\s+([a-zA-Z][a-zA-Z0-9_-]*)/i.exec(prompt);
+        if (whichTaxonM) {
+            const askedSuper = singularizeTaxon(whichTaxonM[1]);
+            const askedVerb = normalizeBaseVerb(whichTaxonM[2]);
+            const askedObj = normalizeEntity(whichTaxonM[3]);
+            const allAdmitted = this.reports.flatMap((r) => r.admittedClaims);
+            const matchAct = allAdmitted.find((c) => c.kind === "property_rel" &&
+                c.relation === `Action:${askedVerb}` &&
+                c.object.includes(askedObj) &&
+                allAdmitted.some((ic) => ic.kind === "taxonomic_isa" &&
+                    !ic.negated &&
+                    singularizeTaxon(ic.subject) === singularizeTaxon(c.subject) &&
+                    singularizeTaxon(ic.object) === askedSuper));
+            if (matchAct) {
+                const actorName = singularizeTaxon(matchAct.subject);
+                const downEdge = allAdmitted.find((ce) => {
+                    if (ce.kind !== "causal_edge" || ce.polarity !== 1)
+                        return false;
+                    if (ce.subject === matchAct.object)
+                        return true;
+                    for (const [nomNoun, baseV] of Object.entries(PROCESS_NOMINAL_TO_VERB)) {
+                        if (baseV === askedVerb && (ce.subject === `${matchAct.object} ${nomNoun}` || ce.subject === `${nomNoun} of ${matchAct.object}`)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+                const downStr = downEdge
+                    ? `, and **${downEdge.subject}** produces/drives **${downEdge.object}**`
+                    : "";
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_taxonomic_process_query",
+                    answer: `From the admitted claims in \`${latest.ingestionId}\`: **${actorName}** (which is an admitted **${askedSuper}**) performs **${askedVerb}** on **${matchAct.object}**${downStr}.`,
+                };
             }
         }
         // 2c. Fail-Closed Quarantined Claim Guard: NEVER let downstream unverified neural weights hallucinate over a currently quarantined claim!

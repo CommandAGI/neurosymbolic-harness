@@ -195,7 +195,7 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
   // Split compound clauses on `, then `, ` then `, ` and then `, or ` and <imperative-verb>`
   const rawClauses = masked
     .split(
-      /\s*(?:,\s*then\s+|\s+and\s+then\s+|\s+then\s+|;\s*|\s+and\s+(?=(?:open|launch|start|click|tap|press|hit|type|write|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list)\b))/i,
+      /\s*(?:,\s*then\s+|\s+and\s+then\s+|\s+then\s+|;\s*|\s+and\s+(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list)\b))/i,
     )
     .map((c) => unmask(c).trim())
     .filter(Boolean);
@@ -295,6 +295,26 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
       subgoals.push({
         kind: "shell_command",
         command: `printf '%s\\n' ${shellSingleQuote(content)} >> ${shellSingleQuote(filePath)}`,
+        expectedFile: { path: filePath, content },
+        rawClause: clause,
+      });
+      continue;
+    }
+
+    const writeToFileM =
+      /^(?:write|save|put)\s+([\s\S]+?)\s+(?:to|into)\s+(?:file\s+)?((?:[^\s"']*[./][^\s"']+)|(?:["'][^"']*[./][^"']+["']))$/i.exec(
+        clause,
+      );
+    if (writeToFileM && !/\b(?:field|box|input|bar|window)\b/i.test(writeToFileM[2])) {
+      const content = splitTrailingKeyDirective(writeToFileM[1]).cleanPayload;
+      const filePath = stripOuterQuotes(writeToFileM[2].trim());
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({
+        kind: "shell_command",
+        command: `printf '%s\\n' ${shellSingleQuote(content)} > ${shellSingleQuote(filePath)}`,
         expectedFile: { path: filePath, content },
         rawClause: clause,
       });

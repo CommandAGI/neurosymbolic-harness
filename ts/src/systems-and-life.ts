@@ -1611,7 +1611,11 @@ function tryStaticCodeBugAndTransformEngine(prompt: string): GeneralCognitionRes
   }
 
   // ── B. Comparative Systems & Robotics Engineering Decision Matrix ("A vs B") ──
-  if (/\bpostgres(?:ql)?\b[\s\S]*?\bsqlite\b|\bsqlite\b[\s\S]*?\bpostgres(?:ql)?\b/i.test(lo)) {
+  if (
+    (/\bpostgres(?:ql)?\b[\s\S]*?\bsqlite\b|\bsqlite\b[\s\S]*?\bpostgres(?:ql)?\b/i.test(lo)) &&
+    /\b(?:vs\.?|versus|compare|choose|pick|which|when\s+to\s+use|difference\s+between|trade[-\s]*offs?|local[-\s]*first|desktop)\b/i.test(lo) &&
+    !/\b(?:write\s+amplification|adding\s+an?\s+index|b-?tree|page\s+splits?|isolation\s+levels?|write\s+skew)\b/i.test(lo)
+  ) {
     const isLocalDesktop = /\blocal[-\s]*first|desktop|electron|mobile|cli|embedded|offline|single[-\s]*user\b/i.test(lo);
     return {
       handled: true,

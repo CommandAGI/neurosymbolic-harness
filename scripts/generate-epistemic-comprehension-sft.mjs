@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 504;
+  const totalFamilies = 720;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 6;
+    const kind = i % 8;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -216,7 +216,7 @@ async function main() {
           family: "contradiction_socratic_regime_repair",
         });
       }
-    } else {
+    } else if (kind === 5) {
       // 6. MinBound violation + Circular HasPrerequisite DAG cycle -> quarantine -> interactive cycle-retraction & min-bound repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Minimum battery voltage is 11.5 V. The battery voltage operates at 9800 mV. ${a} requires ${b}. ${b} requires ${c}. ${c} requires ${a}.`;
@@ -231,6 +231,36 @@ async function main() {
             [`The battery voltage operates at 12.2 V, and ${c} does not require ${a}.`, r2.answer],
           ],
           family: "minbound_and_dag_cycle_repair",
+        });
+      }
+    } else if (kind === 6) {
+      // 7. Non-monotonic defeasible default + explicit subclass specificity override -> UNDERSTOOD + subclass QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Normally, ${aCls} can transfer energy. Every ${a} is a ${aCls}. However, ${a} cannot transfer energy.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Can a ${a} transfer energy?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and audit this passage: ${passage}`, conciseReportReply(r1)],
+            [`Can a ${a} transfer energy?`, r2.answer],
+          ],
+          family: "defeasible_specificity_override",
+        });
+      }
+    } else {
+      // 8. Allen Temporal Precedence Violation -> quarantine -> Socratic timestamp repair -> UNDERSTOOD!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Phase ${a} finishes before Phase ${b} starts. Phase ${a} finishes at 14:00. Phase ${b} starts at 13:30.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Phase ${b} starts at 14:30`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Read and verify this schedule: ${passage}`, conciseReportReply(r1)],
+            [`Phase ${b} starts at 14:30`, r2.answer],
+          ],
+          family: "temporal_precedence_and_repair",
         });
       }
     }

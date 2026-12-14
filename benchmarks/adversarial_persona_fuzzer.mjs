@@ -2114,6 +2114,91 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 81. Wave 24A: Universal Rate*Duration Conservation, Allen Temporal Precedence Repair & 3-Hop Taxonomic-Process Composition ──
+  {
+    sessionId: "fuzz_wave24_throughput_temporal_and_taxonomic_process",
+    category: "wave24_throughput_temporal_rle_lis_and_nat",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this passage: Maximum backup buffer size is 2 GB. The telemetry recorder streams data at 80 MB/s for 30 s.",
+        mustMatch: /quantitative_inconsistency[\s\S]*2\.4 GB/i,
+      },
+      {
+        prompt:
+          "Read and verify this schedule: Phase Alpha finishes before Phase Beta starts. Phase Alpha finishes at 14:00. Phase Beta starts at 13:30.",
+        mustMatch: /temporal_precedence_consistency[\s\S]*14:00[\s\S]*13:30/i,
+      },
+      {
+        prompt: "Phase Beta starts at 14:30",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "Ingest this biology passage: Every mitochondrion is an organelle. Mitochondria oxidize pyruvate. Pyruvate oxidation produces NADH.",
+        mustMatch: /UNDERSTOOD[\s\S]*taxonomic_process_composition/,
+      },
+      {
+        prompt: "Which organelle oxidizes pyruvate, and what does that end up producing?",
+        mustMatch: /mitochondrion[\s\S]*pyruvate[\s\S]*nadh/i,
+      },
+    ],
+  },
+
+  // ── 82. Wave 24B: Multi-Turn RLE Encode/Decode, O(N log N) LIS + Path Reconstruction, Native Verified Neural Rollout & TCP/B-Tree Systems ──
+  {
+    sessionId: "fuzz_wave24_rle_lis_native_rollout_and_systems",
+    category: "wave24_throughput_temporal_rle_lis_and_nat",
+    turns: [
+      {
+        prompt:
+          'write a python function `run_length_encode(s)` that compresses consecutive identical characters like "aaabbcccc" into "a3b2c4" (and returns "" for empty string)',
+        mustMatch: /def run_length_encode/,
+        pyAssert: 'assert run_length_encode("aaabbcccc") == "a3b2c4" and run_length_encode("") == ""',
+      },
+      {
+        prompt: 'now write `run_length_decode(encoded)` that handles multi-digit counts like "a12b3"',
+        mustMatch: /def run_length_decode/,
+        pyAssert: 'assert run_length_decode("a12b3") == "a"*12 + "b"*3 and run_length_decode("") == ""',
+      },
+      {
+        prompt:
+          "write a python function `longest_increasing_subsequence(nums)` in O(n log n) time using patience sorting / bisect",
+        mustMatch: /bisect_left/,
+        pyAssert: "assert longest_increasing_subsequence([10,9,2,5,3,7,101,18]) == 4",
+      },
+      {
+        prompt: "how do i modify that to reconstruct and return the actual subsequence elements themselves?",
+        mustMatch: /def longest_increasing_subsequence_elements[\s\S]*parent/,
+        pyAssert:
+          "r = longest_increasing_subsequence_elements([10,9,2,5,3,7,101,18]); assert len(r) == 4 and r == sorted(r) and len(set(r)) == 4",
+      },
+      {
+        prompt:
+          "Write a Python function sum_even_numbers(nums) that returns the sum of all even integers in a list, where sum_even_numbers([1, 2, 3, 4, 6]) == 12 and sum_even_numbers([1, 3, 5]) == 0",
+        mustMatch: /def sum_even_numbers/,
+        pyAssert: "assert sum_even_numbers([1, 2, 3, 4, 6]) == 12 and sum_even_numbers([1, 3, 5]) == 0",
+      },
+      {
+        prompt:
+          "Write a python function rect_perim_w24(l, b) to find the perimeter of a rectangle, where rect_perim_w24(3, 5) == 16 and rect_perim_w24(2, 4) == 12",
+        mustMatch: /def rect_perim_w24[\s\S]*Sandbox Verification/,
+        pyAssert: "assert rect_perim_w24(3, 5) == 16 and rect_perim_w24(2, 4) == 12",
+      },
+      {
+        prompt:
+          "why does TCP need TIME_WAIT for 2*MSL after closing a connection, and why is tcp_tw_recycle dangerous behind NAT?",
+        mustMatch: /LAST_ACK[\s\S]*PAWS[\s\S]*NAT/,
+      },
+      {
+        prompt:
+          "why does adding an index in SQLite or Postgres sometimes make WRITE throughput significantly slower and cause write amplification?",
+        mustMatch: /page splits[\s\S]*HOT[\s\S]*Heap-Only Tuple/i,
+        mustNotMatch: /SQLite vs\. PostgreSQL — Architectural Tradeoff/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
