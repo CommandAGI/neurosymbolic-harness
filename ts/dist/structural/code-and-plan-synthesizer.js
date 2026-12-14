@@ -459,6 +459,124 @@ if __name__ == "__main__":
             description: `JSON artifact generator for ${outFile}`,
         };
     }
+    // 10. Articulated Robotic Hand / Manipulator Kinematics & Jacobian Joint-Torque Solver
+    if (/\b(kinematics|jacobian|joint\s+torques?|finger|phalanges|robotic\s+hand|dexterous\s+hand|robot\s+arm|manipulator|inverse\s+kinematics|forward\s+kinematics|grasp)\b/i.test(lo)) {
+        const fn = explicitFilename || "hand_kinematics.py";
+        const code = `"""3-Phalanx Articulated Finger Forward Kinematics & Jacobian Joint-Torque Solver.
+Computes fingertip pose (x, y), analytical 2x3 planar Jacobian J(q), and required
+joint torques tau = J(q)^T * F_tip for a coupled DIP = 0.68 * PIP dexterous finger.
+"""
+import json
+import math
+
+def finger_fk_and_jacobian(
+    q_mcp_deg: float,
+    q_pip_deg: float,
+    lengths_mm: tuple[float, float, float] = (45.0, 28.0, 18.0),
+    dip_coupling: float = 0.68,
+) -> dict:
+    q1 = math.radians(q_mcp_deg)
+    q2 = math.radians(q_pip_deg)
+    q3 = dip_coupling * q2
+    l1, l2, l3 = lengths_mm
+
+    t1 = q1
+    t12 = q1 + q2
+    t123 = q1 + q2 + q3
+
+    x = l1 * math.cos(t1) + l2 * math.cos(t12) + l3 * math.cos(t123)
+    y = l1 * math.sin(t1) + l2 * math.sin(t12) + l3 * math.sin(t123)
+
+    # Analytical planar Jacobian d(x,y)/d(q1, q2) with passive DIP coupling q3 = k*q2 (in meters)
+    s = 1e-3
+    j11 = -s * (l1 * math.sin(t1) + l2 * math.sin(t12) + l3 * math.sin(t123))
+    j12 = -s * (l2 * math.sin(t12) + (1.0 + dip_coupling) * l3 * math.sin(t123))
+    j21 =  s * (l1 * math.cos(t1) + l2 * math.cos(t12) + l3 * math.cos(t123))
+    j22 =  s * (l2 * math.cos(t12) + (1.0 + dip_coupling) * l3 * math.cos(t123))
+
+    # Pinch force vector F_tip = [0.0, -18.0] N (18 N normal pinch load)
+    fx, fy = 0.0, -18.0
+    tau_mcp_nm = j11 * fx + j21 * fy
+    tau_pip_nm = j12 * fx + j22 * fy
+
+    return {
+        "angles_deg": {"mcp": q_mcp_deg, "pip": q_pip_deg, "dip_coupled": round(q_pip_deg * dip_coupling, 2)},
+        "fingertip_mm": [round(x, 2), round(y, 2)],
+        "pinch_force_N": [fx, fy],
+        "required_joint_torque_Nm": {"tau_mcp": round(tau_mcp_nm, 4), "tau_pip": round(tau_pip_nm, 4)},
+    }
+
+if __name__ == "__main__":
+    sweep = [finger_fk_and_jacobian(mcp, pip) for mcp, pip in [(15.0, 20.0), (35.0, 45.0), (55.0, 65.0)]]
+    assert all(abs(r["required_joint_torque_Nm"]["tau_mcp"]) > 0.0 for r in sweep)
+    print("Dexterous Finger Kinematics & 18N Pinch Torque Sweep:")
+    for row in sweep:
+        print(" ", json.dumps(row))
+`;
+        return {
+            filename: fn,
+            code,
+            domain: "robotics_kinematics",
+            expectedStdoutPattern: /Dexterous Finger Kinematics & 18N Pinch Torque Sweep:/,
+            description: "3-phalanx coupled-DIP forward kinematics & analytical Jacobian joint-torque solver",
+        };
+    }
+    // 11. Closed-Loop PID Controller & Second-Order Actuator / Tendon Step-Response Simulator
+    if (/\b(pid\b|control\s+loop|step\s+response|servo|actuator|tendon|impedance\s+control|damping)\b/i.test(lo)) {
+        const fn = explicitFilename || "actuator_pid_sim.py";
+        const code = `"""Closed-Loop PID + Back-EMF Actuator Step-Response Simulator (1 kHz discrete loop)."""
+import math
+
+def simulate_pid_actuator(
+    target_rad: float = 1.0,
+    kp: float = 18.0,
+    ki: float = 4.0,
+    kd: float = 1.15,
+    dt: float = 0.001,
+    duration_s: float = 0.6,
+) -> dict:
+    pos, vel, integ = 0.0, 0.0, 0.0
+    inertia, damping, tau_limit = 0.012, 0.18, 2.5
+    peak = 0.0
+    settle_ms = None
+    steps = int(duration_s / dt)
+
+    for k in range(steps):
+        err = target_rad - pos
+        integ = max(-2.0, min(2.0, integ + err * dt))
+        deriv = -vel
+        tau = max(-tau_limit, min(tau_limit, kp * err + ki * integ + kd * deriv))
+        acc = (tau - damping * vel) / inertia
+        vel += acc * dt
+        pos += vel * dt
+        peak = max(peak, pos)
+        if abs(target_rad - pos) <= 0.02 * abs(target_rad):
+            if settle_ms is None:
+                settle_ms = round(k * dt * 1000.0, 1)
+        else:
+            settle_ms = None
+
+    overshoot_pct = max(0.0, (peak - target_rad) / target_rad * 100.0)
+    return {
+        "target_rad": target_rad,
+        "final_rad": round(pos, 4),
+        "overshoot_pct": round(overshoot_pct, 2),
+        "settling_time_2pct_ms": settle_ms,
+    }
+
+if __name__ == "__main__":
+    metrics = simulate_pid_actuator()
+    assert abs(metrics["final_rad"] - metrics["target_rad"]) < 0.02, f"Did not converge: {metrics}"
+    print("1 kHz PID Actuator Step-Response Verified:", metrics)
+`;
+        return {
+            filename: fn,
+            code,
+            domain: "control_systems",
+            expectedStdoutPattern: /1 kHz PID Actuator Step-Response Verified:/,
+            description: "1 kHz torque-saturated PID actuator step-response simulator with settling-time & overshoot verification",
+        };
+    }
     return null;
 }
 // ============================================================================

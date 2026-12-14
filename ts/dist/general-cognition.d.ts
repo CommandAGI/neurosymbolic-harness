@@ -24,8 +24,12 @@ export declare function trySolveWordProblem(prompt: string): GeneralCognitionRes
 export declare function trySummarizeText(prompt: string): GeneralCognitionResult | null;
 export declare function tryOfficeAndEverydayTasks(prompt: string): GeneralCognitionResult | null;
 export declare function tryEverydayScienceAndEngineering(prompt: string): GeneralCognitionResult | null;
-export declare function tryConversationalAndMissionGateway(prompt: string): GeneralCognitionResult | null;
+export declare function tryConversationalAndMissionGateway(prompt: string, options?: {
+    contextSubject?: string | null;
+}): GeneralCognitionResult | null;
 export declare function unwrapDiscourseIdioms(prompt: string): string;
 export declare function tryPragmaticAndTradeoffReasoning(rawPrompt: string): GeneralCognitionResult | null;
-export declare function tryGeneralCognition(prompt: string): GeneralCognitionResult | null;
+export declare function tryGeneralCognition(prompt: string, options?: {
+    contextSubject?: string | null;
+}): GeneralCognitionResult | null;
 //# sourceMappingURL=general-cognition.d.ts.map

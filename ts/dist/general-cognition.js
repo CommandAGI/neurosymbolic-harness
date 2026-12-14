@@ -320,7 +320,7 @@ export function tryEverydayScienceAndEngineering(prompt) {
     return null;
 }
 // ─── 5. Warm Conversational Partner & Background Business/Mission Handoff ────
-export function tryConversationalAndMissionGateway(prompt) {
+export function tryConversationalAndMissionGateway(prompt, options) {
     const lo = prompt.trim().toLowerCase();
     // Warm conversational gratitude / acknowledgment ("thanks, that actually helps put it in perspective", "thank you so much")
     if (/^(?:thanks?|thank\s+you|thx|appreciate\s+(?:it|that)|that\s+(?:really\s+|actually\s+)?helps)\b/i.test(lo)) {
@@ -408,8 +408,36 @@ export function tryConversationalAndMissionGateway(prompt) {
             answer: "Running smoothly and ready to build — what are we tackling today?",
         };
     }
-    // Capability self-description ("what can you do", "what are you capable of", "who are you")
-    if (/^(?:what\s+can\s+you\s+do|what\s+are\s+you\s+capable\s+of|what\s+do\s+you\s+do|who\s+are\s+you|how\s+can\s+you\s+help(?:\s+me)?)[?!.]*$/i.test(lo)) {
+    // Conversational coding / programming meta-capability inquiry ("uhh ok. what about coding? can you code?", "do you write code?", "what languages can you code in?")
+    // Strict syntactic guard: match meta-capability inquiries, NOT concrete coding tasks ("can you code a note taking app", "can you write a function that...")
+    const hasConcreteCodingTaskObject = /\b(?:code|write|program|implement|build)\s+(?:me\s+)?(?:a|an|the)\s+(?!code\b|program\b|script\b\s*[?.!]*$)[a-z0-9_-]+/i.test(lo) ||
+        /\b(?:that\s+computes|that\s+calculates|that\s+sorts|for\s+the\s+|to\s+compute|to\s+solve|crud|rest\s+api|endpoint|\.py\b|\.ts\b|\.js\b)\b/i.test(lo);
+    if (!hasConcreteCodingTaskObject &&
+        (/(?:what\s+about|how\s+about)\s+(?:coding|programming|writing\s+code|software)\b/i.test(lo) ||
+            /\b(?:can\s+you|do\s+you|are\s+you\s+able\s+to|know\s+how\s+to)\s+(?:code|program|write\s+code|write\s+programs|write\s+scripts|debug\s+code)\s*[?.!]*$/i.test(lo) ||
+            /\bwhat\s+(?:programming\s+)?languages\s+(?:can\s+you|do\s+you)\s+(?:code|write|program|use|know)\b/i.test(lo))) {
+        const ctx = options?.contextSubject?.trim();
+        const ctxLine = ctx
+            ? `\n\nSince we're working on **${ctx}**, tell me to:\n` +
+                `• *"Write a Python script \`hand_kinematics.py\` for finger forward kinematics & joint torques and run it"*\n` +
+                `• *"Write a Python PID actuator step-response simulator \`actuator_pid_sim.py\` and run it"*\n` +
+                `• Or ask for a multi-file **Express / FastAPI / React / Electron** control dashboard in this workspace.`
+            : `\n\nTry asking me right here:\n` +
+                `• *"Write a Python script \`lif_neuron.py\` simulating a spiking LIF neuron and run it"*\n` +
+                `• *"Build a note-taking CRUD API and frontend"* (multi-file synthesized app in this workspace)\n` +
+                `• *"Patch a Python bug"* (verified in an isolated \`python3 -I\` sandbox before answering)`;
+        return {
+            handled: true,
+            route: "general:capability_coding",
+            answer: `Yes — I write, edit, and execute real verified code directly in this chat's working directory (zero external LLM calls):\n\n` +
+                `• **Runnable Python Simulations & Algorithms (\`.py\`):** Written to disk, executed via \`python3\`, and checked against runtime postconditions (kinematics/Jacobians, PID control, ODEs, spiking neurons, number theory, data structures).\n` +
+                `• **Full-Stack & Desktop Apps:** Multi-file **TypeScript / JavaScript (Express, React, Electron)**, **Python (FastAPI)**, and interactive **HTML/CSS/SVG** interfaces.\n` +
+                `• **Executable CAD & Schematics:** Declarative 3D assemblies (\`.3d.tsx\`), 2D engineering blueprints (\`.svg\`), and EDA circuit boards (\`.eda.json\`).` +
+                ctxLine,
+        };
+    }
+    // Capability self-description ("what can you do", "what else can you do", "what are you capable of", "who are you")
+    if (/^(?:(?:so|ok|uhh?|well|and)\s*[,.]?\s*)?(?:what\s+(?:else\s+)?can\s+you\s+(?:do|build|make|help\s+with)|what\s+are\s+you\s+capable\s+of|what\s+are\s+your\s+capabilities|what\s+do\s+you\s+do|who\s+are\s+you|how\s+can\s+you\s+help(?:\s+me)?)[?!.]*$/i.test(lo)) {
         return {
             handled: true,
             route: "general:capability_overview",
@@ -530,10 +558,10 @@ export function tryPragmaticAndTradeoffReasoning(rawPrompt) {
     }
     return null;
 }
-export function tryGeneralCognition(prompt) {
+export function tryGeneralCognition(prompt, options) {
     return (trySummarizeText(prompt) ||
         trySolveWordProblem(prompt) ||
-        tryConversationalAndMissionGateway(prompt) ||
+        tryConversationalAndMissionGateway(prompt, options) ||
         tryPragmaticAndTradeoffReasoning(prompt) ||
         tryOfficeAndEverydayTasks(prompt) ||
         tryEverydayScienceAndEngineering(prompt));

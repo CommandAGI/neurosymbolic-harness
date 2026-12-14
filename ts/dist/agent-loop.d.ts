@@ -31,6 +31,7 @@ export declare function runWorkspaceAgentTurn(params: {
     chatId: string | number;
     prompt: string;
     activeFile?: string | null;
+    contextSubject?: string | null;
     researchFn?: (topic: string) => ResearchedFact[];
 }): Promise<WorkspaceAgentTurnResult>;
 //# sourceMappingURL=agent-loop.d.ts.map
