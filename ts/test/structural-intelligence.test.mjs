@@ -6,6 +6,13 @@ import test from "node:test";
 
 import {
   StructuralCognitiveRuntime,
+  ProbabilisticLogicTMS,
+  StructuralCausalModel,
+  parseBeliefAssertion,
+  synthesizeVerifiedPythonProgram,
+  synthesizeDomainExecutionChecklist,
+  extractFormatConstraints,
+  formatGroundedComparison,
   canonicalJson,
   sha256Hex,
   makeQuantity,
@@ -40,7 +47,7 @@ test("All registered Operators, Bridges, and Claims validate against Draft 2020-
   const bridges = rt.definitionGraph.listAdmittedBridges().map((b) => b.contract);
   const claims = rt.claimGraph.listClaims();
 
-  assert.ok(ops.length >= 10);
+  assert.ok(ops.length >= 22);
   assert.ok(bridges.length >= 2);
   assert.ok(claims.length >= 6);
 
@@ -377,4 +384,133 @@ test("Zero-retrain test-time pack injection (pack.heldout.science) & multi-turn 
   assert.equal(t3.workspaceMutations.length, 1);
   assert.equal(t3.workspaceMutations[0].path, "bci-financial-model.csv");
   assert.match(t3.workspaceMutations[0].content, /Grounded:exocortex-pitch-deck-final\.html/);
+});
+
+test("Colloquial affordance grounding, multi-turn perturbation, and mass-invariance proof (no literal 'pendulum' keyword)", async () => {
+  const rt = new StructuralCognitiveRuntime();
+  const s1 = await rt.runTurn({
+    sessionId: "crane-session",
+    prompt: "say i hang a 2kg sensor pod from a 1.8m cable on a crane and the wind gusts it out to like 50 degrees, how slow is it swinging?",
+  });
+  assert.equal(s1.handled, true);
+  assert.equal(s1.outcome.status, "ok");
+  assert.equal(s1.outcome.verified, true);
+  assert.ok(Math.abs(Number(s1.outcome.value?.period_s) - 2.82589) < 0.01);
+
+  const s2 = await rt.runTurn({
+    sessionId: "crane-session",
+    prompt: "what if we shorten the cable to 90 cm?",
+  });
+  assert.equal(s2.handled, true);
+  assert.equal(s2.outcome.status, "ok");
+  assert.ok(Math.abs(Number(s2.outcome.value?.period_s) - 1.9982) < 0.01);
+  assert.match(s2.responseText, /-29\.29%/);
+
+  const s3 = await rt.runTurn({
+    sessionId: "crane-session",
+    prompt: "wait does the 2kg mass change the period or nah?",
+  });
+  assert.equal(s3.handled, true);
+  assert.equal(s3.outcome.status, "ok");
+  assert.match(s3.responseText, /does not change the period/i);
+  assert.match(s3.responseText, /wind drag/i);
+});
+
+test("Expanded Structural Packs: thermodynamics, CS circuit depth, battery/ADC follow-ups, code bug doctor, and premise guard", async () => {
+  const rt = new StructuralCognitiveRuntime();
+
+  const thermo = await rt.runTurn({
+    sessionId: "packs-1",
+    prompt: "what happens if you drop an ice cube into hot olive oil?",
+  });
+  assert.equal(thermo.outcome.status, "ok");
+  assert.match(thermo.responseText, /997/);
+  assert.match(thermo.responseText, /910/);
+
+  const carry = await rt.runTurn({
+    sessionId: "packs-2",
+    prompt: "why do neural nets struggle so much with carrying a number in long addition?",
+  });
+  assert.equal(carry.outcome.status, "ok");
+  assert.match(carry.responseText, /TC\}\^0/i);
+
+  const bat1 = await rt.runTurn({
+    sessionId: "packs-bat",
+    prompt: "if my wireless headset draws 185 mA from a 1200 mAh LiPo battery how long will it run?",
+  });
+  assert.equal(bat1.outcome.status, "ok");
+  assert.match(bat1.responseText, /5\.51 hours/);
+
+  const bat2 = await rt.runTurn({
+    sessionId: "packs-bat",
+    prompt: "what if we drop current draw down to 65 mA?",
+  });
+  assert.equal(bat2.outcome.status, "ok");
+  assert.match(bat2.responseText, /15\.69 hours/);
+  assert.match(bat2.responseText, /2\.85×/);
+
+  const bug = await rt.runTurn({
+    sessionId: "packs-bug",
+    prompt: "why is 0.1 + 0.2 == 0.3 False in Python and JS?",
+  });
+  assert.equal(bug.outcome.status, "ok");
+  assert.match(bug.responseText, /IEEE-754/);
+
+  const vac = await rt.runTurn({
+    sessionId: "packs-vac",
+    prompt: "how fast does sound travel in a vacuum?",
+  });
+  assert.equal(vac.outcome.status, "ok");
+  assert.match(vac.responseText, /0 m\/s/);
+});
+
+test("Verified Python synthesis (LIF neuron & XOR MLP), domain checklist, online TMS species inheritance, and multi-hop causal do(X=0)", () => {
+  for (const prompt of [
+    "write a python script lif_neuron.py that simulates a leaky integrate and fire neuron",
+    "write a python script xor_nn.py that trains a neural net from scratch on XOR",
+  ]) {
+    const syn = synthesizeVerifiedPythonProgram(prompt);
+    assert.ok(syn, `Expected synthesis for: ${prompt}`);
+    const py = spawnSync("python3", ["-c", syn.code], { encoding: "utf-8" });
+    assert.equal(py.status, 0, py.stderr);
+    assert.match(py.stdout, syn.expectedStdoutPattern);
+  }
+
+  const chk = synthesizeDomainExecutionChecklist("make a ruthless 30-day execution checklist for our bci wearable");
+  assert.equal(chk.topic, "bci_wearable");
+  assert.equal(chk.items.length, 6);
+
+  const fmt = extractFormatConstraints("what is the difference between precision and accuracy in two sentences?");
+  assert.equal(fmt.exactSentences, 2);
+  const cmp = formatGroundedComparison(
+    { name: "Precision", category: "noun", definition: 'the quality of being reproducible in amount or performance; "note the precision"' },
+    { name: "Accuracy", category: "noun", definition: 'the quality of being near to the true value; "doubt the accuracy of his compass"' },
+    fmt,
+    0.72
+  );
+  assert.ok(!cmp.includes("compass"));
+  assert.equal(cmp.split(/(?<=[.!?])\s+/).length, 2);
+
+  // Online invented-species TMS defeasible inheritance & non-monotonic exception override
+  const tms = new ProbabilisticLogicTMS();
+  const b1 = parseBeliefAssertion("all glorpions can teleport");
+  const b2 = parseBeliefAssertion("blargs are glorpions");
+  assert.ok(b1 && b2);
+  tms.assertBelief(b1.subj, b1.rel, b1.obj, { negated: b1.negated, probability: 0.98, source: "user" });
+  tms.assertBelief(b2.subj, b2.rel, b2.obj, { negated: b2.negated, probability: 0.98, source: "user" });
+  assert.equal(tms.prove("blargs", "CapableOf", "teleport").verdict, "yes");
+
+  const b3 = parseBeliefAssertion("blargs cannot teleport");
+  assert.ok(b3);
+  tms.assertBelief(b3.subj, b3.rel, b3.obj, { negated: b3.negated, probability: 0.98, source: "user" });
+  assert.equal(tms.prove("blargs", "CapableOf", "teleport").verdict, "no");
+
+  // Transitive multi-hop causal do(X=0) propagation
+  const scm = new StructuralCausalModel();
+  assert.ok(scm.tryLearnCausalStatement("thermal runaway causes electrolyte venting"));
+  assert.ok(scm.tryLearnCausalStatement("electrolyte venting causes enclosure overpressure"));
+  const cAns = scm.tryAnswerCausalQuery("what happens if we prevent thermal runaway?");
+  assert.ok(cAns?.handled);
+  assert.match(cAns.answer, /electrolyte venting/);
+  assert.match(cAns.answer, /enclosure overpressure/);
 });

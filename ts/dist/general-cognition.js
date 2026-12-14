@@ -330,6 +330,32 @@ export function tryConversationalAndMissionGateway(prompt) {
             answer: `Glad that helped! Whenever you're ready for the next small step — whether talking something else through, sketching a plan, or building something together — I'm right here.`,
         };
     }
+    // Casual human check-in / rough day / conversational opener ("hey man, rough sunday afternoon", "long day", "how's it going")
+    if (/^(?:hey|hi|yo|man|ugh|phew|welp)\b[\s\S]{0,45}?\b(?:rough|long|brutal|crazy|tough|exhausting|weird|quiet|slow)\s+(?:day|week|weekend|morning|afternoon|evening|night|sunday|monday|friday)\b/i.test(lo) ||
+        /^(?:rough|long|tough|brutal)\s+(?:day|week|morning|afternoon|evening|night|sunday|monday)\b/i.test(lo) ||
+        /^(?:hey|hi|yo)(?:\s+(?:man|dude|there|dick))?[,.!]?\s*(?:how(?:'s|\s+is)\s+it\s+going|what(?:'s|\s+is)\s+up|how\s+are\s+you)\b[?!.]*$/i.test(lo)) {
+        const isRough = /\b(rough|long|brutal|crazy|tough|exhausting)\b/i.test(lo);
+        return {
+            handled: true,
+            route: "general:casual_human_checkin",
+            answer: isRough
+                ? `Sorry it's been a rough stretch today. Want to vent and unpack what's dragging on you, or take one annoying thing off your plate and knock it out together?`
+                : `Doing well and ready to roll — what's on your mind today?`,
+        };
+    }
+    // Multi-project / multi-startup WIP overload ("building 4 startups at once and none of them are finished", "spread too thin across 3 projects")
+    if (/\b(?:building|running|working\s+on|juggling|spinning)\s+(?:\d+|two|three|four|five|too\s+many|multiple|several)\s+(?:startups?|companies|projects?|things|products?)\b/i.test(lo) ||
+        /\b(?:none\s+of\s+them\s+are\s+(?:finished|done|shipped)|spread\s+too\s+thin|pulled\s+in\s+(?:\d+|too\s+many)\s+directions)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "general:founder_wip_triage",
+            answer: `Running multiple half-finished ventures in parallel kills momentum through **context-switching tax** — you pay 100% of the mental overhead on all of them while none crosses the shipping threshold that produces real user or revenue feedback.\n\n` +
+                `If we cut ruthlessly right now instead of giving generic advice:\n` +
+                `1. **Name the contenders:** Tell me the 2 strongest ones (e.g., *"help me triage between X and Y"*), and I'll score them head-to-head on feedback-loop speed, capital burn, time-to-first-dollar, and technical moat.\n` +
+                `2. **Freeze the rest for 30 days:** Put non-P0 projects in explicit maintenance freeze (zero new features) until P0 hits one concrete external milestone.\n` +
+                `3. **Lock a 4-week deliverable checklist:** Once you pick P0, we'll drop a week-by-week engineering checklist right into this workspace.`,
+        };
+    }
     // Open invitation to chat naturally
     if (/^(?:how\s+about\s+we\s+(?:have\s+a\s+)?chat|let'?s\s+(?:have\s+a\s+)?(?:chat|talk)|wanna\s+chat|want\s+to\s+talk|can\s+we\s+talk|talk\s+to\s+me)\b/i.test(lo)) {
         return {
@@ -445,8 +471,8 @@ export function tryPragmaticAndTradeoffReasoning(rawPrompt) {
                 `• **Clean escape hatch:** Enforce strict internal module boundaries (no cross-module DB table reaches) inside one deployable unit now, and extract **only** the single workload that genuinely demands independent scaling or a different runtime (e.g. heavy GPU/worker jobs) once real traffic proves it.`,
         };
     }
-    // General "arguing about / deciding between A vs B ... what should we do"
-    const tradeoffM = /\b(?:arguing\s+about|deciding\s+between|torn\s+between|choose\s+between|choosing\s+between|should\s+we\s+(?:use|pick|go\s+with))\s+([a-z0-9][a-z0-9\s.+/#-]{1,32}?)\s+(?:vs\.?|versus|or)\s+([a-z0-9][a-z0-9\s.+/#-]{1,32}?)(?:\s+(?:for|in|at|on)\s+([^,?.!]{2,45}))?(?:[,?.!]|$)/i.exec(unwrapped);
+    // General "arguing about / deciding between / triage between A vs/and B ... what should we do"
+    const tradeoffM = /\b(?:arguing\s+about|triage\s+between|triaging\s+between|deciding\s+between|torn\s+between|choose\s+between|choosing\s+between|should\s+we\s+(?:use|pick|go\s+with))\s+([a-z0-9][a-z0-9\s.+/#-]{1,38}?)\s+(?:vs\.?|versus|or|and)\s+([a-z0-9][a-z0-9\s.+/#-]{1,38}?)(?:\s+(?:for|in|at|on)\s+([^,?.!]{2,45}))?(?:[,?.!]|$)/i.exec(unwrapped);
     if (tradeoffM) {
         const optA = tradeoffM[1].trim();
         const optB = tradeoffM[2].trim();

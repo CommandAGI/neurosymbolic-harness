@@ -3,7 +3,7 @@
   "id": "E-FULL-SYSTEM-COST-01",
   "hypothesis": "Full-system accounting across Node gateway, Python neural controller daemon, SQLite KG, and fail-closed verifiers achieves sub-50ms p95 structural turn latency at < 1.5 GB combined resident memory with 0 false accepted proofs.",
   "status": "completed",
-  "code_revision": "a08431e",
+  "code_revision": "75db1e8",
   "baseline_ids": [
     "full_unified_structural_system"
   ],
@@ -16,7 +16,7 @@
     "static_breakdown_bytes": {
       "dick_controller_v1.pt": 66540701,
       "dick_structural_vision_v1.pt": 14510655,
-      "dick_energy_v1.pt": 15849561,
+      "dick_energy_v1.pt": 15849817,
       "dick_vision_v1.pt": 5476061,
       "dick_circuit_small.pt": 67975301,
       "dick_circuit_medium.pt": 115093823,
@@ -27,23 +27,23 @@
   },
   "resources": {
     "learned_params": 6417608,
-    "library_bytes": 24375,
+    "library_bytes": 35180,
     "train_tokens": null,
-    "wall_ms": 17.65,
-    "peak_bytes": 725614592,
+    "wall_ms": 23.69,
+    "peak_bytes": 514211840,
     "energy_j": null,
-    "inference_flops_estimated": 5660500275,
-    "bytes_read": 793810303
+    "inference_flops_estimated": 8415043891,
+    "bytes_read": 793810559
   },
   "metrics": {
-    "static_total_bytes": 793810303,
-    "node_rss_bytes": 160727040,
-    "python_daemon_rss_bytes": 564887552,
-    "combined_resident_rss_bytes": 725614592,
-    "p50_turn_wall_ms": 17.65,
-    "p95_turn_wall_ms": 247.18,
-    "mean_controller_ms": 40.8,
-    "mean_solver_ms": 1.08,
+    "static_total_bytes": 793810559,
+    "node_rss_bytes": 155598848,
+    "python_daemon_rss_bytes": 358612992,
+    "combined_resident_rss_bytes": 514211840,
+    "p50_turn_wall_ms": 23.69,
+    "p95_turn_wall_ms": 242.45,
+    "mean_controller_ms": 44.99,
+    "mean_solver_ms": 1,
     "mean_verifier_ms": 0.01,
     "false_accepted_proofs": 0,
     "chat_1797199609391_replay_success": 1

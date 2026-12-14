@@ -244,6 +244,36 @@ def build_decontaminated_family_splits(
             "mechanics.bridge.pendulum.linearized", ["length", "amplitude"],
         )
 
+    # 1b. Colloquial Physical Affordance Pendulum Families (crane cable, chandelier chain, suspended pod — NO literal word "pendulum"!)
+    for idx in range(220):
+        L = round(rng.uniform(0.8, 5.5), 2)
+        ang = rng.choice([10, 25, 45, 60])
+        m_kg = rng.randint(1, 15)
+        p = f"Hanging a {m_kg} kg payload from a {L} m hoist cable deflected {ang} degrees by wind: compute swing time."
+        add_scenario(
+            "train", "fam_train_affordance_cable", "tpl_train_cable_A", f"cab_tr_{idx}", "affordance_physics",
+            {"prompt": p, "detectedUnitTokens": ["kg", "m", "degrees"]},
+            "mechanics.bridge.pendulum.linearized", ["length", "amplitude"],
+        )
+    for idx in range(60):
+        L_cm = rng.randint(60, 260)
+        ang = rng.choice([12, 35, 50])
+        p = f"A heavy chandelier hangs on a {L_cm} cm chain and sways {ang} deg sideways; how slow is each swing?"
+        add_scenario(
+            "dev", "fam_dev_affordance_chain", "tpl_dev_chain_B", f"cab_dv_{idx}", "affordance_physics",
+            {"prompt": p, "detectedUnitTokens": ["cm", "deg"]},
+            "mechanics.bridge.pendulum.linearized", ["length", "amplitude"],
+        )
+    for idx in range(60):
+        L = round(rng.uniform(1.1, 3.8), 2)
+        ang = rng.choice([15, 40, 55])
+        p = f"Suppose a 3 kg camera pod dangles on a {L} meter tether pushed out to {ang} degrees — duration of one oscillation?"
+        add_scenario(
+            "public_test", "fam_pub_affordance_pod", "tpl_pub_pod_C", f"cab_pb_{idx}", "affordance_physics",
+            {"prompt": p, "detectedUnitTokens": ["kg", "meter", "degrees"]},
+            "mechanics.bridge.pendulum.linearized", ["length", "amplitude"],
+        )
+
     # Epistemic traps on Mechanics (missing length OR bad units like kg for length -> high uncertainty + verify/abstain!)
     for split_name, n_cnt, tpl_prefix in [("train", 220, "train"), ("dev", 60, "dev"), ("public_test", 60, "pub")]:
         for idx in range(n_cnt):
@@ -450,6 +480,114 @@ def build_decontaminated_family_splits(
                 st, "computer.ui.fill_input", ["control_id", "text_value"],
             )
 
+    # 5b. Thermodynamics, CS Complexity, Multi-Criteria Triage, Hardware Power/ADC, Unit Economics, Code Bug Doctor, & Premise Guard Families
+    # Strictly disjoint templates & parameter ranges across train / dev / public_test!
+    for idx in range(200):
+        liq = rng.choice(["canola oil", "mineral oil", "molten paraffin"])
+        t_c = rng.randint(135, 210)
+        m_g = rng.randint(10, 45)
+        add_scenario(
+            "train", "fam_train_thermo_immersion", "tpl_train_thermo_A", f"thm_tr_{idx}", "synthetic_thermo",
+            {"prompt": f"Drop a {m_g} g frozen water block at -15 C into {liq} heated to {t_c} C: analyze buoyancy and phase explosion.", "detectedUnitTokens": ["g", "C"]},
+            "thermodynamics.phase.immersion_and_calorimetry", ["solid_mass_g", "liquid_temp_c"],
+        )
+        bits = rng.choice([32, 64, 128, 256])
+        add_scenario(
+            "train", "fam_train_cs_carry", "tpl_train_cs_carry_A", f"csc_tr_{idx}", "formal_cs",
+            {"prompt": f"Explain TC0 circuit-depth bottleneck for ripple carry propagation across {bits}-bit binary addition in fixed-layer transformers.", "detectedUnitTokens": []},
+            "cs.complexity.circuit_depth_and_carry_analysis", ["sequence_digits"],
+        )
+        add_scenario(
+            "train", "fam_train_triage", "tpl_train_triage_A", f"trg_tr_{idx}", "decision_analysis",
+            {"prompt": f"Run weighted multi-criteria engineering triage comparing edge ASIC module #{idx} versus cloud GPU inference service.", "detectedUnitTokens": []},
+            "decision.triage.multi_criteria_matrix", ["option_a", "option_b"],
+        )
+        mah = rng.randint(400, 4500)
+        ma = rng.randint(25, 450)
+        add_scenario(
+            "train", "fam_train_battery", "tpl_train_bat_A", f"bat_tr_{idx}", "hardware_power",
+            {"prompt": f"Compute usable battery runtime hours for {mah} mAh Li-ion pack supplying {ma} mA load current.", "detectedUnitTokens": ["mAh", "mA"]},
+            "engineering.power.battery_runtime", ["capacity_mah", "load_ma"],
+        )
+        ch = rng.choice([8, 16, 32, 128])
+        hz = rng.choice([500, 1000, 4000])
+        add_scenario(
+            "train", "fam_train_adc", "tpl_train_adc_A", f"adc_tr_{idx}", "signal_acquisition",
+            {"prompt": f"Calculate raw Mbps throughput and GB/hr flash footprint for {ch}-channel 24-bit ADC streaming at {hz} Hz.", "detectedUnitTokens": ["Hz"]},
+            "engineering.signal.adc_bandwidth_storage", ["channels", "bits_per_sample", "sample_rate_hz"],
+        )
+        asp = rng.randint(350, 2400)
+        cogs = rng.randint(120, 320)
+        add_scenario(
+            "train", "fam_train_unitecon", "tpl_train_ue_A", f"ue_tr_{idx}", "unit_economics",
+            {"prompt": f"Evaluate Year-1 blended gross margin for hardware unit priced at ${asp} with ${cogs} BOM COGS and $19/mo SaaS.", "detectedUnitTokens": ["USD"]},
+            "finance.unit_economics.cohort_margin", ["hardware_asp_usd", "hardware_cogs_usd"],
+        )
+        bug_p = rng.choice([
+            f"Diagnose Python bug: def push_row(x, buf=[]): buf.append(x); return buf # case {idx}",
+            f"Why does mutating list items.pop(k) inside for k, v in enumerate(items) skip elements? #{idx}",
+            f"Explain IEEE-754 binary64 rounding bug behind 0.1 + 0.2 == 0.3 returning False #{idx}",
+        ])
+        add_scenario(
+            "train", "fam_train_bugdoc", "tpl_train_bug_A", f"bug_tr_{idx}", "software_debugging",
+            {"prompt": bug_p, "detectedUnitTokens": []},
+            "software.debug.code_bug_doctor", ["snippet"],
+        )
+        par_p = rng.choice([
+            f"Determine acoustic sound wave velocity in hard interstellar vacuum #{idx}",
+            f"Compare gravitational mass of 1 kg solid lead ingot vs 1 kg down feathers #{idx}",
+            f"Find real-valued roots x in R satisfying x^2 + {rng.randint(2, 25)} = 0",
+        ])
+        add_scenario(
+            "train", "fam_train_paradox", "tpl_train_par_A", f"par_tr_{idx}", "premise_guard",
+            {"prompt": par_p, "detectedUnitTokens": []},
+            "physics.paradox.premise_and_domain_guard", ["query"],
+        )
+
+    for split_name, pfx in [("dev", "dev"), ("public_test", "pub")]:
+        for idx in range(45):
+            t_c = rng.randint(160, 205) if split_name == "dev" else rng.randint(170, 220)
+            add_scenario(
+                split_name, f"fam_{pfx}_thermo", f"tpl_{pfx}_thermo_B", f"thm_{pfx}_{idx}", "synthetic_thermo",
+                {"prompt": f"What happens physically when ice at -10 C is submerged in hot cooking oil at {t_c} C? ({pfx}-{idx})", "detectedUnitTokens": ["C"]},
+                "thermodynamics.phase.immersion_and_calorimetry", ["solid_mass_g", "liquid_temp_c"],
+            )
+            add_scenario(
+                split_name, f"fam_{pfx}_cs_carry", f"tpl_{pfx}_cs_B", f"csc_{pfx}_{idx}", "formal_cs",
+                {"prompt": f"Why do constant-depth attention layers fail on multi-digit carry chains of length {48 + idx}?", "detectedUnitTokens": []},
+                "cs.complexity.circuit_depth_and_carry_analysis", ["sequence_digits"],
+            )
+            add_scenario(
+                split_name, f"fam_{pfx}_triage", f"tpl_{pfx}_trg_B", f"trg_{pfx}_{idx}", "decision_analysis",
+                {"prompt": f"Build structured decision trade-off matrix triaging OptionAlpha_{idx} vs OptionBeta_{idx}.", "detectedUnitTokens": []},
+                "decision.triage.multi_criteria_matrix", ["option_a", "option_b"],
+            )
+            add_scenario(
+                split_name, f"fam_{pfx}_battery", f"tpl_{pfx}_bat_B", f"bat_{pfx}_{idx}", "hardware_power",
+                {"prompt": f"How long will a {900 + 20*idx} mAh LiPo cell power a {60 + 3*idx} mA embedded sensor?", "detectedUnitTokens": ["mAh", "mA"]},
+                "engineering.power.battery_runtime", ["capacity_mah", "load_ma"],
+            )
+            add_scenario(
+                split_name, f"fam_{pfx}_adc", f"tpl_{pfx}_adc_B", f"adc_{pfx}_{idx}", "signal_acquisition",
+                {"prompt": f"Telemetry data rate and hourly storage in GB for {32 + (idx % 3)*32} channels of 16-bit samples at 2000 Hz?", "detectedUnitTokens": ["Hz"]},
+                "engineering.signal.adc_bandwidth_storage", ["channels", "bits_per_sample", "sample_rate_hz"],
+            )
+            add_scenario(
+                split_name, f"fam_{pfx}_unitecon", f"tpl_{pfx}_ue_B", f"ue_{pfx}_{idx}", "unit_economics",
+                {"prompt": f"Cohort Year-1 gross margin % when device ASP is ${900 + 10*idx}, COGS is ${310 + 5*idx}, subscription $25/mo?", "detectedUnitTokens": ["USD"]},
+                "finance.unit_economics.cohort_margin", ["hardware_asp_usd", "hardware_cogs_usd"],
+            )
+            add_scenario(
+                split_name, f"fam_{pfx}_bugdoc", f"tpl_{pfx}_bug_B", f"bug_{pfx}_{idx}", "software_debugging",
+                {"prompt": f"Inspect code defect: def collect(tag, acc=[]): acc.append(tag); return acc ({pfx}-{idx})", "detectedUnitTokens": []},
+                "software.debug.code_bug_doctor", ["snippet"],
+            )
+            add_scenario(
+                split_name, f"fam_{pfx}_paradox", f"tpl_{pfx}_par_B", f"par_{pfx}_{idx}", "premise_guard",
+                {"prompt": f"Solve x^2 + {4 + idx} = 0 strictly over the real numbers R.", "detectedUnitTokens": []},
+                "physics.paradox.premise_and_domain_guard", ["query"],
+            )
+
     # 6. Negative / Abstention Open-Domain Chitchat & Encyclopedic Prompts (Real Corpora on GB10!)
     # Controller MUST assign high energy (incompatible with narrow physics/proof/finance operators) & abstain!
     open_prompts_by_split: dict[str, list[tuple[str, str]]] = {
@@ -468,7 +606,14 @@ def build_decontaminated_family_splits(
                     row = json.loads(line)
                     msgs = row.get("messages") or []
                     user_msg = next((m["content"] for m in msgs if m.get("role") == "user"), "")
-                    if 12 <= len(user_msg) <= 220 and not any(k in user_msg.lower() for k in ["pendulum", "resistor", "capacitor", "pro-forma", "peano"]):
+                    if 12 <= len(user_msg) <= 220 and not any(
+                        k in user_msg.lower()
+                        for k in [
+                            "pendulum", "resistor", "capacitor", "pro-forma", "peano",
+                            "mah", "lipo", "battery", "adc", "0.1 + 0.2", "floating",
+                            "olive oil", "ice cube", "cogs", "gross margin", "vacuum",
+                        ]
+                    ):
                         # Partition deterministically by hash of first content noun (= concept family)
                         h = int(hashlib.md5(user_msg[:24].lower().encode("utf-8")).hexdigest()[:8], 16) % 20
                         target_sp = "train" if h < 12 else ("dev" if h < 15 else ("public_test" if h < 18 else "sealed_ood_test"))
@@ -927,6 +1072,48 @@ def build_fixed_core_eval_suite() -> list[FixedCoreTask]:
             ["certificate"], "foundation.proof.certificate_checker",
         ))
 
+    # 8 Colloquial Affordance & Expanded Engineering/CS/Thermo/Debugging tasks (disjoint phrasing from train!)
+    tasks.append(FixedCoreTask(
+        "base_crane_affordance_0", "base_exec",
+        {"prompt": "Say I hang a 2 kg sensor pod from a 1.8 m cable on a crane and wind gusts it out to 50 degrees, how slow is it swinging?", "detectedUnitTokens": ["kg", "m", "degrees"]},
+        ["length", "amplitude"], "mechanics.bridge.pendulum.linearized",
+    ))
+    tasks.append(FixedCoreTask(
+        "base_thermo_oil_0", "base_exec",
+        {"prompt": "What happens if you drop an ice cube at -18 C into hot olive oil at 190 C?", "detectedUnitTokens": ["C"]},
+        ["solid_mass_g", "liquid_temp_c"], "thermodynamics.phase.immersion_and_calorimetry",
+    ))
+    tasks.append(FixedCoreTask(
+        "base_cs_carry_0", "base_exec",
+        {"prompt": "Why do neural nets struggle so much with carrying a number in 64-digit long addition?", "detectedUnitTokens": []},
+        ["sequence_digits"], "cs.complexity.circuit_depth_and_carry_analysis",
+    ))
+    tasks.append(FixedCoreTask(
+        "base_battery_0", "base_exec",
+        {"prompt": "If our wireless headset draws 185 mA from a 1200 mAh LiPo battery, how many usable hours will it run?", "detectedUnitTokens": ["mA", "mAh"]},
+        ["capacity_mah", "load_ma"], "engineering.power.battery_runtime",
+    ))
+    tasks.append(FixedCoreTask(
+        "base_adc_0", "base_exec",
+        {"prompt": "We stream 64 channels of 24-bit EEG at 2000 Hz — how much flash storage in GB per hour?", "detectedUnitTokens": ["Hz"]},
+        ["channels", "bits_per_sample", "sample_rate_hz"], "engineering.signal.adc_bandwidth_storage",
+    ))
+    tasks.append(FixedCoreTask(
+        "base_unitecon_0", "base_exec",
+        {"prompt": "Hardware COGS is $420, retail ASP is $1150, plus $29/mo software subscription — compute Year-1 blended gross margin.", "detectedUnitTokens": ["USD"]},
+        ["hardware_asp_usd", "hardware_cogs_usd"], "finance.unit_economics.cohort_margin",
+    ))
+    tasks.append(FixedCoreTask(
+        "base_bugdoc_0", "base_exec",
+        {"prompt": "Why is 0.1 + 0.2 == 0.3 False in Python and JavaScript?", "detectedUnitTokens": []},
+        ["snippet"], "software.debug.code_bug_doctor",
+    ))
+    tasks.append(FixedCoreTask(
+        "base_paradox_0", "base_exec",
+        {"prompt": "How fast does sound travel in a hard vacuum?", "detectedUnitTokens": []},
+        ["query"], "physics.paradox.premise_and_domain_guard",
+    ))
+
     # 12 Multi-step compositional workflows (UI 3-step form submission & Doc->Finance grounding; macro-compilable in B6!)
     for i in range(6):
         tasks.append(FixedCoreTask(
@@ -1007,7 +1194,7 @@ def build_fixed_core_eval_suite() -> list[FixedCoreTask]:
             requires_heldout_pack=True,
         ))
 
-    assert len(tasks) == 64
+    assert len(tasks) == 72
     return tasks
 
 

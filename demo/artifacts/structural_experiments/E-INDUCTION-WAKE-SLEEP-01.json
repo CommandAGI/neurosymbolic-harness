@@ -3,7 +3,7 @@
   "id": "E-INDUCTION-WAKE-SLEEP-01",
   "hypothesis": "Wake-Compile-Sleep anti-unification over verified multi-step UI execution traces induces typed macro-operators that pass held-out positive/negative checks and amortize controller passes within <= 10 calls.",
   "status": "completed",
-  "code_revision": "a08431e",
+  "code_revision": "75db1e8",
   "baseline_ids": [
     "atomic_3step_controller_search",
     "wake_compile_sleep_macro"
@@ -19,15 +19,15 @@
   },
   "resources": {
     "learned_params": 6417608,
-    "library_bytes": 24375,
+    "library_bytes": 35180,
     "train_tokens": null,
     "wall_ms": 0.2,
-    "peak_bytes": 160727040,
+    "peak_bytes": 155598848,
     "energy_j": null
   },
   "metrics": {
     "admitted_macros_count": 1,
-    "mdl_bits_saved": 11.74,
+    "mdl_bits_saved": 13.58,
     "break_even_calls": 2,
     "baseline_controller_passes": 3,
     "compiled_controller_passes": 1,

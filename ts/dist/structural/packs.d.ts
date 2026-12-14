@@ -94,5 +94,8 @@ export interface PolicyVisibleUiControl {
 }
 export declare function createComputerAndSoftwarePack(): KnowledgePack;
 export declare function createHeldOutSciencePack(): KnowledgePack;
+export declare function createThermodynamicsPack(): KnowledgePack;
+export declare function createCsAndDecisionsPack(): KnowledgePack;
+export declare function createEngineeringAndDebuggingPack(): KnowledgePack;
 export declare function createDefaultTrainingPacks(): KnowledgePack[];
 //# sourceMappingURL=packs.d.ts.map

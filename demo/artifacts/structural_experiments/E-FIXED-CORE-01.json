@@ -3,7 +3,7 @@
   "id": "E-FIXED-CORE-01",
   "hypothesis": "At a frozen learned cognitive controller parameter budget, admitting verified executable operators, cross-resolution bridges, unseen test-time packs, and Wake-Compile-Sleep macros monotonically increases held-out & OOD task success compared with raw text retrieval or scratch neural generation.",
   "status": "completed",
-  "code_revision": "a08431e",
+  "code_revision": "75db1e8",
   "baseline_ids": [
     "B0",
     "B1",
@@ -15,8 +15,8 @@
     "B7"
   ],
   "seed": 1337,
-  "data_manifest": "sha256:65c8293eb6fc2cff0a8d78653f0201604d145cf51b1172f8fa9a237711c714b7",
-  "evaluation_manifest": "sha256:04af27796ad97b623824cf7681b18dfe11c8065d46e4bfb2845d243d47ae4de0",
+  "data_manifest": "sha256:7287bd938c1a46b7a761de791378346ec7172692d98702271b523726c83d4b82",
+  "evaluation_manifest": "sha256:b7cf16a11b31bf4935ffa39ae13d844bf0baac237baaced7bcd87deacf5d0177",
   "hardware": "NVIDIA GB10",
   "mode": "hybrid",
   "config": {
@@ -32,27 +32,27 @@
   },
   "resources": {
     "learned_params": 8240716,
-    "library_bytes": 19472,
-    "train_tokens": 1327680,
-    "wall_ms": 505.01,
-    "peak_bytes": 2547703808,
+    "library_bytes": 29152,
+    "train_tokens": 2026560,
+    "wall_ms": 591.81,
+    "peak_bytes": 2734792704,
     "energy_j": null,
-    "inference_flops_estimated": 472402886656,
+    "inference_flops_estimated": 723968327680,
     "tool_calls": 0,
-    "bytes_read": 19472
+    "bytes_read": 29152
   },
   "metrics": {
-    "b0_symbolic_only_success": 0.5,
+    "b0_symbolic_only_success": 0.44444,
     "b1_scratch_neural_only_success": 0.0,
     "b3_raw_retrieval_success": 0.0,
-    "b4_frozen_ctrl_raw_facts_success": 0.24479,
-    "b5_base_executable_success": 0.60417,
-    "b5_injected_unseen_pack_overall_success": 0.84896,
-    "b5_injected_unseen_pack_only_success": 0.78333,
-    "b6_with_induced_macros_success": 0.84896,
-    "b6_controller_passes": 76.0,
-    "b5_controller_passes": 76.0,
-    "b7_local_adapter_success": 0.84896,
+    "b4_frozen_ctrl_raw_facts_success": 0.2037,
+    "b5_base_executable_success": 0.59259,
+    "b5_injected_unseen_pack_overall_success": 0.77778,
+    "b5_injected_unseen_pack_only_success": 0.66667,
+    "b6_with_induced_macros_success": 0.77778,
+    "b6_controller_passes": 80.0,
+    "b5_controller_passes": 84.0,
+    "b7_local_adapter_success": 0.78241,
     "false_accepted_proofs": 0
   },
   "artifact_refs": [

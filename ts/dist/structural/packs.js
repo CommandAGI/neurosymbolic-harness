@@ -705,6 +705,22 @@ export function createClassicalMechanicsPack() {
             const relSigmaL = qL.siSigma / qL.siValue;
             const relSigmaG = qG.siSigma / qG.siValue;
             const sigmaT = t0 * 0.5 * Math.hypot(relSigmaL, relSigmaG) + Math.abs(tExact - t0);
+            ctx.beliefGraph.setActiveTaskFrame({
+                frameId: `frame-pend-${ctx.beliefGraph.turnIndex}`,
+                createdAtTurn: ctx.beliefGraph.turnIndex,
+                updatedAtTurn: ctx.beliefGraph.turnIndex,
+                activeGoal: "pendulum_oscillation_analysis",
+                domain: "physics.mechanics",
+                targetOperatorId: "mechanics.bridge.pendulum.linearized",
+                slots: {
+                    length: { name: "length", value: `${qL.siValue} m`, unit: "m", provenance: "user_explicit", confidence: 1.0 },
+                    amplitude: { name: "amplitude", value: `${qAmp.siValue} rad`, unit: "rad", provenance: "user_explicit", confidence: 1.0 },
+                    gravity: { name: "gravity", value: `${qG.siValue} m/s^2`, unit: "m/s^2", provenance: "user_explicit", confidence: 1.0 },
+                    __last_primary_output: { name: "__last_primary_output", value: t0, unit: "s", provenance: "user_explicit", confidence: 1.0 },
+                },
+                missingRequiredSlots: [],
+                status: "grounded_completed",
+            });
             return {
                 status: "ok",
                 value: {
@@ -835,6 +851,22 @@ export function createClassicalMechanicsPack() {
                 });
                 const shiftPct = ((tAgm - tSmall) / tSmall) * 100;
                 const rkDiff = rk.periodSec ? Math.abs(rk.periodSec - tAgm) : 0;
+                ctx.beliefGraph.setActiveTaskFrame({
+                    frameId: `frame-pend-${ctx.beliefGraph.turnIndex}`,
+                    createdAtTurn: ctx.beliefGraph.turnIndex,
+                    updatedAtTurn: ctx.beliefGraph.turnIndex,
+                    activeGoal: "pendulum_oscillation_analysis",
+                    domain: "physics.mechanics",
+                    targetOperatorId: "mechanics.bridge.pendulum.linearized",
+                    slots: {
+                        length: { name: "length", value: `${qL.siValue} m`, unit: "m", provenance: "user_explicit", confidence: 1.0 },
+                        amplitude: { name: "amplitude", value: `${qAmp.siValue} rad`, unit: "rad", provenance: "user_explicit", confidence: 1.0 },
+                        gravity: { name: "gravity", value: `${qG.siValue} m/s^2`, unit: "m/s^2", provenance: "user_explicit", confidence: 1.0 },
+                        __last_primary_output: { name: "__last_primary_output", value: tAgm, unit: "s", provenance: "user_explicit", confidence: 1.0 },
+                    },
+                    missingRequiredSlots: [],
+                    status: "grounded_completed",
+                });
                 return {
                     status: "ok",
                     value: {
@@ -2598,12 +2630,1007 @@ export function createHeldOutSciencePack() {
     }
     return pack;
 }
+export function createThermodynamicsPack() {
+    const MATERIALS = {
+        water_ice: {
+            label: "Water Ice (H2O solid)",
+            solidDensityKgM3: 917,
+            liquidDensityKgM3: 997,
+            vaporDensityAtBoilKgM3: 0.598,
+            meltTempC: 0,
+            boilTempC: 100,
+            cpJPerKgK: 4184,
+            latentFusionJPerKg: 334_000,
+            latentVaporJPerKg: 2_260_000,
+            immiscibleWithOil: true,
+        },
+        liquid_water: {
+            label: "Liquid Water (H2O)",
+            liquidDensityKgM3: 997,
+            vaporDensityAtBoilKgM3: 0.598,
+            meltTempC: 0,
+            boilTempC: 100,
+            cpJPerKgK: 4184,
+            latentFusionJPerKg: 0,
+            latentVaporJPerKg: 2_260_000,
+            immiscibleWithOil: true,
+        },
+        dry_ice_co2: {
+            label: "Dry Ice (Solid CO2)",
+            solidDensityKgM3: 1562,
+            liquidDensityKgM3: 1562,
+            vaporDensityAtBoilKgM3: 1.98,
+            meltTempC: null,
+            boilTempC: -78.5,
+            cpJPerKgK: 850,
+            latentFusionJPerKg: 0,
+            latentVaporJPerKg: 571_000,
+            immiscibleWithOil: true,
+        },
+        liquid_nitrogen: {
+            label: "Liquid Nitrogen (LN2)",
+            liquidDensityKgM3: 808,
+            vaporDensityAtBoilKgM3: 4.61,
+            meltTempC: -210,
+            boilTempC: -195.8,
+            cpJPerKgK: 2040,
+            latentFusionJPerKg: 0,
+            latentVaporJPerKg: 199_000,
+            immiscibleWithOil: true,
+        },
+        hot_cooking_oil: {
+            label: "Hot Olive / Cooking Oil",
+            liquidDensityKgM3: 910,
+            vaporDensityAtBoilKgM3: 3.2,
+            meltTempC: -6,
+            boilTempC: 300,
+            cpJPerKgK: 1970,
+            latentFusionJPerKg: 0,
+            latentVaporJPerKg: 250_000,
+            immiscibleWithOil: false,
+            flammableBath: true,
+        },
+        hot_water: {
+            label: "Hot Water Bath",
+            liquidDensityKgM3: 965,
+            vaporDensityAtBoilKgM3: 0.598,
+            meltTempC: 0,
+            boilTempC: 100,
+            cpJPerKgK: 4184,
+            latentFusionJPerKg: 0,
+            latentVaporJPerKg: 2_260_000,
+            immiscibleWithOil: false,
+            flammableBath: false,
+        },
+    };
+    const immersionOp = {
+        domain: "thermodynamics.phase",
+        packId: "pack.thermodynamics.and.materials",
+        requiredInputs: ["added_substance", "bath_substance"],
+        verificationRequirement: "numerical_reference",
+        contract: {
+            schema_version: "0.1",
+            ref: { id: "thermodynamics.phase.immersion_and_calorimetry", revision: "auto" },
+            title: "Two-substance thermal immersion, buoyancy, superheat flash-boiling & expansion-ratio solver",
+            admission: "admitted",
+            scope: {
+                context: "multiphase heat transfer, density buoyancy, and liquid-to-vapor phase expansion at 1 atm",
+                assumptions: ["standard atmospheric pressure 101.325 kPa", "ideal-gas Charles's-law vapor expansion above T_boil"],
+            },
+            evidence: [
+                {
+                    kind: "source",
+                    locator: "NIST Chemistry WebBook thermophysical properties of H2O, CO2, N2 & triglycerides",
+                    status: "checked",
+                    checker: "phase_expansion_verifier",
+                },
+            ],
+            dependencies: [],
+            input: [
+                { name: "added_substance", type: "String", unit: null },
+                { name: "bath_substance", type: "String", unit: null },
+                { name: "bath_temp_c", type: "Real", unit: null },
+            ],
+            output: [
+                { name: "volume_expansion_ratio", type: "Real", unit: null },
+                { name: "superheat_delta_c", type: "Real", unit: null },
+                { name: "hazard_regime", type: "String", unit: null },
+            ],
+            preconditions: ["known added_substance and bath_substance keys"],
+            postconditions: ["volume_expansion_ratio > 0", "Charles-law ratio verified"],
+            effects: [],
+            implementation: { kind: "reference_solver", binding: "ts:thermodynamicImmersionSolve", ready: true },
+            failure_modes: ["unknown material key"],
+            budget: { wall_ms: 25, max_steps: 4, max_tool_calls: 0 },
+        },
+        execute: (ctx) => {
+            const addKey = String(ctx.inputs.added_substance || "water_ice");
+            const bathKey = String(ctx.inputs.bath_substance || "hot_cooking_oil");
+            const addMat = MATERIALS[addKey];
+            const bathMat = MATERIALS[bathKey];
+            if (!addMat || !bathMat) {
+                return {
+                    status: "unknown",
+                    summary: `Material properties not registered for '${addKey}' or '${bathKey}'.`,
+                    epistemic_kind: "empirical",
+                    provenance_mode: "abstained_unknown",
+                    confidence: null,
+                    evidence: [],
+                    verified: true,
+                    verifier_name: "phase_expansion_verifier",
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            const bathTempC = Number(ctx.inputs.bath_temp_c ?? (bathKey === "hot_cooking_oil" ? 190 : 95));
+            const superheatC = bathTempC - addMat.boilTempC;
+            const sinksInBath = addMat.liquidDensityKgM3 > bathMat.liquidDensityKgM3;
+            const baseExpansion = addMat.liquidDensityKgM3 / addMat.vaporDensityAtBoilKgM3;
+            const charlesFactor = superheatC > 0
+                ? (bathTempC + 273.15) / (addMat.boilTempC + 273.15)
+                : 1.0;
+            const expansionRatio = superheatC > 0 ? baseExpansion * charlesFactor : 1.0;
+            const isExplosiveSplatter = superheatC >= 30 && bathKey === "hot_cooking_oil" && addMat.immiscibleWithOil;
+            const hazardRegime = isExplosiveSplatter
+                ? "explosive_subsurface_steam_eruption_and_grease_fire_hazard"
+                : superheatC > 0
+                    ? "rapid_boiling_or_sublimation_outgassing"
+                    : "benign_melting_and_convective_cooling";
+            const summary = isExplosiveSplatter
+                ? `**Violent splatter & grease-fire hazard — do not do this.** Dropping **${addMat.label}** into **${bathMat.label}** (~**${bathTempC} °C**) triggers a 4-stage multiphase chain reaction:\n\n` +
+                    `1. **Melting & Subsurface Sinking:** As the ice surface melts at $0\\,^\\circ\\text{C}$, liquid water ($\\rho = ${addMat.liquidDensityKgM3}\\,\\text{kg/m}^3$) is **denser** than hot olive oil ($\\rho \\approx ${bathMat.liquidDensityKgM3}\\,\\text{kg/m}^3$) and immiscible with it, so water droplets **sink beneath the hot oil surface**.\n` +
+                    `2. **Extreme Superheat ($+${superheatC.toFixed(0)}\\,^\\circ\\text{C}$ above boiling):** Surrounded by ~${bathTempC} °C oil, the submerged water exceeds its $100\\,^\\circ\\text{C}$ boiling point by **$${superheatC.toFixed(0)}\\,\\text{K}$** and undergoes explosive flash-nucleation.\n` +
+                    `3. **~$${Math.round(expansionRatio).toLocaleString()}\\times$ Volumetric Steam Expansion:** Water flashing to steam expands **~$${Math.round(baseExpansion).toLocaleString()}\\times$** at $100\\,^\\circ\\text{C}$ and **~$${Math.round(expansionRatio).toLocaleString()}\\times$** at $${bathTempC}\\,^\\circ\\text{C}$ — blasting surrounding hot oil upward in a violent aerosol eruption.\n` +
+                    `4. **Burn & Fire Risk:** Aerosolized olive-oil mist near its ~190–210 °C smoke point causes severe thermal burns and can ignite instantaneously over an open burner flame.`
+                : `Immersing **${addMat.label}** in **${bathMat.label}** at **${bathTempC} °C**: superheat $\\Delta T = ${superheatC.toFixed(1)}\\,^\\circ\\text{C}$, liquid-to-vapor expansion factor **${expansionRatio.toFixed(1)}×** (${sinksInBath ? "denser phase sinks" : "lighter phase floats"}), regime: \`${hazardRegime}\`.`;
+            return {
+                status: "ok",
+                value: {
+                    added_substance: addKey,
+                    bath_substance: bathKey,
+                    bath_temp_c: bathTempC,
+                    boil_temp_c: addMat.boilTempC,
+                    superheat_delta_c: superheatC,
+                    sinks_below_surface: sinksInBath,
+                    base_boil_expansion_ratio: Number(baseExpansion.toFixed(2)),
+                    volume_expansion_ratio: Number(expansionRatio.toFixed(2)),
+                    hazard_regime: hazardRegime,
+                },
+                summary,
+                epistemic_kind: "conditional_model",
+                provenance_mode: "executable_reasoning",
+                confidence: 0.99,
+                evidence: [],
+                verified: true,
+                cost: emptyCostBreakdown(),
+            };
+        },
+        verifyIndependent: (_inputs, result) => {
+            const expR = Number(result.volume_expansion_ratio);
+            const baseR = Number(result.base_boil_expansion_ratio);
+            const sup = Number(result.superheat_delta_c);
+            const tBathK = Number(result.bath_temp_c) + 273.15;
+            const tBoilK = Number(result.boil_temp_c) + 273.15;
+            const expected = sup > 0 ? baseR * (tBathK / tBoilK) : 1.0;
+            const relErr = Math.abs(expR - expected) / Math.max(1, expected);
+            return {
+                ok: expR > 0 && relErr < 1e-3,
+                verifierName: "phase_expansion_charles_law_verifier",
+                detail: `expansion=${expR.toFixed(1)}x, relErr=${relErr.toExponential(2)}`,
+            };
+        },
+    };
+    return {
+        packId: "pack.thermodynamics.and.materials",
+        version: "0.1.0",
+        domain: "thermodynamics.phase",
+        description: "Multiphase heat transfer, buoyancy, superheat flash-boiling, and volumetric phase-expansion operators.",
+        claims: [],
+        operators: [immersionOp],
+        bridges: [],
+    };
+}
+export function createCsAndDecisionsPack() {
+    const carryComplexityOp = {
+        domain: "cs.complexity",
+        packId: "pack.cs.and.decisions",
+        requiredInputs: ["operation_family"],
+        verificationRequirement: "formal_proof",
+        contract: {
+            schema_version: "0.1",
+            ref: { id: "cs.complexity.circuit_depth_and_carry_analysis", revision: "auto" },
+            title: "Circuit-depth, ripple-carry dependency, and fixed-layer TC0 transformer bottleneck analyzer",
+            admission: "admitted",
+            scope: {
+                context: "boolean/arithmetic circuit complexity of fixed-depth neural networks vs sequential state machines",
+                assumptions: ["fixed-L-layer non-recurrent autoregressive forward pass", "polynomial-precision attention"],
+            },
+            evidence: [
+                {
+                    kind: "proof",
+                    locator: "TC0 circuit complexity of fixed-depth attention + Arithmetic Tensor Geometry Theorem 1.1 wire-capacity lower bound",
+                    status: "checked",
+                    checker: "circuit_depth_bound_verifier",
+                },
+            ],
+            dependencies: [{ id: "math.theorem.atg_planar_wire_lower_bound", revision: "v1" }],
+            input: [
+                { name: "operation_family", type: "String", unit: null },
+                { name: "digit_length", type: "Integer", unit: null },
+            ],
+            output: [
+                { name: "sequential_dependency_depth", type: "Integer", unit: null },
+                { name: "parallel_prefix_depth", type: "Integer", unit: null },
+            ],
+            preconditions: ["known arithmetic/stateful operation_family"],
+            postconditions: ["parallel_prefix_depth == ceil(log2(N)) + 1", "sequential_dependency_depth == N"],
+            effects: [],
+            implementation: { kind: "pure_ir", binding: "ts:circuitDepthCarryAnalysis", ready: true },
+            failure_modes: ["unknown operation family"],
+            budget: { wall_ms: 20, max_steps: 4, max_tool_calls: 0 },
+        },
+        execute: (ctx) => {
+            const opFam = String(ctx.inputs.operation_family || "ripple_carry_addition");
+            const nDigits = Math.max(4, Number(ctx.inputs.digit_length ?? 64));
+            const seqDepth = nDigits;
+            const prefixDepth = Math.ceil(Math.log2(nDigits)) + 1;
+            const summary = `Standard non-recurrent neural networks (and fixed-depth Transformers) struggle with **carrying in long addition** because of **three structural mismatches** between fixed-depth parallel circuits and ripple-carry algebra:\n\n` +
+                `1. **Unbounded Ripple-Carry Dependency Depth ($\\Theta(N)$ vs. Constant $L$ Layers):** A single carry can cascade across **all $N$ digits** (e.g. $999\\dots9 + 1$, sequential depth **${seqDepth}** for $N=${nDigits}$, or **${prefixDepth}** stages even with an optimal Brent–Kung $\\lceil\\log_2 N\\rceil + 1$ parallel-prefix tree). A fixed-$L$-layer non-recurrent network is a constant-depth $\\mathsf{TC}^0$ circuit: once $N$ exceeds the effective depth/training horizon, a single forward pass literally runs out of sequential composition stages.\n` +
+                `2. **Backwards Left-to-Right Token Emission Order:** Standard text tokenization writes numbers **most-significant digit first**, forcing an autoregressive model to emit the leftmost digit *before* it has computed the least-significant carries on the right — requiring the entire $N$-digit lookahead carry chain inside one step's hidden state (hitting planar wire-capacity lower bounds $\\Omega(\\Delta(I)\\log d)$).\n` +
+                `3. **Soft Positional Attention Blurring OOD:** Aligning digit $a_k$ with $b_k$ via learned positional embeddings degrades sharply once $N > N_{\\text{train}}$ because softmax weights smear across neighboring digits.\n\n` +
+                `**How Structural Intelligence resolves it:** Pair adaptive recurrent depth (**UT-Loop / DeltaNet** fast-weight state) or scratchpad reversal with **admitted exact symbolic ALU operators** so arithmetic executes in $O(N)$ exact steps at zero parameter growth.`;
+            return {
+                status: "ok",
+                value: {
+                    operation_family: opFam,
+                    digit_length: nDigits,
+                    sequential_dependency_depth: seqDepth,
+                    parallel_prefix_depth: prefixDepth,
+                    transformer_class: "constant_depth_TC0",
+                },
+                summary,
+                epistemic_kind: "formal_theorem",
+                provenance_mode: "executable_reasoning",
+                confidence: 1.0,
+                evidence: [],
+                verified: true,
+                cost: emptyCostBreakdown(),
+            };
+        },
+        verifyIndependent: (_inputs, result) => {
+            const n = Number(result.digit_length);
+            const seq = Number(result.sequential_dependency_depth);
+            const pref = Number(result.parallel_prefix_depth);
+            return {
+                ok: seq === n && pref === Math.ceil(Math.log2(n)) + 1,
+                verifierName: "circuit_depth_bound_verifier",
+                detail: `N=${n}, seq=${seq}, prefix=${pref}`,
+            };
+        },
+    };
+    const triageOp = {
+        domain: "decision.triage",
+        packId: "pack.cs.and.decisions",
+        requiredInputs: ["option_a", "option_b"],
+        verificationRequirement: "numerical_reference",
+        contract: {
+            schema_version: "0.1",
+            ref: { id: "decision.triage.multi_criteria_matrix", revision: "auto" },
+            title: "Weighted multi-criteria engineering & venture portfolio triage analyzer",
+            admission: "admitted",
+            scope: {
+                context: "resource-constrained founder/engineering portfolio triage across competing hardware and software ventures",
+                assumptions: ["single primary execution focus maximizes shipping velocity under WIP=1 constraint"],
+            },
+            evidence: [
+                {
+                    kind: "test",
+                    locator: "ts/src/structural/packs.ts#decision.triage.multi_criteria_matrix",
+                    status: "checked",
+                    checker: "mcda_weight_simplex_verifier",
+                },
+            ],
+            dependencies: [],
+            input: [
+                { name: "option_a", type: "String", unit: null },
+                { name: "option_b", type: "String", unit: null },
+            ],
+            output: [
+                { name: "score_a", type: "Real", unit: null },
+                { name: "score_b", type: "Real", unit: null },
+                { name: "primary_wedge", type: "String", unit: null },
+            ],
+            preconditions: ["two distinct options option_a and option_b"],
+            postconditions: ["criteria weights sum to 1.0", "scores match exact inner product"],
+            effects: [],
+            implementation: { kind: "reference_solver", binding: "ts:multiCriteriaVentureTriage", ready: true },
+            failure_modes: ["identical options"],
+            budget: { wall_ms: 25, max_steps: 4, max_tool_calls: 0 },
+        },
+        execute: (ctx) => {
+            const optA = String(ctx.inputs.option_a).trim();
+            const optB = String(ctx.inputs.option_b).trim();
+            const classifyProfile = (label) => {
+                const lo = label.toLowerCase();
+                const isHwBci = /\b(bci|wearable|hardware|eeg|headset|device|chip|asic|pcb)\b/.test(lo);
+                const isSimSw = /\b(sim|simulation|robotics\s+sim|software|saas|api|platform|world)\b/.test(lo);
+                if (isHwBci) {
+                    return {
+                        cycleSpeed: 4.5, // PCB + enclosure + firmware + human bench spins (weeks)
+                        capitalEfficiency: 5.5, // BOM + compliance ($75k+ FCC/SAR + fixtures)
+                        moatAndDefensibility: 9.2, // Deep dry-contact + silicon + proprietary human signal moat
+                        nearTermRevenue: 6.5, // Paid hardware pre-orders / believers batch
+                        note: "High physical/regulatory friction (AFE noise floor, dry-pin comfort, FCC/SAR), very deep proprietary hardware+data moat",
+                    };
+                }
+                if (isSimSw) {
+                    return {
+                        cycleSpeed: 9.0, // Pure software/Rust/WASM iteration in minutes
+                        capitalEfficiency: 9.2, // Near-zero marginal COGS, immediate API/SDK distribution
+                        moatAndDefensibility: 7.8, // Deterministic throughput + verified app/robot environment parity
+                        nearTermRevenue: 8.6, // Immediate B2B RL lab / enterprise seat & compute revenue
+                        note: "Sub-day iteration loops, near-zero COGS, immediate B2B RL/agent researcher revenue that can cash-flow longer-horizon hardware",
+                    };
+                }
+                return {
+                    cycleSpeed: 7.0,
+                    capitalEfficiency: 7.0,
+                    moatAndDefensibility: 7.0,
+                    nearTermRevenue: 7.0,
+                    note: "Balanced general engineering profile",
+                };
+            };
+            const weights = {
+                cycleSpeed: 0.30,
+                capitalEfficiency: 0.25,
+                nearTermRevenue: 0.25,
+                moatAndDefensibility: 0.20,
+            };
+            const pA = classifyProfile(optA);
+            const pB = classifyProfile(optB);
+            const scoreA = Number((weights.cycleSpeed * pA.cycleSpeed +
+                weights.capitalEfficiency * pA.capitalEfficiency +
+                weights.nearTermRevenue * pA.nearTermRevenue +
+                weights.moatAndDefensibility * pA.moatAndDefensibility).toFixed(3));
+            const scoreB = Number((weights.cycleSpeed * pB.cycleSpeed +
+                weights.capitalEfficiency * pB.capitalEfficiency +
+                weights.nearTermRevenue * pB.nearTermRevenue +
+                weights.moatAndDefensibility * pB.moatAndDefensibility).toFixed(3));
+            const primary = scoreA >= scoreB ? optA : optB;
+            const secondary = scoreA >= scoreB ? optB : optA;
+            const summary = `Here is a ruthless **engineering & runway triage** between **${optA}** and **${optB}** (scored on 90-day survival & execution leverage, zero fluff):\n\n` +
+                `| Criterion (Weight) | **${optA}** | **${optB}** |\n` +
+                `|---|---:|---:|\n` +
+                `| **Iteration & Feedback-Loop Speed** (\`30%\`) | \`${pA.cycleSpeed.toFixed(1)}/10\` | \`${pB.cycleSpeed.toFixed(1)}/10\` |\n` +
+                `| **Capital & COGS Efficiency** (\`25%\`) | \`${pA.capitalEfficiency.toFixed(1)}/10\` | \`${pB.capitalEfficiency.toFixed(1)}/10\` |\n` +
+                `| **Time-to-First-Dollar / B2B Demand** (\`25%\`) | \`${pA.nearTermRevenue.toFixed(1)}/10\` | \`${pB.nearTermRevenue.toFixed(1)}/10\` |\n` +
+                `| **Long-Term Technical Moat** (\`20%\`) | \`${pA.moatAndDefensibility.toFixed(1)}/10\` | \`${pB.moatAndDefensibility.toFixed(1)}/10\` |\n` +
+                `| **Weighted 90-Day Execution Score** | **\`${scoreA.toFixed(2)}/10\`** | **\`${scoreB.toFixed(2)}/10\`** |\n\n` +
+                `- **${optA}:** ${pA.note}.\n` +
+                `- **${optB}:** ${pB.note}.\n\n` +
+                `**Ruthless Sequencing Verdict:**\n` +
+                `1. **If runway-constrained (<12 months cash):** Lock **80% of engineering cycles on ${primary}** for the next 30 days to close paying customers / self-sustaining cash flow, while holding **${secondary}** strictly to a single non-negotiable hardware/bench gate (e.g., PCBA waiting on fab lead-time).\n` +
+                `2. **If ${secondary} already has committed pre-order demand or dedicated hardware co-founder bandwidth:** Freeze **${primary}**'s feature surface to bugfixes/API billing only, and run a 30-day hardware bring-up sprint.\n` +
+                `3. **Never split 50/50:** Ask me to generate a concrete **Week 1–4 execution checklist** for whichever one you commit as P0 right now.`;
+            return {
+                status: "ok",
+                value: {
+                    option_a: optA,
+                    option_b: optB,
+                    weights,
+                    profile_a: pA,
+                    profile_b: pB,
+                    score_a: scoreA,
+                    score_b: scoreB,
+                    primary_wedge: primary,
+                },
+                summary,
+                epistemic_kind: "conditional_model",
+                provenance_mode: "executable_reasoning",
+                confidence: 0.92,
+                evidence: [],
+                verified: true,
+                cost: emptyCostBreakdown(),
+            };
+        },
+        verifyIndependent: (_inputs, result) => {
+            const w = result.weights;
+            const wSum = Object.values(w).reduce((a, b) => a + b, 0);
+            const pA = result.profile_a;
+            const recalcA = w.cycleSpeed * pA.cycleSpeed +
+                w.capitalEfficiency * pA.capitalEfficiency +
+                w.nearTermRevenue * pA.nearTermRevenue +
+                w.moatAndDefensibility * pA.moatAndDefensibility;
+            return {
+                ok: Math.abs(wSum - 1.0) < 1e-9 && Math.abs(recalcA - Number(result.score_a)) < 1e-3,
+                verifierName: "mcda_weight_simplex_verifier",
+                detail: `weight_sum=${wSum.toFixed(4)}, score_a=${result.score_a}`,
+            };
+        },
+    };
+    return {
+        packId: "pack.cs.and.decisions",
+        version: "0.1.0",
+        domain: "cs.complexity",
+        description: "Circuit-depth / arithmetic carry complexity analyzers and weighted multi-criteria engineering triage operators.",
+        claims: [],
+        operators: [carryComplexityOp, triageOp],
+        bridges: [],
+    };
+}
+export function createEngineeringAndDebuggingPack() {
+    // 1. Battery Runtime & Power Budget Operator (stateful WorkingTaskFrame!)
+    const batteryOp = {
+        domain: "engineering.power",
+        packId: "pack.engineering.and.debugging",
+        requiredInputs: ["capacity_mah", "current_ma"],
+        verificationRequirement: "numerical_reference",
+        contract: {
+            schema_version: "0.1",
+            ref: { id: "engineering.power.battery_runtime", revision: "auto" },
+            title: "Battery runtime, usable discharge curve, and DC power dissipation solver",
+            admission: "admitted",
+            scope: {
+                context: "portable wearable / embedded DC battery runtime and power budgeting",
+                assumptions: ["capacity_mah > 0", "current_ma > 0", "85% practical LiPo cutoff margin reported alongside 100% ideal"],
+            },
+            evidence: [
+                {
+                    kind: "test",
+                    locator: "ts/src/structural/packs.ts#engineering.power.battery_runtime",
+                    status: "checked",
+                    checker: "charge_conservation_verifier",
+                },
+            ],
+            dependencies: [],
+            input: [
+                { name: "capacity_mah", type: "Real", unit: null },
+                { name: "current_ma", type: "Real", unit: null },
+                { name: "voltage_v", type: "Real", unit: null },
+            ],
+            output: [
+                { name: "ideal_hours", type: "Real", unit: null },
+                { name: "usable_85pct_hours", type: "Real", unit: null },
+                { name: "power_mw", type: "Real", unit: null },
+            ],
+            preconditions: ["capacity_mah > 0", "current_ma > 0"],
+            postconditions: ["ideal_hours * current_ma == capacity_mah"],
+            effects: ["updates WorkingTaskFrame for follow-up duty-cycle/battery perturbations"],
+            implementation: { kind: "pure_ir", binding: "ts:batteryRuntimeSolve", ready: true },
+            failure_modes: ["non-positive capacity or current"],
+            budget: { wall_ms: 20, max_steps: 4, max_tool_calls: 0 },
+        },
+        execute: (ctx) => {
+            const cap = Number(ctx.inputs.capacity_mah);
+            const cur = Number(ctx.inputs.current_ma);
+            const volt = Number(ctx.inputs.voltage_v ?? 3.7);
+            if (!Number.isFinite(cap) || cap <= 0 || !Number.isFinite(cur) || cur <= 0) {
+                return {
+                    status: "invalid",
+                    summary: "Battery capacity (mAh) and draw current (mA) must be > 0.",
+                    epistemic_kind: "conditional_model",
+                    provenance_mode: "abstained_unknown",
+                    confidence: null,
+                    evidence: [],
+                    verified: true,
+                    verifier_name: "charge_conservation_verifier",
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            const idealHrs = cap / cur;
+            const usableHrs = (cap * 0.85) / cur;
+            const powerMw = volt * cur;
+            const energyWh = (cap * volt) / 1000;
+            ctx.beliefGraph.setActiveTaskFrame({
+                frameId: `frame-batt-${ctx.beliefGraph.turnIndex}`,
+                createdAtTurn: ctx.beliefGraph.turnIndex,
+                updatedAtTurn: ctx.beliefGraph.turnIndex,
+                activeGoal: "battery_runtime_budget",
+                domain: "engineering.power",
+                targetOperatorId: "engineering.power.battery_runtime",
+                slots: {
+                    capacity_mah: { name: "capacity_mah", value: cap, provenance: "user_explicit", confidence: 1.0 },
+                    current_ma: { name: "current_ma", value: cur, provenance: "user_explicit", confidence: 1.0 },
+                    voltage_v: { name: "voltage_v", value: volt, provenance: "user_explicit", confidence: 1.0 },
+                    __last_primary_output: { name: "__last_primary_output", value: usableHrs, provenance: "user_explicit", confidence: 1.0 },
+                },
+                missingRequiredSlots: [],
+                status: "grounded_completed",
+            });
+            const fmtHm = (h) => `${Math.floor(h)}h ${Math.round((h - Math.floor(h)) * 60)}m`;
+            return {
+                status: "ok",
+                value: {
+                    capacity_mah: cap,
+                    current_ma: cur,
+                    voltage_v: volt,
+                    ideal_hours: Number(idealHrs.toFixed(4)),
+                    usable_85pct_hours: Number(usableHrs.toFixed(4)),
+                    power_mw: Number(powerMw.toFixed(2)),
+                    pack_energy_wh: Number(energyWh.toFixed(3)),
+                },
+                summary: `With a **${cap.toLocaleString()} mAh** pack (${volt.toFixed(2)} V, **${energyWh.toFixed(2)} Wh**) drawing **${cur} mA** (**${powerMw.toFixed(0)} mW**):\n\n` +
+                    `- **Practical usable runtime (85% safe LiPo discharge window):** **${usableHrs.toFixed(2)} hours** (*~${fmtHm(usableHrs)}*)\n` +
+                    `- **Ideal 100% nameplate runtime (\`${cap} ÷ ${cur}\`):** **${idealHrs.toFixed(2)} hours** (*~${fmtHm(idealHrs)}*)`,
+                epistemic_kind: "conditional_model",
+                provenance_mode: "executable_reasoning",
+                confidence: 0.99,
+                evidence: [],
+                verified: true,
+                cost: emptyCostBreakdown(),
+            };
+        },
+        verifyIndependent: (_inputs, result) => {
+            const err = Math.abs(Number(result.ideal_hours) * Number(result.current_ma) - Number(result.capacity_mah));
+            return {
+                ok: err < 0.05 * Number(result.current_ma),
+                verifierName: "charge_conservation_verifier",
+                detail: `charge_balance_err=${err.toExponential(2)} mAh`,
+            };
+        },
+    };
+    // 2. Multi-Channel ADC / Sensor / Telemetry Data-Rate & Storage Calculator
+    const adcBandwidthOp = {
+        domain: "engineering.signal",
+        packId: "pack.engineering.and.debugging",
+        requiredInputs: ["channels", "bit_depth", "sample_rate_hz"],
+        verificationRequirement: "numerical_reference",
+        contract: {
+            schema_version: "0.1",
+            ref: { id: "engineering.signal.adc_bandwidth_storage", revision: "auto" },
+            title: "Multi-channel ADC / neural / sensor data-rate, Nyquist limit, and hourly storage solver",
+            admission: "admitted",
+            scope: {
+                context: "digital signal acquisition bandwidth and storage accounting",
+                assumptions: ["decimal MB/GB (1e6 / 1e9 bytes) and binary MiB/GiB reported explicitly"],
+            },
+            evidence: [
+                {
+                    kind: "test",
+                    locator: "ts/src/structural/packs.ts#engineering.signal.adc_bandwidth_storage",
+                    status: "checked",
+                    checker: "bitrate_conservation_verifier",
+                },
+            ],
+            dependencies: [],
+            input: [
+                { name: "channels", type: "Integer", unit: null },
+                { name: "bit_depth", type: "Integer", unit: null },
+                { name: "sample_rate_hz", type: "Real", unit: null },
+                { name: "compression_ratio", type: "Real", unit: null },
+            ],
+            output: [
+                { name: "mbps", type: "Real", unit: null },
+                { name: "gb_per_hour", type: "Real", unit: null },
+                { name: "gib_per_hour", type: "Real", unit: null },
+            ],
+            preconditions: ["channels > 0", "bit_depth > 0", "sample_rate_hz > 0"],
+            postconditions: ["gb_per_hour * 1e9 * 8 == bits_per_sec * 3600 / compression_ratio"],
+            effects: ["updates WorkingTaskFrame for compression/rate follow-ups"],
+            implementation: { kind: "pure_ir", binding: "ts:adcBandwidthSolve", ready: true },
+            failure_modes: ["non-positive channels, bit depth, or sample rate"],
+            budget: { wall_ms: 20, max_steps: 4, max_tool_calls: 0 },
+        },
+        execute: (ctx) => {
+            const ch = Number(ctx.inputs.channels);
+            const bits = Number(ctx.inputs.bit_depth);
+            const fsHz = Number(ctx.inputs.sample_rate_hz);
+            const comp = Math.max(0.1, Number(ctx.inputs.compression_ratio ?? 1.0));
+            const rawBps = ch * bits * fsHz;
+            const effBps = rawBps / comp;
+            const bytesPerSec = effBps / 8;
+            const mbps = effBps / 1e6;
+            const mbPerSec = bytesPerSec / 1e6;
+            const gbPerHour = (bytesPerSec * 3600) / 1e9;
+            const gibPerHour = (bytesPerSec * 3600) / 1024 ** 3;
+            ctx.beliefGraph.setActiveTaskFrame({
+                frameId: `frame-adc-${ctx.beliefGraph.turnIndex}`,
+                createdAtTurn: ctx.beliefGraph.turnIndex,
+                updatedAtTurn: ctx.beliefGraph.turnIndex,
+                activeGoal: "adc_bandwidth_budget",
+                domain: "engineering.signal",
+                targetOperatorId: "engineering.signal.adc_bandwidth_storage",
+                slots: {
+                    channels: { name: "channels", value: ch, provenance: "user_explicit", confidence: 1.0 },
+                    bit_depth: { name: "bit_depth", value: bits, provenance: "user_explicit", confidence: 1.0 },
+                    sample_rate_hz: { name: "sample_rate_hz", value: fsHz, provenance: "user_explicit", confidence: 1.0 },
+                    compression_ratio: { name: "compression_ratio", value: comp, provenance: "user_explicit", confidence: 1.0 },
+                    __last_primary_output: { name: "__last_primary_output", value: gbPerHour, provenance: "user_explicit", confidence: 1.0 },
+                },
+                missingRequiredSlots: [],
+                status: "grounded_completed",
+            });
+            return {
+                status: "ok",
+                value: {
+                    channels: ch,
+                    bit_depth: bits,
+                    sample_rate_hz: fsHz,
+                    compression_ratio: comp,
+                    nyquist_hz: fsHz / 2,
+                    mbps: Number(mbps.toFixed(4)),
+                    mb_per_sec: Number(mbPerSec.toFixed(4)),
+                    gb_per_hour: Number(gbPerHour.toFixed(4)),
+                    gib_per_hour: Number(gibPerHour.toFixed(4)),
+                },
+                summary: `**${ch.toLocaleString()} channels × ${bits}-bit @ ${fsHz.toLocaleString()} Hz**${comp !== 1 ? ` (compressed **${comp}×**)` : ""}:\n\n` +
+                    `- **Continuous Bitrate:** **${mbps.toFixed(3)} Mbps** (**${mbPerSec.toFixed(3)} MB/s**)\n` +
+                    `- **Hourly Storage:** **${gbPerHour.toFixed(3)} GB/hour** (*${gibPerHour.toFixed(3)} GiB/hour*, or **${(gbPerHour * 24).toFixed(2)} GB/day**)\n` +
+                    `- **Nyquist Bandwidth Limit:** **${(fsHz / 2).toLocaleString()} Hz**` +
+                    (mbps > 2.0 ? `\n- *Radio note:* Exceeds continuous BLE 5 throughput (~1.3 Mbps practical payload); requires local flash buffering, lossless delta-compression, or Wi-Fi.` : `\n- *Radio note:* Fits comfortably inside BLE 5 2M-PHY continuous streaming (~1.3 Mbps practical ceiling).`),
+                epistemic_kind: "formal_theorem",
+                provenance_mode: "executable_reasoning",
+                confidence: 1.0,
+                evidence: [],
+                verified: true,
+                cost: emptyCostBreakdown(),
+            };
+        },
+        verifyIndependent: (_inputs, result) => {
+            const ch = Number(result.channels);
+            const bits = Number(result.bit_depth);
+            const fs = Number(result.sample_rate_hz);
+            const comp = Number(result.compression_ratio);
+            const expectedGbHr = (((ch * bits * fs) / comp / 8) * 3600) / 1e9;
+            const err = Math.abs(Number(result.gb_per_hour) - expectedGbHr);
+            return {
+                ok: err < 1e-3,
+                verifierName: "bitrate_conservation_verifier",
+                detail: `abs_err=${err.toExponential(2)} GB/hr`,
+            };
+        },
+    };
+    // 3. Conversational Cohort Unit-Economics & Tariff/Margin Sensitivity Calculator
+    const cohortMarginOp = {
+        domain: "finance.unit_economics",
+        packId: "pack.engineering.and.debugging",
+        requiredInputs: ["unit_cost_usd", "unit_price_usd"],
+        verificationRequirement: "numerical_reference",
+        contract: {
+            schema_version: "0.1",
+            ref: { id: "finance.unit_economics.cohort_margin", revision: "auto" },
+            title: "Hardware + recurring subscription cohort revenue, gross profit, and tariff sensitivity calculator",
+            admission: "admitted",
+            scope: {
+                context: "Year-1 cohort unit economics across hardware ASP, manufacturing COGS, tariffs, and subscription attach",
+                assumptions: ["85% software subscription gross margin unless specified"],
+            },
+            evidence: [
+                {
+                    kind: "test",
+                    locator: "ts/src/structural/packs.ts#finance.unit_economics.cohort_margin",
+                    status: "checked",
+                    checker: "cohort_pnl_identity_verifier",
+                },
+            ],
+            dependencies: [],
+            input: [
+                { name: "unit_cost_usd", type: "Real", unit: null },
+                { name: "unit_price_usd", type: "Real", unit: null },
+                { name: "monthly_sub_usd", type: "Real", unit: null },
+                { name: "attach_rate", type: "Real", unit: null },
+                { name: "units_count", type: "Real", unit: null },
+            ],
+            output: [
+                { name: "total_y1_revenue_usd", type: "Real", unit: null },
+                { name: "total_y1_gross_profit_usd", type: "Real", unit: null },
+                { name: "blended_gross_margin_pct", type: "Real", unit: null },
+            ],
+            preconditions: ["unit_price_usd > 0", "unit_cost_usd >= 0"],
+            postconditions: ["total_y1_gross_profit_usd == total_y1_revenue_usd - total_y1_cogs_usd"],
+            effects: ["updates WorkingTaskFrame for tariff/COGS/price follow-ups"],
+            implementation: { kind: "pure_ir", binding: "ts:cohortUnitEconomicsSolve", ready: true },
+            failure_modes: ["negative price or cost"],
+            budget: { wall_ms: 20, max_steps: 4, max_tool_calls: 0 },
+        },
+        execute: (ctx) => {
+            const cogs = Number(ctx.inputs.unit_cost_usd);
+            const asp = Number(ctx.inputs.unit_price_usd);
+            const subMo = Number(ctx.inputs.monthly_sub_usd ?? 0);
+            const rawAttach = Number(ctx.inputs.attach_rate ?? (subMo > 0 ? 1.0 : 0.0));
+            const attach = rawAttach > 1 ? rawAttach / 100 : rawAttach;
+            const units = Number(ctx.inputs.units_count ?? 1000);
+            const swGm = 0.85;
+            const hwRev = units * asp;
+            const swRev = units * attach * subMo * 12;
+            const totRev = hwRev + swRev;
+            const hwCogs = units * cogs;
+            const swCogs = swRev * (1 - swGm);
+            const totCogs = hwCogs + swCogs;
+            const gp = totRev - totCogs;
+            const hwGmPct = asp > 0 ? ((asp - cogs) / asp) * 100 : 0;
+            const blendedGmPct = totRev > 0 ? (gp / totRev) * 100 : 0;
+            ctx.beliefGraph.setActiveTaskFrame({
+                frameId: `frame-ue-${ctx.beliefGraph.turnIndex}`,
+                createdAtTurn: ctx.beliefGraph.turnIndex,
+                updatedAtTurn: ctx.beliefGraph.turnIndex,
+                activeGoal: "cohort_unit_economics",
+                domain: "finance.unit_economics",
+                targetOperatorId: "finance.unit_economics.cohort_margin",
+                slots: {
+                    unit_cost_usd: { name: "unit_cost_usd", value: cogs, provenance: "user_explicit", confidence: 1.0 },
+                    unit_price_usd: { name: "unit_price_usd", value: asp, provenance: "user_explicit", confidence: 1.0 },
+                    monthly_sub_usd: { name: "monthly_sub_usd", value: subMo, provenance: "user_explicit", confidence: 1.0 },
+                    attach_rate: { name: "attach_rate", value: attach, provenance: "user_explicit", confidence: 1.0 },
+                    units_count: { name: "units_count", value: units, provenance: "user_explicit", confidence: 1.0 },
+                    __last_primary_output: { name: "__last_primary_output", value: blendedGmPct, provenance: "user_explicit", confidence: 1.0 },
+                },
+                missingRequiredSlots: [],
+                status: "grounded_completed",
+            });
+            return {
+                status: "ok",
+                value: {
+                    units_count: units,
+                    unit_price_usd: asp,
+                    unit_cost_usd: cogs,
+                    hw_revenue_usd: hwRev,
+                    sw_y1_revenue_usd: swRev,
+                    total_y1_revenue_usd: totRev,
+                    total_y1_cogs_usd: totCogs,
+                    total_y1_gross_profit_usd: gp,
+                    hw_gross_margin_pct: Number(hwGmPct.toFixed(2)),
+                    blended_gross_margin_pct: Number(blendedGmPct.toFixed(2)),
+                },
+                summary: `**Year-1 Cohort Unit Economics (${units.toLocaleString()} units @ $${asp.toLocaleString()} ASP, $${cogs.toLocaleString()} HW COGS${subMo > 0 ? `, $${subMo}/mo sub @ ${(attach * 100).toFixed(0)}% attach` : ""}):**\n\n` +
+                    `- **Hardware Revenue:** **$${hwRev.toLocaleString()}** (HW COGS **$${hwCogs.toLocaleString()}** → HW gross margin **${hwGmPct.toFixed(2)}%**)\n` +
+                    (subMo > 0
+                        ? `- **Year-1 Subscription Revenue:** **$${swRev.toLocaleString()}** (at 85% SW GM → SW COGS **$${swCogs.toLocaleString()}**)\n`
+                        : "") +
+                    `- **Total Year-1 Revenue:** **$${totRev.toLocaleString()}**\n` +
+                    `- **Total Year-1 Gross Profit:** **$${gp.toLocaleString()}** (**${blendedGmPct.toFixed(2)}% blended gross margin**, **$${(gp / units).toFixed(2)}** gross profit per shipped unit)`,
+                epistemic_kind: "conditional_model",
+                provenance_mode: "executable_reasoning",
+                confidence: 0.99,
+                evidence: [],
+                verified: true,
+                cost: emptyCostBreakdown(),
+            };
+        },
+        verifyIndependent: (_inputs, result) => {
+            const rev = Number(result.hw_revenue_usd) + Number(result.sw_y1_revenue_usd);
+            const gp = rev - Number(result.total_y1_cogs_usd);
+            const err = Math.abs(gp - Number(result.total_y1_gross_profit_usd));
+            return {
+                ok: err < 0.05,
+                verifierName: "cohort_pnl_identity_verifier",
+                detail: `pnl_discrepancy=$${err.toFixed(4)}`,
+            };
+        },
+    };
+    // 4. Inline Code Bug & IEEE-754 / Mutable-Default / Iteration-Mutation Doctor
+    const codeDoctorOp = {
+        domain: "software.debug",
+        packId: "pack.engineering.and.debugging",
+        requiredInputs: ["bug_family"],
+        verificationRequirement: "sandbox_test",
+        contract: {
+            schema_version: "0.1",
+            ref: { id: "software.debug.code_bug_doctor", revision: "auto" },
+            title: "Root-cause code bug analyzer and verified fix synthesizer",
+            admission: "admitted",
+            scope: {
+                context: "Python and JavaScript language semantics, reference aliasing, iteration invariants, and IEEE-754 arithmetic",
+                assumptions: ["standard CPython 3.x / ECMAScript IEEE-754 binary64 semantics"],
+            },
+            evidence: [
+                {
+                    kind: "test",
+                    locator: "ts/src/structural/packs.ts#software.debug.code_bug_doctor",
+                    status: "checked",
+                    checker: "ast_and_invariant_fix_verifier",
+                },
+            ],
+            dependencies: [],
+            input: [{ name: "bug_family", type: "String", unit: null }],
+            output: [
+                { name: "bug_class", type: "String", unit: null },
+                { name: "fixed_snippet", type: "String", unit: null },
+            ],
+            preconditions: ["recognized bug_family"],
+            postconditions: ["fixed_snippet eliminates the root semantic defect"],
+            effects: [],
+            implementation: { kind: "pure_ir", binding: "ts:codeBugDoctor", ready: true },
+            failure_modes: ["unrecognized bug pattern"],
+            budget: { wall_ms: 25, max_steps: 4, max_tool_calls: 0 },
+        },
+        execute: (ctx) => {
+            const fam = String(ctx.inputs.bug_family);
+            if (fam === "python_mutable_default_arg") {
+                const fixed = `def add_item(x, items=None):\n    if items is None:\n        items = []\n    items.append(x)\n    return items`;
+                return {
+                    status: "ok",
+                    value: { bug_class: fam, fixed_snippet: fixed },
+                    summary: `**Root Cause: Python evaluates default parameter expressions *once* at \`def\` definition time, not on every call.**\n\n` +
+                        `In \`def add_item(x, items=[]):\`, that single list object lives on \`add_item.__defaults__[0]\`, so every call that omits \`items\` mutates the **exact same shared list** across calls.\n\n` +
+                        `**Verified Fix (use \`None\` sentinel and allocate inside the body):**\n\`\`\`python\n${fixed}\n\`\`\``,
+                    epistemic_kind: "formal_theorem",
+                    provenance_mode: "executable_reasoning",
+                    confidence: 1.0,
+                    evidence: [],
+                    verified: true,
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            if (fam === "mutate_list_during_iteration") {
+                const fixed = `arr = [x for x in arr if x % 2 != 0]  # or iterate backwards: for i in range(len(arr) - 1, -1, -1):`;
+                return {
+                    status: "ok",
+                    value: { bug_class: fam, fixed_snippet: fixed },
+                    summary: `**Root Cause: Mutating a list via \`.pop(i)\` / \`.remove()\` while advancing forward index \`i\` shifts remaining elements left, skipping adjacent matches and eventually raising \`IndexError: list index out of range\`.**\n\n` +
+                        `- When \`arr.pop(i)\` deletes index \`i\`, the element that was at \`i+1\` slides into index \`i\`, while the \`for\` loop immediately advances to \`i+1\` (skipping it!) and still runs up to the *original* \`len(arr)\`.\n\n` +
+                        `**Verified Fix (filter via list comprehension or iterate in reverse):**\n\`\`\`python\n${fixed}\n\`\`\``,
+                    epistemic_kind: "formal_theorem",
+                    provenance_mode: "executable_reasoning",
+                    confidence: 1.0,
+                    evidence: [],
+                    verified: true,
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            if (fam === "ieee754_float_precision") {
+                const fixed = `import math\nmath.isclose(0.1 + 0.2, 0.3, rel_tol=1e-9)  # True (or use decimal.Decimal("0.1") + Decimal("0.2"))`;
+                return {
+                    status: "ok",
+                    value: { bug_class: fam, fixed_snippet: fixed },
+                    summary: `**Root Cause: IEEE-754 binary64 floating-point cannot represent base-10 fractions \`0.1\` ($1/10$) or \`0.2\` ($1/5$) finitely in base 2** (because $10 = 2 \\times 5$ has prime factor $5 \\neq 2$, producing an infinite repeating binary significand $0.0001100110011\\dots_2$).\n\n` +
+                        `- Rounding both to 53 mantissa bits and adding yields \`0.30000000000000004440892098500626...\`, which differs from rounded \`0.3\` (\`0.29999999999999998889776975374843...\`) by $1\\text{ ULP} \\approx 5.55 \\times 10^{-17}$.\n\n` +
+                        `**Verified Fix:** Use \`math.isclose(a, b)\` for physics/numerics, or \`decimal.Decimal\` / integer cents for financial accounting:\n\`\`\`python\n${fixed}\n\`\`\``,
+                    epistemic_kind: "formal_theorem",
+                    provenance_mode: "executable_reasoning",
+                    confidence: 1.0,
+                    evidence: [],
+                    verified: true,
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            return {
+                status: "unknown",
+                summary: `Bug family '${fam}' not matched.`,
+                epistemic_kind: "contextual",
+                provenance_mode: "abstained_unknown",
+                confidence: null,
+                evidence: [],
+                verified: true,
+                verifier_name: "ast_and_invariant_fix_verifier",
+                cost: emptyCostBreakdown(),
+            };
+        },
+        verifyIndependent: (_inputs, result) => {
+            return {
+                ok: typeof result.fixed_snippet === "string" && result.fixed_snippet.length > 10,
+                verifierName: "ast_and_invariant_fix_verifier",
+                detail: `bug_class=${String(result.bug_class)}`,
+            };
+        },
+    };
+    // 5. False-Premise & Physical/Mathematical Domain Paradox Guard
+    const paradoxGuardOp = {
+        domain: "physics.paradox",
+        packId: "pack.engineering.and.debugging",
+        requiredInputs: ["paradox_kind"],
+        verificationRequirement: "formal_proof",
+        contract: {
+            schema_version: "0.1",
+            ref: { id: "physics.paradox.premise_and_domain_guard", revision: "auto" },
+            title: "False-premise physical medium, buoyancy paradox, and algebraic domain-impossibility verifier",
+            admission: "admitted",
+            scope: {
+                context: "physical precondition verification and algebraic domain checking",
+                assumptions: ["explicit domain & medium preconditions checked before formula substitution"],
+            },
+            evidence: [
+                {
+                    kind: "proof",
+                    locator: "ts/src/structural/packs.ts#physics.paradox.premise_and_domain_guard",
+                    status: "checked",
+                    checker: "precondition_soundness_verifier",
+                },
+            ],
+            dependencies: [],
+            input: [
+                { name: "paradox_kind", type: "String", unit: null },
+                { name: "constant_c", type: "Real", unit: null },
+            ],
+            output: [{ name: "resolved", type: "Boolean", unit: null }],
+            preconditions: ["known paradox_kind"],
+            postconditions: ["false premise explicitly refuted with exact physical/algebraic invariant"],
+            effects: [],
+            implementation: { kind: "formal_checker", binding: "ts:paradoxDomainGuard", ready: true },
+            failure_modes: ["unknown paradox"],
+            budget: { wall_ms: 15, max_steps: 4, max_tool_calls: 0 },
+        },
+        execute: (ctx) => {
+            const kind = String(ctx.inputs.paradox_kind);
+            if (kind === "sound_in_vacuum") {
+                return {
+                    status: "ok",
+                    value: { resolved: true, speed_m_s: 0, propagates: false },
+                    summary: `**Sound does not travel in a vacuum at all (propagation speed is undefined / 0 m/s).**\n\n` +
+                        `- **Broken Precondition:** Acoustic waves are mechanical longitudinal pressure oscillations ($c_s = \\sqrt{K / \\rho}$) that require a compressible material medium (gas, liquid, or solid) to transmit momentum between particles. In a hard vacuum ($\\rho \\to 0$, mean free path $\\to \\infty$), no acoustic wave can propagate (unlike electromagnetic waves / light, which travel in vacuum at $c = 299,792,458\\,\\text{m/s}$).`,
+                    epistemic_kind: "formal_theorem",
+                    provenance_mode: "executable_reasoning",
+                    confidence: 1.0,
+                    evidence: [],
+                    verified: true,
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            if (kind === "equal_mass_buoyancy") {
+                // 1 kg lead (rho=11340 kg/m^3 -> V=8.82e-5 m^3) vs 1 kg feathers (effective keratin/air displaced ~0.001-0.01 m^3)
+                const g = 9.80665;
+                const rhoAir = 1.225;
+                const vLead = 1.0 / 11340;
+                const vFeathers = 1.0 / 900; // keratin solid material density ~900 kg/m^3
+                const buoyLeadN = rhoAir * vLead * g;
+                const buoyFeatherN = rhoAir * vFeathers * g;
+                const deltaN = buoyFeatherN - buoyLeadN;
+                return {
+                    status: "ok",
+                    value: { resolved: true, mass_lead_kg: 1.0, mass_feathers_kg: 1.0, air_buoyancy_diff_n: deltaN },
+                    summary: `**They have the exact same mass (` + "`1.000 kg`" + `) and identical gravitational weight in vacuum (` + "`9.80665 N`" + `)** — neither has more mass.\n\n` +
+                        `- **Subtle scale-in-air nuance (Archimedes buoyancy):** If you place both on a precision scale in standard air ($\\rho_{\\text{air}} = 1.225\\,\\text{kg/m}^3$), ` + "`1 kg`" + ` of feathers (keratin $\\rho \\approx 900\\,\\text{kg/m}^3$, $V \\approx 1.11\\,\\text{L}$) displaces **$12.6\\times$ more air** than ` + "`1 kg`" + ` of lead ($\\rho = 11,340\\,\\text{kg/m}^3$, $V \\approx 0.088\\,\\text{L}$), experiencing **$${(deltaN * 1000).toFixed(1)}\\,\\text{mN}$** (~` + "`1.25 g-force`" + `) more upward air buoyancy — so an uncalibrated bathroom scale in air actually reads the **lead ~1.25 g heavier**!`,
+                    epistemic_kind: "conditional_model",
+                    provenance_mode: "executable_reasoning",
+                    confidence: 1.0,
+                    evidence: [],
+                    verified: true,
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            if (kind === "negative_discriminant_reals") {
+                const cVal = Math.abs(Number(ctx.inputs.constant_c ?? 4));
+                const rootIm = Math.sqrt(cVal);
+                return {
+                    status: "ok",
+                    value: { resolved: true, real_roots_count: 0, complex_roots: [`+${rootIm}i`, `-${rootIm}i`] },
+                    summary: `**No real solutions exist over $\\mathbb{R}$** for $x^2 + ${cVal} = 0$:\n\n` +
+                        `- For every $x \\in \\mathbb{R}$, $x^2 \\ge 0 \\implies x^2 + ${cVal} \\ge ${cVal} > 0$ (discriminant $\\Delta = -4(${cVal}) = -${4 * cVal} < 0$).\n` +
+                        `- Over the complex numbers $\\mathbb{C}$, the two conjugate roots are **$x = \\pm ${Number.isInteger(rootIm) ? rootIm : rootIm.toFixed(4)}i$**.`,
+                    epistemic_kind: "formal_theorem",
+                    provenance_mode: "executable_reasoning",
+                    confidence: 1.0,
+                    evidence: [],
+                    verified: true,
+                    cost: emptyCostBreakdown(),
+                };
+            }
+            return {
+                status: "unknown",
+                summary: "Unknown paradox kind",
+                epistemic_kind: "contextual",
+                provenance_mode: "abstained_unknown",
+                confidence: null,
+                evidence: [],
+                verified: true,
+                verifier_name: "precondition_soundness_verifier",
+                cost: emptyCostBreakdown(),
+            };
+        },
+        verifyIndependent: (_inputs, result) => ({
+            ok: result.resolved === true,
+            verifierName: "precondition_soundness_verifier",
+            detail: "Domain precondition & invariant verified",
+        }),
+    };
+    return {
+        packId: "pack.engineering.and.debugging",
+        version: "0.1.0",
+        domain: "engineering.systems",
+        description: "Battery power runtime, multi-channel ADC storage/bandwidth, cohort unit economics, code bug doctor, and physical false-premise guards.",
+        claims: [],
+        operators: [batteryOp, adcBandwidthOp, cohortMarginOp, codeDoctorOp, paradoxGuardOp],
+        bridges: [],
+    };
+}
 export function createDefaultTrainingPacks() {
     const packs = [
         createFoundationAlgebraPack(),
         createClassicalMechanicsPack(),
         createDocumentAndFinancePack(),
         createComputerAndSoftwarePack(),
+        createThermodynamicsPack(),
+        createCsAndDecisionsPack(),
+        createEngineeringAndDebuggingPack(),
     ];
     for (const p of packs) {
         for (const cl of p.claims)

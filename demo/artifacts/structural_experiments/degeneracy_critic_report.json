@@ -1,0 +1,9 @@
+{
+  "heldout_triples": 401,
+  "rank_acc": 0.92519,
+  "pos_pass_lt_05": 0.93516,
+  "degen_reject_ge_neg1": 0.83042,
+  "mean_e_pos": -3.994,
+  "mean_e_degen": 8.635,
+  "wall_sec": 26.59
+}

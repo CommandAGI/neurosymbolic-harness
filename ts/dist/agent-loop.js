@@ -9,6 +9,7 @@
  */
 import { appendChecklistItems, clear3dTsxElements, insert3dTsxElements, parse3dTsx, parseChecklist, parseVseDocument, parseWorldDocument, removeLast3dTsxElement, toggleChecklistLine, } from "./workspace.js";
 import { buildDomainSlideDeck, extractTopicFromPrompt, } from "./subagents.js";
+import { isGoalDrivenChecklistRequest, synthesizeDomainExecutionChecklist, synthesizeVerifiedPythonProgram, } from "./structural/code-and-plan-synthesizer.js";
 const COLOR_MAP = {
     red: "#f43f5e",
     rose: "#fb7185",
@@ -529,16 +530,52 @@ export async function runWorkspaceAgentTurn(params) {
         }
         let md = workspaces.readFile(chatId, target)?.content || "# Checklist\n\n";
         const items = parseChecklist(md);
-        const checkIdxM = /\b(check\s+off|mark\s+done|complete|uncheck)\b.*?(?:item\s*|#)?(\d+)/i.exec(lo);
-        if (checkIdxM) {
-            const force = !/uncheck/i.test(checkIdxM[1]);
-            const idx = Number(checkIdxM[2]) - 1;
-            if (items[idx]) {
+        const checkVerbM = /\b(check\s+off|mark\s+done|complete|uncheck)\b/i.exec(lo);
+        const itemNums = checkVerbM
+            ? [...lo.matchAll(/(?:items?\s*|#|\band\s+)(\d+)\b/gi)].map((m) => Number(m[1]))
+            : [];
+        if (checkVerbM && itemNums.length > 0) {
+            const force = !/uncheck/i.test(checkVerbM[1]);
+            const uniqueIdxs = [...new Set(itemNums)].map((n) => n - 1).filter((idx) => Boolean(items[idx]));
+            for (const idx of uniqueIdxs) {
                 md = toggleChecklistLine(md, items[idx].lineIndex, force);
-                workspaces.writeFile(chatId, target, md, "DICK", `${force ? "Checked" : "Unchecked"} "${items[idx].text}"`);
-                touched.add(target);
-                steps.push({ tool: "checklist_toggle", args: { path: target, index: idx + 1, checked: force }, ok: true, summary: `${force ? "Checked" : "Unchecked"} #${idx + 1}`, path: target });
             }
+            if (uniqueIdxs.length > 0) {
+                workspaces.writeFile(chatId, target, md, "DICK", `${force ? "Checked" : "Unchecked"} ${uniqueIdxs.map((i) => `#${i + 1}`).join(", ")}`);
+                touched.add(target);
+                steps.push({
+                    tool: "checklist_toggle",
+                    args: { path: target, indices: uniqueIdxs.map((i) => i + 1), checked: force },
+                    ok: true,
+                    summary: `${force ? "Checked" : "Unchecked"} ${uniqueIdxs.map((i) => `#${i + 1}`).join(", ")}`,
+                    path: target,
+                });
+            }
+        }
+        else if (isGoalDrivenChecklistRequest(text)) {
+            const plan = synthesizeDomainExecutionChecklist(text);
+            const baseHeader = items.length === 0 ? `# ${plan.title}\n\n` : `${md.trimEnd()}\n\n## ${plan.title}\n`;
+            md = appendChecklistItems(baseHeader, plan.items);
+            workspaces.writeFile(chatId, target, md, "DICK", `Synthesized ${plan.items.length}-item roadmap in ${target}`);
+            touched.add(target);
+            steps.push({
+                tool: "checklist_synthesize_roadmap",
+                args: { path: target, topic: plan.topic, count: plan.items.length },
+                ok: true,
+                summary: `Synthesized ${plan.items.length} concrete deliverables`,
+                path: target,
+            });
+            const finalItems = parseChecklist(md);
+            return {
+                handled: true,
+                answer: `${plan.markdownSummary}\n\n` +
+                    plan.items.map((it) => `- [ ] ${it}`).join("\n") +
+                    `\n\n*(${finalItems.filter((x) => x.checked).length}/${finalItems.length} complete — click any checkbox in the right surface or tell me which week/item to refine.)*`,
+                steps,
+                touchedFiles: [target],
+                focusedFile: target,
+                traceLines,
+            };
         }
         else {
             let rawBody = text.trim();
@@ -654,64 +691,24 @@ export async function runWorkspaceAgentTurn(params) {
         const explicitPyM = /\b([a-zA-Z0-9_.-]+\.py)\b/.exec(text);
         const outJsonM = /\b(?:saves?|writes?|outputs?|dumps?)\b[\s\S]*?\b(?:to|into|as)\s+["'`]?([a-zA-Z0-9_.-]+\.(?:json|csv|txt))["'`]?/i.exec(text);
         const outFile = outJsonM ? outJsonM[1] : null;
-        const countM = /\bfirst\s+(\d+)\b/i.exec(lo);
-        const nVal = countM ? Math.min(1000, Math.max(1, Number(countM[1]))) : 12;
-        const fn = explicitPyM ? explicitPyM[1] : /fib/i.test(lo) ? "compute_fib.py" : /prime/i.test(lo) ? "compute_primes.py" : "script.py";
-        let pyCode = "";
-        if (/fib/i.test(lo)) {
-            pyCode =
-                `import json\n\n` +
-                    `def fib(n: int) -> list[int]:\n` +
-                    `    a, b, out = 0, 1, []\n` +
-                    `    for _ in range(n):\n` +
-                    `        out.append(a)\n` +
-                    `        a, b = b, a + b\n` +
-                    `    return out\n\n` +
-                    `if __name__ == "__main__":\n` +
-                    `    seq = fib(${nVal})\n` +
-                    (outFile
-                        ? `    with open(${JSON.stringify(outFile)}, "w", encoding="utf-8") as f:\n` +
-                            `        json.dump({"count": ${nVal}, "fibonacci": seq}, f, indent=2)\n` +
-                            `    print(f"Computed first {len(seq)} Fibonacci numbers -> saved to ${outFile}:", seq)\n`
-                        : `    print(f"First {len(seq)} Fibonacci numbers:", seq)\n`);
+        const synth = synthesizeVerifiedPythonProgram(text, explicitPyM ? explicitPyM[1] : null);
+        if (!synth) {
+            // Fail-closed instead of writing a sham `print("Executed cleanly")` stub!
+            return { handled: false, answer: "", steps: [], touchedFiles: [], traceLines };
         }
-        else if (/prime|sieve/i.test(lo)) {
-            pyCode =
-                `import json\n\n` +
-                    `def primes_up_to(limit: int) -> list[int]:\n` +
-                    `    sieve = [True] * (limit + 1)\n` +
-                    `    sieve[0:2] = [False, False]\n` +
-                    `    for p in range(2, int(limit ** 0.5) + 1):\n` +
-                    `        if sieve[p]:\n` +
-                    `            sieve[p*p:limit+1:p] = [False] * len(range(p*p, limit + 1, p))\n` +
-                    `    return [i for i, ok in enumerate(sieve) if ok]\n\n` +
-                    `if __name__ == "__main__":\n` +
-                    `    ps = primes_up_to(${Math.max(50, nVal)})\n` +
-                    (outFile
-                        ? `    with open(${JSON.stringify(outFile)}, "w", encoding="utf-8") as f:\n        json.dump(ps, f, indent=2)\n`
-                        : "") +
-                    `    print(f"Found {len(ps)} primes:", ps)\n`;
-        }
-        else {
-            pyCode =
-                `import json\n\n` +
-                    `if __name__ == "__main__":\n` +
-                    (outFile
-                        ? `    payload = {"status": "ok", "task": ${JSON.stringify(text.slice(0, 80))}}\n` +
-                            `    with open(${JSON.stringify(outFile)}, "w", encoding="utf-8") as f:\n        json.dump(payload, f, indent=2)\n` +
-                            `    print("Saved output to ${outFile}:", payload)\n`
-                        : `    print("Executed workspace script ${fn} cleanly.")\n`);
-        }
-        workspaces.writeFile(chatId, fn, pyCode, "DICK", `Wrote ${fn}`);
+        const fn = synth.filename;
+        const pyCode = synth.code;
+        workspaces.writeFile(chatId, fn, pyCode, "DICK", `Wrote ${fn} (${synth.domain})`);
         touched.add(fn);
-        steps.push({ tool: "fs_write", args: { path: fn }, ok: true, summary: `Wrote ${fn}`, path: fn });
+        steps.push({ tool: "fs_write", args: { path: fn, domain: synth.domain }, ok: true, summary: `Wrote ${fn}`, path: fn });
         const cmd = `python3 ${JSON.stringify(fn)}`;
         const r = await workspaces.runCommand(chatId, cmd);
+        const postconditionOk = r.ok && synth.expectedStdoutPattern.test(r.stdout);
         steps.push({
             tool: "run_shell",
             args: { command: cmd },
-            ok: r.ok,
-            summary: r.ok ? `Verified exit 0 (${r.durationMs}ms)` : `Exit ${r.exitCode}`,
+            ok: postconditionOk,
+            summary: postconditionOk ? `Verified exit 0 + domain postcondition (${r.durationMs}ms)` : `Verification failed (exit ${r.exitCode})`,
             stdout: r.stdout,
             stderr: r.stderr,
             path: fn,
@@ -719,12 +716,12 @@ export async function runWorkspaceAgentTurn(params) {
         if (outFile && workspaces.readFile(chatId, outFile)) {
             touched.add(outFile);
         }
-        const runNote = r.ok
-            ? `\n\nExecuted \`${cmd}\` (${r.durationMs} ms):\n\`\`\`\n${r.stdout.trim()}\n\`\`\``
-            : `\n\nExecution error:\n\`\`\`\n${r.stderr.trim()}\n\`\`\``;
+        const runNote = postconditionOk
+            ? `\n\nExecuted & verified \`${cmd}\` (${r.durationMs} ms):\n\`\`\`\n${r.stdout.trim()}\n\`\`\``
+            : `\n\nExecution / postcondition error:\n\`\`\`\n${(r.stderr || r.stdout).trim()}\n\`\`\``;
         return {
             handled: true,
-            answer: `Wrote and ran \`${fn}\`${outFile ? ` (producing \`${outFile}\`)` : ""} in this thread's workspace.${runNote}`,
+            answer: `Synthesized **${synth.description}** in \`${fn}\`${outFile ? ` (producing \`${outFile}\`)` : ""} and verified its runtime output in this thread's workspace.${runNote}`,
             steps,
             touchedFiles: [...touched],
             focusedFile: outFile && touched.has(outFile) ? outFile : fn,
@@ -738,17 +735,17 @@ export async function runWorkspaceAgentTurn(params) {
             content = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n<title>${fn}</title>\n<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,sans-serif;background:radial-gradient(circle at 30% 20%,#2d2438,#0d0f14);color:#f8fafc}main{padding:32px 40px;border-radius:20px;background:rgba(255,255,255,0.06);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,0.12);max-width:520px}h1{margin:0 0 10px;font-weight:500}p{color:rgba(255,255,255,0.72);line-height:1.6}</style>\n</head>\n<body><main><h1>${fn}</h1><p>Generated live in this chat workspace for: ${text.replace(/[<>&]/g, "")}</p></main></body>\n</html>\n`;
         }
         else if (fn.endsWith(".py")) {
-            content = /prime|sieve/i.test(lo)
-                ? `def primes_up_to(n: int) -> list[int]:\n    sieve = [True] * (n + 1)\n    sieve[0:2] = [False, False]\n    for p in range(2, int(n ** 0.5) + 1):\n        if sieve[p]:\n            sieve[p*p:n+1:p] = [False] * len(range(p*p, n + 1, p))\n    return [i for i, ok in enumerate(sieve) if ok]\n\nif __name__ == "__main__":\n    ps = primes_up_to(100)\n    print(f"Found {len(ps)} primes <= 100:", ps)\n`
-                : /fib/i.test(lo)
-                    ? `def fib(n: int) -> list[int]:\n    a, b, out = 0, 1, []\n    for _ in range(n):\n        out.append(a)\n        a, b = b, a + b\n    return out\n\nif __name__ == "__main__":\n    print("Fibonacci(12):", fib(12))\n`
-                    : `print("Hello from workspace script ${fn}")\n`;
+            const synth = synthesizeVerifiedPythonProgram(text, fn);
+            if (!synth) {
+                return { handled: false, answer: "", steps: [], touchedFiles: [], traceLines };
+            }
+            content = synth.code;
         }
         else if (fn.endsWith(".csv")) {
             content = "item,value,status\nalpha,10,ok\nbeta,25,ok\ngamma,42,ok\n";
         }
         else {
-            content = `console.log("Running ${fn} in workspace");\n`;
+            return { handled: false, answer: "", steps: [], touchedFiles: [], traceLines };
         }
         workspaces.writeFile(chatId, fn, content, "DICK", `Wrote ${fn}`);
         touched.add(fn);

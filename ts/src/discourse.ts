@@ -220,10 +220,11 @@ export function parseNaturalQuestion(text: string): ParsedQuestion {
   const s = text.trim().replace(/[?!.]+$/, "").trim();
   const lo = s.toLowerCase();
 
-  // 1. Comparison: "what is the difference between X and Y", "compare X and Y", "X vs Y"
+  // 1. Comparison: "what is the difference between X and Y", "explain the difference between X and Y", "how does X differ from Y", "compare X and Y", "X vs Y"
   const cmpPatterns = [
-    /^(?:what(?:'s|\s+is|\s+are)\s+(?:the\s+)?(?:main\s+)?differences?\s+between)\s+(.+?)\s+(?:and|vs\.?|versus)\s+(.+)$/i,
-    /^(?:compare|contrast)\s+(.+?)\s+(?:and|with|to|vs\.?|versus)\s+(.+)$/i,
+    /^(?:(?:can\s+you\s+|could\s+you\s+|please\s+)?(?:explain|describe|tell\s+me|give\s+me)|what(?:'s|\s+is|\s+are))\s+(?:the\s+)?(?:main\s+|key\s+)?differences?\s+between\s+(.+?)\s+(?:and|vs\.?|versus)\s+(.+)$/i,
+    /^how\s+(?:does|do)\s+(.+?)\s+differ\s+from\s+(.+)$/i,
+    /^(?:(?:can\s+you\s+|please\s+)?(?:compare|contrast)(?:\s+and\s+contrast)?)\s+(.+?)\s+(?:and|with|to|vs\.?|versus)\s+(.+)$/i,
     /^([a-z0-9_+.# -]{2,32})\s+(?:vs\.?|versus)\s+([a-z0-9_+.# -]{2,32})$/i,
   ];
   for (const re of cmpPatterns) {

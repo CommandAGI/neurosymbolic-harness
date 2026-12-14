@@ -107,7 +107,8 @@ export declare class ProbabilisticLogicTMS {
 export declare function parsePolarOrRelationalQuery(text: string): ParsedRelationalQuery | null;
 /**
  * Parse natural user belief assertions into TMS triples:
- *   "remember that Tweety is a bird" / "actually Tweety is a penguin" / "elephants have trunks"
+ *   "remember that Tweety is a bird" / "actually Tweety is a penguin" /
+ *   "all birds can fly" / "penguins are birds" / "penguins cannot fly"
  */
 export declare function parseBeliefAssertion(text: string): {
     subj: string;

@@ -450,7 +450,7 @@ export function extractTopicFromPrompt(raw: string): string {
 
   // Explicit "research/about/for <topic> [and then ...]" pattern
   const aboutM =
-    /\b(?:research(?:\s+about|\s+on|\s+into)?|investigate|about|for|around)\s+(?:a|an|the|my|our)?\s*([A-Za-z0-9][A-Za-z0-9\s'-]{1,46}?)(?=\s+(?:and\s+then|and\s+(?:make|build|create|draft|write|put)|in\s+deck|using\b|with\s+subagents)|[?.!,;]|$)/i.exec(
+    /\b(?:research(?:\s+about|\s+on|\s+into)?|investigate|about|for|around)\s+(?:(?:an|a|the|my|our)\s+)?([A-Za-z0-9][A-Za-z0-9\s'-]{1,46}?)(?=\s+(?:and\s+then|and\s+(?:make|build|create|draft|write|put)|in\s+deck|using\b|with\s+subagents)|[?.!,;]|$)/i.exec(
       clean,
     );
   if (aboutM) {

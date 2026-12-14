@@ -1,0 +1,1325 @@
+{
+  "git_head": "75db1e8",
+  "cards": [
+    {
+      "id": "foundation.proof.certificate_checker",
+      "revision": "sha256:837d0bd4f28b40c6d9870dac70bdef41abd1865791ad458a8b1d48ffd6060aab",
+      "kind": "operator",
+      "pack_id": "pack.foundation.algebra",
+      "domain": "mathematics",
+      "title": "Independent step-checked formal proof certificate verifier",
+      "context": "formal proof checking over Peano arithmetic and algebraic identities",
+      "assumptions": [
+        "explicit allowed_axioms",
+        "no sorry or circular step dependencies"
+      ],
+      "input_signature": [
+        {
+          "name": "certificate",
+          "type": "ProofCertificate",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "valid",
+          "type": "Boolean",
+          "unit": null
+        },
+        {
+          "name": "checked_steps",
+          "type": "Integer",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "certificate is structured JSON with goal, formal_theory, steps"
+      ],
+      "postconditions": [
+        "0 false accepted proofs on sorry/mutated/circular certificates"
+      ],
+      "effects": [],
+      "implementation_kind": "formal_checker",
+      "verification_requirement": "formal_proof",
+      "cost_prior_ms": 100,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "foundation.algebra.linear_system_solve",
+      "revision": "sha256:77ee774f23bea48d31ce9305da09f14cccf2292be259fe24e33e14d1649668ba",
+      "kind": "operator",
+      "pack_id": "pack.foundation.algebra",
+      "domain": "mathematics",
+      "title": "Linear equation system solver with residual verification",
+      "context": "real linear algebra Ax = b",
+      "assumptions": [
+        "non-singular square matrix A"
+      ],
+      "input_signature": [
+        {
+          "name": "matrix_a",
+          "type": "Matrix[Real]",
+          "unit": null
+        },
+        {
+          "name": "vector_b",
+          "type": "Vector[Real]",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "solution_x",
+          "type": "Vector[Real]",
+          "unit": null
+        },
+        {
+          "name": "max_residual",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "matrix_a is N x N non-singular",
+        "vector_b has length N"
+      ],
+      "postconditions": [
+        "max_i |(Ax)_i - b_i| <= 1e-9"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 50,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "mechanics.pendulum.small-angle-period",
+      "revision": "sha256:7bf2f687db78b8baaa535235b88cdb62434ebbfc01544dc679b366acc7a76987",
+      "kind": "operator",
+      "pack_id": "pack.mechanics.classical",
+      "domain": "physics.mechanics",
+      "title": "Small-angle linearized pendulum period operator",
+      "context": "ideal classical mechanics within calibrated small-angle guard",
+      "assumptions": [
+        "point mass",
+        "massless rigid link L > 0",
+        "uniform gravity g > 0",
+        "zero damping and zero driving",
+        "amplitude within calibrated error tolerance guard"
+      ],
+      "input_signature": [
+        {
+          "name": "length",
+          "type": "Quantity[Length]",
+          "unit": "m"
+        },
+        {
+          "name": "gravity",
+          "type": "Quantity[Acceleration]",
+          "unit": "m/s^2"
+        },
+        {
+          "name": "amplitude",
+          "type": "Quantity[Angle]",
+          "unit": "rad"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "period_s",
+          "type": "Quantity[Time]",
+          "unit": "s"
+        }
+      ],
+      "preconditions": [
+        "length > 0",
+        "gravity > 0",
+        "damping == 0",
+        "abs(amplitude) within tolerance guard"
+      ],
+      "postconditions": [
+        "period_s > 0",
+        "relative_error_vs_elliptic <= requested_tolerance"
+      ],
+      "effects": [],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 20,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "mechanics.pendulum.nonlinear-reference",
+      "revision": "sha256:d9ce8a646e2f37cc53ac40dcd5d592d9aeb2bbc6fd1481f0e7edf8215cfdf0e2",
+      "kind": "operator",
+      "pack_id": "pack.mechanics.classical",
+      "domain": "physics.mechanics",
+      "title": "High-fidelity nonlinear / damped / driven pendulum reference solver (AGM + RK4)",
+      "context": "nonlinear planar pendulum dynamics up to large amplitudes, damping, and harmonic driving",
+      "assumptions": [
+        "rigid link L > 0",
+        "gravity g > 0",
+        "abs(amplitude) < pi for undamped period"
+      ],
+      "input_signature": [
+        {
+          "name": "length",
+          "type": "Quantity[Length]",
+          "unit": "m"
+        },
+        {
+          "name": "gravity",
+          "type": "Quantity[Acceleration]",
+          "unit": "m/s^2"
+        },
+        {
+          "name": "amplitude",
+          "type": "Quantity[Angle]",
+          "unit": "rad"
+        },
+        {
+          "name": "damping_per_mass",
+          "type": "Quantity[Frequency]",
+          "unit": "1/s"
+        },
+        {
+          "name": "drive_amplitude",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "drive_omega",
+          "type": "Quantity[Frequency]",
+          "unit": "rad/s"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "period_s",
+          "type": "Quantity[Time]",
+          "unit": "s"
+        }
+      ],
+      "preconditions": [
+        "length > 0",
+        "gravity > 0",
+        "abs(amplitude) < pi"
+      ],
+      "postconditions": [
+        "period_s > 0",
+        "AGM and RK4 agree within 1e-3 when undamped"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 400,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "mechanics.oscillator.spring_mass",
+      "revision": "sha256:cb4e38b9e2bb8a7f391d56e2ffb9f1d2b3745372bd9db4b817e7e6a720022b5b",
+      "kind": "operator",
+      "pack_id": "pack.mechanics.classical",
+      "domain": "physics.mechanics",
+      "title": "Linear damped harmonic spring-mass oscillator operator",
+      "context": "linear Hookean mechanics",
+      "assumptions": [
+        "mass > 0",
+        "stiffness > 0",
+        "linear viscous damping c >= 0"
+      ],
+      "input_signature": [
+        {
+          "name": "mass",
+          "type": "Quantity[Mass]",
+          "unit": "kg"
+        },
+        {
+          "name": "stiffness",
+          "type": "Quantity[Stiffness]",
+          "unit": "N/m"
+        },
+        {
+          "name": "damping",
+          "type": "Quantity[Damping]",
+          "unit": "kg/s"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "natural_period_s",
+          "type": "Quantity[Time]",
+          "unit": "s"
+        },
+        {
+          "name": "damping_ratio",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "mass > 0",
+        "stiffness > 0"
+      ],
+      "postconditions": [
+        "omega_n^2 * mass == stiffness"
+      ],
+      "effects": [],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 25,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "electronics.circuit.rc_transient",
+      "revision": "sha256:af01b2f60fa571860eb841328b25ed5d5350b278274fe6beb0171ab455cd78b7",
+      "kind": "operator",
+      "pack_id": "pack.mechanics.classical",
+      "domain": "physics.electronics",
+      "title": "First-order RC circuit time-constant, cutoff frequency, and transient voltage solver",
+      "context": "lumped linear circuit theory",
+      "assumptions": [
+        "ideal resistor R > 0",
+        "ideal capacitor C > 0"
+      ],
+      "input_signature": [
+        {
+          "name": "resistance",
+          "type": "Quantity[Resistance]",
+          "unit": "Ohm"
+        },
+        {
+          "name": "capacitance",
+          "type": "Quantity[Capacitance]",
+          "unit": "F"
+        },
+        {
+          "name": "v_initial",
+          "type": "Quantity[Voltage]",
+          "unit": "V"
+        },
+        {
+          "name": "v_supply",
+          "type": "Quantity[Voltage]",
+          "unit": "V"
+        },
+        {
+          "name": "time",
+          "type": "Quantity[Time]",
+          "unit": "s"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "tau_s",
+          "type": "Quantity[Time]",
+          "unit": "s"
+        },
+        {
+          "name": "cutoff_hz",
+          "type": "Quantity[Frequency]",
+          "unit": "Hz"
+        }
+      ],
+      "preconditions": [
+        "resistance > 0",
+        "capacitance > 0"
+      ],
+      "postconditions": [
+        "tau_s == R * C",
+        "R*C*dV/dt + V(t) == V_supply"
+      ],
+      "effects": [],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 20,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "document.html_structured_extract",
+      "revision": "sha256:09bb94d6e6e875ae0f0fac9d55145310960bd1c487226fdee0f2d2345604c00f",
+      "kind": "operator",
+      "pack_id": "pack.document.and.finance",
+      "domain": "document.ingest",
+      "title": "Base64-safe HTML/Markdown/CSV structured document and quantitative table extractor",
+      "context": "structured document ingestion across multi-megabyte HTML decks, reports, and tables",
+      "assumptions": [
+        "strips <style>/<script>/data:*;base64 before text extraction"
+      ],
+      "input_signature": [
+        {
+          "name": "file_name",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "content",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "extracted_document",
+          "type": "ExtractedDocumentRecord",
+          "unit": null
+        },
+        {
+          "name": "facts_count",
+          "type": "Integer",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "non-empty content string"
+      ],
+      "postconditions": [
+        "cleanExcerpt contains zero data:*;base64 blobs",
+        "all facts carry line locators"
+      ],
+      "effects": [
+        "updates BeliefWorldGraph.documents"
+      ],
+      "implementation_kind": "native_kernel",
+      "verification_requirement": "source_attribution",
+      "cost_prior_ms": 350,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "finance.venture_model_synthesizer",
+      "revision": "sha256:b5feceef3c77b358653148e219410642d20007b4f4bd104eef31e83950d78247",
+      "kind": "operator",
+      "pack_id": "pack.document.and.finance",
+      "domain": "finance.modeling",
+      "title": "Accounting-verified hardware/software venture 5-year & quarterly operating financial model synthesizer",
+      "context": "multi-year hardware + recurring software ARR operating, unit-economics, COGS, OpEx, and cash-flow model",
+      "assumptions": [
+        "explicit distinction between estimated priors and document-grounded parameters",
+        "double-entry / P&L accounting identities enforced fail-closed"
+      ],
+      "input_signature": [
+        {
+          "name": "venture_domain",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "venture_name",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "retail_asp_usd",
+          "type": "Quantity[Currency]",
+          "unit": "USD"
+        },
+        {
+          "name": "unit_cogs_usd",
+          "type": "Quantity[Currency]",
+          "unit": "USD"
+        },
+        {
+          "name": "initial_raise_usd",
+          "type": "Quantity[Currency]",
+          "unit": "USD"
+        },
+        {
+          "name": "target_csv_path",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "csv_content",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "csv_filename",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "schedule",
+          "type": "Array[VentureFinancialScheduleRow]",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "venture_domain specified"
+      ],
+      "postconditions": [
+        "forall row: GrossProfit == TotalRevenue - TotalCOGS",
+        "forall row: EBITDA == GrossProfit - TotalOpEx",
+        "forall row: EndingCash_t == EndingCash_{t-1} + NetFinancing_t + EBITDA_t"
+      ],
+      "effects": [
+        "materializes accounting-verified .csv artifact and updates WorkingTaskFrame"
+      ],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 250,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "computer.ui.find_control",
+      "revision": "sha256:414e5a224fa8fc2dd09b7ebb86a476f436fb17b932d34c7e171b87bb6e05f116",
+      "kind": "operator",
+      "pack_id": "pack.computer.and.software",
+      "domain": "computer.workflow",
+      "title": "Locate unique policy-visible UI control with strict ambiguity refusal",
+      "context": "policy-visible accessibility tree / DOM observation (zero oracle access)",
+      "assumptions": [
+        "controls exposed via BeliefWorldGraph.policyVisibleWorld.controls"
+      ],
+      "input_signature": [
+        {
+          "name": "query_label",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "expected_role",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "section_hint",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "control_id",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "policy-visible controls array available"
+      ],
+      "postconditions": [
+        "unique enabled control matched, or status='unknown' on ambiguity"
+      ],
+      "effects": [],
+      "implementation_kind": "tool",
+      "verification_requirement": "sandbox_test",
+      "cost_prior_ms": 40,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "computer.ui.fill_input",
+      "revision": "sha256:1402fea3b7d06251404aafadb0f9d4980fd9091bf899340a7e557c905f80c86a",
+      "kind": "operator",
+      "pack_id": "pack.computer.and.software",
+      "domain": "computer.workflow",
+      "title": "Fill policy-visible textbox control and verify DOM state update",
+      "context": "policy-visible DOM form interaction",
+      "assumptions": [
+        "target control is a textbox"
+      ],
+      "input_signature": [
+        {
+          "name": "control_id",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "text_value",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "filled_control_id",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "control_id exists and has role='textbox'"
+      ],
+      "postconditions": [
+        "control.value === text_value"
+      ],
+      "effects": [
+        "mutates policyVisibleWorld.controls[control_id].value"
+      ],
+      "implementation_kind": "tool",
+      "verification_requirement": "sandbox_test",
+      "cost_prior_ms": 40,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "computer.ui.click_submit",
+      "revision": "sha256:5b219206c7476aaa9fae3f3ade4cfd5efa4b2540f9dc451b0276dae8b5674ae0",
+      "kind": "operator",
+      "pack_id": "pack.computer.and.software",
+      "domain": "computer.workflow",
+      "title": "Click policy-visible submit/action button and record visible submission banner",
+      "context": "policy-visible DOM button trigger",
+      "assumptions": [
+        "unique submit button"
+      ],
+      "input_signature": [
+        {
+          "name": "submit_label",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "submitted",
+          "type": "Boolean",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "submit button enabled"
+      ],
+      "postconditions": [
+        "policyVisibleWorld.lastSubmittedForm recorded"
+      ],
+      "effects": [
+        "triggers form submission state transition"
+      ],
+      "implementation_kind": "tool",
+      "verification_requirement": "sandbox_test",
+      "cost_prior_ms": 40,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "thermodynamics.phase.immersion_and_calorimetry",
+      "revision": "sha256:7e34c9a29ddb6351c2f0c5de7e62f308898d96a71c870d15b1805d5bff48b75c",
+      "kind": "operator",
+      "pack_id": "pack.thermodynamics.and.materials",
+      "domain": "thermodynamics.phase",
+      "title": "Two-substance thermal immersion, buoyancy, superheat flash-boiling & expansion-ratio solver",
+      "context": "multiphase heat transfer, density buoyancy, and liquid-to-vapor phase expansion at 1 atm",
+      "assumptions": [
+        "standard atmospheric pressure 101.325 kPa",
+        "ideal-gas Charles's-law vapor expansion above T_boil"
+      ],
+      "input_signature": [
+        {
+          "name": "added_substance",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "bath_substance",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "bath_temp_c",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "volume_expansion_ratio",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "superheat_delta_c",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "hazard_regime",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "known added_substance and bath_substance keys"
+      ],
+      "postconditions": [
+        "volume_expansion_ratio > 0",
+        "Charles-law ratio verified"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 25,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "cs.complexity.circuit_depth_and_carry_analysis",
+      "revision": "sha256:40dde81f4d2d10560966a0dda17718630bbe094df14b6d865986d44129d8254c",
+      "kind": "operator",
+      "pack_id": "pack.cs.and.decisions",
+      "domain": "cs.complexity",
+      "title": "Circuit-depth, ripple-carry dependency, and fixed-layer TC0 transformer bottleneck analyzer",
+      "context": "boolean/arithmetic circuit complexity of fixed-depth neural networks vs sequential state machines",
+      "assumptions": [
+        "fixed-L-layer non-recurrent autoregressive forward pass",
+        "polynomial-precision attention"
+      ],
+      "input_signature": [
+        {
+          "name": "operation_family",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "digit_length",
+          "type": "Integer",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "sequential_dependency_depth",
+          "type": "Integer",
+          "unit": null
+        },
+        {
+          "name": "parallel_prefix_depth",
+          "type": "Integer",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "known arithmetic/stateful operation_family"
+      ],
+      "postconditions": [
+        "parallel_prefix_depth == ceil(log2(N)) + 1",
+        "sequential_dependency_depth == N"
+      ],
+      "effects": [],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "formal_proof",
+      "cost_prior_ms": 20,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "decision.triage.multi_criteria_matrix",
+      "revision": "sha256:3803b649f9413e0da269a90a60c686a83910e29a8ca1978c690b5b1b1a8cb361",
+      "kind": "operator",
+      "pack_id": "pack.cs.and.decisions",
+      "domain": "decision.triage",
+      "title": "Weighted multi-criteria engineering & venture portfolio triage analyzer",
+      "context": "resource-constrained founder/engineering portfolio triage across competing hardware and software ventures",
+      "assumptions": [
+        "single primary execution focus maximizes shipping velocity under WIP=1 constraint"
+      ],
+      "input_signature": [
+        {
+          "name": "option_a",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "option_b",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "score_a",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "score_b",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "primary_wedge",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "two distinct options option_a and option_b"
+      ],
+      "postconditions": [
+        "criteria weights sum to 1.0",
+        "scores match exact inner product"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 25,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "engineering.power.battery_runtime",
+      "revision": "sha256:813b3610bfc1be7020d60b6ad603b875a06b43fba76483531e4421ec4f94c15d",
+      "kind": "operator",
+      "pack_id": "pack.engineering.and.debugging",
+      "domain": "engineering.power",
+      "title": "Battery runtime, usable discharge curve, and DC power dissipation solver",
+      "context": "portable wearable / embedded DC battery runtime and power budgeting",
+      "assumptions": [
+        "capacity_mah > 0",
+        "current_ma > 0",
+        "85% practical LiPo cutoff margin reported alongside 100% ideal"
+      ],
+      "input_signature": [
+        {
+          "name": "capacity_mah",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "current_ma",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "voltage_v",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "ideal_hours",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "usable_85pct_hours",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "power_mw",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "capacity_mah > 0",
+        "current_ma > 0"
+      ],
+      "postconditions": [
+        "ideal_hours * current_ma == capacity_mah"
+      ],
+      "effects": [
+        "updates WorkingTaskFrame for follow-up duty-cycle/battery perturbations"
+      ],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 20,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "engineering.signal.adc_bandwidth_storage",
+      "revision": "sha256:d04ebc804956a148ef1bbf574e33612cab10e560b7d406fee1b646947bb69ccb",
+      "kind": "operator",
+      "pack_id": "pack.engineering.and.debugging",
+      "domain": "engineering.signal",
+      "title": "Multi-channel ADC / neural / sensor data-rate, Nyquist limit, and hourly storage solver",
+      "context": "digital signal acquisition bandwidth and storage accounting",
+      "assumptions": [
+        "decimal MB/GB (1e6 / 1e9 bytes) and binary MiB/GiB reported explicitly"
+      ],
+      "input_signature": [
+        {
+          "name": "channels",
+          "type": "Integer",
+          "unit": null
+        },
+        {
+          "name": "bit_depth",
+          "type": "Integer",
+          "unit": null
+        },
+        {
+          "name": "sample_rate_hz",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "compression_ratio",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "mbps",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "gb_per_hour",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "gib_per_hour",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "channels > 0",
+        "bit_depth > 0",
+        "sample_rate_hz > 0"
+      ],
+      "postconditions": [
+        "gb_per_hour * 1e9 * 8 == bits_per_sec * 3600 / compression_ratio"
+      ],
+      "effects": [
+        "updates WorkingTaskFrame for compression/rate follow-ups"
+      ],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 20,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "finance.unit_economics.cohort_margin",
+      "revision": "sha256:bf46c9aa4b161f15d79c971aca10e0e1732715abc306865c0f1bf5fceb055083",
+      "kind": "operator",
+      "pack_id": "pack.engineering.and.debugging",
+      "domain": "finance.unit_economics",
+      "title": "Hardware + recurring subscription cohort revenue, gross profit, and tariff sensitivity calculator",
+      "context": "Year-1 cohort unit economics across hardware ASP, manufacturing COGS, tariffs, and subscription attach",
+      "assumptions": [
+        "85% software subscription gross margin unless specified"
+      ],
+      "input_signature": [
+        {
+          "name": "unit_cost_usd",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "unit_price_usd",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "monthly_sub_usd",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "attach_rate",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "units_count",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "total_y1_revenue_usd",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "total_y1_gross_profit_usd",
+          "type": "Real",
+          "unit": null
+        },
+        {
+          "name": "blended_gross_margin_pct",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "unit_price_usd > 0",
+        "unit_cost_usd >= 0"
+      ],
+      "postconditions": [
+        "total_y1_gross_profit_usd == total_y1_revenue_usd - total_y1_cogs_usd"
+      ],
+      "effects": [
+        "updates WorkingTaskFrame for tariff/COGS/price follow-ups"
+      ],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 20,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "software.debug.code_bug_doctor",
+      "revision": "sha256:3d2069d6a7abe567bddde79f5625f4297d6c7f50b3023ff43e413e4249dc234f",
+      "kind": "operator",
+      "pack_id": "pack.engineering.and.debugging",
+      "domain": "software.debug",
+      "title": "Root-cause code bug analyzer and verified fix synthesizer",
+      "context": "Python and JavaScript language semantics, reference aliasing, iteration invariants, and IEEE-754 arithmetic",
+      "assumptions": [
+        "standard CPython 3.x / ECMAScript IEEE-754 binary64 semantics"
+      ],
+      "input_signature": [
+        {
+          "name": "bug_family",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "bug_class",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "fixed_snippet",
+          "type": "String",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "recognized bug_family"
+      ],
+      "postconditions": [
+        "fixed_snippet eliminates the root semantic defect"
+      ],
+      "effects": [],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "sandbox_test",
+      "cost_prior_ms": 25,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "physics.paradox.premise_and_domain_guard",
+      "revision": "sha256:14116114b720b7a6d8580fc423197ea68ceb27c24429e3a389bcc14fa1989a57",
+      "kind": "operator",
+      "pack_id": "pack.engineering.and.debugging",
+      "domain": "physics.paradox",
+      "title": "False-premise physical medium, buoyancy paradox, and algebraic domain-impossibility verifier",
+      "context": "physical precondition verification and algebraic domain checking",
+      "assumptions": [
+        "explicit domain & medium preconditions checked before formula substitution"
+      ],
+      "input_signature": [
+        {
+          "name": "paradox_kind",
+          "type": "String",
+          "unit": null
+        },
+        {
+          "name": "constant_c",
+          "type": "Real",
+          "unit": null
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "resolved",
+          "type": "Boolean",
+          "unit": null
+        }
+      ],
+      "preconditions": [
+        "known paradox_kind"
+      ],
+      "postconditions": [
+        "false premise explicitly refuted with exact physical/algebraic invariant"
+      ],
+      "effects": [],
+      "implementation_kind": "formal_checker",
+      "verification_requirement": "formal_proof",
+      "cost_prior_ms": 15,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "chemistry.stoichiometry.ideal_gas_pressure",
+      "revision": "sha256:ea52f861bae56e798a46e3ba9366a1baaa365cb7bfde2a8e5ba01e99d53008b4",
+      "kind": "operator",
+      "pack_id": "pack.heldout.science",
+      "domain": "chemistry.stoichiometry",
+      "title": "Ideal gas law pressure & molar mass stoichiometry solver (PV = nRT)",
+      "context": "ideal dilute gas thermodynamics and molar stoichiometry",
+      "assumptions": [
+        "non-interacting point molecules",
+        "V > 0, T > 0, n > 0"
+      ],
+      "input_signature": [
+        {
+          "name": "moles",
+          "type": "Quantity[Substance]",
+          "unit": "mol"
+        },
+        {
+          "name": "temperature",
+          "type": "Quantity[Temperature]",
+          "unit": "K"
+        },
+        {
+          "name": "volume",
+          "type": "Quantity[Volume]",
+          "unit": "m^3"
+        },
+        {
+          "name": "molar_mass",
+          "type": "Quantity[MolarMass]",
+          "unit": "kg/mol"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "pressure_pa",
+          "type": "Quantity[Pressure]",
+          "unit": "Pa"
+        },
+        {
+          "name": "pressure_kpa",
+          "type": "Quantity[Pressure]",
+          "unit": "kPa"
+        }
+      ],
+      "preconditions": [
+        "moles > 0",
+        "temperature > 0",
+        "volume > 0"
+      ],
+      "postconditions": [
+        "abs(P * V - n * R * T) / (n * R * T) <= 1e-12"
+      ],
+      "effects": [],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 20,
+      "is_induced": false,
+      "held_out_pack": true
+    },
+    {
+      "id": "acoustics.resonator.thin_tube_fundamental",
+      "revision": "sha256:5a890590d5c70c3886e3d9b29d208945fa14cd8353a90326520ba635a7d05528",
+      "kind": "operator",
+      "pack_id": "pack.heldout.science",
+      "domain": "acoustics.modal",
+      "title": "Thin-tube uncorrected open-open fundamental resonance operator",
+      "context": "1D linear acoustics with negligible end-radiation impedance",
+      "assumptions": [
+        "open-open cylindrical pipe",
+        "radius / length <= 0.02"
+      ],
+      "input_signature": [
+        {
+          "name": "tube_length",
+          "type": "Quantity[Length]",
+          "unit": "m"
+        },
+        {
+          "name": "sound_speed",
+          "type": "Quantity[Velocity]",
+          "unit": "m/s"
+        },
+        {
+          "name": "tube_radius",
+          "type": "Quantity[Length]",
+          "unit": "m"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "fundamental_hz",
+          "type": "Quantity[Frequency]",
+          "unit": "Hz"
+        }
+      ],
+      "preconditions": [
+        "tube_length > 0",
+        "sound_speed > 0",
+        "tube_radius / tube_length <= 0.02"
+      ],
+      "postconditions": [
+        "fundamental_hz == sound_speed / (2 * tube_length)"
+      ],
+      "effects": [],
+      "implementation_kind": "pure_ir",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 15,
+      "is_induced": false,
+      "held_out_pack": true
+    },
+    {
+      "id": "acoustics.resonator.levine_schwinger_reference",
+      "revision": "sha256:cd67b85632838c676e92117a8f89f614b722ae0aa40fd94f8375931dea3451b1",
+      "kind": "operator",
+      "pack_id": "pack.heldout.science",
+      "domain": "acoustics.modal",
+      "title": "Levine-Schwinger radiation-end-corrected open-open acoustic resonator reference solver",
+      "context": "unflanged cylindrical pipe acoustics with radiation impedance end correction Delta_L = 0.6133 * r per open end",
+      "assumptions": [
+        "open-open unflanged pipe",
+        "ka < 1.5"
+      ],
+      "input_signature": [
+        {
+          "name": "tube_length",
+          "type": "Quantity[Length]",
+          "unit": "m"
+        },
+        {
+          "name": "sound_speed",
+          "type": "Quantity[Velocity]",
+          "unit": "m/s"
+        },
+        {
+          "name": "tube_radius",
+          "type": "Quantity[Length]",
+          "unit": "m"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "fundamental_hz",
+          "type": "Quantity[Frequency]",
+          "unit": "Hz"
+        }
+      ],
+      "preconditions": [
+        "tube_length > 0",
+        "sound_speed > 0"
+      ],
+      "postconditions": [
+        "fundamental_hz == sound_speed / (2 * (tube_length + 2 * 0.6133 * tube_radius))"
+      ],
+      "effects": [],
+      "implementation_kind": "reference_solver",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 40,
+      "is_induced": false,
+      "held_out_pack": true
+    },
+    {
+      "id": "mechanics.bridge.pendulum.linearized",
+      "revision": "sha256:73045e48564ed8ca6a1fd34d07481efcacd813bc6fe52e79439c7d4c31e4a576",
+      "kind": "bridge",
+      "pack_id": "pack.mechanics.classical",
+      "domain": "physics.mechanics",
+      "title": "Ideal nonlinear pendulum -> calibrated small-angle linear oscillator bridge",
+      "context": "ideal classical mechanics",
+      "assumptions": [
+        "point mass",
+        "massless rigid link L > 0",
+        "uniform gravity g > 0",
+        "zero friction and zero driving",
+        "calibrated amplitude bound |(T_AGM(theta0)-T0)/T_AGM(theta0)| <= tolerance"
+      ],
+      "input_signature": [
+        {
+          "name": "length",
+          "type": "Quantity[Length]",
+          "unit": "m"
+        },
+        {
+          "name": "gravity",
+          "type": "Quantity[Acceleration]",
+          "unit": "m/s^2"
+        },
+        {
+          "name": "amplitude",
+          "type": "Quantity[Angle]",
+          "unit": "rad"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "period_s",
+          "type": "Quantity[Time]",
+          "unit": "s"
+        }
+      ],
+      "preconditions": [
+        "length > 0",
+        "gravity > 0",
+        "damping_per_mass == 0 and drive_amplitude == 0",
+        "rel_error(amplitude) <= tolerance (default 0.005 => |theta0| <= 16.05 deg)"
+      ],
+      "postconditions": [
+        "max relative period error vs AGM complete elliptic integral across [0, 16 deg]"
+      ],
+      "effects": [],
+      "implementation_kind": "bounded_analytic",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 0.05,
+      "is_induced": false,
+      "held_out_pack": false
+    },
+    {
+      "id": "acoustics.bridge.thin_tube_approximation",
+      "revision": "sha256:dc48fa9d9daa472732753fd940ecc14a52bae5217c0220d49d61ef3db743e1bf",
+      "kind": "bridge",
+      "pack_id": "pack.heldout.science",
+      "domain": "acoustics.modal",
+      "title": "Levine-Schwinger open pipe -> thin-tube uncorrected approximation bridge",
+      "context": "cylindrical acoustic resonators",
+      "assumptions": [
+        "open-open pipe",
+        "r / L <= 0.02 for <= 2.5% frequency error"
+      ],
+      "input_signature": [
+        {
+          "name": "tube_length",
+          "type": "Quantity[Length]",
+          "unit": "m"
+        },
+        {
+          "name": "sound_speed",
+          "type": "Quantity[Velocity]",
+          "unit": "m/s"
+        },
+        {
+          "name": "tube_radius",
+          "type": "Quantity[Length]",
+          "unit": "m"
+        }
+      ],
+      "output_signature": [
+        {
+          "name": "fundamental_hz",
+          "type": "Quantity[Frequency]",
+          "unit": "Hz"
+        }
+      ],
+      "preconditions": [
+        "tube_length > 0",
+        "sound_speed > 0",
+        "tube_radius / tube_length <= 0.02"
+      ],
+      "postconditions": [
+        "max relative frequency error vs Levine-Schwinger reference"
+      ],
+      "effects": [],
+      "implementation_kind": "bounded_analytic",
+      "verification_requirement": "numerical_reference",
+      "cost_prior_ms": 0.04,
+      "is_induced": false,
+      "held_out_pack": true
+    }
+  ]
+}

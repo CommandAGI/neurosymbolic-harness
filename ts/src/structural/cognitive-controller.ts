@@ -28,6 +28,10 @@ import {
   createHeldOutSciencePack,
 } from "./packs.js";
 import {
+  groundAffordancesAndRoles,
+  tryResolvePhysicsTaskFrameFollowUp,
+} from "./role-grounder.js";
+import {
   addCosts,
   emptyCostBreakdown,
   type BudgetSpec,
@@ -556,11 +560,46 @@ export class StructuralCognitiveRuntime {
       };
     }
 
-    // Step 3: Extract typed bindings & construct ControllerStateView
+    // Step 2.5: Multi-Turn Physics / Engineering WorkingTaskFrame Perturbation & Invariance Audit
+    // ("what if we shorten the cable to 90 cm?", "wait does the 2kg mass change the period or nah?")
+    if (activeFrame && activeFrame.domain !== "finance.modeling" && prompt.length > 0) {
+      const followUp = tryResolvePhysicsTaskFrameFollowUp({
+        prompt,
+        beliefGraph: bg,
+        definitionGraph: this.definitionGraph,
+        executionGraph: this.executionGraph,
+      });
+      if (followUp?.handled) {
+        cost.wall_ms = performance.now() - t0;
+        followUp.outcome.cost = cost;
+        return {
+          handled: true,
+          abstained: followUp.outcome.status !== "ok",
+          responseText: followUp.responseText,
+          outcome: followUp.outcome,
+          selectedPlan: followUp.selectedPlan,
+          candidateScores: [],
+          controllerBackend: "typed_signature_bilinear",
+          calibratedEnergyThreshold: this.calibratedEnergyThreshold,
+          quarantinedClaimsMatched: [],
+          workspaceMutations,
+          costBreakdown: cost,
+        };
+      }
+    }
+
+    // Step 3: Extract typed bindings + Ontological Affordance Grounding & construct ControllerStateView
     const tEnc0 = performance.now();
     const extracted = extractTypedBindingsFromPrompt(prompt);
+    const grounded = groundAffordancesAndRoles(prompt, extracted.bindings);
+    if (grounded.unboundQuantities.mass) {
+      bg.setBelief("last_unbound_mass", grounded.unboundQuantities.mass, "affordance_grounder");
+    }
+    const allDomainSignals = Array.from(
+      new Set([...extracted.domainSignals, ...grounded.inferredDomainSignals])
+    );
     const mergedBindings: Record<string, unknown> = {
-      ...extracted.bindings,
+      ...grounded.bindings,
       ...(params.explicitBindings ?? {}),
     };
 
@@ -686,7 +725,7 @@ export class StructuralCognitiveRuntime {
     // If top candidate's compatibility energy is above threshold (low compatibility),
     // do NOT force a mismatched structural operator!
     const hasExplicitDomainIntent =
-      extracted.domainSignals.length > 0 ||
+      allDomainSignals.length > 0 ||
       isContinuation ||
       params.explicitBindings !== undefined;
 
@@ -717,20 +756,60 @@ export class StructuralCognitiveRuntime {
       };
     }
 
-    // Prefer calibrated cross-resolution bridge when pendulum query has length/angle/damping
+    // Prefer calibrated cross-resolution bridge or grounded domain operator when affordance signals & bindings match
     let selectedPlan = [topCandidate.candidateId];
     if (
-      extracted.domainSignals.includes("pendulum") &&
+      allDomainSignals.includes("pendulum") &&
       this.definitionGraph.getBridge("mechanics.bridge.pendulum.linearized")?.contract.admission === "admitted"
     ) {
       selectedPlan = ["mechanics.bridge.pendulum.linearized"];
     } else if (
-      extracted.domainSignals.includes("acoustics") &&
+      allDomainSignals.includes("acoustics") &&
       this.definitionGraph.getBridge("acoustics.bridge.thin_tube_approximation")?.contract.admission === "admitted"
     ) {
       selectedPlan = ["acoustics.bridge.thin_tube_approximation"];
     } else if (
-      (extracted.domainSignals.includes("finance.modeling") ||
+      allDomainSignals.includes("thermodynamics.phase") &&
+      this.definitionGraph.getOperator("thermodynamics.phase.immersion_and_calorimetry")?.contract.admission === "admitted"
+    ) {
+      selectedPlan = ["thermodynamics.phase.immersion_and_calorimetry"];
+    } else if (
+      allDomainSignals.includes("cs.complexity") &&
+      this.definitionGraph.getOperator("cs.complexity.circuit_depth_and_carry_analysis")?.contract.admission === "admitted"
+    ) {
+      selectedPlan = ["cs.complexity.circuit_depth_and_carry_analysis"];
+    } else if (
+      allDomainSignals.includes("decision.triage") &&
+      this.definitionGraph.getOperator("decision.triage.multi_criteria_matrix")?.contract.admission === "admitted"
+    ) {
+      selectedPlan = ["decision.triage.multi_criteria_matrix"];
+    } else if (
+      allDomainSignals.includes("engineering.power") &&
+      this.definitionGraph.getOperator("engineering.power.battery_runtime")?.contract.admission === "admitted"
+    ) {
+      selectedPlan = ["engineering.power.battery_runtime"];
+    } else if (
+      allDomainSignals.includes("engineering.signal") &&
+      this.definitionGraph.getOperator("engineering.signal.adc_bandwidth_storage")?.contract.admission === "admitted"
+    ) {
+      selectedPlan = ["engineering.signal.adc_bandwidth_storage"];
+    } else if (
+      allDomainSignals.includes("finance.unit_economics") &&
+      this.definitionGraph.getOperator("finance.unit_economics.cohort_margin")?.contract.admission === "admitted"
+    ) {
+      selectedPlan = ["finance.unit_economics.cohort_margin"];
+    } else if (
+      allDomainSignals.includes("software.debug") &&
+      this.definitionGraph.getOperator("software.debug.code_bug_doctor")?.contract.admission === "admitted"
+    ) {
+      selectedPlan = ["software.debug.code_bug_doctor"];
+    } else if (
+      allDomainSignals.includes("physics.paradox") &&
+      this.definitionGraph.getOperator("physics.paradox.premise_and_domain_guard")?.contract.admission === "admitted"
+    ) {
+      selectedPlan = ["physics.paradox.premise_and_domain_guard"];
+    } else if (
+      (allDomainSignals.includes("finance.modeling") ||
         (isContinuation && activeFrame?.targetOperatorId === "finance.venture_model_synthesizer")) &&
       this.definitionGraph.getOperator("finance.venture_model_synthesizer")?.contract.admission === "admitted"
     ) {

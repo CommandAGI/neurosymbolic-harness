@@ -388,18 +388,51 @@ export class StructuralCausalModel {
         }
       }
     }
-    // Pattern 2: "what happens if <X> happens?" -> list downstream causal effects from SCM + KG
-    const effM = /^what\s+(?:happens|does\s+it\s+cause)\s+if\s+(?:there\s+is\s+)?([a-z\s-]{2,28}?)(?:\s+happens|\s+occurs)?$/i.exec(s);
-    if (effM) {
-      const x = effM[1].trim().toLowerCase();
-      const effects: string[] = [];
-      for (const node of this.nodes.values()) {
-        if (node.parents.some((p) => p.parent === x)) {
-          const p = this.queryProbability(node.name, {}, { [x]: 1 });
-          effects.push(`**${node.name}** (\`P(${node.name} | do(${x}=1)) = ${p.toFixed(2)}\`)`);
+    // Pattern 2: "what happens if <X> happens?" OR "what happens if we prevent/stop/eliminate <X>?" -> transitive multi-hop do(X=1|0) propagation!
+    const preventM =
+      /^what\s+(?:happens|would\s+happen)\s+(?:if\s+(?:we\s+)?(?:prevent|stop|block|eliminate|remove|avoid|suppress)\s+|without\s+)([a-z0-9\s-]{2,40})$/i.exec(
+        s,
+      ) ||
+      /^what\s+(?:happens|would\s+happen)\s+if\s+([a-z0-9\s-]{2,40}?)\s+(?:does\s+not|doesn't|did\s+not|didn't|never)\s+(?:happen|occur)$/i.exec(
+        s,
+      );
+    const effM = preventM
+      ? null
+      : /^what\s+(?:happens|does\s+it\s+cause|would\s+happen)\s+if\s+(?:there\s+is\s+|(?:we\s+)?(?:trigger|induce|cause|have)\s+)?([a-z0-9\s-]{2,40}?)(?:\s+happens|\s+occurs)?$/i.exec(
+          s,
+        );
+
+    if (preventM || effM) {
+      const x = (preventM ? preventM[1] : effM![1]).trim().toLowerCase();
+      const xVal: 0 | 1 = preventM ? 0 : 1;
+
+      // Breadth-first transitive reachability over active SCM DAG
+      const descendants: Array<{ name: string; depth: number; pathStr: string }> = [];
+      if (this.nodes.has(x)) {
+        const visited = new Set<string>([x]);
+        const queue: Array<{ cur: string; depth: number; chain: string[] }> = [{ cur: x, depth: 0, chain: [x] }];
+        while (queue.length > 0) {
+          const item = queue.shift()!;
+          for (const node of this.nodes.values()) {
+            if (!visited.has(node.name) && node.parents.some((p) => p.parent === item.cur)) {
+              visited.add(node.name);
+              const nextChain = [...item.chain, node.name];
+              descendants.push({ name: node.name, depth: item.depth + 1, pathStr: nextChain.join(" → ") });
+              queue.push({ cur: node.name, depth: item.depth + 1, chain: nextChain });
+            }
+          }
         }
       }
-      if (kg) {
+
+      const effects: string[] = [];
+      for (const d of descendants) {
+        const pDo = this.queryProbability(d.name, {}, { [x]: xVal });
+        const pAlt = this.queryProbability(d.name, {}, { [x]: xVal === 1 ? 0 : 1 });
+        effects.push(
+          `**${d.name}** *(hop ${d.depth}: \`${d.pathStr}\`)*: \`P(${d.name} | do(${x}=${xVal})) = ${pDo.toFixed(2)}\` (vs \`${pAlt.toFixed(2)}\` when \`do(${x}=${xVal === 1 ? 0 : 1})\`)`,
+        );
+      }
+      if (xVal === 1 && kg) {
         for (const e of kg.queryTriples(x, "Causes", undefined, 5)) {
           if (!effects.some((ef) => ef.includes(e.dst))) {
             effects.push(`**${e.dst}** *(KG \`Causes\`)*`);
@@ -409,7 +442,9 @@ export class StructuralCausalModel {
       if (effects.length > 0) {
         return {
           handled: true,
-          answer: `Under intervention \`do(${x}=1)\`, predicted downstream causal effects:\n` + effects.map((e) => `• ${e}`).join("\n"),
+          answer:
+            `Under structural intervention \`do(${x}=${xVal})\` (${xVal === 0 ? `preventing **${x}**` : `triggering **${x}**`}), downstream causal propagation across ${effects.length} reachable node(s):\n` +
+            effects.map((e) => `• ${e}`).join("\n"),
         };
       }
     }

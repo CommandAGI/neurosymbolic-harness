@@ -3,14 +3,14 @@
   "id": "E-CALIBRATION-01",
   "hypothesis": "Post-hoc dev-set affine energy calibration and a separate epistemic-uncertainty head reduce ECE and catch missing-premise/dimensional-mismatch traps where semantic domain similarity alone would fail-open.",
   "status": "completed",
-  "code_revision": "a08431e",
+  "code_revision": "75db1e8",
   "baseline_ids": [
     "uncalibrated_raw_energy",
     "calibrated_affine_plus_epistemic_head"
   ],
   "seed": 1337,
-  "data_manifest": "sha256:57cafa24e0a4f357069e2450ef4447d1f0ada2b529e7b4266a9b7eb749201475",
-  "evaluation_manifest": "sha256:04af27796ad97b623824cf7681b18dfe11c8065d46e4bfb2845d243d47ae4de0",
+  "data_manifest": "sha256:b6700ce35fc9aa9bfc9992e28fdfe5d488404ee1a701a2ed86c271a4acedeb22",
+  "evaluation_manifest": "sha256:b7cf16a11b31bf4935ffa39ae13d844bf0baac237baaced7bcd87deacf5d0177",
   "hardware": "NVIDIA GB10",
   "mode": "hybrid",
   "config": {
@@ -23,19 +23,19 @@
   },
   "resources": {
     "learned_params": 8240716,
-    "library_bytes": 19472,
-    "train_tokens": 1327680,
-    "wall_ms": 221890.67,
-    "peak_bytes": 2547703808,
+    "library_bytes": 29152,
+    "train_tokens": 2026560,
+    "wall_ms": 373115.51,
+    "peak_bytes": 2734792704,
     "energy_j": null
   },
   "metrics": {
-    "public_test_ece_uncalibrated": 0.08473,
-    "public_test_ece_calibrated_3seed_mean": 0.0607,
-    "sealed_ood_ece_uncalibrated": 0.09337,
-    "sealed_ood_ece_calibrated_3seed_mean": 0.08413,
-    "sealed_ood_auroc_3seed_mean": 0.99242,
-    "sealed_ood_abstention_specificity_3seed_mean": 0.91813,
+    "public_test_ece_uncalibrated": 0.13863,
+    "public_test_ece_calibrated_3seed_mean": 0.03892,
+    "sealed_ood_ece_uncalibrated": 0.13981,
+    "sealed_ood_ece_calibrated_3seed_mean": 0.08217,
+    "sealed_ood_auroc_3seed_mean": 0.99928,
+    "sealed_ood_abstention_specificity_3seed_mean": 0.95196,
     "epistemic_trap_detection_rate_3seed_mean": 1.0
   },
   "artifact_refs": [

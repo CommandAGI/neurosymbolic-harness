@@ -380,28 +380,52 @@ export class ProbabilisticLogicTMS {
           }
         }
       }
+    }
 
-      // Also check TMS IsA beliefs for subj (e.g. user said "Tweety is a penguin")
-      const isaTargets = new Set<string>();
-      for (const b of this.getActiveBeliefs()) {
-        if (b.subj === subj && b.rel === "IsA" && !b.negated) isaTargets.add(b.obj);
-      }
+    // 3. Taxonomic 1-hop & 2-hop inheritance via IsA(subj, parent) across BOTH live TMS beliefs and external KG!
+    const activeBeliefs = this.getActiveBeliefs();
+    const isaTargets = new Set<string>();
+    for (const b of activeBeliefs) {
+      if (b.subj === subj && b.rel === "IsA" && !b.negated) isaTargets.add(b.obj);
+    }
+    if (kg) {
       for (const e of kg.queryTriples(subj, "IsA", undefined, 12)) {
         isaTargets.add(e.dst);
       }
+    }
 
-      // 3. Taxonomic 1-hop & 2-hop inheritance via IsA(subj, parent)
-      //    (also checks parent negative exceptions like IsA(Tweety, penguin) ∧ NotCapableOf(penguin, fly)!)
-      for (const parent of isaTargets) {
-        if (rel === "IsA" && objVariants.includes(parent)) {
-          posProofs.push({
-            truth: true,
-            probability: 0.94,
-            steps: [`IsA(${subj}, ${parent})`],
+    const negRel = NEG_REL_MAP[rel];
+    for (const parent of isaTargets) {
+      if (rel === "IsA" && objVariants.includes(parent)) {
+        posProofs.push({
+          truth: true,
+          probability: 0.94,
+          steps: [`IsA(${subj}, ${parent})`],
+          specificity: 3,
+        });
+      }
+      for (const ov of objVariants) {
+        // Live TMS beliefs on parent (e.g. "all glorpions can teleport" + "blargs are glorpions")
+        const parentTmsNeg = this.beliefs.get(this.keyOf(parent, rel, ov, true));
+        if (parentTmsNeg?.active) {
+          negProofs.push({
+            truth: false,
+            probability: Number((0.95 * parentTmsNeg.probability).toFixed(4)),
+            steps: [`IsA(${subj}, ${parent}) ∧ TMS(${parentTmsNeg.source}): ¬${rel}(${parent}, ${ov})`],
+            isExceptionOverride: true,
             specificity: 3,
           });
         }
-        for (const ov of objVariants) {
+        const parentTmsPos = this.beliefs.get(this.keyOf(parent, rel, ov, false));
+        if (parentTmsPos?.active) {
+          posProofs.push({
+            truth: true,
+            probability: Number((0.92 * parentTmsPos.probability).toFixed(4)),
+            steps: [`IsA(${subj}, ${parent}) ∧ TMS(${parentTmsPos.source}): ${rel}(${parent}, ${ov}) ⇒ ${rel}(${subj}, ${ov}) [defeasible inheritance]`],
+            specificity: 2,
+          });
+        }
+        if (kg) {
           if (negRel) {
             for (const ex of kg.queryTriples(parent, negRel, ov, 3)) {
               negProofs.push({
@@ -422,8 +446,20 @@ export class ProbabilisticLogicTMS {
             });
           }
         }
-        // Check 2-hop taxonomy (e.g. IsA(poodle, dog) ∧ IsA(dog, mammal) ⇒ IsA(poodle, mammal))
-        if (rel === "IsA") {
+      }
+      // Check 2-hop taxonomy across both live TMS and KG (e.g. IsA(poodle, dog) ∧ IsA(dog, mammal) ⇒ IsA(poodle, mammal))
+      if (rel === "IsA") {
+        for (const b of activeBeliefs) {
+          if (b.subj === parent && b.rel === "IsA" && !b.negated && objVariants.includes(b.obj)) {
+            posProofs.push({
+              truth: true,
+              probability: 0.89,
+              steps: [`IsA(${subj}, ${parent}) ∧ IsA(${parent}, ${b.obj}) ⇒ IsA(${subj}, ${b.obj})`],
+              specificity: 2,
+            });
+          }
+        }
+        if (kg) {
           for (const gp of kg.queryTriples(parent, "IsA", undefined, 8)) {
             if (objVariants.includes(gp.dst)) {
               posProofs.push({
@@ -436,6 +472,9 @@ export class ProbabilisticLogicTMS {
           }
         }
       }
+    }
+
+    if (kg) {
 
       // 4. Mined AMIE 2-hop Horn rules
       if (kg.queryRules) {
@@ -579,32 +618,82 @@ export function parsePolarOrRelationalQuery(text: string): ParsedRelationalQuery
   return null;
 }
 
+const NON_TAXONOMIC_SUBJECTS = new Set([
+  "i", "you", "we", "they", "he", "she", "it", "this", "that", "these", "those",
+  "there", "here", "what", "who", "which", "someone", "anyone", "everyone", "nobody",
+  "something", "anything", "nothing", "everything", "people", "things", "one", "none",
+]);
+
+const CONVERSATIONAL_MODAL_VERBS = new Set([
+  "help", "tell", "show", "explain", "make", "build", "write", "create", "run",
+  "do", "see", "check", "fix", "use", "try", "give", "find", "list", "read",
+]);
+
 /**
  * Parse natural user belief assertions into TMS triples:
- *   "remember that Tweety is a bird" / "actually Tweety is a penguin" / "elephants have trunks"
+ *   "remember that Tweety is a bird" / "actually Tweety is a penguin" /
+ *   "all birds can fly" / "penguins are birds" / "penguins cannot fly"
  */
 export function parseBeliefAssertion(text: string): { subj: string; rel: string; obj: string; negated: boolean } | null {
   const s = text.trim().replace(/[.!]+$/, "").trim();
-  if (s.endsWith("?") || /^(what|who|where|when|why|how|do|does|is|are|can)\b/i.test(s)) return null;
+  if (s.endsWith("?") || /^(what|who|where|when|why|how|do|does|is|are|can|could|would|should)\b/i.test(s)) return null;
 
-  const isaAssert = /^(?:remember\s+(?:that\s+)?|actually,?\s+|suppose\s+(?:that\s+)?|assume\s+(?:that\s+)?)([A-Za-z][A-Za-z0-9_-]{1,28})\s+is\s+(not\s+)?(?:a\s+|an\s+)?([A-Za-z][A-Za-z0-9\s-]{1,28})$/i.exec(s);
-  if (isaAssert) {
-    return {
-      subj: singularize(isaAssert[1]),
-      rel: "IsA",
-      obj: singularize(isaAssert[3]),
-      negated: Boolean(isaAssert[2]),
-    };
+  // 1. Explicit prefixed or universal/plural taxonomic assertions:
+  //    "remember that Tweety is a bird", "all whales are mammals", "penguins are birds", "every penguin is a bird"
+  const prefixedOrQuantifiedIsa =
+    /^(?:(?:remember\s+(?:that\s+)?|actually,?\s+|suppose\s+(?:that\s+)?|assume\s+(?:that\s+)?)(?:all\s+|every\s+)?|(?:all|every)\s+)([A-Za-z][A-Za-z0-9_-]{1,28})\s+(?:is|are)\s+(not\s+)?(?:a\s+|an\s+)?([A-Za-z][A-Za-z0-9\s-]{1,28})$/i.exec(
+      s,
+    );
+  if (prefixedOrQuantifiedIsa) {
+    const rawSubj = prefixedOrQuantifiedIsa[1].trim();
+    const rawObj = prefixedOrQuantifiedIsa[3].trim();
+    if (!NON_TAXONOMIC_SUBJECTS.has(rawSubj.toLowerCase()) && !NON_TAXONOMIC_SUBJECTS.has(rawObj.toLowerCase())) {
+      return {
+        subj: singularize(rawSubj),
+        rel: "IsA",
+        obj: singularize(rawObj),
+        negated: Boolean(prefixedOrQuantifiedIsa[2]),
+      };
+    }
   }
 
-  const canAssert = /^(?:remember\s+(?:that\s+)?|actually,?\s+)([A-Za-z][A-Za-z0-9_-]{1,28})\s+(can|cannot|can't)\s+([a-z][a-z\s-]{1,28})$/i.exec(s);
+  // Bare plural taxonomic assertion: "penguins are birds", "blargs are glorpions", "whales are not fish"
+  const barePluralIsa = /^([A-Za-z][A-Za-z0-9_-]{2,28}s)\s+are\s+(not\s+)?([A-Za-z][A-Za-z0-9_-]{2,28}s)$/i.exec(s);
+  if (barePluralIsa) {
+    const rawSubj = barePluralIsa[1].trim();
+    const rawObj = barePluralIsa[3].trim();
+    if (!NON_TAXONOMIC_SUBJECTS.has(rawSubj.toLowerCase()) && !NON_TAXONOMIC_SUBJECTS.has(rawObj.toLowerCase())) {
+      return {
+        subj: singularize(rawSubj),
+        rel: "IsA",
+        obj: singularize(rawObj),
+        negated: Boolean(barePluralIsa[2]),
+      };
+    }
+  }
+
+  // 2. Capability / defeasible rule assertions:
+  //    "remember that penguins cannot fly", "all birds can fly", "penguins cannot fly", "actually Tweety can't fly"
+  const canAssert =
+    /^(?:remember\s+(?:that\s+)?|actually,?\s+|suppose\s+(?:that\s+)?|assume\s+(?:that\s+)?)?(?:all\s+|every\s+)?([A-Za-z][A-Za-z0-9_-]{1,28})\s+(can|cannot|can't)\s+([a-z][a-z\s-]{1,24})$/i.exec(
+      s,
+    );
   if (canAssert) {
-    return {
-      subj: singularize(canAssert[1]),
-      rel: "CapableOf",
-      obj: canAssert[3].trim().toLowerCase(),
-      negated: canAssert[2].toLowerCase() !== "can",
-    };
+    const rawSubj = canAssert[1].trim();
+    const rawCap = canAssert[3].trim().toLowerCase();
+    const firstVerb = rawCap.split(/\s+/)[0];
+    if (
+      !NON_TAXONOMIC_SUBJECTS.has(rawSubj.toLowerCase()) &&
+      !CONVERSATIONAL_MODAL_VERBS.has(firstVerb) &&
+      rawCap.split(/\s+/).length <= 3
+    ) {
+      return {
+        subj: singularize(rawSubj),
+        rel: "CapableOf",
+        obj: rawCap,
+        negated: canAssert[2].toLowerCase() !== "can",
+      };
+    }
   }
 
   return null;
