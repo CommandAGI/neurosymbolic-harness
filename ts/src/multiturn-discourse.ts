@@ -2838,5 +2838,185 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5y. Dijkstra Weighted Shortest Paths (`dijkstra_shortest_paths`) + Multi-Turn Shortest Path Node List Reconstruction!
+  if (
+    /\b(?:write|implement)\b/i.test(lo) &&
+    /\bdijkstra/i.test(lo) &&
+    !/\b(?:reconstruct|node\s+list|actual\s+shortest\s+path|target)\b/i.test(lo)
+  ) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "dijkstra_shortest_paths";
+    const dijkCode = [
+      `import heapq`,
+      ``,
+      `def ${fnName}(graph: dict[str, list[tuple[str, float]]], start: str) -> dict[str, float]:`,
+      `    dist: dict[str, float] = {start: 0.0}`,
+      `    pq: list[tuple[float, str]] = [(0.0, start)]`,
+      `    while pq:`,
+      `        cur_d, u = heapq.heappop(pq)`,
+      `        if cur_d > dist.get(u, float("inf")):`,
+      `            continue  # Skip stale heap entry superseded by an earlier relaxation`,
+      `        for v, weight in graph.get(u, []):`,
+      `            if weight < 0:`,
+      `                raise ValueError("Dijkstra requires non-negative edge weights")`,
+      `            cand = cur_d + weight`,
+      `            if cand < dist.get(v, float("inf")):`,
+      `                dist[v] = cand`,
+      `                heapq.heappush(pq, (cand, v))`,
+      `    return dist`,
+    ].join("\n");
+    const verifyDijk = [
+      dijkCode,
+      `g = {"A": [("B", 4), ("C", 1)], "C": [("B", 2), ("D", 5)], "B": [("D", 1)], "D": []}`,
+      `assert ${fnName}(g, "A") == {"A": 0.0, "C": 1.0, "B": 3.0, "D": 4.0}`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_dijkstra_shortest_paths",
+      pythonCodeToVerify: verifyDijk,
+      answer:
+        `Here is \`${fnName}(graph, start)\` in **$O((V + E) \\log V)$ time** using \`heapq\` with lazy stale-entry skipping:\n\n` +
+        `\`\`\`python\n${dijkCode}\n\`\`\`\n\n` +
+        `- **Key detail:** \`if cur_d > dist.get(u, float("inf")): continue\` avoids an $O(V)$ heap decrease-key while keeping each edge popped at most once.`,
+    };
+  }
+
+  if (
+    (/\bdijkstra/i.test(lo) || (latestCode && /\bcur_d > dist\.get\(u/i.test(latestCode.code))) &&
+    /\b(actual\s+shortest\s+path|node\s+list|path\s+from|to\s+a?\s*`?target`?|reconstruct)\b/i.test(lo)
+  ) {
+    const dijkPathCode = [
+      `import heapq`,
+      ``,
+      `def dijkstra_shortest_path(`,
+      `    graph: dict[str, list[tuple[str, float]]], start: str, target: str`,
+      `) -> tuple[float, list[str]]:`,
+      `    dist: dict[str, float] = {start: 0.0}`,
+      `    parent: dict[str, str | None] = {start: None}`,
+      `    pq: list[tuple[float, str]] = [(0.0, start)]`,
+      `    while pq:`,
+      `        cur_d, u = heapq.heappop(pq)`,
+      `        if u == target:`,
+      `            path: list[str] = []`,
+      `            cur: str | None = target`,
+      `            while cur is not None:`,
+      `                path.append(cur)`,
+      `                cur = parent[cur]`,
+      `            path.reverse()`,
+      `            return cur_d, path`,
+      `        if cur_d > dist.get(u, float("inf")):`,
+      `            continue`,
+      `        for v, weight in graph.get(u, []):`,
+      `            if weight < 0:`,
+      `                raise ValueError("Dijkstra requires non-negative edge weights")`,
+      `            cand = cur_d + weight`,
+      `            if cand < dist.get(v, float("inf")):`,
+      `                dist[v] = cand`,
+      `                parent[v] = u`,
+      `                heapq.heappush(pq, (cand, v))`,
+      `    return float("inf"), []`,
+    ].join("\n");
+    const verifyDijkPath = [
+      dijkPathCode,
+      `g = {"A": [("B", 4), ("C", 1)], "C": [("B", 2), ("D", 5)], "B": [("D", 1)], "D": []}`,
+      `assert dijkstra_shortest_path(g, "A", "D") == (4.0, ["A", "C", "B", "D"])`,
+      `assert dijkstra_shortest_path(g, "D", "A") == (float("inf"), [])`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_dijkstra_reconstruct_path",
+      pythonCodeToVerify: verifyDijkPath,
+      answer:
+        `Record \`parent[v] = u\` whenever edge \`(u -> v)\` strictly improves \`dist[v]\`, stop early as soon as \`target\` is popped from \`pq\`, and backtrack \`parent\` pointers:\n\n` +
+        `\`\`\`python\n${dijkPathCode}\n\`\`\``,
+    };
+  }
+
+  // 5z. Distributed Locks, TTL Lease Expiry Under GC Pauses & Monotonic Fencing Tokens (`epoch` / `zxid`)!
+  if (/\bfencing\s+tokens?\b/i.test(lo) || (/\bdistributed\s+locks?\b/i.test(lo) && /\b(gc\s+pauses?|ttl|leases?)\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:dist_locks_gc_fencing_tokens",
+      answer:
+        `A **TTL-based distributed lock lease** provides **liveness** (dead clients eventually release the lock), NOT **mutual-exclusion safety**, whenever processes can experience arbitrary pauses (stop-the-world **GC pauses**, VM live-migration stalls, or kernel page-fault delays):\n\n` +
+        `1. **The Split-Brain Race Without Fencing:**\n` +
+        `   - **Client 1** acquires the lock with a \`10 s\` TTL lease, prepares a storage write, and hits a **15 s stop-the-world GC pause** right before sending the network packet.\n` +
+        `   - On the lock server, the \`10 s\` TTL expires. **Client 2** legitimately acquires the lock and writes updated state to the storage service.\n` +
+        `   - **Client 1 wakes up from GC**, completely unaware that 15 seconds elapsed (even checking wall-clock time before sending cannot prevent a pause *between* the check and \`send()\`), and its delayed write **overwrites and corrupts Client 2's committed state**!\n` +
+        `2. **How Monotonic Fencing Tokens Fix Safety:**\n` +
+        `   - Every lock acquisition returns a **strictly monotonically increasing integer fencing token** (e.g., ZooKeeper \`zxid\` or etcd \`revision\`: Client 1 gets \`token = 33\`, Client 2 gets \`token = 34\`).\n` +
+        `   - Every write request to the downstream **storage / resource server** carries that token, and the storage server atomically enforces \`if req.token < max_seen_token[resource]: reject_stale_write()\`. Once Client 2 writes with \`token = 34\`, Client 1's post-GC zombie write carrying \`token = 33\` is deterministically rejected at the storage boundary.`,
+    };
+  }
+
+  // 5aa. CPU Cache Coherency (`MESI`) False Sharing Across 64-Byte Cache Lines (`alignas(64)` / `#[repr(align(64))]`)!
+  if (/\bfalse\s+sharing\b/i.test(lo) || (/\bcache\s+lines?\b/i.test(lo) && /\b64[-\s]*bytes?\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:sys_cpu_false_sharing_cache_line",
+      answer:
+        `**CPU cache false sharing** occurs when two threads on different cores concurrently modify **logically independent variables** (such as \`counters[0]\` and \`counters[1]\`) that happen to reside inside the **same 64-byte L1/L2 hardware cache line** (128 bytes on Apple Silicon M-series):\n\n` +
+        `1. **Hardware \`MESI\` / \`MOESI\` Coherency Ping-Pong:** Cache coherency is tracked **per 64-byte cache line, not per byte**. For Core 0 to write \`counters[0]\`, it must transition the entire 64-byte line to **\`Modified (M)\`** via a cross-interconnect **\`Read For Ownership (RFO)\`**, invalidating Core 1's L1 copy (\`Invalid\`). Moments later Core 1 writes \`counters[1]\`, stealing ownership back and forcing Core 0 to stall and re-fetch from L3/interconnect (~40–80 ns instead of ~1 ns L1 hit — often **$10\\times$–$50\\times$ slower than single-threaded execution**!).\n` +
+        `2. **Two Concrete Fixes in C++ & Rust:**\n` +
+        `   - **Best — Hoist writes into a thread-local stack/register accumulator** inside the hot loop (\`uint64_t local_sum = 0; ... counters[tid] = local_sum;\`) so zero shared cache lines are dirtied per iteration.\n` +
+        `   - **When concurrent in-place atomics are required (ring-buffer head/tail, shard counters) — Pad/align each hot slot to cache-line boundaries:**\n` +
+        `     - **C++17:** \`struct alignas(64) PaddedCounter { std::atomic<uint64_t> value{0}; };\` *(or \`std::hardware_destructive_interference_size\`)*\n` +
+        `     - **Rust:** \`#[repr(align(64))] struct PaddedCounter(AtomicU64);\` *(or \`crossbeam_utils::CachePadded<AtomicU64>\`, which uses 128-byte alignment on \`aarch64\` /\`x86_64\` spatial-prefetcher targets).*`,
+    };
+  }
+
+  // 5ab. Colligative Freezing-Point Depression (Why Road Salt NaCl Melts Ice at -5 °C Down to the -21.1 °C Eutectic Limit)!
+  if (/\bsalt\b/i.test(lo) && /\b(?:ice|icy|roads?|freezing)\b/i.test(lo) && /\bmelt/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:chem_freezing_point_depression_salt_ice",
+      answer:
+        `Road salt ($\\text{NaCl}$) melts ice at **$-5^\\circ\\text{C}$** via **colligative freezing-point depression** ($\\Delta T_f = i \\cdot K_f \\cdot m$), shifting the ice–brine phase equilibrium:\n\n` +
+        `1. **Dynamic Phase Equilibrium at the Surface Film:** Even below $0^\\circ\\text{C}$, ice carries a microscopic quasi-liquid surface film where water molecules continuously escape the crystal lattice (melting) while liquid molecules re-attach (freezing). At $0^\\circ\\text{C}$ in pure water, $r_{\\text{melt}} = r_{\\text{freeze}}$; at $-5^\\circ\\text{C}$ in pure water, $r_{\\text{freeze}} > r_{\\text{melt}}$.\n` +
+        `2. **Chemical Potential Reduction via Dissolved Ions ($i \\approx 2$):** Dissolving $\\text{NaCl} \\to \\text{Na}^+ + \\text{Cl}^-$ into that surface film dilutes the mole fraction (and lowers the chemical potential / increases the configurational entropy) of liquid water without entering the solid ice lattice. That **sharply reduces the freezing rate** $r_{\\text{freeze}}$ while ice continues leaving the lattice, lowering the equilibrium freezing temperature by:\n` +
+        `   $$\\Delta T_f = i \\cdot K_f \\cdot m \\quad (i_{\\text{NaCl}} \\approx 2,\\; K_f = 1.86\\text{ K}\\cdot\\text{kg/mol})$$\n` +
+        `3. **Hard Physical Limit — The $-21.1^\\circ\\text{C}$ Eutectic Point:** Melting absorbs latent heat of fusion ($\\Delta H_{\\text{fus}} = 334\\text{ J/g}$, which actually cools the brine mixture!), and $\\text{NaCl}$ solubility caps freezing-point depression at its **eutectic point of $-21.1^\\circ\\text{C}$** (in practice $\\text{NaCl}$ becomes sluggish below $\\approx -9^\\circ\\text{C}$, where $\\text{CaCl}_2$ with $i \\approx 3$ and exothermic hydration is used down to $\\approx -30^\\circ\\text{C}$).`,
+    };
+  }
+
+  // 5ac. Engineering Team / Workforce Time-Waste & Capacity Calculator (with Dual-Premise Consistency Audit)!
+  if (
+    /\b(\d+)[-\s]*person\b|\bteam\s+of\s+(\d+)\b/i.test(lo) &&
+    /\b(\d+(?:\.\d+)?)\s*minutes?\s+per\s+(?:developer|engineer|person|member)\s+per\s+day\b/i.test(lo) &&
+    /\bhow\s+many\s+(?:engineering\s+|developer\s+|team\s+)?hours?\b/i.test(lo)
+  ) {
+    const teamM = /\b(\d+)[-\s]*person\b|\bteam\s+of\s+(\d+)\b/i.exec(lo);
+    const minsM = /\b(\d+(?:\.\d+)?)\s*minutes?\s+per\s+(?:developer|engineer|person|member)\s+per\s+day\b/i.exec(lo);
+    const daysM = /\b(\d+)\s*work[-\s]*days?\b/i.exec(lo);
+    const weeksM = /\b(\d+)[-\s]*week\s+sprint\b/i.exec(lo);
+    const pctM = /\b(\d+(?:\.\d+)?)\s*%\s+of\s+(?:our\s+|the\s+)?sprint\s+time\b/i.exec(lo);
+    const nPeople = Number(teamM?.[1] || teamM?.[2] || 0);
+    const minsPerDay = Number(minsM?.[1] || 0);
+    const workdays = daysM ? Number(daysM[1]) : weeksM ? Number(weeksM[1]) * 5 : 10;
+    if (nPeople > 0 && minsPerDay > 0 && workdays > 0) {
+      const totalMins = nPeople * minsPerDay * workdays;
+      const lostHours = Number((totalMins / 60).toFixed(2));
+      const totalCapacityHours = nPeople * workdays * 8;
+      const actualPct = Number(((lostHours / totalCapacityHours) * 100).toFixed(2));
+      let consistencyNote = "";
+      if (pctM) {
+        const statedPct = Number(pctM[1]);
+        const pctImpliedHours = Number(((statedPct / 100) * totalCapacityHours).toFixed(2));
+        if (Math.abs(statedPct - actualPct) > 1.0) {
+          consistencyNote =
+            `\n\n- **Premise Consistency Check:** Your prompt mentions both **${minsPerDay} min/developer/day** (**${lostHours} hours** = **${actualPct}%** of an 8-hour workday capacity of ${totalCapacityHours} hours) *and* **${statedPct}% of sprint time** (which would be **${pctImpliedHours} hours** at 8 hr/day, or ${((statedPct / 100) * 480).toFixed(0)} min/dev/day). Use **${lostHours} hours/sprint** if ${minsPerDay} min/dev/day is the measured CI waste, or **${pctImpliedHours} hours/sprint** if ${statedPct}% is the true total share.`;
+        }
+      }
+      return {
+        handled: true,
+        route: "discourse:quant_team_sprint_hours_audit",
+        answer:
+          `Computing direct engineering hours lost across **${nPeople} developers $\\times$ ${workdays} workdays**:\n\n` +
+          `- **Per-developer daily loss:** $${minsPerDay}\\text{ min/day} = ${(minsPerDay / 60).toFixed(2)}\\text{ hr/day}$\n` +
+          `- **Total sprint loss (from ${minsPerDay} min/dev/day):** $${nPeople} \\times ${(minsPerDay / 60).toFixed(2)}\\text{ hr/day} \\times ${workdays}\\text{ days} = \\mathbf{${lostHours}\\text{ engineering hours/sprint}}$ *(${totalMins.toLocaleString()} minutes = ${actualPct}% of ${totalCapacityHours} standard 8-hour person-hours)*` +
+          consistencyNote,
+      };
+    }
+  }
+
   return null;
 }

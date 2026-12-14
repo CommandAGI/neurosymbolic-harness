@@ -1101,7 +1101,7 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
     /\bi\s+have\b|\bmy\s+(?:longest|schedule|calendar|meetings?|appointments?|day|budget|workday)\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(
       lo,
     ) ||
-    /\$[\d,.]+|\b(?:mrr|arr|break[-\s]*even|runway|month[-\s]*over[-\s]*month)\b|\b(?:in\s+which\s+month|how\s+much\s+cash|how\s+many\s+months)\b/i.test(
+    /\$[\d,.]+|\b(?:mrr|arr|break[-\s]*even|runway|month[-\s]*over[-\s]*month)\b|\b(?:in\s+which\s+month|how\s+much\s+cash|how\s+many\s+(?:months|hours|minutes|days|weeks))\b/i.test(
       lo,
     )
   ) {
@@ -1162,6 +1162,14 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
   let maxEnergy = -Infinity;
   const verifiedConcepts = [];
   for (let idx = 0; idx < allConcepts.length; idx++) {
+    const defTxt = String(allConcepts[idx].definition || "");
+    if (
+      /\b(?:for\s+[^.]{2,48}\s+see\s+|you\s+may\s+be\s+wanting\s+to\s+read|may\s+refer\s+to|can\s+mean\s+several\s+things)\b/i.test(
+        defTxt,
+      )
+    ) {
+      continue; // Reject Wikipedia disambiguation stubs (e.g. canal "Lock", sport "Fencing")!
+    }
     const ec = energyChecks[idx];
     const val = ec?.ok && typeof ec.candidateEnergies?.[0] === "number" ? ec.candidateEnergies[0] : Infinity;
     if (val < 0.8) {

@@ -2199,6 +2199,87 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 83. Wave 25A: Multi-Component Additive Budget Conservation & Necessary-vs-Sufficient ('only if') Epistemic Logic ──
+  {
+    sessionId: "fuzz_wave25_additive_budgets_and_necessary_logic",
+    category: "wave25_additive_budgets_necessary_polyproofs_dijkstra",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this spec: Maximum rack power budget is 1 kW. Server Alpha draws 450 W. Server Beta draws 380 W. Server Gamma draws 260 W.",
+        mustMatch: /quantitative_inconsistency[\s\S]*1090 W/i,
+      },
+      {
+        prompt: "Server Gamma draws 120 W",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Read and verify this policy: The vault unseals only if hardware attestation passes.",
+        mustMatch: /UNDERSTOOD[\s\S]*necessary_vs_sufficient_asymmetry/,
+      },
+      {
+        prompt: "Based on that policy, if hardware attestation passes, is the vault guaranteed to unseal?",
+        mustMatch: /NOT guaranteed[\s\S]*necessary[\s\S]*not a sufficient/i,
+        mustNotMatch: /Vault \(architecture\)|arched form/i,
+      },
+      {
+        prompt: "If hardware attestation fails, can the vault unseal?",
+        mustMatch: /No[\s\S]*contrapositive/i,
+      },
+    ],
+  },
+
+  // ── 84. Wave 25B: Oresme Harmonic Divergence, Nullstellensatz Poly Identities, Dijkstra Path Refactor, Fencing Tokens, False Sharing & Colligative Chemistry ──
+  {
+    sessionId: "fuzz_wave25_polyproofs_dijkstra_fencing_falsesharing",
+    category: "wave25_additive_budgets_necessary_polyproofs_dijkstra",
+    turns: [
+      {
+        prompt:
+          "write a python function `dijkstra_shortest_paths(graph, start)` returning a dict of shortest distances from `start` using `heapq`",
+        mustMatch: /def dijkstra_shortest_paths/,
+        pyAssert:
+          'g={"A":[("B",4),("C",1)],"C":[("B",2),("D",5)],"B":[("D",1)],"D":[]}; assert dijkstra_shortest_paths(g,"A")=={"A":0.0,"C":1.0,"B":3.0,"D":4.0}',
+      },
+      {
+        prompt: "now modify it so it also returns the actual shortest path node list from `start` to a `target` node",
+        mustMatch: /def dijkstra_shortest_path[\s\S]*parent/,
+        pyAssert:
+          'g={"A":[("B",4),("C",1)],"C":[("B",2),("D",5)],"B":[("D",1)],"D":[]}; assert dijkstra_shortest_path(g,"A","D")==(4.0,["A","C","B","D"])',
+      },
+      {
+        prompt: "why is a distributed lock with a TTL lease unsafe against GC pauses without fencing tokens?",
+        mustMatch: /GC pause[\s\S]*monotonically increasing[\s\S]*fencing token/i,
+        mustNotMatch: /Lock \(water transport\)|This is about the sport/i,
+      },
+      {
+        prompt: "what is CPU cache false sharing across 64-byte cache lines in multithreaded C++ or Rust, and how do you fix it?",
+        mustMatch: /MESI[\s\S]*alignas\(64\)[\s\S]*repr\(align\(64\)\)/i,
+      },
+      {
+        prompt: "prove that the harmonic series 1 + 1/2 + 1/3 + 1/4 + ... diverges",
+        mustMatch: /HARD_VERIFIED[\s\S]*oresme_dyadic_grouping/i,
+      },
+      {
+        prompt: "prove or disprove: for all real numbers a and b, (a + b)^2 = a^2 + b^2",
+        mustMatch: /FALSIFIED[\s\S]*a = 1, b = 1/i,
+      },
+      {
+        prompt: "prove or disprove: for all real numbers a and b, (a + b)*(a - b) = a^2 - b^2",
+        mustMatch: /HARD_VERIFIED[\s\S]*combinatorial_nullstellensatz_grid_certificate/i,
+      },
+      {
+        prompt: "why does adding salt to icy roads melt ice even when the air temperature is -5 C?",
+        mustMatch: /freezing-point depression[\s\S]*-21\.1/i,
+      },
+      {
+        prompt:
+          "if i have a 12-person engineering team and 30% of our sprint time goes to flaky CI retries that waste 45 minutes per developer per day, how many engineering hours per 2-week sprint (10 workdays) do we lose?",
+        mustMatch: /90[\s\S]*Premise Consistency Check[\s\S]*288 hours/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

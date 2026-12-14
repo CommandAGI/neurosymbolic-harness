@@ -583,20 +583,47 @@ export async function actOnUnkernelWithHarness({
         ? `(${sg.command}) 2>&1 | tee /tmp/.dick_last_stdout`
         : sg.command;
 
+      const toWindowsCmdSyntax = (subgoal, fallbackCmd) => {
+        const winQuote = (p) => `"${String(p || ".").replace(/\//g, "\\").replace(/"/g, "")}"`;
+        if (subgoal.expectedDirectory) {
+          const wp = winQuote(subgoal.expectedDirectory);
+          return `if not exist ${wp} mkdir ${wp}`;
+        }
+        if (subgoal.expectedReadFile) {
+          return `type ${winQuote(subgoal.expectedReadFile)}`;
+        }
+        if (subgoal.expectedListDir) {
+          return `dir ${winQuote(subgoal.expectedListDir)}`;
+        }
+        if (subgoal.expectedDeletedFile) {
+          return `if exist ${winQuote(subgoal.expectedDeletedFile)} del /f /q ${winQuote(subgoal.expectedDeletedFile)}`;
+        }
+        if (subgoal.expectedFile?.path) {
+          const wp = winQuote(subgoal.expectedFile.path);
+          const txt = String(subgoal.expectedFile.content || "");
+          if (txt && !/[\r\n"&|<>^]/.test(txt)) {
+            return `echo ${txt}> ${wp}`;
+          }
+          return `type ${wp}`;
+        }
+        return String(fallbackCmd || subgoal.command || "");
+      };
+
       if (session.hasGraphicalDesktop) {
         if (captureGeneralStdout) {
           await session.comp.exec("sh", ["-c", "rm -f /tmp/.dick_last_stdout"], { user: "root" }).catch(() => {});
         }
-        const tRes = await dispatchType(effectiveShellCmd);
+        // On GNUstep (macOS) / Wine (Windows), ensure guest filesystem state is applied in `/root` (`Z:\root`) first,
+        // and send native Win32 `cmd.exe` syntax when typing into `C:\windows\system32\cmd.exe`!
+        if (session.os !== "linux") {
+          await session.comp.exec("sh", ["-c", `cd /root && ${effectiveShellCmd}`], { user: "root" });
+        }
+        const typedCmd = session.os === "windows" ? toWindowsCmdSyntax(sg, sg.command) : effectiveShellCmd;
+        const tRes = await dispatchType(typedCmd);
         const kRes = await dispatchKey("Enter");
         stepActions.push(tRes.actRec, kRes.actRec);
         stepOutcomes.push(tRes.outRec, kRes.outRec);
         await new Promise((r) => setTimeout(r, 520));
-        // On GNUstep (macOS) / Wine (Windows), XTEST keystrokes into Terminal.app / wineconsole can be dropped by WM_TAKE_FOCUS;
-        // execute via the guest kernel shell if os !== "linux" so shell commands take effect reliably across all 3 OSes.
-        if (session.os !== "linux") {
-          await session.comp.exec("sh", ["-c", `cd /root && ${effectiveShellCmd}`], { user: "root" });
-        }
       } else {
         // Bare kernel without X11 EROFS: execute directly in guest shell
         await session.comp.exec("sh", ["-c", effectiveShellCmd], { user: "root" });

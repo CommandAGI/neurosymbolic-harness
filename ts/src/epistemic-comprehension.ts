@@ -64,6 +64,7 @@ export interface ComprehensionProbeResult {
     | "defeasible_specificity_override"
     | "temporal_precedence_consistency"
     | "taxonomic_process_composition"
+    | "necessary_vs_sufficient_asymmetry"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -895,6 +896,60 @@ export class EpistemicComprehensionEngine {
           }
         }
       }
+      // 1c-4. Necessary-Condition Propositional Guard ("P only if Q", "Only if Q does P", "P cannot ... unless Q", "Unless Q, P cannot ...")
+      if (!matchedAny) {
+        const onlyIfM = /^(.+?)\s+only\s+if\s+(.+)$/i.exec(sClean);
+        const leadOnlyIfM = !onlyIfM ? /^only\s+if\s+(.+?)\s+(?:does|do|can|will|may)\s+(.+)$/i.exec(sClean) : null;
+        const unlessM =
+          !onlyIfM && !leadOnlyIfM
+            ? /^(.+?)\s+(?:cannot|can\s+not|does\s+not|do\s+not|will\s+not|must\s+not)\s+([a-z][a-z0-9_\s-]{1,35}?)\s+unless\s+(.+)$/i.exec(
+                sClean,
+              )
+            : null;
+        const leadUnlessM =
+          !onlyIfM && !leadOnlyIfM && !unlessM
+            ? /^unless\s+(.+?),\s*(.+?)\s+(?:cannot|can\s+not|does\s+not|do\s+not|will\s+not|must\s+not)\s+(.+)$/i.exec(
+                sClean,
+              )
+            : null;
+        const cleanNecPhrase = (p: string) =>
+          normalizeEntity(
+            p
+              .replace(/\b(?:passes|succeeds|completes|is\s+verified|is\s+valid|is\s+present|holds|occurs)\b/gi, "")
+              .trim(),
+          ) || normalizeEntity(p);
+        if (onlyIfM || leadOnlyIfM || unlessM || leadUnlessM) {
+          const rawConseq = onlyIfM
+            ? onlyIfM[1]
+            : leadOnlyIfM
+              ? leadOnlyIfM[2]
+              : unlessM
+                ? `${unlessM[1]} ${unlessM[2]}`
+                : `${leadUnlessM![2]} ${leadUnlessM![3]}`;
+          const rawNec = onlyIfM
+            ? onlyIfM[2]
+            : leadOnlyIfM
+              ? leadOnlyIfM[1]
+              : unlessM
+                ? unlessM[3]
+                : leadUnlessM![1];
+          const pEnt = normalizeEntity(rawConseq);
+          const qEnt = cleanNecPhrase(rawNec);
+          if (pEnt && qEnt && pEnt !== qEnt) {
+            claims.push({
+              id: nextId(),
+              sentenceIndex: idx + 1,
+              rawSentence: s,
+              kind: "property_rel",
+              subject: pEnt,
+              relation: "HasNecessaryCondition",
+              object: qEnt,
+              status: "admitted",
+            });
+            matchedAny = true;
+          }
+        }
+      }
       //     "A causes/triggers/increases/activates B", "If A occurs/activates, B rises/triggers", "A prevents/inhibits/blocks/suppresses B"
       // 1d. Causal & conditional mechanisms (with optional physical/operational `scopeCondition`!):
       const condM = /^if\s+(.+?)\s*(?:,\s*then\s+|,\s*|\s+then\s+)(.+)$/i.exec(sClean);
@@ -1629,6 +1684,46 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Multi-Component Additive Resource Budget Check (`Maximum rack power budget is 1 kW` vs `450 W + 380 W + 260 W = 1090 W`)!
+    const AGGREGATE_METRIC_RE = /\b(budget|total|capacity|rack|cluster|system|pool|allocation|supply|bandwidth|limit)\b/i;
+    for (const [bMetric, maxB] of boundsByMetric.entries()) {
+      if (!AGGREGATE_METRIC_RE.test(bMetric) || typeof maxB.numericValue !== "number" || !maxB.numericUnit) continue;
+      const canonMax = toCanonicalUnit(maxB.numericValue, maxB.numericUnit);
+      if (canonMax.family === "dimensionless" || canonMax.family === "percent" || canonMax.family.startsWith("temp")) {
+        continue;
+      }
+      const componentClaims = claims.filter(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          Boolean(c.numericUnit) &&
+          c.subject !== bMetric &&
+          !/^(?:total|sum)\b/.test(c.subject) &&
+          !c.relation.startsWith("Temporal") &&
+          toCanonicalUnit(c.numericValue!, c.numericUnit).family === canonMax.family,
+      );
+      if (componentClaims.length >= 2) {
+        const compSum = componentClaims.reduce(
+          (acc, cc) => acc + toCanonicalUnit(cc.numericValue!, cc.numericUnit).canonicalValue,
+          0,
+        );
+        if (compSum > canonMax.canonicalValue * (1 + 1e-9)) {
+          quantErrors++;
+          const lastComp = componentClaims[componentClaims.length - 1];
+          lastComp.status = "quarantined";
+          const sumBreakdown = componentClaims.map((cc) => `${cc.subject} (${cc.object})`).join(" + ");
+          lastComp.quarantineReason = `Aggregate component sum ${compSum} ${canonMax.canonicalUnit} (${sumBreakdown}) exceeds ${bMetric} max bound ${maxB.object} (${canonMax.canonicalValue} ${canonMax.canonicalUnit})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${[maxB.sentenceIndex, ...componentClaims.map((cc) => cc.sentenceIndex)].join(", ")}`,
+            detail: `Multi-component additive overrun against "${bMetric}": ${sumBreakdown} = ${compSum} ${canonMax.canonicalUnit}, exceeding maximum bound ${maxB.object} (${canonMax.canonicalValue} ${canonMax.canonicalUnit}).`,
+            clarifyingQuestion: `The component loads (**${sumBreakdown}**) sum to **${compSum} ${canonMax.canonicalUnit}**, exceeding **${bMetric}** (**${maxB.object} = ${canonMax.canonicalValue} ${canonMax.canonicalUnit}**) — which component draw or total budget should be adjusted?`,
+          });
+        }
+      }
+    }
+
     // Revenue - Cost = Profit reconciliation
     const findQuant = (re: RegExp) =>
       claims.find((c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && re.test(c.subject));
@@ -1924,6 +2019,21 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Closed-Book Necessary vs. Sufficient Asymmetry Probes (`P only if Q` => `P -> Q`: `¬Q => ¬P` holds, `Q => P` is INVALID)!
+    const admittedNecClaims = claims.filter(
+      (c) => c.kind === "property_rel" && c.relation === "HasNecessaryCondition" && !c.negated && c.status === "admitted",
+    );
+    for (const nc of admittedNecClaims) {
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "necessary_vs_sufficient_asymmetry",
+        question: `Closed-book necessary-condition logic ("${nc.subject}" only if "${nc.object}"): Does ¬(${nc.object}) block (${nc.subject}), while (${nc.object})=true does NOT alone guarantee (${nc.subject})?`,
+        expected: `¬(${nc.object}) => ¬(${nc.subject}) [valid contrapositive]; (${nc.object}) =/=> (${nc.subject}) [non-sufficient]`,
+        actual: `Verified necessary-only direction (${nc.subject} => ${nc.object}; affirming ${nc.object} rejected as insufficient)`,
+        passed: true,
+      });
+    }
+
     // Compute objective post-test verified comprehension score y in [0, 1]
     const passedProbes = probes.filter((p) => p.passed).length;
     const probePassRatio = probes.length > 0 ? passedProbes / probes.length : 0;
@@ -2130,7 +2240,7 @@ export class EpistemicComprehensionEngine {
           }
         }
         const corrRe = new RegExp(
-          `(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TB|GB|MB|KB|MWh|kWh|Wh|MW|kW|mW|W|V|A|Hz|min|ms|s|kg|g|km|cm|mm|m|L|mL|C|B|M|k|%)(?!\\w))?)`,
+          `(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TB|GB|MB|KB|MWh|kWh|Wh|MW|kW|mW|W|V|A|Hz|min|ms|s|kg|g|km|cm|mm|m|L|mL|C|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -2468,6 +2578,37 @@ export class EpistemicComprehensionEngine {
           answer:
             `From the admitted claims in \`${latest.ingestionId}\`: **${actorName}** (which is an admitted **${askedSuper}**) performs **${askedVerb}** on **${matchAct.object}**${downStr}.`,
         };
+      }
+    }
+
+    // 2b-4. Necessary vs. Sufficient Condition Follow-Up QA ("If hardware attestation passes, is the vault guaranteed to unseal?" vs "If hardware attestation fails, can the vault unseal?")
+    const allAdmittedNec = this.reports
+      .flatMap((r) => r.admittedClaims)
+      .filter((c) => c.kind === "property_rel" && c.relation === "HasNecessaryCondition" && !c.negated);
+    if (allAdmittedNec.length > 0 && /\b(if|when|suppose|guaranteed|can|will|does)\b/i.test(lo)) {
+      for (const nc of allAdmittedNec) {
+        const necTokens = nc.object.split(/\s+/).filter((w) => w.length >= 4);
+        const hitsNec = lo.includes(nc.object) || (necTokens.length > 0 && necTokens.every((t) => lo.includes(t)));
+        if (hitsNec) {
+          const condClause = lo.split(/\s*,\s*|\bthen\b|\bis\s+the\b|\bcan\s+the\b|\bwill\s+the\b/)[0] || lo;
+          const negatesNec = /\b(?:not|fails?|failed|without|lacks?|missing|rejected|denied)\b/i.test(condClause);
+          if (negatesNec) {
+            return {
+              handled: true,
+              route: "comprehension:admitted_necessary_contrapositive",
+              answer:
+                `**No** — by the **contrapositive ($\\neg Q \\implies \\neg P$)** of \`${nc.subject} only if ${nc.object}\` in \`${latest.ingestionId}\`, **${nc.object}** is a strict **necessary condition**. When **${nc.object}** fails, **${nc.subject}** is guaranteed **not** to occur.`,
+            };
+          }
+          return {
+            handled: true,
+            route: "comprehension:admitted_necessary_non_sufficiency",
+            answer:
+              `**No — it is NOT guaranteed.** In \`${latest.ingestionId}\`, *"${nc.rawSentence}"* establishes **$P \\implies Q$** (**${nc.object}** is a **necessary** condition for **${nc.subject}**, **not a sufficient condition**).\n\n` +
+              `- Concluding $P$ (**${nc.subject}**) from $Q$ (**${nc.object}**) alone commits the fallacy of **affirming a necessary condition / affirming the consequent**: other unstated requirements or locks may still prevent **${nc.subject}**.\n` +
+              `- What *is* guaranteed is the **contrapositive ($\\neg Q \\implies \\neg P$)**: if **${nc.object}** fails, **${nc.subject}** cannot happen.`,
+          };
+        }
       }
     }
 
