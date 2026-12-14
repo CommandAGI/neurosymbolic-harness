@@ -34,6 +34,7 @@ import {
   synthesizeDomainExecutionChecklist,
   synthesizeVerifiedPythonProgram,
 } from "./structural/code-and-plan-synthesizer.js";
+import { slugifySubject, titleCaseSubject } from "./conversational-design.js";
 
 export interface AgentStepRecord {
   tool: string;
@@ -95,10 +96,160 @@ function extractVec3(text: string): [number, number, number] | null {
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
 
-function synthesize3dPartsFromDescription(prompt: string, existingCount: number): Parsed3DPart[] {
-  const lo = prompt.toLowerCase();
+function inferPrimitiveForCustomPart(partLabel: string): { shape: Parsed3DPart["shape"]; size: [number, number, number]; defaultColor: string } {
+  const lo = partLabel.toLowerCase();
+  if (/\b(gear|pulley|sprocket|cog|capstan)\b/.test(lo)) return { shape: "gear", size: [18, 8, 12], defaultColor: "#fbbf24" };
+  if (/\b(ring|collar|halo|torus|bearing|gasket)\b/.test(lo)) return { shape: "torus", size: [24, 6, 6], defaultColor: "#94a3b8" };
+  if (/\b(cone|nozzle|tip|horn|spire|funnel)\b/.test(lo)) return { shape: "cone", size: [14, 18, 14], defaultColor: "#f97316" };
+  if (/\b(sensor|pad|camera|lens|dome|joint|knuckle|led|orb|sphere|ball)\b/.test(lo)) {
+    return { shape: "sphere", size: [9, 9, 9], defaultColor: "#22c55e" };
+  }
+  if (/\b(servo|motor|actuator|cylinder|rod|shaft|tube|antenna|mast|pin|piston|thruster|wheel)\b/.test(lo)) {
+    return { shape: "cylinder", size: [14, 16, 14], defaultColor: "#fbbf24" };
+  }
+  return { shape: "box", size: [22, 12, 14], defaultColor: "#38bdf8" };
+}
+
+function extractCustomAddPartLabels(prompt: string): string[] {
+  const m = /\b(?:add|attach|mount|insert|place|put|include)\s+(.+?)(?:\s+(?:to|on|onto|into|in)\s+(?:it|the\s+[a-z0-9_-]+|this(?:\s+scene|\s+model|\s+file)?))?[?.!]*$/i.exec(
+    prompt.trim()
+  );
+  if (!m || !m[1]) return [];
+  return m[1]
+    .split(/\s*(?:,|\band\b|\+)\s*/i)
+    .map((chunk) =>
+      chunk
+        .trim()
+        .replace(/^(?:a|an|the|some|two|three|\d+)\s+/i, "")
+        .replace(/\s+(?:together|please|right\s+now|too|as\s+well)$/i, "")
+        .trim()
+    )
+    .filter((s) => s.length >= 2 && s.length <= 42 && !/^(?:stuff|tuff|things|it|more)$/i.test(s));
+}
+
+function synthesize3dPartsFromDescription(
+  prompt: string,
+  existingCount: number,
+  contextSubject?: string | null,
+  existingParts: Parsed3DPart[] = []
+): Parsed3DPart[] {
+  const promptLo = prompt.toLowerCase();
+  // Merge contextSubject ONLY when initializing an empty scene (so co-edits on an existing scene add delta parts rather than duplicating the entire assembly!)
+  const lo = existingCount === 0 && contextSubject ? `${promptLo} ${contextSubject.toLowerCase()}` : promptLo;
   const col = extractColor(prompt, "#e2e8f0");
   const explicitPos = extractVec3(prompt);
+
+  // Co-editing delta additions onto an already-populated 3D assembly
+  if (existingCount > 0 && /\b(add|attach|mount|insert|place|put|include)\b/i.test(promptLo)) {
+    // 1. Tactile fingertip pads placed directly onto existing distal finger parts!
+    if (/\b(tactile|fingertip)\b/i.test(promptLo)) {
+      const distals = existingParts.filter((p) => /distal/i.test(p.name) || /finger/i.test(p.name));
+      const parts: Parsed3DPart[] = [];
+      let k = existingCount;
+      if (distals.length > 0) {
+        for (const d of distals.slice(0, 5)) {
+          const padName = `${d.name.replace(/\s*Distal/i, "")} Tactile Pad`;
+          parts.push({
+            id: `tactile_${++k}`,
+            name: padName,
+            shape: "sphere",
+            pos: [d.pos[0], d.pos[1] + Math.round(d.size[1] * 0.45), d.pos[2] + 4],
+            size: [6, 6, 5],
+            rot: [0, 0, 0],
+            color: col === "#e2e8f0" ? "#22c55e" : col,
+          });
+        }
+      } else {
+        parts.push({
+          id: `tactile_array_${++k}`,
+          name: "Tactile Sensor Array",
+          shape: "sphere",
+          pos: explicitPos || [0, 38, 5],
+          size: [10, 10, 6],
+          rot: [0, 0, 0],
+          color: col === "#e2e8f0" ? "#22c55e" : col,
+        });
+      }
+      // Also check if user asked for a wrist servo/motor in the same sentence ("add tactile fingertip pads and a wrist servo")
+      if (/\b(servo|motor|actuator)\b/i.test(promptLo)) {
+        parts.push({
+          id: `wrist_servo_${++k}`,
+          name: "Wrist Pitch Servo",
+          shape: "cylinder",
+          pos: [0, -25, 8],
+          size: [14, 12, 14],
+          rot: [1.57, 0, 0],
+          color: "#fbbf24",
+        });
+      }
+      return parts;
+    }
+
+    // 2. Named semantic component additions (e.g. "add a wrist servo", "add a stereo camera and tendon pulley")
+    const hasExplicitRawShape = /\b(box|cube|cylinder|sphere|orb|gear|torus|ring|cone)\b/i.test(promptLo);
+    const customLabels = extractCustomAddPartLabels(prompt);
+    if (!hasExplicitRawShape && customLabels.length > 0) {
+      let k = existingCount;
+      const maxY = existingParts.reduce((m, p) => Math.max(m, p.pos[1] + p.size[1] * 0.5), 16);
+      return customLabels.slice(0, 6).map((lbl, idx) => {
+        const spec = inferPrimitiveForCustomPart(lbl);
+        const isWrist = /wrist|base|mount|flange/i.test(lbl);
+        const pos: [number, number, number] =
+          explicitPos && idx === 0
+            ? explicitPos
+            : isWrist
+              ? [idx * 14, -26, 8]
+              : [(idx - (customLabels.length - 1) / 2) * 22, Math.round(maxY + 8), 8];
+        return {
+          id: `${slugifySubject(lbl).replace(/-/g, "_")}_${++k}`,
+          name: titleCaseSubject(lbl),
+          shape: spec.shape,
+          pos,
+          size: spec.size,
+          rot: [0, 0, 0],
+          color: col === "#e2e8f0" ? spec.defaultColor : col,
+        };
+      });
+    }
+  }
+
+  // Articulated 14-Part Dexterous Robotic Hand Assembly
+  if (/\b(robot(?:ic)?\s*hand|dexterous\s*hand|anthropomorphic\s*hand|\bhand\b|fingers?\s+and\s+thumb)\b/.test(lo)) {
+    let k = existingCount;
+    const palmColor = col === "#e2e8f0" ? "#38bdf8" : col;
+    return [
+      { id: `wrist_flange_${++k}`, name: "ISO Wrist Flange", shape: "cylinder", pos: [0, -32, 0], size: [26, 7, 26], rot: [0, 0, 0], color: "#475569" },
+      { id: `wrist_coupler_${++k}`, name: "2-DOF Wrist Coupler", shape: "cylinder", pos: [0, -23, 0], size: [20, 10, 20], rot: [0, 0, 0], color: "#94a3b8" },
+      { id: `palm_chassis_${++k}`, name: "Palm Chassis", shape: "box", pos: [0, -4, 0], size: [38, 28, 11], rot: [0, 0, 0], color: palmColor },
+      { id: `thumb_cmc_${++k}`, name: "Thumb CMC Saddle", shape: "sphere", pos: [-22, -11, 4], size: [10, 10, 10], rot: [0, 0, 0], color: "#fbbf24" },
+      { id: `thumb_prox_${++k}`, name: "Thumb Proximal", shape: "box", pos: [-29, 0, 7], size: [8, 16, 8], rot: [0, 0, 0.42], color: "#7dd3fc" },
+      { id: `thumb_dist_${++k}`, name: "Thumb Distal", shape: "box", pos: [-34, 13, 9], size: [7, 13, 7], rot: [0, 0, 0.22], color: "#bae6fd" },
+      { id: `index_prox_${++k}`, name: "Index Proximal", shape: "box", pos: [-14, 18, 0], size: [7, 16, 7], rot: [0, 0, 0], color: "#7dd3fc" },
+      { id: `index_dist_${++k}`, name: "Index Distal", shape: "box", pos: [-14, 33, 0], size: [6, 13, 6], rot: [0, 0, 0], color: "#bae6fd" },
+      { id: `middle_prox_${++k}`, name: "Middle Proximal", shape: "box", pos: [-5, 20, 0], size: [7, 19, 7], rot: [0, 0, 0], color: "#7dd3fc" },
+      { id: `middle_dist_${++k}`, name: "Middle Distal", shape: "box", pos: [-5, 37, 0], size: [6, 14, 6], rot: [0, 0, 0], color: "#bae6fd" },
+      { id: `ring_prox_${++k}`, name: "Ring Proximal", shape: "box", pos: [5, 19, 0], size: [7, 17, 7], rot: [0, 0, 0], color: "#7dd3fc" },
+      { id: `ring_dist_${++k}`, name: "Ring Distal", shape: "box", pos: [5, 35, 0], size: [6, 13, 6], rot: [0, 0, 0], color: "#bae6fd" },
+      { id: `pinky_prox_${++k}`, name: "Pinky Proximal", shape: "box", pos: [14, 16, 0], size: [6, 14, 6], rot: [0, 0, 0], color: "#7dd3fc" },
+      { id: `pinky_dist_${++k}`, name: "Pinky Distal", shape: "box", pos: [14, 29, 0], size: [5, 11, 5], rot: [0, 0, 0], color: "#bae6fd" },
+    ];
+  }
+
+  // Quadcopter / Autonomous Drone Assembly
+  if (/\b(drone|quadcopter|multirotor|uav)\b/.test(lo)) {
+    let k = existingCount;
+    return [
+      { id: `fc_stack_${++k}`, name: "Flight Stack & Battery", shape: "box", pos: [0, 4, 0], size: [24, 12, 30], rot: [0, 0, 0], color: col === "#e2e8f0" ? "#38bdf8" : col },
+      { id: `arm_fl_${++k}`, name: "Carbon Arm FL", shape: "box", pos: [-22, 4, 22], size: [34, 4, 5], rot: [0, 0.78, 0], color: "#475569" },
+      { id: `arm_fr_${++k}`, name: "Carbon Arm FR", shape: "box", pos: [22, 4, 22], size: [34, 4, 5], rot: [0, -0.78, 0], color: "#475569" },
+      { id: `arm_rl_${++k}`, name: "Carbon Arm RL", shape: "box", pos: [-22, 4, -22], size: [34, 4, 5], rot: [0, -0.78, 0], color: "#475569" },
+      { id: `arm_rr_${++k}`, name: "Carbon Arm RR", shape: "box", pos: [22, 4, -22], size: [34, 4, 5], rot: [0, 0.78, 0], color: "#475569" },
+      { id: `rotor_fl_${++k}`, name: "Rotor Disc FL", shape: "cylinder", pos: [-34, 9, 34], size: [26, 3, 26], rot: [0, 0, 0], color: "#22d3ee" },
+      { id: `rotor_fr_${++k}`, name: "Rotor Disc FR", shape: "cylinder", pos: [34, 9, 34], size: [26, 3, 26], rot: [0, 0, 0], color: "#fbbf24" },
+      { id: `rotor_rl_${++k}`, name: "Rotor Disc RL", shape: "cylinder", pos: [-34, 9, -34], size: [26, 3, 26], rot: [0, 0, 0], color: "#fbbf24" },
+      { id: `rotor_rr_${++k}`, name: "Rotor Disc RR", shape: "cylinder", pos: [34, 9, -34], size: [26, 3, 26], rot: [0, 0, 0], color: "#22d3ee" },
+    ];
+  }
 
   // Compound domain descriptions built cleanly from primitives (ONLY when prompted!)
   if (/\b(pedestal|plinth)\b/.test(lo) && /\b(sphere|orb|sculpture|robot|arm|ring)\b/.test(lo)) {
@@ -189,6 +340,24 @@ function synthesize3dPartsFromDescription(prompt: string, existingCount: number)
     return parts;
   }
 
+  // Articulated Biped / Humanoid Robot Assembly (when subject is general "robot" / "humanoid" rather than arm/rover/hand)
+  if (/\b(humanoid|biped|android|\brobot\b)\b/.test(lo)) {
+    let k = existingCount;
+    const bodyCol = col === "#e2e8f0" ? "#38bdf8" : col;
+    return [
+      { id: `pelvis_${++k}`, name: "Pelvis Base", shape: "box", pos: [0, -6, 0], size: [24, 10, 14], rot: [0, 0, 0], color: "#475569" },
+      { id: `torso_${++k}`, name: "Torso Core", shape: "box", pos: [0, 14, 0], size: [28, 28, 16], rot: [0, 0, 0], color: bodyCol },
+      { id: `head_${++k}`, name: "Stereo Head Unit", shape: "sphere", pos: [0, 36, 0], size: [16, 16, 16], rot: [0, 0, 0], color: "#e2e8f0" },
+      { id: `visor_${++k}`, name: "RGB-D Sensor Visor", shape: "box", pos: [0, 37, 7], size: [13, 5, 4], rot: [0, 0, 0], color: "#22d3ee" },
+      { id: `shoulder_l_${++k}`, name: "Left QDD Shoulder", shape: "sphere", pos: [-19, 24, 0], size: [9, 9, 9], rot: [0, 0, 0], color: "#fbbf24" },
+      { id: `arm_l_${++k}`, name: "Left Arm Link", shape: "box", pos: [-22, 8, 0], size: [7, 24, 7], rot: [0, 0, 0], color: "#7dd3fc" },
+      { id: `shoulder_r_${++k}`, name: "Right QDD Shoulder", shape: "sphere", pos: [19, 24, 0], size: [9, 9, 9], rot: [0, 0, 0], color: "#fbbf24" },
+      { id: `arm_r_${++k}`, name: "Right Arm Link", shape: "box", pos: [22, 8, 0], size: [7, 24, 7], rot: [0, 0, 0], color: "#7dd3fc" },
+      { id: `leg_l_${++k}`, name: "Left Leg Actuator", shape: "box", pos: [-8, -24, 0], size: [8, 26, 9], rot: [0, 0, 0], color: "#64748b" },
+      { id: `leg_r_${++k}`, name: "Right Leg Actuator", shape: "box", pos: [8, -24, 0], size: [8, 26, 9], rot: [0, 0, 0], color: "#64748b" },
+    ];
+  }
+
   // Generic shape(s) mentioned in the prompt (supports multiple shapes in one sentence!)
   const foundShapes: Array<Parsed3DPart["shape"]> = [];
   const shapeMatchers: Array<[RegExp, Parsed3DPart["shape"]]> = [
@@ -234,9 +403,10 @@ export async function runWorkspaceAgentTurn(params: {
   chatId: string | number;
   prompt: string;
   activeFile?: string | null;
+  contextSubject?: string | null;
   researchFn?: (topic: string) => ResearchedFact[];
 }): Promise<WorkspaceAgentTurnResult> {
-  const { workspaces, chatId, prompt, activeFile, researchFn } = params;
+  const { workspaces, chatId, prompt, activeFile, contextSubject, researchFn } = params;
   const text = prompt.trim();
   const lo = text.toLowerCase();
   const files = workspaces.listFiles(chatId);
@@ -454,46 +624,104 @@ export async function runWorkspaceAgentTurn(params: {
     };
   }
 
-  // ── 3. Multi-Step 3D Scene (`.3d.tsx`) Editing & Construction ──
+  // ── 3. Multi-Step 3D Scene (`.3d.tsx`) Editing & Co-Creation ──
   const active3d = findTarget("3d");
+  const focusedMeta = activeFile ? files.find((f) => f.path === activeFile) : null;
+  const is3dCurrentlyFocused = Boolean(active3d) && (!focusedMeta || focusedMeta.surfaceKind === "3d");
+  const isPureNoteCommand =
+    /^(?:add|append|write|save|log|summarize)\s+(?:a\s+)?(?:note|notes|summary)\b/i.test(lo) ||
+    /\bsummarize\b.*\b(workspace|files)\b/i.test(lo);
+  const asksOtherArtifactFormat =
+    isPureNoteCommand ||
+    /\b(\.slides\.json|\.vse\.json|\.eda\.json|\.world\.json|\.py\b|\.csv\b|vse|video|timeline|clips?|schematic|pcb|circuit\s+board|3d\s+world|physics\s+world|simulation\s+world|checklist|pitch\s*deck|slide\s*deck|python\s+script|sketch|2d\s+blueprint|\.svg\b)\b/i.test(
+      lo
+    );
   const wants3dAction =
-    /\b(\.3d\.tsx|3d\s+(?:scene|model|design|assembly|workspace)|gearbox|planetary\s+gear|pedestal|solar\s+system|robot\s*arm|manipulator|gripper|rover)\b/i.test(lo) ||
-    (Boolean(active3d) &&
-      /\b(add|place|put|insert|build|create|draw|generate|recolor|color|clear|empty|remove|delete|scale|populate)\b/i.test(lo) &&
-      /\b(scene|3d|box|cube|sphere|orb|cylinder|pillar|gear|torus|ring|cone|part|parts|shape|arm|rover|pedestal|everything|it)\b/i.test(lo));
+    !asksOtherArtifactFormat &&
+    (/\b(\.3d\.tsx|3d\s+(?:file|scene|model|design|assembly|workspace|cad|object|part|version|view)|in\s+3d|make\s+it\s+3d|gearbox|planetary\s+gear|pedestal|solar\s+system|robot(?:ic)?\s*(?:arm|hand)|dexterous\s+hand|manipulator|gripper|rover)\b/i.test(
+      lo
+    ) ||
+      (is3dCurrentlyFocused &&
+        /\b(add|attach|mount|place|put|insert|build|create|recolor|paint|color|clear|empty|remove|delete|scale|populate)\b/i.test(
+          lo
+        )));
 
   if (wants3dAction) {
     let target = active3d;
     if (!target) {
-      const meta = workspaces.createBlank(chatId, "3d", undefined, "DICK");
+      const desiredName =
+        contextSubject && !/\b(empty|blank)\b/i.test(lo)
+          ? `${slugifySubject(contextSubject)}.3d.tsx`
+          : undefined;
+      const meta = workspaces.createBlank(chatId, "3d", desiredName, "DICK");
       target = meta.path;
       steps.push({ tool: "fs_write", args: { path: target, blank: true }, ok: true, summary: `Initialized ${target}`, path: target });
     }
     const existing = workspaces.readFile(chatId, target);
-    let src = existing?.content || `export default () => (\n  <assembly name="Scene">\n  </assembly>\n);\n`;
+    const asmTitle = contextSubject ? titleCaseSubject(contextSubject) : "Scene";
+    let src = existing?.content || `export default () => (\n  <assembly name=${JSON.stringify(asmTitle)}>\n  </assembly>\n);\n`;
     const parsed = parse3dTsx(src);
 
-    if (/\b(clear|empty|reset)\b/i.test(lo)) {
+    let actionNote = "";
+    if (/\b(clear|empty|reset)\b/i.test(lo) && parsed.parts.length > 0) {
       src = clear3dTsxElements(src);
       workspaces.writeFile(chatId, target, src, "DICK", `Cleared all parts in ${target}`);
       touched.add(target);
+      actionNote = `Cleared all parts in \`${target}\`.`;
       steps.push({ tool: "fs_edit", args: { path: target, op: "clear" }, ok: true, summary: `Cleared ${target}`, path: target });
-    } else if (/\b(remove|delete)\b.*\b(last|part|shape|element)\b/i.test(lo)) {
-      src = removeLast3dTsxElement(src);
-      workspaces.writeFile(chatId, target, src, "DICK", `Removed last part in ${target}`);
-      touched.add(target);
-      steps.push({ tool: "fs_edit", args: { path: target, op: "remove_last" }, ok: true, summary: `Removed last part from ${target}`, path: target });
-    } else if (/\b(recolor|paint|color)\b/i.test(lo) && parsed.parts.length > 0 && !/\b(add|insert|place|create|build)\b/i.test(lo)) {
+    } else if (/\b(remove|delete)\b/i.test(lo) && parsed.parts.length > 0) {
+      // Check if user named a specific part ("remove the pinky", "delete the wrist servo") vs "remove last part"
+      const namedTargetM = /\b(?:remove|delete)\s+(?:the\s+)?([a-z0-9][a-z0-9\s_-]{1,32}?)(?:\s+(?:from|in)\s+.*)?[?.!]*$/i.exec(text);
+      const queryPart = namedTargetM?.[1]?.trim().toLowerCase() || "";
+      const matchedNamed =
+        queryPart && !/^(?:last|last\s+part|part|shape|element)$/i.test(queryPart)
+          ? parsed.parts.filter((p) => p.name.toLowerCase().includes(queryPart) || p.id.toLowerCase().includes(queryPart.replace(/\s+/g, "_")))
+          : [];
+      if (matchedNamed.length > 0) {
+        const dropIds = new Set(matchedNamed.map((p) => p.id));
+        const kept = parsed.parts.filter((p) => !dropIds.has(p.id));
+        src = insert3dTsxElements(clear3dTsxElements(src), kept);
+        workspaces.writeFile(chatId, target, src, "DICK", `Removed ${matchedNamed.length} part(s) matching "${queryPart}" from ${target}`);
+        touched.add(target);
+        actionNote = `Removed **${matchedNamed.map((p) => p.name).join(", ")}** from \`${target}\`.`;
+        steps.push({ tool: "fs_edit", args: { path: target, removed: matchedNamed.map((p) => p.name) }, ok: true, summary: `Removed ${matchedNamed.length} part(s) from ${target}`, path: target });
+      } else {
+        src = removeLast3dTsxElement(src);
+        workspaces.writeFile(chatId, target, src, "DICK", `Removed last part in ${target}`);
+        touched.add(target);
+        actionNote = `Removed the last part from \`${target}\`.`;
+        steps.push({ tool: "fs_edit", args: { path: target, op: "remove_last" }, ok: true, summary: `Removed last part from ${target}`, path: target });
+      }
+    } else if (/\b(recolor|paint|color)\b/i.test(lo) && parsed.parts.length > 0 && !/\b(add|attach|mount|insert|place|create|build)\b/i.test(lo)) {
       const col = extractColor(text, "#38bdf8");
-      src = src.replace(/color="[^"]+"/g, `color="${col}"`);
+      const targetPartWords = parsed.parts.filter((p) =>
+        p.name
+          .toLowerCase()
+          .split(/\s+/)
+          .some((w) => w.length >= 4 && lo.includes(w))
+      );
+      if (targetPartWords.length > 0 && targetPartWords.length < parsed.parts.length) {
+        const hitIds = new Set(targetPartWords.map((p) => p.id));
+        const updated = parsed.parts.map((p) => (hitIds.has(p.id) ? { ...p, color: col } : p));
+        src = insert3dTsxElements(clear3dTsxElements(src), updated);
+        actionNote = `Recolored **${targetPartWords.map((p) => p.name).join(", ")}** to \`${col}\` in \`${target}\`.`;
+      } else {
+        src = src.replace(/color="[^"]+"/g, `color="${col}"`);
+        actionNote = `Recolored \`${target}\` parts to \`${col}\`.`;
+      }
       workspaces.writeFile(chatId, target, src, "DICK", `Recolored parts in ${target} to ${col}`);
       touched.add(target);
       steps.push({ tool: "fs_edit", args: { path: target, color: col }, ok: true, summary: `Recolored ${target} -> ${col}`, path: target });
     } else {
-      const newParts = synthesize3dPartsFromDescription(text, parsed.parts.length);
+      const newParts = synthesize3dPartsFromDescription(text, parsed.parts.length, contextSubject, parsed.parts);
       src = insert3dTsxElements(src, newParts);
       workspaces.writeFile(chatId, target, src, "DICK", `Added ${newParts.length} part(s) to ${target}`);
       touched.add(target);
+      const previewNames = newParts.slice(0, 6).map((p) => `**${p.name}**`).join(", ") + (newParts.length > 6 ? `, +${newParts.length - 6} more` : "");
+      actionNote =
+        parsed.parts.length === 0
+          ? `Created \`${target}\` with **${newParts.length} articulated 3D part${newParts.length === 1 ? "" : "s"}** (${previewNames}) and opened it in the right glass surface.`
+          : `Added **${newParts.length} part${newParts.length === 1 ? "" : "s"}** (${previewNames}) to \`${target}\`.`;
       steps.push({
         tool: "fs_edit",
         args: { path: target, added: newParts.map((p) => `${p.name}:${p.shape}`) },
@@ -517,7 +745,10 @@ export async function runWorkspaceAgentTurn(params: {
 
     return {
       handled: true,
-      answer: `Updated \`${target}\` (${finalParsed.parts.length} part${finalParsed.parts.length === 1 ? "" : "s"} in scene). You can orbit, inspect, or edit the \`.3d.tsx\` directly in the glass surface.${touched.size > 1 ? `\n\nAlso updated: ${[...touched].filter((p) => p !== target).map((p) => `\`${p}\``).join(", ")}.` : ""}`,
+      answer:
+        `${actionNote} (**${finalParsed.parts.length} total parts** in scene).\n\n` +
+        `Drag to orbit in the right glass pane, edit the \`.3d.tsx\` JSX directly, or tell me what to add/modify next (e.g., *"add tactile fingertip pads and a wrist servo"*, *"color the palm amber"*, or *"remove the pinky"*).` +
+        `${touched.size > 1 ? `\n\nAlso updated: ${[...touched].filter((p) => p !== target).map((p) => `\`${p}\``).join(", ")}.` : ""}`,
       steps,
       touchedFiles: [...touched],
       focusedFile: target,
@@ -787,7 +1018,12 @@ export async function runWorkspaceAgentTurn(params: {
 
   // ── 8. Write & Run Real Code / HTML File in This Chat's Working Directory ──
   const wantsPythonWorkspaceRun =
-    /\b(?:write|create|build|run|execute)\b[\s\S]*?\b(?:python\s+(?:script|program|code)|script\s+in\s+(?:this\s+)?workspace)\b/i.test(text);
+    /\b(?:write|create|build|code|implement|run|execute)\b[\s\S]*?\b(?:python\s+(?:script|program|code|solver|simulation)|script\s+in\s+(?:this\s+)?workspace|[a-zA-Z0-9_.-]+\.py\b)/i.test(
+      text
+    ) ||
+    /\b(?:write|create|build|code|implement)\b[\s\S]*?\b(?:python|script)\b[\s\S]*?\b(?:kinematics|jacobian|torques?|pid|actuator|lif|neuron|fibonacci|primes?|sieve|lru)\b/i.test(
+      text
+    );
   const saveFileM = /\b(?:write|create|save|put|build)\b.*?\b(?:in|to|as|file)\s+["'`]?([a-zA-Z0-9_./-]+\.(?:py|js|mjs|html|css|json|csv|txt|md))["'`]?/i.exec(text);
 
   if (wantsPythonWorkspaceRun) {

@@ -3748,17 +3748,33 @@
           return;
         }
 
-        // 9. Image Viewer
-        if (kind === "image" && isBinary) {
+        // 9. Image & Vector Blueprint (.svg / .png / .jpg) Viewer
+        if (kind === "image" && !surfaceRawMode) {
           const ext = meta.path.split(".").pop()?.toLowerCase() || "png";
-          const mime = ext === "svg" ? "image/svg+xml" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
-          const img = document.createElement("img");
-          img.src = `data:${mime};base64,${content}`;
-          img.style.maxWidth = "100%";
-          img.style.borderRadius = "14px";
-          img.style.border = "1px solid var(--hairline)";
-          body.append(img);
-          return;
+          if (!isBinary && ext === "svg") {
+            mkBtn("Source", "", () => { surfaceRawMode = true; renderSurface(); });
+            const img = document.createElement("img");
+            img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`;
+            img.style.width = "100%";
+            img.style.maxWidth = "100%";
+            img.style.borderRadius = "14px";
+            img.style.border = "1px solid var(--hairline)";
+            const status = document.createElement("div");
+            status.className = "surf-status";
+            status.textContent = `2D Vector Blueprint · ${meta.path} (${meta.size} B)`;
+            body.append(img, status);
+            return;
+          }
+          if (isBinary) {
+            const mime = ext === "svg" ? "image/svg+xml" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
+            const img = document.createElement("img");
+            img.src = `data:${mime};base64,${content}`;
+            img.style.maxWidth = "100%";
+            img.style.borderRadius = "14px";
+            img.style.border = "1px solid var(--hairline)";
+            body.append(img);
+            return;
+          }
         }
 
         // 10. Editorial Document / Note (.md) with Preview & Edit Toggle
@@ -4045,11 +4061,25 @@
             }
           } else {
             // Offline `file://` standalone browser fallback
-            const wm = workingMemory.trySolve(text);
-            const cg = !wm?.handled ? conceptGraph.tryAnswer(text) : null;
-            if (wm?.handled) {
+            const priorHistory = chat.messages
+              .slice(0, -1)
+              .slice(-12)
+              .map((m) => ({ role: m.role, text: m.text || "", touchedFiles: m.touchedFiles }));
+            const designTurn = LIB.runDesignDialogueTurn
+              ? LIB.runDesignDialogueTurn({ prompt: text, history: priorHistory })
+              : null;
+            const wm = !designTurn?.handled ? workingMemory.trySolve(text) : null;
+            const gen = !designTurn?.handled && !wm?.handled && LIB.tryGeneralCognition ? LIB.tryGeneralCognition(text) : null;
+            const cg = !designTurn?.handled && !wm?.handled && !gen?.handled ? conceptGraph.tryAnswer(text) : null;
+            if (designTurn?.handled) {
+              answer = designTurn.answer;
+              traceLines.push(`offline: ${designTurn.route}`);
+            } else if (wm?.handled) {
               answer = wm.answer;
               traceLines.push("offline: working_memory");
+            } else if (gen?.handled) {
+              answer = gen.answer;
+              traceLines.push(`offline: ${gen.route}`);
             } else if (cg?.handled) {
               answer = cg.answer;
               traceLines.push("offline: concept_graph");

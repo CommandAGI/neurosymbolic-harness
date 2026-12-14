@@ -55,11 +55,13 @@ import {
   formatGroundedComparison,
   fuzzyGroundCodingPrompt,
   groundAffordancesAndRoles,
+  inferDesignDialogueFrame,
   parseBeliefAssertion,
   parseNaturalQuestion,
   parsePolarOrRelationalQuery,
   resolveEpisodicMemory,
   resolveTopicCoreference,
+  runDesignDialogueTurn,
   runParallelVerifierEnsemble,
   scanQuantitiesInPrompt,
   synthesizeElectronDesktopApp,
@@ -332,30 +334,53 @@ function saveCognitiveSession(chatId, sess) {
   }
 }
 
+// Filter crowd-sourced NSFW / anatomical / abusive ConceptNet 5.7 noise at the triple boundary
+const UNSAFE_CONCEPTNET_TRIPLE_RX =
+  /\b(breast|breasts|boob|boobs|nipple|penis|vagina|clitoris|genital|genitals|testicle|testicles|scrotum|anus|rectum|erection|ejaculat|orgasm|masturbat|intercourse|sexual|sex|porn|erotic|nude|naked|prostitut|whore|slut|bitch|rape|molest|incest|fetish|dildo|suicide|murder|kill\s+people)\b/i;
+
+function sanitizeKgTriples(rows) {
+  if (!Array.isArray(rows)) return [];
+  return rows.filter(
+    (r) =>
+      r &&
+      !UNSAFE_CONCEPTNET_TRIPLE_RX.test(String(r.dst || "")) &&
+      !UNSAFE_CONCEPTNET_TRIPLE_RX.test(String(r.src || ""))
+  );
+}
+
 const kgAdapter = {
   queryTriples(src, rel, dst, limit = 20) {
     if (!kgDb) return [];
     const s = String(src || "").toLowerCase();
     const d = dst ? String(dst).toLowerCase() : null;
+    const fetchLimit = Math.min(64, Math.max(limit + 8, limit * 2));
     try {
       if (rel && d) {
-        return kgDb
-          .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? AND rel = ? AND dst = ? ORDER BY weight DESC LIMIT ?")
-          .all(s, rel, d, limit);
+        return sanitizeKgTriples(
+          kgDb
+            .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? AND rel = ? AND dst = ? ORDER BY weight DESC LIMIT ?")
+            .all(s, rel, d, fetchLimit)
+        ).slice(0, limit);
       }
       if (rel) {
-        return kgDb
-          .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? AND rel = ? ORDER BY weight DESC LIMIT ?")
-          .all(s, rel, limit);
+        return sanitizeKgTriples(
+          kgDb
+            .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? AND rel = ? ORDER BY weight DESC LIMIT ?")
+            .all(s, rel, fetchLimit)
+        ).slice(0, limit);
       }
       if (d) {
-        return kgDb
-          .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? AND dst = ? ORDER BY weight DESC LIMIT ?")
-          .all(s, d, limit);
+        return sanitizeKgTriples(
+          kgDb
+            .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? AND dst = ? ORDER BY weight DESC LIMIT ?")
+            .all(s, d, fetchLimit)
+        ).slice(0, limit);
       }
-      return kgDb
-        .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? ORDER BY weight DESC LIMIT ?")
-        .all(s, limit);
+      return sanitizeKgTriples(
+        kgDb
+          .prepare("SELECT src, rel, dst, weight, source FROM triples WHERE src = ? ORDER BY weight DESC LIMIT ?")
+          .all(s, fetchLimit)
+      ).slice(0, limit);
     } catch {
       return [];
     }
@@ -2174,9 +2199,11 @@ registry.register({
           }
         }
         if (hit) {
-          const rels = kgDb
-            .prepare("SELECT rel, dst, MAX(weight) AS weight FROM triples WHERE src = ? AND rel != 'RelatedTo' GROUP BY rel, dst ORDER BY weight DESC LIMIT 8")
-            .all(hit.key);
+          const rels = sanitizeKgTriples(
+            kgDb
+              .prepare("SELECT rel, dst, MAX(weight) AS weight FROM triples WHERE src = ? AND rel != 'RelatedTo' GROUP BY rel, dst ORDER BY weight DESC LIMIT 16")
+              .all(hit.key)
+          ).slice(0, 8);
           const rawDef = String(aliasHit?.definition || hit.definition || "")
             .replace(/;\s*"[^"]*"(?:\s*;\s*"[^"]*")*/g, "")
             .trim();
@@ -3229,12 +3256,22 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      // Reconstruct active multi-turn collaborative design frame (project subject, subsystem focus, elliptical replies)
+      const wsFilePaths = wsFiles.map((f) => f.path);
+      const designFrame = inferDesignDialogueFrame(effectiveText, history, wsFilePaths);
+      if (designFrame.effectiveSubject) {
+        traceLines.push(
+          `design_frame: project="${designFrame.projectSubject || "-"}" · subsystem="${designFrame.activeSubsystem || "-"}" · effective="${designFrame.effectiveSubject}"`
+        );
+      }
+
       // ── Path D: Workspace Artifact Authoring Loop (`.slides.json`, `.3d.tsx`, `.vse.json`, `.eda.json`, `.world.json`, `checklist.md`, `.py`) ──
       const wsTurn = await runWorkspaceAgentTurn({
         workspaces,
         chatId,
         prompt: effectiveText,
         activeFile,
+        contextSubject: designFrame.effectiveSubject,
         researchFn: researchFactsForTopic,
       });
       if (wsTurn.handled) {
@@ -3248,6 +3285,35 @@ const server = http.createServer(async (req, res) => {
           traceLines,
           touchedFiles: wsTurn.touchedFiles,
           focusedFile: wsTurn.focusedFile || wsTurn.touchedFiles?.[0] || null,
+          files: workspaces.listFiles(chatId),
+        });
+      }
+
+      // ── Path D2: Multi-Turn Collaborative System Design, Architecture Specs, Elliptical Subsystems & 2D Vector Blueprints (`.svg`) ──
+      const designTurn = runDesignDialogueTurn({
+        prompt: effectiveText,
+        history,
+        workspaceFilePaths: wsFilePaths,
+        researchFn: researchFactsForTopic,
+      });
+      if (designTurn?.handled) {
+        for (const mut of designTurn.workspaceMutations || []) {
+          const meta = workspaces.writeFile(chatId, mut.path, mut.content, "DICK", mut.summary);
+          if (!touchedFiles.includes(meta.path)) touchedFiles.push(meta.path);
+          focusedFile = meta.path;
+        }
+        if (designTurn.focusedFile) focusedFile = designTurn.focusedFile;
+        traceLines.push(`design_dialogue: ${designTurn.route} (subject="${designTurn.frame.effectiveSubject || "-"}")`);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: designTurn.route,
+          provenanceMode: "executable_reasoning",
+          answer: designTurn.answer,
+          activeTopic: designTurn.frame.effectiveSubject || undefined,
+          traceLines,
+          touchedFiles,
+          focusedFile,
           files: workspaces.listFiles(chatId),
         });
       }
@@ -3417,7 +3483,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       // General Cognition (Interpersonal Empathy, Capability Overview, Subagent Research Missions, Word Problems, Summarization, Office/Everyday)
-      const gen = tryGeneralCognition(effectiveText);
+      const gen = tryGeneralCognition(effectiveText, { contextSubject: designFrame.effectiveSubject });
       if (gen?.handled) {
         if (gen.workspaceFile) {
           const meta = workspaces.writeFile(chatId, gen.workspaceFile.path, gen.workspaceFile.content, "DICK", gen.workspaceFile.summary);
@@ -3678,14 +3744,31 @@ const server = http.createServer(async (req, res) => {
       const isQuestionLike =
         /[?]$/.test(rawText) ||
         /^(?:what|why|how|when|where|who|which|can|could|would|is|are|does|do|explain|describe|compare)\b/i.test(lo);
+      const primaryQuestionAbstention =
+        `I don't have a verified local operator or grounded knowledge-graph entry for that specific question yet — rather than guessing from unverified small-LM weights, tell me if you want to drop in a reference document, run a Python simulation in this workspace, or break it into a concrete model we can verify.`;
+      const altQuestionAbstention =
+        `That query isn't covered by a verified local operator or grounded KG record yet${designFrame.effectiveSubject ? ` (active workspace focus: **${designFrame.effectiveSubject}**)` : ""}. Drop a reference doc/CSV into the chat, or ask me to build a spec, 2D blueprint (\`.svg\`), 3D model (\`.3d.tsx\`), or runnable Python script in this workspace.`;
+      const primaryConstructivePrompt = designFrame.effectiveSubject
+        ? `Continuing on **${designFrame.effectiveSubject}** — want me to lay out the architecture spec (\`.md\`), sketch a 2D vector blueprint (\`.svg\`), build/edit a 3D assembly (\`.3d.tsx\`), or write & run a Python script in this workspace?`
+        : `Got you — tell me what concrete piece you want to tackle first (or if you want me to sketch a plan, run a calculation/script, or build an artifact in this workspace) and we'll go straight at it.`;
+      const altConstructivePrompt =
+        `Tell me the specific artifact or constraint to lock next — I can write an architecture spec, draw a 2D vector blueprint, build an interactive 3D \`.3d.tsx\` scene, or write & run verified code directly in this thread's workspace.`;
+
+      const prevText = String(prevAssistant?.text || "").trim();
+      const chosenFallback = isQuestionLike
+        ? prevText === primaryQuestionAbstention
+          ? altQuestionAbstention
+          : primaryQuestionAbstention
+        : prevText === primaryConstructivePrompt
+          ? altConstructivePrompt
+          : primaryConstructivePrompt;
+
       return sendJson(res, 200, {
         ok: true,
         variant: `DICK-${variant}`,
         circuit: "conversational_fallback",
         provenanceMode: "abstained_unknown",
-        answer: isQuestionLike
-          ? `I don't have a verified local operator or grounded knowledge-graph entry for that specific question yet — rather than guessing from unverified small-LM weights, tell me if you want to drop in a reference document, run a Python simulation in this workspace, or break it into a concrete model we can verify.`
-          : `Got you — tell me what concrete piece you want to tackle first (or if you want me to sketch a plan, run a calculation/script, or build an artifact in this workspace) and we'll go straight at it.`,
+        answer: chosenFallback,
         traceLines,
       });
     }

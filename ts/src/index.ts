@@ -308,4 +308,22 @@ export {
   type EpisodicTurn,
 } from "./episodic-memory.js";
 
+export {
+  classifyDesignDomain,
+  composeProjectAndSubsystem,
+  extractExplicitArchitectureSubject,
+  extractExplicitDesignKickoffSubject,
+  extractSketchRequest,
+  inferDesignDialogueFrame,
+  runDesignDialogueTurn,
+  slugifySubject,
+  synthesizeVectorBlueprintSvg,
+  titleCaseSubject,
+  type DesignDialogueFrame,
+  type DesignDialogueResult,
+  type DesignDomainKind,
+  type DesignHistoryTurn,
+  type DesignWorkspaceMutation,
+} from "./conversational-design.js";
+
 export * from "./structural/index.js";
