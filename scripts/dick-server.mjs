@@ -1036,6 +1036,17 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
   if (/\b(?:i\s+feel|i\s+am\s+feeling|my\s+knee|my\s+startup|our\s+team|should\s+i|should\s+we|what\s+can\s+you\s+do|your\s+weights)\b/i.test(lo)) {
     return null;
   }
+  // Never intercept inline code/CLI/math formulas or personal first-person calendar/scheduling word problems!
+  if (
+    /`[^`]+`|\bgit\s+(?:reset|checkout|rebase|merge|cherry-pick|bisect|stash|commit|push|pull)\b|\bhead~\d|\bsoftmax\s*\(|\bsqrt\s*\(|\blog_\d+\s*\(|==|!=|\bfloat\s*\(/i.test(
+      raw,
+    ) ||
+    /\bi\s+have\b|\bmy\s+(?:longest|schedule|calendar|meetings?|appointments?|day|budget|workday)\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(
+      lo,
+    )
+  ) {
+    return null;
+  }
 
   // Strict Epistemic OOV Guard: if any 5+-char alphabetic word or coded identifier (e.g. "xenolith-99") in the prompt is unknown/fabricated, fail closed!
   const codedIds = lo.match(/\b[a-z]+-(?:\d+|[a-z]\d+)\b/g) || [];
@@ -4140,10 +4151,11 @@ const server = http.createServer(async (req, res) => {
             const meta = workspaces.writeFile(chatId, f.name, Buffer.from(b64, "base64"), "user", `Uploaded ${f.name}`);
             touchedFiles.push(meta.path);
             if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(meta.path)) newlyUploadedImages.push(meta.path);
-          } else if (typeof f.textContent === "string") {
-            const meta = workspaces.writeFile(chatId, f.name, f.textContent, "user", `Uploaded ${f.name}`);
+          } else if (typeof f.textContent === "string" || typeof f.content === "string") {
+            const textBody = typeof f.textContent === "string" ? f.textContent : f.content;
+            const meta = workspaces.writeFile(chatId, f.name, textBody, "user", `Uploaded ${f.name}`);
             touchedFiles.push(meta.path);
-            newlyUploadedTextFiles.push({ path: meta.path, content: f.textContent });
+            newlyUploadedTextFiles.push({ path: meta.path, content: textBody });
           }
         } catch {}
       }
@@ -4225,19 +4237,44 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      // ── Path A2: Closed-Loop Epistemic Text Ingestion & Metacognitive Comprehension Self-Testing ──
-      const ingestMatch =
-        /^(?:please\s+)?(?:ingest(?:\s+this(?:\s+text|\s+passage|\s+document|\s+paragraph|\s+spec|\s+update)?)?(?:\s+and\s+[^\n:]{3,60})?|read\s+this(?:\s+text|\s+passage|\s+paragraph|\s+spec|\s+update|\s+note)?(?:\s+and\s+(?:tell\s+me\s+|verify\s+|check\s+|audit\s+)[^\n:?]{3,80})?|(?:now\s+)?read\s+this\s+(?:update|spec|paragraph|passage|note|document)|do\s+you\s+understand\s+this(?:\s+(?:paragraph|passage|text|spec|note|document))?|check\s+(?:if\s+you\s+understand\s+this|this\s+(?:passage|paragraph|text|spec|update)(?:\s+for\s+[^\n:?]{3,50})?)|learn\s+(?:from\s+)?this\s+(?:passage|paragraph|text|spec|note)|audit\s+(?:your\s+)?comprehension\s+of)\s*[:?]\s*([\s\S]{16,})$/i.exec(
+      // ── Path A2: Closed-Loop Epistemic Text Ingestion & Metacognitive Comprehension Self-Testing (Inline, Uploaded, or Existing Workspace Doc!) ──
+      const asksDocComprehensionAudit =
+        /\b(?:ingest|audit\s+(?:your\s+)?comprehension|what\s+(?:did(?:\s+and\s+didn'?t)?|didn'?t)\s+you\s+understand|comprehension\s+(?:audit|check)\s+of)\b/i.test(
           rawText,
         );
-      const uploadedComprehensionTarget =
-        !ingestMatch &&
-        newlyUploadedTextFiles.length > 0 &&
-        /\b(?:ingest|comprehension|what\s+(?:did|didn'?t)\s+you\s+understand|audit\s+what\s+you\s+understood)\b/i.test(rawText)
-          ? newlyUploadedTextFiles[newlyUploadedTextFiles.length - 1].content
+      let workspaceComprehensionDoc = null;
+      if (asksDocComprehensionAudit) {
+        if (newlyUploadedTextFiles.length > 0) {
+          workspaceComprehensionDoc = newlyUploadedTextFiles[newlyUploadedTextFiles.length - 1];
+        } else if (wsFiles.length > 0) {
+          const matchedWsDoc =
+            wsFiles.find((f) => lo.includes(f.path.toLowerCase())) ||
+            (activeFile ? wsFiles.find((f) => f.path === activeFile) : null) ||
+            (wsFiles.filter((f) => /\.(?:md|txt)$/i.test(f.path)).length === 1
+              ? wsFiles.find((f) => /\.(?:md|txt)$/i.test(f.path))
+              : null);
+          if (matchedWsDoc) {
+            const rf = workspaces.readFile(chatId, matchedWsDoc.path);
+            if (rf && !rf.isBinary && String(rf.content || "").trim().length >= 16) {
+              workspaceComprehensionDoc = { path: matchedWsDoc.path, content: String(rf.content) };
+            }
+          }
+        }
+      }
+      const ingestMatch = !workspaceComprehensionDoc
+        ? /^(?:please\s+)?(?:ingest(?:\s+this(?:\s+text|\s+passage|\s+document|\s+paragraph|\s+spec|\s+update)?)?(?:\s+and\s+[^\n:]{3,60})?|read\s+this(?:\s+text|\s+passage|\s+paragraph|\s+spec|\s+update|\s+note)?(?:\s+and\s+(?:tell\s+me\s+|verify\s+|check\s+|audit\s+)[^\n:?]{3,80})?|(?:now\s+)?read\s+this\s+(?:update|spec|paragraph|passage|note|document)|do\s+you\s+understand\s+this(?:\s+(?:paragraph|passage|text|spec|note|document))?|check\s+(?:if\s+you\s+understand\s+this|this\s+(?:passage|paragraph|text|spec|update)(?:\s+for\s+[^\n:?]{3,50})?)|learn\s+(?:from\s+)?this\s+(?:passage|paragraph|text|spec|note)|audit\s+(?:your\s+)?comprehension\s+of)\s*[:?]\s*([\s\S]{16,})$/i.exec(
+            rawText,
+          )
+        : null;
+      const passageToIngest = workspaceComprehensionDoc
+        ? workspaceComprehensionDoc.content.trim()
+        : ingestMatch
+          ? ingestMatch[1].trim()
           : null;
-      const passageToIngest = ingestMatch ? ingestMatch[1].trim() : uploadedComprehensionTarget;
       if (passageToIngest) {
+        if (workspaceComprehensionDoc) {
+          focusedFile = workspaceComprehensionDoc.path;
+        }
         sess.comprehension.calibrator.loadState(globalComprehensionCalibrator.exportState());
         const ingRep = await sess.comprehension.ingest(passageToIngest, {
           isKnownSymbol: isKnownKgOrEnglishWord,
@@ -4269,6 +4306,8 @@ const server = http.createServer(async (req, res) => {
           comprehensionReport: ingRep,
           answer: ingRep.markdownSummary,
           traceLines,
+          touchedFiles,
+          focusedFile,
           files: workspaces.listFiles(chatId),
         });
       }
@@ -4786,7 +4825,9 @@ const server = http.createServer(async (req, res) => {
       // ── Path F: Formal Proof Planner, TMS Logic, Pearl Causal SCM, Working Memory & General Cognition ──
       const isMathProofQ =
         /^(?:prove|disprove|formalize|explore\s+(?:the\s+)?proof|build\s+a\s+proof)\b/i.test(effectiveText) ||
-        /\b(riemann\s+hypothesis|infinitely\s+many\s+primes|am[\s-]*gm\s+inequality|n\^?2\s*\+\s*n\s*\+\s*41)\b/i.test(effectiveText);
+        /\b(riemann\s+hypothesis|infinitely\s+many\s+primes|am[\s-]*gm\s+inequality|n\^?2\s*\+\s*n\s*\+\s*41|(?:log_\d+\(\d+\)|sqrt\(\d+\))\s+is\s+irrational)\b/i.test(
+          effectiveText,
+        );
       const isOsProofQ =
         /\b(plan\s+(?:a\s+)?(?:long[\s-]*horizon\s+)?workflow|proof[\s-]*plan|resolve\s+incident|slack.*github.*cursor|cursor.*github.*slack)\b/i.test(effectiveText);
       if (isOsProofQ) {

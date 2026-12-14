@@ -448,6 +448,150 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, undefined, t0);
     }
 
+    // Case 2f: General Fundamental Theorem of Arithmetic Prover for log_a(b) & sqrt(m) / cbrt(m) Irrationality!
+    const primeFactors = (nInput: number): Map<number, number> => {
+      const out = new Map<number, number>();
+      let rem = Math.trunc(nInput);
+      for (let d = 2; d * d <= rem; d++) {
+        while (rem % d === 0) {
+          out.set(d, (out.get(d) || 0) + 1);
+          rem = Math.trunc(rem / d);
+        }
+      }
+      if (rem > 1) out.set(rem, (out.get(rem) || 0) + 1);
+      return out;
+    };
+    const gcd2 = (x: number, y: number): number => (y === 0 ? Math.abs(x) : gcd2(y, x % y));
+
+    const logIrrM = /\blog_?(\d+)\s*\(\s*(\d+)\s*\)\s+is\s+irrational/i.exec(lo);
+    if (logIrrM) {
+      const a = Number(logIrrM[1]);
+      const b = Number(logIrrM[2]);
+      if (a >= 2 && b >= 2 && a <= 1_000_000 && b <= 1_000_000) {
+        const fa = primeFactors(a);
+        const fb = primeFactors(b);
+        const allPrimes = [...new Set([...fa.keys(), ...fb.keys()])].sort((x, y) => x - y);
+        // Check if ∃ p, q ∈ ℤ_{>0} (gcd(p, q)=1) with p * v_r(a) = q * v_r(b) for every prime r!
+        const firstP = allPrimes[0];
+        const a0 = fa.get(firstP) || 0;
+        const b0 = fb.get(firstP) || 0;
+        let rationalWitness: { p: number; q: number } | null = null;
+        if (a0 > 0 && b0 > 0) {
+          const g = gcd2(b0, a0);
+          const candP = b0 / g;
+          const candQ = a0 / g;
+          const allProportional = allPrimes.every((pr) => candP * (fa.get(pr) || 0) === candQ * (fb.get(pr) || 0));
+          if (allProportional) {
+            rationalWitness = { p: candP, q: candQ };
+          }
+        }
+        if (rationalWitness) {
+          const root: ProofNode = {
+            id: "root",
+            goal,
+            tactic: `fundamental_theorem_of_arithmetic_counterexample`,
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: `Falsified: log_${a}(${b}) = ${rationalWitness.p}/${rationalWitness.q} ∈ ℚ because ${a}^${rationalWitness.p} = ${b}^${rationalWitness.q}.`,
+            children: [],
+          };
+          return this.finalizeMathReport(
+            root,
+            `log_${a}(${b}) = ${rationalWitness.p}/${rationalWitness.q} ∈ ℚ (${a}^${rationalWitness.p} = ${b}^${rationalWitness.q})`,
+            t0,
+          );
+        }
+        const clashPrime =
+          allPrimes.find((pr) => ((fa.get(pr) || 0) === 0) !== ((fb.get(pr) || 0) === 0)) || allPrimes[0];
+        const va = fa.get(clashPrime) || 0;
+        const vb = fb.get(clashPrime) || 0;
+        const root: ProofNode = {
+          id: "root",
+          goal: `¬∃ p, q ∈ ℤ_{>0} such that log_${a}(${b}) = p / q`,
+          tactic: `proof_by_contradiction + fundamental_theorem_of_arithmetic(p = ${clashPrime})`,
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness: `Assume log_${a}(${b}) = p/q (p, q ∈ ℤ_{>0}) ⇒ ${a}^p = ${b}^q. Comparing ${clashPrime}-adic valuations gives v_${clashPrime}(${a}^p) = ${va}p vs v_${clashPrime}(${b}^q) = ${vb}q, contradicting Unique Prime Factorization.`,
+          children: [
+            {
+              id: "exp_eq",
+              goal: `Exponentiate assumption log_${a}(${b}) = p/q (p, q > 0) to integer identity ${a}^p = ${b}^q`,
+              tactic: "exp_log_inverse",
+              status: "HARD_VERIFIED",
+              confidence: 1.0,
+              witness: `${a}^{p/q} = ${b} ⇔ ${a}^p = ${b}^q in ℤ_{≥2}`,
+              children: [],
+            },
+            {
+              id: "padic_clash",
+              goal:
+                va === 0 || vb === 0
+                  ? `Unique Prime Factorization at prime r = ${clashPrime}: v_${clashPrime}(${a}^p) = ${va}p ≠ ${vb}q = v_${clashPrime}(${b}^q) for p, q ≥ 1`
+                  : `Proportionality failure across primes [${allPrimes.join(", ")}]: no p, q ≥ 1 satisfies p·v_r(${a}) = q·v_r(${b}) ∀r`,
+              tactic: "unique_prime_factorization",
+              status: "HARD_VERIFIED",
+              confidence: 1.0,
+              witness: `v_${clashPrime}(${a}) = ${va}, v_${clashPrime}(${b}) = ${vb} ⇒ contradiction for p, q ∈ ℤ_{>0}`,
+              children: [],
+            },
+          ],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+    }
+
+    const rootIrrM = /(?:sqrt\((\d+)\)|√(\d+)|square\s+root\s+of\s+(\d+))\s+is\s+irrational/i.exec(lo);
+    if (rootIrrM) {
+      const mVal = Number(rootIrrM[1] || rootIrrM[2] || rootIrrM[3]);
+      if (mVal >= 3 && mVal <= 1_000_000) {
+        const fm = primeFactors(mVal);
+        const oddPrime = [...fm.entries()].find(([, exp]) => exp % 2 !== 0);
+        if (!oddPrime) {
+          const intRoot = Math.round(Math.sqrt(mVal));
+          const root: ProofNode = {
+            id: "root",
+            goal,
+            tactic: "perfect_square_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: `Falsified: √${mVal} = ${intRoot} ∈ ℤ ⊂ ℚ (${intRoot}^2 = ${mVal}).`,
+            children: [],
+          };
+          return this.finalizeMathReport(root, `√${mVal} = ${intRoot} ∈ ℚ`, t0);
+        }
+        const [pStar, expStar] = oddPrime;
+        const root: ProofNode = {
+          id: "root",
+          goal: `¬∃ u, v ∈ ℤ_{>0} such that (u/v)^2 = ${mVal}`,
+          tactic: `proof_by_contradiction + p_adic_valuation(p = ${pStar})`,
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness: `u^2 = ${mVal}·v^2 ⇒ 2·v_${pStar}(u) = ${expStar} + 2·v_${pStar}(v); LHS is even while RHS ≡ ${expStar % 2} (mod 2) is odd — contradiction!`,
+          children: [
+            {
+              id: "val_eq",
+              goal: `Apply ${pStar}-adic valuation v_${pStar} to u^2 = ${mVal} v^2: 2 v_${pStar}(u) = v_${pStar}(${mVal}) + 2 v_${pStar}(v)`,
+              tactic: "padic_valuation_additivity",
+              status: "HARD_VERIFIED",
+              confidence: 1.0,
+              witness: `v_${pStar}(${mVal}) = ${expStar} (odd)`,
+              children: [],
+            },
+            {
+              id: "parity_clash",
+              goal: `Reduce modulo 2: 0 ≡ ${expStar} ≡ 1 (mod 2) — contradiction`,
+              tactic: "parity_contradiction",
+              status: "HARD_VERIFIED",
+              confidence: 1.0,
+              witness: "0 ≠ 1 in ℤ/2ℤ",
+              children: [],
+            },
+          ],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+    }
+
     // Case 3: Infinitely many primes (Euclid's Proof — Hard Verified AND-OR tree!)
     if (/infinitely\s+many\s+primes?(?:\s+numbers?)?|primes?(?:\s+numbers?)?\s+are\s+infinite|infinite\s+number\s+of\s+primes?/i.test(lo)) {
       // Computational witness for Euclid construction on small finite sets

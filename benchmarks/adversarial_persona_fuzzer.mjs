@@ -1978,6 +1978,76 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 77. Wave 22A: Uploaded Workspace Document Summary -> Multi-Turn Workspace File Comprehension Audit -> Socratic Repair ──
+  {
+    sessionId: "fuzz_wave22_workspace_doc_comprehension_and_repair",
+    category: "wave22_workspacedoc_padic_schedule_and_ml",
+    turns: [
+      {
+        prompt: "Summarize this uploaded spec briefly.",
+        files: [
+          {
+            name: "reactor_spec.md",
+            content:
+              "KRYP-7 triggers coolant pressure. Coolant pressure stabilizes core temperature. Maximum core temperature is 90 C. The core temperature operates at 110 C.",
+          },
+        ],
+        expectFile: "reactor_spec.md",
+        mustMatch: /reactor_spec\.md[\s\S]*KRYP-7/,
+      },
+      {
+        prompt: "now audit your comprehension of reactor_spec.md — what did and didnt you understand?",
+        expectFile: "reactor_spec.md",
+        mustMatch: /kryp-7[\s\S]*quantitative_inconsistency/i,
+      },
+      {
+        prompt: "KRYP-7 is defined as a cryogenic throttle valve, and the core temperature operates at 75 C.",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+    ],
+  },
+
+  // ── 78. Wave 22B: Top-K Bucket-Sort Refactor, Attention 1/sqrt(d_k), Git Reset 3-Tree, IEEE-754 NaN, log_2(3) Irrationality & Commute Schedule ──
+  {
+    sessionId: "fuzz_wave22_topk_attn_git_nan_log23_schedule",
+    category: "wave22_workspacedoc_padic_schedule_and_ml",
+    turns: [
+      {
+        prompt: "write a python function `top_k_frequent(nums, k)` returning the k most frequent elements",
+        mustMatch: /def top_k_frequent/,
+      },
+      {
+        prompt: "rewrite it in O(N) linear time using bucket sort without a heap or sorting",
+        mustMatch: /buckets/,
+        pyAssert: "assert set(top_k_frequent([1,1,1,2,2,3], 2)) == {1, 2}",
+      },
+      {
+        prompt: "why do transformers divide by `sqrt(d_k)` inside scaled dot-product attention `softmax(Q K^T / sqrt(d_k))`?",
+        mustMatch: /Var[\s\S]*Jacobian/i,
+        mustNotMatch: /transfers electrical energy/i,
+      },
+      {
+        prompt: "in git, what is the difference between `git reset --soft HEAD~1`, `git reset --mixed HEAD~1`, and `git reset --hard HEAD~1`?",
+        mustMatch: /Staging Area[\s\S]*Working Directory/i,
+        mustNotMatch: /basilar artery/i,
+      },
+      {
+        prompt: 'why does `float("nan") == float("nan")` return False in IEEE-754 Python and JavaScript?',
+        mustMatch: /Unordered[\s\S]*isnan/i,
+      },
+      {
+        prompt: "prove that log_2(3) is irrational",
+        mustMatch: /HARD_VERIFIED[\s\S]*fundamental_theorem_of_arithmetic/i,
+      },
+      {
+        prompt:
+          "i have meetings from 9:00am to 12:00pm, a 45-minute dentist appointment at 2:00pm with 20 minutes commute each way, and i finish work at 5:30pm. what is my longest uninterrupted deep-work block between 9:00am and 5:30pm?",
+        mustMatch: /2h 25m \(145 min\)[\s\S]*3:05 PM – 5:30 PM/,
+        mustNotMatch: /birthday parties/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

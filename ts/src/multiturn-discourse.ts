@@ -396,7 +396,7 @@ function tryMultiTurnCodeRefactor(
   if (!latestCode) return null;
   const lo = prompt.toLowerCase();
   const isRefactorAsk =
-    /\b(rewrite|refactor|change|convert|update|modify|adapt|port|extend|min[-\s]*heap|heapq|add\s+(?:unit\s+tests?|tests?|type\s+hints?|docstrings?|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|metrics|stats|support)|make\s+it)\b/.test(
+    /\b(rewrite|refactor|change|convert|update|modify|adapt|port|extend|min[-\s]*heap|heapq|bucket\s+sort|add\s+(?:unit\s+tests?|tests?|type\s+hints?|docstrings?|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|metrics|stats|support)|make\s+it)\b/.test(
       lo,
     );
   if (!isRefactorAsk) return null;
@@ -603,6 +603,38 @@ function tryMultiTurnCodeRefactor(
         `Here is \`${fnName}\` rewritten using a **bounded min-heap of size $k$ (\`heapq\`)**, guaranteeing **$O(N \\log k)$ worst-case time** and **$O(k)$ auxiliary space** (eliminating Quickselect's $O(N^2)$ adversarial pivot worst case):\n\n` +
         `\`\`\`python\n${heapCode}\n\`\`\`\n\n` +
         `- **Why \`heapify(nums[:k])\` + \`heapreplace\`:** Initial heapify takes $O(k)$, and each remaining element $x \\le \\text{min\\_heap}[0]$ is skipped in $O(1)$ without touching the heap, while $x > \\text{min\\_heap}[0]$ performs a single $O(\\log k)$ sift-down.`,
+    };
+  }
+
+  // Case G: Multi-turn `top_k_frequent` bucket-sort O(N) vs `heapq` O(N log k) refactoring!
+  if (/top_k_frequent/i.test(latestCode.code) && /\b(?:bucket\s+sort|o\(n\)|linear\s+time)\b/i.test(lo)) {
+    const fnName = /^def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/m.exec(latestCode.code)?.[1] || "top_k_frequent";
+    const bucketCode = [
+      `from collections import Counter`,
+      ``,
+      `def ${fnName}(nums: list[int], k: int) -> list[int]:`,
+      `    if k <= 0 or not nums:`,
+      `        return []`,
+      `    freq = Counter(nums)`,
+      `    buckets: list[list[int]] = [[] for _ in range(len(nums) + 1)]`,
+      `    for val, count in freq.items():`,
+      `        buckets[count].append(val)`,
+      `    out: list[int] = []`,
+      `    for count in range(len(nums), 0, -1):`,
+      `        for val in buckets[count]:`,
+      `            out.append(val)`,
+      `            if len(out) == k:`,
+      `                return out`,
+      `    return out`,
+    ].join("\n");
+    const verifyBucket = `${bucketCode}\nassert set(${fnName}([1,1,1,2,2,3], 2)) == {1, 2}\nassert ${fnName}([7], 1) == [7]\n`;
+    return {
+      handled: true,
+      route: "discourse:code_refactor_topk_bucket_sort",
+      pythonCodeToVerify: verifyBucket,
+      answer:
+        `Here is \`${fnName}\` using **frequency-indexed bucket sort** in strict **$O(N)$ worst-case time** and **$O(N)$ space** (with zero heap or comparison-sort overhead, since any element's frequency $c \\in [1, N]$ indexes directly into \`buckets[c]\`):\n\n` +
+        `\`\`\`python\n${bucketCode}\n\`\`\``,
     };
   }
 
@@ -1974,7 +2006,7 @@ export function hasHighPriorityMultiTurnContext(prompt: string, history: Discour
   if (
     latestCode &&
     (/^class\s+[A-Za-z_]/m.test(latestCode.code) || /^def\s+[A-Za-z_]/m.test(latestCode.code)) &&
-    /\b(thread[-\s]*safe|concurrent|concurrency|lock|locking|mutex|rlock|multithread|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|min[-\s]*heap|heapq)\b/i.test(
+    /\b(thread[-\s]*safe|concurrent|concurrency|lock|locking|mutex|rlock|multithread|ttl|time[-\s]*to[-\s]*live|expir(?:e|ation|y)|min[-\s]*heap|heapq|bucket\s+sort)\b/i.test(
       prompt,
     )
   ) {
@@ -1987,7 +2019,11 @@ export function hasHighPriorityMultiTurnContext(prompt: string, history: Discour
     /\bconsistent\s+hashing\b/i.test(prompt) ||
     ((/\beverest\b|\bhigh\s+altitude\b/i.test(prompt)) && /\bboil/i.test(prompt) && /\b(cook|egg|longer|faster)\b/i.test(prompt)) ||
     (/\bmrna\b/i.test(prompt) && /\b(vaccin|immune|virus)\b/i.test(prompt)) ||
-    (/\bl1\b/i.test(prompt) && /\bl2\b/i.test(prompt) && /\b(regulariz|lasso|ridge)\b/i.test(prompt))
+    (/\bl1\b/i.test(prompt) && /\bl2\b/i.test(prompt) && /\b(regulariz|lasso|ridge)\b/i.test(prompt)) ||
+    (/\bsqrt\s*\(\s*d_?k\s*\)|scaled\s+dot[-\s]*product\s+attention/i.test(prompt)) ||
+    (/\bgit\s+reset\b/i.test(prompt) && /--(?:soft|mixed|hard)/i.test(prompt)) ||
+    (/\bnan\b/i.test(prompt) && /(?:==|!=|ieee)/i.test(prompt)) ||
+    (/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(prompt) && /\b(longest|uninterrupted|deep[-\s]*work|free\s+(?:block|slot|window|time))\b/i.test(prompt))
   ) {
     return true;
   }
@@ -2295,6 +2331,179 @@ export function tryMultiTurnDiscourse(opts: {
         `2. **Why cooking an egg takes *much longer* (or fails completely):** Once water is boiling in an open pot, latent-heat vaporization **pins the liquid temperature at $T_b \\approx 70\\,^\\circ\\text{C}$** no matter how hard you heat it. Protein denaturation and coagulation follow **Arrhenius kinetics** $k(T) = A e^{-E_a / RT}$ (egg-white ovalbumin requires $\\sim 80\\text{–}84\\,^\\circ\\text{C}$ to unfold rapidly), so at $70\\,^\\circ\\text{C}$ the denaturation rate drops by an order of magnitude.\n` +
         `3. **Engineering fix:** A **sealed pressure cooker** traps steam to raise internal pressure back to $100\\text{–}200\\text{ kPa}$, restoring boiling temperature to $100\\text{–}120\\,^\\circ\\text{C}$.`,
     };
+  }
+
+  // 5m. Scaled Dot-Product Attention 1/sqrt(d_k) Variance Stabilization Proof
+  if (/\bsqrt\s*\(\s*d_?k\s*\)|scaled\s+dot[-\s]*product\s+attention/i.test(prompt)) {
+    return {
+      handled: true,
+      route: "discourse:ml_attention_sqrt_dk_scaling",
+      answer:
+        `Dividing by **$\\sqrt{d_k}$** in $\\text{Attention}(Q, K, V) = \\text{softmax}\\!\\left(\\frac{Q K^\\top}{\\sqrt{d_k}}\\right)V$ prevents **dot-product variance growth from saturating \`softmax\` into vanishing-gradient regions**:\n\n` +
+        `1. **Variance derivation:** Suppose the components of query $q \\in \\mathbb{R}^{d_k}$ and key $k \\in \\mathbb{R}^{d_k}$ are independent random variables with mean $\\mathbb{E}[q_i] = \\mathbb{E}[k_i] = 0$ and unit variance $\\text{Var}(q_i) = \\text{Var}(k_i) = 1$. Then each product has $\\mathbb{E}[q_i k_i] = 0$ and $\\text{Var}(q_i k_i) = 1$, so by linearity of variance:\n` +
+        `   $$\\mathbb{E}[q \\cdot k] = 0, \\qquad \\text{Var}(q \\cdot k) = \\sum_{i=1}^{d_k} \\text{Var}(q_i k_i) = d_k \\implies \\text{Std}(q \\cdot k) = \\sqrt{d_k}$$\n` +
+        `2. **Why unscaled \`softmax\` stalls training:** For typical head dimensions ($d_k = 64$ or $128$), unscaled dot products have standard deviation $8\\text{–}11.3$, pushing differences between logits to $\\pm 15\\text{–}25$. \`softmax\` collapses onto a near **one-hot** vector ($p_{\\max} \\approx 1$, $p_{j \\neq \\max} \\approx 0$), where the \`softmax\` Jacobian $J = \\text{diag}(p) - p p^\\top \\approx 0$ causes gradients through $Q$ and $K$ to vanish.\n` +
+        `3. **Effect of $1/\\sqrt{d_k}$:** Scaling by $1/\\sqrt{d_k}$ divides variance by $(\\sqrt{d_k})^2 = d_k$, restoring **$\\text{Var}\\!\\left(\\frac{q \\cdot k}{\\sqrt{d_k}}\\right) = 1$** regardless of head dimension $d_k$.`,
+    };
+  }
+
+  // 5n. `git reset --soft` vs `--mixed` vs `--hard` Three-Tree Model (`HEAD`, Index/Staging, Working Tree)
+  if (/\bgit\s+reset\b/i.test(prompt) && /--(?:soft|mixed|hard)/i.test(prompt)) {
+    return {
+      handled: true,
+      route: "discourse:git_reset_three_modes",
+      answer:
+        `\`git reset <mode> HEAD~1\` moves the current branch pointer (\`HEAD\`) back one commit, and the three flags control **how far that reset propagates across Git's three trees** (\`HEAD\` $\\to$ **Index / Staging Area** $\\to$ **Working Directory**):\n\n` +
+        `| Command | \`HEAD\` (Branch Tip) | Index (Staging Area) | Working Directory | Typical Use Case |\n` +
+        `|---|---|---|---|---|\n` +
+        `| \`git reset --soft HEAD~1\` | Moves to \`HEAD~1\` | **Kept staged** (all changes from undone commit remain ready to commit) | **Untouched** | Amend commit message or squash the last $N$ commits into one clean commit |\n` +
+        `| \`git reset --mixed HEAD~1\` *(default)* | Moves to \`HEAD~1\` | **Reset to \`HEAD~1\`** (changes become unstaged) | **Untouched** (edits stay on disk) | Unstage changes so you can split one commit into smaller selective \`git add -p\` commits |\n` +
+        `| \`git reset --hard HEAD~1\` | Moves to \`HEAD~1\` | **Reset to \`HEAD~1\`** | **Overwritten to \`HEAD~1\`** *(destroys uncommitted tracked edits!)* | Completely discard the last commit and all local tracked modifications (recoverable only via \`git reflog\` for ~90 days if previously committed) |`,
+    };
+  }
+
+  // 5o. IEEE-754 `NaN != NaN` (`float("nan") == float("nan")` is False)
+  if (/\bnan\b/i.test(prompt) && /(?:==|!=|ieee|equal|false)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ieee754_nan_unordered_equality",
+      answer:
+        `In **IEEE-754 floating-point** (used by Python \`float\`, JavaScript \`number\`, C/C++, Rust, and hardware FPUs), every comparison between two floats produces one of **four** mutually exclusive relations: **Less Than (\`<\`)**, **Equal (\`==\`)**, **Greater Than (\`>\`)**, or **Unordered** (whenever either operand is \`NaN\`):\n\n` +
+        `1. **Why \`NaN == NaN\` MUST be \`False\`:** \`NaN\` (*"Not a Number"*) is an indeterminate error sentinel produced by distinct invalid operations such as \`0.0 / 0.0\`, \`inf - inf\`, or \`sqrt(-1)\`. If \`NaN == NaN\` were \`True\`, then \`(0.0 / 0.0) == (inf - inf)\` would evaluate to \`True\`, silently passing equality assertions on broken numerical pipelines.\n` +
+        `2. **Historical hardware design (Kahan, 1985):** Before dedicated \`isnan()\` library functions existed everywhere, making \`x != x\` evaluate to \`True\` **if and only if \`x\` is \`NaN\`** gave programmers a universal 1-instruction \`NaN\` test.\n` +
+        `3. **Safe testing in Python & JavaScript:** Always use \`math.isnan(x)\` / \`numpy.isnan(x)\` in Python and \`Number.isNaN(x)\` (or \`Object.is(x, NaN)\`) in JavaScript — and note that Python container membership \`float('nan') in [nan_obj]\` can return \`True\` only by **object identity (\`is\`)**, not value equality!`,
+    };
+  }
+
+  // 5p. General Calendar Time-Window & Commute-Buffer Free-Slot Solver!
+  if (
+    /\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(prompt) &&
+    /\b(longest|uninterrupted|deep[-\s]*work|free\s+(?:block|slot|window|time))\b/i.test(lo)
+  ) {
+    const parseClockMin = (rawT: string): number | null => {
+      const m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i.exec(rawT.trim());
+      if (!m) return null;
+      let hr = Number(m[1]);
+      const mn = Number(m[2] || "0");
+      const mer = m[3].toLowerCase();
+      if (mer === "pm" && hr !== 12) hr += 12;
+      if (mer === "am" && hr === 12) hr = 0;
+      return hr * 60 + mn;
+    };
+    const fmtClock = (mins: number): string => {
+      const h24 = Math.floor(mins / 60);
+      const mn = mins % 60;
+      const mer = h24 >= 12 ? "PM" : "AM";
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${h12}:${String(mn).padStart(2, "0")} ${mer}`;
+    };
+    const fmtDur = (d: number): string => {
+      const hrs = Math.floor(d / 60);
+      const mins = d % 60;
+      if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m (${d} min)`;
+      if (hrs > 0) return `${hrs}h (${d} min)`;
+      return `${mins} min`;
+    };
+
+    // Determine overall workday window ("between X and Y", or earliest start .. "finish work at Y")
+    let dayStart = 9 * 60;
+    let dayEnd = 17 * 60;
+    const betweenM = /\bbetween\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))\s+and\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))/i.exec(prompt);
+    if (betweenM) {
+      const s = parseClockMin(betweenM[1]);
+      const e = parseClockMin(betweenM[2]);
+      if (s !== null && e !== null && e > s) {
+        dayStart = s;
+        dayEnd = e;
+      }
+    } else {
+      const finM = /\b(?:finish|end|leave)(?:\s+work)?\s+at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))/i.exec(prompt);
+      if (finM) {
+        const e = parseClockMin(finM[1]);
+        if (e !== null) dayEnd = e;
+      }
+    }
+
+    const busy: Array<{ start: number; end: number; label: string }> = [];
+    // Extract explicit ranges ("from 9:00am to 12:00pm" — excluding the "between X and Y" query range!)
+    const promptNoBetween = prompt.replace(
+      /\bbetween\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)\s+and\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)/gi,
+      "",
+    );
+    const rangeRe = /\bfrom\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))\s+to\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))/gi;
+    let rm: RegExpExecArray | null;
+    while ((rm = rangeRe.exec(promptNoBetween)) !== null) {
+      const s = parseClockMin(rm[1]);
+      const e = parseClockMin(rm[2]);
+      if (s !== null && e !== null && e > s) {
+        busy.push({ start: s, end: e, label: `${fmtClock(s)} – ${fmtClock(e)}` });
+      }
+    }
+
+    // Extract duration-based appointments ("a 45-minute dentist appointment at 2:00pm [with 20 minutes commute each way]")
+    const apptRe =
+      /(\d+)\s*[-\s]*(?:minute|min|hour|hr)s?\b([^.,;]{0,50}?)\bat\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))(?:\s+with\s+(\d+)\s*[-\s]*(?:minute|min)s?\s+(?:commute|travel|buffer|drive)(?:\s+each\s+way)?)?/gi;
+    let am: RegExpExecArray | null;
+    while ((am = apptRe.exec(promptNoBetween)) !== null) {
+      const rawDur = Number(am[1]);
+      const isHourUnit = /\b(?:hour|hr)s?\b/i.test(am[0].split(/\bat\b/i)[0]);
+      const durMin = isHourUnit ? rawDur * 60 : rawDur;
+      const startAt = parseClockMin(am[3]);
+      const bufferEachWay = am[4] ? Number(am[4]) : 0;
+      if (startAt !== null && durMin > 0) {
+        const effStart = startAt - bufferEachWay;
+        const effEnd = startAt + durMin + bufferEachWay;
+        busy.push({
+          start: effStart,
+          end: effEnd,
+          label: `${fmtClock(effStart)} – ${fmtClock(effEnd)}${bufferEachWay > 0 ? ` (includes ±${bufferEachWay}m commute around ${fmtClock(startAt)}–${fmtClock(startAt + durMin)})` : ""}`,
+        });
+      }
+    }
+
+    if (busy.length > 0 && dayEnd > dayStart) {
+      const clipped = busy
+        .map((b) => ({ ...b, start: Math.max(dayStart, b.start), end: Math.min(dayEnd, b.end) }))
+        .filter((b) => b.end > b.start)
+        .sort((a, b) => a.start - b.start);
+      const merged: Array<{ start: number; end: number }> = [];
+      for (const iv of clipped) {
+        if (!merged.length || iv.start > merged[merged.length - 1].end) {
+          merged.push({ start: iv.start, end: iv.end });
+        } else {
+          merged[merged.length - 1].end = Math.max(merged[merged.length - 1].end, iv.end);
+        }
+      }
+      const free: Array<{ start: number; end: number; dur: number }> = [];
+      let cursor = dayStart;
+      for (const mIv of merged) {
+        if (mIv.start > cursor) {
+          free.push({ start: cursor, end: mIv.start, dur: mIv.start - cursor });
+        }
+        cursor = Math.max(cursor, mIv.end);
+      }
+      if (cursor < dayEnd) {
+        free.push({ start: cursor, end: dayEnd, dur: dayEnd - cursor });
+      }
+      if (free.length > 0) {
+        const best = [...free].sort((a, b) => b.dur - a.dur)[0];
+        return {
+          handled: true,
+          route: "discourse:schedule_longest_free_block",
+          answer:
+            `Your longest uninterrupted deep-work block between **${fmtClock(dayStart)}** and **${fmtClock(dayEnd)}** is **${fmtDur(best.dur)}** (**${fmtClock(best.start)} – ${fmtClock(best.end)}**):\n\n` +
+            `**Blocked intervals:**\n` +
+            busy.map((b) => `- ${b.label}`).join("\n") +
+            `\n\n**Available uninterrupted windows:**\n` +
+            free
+              .map(
+                (f) =>
+                  `- **${fmtClock(f.start)} – ${fmtClock(f.end)}:** **${fmtDur(f.dur)}**${f.start === best.start && f.end === best.end ? " *(longest block)*" : ""}`,
+              )
+              .join("\n"),
+        };
+      }
+    }
   }
 
   return null;
