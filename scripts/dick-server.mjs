@@ -769,7 +769,7 @@ function isKnownKgOrEnglishWord(w) {
   for (const st of stems) {
     if (st.length < 3) continue;
     if (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st)) return true;
-    if (kgDb.prepare("SELECT 1 FROM senses WHERE lower(lemma) = ? LIMIT 1").get(st)) return true;
+    if (kgDb.prepare("SELECT 1 FROM senses WHERE lemma = ? LIMIT 1").get(st)) return true;
   }
   return false;
 }
@@ -962,7 +962,13 @@ async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, st
     return null;
   }
 
-  // Strict Epistemic OOV Guard: if any 5+-char alphabetic word in the prompt is unknown/fabricated, fail closed!
+  // Strict Epistemic OOV Guard: if any 5+-char alphabetic word or coded identifier (e.g. "xenolith-99") in the prompt is unknown/fabricated, fail closed!
+  const codedIds = lo.match(/\b[a-z]+-(?:\d+|[a-z]\d+)\b/g) || [];
+  for (const cid of codedIds) {
+    if (!discourse.lookupAlias(cid) && !kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(cid)) {
+      return null;
+    }
+  }
   const alphaWords = lo.match(/\b[a-z]{5,}\b/g) || [];
   for (const w of alphaWords) {
     if (!isKnownKgOrEnglishWord(w)) {
@@ -1217,7 +1223,7 @@ function isCoherentNativeGeneration(prompt, text) {
     for (const st of stems) {
       if (st.length < 3) continue;
       if (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st)) return true;
-      if (kgDb.prepare("SELECT 1 FROM senses WHERE lower(lemma) = ? LIMIT 1").get(st)) return true;
+      if (kgDb.prepare("SELECT 1 FROM senses WHERE lemma = ? LIMIT 1").get(st)) return true;
     }
     return false;
   };
@@ -1229,7 +1235,7 @@ function isCoherentNativeGeneration(prompt, text) {
       const isKnownPromptWord = (w) => {
         if (CONTENT_STOPWORDS.has(w) || discourse.lookupAlias(w)) return true;
         for (const st of [w, w.replace(/s$/, ""), w.replace(/es$/, ""), w.replace(/ies$/, "y"), w.replace(/ing$/, ""), w.replace(/ing$/, "e"), w.replace(/ed$/, ""), w.replace(/ed$/, "e"), w.replace(/ly$/, "")]) {
-          if (st.length >= 3 && (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st) || kgDb.prepare("SELECT 1 FROM senses WHERE lower(lemma) = ? LIMIT 1").get(st))) {
+          if (st.length >= 3 && (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st) || kgDb.prepare("SELECT 1 FROM senses WHERE lemma = ? LIMIT 1").get(st))) {
             return true;
           }
         }
@@ -3088,13 +3094,13 @@ registry.register({
           const senseRow =
             kgDb
               .prepare(
-                "SELECT lemma, pos, gloss, hypernyms FROM senses WHERE lower(lemma) = ? ORDER BY CASE WHEN pos = 'n' THEN 0 WHEN pos = 'a' THEN 1 WHEN pos = 'v' THEN 2 ELSE 3 END, sense_rank ASC LIMIT 1",
+                "SELECT lemma, pos, gloss, hypernyms FROM senses WHERE lemma = ? ORDER BY CASE WHEN pos = 'n' THEN 0 WHEN pos = 'a' THEN 1 WHEN pos = 'v' THEN 2 ELSE 3 END, sense_rank ASC LIMIT 1",
               )
               .get(k) ||
             (singK !== k
               ? kgDb
                   .prepare(
-                    "SELECT lemma, pos, gloss, hypernyms FROM senses WHERE lower(lemma) = ? ORDER BY CASE WHEN pos = 'n' THEN 0 WHEN pos = 'a' THEN 1 WHEN pos = 'v' THEN 2 ELSE 3 END, sense_rank ASC LIMIT 1",
+                    "SELECT lemma, pos, gloss, hypernyms FROM senses WHERE lemma = ? ORDER BY CASE WHEN pos = 'n' THEN 0 WHEN pos = 'a' THEN 1 WHEN pos = 'v' THEN 2 ELSE 3 END, sense_rank ASC LIMIT 1",
                   )
                   .get(singK)
               : null);
@@ -4174,6 +4180,24 @@ const server = http.createServer(async (req, res) => {
           provenanceMode: "executable_reasoning",
           comprehensionReport: ingRep,
           answer: ingRep.markdownSummary,
+          traceLines,
+          files: workspaces.listFiles(chatId),
+        });
+      }
+
+      const compClarified = await sess.comprehension?.tryResolveClarificationAsync(rawText);
+      if (compClarified?.handled) {
+        globalComprehensionCalibrator.loadState(sess.comprehension.calibrator.exportState());
+        state.comprehensionCalibrator = globalComprehensionCalibrator.exportState();
+        saveState();
+        traceLines.push(`epistemic_comprehension_clarified: ${compClarified.route}`);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: compClarified.route,
+          provenanceMode: "executable_reasoning",
+          comprehensionReport: compClarified.report,
+          answer: compClarified.answer,
           traceLines,
           files: workspaces.listFiles(chatId),
         });

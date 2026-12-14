@@ -137,9 +137,23 @@ export declare class EpistemicComprehensionEngine {
         sentence: string;
     }>;
     private readonly reports;
+    private lastRawPassage;
+    private lastIngestOpts;
     getReports(): TextIngestionReport[];
     getLatestReport(): TextIngestionReport | null;
     ingest(rawPassage: string, opts?: EpistemicComprehensionOptions): Promise<TextIngestionReport>;
+    /**
+     * Multi-Turn Interactive Clarification & Quarantine-Promotion Loop:
+     * When the latest ingested text had quarantined gaps (`ungrounded_symbol`, `quantitative_inconsistency`)
+     * and the user supplies the missing definition(s) and/or numeric correction(s) on the next turn,
+     * patch the passage, re-run closed-book self-verification, and promote unlocked claims into session memory!
+     */
+    tryResolveClarificationAsync(rawPrompt: string): Promise<{
+        handled: boolean;
+        route: string;
+        answer: string;
+        report?: TextIngestionReport;
+    } | null>;
     /**
      * Answer multi-turn follow-up questions about what DICK did/didn't understand,
      * calibration progress, quarantined contradictions, or closed-book causal/quantitative

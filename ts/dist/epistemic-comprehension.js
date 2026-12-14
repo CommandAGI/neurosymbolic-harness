@@ -134,6 +134,8 @@ export class EpistemicComprehensionEngine {
     definedGlossary = new Map();
     admittedQuantities = new Map();
     reports = [];
+    lastRawPassage = "";
+    lastIngestOpts = {};
     getReports() {
         return [...this.reports];
     }
@@ -141,7 +143,57 @@ export class EpistemicComprehensionEngine {
         return this.reports.length > 0 ? this.reports[this.reports.length - 1] : null;
     }
     async ingest(rawPassage, opts = {}) {
-        const passage = String(rawPassage || "").trim();
+        this.lastRawPassage = String(rawPassage || "").trim();
+        this.lastIngestOpts = opts;
+        const rawLines = this.lastRawPassage.split("\n");
+        // Pre-pass: Separate Markdown pipe tables (`| Col | Val |`) from prose sentences so tables & prose can be cross-checked!
+        const tableLines = [];
+        const proseLines = [];
+        for (const ln of rawLines) {
+            if (/^\s*\|.+\|\s*$/.test(ln))
+                tableLines.push(ln.trim());
+            else
+                proseLines.push(ln);
+        }
+        let tableAudit = null;
+        if (tableLines.length >= 3) {
+            const parseCells = (row) => row
+                .replace(/^\||\|$/g, "")
+                .split("|")
+                .map((c) => c.trim());
+            const headers = parseCells(tableLines[0]);
+            if (headers.length >= 2 && /^[-:\s|]+$/.test(tableLines[1].replace(/\|/g, ""))) {
+                const metricHeader = normalizeEntity(headers[headers.length - 1]);
+                const rowValues = [];
+                let statedTotalRow = null;
+                let detectedUnit = "";
+                for (const rLine of tableLines.slice(2)) {
+                    const cells = parseCells(rLine);
+                    if (cells.length < 2)
+                        continue;
+                    const lbl = cells[0].trim();
+                    const valCell = cells[cells.length - 1].trim();
+                    const numM = /^\$?(-?\d+(?:,\d{3})*(?:\.\d+)?)\s*(%|M|B|k|bar|MW|kW|kg|m)?$/i.exec(valCell);
+                    if (!numM)
+                        continue;
+                    const v = Number(numM[1].replace(/,/g, ""));
+                    const u = ((/\$/.test(valCell) ? "$" : "") + (numM[2] || "")).trim();
+                    if (u && !detectedUnit)
+                        detectedUnit = u;
+                    if (/^total\b|^sum\b/i.test(lbl)) {
+                        statedTotalRow = v;
+                    }
+                    else {
+                        rowValues.push({ label: lbl, value: v });
+                    }
+                }
+                if (rowValues.length >= 2) {
+                    const computedSum = Number(rowValues.reduce((a, r) => a + r.value, 0).toFixed(4));
+                    tableAudit = { metricHeader, unit: detectedUnit, rowValues, statedTotalRow, computedSum };
+                }
+            }
+        }
+        const passage = proseLines.join("\n").trim();
         const sentences = passage
             .split(/(?<=[.!?])\s+|\n+/)
             .map((s) => s.trim())
@@ -152,12 +204,32 @@ export class EpistemicComprehensionEngine {
         const opaqueSentences = [];
         let claimSeq = 0;
         const nextId = () => `c_${++claimSeq}`;
+        let lastTopicSubject = "";
         // Pass 1: Extract explicit definitions, taxonomic claims, causal edges, and quantitative bindings/bounds
         for (let idx = 0; idx < sentences.length; idx++) {
             const s = sentences[idx];
-            const sClean = s.replace(/[.!?]+$/, "").trim();
+            const rawNoPunct = s.replace(/[:.!?]+$/, "").trim();
             let matchedAny = false;
-            // 1a. Explicit definitions: "X is defined as Y", "X denotes Y", "X stands for Y", "X (which means Y)"
+            // Inline parenthetical definition BEFORE stripping parenthetical glosses: "TermX (a miniature optical gyroscope) ..."
+            const inlineDefRe = /\b([A-Za-z][A-Za-z0-9_-]{2,})\s*\(\s*((?:a|an|the)\s+[^)]{6,90})\)/g;
+            let idm;
+            while ((idm = inlineDefRe.exec(rawNoPunct)) !== null) {
+                const term = normalizeEntity(idm[1]);
+                if (term && !STOP_ENTITIES.has(term)) {
+                    definedInText[term] = idm[2].trim();
+                }
+            }
+            // Strip non-essential parenthetical etymologies/aliases & leading domain adverbials ("In biology, ...", "Usually, ...")
+            let sClean = rawNoPunct
+                .replace(/\s*\([^)]{1,85}\)/g, "")
+                .replace(/^(?:in\s+[a-z][a-z\s-]{2,26},\s*|usually,\s*|generally,\s*|typically,\s*|often,\s*|for\s+example,\s*|sometimes,\s*)/i, "")
+                .replace(/\s+/g, " ")
+                .trim();
+            // Resolve sentence-initial anaphoric "It " / "They " to the active topic subject from preceding sentence
+            if (lastTopicSubject && /^(?:it|they)\s+(?:is|are|was|were|has|have|can|cannot|comes?|gets?|makes?)\b/i.test(sClean)) {
+                sClean = sClean.replace(/^(?:it|they)\b/i, lastTopicSubject);
+            }
+            // 1a. Explicit definitions: "X is defined as Y", "X denotes Y", "X stands for Y"
             const defPatterns = [
                 /^([A-Za-z][A-Za-z0-9_-]*(?:\s+[A-Za-z0-9_-]+){0,2})\s+(?:is\s+defined\s+as|denotes|stands\s+for|means|refers\s+to)\s+(.+)$/i,
                 /^define\s+([A-Za-z][A-Za-z0-9_-]*(?:\s+[A-Za-z0-9_-]+){0,2})\s+as\s+(.+)$/i,
@@ -181,15 +253,6 @@ export class EpistemicComprehensionEngine {
                         });
                         matchedAny = true;
                     }
-                }
-            }
-            // Inline parenthetical definition: "TermX (a miniature optical gyroscope) ..."
-            const inlineDefRe = /\b([A-Za-z][A-Za-z0-9_-]{2,})\s*\(\s*((?:a|an|the)\s+[^)]{6,90})\)/g;
-            let idm;
-            while ((idm = inlineDefRe.exec(sClean)) !== null) {
-                const term = normalizeEntity(idm[1]);
-                if (term && !STOP_ENTITIES.has(term)) {
-                    definedInText[term] = idm[2].trim();
                 }
             }
             // 1b. Hard operating bounds: "Maximum manifold pressure is 50 bar", "temperature must not exceed 80 C"
@@ -217,7 +280,7 @@ export class EpistemicComprehensionEngine {
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences: "Revenue is $120M, cost is $85M, and profit is $45M")
             const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
             for (const cl of clauses) {
-                const qM = /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:is|equals|operates\s+at|reaches|accounts\s+for|takes)\s+\$?(-?\d+(?:\.\d+)?)\s*(%|M|B|k|bar|psi|MW|kW|V|A|Hz|ms|s|kg|m|C)?$/i.exec(cl.trim());
+                const qM = /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:is|was|equals|operates\s+at|reaches|reached|totals|totaled|accounts\s+for|takes)\s+\$?(-?\d+(?:\.\d+)?)\s*(%|M|B|k|bar|psi|MW|kW|V|A|Hz|ms|s|kg|m|C)?$/i.exec(cl.trim());
                 if (qM) {
                     const subj = normalizeEntity(qM[1]);
                     if (subj && !/^maximum\b|^max\b/.test(subj)) {
@@ -329,7 +392,7 @@ export class EpistemicComprehensionEngine {
                 }
             }
             if (!matchedAny) {
-                const isaM = /^(?:every|all|each|a|an)?\s*([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+(?:is|are)\s+(not\s+)?(?:a|an)\s+([A-Za-z][A-Za-z0-9_\s-]{1,35})$/i.exec(sClean);
+                const isaM = /^(?:every|all|each|a|an)?\s*([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+(?:is|are)\s+(not\s+)?(?:a|an|the)\s+([A-Za-z][A-Za-z0-9_\s-]{1,42}?)(?:\s+(?:that|which|where|by\s+which)\s+(.+))?$/i.exec(sClean);
                 if (isaM) {
                     const subj = normalizeEntity(isaM[1]);
                     const neg = Boolean(isaM[2]);
@@ -350,8 +413,150 @@ export class EpistemicComprehensionEngine {
                     }
                 }
             }
+            // 1f. Process definitions, passive causation/transformation, structural composition, and concrete scientific SVO propositions
+            if (!matchedAny) {
+                const procDefM = /^([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+is\s+(?:how|when|where)\s+(.+)$/i.exec(sClean);
+                if (procDefM) {
+                    const subj = normalizeEntity(procDefM[1]);
+                    if (subj && !STOP_ENTITIES.has(subj)) {
+                        definedInText[subj] = procDefM[2].trim();
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "definition",
+                            subject: subj,
+                            relation: "ProcessDefinition",
+                            object: procDefM[2].trim(),
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
+                const passiveCausalM = /^(.+?)\s+(?:is|are)\s+(?:caused|triggered|driven|produced|generated|activated|created)\s+by\s+(.+)$/i.exec(sClean);
+                if (passiveCausalM) {
+                    const effect = normalizeEntity(passiveCausalM[1]);
+                    const cause = normalizeEntity(passiveCausalM[2]);
+                    if (cause && effect && cause !== effect) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "causal_edge",
+                            subject: cause,
+                            relation: "Causes",
+                            object: effect,
+                            polarity: 1,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
+                const convM = /^(.+?)\s+(?:is|are)\s+(?:converted|transformed|translated|compiled)\s+(?:into|to)\s+(.+)$/i.exec(sClean);
+                if (convM) {
+                    const src = normalizeEntity(convM[1]);
+                    const dst = normalizeEntity(convM[2]);
+                    if (src && dst && src !== dst) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: src,
+                            relation: "TransformsInto",
+                            object: dst,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
+                const structRelPatterns = [
+                    { re: /^(.+?)\s+(?:consists?\s+of|is\s+composed\s+of|(?:is|are)\s+made\s+(?:up\s+)?of|contains?|(?:usually\s+)?(?:has|have))\s+(.+)$/i, rel: "HasA" },
+                    { re: /^(.+?)\s+(?:is|are)\s+(?:a\s+|an\s+)?(?:[a-z]+,\s+or\s+[a-z]+,\s+)?part\s+of\s+(.+)$/i, rel: "PartOf" },
+                    { re: /^(.+?)\s+(?:requires?|depends?\s+on|needs?)\s+(.+)$/i, rel: "HasPrerequisite" },
+                    { re: /^(.+?)\s+(?:is|are)\s+used\s+(?:for|to|in)\s+(.+)$/i, rel: "UsedFor" },
+                    { re: /^(.+?)\s+(?:(?:usually|often)\s+)?comes?\s+from\s+(.+)$/i, rel: "DerivedFrom" },
+                    { re: /^(.+?)\s+(?:is|are)\s+made\s+by\s+(.+)$/i, rel: "CreatedBy" },
+                    { re: /^(.+?)\s+(?:is|are)\s+(?:eaten|consumed|absorbed)\s+by\s+(.+)$/i, rel: "ConsumedBy" },
+                ];
+                for (const srp of structRelPatterns) {
+                    const m = srp.re.exec(sClean);
+                    if (m) {
+                        const subj = normalizeEntity(m[1]);
+                        const obj = normalizeEntity(m[2]);
+                        if (subj && obj && subj !== obj) {
+                            claims.push({
+                                id: nextId(),
+                                sentenceIndex: idx + 1,
+                                rawSentence: s,
+                                kind: "property_rel",
+                                subject: subj,
+                                relation: srp.rel,
+                                object: obj,
+                                status: "admitted",
+                            });
+                            matchedAny = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            // Plural & general copular definitions ("Animals are living creatures with many cells", "Food is what people eat to live", "A nutrient is either a chemical element or compound...")
+            const isVacuousBuzzwordSentence = /\b(synergistic|paradigms?|holistically|mindshare|ecosystem|ecosystems|ambient|trajectories|thought[-\s]*leadership|continuum|verticals|aspirational|reimagine|stakeholder)\b/i.test(sClean);
+            if (!matchedAny && !isVacuousBuzzwordSentence) {
+                const copularGenM = /^(?:a|an|the|all|every)?\s*([A-Za-z][A-Za-z0-9_-]*(?:\s+[A-Za-z0-9_-]+){0,3})\s+(?:is|are)\s+(?:either\s+|one\s+of\s+|what\s+|about\s+)?([A-Za-z0-9][A-Za-z0-9_,\s'-]{3,85})$/i.exec(sClean);
+                if (copularGenM) {
+                    const subj = normalizeEntity(copularGenM[1]);
+                    const pred = normalizeEntity(copularGenM[2]);
+                    if (subj && pred && subj !== pred && !/^it\b|^there\b|^this\b|^that\b/.test(subj)) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "taxonomic_isa",
+                            subject: subj,
+                            relation: "IsA",
+                            object: pred,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            // Concrete scientific/technical transitive action ("Chloroplasts absorb sunlight", "An Abstraction keeps only the most important information...")
+            if (!matchedAny && !isVacuousBuzzwordSentence) {
+                const svoM = /^(?:a|an|the)?\s*([A-Za-z][A-Za-z0-9_-]*(?:\s+[A-Za-z0-9_-]+){0,2})\s+(absorb|absorbs|emit|emits|store|stores|release|releases|convert|converts|translate|translates|generate|generates|consume|consumes|transport|transports|regulate|regulates|catalyze|catalyzes|encode|encodes|encrypt|encrypts|validate|validates|keep|keeps|get|gets|make|makes|provide|provides|separate|separates|control|controls|form|forms)\s+([A-Za-z][A-Za-z0-9_,\s'-]{2,75})$/i.exec(sClean);
+                if (svoM) {
+                    const subj = normalizeEntity(svoM[1]);
+                    const verb = svoM[2].toLowerCase();
+                    const obj = normalizeEntity(svoM[3]);
+                    if (subj && obj && subj !== obj) {
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: subj,
+                            relation: `Action:${verb}`,
+                            object: obj,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
             if (matchedAny) {
                 parsedSentenceIndices.add(idx);
+                const latestClaim = claims[claims.length - 1];
+                if (latestClaim?.subject && !STOP_ENTITIES.has(latestClaim.subject)) {
+                    lastTopicSubject = latestClaim.subject;
+                }
             }
             else {
                 opaqueSentences.push({ index: idx + 1, text: s });
@@ -620,11 +825,37 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
-        if (quantClaims.length > 0) {
+        // Markdown Table Internal Sum & Table-vs-Prose Total Cross-Check!
+        if (tableAudit) {
+            if (tableAudit.statedTotalRow !== null && Math.abs(tableAudit.statedTotalRow - tableAudit.computedSum) > 1e-3) {
+                quantErrors++;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Markdown Table ("${tableAudit.metricHeader}")`,
+                    detail: `Table rows (${tableAudit.rowValues.map((r) => `${r.label}=${r.value}`).join(" + ")}) sum to ${tableAudit.computedSum} ${tableAudit.unit}, disagreeing with table's own Total row (${tableAudit.statedTotalRow} ${tableAudit.unit}).`,
+                    clarifyingQuestion: `In your Markdown table, the row items sum to **${tableAudit.computedSum} ${tableAudit.unit}**, whereas the \`Total\` row says **${tableAudit.statedTotalRow} ${tableAudit.unit}** — which figure is authoritative?`,
+                });
+            }
+            const proseTotalClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                typeof c.numericValue === "number" &&
+                (/\btotal\b/.test(c.subject) || (tableAudit.metricHeader && c.subject.includes(tableAudit.metricHeader))));
+            if (proseTotalClaim && Math.abs(proseTotalClaim.numericValue - tableAudit.computedSum) > 1e-3) {
+                quantErrors++;
+                proseTotalClaim.status = "quarantined";
+                proseTotalClaim.quarantineReason = `Disagrees with Markdown table row sum (${tableAudit.computedSum} ${tableAudit.unit})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Markdown Table vs. Sentence ${proseTotalClaim.sentenceIndex}`,
+                    detail: `Prose states "${proseTotalClaim.subject}" is ${proseTotalClaim.object}, whereas the Markdown table rows sum to ${tableAudit.computedSum} ${tableAudit.unit}.`,
+                    clarifyingQuestion: `Your Markdown table rows sum to **${tableAudit.computedSum} ${tableAudit.unit}**, but sentence ${proseTotalClaim.sentenceIndex} states **${proseTotalClaim.object}** — should I reconcile the prose total to **${tableAudit.computedSum} ${tableAudit.unit}**?`,
+                });
+            }
+        }
+        if (quantClaims.length > 0 || tableAudit !== null) {
             probes.push({
                 id: `p_${++probeIdx}`,
                 kind: "quantitative_invariant",
-                question: `Do all ${quantClaims.length} extracted quantitative bindings satisfy stated bounds, accounting identities, and partition sums?`,
+                question: `Do all extracted quantitative bindings${tableAudit ? " and Markdown table totals" : ""} satisfy stated bounds, accounting identities, and partition sums?`,
                 expected: "0 quantitative violations",
                 actual: `${quantErrors} quantitative violation(s)`,
                 passed: quantErrors === 0,
@@ -757,6 +988,82 @@ export class EpistemicComprehensionEngine {
         };
         this.reports.push(report);
         return report;
+    }
+    /**
+     * Multi-Turn Interactive Clarification & Quarantine-Promotion Loop:
+     * When the latest ingested text had quarantined gaps (`ungrounded_symbol`, `quantitative_inconsistency`)
+     * and the user supplies the missing definition(s) and/or numeric correction(s) on the next turn,
+     * patch the passage, re-run closed-book self-verification, and promote unlocked claims into session memory!
+     */
+    async tryResolveClarificationAsync(rawPrompt) {
+        const latest = this.getLatestReport();
+        if (!latest || latest.gaps.length === 0 || !this.lastRawPassage)
+            return null;
+        const prompt = String(rawPrompt || "").trim();
+        if (/[?]\s*$/.test(prompt))
+            return null;
+        const addedDefs = [];
+        for (const sym of latest.ungroundedSymbols) {
+            const esc = sym.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const defRe = new RegExp(`${esc}\\s+(?:is\\s+defined\\s+as|means|stands\\s+for|denotes|refers\\s+to|is\\s+(?:a|an|the))\\s+([^.,;\\n]+)`, "i");
+            const m = defRe.exec(prompt);
+            if (m) {
+                addedDefs.push({ sym, def: m[1].trim() });
+            }
+        }
+        const numericPatches = [];
+        for (const qClaim of latest.quarantinedClaims) {
+            if (qClaim.kind === "quantitative_binding") {
+                const escSubj = qClaim.subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:%|M|B|k|bar|psi|MW|kW|V|A|Hz|ms|s|kg|m|C)?)`, "i");
+                const cm = corrRe.exec(prompt);
+                if (cm) {
+                    const newValStr = cm[1].trim();
+                    numericPatches.push({
+                        oldSentence: qClaim.rawSentence,
+                        newSentence: `The ${qClaim.subject} operates at ${newValStr}.`,
+                        metric: qClaim.subject,
+                        newValStr,
+                    });
+                }
+            }
+        }
+        if (addedDefs.length === 0 && numericPatches.length === 0) {
+            return null;
+        }
+        for (const d of addedDefs) {
+            this.definedGlossary.set(d.sym, d.def);
+        }
+        let patchedPassage = this.lastRawPassage;
+        for (const np of numericPatches) {
+            patchedPassage = patchedPassage.replace(np.oldSentence, np.newSentence);
+        }
+        const prependedDefs = addedDefs.map((d) => `${d.sym} is defined as ${d.def}.`).join(" ");
+        if (prependedDefs) {
+            patchedPassage = `${prependedDefs} ${patchedPassage}`;
+        }
+        const prevQuarantinedCount = latest.quarantinedClaims.length;
+        const prevVerdict = latest.verdict;
+        const updatedRep = await this.ingest(patchedPassage, this.lastIngestOpts);
+        const fixBullets = [];
+        for (const d of addedDefs) {
+            fixBullets.push(`- Grounded symbol **\`${d.sym}\`** $\\to$ *${d.def}*`);
+        }
+        for (const np of numericPatches) {
+            fixBullets.push(`- Reconciled **${np.metric}** $\\to$ **${np.newValStr}**`);
+        }
+        const passedProbes = updatedRep.probes.filter((p) => p.passed).length;
+        return {
+            handled: true,
+            route: "comprehension:quarantine_resolved",
+            report: updatedRep,
+            answer: `### Quarantine Resolved & Re-Verified (\`${updatedRep.ingestionId}\`: **\`${prevVerdict}\` $\\to$ \`${updatedRep.verdict}\`**)\n` +
+                `${fixBullets.join("\n")}\n\n` +
+                `- **Closed-Book Re-Verification:** \`${passedProbes}/${updatedRep.probes.length}\` probes passed · **Admitted claims:** \`${updatedRep.admittedClaims.length}\` (was quarantined: \`${prevQuarantinedCount}\` $\\to$ now \`${updatedRep.quarantinedClaims.length}\`)\n` +
+                (updatedRep.quarantinedClaims.length === 0
+                    ? `- All previously quarantined mechanisms are now **consolidated into active causal/logical memory** and ready for multi-hop or counterfactual queries.`
+                    : `- **Remaining gaps (${updatedRep.gaps.length}):** ${updatedRep.gaps.map((g) => g.detail).join("; ")}`),
+        };
     }
     /**
      * Answer multi-turn follow-up questions about what DICK did/didn't understand,

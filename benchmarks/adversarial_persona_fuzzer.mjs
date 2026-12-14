@@ -1750,6 +1750,57 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 69. Wave 18A: Interactive Quarantine Resolution (Answering Clarifying Questions -> Promoting to UNDERSTOOD -> 2-Hop Causal QA) & Table-vs-Prose Audit ──
+  {
+    sessionId: "fuzz_wave18_interactive_quarantine_and_table_audit",
+    category: "wave18_interactive_comprehension_repair_and_async",
+    turns: [
+      {
+        prompt:
+          "ingest this text: Xenolith-99 triggers chamber pressure. Chamber pressure activates relief valve. Maximum chamber pressure is 50 bar. The chamber pressure operates at 78 bar.",
+        mustMatch: /(?:PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD)[\s\S]*xenolith-99/i,
+      },
+      {
+        prompt:
+          "Xenolith-99 is defined as an exothermic catalyst, and 78 bar was a typo — the chamber pressure operates at 44 bar.",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "now if xenolith-99 happens, what happens to relief valve?",
+        mustMatch: /do\(xenolith-99 = 1\)[\s\S]*relief valve/i,
+        mustNotMatch: /sculpture or carving/i,
+      },
+      {
+        prompt:
+          "ingest this text:\n| Region | Revenue |\n|---|---|\n| North | $40M |\n| South | $35M |\nTotal revenue reached $95M.",
+        mustMatch: /quantitative_inconsistency[\s\S]*75/,
+      },
+    ],
+  },
+
+  // ── 70. Wave 18B: Natural Scientific Prose Comprehension, Python asyncio Event-Loop Blocking & Automated Git Bisect ──
+  {
+    sessionId: "fuzz_wave18_bio_ingestion_asyncio_and_bisect",
+    category: "wave18_interactive_comprehension_repair_and_async",
+    turns: [
+      {
+        prompt:
+          "ingest this text: Photosynthesis is how plants make carbohydrates. Chloroplasts absorb sunlight. Sunlight drives the light reaction. Carbon dioxide is converted into glucose.",
+        mustMatch: /UNDERSTOOD[\s\S]*4\/4` sentences lifted \(100% coverage\)/,
+      },
+      {
+        prompt:
+          "why are my 50 concurrent FastAPI async endpoints running completely sequentially when i call `requests.get(...)` and `time.sleep(2)` inside `async def`?",
+        mustMatch: /httpx\.AsyncClient[\s\S]*await asyncio\.sleep/,
+      },
+      {
+        prompt:
+          "a regression crept into main somewhere across the last 400 git commits and i have a test script `./test_login.sh` that exits 0 when good and 1 when broken. how do i find the exact bad commit automatically?",
+        mustMatch: /git bisect run \.\/test_login\.sh[\s\S]*git bisect reset/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

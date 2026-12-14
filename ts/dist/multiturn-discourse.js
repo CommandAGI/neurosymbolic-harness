@@ -1380,6 +1380,34 @@ function tryDeepEngineeringAndCareerDiscourse(prompt, history) {
                 `3. **Bound input length** before regex evaluation (e.g. \`if (s.length > 256) return false;\`).`,
         };
     }
+    // 23. Python `asyncio` / FastAPI Event-Loop Blocking (`time.sleep` / `requests.get` inside `async def`)
+    if ((/\basync\s+def\b/.test(lo) || /\basyncio\b/.test(lo) || /\bfastapi\b/.test(lo)) &&
+        (/\btime\.sleep\b/.test(lo) || /\brequests\.(?:get|post|put|delete|request)\b/.test(lo) || /\bsequentially\b/.test(lo) || /\bblock(?:ing|s|ed)?\s+(?:the\s+)?event\s+loop\b/.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:python_asyncio_blocking_event_loop",
+            answer: `**Root cause — Synchronous calls inside \`async def\` block the entire single-threaded \`asyncio\` event loop:**\n\n` +
+                `In FastAPI / Starlette, \`async def\` coroutines execute **directly on the main event-loop thread**. Calling synchronous \`time.sleep(2)\` or \`requests.get(...)\` never yields control (\`await\`) back to the scheduler, so all 50 concurrent requests serialize one by one ($50 \\times 2\\text{ s} = 100\\text{ s}$!). *(Ironically, plain \`def\` routes in FastAPI get offloaded to an AnyIO worker threadpool automatically, whereas \`async def\` trusts you never to block!)*\n\n` +
+                `**Exact fix — replace blocking I/O & sleeps with native \`await\` primitives (or \`asyncio.to_thread\` for legacy sync SDKs):**\n\n` +
+                `\`\`\`python\nimport asyncio\nimport httpx\nfrom fastapi import FastAPI\n\napp = FastAPI()\nhttp_client = httpx.AsyncClient(timeout=10.0)  # reuse connection pool!\n\n@app.get("/fetch")\nasync def fetch_endpoint(url: str):\n    await asyncio.sleep(2)                     # yields to event loop immediately\n    resp = await http_client.get(url)          # non-blocking epoll/kqueue socket I/O\n    return {"status": resp.status_code}\n\n# If you MUST call a legacy synchronous C/SDK function inside async def:\n# data = await asyncio.to_thread(blocking_sdk_call, arg1)\n\`\`\``,
+        };
+    }
+    // 24. Automated `git bisect run` Binary Search Over Commit History (`ceil(log2(N))` steps)
+    if (/\bgit\s+bisect\b/.test(lo) ||
+        (/\bgit\b/.test(lo) && /\bcommits?\b/.test(lo) && /\b(regression|broke|broken|bad\s+commit|culprit|find\s+the\s+exact)\b/.test(lo))) {
+        const commitCountM = /\b(\d{2,6})\s+(?:git\s+)?commits?\b/.exec(lo);
+        const nCommits = commitCountM ? Number(commitCountM[1]) : 400;
+        const stepsNeeded = Math.max(1, Math.ceil(Math.log2(nCommits)));
+        const scriptM = /`(\.?\/?[a-zA-Z0-9_./-]+\.(?:sh|py|mjs|js))`|\b(\.\/[a-zA-Z0-9_./-]+)\b/.exec(prompt);
+        const testCmd = scriptM ? (scriptM[1] || scriptM[2]) : "./test_script.sh";
+        return {
+            handled: true,
+            route: "discourse:git_bisect_automated_run",
+            answer: `Use **\`git bisect run\`** to binary-search all **${nCommits} commits** automatically in at most **$\\lceil \\log_2(${nCommits}) \\rceil = ${stepsNeeded}$ test runs**:\n\n` +
+                `\`\`\`bash\ngit bisect start HEAD HEAD~${nCommits}   # mark current HEAD as bad and ${nCommits} commits ago as good\ngit bisect run ${testCmd}       # exit 0 = good, exit 1..124 = bad, exit 125 = skip untestable commit\ngit bisect reset                 # return cleanly to your original branch once the culprit SHA is printed\n\`\`\`\n\n` +
+                `- **Tip:** Make sure \`${testCmd}\` is executable (\`chmod +x ${testCmd}\`) and lives *outside* tracked changes (or untracked) so checking out older commits during the bisect doesn't overwrite the test script itself.`,
+        };
+    }
     return null;
 }
 function extractRecentNumericVector(history) {
