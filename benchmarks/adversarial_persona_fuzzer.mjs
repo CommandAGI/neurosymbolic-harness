@@ -6717,6 +6717,200 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 179: Wave 73 — Gamma Shape-Rate Mean + Variance QA & Decibel Power-Gain Logarithmic Conservation ──
+  {
+    sessionId: "fuzz_wave73_epistemic_gamma_and_decibel_power_gain",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA Gamma waiting time has shape 6 and rate 2. Gamma mean is 5.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*\b3\b/i,
+      },
+      {
+        prompt: "Gamma mean is 3",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Gamma distribution, what is the Gamma variance?",
+        mustMatch: /= 1\.5\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nInput signal power is 2 mW. Output amplifier power is 200 mW. Power gain is 30 dB.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*20 dB/i,
+      },
+      {
+        prompt: "Power gain is 20 dB",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 180 (180-Session Milestone!): Wave 73 — Stone-Weierstrass, Hahn-Banach, HilbertCurve2D -> Spatial Sort, BPlusTree, Linux rseq, German Strings, GaLore & Biot Cooling ──
+  {
+    sessionId: "fuzz_wave73_stoneweierstrass_hahnbanach_hilbert_bplustree_rseq_germanstrings_galore_biot",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write python 2D Hilbert curve functions `hilbert_xy_to_d(n, x, y)` and `hilbert_d_to_xy(n, d)`",
+        mustMatch: /def hilbert_xy_to_d/,
+        pyAssert:
+          "assert all(hilbert_xy_to_d(8, *hilbert_d_to_xy(8, i)) == i for i in range(64))",
+      },
+      {
+        prompt:
+          "now extend it with `hilbert_spatial_sort(n, points)` sorting 2D points along the Hilbert curve",
+        mustMatch: /def hilbert_spatial_sort/,
+        pyAssert:
+          "assert hilbert_spatial_sort(4, [(3,3),(0,0),(0,1),(1,1)]) == [(0,0),(1,1),(0,1),(3,3)]",
+      },
+      {
+        prompt:
+          "write a python `BPlusTree` class supporting `insert`, `search`, and leaf-linked `range_scan(lo, hi)`",
+        mustMatch: /class BPlusTree/,
+        pyAssert:
+          "bp = BPlusTree(max_keys=3); [bp.insert(k, k*10) for k in [10,20,5,6,12,30]]; assert bp.range_scan(6, 15) == [(6,60),(10,100),(12,120)]",
+      },
+      {
+        prompt:
+          "prove the Stone-Weierstrass uniform approximation theorem for point-separating unital subalgebras",
+        mustMatch: /HARD_VERIFIED[\s\S]*2\/\(n \+ 2\) → 0/,
+      },
+      {
+        prompt:
+          "prove the Stone-Weierstrass theorem holds without point separation for even polynomials p(x^2) on [-1, 1]",
+        mustMatch: /FALSIFIED[\s\S]*= 1 > 0/,
+      },
+      {
+        prompt:
+          "prove the Hahn-Banach norm-preserving linear functional extension theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*Zorn's Lemma/,
+      },
+      {
+        prompt:
+          "prove the Hahn-Banach extension theorem holds on the non-locally-convex quasi-normed space L^{1/2}([0, 1])",
+        mustMatch: /FALSIFIED[\s\S]*\(L\^\{1\/2\}\)\* = \{0\}/,
+      },
+      {
+        prompt:
+          "how do Linux restartable sequences (rseq) implement per-CPU lockless tcmalloc freelists without LOCK atomic instructions?",
+        mustMatch: /LOCK CMPXCHG[\s\S]*abort_ip/,
+      },
+      {
+        prompt:
+          "how do German Strings in Umbra, DuckDB, and Arrow StringView accelerate analytical sorts and filters via a 4-byte inline prefix?",
+        mustMatch: /12[\s\S]*prefix\[4\]/,
+      },
+      {
+        prompt:
+          "how does GaLore (Gradient Low-Rank Projection) achieve full-rank LLM pretraining in LoRA-like optimizer memory?",
+        mustMatch: />65\\%[\s\S]*full rank/,
+      },
+      {
+        prompt:
+          "Calculate the Biot number and lumped-capacitance thermal time constant for characteristic length 5 mm, convection coefficient 100 W/(m^2*K), thermal conductivity 200 W/(m*K), density 2700 kg/m^3, and specific heat 900 J/(kg*K)",
+        mustMatch: /0\.00250[\s\S]*121\.5000\\text\{ s\}/,
+      },
+    ],
+  },
+  // ── Session 181: Wave 74 — Hash Pairwise Collisions + Key-Pairs QA & Uniform Rotation Angular-Velocity Period Conservation ──
+  {
+    sessionId: "fuzz_wave74_epistemic_hash_collisions_and_rotation_period",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA hash table distributes 20 keys uniformly across 100 buckets. Expected pairwise collisions is 5.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*1\.9/i,
+      },
+      {
+        prompt: "Expected pairwise collisions is 1.9",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Across that hash table, how many total distinct key pairs exist?",
+        mustMatch: /190\$? distinct key pairs/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nRotor angular velocity is 120 rpm. Rotation period is 2 s.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*0\.5 s/i,
+      },
+      {
+        prompt: "Rotation period is 0.5 s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 182: Wave 74 — Open Mapping, Radon, SparseSet -> Intersection, Morton Z-Order, Cilium sockmap, Velox, FlexAttention & Faraday Electrolysis ──
+  {
+    sessionId: "fuzz_wave74_openmapping_radon_sparseset_morton_cilium_velox_flexattention_faraday",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python Briggs-Torczon `SparseSet` class supporting O(1) `add`, `remove`, `contains`, and `clear`",
+        mustMatch: /class SparseSet/,
+        pyAssert:
+          "s = SparseSet(100); [s.add(v) for v in [10,50,42]]; assert s.contains(50); s.remove(50); assert not s.contains(50); s.clear(); assert len(s) == 0",
+      },
+      {
+        prompt:
+          "now extend that `SparseSet` with `sparse_set_intersection(a, b)`",
+        mustMatch: /def sparse_set_intersection/,
+        pyAssert:
+          "a, b = SparseSet(100), SparseSet(100); [a.add(x) for x in [3,17,42,88]]; [b.add(x) for x in [17,50,88]]; assert sparse_set_intersection(a, b) == [17, 88]",
+      },
+      {
+        prompt:
+          "write python functions `morton_encode_2d(x, y)` and `morton_decode_2d(code)` interleaving bits for 2D Morton Z-order",
+        mustMatch: /def morton_encode_2d/,
+        pyAssert:
+          "assert morton_encode_2d(5, 3) == 0b011011 and morton_decode_2d(morton_encode_2d(1234, 5678)) == (1234, 5678)",
+      },
+      {
+        prompt:
+          "prove the Banach Open Mapping and Bounded Inverse Theorem between complete Banach spaces",
+        mustMatch: /HARD_VERIFIED[\s\S]*2\/r/,
+      },
+      {
+        prompt:
+          "prove the Bounded Inverse Theorem holds when the target normed space is incomplete (x_n / n)",
+        mustMatch: /FALSIFIED[\s\S]*= n → \+∞/,
+      },
+      {
+        prompt:
+          "prove Radon's convex partition theorem for d + 2 points in R^d",
+        mustMatch: /HARD_VERIFIED[\s\S]*\(½, ½\)/,
+      },
+      {
+        prompt:
+          "prove Radon's theorem holds for d + 1 points (3 vertices of a triangle in R^2)",
+        mustMatch: /FALSIFIED[\s\S]*strictly disjoint/,
+      },
+      {
+        prompt:
+          "how does Cilium use cgroup eBPF and sockmap to replace linear iptables kube-proxy and bypass TCP loopback?",
+        mustMatch: /iptables-restore[\s\S]*BPF_PROG_TYPE_SK_MSG/,
+      },
+      {
+        prompt:
+          "how does Meta Velox execute vectorized queries directly on Dictionary and Lazy vectors with runtime filter pushdown?",
+        mustMatch: /DictionaryVector[\s\S]*LazyVector/,
+      },
+      {
+        prompt:
+          "how does PyTorch FlexAttention compile custom score_mod functions and BlockMask sparsity into fused FlashAttention Triton kernels?",
+        mustMatch: /score_mod[\s\S]*128 \\times 128/,
+      },
+      {
+        prompt:
+          "Using Faraday's law of electrolysis for a current of 10 A over duration 30 min plating copper with molar mass 63.546 g/mol and valence 2, calculate the deposited mass",
+        mustMatch: /5\.9275\\text\{ g\}/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

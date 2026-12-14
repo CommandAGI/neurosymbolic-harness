@@ -252,6 +252,62 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Transient Heat Transfer `Biot Number` (`Bi = h * L_c / k`) & `Lumped-Capacitance` Thermal Time Constant (`tau = rho * c_p * L_c / h`) Solver!
+  if ((/\bbiot\s+number\b/i.test(lo) || /\blumped[-\s]*capacitance\b/i.test(lo)) && /\d/.test(prompt)) {
+    const lcM = /\b(?:characteristic\s+length|length)(?:\s+l_?c)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+    const hM = /\b(?:convection\s+coefficient|heat[-\s]*transfer\s+coefficient)(?:\s+h)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*w\/\(m\^?2\*k\)/i.exec(prompt);
+    const kM = /\b(?:thermal\s+conductivity)(?:\s+k)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*w\/\(m\*k\)/i.exec(prompt);
+    const rhoM = /\b(?:density)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/i.exec(prompt);
+    const cpM = /\b(?:specific\s+heat)(?:\s+c_?p)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*j\/\(kg\*k\)/i.exec(prompt);
+    if (lcM && hM && kM && rhoM && cpM) {
+      const lU = lcM[2].toLowerCase();
+      const lc = Number(lcM[1]) * (lU === "mm" ? 1e-3 : lU === "cm" ? 1e-2 : 1);
+      const h = Number(hM[1]);
+      const k = Number(kM[1]);
+      const rho = Number(rhoM[1]);
+      const cp = Number(cpM[1]);
+      if (lc > 0 && h > 0 && k > 0 && rho > 0 && cp > 0) {
+        const bi = (h * lc) / k;
+        const tau = (rho * cp * lc) / h;
+        return {
+          handled: true,
+          route: "general:biot_number_and_lumped_capacitance_cooling",
+          answer:
+            `Applying **Transient Lumped-Capacitance Heat Transfer Analysis** ($L_c = ${(lc * 1e3).toFixed(2)}\\text{ mm}$, $h = ${h}\\text{ W/(m}^2\\text{·K)}$, $k = ${k}\\text{ W/(m·K)}$, $\\rho = ${rho}\\text{ kg/m}^3$, $c_p = ${cp}\\text{ J/(kg·K)}$):\n\n` +
+            `• **Biot Number ($\\operatorname{Bi} = \\frac{h L_c}{k}$):** $$\\operatorname{Bi} = \\mathbf{${bi.toFixed(5)}} \\quad (${bi < 0.1 ? "\\text{Lumped Capacitance Valid (< 0.1)}" : "\\text{Internal Spatial Gradients Non-Negligible}"})$$\n` +
+            `• **Thermal Time Constant ($\\tau = \\frac{\\rho c_p L_c}{h}$):** $$\\tau = \\mathbf{${tau.toFixed(4)}\\text{ s}}$$`,
+        };
+      }
+    }
+  }
+
+  // Electrochemistry `Faraday's Law of Electrolysis` Deposited Mass (`m = I * t * M / (z * F)`, `F = 96485.3321 C/mol`) Solver!
+  if (/\bfaraday(?:'s?)?\b[\s\S]*\belectrolysis\b/i.test(lo) && /\d/.test(prompt)) {
+    const iM = /\b(?:current)(?:\s+i)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*a\b/i.exec(prompt);
+    const tM = /\b(?:duration|time)(?:\s+t)?(?:\s*(?:of|is|for|=|:))?\s*(\d+(?:\.\d+)?)\s*(min|s|hr)\b/i.exec(prompt);
+    const mmM = /\b(?:molar\s+mass)(?:\s+m)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*g\/mol\b/i.exec(prompt);
+    const zM = /\b(?:valence|electrons?\s+transferred|z)(?:\s*(?:of|is|=|:))?\s*(\d+)\b/i.exec(prompt);
+    if (iM && tM && mmM && zM) {
+      const curA = Number(iM[1]);
+      const tU = tM[2].toLowerCase();
+      const tSec = Number(tM[1]) * (tU === "hr" ? 3600 : tU === "min" ? 60 : 1);
+      const molarG = Number(mmM[1]);
+      const zVal = Number(zM[1]);
+      const FARADAY = 96485.3321;
+      if (curA > 0 && tSec > 0 && molarG > 0 && zVal >= 1) {
+        const qCoul = curA * tSec;
+        const massG = (qCoul * molarG) / (zVal * FARADAY);
+        return {
+          handled: true,
+          route: "general:faraday_electrolysis_mass_deposition",
+          answer:
+            `Applying **Faraday's First & Second Laws of Electrolysis** ($m = \\frac{I t M}{z F}$ with $I = ${curA}\\text{ A}$, $t = ${tSec}\\text{ s}$, $Q = ${qCoul}\\text{ C}$, $M = ${molarG}\\text{ g/mol}$, $z = ${zVal}$, $F = 96{,}485.3321\\text{ C/mol}$):\n\n` +
+            `• **Electroplated / Deposited Mass ($m$):** $$m = \\frac{${qCoul} \\times ${molarG}}{${zVal} \\times 96{,}485.3321} = \\mathbf{${massG.toFixed(4)}\\text{ g}}$$`,
+        };
+      }
+    }
+  }
+
   // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
   if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
     const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

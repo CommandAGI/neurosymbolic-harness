@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 90 structural families (including Waves 31-72)
-                variant = i % 90
+                # Genuinely understood across 94 structural families (including Waves 31-74)
+                variant = i % 94
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -656,6 +656,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Optical Thin-Lens Diopter Focal-Length Conservation (P = 1 / f[m])
                     txt = "Lens focal length is 25 cm. Optical lens power is 4 diopters."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 89:
+                    # Valid Gamma Shape-Rate Mean (E[X] = k / lambda)
+                    txt = "A Gamma waiting time has shape 6 and rate 2. Gamma mean is 3."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 90:
+                    # Valid Decibel Power-Gain Ratio (10 * log10(P_out / P_in))
+                    txt = "Input signal power is 2 mW. Output amplifier power is 200 mW. Power gain is 20 dB."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 91:
+                    # Valid Hash-Table Expected Pairwise Collisions (n*(n-1)/(2*M))
+                    txt = "A hash table distributes 20 keys uniformly across 100 buckets. Expected pairwise collisions is 1.9."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 92:
+                    # Valid Uniform Rotation Angular-Velocity & Period (omega * T = 2*pi)
+                    txt = "Rotor angular velocity is 120 rpm. Rotation period is 0.5 s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -751,8 +767,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 86 physical/conservation/bound laws (including Waves 31-72)
-                sub = (i // 4) % 86
+                # Quantitative inconsistency across 90 physical/conservation/bound laws (including Waves 31-74)
+                sub = (i // 4) % 90
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -957,6 +973,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Student-t variable has 6 degrees of freedom. Student-t variance is 3."
                 elif sub == 84:
                     txt = "Lens focal length is 25 cm. Optical lens power is 2.5 diopters."
+                elif sub == 85:
+                    txt = "A Gamma waiting time has shape 6 and rate 2. Gamma mean is 5."
+                elif sub == 86:
+                    txt = "Input signal power is 2 mW. Output amplifier power is 200 mW. Power gain is 30 dB."
+                elif sub == 87:
+                    txt = "A hash table distributes 20 keys uniformly across 100 buckets. Expected pairwise collisions is 5."
+                elif sub == 88:
+                    txt = "Rotor angular velocity is 120 rpm. Rotation period is 2 s."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

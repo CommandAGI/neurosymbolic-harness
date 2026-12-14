@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 9400;
+  const totalFamilies = 9800;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 94;
+    const kind = i % 98;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1547,7 +1547,7 @@ async function main() {
           family: "student_t_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 93) {
       // 94. Optical Thin-Lens Diopter Focal-Length Reciprocal (P = 1 / f[m]) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Lens focal length is 25 cm. Optical lens power is 2.5 diopters.`;
@@ -1560,6 +1560,66 @@ async function main() {
             [`Optical lens power is 4 diopters`, r2.answer],
           ],
           family: "optical_diopter_focal_length_and_repair",
+        });
+      }
+    } else if (kind === 94) {
+      // 95. Gamma Shape-Rate Mean (E[X] = k / lambda) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Gamma waiting time has shape 6 and rate 2. Gamma mean is 5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Gamma mean is 3`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Gamma waiting-time spec: ${passage}`, conciseReportReply(r1)],
+            [`Gamma mean is 3`, r2.answer],
+          ],
+          family: "gamma_shape_rate_mean_and_repair",
+        });
+      }
+    } else if (kind === 95) {
+      // 96. Decibel Power-Gain Ratio (10 * log10(P_out / P_in)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Input signal power is 2 mW. Output amplifier power is 200 mW. Power gain is 30 dB.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Power gain is 20 dB`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this amplifier decibel gain spec: ${passage}`, conciseReportReply(r1)],
+            [`Power gain is 20 dB`, r2.answer],
+          ],
+          family: "decibel_power_gain_and_repair",
+        });
+      }
+    } else if (kind === 96) {
+      // 97. Hash-Table Expected Pairwise Collisions (n*(n-1)/(2*M)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A hash table distributes 20 keys uniformly across 100 buckets. Expected pairwise collisions is 5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Expected pairwise collisions is 1.9`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this hash collision spec: ${passage}`, conciseReportReply(r1)],
+            [`Expected pairwise collisions is 1.9`, r2.answer],
+          ],
+          family: "hash_pairwise_collision_and_repair",
+        });
+      }
+    } else {
+      // 98. Uniform Circular Rotation Angular-Velocity & Period (omega * T = 2*pi) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Rotor angular velocity is 120 rpm. Rotation period is 2 s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Rotation period is 0.5 s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this rotor period spec: ${passage}`, conciseReportReply(r1)],
+            [`Rotation period is 0.5 s`, r2.answer],
+          ],
+          family: "angular_velocity_period_and_repair",
         });
       }
     }

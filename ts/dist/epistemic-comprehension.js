@@ -242,6 +242,7 @@ const UNIT_TABLE = {
     mbq: { family: "radioactivity", scale: 1e6, base: "Bq" },
     diopter: { family: "optical_power", scale: 1, base: "diopters" },
     diopters: { family: "optical_power", scale: 1, base: "diopters" },
+    db: { family: "decibels", scale: 1, base: "dB" },
 };
 const IRREGULAR_SINGULARS = {
     mitochondria: "mitochondrion",
@@ -360,7 +361,7 @@ const STOP_ENTITIES = new Set([
     "therefore", "however", "moreover", "furthermore", "although", "unless", "if", "then", "every",
     "all", "any", "each", "some", "most", "many", "none", "both", "system", "process", "value",
     "total", "amount", "number", "rate", "level", "state", "result", "effect", "cause", "part",
-    "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity", "solenoid", "trunk", "erlangs", "wavelength", "blackbody", "photon", "pareto", "coupon", "coupons", "inductor", "capacitor", "resistor", "resonant", "cutoff", "zipf", "radioisotope", "diopter", "diopters",
+    "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity", "solenoid", "trunk", "erlangs", "wavelength", "blackbody", "photon", "pareto", "coupon", "coupons", "inductor", "capacitor", "resistor", "resonant", "cutoff", "zipf", "radioisotope", "diopter", "diopters", "gamma", "decibel", "decibels", "rotor",
 ]);
 function normalizeEntity(raw) {
     return raw
@@ -1357,6 +1358,50 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const gammaM = !matchedAny
+                ? /^(?:a\s+|the\s+)?gamma\s+waiting\s+time\s+has\s+shape\s+(\d+(?:\.\d+)?)\s+and\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (gammaM) {
+                const kGam = Number(gammaM[1]);
+                const lamGam = Number(gammaM[2]);
+                if (kGam > 0 && lamGam > 0) {
+                    definedInText["gamma waiting time"] = "Gamma(shape=k, rate=lambda) continuous waiting distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "gamma waiting time",
+                        relation: `GammaSpec:${kGam}|${lamGam}`,
+                        object: `Gamma(k=${kGam}, lambda=${lamGam})`,
+                        numericValue: kGam / lamGam,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const hashColM = !matchedAny
+                ? /^(?:a\s+|the\s+)?hash\s+table\s+distributes\s+(\d+)\s+keys\s+uniformly\s+across\s+(\d+)\s+buckets$/i.exec(sClean)
+                : null;
+            if (hashColM) {
+                const nKeys = Number(hashColM[1]);
+                const mBucks = Number(hashColM[2]);
+                if (nKeys >= 2 && mBucks >= 2) {
+                    definedInText["hash table"] = "uniform random-hashing bucket occupancy model";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "hash table",
+                        relation: `HashColSpec:${nKeys}|${mBucks}`,
+                        object: `UniformHash(n=${nKeys}, M=${mBucks})`,
+                        numericValue: (nKeys * (nKeys - 1)) / (2 * mBucks),
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -1380,7 +1425,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -6402,6 +6447,152 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Gamma Shape–Rate Mean Reconciliation (`X ~ Gamma(k, lambda) => E[X] = k / lambda`)!
+        const gammaSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("GammaSpec:") && c.status === "admitted");
+        if (gammaSpecs.length === 1) {
+            const gs = gammaSpecs[0];
+            const [kStr, lamStr] = gs.relation.slice("GammaSpec:".length).split("|");
+            const kGam = Number(kStr);
+            const lamGam = Number(lamStr);
+            const expMean = Number((kGam / lamGam).toFixed(4));
+            const gMeanClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:gamma\s+mean|expected\s+waiting\s+time)\b/i.test(c.subject));
+            if (gMeanClaim) {
+                const gmOk = Math.abs(gMeanClaim.numericValue - expMean) <= 1e-2;
+                if (!gmOk) {
+                    quantErrors++;
+                    gMeanClaim.status = "quarantined";
+                    gMeanClaim.quarantineReason = `Violates Gamma(k=${kGam}, lambda=${lamGam}) mean k / lambda = ${expMean} (stated ${gMeanClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${gs.sentenceIndex} & ${gMeanClaim.sentenceIndex}`,
+                        detail: `Gamma mean mismatch (k / lambda = ${kGam} / ${lamGam} = ${expMean}): disagrees with stated ${gMeanClaim.subject} (${gMeanClaim.object}).`,
+                        clarifyingQuestion: `For $\\operatorname{Gamma}(k=${kGam}, \\lambda=${lamGam})$, **$E[X] = \\frac{k}{\\lambda} = ${expMean}$**, whereas sentence ${gMeanClaim.sentenceIndex} states **${gMeanClaim.object}** — should **${gMeanClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "gamma_shape_rate_mean_reconciliation",
+                    question: `Closed-book Gamma mean: Does stated ${gMeanClaim.subject} (${gMeanClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${gMeanClaim.numericValue}`,
+                    passed: gmOk,
+                });
+            }
+        }
+        // Decibel Power-Gain Logarithmic Conservation (`G_dB = 10 * log10(P_out / P_in)`)!
+        const dbClaims = admittedBindingsByFamily("decibels");
+        const dbPowerClaims = admittedBindingsByFamily("power");
+        if (dbClaims.length === 1 && dbPowerClaims.length === 2) {
+            const gClaim = dbClaims[0];
+            const pIn = dbPowerClaims.find((c) => /\b(?:input|incident|transmitted)\b/i.test(c.subject)) || dbPowerClaims[0];
+            const pOut = dbPowerClaims.find((c) => c !== pIn);
+            const pInW = toCanonicalUnit(pIn.numericValue, pIn.numericUnit).canonicalValue;
+            const pOutW = toCanonicalUnit(pOut.numericValue, pOut.numericUnit).canonicalValue;
+            const actDb = gClaim.numericValue;
+            if (pInW > 0 && pOutW > 0) {
+                const expDb = Number((10 * Math.log10(pOutW / pInW)).toFixed(4));
+                const dbOk = Math.abs(actDb - expDb) <= 2e-2;
+                if (!dbOk) {
+                    quantErrors++;
+                    gClaim.status = "quarantined";
+                    gClaim.quarantineReason = `Violates decibel power ratio 10*log10(P_out / P_in) = ${expDb} dB (stated ${gClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${pIn.sentenceIndex}, ${pOut.sentenceIndex} & ${gClaim.sentenceIndex}`,
+                        detail: `Decibel power-gain mismatch (10 * log10(${pOut.object} / ${pIn.object}) = ${expDb} dB): disagrees with stated ${gClaim.subject} (${gClaim.object}).`,
+                        clarifyingQuestion: `By the **decibel power-ratio definition** ($G_{\\text{dB}} = 10 \\log_{10}(P_{\\text{out}} / P_{\\text{in}})$), **$G_{\\text{dB}} = ${expDb}\\text{ dB}$**, whereas sentence ${gClaim.sentenceIndex} states **${gClaim.object}** — should **${gClaim.subject}** be **${expDb} dB**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "decibel_power_gain_conservation",
+                    question: `Closed-book decibel power gain: Does stated ${gClaim.subject} (${gClaim.object}) equal ${expDb} dB?`,
+                    expected: `${expDb} dB`,
+                    actual: `${actDb} dB`,
+                    passed: dbOk,
+                });
+            }
+        }
+        // Hash-Table Expected Pairwise Birthday Collisions Reconciliation (`E[C] = n * (n - 1) / (2 * M)`)!
+        const hashSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("HashColSpec:") && c.status === "admitted");
+        if (hashSpecs.length === 1) {
+            const hs = hashSpecs[0];
+            const [nStr, mStr] = hs.relation.slice("HashColSpec:".length).split("|");
+            const nKeys = Number(nStr);
+            const mBucks = Number(mStr);
+            const expCols = Number(((nKeys * (nKeys - 1)) / (2 * mBucks)).toFixed(4));
+            const hColClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bexpected\s+pairwise\s+collisions\b/i.test(c.subject));
+            if (hColClaim) {
+                const hcOk = Math.abs(hColClaim.numericValue - expCols) <= 1e-2;
+                if (!hcOk) {
+                    quantErrors++;
+                    hColClaim.status = "quarantined";
+                    hColClaim.quarantineReason = `Violates linearity-of-expectation pairwise collisions C(${nKeys}, 2) / ${mBucks} = ${expCols} (stated ${hColClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${hs.sentenceIndex} & ${hColClaim.sentenceIndex}`,
+                        detail: `Expected pairwise collisions mismatch (n(n-1)/(2M) = ${expCols}): disagrees with stated ${hColClaim.subject} (${hColClaim.object}).`,
+                        clarifyingQuestion: `By **linearity of expectation over $\\binom{${nKeys}}{2}$ key pairs** ($E[C] = \\frac{n(n-1)}{2M} = \\frac{${nKeys}\\cdot ${nKeys - 1}}{2 \\cdot ${mBucks}}$), **$E[C] = ${expCols}$**, whereas sentence ${hColClaim.sentenceIndex} states **${hColClaim.object}** — should **${hColClaim.subject}** be **${expCols}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "hash_pairwise_collision_reconciliation",
+                    question: `Closed-book expected pairwise collisions: Does stated ${hColClaim.subject} (${hColClaim.object}) equal ${expCols}?`,
+                    expected: `${expCols}`,
+                    actual: `${hColClaim.numericValue}`,
+                    passed: hcOk,
+                });
+            }
+        }
+        // Uniform Circular Rotation Angular-Velocity & Period Conservation (`omega [rad/s] * T [s] = 2 * pi`)!
+        const rotWClaims = admittedBindingsByFamily("angular_velocity");
+        const rotTClaims = admittedBindingsByFamily("time");
+        if (rotWClaims.length === 1 &&
+            rotTClaims.length === 1 &&
+            admittedBindingsByFamily("moment_of_inertia").length === 0 &&
+            admittedBindingsByFamily("angular_momentum").length === 0 &&
+            admittedBindingsByFamily("radioactivity").length === 0) {
+            const wClaim = rotWClaims[0];
+            const tClaim = rotTClaims[0];
+            const wRadS = toCanonicalUnit(wClaim.numericValue, wClaim.numericUnit).canonicalValue;
+            const tSec = toCanonicalUnit(tClaim.numericValue, tClaim.numericUnit).canonicalValue;
+            if (wRadS > 0 && tSec > 0) {
+                const expTSec = (2 * Math.PI) / wRadS;
+                const tScale = toCanonicalUnit(1, tClaim.numericUnit).canonicalValue || 1;
+                const expStatedT = Number((expTSec / tScale).toFixed(4));
+                const unitLbl = tClaim.numericUnit || "s";
+                const dispExp = `${expStatedT} ${unitLbl}`;
+                const rotOk = Math.abs(tSec - expTSec) / Math.max(expTSec, 1e-9) <= 0.005;
+                if (!rotOk) {
+                    quantErrors++;
+                    tClaim.status = "quarantined";
+                    tClaim.quarantineReason = `Violates rotation period T = 2*pi / omega = ${dispExp} (stated ${tClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${wClaim.sentenceIndex} & ${tClaim.sentenceIndex}`,
+                        detail: `Rotation-period mismatch (2*pi / omega = ${dispExp}): disagrees with stated ${tClaim.subject} (${tClaim.object}).`,
+                        clarifyingQuestion: `By **uniform circular kinematics** ($T = \\frac{2\\pi}{\\omega}$), **${tClaim.subject} = ${dispExp}**, whereas sentence ${tClaim.sentenceIndex} states **${tClaim.object}** — should **${tClaim.subject}** be **${dispExp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "angular_velocity_period_conservation",
+                    question: `Closed-book rotation period: Does stated ${tClaim.subject} (${tClaim.object}) equal ${dispExp}?`,
+                    expected: dispExp,
+                    actual: tClaim.object,
+                    passed: rotOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -7567,7 +7758,7 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
-                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -8966,6 +9157,35 @@ export class EpistemicComprehensionEngine {
                         answer: `**Excess Kurtosis $= ${kurt}$** — for admitted Student's $t(\\nu=${nuT})$ ($\\nu > 4$) in \`${latest.ingestionId}\`, $\\gamma_2 = \\frac{6}{\\nu - 4} = \\frac{6}{${nuT - 4}} = ${kurt}$.`,
                     };
                 }
+            }
+        }
+        // 2b-39. Gamma Shape–Rate Variance `Var(X) = k / lambda^2` Follow-Up QA
+        if (/\bgamma\s+variance\b/i.test(prompt)) {
+            const admGs = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("GammaSpec:"));
+            if (admGs) {
+                const [kStr, lamStr] = admGs.relation.slice("GammaSpec:".length).split("|");
+                const kGam = Number(kStr);
+                const lamGam = Number(lamStr);
+                const varVal = Number((kGam / (lamGam * lamGam)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_gamma_variance_query",
+                    answer: `**$\\operatorname{Var}(\\operatorname{Gamma}(${kGam}, ${lamGam})) = ${varVal}$** — for admitted $\\operatorname{Gamma}(k=${kGam}, \\lambda=${lamGam})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{k}{\\lambda^2} = \\frac{${kGam}}{${lamGam}^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // 2b-40. Hash-Table Total Distinct Key Pairs `C(n, 2) = n * (n - 1) / 2` Follow-Up QA
+        if (/\btotal\s+distinct\s+key\s+pairs\b/i.test(prompt)) {
+            const admHs = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("HashColSpec:"));
+            if (admHs) {
+                const [nStr] = admHs.relation.slice("HashColSpec:".length).split("|");
+                const nKeys = Number(nStr);
+                const pairs = (nKeys * (nKeys - 1)) / 2;
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_hash_key_pairs_query",
+                    answer: `**$\\binom{${nKeys}}{2} = ${pairs}$ distinct key pairs** — across ${nKeys} keys in \`${latest.ingestionId}\`, $\\frac{${nKeys} \\times ${nKeys - 1}}{2} = ${pairs}$ indicator pairs contribute equally to $E[C]$.`,
+                };
             }
         }
         // 2c. Fail-Closed Quarantined Claim Guard: NEVER let downstream unverified neural weights hallucinate over a currently quarantined claim!

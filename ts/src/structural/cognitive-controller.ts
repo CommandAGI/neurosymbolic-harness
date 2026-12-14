@@ -144,7 +144,11 @@ export function extractTypedBindingsFromPrompt(prompt: string): {
   if (lenVal) {
     if (/\b(?:tube|pipe|resonator|organ|flute|acoustic)\b/i.test(prompt)) {
       bindings.tube_length = lenVal;
-    } else {
+    } else if (
+      !/\b(?:biot|lumped[-\s]*capacitance|convection|thermal\s+conductivity|reynolds|froude|darcy|poiseuille|focal\s+length|diopter|wavelength|compton|brewster|stokes|hertzian)\b/i.test(
+        prompt,
+      )
+    ) {
       bindings.length = lenVal;
     }
   }
@@ -241,7 +245,7 @@ export function extractTypedBindingsFromPrompt(prompt: string): {
   if (/\bpendulum\b/.test(lower)) domainSignals.push("pendulum", "physics.mechanics");
   if (/\bspring|oscillator|stiffness\b/.test(lower)) domainSignals.push("spring", "physics.mechanics");
   if (
-    !/\b(?:op[-\s]*amp|operational\s+amplifier|rlc|inductor)\b/.test(lower) &&
+    !/\b(?:op[-\s]*amp|operational\s+amplifier|rlc|inductor|biot|lumped[-\s]*capacitance|thermal\s+time\s+constant|convection)\b/.test(lower) &&
     (/\bresist(?:or|ance)\b[\s\S]*\bcapacit(?:or|ance)\b|\bcapacit(?:or|ance)\b[\s\S]*\bresist(?:or|ance)\b|\brc\s+(?:circuit|filter|network|low[-\s]*pass|high[-\s]*pass)\b|\bcutoff\s+frequency\b|\btime\s+constant\b/.test(
       lower,
     ))
