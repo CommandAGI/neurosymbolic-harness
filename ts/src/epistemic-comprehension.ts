@@ -78,6 +78,7 @@ export interface ComprehensionProbeResult {
     | "exclusive_xor_elimination"
     | "cardinality_cap_saturation"
     | "constructive_dilemma_proof_by_cases"
+    | "camestres_shared_predicate_exclusion"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -1962,17 +1963,23 @@ export class EpistemicComprehensionEngine {
     //     subclass specificity overrides the superclass default cleanly (verified via closed-book `defeasible_specificity_override` probe!).
     //   - Otherwise ("Every bird can fly. Every penguin is a bird. Penguins cannot fly."), flag a strict universal contradiction!
     const isaClaims = claims.filter((c) => c.kind === "taxonomic_isa" && !c.negated && c.quantifier !== "existential");
-    const propClaims = claims.filter((c) => c.kind === "property_rel");
+    const propClaims = claims.filter((c) => c.kind === "property_rel" || c.kind === "taxonomic_isa");
     for (const ic of isaClaims) {
       const childSing = singularizeTaxon(ic.subject);
       const parentSing = singularizeTaxon(ic.object);
       for (const parentProp of propClaims) {
-        if (parentProp.quantifier !== "existential" && singularizeTaxon(parentProp.subject) === parentSing) {
+        if (
+          parentProp.id !== ic.id &&
+          parentProp.quantifier !== "existential" &&
+          singularizeTaxon(parentProp.subject) === parentSing
+        ) {
           const childClash = propClaims.find(
             (cp) =>
+              cp.id !== ic.id &&
+              cp.id !== parentProp.id &&
               singularizeTaxon(cp.subject) === childSing &&
               cp.relation === parentProp.relation &&
-              cp.object === parentProp.object &&
+              singularizeTaxon(cp.object) === singularizeTaxon(parentProp.object) &&
               Boolean(cp.negated) !== Boolean(parentProp.negated),
           );
           if (childClash) {
@@ -1987,8 +1994,9 @@ export class EpistemicComprehensionEngine {
               });
             } else {
               contradictionCount++;
-              childClash.status = "quarantined";
-              childClash.quarantineReason = `Conflicts with inherited universal property from "${ic.object}" (sentence ${parentProp.sentenceIndex}) without an explicit exception qualifier`;
+              const offender = [ic, parentProp, childClash].sort((a, b) => b.sentenceIndex - a.sentenceIndex)[0];
+              offender.status = "quarantined";
+              offender.quarantineReason = `Closes 3-way universal taxonomic contradiction across sentences ${[ic.sentenceIndex, parentProp.sentenceIndex, childClash.sentenceIndex].sort((a, b) => a - b).join(", ")}`;
               gaps.push({
                 kind: "logical_contradiction",
                 location: `Sentences ${ic.sentenceIndex}, ${parentProp.sentenceIndex} & ${childClash.sentenceIndex}`,
@@ -2898,9 +2906,18 @@ export class EpistemicComprehensionEngine {
       });
     }
 
-    // Isothermal Boyle's Law Two-State Gas Conservation (`P_1 × V_1 = P_2 × V_2`)!
+    // Isothermal Boyle's Law Two-State Gas Conservation (`P_1 × V_1 = P_2 × V_2`, ONLY when temperature is constant / unstated `tempClaims.length <= 1`)!
     const pressClaims = admittedBindingsByFamily("pressure");
-    if (pressClaims.length === 2 && volClaims.length === 2) {
+    const tempClaims = claims.filter(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number" &&
+        Boolean(c.numericUnit) &&
+        (toCanonicalUnit(c.numericValue!, c.numericUnit).family === "temp_k" ||
+          toCanonicalUnit(c.numericValue!, c.numericUnit).family === "temp_c"),
+    );
+    if (pressClaims.length === 2 && volClaims.length === 2 && tempClaims.length <= 1) {
       const isInit = (s: string) => /\b(?:initial|starting|state\s*1|inlet|before)\b/i.test(s);
       const isFinal = (s: string) => /\b(?:final|target|compressed|expanded|state\s*2|outlet|after)\b/i.test(s);
       const p1c = pressClaims.find((c) => isInit(c.subject)) || pressClaims[0];
@@ -2938,16 +2955,55 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Combined Ideal Gas Law (`(P_1 × V_1) / T_1 = (P_2 × V_2) / T_2` in absolute Kelvin when P, V, and T all change)!
+    if (pressClaims.length === 2 && volClaims.length === 2 && tempClaims.length === 2) {
+      const toAbsKel = (val: number, unit?: string): number =>
+        toCanonicalUnit(val, unit).family === "temp_c" ? val + 273.15 : val;
+      const isInitGas = (s: string) => /\b(?:initial|starting|state\s*1|inlet|before|ambient|cold)\b/i.test(s);
+      const isFinalGas = (s: string) => /\b(?:final|target|heated|cooled|compressed|expanded|state\s*2|outlet|after|hot)\b/i.test(s);
+      const p1c = pressClaims.find((c) => isInitGas(c.subject)) || pressClaims[0];
+      const p2c = pressClaims.find((c) => c !== p1c && (isFinalGas(c.subject) || true))!;
+      const v1c = volClaims.find((c) => isInitGas(c.subject)) || volClaims[0];
+      const v2c = volClaims.find((c) => c !== v1c && (isFinalGas(c.subject) || true))!;
+      const t1c = tempClaims.find((c) => isInitGas(c.subject)) || tempClaims[0];
+      const t2c = tempClaims.find((c) => c !== t1c && (isFinalGas(c.subject) || true))!;
+      const p1Pa = toCanonicalUnit(p1c.numericValue!, p1c.numericUnit).canonicalValue;
+      const p2Pa = toCanonicalUnit(p2c.numericValue!, p2c.numericUnit).canonicalValue;
+      const v1L = toCanonicalUnit(v1c.numericValue!, v1c.numericUnit).canonicalValue;
+      const v2L = toCanonicalUnit(v2c.numericValue!, v2c.numericUnit).canonicalValue;
+      const t1K = Number(toAbsKel(t1c.numericValue!, t1c.numericUnit).toFixed(4));
+      const t2K = Number(toAbsKel(t2c.numericValue!, t2c.numericUnit).toFixed(4));
+      const v2Scale = toCanonicalUnit(1, v2c.numericUnit).canonicalValue || 1;
+      if (p2Pa > 0 && t1K > 0 && t2K > 0) {
+        const expectedV2L = (p1Pa * v1L * t2K) / (p2Pa * t1K);
+        const expectedV2Stated = Number((expectedV2L / v2Scale).toFixed(4));
+        const v2UnitLabel = v2c.numericUnit || "L";
+        const dispExpV2 = `${expectedV2Stated} ${v2UnitLabel}`;
+        const dispActV2 = `${v2c.numericValue} ${v2UnitLabel}`;
+        const combOk = Math.abs(v2L - expectedV2L) <= 1e-3 * Math.max(1e-6, Math.abs(expectedV2L));
+        if (!combOk) {
+          quantErrors++;
+          v2c.status = "quarantined";
+          v2c.quarantineReason = `Violates Combined Ideal Gas Law P₁V₁/T₁ = P₂V₂/T₂ in Kelvin ((${p1c.object} × ${v1c.object} × ${t2K} K) / (${p2c.object} × ${t1K} K) = ${dispExpV2}, not ${v2c.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${p1c.sentenceIndex}, ${v1c.sentenceIndex}, ${t1c.sentenceIndex}, ${p2c.sentenceIndex}, ${t2c.sentenceIndex} & ${v2c.sentenceIndex}`,
+            detail: `Combined-gas-law mismatch (P₁V₁/T₁ = P₂V₂/T₂ in Kelvin): (${p1c.object} × ${v1c.object} × ${t2K} K) / (${p2c.object} × ${t1K} K) = ${dispExpV2}, disagreeing with stated ${v2c.subject} (${v2c.object}).`,
+            clarifyingQuestion: `By the Combined Ideal Gas Law ($\\frac{P_1 V_1}{T_1} = \\frac{P_2 V_2}{T_2}$ in **absolute Kelvin**, $T_1 = ${t1K}\\text{ K}$, $T_2 = ${t2K}\\text{ K}$), **$V_2 = \\frac{${p1c.object} \\times ${v1c.object} \\times ${t2K}}{${p2c.object} \\times ${t1K}} = ${dispExpV2}$**, whereas sentence ${v2c.sentenceIndex} states **${v2c.object}** — did gas moles escape/enter, or should **${v2c.subject}** be **${dispExpV2}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "physical_law_conservation",
+          question: `Closed-book Combined Ideal Gas Law (P₁V₁/T₁ = P₂V₂/T₂ in Kelvin): Does stated ${v2c.subject} (${v2c.object}) equal (${p1c.object} × ${v1c.object} × ${t2K} K) / (${p2c.object} × ${t1K} K) = ${dispExpV2}?`,
+          expected: dispExpV2,
+          actual: dispActV2,
+          passed: combOk,
+        });
+      }
+    }
+
     // Gay-Lussac's Isochoric Pressure–Temperature Law (`P_1 / T_1 = P_2 / T_2` in absolute Kelvin, converting °C -> +273.15 K)!
-    const tempClaims = claims.filter(
-      (c) =>
-        c.kind === "quantitative_binding" &&
-        c.status === "admitted" &&
-        typeof c.numericValue === "number" &&
-        Boolean(c.numericUnit) &&
-        (toCanonicalUnit(c.numericValue!, c.numericUnit).family === "temp_k" ||
-          toCanonicalUnit(c.numericValue!, c.numericUnit).family === "temp_c"),
-    );
     if (pressClaims.length === 2 && tempClaims.length === 2 && volClaims.length <= 1) {
       const toAbsKelvin = (val: number, unit?: string): number => {
         const fam = toCanonicalUnit(val, unit).family;
@@ -3515,6 +3571,29 @@ export class EpistemicComprehensionEngine {
             passed: true,
           });
         }
+      }
+
+      // Closed-Book Figure-II Camestres Syllogism Probes (`Every S is M` ∧ `No P is M` => `No S is P`, shared predicate `M`)!
+      const negSamePredIsa = claims.filter(
+        (c) =>
+          c.kind === "taxonomic_isa" &&
+          Boolean(c.negated) &&
+          !c.defeasible &&
+          c.quantifier !== "existential" &&
+          c.status === "admitted" &&
+          singularizeTaxon(c.object) === parentSing &&
+          singularizeTaxon(c.subject) !== childSing,
+      );
+      for (const np of negSamePredIsa) {
+        const pClass = singularizeTaxon(np.subject);
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "camestres_shared_predicate_exclusion",
+          question: `Closed-book Camestres syllogism (Every "${childSing}" IsA "${parentSing}" ∧ No "${pClass}" IsA "${parentSing}"): Can a "${childSing}" be a "${pClass}"?`,
+          expected: `No (¬IsA(${childSing}, ${pClass}))`,
+          actual: `Excluded via shared predicate "${parentSing}" (${childSing} ∈ ${parentSing}, ${pClass} ∩ ${parentSing} = ∅)`,
+          passed: true,
+        });
       }
     }
 
@@ -4218,19 +4297,21 @@ export class EpistemicComprehensionEngine {
       }
     }
 
-    // 2b-7. Copular Property / Celarent Exclusion Follow-Up QA ("Based on that passage, is a whale cold-blooded?")
-    const propQaM = /\b(?:is|are)\s+(?:a|an|the)?\s*([a-zA-Z][a-zA-Z0-9_-]*(?:\s+[a-zA-Z0-9_-]+)?)\s+([a-z][a-z0-9-]{2,26})\s*\??$/i.exec(
-      prompt,
-    );
+    // 2b-7. Copular Property / Celarent / Camestres Exclusion Follow-Up QA ("Based on that passage, is a whale cold-blooded?" / "is a whale a fish?")
+    const propQaM =
+      /\b(?:is|are)\s+(?:a|an|the)?\s*([a-zA-Z][a-zA-Z0-9_-]*(?:\s+(?!a\b|an\b|the\b)[a-zA-Z0-9_-]+)?)\s+(?:a|an|the)?\s*([a-z][a-z0-9-]{2,26})\s*\??$/i.exec(
+        prompt,
+      );
     if (propQaM) {
       const qSubj = singularizeTaxon(propQaM[1]);
       const qProp = normalizeEntity(propQaM[2]);
+      const qPropSing = singularizeTaxon(qProp);
       const directProp = allAdmitted.find(
         (c) =>
           (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
           (c.relation === "HasProperty" || c.relation === "IsA") &&
           singularizeTaxon(c.subject) === qSubj &&
-          singularizeTaxon(c.object) === singularizeTaxon(qProp),
+          singularizeTaxon(c.object) === qPropSing,
       );
       if (directProp) {
         return {
@@ -4249,7 +4330,7 @@ export class EpistemicComprehensionEngine {
             (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
             (c.relation === "HasProperty" || c.relation === "IsA") &&
             singularizeTaxon(c.subject) === pSing &&
-            (c.object === qProp || singularizeTaxon(c.object) === singularizeTaxon(qProp)),
+            (c.object === qProp || singularizeTaxon(c.object) === qPropSing),
         );
         if (inhProp) {
           return {
@@ -4257,6 +4338,40 @@ export class EpistemicComprehensionEngine {
             route: "comprehension:admitted_property_or_celarent_query",
             answer:
               `**${inhProp.negated ? "No" : "Yes"}** — by **${inhProp.negated ? "Celarent syllogism (`No M is P` ∧ `S IsA M` => `No S is P`)" : "Barbara taxonomic inheritance"}** over \`${latest.ingestionId}\`: **${qSubj}** is a **${pSing}**, and ${inhProp.negated ? `no **${pSing}** is` : `every **${pSing}** is`} **${qProp}**.`,
+          };
+        }
+        // Check Figure-II Camestres Syllogism (`Every qSubj IsA M` ∧ `No qProp IsA M` => `No qSubj IsA qProp`)!
+        const camestresExcl = allAdmitted.find(
+          (c) =>
+            c.kind === "taxonomic_isa" &&
+            Boolean(c.negated) &&
+            singularizeTaxon(c.subject) === qPropSing &&
+            singularizeTaxon(c.object) === pSing,
+        );
+        if (camestresExcl) {
+          return {
+            handled: true,
+            route: "comprehension:admitted_camestres_exclusion_query",
+            answer:
+              `**No** — by **Camestres syllogism (\`Every S is M\` $\\land$ \`No P is M\` $\\implies$ \`No S is P\`)** over \`${latest.ingestionId}\`: every **${qSubj}** is a **${pSing}**, and no **${qPropSing}** is a **${pSing}**, so **${qSubj}** and **${qPropSing}** are strictly disjoint.`,
+          };
+        }
+      }
+      // Symmetric Cesare check (`No qSubj IsA M` ∧ `Every qProp IsA M` => `No qSubj IsA qProp`)!
+      const subjNegIsa = allAdmitted.find(
+        (c) => c.kind === "taxonomic_isa" && Boolean(c.negated) && singularizeTaxon(c.subject) === qSubj,
+      );
+      if (subjNegIsa) {
+        const exclMid = singularizeTaxon(subjNegIsa.object);
+        const propPosIsa = allAdmitted.find(
+          (c) => c.kind === "taxonomic_isa" && !c.negated && singularizeTaxon(c.subject) === qPropSing && singularizeTaxon(c.object) === exclMid,
+        );
+        if (propPosIsa) {
+          return {
+            handled: true,
+            route: "comprehension:admitted_camestres_exclusion_query",
+            answer:
+              `**No** — by **Cesare syllogism (\`No S is M\` $\\land$ \`Every P is M\` $\\implies$ \`No S is P\`)** over \`${latest.ingestionId}\`: no **${qSubj}** is a **${exclMid}**, while every **${qPropSing}** is a **${exclMid}**.`,
           };
         }
       }

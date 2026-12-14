@@ -38,6 +38,41 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Classical Acoustic Doppler Shift Solver (`f_obs = f_0 * (c +- v_r) / (c -+ v_s)`)!
+  if (
+    (/\bdoppler\b/i.test(lo) || (/\bsiren\b|\btrain\s+horn\b|\bwhistle\b|\bemits?\s+a\b/i.test(lo) && /\bhz\b/i.test(lo))) &&
+    /\b(\d+(?:\.\d+)?)\s*hz\b/i.test(prompt) &&
+    /\b(\d+(?:\.\d+)?)\s*m\/s\b/i.test(prompt)
+  ) {
+    const f0M = /(\d+(?:\.\d+)?)\s*hz\b/i.exec(prompt);
+    const soundSpeedM = /\bspeed\s+of\s+sound[^0-9]{0,20}?(\d+(?:\.\d+)?)\s*m\/s\b|\bc\s*=\s*(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const cSound = soundSpeedM ? Number(soundSpeedM[1] || soundSpeedM[2]) : 343;
+    const promptNoC = soundSpeedM ? prompt.replace(soundSpeedM[0], "") : prompt;
+    const vsM = /(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(promptNoC);
+    if (f0M && vsM) {
+      const f0 = Number(f0M[1]);
+      const vs = Number(vsM[1]);
+      if (f0 > 0 && vs > 0 && vs < cSound) {
+        const fApproach = (f0 * cSound) / (cSound - vs);
+        const fRecede = (f0 * cSound) / (cSound + vs);
+        const asksBoth = /\b(?:versus|vs\.?|reced(?:es?|ing)|passes|after\s+it\s+passes|away)\b/i.test(lo);
+        return {
+          handled: true,
+          route: "general:acoustic_doppler_shift",
+          answer:
+            `Applying the **Acoustic Doppler Effect** for a moving source ($v_s = ${vs}\\text{ m/s}$, emitted frequency $f_0 = ${f0}\\text{ Hz}$, speed of sound $c = ${cSound}\\text{ m/s}$, stationary observer $v_r = 0$):\n\n` +
+            `• **Approaching source ($f_{\\text{approach}}$ = ${fApproach.toFixed(2)} Hz):** Wavelengths compress ahead of the source ($\\lambda' = \\frac{c - v_s}{f_0}$):\n` +
+            `  $$f_{\\text{approach}} = f_0 \\frac{c}{c - v_s} = ${f0} \\times \\frac{${cSound}}{${cSound} - ${vs}} = ${f0} \\times \\frac{${cSound}}{${Number((cSound - vs).toFixed(4))}} = \\mathbf{${fApproach.toFixed(2)}\\text{ Hz}}$$` +
+            (asksBoth
+              ? `\n• **Receding source after passing ($f_{\\text{recede}}$ = ${fRecede.toFixed(2)} Hz):** Wavelengths stretch behind the source ($\\lambda'' = \\frac{c + v_s}{f_0}$):\n` +
+                `  $$f_{\\text{recede}} = f_0 \\frac{c}{c + v_s} = ${f0} \\times \\frac{${cSound}}{${cSound} + ${vs}} = ${f0} \\times \\frac{${cSound}}{${Number((cSound + vs).toFixed(4))}} = \\mathbf{${fRecede.toFixed(2)}\\text{ Hz}}$$\n` +
+                `• **Total pitch drop as it passes:** **$-${(fApproach - fRecede).toFixed(2)}\\text{ Hz}$**`
+              : ""),
+        };
+      }
+    }
+  }
+
   // Black–Scholes / European Option Put–Call Parity Solver (`C - P = S_0 - K * exp(-r * T)`)!
   if (/\bput[-\s]*call\s+parity\b/i.test(lo) || (/\beuropean\s+put\b/i.test(lo) && /\beuropean\s+call\b/i.test(lo) && /\bstrike\b/i.test(lo))) {
     const spotM = /\bstock\s+(?:trades?\s+at|price\s+is|is(?:\s+at)?)\s+\$([\d,]+(?:\.\d+)?)|\bS_?0\s*=\s*\$?([\d,]+(?:\.\d+)?)/i.exec(

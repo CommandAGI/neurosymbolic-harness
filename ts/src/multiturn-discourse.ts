@@ -4028,7 +4028,11 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5bc. Longest Palindromic Substring (`longest_palindromic_substring(s)`) — Expand-Around-Center O(n^2) Time & O(1) Extra Space!
-  if (/\blongest_palindromic_substring\b|\blongest\s+palindromic\s+substring\b/i.test(lo) && /\b(?:python|function|def|write)\b/i.test(lo)) {
+  if (
+    (/\blongest_palindromic_substring\b|\blongest\s+palindromic\s+substring\b/i.test(lo)) &&
+    /\b(?:python|function|def|write)\b/i.test(lo) &&
+    !/\bmanacher(?:'?s)?\b|\bstrictly\s+o\(n\)\b|\blinear\s+time\b/i.test(lo)
+  ) {
     const lpsPalCode = [
       `def longest_palindromic_substring(s: str) -> str:`,
       `    if len(s) <= 1:`,
@@ -4812,6 +4816,185 @@ export function tryMultiTurnDiscourse(opts: {
         `| **Effect on $V_{\\max}$** | **Unchanged ($V_{\\max}^{\\text{app}} = V_{\\max}$)** — flooding $[S] \\to \\infty$ outcompetes $I$ completely | **Decreased ($V_{\\max}^{\\text{app}} = V_{\\max} / \\alpha$)** — removes a fraction of active enzyme molecules regardless of $[S]$ |\n` +
         `| **Effect on $K_m$** | **Increased ($K_m^{\\text{app}} = \\alpha K_m$)** — requires more $[S]$ to reach $\\tfrac{1}{2} V_{\\max}$ | **Unchanged ($K_m^{\\text{app}} = K_m$)** — surviving uninhibited enzyme binds $S$ with normal affinity |\n` +
         `| **Lineweaver–Burk ($1/v_0$ vs $1/[S]$)** | Lines intersect on the **$y$-axis** ($1/V_{\\max}$ fixed, steeper slope $\\alpha K_m / V_{\\max}$) | Lines intersect on the **$x$-axis** ($-1/K_m$ fixed, higher $y$-intercept $\\alpha / V_{\\max}$) |`,
+    };
+  }
+
+  // 5by. Multi-Turn Manacher's O(n) Linear-Time Longest Palindrome (`manacher_longest_palindrome`) -> O(n) Total Palindromic Substring Count (`count_palindromic_substrings`)!
+  if (
+    /\bmanacher(?:'?s)?\b|\bmanacher_longest_palindrome\b|\bcount_palindromic_substrings\b/i.test(lo) ||
+    (/\blongest\s+palindromic\s+substring\b/i.test(lo) && /\b(?:strictly\s+o\(n\)|linear\s+time)\b/i.test(lo)) ||
+    (latestCode && /\bdef manacher_longest_palindrome\b/.test(latestCode.code) && /\b(?:count|total|number\s+of)\b[\s\S]*\bpalindrom/i.test(lo))
+  ) {
+    const wantsCount = /\bcount_palindromic_substrings\b|\b(?:count|total|number\s+of)\s+(?:all\s+)?palindromic\s+substrings\b/i.test(
+      lo,
+    );
+    if (wantsCount) {
+      const cntFn = /\b(count_palindromic_substrings|[A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "count_palindromic_substrings";
+      const manCountCode = [
+        `def ${cntFn}(s: str) -> int:`,
+        `    if not s:`,
+        `        return 0`,
+        `    t = "^#" + "#".join(s) + "#$"`,
+        `    n = len(t)`,
+        `    p = [0] * n`,
+        `    center = 0`,
+        `    right = 0`,
+        `    total = 0`,
+        `    for i in range(1, n - 1):`,
+        `        mirror = 2 * center - i`,
+        `        if i < right:`,
+        `            p[i] = min(right - i, p[mirror])`,
+        `        while t[i + 1 + p[i]] == t[i - 1 - p[i]]:`,
+        `            p[i] += 1`,
+        `        if i + p[i] > right:`,
+        `            center = i`,
+        `            right = i + p[i]`,
+        `        # Radius p[i] in '#'-interleaved string contributes (p[i] + 1) // 2 palindromes in s`,
+        `        total += (p[i] + 1) // 2`,
+        `    return total`,
+      ].join("\n");
+      const verifyManCnt = [
+        manCountCode,
+        `assert ${cntFn}("aaa") == 6`,
+        `assert ${cntFn}("abc") == 3`,
+        `assert ${cntFn}("aba") == 4`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_manacher_count_palindromes",
+        pythonCodeToVerify: verifyManCnt,
+        answer:
+          `In Manacher's \`#\`-interleaved array \`t\`, each radius \`p[i]\` equals the maximum palindrome length in \`s\` centered at \`i\`, contributing **\`(p[i] + 1) // 2\`** distinct palindromic substrings in **strictly $O(n)$ time**:\n\n` +
+          `\`\`\`python\n${manCountCode}\n\`\`\``,
+      };
+    }
+
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "manacher_longest_palindrome";
+    const manCode = [
+      `def ${fnName}(s: str) -> str:`,
+      `    if len(s) <= 1:`,
+      `        return s`,
+      `    t = "^#" + "#".join(s) + "#$"`,
+      `    n = len(t)`,
+      `    p = [0] * n`,
+      `    center = 0`,
+      `    right = 0`,
+      `    best_center = 0`,
+      `    best_radius = 0`,
+      `    for i in range(1, n - 1):`,
+      `        mirror = 2 * center - i`,
+      `        if i < right:`,
+      `            p[i] = min(right - i, p[mirror])`,
+      `        while t[i + 1 + p[i]] == t[i - 1 - p[i]]:`,
+      `            p[i] += 1`,
+      `        if i + p[i] > right:`,
+      `            center = i`,
+      `            right = i + p[i]`,
+      `        if p[i] > best_radius:`,
+      `            best_radius = p[i]`,
+      `            best_center = i`,
+      `    start = (best_center - best_radius) // 2`,
+      `    return s[start : start + best_radius]`,
+    ].join("\n");
+    const verifyMan = [
+      manCode,
+      `assert ${fnName}("babad") in ("bab", "aba")`,
+      `assert ${fnName}("cbbd") == "bb"`,
+      `assert ${fnName}("forgeeksskeegfor") == "geeksskeeg"`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_manacher_longest_palindrome",
+      pythonCodeToVerify: verifyMan,
+      answer:
+        `**Manacher's algorithm** interleaves \`#\` sentinels (unifying odd and even lengths) and initializes each radius from its mirror \`2 * center - i\` inside the rightmost active palindrome \`[2*center - right, right]\`. Because \`right\` advances monotonically at most $2n + 2$ times across all \`while\` steps, total runtime is **strictly $O(n)$**:\n\n` +
+        `\`\`\`python\n${manCode}\n\`\`\``,
+    };
+  }
+
+  // 5bz. Maximum Bipartite Matching (`max_bipartite_matching(num_left, num_right, edges)`) via Augmenting Paths!
+  if (
+    /\bmax_bipartite_matching\b/i.test(lo) ||
+    (/\bmaximum\s+(?:bipartite\s+)?matching\b/i.test(lo) && /\bbipartite\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo))
+  ) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "max_bipartite_matching";
+    const bipCode = [
+      `def ${fnName}(`,
+      `    num_left: int,`,
+      `    num_right: int,`,
+      `    edges: list[tuple[int, int]],`,
+      `) -> tuple[int, list[tuple[int, int]]]:`,
+      `    adj: list[list[int]] = [[] for _ in range(num_left)]`,
+      `    for u, v in edges:`,
+      `        adj[u].append(v)`,
+      `    match_r: list[int] = [-1] * num_right`,
+      ``,
+      `    def dfs(u: int, seen: list[bool]) -> bool:`,
+      `        for v in adj[u]:`,
+      `            if seen[v]:`,
+      `                continue`,
+      `            seen[v] = True`,
+      `            if match_r[v] == -1 or dfs(match_r[v], seen):`,
+      `                match_r[v] = u`,
+      `                return True`,
+      `        return False`,
+      ``,
+      `    matched = 0`,
+      `    for u in range(num_left):`,
+      `        if dfs(u, [False] * num_right):`,
+      `            matched += 1`,
+      `    pairs = sorted((match_r[v], v) for v in range(num_right) if match_r[v] != -1)`,
+      `    return matched, pairs`,
+    ].join("\n");
+    const verifyBip = [
+      bipCode,
+      `cnt, prs = ${fnName}(3, 3, [(0, 0), (0, 1), (1, 0), (2, 1), (2, 2)])`,
+      `assert cnt == 3 and len(prs) == 3`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_max_bipartite_matching",
+      pythonCodeToVerify: verifyBip,
+      answer:
+        `By **Berge's Theorem**, a matching $M$ is maximum if and only if it admits no $M$-augmenting path — **Kuhn's DFS augmenting-path algorithm** finds maximum bipartite cardinality and exact \`(u, v)\` pairs cleanly in $O(V \\cdot E)$ time:\n\n` +
+        `\`\`\`python\n${bipCode}\n\`\`\``,
+    };
+  }
+
+  // 5ca. Distributed Databases: Google Spanner `TrueTime` (`[earliest, latest]` GPS + Atomic Clock `2*epsilon` Commit-Wait)!
+  if (/\bspanner\b[\s\S]*\btruetime\b|\btruetime\b[\s\S]*\b(?:commit[-\s]*wait|external\s+consistency|serializability)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_spanner_truetime_commit_wait",
+      answer:
+        `**Google Spanner** achieves **external consistency (strict linearizable serializability)** across planet-scale datacenters without global cross-shard read locks by exposing physical clock uncertainty explicitly via the **\`TrueTime\` API** (\`TT.now() -> [earliest, latest]\`, half-width $\\epsilon \\approx 1\\text{–}7\\text{ ms}$ backed by redundant **GPS receivers + rubidium atomic clocks** in every datacenter):\n\n` +
+        `1. **External Consistency Invariant ($T_1 \\text{ finishes before } T_2 \\text{ starts} \\implies s_1 < s_2$):**\n` +
+        `   - Because \`TT.now()\` guarantees true wall-clock time $t_{\\text{abs}} \\in [\\text{earliest}, \\text{latest}]$, Spanner enforces two simple rules on a Paxos leader committing write transaction $T_i$:\n` +
+        `     1. **Start Rule:** Assign commit timestamp $s_i \\ge \\text{TT.now().latest}$ (after acquiring locks / receiving 2PC prepare timestamps).\n` +
+        `     2. **Commit-Wait Rule:** Delay making $T_i$'s writes visible (and before replying "committed" to the client!) **until $\\text{TT.after}(s_i)$ is true** — i.e., until $\\text{TT.now().earliest} > s_i$ (an average wait of $\\approx 2\\epsilon$).\n` +
+        `2. **Why Commit-Wait Proves $s_1 < s_2$ Across Continents With Zero Messaging:**\n` +
+        `   - By Commit-Wait on $T_1$, $s_1 < t_{\\text{abs}}(\\text{commit\\_done}(T_1))$.\n` +
+        `   - Since $T_2$ starts after $T_1$ finishes, $t_{\\text{abs}}(\\text{commit\\_done}(T_1)) \\le t_{\\text{abs}}(\\text{start}(T_2)) \\le \\text{TT.now().latest}_{T_2} \\le s_2$, guaranteeing **$s_1 < s_2$**!\n` +
+        `3. **Payoff — Lock-Free Global Read-Only Transactions:** Any read-only transaction simply picks $s_{\\text{read}} = \\text{TT.now().latest}$ and reads immutable MVCC snapshots at $s_{\\text{read}}$ from the nearest sufficiently caught-up replica with **zero locks and zero 2PC**!`,
+    };
+  }
+
+  // 5cb. Machine Learning / Scaling: Mixture-of-Experts (`MoE`) Routing Collapse, Auxiliary Load-Balancing Loss & Capacity Factor!
+  if (/\bmixture[-\s]*of[-\s]*experts?\b|\bmoe\b[\s\S]*\b(?:rout(?:er|ing)|collapse|load[-\s]*balanc|capacity\s+factor|top[-\s]*k)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_moe_routing_collapse_and_load_balancing",
+      answer:
+        `In **sparse Mixture-of-Experts (MoE) Transformers** (Switch Transformer, GShard, Mixtral, DeepSeek-MoE), naive top-$k$ router training collapses onto 1–2 experts due to a **rich-get-richer positive feedback loop**:\n\n` +
+        `1. **Why Naive Top-$k$ Routing Collapses:**\n` +
+        `   - Only the top-$k$ selected experts ($k \\ll N$) receive non-zero task-loss gradients on a token.\n` +
+        `   - Whichever expert initially reduces loss slightly faster gets **both** better weights *and* higher router logits $g_i(x)$ on the next step — starving the remaining $N - k$ experts into permanently dead parameters and destroying sparse parameter capacity.\n` +
+        `2. **Switch / GShard Auxiliary Load-Balancing Loss ($\\mathcal{L}_{\\text{aux}}$):**\n` +
+        `   - Let $f_i = \\frac{1}{T}\\sum_{x} \\mathbf{1}[\\text{token } x \\text{ routed to expert } i]$ be the **hard dispatched token fraction** and $P_i = \\frac{1}{T}\\sum_{x} p_i(x)$ be the **differentiable mean router probability** across the batch of $T$ tokens:\n` +
+        `     $$\\mathcal{L}_{\\text{aux}} = \\alpha \\cdot N \\sum_{i=1}^{N} f_i \\cdot P_i$$\n` +
+        `   - Since $\\sum_i f_i = 1$ and $\\sum_i P_i = 1$, $\\mathcal{L}_{\\text{aux}}$ is minimized (attaining $\\alpha$) **if and only if routing is uniform ($f_i = P_i = 1/N$)**, while differentiating through $P_i$ pushes overloaded experts' logits down (often paired with **router z-loss** $\\frac{1}{T}\\sum (\\log \\sum_j e^{z_j})^2$ to prevent logit explosion).\n` +
+        `3. **Expert Capacity Factor ($\\text{CF}$) & Distributed All-to-All Buffers:**\n` +
+        `   - Across GPU expert-parallel ranks, static tensor shapes allocate each expert buffer size $B_i = \\left\\lceil \\text{CF} \\cdot \\frac{T \\cdot k}{N} \\right\\rceil$ (typically $\\text{CF} \\in [1.0, 1.25]$). Any overflow tokens beyond $B_i$ are **dropped to the residual skip connection** (or rerouted in dropless MegaBlocks block-sparse kernels).`,
     };
   }
 

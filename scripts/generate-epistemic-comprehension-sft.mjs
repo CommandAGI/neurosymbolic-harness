@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 1400;
+  const totalFamilies = 2000;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 14;
+    const kind = i % 20;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -339,7 +339,7 @@ async function main() {
           family: "biconditional_iff_sufficiency",
         });
       }
-    } else {
+    } else if (kind === 13) {
       // 14. Transitive Modus Tollens Chain ('If A fails, B promotes. If B promotes, C updates. C does not update.') -> UNDERSTOOD + Modus Tollens QA!
       const eng = new EpistemicComprehensionEngine();
       const passage = `If ${a} fails, ${b} promotes. If ${b} promotes, ${c} updates. ${c} does not update.`;
@@ -352,6 +352,100 @@ async function main() {
             [`Based on that report, did ${a} fail?`, r2.answer],
           ],
           family: "modus_tollens_chain_deduction",
+        });
+      }
+    } else if (kind === 14) {
+      // 15. Conjunctive De Morgan Prerequisite Interlock ('P requires both Q and R. R is offline.') -> UNDERSTOOD + interlock QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `${a} requires both ${b} and ${c}. ${c} is offline.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that interlock, can ${a} be active?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and audit this interlock: ${passage}`, conciseReportReply(r1)],
+            [`Based on that interlock, can ${a} be active?`, r2.answer],
+          ],
+          family: "conjunctive_prerequisite_interlock",
+        });
+      }
+    } else if (kind === 15) {
+      // 16. Symmetric & Transitive Equivalence Closure ('A is equivalent to B. B is equivalent to C.') -> UNDERSTOOD + equivalence QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Node ${a} is equivalent to Node ${b}. Node ${b} is equivalent to Node ${c}.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that spec, is Node ${c} equivalent to Node ${a}?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this equivalence spec: ${passage}`, conciseReportReply(r1)],
+            [`Based on that spec, is Node ${c} equivalent to Node ${a}?`, r2.answer],
+          ],
+          family: "symmetric_transitive_equivalence",
+        });
+      }
+    } else if (kind === 16) {
+      // 17. Exclusive XOR Disjunction ('Either A or B ..., but not both. A is active.') -> UNDERSTOOD + Modus Ponendo Tollens QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Either primary ${a} or backup ${b} carries traffic, but not both. Primary ${a} is active.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that rule, is backup ${b} active?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Read and audit this routing rule: ${passage}`, conciseReportReply(r1)],
+            [`Based on that rule, is backup ${b} active?`, r2.answer],
+          ],
+          family: "exclusive_xor_elimination",
+        });
+      }
+    } else if (kind === 17) {
+      // 18. Generalized k-of-n Cardinality Quorum Saturation ('At most 2 replicas... Alpha & Beta active') -> UNDERSTOOD + Gamma QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `At most 2 replicas can be active simultaneously. Replica ${a} is active. Replica ${b} is active.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that cluster spec, can Replica ${c} be active?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and audit this cluster spec: ${passage}`, conciseReportReply(r1)],
+            [`Based on that cluster spec, can Replica ${c} be active?`, r2.answer],
+          ],
+          family: "cardinality_cap_saturation",
+        });
+      }
+    } else if (kind === 18) {
+      // 19. Gay-Lussac / Charles Gas Conservation Violation in Kelvin -> quarantine -> Socratic repair -> UNDERSTOOD!
+      const eng = new EpistemicComprehensionEngine();
+      const useCharles = i % 2 === 0;
+      const passage = useCharles
+        ? `Initial gas volume is 4 L. Initial gas temperature is 300 K. Final gas temperature is 450 K. Final gas volume is 8 L.`
+        : `Initial chamber pressure is 3 bar. Initial chamber temperature is 300 K. Final chamber temperature is 600 K. Final chamber pressure is 9 bar.`;
+      const fixMsg = useCharles ? `Final gas volume is 6 L` : `Final chamber pressure is 6 bar`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fixMsg);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this thermal gas spec: ${passage}`, conciseReportReply(r1)],
+            [fixMsg, r2.answer],
+          ],
+          family: "kelvin_gas_law_conservation_and_repair",
+        });
+      }
+    } else {
+      // 20. Constructive Dilemma Proof-by-Cases ('Either A or B fires. If A fires, C closes. If B fires, C closes.') -> UNDERSTOOD + QA!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Either primary ${a} or secondary ${b} fires. If primary ${a} fires, safety ${c} closes. If secondary ${b} fires, safety ${c} closes.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that safety spec, does safety ${c} close?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this safety spec: ${passage}`, conciseReportReply(r1)],
+            [`Based on that safety spec, does safety ${c} close?`, r2.answer],
+          ],
+          family: "constructive_dilemma_proof_by_cases",
         });
       }
     }

@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, tables, defeasible specificity, rate*time, Allen temporal, disjunctive failover, P=V*I, Celarent, comparative order, m=rho*V, biconditional iff, subcontraries, or Modus Tollens
-                variant = i % 18
+                # Genuinely understood across 23 structural families (including Waves 31-35)
+                variant = i % 23
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -345,15 +345,37 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Transitive Modus Tollens chain ("If A fails, B promotes. If B promotes, C updates. C does not update.")
                     txt = f"If {a} fails, {b} promotes. If {b} promotes, {c} updates. {c.capitalize()} does not update."
                     feats = [1.0, 1.0, 0.86, 0.20, 0.0, 0.0, 0.84, 1.0]
+                elif variant == 17:
+                    # Valid Conjunctive De Morgan Prerequisite Interlock
+                    txt = f"{a.capitalize()} requires both {b} and {c}. {c.capitalize()} is offline."
+                    feats = [1.0, 1.0, 0.84, 0.20, 0.0, 0.0, 0.83, 1.0]
+                elif variant == 18:
+                    # Valid Symmetric & Transitive Equivalence Closure
+                    txt = f"Node {a} is equivalent to Node {b}. Node {b} is equivalent to Node {c}."
+                    feats = [1.0, 1.0, 0.85, 0.0, 0.0, 0.0, 0.84, 1.0]
+                elif variant == 19:
+                    # Valid Exclusive XOR Disjunction ("Either A or B ..., but not both. A is active.")
+                    txt = f"Either primary {a} or backup {b} carries traffic, but not both. Primary {a} is active."
+                    feats = [1.0, 1.0, 0.83, 0.15, 0.0, 0.0, 0.82, 1.0]
+                elif variant == 20:
+                    # Valid k-of-n Cardinality Quorum Saturation ("At most 2 replicas ... Alpha & Beta active.")
+                    txt = f"At most 2 replicas can be active simultaneously. Replica {a} is active. Replica {b} is active."
+                    feats = [1.0, 1.0, 0.86, 0.0, 0.25, 0.0, 0.85, 1.0]
+                elif variant == 21:
+                    # Valid Constructive Dilemma Proof-by-Cases
+                    txt = f"Either primary {a} or secondary {b} fires. If primary {a} fires, safety {c} closes. If secondary {b} fires, safety {c} closes."
+                    feats = [1.0, 1.0, 0.88, 0.0, 0.0, 0.0, 0.86, 1.0]
                 else:
-                    # Valid P = V * I electrical law
-                    v_val = rng.choice([12, 24, 48])
-                    i_val = rng.choice([2, 3, 5])
-                    p_val = v_val * i_val
-                    txt = (
-                        f"Supply voltage is {v_val} V. Load current is {i_val} A. "
-                        f"Power dissipation is {p_val} W."
-                    )
+                    # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
+                    phys_pick = (i // 23) % 3
+                    if phys_pick == 0:
+                        v_val = rng.choice([12, 24, 48])
+                        i_val = rng.choice([2, 3, 5])
+                        txt = f"Supply voltage is {v_val} V. Load current is {i_val} A. Power dissipation is {v_val * i_val} W."
+                    elif phys_pick == 1:
+                        txt = "Initial chamber pressure is 3 bar. Initial chamber temperature is 300 K. Final chamber temperature is 600 K. Final chamber pressure is 6 bar."
+                    else:
+                        txt = "Initial gas volume is 4 L. Initial gas temperature is 300 K. Final gas temperature is 450 K. Final gas volume is 6 L."
                     feats = [1.0, 1.0, 0.78, 0.0, 0.75, 0.0, 0.83, 1.0]
                 samples.append({"text": txt, "feats": feats, "understood": 1.0, "mode": 0})
 
@@ -365,8 +387,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 1})
 
             elif mode_idx == 2:
-                # Logical / causal contradiction (unscoped clash, SAME-regime clash, taxonomic clash, mutex clash, Celarent clash, comparative cycle, Square-of-Opposition ∀¬ vs ∃, or Modus Tollens clash)
-                c_sub = (i // 4) % 8
+                # Logical / causal contradiction across 13 distinct deduction clashes (including Waves 31-35)
+                c_sub = (i // 4) % 13
                 if c_sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}. "
@@ -396,6 +418,19 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"If {a} fails, {b} promotes. If {b} promotes, {c} updates. "
                         f"{c.capitalize()} does not update. {a.capitalize()} fails."
                     )
+                elif c_sub == 7:
+                    txt = f"{a.capitalize()} requires both {b} and {c}. {c.capitalize()} is offline. {a.capitalize()} is active."
+                elif c_sub == 8:
+                    txt = f"Node {a} is equivalent to Node {b}. Node {b} is equivalent to Node {c}. Node {a} is not equivalent to Node {c}."
+                elif c_sub == 9:
+                    txt = f"Either primary {a} or backup {b} carries traffic, but not both. Primary {a} is active. Backup {b} is active."
+                elif c_sub == 10:
+                    txt = f"At most 2 replicas can be active simultaneously. Replica {a} is active. Replica {b} is active. Replica {c} is active."
+                elif c_sub == 11:
+                    txt = (
+                        f"Either primary {a} or secondary {b} fires. If primary {a} fires, safety {c} closes. "
+                        f"If secondary {b} fires, safety {c} closes. Safety {c} does not close."
+                    )
                 else:
                     txt = (
                         f"System {a} is faster than System {b}. System {b} is faster than System {c}. "
@@ -405,8 +440,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency (bound violation, cross-unit, dimensional, ledger, >100%, table, rate*duration, temporal, additive budget, P!=V*I, d!=v*t, m!=rho*V, F!=m*a, or v!=f*lambda)
-                sub = (i // 4) % 14
+                # Quantitative inconsistency across 19 physical/conservation/bound laws (including Waves 31-35)
+                sub = (i // 4) % 19
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -467,6 +502,16 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "Thruster mass is 25 kg. Peak acceleration is 4 m/s^2. Thrust force is 140 N."
                 elif sub == 12:
                     txt = "Carrier frequency is 500 Hz. Acoustic wavelength is 0.68 m. Wave propagation speed is 410 m/s."
+                elif sub == 13:
+                    txt = "Projectile mass is 4 kg. Impact velocity is 10 m/s. Kinetic energy is 310 J."
+                elif sub == 14:
+                    txt = "Initial gas pressure is 2 bar. Initial gas volume is 6 L. Final gas pressure is 4 bar. Final gas volume is 5 L."
+                elif sub == 15:
+                    txt = "Stock solution concentration is 2 mol/L. Stock solution volume is 25 mL. Diluted solution concentration is 0.5 mol/L. Diluted solution volume is 150 mL."
+                elif sub == 16:
+                    txt = "Initial chamber pressure is 3 bar. Initial chamber temperature is 300 K. Final chamber temperature is 600 K. Final chamber pressure is 9 bar."
+                elif sub == 17:
+                    txt = "Initial gas volume is 4 L. Initial gas temperature is 300 K. Final gas temperature is 450 K. Final gas volume is 8 L."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -488,7 +533,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 6000), build_split(val_concepts, 1500)
+    return build_split(train_concepts, 7600), build_split(val_concepts, 1900)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:
@@ -544,7 +589,7 @@ def main() -> None:
     total_params = sum(p.numel() for p in model.parameters())
     opt = torch.optim.AdamW(model.parameters(), lr=9e-4, weight_decay=0.01)
 
-    steps = 620
+    steps = 760
     bs = 64
     model.train()
     for step in range(1, steps + 1):

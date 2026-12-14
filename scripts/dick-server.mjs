@@ -959,7 +959,7 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
       ctxLo,
     );
   const isMlTransformerCtx =
-    /\b(embedding|embeddings|attention|transformer|transformers|rotary|positional|token|tokens|llm|neural|gradient|logits|qkv)\b/.test(
+    /\b(embedding|embeddings|attention|transformer|transformers|rotary|positional|token|tokens|llm|llms|neural|gradient|logits|qkv|moe|mixture-of-experts|router|layernorm|rmsnorm|pre-norm|decoder|encoder)\b/.test(
       ctxLo,
     ) || /\bRoPE\b/.test(String(utterance || ""));
   const isDistSysOrConcurrencyCtx =
@@ -996,9 +996,12 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
         }
         if (
           isMlTransformerCtx &&
-          (r.key === "rope" || /\bthreads?, like flax|hemp|twisting fibers\b/i.test(r.definition))
+          (r.key === "rope" ||
+            /\b(threads?, like flax|hemp|twisting fibers|transfers electrical energy from one electrical circuit)\b/i.test(
+              r.definition,
+            ))
         ) {
-          continue; // Never match physical flax/hemp rope on RoPE (Rotary Position Embedding) queries!
+          continue; // Never match physical flax rope or AC electrical-coil transformers in ML/Transformer queries!
         }
         if (
           isDistSysOrConcurrencyCtx &&
@@ -5483,20 +5486,23 @@ const server = http.createServer(async (req, res) => {
           ? effectiveText
               .replace(/,?\s*(?:where|such\s+that|\bassert\b)[\s\S]*$/i, "")
               .replace(/\bfunction\s+(?:named\s+|called\s+)?`?[a-zA-Z_][a-zA-Z0-9_]*\s*\([^)]*\)`?/i, "function")
+              .replace(/[.]+$/, "")
               .trim() + "."
           : effectiveText;
         const paramNameM = reqSigForCheck && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test((reqSigForCheck[2] || "").trim())
           ? (reqSigForCheck[2] || "").trim()
           : null;
-        const conciseMbppPrompt =
-          isExplicitPythonFnAsk && paramNameM
-            ? strippedBasePrompt
-                .replace(/\s*\([^)]{3,48}\)/g, "")
-                .replace(/\bfunction\s+that\s+([a-z]+?)s\s+how\s+many\b/i, "function to $1")
-                .replace(new RegExp(`\\b(?:appear\\s+)?in\\s+\`?${paramNameM}\`?(?=[.\\s]|$)`, "i"), "in a given input")
-                .replace(/\s+/g, " ")
-                .trim()
-            : strippedBasePrompt;
+        const conciseMbppPrompt = isExplicitPythonFnAsk
+          ? strippedBasePrompt
+              .replace(/^write\b/i, "Write")
+              .replace(/\s*\([^)]{3,48}\)/g, "")
+              .replace(/\bfunction\s+(?:that\s+(?:returns|computes|calculates|finds)|returning|computing|calculating|finding)\b/i, "function to find")
+              .replace(/\bfunction\s+that\s+([a-z]+?)s\s+how\s+many\b/i, "function to $1")
+              .replace(/\b(even|odd)\s+positive\s+integers\b/gi, "$1 natural numbers")
+              .replace(paramNameM ? new RegExp(`\\b(?:appear\\s+)?in\\s+\`?${paramNameM}\`?(?=[.\\s]|$)`, "i") : /$^/, "in a given input")
+              .replace(/\s+/g, " ")
+              .trim()
+          : strippedBasePrompt;
 
         const isSelfContainedCodeAsk =
           isExplicitPythonFnAsk && !/\b(it|that|above|previous|earlier|same|refactor|modify)\b/i.test(effectiveText);

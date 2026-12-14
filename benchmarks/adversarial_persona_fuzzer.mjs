@@ -3141,6 +3141,99 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 105: Wave 36 — Camestres Taxonomic Exclusion & Combined Ideal Gas Law P1*V1/T1=P2*V2/T2 Auditing ──
+  {
+    sessionId: "fuzz_wave36_epistemic_camestres_and_combined_gas",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEvery whale is a mammal. No fish is a mammal. Every whale is a fish.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*logical_contradiction/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEvery whale is a mammal. No fish is a mammal.",
+        mustMatch: /UNDERSTOOD[\s\S]*camestres_shared_predicate_exclusion/i,
+      },
+      {
+        prompt: "Based on that passage, is a whale a fish?",
+        mustMatch: /^\*\*No\*\*[\s\S]*Camestres/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nInitial gas pressure is 2 bar. Initial gas volume is 6 L. Initial gas temperature is 300 K. Final gas pressure is 4 bar. Final gas temperature is 450 K. Final gas volume is 7 L.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Combined-gas-law/i,
+        mustNotMatch: /Boyle's-law/i,
+      },
+      {
+        prompt: "Final gas volume is 4.5 L",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 106: Wave 36 — Wilson, AM-GM-HM, Manacher O(n), Kuhn Bipartite Matching, False Sharing, Spanner TrueTime, MoE & Doppler ──
+  {
+    sessionId: "fuzz_wave36_wilson_amgmhm_manacher_bipartite_spanner_moe_doppler",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `manacher_longest_palindrome(s)` finding the longest palindromic substring in strictly O(n) linear time using Manachers center-mirroring algorithm",
+        mustMatch: /def manacher_longest_palindrome[\s\S]*mirror = 2 \* center - i/,
+        pyAssert:
+          'assert manacher_longest_palindrome("forgeeksskeegfor") == "geeksskeeg" and manacher_longest_palindrome("cbbd") == "bb"',
+      },
+      {
+        prompt:
+          "now write `count_palindromic_substrings(s)` counting all palindromic substrings in strictly O(n) time using Manachers radius array",
+        mustMatch: /def count_palindromic_substrings/,
+        pyAssert: 'assert count_palindromic_substrings("aaa") == 6 and count_palindromic_substrings("aba") == 4',
+      },
+      {
+        prompt:
+          "write a python function `max_bipartite_matching(num_left, num_right, edges)` returning the maximum matching cardinality and matched pairs in a bipartite graph",
+        mustMatch: /def max_bipartite_matching/,
+        pyAssert:
+          "cnt, prs = max_bipartite_matching(3, 3, [(0,0),(0,1),(1,0),(2,1),(2,2)]); assert cnt == 3 and len(prs) == 3",
+      },
+      {
+        prompt:
+          "prove Wilsons theorem that for every prime p, (p - 1)! is congruent to -1 mod p, and show it fails for composite n = 6",
+        mustMatch: /HARD_VERIFIED[\s\S]*finite_field_inverse_pairing/,
+      },
+      {
+        prompt:
+          "prove the AM-GM-HM inequality chain (a + b) / 2 >= sqrt(a * b) >= 2 * a * b / (a + b) for all positive real numbers a, b > 0",
+        mustMatch: /HARD_VERIFIED[\s\S]*reciprocal_am_gm_duality/,
+      },
+      {
+        prompt:
+          "what is CPU cache-line false sharing under the MESI coherence protocol when two threads update adjacent fields of a struct, and how does 64-byte alignment padding fix it?",
+        mustMatch: /MESI[\s\S]*64-byte/i,
+      },
+      {
+        prompt:
+          "how does Google Spanner use TrueTime GPS + atomic clock uncertainty bounds [earliest, latest] and commit-wait to achieve external consistency (strict serializability) across global datacenters?",
+        mustMatch: /Commit-Wait[\s\S]*2\\epsilon/i,
+      },
+      {
+        prompt:
+          "in Mixture-of-Experts (MoE) Transformers, why does naive top-k router training suffer from expert routing collapse, and how do auxiliary load-balancing loss and capacity factors work?",
+        mustMatch: /f_i \\cdot P_i[\s\S]*Capacity Factor/i,
+        mustNotMatch: /transfers electrical energy from one electrical circuit/i,
+      },
+      {
+        prompt: "why do modern Transformer LLMs use Pre-Norm LayerNorm or RMSNorm instead of BatchNorm?",
+        mustMatch: /RMSNorm[\s\S]*BatchNorm/,
+      },
+      {
+        prompt:
+          "an ambulance siren emits a 700 Hz tone while approaching a stationary observer at 30 m/s (speed of sound 343 m/s). what frequency does the observer hear as it approaches versus after it passes and recedes at 30 m/s?",
+        mustMatch: /767\.09 Hz[\s\S]*643\.70 Hz/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
