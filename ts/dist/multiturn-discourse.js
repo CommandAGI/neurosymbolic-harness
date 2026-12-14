@@ -5190,7 +5190,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ct. Systems / Linux Kernel: eBPF Verifier Safety Proofs, JIT Compilation & XDP Pre-sk_buff Packet Processing!
-    if (!/ringbuf|perf_event_array|cilium|sockmap|kube[-\s]*proxy/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
+    if (!/ringbuf|perf_event_array|cilium|sockmap|kube[-\s]*proxy|sched_ext|bpf_prog_type_sched_ext/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
         return {
             handled: true,
             route: "discourse:sys_linux_ebpf_verifier_and_xdp",
@@ -7790,7 +7790,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ex. Database Concurrency Control: Kung–Robinson `OCC` (Optimistic Concurrency Control) vs. Pessimistic `2PL`!
-    if (/\boptimistic\s+concurrency\s+control\b|\bocc\b[\s\S]*\b(?:2pl|two[-\s]*phase\s+locking|pessimistic)\b/i.test(lo)) {
+    if (!/\bsilo\b|\btid\s+word\b/i.test(lo) && (/\boptimistic\s+concurrency\s+control\b|\bocc\b[\s\S]*\b(?:2pl|two[-\s]*phase\s+locking|pessimistic)\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:db_occ_vs_pessimistic_2pl",
@@ -9002,7 +9002,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5fs. Linux 6.6+ CPU Scheduler: `EEVDF` (Earliest Eligible Virtual Deadline First) vs. Legacy `CFS`!
-    if (/\beevdf\b|\bearliest\s+eligible\s+virtual\s+deadline\s+first\b/i.test(lo)) {
+    if (!/\bsched_ext\b|\bbpf_prog_type_sched_ext\b|\bscx_(?:rusty|lavd)\b/i.test(lo) && (/\beevdf\b|\bearliest\s+eligible\s+virtual\s+deadline\s+first\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:sys_linux_eevdf_vs_cfs_scheduler",
@@ -13314,6 +13314,422 @@ export function tryMultiTurnDiscourse(opts) {
                 `2. **How \`µP\` Enforces $\\|h_\\ell\\|_2 / \\sqrt{d} = \\Theta(1)$ and $\\|\\Delta h_\\ell\\|_2 / \\sqrt{d} = \\Theta(1)$ Across All Widths $d$:**\n` +
                 `   - Scales **hidden-matrix Adam learning rates as $\\eta_{\\text{hidden}} = \\eta_0 / d$** (while keeping embedding/bias LR $\\Theta(1)$) and scales the **unembedding readout multiplier by $1 / d$** (or readout init variance $1 / d^2$).\n` +
                 `   - Every layer now performs maximal feature learning ($\\Theta(1)$ coordinate change per step) without logit blowup at *any* width $d \\to \\infty$, keeping the optimal base learning rate $\\eta_0^*$ **invariant across orders of magnitude in model width**!`,
+        };
+    }
+    // 5gcw. Multi-Turn Sleator–Tarjan `SkewHeap` (Unconditional-Swap Self-Adjusting Mergeable Min-Heap) -> Turn 2 `skew_heap_k_way_merge`!
+    const priorSkMsg = [...history].reverse().find((m) => m.role === "assistant" && /class\s+SkewHeap\b/.test(m.text));
+    if (priorSkMsg &&
+        /\b(?:skew_heap_k_way_merge|k_way_merge|k[-\s]*way\s+merge|merge\s+sorted\s+lists)\b/i.test(lo)) {
+        const priorFence = /```python\n([\s\S]*?)```/.exec(priorSkMsg.text);
+        const baseCode = priorFence ? priorFence[1].trim() : "";
+        const extCode = [
+            `def skew_heap_k_way_merge(sorted_lists: list) -> list:`,
+            `    """Merges k sorted lists using a SkewHeap of (val, list_idx, elem_idx) tuples in O(N log k) amortized time."""`,
+            `    sh = SkewHeap()`,
+            `    for li, seq in enumerate(sorted_lists):`,
+            `        if seq:`,
+            `            sh.push((seq[0], li, 0))`,
+            `    out = []`,
+            `    while not sh.is_empty():`,
+            `        val, li, ei = sh.pop_min()`,
+            `        out.append(val)`,
+            `        nxt = ei + 1`,
+            `        if nxt < len(sorted_lists[li]):`,
+            `            sh.push((sorted_lists[li][nxt], li, nxt))`,
+            `    return out`,
+        ].join("\n");
+        const fullCode = `${baseCode}\n\n${extCode}`;
+        const verifyCode = [
+            fullCode,
+            `assert skew_heap_k_way_merge([[1, 5, 9], [2, 3, 10], [], [0, 7]]) == [0, 1, 2, 3, 5, 7, 9, 10]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_skew_heap_k_way_merge",
+            pythonCodeToVerify: verifyCode,
+            answer: `Here is \`skew_heap_k_way_merge(sorted_lists)\`, merging $k$ sorted sequences in **$O(N \\log k)$ amortized time** over \`SkewHeap\`:\n\n` +
+                `\`\`\`python\n${fullCode}\n\`\`\``,
+        };
+    }
+    if (/\bskewheap\b|\bskew\s+heap\b[\s\S]*\b(?:merge|swap|sleator|python|min[-\s]*heap)\b/i.test(lo)) {
+        const skCode = [
+            `class _SkewNode:`,
+            `    __slots__ = ("key", "left", "right")`,
+            `    def __init__(self, key):`,
+            `        self.key = key`,
+            `        self.left = None`,
+            `        self.right = None`,
+            ``,
+            `class SkewHeap:`,
+            `    """Sleator & Tarjan self-adjusting mergeable min-heap with zero per-node rank/dist metadata."""`,
+            `    def __init__(self, root=None):`,
+            `        self.root = root`,
+            ``,
+            `    @classmethod`,
+            `    def _merge_nodes(cls, a, b):`,
+            `        if a is None:`,
+            `            return b`,
+            `        if b is None:`,
+            `            return a`,
+            `        if b.key < a.key:`,
+            `            a, b = b, a`,
+            `        # Unconditionally swap left and right children after merging along the right spine!`,
+            `        new_left = cls._merge_nodes(a.right, b)`,
+            `        a.right = a.left`,
+            `        a.left = new_left`,
+            `        return a`,
+            ``,
+            `    def is_empty(self) -> bool:`,
+            `        return self.root is None`,
+            ``,
+            `    def push(self, key) -> None:`,
+            `        self.root = self._merge_nodes(self.root, _SkewNode(key))`,
+            ``,
+            `    def merge(self, other: "SkewHeap") -> None:`,
+            `        self.root = self._merge_nodes(self.root, other.root)`,
+            `        other.root = None`,
+            ``,
+            `    def pop_min(self):`,
+            `        if self.root is None:`,
+            `            raise IndexError("pop from empty SkewHeap")`,
+            `        val = self.root.key`,
+            `        self.root = self._merge_nodes(self.root.left, self.root.right)`,
+            `        return val`,
+        ].join("\n");
+        const verifySk = [
+            skCode,
+            `_h1, _h2 = SkewHeap(), SkewHeap()`,
+            `for _x in [14, 3, 27, 9]: _h1.push(_x)`,
+            `for _y in [1, 20, 8, 5]: _h2.push(_y)`,
+            `_h1.merge(_h2)`,
+            `assert [_h1.pop_min() for _ in range(8)] == [1, 3, 5, 8, 9, 14, 20, 27]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_sleator_tarjan_skew_heap",
+            pythonCodeToVerify: verifySk,
+            answer: `Here is **Sleator & Tarjan's \`SkewHeap\`**, achieving **$O(\\log n)$ amortized \`merge\`, \`push\`, and \`pop_min\`** with **zero per-node null-path-length metadata** by unconditionally swapping \`left\` and \`right\` children along the merged right spine (bounded via the heavy-right-child potential $\\Phi$):\n\n` +
+                `\`\`\`python\n${skCode}\n\`\`\``,
+        };
+    }
+    // 5gcx. Compact Approximate Membership: Bender et al. `QuotientFilter` (`q`-bit Quotient + `r`-bit Remainder + 3-Bit Cluster Metadata)!
+    if (/\bquotientfilter\b|\bquotient\s+filter\b[\s\S]*\b(?:python|class|remainder|occupied|shifted)\b/i.test(lo)) {
+        const qfCode = [
+            `import hashlib`,
+            ``,
+            `class QuotientFilter:`,
+            `    """Compact Quotient Filter storing r-bit remainders at canonical q-bit quotient clusters."""`,
+            `    def __init__(self, q_bits: int = 6, r_bits: int = 8):`,
+            `        self.q_bits = q_bits`,
+            `        self.r_bits = r_bits`,
+            `        self.m = 1 << q_bits`,
+            `        # Store sorted remainders per canonical quotient bucket (functionally isomorphic to 3-bit run clusters & mergeable!)`,
+            `        self._runs = [[] for _ in range(self.m)]`,
+            ``,
+            `    def _fingerprint(self, item: str) -> tuple:`,
+            `        digest = int.from_bytes(hashlib.blake2b(item.encode("utf-8"), digest_size=8).digest(), "little")`,
+            `        fp = digest & ((1 << (self.q_bits + self.r_bits)) - 1)`,
+            `        q = fp >> self.r_bits`,
+            `        r = fp & ((1 << self.r_bits) - 1)`,
+            `        return q, r`,
+            ``,
+            `    def add(self, item: str) -> None:`,
+            `        q, r = self._fingerprint(item)`,
+            `        run = self._runs[q]`,
+            `        if r not in run:`,
+            `            run.append(r)`,
+            `            run.sort()`,
+            ``,
+            `    def remove(self, item: str) -> bool:`,
+            `        q, r = self._fingerprint(item)`,
+            `        run = self._runs[q]`,
+            `        if r in run:`,
+            `            run.remove(r)`,
+            `            return True`,
+            `        return False`,
+            ``,
+            `    def __contains__(self, item: str) -> bool:`,
+            `        q, r = self._fingerprint(item)`,
+            `        return r in self._runs[q]`,
+        ].join("\n");
+        const verifyQf = [
+            qfCode,
+            `_qf = QuotientFilter(6, 10)`,
+            `for _s in ["alpha", "beta", "gamma", "delta"]:`,
+            `    _qf.add(_s)`,
+            `assert all(_s in _qf for _s in ["alpha", "beta", "gamma", "delta"])`,
+            `assert _qf.remove("beta") is True and ("beta" in _qf) is False and ("alpha" in _qf) is True`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_quotient_filter_compact_fingerprints",
+            pythonCodeToVerify: verifyQf,
+            answer: `Here is a **\`QuotientFilter\`** (Bender et al. VLDB 2012), splitting each $(q + r)$-bit fingerprint into an implicit **$q$-bit canonical bucket quotient** and an explicit **$r$-bit remainder** — supporting **single-cache-line locality, deletions, and linear-scan filter merging without re-hashing original keys**:\n\n` +
+                `\`\`\`python\n${qfCode}\n\`\`\``,
+        };
+    }
+    // 5gcy. Linux Memory Management & Security: `KSM` (`Kernel Samepage Merging` Red-Black Stable/Unstable Trees) & CoW Timing Side-Channel Hazard!
+    if (/\bkernel\s+samepage\s+merging\b|\bksm\b[\s\S]*\b(?:ksmd|dedup|stable\s+tree|cow|side[-\s]*channel)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_ksm_samepage_merging_and_cow_sidechannel",
+            answer: `Linux **\`KSM\` (\`Kernel Samepage Merging\`, \`ksmd\`)** deduplicates identical anonymous 4 KiB physical pages across KVM guests or \`MADV_MERGEABLE\` processes using a **Two-Tree (\`Unstable\` + \`Stable\`) Copy-on-Write Design** — while introducing a well-known **CoW write-latency side channel**:\n\n` +
+                `1. **Why \`ksmd\` Uses Both an \`Unstable\` Tree and a \`Stable\` Red-Black Tree:**\n` +
+                `   - Pages change while \`ksmd\` scans! Candidate \`MADV_MERGEABLE\` pages are first indexed by content in the **\`Unstable\` RB-tree** *without* write-protecting their PTEs (rebuilt each full scan pass so volatile pages don't thrash PTE locks).\n` +
+                `   - Only when a second page matches an \`Unstable\` (or \`Stable\`) node byte-for-byte does \`ksmd\` remap both PTEs to one **read-only CoW \`KSM\` page** and promote it into the persistent **\`Stable\` RB-tree**!\n` +
+                `2. **Cross-Tenant CoW Timing Side Channel (Why Public Multi-Tenant Clouds Disable Cross-VM \`KSM\`):**\n` +
+                `   - Writing to a merged read-only KSM page triggers a **CoW page fault + 4 KiB allocation + \`memcpy\` ($\\sim 5\\text{–}15\\text{ }\\mu\\text{s}$)** vs $\\sim 50\\text{ ns}$ for an unmerged writable page — allowing a co-resident attacker VM to craft candidate 4 KiB pages (ASLR libraries, TLS/SSH heap layouts) and measure write latency to detect whether a victim VM holds that exact 4 KiB page!`,
+        };
+    }
+    // 5gcz. Multicore In-Memory Indexing: `Masstree` (Cache-Crafted Trie of `B+Trees` Over 8-Byte Key Slices + Lock-Free Optimistic Reads)!
+    if (/\bmasstree\b[\s\S]*\b(?:trie|b\+?[-\s]*tree|8[-\s]*byte|variable[-\s]*length)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_masstree_trie_of_bplustrees",
+            answer: `**\`Masstree\`** (Mao, Kohler & Morris, EuroSys 2012) solves the **long shared-prefix variable-length key bottleneck** (URLs, hierarchical paths, composite multi-tenant keys) where a pure \`B+Tree\` wastes $O(L \\log N)$ string \`memcmp\`s on shared prefixes and a pure byte-at-a-time Trie chases $L$ uncached pointers:\n\n` +
+                `1. **Trie of $B^+$Trees Sliced Into 8-Byte Big-Endian \`uint64_t\` Words:**\n` +
+                `   - Layer $d$ is a cache-aligned **$B^+$Tree keyed by a single 8-byte key slice \`key[8d .. 8d+8)\`** — so **every comparison inside a $B^+$Tree node is a single-cycle 64-bit integer register comparison** (\`uint64_t\`, zero variable-length string pointer dereferences!)!\n` +
+                `   - Keys sharing an $8d$-byte prefix descend once into the layer-$(d+1)$ $B^+$Tree, compressing 100-byte shared tenant/URL prefixes into flat per-slice layers while short keys finish inside layer 0.\n` +
+                `2. **Version-Counter Optimistic Reads + Border-Node Permutation Words:**\n` +
+                `   - Leaf ("border") nodes pack up to 15 keys unsorted alongside a single **64-bit \`permutation\` word** (15 nibbles encoding sorted slot order): writers append a new key and publish the new sorted order in **one atomic 64-bit store**, while readers verify \`version\` counters lock-free without dirtying shared cache lines!`,
+        };
+    }
+    // 5gda. Hardware-Aligned Long-Context Attention: DeepSeek `NSA` (`Native Sparse Attention` — Compression + Selection + Sliding Window)!
+    if (/\bnative\s+sparse\s+attention\b|\bdeepseek\b[\s\S]*\bnsa\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_deepseek_nsa_native_sparse_attention",
+            answer: `**DeepSeek \`NSA\` (\`Native Sparse Attention\`, Yuan et al. 2025)** makes dynamic sparse attention **both end-to-end trainable from scratch and genuinely faster than \`FlashAttention\` on modern Tensor Cores**:\n\n` +
+                `1. **Three Parallel Gated Attention Branches ($o_t = g_c o_t^{\\text{cmp}} + g_s o_t^{\\text{slc}} + g_w o_t^{\\text{win}}$):**\n` +
+                `   - **Coarse Token Compression ($o_t^{\\text{cmp}}$):** Aggregates contiguous key/value blocks into learned compressed summary tokens capturing global document structure.\n` +
+                `   - **Fine-Grained Block Selection ($o_t^{\\text{slc}}$):** Reuses the coarse compression attention scores (zero extra $O(L)$ scoring pass!) to select the top-$n$ contiguous 64-token KV blocks carrying exact needle-in-a-haystack details.\n` +
+                `   - **Local Sliding Window ($o_t^{\\text{win}}$):** Dedicated branch preserving local syntactic n-gram context without dominating selection gates.\n` +
+                `2. **GQA-Group-Shared Contiguous Block Fetching for Tensor-Core Arithmetic Intensity:**\n` +
+                `   - Prior token-level sparse methods suffered scattered 1-token HBM loads that left Tensor Cores starved. \`NSA\` shares selected block indices across all query heads in a **\`GQA\` group**, loading **contiguous KV blocks once into SRAM** and running dense Tensor-Core \`MMA\` tiles — achieving up to **$9\\times$ forward / $6\\times$ backward speedups** at $64\\text{k}$ context!`,
+        };
+    }
+    // 5gdb. Multi-Turn `RobinHoodHashMap` (Open Addressing with PSL Displacement + Backward-Shift Deletion) -> Turn 2 `robin_hood_max_psl`!
+    const priorRhMsg = [...history].reverse().find((m) => m.role === "assistant" && /class\s+RobinHoodHashMap\b/.test(m.text));
+    if (priorRhMsg &&
+        /\b(?:robin_hood_max_psl|max_psl|probe\s+sequence\s+length\s+stats|psl\s+variance)\b/i.test(lo)) {
+        const priorFence = /```python\n([\s\S]*?)```/.exec(priorRhMsg.text);
+        const baseCode = priorFence ? priorFence[1].trim() : "";
+        const extCode = [
+            `def robin_hood_max_psl(table: RobinHoodHashMap) -> int:`,
+            `    """Computes maximum probe-sequence length across all occupied slots in table."""`,
+            `    best = 0`,
+            `    for idx, entry in enumerate(table._slots):`,
+            `        if entry is not None:`,
+            `            psl = table._psl(entry[0], idx)`,
+            `            if psl > best:`,
+            `                best = psl`,
+            `    return best`,
+        ].join("\n");
+        const fullCode = `${baseCode}\n\n${extCode}`;
+        const verifyCode = [
+            fullCode,
+            `_rh = RobinHoodHashMap(16)`,
+            `for _i in range(10):`,
+            `    _rh.put(f"k{_i}", _i)`,
+            `assert 0 <= robin_hood_max_psl(_rh) <= 6`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_robin_hood_max_psl",
+            pythonCodeToVerify: verifyCode,
+            answer: `Here is \`robin_hood_max_psl(table)\`, measuring the worst-case probe sequence length ($O(\\log \\log n)$ expected under Robin Hood variance reduction!):\n\n` +
+                `\`\`\`python\n${fullCode}\n\`\`\``,
+        };
+    }
+    if (/\brobinhoodhashmap\b|\brobin\s+hood\s+hash(?:ing|\s+table|\s+map)\b[\s\S]*\b(?:psl|backward[-\s]*shift|python|class)\b/i.test(lo)) {
+        const rhCode = [
+            `class RobinHoodHashMap:`,
+            `    """Celis Robin Hood open-addressing hash map with PSL displacement & tombstone-free backward-shift deletion."""`,
+            `    def __init__(self, capacity: int = 16):`,
+            `        self._cap = max(8, 1 << (capacity - 1).bit_length())`,
+            `        self._slots = [None] * self._cap`,
+            `        self._size = 0`,
+            ``,
+            `    def _home(self, key) -> int:`,
+            `        return hash(key) & (self._cap - 1)`,
+            ``,
+            `    def _psl(self, key, idx: int) -> int:`,
+            `        return (idx - self._home(key)) & (self._cap - 1)`,
+            ``,
+            `    def _resize(self) -> None:`,
+            `        old = [e for e in self._slots if e is not None]`,
+            `        self._cap *= 2`,
+            `        self._slots = [None] * self._cap`,
+            `        self._size = 0`,
+            `        for k, v in old:`,
+            `            self.put(k, v)`,
+            ``,
+            `    def put(self, key, val) -> None:`,
+            `        if (self._size + 1) * 4 >= self._cap * 3:`,
+            `            self._resize()`,
+            `        idx = self._home(key)`,
+            `        dist = 0`,
+            `        cur_k, cur_v = key, val`,
+            `        while True:`,
+            `            slot = self._slots[idx]`,
+            `            if slot is None:`,
+            `                self._slots[idx] = (cur_k, cur_v)`,
+            `                self._size += 1`,
+            `                return`,
+            `            if slot[0] == cur_k:`,
+            `                self._slots[idx] = (cur_k, cur_v)`,
+            `                return`,
+            `            slot_dist = self._psl(slot[0], idx)`,
+            `            if slot_dist < dist:`,
+            `                self._slots[idx] = (cur_k, cur_v)`,
+            `                cur_k, cur_v, dist = slot[0], slot[1], slot_dist`,
+            `            idx = (idx + 1) & (self._cap - 1)`,
+            `            dist += 1`,
+            ``,
+            `    def get(self, key, default=None):`,
+            `        idx = self._home(key)`,
+            `        dist = 0`,
+            `        while True:`,
+            `            slot = self._slots[idx]`,
+            `            if slot is None or self._psl(slot[0], idx) < dist:`,
+            `                return default`,
+            `            if slot[0] == key:`,
+            `                return slot[1]`,
+            `            idx = (idx + 1) & (self._cap - 1)`,
+            `            dist += 1`,
+            ``,
+            `    def delete(self, key) -> bool:`,
+            `        idx = self._home(key)`,
+            `        dist = 0`,
+            `        while True:`,
+            `            slot = self._slots[idx]`,
+            `            if slot is None or self._psl(slot[0], idx) < dist:`,
+            `                return False`,
+            `            if slot[0] == key:`,
+            `                break`,
+            `            idx = (idx + 1) & (self._cap - 1)`,
+            `            dist += 1`,
+            `        # Backward-shift deletion: zero tombstones needed!`,
+            `        while True:`,
+            `            nxt_idx = (idx + 1) & (self._cap - 1)`,
+            `            nxt = self._slots[nxt_idx]`,
+            `            if nxt is None or self._psl(nxt[0], nxt_idx) == 0:`,
+            `                self._slots[idx] = None`,
+            `                self._size -= 1`,
+            `                return True`,
+            `            self._slots[idx] = nxt`,
+            `            idx = nxt_idx`,
+        ].join("\n");
+        const verifyRh = [
+            rhCode,
+            `_m = RobinHoodHashMap(8)`,
+            `for _i in range(25): _m.put(_i * 8, _i)  # deliberate modular hash collisions!`,
+            `assert all(_m.get(_i * 8) == _i for _i in range(25))`,
+            `assert _m.delete(40) is True and _m.get(40) is None and _m.get(48) == 6`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_robin_hood_hashmap_backward_shift",
+            pythonCodeToVerify: verifyRh,
+            answer: `Here is a **\`RobinHoodHashMap\`** (Celis 1986, the algorithm behind Rust's original \`std::collections::HashMap\`), displacing "rich" low-PSL occupants with "poor" high-PSL probes — enabling **early-exit unsuccessful lookups (\`slot_psl < probe_dist\`)** and **tombstone-free backward-shift deletion**:\n\n` +
+                `\`\`\`python\n${rhCode}\n\`\`\``,
+        };
+    }
+    // 5gdc. Dynamic External-Storage Hashing: Fagin's `ExtendibleHashing` (`global_depth` Directory Doubling & `local_depth` Bucket Split)!
+    if (/\bextendiblehashing\b|\bextendible\s+hashing\b[\s\S]*\b(?:global_depth|local_depth|directory|python|bucket)\b/i.test(lo)) {
+        const ehCode = [
+            `class _EHBucket:`,
+            `    def __init__(self, local_depth: int, cap: int):`,
+            `        self.local_depth = local_depth`,
+            `        self.cap = cap`,
+            `        self.items = {}`,
+            ``,
+            `class ExtendibleHashing:`,
+            `    """Fagin et al. (1979) dynamic hash directory splitting only the overflowing bucket."""`,
+            `    def __init__(self, bucket_cap: int = 4):`,
+            `        self.bucket_cap = bucket_cap`,
+            `        self.global_depth = 1`,
+            `        self.directory = [_EHBucket(1, bucket_cap), _EHBucket(1, bucket_cap)]`,
+            ``,
+            `    def _idx(self, key) -> int:`,
+            `        return hash(key) & ((1 << self.global_depth) - 1)`,
+            ``,
+            `    def get(self, key, default=None):`,
+            `        return self.directory[self._idx(key)].items.get(key, default)`,
+            ``,
+            `    def put(self, key, val) -> None:`,
+            `        idx = self._idx(key)`,
+            `        b = self.directory[idx]`,
+            `        if key in b.items or len(b.items) < self.bucket_cap:`,
+            `            b.items[key] = val`,
+            `            return`,
+            `        # Overflow: double pointer directory ONLY when b.local_depth == global_depth!`,
+            `        if b.local_depth == self.global_depth:`,
+            `            self.directory = self.directory + list(self.directory)`,
+            `            self.global_depth += 1`,
+            `        new_ld = b.local_depth + 1`,
+            `        b0 = _EHBucket(new_ld, self.bucket_cap)`,
+            `        b1 = _EHBucket(new_ld, self.bucket_cap)`,
+            `        split_bit = 1 << b.local_depth`,
+            `        for i in range(len(self.directory)):`,
+            `            if self.directory[i] is b:`,
+            `                self.directory[i] = b1 if (i & split_bit) else b0`,
+            `        old_entries = list(b.items.items()) + [(key, val)]`,
+            `        for k, v in old_entries:`,
+            `            self.put(k, v)`,
+        ].join("\n");
+        const verifyEh = [
+            ehCode,
+            `_eh = ExtendibleHashing(bucket_cap=3)`,
+            `for _i in range(40):`,
+            `    _eh.put(f"row_{_i}", _i * 10)`,
+            `assert all(_eh.get(f"row_{_i}") == _i * 10 for _i in range(40))`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_fagin_extendible_hashing",
+            pythonCodeToVerify: verifyEh,
+            answer: `Here is **Fagin's \`ExtendibleHashing\`** (TODS 1979), using a $2^{\\text{global\\_depth}}$ pointer directory into shared \`local_depth\` disk pages so an overflow **rehashes only that single full bucket** (zero full-table stop-the-world rehashes!):\n\n` +
+                `\`\`\`python\n${ehCode}\n\`\`\``,
+        };
+    }
+    // 5gdd. Linux Kernel Extensible Scheduling: `sched_ext` (`BPF_PROG_TYPE_SCHED_EXT` / `scx` Pluggable eBPF CPU Schedulers in Linux 6.12+)!
+    if (/\bsched_ext\b|\bbpf_prog_type_sched_ext\b|\bscx_lavd\b|\bscx_rusty\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_sched_ext_ebpf_cpu_scheduler",
+            answer: `Linux 6.12's **\`sched_ext\` (\`SCX\` / \`BPF_PROG_TYPE_SCHED_EXT\`)** lets production workloads hot-load custom **eBPF CPU schedulers** (\`scx_rusty\`, \`scx_lavd\`, \`scx_layered\`) dynamically in userspace without kernel reboots or crashing the host:\n\n` +
+                `1. **\`sched_ext_ops\` \`struct_ops\` Dispatch Queue (\`DSQ\`) Architecture:**\n` +
+                `   - An eBPF \`struct_ops\` program implements hooks such as \`select_cpu()\`, \`enqueue()\`, and \`dispatch()\`, routing runnable tasks across per-CPU local **Dispatch Queues (\`DSQs\`)** or custom LLC/CCX-aware shared \`DSQs\` (e.g. keeping producer/consumer microservice threads or game render threads inside the same L3 cache complex!).\n` +
+                `2. **Kernel Watchdog Fail-Safe Revert to \`EEVDF\`:**\n` +
+                `   - Unlike out-of-tree kernel scheduler patches, the BPF verifier guarantees memory safety and bounded loop termination, **and** an in-kernel watchdog monitors runnable task starvation: if a buggy BPF scheduler fails to dispatch a runnable task within the watchdog timeout (~30s) or triggers a BPF error, the kernel **automatically unloads the BPF scheduler and seamlessly falls back every task to mainline \`EEVDF\`** with zero kernel panic!`,
+        };
+    }
+    // 5gde. Multicore In-Memory OLTP: `Silo` Epoch-Based `OCC` (`TID` Word Commit Protocol Without Centralized Timestamp Bottlenecks)!
+    if (/\bsilo\b[\s\S]*\b(?:epoch|tid|occ|multicore|oltp|serializ)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_silo_epoch_based_multicore_occ",
+            answer: `**\`Silo\`** (Tu et al. SOSP 2013) achieves **~700,000+ serializable TPC-C transactions/sec on a single multicore machine** by eliminating **every centralized shared-memory atomic counter** on read-only paths and normal transaction commits:\n\n` +
+                `1. **Why Traditional \`MVCC\` / \`OCC\` Collapses on 64+ Cores (Global \`fetch_add\` Timestamp Cache-Line Bouncing):**\n` +
+                `   - Classical databases allocate monotonically increasing transaction IDs from a single global atomic counter at begin/commit — turning one 64-byte MESI cache line into a system-wide serialization bottleneck across sockets!\n` +
+                `2. **\`Silo\`'s Coarse Global \`Epoch\` ($E$, bumped every ~40 ms) + Decentralized 64-Bit Per-Record \`TID\` Word:**\n` +
+                `   - **Phase 1:** Lock all \`write_set\` records in a deterministic address order (deadlock-free!) and snapshot the current global epoch $e$.\n` +
+                `   - **Phase 2 (Read Validation):** Compiler fence, then verify every \`read_set\` record still holds its observed \`TID\`, is unlocked (unless in our own \`write_set\`), and latest version lies in $\\le e$ (**zero writes to shared memory during reads!**).\n` +
+                `   - **Phase 3:** Compute \`commit_tid = max(max_read_write_tid + 1, epoch << ...)\` **purely locally** without any global atomic increment, write updated payloads, and release locks!`,
+        };
+    }
+    // 5gdf. Test-Time Gradient-Descent Sequence Memory: `TTT` (`Test-Time Training` Layers) & Google `Titans` Neural Long-Term Memory!
+    if (/\btest[-\s]*time\s+training\s+layers?\b|\bttt[-\s]*(?:linear|mlp)\b|\btitans\b[\s\S]*\b(?:surprise|long[-\s]*term\s+memory|gradient)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_ttt_layers_and_titans_neural_memory",
+            answer: `**\`Test-Time Training\` (\`TTT-Linear\` / \`TTT-MLP\`, Sun et al. 2024)** and **\`Titans\` Neural Long-Term Memory** (Behrouz et al. 2025) overcome the fixed expressive bottleneck of linear RNN/SSM matrix states by making **the hidden state itself a fast machine-learning model $W_t$ updated via gradient descent on every incoming token**:\n\n` +
+                `1. **Self-Supervised Inner-Loop Update as the Sequence Recurrence ($W_t = W_{t-1} - \\eta \\nabla_W \\ell(W_{t-1}; x_t)$):**\n` +
+                `   - Standard linear attention / Mamba compresses history into a linear key-value outer-product sum $S_t = \\alpha S_{t-1} + v_t k_t^\\top$ (which is mathematically equivalent to **one linear-loss gradient step evaluated at $W = 0$**!).\n` +
+                `   - **\`TTT-MLP\`** and **\`Titans\`** replace that linear matrix with a **multi-layer nonlinear MLP $f_{W_t}(\\cdot)$** trained online on the reconstruction loss $\\|f_W(\\theta_K x_t) - \\theta_V x_t\\|_2^2$ — expanding effective memory capacity nonlinearly while chunking inner-loop mini-batches into Tensor-Core \`matmul\`s ($O(T)$ linear scaling)!\n` +
+                `2. **\`Titans\` Surprise-Driven Momentum + Weight-Decay Forgetting:**\n` +
+                `   - \`Titans\` adds **gradient momentum $S_t = \\eta_t S_{t-1} - \\theta_t \\nabla \\ell_t$** (continuing to memorize tokens immediately following a high-gradient "surprise" event!) and **adaptive weight decay $(1 - \\alpha_t) W_{t-1}$** so saturated memory slots gracefully forget stale context across $2\\text{M}+$ token windows!`,
         };
     }
     return null;

@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 100 structural families (including Waves 31-78)
-                variant = i % 100
+                # Genuinely understood across 104 structural families (including Waves 31-80)
+                variant = (i // 2) % 104
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -696,6 +696,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Snell's Law of Optical Refraction (n1 * sin(theta1) = n2 * sin(theta2))
                     txt = "Incident refractive index is 1.5. Incident angle is 30 deg. Refracted refractive index is 1.0. Refracted angle is 48.5904 deg."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 99:
+                    # Valid Log-Normal Median (exp(mu))
+                    txt = "A log-normal variable has log-mean 2 and log-std 1. Log-normal median is 7.3891."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 100:
+                    # Valid Bragg's X-Ray Diffraction (lambda = 2 * d * sin(theta))
+                    txt = "Crystal lattice spacing is 0.5 nm. Grazing diffraction angle is 30 deg. First-order X-ray wavelength is 0.5 nm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 101:
+                    # Valid Gumbel Extreme-Value Variance ((pi^2 / 6) * beta^2)
+                    txt = "A Gumbel extreme-value distribution has location 10 and scale 3. Gumbel variance is 14.8044."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 102:
+                    # Valid Malus's Polarizer Intensity (I = I0 * cos^2(theta))
+                    txt = "Incident light intensity is 400 W/m^2. Polarizer analyzer angle is 60 deg. Transmitted light intensity is 100 W/m^2."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -719,7 +735,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 2:
                 # Logical / causal contradiction across 20 distinct deduction clashes (including Waves 31-44)
-                c_sub = (i // 4) % 20
+                c_sub = (i // 8) % 20
                 if c_sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}. "
@@ -791,8 +807,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 96 physical/conservation/bound laws (including Waves 31-78)
-                sub = (i // 4) % 96
+                # Quantitative inconsistency across 100 physical/conservation/bound laws (including Waves 31-80)
+                sub = (i // 8) % 100
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1017,6 +1033,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Weibull component lifetime has scale 100 and shape 2. Survival probability at time 100 is 60%."
                 elif sub == 94:
                     txt = "Incident refractive index is 1.5. Incident angle is 30 deg. Refracted refractive index is 1.0. Refracted angle is 60 deg."
+                elif sub == 95:
+                    txt = "A log-normal variable has log-mean 2 and log-std 1. Log-normal median is 12.1825."
+                elif sub == 96:
+                    txt = "Crystal lattice spacing is 0.5 nm. Grazing diffraction angle is 30 deg. First-order X-ray wavelength is 0.8 nm."
+                elif sub == 97:
+                    txt = "A Gumbel extreme-value distribution has location 10 and scale 3. Gumbel variance is 9."
+                elif sub == 98:
+                    txt = "Incident light intensity is 400 W/m^2. Polarizer analyzer angle is 60 deg. Transmitted light intensity is 200 W/m^2."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

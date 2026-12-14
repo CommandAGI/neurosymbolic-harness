@@ -341,6 +341,44 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 79: Thermodynamics Air-Standard `Diesel Cycle` Thermal Efficiency (`eta = 1 - (1 / r^(gamma - 1)) * (r_c^gamma - 1) / (gamma * (r_c - 1))`) Solver!
+    if (/\bdiesel\s+cycle\b/i.test(lo) && /\d/.test(prompt)) {
+        const crM = /\bcompression\s+ratio(?:\s+r)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const rcM = /\bcutoff\s+ratio(?:\s+r_?c)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const gamM = /\b(?:specific[-\s]*heat\s+ratio|adiabatic\s+index|gamma)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (crM && rcM) {
+            const rComp = Number(crM[1]);
+            const rCut = Number(rcM[1]);
+            const gamma = gamM ? Number(gamM[1]) : 1.4;
+            if (rComp > 1 && rCut > 1 && gamma > 1) {
+                const cutoffPenalty = (Math.pow(rCut, gamma) - 1) / (gamma * (rCut - 1));
+                const etaPct = (1 - (1 / Math.pow(rComp, gamma - 1)) * cutoffPenalty) * 100;
+                return {
+                    handled: true,
+                    route: "general:diesel_cycle_thermal_efficiency",
+                    answer: `For an **Ideal Air-Standard Diesel Cycle** (compression ratio $r = ${rComp}$, cutoff ratio $r_c = V_3 / V_2 = ${rCut}$, $\\gamma = ${gamma}$):\n\n` +
+                        `• **Isobaric Cutoff Factor:** $$\\frac{r_c^{\\gamma} - 1}{\\gamma (r_c - 1)} = \\mathbf{${cutoffPenalty.toFixed(4)}}$$\n` +
+                        `• **Ideal Diesel Thermal Efficiency ($\\eta_{\\text{Diesel}}$):** $$\\eta_{\\text{Diesel}} = 1 - \\frac{1}{r^{\\gamma - 1}} \\cdot \\frac{r_c^{\\gamma} - 1}{\\gamma (r_c - 1)} = \\mathbf{${etaPct.toFixed(2)}\\%}$$`,
+                };
+            }
+        }
+    }
+    // Wave 80: Supersonic Compressible Flow `Mach Cone` Shock Half-Angle (`sin(mu) = 1 / M = a / V`) Solver!
+    if (/\bmach\s+(?:cone|wave|angle)\b[\s\S]*\b(?:half[-\s]*angle|angle|mach)\b/i.test(lo) && /\d/.test(prompt)) {
+        const mM = /\bmach(?:\s+number)?(?:\s+m)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const vM = /\b(?:flight\s+speed|aircraft\s+speed|velocity)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const aM = /\bspeed\s+of\s+sound(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const mach = mM ? Number(mM[1]) : vM && aM && Number(aM[1]) > 0 ? Number(vM[1]) / Number(aM[1]) : 0;
+        if (mach > 1) {
+            const muDeg = (Math.asin(1 / mach) * 180) / Math.PI;
+            return {
+                handled: true,
+                route: "general:supersonic_mach_cone_half_angle",
+                answer: `For **Supersonic Flow at Mach $M = ${mach.toFixed(4)}$** ($M > 1$):\n\n` +
+                    `• **Mach Cone Half-Angle ($\\mu = \\arcsin(1 / M)$):** $$\\mu = \\arcsin\\!\\left(\\frac{1}{${mach.toFixed(4)}}\\right) = \\mathbf{${muDeg.toFixed(2)}^\\circ}$$`,
+            };
+        }
+    }
     // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
     if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
         const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

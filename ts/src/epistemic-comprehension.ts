@@ -129,6 +129,10 @@ export interface ComprehensionProbeResult {
     | "torricelli_efflux_speed_conservation"
     | "weibull_survival_probability_reconciliation"
     | "snell_refraction_law_conservation"
+    | "lognormal_median_reconciliation"
+    | "bragg_xray_diffraction_conservation"
+    | "gumbel_extreme_value_variance_reconciliation"
+    | "malus_polarizer_intensity_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -1805,6 +1809,56 @@ export class EpistemicComprehensionEngine {
             relation: `WeibullSpec:${lamW}|${kW}`,
             object: `Weibull(lambda=${lamW}, k=${kW})`,
             numericValue: lamW,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const logNormM = !matchedAny
+        ? /^(?:a\s+|the\s+)?log[-\s]*normal\s+(?:variable|distribution)\s+has\s+log[-\s]*mean\s+(-?\d+(?:\.\d+)?)\s+and\s+log[-\s]*std\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (logNormM) {
+        const muLn = Number(logNormM[1]);
+        const sigLn = Number(logNormM[2]);
+        if (sigLn > 0) {
+          definedInText["log-normal variable"] = "LogNormal(mu, sigma^2) positive skewed distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "log-normal variable",
+            relation: `LogNormalSpec:${muLn}|${sigLn}`,
+            object: `LogNormal(mu=${muLn}, sigma=${sigLn})`,
+            numericValue: Math.exp(muLn),
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const gumbelM = !matchedAny
+        ? /^(?:a\s+|the\s+)?gumbel\s+(?:extreme[-\s]*value\s+)?distribution\s+has\s+location\s+(-?\d+(?:\.\d+)?)\s+and\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (gumbelM) {
+        const muG = Number(gumbelM[1]);
+        const betaG = Number(gumbelM[2]);
+        if (betaG > 0) {
+          definedInText["gumbel distribution"] = "Type-I Gumbel(mu, beta) extreme-value distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "gumbel distribution",
+            relation: `GumbelSpec:${muG}|${betaG}`,
+            object: `Gumbel(mu=${muG}, beta=${betaG})`,
+            numericValue: ((Math.PI * Math.PI) / 6) * betaG * betaG,
             status: "admitted",
           });
           matchedAny = true;
@@ -7728,6 +7782,174 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 79a (105th Family): Log-Normal Median Reconciliation (`Median(X) = exp(mu)`, catching confusion with `E[X] = exp(mu + sigma^2 / 2)`)!
+    const lnSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LogNormalSpec:") && c.status === "admitted",
+    );
+    if (lnSpecs.length === 1) {
+      const lns = lnSpecs[0];
+      const [muStr, sigStr] = lns.relation.slice("LogNormalSpec:".length).split("|");
+      const muLn = Number(muStr);
+      const sigLn = Number(sigStr);
+      const expMed = Number(Math.exp(muLn).toFixed(4));
+      const medClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\blog[-\s]*normal\s+median\b/i.test(c.subject),
+      );
+      if (medClaim) {
+        const lnOk = Math.abs(medClaim.numericValue! - expMed) <= 0.02;
+        if (!lnOk) {
+          quantErrors++;
+          medClaim.status = "quarantined";
+          medClaim.quarantineReason = `Violates Log-Normal median exp(mu) = exp(${muLn}) = ${expMed} (stated ${medClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${lns.sentenceIndex} & ${medClaim.sentenceIndex}`,
+            detail: `Log-normal median mismatch (exp(${muLn}) = ${expMed}, whereas exp(mu + sigma^2/2) = ${Number(Math.exp(muLn + 0.5 * sigLn * sigLn).toFixed(4))} is the mean): disagrees with stated ${medClaim.subject} (${medClaim.object}).`,
+            clarifyingQuestion: `Because $x \\mapsto e^x$ is strictly monotone, the **median of $\\operatorname{LogNormal}(\\mu=${muLn}, \\sigma=${sigLn})$** is $e^{\\mu} = ${expMed}$ (independent of $\\sigma$), whereas sentence ${medClaim.sentenceIndex} states **${medClaim.object}** — should **${medClaim.subject}** be **${expMed}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "lognormal_median_reconciliation",
+          question: `Closed-book Log-Normal median: Does stated ${medClaim.subject} (${medClaim.object}) equal exp(${muLn}) = ${expMed}?`,
+          expected: `${expMed}`,
+          actual: `${medClaim.numericValue}`,
+          passed: lnOk,
+        });
+      }
+    }
+
+    // Wave 79b (106th Family): Bragg's First-Order X-Ray Diffraction Conservation (`lambda = 2 * d * sin(theta)`)!
+    const braggAngleClaims = admittedBindingsByFamily("plane_angle");
+    const braggWlClaims = admittedBindingsByFamily("wavelength");
+    if (
+      braggAngleClaims.length === 1 &&
+      braggWlClaims.length === 2 &&
+      (/\b(?:lattice|plane|interplanar|crystal)\b/i.test(braggWlClaims[0].subject) ||
+        /\b(?:lattice|plane|interplanar|crystal)\b/i.test(braggWlClaims[1].subject))
+    ) {
+      const dc = braggWlClaims.find((c) => /\b(?:lattice|plane|interplanar|crystal|spacing)\b/i.test(c.subject)) || braggWlClaims[0];
+      const lamC = braggWlClaims.find((c) => c !== dc)!;
+      const thC = braggAngleClaims[0];
+      const dMeters = toCanonicalUnit(dc.numericValue!, dc.numericUnit!).canonicalValue;
+      const lamMeters = toCanonicalUnit(lamC.numericValue!, lamC.numericUnit!).canonicalValue;
+      const thDeg = thC.numericValue!;
+      if (dMeters > 0 && lamMeters > 0 && thDeg > 0 && thDeg < 90) {
+        const expLamMeters = 2 * dMeters * Math.sin((thDeg * Math.PI) / 180);
+        const lamScale = toCanonicalUnit(1, lamC.numericUnit).canonicalValue || 1e-9;
+        const expStatedLam = Number((expLamMeters / lamScale).toFixed(4));
+        const unitLbl = lamC.numericUnit || "nm";
+        const dispExp = `${expStatedLam} ${unitLbl}`;
+        const brOk = Math.abs(lamMeters - expLamMeters) / Math.max(expLamMeters, 1e-18) <= 0.005;
+        if (!brOk) {
+          quantErrors++;
+          lamC.status = "quarantined";
+          lamC.quarantineReason = `Violates first-order Bragg diffraction lambda = 2*d*sin(theta) = ${dispExp} (stated ${lamC.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${dc.sentenceIndex}, ${thC.sentenceIndex} & ${lamC.sentenceIndex}`,
+            detail: `Bragg diffraction mismatch (2 * ${dc.object} * sin(${thDeg} deg) = ${dispExp}): disagrees with stated ${lamC.subject} (${lamC.object}).`,
+            clarifyingQuestion: `By **Bragg's Law of Crystal Diffraction** ($n\\lambda = 2 d \\sin\\theta$ for $n = 1$), **${lamC.subject} = ${dispExp}**, whereas sentence ${lamC.sentenceIndex} states **${lamC.object}** — should **${lamC.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "bragg_xray_diffraction_conservation",
+          question: `Closed-book Bragg diffraction: Does stated ${lamC.subject} (${lamC.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: lamC.object,
+          passed: brOk,
+        });
+      }
+    }
+
+    // Wave 80a (107th Family): Gumbel Extreme-Value Variance Reconciliation (`Var(X) = (pi^2 / 6) * beta^2`)!
+    const gumbSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("GumbelSpec:") && c.status === "admitted",
+    );
+    if (gumbSpecs.length === 1) {
+      const gs = gumbSpecs[0];
+      const [muStr, betaStr] = gs.relation.slice("GumbelSpec:".length).split("|");
+      const muG = Number(muStr);
+      const betaG = Number(betaStr);
+      const expVar = Number((((Math.PI * Math.PI) / 6) * betaG * betaG).toFixed(4));
+      const gVarClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bgumbel\s+variance\b/i.test(c.subject),
+      );
+      if (gVarClaim) {
+        const gOk = Math.abs(gVarClaim.numericValue! - expVar) <= 0.02;
+        if (!gOk) {
+          quantErrors++;
+          gVarClaim.status = "quarantined";
+          gVarClaim.quarantineReason = `Violates Gumbel Type-I extreme-value variance (pi^2 / 6)*beta^2 = ${expVar} for Gumbel(${muG}, ${betaG}) (stated ${gVarClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${gs.sentenceIndex} & ${gVarClaim.sentenceIndex}`,
+            detail: `Gumbel variance mismatch ((pi^2 / 6) * ${betaG}^2 = ${expVar}): disagrees with stated ${gVarClaim.subject} (${gVarClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Gumbel}(\\mu=${muG}, \\beta=${betaG})$**, $\\operatorname{Var}(X) = \\frac{\\pi^2}{6}\\beta^2 = ${expVar}$, whereas sentence ${gVarClaim.sentenceIndex} states **${gVarClaim.object}** — should **${gVarClaim.subject}** be **${expVar}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "gumbel_extreme_value_variance_reconciliation",
+          question: `Closed-book Gumbel variance: Does stated ${gVarClaim.subject} (${gVarClaim.object}) equal (pi^2/6)*beta^2 = ${expVar}?`,
+          expected: `${expVar}`,
+          actual: `${gVarClaim.numericValue}`,
+          passed: gOk,
+        });
+      }
+    }
+
+    // Wave 80b (108th Family): Malus's Law Polarizer Transmitted Intensity Conservation (`I = I_0 * cos^2(theta)`)!
+    const malAngleClaims = admittedBindingsByFamily("plane_angle");
+    const malIntClaims = admittedBindingsByFamily("irradiance");
+    if (malAngleClaims.length === 1 && malIntClaims.length === 2) {
+      const i0c = malIntClaims.find((c) => /\b(?:incident|initial|input)\b/i.test(c.subject)) || malIntClaims[0];
+      const itc = malIntClaims.find((c) => c !== i0c)!;
+      const thC = malAngleClaims[0];
+      const i0Wm2 = toCanonicalUnit(i0c.numericValue!, i0c.numericUnit!).canonicalValue;
+      const itWm2 = toCanonicalUnit(itc.numericValue!, itc.numericUnit!).canonicalValue;
+      const thDeg = thC.numericValue!;
+      if (i0Wm2 > 0 && itWm2 >= 0 && thDeg >= 0 && thDeg <= 90) {
+        const cosTh = Math.cos((thDeg * Math.PI) / 180);
+        const expItWm2 = i0Wm2 * cosTh * cosTh;
+        const itScale = toCanonicalUnit(1, itc.numericUnit).canonicalValue || 1;
+        const expStatedIt = Number((expItWm2 / itScale).toFixed(4));
+        const unitLbl = itc.numericUnit || "W/m^2";
+        const dispExp = `${expStatedIt} ${unitLbl}`;
+        const mlOk = Math.abs(itWm2 - expItWm2) <= 0.005 * Math.max(1, expItWm2);
+        if (!mlOk) {
+          quantErrors++;
+          itc.status = "quarantined";
+          itc.quarantineReason = `Violates Malus's polarization law I = I₀ cos²(θ) = ${dispExp} (stated ${itc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${i0c.sentenceIndex}, ${thC.sentenceIndex} & ${itc.sentenceIndex}`,
+            detail: `Malus's-law intensity mismatch (${i0c.object} * cos^2(${thDeg} deg) = ${dispExp}): disagrees with stated ${itc.subject} (${itc.object}).`,
+            clarifyingQuestion: `By **Malus's Law** ($I = I_0 \\cos^2\\theta$), **${itc.subject} = ${dispExp}**, whereas sentence ${itc.sentenceIndex} states **${itc.object}** — should **${itc.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "malus_polarizer_intensity_conservation",
+          question: `Closed-book Malus polarizer intensity: Does stated ${itc.subject} (${itc.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: itc.object,
+          passed: mlOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -10809,6 +11031,45 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_weibull_hazard_rate_query",
           answer:
             `**Hazard Rate = ${haz}** — for admitted $\\operatorname{Weibull}(\\lambda=${lamW}, k=${kW})$ at $t = ${tVal}$ in \`${latest.ingestionId}\`, $h(t) = \\frac{k}{\\lambda}\\left(\\frac{t}{\\lambda}\\right)^{k-1} = ${haz}$.`,
+        };
+      }
+    }
+
+    // 2b-43. Log-Normal Arithmetic Mean `E[X] = exp(mu + sigma^2 / 2)` Follow-Up QA
+    if (/\b(?:arithmetic\s+mean|log[-\s]*normal\s+mean|expected\s+value)\b/i.test(prompt)) {
+      const admLn = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LogNormalSpec:"),
+      );
+      if (admLn) {
+        const [muStr, sigStr] = admLn.relation.slice("LogNormalSpec:".length).split("|");
+        const muLn = Number(muStr);
+        const sigLn = Number(sigStr);
+        const meanLn = Number(Math.exp(muLn + 0.5 * sigLn * sigLn).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_lognormal_mean_query",
+          answer:
+            `**Log-Normal Mean = ${meanLn}** — for admitted $\\operatorname{LogNormal}(\\mu=${muLn}, \\sigma=${sigLn})$ in \`${latest.ingestionId}\`, $E[X] = \\exp(\\mu + \\sigma^2 / 2) = \\exp(${Number((muLn + 0.5 * sigLn * sigLn).toFixed(4))}) = ${meanLn}$.`,
+        };
+      }
+    }
+
+    // 2b-44. Gumbel Euler-Mascheroni Mean `E[X] = mu + gamma_EM * beta` (`gamma_EM = 0.5772156649`) Follow-Up QA
+    if (/\bgumbel\s+mean\b/i.test(prompt)) {
+      const admG = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("GumbelSpec:"),
+      );
+      if (admG) {
+        const [muStr, betaStr] = admG.relation.slice("GumbelSpec:".length).split("|");
+        const muG = Number(muStr);
+        const betaG = Number(betaStr);
+        const GAMMA_EM = 0.5772156649;
+        const meanG = Number((muG + GAMMA_EM * betaG).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_gumbel_mean_query",
+          answer:
+            `**Gumbel Mean = ${meanG}** — for admitted $\\operatorname{Gumbel}(\\mu=${muG}, \\beta=${betaG})$ in \`${latest.ingestionId}\`, $E[X] = \\mu + \\gamma_{\\text{EM}} \\beta = ${muG} + 0.577216 \\times ${betaG} = ${meanG}$.`,
         };
       }
     }

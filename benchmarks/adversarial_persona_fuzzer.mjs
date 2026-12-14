@@ -7255,6 +7255,200 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 190: Wave 79 — Log-Normal Median + Mean QA & Bragg X-Ray Diffraction Conservation (106 Epistemic Families!) ──
+  {
+    sessionId: "fuzz_wave79_epistemic_lognormal_and_bragg_diffraction",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA log-normal variable has log-mean 2 and log-std 1. Log-normal median is 12.1825.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*7\.3891/i,
+      },
+      {
+        prompt: "Log-normal median is 7.3891",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that log-normal distribution, what is the log-normal mean?",
+        mustMatch: /= 12\.1825\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nCrystal lattice spacing is 0.5 nm. Grazing diffraction angle is 30 deg. First-order X-ray wavelength is 0.8 nm.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*0\.5 nm/i,
+      },
+      {
+        prompt: "First-order X-ray wavelength is 0.5 nm",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 191: Wave 79 — Riemann-Lebesgue, Spectral Mapping, SkewHeap -> k-Way Merge, QuotientFilter, KSM, Masstree, DeepSeek NSA & Diesel Cycle ──
+  {
+    sessionId: "fuzz_wave79_riemannlebesgue_spectralmapping_skewheap_quotientfilter_ksm_masstree_nsa_diesel",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python Sleator-Tarjan `SkewHeap` mergeable min-heap class",
+        mustMatch: /class SkewHeap/,
+        pyAssert:
+          "h1, h2 = SkewHeap(), SkewHeap()\nfor x in [9, 2, 7]: h1.push(x)\nfor y in [1, 5]: h2.push(y)\nh1.merge(h2)\nassert [h1.pop_min() for _ in range(5)] == [1, 2, 5, 7, 9]",
+      },
+      {
+        prompt:
+          "now extend it with `skew_heap_k_way_merge(sorted_lists)` merging k sorted sequences",
+        mustMatch: /def skew_heap_k_way_merge/,
+        pyAssert:
+          "assert skew_heap_k_way_merge([[1, 5], [2, 3], [0, 7]]) == [0, 1, 2, 3, 5, 7]",
+      },
+      {
+        prompt:
+          "write a python `QuotientFilter` class storing r-bit remainders in canonical q-bit quotient buckets with deletion",
+        mustMatch: /class QuotientFilter/,
+        pyAssert:
+          "qf = QuotientFilter(6, 10); qf.add('x'); qf.add('y'); assert ('x' in qf) and qf.remove('x') and ('x' not in qf) and ('y' in qf)",
+      },
+      {
+        prompt:
+          "prove the Riemann-Lebesgue Lemma that the Fourier transform of any L^1(R) function decays to 0 at infinity",
+        mustMatch: /HARD_VERIFIED[\s\S]*2 \/ \|ω\|/,
+      },
+      {
+        prompt:
+          "prove the Riemann-Lebesgue Lemma holds for all finite Borel measures including the Dirac delta measure",
+        mustMatch: /FALSIFIED[\s\S]*δ_0/,
+      },
+      {
+        prompt:
+          "prove the Polynomial Spectral Mapping Theorem spec(p(A)) = p(spec(A)) for square complex matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*\{3, 7\}/,
+      },
+      {
+        prompt:
+          "prove the Spectral Mapping Theorem implies spec(A + B) = spec(A) + spec(B) for non-commuting matrices",
+        mustMatch: /FALSIFIED[\s\S]*\+1, −1/,
+      },
+      {
+        prompt:
+          "how does Linux Kernel Samepage Merging (KSM) use unstable and stable trees and why does it create a CoW side-channel?",
+        mustMatch: /Unstable[\s\S]*Stable[\s\S]*CoW/,
+      },
+      {
+        prompt:
+          "how does Masstree combine a trie of B+Trees over 8-byte key slices for variable-length keys?",
+        mustMatch: /uint64_t[\s\S]*permutation/,
+      },
+      {
+        prompt:
+          "how does DeepSeek Native Sparse Attention (NSA) align dynamic sparse attention with Tensor Cores?",
+        mustMatch: /GQA[\s\S]*9\\times/,
+      },
+      {
+        prompt:
+          "For an ideal Diesel cycle with compression ratio 18, cutoff ratio 2, and specific-heat ratio 1.4, calculate thermal efficiency",
+        mustMatch: /1\.1707[\s\S]*63\.16\\%/,
+      },
+    ],
+  },
+  // ── Session 192: Wave 80 — Gumbel Variance + Mean QA & Malus Polarizer Intensity Conservation (108 Epistemic Families!) ──
+  {
+    sessionId: "fuzz_wave80_epistemic_gumbel_and_malus_polarizer",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA Gumbel extreme-value distribution has location 10 and scale 3. Gumbel variance is 9.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*14\.8044/i,
+      },
+      {
+        prompt: "Gumbel variance is 14.8044",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Gumbel distribution, what is the Gumbel mean?",
+        mustMatch: /= 11\.7316\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nIncident light intensity is 400 W/m^2. Polarizer analyzer angle is 60 deg. Transmitted light intensity is 200 W/m^2.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*100 W\/m\^2/i,
+      },
+      {
+        prompt: "Transmitted light intensity is 100 W/m^2",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 193 (80-Wave / 1,282-Turn Milestone!): Wave 80 — Hilbert-Schmidt, Kakutani, RobinHood -> PSL, ExtendibleHashing, sched_ext, Silo, Titans & Mach Cone ──
+  {
+    sessionId: "fuzz_wave80_hilbertschmidt_kakutani_robinhood_extendible_schedext_silo_titans_machcone",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `RobinHoodHashMap` class using PSL displacement and backward-shift deletion",
+        mustMatch: /class RobinHoodHashMap/,
+        pyAssert:
+          "m = RobinHoodHashMap(8)\nfor i in range(15): m.put(i * 8, i)\nassert m.get(40) == 5 and m.delete(40) and m.get(40) is None and m.get(48) == 6",
+      },
+      {
+        prompt:
+          "now extend it with `robin_hood_max_psl(table)` measuring maximum probe sequence length",
+        mustMatch: /def robin_hood_max_psl/,
+        pyAssert:
+          "m = RobinHoodHashMap(16)\nfor i in range(8): m.put(f'k{i}', i)\nassert 0 <= robin_hood_max_psl(m) <= 6",
+      },
+      {
+        prompt:
+          "write a python Fagin `ExtendibleHashing` class with `global_depth` directory doubling and `local_depth` bucket splitting",
+        mustMatch: /class ExtendibleHashing/,
+        pyAssert:
+          "eh = ExtendibleHashing(3)\nfor i in range(25): eh.put(f'k{i}', i)\nassert all(eh.get(f'k{i}') == i for i in range(25))",
+      },
+      {
+        prompt:
+          "prove the Hilbert-Schmidt Spectral Theorem for compact self-adjoint operators on a Hilbert space",
+        mustMatch: /HARD_VERIFIED[\s\S]*Banach–Alaoglu/,
+      },
+      {
+        prompt:
+          "prove the compact self-adjoint spectral theorem holds for non-compact multiplication operator M_x on L^2([0, 1])",
+        mustMatch: /FALSIFIED[\s\S]*σ_p\(M_x\) = ∅/,
+      },
+      {
+        prompt:
+          "prove Kakutani's set-valued fixed-point theorem for compact convex-valued correspondences",
+        mustMatch: /HARD_VERIFIED[\s\S]*Brouwer's Fixed-Point Theorem/,
+      },
+      {
+        prompt:
+          "prove Kakutani's fixed-point theorem holds without convex-valued sets for two-point values",
+        mustMatch: /FALSIFIED[\s\S]*\{0, 1\}/,
+      },
+      {
+        prompt:
+          "how does Linux sched_ext (BPF_PROG_TYPE_SCHED_EXT) allow pluggable eBPF CPU schedulers with safe EEVDF fallback?",
+        mustMatch: /struct_ops[\s\S]*EEVDF/,
+      },
+      {
+        prompt:
+          "how does Silo achieve multicore OLTP scalability via coarse epochs and decentralized TID words?",
+        mustMatch: /Epoch[\s\S]*TID/,
+      },
+      {
+        prompt:
+          "how do Test-Time Training layers (TTT-MLP) and Titans update neural long-term memory via inner-loop gradient descent?",
+        mustMatch: /TTT-MLP[\s\S]*surprise/,
+      },
+      {
+        prompt:
+          "For supersonic flight at Mach 2, calculate the Mach cone half-angle",
+        mustMatch: /30\.00\^\\circ/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

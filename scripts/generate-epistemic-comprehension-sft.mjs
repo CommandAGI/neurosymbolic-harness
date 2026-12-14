@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 10400;
+  const totalFamilies = 10800;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 104;
+    const kind = i % 108;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1697,7 +1697,7 @@ async function main() {
           family: "weibull_survival_probability_and_repair",
         });
       }
-    } else {
+    } else if (kind === 103) {
       // 104. Snell's Law of Optical Refraction (n_1 * sin(theta_1) = n_2 * sin(theta_2)) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Incident refractive index is 1.5. Incident angle is 30 deg. Refracted refractive index is 1.0. Refracted angle is 60 deg.`;
@@ -1710,6 +1710,66 @@ async function main() {
             [`Refracted angle is 48.5904 deg`, r2.answer],
           ],
           family: "snell_refraction_law_and_repair",
+        });
+      }
+    } else if (kind === 104) {
+      // 105. Log-Normal Median (exp(mu)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A log-normal variable has log-mean 2 and log-std 1. Log-normal median is 12.1825.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Log-normal median is 7.3891`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this log-normal median spec: ${passage}`, conciseReportReply(r1)],
+            [`Log-normal median is 7.3891`, r2.answer],
+          ],
+          family: "lognormal_median_and_repair",
+        });
+      }
+    } else if (kind === 105) {
+      // 106. Bragg's First-Order X-Ray Diffraction (lambda = 2 * d * sin(theta)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Crystal lattice spacing is 0.5 nm. Grazing diffraction angle is 30 deg. First-order X-ray wavelength is 0.8 nm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`First-order X-ray wavelength is 0.5 nm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Bragg diffraction spec: ${passage}`, conciseReportReply(r1)],
+            [`First-order X-ray wavelength is 0.5 nm`, r2.answer],
+          ],
+          family: "bragg_xray_diffraction_and_repair",
+        });
+      }
+    } else if (kind === 106) {
+      // 107. Gumbel Extreme-Value Variance ((pi^2 / 6) * beta^2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Gumbel extreme-value distribution has location 10 and scale 3. Gumbel variance is 9.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Gumbel variance is 14.8044`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Gumbel extreme-value spec: ${passage}`, conciseReportReply(r1)],
+            [`Gumbel variance is 14.8044`, r2.answer],
+          ],
+          family: "gumbel_extreme_value_variance_and_repair",
+        });
+      }
+    } else {
+      // 108. Malus's Polarizer Transmitted Intensity (I = I_0 * cos^2(theta)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Incident light intensity is 400 W/m^2. Polarizer analyzer angle is 60 deg. Transmitted light intensity is 200 W/m^2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Transmitted light intensity is 100 W/m^2`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Malus polarizer spec: ${passage}`, conciseReportReply(r1)],
+            [`Transmitted light intensity is 100 W/m^2`, r2.answer],
+          ],
+          family: "malus_polarizer_intensity_and_repair",
         });
       }
     }

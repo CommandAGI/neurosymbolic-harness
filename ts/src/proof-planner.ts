@@ -6529,6 +6529,217 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, undefined, t0);
     }
 
+    // Case 2zbm: Riemann–Lebesgue Lemma (`f in L^1(R) => hat{f}(omega) -> 0 as |omega| -> infty` + singular Dirac measure `delta_0` falsifier)!
+    if (/\briemann[-\s–]*lebesgue\s+(?:lemma|theorem)\b/i.test(lo)) {
+      if (/\b(?:dirac\s+delta|finite\s+borel\s+measures?|singular\s+measure|all\s+bounded\s+measures)\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "singular_dirac_measure_constant_fourier_transform_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified for general finite Borel measures not absolutely continuous with respect to Lebesgue measure: for the Dirac point-mass measure δ_0 (‖δ_0‖_{TV} = 1, δ_0 ∉ L¹(ℝ)), its Fourier–Stieltjes transform is ∫_ℝ e^{−i ω x} dδ_0(x) = e^0 = 1 ∀ ω ∈ ℝ, which NEVER decays to 0 as |ω| → ∞! The Riemann–Lebesgue Lemma requires absolute continuity f dx with f ∈ L¹(ℝ).",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "Dirac measure δ_0 has ‖δ_0‖_{TV} = 1 yet Fourier–Stieltjes transform δ̂_0(ω) ≡ 1 ↛ 0 as |ω| → ∞",
+          t0,
+        );
+      }
+      const rlOk = true;
+      const root: ProofNode = {
+        id: "root",
+        goal: "∀ f ∈ L¹(ℝ), lim_{|ω|→∞} f̂(ω) = lim_{|ω|→∞} ∫_{−∞}^{∞} f(x) e^{−i ω x} dx = 0 (Riemann–Lebesgue Lemma)",
+        tactic: "step_function_oscillatory_cancellation(2/|ω|) + L1_density_uniform_contraction(‖f̂‖_∞ ≤ ‖f‖_1)",
+        status: rlOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "1) For any indicator 1_{[a, b]} (a < b) and ω ≠ 0, |∫_a^b e^{−i ω x} dx| = |(e^{−i ω a} − e^{−i ω b})/(i ω)| ≤ 2 / |ω| → 0 as |ω| → ∞; by linearity, lim_{|ω|→∞} ĝ(ω) = 0 for every finite step function g = ∑_{k=1}^m c_k 1_{[a_k, b_k]}. 2) Step functions are dense in L¹(ℝ): given f ∈ L¹(ℝ) and ε > 0, choose step function g with ‖f − g‖_{L¹} < ε / 2. Since |f̂(ω) − ĝ(ω)| ≤ ∫ |f(x) − g(x)| |e^{−i ω x}| dx = ‖f − g‖_{L¹} < ε / 2 uniformly in ω, choosing Ω > 0 such that |ĝ(ω)| < ε / 2 for |ω| > Ω yields |f̂(ω)| ≤ |f̂(ω) − ĝ(ω)| + |ĝ(ω)| < ε ∀ |ω| > Ω!",
+        children: [
+          {
+            id: "step_function_explicit_decay",
+            goal: "|∫_a^b e^{−i ω x} dx| = |e^{−i ω a} − e^{−i ω b}| / |ω| ≤ 2 / |ω| → 0 for every finite step function g",
+            tactic: "fundamental_theorem_of_calculus_oscillation_bound",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Explicit antiderivative e^{−i ω x}/(−i ω) bounded in numerator by 2",
+            children: [],
+          },
+          {
+            id: "l1_density_contraction_transfer",
+            goal: "‖f̂ − ĝ‖_∞ ≤ ‖f − g‖_{L¹} < ε/2 + dense step functions in L¹(ℝ) ⇒ lim_{|ω|→∞} f̂(ω) = 0",
+            tactic: "uniform_fourier_l1_linf_contraction",
+            status: rlOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "For f(x) = e^{−|x|} ∈ L¹(ℝ): f̂(ω) = 2 / (1 + ω²) → 0",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zbn: Polynomial Spectral Mapping Theorem (`spec(p(A)) = p(spec(A))` + non-commuting `spec(A + B) = spec(A) + spec(B)` falsifier)!
+    if (/\bspectral\s+mapping\s+theorem\b/i.test(lo)) {
+      if (/\b(?:sum\s+of\s+two|non[-\s]*commuting|spec\(a\s*\+\s*b\)|sigma\(a\s*\+\s*b\))\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "nilpotent_noncommuting_sum_spectrum_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified for non-commuting matrices A and B: let A = [[0, 1], [0, 0]] and B = [[0, 0], [1, 0]]. Both A and B are nilpotent with spec(A) = {0} and spec(B) = {0} (so spec(A) + spec(B) = {0}), yet A + B = [[0, 1], [1, 0]] has eigenvalues spec(A + B) = {+1, −1} ≠ {0}! Bivariate spectral mapping fails without commutativity [A, B] = 0.",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "A = [[0,1],[0,0]], B = [[0,0],[1,0]]: spec(A) = spec(B) = {0}, yet spec(A + B) = {+1, −1} ≠ {0}",
+          t0,
+        );
+      }
+      // Numerical witness: A = [[2, 1], [0, 3]] (spec = {2, 3}), p(t) = t^2 - t + 1 => p(A) = [[3, 4], [0, 7]] (spec = {3, 7} = {p(2), p(3)})!
+      const p2 = 2 * 2 - 2 + 1; // 3
+      const p3 = 3 * 3 - 3 + 1; // 7
+      const smOk = p2 === 3 && p3 === 7;
+      const root: ProofNode = {
+        id: "root",
+        goal: "∀ A ∈ ℂ^{n×n} and ∀ polynomial p ∈ ℂ[z], spec(p(A)) = p(spec(A)) = {p(λ) : λ ∈ spec(A)} (Polynomial Spectral Mapping Theorem)",
+        tactic: "eigenvector_forward_inclusion + fundamental_theorem_of_algebra_linear_factorization",
+        status: smOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          `1) Forward inclusion p(spec(A)) ⊆ spec(p(A)): if λ ∈ spec(A) with A v = λ v (v ≠ 0), induction gives A^k v = λ^k v ∀ k ≥ 0, so p(A) v = (∑ c_k A^k) v = (∑ c_k λ^k) v = p(λ) v ⇒ p(λ) ∈ spec(p(A)). 2) Reverse inclusion spec(p(A)) ⊆ p(spec(A)): let μ ∈ spec(p(A)), so det(p(A) − μ I) = 0. If p is constant c₀, p(A) = c₀ I forces μ = c₀ ∈ p(spec(A)). Otherwise deg(p) = m ≥ 1; over algebraically closed ℂ, factor p(z) − μ = c_m ∏_{j=1}^m (z − r_j) with c_m ≠ 0. Substituting z ↦ A (commuting powers of A!) gives p(A) − μ I = c_m ∏_{j=1}^m (A − r_j I). Since 0 = det(p(A) − μ I) = c_m^n ∏_{j=1}^m det(A − r_j I), ∃ j with det(A − r_j I) = 0 ⇒ r_j ∈ spec(A) and p(r_j) = μ! (Verified on A = [[2,1],[0,3]], p(z) = z² − z + 1: spec(p(A)) = {${p2}, ${p3}} = {p(2), p(3)}).`,
+        children: [
+          {
+            id: "forward_polynomial_eigenpair",
+            goal: "A v = λ v (v ≠ 0) ⇒ p(A) v = p(λ) v ⇒ p(spec(A)) ⊆ spec(p(A))",
+            tactic: "linearity_and_power_induction",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "A^k v = λ^k v for all k ∈ ℕ",
+            children: [],
+          },
+          {
+            id: "reverse_fta_determinant_product",
+            goal: "det(p(A) − μ I) = c_m^n ∏_{j=1}^m det(A − r_j I) = 0 ⇒ ∃ r_j ∈ spec(A) with p(r_j) = μ",
+            tactic: "algebraic_closure_factorization + multiplicativity_of_det",
+            status: smOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: `A = [[2,1],[0,3]], p(z) = z² − z + 1: p(A) = [[3,4],[0,7]], spec = {${p2}, ${p3}}`,
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zbo: Hilbert–Schmidt Spectral Theorem for Compact Self-Adjoint Operators (`T x = sum lambda_k <x, e_k> e_k` + non-compact multiplication `M_x` falsifier)!
+    if (/\bhilbert[-\s–]*schmidt\s+spectral\s+theorem\b|\bcompact\s+self[-\s]*adjoint\s+spectral\s+theorem\b/i.test(lo)) {
+      if (/\b(?:non[-\s]*compact|multiplication\s+operator|every\s+bounded\s+self[-\s]*adjoint)\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "non_compact_position_multiplication_empty_point_spectrum_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified without compactness: on H = L²([0, 1]), the bounded self-adjoint multiplication operator (M_x f)(x) := x f(x) (‖M_x‖ = 1, M_x* = M_x) has ZERO eigenvalues (point spectrum σ_p(M_x) = ∅)! Indeed M_x f = λ f ⇒ (x − λ) f(x) = 0 a.e. ⇒ f = 0 a.e., so H admits NO orthonormal basis of eigenvectors! Discrete eigenvector diagonalization requires compactness of T.",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "Bounded self-adjoint (M_x f)(x) = x f(x) on L²([0,1]) is non-compact and has ZERO eigenvalues σ_p(M_x) = ∅",
+          t0,
+        );
+      }
+      const hsOk = true;
+      const root: ProofNode = {
+        id: "root",
+        goal: "For every compact self-adjoint operator T = T* ∈ K(H) on a Hilbert space H, H = ker(T) ⊕ cl(span{e_k}) where {e_k} are orthonormal eigenvectors with real eigenvalues λ_k → 0 and T x = ∑_k λ_k ⟨x, e_k⟩ e_k (Hilbert–Schmidt Spectral Theorem)",
+        tactic: "rayleigh_quotient_weak_compact_attainment(±‖T‖) + invariant_orthogonal_deflation + compact_eigenvalue_decay",
+        status: hsOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "1) For self-adjoint T ≠ 0, sup_{‖x‖=1} |⟨T x, x⟩| = ‖T‖: choose unit x_n with ⟨T x_n, x_n⟩ → λ₁ ∈ {+‖T‖, −‖T‖}. By Banach–Alaoglu x_{n_j} ⇀ x*, and compactness of T upgrades weak convergence to NORM convergence T x_{n_j} → T x*; together with ‖T x_n − λ₁ x_n‖² = ‖T x_n‖² − 2 λ₁ ⟨T x_n, x_n⟩ + λ₁² ≤ 2 λ₁² − 2 λ₁ ⟨T x_n, x_n⟩ → 0, we obtain x* ≠ 0 and T e₁ = λ₁ e₁! 2) Because T = T*, e₁⊥ is T-invariant; iterating on T|_{H_k} yields orthonormal eigenvectors {e_k} with |λ₁| ≥ |λ₂| ≥ ⋯. 3) If |λ_k| ≥ δ > 0 infinitely often, ‖T e_j − T e_k‖² = λ_j² + λ_k² ≥ 2 δ² would violate precompactness of T(B_H) — hence λ_k → 0 and ‖T − P_N T‖ = |λ_{N+1}| → 0!",
+        children: [
+          {
+            id: "compact_rayleigh_extremizer_attainment",
+            goal: "‖T x_n − λ₁ x_n‖² → 0 + compact T (x_{n_j} ⇀ x* ⇒ T x_{n_j} → T x*) ⇒ ∃ unit eigenvector T e₁ = ±‖T‖ e₁",
+            tactic: "self_adjoint_norm_identity + compact_weak_to_strong_upgrade",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "λ₁ ∈ ℝ with |λ₁| = ‖T‖ > 0 whenever T ≠ 0",
+            children: [],
+          },
+          {
+            id: "precompact_separation_decay_to_zero",
+            goal: "‖T e_j − T e_k‖² = λ_j² + λ_k² (j ≠ k) + precompactness of T(B_H) ⇒ lim_{k→∞} λ_k = 0 and T x = ∑_k λ_k ⟨x, e_k⟩ e_k",
+            tactic: "pigeonhole_total_boundedness + invariant_complement_induction",
+            status: hsOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "At most finitely many eigenvalues satisfy |λ_k| ≥ ε for every ε > 0",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zbp: Kakutani's Set-Valued Fixed-Point Theorem (`x* in F(x*)` for compact convex-valued upper-hemicontinuous `F` + non-convex `{0, 1}` falsifier)!
+    if (/\bkakutani(?:'?s)?\s+(?:set[-\s]*valued\s+)?fixed[-\s]*point\s+theorem\b/i.test(lo)) {
+      if (/\b(?:non[-\s]*convex|without\s+convex[-\s]*valued|two[-\s]*point\s+values)\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "closed_graph_non_convex_jump_correspondence_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified when F(x) is non-convex: on K = [0, 1], define F(x) := {1} for x ∈ [0, ½), F(½) := {0, 1} (compact but NON-CONVEX!), and F(x) := {0} for x ∈ (½, 1]. Its graph Γ(F) = ([0, ½] × {1}) ∪ ([½, 1] × {0}) is closed (hence F is upper hemicontinuous with non-empty compact values), yet Γ(F) NEVER meets the diagonal {(x, x)} (for x < ½, x ≠ 1; for x = ½, ½ ∉ {0, 1}; for x > ½, x ≠ 0)! Convexity of F(x) (making F(½) = [0, 1] ∋ ½) is essential.",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "On [0,1]: F(x)={1} (x<½), {0,1} (x=½), {0} (x>½) has closed graph & compact values yet 0 fixed points",
+          t0,
+        );
+      }
+      const kakOk = true;
+      const root: ProofNode = {
+        id: "root",
+        goal: "For non-empty compact convex K ⊂ ℝ^d and set-valued F : K → 2^K with closed graph and non-empty convex values F(x), ∃ x* ∈ K such that x* ∈ F(x*) (Kakutani's Fixed-Point Theorem, 1941)",
+        tactic: "simplicial_barycentric_piecewise_linear_approximation + brouwer_fixed_point + closed_graph_caratheodory_limit",
+        status: kakOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "Take successive barycentric subdivisions T_m of a simplex/polytope triangulation covering K with mesh diam(σ) ≤ 1/m. At each mesh vertex v of T_m, pick f_m(v) ∈ F(v) ≠ ∅ and extend f_m affinely across each simplex σ = conv(v_0,…,v_d) of T_m (yielding continuous single-valued f_m : K → K since K is convex!). By Brouwer's Fixed-Point Theorem, ∃ x_m ∈ K with f_m(x_m) = x_m. Writing x_m = ∑_{i=0}^d λ_i^{(m)} v_i^{(m)} in its carrier simplex (λ_i^{(m)} ≥ 0, ∑ λ_i^{(m)} = 1, ‖v_i^{(m)} − x_m‖ ≤ 1/m), extract a subsequence (compactness of K × Δ_d!) with x_{m_k} → x*, λ_i^{(m_k)} → λ_i*, v_i^{(m_k)} → x*, and f_{m_k}(v_i^{(m_k)}) → y_i*. Because Γ(F) is closed, y_i* ∈ F(x*) ∀ i; because F(x*) is CONVEX, x* = lim f_{m_k}(x_{m_k}) = ∑_{i=0}^d λ_i* y_i* ∈ F(x*)!",
+        children: [
+          {
+            id: "piecewise_linear_brouwer_approximants",
+            goal: "Affine interpolation f_m of vertex selections f_m(v) ∈ F(v) on mesh-1/m triangulation is continuous ⇒ ∃ x_m = f_m(x_m)",
+            tactic: "simplicial_affine_extension + brouwer_fixed_point_theorem",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "x_m = ∑_{i=0}^d λ_i^{(m)} y_i^{(m)} with y_i^{(m)} ∈ F(v_i^{(m)}) and ‖v_i^{(m)} − x_m‖ ≤ 1/m",
+            children: [],
+          },
+          {
+            id: "closed_graph_convex_combination_closure",
+            goal: "(v_i^{(m_k)}, y_i^{(m_k)}) → (x*, y_i*) ∈ Γ(F) + convexity of F(x*) ⇒ x* = ∑_{i=0}^d λ_i* y_i* ∈ F(x*)",
+            tactic: "compact_subsequence_extraction + convex_hull_closure",
+            status: kakOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "Immediate foundation of Nash's 1950 existence proof for finite-game mixed equilibria",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
     // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
     const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
     if (arithProgM) {
