@@ -706,7 +706,8 @@ export class ComputaCoClient {
                         payload: { x: pt.x, y: pt.y, width: vm.width, height: vm.height },
                     });
                 }
-                matchedControl = termBody ? `${termBody.label}` : "Focused Terminal Window";
+                const termName = (termBody?.label && termBody.label.trim()) || "Terminal";
+                matchedControl = `${termName} (\`${sg.command}\`)`;
                 stepActions.push({
                     family: "keyboard.v1",
                     op: "type",
@@ -926,7 +927,7 @@ export class ComputaCoClient {
                 outcomes: stepOutcomes,
                 postconditionMet: postOk,
                 note: postOk
-                    ? `Step ${i + 1}: ${sg.kind} -> ${matchedControl ?? "ok"} (${stepActions.length} action${stepActions.length === 1 ? "" : "s"} verified)`
+                    ? `Step ${i + 1}: ${sg.kind} -> ${(matchedControl && matchedControl.trim()) || "ok"} (${stepActions.length} action${stepActions.length === 1 ? "" : "s"} verified)`
                     : `Step ${i + 1}: ${sg.kind} postcondition failed${firstOutcomeErr ? ` (${firstOutcomeErr})` : ""}`,
             });
             if (!postOk) {

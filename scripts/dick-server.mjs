@@ -835,6 +835,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "zombie", "zombies", "tombstone", "tombstones", "salient", "outlier", "outliers", "bond", "bonds", "coupon",
   "bridges", "bridge", "articulation", "alias", "marker", "markers", "orifice", "efflux", "enterprise",
   "outbox", "morris", "nagle", "wavelength", "wavelengths", "sojourn", "nozzle", "inlet", "outlet",
+  "henries", "henry", "inductance", "inductor", "hopcroft", "konig", "könig", "futex", "poiseuille", "viscosity",
 ]);
 
 function singularizeKgWord(w) {
@@ -4917,18 +4918,22 @@ const server = http.createServer(async (req, res) => {
         });
       }
       if (
-        /\b(?:spawn|spin\s*up|boot|launch|start|connect|create)\s+(?:a\s+|an\s+|new\s+|local\s+|cloud\s+|computaco\s+|unkernel-(?:linux|windows|macos)\s+|unkernel\s+|agent-desktop\s+|company-2026\s+|robotics-co\s+|lantern-media\s+|linux\s+|windows\s+|macos\s+|browser\s+)*(?:computer|vm|virtual\s+machine|desktop|container|unkernel)\b/i.test(
+        /\b(?:spawn|spin\s*up|boot|launch|start|connect|create)\s+(?:a\s+|an\s+|new\s+|local\s+|cloud\s+|computaco\s+|unkernel-(?:linux|windows|macos)\s+|unkernel\s+|agent-desktop\s+|company-2026\s+|robotics-co\s+|lantern-media\s+|linux\s+|windows\s+|macos\s+|mac\s+|browser\s+)*(?:computer|vm|virtual\s+machine|desktop|container|unkernel)\b/i.test(
           lo,
         ) &&
         !/\bcreate\s+(?:a\s+|an\s+)?(?:new\s+)?(?:text\s+)?(?:file|folder|directory)\b/i.test(lo)
       ) {
-        const wantsUk = /\bunkernel\b|\blocal\s+(?:linux|windows|macos)\s+(?:vm|desktop|computer)\b/i.test(lo);
-        const ukOsM = /\b(windows|macos|linux)\b/i.exec(lo);
         const tplM = /\b(agent-desktop|company-2026|robotics-co|lantern-media|browser|unkernel-linux|unkernel-windows|unkernel-macos)\b/i.exec(lo);
+        const explicitCloud = /\b(?:cloud|computaco|agent-desktop|company-2026|robotics-co|lantern-media|browser)\b/i.test(lo) && !/\bunkernel\b/i.test(lo);
+        const ukOsM = /\b(windows|macos|mac|linux)\b/i.exec(lo);
+        const normOs = ukOsM ? (ukOsM[1].toLowerCase() === "mac" ? "macos" : ukOsM[1].toLowerCase()) : "linux";
+        const wantsUk =
+          /\bunkernel\b|\blocal\s+(?:linux|windows|macos|mac)\s+(?:vm|desktop|computer)\b/i.test(lo) ||
+          (!explicitCloud && /\b(?:windows|macos|mac)\b/i.test(lo));
         const tc = await registry.call(
           "spawn_computer",
           wantsUk
-            ? { runtime: "unkernel", os: ukOsM ? ukOsM[1].toLowerCase() : "linux" }
+            ? { runtime: "unkernel", os: normOs }
             : { template: tplM ? tplM[1].toLowerCase() : "agent-desktop" },
         );
         toolCalls.push(tc);

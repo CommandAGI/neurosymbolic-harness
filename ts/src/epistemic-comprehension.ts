@@ -85,6 +85,7 @@ export interface ComprehensionProbeResult {
     | "darapti_felapton_shared_subtype_witness"
     | "subset_cardinality_monotonicity"
     | "frechet_conjunction_probability_bound"
+    | "inclusion_exclusion_union_probability"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -299,6 +300,11 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   mc: { family: "charge", scale: 1e-3, base: "C" },
   coulomb: { family: "charge", scale: 1, base: "C" },
   coulombs: { family: "charge", scale: 1, base: "C" },
+  uh: { family: "inductance", scale: 1e-6, base: "H" },
+  "µh": { family: "inductance", scale: 1e-6, base: "H" },
+  mh: { family: "inductance", scale: 1e-3, base: "H" },
+  henry: { family: "inductance", scale: 1, base: "H" },
+  henries: { family: "inductance", scale: 1, base: "H" },
   "j/(kg*k)": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kg*k": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kgk": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
@@ -800,8 +806,34 @@ export class EpistemicComprehensionEngine {
           matchedAny = true;
         }
       }
-      const indepEventsM =
+      const unionProbM =
         !jointProbM
+          ? /^(?:the\s+)?(?:union\s+probability\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:and|or)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)|probability\s+of\s+either\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+or\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?))\s+(?:is|equals|operates\s+at)\s+(-?\d+(?:\.\d+)?)\s*%$/i.exec(
+              sClean,
+            )
+          : null;
+      if (unionProbM) {
+        const evA = normalizeEntity(unionProbM[1] || unionProbM[3]);
+        const evB = normalizeEntity(unionProbM[2] || unionProbM[4]);
+        const pctVal = Number(unionProbM[5]);
+        if (evA && evB && evA !== evB) {
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: `union probability of ${evA} and ${evB}`,
+            relation: `UnionProb:${evA}|${evB}`,
+            object: `${pctVal}%`,
+            numericValue: pctVal,
+            numericUnit: "%",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+      const indepEventsM =
+        !jointProbM && !unionProbM
           ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(
               sClean,
             )
@@ -829,7 +861,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -4099,6 +4131,138 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Inclusion–Exclusion Union Probability (`P(A ∨ B) = P(A) + P(B) - P(A ∧ B)`) & Boole–Fréchet Union Bounds (`max(P(A), P(B)) <= P(A ∨ B) <= min(100%, P(A) + P(B))`)!
+    const unionProbClaims = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("UnionProb:") && c.status === "admitted" && typeof c.numericValue === "number",
+    );
+    for (const upc of unionProbClaims) {
+      const [evA, evB] = upc.relation.slice("UnionProb:".length).split("|");
+      const findEventProb = (ev: string) =>
+        claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.numericUnit === "%" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            normalizeEntity(c.subject.replace(/^probability\s+of\s+/i, "")) === ev,
+        );
+      const paC = findEventProb(evA);
+      const pbC = findEventProb(evB);
+      if (paC && pbC) {
+        const pA = paC.numericValue!;
+        const pB = pbC.numericValue!;
+        const pUnion = upc.numericValue!;
+        const jpC = claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            (c.relation === `JointProb:${evA}|${evB}` || c.relation === `JointProb:${evB}|${evA}`),
+        );
+        const isIndep = claims.some(
+          (c) =>
+            c.kind === "property_rel" &&
+            c.relation === "StatisticallyIndependent" &&
+            c.status === "admitted" &&
+            ((c.subject === evA && c.object === evB) || (c.subject === evB && c.object === evA)),
+        );
+        const isMutExcl = claims.some(
+          (c) =>
+            c.kind === "property_rel" &&
+            (c.relation === "MutuallyExclusive" || c.relation === "IncompatibleWith") &&
+            c.status === "admitted" &&
+            ((c.subject === evA && c.object === evB) || (c.subject === evB && c.object === evA)),
+        );
+        const exactJoint = jpC ? jpC.numericValue! : isMutExcl ? 0 : isIndep ? Number(((pA * pB) / 100).toFixed(4)) : null;
+        if (exactJoint !== null) {
+          const expUnion = Number((pA + pB - exactJoint).toFixed(4));
+          const ieOk = Math.abs(pUnion - expUnion) <= 1e-2 && expUnion <= 100.0001;
+          if (!ieOk) {
+            quantErrors++;
+            upc.status = "quarantined";
+            upc.quarantineReason = `Violates Inclusion–Exclusion P(A ∨ B) = P(A) + P(B) - P(A ∧ B) (${pA}% + ${pB}% - ${exactJoint}% = ${expUnion}%, not ${pUnion}%)`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${paC.sentenceIndex}, ${pbC.sentenceIndex} & ${upc.sentenceIndex}`,
+              detail: `Inclusion–Exclusion probability mismatch (P(A ∨ B) = P(A) + P(B) - P(A ∧ B)): ${pA}% + ${pB}% - ${exactJoint}% = ${expUnion}%, disagreeing with stated ${pUnion}%.`,
+              clarifyingQuestion: `By Inclusion–Exclusion ($P(A \\lor B) = P(A) + P(B) - P(A \\land B)$), **${pA}% + ${pB}% - ${exactJoint}% = ${expUnion}%**, whereas sentence ${upc.sentenceIndex} states **${pUnion}%** — did you forget to subtract the ${exactJoint}% overlap, or should the union probability be **${expUnion}%**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "inclusion_exclusion_union_probability",
+            question: `Closed-book Inclusion–Exclusion (${evA} ∨ ${evB}): Does stated P(A ∨ B) (${pUnion}%) equal P(A) + P(B) - P(A ∧ B) = ${expUnion}%?`,
+            expected: `${expUnion}%`,
+            actual: `${pUnion}%`,
+            passed: ieOk,
+          });
+        } else {
+          const unionMin = Math.max(pA, pB);
+          const unionMax = Math.min(100, Number((pA + pB).toFixed(4)));
+          const boundsOk = pUnion >= unionMin - 1e-6 && pUnion <= unionMax + 1e-6;
+          if (!boundsOk) {
+            quantErrors++;
+            upc.status = "quarantined";
+            upc.quarantineReason = `Violates Boole–Fréchet union bounds [${unionMin}%, ${unionMax}%] for P(A)=${pA}%, P(B)=${pB}% (stated ${pUnion}%)`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${paC.sentenceIndex}, ${pbC.sentenceIndex} & ${upc.sentenceIndex}`,
+              detail: `Boole–Fréchet union-bound violation: P(${evA} ∨ ${evB}) = ${pUnion}% lies outside [${unionMin}%, ${unionMax}%] for P(${evA})=${pA}%, P(${evB})=${pB}%.`,
+              clarifyingQuestion: `For $P(\\text{${evA}}) = ${pA}\\%$ and $P(\\text{${evB}}) = ${pB}\\%$, $P(A \\lor B)$ must lie inside **$[${unionMin}\\%,\\, ${unionMax}\\%]$**, yet sentence ${upc.sentenceIndex} states **${pUnion}%** — should the union probability be within **$[${unionMin}\\%,\\, ${unionMax}\\%]$**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "inclusion_exclusion_union_probability",
+            question: `Closed-book Boole–Fréchet union bound: Does P(${evA} ∨ ${evB}) = ${pUnion}% lie within [${unionMin}%, ${unionMax}%]?`,
+            expected: `Within [${unionMin}%, ${unionMax}%]`,
+            actual: `${pUnion}%`,
+            passed: boundsOk,
+          });
+        }
+      }
+    }
+
+    // Magnetic Inductor Stored Energy Conservation (`E = 1/2 * L * I^2`: inductance [H] × current² [A²] = 2E [J])!
+    const indClaims = admittedBindingsByFamily("inductance");
+    const indCurrClaims = admittedBindingsByFamily("current");
+    const indEnergyClaims = admittedBindingsByFamily("energy");
+    if (indClaims.length === 1 && indCurrClaims.length === 1 && indEnergyClaims.length === 1) {
+      const lc = indClaims[0];
+      const ic = indCurrClaims[0];
+      const ec = indEnergyClaims[0];
+      const lHenries = toCanonicalUnit(lc.numericValue!, lc.numericUnit).canonicalValue;
+      const iAmps = toCanonicalUnit(ic.numericValue!, ic.numericUnit).canonicalValue;
+      const eJoules = toCanonicalUnit(ec.numericValue!, ec.numericUnit).canonicalValue;
+      const expEJoules = 0.5 * lHenries * iAmps * iAmps;
+      const eScale = toCanonicalUnit(1, ec.numericUnit).canonicalValue || 1;
+      const expStatedE = Number((expEJoules / eScale).toFixed(4));
+      const eUnitLbl = ec.numericUnit || "J";
+      const dispExpE = `${expStatedE} ${eUnitLbl}`;
+      const dispActE = `${ec.numericValue} ${eUnitLbl}`;
+      const indOk = Math.abs(eJoules - expEJoules) <= 1e-3 * Math.max(1e-6, Math.abs(expEJoules));
+      if (!indOk) {
+        quantErrors++;
+        ec.status = "quarantined";
+        ec.quarantineReason = `Violates magnetic inductor energy conservation E = ½ L I² (expected ${dispExpE}, not ${ec.object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${lc.sentenceIndex}, ${ic.sentenceIndex} & ${ec.sentenceIndex}`,
+          detail: `Inductor-energy mismatch (E = ½ L I²): ½ × ${lc.object} × (${ic.object})² = ${dispExpE}, disagreeing with stated ${ec.subject} (${ec.object}).`,
+          clarifyingQuestion: `By magnetic inductor energy conservation ($E = \\tfrac{1}{2} L I^2$), **$\\tfrac{1}{2} \\times ${lc.object} \\times (${ic.object})^2 = ${dispExpE}$**, whereas sentence ${ec.sentenceIndex} states **${ec.object}** — should **${ec.subject}** be **${dispExpE}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book inductor energy conservation (E = ½ L I²): Does stated ${ec.subject} (${ec.object}) equal ${dispExpE}?`,
+        expected: dispExpE,
+        actual: dispActE,
+        passed: indOk,
+      });
+    }
+
     // Incompressible Pipe Continuity Conservation (`A_1 × v_1 = A_2 × v_2`: cross-sectional area [m²] × flow speed [m/s])!
     const areaClaims = admittedBindingsByFamily("area");
     const flowSpeedClaims = admittedBindingsByFamily("speed");
@@ -4798,9 +4962,12 @@ export class EpistemicComprehensionEngine {
         if (qClaim.relation.startsWith("JointProb:")) {
           const [jpA, jpB] = qClaim.relation.slice("JointProb:".length).split("|").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
           subjPattern = `(?:${escSubj}|(?:the\\s+)?probability\\s+of\\s+both\\s+${jpA}\\s+and\\s+${jpB})`;
+        } else if (qClaim.relation.startsWith("UnionProb:")) {
+          const [upA, upB] = qClaim.relation.slice("UnionProb:".length).split("|").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+          subjPattern = `(?:${escSubj}|(?:the\\s+)?(?:union\\s+probability\\s+of\\s+${upA}\\s+(?:and|or)\\s+${upB}|probability\\s+of\\s+either\\s+${upA}\\s+or\\s+${upB}))`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -5771,6 +5938,59 @@ export class EpistemicComprehensionEngine {
             handled: true,
             route: "comprehension:admitted_equivalence_closure_query",
             answer: `**No** — according to \`${latest.ingestionId}\`, **${qA}** and **${qB}** lie in distinct, explicitly separated equivalence classes (**${qA} $\\not\\equiv$ ${qB}**).`,
+          };
+        }
+      }
+    }
+
+    // 2b-11. Inclusion–Exclusion Union Probability Follow-Up QA ("Based on that reliability audit, what is the probability of either power outage or backup failure?")
+    const unionQaM =
+      /\bwhat\s+is\s+(?:the\s+)?(?:union\s+probability\s+of\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:and|or)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)|probability\s+of\s+either\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+or\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?))\??$/i.exec(
+        prompt,
+      );
+    if (unionQaM) {
+      const qA = normalizeEntity(unionQaM[1] || unionQaM[3]);
+      const qB = normalizeEntity(unionQaM[2] || unionQaM[4]);
+      const findAdmProb = (ev: string) =>
+        latest.admittedClaims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.numericUnit === "%" &&
+            typeof c.numericValue === "number" &&
+            normalizeEntity(c.subject.replace(/^probability\s+of\s+/i, "")) === ev,
+        );
+      const paC = findAdmProb(qA);
+      const pbC = findAdmProb(qB);
+      if (paC && pbC) {
+        const pA = paC.numericValue!;
+        const pB = pbC.numericValue!;
+        const jpC = latest.admittedClaims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            typeof c.numericValue === "number" &&
+            (c.relation === `JointProb:${qA}|${qB}` || c.relation === `JointProb:${qB}|${qA}`),
+        );
+        const isIndep = latest.admittedClaims.some(
+          (c) =>
+            c.kind === "property_rel" &&
+            c.relation === "StatisticallyIndependent" &&
+            ((c.subject === qA && c.object === qB) || (c.subject === qB && c.object === qA)),
+        );
+        const isMutExcl = latest.admittedClaims.some(
+          (c) =>
+            c.kind === "property_rel" &&
+            (c.relation === "MutuallyExclusive" || c.relation === "IncompatibleWith") &&
+            ((c.subject === qA && c.object === qB) || (c.subject === qB && c.object === qA)),
+        );
+        const joint = jpC ? jpC.numericValue! : isMutExcl ? 0 : isIndep ? Number(((pA * pB) / 100).toFixed(4)) : null;
+        if (joint !== null) {
+          const pUnion = Number((pA + pB - joint).toFixed(4));
+          return {
+            handled: true,
+            route: "comprehension:admitted_inclusion_exclusion_union_query",
+            answer:
+              `**${pUnion}%** — by **Inclusion–Exclusion ($P(A \\lor B) = P(A) + P(B) - P(A \\land B)$)** over \`${latest.ingestionId}\`: **${pA}% + ${pB}% - ${joint}% = ${pUnion}%**.`,
           };
         }
       }

@@ -2879,7 +2879,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5am. RTOS Priority Inversion (Mars Pathfinder `vxWorks` Reset) & Priority Inheritance / Priority Ceiling!
-    if (/\bpriority\s+inversion\b/i.test(lo) || (/\bmars\s+pathfinder\b/i.test(lo) && /\bpriority\b/i.test(lo))) {
+    if (!/\bfutex\b/i.test(lo) && (/\bpriority\s+inversion\b/i.test(lo) || (/\bmars\s+pathfinder\b/i.test(lo) && /\bpriority\b/i.test(lo)))) {
         return {
             handled: true,
             route: "discourse:rtos_priority_inversion_inheritance",
@@ -4016,7 +4016,8 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5br. Machine Learning / Transformers: Rotary Position Embeddings (`RoPE`) & Why `R_m^T R_n = R_{n - m}` Gives Exact Relative Distance!
-    if (/\brope\b[\s\S]*\b(?:rotary|position|embedding|attention|transformer)\b|\brotary\s+position(?:al)?\s+embeddings?\b/i.test(lo)) {
+    if ((/\brope\b[\s\S]*\b(?:rotary|position|embedding|attention|transformer)\b|\brotary\s+position(?:al)?\s+embeddings?\b/i.test(lo)) &&
+        !/\byarn\b|\bntk[-\s]*aware\b|\bposition\s+interpolation\b|\bcontext[-\s]*window\s+extrapolation\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:ml_rope_rotary_position_embeddings",
@@ -4314,8 +4315,9 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5bz. Maximum Bipartite Matching (`max_bipartite_matching(num_left, num_right, edges)`) via Augmenting Paths!
-    if (/\bmax_bipartite_matching\b/i.test(lo) ||
-        (/\bmaximum\s+(?:bipartite\s+)?matching\b/i.test(lo) && /\bbipartite\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo))) {
+    if (!/\bhopcroft[-\s_]*karp\b|\bvertex\s+cover\b|\bk[oö]nig\b/i.test(lo) &&
+        (/\bmax_bipartite_matching\b/i.test(lo) ||
+            (/\bmaximum\s+(?:bipartite\s+)?matching\b/i.test(lo) && /\bbipartite\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo)))) {
         const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "max_bipartite_matching";
         const bipCode = [
             `def ${fnName}(`,
@@ -5745,6 +5747,447 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - Treats every $(i, j)$ pair as an **independent binary logistic regression** ($z_{ij} = +1$ if $i = j$ else $-1$) with learnable bias $b$ (initialized to $b \\approx -10$ so the $N(N-1)$ easy negatives don't overwhelm gradients at step 0!):\n` +
                 `     $$\\mathcal{L}_{\\text{SigLIP}} = -\\frac{1}{N}\\sum_{i=1}^N \\sum_{j=1}^N \\log \\frac{1}{1 + \\exp\\!\\big(z_{ij}(-t\\, u_i^\\top v_j + b)\\big)}$$\n` +
                 `   - Because there is **no global row/column sum inside the log**, devices pass small embedding chunks around a device ring without materializing the full $N \\times N$ similarity matrix, achieving stronger zero-shot accuracy even at $4\\text{k}–16\\text{k}$ batch sizes!`,
+        };
+    }
+    // 5dl. Dynamic Programming: Weighted Interval Scheduling (`weighted_interval_scheduling` -> Turn-2 `weighted_interval_schedule_with_jobs`)!
+    const priorHasWis = history.some((m) => m.role === "assistant" && /\bdef\s+weighted_interval_scheduling\b/.test(m.text));
+    if (/\bweighted_interval_schedule_with_jobs\b/i.test(lo) ||
+        (priorHasWis && /\breconstruct|\bselected|\bwhich\s+(?:intervals|jobs)\b/i.test(lo))) {
+        const fnWis2 = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "weighted_interval_schedule_with_jobs";
+        const wis2Code = [
+            `from bisect import bisect_right`,
+            ``,
+            `def ${fnWis2}(intervals: list[tuple[int, int, int]]) -> tuple[int, list[tuple[int, int, int]]]:`,
+            `    if not intervals:`,
+            `        return 0, []`,
+            `    jobs = sorted(intervals, key=lambda x: x[1])`,
+            `    ends = [j[1] for j in jobs]`,
+            `    n = len(jobs)`,
+            `    pred = [bisect_right(ends, jobs[i][0], 0, i) - 1 for i in range(n)]`,
+            `    dp = [0] * (n + 1)`,
+            `    take = [False] * n`,
+            `    for i in range(n):`,
+            `        incl = jobs[i][2] + dp[pred[i] + 1]`,
+            `        excl = dp[i]`,
+            `        if incl > excl:`,
+            `            dp[i + 1] = incl`,
+            `            take[i] = True`,
+            `        else:`,
+            `            dp[i + 1] = excl`,
+            `    chosen: list[tuple[int, int, int]] = []`,
+            `    idx = n - 1`,
+            `    while idx >= 0:`,
+            `        if take[idx]:`,
+            `            chosen.append(jobs[idx])`,
+            `            idx = pred[idx]`,
+            `        else:`,
+            `            idx -= 1`,
+            `    chosen.reverse()`,
+            `    return dp[n], chosen`,
+        ].join("\n");
+        const verifyWis2 = [
+            wis2Code,
+            `val, picked = ${fnWis2}([(1, 3, 5), (2, 5, 6), (4, 6, 5), (6, 7, 4), (5, 8, 11), (7, 9, 2)])`,
+            `assert val == 17 and picked == [(2, 5, 6), (5, 8, 11)]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_weighted_interval_reconstruct",
+            pythonCodeToVerify: verifyWis2,
+            answer: `Backtracking through \`take[idx]\` (jumping \`idx = pred[idx]\` whenever job \`idx\` is taken and \`idx -= 1\` otherwise) reconstructs the exact optimal non-overlapping schedule in **$O(n)$** after the **$O(n \\log n)$** DP:\n\n` +
+                `\`\`\`python\n${wis2Code}\n\`\`\``,
+        };
+    }
+    if (/\bweighted_interval_scheduling\b|\bweighted\s+interval\s+scheduling\b[\s\S]*\b(?:python|def|write|o\(n\s*log\s*n\))/i.test(lo)) {
+        const fnWis = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "weighted_interval_scheduling";
+        const wisCode = [
+            `from bisect import bisect_right`,
+            ``,
+            `def ${fnWis}(intervals: list[tuple[int, int, int]]) -> int:`,
+            `    if not intervals:`,
+            `        return 0`,
+            `    jobs = sorted(intervals, key=lambda x: x[1])`,
+            `    ends = [j[1] for j in jobs]`,
+            `    n = len(jobs)`,
+            `    dp = [0] * (n + 1)`,
+            `    for i in range(n):`,
+            `        start_i, _, weight_i = jobs[i]`,
+            `        p = bisect_right(ends, start_i, 0, i) - 1`,
+            `        incl = weight_i + dp[p + 1]`,
+            `        dp[i + 1] = incl if incl > dp[i] else dp[i]`,
+            `    return dp[n]`,
+        ].join("\n");
+        const verifyWis = [
+            wisCode,
+            `assert ${fnWis}([(1, 3, 5), (2, 5, 6), (4, 6, 5), (6, 7, 4), (5, 8, 11), (7, 9, 2)]) == 17`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_weighted_interval_scheduling",
+            pythonCodeToVerify: verifyWis,
+            answer: `**Weighted Interval Scheduling** sorts jobs by finish time $f_0 \\le \\dots \\le f_{n-1}$, uses \`bisect_right(ends, start_i, 0, i) - 1\` to locate the rightmost compatible predecessor $p(i)$ with $f_{p(i)} \\le s_i$, and solves \`dp[i+1] = max(dp[i], w_i + dp[p(i)+1])\` in **$O(n \\log n)$ time**:\n\n` +
+                `\`\`\`python\n${wisCode}\n\`\`\``,
+        };
+    }
+    // 5dm. Tree Algorithms: Morris O(1)-Space Threaded In-Order Binary Tree Traversal (`morris_inorder`)!
+    if (/\bmorris_inorder\b|\bmorris\s+(?:in-?order\s+)?traversal\b/i.test(lo)) {
+        const morrisCode = [
+            `class TreeNode:`,
+            `    def __init__(self, val: int, left: "TreeNode | None" = None, right: "TreeNode | None" = None) -> None:`,
+            `        self.val = val`,
+            `        self.left = left`,
+            `        self.right = right`,
+            ``,
+            `def morris_inorder(root: TreeNode | None) -> list[int]:`,
+            `    res: list[int] = []`,
+            `    cur = root`,
+            `    while cur is not None:`,
+            `        if cur.left is None:`,
+            `            res.append(cur.val)`,
+            `            cur = cur.right`,
+            `        else:`,
+            `            pred = cur.left`,
+            `            while pred.right is not None and pred.right is not cur:`,
+            `                pred = pred.right`,
+            `            if pred.right is None:`,
+            `                pred.right = cur  # install temporary Morris thread`,
+            `                cur = cur.left`,
+            `            else:`,
+            `                pred.right = None  # restore original tree structure!`,
+            `                res.append(cur.val)`,
+            `                cur = cur.right`,
+            `    return res`,
+        ].join("\n");
+        const verifyMorris = [
+            morrisCode,
+            `t = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(6, TreeNode(5), TreeNode(7)))`,
+            `assert morris_inorder(t) == [1, 2, 3, 4, 5, 6, 7]`,
+            `assert t.left.right.right is None  # verify temporary threads were cleanly removed!`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_morris_o1_space_inorder",
+            pythonCodeToVerify: verifyMorris,
+            answer: `**Morris In-Order Traversal** achieves **$O(n)$ time** (each tree edge traversed at most $3\\times$) and **strictly $O(1)$ auxiliary stack/heap space** by temporarily threading each node's in-order predecessor \`pred.right = cur\` on the way down and unthreading \`pred.right = None\` on the way back up:\n\n` +
+                `\`\`\`python\n${morrisCode}\n\`\`\``,
+        };
+    }
+    // 5dn. Systems / Networking: Nagle's Algorithm (`TCP_NODELAY`) + Delayed ACK 40–200 ms Interaction Stall!
+    if ((/\bnagle(?:'?s)?\b/i.test(lo) || /\btcp_nodelay\b/i.test(lo)) && /\b(?:delayed\s+ack|latency|40\s*ms|200\s*ms|algorithm|stall|rpc)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:sys_tcp_nagle_delayed_ack_stall",
+            answer: `The classic **$40\\text{–}200\\text{ ms}$ TCP RPC tail-latency spike** arises from a deadlock-until-timeout interaction between **Nagle's Algorithm** (sender side) and **TCP Delayed ACKs** (receiver side) during **\`write-write-read\`** request patterns:\n\n` +
+                `1. **How Each Mechanism Works in Isolation:**\n` +
+                `   - **Nagle's Algorithm (Sender):** If there is *any* unacknowledged byte in flight on the connection, buffer sub-\`MSS\` (\`<1460 B\`) \`write()\` calls until either \`MSS\` bytes accumulate or the peer \`ACK\`s the in-flight packet.\n` +
+                `   - **Delayed ACK (Receiver, Linux \`40 ms\`, Windows \`200 ms\`):** Instead of immediately sending a standalone 40-byte \`ACK\` packet, wait up to \`40 ms\` hoping to **piggyback** the \`ACK\` onto an outgoing application response!\n` +
+                `2. **Why \`write(header) + write(body) + read(reply)\` Deadlocks for \`40 ms\`:**\n` +
+                `   - Client calls \`write(http_header)\` $\\to$ sent immediately (0 bytes in flight).\n` +
+                `   - Client calls \`write(json_body)\` ($<1\\text{ MSS}$) $\\to$ **held back by Nagle** waiting for the server to \`ACK\` the header!\n` +
+                `   - Meanwhile, the server receives \`http_header\`, sees the request is incomplete without \`json_body\`, generates **no response yet**, and **holds its \`ACK\` in Delayed-ACK wait** hoping to piggyback it on the response! Neither side moves until the **\`40 ms\` Delayed-ACK timer expires**.\n` +
+                `3. **Fix:** Enable **\`setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, 1)\`** on RPC/HTTP/DB sockets AND coalesce \`header + body\` into a single user-space buffer or \`writev()\` / \`MSG_MORE\` scatter-gather syscall.`,
+        };
+    }
+    // 5do. Distributed Microservices: Dual-Write Bug vs. Transactional Outbox Pattern + CDC (`Debezium`) & Idempotency Keys!
+    if (/\btransactional\s+outbox\b|\bdual[-\s]*write\s+(?:bug|problem)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:dist_transactional_outbox_vs_dual_write",
+            answer: `Updating a relational database and publishing an event to Kafka/RabbitMQ in the same HTTP handler (**the Dual-Write anti-pattern**) inevitably causes silent data divergence under crashes or network timeouts — which the **Transactional Outbox Pattern + Idempotent Consumers** eliminates without 2PC:\n\n` +
+                `1. **Why Direct Dual Writes Always Break:**\n` +
+                `   - **\`DB COMMIT\` then \`kafka.send()\`:** If the pod crashes or OOMs right after \`COMMIT\` and before Kafka ACKs, the database has the order, but downstream billing/inventory services **never receive the event**.\n` +
+                `   - **\`kafka.send()\` then \`DB COMMIT\`:** If \`COMMIT\` fails on a constraint clash or deadlock, downstream services process a **phantom order** that never existed in the database!\n` +
+                `2. **How the Transactional Outbox Pattern Guarantees Atomic Persistence:**\n` +
+                `   - Inside **one single local ACID database transaction**, the service writes \`INSERT INTO orders ...\` **and** \`INSERT INTO outbox_events (event_id, topic, payload) ...\` — either *both* commit atomically or *neither* commits!\n` +
+                `   - An asynchronous **CDC log tailer** (e.g., **Debezium** reading PostgreSQL's logical replication WAL slot) or polling relay streams committed \`outbox_events\` rows to Kafka with **at-least-once** delivery.\n` +
+                `3. **Closing the Loop (At-Least-Once $\\to$ Effectively-Once):** Because a relay crash after Kafka publish can emit a duplicate event, consumers record \`event_id\` in a deduplication table (\`INSERT INTO processed_events(event_id) ON CONFLICT DO NOTHING\`) inside their own local transaction.`,
+        };
+    }
+    // 5dp. Machine Learning / Long-Context LLMs: `YaRN` & `NTK-Aware` RoPE Scaling vs. Linear Position Interpolation!
+    if (/\byarn\b[\s\S]*\b(?:rope|ntk|context|interpolat)/i.test(lo) || /\bntk[-\s]*aware\b[\s\S]*\b(?:rope|interpolat|context)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_yarn_ntk_rope_context_extrapolation",
+            answer: `Extending a RoPE-pretrained LLM from $L_{\\text{train}} = 4{,}096$ to $L' = 65{,}536\\text{–}131{,}072$ tokens fails catastrophically under raw extrapolation (unseen rotation phases produce erratic attention logits) — and **\`NTK-Aware\` / \`YaRN\`** outperform naive **Linear Position Interpolation (\`PI\`)** by treating high- vs. low-frequency RoPE dimensions differently:\n\n` +
+                `1. **Why Naive Linear Position Interpolation (\`PI\`: $m' = m / s$) Blurs Local Token Resolution:**\n` +
+                `   - Uniformly squashing every position index by scale factor $s = L' / L_{\\text{train}}$ (e.g. $s = 16$) crowds adjacent tokens $16\\times$ closer together across *all* RoPE frequencies — destroying **high-frequency short-wavelength channels** ($\\lambda_i = 2\\pi / \\theta_i \\ll L_{\\text{train}}$) that distinguish exact local token order (\`"A beats B"\` vs. \`"B beats A"\`)!\n` +
+                `2. **\`NTK-Aware\` Base Scaling & \`YaRN\` (NTK-by-Parts + Softmax Temperature $\\sqrt{t}$):**\n` +
+                `   - **NTK-by-Parts Wavelength Ramp (\`YaRN\`, Peng et al., 2023):** Partition RoPE dimensions $i$ by how many full wavelengths $r_i = L_{\\text{train}} / \\lambda_i$ fit inside the original training window:\n` +
+                `     - **High-frequency local dimensions ($r_i > \\beta$, $\\lambda_i \\ll L_{\\text{train}}$):** **Do not interpolate at all** (keep exact local relative resolution!).\n` +
+                `     - **Low-frequency global dimensions ($r_i < \\alpha$, $\\lambda_i > L_{\\text{train}}$):** **Interpolate linearly by $1/s$** so phase angles stay inside $[0, L_{\\text{train}} \\theta_i]$.\n` +
+                `     - **Mid-frequency dimensions ($\\alpha \\le r_i \\le \\beta$):** Smoothly ramp between both regimes.\n` +
+                `   - **Attention Logit Temperature Correction ($\\sqrt{1/t} = 0.1 \\ln s + 1$):** Scaling $Q, K$ by $\\sqrt{1/t}$ counteracts attention entropy growth over $16\\times$ more keys, achieving strong long-context perplexity in $<0.1\\%$ fine-tuning tokens (or zero-shot Dynamic-YaRN).`,
+        };
+    }
+    // 5dq. Multi-Turn Hopcroft–Karp O(E sqrt(V)) Bipartite Maximum Matching (`hopcroft_karp_matching`) -> Kőnig's Minimum Vertex Cover (`bipartite_min_vertex_cover`)!
+    if (/\bhopcroft_karp_matching\b|\bhopcroft[-\s]*karp\b|\bbipartite_min_vertex_cover\b/i.test(lo) ||
+        (latestCode &&
+            /\bdef hopcroft_karp_matching\b/.test(latestCode.code) &&
+            /\b(?:vertex\s+cover|k[oö]nig|bipartite_min_vertex_cover)\b/i.test(lo))) {
+        if (/\bbipartite_min_vertex_cover\b/i.test(lo) ||
+            (latestCode && /\bdef hopcroft_karp_matching\b/.test(latestCode.code) && /\b(?:vertex\s+cover|k[oö]nig)\b/i.test(lo))) {
+            const mvcCode = [
+                `from collections import deque`,
+                ``,
+                `def hopcroft_karp_matching(`,
+                `    u_count: int,`,
+                `    v_count: int,`,
+                `    edges: list[tuple[int, int]],`,
+                `) -> tuple[int, dict[int, int], dict[int, int]]:`,
+                `    adj = [[] for _ in range(u_count)]`,
+                `    for u, v in edges:`,
+                `        adj[u].append(v)`,
+                `    pair_u = [-1] * u_count`,
+                `    pair_v = [-1] * v_count`,
+                `    dist = [0] * u_count`,
+                `    INF = 10**9`,
+                ``,
+                `    def bfs() -> bool:`,
+                `        q: deque[int] = deque()`,
+                `        found = False`,
+                `        for u in range(u_count):`,
+                `            if pair_u[u] == -1:`,
+                `                dist[u] = 0`,
+                `                q.append(u)`,
+                `            else:`,
+                `                dist[u] = INF`,
+                `        while q:`,
+                `            u = q.popleft()`,
+                `            for v in adj[u]:`,
+                `                pu = pair_v[v]`,
+                `                if pu == -1:`,
+                `                    found = True`,
+                `                elif dist[pu] == INF:`,
+                `                    dist[pu] = dist[u] + 1`,
+                `                    q.append(pu)`,
+                `        return found`,
+                ``,
+                `    def dfs(u: int) -> bool:`,
+                `        for v in adj[u]:`,
+                `            pu = pair_v[v]`,
+                `            if pu == -1 or (dist[pu] == dist[u] + 1 and dfs(pu)):`,
+                `                pair_u[u] = v`,
+                `                pair_v[v] = u`,
+                `                return True`,
+                `        dist[u] = INF`,
+                `        return False`,
+                ``,
+                `    matching = 0`,
+                `    while bfs():`,
+                `        for u in range(u_count):`,
+                `            if pair_u[u] == -1 and dfs(u):`,
+                `                matching += 1`,
+                `    return (`,
+                `        matching,`,
+                `        {u: pair_u[u] for u in range(u_count) if pair_u[u] != -1},`,
+                `        {v: pair_v[v] for v in range(v_count) if pair_v[v] != -1},`,
+                `    )`,
+                ``,
+                `def bipartite_min_vertex_cover(`,
+                `    u_count: int,`,
+                `    v_count: int,`,
+                `    edges: list[tuple[int, int]],`,
+                `) -> tuple[list[int], list[int]]:`,
+                `    _, match_u, match_v = hopcroft_karp_matching(u_count, v_count, edges)`,
+                `    adj = [[] for _ in range(u_count)]`,
+                `    for u, v in edges:`,
+                `        adj[u].append(v)`,
+                `    vis_u = [False] * u_count`,
+                `    vis_v = [False] * v_count`,
+                `    q: deque[int] = deque()`,
+                `    for u in range(u_count):`,
+                `        if u not in match_u:`,
+                `            vis_u[u] = True`,
+                `            q.append(u)`,
+                `    while q:`,
+                `        u = q.popleft()`,
+                `        for v in adj[u]:`,
+                `            if match_u.get(u) != v and not vis_v[v]:`,
+                `                vis_v[v] = True`,
+                `                if v in match_v and not vis_u[match_v[v]]:`,
+                `                    vis_u[match_v[v]] = True`,
+                `                    q.append(match_v[v])`,
+                `    left_cover = [u for u in range(u_count) if not vis_u[u]]`,
+                `    right_cover = [v for v in range(v_count) if vis_v[v]]`,
+                `    return left_cover, right_cover`,
+            ].join("\n");
+            const verifyMvc = [
+                mvcCode,
+                `es = [(0, 0), (0, 1), (1, 0), (2, 1), (2, 2)]`,
+                `m_sz, _, _ = hopcroft_karp_matching(3, 3, es)`,
+                `lc, rc = bipartite_min_vertex_cover(3, 3, es)`,
+                `assert len(lc) + len(rc) == m_sz == 3`,
+                `assert all((u in lc) or (v in rc) for u, v in es)`,
+                `es2 = [(0, 0), (1, 0), (2, 1)]`,
+                `m2, _, _ = hopcroft_karp_matching(3, 3, es2)`,
+                `lc2, rc2 = bipartite_min_vertex_cover(3, 3, es2)`,
+                `assert len(lc2) + len(rc2) == m2 == 2 and all((u in lc2) or (v in rc2) for u, v in es2)`,
+            ].join("\n");
+            return {
+                handled: true,
+                route: "discourse:code_konig_bipartite_min_vertex_cover",
+                pythonCodeToVerify: verifyMvc,
+                answer: `By **Kőnig's Theorem**, in every bipartite graph $|\\text{Minimum Vertex Cover}| = |\\text{Maximum Matching}|$: running alternating-path BFS from unmatched left vertices $U_{\\text{free}}$ (traversing **unmatched** edges $L \\to R$ and **matched** edges $R \\to L$) defines reachable set $Z = Z_L \\sqcup Z_R$, and **$(L \\setminus Z_L) \\cup Z_R$** is a minimum vertex cover in **$O(E\\sqrt{V})$ time**:\n\n` +
+                    `\`\`\`python\n${mvcCode}\n\`\`\``,
+            };
+        }
+        const hkCode = [
+            `from collections import deque`,
+            ``,
+            `def hopcroft_karp_matching(`,
+            `    u_count: int,`,
+            `    v_count: int,`,
+            `    edges: list[tuple[int, int]],`,
+            `) -> tuple[int, list[tuple[int, int]]]:`,
+            `    adj = [[] for _ in range(u_count)]`,
+            `    for u, v in edges:`,
+            `        adj[u].append(v)`,
+            `    pair_u = [-1] * u_count`,
+            `    pair_v = [-1] * v_count`,
+            `    dist = [0] * u_count`,
+            `    INF = 10**9`,
+            ``,
+            `    def bfs() -> bool:`,
+            `        q: deque[int] = deque()`,
+            `        found = False`,
+            `        for u in range(u_count):`,
+            `            if pair_u[u] == -1:`,
+            `                dist[u] = 0`,
+            `                q.append(u)`,
+            `            else:`,
+            `                dist[u] = INF`,
+            `        while q:`,
+            `            u = q.popleft()`,
+            `            for v in adj[u]:`,
+            `                pu = pair_v[v]`,
+            `                if pu == -1:`,
+            `                    found = True`,
+            `                elif dist[pu] == INF:`,
+            `                    dist[pu] = dist[u] + 1`,
+            `                    q.append(pu)`,
+            `        return found`,
+            ``,
+            `    def dfs(u: int) -> bool:`,
+            `        for v in adj[u]:`,
+            `            pu = pair_v[v]`,
+            `            if pu == -1 or (dist[pu] == dist[u] + 1 and dfs(pu)):`,
+            `                pair_u[u] = v`,
+            `                pair_v[v] = u`,
+            `                return True`,
+            `        dist[u] = INF`,
+            `        return False`,
+            ``,
+            `    matching = 0`,
+            `    while bfs():`,
+            `        for u in range(u_count):`,
+            `            if pair_u[u] == -1 and dfs(u):`,
+            `                matching += 1`,
+            `    pairs = [(u, pair_u[u]) for u in range(u_count) if pair_u[u] != -1]`,
+            `    return matching, pairs`,
+        ].join("\n");
+        const verifyHk = [
+            hkCode,
+            `sz, prs = hopcroft_karp_matching(4, 4, [(0, 0), (0, 1), (1, 0), (1, 2), (2, 1), (2, 3), (3, 2)])`,
+            `assert sz == 4 and len(prs) == 4`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_hopcroft_karp_bipartite_matching",
+            pythonCodeToVerify: verifyHk,
+            answer: `**Hopcroft–Karp** augments along a **maximal vertex-disjoint set of shortest augmenting paths** per phase (layered BFS + pruning DFS): because the shortest augmenting-path length strictly increases every phase, at most $2\\sqrt{V}$ phases occur, yielding **$O(E\\sqrt{V})$ worst-case time**:\n\n` +
+                `\`\`\`python\n${hkCode}\n\`\`\``,
+        };
+    }
+    // 5dr. Gale–Shapley Deferred-Acceptance Stable Matching (`gale_shapley_stable_matching`)!
+    if (/\bgale_shapley_stable_matching\b|\bgale[-\s]*shapley\b/i.test(lo) ||
+        (/\bstable\s+(?:marriage|matching)\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo))) {
+        const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "gale_shapley_stable_matching";
+        const gsCode = [
+            `from collections import deque`,
+            ``,
+            `def ${fnName}(`,
+            `    proposer_prefs: dict[str, list[str]],`,
+            `    receiver_prefs: dict[str, list[str]],`,
+            `) -> dict[str, str]:`,
+            `    receiver_rank = {`,
+            `        r: {p: rank for rank, p in enumerate(prefs)}`,
+            `        for r, prefs in receiver_prefs.items()`,
+            `    }`,
+            `    next_idx = {p: 0 for p in proposer_prefs}`,
+            `    engaged_to: dict[str, str] = {}`,
+            `    free = deque(proposer_prefs.keys())`,
+            ``,
+            `    while free:`,
+            `        p = free.popleft()`,
+            `        r = proposer_prefs[p][next_idx[p]]`,
+            `        next_idx[p] += 1`,
+            `        cur = engaged_to.get(r)`,
+            `        if cur is None:`,
+            `            engaged_to[r] = p`,
+            `        elif receiver_rank[r][p] < receiver_rank[r][cur]:`,
+            `            engaged_to[r] = p`,
+            `            free.append(cur)`,
+            `        else:`,
+            `            free.append(p)`,
+            `    return {p: r for r, p in engaged_to.items()}`,
+        ].join("\n");
+        const verifyGs = [
+            gsCode,
+            `pp = {"A": ["X", "Y", "Z"], "B": ["Y", "X", "Z"], "C": ["X", "Y", "Z"]}`,
+            `rp = {"X": ["B", "A", "C"], "Y": ["A", "B", "C"], "Z": ["A", "B", "C"]}`,
+            `m = ${fnName}(pp, rp)`,
+            `assert m == {"A": "X", "B": "Y", "C": "Z"}`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_gale_shapley_stable_matching",
+            pythonCodeToVerify: verifyGs,
+            answer: `**Gale–Shapley Deferred Acceptance** precomputes receiver preference ranks in $O(n^2)$ so each proposal check runs in $O(1)$ time, terminating in at most $n^2$ proposals with a **guaranteed proposer-optimal, receiver-pessimal stable matching** containing zero blocking pairs:\n\n` +
+                `\`\`\`python\n${gsCode}\n\`\`\``,
+        };
+    }
+    // 5ds. Linux Systems / Concurrency: `futex` (Fast Userspace Mutex) & Priority-Inheritance (`FUTEX_LOCK_PI`)!
+    if (/\bfutex\b|\bfast\s+userspace\s+mutex\b|\bfutex_wait\b|\bfutex_wake\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:sys_linux_futex_and_priority_inheritance",
+            answer: `A **Linux \`futex\` (Fast Userspace Mutex)** makes uncontended \`pthread_mutex_lock()\` / \`unlock()\` **zero-syscall** user-space atomic operations while falling back to a kernel waitqueue *only* upon actual thread contention:\n\n` +
+                `1. **Uncontended Fast Path ($0$ Syscalls, $\\sim 5\\text{–}15\\text{ ns}$):**\n` +
+                `   - The lock state is an ordinary 32-bit aligned user-space integer \`uint32_t futex_word\`. Acquiring an uncontended lock executes a single CPU atomic compare-and-swap (\`LOCK CMPXCHG\` / \`LDXR+STXR\` from \`0 -> 1\`) completely in user space without crossing the ring-3 $\\to$ ring-0 syscall/KPTI boundary!\n` +
+                `2. **Contended Slow Path (\`FUTEX_WAIT\` & \`FUTEX_WAKE\` Race-Freedom):**\n` +
+                `   - If \`CMPXCHG\` sees contention, the waiter marks a waiters bit (\`state = 2\`) and calls \`futex(&word, FUTEX_WAIT_PRIVATE, expected_val, ...)\`.\n` +
+                `   - **Crucial race guard:** Inside the kernel, holding the hash-bucket spinlock, \`FUTEX_WAIT\` atomically re-reads \`*uaddr == expected_val\` *before* sleeping — returning \`-EAGAIN\` immediately if the owner already unlocked between user-space check and syscall entry (eliminating lost wakeups!).\n` +
+                `3. **Real-Time Priority Inversion & \`FUTEX_LOCK_PI\`:**\n` +
+                `   - When a high-priority thread blocks on a lock held by a low-priority thread preempted by a medium-priority CPU hog (the Mars Pathfinder bug!), **\`FUTEX_LOCK_PI\`** encodes the owner's \`TID\` directly in the low 30 bits of \`futex_word\` so the kernel temporarily boosts the lock owner's scheduling priority to match the highest-priority waiter.`,
+        };
+    }
+    // 5dt. Distributed Systems: Conflict-Free Replicated Data Types (`CRDT`s — State-Based `CvRDT` Join-Semilattices vs. Operation-Based `CmRDT` & `OR-Set`)!
+    if (/\b(?:crdts?|cvrdts?|cmrdts?)\b|\bconflict[-\s]*free\s+replicated\s+data\s+types?\b|\bor[-\s]*sets?\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:dist_crdts_cvrdt_cmrdt_orset",
+            answer: `**Conflict-Free Replicated Data Types (\`CRDT\`s)** achieve **Strong Eventual Consistency (SEC)** across offline/partitioned replicas without consensus (\`Paxos\`/\`Raft\`) by mathematically guaranteeing that concurrent updates converge deterministically:\n\n` +
+                `1. **State-Based (\`CvRDT\`) vs. Operation-Based (\`CmRDT\`):**\n` +
+                `   - **\`CvRDT\` (Convergent / State-Based):** Replicas gossip states drawn from a **join-semilattice** $(S, \\sqcup)$ whose merge operator $\\sqcup$ is **commutative** ($a \\sqcup b = b \\sqcup a$), **associative**, and **idempotent** ($a \\sqcup a = a$). Tolerates arbitrary message duplication, reordering, and loss (at the cost of full-state or **$\\delta$-state** payloads).\n` +
+                `   - **\`CmRDT\` (Commutative / Op-Based):** Replicas broadcast compact mutation operations whose effectors **commute**, requiring no idempotency in the op itself *provided* the transport guarantees **exactly-once causal delivery** (e.g., via Vector Clocks).\n` +
+                `2. **Why Naive Sets Break & How \`OR-Set\` (Observed-Remove Set) Fixes Add/Remove Conflicts:**\n` +
+                `   - Because set union $\\cup$ and set difference $\\setminus$ do not commute, \`2P-Set\` permanently tombstones removed elements (can never re-add!), while \`LWW-Element-Set\` relies on wall/HLC clocks.\n` +
+                `   - **\`OR-Set\` (Add-Wins):** Each \`add(e)\` tags \`e\` with a fresh unique \`(replica_id, counter)\` dot, and \`remove(e)\` tombstones **only the dots causally observed at that replica** — so a concurrent \`add(e)\` on another replica retains its unseen dot and cleanly survives!`,
+        };
+    }
+    // 5du. Machine Learning / Reasoning RL: DeepSeek-R1 `GRPO` (Group Relative Policy Optimization) vs. `PPO`!
+    if (/\bgrpo\b|\bgroup\s+relative\s+policy\s+optimization\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_grpo_vs_ppo_reasoning_rl",
+            answer: `**GRPO (Group Relative Policy Optimization, Shao et al. / DeepSeekMath & DeepSeek-R1)** eliminates the massive memory and compute overhead of **\`PPO\`'s learned value-critic network $V_\\phi(s_t)$** when training LLMs with verifiable rewards (RLVR):\n\n` +
+                `1. **Why \`PPO\` Doubles Training Memory on Long Reasoning Chains:**\n` +
+                `   - Standard \`PPO\` requires maintaining a trainable **Value Critic $V_\\phi$** (typically the *same parameter size* as the policy $\\pi_\\theta$, plus Adam optimizer states!) to estimate per-token GAE baselines — which is both VRAM-expensive and noisy when reward $r \\in \\{0, 1\\}$ is only revealed at the final answer token.\n` +
+                `2. **How \`GRPO\` Computes Critic-Free Intra-Group Advantages:**\n` +
+                `   - For each prompt $q$, \`GRPO\` samples a group of $G$ rollouts $\\{o_1, \\dots, o_G\\} \\sim \\pi_{\\theta_{\\text{old}}}(\\cdot \\mid q)$, scores each with the rule/execution verifier $\\{r_1, \\dots, r_G\\}$, and assigns every token in rollout $o_i$ the **group-normalized z-score advantage**:\n` +
+                `     $$\\hat{A}_i = \\frac{r_i - \\operatorname{mean}(r_1, \\dots, r_G)}{\\operatorname{std}(r_1, \\dots, r_G) + \\varepsilon}$$\n` +
+                `3. **Clipped Surrogate + Unbiased Non-Negative KL Regularizer:**\n` +
+                `   - Instead of folding a KL penalty into the reward signal, \`GRPO\` subtracts Schulman's guaranteed non-negative unbiased estimator $\\beta\\,\\mathbb{D}_{\\text{KL}}(\\pi_\\theta \\parallel \\pi_{\\text{ref}}) = \\beta\\!\\left(\\frac{\\pi_{\\text{ref}}}{\\pi_\\theta} - \\log\\frac{\\pi_{\\text{ref}}}{\\pi_\\theta} - 1\\right)$ directly in the loss, cutting RLVR peak memory by **$\\sim 40\\text{–}50\\%$** relative to \`PPO\`.`,
         };
     }
     return null;

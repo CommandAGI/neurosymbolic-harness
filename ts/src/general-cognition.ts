@@ -38,6 +38,39 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Hagen–Poiseuille Laminar Pipe Flow Solver (`Q = (pi * r^4 * dP) / (8 * mu * L)`)!
+  if (
+    (/\b(?:hagen[-\s]*)?poiseuille(?:'?s)?\b/i.test(lo) || (/\blaminar\b/i.test(lo) && /\bviscosity\b/i.test(lo) && /\bradius\b/i.test(lo))) &&
+    /\d/.test(prompt)
+  ) {
+    const rM = /\bradius(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+    const lM = /\b(?:length|long)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+    const pM = /\b(?:pressure\s+(?:drop|difference)|delta\s*p|Δp)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mpa|kpa|bar|pa)\b/i.exec(prompt);
+    const muM = /\bviscosity(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mpa\s*[*·.]?\s*s|pa\s*[*·.]?\s*s|cp)\b/i.exec(prompt);
+    if (rM && lM && pM && muM) {
+      const toM = (v: number, u: string) => (u.toLowerCase() === "mm" ? v * 1e-3 : u.toLowerCase() === "cm" ? v * 1e-2 : v);
+      const r = toM(Number(rM[1]), rM[2]);
+      const L = toM(Number(lM[1]), lM[2]);
+      const pU = pM[2].toLowerCase();
+      const dP = Number(pM[1]) * (pU === "mpa" ? 1e6 : pU === "bar" ? 1e5 : pU === "kpa" ? 1e3 : 1);
+      const muU = muM[2].toLowerCase().replace(/\s+/g, "");
+      const mu = Number(muM[1]) * (muU.startsWith("mpa") || muU === "cp" ? 1e-3 : 1);
+      if (r > 0 && L > 0 && dP > 0 && mu > 0) {
+        const qM3ps = (Math.PI * Math.pow(r, 4) * dP) / (8 * mu * L);
+        const qMlps = qM3ps * 1e6;
+        const qLpm = qM3ps * 1e3 * 60;
+        return {
+          handled: true,
+          route: "general:hagen_poiseuille_laminar_flow",
+          answer:
+            `Applying the **Hagen–Poiseuille Laminar Flow Law** ($r = ${rM[1]}\\text{ ${rM[2]}}$, $L = ${lM[1]}\\text{ ${lM[2]}}$, $\\Delta P = ${pM[1]}\\text{ ${pM[2]}}$, $\\mu = ${muM[1]}\\text{ ${muM[2]}}$):\n\n` +
+            `• **Volumetric Flow Rate ($Q = ${qMlps.toFixed(2)}\\text{ mL/s}$ / $${qLpm.toFixed(2)}\\text{ L/min}$):** $$Q = \\frac{\\pi r^4 \\Delta P}{8 \\mu L} = \\mathbf{${qMlps.toFixed(2)}\\text{ mL/s}} \\; (${qLpm.toFixed(2)}\\text{ L/min})$$\n` +
+            `• **Fourth-Power Radius Sensitivity ($Q \\propto r^4$):** Halving the tube radius ($r \\to r/2$) reduces laminar throughput by **$2^4 = 16\\times$** (**${(qMlps / 16).toFixed(2)} mL/s**) at constant $\\Delta P$.`,
+        };
+      }
+    }
+  }
+
   // M/M/1 Markovian Single-Server Queueing Solver (`rho = lambda / mu`, `L = rho / (1 - rho)`, `W = 1 / (mu - lambda)`)!
   if (/\bm\/m\/1\b/i.test(lo) && /\d/.test(prompt)) {
     const arrM =

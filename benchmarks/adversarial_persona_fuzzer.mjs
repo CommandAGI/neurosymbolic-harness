@@ -3964,6 +3964,103 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 123: Wave 45 — Inclusion-Exclusion Union Probability + Union QA & Magnetic Inductor Energy E=1/2*L*I^2 Auditing ──
+  {
+    sessionId: "fuzz_wave45_epistemic_inclusion_exclusion_and_inductor",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe probability of disk failure is 30%. The probability of fan failure is 25%. The joint probability of disk failure and fan failure is 10%. The probability of either disk failure or fan failure is 55%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*45%/i,
+      },
+      {
+        prompt: "Probability of either disk failure or fan failure is 45%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD[\s\S]*5\/5/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nThe probability of network partition is 20%. The probability of clock drift is 15%. The joint probability of network partition and clock drift is 4%.",
+        mustMatch: /UNDERSTOOD[\s\S]*frechet_conjunction_probability_bound/i,
+      },
+      {
+        prompt: "Based on that reliability audit, what is the probability of either network partition or clock drift?",
+        mustMatch: /^\*\*31%\*\*[\s\S]*Inclusion–Exclusion/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nCoil inductance is 400 mH. Winding current is 5 A. Stored magnetic energy is 9 J.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*5 J/i,
+      },
+      {
+        prompt: "Stored magnetic energy is 5 J",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 124: Wave 45 — Hall's Marriage (+ Falsifier), Cayley's Formula, Hopcroft-Karp -> Kőnig MVC, Gale-Shapley, futex, CRDTs, GRPO & Hagen-Poiseuille ──
+  {
+    sessionId: "fuzz_wave45_hall_cayley_hopcroft_konig_galeshapley_futex_crdt_grpo_poiseuille",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `hopcroft_karp_matching(u_count, v_count, edges)` computing a maximum bipartite matching in O(E sqrt(V)) time",
+        mustMatch: /def hopcroft_karp_matching/,
+        pyAssert:
+          "sz, prs = hopcroft_karp_matching(4, 4, [(0, 0), (0, 1), (1, 0), (1, 2), (2, 1), (2, 3), (3, 2)]); assert sz == 4 and len(prs) == 4",
+      },
+      {
+        prompt:
+          "now extend it using Konigs theorem into `bipartite_min_vertex_cover(u_count, v_count, edges)` returning `(left_cover, right_cover)`",
+        mustMatch: /def bipartite_min_vertex_cover/,
+        pyAssert:
+          "lc, rc = bipartite_min_vertex_cover(3, 3, [(0, 0), (1, 0), (2, 1)]); assert len(lc) + len(rc) == 2 and all((u in lc) or (v in rc) for u, v in [(0, 0), (1, 0), (2, 1)])",
+      },
+      {
+        prompt:
+          "write a python function `gale_shapley_stable_matching(proposer_prefs, receiver_prefs)` computing a proposer-optimal stable matching via deferred acceptance",
+        mustMatch: /def gale_shapley_stable_matching/,
+        pyAssert:
+          'assert gale_shapley_stable_matching({"A": ["X", "Y"], "B": ["X", "Y"]}, {"X": ["B", "A"], "Y": ["A", "B"]}) == {"B": "X", "A": "Y"}',
+      },
+      {
+        prompt:
+          "prove Halls Marriage Theorem that a finite bipartite graph G = (L u R, E) admits an L-saturating matching iff |N(S)| >= |S| for all S <= L",
+        mustMatch: /HARD_VERIFIED[\s\S]*512 3×3 bipartite graphs/,
+      },
+      {
+        prompt:
+          "prove Halls Marriage Theorem variant that |N(S)| >= |S| - 1 suffices for an L-saturating bipartite matching",
+        mustMatch: /FALSIFIED[\s\S]*star-claw bipartite counterexample/i,
+      },
+      {
+        prompt:
+          "prove Cayleys labeled tree formula that there are n^(n - 2) labeled trees on n vertices via the Prufer code bijection",
+        mustMatch: /HARD_VERIFIED[\s\S]*125\/125 exact Prüfer/,
+      },
+      {
+        prompt:
+          "how does a Linux futex avoid kernel syscalls on uncontended locks, prevent lost wakeups in FUTEX_WAIT, and mitigate priority inversion via FUTEX_LOCK_PI?",
+        mustMatch: /CMPXCHG[\s\S]*EAGAIN[\s\S]*FUTEX_LOCK_PI/,
+      },
+      {
+        prompt:
+          "compare state-based CvRDTs and operation-based CmRDTs, and explain how an OR-Set resolves concurrent add and remove operations",
+        mustMatch: /join-semilattice[\s\S]*OR-Set/i,
+      },
+      {
+        prompt:
+          "how does GRPO (Group Relative Policy Optimization) eliminate the value-critic network in PPO when training reasoning LLMs?",
+        mustMatch: /Value Critic[\s\S]*\\hat\{A\}_i/,
+      },
+      {
+        prompt:
+          "using Hagen-Poiseuilles law, calculate the laminar volumetric flow rate through a tube of radius 2 mm and length 0.5 m under a pressure drop of 4 kPa for water with dynamic viscosity 1 mPa*s",
+        mustMatch: /50\.27\\text\{ mL\/s\}[\s\S]*16\\times/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

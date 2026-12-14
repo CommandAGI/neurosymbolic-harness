@@ -20,6 +20,70 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Hagen–Poiseuille Laminar Pipe Flow Solver (`Q = (pi * r^4 * dP) / (8 * mu * L)`)!
+    if ((/\b(?:hagen[-\s]*)?poiseuille(?:'?s)?\b/i.test(lo) || (/\blaminar\b/i.test(lo) && /\bviscosity\b/i.test(lo) && /\bradius\b/i.test(lo))) &&
+        /\d/.test(prompt)) {
+        const rM = /\bradius(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+        const lM = /\b(?:length|long)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+        const pM = /\b(?:pressure\s+(?:drop|difference)|delta\s*p|Δp)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mpa|kpa|bar|pa)\b/i.exec(prompt);
+        const muM = /\bviscosity(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mpa\s*[*·.]?\s*s|pa\s*[*·.]?\s*s|cp)\b/i.exec(prompt);
+        if (rM && lM && pM && muM) {
+            const toM = (v, u) => (u.toLowerCase() === "mm" ? v * 1e-3 : u.toLowerCase() === "cm" ? v * 1e-2 : v);
+            const r = toM(Number(rM[1]), rM[2]);
+            const L = toM(Number(lM[1]), lM[2]);
+            const pU = pM[2].toLowerCase();
+            const dP = Number(pM[1]) * (pU === "mpa" ? 1e6 : pU === "bar" ? 1e5 : pU === "kpa" ? 1e3 : 1);
+            const muU = muM[2].toLowerCase().replace(/\s+/g, "");
+            const mu = Number(muM[1]) * (muU.startsWith("mpa") || muU === "cp" ? 1e-3 : 1);
+            if (r > 0 && L > 0 && dP > 0 && mu > 0) {
+                const qM3ps = (Math.PI * Math.pow(r, 4) * dP) / (8 * mu * L);
+                const qMlps = qM3ps * 1e6;
+                const qLpm = qM3ps * 1e3 * 60;
+                return {
+                    handled: true,
+                    route: "general:hagen_poiseuille_laminar_flow",
+                    answer: `Applying the **Hagen–Poiseuille Laminar Flow Law** ($r = ${rM[1]}\\text{ ${rM[2]}}$, $L = ${lM[1]}\\text{ ${lM[2]}}$, $\\Delta P = ${pM[1]}\\text{ ${pM[2]}}$, $\\mu = ${muM[1]}\\text{ ${muM[2]}}$):\n\n` +
+                        `• **Volumetric Flow Rate ($Q = ${qMlps.toFixed(2)}\\text{ mL/s}$ / $${qLpm.toFixed(2)}\\text{ L/min}$):** $$Q = \\frac{\\pi r^4 \\Delta P}{8 \\mu L} = \\mathbf{${qMlps.toFixed(2)}\\text{ mL/s}} \\; (${qLpm.toFixed(2)}\\text{ L/min})$$\n` +
+                        `• **Fourth-Power Radius Sensitivity ($Q \\propto r^4$):** Halving the tube radius ($r \\to r/2$) reduces laminar throughput by **$2^4 = 16\\times$** (**${(qMlps / 16).toFixed(2)} mL/s**) at constant $\\Delta P$.`,
+                };
+            }
+        }
+    }
+    // M/M/1 Markovian Single-Server Queueing Solver (`rho = lambda / mu`, `L = rho / (1 - rho)`, `W = 1 / (mu - lambda)`)!
+    if (/\bm\/m\/1\b/i.test(lo) && /\d/.test(prompt)) {
+        const arrM = /(?:arrival\s+rate(?:\s*(?:of|is|=|:))?|arrives?\s+at(?:\s+an?\s+average(?:\s+rate)?\s+of)?|lambda\s*=)\s*(\d+(?:\.\d+)?)\s*(?:requests?|reqs?|jobs?|packets?|customers?)?\s*(?:\/|per\s+)(s|sec|second|min|minute|hr|hour)/i.exec(prompt);
+        const svcM = /(?:service\s+rate(?:\s*(?:of|is|=|:))?|serves?\s+(?:at\s+)?|processes?\s+(?:at\s+)?|mu\s*=)\s*(\d+(?:\.\d+)?)\s*(?:requests?|reqs?|jobs?|packets?|customers?)?\s*(?:\/|per\s+)(s|sec|second|min|minute|hr|hour)/i.exec(prompt);
+        if (arrM && svcM) {
+            const toPerSec = (v, u) => (/^h/i.test(u) ? v / 3600 : /^m/i.test(u) ? v / 60 : v);
+            const lam = toPerSec(Number(arrM[1]), arrM[2]);
+            const mu = toPerSec(Number(svcM[1]), svcM[2]);
+            if (lam > 0 && mu > 0) {
+                const rho = lam / mu;
+                if (rho >= 1.0) {
+                    return {
+                        handled: true,
+                        route: "general:mm1_queueing_unstable",
+                        answer: `Analyzing the **$M/M/1$ Queue** ($\\lambda = ${lam.toFixed(2)}\\text{/s}$, $\\mu = ${mu.toFixed(2)}\\text{/s}$):\n\n` +
+                            `• **System Unstable ($\\rho = \\lambda / \\mu = ${rho.toFixed(2)} \\ge 1$):** Arrival rate meets or exceeds service capacity, so the queue length $L(t) \\to \\infty$ without bound (no stationary distribution exists without horizontal scaling or load shedding!).`,
+                    };
+                }
+                const L = rho / (1 - rho);
+                const Lq = (rho * rho) / (1 - rho);
+                const wSec = 1 / (mu - lam);
+                const wqSec = rho / (mu - lam);
+                const dispW = wSec < 1 ? `${(wSec * 1000).toFixed(2)} ms` : `${wSec.toFixed(2)} s`;
+                const dispWq = wqSec < 1 ? `${(wqSec * 1000).toFixed(2)} ms` : `${wqSec.toFixed(2)} s`;
+                return {
+                    handled: true,
+                    route: "general:mm1_queueing_steady_state",
+                    answer: `Solving the stationary **$M/M/1$ Single-Server Queue** ($\\lambda = ${lam}\\text{/s}$, $\\mu = ${mu}\\text{/s}$):\n\n` +
+                        `• **Server Utilization ($\\rho = ${(rho * 100).toFixed(2)}\\%$):** $$\\rho = \\frac{\\lambda}{\\mu} = \\frac{${lam}}{${mu}} = \\mathbf{${rho.toFixed(4)}} \\; (${(rho * 100).toFixed(2)}\\%)$$\n` +
+                        `• **Mean Items in System ($L = ${L.toFixed(2)}$) & Waiting in Queue ($L_q = ${Lq.toFixed(2)}$):** $$L = \\frac{\\rho}{1 - \\rho} = \\mathbf{${L.toFixed(2)}}, \\qquad L_q = \\frac{\\rho^2}{1 - \\rho} = \\mathbf{${Lq.toFixed(2)}}$$\n` +
+                        `• **Mean End-to-End Sojourn Latency ($W = ${dispW}$) & Queueing Wait ($W_q = ${dispWq}$):** $$W = \\frac{1}{\\mu - \\lambda} = \\mathbf{${dispW}}, \\qquad W_q = \\frac{\\rho}{\\mu - \\lambda} = \\mathbf{${dispWq}}$$`,
+                };
+            }
+        }
+    }
     // Torricelli's Law Fluid Efflux Velocity (`v = sqrt(2 * g * h)`) & Orifice Volumetric Flow Rate (`Q = C_d * A * v`)!
     if ((/\btorricelli'?s?\s+law\b/i.test(lo) || (/\borifice\b|\befflux\b/i.test(lo) && /\b(?:tank|depth|head|below\s+the\s+surface)\b/i.test(lo))) &&
         /\d/.test(prompt)) {

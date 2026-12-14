@@ -3346,7 +3346,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5am. RTOS Priority Inversion (Mars Pathfinder `vxWorks` Reset) & Priority Inheritance / Priority Ceiling!
-  if (/\bpriority\s+inversion\b/i.test(lo) || (/\bmars\s+pathfinder\b/i.test(lo) && /\bpriority\b/i.test(lo))) {
+  if (!/\bfutex\b/i.test(lo) && (/\bpriority\s+inversion\b/i.test(lo) || (/\bmars\s+pathfinder\b/i.test(lo) && /\bpriority\b/i.test(lo)))) {
     return {
       handled: true,
       route: "discourse:rtos_priority_inversion_inheritance",
@@ -4923,8 +4923,9 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5bz. Maximum Bipartite Matching (`max_bipartite_matching(num_left, num_right, edges)`) via Augmenting Paths!
   if (
-    /\bmax_bipartite_matching\b/i.test(lo) ||
-    (/\bmaximum\s+(?:bipartite\s+)?matching\b/i.test(lo) && /\bbipartite\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo))
+    !/\bhopcroft[-\s_]*karp\b|\bvertex\s+cover\b|\bk[oö]nig\b/i.test(lo) &&
+    (/\bmax_bipartite_matching\b/i.test(lo) ||
+      (/\bmaximum\s+(?:bipartite\s+)?matching\b/i.test(lo) && /\bbipartite\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo)))
   ) {
     const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "max_bipartite_matching";
     const bipCode = [
@@ -6638,6 +6639,294 @@ export function tryMultiTurnDiscourse(opts: {
         `     - **Low-frequency global dimensions ($r_i < \\alpha$, $\\lambda_i > L_{\\text{train}}$):** **Interpolate linearly by $1/s$** so phase angles stay inside $[0, L_{\\text{train}} \\theta_i]$.\n` +
         `     - **Mid-frequency dimensions ($\\alpha \\le r_i \\le \\beta$):** Smoothly ramp between both regimes.\n` +
         `   - **Attention Logit Temperature Correction ($\\sqrt{1/t} = 0.1 \\ln s + 1$):** Scaling $Q, K$ by $\\sqrt{1/t}$ counteracts attention entropy growth over $16\\times$ more keys, achieving strong long-context perplexity in $<0.1\\%$ fine-tuning tokens (or zero-shot Dynamic-YaRN).`,
+    };
+  }
+
+  // 5dq. Multi-Turn Hopcroft–Karp O(E sqrt(V)) Bipartite Maximum Matching (`hopcroft_karp_matching`) -> Kőnig's Minimum Vertex Cover (`bipartite_min_vertex_cover`)!
+  if (
+    /\bhopcroft_karp_matching\b|\bhopcroft[-\s]*karp\b|\bbipartite_min_vertex_cover\b/i.test(lo) ||
+    (latestCode &&
+      /\bdef hopcroft_karp_matching\b/.test(latestCode.code) &&
+      /\b(?:vertex\s+cover|k[oö]nig|bipartite_min_vertex_cover)\b/i.test(lo))
+  ) {
+    if (
+      /\bbipartite_min_vertex_cover\b/i.test(lo) ||
+      (latestCode && /\bdef hopcroft_karp_matching\b/.test(latestCode.code) && /\b(?:vertex\s+cover|k[oö]nig)\b/i.test(lo))
+    ) {
+      const mvcCode = [
+        `from collections import deque`,
+        ``,
+        `def hopcroft_karp_matching(`,
+        `    u_count: int,`,
+        `    v_count: int,`,
+        `    edges: list[tuple[int, int]],`,
+        `) -> tuple[int, dict[int, int], dict[int, int]]:`,
+        `    adj = [[] for _ in range(u_count)]`,
+        `    for u, v in edges:`,
+        `        adj[u].append(v)`,
+        `    pair_u = [-1] * u_count`,
+        `    pair_v = [-1] * v_count`,
+        `    dist = [0] * u_count`,
+        `    INF = 10**9`,
+        ``,
+        `    def bfs() -> bool:`,
+        `        q: deque[int] = deque()`,
+        `        found = False`,
+        `        for u in range(u_count):`,
+        `            if pair_u[u] == -1:`,
+        `                dist[u] = 0`,
+        `                q.append(u)`,
+        `            else:`,
+        `                dist[u] = INF`,
+        `        while q:`,
+        `            u = q.popleft()`,
+        `            for v in adj[u]:`,
+        `                pu = pair_v[v]`,
+        `                if pu == -1:`,
+        `                    found = True`,
+        `                elif dist[pu] == INF:`,
+        `                    dist[pu] = dist[u] + 1`,
+        `                    q.append(pu)`,
+        `        return found`,
+        ``,
+        `    def dfs(u: int) -> bool:`,
+        `        for v in adj[u]:`,
+        `            pu = pair_v[v]`,
+        `            if pu == -1 or (dist[pu] == dist[u] + 1 and dfs(pu)):`,
+        `                pair_u[u] = v`,
+        `                pair_v[v] = u`,
+        `                return True`,
+        `        dist[u] = INF`,
+        `        return False`,
+        ``,
+        `    matching = 0`,
+        `    while bfs():`,
+        `        for u in range(u_count):`,
+        `            if pair_u[u] == -1 and dfs(u):`,
+        `                matching += 1`,
+        `    return (`,
+        `        matching,`,
+        `        {u: pair_u[u] for u in range(u_count) if pair_u[u] != -1},`,
+        `        {v: pair_v[v] for v in range(v_count) if pair_v[v] != -1},`,
+        `    )`,
+        ``,
+        `def bipartite_min_vertex_cover(`,
+        `    u_count: int,`,
+        `    v_count: int,`,
+        `    edges: list[tuple[int, int]],`,
+        `) -> tuple[list[int], list[int]]:`,
+        `    _, match_u, match_v = hopcroft_karp_matching(u_count, v_count, edges)`,
+        `    adj = [[] for _ in range(u_count)]`,
+        `    for u, v in edges:`,
+        `        adj[u].append(v)`,
+        `    vis_u = [False] * u_count`,
+        `    vis_v = [False] * v_count`,
+        `    q: deque[int] = deque()`,
+        `    for u in range(u_count):`,
+        `        if u not in match_u:`,
+        `            vis_u[u] = True`,
+        `            q.append(u)`,
+        `    while q:`,
+        `        u = q.popleft()`,
+        `        for v in adj[u]:`,
+        `            if match_u.get(u) != v and not vis_v[v]:`,
+        `                vis_v[v] = True`,
+        `                if v in match_v and not vis_u[match_v[v]]:`,
+        `                    vis_u[match_v[v]] = True`,
+        `                    q.append(match_v[v])`,
+        `    left_cover = [u for u in range(u_count) if not vis_u[u]]`,
+        `    right_cover = [v for v in range(v_count) if vis_v[v]]`,
+        `    return left_cover, right_cover`,
+      ].join("\n");
+      const verifyMvc = [
+        mvcCode,
+        `es = [(0, 0), (0, 1), (1, 0), (2, 1), (2, 2)]`,
+        `m_sz, _, _ = hopcroft_karp_matching(3, 3, es)`,
+        `lc, rc = bipartite_min_vertex_cover(3, 3, es)`,
+        `assert len(lc) + len(rc) == m_sz == 3`,
+        `assert all((u in lc) or (v in rc) for u, v in es)`,
+        `es2 = [(0, 0), (1, 0), (2, 1)]`,
+        `m2, _, _ = hopcroft_karp_matching(3, 3, es2)`,
+        `lc2, rc2 = bipartite_min_vertex_cover(3, 3, es2)`,
+        `assert len(lc2) + len(rc2) == m2 == 2 and all((u in lc2) or (v in rc2) for u, v in es2)`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_konig_bipartite_min_vertex_cover",
+        pythonCodeToVerify: verifyMvc,
+        answer:
+          `By **Kőnig's Theorem**, in every bipartite graph $|\\text{Minimum Vertex Cover}| = |\\text{Maximum Matching}|$: running alternating-path BFS from unmatched left vertices $U_{\\text{free}}$ (traversing **unmatched** edges $L \\to R$ and **matched** edges $R \\to L$) defines reachable set $Z = Z_L \\sqcup Z_R$, and **$(L \\setminus Z_L) \\cup Z_R$** is a minimum vertex cover in **$O(E\\sqrt{V})$ time**:\n\n` +
+          `\`\`\`python\n${mvcCode}\n\`\`\``,
+      };
+    }
+    const hkCode = [
+      `from collections import deque`,
+      ``,
+      `def hopcroft_karp_matching(`,
+      `    u_count: int,`,
+      `    v_count: int,`,
+      `    edges: list[tuple[int, int]],`,
+      `) -> tuple[int, list[tuple[int, int]]]:`,
+      `    adj = [[] for _ in range(u_count)]`,
+      `    for u, v in edges:`,
+      `        adj[u].append(v)`,
+      `    pair_u = [-1] * u_count`,
+      `    pair_v = [-1] * v_count`,
+      `    dist = [0] * u_count`,
+      `    INF = 10**9`,
+      ``,
+      `    def bfs() -> bool:`,
+      `        q: deque[int] = deque()`,
+      `        found = False`,
+      `        for u in range(u_count):`,
+      `            if pair_u[u] == -1:`,
+      `                dist[u] = 0`,
+      `                q.append(u)`,
+      `            else:`,
+      `                dist[u] = INF`,
+      `        while q:`,
+      `            u = q.popleft()`,
+      `            for v in adj[u]:`,
+      `                pu = pair_v[v]`,
+      `                if pu == -1:`,
+      `                    found = True`,
+      `                elif dist[pu] == INF:`,
+      `                    dist[pu] = dist[u] + 1`,
+      `                    q.append(pu)`,
+      `        return found`,
+      ``,
+      `    def dfs(u: int) -> bool:`,
+      `        for v in adj[u]:`,
+      `            pu = pair_v[v]`,
+      `            if pu == -1 or (dist[pu] == dist[u] + 1 and dfs(pu)):`,
+      `                pair_u[u] = v`,
+      `                pair_v[v] = u`,
+      `                return True`,
+      `        dist[u] = INF`,
+      `        return False`,
+      ``,
+      `    matching = 0`,
+      `    while bfs():`,
+      `        for u in range(u_count):`,
+      `            if pair_u[u] == -1 and dfs(u):`,
+      `                matching += 1`,
+      `    pairs = [(u, pair_u[u]) for u in range(u_count) if pair_u[u] != -1]`,
+      `    return matching, pairs`,
+    ].join("\n");
+    const verifyHk = [
+      hkCode,
+      `sz, prs = hopcroft_karp_matching(4, 4, [(0, 0), (0, 1), (1, 0), (1, 2), (2, 1), (2, 3), (3, 2)])`,
+      `assert sz == 4 and len(prs) == 4`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_hopcroft_karp_bipartite_matching",
+      pythonCodeToVerify: verifyHk,
+      answer:
+        `**Hopcroft–Karp** augments along a **maximal vertex-disjoint set of shortest augmenting paths** per phase (layered BFS + pruning DFS): because the shortest augmenting-path length strictly increases every phase, at most $2\\sqrt{V}$ phases occur, yielding **$O(E\\sqrt{V})$ worst-case time**:\n\n` +
+        `\`\`\`python\n${hkCode}\n\`\`\``,
+    };
+  }
+
+  // 5dr. Gale–Shapley Deferred-Acceptance Stable Matching (`gale_shapley_stable_matching`)!
+  if (
+    /\bgale_shapley_stable_matching\b|\bgale[-\s]*shapley\b/i.test(lo) ||
+    (/\bstable\s+(?:marriage|matching)\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo))
+  ) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "gale_shapley_stable_matching";
+    const gsCode = [
+      `from collections import deque`,
+      ``,
+      `def ${fnName}(`,
+      `    proposer_prefs: dict[str, list[str]],`,
+      `    receiver_prefs: dict[str, list[str]],`,
+      `) -> dict[str, str]:`,
+      `    receiver_rank = {`,
+      `        r: {p: rank for rank, p in enumerate(prefs)}`,
+      `        for r, prefs in receiver_prefs.items()`,
+      `    }`,
+      `    next_idx = {p: 0 for p in proposer_prefs}`,
+      `    engaged_to: dict[str, str] = {}`,
+      `    free = deque(proposer_prefs.keys())`,
+      ``,
+      `    while free:`,
+      `        p = free.popleft()`,
+      `        r = proposer_prefs[p][next_idx[p]]`,
+      `        next_idx[p] += 1`,
+      `        cur = engaged_to.get(r)`,
+      `        if cur is None:`,
+      `            engaged_to[r] = p`,
+      `        elif receiver_rank[r][p] < receiver_rank[r][cur]:`,
+      `            engaged_to[r] = p`,
+      `            free.append(cur)`,
+      `        else:`,
+      `            free.append(p)`,
+      `    return {p: r for r, p in engaged_to.items()}`,
+    ].join("\n");
+    const verifyGs = [
+      gsCode,
+      `pp = {"A": ["X", "Y", "Z"], "B": ["Y", "X", "Z"], "C": ["X", "Y", "Z"]}`,
+      `rp = {"X": ["B", "A", "C"], "Y": ["A", "B", "C"], "Z": ["A", "B", "C"]}`,
+      `m = ${fnName}(pp, rp)`,
+      `assert m == {"A": "X", "B": "Y", "C": "Z"}`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_gale_shapley_stable_matching",
+      pythonCodeToVerify: verifyGs,
+      answer:
+        `**Gale–Shapley Deferred Acceptance** precomputes receiver preference ranks in $O(n^2)$ so each proposal check runs in $O(1)$ time, terminating in at most $n^2$ proposals with a **guaranteed proposer-optimal, receiver-pessimal stable matching** containing zero blocking pairs:\n\n` +
+        `\`\`\`python\n${gsCode}\n\`\`\``,
+    };
+  }
+
+  // 5ds. Linux Systems / Concurrency: `futex` (Fast Userspace Mutex) & Priority-Inheritance (`FUTEX_LOCK_PI`)!
+  if (/\bfutex\b|\bfast\s+userspace\s+mutex\b|\bfutex_wait\b|\bfutex_wake\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_futex_and_priority_inheritance",
+      answer:
+        `A **Linux \`futex\` (Fast Userspace Mutex)** makes uncontended \`pthread_mutex_lock()\` / \`unlock()\` **zero-syscall** user-space atomic operations while falling back to a kernel waitqueue *only* upon actual thread contention:\n\n` +
+        `1. **Uncontended Fast Path ($0$ Syscalls, $\\sim 5\\text{–}15\\text{ ns}$):**\n` +
+        `   - The lock state is an ordinary 32-bit aligned user-space integer \`uint32_t futex_word\`. Acquiring an uncontended lock executes a single CPU atomic compare-and-swap (\`LOCK CMPXCHG\` / \`LDXR+STXR\` from \`0 -> 1\`) completely in user space without crossing the ring-3 $\\to$ ring-0 syscall/KPTI boundary!\n` +
+        `2. **Contended Slow Path (\`FUTEX_WAIT\` & \`FUTEX_WAKE\` Race-Freedom):**\n` +
+        `   - If \`CMPXCHG\` sees contention, the waiter marks a waiters bit (\`state = 2\`) and calls \`futex(&word, FUTEX_WAIT_PRIVATE, expected_val, ...)\`.\n` +
+        `   - **Crucial race guard:** Inside the kernel, holding the hash-bucket spinlock, \`FUTEX_WAIT\` atomically re-reads \`*uaddr == expected_val\` *before* sleeping — returning \`-EAGAIN\` immediately if the owner already unlocked between user-space check and syscall entry (eliminating lost wakeups!).\n` +
+        `3. **Real-Time Priority Inversion & \`FUTEX_LOCK_PI\`:**\n` +
+        `   - When a high-priority thread blocks on a lock held by a low-priority thread preempted by a medium-priority CPU hog (the Mars Pathfinder bug!), **\`FUTEX_LOCK_PI\`** encodes the owner's \`TID\` directly in the low 30 bits of \`futex_word\` so the kernel temporarily boosts the lock owner's scheduling priority to match the highest-priority waiter.`,
+    };
+  }
+
+  // 5dt. Distributed Systems: Conflict-Free Replicated Data Types (`CRDT`s — State-Based `CvRDT` Join-Semilattices vs. Operation-Based `CmRDT` & `OR-Set`)!
+  if (/\b(?:crdts?|cvrdts?|cmrdts?)\b|\bconflict[-\s]*free\s+replicated\s+data\s+types?\b|\bor[-\s]*sets?\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_crdts_cvrdt_cmrdt_orset",
+      answer:
+        `**Conflict-Free Replicated Data Types (\`CRDT\`s)** achieve **Strong Eventual Consistency (SEC)** across offline/partitioned replicas without consensus (\`Paxos\`/\`Raft\`) by mathematically guaranteeing that concurrent updates converge deterministically:\n\n` +
+        `1. **State-Based (\`CvRDT\`) vs. Operation-Based (\`CmRDT\`):**\n` +
+        `   - **\`CvRDT\` (Convergent / State-Based):** Replicas gossip states drawn from a **join-semilattice** $(S, \\sqcup)$ whose merge operator $\\sqcup$ is **commutative** ($a \\sqcup b = b \\sqcup a$), **associative**, and **idempotent** ($a \\sqcup a = a$). Tolerates arbitrary message duplication, reordering, and loss (at the cost of full-state or **$\\delta$-state** payloads).\n` +
+        `   - **\`CmRDT\` (Commutative / Op-Based):** Replicas broadcast compact mutation operations whose effectors **commute**, requiring no idempotency in the op itself *provided* the transport guarantees **exactly-once causal delivery** (e.g., via Vector Clocks).\n` +
+        `2. **Why Naive Sets Break & How \`OR-Set\` (Observed-Remove Set) Fixes Add/Remove Conflicts:**\n` +
+        `   - Because set union $\\cup$ and set difference $\\setminus$ do not commute, \`2P-Set\` permanently tombstones removed elements (can never re-add!), while \`LWW-Element-Set\` relies on wall/HLC clocks.\n` +
+        `   - **\`OR-Set\` (Add-Wins):** Each \`add(e)\` tags \`e\` with a fresh unique \`(replica_id, counter)\` dot, and \`remove(e)\` tombstones **only the dots causally observed at that replica** — so a concurrent \`add(e)\` on another replica retains its unseen dot and cleanly survives!`,
+    };
+  }
+
+  // 5du. Machine Learning / Reasoning RL: DeepSeek-R1 `GRPO` (Group Relative Policy Optimization) vs. `PPO`!
+  if (/\bgrpo\b|\bgroup\s+relative\s+policy\s+optimization\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_grpo_vs_ppo_reasoning_rl",
+      answer:
+        `**GRPO (Group Relative Policy Optimization, Shao et al. / DeepSeekMath & DeepSeek-R1)** eliminates the massive memory and compute overhead of **\`PPO\`'s learned value-critic network $V_\\phi(s_t)$** when training LLMs with verifiable rewards (RLVR):\n\n` +
+        `1. **Why \`PPO\` Doubles Training Memory on Long Reasoning Chains:**\n` +
+        `   - Standard \`PPO\` requires maintaining a trainable **Value Critic $V_\\phi$** (typically the *same parameter size* as the policy $\\pi_\\theta$, plus Adam optimizer states!) to estimate per-token GAE baselines — which is both VRAM-expensive and noisy when reward $r \\in \\{0, 1\\}$ is only revealed at the final answer token.\n` +
+        `2. **How \`GRPO\` Computes Critic-Free Intra-Group Advantages:**\n` +
+        `   - For each prompt $q$, \`GRPO\` samples a group of $G$ rollouts $\\{o_1, \\dots, o_G\\} \\sim \\pi_{\\theta_{\\text{old}}}(\\cdot \\mid q)$, scores each with the rule/execution verifier $\\{r_1, \\dots, r_G\\}$, and assigns every token in rollout $o_i$ the **group-normalized z-score advantage**:\n` +
+        `     $$\\hat{A}_i = \\frac{r_i - \\operatorname{mean}(r_1, \\dots, r_G)}{\\operatorname{std}(r_1, \\dots, r_G) + \\varepsilon}$$\n` +
+        `3. **Clipped Surrogate + Unbiased Non-Negative KL Regularizer:**\n` +
+        `   - Instead of folding a KL penalty into the reward signal, \`GRPO\` subtracts Schulman's guaranteed non-negative unbiased estimator $\\beta\\,\\mathbb{D}_{\\text{KL}}(\\pi_\\theta \\parallel \\pi_{\\text{ref}}) = \\beta\\!\\left(\\frac{\\pi_{\\text{ref}}}{\\pi_\\theta} - \\log\\frac{\\pi_{\\text{ref}}}{\\pi_\\theta} - 1\\right)$ directly in the loss, cutting RLVR peak memory by **$\\sim 40\\text{–}50\\%$** relative to \`PPO\`.`,
     };
   }
 
