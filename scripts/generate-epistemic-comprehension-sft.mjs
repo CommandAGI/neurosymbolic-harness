@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 8200;
+  const totalFamilies = 8600;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 82;
+    const kind = i % 86;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1367,7 +1367,7 @@ async function main() {
           family: "erlang_b_blocking_loss_and_repair",
         });
       }
-    } else {
+    } else if (kind === 81) {
       // 82. Ideal Solenoid Interior Magnetic Field (B = mu_0 * (N / L) * I) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Solenoid coil has 1000 turns. Solenoid length is 50 cm. Winding current is 5 A. Interior magnetic field is 25 mT.`;
@@ -1380,6 +1380,66 @@ async function main() {
             [`Interior magnetic field is 12.5664 mT`, r2.answer],
           ],
           family: "solenoid_magnetic_field_and_repair",
+        });
+      }
+    } else if (kind === 82) {
+      // 83. Pareto Heavy-Tail Mean (E[X] = alpha * x_m / (alpha - 1)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Pareto distribution has shape 3 and minimum 10. Pareto mean is 25.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Pareto mean is 15`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Pareto heavy-tail spec: ${passage}`, conciseReportReply(r1)],
+            [`Pareto mean is 15`, r2.answer],
+          ],
+          family: "pareto_heavy_tail_mean_and_repair",
+        });
+      }
+    } else if (kind === 83) {
+      // 84. Wien's Blackbody Peak-Wavelength Displacement (lambda_max * T = 2897771.955 nm*K) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Blackbody temperature is 5000 K. Peak wavelength is 720 nm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Peak wavelength is 579.55 nm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this blackbody spectrum spec: ${passage}`, conciseReportReply(r1)],
+            [`Peak wavelength is 579.55 nm`, r2.answer],
+          ],
+          family: "wien_blackbody_displacement_and_repair",
+        });
+      }
+    } else if (kind === 84) {
+      // 85. Chi-Squared Degrees-of-Freedom Variance (Var(chi^2(k)) = 2k) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A chi-squared statistic has 18 degrees of freedom. Chi-squared variance is 18.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Chi-squared variance is 36`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this chi-squared test spec: ${passage}`, conciseReportReply(r1)],
+            [`Chi-squared variance is 36`, r2.answer],
+          ],
+          family: "chi_squared_variance_and_repair",
+        });
+      }
+    } else {
+      // 86. Planck-Einstein Photon Quantum Energy (E [eV] = 1239.841984 / lambda [nm]) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Laser wavelength is 620 nm. Photon energy is 3.1 eV.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Photon energy is 2 eV`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this photon energy spec: ${passage}`, conciseReportReply(r1)],
+            [`Photon energy is 2 eV`, r2.answer],
+          ],
+          family: "planck_photon_energy_and_repair",
         });
       }
     }

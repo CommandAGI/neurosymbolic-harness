@@ -6135,6 +6135,200 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 167: Wave 67 — Pareto Heavy-Tail Mean + Tail Exceedance QA & Wien Blackbody Peak-Wavelength Displacement Conservation ──
+  {
+    sessionId: "fuzz_wave67_epistemic_pareto_tail_and_wien_displacement",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA Pareto distribution has shape 3 and minimum 10. Pareto mean is 22.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*15/i,
+      },
+      {
+        prompt: "Pareto mean is 15",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Pareto distribution, what is the tail exceedance probability above 20?",
+        mustMatch: /12\.5\\?%/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nBlackbody temperature is 5000 K. Peak wavelength is 720 nm.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*579\.55 nm/i,
+      },
+      {
+        prompt: "Peak wavelength is 579.55 nm",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 168: Wave 67 — Bolzano-Weierstrass, Kantorovich-Rubinstein W1, VanEmdeBoasTree -> Range, Myers Bit-Parallel Edit Distance, virtio/vhost-user, WiscKey, BitNet b1.58 & Froude Jump ──
+  {
+    sessionId: "fuzz_wave67_bolzanoweierstrass_kantorovich_veb_myers_virtio_wisckey_bitnet_froude",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `VanEmdeBoasTree` class supporting `insert`, `delete`, `successor`, and `predecessor` in O(log log U) time",
+        mustMatch: /class VanEmdeBoasTree/,
+        pyAssert:
+          "t = VanEmdeBoasTree(64); [t.insert(v) for v in [3, 14, 15, 29, 60]]; assert t.successor(14) == 15 and t.predecessor(29) == 15; t.delete(15); assert t.successor(14) == 29",
+      },
+      {
+        prompt:
+          "now extend that `VanEmdeBoasTree` with `veb_range_collect(tree, lo, hi)` enumerating all keys in `[lo, hi]` using `successor`",
+        mustMatch: /def veb_range_collect/,
+        pyAssert:
+          "t = VanEmdeBoasTree(64); [t.insert(x) for x in [2, 7, 15, 31, 48, 63]]; assert veb_range_collect(t, 7, 50) == [7, 15, 31, 48]",
+      },
+      {
+        prompt:
+          "write a python function `myers_bitparallel_edit_distance(a, b)` computing exact Levenshtein distance via Myers' bit-parallel algorithm",
+        mustMatch: /def myers_bitparallel_edit_distance/,
+        pyAssert:
+          "assert myers_bitparallel_edit_distance('kitten', 'sitting') == 3 and myers_bitparallel_edit_distance('sunday', 'saturday') == 3",
+      },
+      {
+        prompt:
+          "prove the Bolzano-Weierstrass theorem that every bounded sequence in R^d admits a convergent subsequence",
+        mustMatch: /HARD_VERIFIED[\s\S]*3\.05×10⁻⁵/,
+      },
+      {
+        prompt:
+          "prove the Bolzano-Weierstrass theorem holds in infinite-dimensional Hilbert space l^2",
+        mustMatch: /FALSIFIED[\s\S]*√2/,
+      },
+      {
+        prompt:
+          "prove the Kantorovich-Rubinstein W1 optimal transport duality theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*primal = dual = 2\.0/,
+      },
+      {
+        prompt:
+          "prove Kantorovich-Rubinstein W1 duality holds over all continuous functions without the Lipschitz constraint",
+        mustMatch: /FALSIFIED[\s\S]*M → \+∞/,
+      },
+      {
+        prompt:
+          "how do virtio virtqueues and vhost-user shared-memory dataplanes avoid QEMU trap-and-emulate VMEXIT overhead?",
+        mustMatch: /VMEXIT[\s\S]*memfd/,
+      },
+      {
+        prompt:
+          "how does WiscKey / RocksDB BlobDB reduce LSM-tree SSD write amplification via key-value separation?",
+        mustMatch: /1\.5\\text\{–\}3\\times[\s\S]*vLog/,
+      },
+      {
+        prompt:
+          "how does BitNet b1.58 train native ternary {-1, 0, +1} weights using absmean quantization to eliminate floating-point multipliers?",
+        mustMatch: /absmean[\s\S]*>70\\%/,
+      },
+      {
+        prompt:
+          "Calculate the Froude number and conjugate hydraulic jump sequent depth for open-channel flow with velocity 6 m/s and upstream depth 0.5 m",
+        mustMatch: /Supercritical[\s\S]*1\.6822/,
+      },
+    ],
+  },
+  // ── Session 169: Wave 68 — Chi-Squared Variance + Std QA & Planck Photon Quantum Energy Conservation ──
+  {
+    sessionId: "fuzz_wave68_epistemic_chi_squared_and_planck_photon",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA chi-squared statistic has 18 degrees of freedom. Chi-squared variance is 18.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*36/i,
+      },
+      {
+        prompt: "Chi-squared variance is 36",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that chi-squared statistic, what is the chi-squared standard deviation?",
+        mustMatch: /= 6\b/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nLaser wavelength is 620 nm. Photon energy is 3.1 eV.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*2 eV/i,
+      },
+      {
+        prompt: "Photon energy is 2 eV",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 170 (170-Session Milestone!): Wave 68 — Baire Category, Cauchy Interlacing, Chu-Liu/Edmonds -> Any-Root, Freivalds, SEV-SNP/TDX, FastLanes/Lance, RVQ/Moshi & Hertzian Contact ──
+  {
+    sessionId: "fuzz_wave68_baire_interlacing_arborescence_freivalds_sevsnp_fastlanes_rvq_hertzian",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `min_directed_arborescence(n, root, edges)` implementing Chu-Liu / Edmonds' directed minimum spanning arborescence algorithm",
+        mustMatch: /def min_directed_arborescence/,
+        pyAssert:
+          "g = [(0, 1, 5), (0, 2, 4), (1, 2, 1), (2, 1, 1), (2, 3, 2)]; assert min_directed_arborescence(4, 0, g) == 7",
+      },
+      {
+        prompt:
+          "now extend it with `min_arborescence_any_root(n, edges)` finding the optimal root via a virtual super-root",
+        mustMatch: /def min_arborescence_any_root/,
+        pyAssert:
+          "edges = [(1, 0, 4), (1, 2, 2), (2, 3, 3), (0, 3, 10), (3, 2, 1)]; assert min_arborescence_any_root(4, edges) == (9, 1)",
+      },
+      {
+        prompt:
+          "write a python function `freivalds_verify_matmul(A, B, C, trials=20)` verifying matrix multiplication in O(k n^2) randomized time",
+        mustMatch: /def freivalds_verify_matmul/,
+        pyAssert:
+          "assert freivalds_verify_matmul([[2,3],[1,4]], [[5,1],[2,6]], [[16,20],[13,25]]) is True and freivalds_verify_matmul([[2,3],[1,4]], [[5,1],[2,6]], [[16,20],[13,24]]) is False",
+      },
+      {
+        prompt:
+          "prove the Baire Category Theorem that in any complete metric space, a countable intersection of dense open sets is dense",
+        mustMatch: /HARD_VERIFIED[\s\S]*2\^\{−n\}/,
+      },
+      {
+        prompt:
+          "prove the Baire Category Theorem holds on the incomplete metric space of rational numbers Q",
+        mustMatch: /FALSIFIED[\s\S]*ℚ \\ \{q_n\}/,
+      },
+      {
+        prompt:
+          "prove Cauchy's eigenvalue interlacing theorem (Poincare separation theorem) for Hermitian matrices",
+        mustMatch: /HARD_VERIFIED[\s\S]*4\.4142 ≥ 4 ≥ 3 ≥ 2 ≥ 1\.5858/,
+      },
+      {
+        prompt:
+          "prove Cauchy's eigenvalue interlacing theorem holds for general non-Hermitian matrices",
+        mustMatch: /FALSIFIED[\s\S]*\[−1, \+1\]/,
+      },
+      {
+        prompt:
+          "how do AMD SEV-SNP RMP tables and Intel TDX prevent a malicious hypervisor from remapping or replaying guest encrypted memory pages?",
+        mustMatch: /RMP[\s\S]*SEAM/,
+      },
+      {
+        prompt:
+          "compare FastLanes, Lance, and Vortex against Apache Parquet for SIMD decoding and point random access in multimodal AI datasets",
+        mustMatch: /O\(1\)[\s\S]*1024/,
+      },
+      {
+        prompt:
+          "how do Residual Vector Quantization (RVQ) in EnCodec and Moshi / Mimi semantic-acoustic split codebooks enable full-duplex speech transformers?",
+        mustMatch: /2\^\{80\}[\s\S]*Inner Monologue/,
+      },
+      {
+        prompt:
+          "Calculate the Hertzian contact radius and peak contact pressure for normal load 100 N, effective radius 10 mm, and reduced modulus 115 GPa",
+        mustMatch: /0\.1868\\text\{ mm\}[\s\S]*1367\.83/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 78 structural families (including Waves 31-66)
-                variant = i % 78
+                # Genuinely understood across 82 structural families (including Waves 31-68)
+                variant = i % 82
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -608,6 +608,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Solenoid Interior Magnetic Field (B = mu_0 * (N / L) * I)
                     txt = "Solenoid winding is 1000 turns. Solenoid length is 50 cm. Winding current is 5 A. Interior magnetic field is 12.5664 mT."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 77:
+                    # Valid Pareto Heavy-Tail Mean (E[X] = alpha * x_m / (alpha - 1))
+                    txt = "A Pareto distribution has shape 3 and minimum 10. Pareto mean is 15."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 78:
+                    # Valid Wien's Blackbody Peak-Wavelength Displacement (lambda_max * T = 2897771.955 nm*K)
+                    txt = "Blackbody temperature is 5000 K. Peak wavelength is 579.55 nm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 79:
+                    # Valid Chi-Squared Degrees-of-Freedom Variance (Var(chi^2(k)) = 2k)
+                    txt = "A chi-squared statistic has 18 degrees of freedom. Chi-squared variance is 36."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 80:
+                    # Valid Planck-Einstein Photon Quantum Energy (E [eV] = 1239.841984 / lambda [nm])
+                    txt = "Laser wavelength is 620 nm. Photon energy is 2 eV."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -703,8 +719,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 74 physical/conservation/bound laws (including Waves 31-66)
-                sub = (i // 4) % 74
+                # Quantitative inconsistency across 78 physical/conservation/bound laws (including Waves 31-68)
+                sub = (i // 4) % 78
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -885,6 +901,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A blocking loss trunk with 2 servers receives offered traffic load 2 erlangs. Blocking probability is 60%."
                 elif sub == 72:
                     txt = "Solenoid winding is 1000 turns. Solenoid length is 50 cm. Winding current is 5 A. Interior magnetic field is 25 mT."
+                elif sub == 73:
+                    txt = "A Pareto distribution has shape 3 and minimum 10. Pareto mean is 25."
+                elif sub == 74:
+                    txt = "Blackbody temperature is 5000 K. Peak wavelength is 720 nm."
+                elif sub == 75:
+                    txt = "A chi-squared statistic has 18 degrees of freedom. Chi-squared variance is 18."
+                elif sub == 76:
+                    txt = "Laser wavelength is 620 nm. Photon energy is 3.1 eV."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

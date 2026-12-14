@@ -69,6 +69,54 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Open-Channel Hydraulics `Froude Number` (`Fr = v / sqrt(g * y)`) & Bélanger Conjugate Hydraulic-Jump Sequent Depth (`y2 = (y1 / 2) * (sqrt(1 + 8 * Fr^2) - 1)`) Solver!
+    if (/\b(?:froude|hydraulic\s+jump|b[eé]langer)\b/i.test(lo) && /\d/.test(prompt)) {
+        const vM = /\b(?:flow\s+velocity|velocity|speed)(?:\s+v_?1?)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const yM = /\b(?:upstream\s+depth|flow\s+depth|depth)(?:\s+y_?1?)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm|m)\b/i.exec(prompt);
+        if (vM && yM) {
+            const v1 = Number(vM[1]);
+            const y1 = Number(yM[1]) * (yM[2].toLowerCase() === "cm" ? 1e-2 : 1);
+            const g = 9.80665;
+            if (v1 > 0 && y1 > 0) {
+                const fr1 = v1 / Math.sqrt(g * y1);
+                const regime = fr1 > 1.0001 ? "Supercritical" : fr1 < 0.9999 ? "Subcritical" : "Critical";
+                const y2 = 0.5 * y1 * (Math.sqrt(1 + 8 * fr1 * fr1) - 1);
+                const headLoss = fr1 > 1 ? Math.pow(y2 - y1, 3) / (4 * y1 * y2) : 0;
+                return {
+                    handled: true,
+                    route: "general:open_channel_froude_and_hydraulic_jump",
+                    answer: `Applying **Open-Channel Froude Scaling & Bélanger's Conjugate Hydraulic-Jump Momentum Equation** ($v_1 = ${v1}\\text{ m/s}$, $y_1 = ${y1.toFixed(3)}\\text{ m}$, $g = 9.80665\\text{ m/s}^2$):\n\n` +
+                        `• **Upstream Froude Number ($\\operatorname{Fr}_1 = \\frac{v_1}{\\sqrt{g y_1}}$):** $$\\operatorname{Fr}_1 = \\mathbf{${fr1.toFixed(4)}} \\quad (\\text{${regime}})$$\n` +
+                        `• **Conjugate Sequent Depth ($y_2 = \\frac{y_1}{2}(\\sqrt{1 + 8\\operatorname{Fr}_1^2} - 1)$) & Jump Head Loss ($\\Delta E = \\frac{(y_2 - y_1)^3}{4 y_1 y_2}$):** $$y_2 = \\mathbf{${y2.toFixed(4)}\\text{ m}}, \\quad \\Delta E = \\mathbf{${headLoss.toFixed(4)}\\text{ m}}$$`,
+                };
+            }
+        }
+    }
+    // Contact Mechanics `Hertzian Spherical Elastic Contact` Radius (`a = (3 F R* / (4 E*))^(1/3)`) & Peak Contact Pressure (`p_0 = 3 F / (2 pi a^2)`) Solver!
+    if (/\bhertz(?:ian)?\b[\s\S]*\bcontact\b/i.test(lo) && /\d/.test(prompt)) {
+        const fM = /\b(?:normal\s+load|force|load)(?:\s+f)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(kn|n)\b/i.exec(prompt);
+        const rM = /\b(?:effective\s+radius|sphere\s+radius|radius)(?:\s+r\*?)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+        const eM = /\b(?:reduced\s+modulus|effective\s+modulus|modulus)(?:\s+e\*?)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(gpa|mpa)\b/i.exec(prompt);
+        if (fM && rM && eM) {
+            const fN = Number(fM[1]) * (fM[2].toLowerCase() === "kn" ? 1e3 : 1);
+            const rUnit = rM[2].toLowerCase();
+            const rMVal = Number(rM[1]) * (rUnit === "mm" ? 1e-3 : rUnit === "cm" ? 1e-2 : 1);
+            const ePa = Number(eM[1]) * (eM[2].toLowerCase() === "gpa" ? 1e9 : 1e6);
+            if (fN > 0 && rMVal > 0 && ePa > 0) {
+                const aM = Math.cbrt((3 * fN * rMVal) / (4 * ePa));
+                const aMm = aM * 1e3;
+                const p0Mpa = ((3 * fN) / (2 * Math.PI * aM * aM)) / 1e6;
+                const deltaUm = ((aM * aM) / rMVal) * 1e6;
+                return {
+                    handled: true,
+                    route: "general:hertzian_spherical_contact_pressure",
+                    answer: `Applying **Hertzian Elastic Contact Theory** ($F = ${fN}\\text{ N}$, $R^* = ${(rMVal * 1e3).toFixed(2)}\\text{ mm}$, $E^* = ${(ePa / 1e9).toFixed(2)}\\text{ GPa}$):\n\n` +
+                        `• **Contact Circle Radius ($a = \\left(\\frac{3 F R^*}{4 E^*}\\right)^{1/3}$) & Elastic Approach ($\\delta = \\frac{a^2}{R^*}$):** $$a = \\mathbf{${aMm.toFixed(4)}\\text{ mm}}, \\quad \\delta = \\mathbf{${deltaUm.toFixed(3)}\\text{ µm}}$$\n` +
+                        `• **Peak Hertzian Contact Pressure ($p_0 = \\frac{3 F}{2 \\pi a^2} = \\frac{3}{2} p_{\\text{mean}}$):** $$p_0 = \\mathbf{${p0Mpa.toFixed(2)}\\text{ MPa}}$$`,
+                };
+            }
+        }
+    }
     // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
     if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
         const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

@@ -7215,7 +7215,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5dy. Analytical Databases: Columnar `Parquet` Encodings (`Dictionary` + `RLE` + `Bit-Packing`), Zone-Map Row-Group Skipping & Late Materialization!
-  if (/\bparquet\b|\bcolumnar\b[\s\S]*\b(?:row[-\s]*oriented|late\s+materialization|zone\s+maps?|dictionary|rle)\b/i.test(lo)) {
+  if (
+    !/\bfastlanes\b|\blance\b|\bvortex\b|\biceberg\b|\bdelta\s+lake\b/i.test(lo) &&
+    (/\bparquet\b|\bcolumnar\b[\s\S]*\b(?:row[-\s]*oriented|late\s+materialization|zone\s+maps?|dictionary|rle)\b/i.test(lo))
+  ) {
     return {
       handled: true,
       route: "discourse:db_parquet_columnar_encodings_and_late_materialization",
@@ -12108,6 +12111,442 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Any pure recurrent / linear-attention layer compresses arbitrary prefix length $L$ into a **fixed-size matrix state $S_t \\in \\mathbb{R}^{d_k \\times d_v}$**. By pigeonhole / communication-complexity bounds, exact associative lookup of arbitrary UUIDs or key-value pairs breaks once $L$ exceeds $\\Theta(d_k d_v)$ (**Gated DeltaNet** sharpens state capacity via the Householder **Delta Rule** $S_t = \\alpha_t S_{t-1}(I - \\beta_t k_t k_t^\\top) + \\beta_t k_t v_t^\\top$ that erases stale key associations before overwriting, yet remains bounded by fixed state rank).\n` +
         `2. **The \`3:1\` / \`7:1\` Hybrid Pareto Sweet Spot:**\n` +
         `   - Interleaving **1 full-attention layer every 4–8 \`Gated DeltaNet\`/\`Mamba-2\` layers** cuts KV-cache RAM and long-context decode HBM traffic by **$75\\text{–}87.5\\%$** while delegating local induction/compression to linear layers and exact arbitrary-distance verbatim retrieval to the sparse full-attention heads!`,
+    };
+  }
+
+  // 5gat. Multi-Turn `VanEmdeBoasTree` (O(log log U) Recursive sqrt(U) Universe Tree) -> Turn-2 `veb_range_collect`!
+  const priorVebCode = latestCode && /\bclass VanEmdeBoasTree\b/.test(latestCode.code) ? latestCode.code : null;
+  if (priorVebCode && /\bveb_range_collect\b|\brange\b[\s\S]*\bsuccessor\b/i.test(lo)) {
+    const extVeb = [
+      `def veb_range_collect(tree: "VanEmdeBoasTree", lo: int, hi: int) -> list[int]:`,
+      `    out: list[int] = []`,
+      `    if lo > hi:`,
+      `        return out`,
+      `    cur = lo if tree.member(lo) else tree.successor(lo)`,
+      `    while cur is not None and cur <= hi:`,
+      `        out.append(cur)`,
+      `        cur = tree.successor(cur)`,
+      `    return out`,
+    ].join("\n");
+    const verifyExtVeb = [
+      priorVebCode,
+      extVeb,
+      `t = VanEmdeBoasTree(64)`,
+      `for x in [2, 7, 15, 16, 31, 48, 63]:`,
+      `    t.insert(x)`,
+      `t.delete(16)`,
+      `assert veb_range_collect(t, 7, 50) == [7, 15, 31, 48]`,
+      `assert veb_range_collect(t, 0, 1) == []`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_veb_range_collect",
+      pythonCodeToVerify: verifyExtVeb,
+      answer:
+        `Using \`member(lo)\` + repeated **$O(\\log \\log U)$ \`successor\`** jumps on **\`VanEmdeBoasTree\`** enumerates any $[\\text{lo}, \\text{hi}]$ interval in **$O((1 + k) \\log \\log U)$** time:\n\n` +
+        `\`\`\`python\n${priorVebCode}\n\n${extVeb}\n\`\`\``,
+    };
+  }
+  if (/\bvanemdeboastree\b|\bvan\s+emde\s+boas\b[\s\S]*\b(?:python|class|successor|predecessor)/i.test(lo)) {
+    const vebCode = [
+      `class VanEmdeBoasTree:`,
+      `    def __init__(self, u: int) -> None:`,
+      `        if u < 2 or (u & (u - 1)) != 0:`,
+      `            raise ValueError("Universe size u must be a power of 2 >= 2")`,
+      `        self.u = u`,
+      `        self.min_val: int | None = None`,
+      `        self.max_val: int | None = None`,
+      `        if u > 2:`,
+      `            bits = (u.bit_length() - 1) // 2`,
+      `            self.low_u = 1 << bits`,
+      `            self.high_u = u // self.low_u`,
+      `            self.summary: VanEmdeBoasTree | None = None`,
+      `            self.cluster: dict[int, VanEmdeBoasTree] = {}`,
+      ``,
+      `    def _high(self, x: int) -> int:`,
+      `        return x // self.low_u`,
+      ``,
+      `    def _low(self, x: int) -> int:`,
+      `        return x % self.low_u`,
+      ``,
+      `    def _index(self, h: int, l: int) -> int:`,
+      `        return h * self.low_u + l`,
+      ``,
+      `    def member(self, x: int) -> bool:`,
+      `        if x == self.min_val or x == self.max_val:`,
+      `            return True`,
+      `        if self.u == 2 or self.min_val is None:`,
+      `            return False`,
+      `        c = self.cluster.get(self._high(x))`,
+      `        return c.member(self._low(x)) if c is not None else False`,
+      ``,
+      `    def insert(self, x: int) -> None:`,
+      `        if self.min_val is None:`,
+      `            self.min_val = self.max_val = x`,
+      `            return`,
+      `        if x == self.min_val or x == self.max_val:`,
+      `            return`,
+      `        if x < self.min_val:`,
+      `            x, self.min_val = self.min_val, x`,
+      `        if self.u > 2:`,
+      `            h, l = self._high(x), self._low(x)`,
+      `            if h not in self.cluster or self.cluster[h].min_val is None:`,
+      `                if self.summary is None:`,
+      `                    self.summary = VanEmdeBoasTree(self.high_u)`,
+      `                self.summary.insert(h)`,
+      `                self.cluster[h] = VanEmdeBoasTree(self.low_u)`,
+      `                self.cluster[h].min_val = self.cluster[h].max_val = l`,
+      `            else:`,
+      `                self.cluster[h].insert(l)`,
+      `        if x > self.max_val:`,
+      `            self.max_val = x`,
+      ``,
+      `    def successor(self, x: int) -> int | None:`,
+      `        if self.u == 2:`,
+      `            return 1 if x == 0 and self.max_val == 1 else None`,
+      `        if self.min_val is not None and x < self.min_val:`,
+      `            return self.min_val`,
+      `        h, l = self._high(x), self._low(x)`,
+      `        c = self.cluster.get(h)`,
+      `        if c is not None and c.max_val is not None and l < c.max_val:`,
+      `            off = c.successor(l)`,
+      `            return self._index(h, off) if off is not None else None`,
+      `        succ_c = self.summary.successor(h) if self.summary is not None else None`,
+      `        if succ_c is None:`,
+      `            return None`,
+      `        return self._index(succ_c, self.cluster[succ_c].min_val)`,
+      ``,
+      `    def predecessor(self, x: int) -> int | None:`,
+      `        if self.u == 2:`,
+      `            return 0 if x == 1 and self.min_val == 0 else None`,
+      `        if self.max_val is not None and x > self.max_val:`,
+      `            return self.max_val`,
+      `        h, l = self._high(x), self._low(x)`,
+      `        c = self.cluster.get(h)`,
+      `        if c is not None and c.min_val is not None and l > c.min_val:`,
+      `            off = c.predecessor(l)`,
+      `            return self._index(h, off) if off is not None else None`,
+      `        pred_c = self.summary.predecessor(h) if self.summary is not None else None`,
+      `        if pred_c is None:`,
+      `            return self.min_val if self.min_val is not None and x > self.min_val else None`,
+      `        return self._index(pred_c, self.cluster[pred_c].max_val)`,
+      ``,
+      `    def delete(self, x: int) -> None:`,
+      `        if self.min_val is None:`,
+      `            return`,
+      `        if self.min_val == self.max_val:`,
+      `            if x == self.min_val:`,
+      `                self.min_val = self.max_val = None`,
+      `            return`,
+      `        if self.u == 2:`,
+      `            self.min_val = self.max_val = (1 if x == 0 else 0)`,
+      `            return`,
+      `        if x == self.min_val:`,
+      `            first_c = self.summary.min_val`,
+      `            x = self._index(first_c, self.cluster[first_c].min_val)`,
+      `            self.min_val = x`,
+      `        h, l = self._high(x), self._low(x)`,
+      `        c = self.cluster.get(h)`,
+      `        if c is None:`,
+      `            return`,
+      `        c.delete(l)`,
+      `        if c.min_val is None:`,
+      `            del self.cluster[h]`,
+      `            self.summary.delete(h)`,
+      `            if x == self.max_val:`,
+      `                s_max = self.summary.max_val`,
+      `                self.max_val = self.min_val if s_max is None else self._index(s_max, self.cluster[s_max].max_val)`,
+      `        elif x == self.max_val:`,
+      `            self.max_val = self._index(h, c.max_val)`,
+    ].join("\n");
+    const verifyVeb = [
+      vebCode,
+      `t = VanEmdeBoasTree(64)`,
+      `for v in [3, 14, 15, 29, 60]:`,
+      `    t.insert(v)`,
+      `assert t.successor(14) == 15 and t.successor(15) == 29 and t.predecessor(29) == 15`,
+      `t.delete(15)`,
+      `assert not t.member(15) and t.successor(14) == 29 and t.predecessor(14) == 3`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_van_emde_boas_tree",
+      pythonCodeToVerify: verifyVeb,
+      answer:
+        `Here is a lazily allocated **\`VanEmdeBoasTree\`** storing \`min_val\` un-recursively so every \`insert\`, \`delete\`, \`successor\`, and \`predecessor\` makes at most **one** recursive call of size $\\sqrt{U}$ ($T(U) = T(\\sqrt{U}) + O(1) = O(\\log \\log U)$):\n\n` +
+        `\`\`\`python\n${vebCode}\n\`\`\``,
+    };
+  }
+
+  // 5gau. Myers' Bit-Parallel Edit Distance (`myers_bitparallel_edit_distance(a, b)` in O(ceil(m/w) * n) bitwise operations)!
+  if (/\bmyers_bitparallel_edit_distance\b|\bmyers(?:'s?)?\s+bit[-\s]*parallel\b[\s\S]*\b(?:edit\s+distance|levenshtein|python)/i.test(lo)) {
+    const myersCode = [
+      `def myers_bitparallel_edit_distance(a: str, b: str) -> int:`,
+      `    m = len(a)`,
+      `    if m == 0:`,
+      `        return len(b)`,
+      `    mask = (1 << m) - 1`,
+      `    peq: dict[str, int] = {}`,
+      `    for i, ch in enumerate(a):`,
+      `        peq[ch] = peq.get(ch, 0) | (1 << i)`,
+      `    pv = mask`,
+      `    mv = 0`,
+      `    score = m`,
+      `    high_bit = 1 << (m - 1)`,
+      `    for ch in b:`,
+      `        eq = peq.get(ch, 0)`,
+      `        xv = eq | mv`,
+      `        xh = (((eq & pv) + pv) ^ pv) | eq`,
+      `        ph = mv | (~(xh | pv) & mask)`,
+      `        mh = pv & xh`,
+      `        if ph & high_bit:`,
+      `            score += 1`,
+      `        elif mh & high_bit:`,
+      `            score -= 1`,
+      `        ph = ((ph << 1) | 1) & mask`,
+      `        mh = (mh << 1) & mask`,
+      `        pv = mh | (~(xv | ph) & mask)`,
+      `        mv = ph & xv`,
+      `    return score`,
+    ].join("\n");
+    const verifyMyers = [
+      myersCode,
+      `assert myers_bitparallel_edit_distance("kitten", "sitting") == 3`,
+      `assert myers_bitparallel_edit_distance("sunday", "saturday") == 3`,
+      `assert myers_bitparallel_edit_distance("algorithm", "altruistic") == 6`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_myers_bitparallel_edit_distance",
+      pythonCodeToVerify: verifyMyers,
+      answer:
+        `Here is **Myers' (1999) Bit-Parallel Levenshtein Algorithm (\`myers_bitparallel_edit_distance\`)**, encoding adjacent DP column differences $\\Delta v_i \\in \\{-1, 0, +1\\}$ into two bitmasks \`Pv\` and \`Mv\` so an entire $m$-row DP column updates in **constant bitwise arithmetic** ($O(\\lceil m / w \\rceil \\cdot n)$):\n\n` +
+        `\`\`\`python\n${myersCode}\n\`\`\``,
+    };
+  }
+
+  // 5gav. Virtualization I/O Architecture: `virtio` Split/Packed Virtqueues & `vhost-user` Shared-Memory Dataplane Bypass!
+  if (/\bvirtio\b[\s\S]*\b(?:vhost[-\s]*user|virtqueues?|trap[-\s]*and[-\s]*emulate)/i.test(lo) || /\bvhost[-\s]*user\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_virtio_virtqueues_and_vhost_user_dataplane",
+      answer:
+        `**\`virtio\` Virtqueues + \`vhost-user\`** transform virtual machine storage/network I/O from $<100\\text{k IOPS}$ (emulated hardware MMIO traps) to **$>10\\text{M IOPS}$ near-bare-metal throughput**:\n\n` +
+        `1. **Why Emulated Hardware (\`e1000\` / \`IDE\`) Collapses Under Trap-and-Emulate \`VMEXIT\`s:**\n` +
+        `   - Every virtual MMIO/PIO register read or write forces a synchronous CPU **\`VMEXIT\`** from guest Ring 0 $\\to$ KVM kernel hypervisor $\\to$ QEMU user-space thread (~3–10 µs context-switch tax per register touch!).\n` +
+        `2. **\`virtio\` Split/Packed Ring Virtqueues + EventIdx Batching:**\n` +
+        `   - Guest and host share lock-free DMA ring buffers (\`Descriptor\` / \`Avail\` / \`Used\`, or cache-line-unified **\`virtio 1.1\` Packed Rings**) in guest physical RAM, using \`EVENT_IDX\` notification suppression so dozens of packets/NVMe bios batch across **zero or one doorbell kick**.\n` +
+        `3. **\`vhost-kernel\` & \`vhost-user\` (DPDK / SPDK Zero-Copy Bypass):**\n` +
+        `   - Instead of waking QEMU on the data path, QEMU passes guest hugepage \`memfd\` descriptors + \`eventfd\` doorbells over a Unix socket (\`vhost-user\`) directly to a dedicated **SPDK/DPDK polling process** — moving packets/blocks straight between the physical NIC/NVMe and guest RAM with **zero QEMU transitions and zero payload copies**!`,
+    };
+  }
+
+  // 5gaw. LSM-Tree Storage Engines: `WiscKey` / RocksDB `BlobDB` Key-Value Separation (`vLog` Value Log Cutting SSD Write Amplification)!
+  if (/\bwisckey\b|\bblobdb\b[\s\S]*\b(?:lsm|write\s+amplification|key[-\s]*value\s+separation)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_wisckey_blobdb_lsm_key_value_separation",
+      answer:
+        `**\`WiscKey\`** (Lu et al. FAST 2016, productionized as **RocksDB \`BlobDB\`**, **BadgerDB**, and **Titan/TiKV**) cuts LSM-tree **SSD write amplification from $20\\text{–}50\\times$ down to $\\sim 1.5\\text{–}3\\times$** on medium/large values ($\\ge 1\\text{ KiB}$) by **decoupling sorting (keys) from storage (values)**:\n\n` +
+        `1. **The Classic LSM Compaction Bottleneck:**\n` +
+        `   - Standard LSMs embed values directly inside SSTables; across 6 levels with $10\\times$ fanout, merge-sort compaction **repeatedly reads and rewrites multi-kilobyte values dozens of times** even though compaction only compares **keys**!\n` +
+        `2. **Append-Only Value Log (\`vLog\` / Blob Files) + Tiny LSM Index:**\n` +
+        `   - \`WiscKey\` appends full values **once** to a sequential \`vLog\` and inserts only \`(key -> <vlog_file_id, offset, size>)\` ($\\sim 24$ bytes!) into the LSM-tree — keeping the entire sorted LSM tree small enough to fit in DRAM Cache (eliminating multi-level SSTable read I/O!) while leveraging modern NVMe SSDs' high parallel random-read IOPS for range-query \`vLog\` prefetching, plus lightweight background \`vLog\` garbage collection against live LSM pointers.`,
+    };
+  }
+
+  // 5gax. Sub-2-Bit Native LLM Training: `BitNet b1.58` Ternary `{-1, 0, +1}` Weights (`absmean` + INT8 `absmax` Mul-Free Matmul)!
+  if (/\bbitnet\b[\s\S]*\b1\.58\b|\bb1\.58\b|\bternary\s+weights?\b[\s\S]*\b(?:-1,\s*0,\s*\+?1|absmean)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_bitnet_b158_ternary_mul_free_training",
+      answer:
+        `**\`BitNet b1.58\`** (Ma et al. 2024, $\\log_2(3) \\approx 1.58\\text{ bits/weight}$) trains Transformers **from scratch** with **ternary weights $\\widetilde{W}_{ij} \\in \\{-1, 0, +1\\}$** rather than post-training quantizing FP16 checkpoints:\n\n` +
+        `1. **\`absmean\` Ternary Weight Quantization + \`absmax\` 8-Bit Activations + Straight-Through Estimator (\`STE\`):**\n` +
+        `   - Forward pass scales latent FP16 master weights by average magnitude $\\gamma = \\frac{1}{nm}\\sum |W_{ij}|$ into $\\widetilde{W} = \\operatorname{RoundClip}(W / (\\gamma + \\epsilon), -1, +1) \\in \\{-1, 0, +1\\}$ (where explicit **$0$** enables learned feature filtering/sparsity that 1-bit $\\{-1, +1\\}$ BitNet lacked!), paired with per-token \`INT8\` \`absmax\` activations and \`SubLN\` stabilization.\n` +
+        `2. **Eliminating Floating-Point Multipliers ($E_{\\text{ADD}} \\ll E_{\\text{MUL}}$):**\n` +
+        `   - Matrix multiplication $Y = \\widetilde{W} X$ reduces purely to **8-bit integer additions and subtractions** (followed by one scalar FP16 dequant rescale $\\gamma \\cdot s_x$ per output element) — shrinking weight memory & DRAM bandwidth $\\sim 10\\times$ vs FP16 and cutting 7nm matrix-arithmetic energy by **$>70\\%$** while matching FP16 Llama perplexity from ~3B parameters upward!`,
+    };
+  }
+
+  // 5gay. Multi-Turn Chu–Liu / Edmonds Minimum Directed Spanning Arborescence (`min_directed_arborescence` -> Turn-2 `min_arborescence_any_root`)!
+  const priorArbCode = latestCode && /\bdef min_directed_arborescence\b/.test(latestCode.code) ? latestCode.code : null;
+  if (priorArbCode && /\bmin_arborescence_any_root\b|\b(?:any|unknown|unconstrained|optimal)\s+root\b/i.test(lo)) {
+    const extArb = [
+      `def min_arborescence_any_root(n: int, edges: list[tuple[int, int, int]]) -> tuple[int, int] | None:`,
+      `    if n == 0:`,
+      `        return (0, -1)`,
+      `    inf_cost = sum(abs(w) for _, _, w in edges) + 1`,
+      `    best: tuple[int, int] | None = None`,
+      `    # Super-root virtual vertex n with cost inf_cost to every v in 0..n-1 picks exactly one real root (total = real_cost + inf_cost)`,
+      `    aug_edges = list(edges) + [(n, v, inf_cost) for v in range(n)]`,
+      `    total = min_directed_arborescence(n + 1, n, aug_edges)`,
+      `    if total is None or total >= 2 * inf_cost:`,
+      `        return None`,
+      `    target_cost = total - inf_cost`,
+      `    for r in range(n):`,
+      `        c = min_directed_arborescence(n, r, edges)`,
+      `        if c == target_cost:`,
+      `            return (target_cost, r)`,
+      `    return best`,
+    ].join("\n");
+    const verifyExtArb = [
+      priorArbCode,
+      extArb,
+      `edges = [(1, 0, 4), (1, 2, 2), (2, 3, 3), (0, 3, 10), (3, 2, 1)]`,
+      `assert min_arborescence_any_root(4, edges) == (9, 1)`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_arborescence_super_root",
+      pythonCodeToVerify: verifyExtArb,
+      answer:
+        `Adding a **virtual super-root $n$** connected to every vertex $v \\in [0, n-1]$ with penalty $M = 1 + \\sum |w_e|$ forces any valid single-root arborescence to use **exactly one** virtual edge (total $< 2M$, real cost $= \\text{total} - M$):\n\n` +
+        `\`\`\`python\n${priorArbCode}\n\n${extArb}\n\`\`\``,
+    };
+  }
+  if (/\bmin_directed_arborescence\b|\b(?:chu[-\s]*liu|edmonds)(?:'s?)?\b[\s\S]*\b(?:arborescence|directed\s+mst|python)/i.test(lo)) {
+    const arbCode = [
+      `def min_directed_arborescence(n: int, root: int, edges: list[tuple[int, int, int]]) -> int | None:`,
+      `    total = 0`,
+      `    cur_edges = [(u, v, w) for u, v, w in edges if u != v]`,
+      `    while True:`,
+      `        in_cost = [float("inf")] * n`,
+      `        parent = [-1] * n`,
+      `        for u, v, w in cur_edges:`,
+      `            if v != root and w < in_cost[v]:`,
+      `                in_cost[v] = w`,
+      `                parent[v] = u`,
+      `        for v in range(n):`,
+      `            if v != root and parent[v] == -1:`,
+      `                return None`,
+      `        for v in range(n):`,
+      `            if v != root:`,
+      `                total += int(in_cost[v])`,
+      `        comp = [-1] * n`,
+      `        vis = [-1] * n`,
+      `        cid = 0`,
+      `        for v in range(n):`,
+      `            u = v`,
+      `            while u != root and vis[u] == -1 and comp[u] == -1:`,
+      `                vis[u] = v`,
+      `                u = parent[u]`,
+      `            if u != root and comp[u] == -1 and vis[u] == v:`,
+      `                while comp[u] == -1:`,
+      `                    comp[u] = cid`,
+      `                    u = parent[u]`,
+      `                cid += 1`,
+      `        if cid == 0:`,
+      `            return total`,
+      `        for v in range(n):`,
+      `            if comp[v] == -1:`,
+      `                comp[v] = cid`,
+      `                cid += 1`,
+      `        next_edges: list[tuple[int, int, int]] = []`,
+      `        for u, v, w in cur_edges:`,
+      `            if comp[u] != comp[v] and v != root:`,
+      `                next_edges.append((comp[u], comp[v], int(w - in_cost[v])))`,
+      `        n = cid`,
+      `        root = comp[root]`,
+      `        cur_edges = next_edges`,
+    ].join("\n");
+    const verifyArb = [
+      arbCode,
+      `# Cycle 1 <-> 2 costs 1+1=2; entering 1 from 0 costs 5 (reweighted 5-1=4), entering 2 from 0 costs 4 (reweighted 4-1=3) -> 2 + 3 = 5`,
+      `g = [(0, 1, 5), (0, 2, 4), (1, 2, 1), (2, 1, 1), (2, 3, 2)]`,
+      `assert min_directed_arborescence(4, 0, g) == 7`,
+      `assert min_directed_arborescence(3, 0, [(0, 1, 2), (2, 1, 1)]) is None`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_chu_liu_edmonds_arborescence",
+      pythonCodeToVerify: verifyArb,
+      answer:
+        `Here is **Chu–Liu / Edmonds' Directed Minimum Spanning Arborescence Algorithm (\`min_directed_arborescence\`)**, greedily picking minimum incoming edges, contracting zero-reduced-cost directed cycles into supernodes, and reweighting external incoming edges by $w'(u, v) = w(u, v) - \\text{in\\_cost}[v]$:\n\n` +
+        `\`\`\`python\n${arbCode}\n\`\`\``,
+    };
+  }
+
+  // 5gaz. Freivalds' Randomized O(k * n^2) Matrix-Multiplication Verifier (`freivalds_verify_matmul(A, B, C, trials=20)`)!
+  if (/\bfreivalds_verify_matmul\b|\bfreivalds(?:'s?)?\b[\s\S]*\b(?:matrix|python|verify)/i.test(lo)) {
+    const freivCode = [
+      `import random`,
+      ``,
+      `def freivalds_verify_matmul(A: list[list[int]], B: list[list[int]], C: list[list[int]], trials: int = 20, seed: int = 42) -> bool:`,
+      `    n = len(A)`,
+      `    rng = random.Random(seed)`,
+      `    for _ in range(trials):`,
+      `        r = [rng.getrandbits(1) for _ in range(n)]`,
+      `        br = [sum(B[i][j] * r[j] for j in range(n)) for i in range(n)]`,
+      `        abr = [sum(A[i][j] * br[j] for j in range(n)) for i in range(n)]`,
+      `        cr = [sum(C[i][j] * r[j] for j in range(n)) for i in range(n)]`,
+      `        if abr != cr:`,
+      `            return False`,
+      `    return True`,
+    ].join("\n");
+    const verifyFreiv = [
+      freivCode,
+      `A = [[2, 3], [1, 4]]`,
+      `B = [[5, 1], [2, 6]]`,
+      `C_ok = [[16, 20], [13, 25]]`,
+      `C_bad = [[16, 20], [13, 24]]`,
+      `assert freivalds_verify_matmul(A, B, C_ok, trials=25) is True`,
+      `assert freivalds_verify_matmul(A, B, C_bad, trials=25) is False`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_freivalds_randomized_matmul_verifier",
+      pythonCodeToVerify: verifyFreiv,
+      answer:
+        `Here is **Freivalds' Randomized $O(k n^2)$ Verifier (\`freivalds_verify_matmul\`)**: by parenthesizing $A(B r)$ vs. $C r$ for $k$ independent uniform $r \\in \\{0, 1\\}^n$, any nonzero error entry in $D = AB - C \\ne 0$ forces $\\Pr[D r = 0] \\le 1/2$ per trial ($\\le 2^{-k}$ false-positive probability across $k$ trials in $O(k n^2)$ vs. $O(n^{\\omega})$ full multiplication!):\n\n` +
+        `\`\`\`python\n${freivCode}\n\`\`\``,
+    };
+  }
+
+  // 5gba. Confidential Computing: AMD `SEV-SNP` (Reverse Map Table `RMP` Integrity) & Intel `TDX` (`SEAM` + Per-TD AES-XTS Memory Encryption)!
+  if (/\bsev[-\s]*snp\b|\bintel\s+tdx\b[\s\S]*\b(?:confidential|hypervisor|rmp|seam|memory\s+encryption)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_confidential_computing_sev_snp_rmp_and_intel_tdx",
+      answer:
+        `**Confidential VMs (AMD \`SEV-SNP\` & Intel \`TDX\`)** remove the **cloud host OS / KVM hypervisor from the Trusted Computing Base (TCB)** by combining per-VM hardware memory encryption with **strict guest-physical-to-host-physical page-integrity enforcement**:\n\n` +
+        `1. **Why First-Gen Memory Encryption Alone (\`AMD SEV\` / \`SEV-ES\`) Failed Integrity:**\n` +
+        `   - Encrypting DRAM per VM stopped cold-boot snooping and host \`/dev/mem\` reads, but a malicious hypervisor still controlled **Nested/EPT Page Tables** — letting it **remap two guest pages to the same host ciphertext frame (aliasing)** or **replay stale ciphertext** to hijack guest control flow!\n` +
+        `2. **AMD \`SEV-SNP\` Reverse Map Table (\`RMP\`) & Intel \`TDX\` \`SEAM\` + \`TD-EPT\`:**\n` +
+        `   - **\`SEV-SNP\`** maintains a hardware-checked **\`RMP\`** indexed by host physical frame, recording \`(Owner ASID, Validated Guest Physical Address, Permissions)\`: every CPU TLB walk verifies the forward Nested Page Table matches the inverse \`RMP\` entry (faulting immediately on hypervisor page-aliasing, replay, or unvalidated injection!).\n` +
+        `   - **\`Intel TDX\`** isolates a CPU-signed **\`TDX Module\`** in \`SEAM\` mode managing private **Secure EPT** trees and per-Trust-Domain AES-XTS-128 + MAC integrity keys, paired with cryptographic **Remote Attestation** quotes signed by silicon-fused \`VCEK\` / \`PCK\` keys before secrets are provisioned.`,
+    };
+  }
+
+  // 5gbb. Next-Gen AI/Lakehouse Columnar Formats: `FastLanes` / `Lance` / `Vortex` SIMD Interleaving & O(1) Point Random Access vs `Parquet`!
+  if (/\bfastlanes\b|\blance\b[\s\S]*\bparquet\b|\bvortex\b[\s\S]*\bparquet\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:data_fastlanes_lance_vortex_vs_parquet_random_access",
+      answer:
+        `Next-generation columnar formats (**\`FastLanes\`** Afroozeh & Boncz VLDB 2023, **\`Lance\`**, **\`Vortex\`**) redesign **\`Apache Parquet\`** around **modern 512-bit/GPU SIMD lanes** and **$O(1)$ point random access** for multimodal AI & vector search:\n\n` +
+        `1. **Why \`Parquet\` Struggles on Point Random Access ($100\\times$ I/O Amplification on Vector Search):**\n` +
+        `   - Parquet groups columns into coarse **Row Groups (64–512 MB)** and variable-length dictionary/RLE/LZ4 Data Pages without fixed-offset row indexing: fetching 50 scattered row IDs returned by an \`HNSW\`/\`DiskANN\` vector index forces decompressing megabytes of surrounding page payloads!\n` +
+        `   - **\`Lance\` / \`Vortex\`** avoid heavy block-LZ4 wrappers in favor of structural lightweight encodings with **$O(1)$ direct offset / validity-index lookup**, fetching single multimodal rows (embeddings, JSON, image blobs) in **one narrow sub-millisecond NVMe/S3 range read**.\n` +
+        `2. **\`FastLanes\` Unified Transposed 1024-Tuple SIMD Layout ($>100\\text{B}$ ints/sec/core):**\n` +
+        `   - Standard sequential Delta / RLE creates cross-lane data dependencies ($x_i = x_{i-1} + \\delta_i$). \`FastLanes\` transposes 1,024-value mini-blocks across virtual 1024-bit SIMD lanes so \`AVX2\`, \`AVX-512\`, \`NEON\`, and GPU warps decode bit-packed, delta, and frame-of-reference streams with **zero cross-lane shuffles**!`,
+    };
+  }
+
+  // 5gbc. Full-Duplex Speech/Audio Tokenizers: `RVQ` (`SoundStream` / `EnCodec`) & `Moshi` / `Mimi` Semantic-First Split Codebooks!
+  if (
+    (/\brvq\b|\bresidual\s+vector\s+quantization\b/i.test(lo) && /\b(?:encodec|soundstream|moshi|mimi|audio|speech)\b/i.test(lo)) ||
+    (/\bmoshi\b[\s\S]*\b(?:mimi|full[-\s]*duplex|acoustic|semantic)\b/i.test(lo))
+  ) {
+    return {
+      handled: true,
+      route: "discourse:ml_audio_rvq_encodec_and_moshi_mimi_duplex",
+      answer:
+        `**Neural Audio Codecs (\`SoundStream\`, \`EnCodec\` \`RVQ\`, and Kyutai \`Moshi\`/\`Mimi\`)** turn 24 kHz waveforms into low-frame-rate discrete token streams ($12.5\\text{–}75\\text{ Hz}$) for native speech-to-speech Transformers:\n\n` +
+        `1. **Why Single-Codebook VQ Fails Audio Bitrates $\\to$ \`Residual Vector Quantization (RVQ)\`:**\n` +
+        `   - A 6 kbps speech codec at 75 Hz needs 80 bits/frame — an impossible $2^{80}$-entry single VQ codebook! **\`RVQ\`** cascades $N_q = 8$ small codebooks ($K = 1024 = 10\\text{ bits}$ each), where level $q$ quantizes the residual $r_q = r_{q-1} - e_q(z_q)$ (trained with **quantizer dropout** for variable-bitrate streaming).\n` +
+        `2. **\`Moshi\` / \`Mimi\` Split Semantic-First + Acoustic Delay-Pattern Architecture (<200 ms Full-Duplex):**\n` +
+        `   - Raw acoustic \`RVQ\` puts pitch/timbre in level 1, hurting text-level reasoning. **\`Mimi\`** distills \`WavLM\` linguistic representations into **Codebook 1 (Semantic Token)** while Codebooks $2\\dots 8$ capture **Acoustic Timbre/Prosody**, enabling \`Moshi\`'s Temporal + Depth Transformer + **Inner Monologue** text token prefix to listen and speak simultaneously across two parallel full-duplex audio streams!`,
     };
   }
 

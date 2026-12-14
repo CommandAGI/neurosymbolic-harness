@@ -230,11 +230,13 @@ const UNIT_TABLE = {
     $k: { family: "currency", scale: 1e3, base: "$" },
     $m: { family: "currency", scale: 1e6, base: "$" },
     $b: { family: "currency", scale: 1e9, base: "$" },
-    // Percent & Temperature
+    // Percent, Temperature, Optical Wavelength & Photon Energy
     "%": { family: "percent", scale: 1, base: "%" },
     c: { family: "temp_c", scale: 1, base: "C" },
     "°c": { family: "temp_c", scale: 1, base: "C" },
     k: { family: "temp_k", scale: 1, base: "K" },
+    nm: { family: "wavelength", scale: 1, base: "nm" },
+    ev: { family: "photon_energy", scale: 1, base: "eV" },
 };
 const IRREGULAR_SINGULARS = {
     mitochondria: "mitochondrion",
@@ -353,7 +355,7 @@ const STOP_ENTITIES = new Set([
     "therefore", "however", "moreover", "furthermore", "although", "unless", "if", "then", "every",
     "all", "any", "each", "some", "most", "many", "none", "both", "system", "process", "value",
     "total", "amount", "number", "rate", "level", "state", "result", "effect", "cause", "part",
-    "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity", "solenoid", "trunk", "erlangs",
+    "high", "low", "active", "inactive", "true", "false", "open", "closed", "normal", "diffusivity", "solenoid", "trunk", "erlangs", "wavelength", "blackbody", "photon", "pareto",
 ]);
 function normalizeEntity(raw) {
     return raw
@@ -1221,6 +1223,49 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const paretoM = !matchedAny
+                ? /^(?:a\s+|the\s+)?pareto\s+distribution\s+has\s+shape(?:\s+parameter)?\s+(\d+(?:\.\d+)?)\s+and\s+(?:scale|minimum)(?:\s+threshold)?\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (paretoM) {
+                const alphaP = Number(paretoM[1]);
+                const xmP = Number(paretoM[2]);
+                if (alphaP > 1 && xmP > 0) {
+                    definedInText["pareto distribution"] = "Pareto Type-I heavy-tail distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "pareto distribution",
+                        relation: `ParetoSpec:${alphaP}|${xmP}`,
+                        object: `Pareto(alpha=${alphaP}, xm=${xmP})`,
+                        numericValue: xmP,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const chiSqM = !matchedAny
+                ? /^(?:a\s+|the\s+)?chi[-\s]*squared\s+statistic\s+has\s+(\d+)\s+degrees?\s+of\s+freedom$/i.exec(sClean)
+                : null;
+            if (chiSqM) {
+                const dfK = Number(chiSqM[1]);
+                if (dfK >= 1 && dfK <= 10000) {
+                    definedInText["chi-squared statistic"] = "central chi-squared distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "chi-squared statistic",
+                        relation: `ChiSqSpec:${dfK}`,
+                        object: `ChiSquared(k=${dfK})`,
+                        numericValue: dfK,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -1244,7 +1289,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -5825,6 +5870,145 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Pareto Heavy-Tail Mean Reconciliation (`X ~ Pareto(alpha, x_m) => E[X] = alpha * x_m / (alpha - 1)` for alpha > 1)!
+        const paretoSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ParetoSpec:") && c.status === "admitted");
+        if (paretoSpecs.length === 1) {
+            const ps = paretoSpecs[0];
+            const [alphaStr, xmStr] = ps.relation.slice("ParetoSpec:".length).split("|");
+            const alphaP = Number(alphaStr);
+            const xmP = Number(xmStr);
+            const expMean = Number(((alphaP * xmP) / (alphaP - 1)).toFixed(4));
+            const pMeanClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:pareto\s+mean|expected\s+value)\b/i.test(c.subject));
+            if (pMeanClaim) {
+                const pmOk = Math.abs(pMeanClaim.numericValue - expMean) <= 1e-2;
+                if (!pmOk) {
+                    quantErrors++;
+                    pMeanClaim.status = "quarantined";
+                    pMeanClaim.quarantineReason = `Violates Pareto mean E[X] = alpha * x_m / (alpha - 1) = ${expMean} (stated ${pMeanClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ps.sentenceIndex} & ${pMeanClaim.sentenceIndex}`,
+                        detail: `Pareto mean mismatch (E[X] = ${alphaP} * ${xmP} / (${alphaP} - 1) = ${expMean}): disagrees with stated ${pMeanClaim.subject} (${pMeanClaim.object}).`,
+                        clarifyingQuestion: `For $\\operatorname{Pareto}(\\alpha=${alphaP}, x_m=${xmP})$, **$E[X] = \\frac{\\alpha x_m}{\\alpha - 1} = ${expMean}$**, whereas sentence ${pMeanClaim.sentenceIndex} states **${pMeanClaim.object}** — should **${pMeanClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "pareto_heavy_tail_mean_reconciliation",
+                    question: `Closed-book Pareto mean: Does stated ${pMeanClaim.subject} (${pMeanClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${pMeanClaim.numericValue}`,
+                    passed: pmOk,
+                });
+            }
+        }
+        // Wien's Blackbody Peak-Wavelength Displacement Conservation (`lambda_max [nm] * T [K] = 2897771.955 nm*K`)!
+        const wienWaveClaims = admittedBindingsByFamily("wavelength");
+        const wienTempClaims = admittedBindingsByFamily("temp_k");
+        const wienPhotonClaims = admittedBindingsByFamily("photon_energy");
+        if (wienWaveClaims.length === 1 &&
+            wienTempClaims.length === 1 &&
+            wienPhotonClaims.length === 0 &&
+            admittedBindingsByFamily("pressure").length === 0 &&
+            admittedBindingsByFamily("power").length === 0) {
+            const wClaim = wienWaveClaims[0];
+            const tClaim = wienTempClaims[0];
+            const lamNm = toCanonicalUnit(wClaim.numericValue, wClaim.numericUnit).canonicalValue;
+            const tempK = toCanonicalUnit(tClaim.numericValue, tClaim.numericUnit).canonicalValue;
+            if (lamNm > 0 && tempK > 0) {
+                const WIEN_B_NM_K = 2_897_771.955;
+                const expLamNm = Number((WIEN_B_NM_K / tempK).toFixed(2));
+                const wienOk = Math.abs(lamNm - expLamNm) / Math.max(expLamNm, 1e-9) <= 0.005;
+                if (!wienOk) {
+                    quantErrors++;
+                    wClaim.status = "quarantined";
+                    wClaim.quarantineReason = `Violates Wien's displacement law lambda_max = b / T = ${expLamNm} nm at T = ${tempK} K (stated ${wClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${tClaim.sentenceIndex} & ${wClaim.sentenceIndex}`,
+                        detail: `Wien's displacement mismatch (b / T = 2897771.955 / ${tempK} = ${expLamNm} nm): disagrees with stated ${wClaim.subject} (${wClaim.object}).`,
+                        clarifyingQuestion: `By **Wien's blackbody displacement law** ($\\lambda_{\\max} = \\frac{b}{T}$ with $b = 2.897772 \\times 10^6\\text{ nm}\\cdot\\text{K}$ and $T = ${tempK}\\text{ K}$), **$\\lambda_{\\max} = ${expLamNm}\\text{ nm}$**, whereas sentence ${wClaim.sentenceIndex} states **${wClaim.object}** — should **${wClaim.subject}** be **${expLamNm} nm**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "wien_blackbody_displacement_conservation",
+                    question: `Closed-book Wien's displacement law: Does stated ${wClaim.subject} (${wClaim.object}) equal b / T = ${expLamNm} nm?`,
+                    expected: `${expLamNm} nm`,
+                    actual: `${Number(lamNm.toFixed(2))} nm`,
+                    passed: wienOk,
+                });
+            }
+        }
+        // Chi-Squared Degrees-of-Freedom Moments Reconciliation (`Q ~ chi^2(k) => E[Q] = k, Var(Q) = 2k`)!
+        const chiSqSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ChiSqSpec:") && c.status === "admitted");
+        if (chiSqSpecs.length === 1) {
+            const cs = chiSqSpecs[0];
+            const dfK = Number(cs.relation.slice("ChiSqSpec:".length));
+            const expVar = 2 * dfK;
+            const chiVarClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:chi[-\s]*squared\s+)?variance\b/i.test(c.subject));
+            if (chiVarClaim) {
+                const cvOk = Math.abs(chiVarClaim.numericValue - expVar) <= 1e-2;
+                if (!cvOk) {
+                    quantErrors++;
+                    chiVarClaim.status = "quarantined";
+                    chiVarClaim.quarantineReason = `Violates chi-squared variance Var(chi^2(${dfK})) = 2k = ${expVar} (stated ${chiVarClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${cs.sentenceIndex} & ${chiVarClaim.sentenceIndex}`,
+                        detail: `Chi-squared variance mismatch (Var(chi^2(${dfK})) = 2 * ${dfK} = ${expVar}): disagrees with stated ${chiVarClaim.subject} (${chiVarClaim.object}).`,
+                        clarifyingQuestion: `For a central **$\\chi^2(k=${dfK})$** distribution, **$\\operatorname{Var}(Q) = 2k = ${expVar}$**, whereas sentence ${chiVarClaim.sentenceIndex} states **${chiVarClaim.object}** — should **${chiVarClaim.subject}** be **${expVar}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "chi_squared_variance_reconciliation",
+                    question: `Closed-book chi-squared variance: Does stated ${chiVarClaim.subject} (${chiVarClaim.object}) equal 2k = ${expVar}?`,
+                    expected: `${expVar}`,
+                    actual: `${chiVarClaim.numericValue}`,
+                    passed: cvOk,
+                });
+            }
+        }
+        // Planck–Einstein Photon Quantum Energy Conservation (`E [eV] = 1239.841984 / lambda [nm]`)!
+        if (wienWaveClaims.length === 1 && wienPhotonClaims.length === 1 && wienTempClaims.length === 0) {
+            const wClaim = wienWaveClaims[0];
+            const eClaim = wienPhotonClaims[0];
+            const lamNm = toCanonicalUnit(wClaim.numericValue, wClaim.numericUnit).canonicalValue;
+            const actEv = toCanonicalUnit(eClaim.numericValue, eClaim.numericUnit).canonicalValue;
+            if (lamNm > 0 && actEv > 0) {
+                const HC_EV_NM = 1239.841984;
+                const expEv = Number((HC_EV_NM / lamNm).toFixed(3));
+                const plOk = Math.abs(actEv - expEv) <= 0.015;
+                if (!plOk) {
+                    quantErrors++;
+                    eClaim.status = "quarantined";
+                    eClaim.quarantineReason = `Violates Planck photon energy E = hc / lambda = ${expEv} eV at lambda = ${lamNm} nm (stated ${eClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${wClaim.sentenceIndex} & ${eClaim.sentenceIndex}`,
+                        detail: `Planck photon-energy mismatch (hc / lambda = 1239.842 / ${lamNm} = ${expEv} eV): disagrees with stated ${eClaim.subject} (${eClaim.object}).`,
+                        clarifyingQuestion: `By the **Planck–Einstein photon relation** ($E = \\frac{h c}{\\lambda} = \\frac{1239.842\\text{ eV}\\cdot\\text{nm}}{${lamNm}\\text{ nm}}$), **$E = ${expEv}\\text{ eV}$**, whereas sentence ${eClaim.sentenceIndex} states **${eClaim.object}** — should **${eClaim.subject}** be **${expEv} eV**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "planck_photon_energy_conservation",
+                    question: `Closed-book Planck photon energy: Does stated ${eClaim.subject} (${eClaim.object}) equal hc / lambda = ${expEv} eV?`,
+                    expected: `${expEv} eV`,
+                    actual: `${Number(actEv.toFixed(3))} eV`,
+                    passed: plOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -6990,7 +7174,7 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
-                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -8297,6 +8481,37 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_erlang_b_carried_traffic_query",
                     answer: `**Carried Traffic = ${carried} erlangs** — for admitted $\\operatorname{ErlangB}(c=${cServ}, A=${aLoad})$ in \`${latest.ingestionId}\`, $A_{\\text{carried}} = A (1 - B(${cServ}, ${aLoad})) = ${aLoad} \\times ${Number((1 - bProb).toFixed(4))} = ${carried}\\text{ erlangs}$.`,
+                };
+            }
+        }
+        // 2b-33. Pareto Tail Exceedance Probability `P(X > x) = (x_m / x)^alpha` Follow-Up QA
+        const paretoTailQ = /\btail\s+exceedance\s+probability\s+(?:above|beyond|exceeding)\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (paretoTailQ) {
+            const admPs = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ParetoSpec:"));
+            if (admPs) {
+                const [alphaStr, xmStr] = admPs.relation.slice("ParetoSpec:".length).split("|");
+                const alphaP = Number(alphaStr);
+                const xmP = Number(xmStr);
+                const xCut = Number(paretoTailQ[1]);
+                const tailProb = xCut <= xmP ? 1.0 : Math.pow(xmP / xCut, alphaP);
+                const tailPct = Number((tailProb * 100).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_pareto_tail_exceedance_query",
+                    answer: `**$P(X > ${xCut}) = ${tailPct}\\%$ (${Number(tailProb.toFixed(6))})** — for admitted $\\operatorname{Pareto}(\\alpha=${alphaP}, x_m=${xmP})$ in \`${latest.ingestionId}\`, $P(X > ${xCut}) = (x_m / x)^\\alpha = (${xmP} / ${xCut})^{${alphaP}} = ${tailPct}\\%$.`,
+                };
+            }
+        }
+        // 2b-34. Chi-Squared Standard Deviation `sigma = sqrt(2 * k)` Follow-Up QA
+        if (/\bchi[-\s]*squared\s+standard\s+deviation\b/i.test(prompt)) {
+            const admCs = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ChiSqSpec:"));
+            if (admCs) {
+                const dfK = Number(admCs.relation.slice("ChiSqSpec:".length));
+                const sdVal = Number(Math.sqrt(2 * dfK).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_chi_squared_std_query",
+                    answer: `**$\\sigma(\\chi^2(${dfK})) = ${sdVal}$** — for admitted $\\chi^2(k=${dfK})$ in \`${latest.ingestionId}\`, $\\sigma = \\sqrt{2k} = \\sqrt{${2 * dfK}} = ${sdVal}$.`,
                 };
             }
         }
