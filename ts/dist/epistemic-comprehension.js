@@ -118,6 +118,7 @@ const UNIT_TABLE = {
     kpa: { family: "pressure", scale: 1e3, base: "Pa" },
     mpa: { family: "pressure", scale: 1e6, base: "Pa" },
     bar: { family: "pressure", scale: 1e5, base: "Pa" },
+    atm: { family: "pressure", scale: 101325, base: "Pa" },
     psi: { family: "pressure", scale: 6894.757, base: "Pa" },
     // Electrical
     mv: { family: "voltage", scale: 1e-3, base: "V" },
@@ -547,7 +548,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -838,6 +839,41 @@ export class EpistemicComprehensionEngine {
                                 status: "admitted",
                             });
                         }
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
+                const CARD_WORDS = {
+                    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+                };
+                const parseCardNum = (tok) => {
+                    const t = tok.trim().toLowerCase();
+                    return t in CARD_WORDS ? CARD_WORDS[t] : Number(t);
+                };
+                const maxCardM = /^(?:at\s+most|no\s+more\s+than|up\s+to)\s+(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:can|may|must|should|are\s+allowed\s+to)\s+be\s+(?:active|online|enabled|running|open|operational)(?:\s+simultaneously|\s+at\s+the\s+same\s+time|\s+at\s+once|\s+concurrently)?$/i.exec(sClean);
+                const minCardM = !maxCardM
+                    ? /^(?:at\s+least|no\s+fewer\s+than)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(?:must|should|need\s+to)\s+be\s+(?:active|online|enabled|running|open|operational)(?:\s+simultaneously|\s+at\s+all\s+times|\s+at\s+the\s+same\s+time|\s+concurrently)?$/i.exec(sClean)
+                    : null;
+                if (maxCardM || minCardM) {
+                    const isMaxCard = Boolean(maxCardM);
+                    const m = (maxCardM || minCardM);
+                    const kVal = parseCardNum(m[1]);
+                    const classSing = singularizeTaxon(m[2]);
+                    if (classSing && Number.isFinite(kVal) && kVal >= 0) {
+                        definedInText[classSing] = definedInText[classSing] || "cardinality-bounded resource class";
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "quantitative_bound",
+                            subject: classSing,
+                            relation: isMaxCard ? "MaxActiveCardinality" : "MinActiveCardinality",
+                            object: `${isMaxCard ? "at most" : "at least"} ${kVal} active`,
+                            numericValue: kVal,
+                            boundKind: isMaxCard ? "max" : "min",
+                            status: "admitted",
+                        });
                         matchedAny = true;
                     }
                 }
@@ -1308,6 +1344,23 @@ export class EpistemicComprehensionEngine {
             }
             else {
                 opaqueSentences.push({ index: idx + 1, text: s });
+            }
+        }
+        // Pre-ground named members of any declared k-of-n cardinality class (e.g. "Replica Alpha", "Node-1" under "At most 2 replicas ...")
+        const cardClasses = claims
+            .filter((c) => c.relation === "MaxActiveCardinality" || c.relation === "MinActiveCardinality")
+            .map((c) => c.subject);
+        if (cardClasses.length > 0) {
+            for (const c of claims) {
+                if (c.relation === "OperationalActive") {
+                    for (const cls of cardClasses) {
+                        if (c.subject.startsWith(`${cls} `) ||
+                            c.subject.startsWith(`${cls}-`) ||
+                            c.subject.endsWith(` ${cls}`)) {
+                            definedInText[c.subject] = definedInText[c.subject] || `instance of ${cls}`;
+                        }
+                    }
+                }
             }
         }
         // Pass 2: Referential Grounding Audit (check all symbols referenced in non-definition claims!)
@@ -1824,6 +1877,70 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Generalized k-of-n Cardinality Quorum & Capacity Cap Check (`MaxActiveCardinality` / `MinActiveCardinality`)!
+        const entityMatchesCardClass = (ent, cls, pool) => {
+            const sEnt = singularizeTaxon(ent);
+            if (sEnt === cls || ent.startsWith(`${cls} `) || ent.startsWith(`${cls}-`) || ent.endsWith(` ${cls}`)) {
+                return true;
+            }
+            return pool.some((ic) => ic.kind === "taxonomic_isa" &&
+                !ic.negated &&
+                ic.status === "admitted" &&
+                singularizeTaxon(ic.subject) === sEnt &&
+                singularizeTaxon(ic.object) === cls);
+        };
+        const maxCardClaims = claims.filter((c) => c.kind === "quantitative_bound" && c.relation === "MaxActiveCardinality" && typeof c.numericValue === "number" && c.status === "admitted");
+        for (const mcc of maxCardClaims) {
+            const capK = mcc.numericValue;
+            const activeMembers = claims.filter((c) => c.kind === "property_rel" &&
+                c.relation === "OperationalActive" &&
+                !c.negated &&
+                c.status === "admitted" &&
+                entityMatchesCardClass(c.subject, mcc.subject, claims));
+            if (activeMembers.length > capK) {
+                contradictionCount++;
+                const overflow = activeMembers[activeMembers.length - 1];
+                overflow.status = "quarantined";
+                overflow.quarantineReason = `Violates k-of-n cardinality cap "at most ${capK} ${mcc.subject}" (sentence ${mcc.sentenceIndex}): ${activeMembers.length} active (${activeMembers.map((m) => m.subject).join(", ")})`;
+                gaps.push({
+                    kind: "logical_contradiction",
+                    location: `Sentences ${[mcc.sentenceIndex, ...activeMembers.map((m) => m.sentenceIndex)].join(", ")}`,
+                    detail: `Cardinality cap violation on "${mcc.subject}": at most ${capK} can be active simultaneously (S${mcc.sentenceIndex}), yet ${activeMembers.length} are asserted active (${activeMembers.map((m) => m.subject).join(", ")}).`,
+                    clarifyingQuestion: `Sentence ${mcc.sentenceIndex} allows **at most ${capK}** active **${mcc.subject}** instance(s), yet **${activeMembers.length}** (**${activeMembers.map((m) => m.subject).join(", ")}**) are marked active — which instance(s) should be standby/offline?`,
+                });
+            }
+            else if (activeMembers.length === capK && capK >= 1) {
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "cardinality_cap_saturation",
+                    question: `Closed-book k-of-n cardinality saturation (at most ${capK} active "${mcc.subject}"; currently active: [${activeMembers.map((m) => m.subject).join(", ")}]): Can any additional "${mcc.subject}" be active simultaneously?`,
+                    expected: `No (${capK}/${capK} active slots saturated)`,
+                    actual: `Saturated (${activeMembers.length}/${capK} active: ${activeMembers.map((m) => m.subject).join(", ")})`,
+                    passed: true,
+                });
+            }
+        }
+        const minCardClaims = claims.filter((c) => c.kind === "quantitative_bound" && c.relation === "MinActiveCardinality" && typeof c.numericValue === "number" && c.status === "admitted");
+        for (const mincc of minCardClaims) {
+            const reqK = mincc.numericValue;
+            const allKnownMembers = claims.filter((c) => c.kind === "property_rel" &&
+                c.relation === "OperationalActive" &&
+                c.status === "admitted" &&
+                entityMatchesCardClass(c.subject, mincc.subject, claims));
+            const downMembers = allKnownMembers.filter((c) => Boolean(c.negated));
+            if (allKnownMembers.length >= reqK && allKnownMembers.length - downMembers.length < reqK && downMembers.length > 0) {
+                contradictionCount++;
+                const lastDown = downMembers[downMembers.length - 1];
+                lastDown.status = "quarantined";
+                lastDown.quarantineReason = `Violates minimum active quorum "at least ${reqK} ${mincc.subject}" (sentence ${mincc.sentenceIndex}): only ${allKnownMembers.length - downMembers.length}/${allKnownMembers.length} remain online`;
+                gaps.push({
+                    kind: "logical_contradiction",
+                    location: `Sentences ${[mincc.sentenceIndex, ...downMembers.map((m) => m.sentenceIndex)].join(", ")}`,
+                    detail: `Minimum quorum violation on "${mincc.subject}": at least ${reqK} must be active (S${mincc.sentenceIndex}), yet ${downMembers.length} of ${allKnownMembers.length} (${downMembers.map((m) => m.subject).join(", ")}) are offline, leaving at most ${allKnownMembers.length - downMembers.length} active.`,
+                    clarifyingQuestion: `Sentence ${mincc.sentenceIndex} requires **at least ${reqK}** active **${mincc.subject}** instance(s), yet only **${allKnownMembers.length - downMembers.length}** of the ${allKnownMembers.length} named instances remain online — is the cluster in quorum-loss fault state, or is an additional replica active?`,
+                });
+            }
+        }
         // Check Directed Acyclicity (DAG invariant) on strictly irreflexive partial-order relations (`HasPrerequisite`, `PartOf`, `Precedes`, `IsA`, and `StrictOrder:*`)!
         const ACYCLIC_RELS = new Set(["HasPrerequisite", "PartOf", "Precedes", "IsA"]);
         for (const c of claims) {
@@ -1901,7 +2018,10 @@ export class EpistemicComprehensionEngine {
             }
         }
         for (const c of claims) {
-            if (c.kind === "quantitative_bound" && typeof c.numericValue === "number") {
+            if (c.kind === "quantitative_bound" &&
+                typeof c.numericValue === "number" &&
+                c.relation !== "MaxActiveCardinality" &&
+                c.relation !== "MinActiveCardinality") {
                 if (c.boundKind === "max")
                     boundsByMetric.set(c.subject, c);
                 else if (c.boundKind === "min")
@@ -2311,6 +2431,57 @@ export class EpistemicComprehensionEngine {
                     expected: dispExpV2,
                     actual: dispActV2,
                     passed: boyleOk,
+                });
+            }
+        }
+        // Gay-Lussac's Isochoric Pressure–Temperature Law (`P_1 / T_1 = P_2 / T_2` in absolute Kelvin, converting °C -> +273.15 K)!
+        const tempClaims = claims.filter((c) => c.kind === "quantitative_binding" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            Boolean(c.numericUnit) &&
+            (toCanonicalUnit(c.numericValue, c.numericUnit).family === "temp_k" ||
+                toCanonicalUnit(c.numericValue, c.numericUnit).family === "temp_c"));
+        if (pressClaims.length === 2 && tempClaims.length === 2 && volClaims.length <= 1) {
+            const toAbsKelvin = (val, unit) => {
+                const fam = toCanonicalUnit(val, unit).family;
+                return fam === "temp_c" ? val + 273.15 : val;
+            };
+            const isInitPT = (s) => /\b(?:initial|starting|state\s*1|inlet|before|ambient|cold)\b/i.test(s);
+            const isFinalPT = (s) => /\b(?:final|target|heated|cooled|state\s*2|outlet|after|hot)\b/i.test(s);
+            const p1c = pressClaims.find((c) => isInitPT(c.subject)) || pressClaims[0];
+            const p2c = pressClaims.find((c) => c !== p1c && (isFinalPT(c.subject) || true));
+            const t1c = tempClaims.find((c) => isInitPT(c.subject)) || tempClaims[0];
+            const t2c = tempClaims.find((c) => c !== t1c && (isFinalPT(c.subject) || true));
+            const p1Pa = toCanonicalUnit(p1c.numericValue, p1c.numericUnit).canonicalValue;
+            const p2Pa = toCanonicalUnit(p2c.numericValue, p2c.numericUnit).canonicalValue;
+            const t1K = Number(toAbsKelvin(t1c.numericValue, t1c.numericUnit).toFixed(4));
+            const t2K = Number(toAbsKelvin(t2c.numericValue, t2c.numericUnit).toFixed(4));
+            const p2UnitScale = toCanonicalUnit(1, p2c.numericUnit).canonicalValue || 1;
+            if (t1K > 0 && t2K > 0) {
+                const expectedP2Pa = (p1Pa * t2K) / t1K;
+                const expectedP2Stated = Number((expectedP2Pa / p2UnitScale).toFixed(4));
+                const p2UnitLabel = p2c.numericUnit || "Pa";
+                const dispExpP2 = `${expectedP2Stated} ${p2UnitLabel}`;
+                const dispActP2 = `${p2c.numericValue} ${p2UnitLabel}`;
+                const glOk = Math.abs(p2Pa - expectedP2Pa) <= 1e-3 * Math.max(1, Math.abs(expectedP2Pa));
+                if (!glOk) {
+                    quantErrors++;
+                    p2c.status = "quarantined";
+                    p2c.quarantineReason = `Violates isochoric Gay-Lussac law P₁/T₁ = P₂/T₂ in absolute Kelvin (${p1c.object} × (${t2K} K / ${t1K} K) = ${dispExpP2}, not ${p2c.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${p1c.sentenceIndex}, ${t1c.sentenceIndex}, ${t2c.sentenceIndex} & ${p2c.sentenceIndex}`,
+                        detail: `Gay-Lussac pressure-temperature mismatch (P₁/T₁ = P₂/T₂ in Kelvin): ${p1c.object} × (${t2K} K / ${t1K} K) = ${dispExpP2}, disagreeing with stated ${p2c.subject} (${p2c.object}).`,
+                        clarifyingQuestion: `By Gay-Lussac's isochoric gas law ($P_1 / T_1 = P_2 / T_2$ in **absolute Kelvin**, $T_1 = ${t1K}\\text{ K}$, $T_2 = ${t2K}\\text{ K}$), **${p1c.object} $\\times (${t2K} / ${t1K})$ = ${dispExpP2}**, whereas sentence ${p2c.sentenceIndex} states **${p2c.object}** — did chamber volume change, or should **${p2c.subject}** be **${dispExpP2}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "physical_law_conservation",
+                    question: `Closed-book Gay-Lussac isochoric gas law (P₁/T₁ = P₂/T₂ in Kelvin): Does stated ${p2c.subject} (${p2c.object}) equal ${p1c.object} × (${t2K} K / ${t1K} K) = ${dispExpP2}?`,
+                    expected: dispExpP2,
+                    actual: dispActP2,
+                    passed: glOk,
                 });
             }
         }
@@ -2811,7 +2982,10 @@ export class EpistemicComprehensionEngine {
                     kg: opts.kgAdapter ?? null,
                 });
             }
-            else if (c.kind === "quantitative_bound" && typeof c.numericValue === "number") {
+            else if (c.kind === "quantitative_bound" &&
+                typeof c.numericValue === "number" &&
+                c.relation !== "MaxActiveCardinality" &&
+                c.relation !== "MinActiveCardinality") {
                 if (c.boundKind === "max") {
                     this.admittedBoundsByMetric.set(c.subject, { ...c, sourceIngestionId: ingestionId });
                 }
@@ -2942,7 +3116,7 @@ export class EpistemicComprehensionEngine {
                         continue;
                     }
                 }
-                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`(?:${escSubj})\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|GW|MW|kW|mW|W|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -3456,6 +3630,35 @@ export class EpistemicComprehensionEngine {
                         route: "comprehension:admitted_exclusive_xor_query",
                         answer: `**No** — by **Modus Ponendo Tollens ($\\neg(A \\land B) \\land A \\implies \\neg B$)** over \`${latest.ingestionId}\`: **${peerSys}** and **${askedSys}** are mutually exclusive (*"${hitMutex.rawSentence}"*), and **${peerSys}** is currently **active**, so **${askedSys}** must be **inactive/offline**.`,
                     };
+                }
+            }
+            // Check generalized k-of-n cardinality saturation (`At most K <class> can be active simultaneously`)!
+            const cardScope = latest.admittedClaims.some((c) => c.relation === "MaxActiveCardinality")
+                ? latest.admittedClaims
+                : allAdmitted;
+            const matchesCardCls = (ent, cls) => {
+                const sEnt = singularizeTaxon(ent);
+                if (sEnt === cls || ent.startsWith(`${cls} `) || ent.startsWith(`${cls}-`) || ent.endsWith(` ${cls}`))
+                    return true;
+                return cardScope.some((ic) => ic.kind === "taxonomic_isa" && !ic.negated && singularizeTaxon(ic.subject) === sEnt && singularizeTaxon(ic.object) === cls);
+            };
+            for (const capC of cardScope.filter((c) => c.relation === "MaxActiveCardinality" && typeof c.numericValue === "number")) {
+                if (matchesCardCls(askedSys, capC.subject)) {
+                    const activePeers = cardScope.filter((c) => c.kind === "property_rel" && c.relation === "OperationalActive" && !c.negated && matchesCardCls(c.subject, capC.subject));
+                    if (activePeers.some((p) => p.subject === askedSys)) {
+                        return {
+                            handled: true,
+                            route: "comprehension:admitted_cardinality_cap_query",
+                            answer: `**Yes** — **${askedSys}** is explicitly one of the **${activePeers.length}/${capC.numericValue}** currently active **${capC.subject}** instance(s) in \`${latest.ingestionId}\`.`,
+                        };
+                    }
+                    if (activePeers.length >= capC.numericValue) {
+                        return {
+                            handled: true,
+                            route: "comprehension:admitted_cardinality_cap_query",
+                            answer: `**No** — by **$k$-of-$n$ cardinality saturation** over \`${latest.ingestionId}\`: at most **${capC.numericValue}** **${capC.subject}** instance(s) can be active simultaneously (*"${capC.rawSentence}"*), and all **${activePeers.length}/${capC.numericValue}** active slots are already saturated by **${activePeers.map((p) => p.subject).join(", ")}**, so **${askedSys}** must remain **inactive/standby**.`,
+                        };
+                    }
                 }
             }
             const scopeClaims = latest.admittedClaims.some((c) => c.kind === "property_rel" && c.relation === "HasPrerequisite")

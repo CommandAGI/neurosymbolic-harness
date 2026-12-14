@@ -166,7 +166,8 @@ export function decomposeGuiInstruction(instruction) {
             });
             continue;
         }
-        const listDirM = /^list\s+(?:the\s+)?(?:files|contents|directory|folder)(?:\s+(?:in|of|under)\s+([^\s"']+|["'][^"']+["']))?$/i.exec(clause);
+        const listDirM = /^list\s+(?:the\s+)?(?:files|contents|directory|folder)(?:\s+(?:in|of|under)\s+([^\s"']+|["'][^"']+["']))?$/i.exec(clause) ||
+            /^(?:list|ls|dir)(?:\s+(?!tools$|computers$|templates$|models$|documents$|subagents$)([^\s"']+|["'][^"']+["']))$/i.exec(clause);
         if (listDirM) {
             const dirPath = listDirM[1] ? stripOuterQuotes(listDirM[1].trim()) : ".";
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {

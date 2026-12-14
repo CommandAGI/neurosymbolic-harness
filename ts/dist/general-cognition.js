@@ -20,6 +20,41 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Shannon–Hartley Noisy Channel Capacity Solver (`C = B * log2(1 + SNR_linear)`, converting dB -> 10^(dB / 10))!
+    if (/\bshannon[-\s]*hartley\b/i.test(lo) ||
+        (/\bchannel\s+capacity\b|\bmaximum\s+(?:theoretical\s+)?data\s+rate\b/i.test(lo) && /\bsnr\b|\bsignal[-\s]*to[-\s]*noise\b|\bdb\b/i.test(lo))) {
+        const bwM = /(\d+(?:\.\d+)?)\s*(ghz|mhz|khz|hz)\b/i.exec(prompt);
+        const snrDbM = /(-?\d+(?:\.\d+)?)\s*db\b/i.exec(prompt);
+        const snrLinM = !snrDbM ? /\b(?:snr|signal[-\s]*to[-\s]*noise(?:\s+ratio)?)\s*(?:of|is|=)?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt) : null;
+        if (bwM && (snrDbM || snrLinM)) {
+            const bwRaw = Number(bwM[1]);
+            const bwUnit = bwM[2].toLowerCase();
+            const bwHz = bwUnit === "ghz" ? bwRaw * 1e9 : bwUnit === "mhz" ? bwRaw * 1e6 : bwUnit === "khz" ? bwRaw * 1e3 : bwRaw;
+            const snrDb = snrDbM ? Number(snrDbM[1]) : null;
+            const snrLin = snrDb !== null ? Math.pow(10, snrDb / 10) : Number(snrLinM[1]);
+            if (bwHz > 0 && snrLin > 0) {
+                const specEff = Math.log2(1 + snrLin);
+                const capBps = bwHz * specEff;
+                const dispCap = capBps >= 1e9
+                    ? `${(capBps / 1e9).toFixed(2)} Gbps`
+                    : capBps >= 1e6
+                        ? `${(capBps / 1e6).toFixed(2)} Mbps`
+                        : capBps >= 1e3
+                            ? `${(capBps / 1e3).toFixed(2)} kbps`
+                            : `${capBps.toFixed(2)} bps`;
+                return {
+                    handled: true,
+                    route: "general:shannon_hartley_capacity",
+                    answer: `Applying the **Shannon–Hartley Channel Capacity Theorem** ($C = B \\log_2(1 + \\text{SNR})$ over AWGN bandwidth $B = ${bwRaw}\\text{ ${bwM[2]}}$):\n\n` +
+                        (snrDb !== null
+                            ? `• **Linear power SNR from decibels:** $$\\text{SNR}_{\\text{linear}} = 10^{\\text{SNR}_{\\text{dB}} / 10} = 10^{${snrDb} / 10} = \\mathbf{${Number(snrLin.toFixed(4))}}$$\n`
+                            : `• **Linear power SNR:** $$\\text{SNR}_{\\text{linear}} = \\mathbf{${Number(snrLin.toFixed(4))}}$$\n`) +
+                        `• **Spectral efficiency ($\\eta$):** $$\\eta = \\log_2(1 + ${Number(snrLin.toFixed(4))}) = \\mathbf{${specEff.toFixed(4)}\\text{ bits/s/Hz}}$$\n` +
+                        `• **Theoretical maximum error-free data rate ($C$ = ${dispCap}):** $$C = ${bwRaw}\\text{ ${bwM[2]}} \\times ${specEff.toFixed(4)}\\text{ bits/s/Hz} = \\mathbf{${dispCap}}$$`,
+                };
+            }
+        }
+    }
     // Exponential Half-Life Decay & Threshold-Crossing Time Solver (`N(t) = N_0 * (1/2)^(t / t_half)`)!
     if (/\bhalf[-\s]*life\b/i.test(lo) && /\d/.test(prompt)) {
         const hlM = /\bhalf[-\s]*life\s+(?:of\s+|is\s+)?(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|days?|years?|yrs?|seconds?|s)\b/i.exec(prompt);

@@ -2954,6 +2954,99 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 101: Wave 34 — k-of-n Cardinality Quorum Saturation & Gay-Lussac P1/T1=P2/T2 Auditing ──
+  {
+    sessionId: "fuzz_wave34_epistemic_cardinality_and_gaylussac",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nAt most 2 replicas can be active simultaneously. Replica Alpha is active. Replica Beta is active. Replica Gamma is active.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Cardinality cap violation/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nAt most 2 replicas can be active simultaneously. Replica Alpha is active. Replica Beta is active.",
+        mustMatch: /UNDERSTOOD[\s\S]*cardinality_cap_saturation/i,
+      },
+      {
+        prompt: "Based on that cluster spec, can Replica Gamma be active?",
+        mustMatch: /^\*\*No\*\*[\s\S]*cardinality saturation/i,
+        mustNotMatch: /Greek alphabet/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nInitial chamber pressure is 3 bar. Initial chamber temperature is 300 K. Final chamber temperature is 600 K. Final chamber pressure is 9 bar.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Gay-Lussac/i,
+      },
+      {
+        prompt: "Final chamber pressure is 6 bar",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 102: Wave 34 — Triangle Inequality, Binomial Sum, Floyd-Warshall Path, Boyer-Moore, Dynamo, ABA, RoPE, Coriolis & Shannon ──
+  {
+    sessionId: "fuzz_wave34_proofs_fw_boyermoore_dynamo_aba_rope_coriolis_shannon",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt: "write a python function `floyd_warshall(n, edges)` computing all-pairs shortest path distances",
+        mustMatch: /def floyd_warshall/,
+        pyAssert:
+          'd = floyd_warshall(4, [(0,1,10),(0,2,3),(2,1,2),(1,3,4)]); assert d[0][1]==5.0 and d[0][3]==9.0',
+      },
+      {
+        prompt:
+          "now extend `floyd_warshall` to also return a `next_hop` matrix and write `reconstruct_fw_path(next_hop, u, v)` returning the exact vertex sequence",
+        mustMatch: /def reconstruct_fw_path[\s\S]*next_hop/,
+        mustNotMatch: /Dijkstra's shortest path/i,
+        pyAssert:
+          'd, nh = floyd_warshall(4, [(0,1,10),(0,2,3),(2,1,2),(1,3,4),(2,3,12)]); assert reconstruct_fw_path(nh, 0, 3) == [0, 2, 1, 3]',
+      },
+      {
+        prompt:
+          "write a python function `majority_element(nums)` using the Boyer-Moore majority vote algorithm in O(n) time and O(1) auxiliary space",
+        mustMatch: /def majority_element/,
+        pyAssert: "assert majority_element([2,2,1,1,1,2,2]) == 2 and majority_element([1,2,3,4]) is None",
+      },
+      {
+        prompt: "prove the triangle inequality |a + b| <= |a| + |b| for all real numbers a and b",
+        mustMatch: /HARD_VERIFIED[\s\S]*square_difference_factorization/,
+      },
+      {
+        prompt: "prove that the sum of binomial coefficients C(n, k) from k=0 to n equals 2^n",
+        mustMatch: /HARD_VERIFIED[\s\S]*binomial_theorem_evaluation\(x = 1, y = 1\)/,
+      },
+      {
+        prompt:
+          "in Dynamo-style quorum replication, why does R + W > N guarantee overlapping read and write quorums, and what are the tradeoffs between R=1,W=N and R=2,W=2?",
+        mustMatch: /Pigeonhole Principle[\s\S]*R \+ W - N/i,
+        mustNotMatch: /understanding writing in a language|Replication \(statistics\)/i,
+      },
+      {
+        prompt:
+          "what is the ABA problem in lock-free CAS data structures (like a lock-free stack) and how do version tags or hazard pointers prevent it?",
+        mustMatch: /Hazard Pointers[\s\S]*Epoch-Based Reclamation/i,
+      },
+      {
+        prompt:
+          "how do Rotary Position Embeddings (RoPE) encode relative token distance in dot-product attention via 2D complex-plane rotations?",
+        mustMatch: /R_\{\\theta_i, n - m\}/,
+        mustNotMatch: /flax|hemp/i,
+      },
+      {
+        prompt:
+          "why does the Coriolis effect make hurricanes spin counterclockwise in the Northern Hemisphere and clockwise in the Southern Hemisphere, and why doesnt it determine bathroom sink drain direction?",
+        mustMatch: /Rossby number[\s\S]*counterclockwise/i,
+      },
+      {
+        prompt:
+          "what is the theoretical maximum data rate of a 20 MHz wireless channel with a 30 dB signal-to-noise ratio according to the Shannon-Hartley theorem?",
+        mustMatch: /199\.34 Mbps/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

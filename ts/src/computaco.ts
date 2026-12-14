@@ -267,6 +267,9 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
     const listDirM =
       /^list\s+(?:the\s+)?(?:files|contents|directory|folder)(?:\s+(?:in|of|under)\s+([^\s"']+|["'][^"']+["']))?$/i.exec(
         clause,
+      ) ||
+      /^(?:list|ls|dir)(?:\s+(?!tools$|computers$|templates$|models$|documents$|subagents$)([^\s"']+|["'][^"']+["']))$/i.exec(
+        clause,
       );
     if (listDirM) {
       const dirPath = listDirM[1] ? stripOuterQuotes(listDirM[1].trim()) : ".";

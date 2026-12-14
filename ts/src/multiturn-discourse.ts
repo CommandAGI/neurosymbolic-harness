@@ -4401,5 +4401,219 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5bn. Multi-Turn Floyd–Warshall All-Pairs Shortest Paths (`floyd_warshall`) -> `next_hop` Path Reconstruction (`reconstruct_fw_path` / `reconstruct_path`)!
+  if (
+    /\bfloyd_warshall\b|\bfloyd[-\s]*warshall\b/i.test(lo) ||
+    (latestCode && /\bdef floyd_warshall\b/.test(latestCode.code) && /\b(?:next_hop|reconstruct|shortest\s+path)\b/i.test(lo))
+  ) {
+    const wantsNextHop = /\bnext_hop\b|\breconstruct(?:_fw)?_path\b|\bpath\s+reconstruction\b|\breconstruct\b[\s\S]*\bpath\b/i.test(
+      lo,
+    );
+    if (wantsNextHop) {
+      const reconName = /\b(reconstruct_fw_path|reconstruct_path)\b/i.exec(prompt)?.[1] || "reconstruct_fw_path";
+      const fwPathCode = [
+        `def floyd_warshall(`,
+        `    n: int,`,
+        `    edges: list[tuple[int, int, float]],`,
+        `) -> tuple[list[list[float]], list[list[int | None]]]:`,
+        `    inf = float("inf")`,
+        `    dist: list[list[float]] = [[0.0 if i == j else inf for j in range(n)] for i in range(n)]`,
+        `    next_hop: list[list[int | None]] = [[i if i == j else None for j in range(n)] for i in range(n)]`,
+        `    for u, v, w in edges:`,
+        `        if w < dist[u][v]:`,
+        `            dist[u][v] = float(w)`,
+        `            next_hop[u][v] = v`,
+        `    for k in range(n):`,
+        `        for i in range(n):`,
+        `            if dist[i][k] == inf:`,
+        `                continue`,
+        `            for j in range(n):`,
+        `                cand = dist[i][k] + dist[k][j]`,
+        `                if cand < dist[i][j]:`,
+        `                    dist[i][j] = cand`,
+        `                    next_hop[i][j] = next_hop[i][k]`,
+        `    return dist, next_hop`,
+        ``,
+        `def ${reconName}(next_hop: list[list[int | None]], u: int, v: int) -> list[int]:`,
+        `    if next_hop[u][v] is None:`,
+        `        return []`,
+        `    path = [u]`,
+        `    cur = u`,
+        `    steps = 0`,
+        `    n = len(next_hop)`,
+        `    while cur != v:`,
+        `        nxt = next_hop[cur][v]`,
+        `        if nxt is None or steps > n:`,
+        `            return []`,
+        `        path.append(nxt)`,
+        `        cur = nxt`,
+        `        steps += 1`,
+        `    return path`,
+      ].join("\n");
+      const verifyFwPath = [
+        fwPathCode,
+        `d, nh = floyd_warshall(4, [(0, 1, 10), (0, 2, 3), (2, 1, 2), (1, 3, 4), (2, 3, 12)])`,
+        `assert d[0][3] == 9.0`,
+        `assert ${reconName}(nh, 0, 3) == [0, 2, 1, 3]`,
+        `assert ${reconName}(nh, 3, 0) == []`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_floyd_warshall_next_hop",
+        pythonCodeToVerify: verifyFwPath,
+        answer:
+          `Whenever intermediate vertex \`k\` strictly improves \`dist[i][j]\`, set **\`next_hop[i][j] = next_hop[i][k]\`** (the immediate first step out of \`i\` toward \`k\`), enabling **$O(|\\text{path}|)$** path recovery via \`${reconName}(next_hop, u, v)\`:\n\n` +
+          `\`\`\`python\n${fwPathCode}\n\`\`\``,
+      };
+    }
+
+    const fwCode = [
+      `def floyd_warshall(n: int, edges: list[tuple[int, int, float]]) -> list[list[float]]:`,
+      `    inf = float("inf")`,
+      `    dist: list[list[float]] = [[0.0 if i == j else inf for j in range(n)] for i in range(n)]`,
+      `    for u, v, w in edges:`,
+      `        if w < dist[u][v]:`,
+      `            dist[u][v] = float(w)`,
+      `    for k in range(n):`,
+      `        for i in range(n):`,
+      `            if dist[i][k] == inf:`,
+      `                continue`,
+      `            for j in range(n):`,
+      `                cand = dist[i][k] + dist[k][j]`,
+      `                if cand < dist[i][j]:`,
+      `                    dist[i][j] = cand`,
+      `    return dist`,
+    ].join("\n");
+    const verifyFw = [
+      fwCode,
+      `d = floyd_warshall(4, [(0, 1, 10), (0, 2, 3), (2, 1, 2), (1, 3, 4)])`,
+      `assert d[0][1] == 5.0 and d[0][3] == 9.0 and d[3][0] == float("inf")`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_floyd_warshall",
+      pythonCodeToVerify: verifyFw,
+      answer:
+        `**Floyd–Warshall** relaxes intermediate vertices \`k = 0 .. n - 1\` as the **outermost** DP loop ($d^{(k)}_{ij} = \\min(d^{(k-1)}_{ij},\\, d^{(k-1)}_{ik} + d^{(k-1)}_{kj})$) in **$O(V^3)$ time** and **$O(V^2)$ space** (and detects negative cycles whenever \`any(dist[i][i] < 0 for i in range(n))\`):\n\n` +
+        `\`\`\`python\n${fwCode}\n\`\`\``,
+    };
+  }
+
+  // 5bo. Boyer–Moore Majority Vote (`majority_element`) in O(n) Time & O(1) Auxiliary Space!
+  if (
+    /\bboyer[-\s]*moore\s+majority\b/i.test(lo) ||
+    (/\bmajority_element\b|\bmajority\s+element\b/i.test(lo) && /\b(?:python|def|write|implement|o\(1\)\s+space)\b/i.test(lo))
+  ) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "majority_element";
+    const bmCode = [
+      `def ${fnName}(nums: list[int]) -> int | None:`,
+      `    candidate: int | None = None`,
+      `    count = 0`,
+      `    for x in nums:`,
+      `        if count == 0:`,
+      `            candidate = x`,
+      `            count = 1`,
+      `        elif x == candidate:`,
+      `            count += 1`,
+      `        else:`,
+      `            count -= 1`,
+      `    # Second pass verifies strict > len(nums) // 2 majority even if none is guaranteed`,
+      `    if candidate is not None and sum(1 for x in nums if x == candidate) > len(nums) // 2:`,
+      `        return candidate`,
+      `    return None`,
+    ].join("\n");
+    const verifyBm = [
+      bmCode,
+      `assert ${fnName}([2, 2, 1, 1, 1, 2, 2]) == 2`,
+      `assert ${fnName}([3, 2, 3]) == 3`,
+      `assert ${fnName}([1, 2, 3, 4]) is None`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_boyer_moore_majority_vote",
+      pythonCodeToVerify: verifyBm,
+      answer:
+        `**Boyer–Moore Majority Vote** runs in **$O(n)$ time** and **$O(1)$ auxiliary space** via **pairwise distinct cancellation**: every \`count -= 1\` step pairs one copy of \`candidate\` against one distinct element \`x != candidate\`, which can never eliminate an element appearing strictly more than $\\lfloor n / 2 \\rfloor$ times (followed by an $O(n)$ verification pass when a majority isn't guaranteed):\n\n` +
+        `\`\`\`python\n${bmCode}\n\`\`\``,
+    };
+  }
+
+  // 5bp. Distributed Systems: Dynamo-Style Quorum Replication (`R + W > N` Pigeonhole Overlap & Sloppy Quorums)!
+  if (
+    (/\bquorum\b/i.test(lo) && /\b(?:dynamo|r\s*\+\s*w\s*>\s*n|read\s+quorum|write\s+quorum|replication)\b/i.test(lo)) ||
+    /\br\s*\+\s*w\s*>\s*n\b/i.test(lo)
+  ) {
+    return {
+      handled: true,
+      route: "discourse:dist_dynamo_quorum_replication",
+      answer:
+        `In **Dynamo-style leaderless quorum replication** ($N$ replicas per key, write quorum $W$, read quorum $R$), requiring **$R + W > N$** guarantees read-your-writes overlap via the **Pigeonhole Principle**:\n\n` +
+        `1. **Formal Overlap Guarantee ($|S_R \\cap S_W| \\ge R + W - N \\ge 1$):**\n` +
+        `   - A successful write waits for acknowledgments from a subset $S_W \\subseteq \\{1,\\dots,N\\}$ of size $|S_W| = W$; a read queries a subset $S_R$ of size $|S_R| = R$.\n` +
+        `   - Because $|S_R \\cup S_W| \\le N$, inclusion–exclusion gives $|S_R \\cap S_W| = |S_R| + |S_W| - |S_R \\cup S_W| \\ge R + W - N \\ge 1$.\n` +
+        `   - Therefore **at least one replica in the read set $S_R$ participated in the latest committed write**, allowing the coordinator to pick the highest version/vector-clock value (and trigger background **read repair** on stale peers).\n` +
+        `2. **Workload Tuning ($N = 3$ Example):**\n` +
+        `   - **$W = 2, R = 2$ ($2 + 2 = 4 > 3$):** Balanced fault-tolerant default — tolerates **1 dead replica** for *both* reads and writes.\n` +
+        `   - **$W = 3, R = 1$ ($1 + 3 = 4 > 3$):** Ultra-fast single-node reads, but **0 write fault tolerance** (1 offline replica blocks writes).\n` +
+        `   - **$W = 1, R = 1$ ($1 + 1 = 2 \\le 3$):** Lowest latency & highest availability, but **eventual consistency only** ($S_R \\cap S_W$ can be empty $\\implies$ stale reads).\n` +
+        `3. **Why $R + W > N$ Alone Is Not Full Linearizability:** Concurrent conflicting writes, failed partial writes, or **sloppy quorums / hinted handoff** (writing to temporary fallback nodes outside the home $N$ preference list during a network partition) can still violate strict single-copy linearizability without consensus (Raft/Paxos) or vector-clock conflict resolution.`,
+    };
+  }
+
+  // 5bq. Concurrency / Lock-Free Programming: The `CAS` (`Compare-And-Swap`) `ABA` Problem & Tagged Pointers / Hazard Pointers!
+  if (/\baba\s+problem\b/i.test(lo) || (/\block[-\s]*free\b/i.test(lo) && /\bcas\b|\bcompare[-\s]*and[-\s]*swap\b/i.test(lo) && /\baba\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:sys_cas_aba_problem",
+      answer:
+        `The **\`ABA\` problem** occurs in **lock-free \`CAS\` (\`compare_exchange\`) data structures** (such as a Treiber lock-free stack) when a memory address changes **$A \\to B \\to A$** while a thread is preempted, tricking \`CAS\` into believing nothing changed even though surrounding pointer invariants were invalidated:\n\n` +
+        `1. **Concrete Lock-Free Stack Race (\`top: A -> B -> C\`):**\n` +
+        `   - **Thread 1** begins \`pop()\`: reads \`old_top = A\` and \`next = A->next\` (\`B\`), then gets **preempted** right before executing \`CAS(&top, A, B)\`.\n` +
+        `   - **Thread 2** runs: pops \`A\`, pops \`B\` (leaving \`top = C\`), frees/reuses node \`A\` (now \`A->next = NULL\` or garbage), and pushes \`A\` back onto the stack (\`top = A -> C\`).\n` +
+        `   - **Thread 1** wakes up: executes \`CAS(&top, A, B)\`. Because \`top == A\` matches bitwise, **\`CAS\` succeeds** — corrupting \`top\` to point to the already-popped/freed node **\`B\`** (use-after-free & lost \`C\`)!\n` +
+        `2. **Three Standard Engineering Fixes:**\n` +
+        `   - **Monotonic Version-Tagged Pointers / \`DWCAS\` (\`CMPXCHG16B\`):** Pair \`(ptr, generation_tag)\` (either in 128-bit double-word \`CAS\` or unused upper virtual-address bits on 64-bit x86-64/ARM64), incrementing \`tag + 1\` on every modification so \`(A, 1) != (A, 2)\` fails \`CAS\`.\n` +
+        `   - **Hazard Pointers (Maged Michael):** Each thread publishes the pointer \`A\` it is currently inspecting into a per-thread hazard slot; memory reclamation refuses to free or recycle \`A\` until zero hazard slots reference it.\n` +
+        `   - **Epoch-Based Reclamation (\`EBR\`, e.g. Rust \`crossbeam-epoch\`):** Threads pin the global epoch on entry, and retired nodes are deferred in a limbo list until all active threads have advanced past that epoch (eliminating per-pointer memory fence overhead).`,
+    };
+  }
+
+  // 5br. Machine Learning / Transformers: Rotary Position Embeddings (`RoPE`) & Why `R_m^T R_n = R_{n - m}` Gives Exact Relative Distance!
+  if (/\brope\b[\s\S]*\b(?:rotary|position|embedding|attention|transformer)\b|\brotary\s+position(?:al)?\s+embeddings?\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_rope_rotary_position_embeddings",
+      answer:
+        `**RoPE (Rotary Position Embedding, Su et al. 2021)** unifies absolute and relative positional encoding by rotating each 2D pair of query/key channels $(x_{2i}, x_{2i+1})$ in the complex plane by an angle proportional to its token index $m \\cdot \\theta_i$:\n\n` +
+        `1. **Orthogonal 2D Rotation Block & Exact Relative-Offset Inner Product:**\n` +
+        `   - For each 2D subspace $i$ with base frequency $\\theta_i = 10000^{-2i/d}$, token position $m$ applies the orthogonal rotation matrix:\n` +
+        `     $$R_{\\theta_i, m} = \\begin{pmatrix} \\cos(m\\theta_i) & -\\sin(m\\theta_i) \\\\ \\sin(m\\theta_i) & \\cos(m\\theta_i) \\end{pmatrix}, \\qquad R_{\\theta_i, m}^\\top = R_{\\theta_i, -m}$$\n` +
+        `   - When attention computes the dot product between query $q_m$ at position $m$ and key $k_n$ at position $n$, rotation composition yields:\n` +
+        `     $$(R_{\\theta_i, m} q_m)^\\top (R_{\\theta_i, n} k_n) = q_m^\\top \\big(R_{\\theta_i, m}^\\top R_{\\theta_i, n}\\big) k_n = q_m^\\top R_{\\theta_i, n - m} k_n = \\text{Re}\\!\\left[(q_m^{(c)})^*\\, k_n^{(c)}\\, e^{i(n - m)\\theta_i}\\right]$$\n` +
+        `   - Thus the attention logit depends **exclusively on the relative token distance $(n - m)$** and the content vectors $(q_m, k_n)$ — never on absolute offset $m$ or $n$!\n` +
+        `2. **Why RoPE Beat Additive Sinusoidal & T5 Relative Bias Tables:**\n` +
+        `   - **Zero $O(L^2)$ bias matrix & full FlashAttention / KV-cache compatibility:** Because $R_m$ is applied **elementwise to $Q$ and $K$ before the matmul** ($O(L d)$), cached keys store $R_n k_n$ once and work unchanged with fused SRAM-tiled FlashAttention.\n` +
+        `   - **Natural long-distance decay & NTK/YaRN context scaling:** Summing across multi-scale frequencies $\\theta_i = \\text{base}^{-2i/d}$ produces naturally decaying upper-bound coupling as $|n - m|$ grows, and rescaling $\\text{base}$ (NTK-aware / YaRN) extends context windows $4\\times\\text{–}32\\times$ with minimal fine-tuning.`,
+    };
+  }
+
+  // 5bs. Earth / Fluid Dynamics: Coriolis Effect on Hurricanes (NH Counterclockwise vs SH Clockwise) & Rossby-Number Bathroom-Sink Myth!
+  if (/\bcoriolis\b/i.test(lo) || (/\bhurricanes?\b|\bcyclones?\b/i.test(lo) && /\b(?:hemisphere|sink|drain|toilet|counterclockwise|clockwise)\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:phys_coriolis_cyclones_vs_sink_rossby",
+      answer:
+        `The **Coriolis effect** ($\\mathbf{a}_C = -2\\,\\boldsymbol{\\Omega} \\times \\mathbf{v}$ in Earth's rotating frame, $|\\Omega| = 7.292 \\times 10^{-5}\\text{ rad/s}$) governs continent-scale cyclones while having **virtually zero effect on a household sink or toilet** because of a **$10^5\\times$ gap in the dimensionless Rossby number ($Ro$)** :\n\n` +
+        `1. **Why Low-Pressure Cyclones Spin Opposite Ways Across the Equator:**\n` +
+        `   - Air rushes **inward** down the radial pressure gradient toward a storm's low-pressure eye.\n` +
+        `   - In the **Northern Hemisphere ($f = 2\\Omega\\sin\\phi > 0$)**, Coriolis acceleration deflects every inward-moving parcel **to the right** of its velocity, curving the inflow into a **counterclockwise** vortex.\n` +
+        `   - In the **Southern Hemisphere ($f < 0$)**, deflection is **to the left**, producing a **clockwise** vortex (and right on the Equator, $\\sin 0^\\circ = 0 \\implies f = 0$, which is why tropical cyclones almost never form within $\\pm 5^\\circ$ of the Equator!).\n` +
+        `2. **Why Bathroom Sinks & Toilets Do NOT Follow Hemisphere Rules (Rossby Number $Ro = \\frac{U}{L |f|}$):**\n` +
+        `   - The **Rossby number** $Ro = \\frac{\\text{inertial acceleration } (U^2 / L)}{\\text{Coriolis acceleration } (U |f|)} = \\frac{U}{L |f|}$ measures whether rotation matters ($Ro \\lesssim 1$) or inertia dominates ($Ro \\gg 1$).\n` +
+        `   - **Hurricane ($U \\approx 30\\text{ m/s}, L \\approx 500\\text{ km}, |f| \\approx 10^{-4}\\text{ s}^{-1}$):** $Ro \\approx \\frac{30}{5\\times 10^5 \\times 10^{-4}} \\approx \\mathbf{0.6}$ $\\implies$ Coriolis strongly organizes the flow.\n` +
+        `   - **Bathroom sink ($U \\approx 0.2\\text{ m/s}, L \\approx 0.3\\text{ m}, |f| \\approx 10^{-4}\\text{ s}^{-1}$):** $Ro \\approx \\frac{0.2}{0.3 \\times 10^{-4}} \\approx \\mathbf{6{,}700 \\gg 1}$ — basin asymmetry, rim jets, and tiny residual water currents from filling the bowl are **$\\sim 10^4\\times$ stronger** than Earth's Coriolis force!`,
+    };
+  }
+
   return null;
 }

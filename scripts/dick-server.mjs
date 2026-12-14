@@ -940,7 +940,15 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
 
   const ctxLo = String(fullContextStr || utterance || "").toLowerCase();
   const isTechOrWebCtx =
-    /\b(https?:\/\/|url|web|website|html|css|server|computer|computing|software|program|programming|code|app|internet|click|tab|network|packet|protocol|cpu|memory|kernel)\b/.test(
+    /\b(https?:\/\/|url|web|website|html|css|server|computer|computing|software|program|programming|code|app|internet|click|tab|network|packet|protocol|cpu|memory|kernel|database|quorum|replica|replicas|dynamo|consensus|raft|paxos|cluster|thread|lock-free|cas|pointer|embedding|attention|transformer|rotary|token|neural)\b/.test(
+      ctxLo,
+    );
+  const isMlTransformerCtx =
+    /\b(embedding|embeddings|attention|transformer|transformers|rotary|positional|token|tokens|llm|neural|gradient|logits|qkv)\b/.test(
+      ctxLo,
+    ) || /\bRoPE\b/.test(String(utterance || ""));
+  const isDistSysOrConcurrencyCtx =
+    /\b(quorum|replica|replicas|dynamo|consensus|raft|paxos|database|cluster|partition|linearizability|lock-free|cas|compare-and-swap|pointer|thread|threads|mutex)\b/.test(
       ctxLo,
     );
   const chooseDisambiguated = (baseKey, singKey) => {
@@ -970,6 +978,21 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
           )
         ) {
           continue; // Never match pop-culture media articles like "Suffer (album)" in non-media prompts!
+        }
+        if (
+          isMlTransformerCtx &&
+          (r.key === "rope" || /\bthreads?, like flax|hemp|twisting fibers\b/i.test(r.definition))
+        ) {
+          continue; // Never match physical flax/hemp rope on RoPE (Rotary Position Embedding) queries!
+        }
+        if (
+          isDistSysOrConcurrencyCtx &&
+          (r.key === "reading" ||
+            r.key === "writing" ||
+            r.key === "replication (statistics)" ||
+            /\b(understanding writing in a language|representation of a language|dna replication)\b/i.test(r.definition))
+        ) {
+          continue; // Never match human literacy "Reading"/"Writing" or statistical/DNA replication in distributed systems queries!
         }
         if (
           isTechOrWebCtx &&
@@ -1048,6 +1071,19 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
           "rest", "fall", "falls", "spring", "springs", "plant", "plants", "record", "records", "handle", "handles",
         ]);
         if (VERB_HOMOGRAPHS.has(w) && (AUX_OR_INF.has(prev1) || AUX_OR_INF.has(prev2))) {
+          continue;
+        }
+        // Identifier suffix guard: "Node Gamma", "Replica Alpha", "Phase Delta" must NOT match Greek-alphabet articles!
+        const IDENTIFIER_HEAD_NOUNS = new Set([
+          "node", "replica", "server", "model", "phase", "stage", "module", "unit", "pump", "valve", "link",
+          "shard", "cluster", "region", "zone", "agent", "worker", "system", "version", "release", "chamber",
+          "tank", "bus", "rail", "catalyst", "protocol", "service", "tier", "channel",
+        ]);
+        const GREEK_LABELS = new Set([
+          "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda",
+          "sigma", "tau", "omega",
+        ]);
+        if (GREEK_LABELS.has(w) && IDENTIFIER_HEAD_NOUNS.has(prev1)) {
           continue;
         }
       }

@@ -322,7 +322,7 @@ export async function observeUnkernelScene(session, queryVisionUiFn = null, temp
       "sh",
       [
         "-c",
-        `export DISPLAY=:0; active=$(xdotool getactivewindow 2>/dev/null || echo ""); for wid in $(xdotool search --onlyvisible --name "." 2>/dev/null); do name=$(xdotool getwindowname "$wid" 2>/dev/null || echo ""); eval $(xdotool getwindowgeometry --shell "$wid" 2>/dev/null || echo ""); echo "$wid|$active|$X|$Y|$WIDTH|$HEIGHT|$name"; done`,
+        `export DISPLAY=:0; active=$(xdotool getactivewindow 2>/dev/null || printf ''); for wid in $(xdotool search --onlyvisible --name "." 2>/dev/null); do name=$(xdotool getwindowname "$wid" 2>/dev/null || printf ''); eval $(xdotool getwindowgeometry --shell "$wid" 2>/dev/null || printf ''); printf '%s|%s|%s|%s|%s|%s|%s\\n' "$wid" "$active" "$X" "$Y" "$WIDTH" "$HEIGHT" "$name"; done`,
       ],
       { user: "root" },
     );
