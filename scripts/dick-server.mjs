@@ -50,6 +50,7 @@ import {
   createHeldOutSciencePack,
   createVariant,
   damerauLevenshtein,
+  decomposeGuiInstruction,
   emptyProjectState,
   extractFormatConstraints,
   extractTypedBindingsFromPrompt,
@@ -57,6 +58,7 @@ import {
   fuzzyGroundCodingPrompt,
   groundAffordancesAndRoles,
   inferDesignDialogueFrame,
+  liftSceneElementsToUxNodes,
   parseBeliefAssertion,
   parseNaturalQuestion,
   parsePolarOrRelationalQuery,
@@ -67,7 +69,15 @@ import {
   scanQuantitiesInPrompt,
   synthesizeElectronDesktopApp,
   tryGeneralCognition,
+  tryMultiTurnDiscourse,
 } from "../ts/dist/index.js";
+import {
+  actOnUnkernelWithHarness,
+  destroyUnkernelComputer,
+  observeUnkernelScene,
+  renderUnkernelPng,
+  spawnUnkernelComputer,
+} from "./unkernel-driver.mjs";
 import {
   ARTIFACT_KINDS,
   BackgroundSubagentOrchestrator,
@@ -344,10 +354,15 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
         .all(ftsExpr, reqLang);
       let best = null;
       // Block polarity / quantifier inversion (e.g. user asks for "zero / no / without orders" vs motif "more than two orders")
+      // and collection-grouping vs pairwise-predicate mismatch (e.g. "groups words that are anagrams" vs `is_anagram(s1, s2)`).
       const asksZeroOrMissing = /\b(?:zero|no|without|never|missing|unmatched)\b/i.test(lo);
+      const asksGroupOrPartition = /\b(?:group|groups|grouping|bucket|buckets|cluster|clusters|partition)\b/i.test(lo);
       for (const c of cands) {
         const nk = String(c.norm_key);
         if (asksZeroOrMissing && /\b(?:more\s+than|at\s+least|greater\s+than|top\s+\d+|highest)\b/i.test(c.prompt)) {
+          continue;
+        }
+        if (asksGroupOrPartition && !/\b(?:group|groups|grouping|bucket|buckets|cluster|clusters|partition)\b/i.test(c.prompt)) {
           continue;
         }
         const candStems = nk
@@ -605,6 +620,23 @@ async function queryNativeVision({ imagePath, question = "" }) {
   }
 }
 
+async function queryNativeVisionUi(imagePath) {
+  try {
+    const up = await ensureNativeDaemon();
+    if (!up) return null;
+    const r = await fetch(`${NATIVE_DAEMON_URL}/vision/ground_ui`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ imagePath }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
 async function queryCognitiveController(stateView, cards) {
   try {
     const up = await ensureNativeDaemon();
@@ -688,11 +720,31 @@ function isUngroundedExtrinsicFactoidQuery(prompt) {
   if (/\bwhere\s+(?:was|were)\b[\s\S]{1,80}\b(?:born|founded|held|signed|fought|buried|filmed)\b/i.test(lo)) {
     return true;
   }
-  // Any factual interrogative anchored to a specific historical/calendar 4-digit year (e.g., "in November 1984") that missed KG & workspace docs
+  // Any factual interrogative or external paper/book/article citation summary anchored to a specific year or named external paper that missed KG & workspace docs
   const hasSpecificYear = /\b(?:1[4-9]\d{2}|20[0-3]\d)\b/.test(lo);
   const isFactualQuestion = /^(?:who|what|when|where|which|how\s+many)\b/i.test(lo) || /[?]\s*$/.test(p);
   if (hasSpecificYear && isFactualQuestion && !/\b(?:calculate|compute|solve|prove|simulate|code|python|script)\b/i.test(lo)) {
     return true;
+  }
+  if (
+    /\b(?:summarize|cite|review|explain)\s+(?:the\s+)?(?:\d{4}\s+)?(?:[a-z]+\s+){0,3}(?:paper|study|preprint|article|monograph)\b/i.test(lo) &&
+    !/:\s*\S{25,}/.test(p)
+  ) {
+    return true;
+  }
+  // Verify Python standard-library module existence deterministically before allowing native weights to bluff about nonexistent stdlib modules!
+  const pyStdlibM =
+    /\bpython(?:'s)?\s+(?:built-?in\s+)?(?:standard\s+library|stdlib|built-?in)\s+module\s+`?([a-zA-Z_][a-zA-Z0-9_]*)`?/i.exec(p);
+  if (pyStdlibM) {
+    try {
+      execFileSync(
+        "python3",
+        ["-I", "-c", "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec(sys.argv[1]) is not None else 1)", pyStdlibM[1]],
+        { timeout: 800, stdio: "pipe" },
+      );
+    } catch {
+      return true;
+    }
   }
   return false;
 }
@@ -784,10 +836,20 @@ function isCoherentNativeGeneration(prompt, text) {
     if (!pyBlock) return false;
     try {
       const checker = [
-        "import ast, sys",
+        "import ast, importlib.util, sys",
+        "THIRD_PARTY = {'numpy','np','pandas','pd','torch','scipy','sklearn','matplotlib','requests','fastapi','flask','pydantic','bs4','PIL','cv2','pytest','sqlalchemy','aiohttp','httpx','yaml'}",
         "src = sys.stdin.read()",
         "tree = ast.parse(src)",
         "for node in ast.walk(tree):",
+        "    if isinstance(node, ast.Import):",
+        "        for al in node.names:",
+        "            top = al.name.split('.')[0]",
+        "            if top not in THIRD_PARTY and importlib.util.find_spec(top) is None:",
+        "                sys.exit(3)",
+        "    elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:",
+        "        top = node.module.split('.')[0]",
+        "        if top not in THIRD_PARTY and importlib.util.find_spec(top) is None:",
+        "            sys.exit(3)",
         "    if isinstance(node, ast.BoolOp) and len(node.values) == 2:",
         "        a, b = node.values",
         "        if isinstance(a, ast.Compare) and isinstance(b, ast.Compare) and len(a.ops) == 1 and len(b.ops) == 1:",
@@ -1566,6 +1628,15 @@ const serverHarnesses = {
   }),
 };
 
+const liveUnkernelSessions = new Map(); // computerId -> live BrowserComputer session
+
+// Prune any previous-process local unkernel sessions that are no longer live in memory
+if (Array.isArray(state.computers)) {
+  state.computers = state.computers.filter(
+    (c) => c.runtime !== "unkernel" || liveUnkernelSessions.has(c.environmentId),
+  );
+}
+
 function findComputer(computerId) {
   if (computerId) {
     return state.computers.find((c) => c.environmentId === computerId || c.name === computerId) || null;
@@ -1578,20 +1649,80 @@ const registry = new ToolRegistry();
 registry.register({
   name: "spawn_computer",
   category: "compute",
-  description: "Spin up a new live ComputaCo virtual machine / environment on demand and capture its initial screen.",
+  description:
+    "Spin up a new live computer / OS environment on demand — supports local WebAssembly `unkernel` GUI desktops (`runtime: 'unkernel'`, `os: 'linux' | 'windows' | 'macos'`) and cloud ComputaCo VMs (`template: 'agent-desktop' | 'browser' | ...`).",
   parameters: {
-    template: { type: "string", description: "ComputaCo VM template (default: agent-desktop)" },
+    template: { type: "string", description: "VM template (e.g. agent-desktop, browser, unkernel-linux, unkernel-windows, unkernel-macos)" },
+    runtime: { type: "string", description: "Optional runtime substrate: 'unkernel' (local Linux 7.3+ Wasm Xorg OS) or 'computaco' (default)" },
+    os: { type: "string", description: "Optional OS for unkernel runtime: 'linux' | 'windows' | 'macos'" },
     name: { type: "string", description: "Optional computer name" },
-    place: { type: "string", description: "Optional placement tier (lightning or heavy)" },
+    place: { type: "string", description: "Optional ComputaCo placement tier (lightning, core, or heavy)" },
   },
   async execute(args) {
+    const rawTpl = typeof args.template === "string" ? args.template.trim().toLowerCase() : "";
+    const wantsUnkernel =
+      String(args.runtime || "").toLowerCase() === "unkernel" ||
+      String(args.place || "").toLowerCase() === "unkernel" ||
+      rawTpl.startsWith("unkernel");
+
+    if (wantsUnkernel) {
+      const osFromTpl = rawTpl.startsWith("unkernel-") ? rawTpl.slice("unkernel-".length) : "";
+      const osId = String(args.os || osFromTpl || "linux").toLowerCase();
+      const uk = await spawnUnkernelComputer({
+        os: osId,
+        name: typeof args.name === "string" && args.name ? args.name : undefined,
+      });
+      liveUnkernelSessions.set(uk.environmentId, uk);
+      const meta = {
+        environmentId: uk.environmentId,
+        name: uk.name,
+        template: uk.template,
+        runtime: "unkernel",
+        os: uk.os,
+        place: uk.place,
+        bootMs: uk.bootMs,
+        uname: uk.uname,
+        layerStatus: uk.layerStatus,
+        width: uk.width,
+        height: uk.height,
+      };
+      state.computers.push(meta);
+      saveState();
+
+      let imageBase64;
+      try {
+        const png = await renderUnkernelPng(uk);
+        if (png) imageBase64 = Buffer.from(png).toString("base64");
+      } catch {}
+
+      return {
+        ok: true,
+        tool: "spawn_computer",
+        args,
+        data: {
+          computerId: uk.environmentId,
+          name: uk.name,
+          template: uk.template,
+          runtime: "unkernel",
+          os: uk.os,
+          place: uk.place,
+          bootMs: uk.bootMs,
+          uname: uk.uname,
+          layerStatus: uk.layerStatus,
+        },
+        imageBase64,
+        imageMimeType: imageBase64 ? "image/png" : undefined,
+        durationMs: 0,
+      };
+    }
+
     const cc = await ensureComputaCoClient();
     const vm = await cc.spinUpVm({
-      template: typeof args.template === "string" && args.template ? args.template : "agent-desktop",
+      template: rawTpl || "agent-desktop",
       name: typeof args.name === "string" && args.name ? args.name : undefined,
       place: typeof args.place === "string" && args.place ? args.place : undefined,
     });
-    state.computers.push(vm);
+    state.computers.push({ ...vm, runtime: "computaco" });
     saveState();
 
     let imageBase64;
@@ -1608,6 +1739,7 @@ registry.register({
         computerId: vm.environmentId,
         name: vm.name,
         template: vm.template,
+        runtime: "computaco",
         place: vm.place,
         bootMs: vm.bootMs ?? null,
       },
@@ -1621,24 +1753,49 @@ registry.register({
 registry.register({
   name: "act_computer",
   category: "compute",
-  description: "Observe a running ComputaCo computer's live UX scene, run the neurosymbolic harness on an instruction, execute pointer/keyboard actions, and return the updated screen.",
+  description:
+    "Execute a single-step or multi-step GUI OS instruction in closed loop (observe -> decompose subgoals -> act -> re-observe -> verify postcondition) on an active local `unkernel` or ComputaCo computer.",
   parameters: {
-    instruction: { type: "string", description: "Action instruction (e.g. 'Click Text Editor', 'Type \"hello\"')", required: true },
+    instruction: { type: "string", description: "OS instruction (e.g. 'open the terminal and create a file hello.txt containing hello world')", required: true },
     computerId: { type: "string", description: "Optional computer ID (defaults to most recently spawned computer)" },
     variant: { type: "string", description: "Harness variant: small | medium | large" },
   },
   async execute(args) {
-    const cc = await ensureComputaCoClient();
     let vm = findComputer(args.computerId);
     if (!vm) {
-      // Auto-spawn a computer on demand if none exists yet!
+      const cc = await ensureComputaCoClient();
       vm = await cc.spinUpVm({ template: "agent-desktop" });
-      state.computers.push(vm);
+      state.computers.push({ ...vm, runtime: "computaco" });
       saveState();
     }
     const vName = args.variant === "small" || args.variant === "medium" ? args.variant : "large";
     const instruction = String(args.instruction || "");
-    const res = await cc.actWithHarness(vm, serverHarnesses[vName], instruction);
+
+    let res;
+    if (vm.runtime === "unkernel") {
+      const uk = liveUnkernelSessions.get(vm.environmentId);
+      if (!uk) {
+        return {
+          ok: false,
+          tool: "act_computer",
+          args,
+          error: `Local unkernel session ${vm.environmentId} is no longer running. Spawn a new unkernel computer first.`,
+          durationMs: 0,
+        };
+      }
+      res = await actOnUnkernelWithHarness({
+        session: uk,
+        harness: serverHarnesses[vName],
+        instruction,
+        decomposeGuiInstruction,
+        liftSceneElementsToUxNodes,
+        queryVisionUiFn: queryNativeVisionUi,
+      });
+    } else {
+      const cc = await ensureComputaCoClient();
+      res = await cc.actWithHarness(vm, serverHarnesses[vName], instruction);
+    }
+
     let rlvrGuiSuggestion = null;
     if (guiRlPolicy && Array.isArray(res.sceneElements) && res.sceneElements.length > 0) {
       rlvrGuiSuggestion = guiRlPolicy.selectAction(
@@ -1661,9 +1818,21 @@ registry.register({
       data: {
         computerId: vm.environmentId,
         template: vm.template,
+        runtime: vm.runtime || "computaco",
         place: vm.place,
+        verified: Boolean(res.verified),
+        verificationSummary: res.verificationSummary || "",
+        abstainedReason: res.abstainedReason || null,
+        steps: (res.steps || []).map((s) => ({
+          stepIndex: s.stepIndex,
+          subgoalKind: s.subgoal?.kind,
+          clause: s.subgoal?.rawClause,
+          matchedControl: s.matchedControl,
+          postconditionMet: s.postconditionMet,
+          note: s.note,
+        })),
         sceneElementCount: res.sceneElementCount,
-        matchedMotif: res.decision.output?.motifName ?? null,
+        matchedMotif: res.decision?.output?.motifName ?? null,
         rlvrGuiSuggestion: rlvrGuiSuggestion
           ? { action: rlvrGuiSuggestion.action, target: rlvrGuiSuggestion.element.label, probability: rlvrGuiSuggestion.probability }
           : null,
@@ -1680,24 +1849,31 @@ registry.register({
 registry.register({
   name: "screenshot_computer",
   category: "compute",
-  description: "Render the live PNG screen of a running ComputaCo computer.",
+  description: "Render the live PNG screen of a running ComputaCo or local unkernel computer.",
   parameters: {
     computerId: { type: "string", description: "Optional computer ID (defaults to latest active computer)" },
   },
   async execute(args) {
-    const cc = await ensureComputaCoClient();
     const vm = findComputer(args.computerId);
     if (!vm) {
       return { ok: false, tool: "screenshot_computer", args, error: "No active computer found. Spawn one first.", durationMs: 0 };
     }
-    const png = await cc.renderScreen(vm);
+    let png = null;
+    if (vm.runtime === "unkernel") {
+      const uk = liveUnkernelSessions.get(vm.environmentId);
+      if (!uk) return { ok: false, tool: "screenshot_computer", args, error: "Local unkernel session is not running.", durationMs: 0 };
+      png = await renderUnkernelPng(uk);
+    } else {
+      const cc = await ensureComputaCoClient();
+      png = await cc.renderScreen(vm);
+    }
     return {
       ok: true,
       tool: "screenshot_computer",
       args,
-      data: { computerId: vm.environmentId, template: vm.template, place: vm.place, bytes: png.byteLength },
-      imageBase64: Buffer.from(png).toString("base64"),
-      imageMimeType: "image/png",
+      data: { computerId: vm.environmentId, template: vm.template, runtime: vm.runtime || "computaco", place: vm.place, bytes: png?.byteLength ?? 0 },
+      imageBase64: png ? Buffer.from(png).toString("base64") : undefined,
+      imageMimeType: png ? "image/png" : undefined,
       durationMs: 0,
     };
   },
@@ -1706,12 +1882,12 @@ registry.register({
 registry.register({
   name: "list_computers",
   category: "compute",
-  description: "List running ComputaCo computers/environments.",
+  description: "List running local unkernel and ComputaCo computers/environments.",
   parameters: {},
   async execute(args) {
-    const cc = await ensureComputaCoClient();
     let remote = [];
     try {
+      const cc = await ensureComputaCoClient();
       remote = await cc.listEnvironments();
     } catch {}
     return {
@@ -1723,6 +1899,7 @@ registry.register({
           computerId: c.environmentId,
           name: c.name,
           template: c.template,
+          runtime: c.runtime || "computaco",
           place: c.place,
         })),
         remoteEnvironments: remote,
@@ -1735,11 +1912,20 @@ registry.register({
 registry.register({
   name: "list_computer_templates",
   category: "compute",
-  description: "List available ComputaCo VM templates.",
+  description: "List available local unkernel GUI OS images and ComputaCo VM templates.",
   parameters: {},
   async execute(args) {
-    const cc = await ensureComputaCoClient();
-    const templates = await cc.listTemplates();
+    const localUnkernelTemplates = [
+      { id: "unkernel-linux", runtime: "unkernel", name: "Linux (Local unkernel Wasm VM)", description: "Real Linux 7.3+ aarch64 Wasm kernel + Debian 13 Xorg GTK3 desktop + VTE Terminal ($0 local)" },
+      { id: "unkernel-windows", runtime: "unkernel", name: "Windows (Local unkernel Wine/Box64)", description: "Win11 Fluent Light desktop + Wine 10 + Box64 on local unkernel ($0 local)" },
+      { id: "unkernel-macos", runtime: "unkernel", name: "macOS / Cocoa (Local unkernel GNUstep)", description: "GNUstep Cocoa Aqua desktop + TextEdit + Terminal on local unkernel ($0 local)" },
+    ];
+    let cloudTemplates = [];
+    try {
+      const cc = await ensureComputaCoClient();
+      cloudTemplates = await cc.listTemplates();
+    } catch {}
+    const templates = [...localUnkernelTemplates, ...cloudTemplates];
     return { ok: true, tool: "list_computer_templates", args, data: { count: templates.length, templates }, durationMs: 0 };
   },
 });
@@ -1747,17 +1933,30 @@ registry.register({
 registry.register({
   name: "terminate_computer",
   category: "compute",
-  description: "Terminate and delete a running ComputaCo computer/environment.",
+  description: "Terminate and delete a running local unkernel or ComputaCo computer/environment.",
   parameters: {
     computerId: { type: "string", description: "Optional computer ID (defaults to latest active computer; pass 'all' to terminate all)" },
   },
   async execute(args) {
-    const cc = await ensureComputaCoClient();
+    let cc = null;
+    const destroyOne = async (c) => {
+      if (c.runtime === "unkernel") {
+        const uk = liveUnkernelSessions.get(c.environmentId);
+        if (uk) {
+          await destroyUnkernelComputer(uk);
+          liveUnkernelSessions.delete(c.environmentId);
+        }
+      } else {
+        if (!cc) cc = await ensureComputaCoClient();
+        await cc.destroyVm(c);
+      }
+    };
+
     if (args.computerId === "all") {
       const ids = state.computers.map((c) => c.environmentId);
       for (const c of state.computers) {
         try {
-          await cc.destroyVm(c);
+          await destroyOne(c);
         } catch {}
       }
       state.computers = [];
@@ -1769,7 +1968,7 @@ registry.register({
       return { ok: false, tool: "terminate_computer", args, error: "No active computer to terminate.", durationMs: 0 };
     }
     try {
-      await cc.destroyVm(vm);
+      await destroyOne(vm);
     } catch {}
     state.computers = state.computers.filter((c) => c.environmentId !== vm.environmentId);
     saveState();
@@ -3702,20 +3901,85 @@ const server = http.createServer(async (req, res) => {
           traceLines: [...traceLines, "tool_registry: list"],
         });
       }
-      if (/\b(spawn|spin\s*up|boot|launch|start|create|connect)\b.*\b(computer|vm|machine|desktop|container)\b/i.test(lo)) {
-        const tplM = /\b(agent-desktop|company-2026|robotics-co|lantern-media|browser)\b/i.exec(lo);
-        const tc = await registry.call("spawn_computer", { template: tplM ? tplM[1].toLowerCase() : "agent-desktop" });
+      if (/\b(list|what|show)\b[\s\S]{0,30}\bcomputer\s+templates?\b/i.test(lo)) {
+        const tc = await registry.call("list_computer_templates", {});
+        toolCalls.push(tc);
+        const tpls = tc.data?.templates || [];
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "computaco_vm",
+          answer:
+            `Available computer templates (${tpls.length}):\n\n` +
+            tpls.map((t) => `• \`${t.id}\`${t.name ? ` — **${t.name}**` : ""}${t.description ? `: ${t.description}` : ""}`).join("\n"),
+          toolCalls,
+          traceLines: [...traceLines, "computaco: list_computer_templates"],
+        });
+      }
+      if (
+        (/\b(?:list|show)\s+(?:all\s+|my\s+|the\s+)?(?:running\s+|active\s+)?computers?\b/i.test(lo) ||
+          /\bwhat\s+(?:running\s+|active\s+)?computers?\s+(?:are\s+(?:running|active)|do\s+(?:i|we)\s+have)\b/i.test(lo)) &&
+        !/\b(?:templates?|computer\s+science)\b/i.test(lo)
+      ) {
+        const tc = await registry.call("list_computers", {});
+        toolCalls.push(tc);
+        const active = tc.data?.activeLocalSessions || [];
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "computaco_vm",
+          answer: active.length
+            ? `Active computers (${active.length}):\n\n` +
+              active.map((c) => `• \`${c.computerId}\` (\`${c.template}\`, runtime=\`${c.runtime}\`, place=\`${c.place}\`)`).join("\n")
+            : "No active computers are running right now. Ask me to `spawn an unkernel linux computer` or `spawn a computer` anytime.",
+          toolCalls,
+          traceLines: [...traceLines, "computaco: list_computers"],
+        });
+      }
+      if (/\b(take\s+a\s+screenshot|screenshot|capture\s+(?:the\s+)?screen|show\s+(?:me\s+)?(?:the\s+)?(?:computer|vm)\s+screen)\b/i.test(lo)) {
+        const tc = await registry.call("screenshot_computer", {});
         toolCalls.push(tc);
         return sendJson(res, 200, {
           ok: true,
           variant: `DICK-${variant}`,
           circuit: "computaco_vm",
-          answer: tc.ok ? `Spawned ComputaCo VM \`${tc.data.computerId}\` (\`${tc.data.template}\`). Interact directly in the window above or minimize it anytime.` : `Error: ${tc.error}`,
+          answer: tc.ok
+            ? `Captured live PNG screen from \`${tc.data.computerId}\` (\`${tc.data.template}\`, ${tc.data.bytes} bytes).`
+            : `Error: ${tc.error}`,
+          toolCalls,
+          traceLines: [...traceLines, "computaco: screenshot_computer"],
+        });
+      }
+      if (
+        /\b(?:spawn|spin\s*up|boot|launch|start|connect|create)\s+(?:a\s+|an\s+|new\s+|local\s+|cloud\s+|computaco\s+|unkernel\s+|linux\s+|windows\s+|macos\s+|browser\s+)*(?:computer|vm|virtual\s+machine|desktop|container|unkernel)\b/i.test(
+          lo,
+        ) &&
+        !/\bcreate\s+(?:a\s+|an\s+)?(?:new\s+)?(?:text\s+)?(?:file|folder|directory)\b/i.test(lo)
+      ) {
+        const wantsUk = /\bunkernel\b|\blocal\s+(?:linux|windows|macos)\s+(?:vm|desktop|computer)\b/i.test(lo);
+        const ukOsM = /\b(windows|macos|linux)\b/i.exec(lo);
+        const tplM = /\b(agent-desktop|company-2026|robotics-co|lantern-media|browser|unkernel-linux|unkernel-windows|unkernel-macos)\b/i.exec(lo);
+        const tc = await registry.call(
+          "spawn_computer",
+          wantsUk
+            ? { runtime: "unkernel", os: ukOsM ? ukOsM[1].toLowerCase() : "linux" }
+            : { template: tplM ? tplM[1].toLowerCase() : "agent-desktop" },
+        );
+        toolCalls.push(tc);
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "computaco_vm",
+          answer: tc.ok
+            ? tc.data.runtime === "unkernel"
+              ? `Booted local **unkernel** GUI OS \`${tc.data.computerId}\` (\`${tc.data.template}\`, \`${tc.data.uname}\`, layer=\`${tc.data.layerStatus}\`, boot=\`${tc.data.bootMs} ms\`, $0 cloud cost).`
+              : `Spawned ComputaCo VM \`${tc.data.computerId}\` (\`${tc.data.template}\`). Interact directly in the window above or give me multi-step OS tasks.`
+            : `Error: ${tc.error}`,
           toolCalls,
           traceLines: [...traceLines, "computaco: spawn_computer"],
         });
       }
-      if (/\b(terminate|stop|kill|destroy|shut\s*down)\b.*\b(computer|vm|machine|all\s+computers)\b/i.test(lo)) {
+      if (/\b(terminate|stop|kill|destroy|shut\s*down)\b.*\b(computer|vm|machine|unkernel|all\s+computers)\b/i.test(lo)) {
         const tc = await registry.call("terminate_computer", /\ball\b/i.test(lo) ? { computerId: "all" } : {});
         toolCalls.push(tc);
         return sendJson(res, 200, {
@@ -3727,16 +3991,36 @@ const server = http.createServer(async (req, res) => {
           traceLines: [...traceLines, "computaco: terminate_computer"],
         });
       }
-      if (state.computers.length > 0 && /^(click|open|press|tap|type|enter)\b/i.test(lo) && !/\b(program|code|function|script|slide|deck)\b/i.test(lo)) {
-        const tc = await registry.call("act_computer", { instruction: rawText, variant });
+      const explicitTargetCidM = /\bon\s+(?:computer|vm|machine)\s+([a-zA-Z0-9_-]+)\b/i.exec(rawText);
+      const isComputerActionPrompt =
+        state.computers.length > 0 &&
+        !(/\b(program|code|function|script|slide|deck)\b/i.test(lo) && !/\b(terminal|computer|vm|desktop)\b/i.test(lo)) &&
+        (/^(click|open|launch|press|hit|tap|type|enter|navigate\s+to|go\s+to|visit)\b/i.test(lo) ||
+          /^(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
+          /\b(?:in|inside)\s+(?:the\s+)?terminal\b/i.test(lo));
+      if (isComputerActionPrompt) {
+        const tc = await registry.call("act_computer", {
+          instruction: rawText,
+          computerId: explicitTargetCidM ? explicitTargetCidM[1] : undefined,
+          variant,
+        });
         toolCalls.push(tc);
+        const d = tc.data || {};
+        const stepLines = Array.isArray(d.steps) && d.steps.length > 0
+          ? "\n\n" + d.steps.map((s) => `• ${s.note}`).join("\n")
+          : "";
+        const answer = !tc.ok
+          ? `Error: ${tc.error}`
+          : d.verified
+            ? `Completed and verified **${d.steps?.length || 1}-step GUI OS trajectory** on \`${d.computerId}\` (\`${d.template}\`):${stepLines}`
+            : `Stopped fail-closed on \`${d.computerId}\` (\`${d.template}\`) — **postcondition not met:** ${d.abstainedReason || d.verificationSummary}${stepLines}`;
         return sendJson(res, 200, {
           ok: true,
           variant: `DICK-${variant}`,
           circuit: "computaco_vm",
-          answer: tc.ok ? `Executed **${rawText}** on \`${tc.data?.computerId}\`.` : `Error: ${tc.error}`,
+          answer,
           toolCalls,
-          traceLines: [...traceLines, "computaco: act_computer"],
+          traceLines: [...traceLines, `computaco: act_computer(verified=${Boolean(d.verified)}, steps=${d.steps?.length || 0})`],
         });
       }
 
@@ -3832,6 +4116,38 @@ const server = http.createServer(async (req, res) => {
           subagents: spawnedSubagents,
           files: workspaces.listFiles(chatId),
         });
+      }
+
+      // Stateful Multi-Turn Discourse (Collection Code Synthesis, Complexity Comparisons, Multi-Turn Code Refactoring, Structural Copy Critique & Systems Architecture Tradeoffs)
+      const mtDiscourse = tryMultiTurnDiscourse({
+        prompt: effectiveText,
+        history,
+        researchFn: researchFactsForTopic,
+      });
+      if (mtDiscourse?.handled) {
+        let pyVerified = true;
+        if (mtDiscourse.pythonCodeToVerify) {
+          try {
+            execFileSync(
+              "python3",
+              ["-I", "-c", "import sys; exec(compile(sys.stdin.read(), '<dick_mt_verify>', 'exec'), {})"],
+              { input: mtDiscourse.pythonCodeToVerify, timeout: 1500, stdio: "pipe" },
+            );
+          } catch {
+            pyVerified = false;
+          }
+        }
+        if (pyVerified) {
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: mtDiscourse.route,
+            provenanceMode: "executable_reasoning",
+            answer: mtDiscourse.answer,
+            traceLines: [...traceLines, `circuit: ${mtDiscourse.route}`],
+            files: wsFiles,
+          });
+        }
       }
 
       // Symbolic Working Memory Algebra & Arithmetic
@@ -3933,7 +4249,18 @@ const server = http.createServer(async (req, res) => {
 
       if (!isFirstPersonAffectOrGreeting) {
         const motifHit = matchInducedMotif(effectiveText);
-        if (motifHit && motifHit.frame !== "code_synthesis" && motifHit.frame !== "procedural_howto") {
+        // Never allow non-curated static induced motifs to dump memorized code fences (`class Array()`, `def ...`) on `transform_summarize` / `"rewrite"` prompts!
+        const isStaticCodeDumpMotif =
+          motifHit &&
+          String(motifHit.motif.source || "") !== "curated-pragmatic-seed" &&
+          (/```|\bdef\s+\w+\s*\(|\bclass\s+\w+/.test(String(motifHit.motif.response || "")) ||
+            motifHit.frame === "transform_summarize");
+        if (
+          motifHit &&
+          !isStaticCodeDumpMotif &&
+          motifHit.frame !== "code_synthesis" &&
+          motifHit.frame !== "procedural_howto"
+        ) {
           const eCheck = await queryNeuralEnergy({ query: effectiveText, stateSummary, candidates: [motifHit.motif.response] });
           // FAIL-CLOSED: require explicit verified energy check < 0.5 (never pass when !eCheck?.ok!)
           if (eCheck?.ok && typeof eCheck.candidateEnergies?.[0] === "number" && eCheck.candidateEnergies[0] < 0.5) {

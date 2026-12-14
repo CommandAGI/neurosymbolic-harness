@@ -19,7 +19,7 @@ export { VARIANT_SPECS, createVariant, type HarnessVariantName, } from "./varian
 export { inspectArchitecture, materializeToPython, materializeToTypeScript, type ArchitectureReport, type MaterializeOptions, } from "./materialize.js";
 export { ConceptGraph, WorkingMemory, analyzeUploadedFiles, classifyRgbColorName, evaluateMathExpression, type ConceptNode, type ReasoningStep, type SymbolicResult, type UploadedFilePayload, } from "./cognition.js";
 export { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode, } from "./knowledge.js";
-export { ComputaCoClient, type ComputaCoClientOptions, type ComputaCoSceneElement, type ComputaCoVmActionResult, type ComputaCoVmSession, } from "./computaco.js";
+export { ComputaCoClient, canonicalizeAppName, decomposeGuiInstruction, liftSceneElementsToUxNodes, type ClosedLoopGuiStepTrace, type ComputaCoClientOptions, type ComputaCoSceneElement, type ComputaCoVmActionResult, type ComputaCoVmSession, type GuiSubgoal, } from "./computaco.js";
 export { ToolRegistry, registerCommandAgiResourceStubs, type ToolCategory, type ToolDefinition, type ToolExecutionResult, } from "./tools.js";
 export { LearnedTokenEmbeddings, type LearnedVocabJson, } from "./learned-embeddings.js";
 export { DiscourseMemory, parseNaturalQuestion, resolveTopicCoreference, type AcronymRecord, type DiscourseTeachingResult, type LearnedAliasEntry, type ParsedQuestion, } from "./discourse.js";
@@ -38,5 +38,6 @@ export { extractSalientEntities, resolveEpisodicMemory, type EpisodicResolution,
 export { classifyDesignDomain, composeProjectAndSubsystem, extractExplicitArchitectureSubject, extractExplicitDesignKickoffSubject, extractSketchRequest, inferDesignDialogueFrame, runDesignDialogueTurn, slugifySubject, synthesizeVectorBlueprintSvg, titleCaseSubject, type DesignDialogueFrame, type DesignDialogueResult, type DesignDomainKind, type DesignHistoryTurn, type DesignWorkspaceMutation, } from "./conversational-design.js";
 export { tryEverydayBrainstormingAndPlanning, trySymbolicMathAndPuzzles, trySystemsAndMechanismReasoning, } from "./systems-and-life.js";
 export { analyzeWorkspaceOrUploadedFiles, type FileIntelligenceResult, type TextFileInput, } from "./uploaded-file-intelligence.js";
+export { extractLatestCodeArtifact, tryMultiTurnDiscourse, type DiscourseHistoryTurn, type ExtractedCodeArtifact, type GroundedConceptFact, type MultiTurnDiscourseResult, } from "./multiturn-discourse.js";
 export * from "./structural/index.js";
 //# sourceMappingURL=index.d.ts.map

@@ -145,10 +145,15 @@ export {
 
 export {
   ComputaCoClient,
+  canonicalizeAppName,
+  decomposeGuiInstruction,
+  liftSceneElementsToUxNodes,
+  type ClosedLoopGuiStepTrace,
   type ComputaCoClientOptions,
   type ComputaCoSceneElement,
   type ComputaCoVmActionResult,
   type ComputaCoVmSession,
+  type GuiSubgoal,
 } from "./computaco.js";
 
 export {
@@ -337,5 +342,14 @@ export {
   type FileIntelligenceResult,
   type TextFileInput,
 } from "./uploaded-file-intelligence.js";
+
+export {
+  extractLatestCodeArtifact,
+  tryMultiTurnDiscourse,
+  type DiscourseHistoryTurn,
+  type ExtractedCodeArtifact,
+  type GroundedConceptFact,
+  type MultiTurnDiscourseResult,
+} from "./multiturn-discourse.js";
 
 export * from "./structural/index.js";

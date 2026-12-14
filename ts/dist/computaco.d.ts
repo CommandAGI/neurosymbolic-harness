@@ -1,13 +1,16 @@
 /**
- * First-Class ComputaCo VM & Environment Client for `@commandagi/neurosymbolic-harness`.
+ * First-Class ComputaCo & Closed-Loop GUI OS Client for `@commandagi/neurosymbolic-harness`.
  *
  * Allows DICK / NeurosymbolicHarness to spin up real ComputaCo virtual machines &
- * environments on demand (Lightning Durable Objects or Heavy Containers), observe
- * live UX scenes, run neurosymbolic decisions directly over the live VM's UX graph,
- * step pointer/keyboard actions, render live PNG screenshots, and tear down VMs.
+ * environments on demand (Lightning Durable Objects or Heavy Containers), decompose
+ * compound OS instructions into verified multi-step trajectories (`observe -> ground ->
+ * act -> re-observe -> verify_postcondition`), step pointer/keyboard/browser actions,
+ * render live PNG screenshots, and fail closed honestly when a requested app or control
+ * does not exist on the target desktop.
  *
  * API Reference: `https://computaco.ai/v1` (CORS `*`, `Authorization: Bearer <key>`).
  */
+import type { UxNodeInput } from "./encoders.js";
 import type { NeurosymbolicDecision, NeurosymbolicHarness } from "./harness.js";
 export interface ComputaCoClientOptions {
     /** Base API URL (default `"https://computaco.ai"`). */
@@ -48,13 +51,66 @@ export interface ComputaCoSceneElement {
     enabled?: boolean;
     focused?: boolean;
 }
+export type GuiSubgoal = {
+    kind: "open_app";
+    app: string;
+    canonicalApp: string;
+    rawClause: string;
+} | {
+    kind: "shell_command";
+    command: string;
+    expectedFile?: {
+        path: string;
+        content?: string;
+    };
+    rawClause: string;
+} | {
+    kind: "type_text";
+    text: string;
+    targetLabel?: string;
+    trailingKey?: string;
+    rawClause: string;
+} | {
+    kind: "press_key";
+    key: string;
+    rawClause: string;
+} | {
+    kind: "navigate_url";
+    url: string;
+    rawClause: string;
+} | {
+    kind: "click_target";
+    target: string;
+    rawClause: string;
+};
+export interface ClosedLoopGuiStepTrace {
+    stepIndex: number;
+    subgoal: GuiSubgoal;
+    matchedControl?: string | null;
+    actions: Array<Record<string, unknown>>;
+    outcomes: Array<Record<string, unknown>>;
+    postconditionMet: boolean;
+    note: string;
+}
 export interface ComputaCoVmActionResult {
     decision: NeurosymbolicDecision;
     executedActions: Array<Record<string, unknown>>;
     outcomes: Array<Record<string, unknown>>;
     screenshotPng: Uint8Array | null;
     sceneElementCount: number;
+    sceneElements?: UxNodeInput[];
+    steps?: ClosedLoopGuiStepTrace[];
+    verified?: boolean;
+    verificationSummary?: string;
+    abstainedReason?: string;
 }
+export declare function canonicalizeAppName(rawApp: string): string;
+/**
+ * Decompose natural-language single-step or multi-step GUI OS instructions into typed,
+ * verifiable subgoals (`open_app`, `shell_command`, `type_text`, `press_key`, `navigate_url`, `click_target`).
+ */
+export declare function decomposeGuiInstruction(instruction: string): GuiSubgoal[];
+export declare function liftSceneElementsToUxNodes(elements: ComputaCoSceneElement[]): UxNodeInput[];
 export declare class ComputaCoClient {
     readonly baseUrl: string;
     apiKey: string | null;
@@ -102,18 +158,21 @@ export declare class ComputaCoClient {
     }>;
     /** Render the live VM screen as PNG bytes (`GET /render`). */
     renderScreen(vm: ComputaCoVmSession): Promise<Uint8Array>;
-    /** Execute concrete pointer/keyboard actions on the live VM (`POST /step`). */
+    /** Execute concrete pointer/keyboard/browser actions on the live VM (`POST /step`). */
     stepActions(vm: ComputaCoVmSession, actions: Array<Record<string, unknown>>): Promise<{
         outcomes: Array<Record<string, unknown>>;
     }>;
     /** Tear down a running ComputaCo VM (`DELETE /v1/environments/{id}`). */
     destroyVm(vm: ComputaCoVmSession | string): Promise<void>;
     /**
-     * Closed-loop neurosymbolic VM execution:
-     *   1. Observe live ComputaCo VM scene -> lift into `UxNodeInput[]`
-     *   2. Run `harness.decide({ sentence, ux })`
-     *   3. Translate neurosymbolic output (`click`, `type`, `key`) into ComputaCo `pointer.v1` / `keyboard.v1` actions
-     *   4. Step the live VM and render its updated PNG frame!
+     * Closed-loop multi-step neurosymbolic VM execution:
+     *   1. Decompose instruction into verifiable atomic GUI subgoals (`decomposeGuiInstruction`).
+     *   2. Before EACH subgoal, observe the live VM scene (`observeScene -> liftSceneElementsToUxNodes`).
+     *   3. Ground target controls without top-bar clock/notification misclicks (`y >= 36` guard) and
+     *      fail closed honestly if a requested app/control does not exist on the desktop!
+     *   4. Dispatch `pointer.v1`, `keyboard.v1` (`type` + `key`), or `browser.v1` actions step-by-step,
+     *      verifying each step's postcondition before advancing.
+     *   5. Render the final PNG screenshot and return full step-by-step execution provenance.
      */
     actWithHarness(vm: ComputaCoVmSession, harness: NeurosymbolicHarness, instruction: string): Promise<ComputaCoVmActionResult>;
 }

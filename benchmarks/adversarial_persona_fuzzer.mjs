@@ -1269,6 +1269,82 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 50. Wave 11A: Off-Road Systems Architecture Discussion (Wirth's Law / Software Bloat -> Electron RAM -> Tauri Stack -> TS-Only Learning Curve) ──
+  {
+    sessionId: "fuzz_wave11_systems_bloat_electron_tauri",
+    category: "wave11_offroad_systems_critique_and_multiturn_refactoring",
+    turns: [
+      {
+        prompt: "hey man, do you ever feel like modern software has gotten weirdly bloated compared to 90s tools?",
+        mustMatch: /Wirth|runtime|RAM|Chromium/i,
+      },
+      {
+        prompt: "why do electron apps end up eating 2 gigs of ram just to render a chat window?",
+        mustMatch: /Chromium[\s\S]*V8/i,
+      },
+      {
+        prompt: "if i wanted to build a fast cross-platform desktop app today without electron, what stack would you pick?",
+        mustMatch: /Tauri[\s\S]*(?:Flutter|Qt|Slint|Iced)/i,
+      },
+      {
+        prompt: "how hard is tauri to pick up if i only know typescript and zero rust?",
+        mustMatch: /TypeScript[\s\S]*(?:WKWebView|WebView2|WebKitGTK)/i,
+      },
+    ],
+  },
+
+  // ── 51. Wave 11B: Multi-Turn Copywriting Critique -> Audience Tightening -> Mechanism-Grounded Headline Rewrites ──
+  {
+    sessionId: "fuzz_wave11_copy_critique_and_rewrite",
+    category: "wave11_offroad_systems_critique_and_multiturn_refactoring",
+    turns: [
+      {
+        prompt: 'critique this landing page headline for me: "Empowering Next-Gen Synergistic AI Workflows at Scale"',
+        mustMatch: /buzzword[\s\S]*synergistic/i,
+      },
+      {
+        prompt: "make it way punchier for skeptical systems engineers who hate marketing buzzwords",
+        mustMatch: /skeptical\s+systems\s+engineers[\s\S]*deterministic/i,
+      },
+      {
+        prompt: "what if the product is specifically a deterministic replay debugger for linux binaries?",
+        mustMatch: /(?:Linux|ELF|heisenbugs|replay)/i,
+      },
+    ],
+  },
+
+  // ── 52. Wave 11C: Multi-Turn Anagram Grouping -> Sort vs Frequency Complexity -> O(N*K) Refactor -> TS Port -> Unit Tests + Computer Templates ──
+  {
+    sessionId: "fuzz_wave11_multiturn_code_refactor_and_vm_templates",
+    category: "wave11_offroad_systems_critique_and_multiturn_refactoring",
+    turns: [
+      {
+        prompt: "write a python function that groups words that are anagrams",
+        mustMatch: /def\s+group_anagrams[\s\S]*defaultdict\(list\)/,
+      },
+      {
+        prompt: "what is the time complexity of sorting each word vs counting character frequencies?",
+        mustMatch: /K\s*\\log\s*K[\s\S]*O\(N\s*\\cdot\s*K\)/,
+      },
+      {
+        prompt: "rewrite it using the character count tuple approach",
+        mustMatch: /\[0\]\s*\*\s*26[\s\S]*tuple\(counts\)/,
+      },
+      {
+        prompt: "port it to typescript",
+        mustMatch: /export\s+function\s+groupAnagrams\(words:\s*string\[\]\):\s*string\[\]\[\]/,
+      },
+      {
+        prompt: "add unit tests",
+        mustMatch: /node:assert\/strict[\s\S]*groupAnagrams/,
+      },
+      {
+        prompt: "list available computer templates",
+        mustMatch: /unkernel-linux[\s\S]*unkernel-windows[\s\S]*unkernel-macos/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

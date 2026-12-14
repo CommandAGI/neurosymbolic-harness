@@ -301,39 +301,46 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
             for qw, aw in winners:
                 enc = encode_masked_pair(tok, qw, aw, seq_len=384)
                 if enc:
-                    for _ in range(4):
-                        win_x.append(enc[0])
-                        win_y.append(enc[1])
+                    win_x.append(enc[0])
+                    win_y.append(enc[1])
 
-            # Combine harvested execution-verified winners with balanced 6-pillar replay slice
-            replay_idx = torch.randperm(tr_x.size(0))[: max(4096, len(win_x) * 3)]
-            mix_x = tr_x[replay_idx]
-            mix_y = tr_y[replay_idx]
-            if win_x:
-                wx = torch.tensor(win_x, dtype=torch.int32)
-                wy = torch.tensor(win_y, dtype=torch.int32)
-                mix_x = torch.cat([mix_x, wx], dim=0)
-                mix_y = torch.cat([mix_y, wy], dim=0)
+            wx = torch.tensor(win_x, dtype=torch.int32) if win_x else None
+            wy = torch.tensor(win_y, dtype=torch.int32) if win_y else None
 
-            lr_max = 9e-5 if sz == "large" else 1.2e-4
+            # Gentle replay-regularized consolidation WITH linear warmup + full-dataset replay sampling
+            # (prevents AdamW cold-moment spike & 4096-subset overfitting so val_ppl never drifts!)
+            lr_max = 2.6e-5 if sz == "large" else 3.4e-5
+            warmup_steps = max(80, steps_per_round // 6)
             opt = torch.optim.AdamW(model.parameters(), lr=lr_max, betas=(0.9, 0.95), weight_decay=0.02)
             model.train()
-            n_mix = mix_x.size(0)
-            perm = torch.randperm(n_mix)
+            n_full = tr_x.size(0)
+            perm = torch.randperm(n_full)
             cursor = 0
+            win_per_batch = min(max(4, batch_size // 6), len(win_x)) if win_x else 0
+            rep_per_batch = batch_size - win_per_batch
 
             for step in range(1, steps_per_round + 1):
-                prog = step / max(1, steps_per_round)
-                lr = (lr_max * 0.15) + 0.5 * (lr_max * 0.85) * (1.0 + math.cos(math.pi * prog))
+                if step <= warmup_steps:
+                    lr = lr_max * (step / warmup_steps)
+                else:
+                    prog = (step - warmup_steps) / max(1, steps_per_round - warmup_steps)
+                    lr = (lr_max * 0.15) + 0.5 * (lr_max * 0.85) * (1.0 + math.cos(math.pi * prog))
                 for pg in opt.param_groups:
                     pg["lr"] = lr
-                if cursor + batch_size > n_mix:
-                    perm = torch.randperm(n_mix)
+                if cursor + rep_per_batch > n_full:
+                    perm = torch.randperm(n_full)
                     cursor = 0
-                b_idx = perm[cursor : cursor + batch_size]
-                cursor += batch_size
-                bx = mix_x[b_idx].long().to(DEVICE)
-                by = mix_y[b_idx].long().to(DEVICE)
+                b_idx = perm[cursor : cursor + rep_per_batch]
+                cursor += rep_per_batch
+                bx_rep = tr_x[b_idx]
+                by_rep = tr_y[b_idx]
+                if wx is not None and wy is not None and win_per_batch > 0:
+                    w_idx = torch.randint(0, wx.size(0), (win_per_batch,))
+                    bx = torch.cat([bx_rep, wx[w_idx]], dim=0).long().to(DEVICE)
+                    by = torch.cat([by_rep, wy[w_idx]], dim=0).long().to(DEVICE)
+                else:
+                    bx = bx_rep.long().to(DEVICE)
+                    by = by_rep.long().to(DEVICE)
                 opt.zero_grad(set_to_none=True)
                 with torch.amp.autocast(device_type="cuda", dtype=DTYPE, enabled=(DEVICE == "cuda")):
                     _, loss, _ = model(bx, by)

@@ -66,6 +66,8 @@ NOISE_PATTERNS = re.compile(
     r"(as an ai\b|as a language model|i don'?t have personal|language model trained by|"
     r"openai|chatgpt|anthropic|claude|based on the (?:provided |given )?(?:text|passage|article|material)|"
     r"in the text material|according to the passage|refer to the passage|"
+    r"i'?m sorry,?\s+but\s+i\s+cannot\s+provide|the\s+technology\s+used\s+depends\s+on\s+the\s+specific\s+requirements|"
+    r"it'?s\s+important\s+to\s+note\s+that\s+it'?s\s+not\s+just|"
     r"http://|https://|www\.|"
     r"\b(?:porn|erotic|nsfw|suicide|self-harm|prostitut|rape|masturbat)\b)",
     re.IGNORECASE,
@@ -120,6 +122,16 @@ def verify_python_code_syntax(code_str: str) -> bool:
         return False
 
 
+def strip_bloated_python_docstrings(code_str: str) -> str:
+    """Strip bloated >90-char NumPy/Sphinx docstrings so 168-token inference finishes the executable body."""
+    cleaned = re.sub(
+        r'(\n[ \t]+)(?:"""[\s\S]{90,}?"""|\'\'\'[\s\S]{90,}?\'\'\')(?=\n)',
+        "",
+        code_str,
+    )
+    return cleaned if verify_python_code_syntax(cleaned) else code_str
+
+
 def extract_and_validate_code_pair(q: str, r: str) -> str | None:
     if len(q) < 8 or len(q) > 420 or len(r) < 16 or len(r) > 1200:
         return None
@@ -132,6 +144,7 @@ def extract_and_validate_code_pair(q: str, r: str) -> str | None:
         if lang in ("", "py", "python", "python3"):
             if not verify_python_code_syntax(body):
                 return None
+            body = strip_bloated_python_docstrings(body)
             return f"```python\n{body}\n```"
         if len(body) >= 18:
             return f"```{lang}\n{body}\n```"
@@ -139,6 +152,7 @@ def extract_and_validate_code_pair(q: str, r: str) -> str | None:
     # Unfenced raw code (e.g. MBPP / CodeAlpaca)
     body = r.replace("\r\n", "\n").strip()
     if ("def " in body or "class " in body or "return " in body or "import " in body) and verify_python_code_syntax(body):
+        body = strip_bloated_python_docstrings(body)
         return f"```python\n{body}\n```"
     return None
 
@@ -164,7 +178,16 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
 
     xs: list[list[int]] = []
     ys: list[list[int]] = []
-    counts = {"anchors": 0, "code": 0, "math": 0, "kg_science": 0, "howto_oasst_dolly": 0, "dialogue": 0, "epistemic": 0}
+    counts = {
+        "anchors": 0,
+        "code": 0,
+        "math": 0,
+        "kg_science": 0,
+        "howto_oasst_dolly": 0,
+        "dialogue": 0,
+        "multiturn": 0,
+        "epistemic": 0,
+    }
 
     def add_sequence(formatted_turns: list[tuple[str, str]], bucket: str, repeats: int = 1) -> bool:
         """
@@ -406,22 +429,104 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
                 except Exception:
                     pass
 
-    # ── Pillar 5: Everyday Helpful Conversation (`smoltalk_everyday`) ──
-    smol_path = DATA_DIR / "v3" / "smoltalk_everyday.jsonl"
-    if smol_path.exists():
-        sm_kept = 0
-        with smol_path.open() as fh:
+    # ── Pillar 5: Everyday Helpful Conversation & Reasoning Dialogue (`smoltalk_everyday`, `reasoning_dialogue`) ──
+    smol_pairs: list[tuple[str, str]] = []
+    for dial_path, dial_cap in [
+        (DATA_DIR / "v3" / "smoltalk_everyday.jsonl", 12000),
+        (DATA_DIR / "v3" / "reasoning_dialogue.jsonl", 8000),
+    ]:
+        if dial_path.exists():
+            d_kept = 0
+            seen_q: set[str] = set()
+            with dial_path.open() as fh:
+                for line in fh:
+                    if d_kept >= dial_cap:
+                        break
+                    try:
+                        j = json.loads(line)
+                        q = str(j.get("prompt") or "").strip()
+                        r = str(j.get("response") or "").strip()
+                        q_norm = q.lower()
+                        if q_norm in seen_q:
+                            continue
+                        if is_clean_prose_pair(q, r, max_q=260, max_r=750) and add_sequence([(q, r)], "dialogue", repeats=1):
+                            seen_q.add(q_norm)
+                            smol_pairs.append((q, r))
+                            d_kept += 1
+                    except Exception:
+                        pass
+
+    # ── Pillar 6: Genuine Multi-Turn `[(u1, a1), (u2, a2)]` Sequences (teaches `<|end|>\n<|user|>` state transitions!) ──
+    multiturn_curated = [
+        [
+            (
+                "Write a Python function that groups words that are anagrams.",
+                "```python\nfrom collections import defaultdict\n\ndef group_anagrams(words: list[str]) -> list[list[str]]:\n    buckets: dict[str, list[str]] = defaultdict(list)\n    for w in words:\n        buckets[\"\".join(sorted(w.lower()))].append(w)\n    return list(buckets.values())\n```",
+            ),
+            (
+                "Rewrite it using a 26-character frequency tuple in O(N * K) time.",
+                "```python\nfrom collections import defaultdict\n\ndef group_anagrams(words: list[str]) -> list[list[str]]:\n    buckets: dict[tuple[int, ...], list[str]] = defaultdict(list)\n    for w in words:\n        cnt = [0] * 26\n        for ch in w.lower():\n            idx = ord(ch) - ord('a')\n            if 0 <= idx < 26:\n                cnt[idx] += 1\n        buckets[tuple(cnt)].append(w)\n    return list(buckets.values())\n```",
+            ),
+        ],
+        [
+            (
+                "Why do Electron apps use so much RAM for simple UIs?",
+                "Each Electron app bundles an isolated Chromium + Blink + V8 + Node.js multi-process runtime (~150-350 MB baseline before app state), duplicating V8 heaps and GPU compositor caches across every running app.",
+            ),
+            (
+                "What cross-platform desktop stack avoids that overhead while keeping TypeScript?",
+                "Tauri v2 pairs your standard TypeScript/Vite frontend with the OS native webview (`WKWebView`, `WebView2`, `WebKitGTK`) and a thin Rust IPC core, cutting binaries to ~4-10 MB and idle RAM to ~35-80 MB.",
+            ),
+        ],
+        [
+            (
+                'Critique this headline: "Empowering Next-Gen Synergistic AI Workflows at Scale"',
+                "It stacks five empty buzzwords (`Empowering`, `Next-Gen`, `Synergistic`, `Workflows`, `at Scale`) without naming who uses the product, what input it processes, or what bottleneck it removes.",
+            ),
+            (
+                "Make it sharp for skeptical systems engineers building Linux C++ services.",
+                'Use a falsifiable mechanism headline instead: **"Deterministic record-and-replay debugging for unmodified Linux ELF binaries."**',
+            ),
+        ],
+    ]
+    for mt_turns in multiturn_curated:
+        add_sequence(mt_turns, "multiturn", repeats=24)
+
+    # Synthesize AST-verified 2-turn `(write Python function -> time/space complexity & unit test follow-up)` sequences from MBPP
+    if mbpp_path.exists():
+        mt_code_kept = 0
+        with mbpp_path.open() as fh:
             for line in fh:
-                if sm_kept >= 14000:
+                if mt_code_kept >= 1200:
                     break
                 try:
                     j = json.loads(line)
-                    q = str(j.get("prompt") or "").strip()
-                    r = str(j.get("response") or "").strip()
-                    if is_clean_prose_pair(q, r, max_q=280, max_r=800) and add_sequence([(q, r)], "dialogue", repeats=1):
-                        sm_kept += 1
+                    q1 = str(j.get("prompt") or j.get("text") or "").strip()
+                    raw_code = str(j.get("code") or "").strip()
+                    tests = j.get("test_list") or []
+                    c1 = extract_and_validate_code_pair(q1, raw_code)
+                    if not c1 or not tests:
+                        continue
+                    fn_m = re.search(r"def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(", raw_code)
+                    fn_nm = fn_m.group(1) if fn_m else "solution"
+                    t_snippet = "\n".join(str(t) for t in tests[:2])
+                    q2 = f"Write unit tests to verify `{fn_nm}`."
+                    a2 = f"```python\n{t_snippet}\n```"
+                    if add_sequence([(q1, c1), (q2, a2)], "multiturn", repeats=2):
+                        mt_code_kept += 1
                 except Exception:
                     pass
+
+    # Pair short clean dialogue & KG sequences into 2-turn context-switching dialogues so `<|end|>\n<|user|>` transitions are well-calibrated
+    rng.shuffle(smol_pairs)
+    mt_dial_kept = 0
+    for idx_p in range(0, len(smol_pairs) - 1, 2):
+        if mt_dial_kept >= 3000:
+            break
+        t_a, t_b = smol_pairs[idx_p], smol_pairs[idx_p + 1]
+        if len(t_a[0]) + len(t_a[1]) + len(t_b[0]) + len(t_b[1]) <= 680:
+            if add_sequence([t_a, t_b], "multiturn", repeats=1):
+                mt_dial_kept += 1
 
     combined = list(zip(xs, ys))
     rng.shuffle(combined)

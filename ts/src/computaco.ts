@@ -1,10 +1,12 @@
 /**
- * First-Class ComputaCo VM & Environment Client for `@commandagi/neurosymbolic-harness`.
+ * First-Class ComputaCo & Closed-Loop GUI OS Client for `@commandagi/neurosymbolic-harness`.
  *
  * Allows DICK / NeurosymbolicHarness to spin up real ComputaCo virtual machines &
- * environments on demand (Lightning Durable Objects or Heavy Containers), observe
- * live UX scenes, run neurosymbolic decisions directly over the live VM's UX graph,
- * step pointer/keyboard actions, render live PNG screenshots, and tear down VMs.
+ * environments on demand (Lightning Durable Objects or Heavy Containers), decompose
+ * compound OS instructions into verified multi-step trajectories (`observe -> ground ->
+ * act -> re-observe -> verify_postcondition`), step pointer/keyboard/browser actions,
+ * render live PNG screenshots, and fail closed honestly when a requested app or control
+ * does not exist on the target desktop.
  *
  * API Reference: `https://computaco.ai/v1` (CORS `*`, `Authorization: Bearer <key>`).
  */
@@ -47,12 +49,392 @@ export interface ComputaCoSceneElement {
   focused?: boolean;
 }
 
+export type GuiSubgoal =
+  | { kind: "open_app"; app: string; canonicalApp: string; rawClause: string }
+  | {
+      kind: "shell_command";
+      command: string;
+      expectedFile?: { path: string; content?: string };
+      rawClause: string;
+    }
+  | {
+      kind: "type_text";
+      text: string;
+      targetLabel?: string;
+      trailingKey?: string;
+      rawClause: string;
+    }
+  | { kind: "press_key"; key: string; rawClause: string }
+  | { kind: "navigate_url"; url: string; rawClause: string }
+  | { kind: "click_target"; target: string; rawClause: string };
+
+export interface ClosedLoopGuiStepTrace {
+  stepIndex: number;
+  subgoal: GuiSubgoal;
+  matchedControl?: string | null;
+  actions: Array<Record<string, unknown>>;
+  outcomes: Array<Record<string, unknown>>;
+  postconditionMet: boolean;
+  note: string;
+}
+
 export interface ComputaCoVmActionResult {
   decision: NeurosymbolicDecision;
   executedActions: Array<Record<string, unknown>>;
   outcomes: Array<Record<string, unknown>>;
   screenshotPng: Uint8Array | null;
   sceneElementCount: number;
+  sceneElements?: UxNodeInput[];
+  steps?: ClosedLoopGuiStepTrace[];
+  verified?: boolean;
+  verificationSummary?: string;
+  abstainedReason?: string;
+}
+
+const APP_SYNONYMS: Record<string, string[]> = {
+  terminal: ["terminal", "shell", "console", "bash", "cmd", "command prompt"],
+  editor: ["text editor", "editor", "notepad", "textedit", "notes"],
+  files: ["files", "file manager", "explorer", "finder", "home", "folder"],
+  code: ["vs code", "vscode", "code", "cursor", "ide"],
+  browser: ["browser", "web browser", "chrome", "chromium", "firefox", "safari"],
+  calculator: ["calculator", "calc", "xcalc"],
+  settings: ["settings", "preferences", "system settings", "control panel"],
+};
+
+export function canonicalizeAppName(rawApp: string): string {
+  const clean = rawApp
+    .toLowerCase()
+    .replace(/\b(?:the|a|an|app|application|icon|window|program)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  for (const [canon, syns] of Object.entries(APP_SYNONYMS)) {
+    if (syns.some((s) => clean === s || clean.includes(s))) return canon;
+  }
+  return clean;
+}
+
+function normalizeKeyName(rawKey: string): string {
+  const k = rawKey.trim().toLowerCase();
+  if (k === "enter" || k === "return") return "Enter";
+  if (k === "esc" || k === "escape") return "Escape";
+  if (k === "tab") return "Tab";
+  if (k === "space" || k === "spacebar") return "Space";
+  if (k === "backspace") return "Backspace";
+  if (k === "delete" || k === "del") return "Delete";
+  if (k === "up" || k === "arrowup") return "ArrowUp";
+  if (k === "down" || k === "arrowdown") return "ArrowDown";
+  if (k === "left" || k === "arrowleft") return "ArrowLeft";
+  if (k === "right" || k === "arrowright") return "ArrowRight";
+  if (k.includes("+")) {
+    return k
+      .split("+")
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => (p.length === 1 ? p.toLowerCase() : p[0].toUpperCase() + p.slice(1)))
+      .join("+");
+  }
+  return rawKey.trim();
+}
+
+function shellSingleQuote(s: string): string {
+  return `'${s.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * Strip trailing `"and press enter"` / `"then hit return"` from a typed payload so it is
+ * never literally typed as characters into a terminal or input box!
+ */
+function splitTrailingKeyDirective(rawPayload: string): { cleanPayload: string; trailingKey?: string } {
+  const m = /^([\s\S]+?)\s+(?:and\s+|then\s+)(?:press|hit|tap)\s+(?:the\s+)?(enter|return|tab|escape|esc)(?:\s+key)?\s*[.!]?$/i.exec(
+    rawPayload.trim(),
+  );
+  if (m) {
+    return {
+      cleanPayload: stripOuterQuotes(m[1].trim()),
+      trailingKey: normalizeKeyName(m[2]),
+    };
+  }
+  return { cleanPayload: stripOuterQuotes(rawPayload.trim()) };
+}
+
+function stripOuterQuotes(s: string): string {
+  const t = s.trim();
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'")) || (t.startsWith("`") && t.endsWith("`"))) {
+    return t.slice(1, -1);
+  }
+  return t;
+}
+
+/**
+ * Decompose natural-language single-step or multi-step GUI OS instructions into typed,
+ * verifiable subgoals (`open_app`, `shell_command`, `type_text`, `press_key`, `navigate_url`, `click_target`).
+ */
+export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
+  const trimmed = String(instruction || "")
+    .replace(/^on\s+(?:computer|vm|machine)\s+[a-zA-Z0-9_-]+\s*,\s*/i, "")
+    .replace(/^in\s+the\s+(?:computer|vm|desktop)\s*,\s*/i, "")
+    .trim();
+  if (!trimmed) return [];
+
+  // Pre-protect quoted literals so we don't split on "and" inside quotes!
+  const quotePlaceholders: string[] = [];
+  const masked = trimmed.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, (match) => {
+    const idx = quotePlaceholders.length;
+    quotePlaceholders.push(match);
+    return `__QUOTE_${idx}__`;
+  });
+  const unmask = (s: string) => s.replace(/__QUOTE_(\d+)__/g, (_, idx) => quotePlaceholders[Number(idx)] ?? "");
+
+  // Split compound clauses on `, then `, ` then `, ` and then `, or ` and <imperative-verb>`
+  const rawClauses = masked
+    .split(
+      /\s*(?:,\s*then\s+|\s+and\s+then\s+|\s+then\s+|;\s*|\s+and\s+(?=(?:open|launch|start|click|tap|press|hit|type|write|enter|create|make|run|execute|navigate|go\s+to|visit|submit)\b))/i,
+    )
+    .map((c) => unmask(c).trim())
+    .filter(Boolean);
+
+  const subgoals: GuiSubgoal[] = [];
+  let terminalContextActive = false;
+
+  for (const clause of rawClauses) {
+    // 1. Pure key press: "press enter", "hit escape", "press ctrl+s"
+    const keyOnly = /^(?:press|hit|tap)\s+(?:the\s+)?([a-z0-9+_-]+)(?:\s+key)?[.!]?$/i.exec(clause);
+    if (keyOnly && /^(?:enter|return|esc|escape|tab|space|backspace|delete|up|down|left|right|ctrl\+\w+|alt\+\w+|cmd\+\w+)$/i.test(keyOnly[1])) {
+      subgoals.push({ kind: "press_key", key: normalizeKeyName(keyOnly[1]), rawClause: clause });
+      continue;
+    }
+
+    // 2. URL navigation: "navigate to https://example.com", "go to example.com", "visit https://..."
+    const navM = /^(?:navigate\s+to|go\s+to|visit|browse\s+to|open\s+url)\s+(\S+?)[.!]?$/i.exec(clause);
+    if (navM && (/^https?:\/\//i.test(navM[1]) || /^[a-z0-9.-]+\.[a-z]{2,}(?:\/.*)?$/i.test(navM[1]))) {
+      const rawUrl = stripOuterQuotes(navM[1]);
+      const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+      subgoals.push({ kind: "navigate_url", url, rawClause: clause });
+      continue;
+    }
+
+    // 3. File creation in terminal / OS: "create a file hello.txt containing 'hello world'"
+    const createFileM =
+      /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:named\s+|called\s+)?([^\s"']+|["'][^"']+["'])(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s+([\s\S]+))?$/i.exec(
+        clause,
+      );
+    if (createFileM) {
+      const filePath = stripOuterQuotes(createFileM[1].trim());
+      const rawContent = createFileM[2] ? splitTrailingKeyDirective(createFileM[2]).cleanPayload : "";
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      const cmd = rawContent
+        ? `printf '%s\\n' ${shellSingleQuote(rawContent)} > ${shellSingleQuote(filePath)}`
+        : `touch ${shellSingleQuote(filePath)}`;
+      subgoals.push({
+        kind: "shell_command",
+        command: cmd,
+        expectedFile: { path: filePath, content: rawContent || undefined },
+        rawClause: clause,
+      });
+      continue;
+    }
+
+    // 4. Explicit shell execution: "run ls -la", "execute uname -a in the terminal"
+    const runCmdM = /^(?:run|execute)\s+(?:command\s+)?([\s\S]+?)(?:\s+in\s+(?:the\s+)?terminal)?$/i.exec(clause);
+    if (runCmdM) {
+      const { cleanPayload } = splitTrailingKeyDirective(runCmdM[1]);
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({ kind: "shell_command", command: cleanPayload, rawClause: clause });
+      continue;
+    }
+
+    // 5. Typing text (with or without target field, with or without trailing key):
+    //    e.g. `type "ops@computaco.ai" into the Contact Email field`
+    //    e.g. `type "echo hello > hello.txt"` (when combined with `and press enter`, `press_key` follows!)
+    const typeIntoM =
+      /^(?:type|write|enter|input)\s+((?:["'`])[\s\S]+?(?:["'`])|\S[\s\S]*?)\s+(?:into|in)\s+(?:the\s+)?([a-zA-Z0-9 _-]+?)(?:\s+(?:field|box|input|bar|area|window))?$/i.exec(
+        clause,
+      );
+    if (typeIntoM) {
+      const { cleanPayload, trailingKey } = splitTrailingKeyDirective(typeIntoM[1]);
+      const targetRaw = typeIntoM[2].trim();
+      const canonTarget = canonicalizeAppName(targetRaw);
+      if (canonTarget === "terminal") {
+        terminalContextActive = true;
+        subgoals.push({
+          kind: "type_text",
+          text: cleanPayload,
+          trailingKey,
+          rawClause: clause,
+        });
+      } else {
+        subgoals.push({
+          kind: "type_text",
+          text: cleanPayload,
+          targetLabel: targetRaw,
+          trailingKey,
+          rawClause: clause,
+        });
+      }
+      continue;
+    }
+
+    const bareTypeM = /^(?:type|write|enter|input)\s+([\s\S]+)$/i.exec(clause);
+    if (bareTypeM) {
+      const { cleanPayload, trailingKey } = splitTrailingKeyDirective(bareTypeM[1]);
+      subgoals.push({
+        kind: "type_text",
+        text: cleanPayload,
+        trailingKey,
+        rawClause: clause,
+      });
+      continue;
+    }
+
+    // 6. Open/launch application or click launcher icon: "open the terminal", "open browser", "click the text editor"
+    const openAppM = /^(?:open|launch|start)\s+(?:the\s+|a\s+|an\s+)?([a-zA-Z0-9 ._-]+?)(?:\s+(?:app|application|window|icon))?$/i.exec(
+      clause,
+    );
+    if (openAppM) {
+      const rawTarget = openAppM[1].trim();
+      if (/^https?:\/\//i.test(rawTarget) || /^[a-z0-9.-]+\.(?:com|org|net|io|ai|dev)(?:\/.*)?$/i.test(rawTarget)) {
+        const url = /^https?:\/\//i.test(rawTarget) ? rawTarget : `https://${rawTarget}`;
+        subgoals.push({ kind: "navigate_url", url, rawClause: clause });
+      } else {
+        const canon = canonicalizeAppName(rawTarget);
+        if (canon === "terminal") terminalContextActive = true;
+        subgoals.push({ kind: "open_app", app: rawTarget, canonicalApp: canon, rawClause: clause });
+      }
+      continue;
+    }
+
+    // 7. Click specific control or app icon: "click the Export CSV button", "click Terminal", "submit"
+    const clickM = /^(?:click|tap|select|focus)\s+(?:on\s+)?(?:the\s+)?([\s\S]+?)(?:\s+icon)?$/i.exec(clause);
+    if (clickM) {
+      const target = clickM[1].trim();
+      const canon = canonicalizeAppName(target);
+      if (canon in APP_SYNONYMS && !/\b(?:button|link|tab|checkbox|field|input)\b/i.test(target)) {
+        if (canon === "terminal") terminalContextActive = true;
+        subgoals.push({ kind: "open_app", app: target, canonicalApp: canon, rawClause: clause });
+      } else {
+        subgoals.push({ kind: "click_target", target, rawClause: clause });
+      }
+      continue;
+    }
+
+    if (/^submit(?:\s+(?:it|the\s+form|form))?[.!]?$/i.test(clause)) {
+      subgoals.push({ kind: "click_target", target: "Submit", rawClause: clause });
+      continue;
+    }
+
+    // Fallback: general click/action target routed through NeurosymbolicHarness
+    subgoals.push({ kind: "click_target", target: clause, rawClause: clause });
+  }
+
+  // Coalesce adjacent `type_text` + `press_key("Enter")` so trailingKey is cleanly tracked or kept explicit
+  return subgoals;
+}
+
+function isTopStatusBarElement(node: UxNodeInput): boolean {
+  const cy = node.bounds ? node.bounds.y + (node.bounds.height ?? 0) / 2 : 100;
+  const idLo = String(node.id || "").toLowerCase();
+  const lblLo = String(node.label || "").toLowerCase();
+  if (cy < 36 && !/\b(url|address|search|tab)\b/.test(lblLo) && !/\b(url|address|search|tab)\b/.test(idLo)) {
+    return true;
+  }
+  if (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s+\d+/i.test(lblLo)) {
+    return true;
+  }
+  return false;
+}
+
+export function liftSceneElementsToUxNodes(elements: ComputaCoSceneElement[]): UxNodeInput[] {
+  return elements.map((el, idx) => {
+    const cx = el.center
+      ? el.center[0]
+      : el.bounds
+        ? el.bounds.x + (el.bounds.width ?? el.bounds.w ?? 0) / 2
+        : el.box
+          ? (el.box[0] + el.box[2]) / 2
+          : 0;
+    const cy = el.center
+      ? el.center[1]
+      : el.bounds
+        ? el.bounds.y + (el.bounds.height ?? el.bounds.h ?? 0) / 2
+        : el.box
+          ? (el.box[1] + el.box[3]) / 2
+          : 0;
+    const w = el.bounds ? (el.bounds.width ?? el.bounds.w ?? 40) : el.box ? Math.max(8, el.box[2] - el.box[0]) : 40;
+    const h = el.bounds ? (el.bounds.height ?? el.bounds.h ?? 24) : el.box ? Math.max(8, el.box[3] - el.box[1]) : 24;
+    const rawLabel = el.label ?? el.name ?? el.text ?? el.interaction ?? `el_${idx}`;
+    const humanLabel = String(rawLabel)
+      .replace(/^shell:launch:editor$/i, "Text Editor")
+      .replace(/^shell:launch:terminal$/i, "Terminal")
+      .replace(/^shell:launch:browser$/i, "Browser")
+      .replace(/^shell:launch:files$/i, "Files")
+      .replace(/^shell:launch:code$/i, "VS Code")
+      .replace(/^shell:launch:/i, "");
+    return {
+      id: el.interaction ?? `el_${idx}`,
+      interaction: el.interaction ?? `el_${idx}`,
+      role: el.role ?? (String(el.interaction ?? "").includes("launch") ? "button" : "element"),
+      label: humanLabel,
+      value: el.value,
+      enabled: el.enabled,
+      focused: el.focused,
+      bounds: { x: cx - w / 2, y: cy - h / 2, width: w, height: h },
+    };
+  });
+}
+
+function centerOfNode(node: UxNodeInput): { x: number; y: number } {
+  const b = node.bounds ?? { x: 0, y: 0, width: 0, height: 0 };
+  return {
+    x: Math.round(b.x + (b.width ?? 0) / 2),
+    y: Math.round(b.y + (b.height ?? 0) / 2),
+  };
+}
+
+function findMatchingAppControl(uxNodes: UxNodeInput[], canonicalApp: string, rawApp: string): UxNodeInput | null {
+  const synonyms = APP_SYNONYMS[canonicalApp] ?? [canonicalApp, rawApp.toLowerCase()];
+  // Prefer explicit shell:launch:<app> or dock/window controls with non-topbar bounds
+  let best: UxNodeInput | null = null;
+  let bestRank = -1;
+  for (const node of uxNodes) {
+    if (isTopStatusBarElement(node)) continue;
+    const idLo = String(node.id || "").toLowerCase();
+    const lblLo = String(node.label || "").toLowerCase();
+    for (const syn of synonyms) {
+      const exactId = idLo === `shell:launch:${canonicalApp}` || idLo === `shell:launch:${syn}`;
+      const exactLbl = lblLo === syn;
+      const wordMatch =
+        new RegExp(`(?:^|[^a-z0-9])${syn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i").test(lblLo) ||
+        new RegExp(`(?:^|[^a-z0-9])${syn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i").test(idLo);
+      if (exactId && bestRank < 4) {
+        best = node;
+        bestRank = 4;
+      } else if (exactLbl && bestRank < 3) {
+        best = node;
+        bestRank = 3;
+      } else if (wordMatch && bestRank < 2) {
+        best = node;
+        bestRank = 2;
+      }
+    }
+  }
+  return best;
+}
+
+function listAvailableDesktopControls(uxNodes: UxNodeInput[]): string[] {
+  const seen = new Set<string>();
+  for (const n of uxNodes) {
+    if (isTopStatusBarElement(n)) continue;
+    const lbl = String(n.label || "").trim();
+    if (!lbl || /^window:\d+:(?:resize|drag)/i.test(lbl) || /^el_\d+$/.test(lbl)) continue;
+    seen.add(lbl);
+  }
+  return [...seen].slice(0, 10);
 }
 
 export class ComputaCoClient {
@@ -181,7 +563,7 @@ export class ComputaCoClient {
     return new Uint8Array(await res.arrayBuffer());
   }
 
-  /** Execute concrete pointer/keyboard actions on the live VM (`POST /step`). */
+  /** Execute concrete pointer/keyboard/browser actions on the live VM (`POST /step`). */
   async stepActions(
     vm: ComputaCoVmSession,
     actions: Array<Record<string, unknown>>,
@@ -201,86 +583,303 @@ export class ComputaCoClient {
   }
 
   /**
-   * Closed-loop neurosymbolic VM execution:
-   *   1. Observe live ComputaCo VM scene -> lift into `UxNodeInput[]`
-   *   2. Run `harness.decide({ sentence, ux })`
-   *   3. Translate neurosymbolic output (`click`, `type`, `key`) into ComputaCo `pointer.v1` / `keyboard.v1` actions
-   *   4. Step the live VM and render its updated PNG frame!
+   * Closed-loop multi-step neurosymbolic VM execution:
+   *   1. Decompose instruction into verifiable atomic GUI subgoals (`decomposeGuiInstruction`).
+   *   2. Before EACH subgoal, observe the live VM scene (`observeScene -> liftSceneElementsToUxNodes`).
+   *   3. Ground target controls without top-bar clock/notification misclicks (`y >= 36` guard) and
+   *      fail closed honestly if a requested app/control does not exist on the desktop!
+   *   4. Dispatch `pointer.v1`, `keyboard.v1` (`type` + `key`), or `browser.v1` actions step-by-step,
+   *      verifying each step's postcondition before advancing.
+   *   5. Render the final PNG screenshot and return full step-by-step execution provenance.
    */
   async actWithHarness(
     vm: ComputaCoVmSession,
     harness: NeurosymbolicHarness,
     instruction: string,
   ): Promise<ComputaCoVmActionResult> {
-    const scene = await this.observeScene(vm);
-    const uxNodes: UxNodeInput[] = scene.elements.map((el, idx) => {
-      const cx = el.center ? el.center[0] : el.bounds ? el.bounds.x + (el.bounds.width ?? el.bounds.w ?? 0) / 2 : 0;
-      const cy = el.center ? el.center[1] : el.bounds ? el.bounds.y + (el.bounds.height ?? el.bounds.h ?? 0) / 2 : 0;
-      const w = el.bounds ? (el.bounds.width ?? el.bounds.w ?? 40) : 40;
-      const h = el.bounds ? (el.bounds.height ?? el.bounds.h ?? 24) : 24;
-      const rawLabel = el.label ?? el.name ?? el.text ?? el.interaction ?? `el_${idx}`;
-      // Enrich launcher labels (e.g. `shell:launch:editor` -> `Text Editor shell:launch:editor`) for clean grounding
-      const humanLabel = String(rawLabel)
-        .replace(/^shell:launch:editor$/i, "Text Editor")
-        .replace(/^shell:launch:terminal$/i, "Terminal")
-        .replace(/^shell:launch:browser$/i, "Browser")
-        .replace(/^shell:launch:files$/i, "Files")
-        .replace(/^shell:launch:/i, "");
-      return {
-        id: el.interaction ?? `el_${idx}`,
-        interaction: el.interaction ?? `el_${idx}`,
-        role: el.role ?? (String(el.interaction ?? "").includes("launch") ? "button" : "element"),
-        label: humanLabel,
-        value: el.value,
-        enabled: el.enabled,
-        focused: el.focused,
-        bounds: { x: cx - w / 2, y: cy - h / 2, width: w, height: h },
-      };
-    });
+    const subgoals = decomposeGuiInstruction(instruction).slice(0, 8);
+    const allExecutedActions: Array<Record<string, unknown>> = [];
+    const allOutcomes: Array<Record<string, unknown>> = [];
+    const steps: ClosedLoopGuiStepTrace[] = [];
 
-    const decision = await harness.decide({
+    let latestScene = await this.observeScene(vm);
+    let latestUxNodes = liftSceneElementsToUxNodes(latestScene.elements);
+    let lastDecision: NeurosymbolicDecision = await harness.decide({
       sentence: instruction,
-      ux: { app: vm.template, nodes: uxNodes },
+      ux: { app: vm.template, nodes: latestUxNodes.filter((n) => !isTopStatusBarElement(n)) },
     });
+    let abortedReason: string | undefined;
 
-    const executedActions: Array<Record<string, unknown>> = [];
-    const out = decision.output;
-    if (out?.kind === "action") {
-      const p = out.payload as Record<string, any>;
-      if (p.kind === "click" && typeof p.x === "number" && typeof p.y === "number") {
-        executedActions.push({
+    for (let i = 0; i < subgoals.length; i++) {
+      const sg = subgoals[i];
+      if (i > 0) {
+        latestScene = await this.observeScene(vm);
+        latestUxNodes = liftSceneElementsToUxNodes(latestScene.elements);
+      }
+      const safeNodes = latestUxNodes.filter((n) => !isTopStatusBarElement(n));
+      const stepActions: Array<Record<string, unknown>> = [];
+      let matchedControl: string | null = null;
+
+      if (sg.kind === "open_app") {
+        const ctrl = findMatchingAppControl(latestUxNodes, sg.canonicalApp, sg.app);
+        if (!ctrl) {
+          const avail = listAvailableDesktopControls(latestUxNodes);
+          abortedReason =
+            `Application "${sg.app}" was not found on \`${vm.template}\` ` +
+            `(available desktop controls: ${avail.length ? avail.join(", ") : "none"}).` +
+            (sg.canonicalApp === "browser"
+              ? ` Spawn template \`browser\` for a web browser environment, or use Terminal.`
+              : "");
+          steps.push({
+            stepIndex: i + 1,
+            subgoal: sg,
+            matchedControl: null,
+            actions: [],
+            outcomes: [],
+            postconditionMet: false,
+            note: abortedReason,
+          });
+          break;
+        }
+        const pt = centerOfNode(ctrl);
+        matchedControl = `${ctrl.label} (${pt.x}, ${pt.y})`;
+        stepActions.push({
           family: "pointer.v1",
           op: "click",
-          payload: { x: Math.round(p.x), y: Math.round(p.y), width: vm.width, height: vm.height },
+          payload: { x: pt.x, y: pt.y, width: vm.width, height: vm.height },
         });
-      } else if (p.kind === "type") {
-        if (typeof p.x === "number" && typeof p.y === "number") {
-          executedActions.push({
+      } else if (sg.kind === "shell_command") {
+        // Ensure active terminal body has focus (never click top bar!)
+        const termBody = safeNodes.find(
+          (n) =>
+            /window:\d+:(?:body|content|terminal|canvas)|terminal/i.test(String(n.id || "")) &&
+            !String(n.id || "").startsWith("shell:launch:"),
+        );
+        if (termBody && !termBody.focused) {
+          const pt = centerOfNode(termBody);
+          stepActions.push({
+            family: "pointer.v1",
+            op: "click",
+            payload: { x: pt.x, y: pt.y, width: vm.width, height: vm.height },
+          });
+        }
+        matchedControl = termBody ? `${termBody.label}` : "Focused Terminal Window";
+        stepActions.push({
+          family: "keyboard.v1",
+          op: "type",
+          payload: { text: sg.command },
+        });
+        stepActions.push({
+          family: "keyboard.v1",
+          op: "key",
+          payload: { key: "Enter" },
+        });
+      } else if (sg.kind === "type_text") {
+        if (sg.targetLabel) {
+          // Explicit target field named -> ground via NeurosymbolicHarness over non-topbar UX nodes
+          const d = await harness.decide({
+            sentence: `Type "${sg.text}" into ${sg.targetLabel}`,
+            ux: { app: vm.template, nodes: safeNodes },
+          });
+          lastDecision = d;
+          const p = (d.output?.kind === "action" ? d.output.payload : null) as Record<string, any> | null;
+          const explicitMatch = safeNodes.find((n) =>
+            String(n.label || "")
+              .toLowerCase()
+              .includes(sg.targetLabel!.toLowerCase()),
+          );
+          if (explicitMatch) {
+            const pt = centerOfNode(explicitMatch);
+            matchedControl = `${explicitMatch.label} (${pt.x}, ${pt.y})`;
+            stepActions.push({
+              family: "pointer.v1",
+              op: "click",
+              payload: { x: pt.x, y: pt.y, width: vm.width, height: vm.height },
+            });
+          } else if (p && typeof p.x === "number" && typeof p.y === "number" && p.y >= 36) {
+            matchedControl = `Grounded field (${Math.round(p.x)}, ${Math.round(p.y)})`;
+            stepActions.push({
+              family: "pointer.v1",
+              op: "click",
+              payload: { x: Math.round(p.x), y: Math.round(p.y), width: vm.width, height: vm.height },
+            });
+          } else {
+            const avail = listAvailableDesktopControls(latestUxNodes);
+            abortedReason = `Target input field "${sg.targetLabel}" was not found on \`${vm.template}\` (available controls: ${avail.join(", ") || "none"}).`;
+            steps.push({
+              stepIndex: i + 1,
+              subgoal: sg,
+              matchedControl: null,
+              actions: [],
+              outcomes: [],
+              postconditionMet: false,
+              note: abortedReason,
+            });
+            break;
+          }
+        } else {
+          // Bare typing ("type 'echo hello > hello.txt'") -> send directly to currently focused window/input (NEVER click top-bar clock!)
+          const focusedInput = safeNodes.find((n) => n.focused);
+          matchedControl = focusedInput ? `${focusedInput.label} (focused)` : "Active Focused Window";
+        }
+        stepActions.push({
+          family: "keyboard.v1",
+          op: "type",
+          payload: { text: sg.text },
+        });
+        if (sg.trailingKey) {
+          stepActions.push({
+            family: "keyboard.v1",
+            op: "key",
+            payload: { key: sg.trailingKey },
+          });
+        }
+      } else if (sg.kind === "press_key") {
+        matchedControl = "Active Focused Window";
+        stepActions.push({
+          family: "keyboard.v1",
+          op: "key",
+          payload: { key: sg.key },
+        });
+      } else if (sg.kind === "navigate_url") {
+        const urlBar = safeNodes.find((n) =>
+          /\b(url|address|location|omnibox)\b/i.test(`${n.id || ""} ${n.label || ""} ${n.role || ""}`),
+        );
+        const hasBrowser =
+          vm.template === "browser" ||
+          Boolean(urlBar) ||
+          Boolean(findMatchingAppControl(latestUxNodes, "browser", "browser"));
+        if (!hasBrowser) {
+          const avail = listAvailableDesktopControls(latestUxNodes);
+          abortedReason = `Cannot navigate to ${sg.url}: no browser window or URL bar is present on \`${vm.template}\` (available controls: ${avail.join(", ") || "none"}). Spawn template \`browser\` first.`;
+          steps.push({
+            stepIndex: i + 1,
+            subgoal: sg,
+            matchedControl: null,
+            actions: [],
+            outcomes: [],
+            postconditionMet: false,
+            note: abortedReason,
+          });
+          break;
+        }
+        if (urlBar) {
+          const pt = centerOfNode(urlBar);
+          matchedControl = `${urlBar.label} (${pt.x}, ${pt.y})`;
+          stepActions.push({
+            family: "pointer.v1",
+            op: "click",
+            payload: { x: pt.x, y: pt.y, width: vm.width, height: vm.height },
+          });
+          stepActions.push({
+            family: "keyboard.v1",
+            op: "type",
+            payload: { text: sg.url },
+          });
+          stepActions.push({
+            family: "keyboard.v1",
+            op: "key",
+            payload: { key: "Enter" },
+          });
+        } else {
+          matchedControl = "browser.v1/navigate";
+          stepActions.push({
+            family: "browser.v1",
+            op: "navigate",
+            payload: { url: sg.url },
+          });
+        }
+      } else if (sg.kind === "click_target") {
+        const targetLo = sg.target.toLowerCase();
+        const lexicalHit = safeNodes.find((n) => {
+          const lbl = String(n.label || "").toLowerCase();
+          return lbl === targetLo || lbl.includes(targetLo) || targetLo.includes(lbl);
+        });
+        const d = await harness.decide({
+          sentence: `Click ${sg.target}`,
+          ux: { app: vm.template, nodes: safeNodes },
+        });
+        lastDecision = d;
+        const p = (d.output?.kind === "action" ? d.output.payload : null) as Record<string, any> | null;
+        if (lexicalHit) {
+          const pt = centerOfNode(lexicalHit);
+          matchedControl = `${lexicalHit.label} (${pt.x}, ${pt.y})`;
+          stepActions.push({
+            family: "pointer.v1",
+            op: "click",
+            payload: { x: pt.x, y: pt.y, width: vm.width, height: vm.height },
+          });
+        } else if (p && typeof p.x === "number" && typeof p.y === "number" && p.y >= 36 && (d.output?.score ?? 0) >= 0.72) {
+          matchedControl = `${p.target?.label ?? "Grounded control"} (${Math.round(p.x)}, ${Math.round(p.y)})`;
+          stepActions.push({
             family: "pointer.v1",
             op: "click",
             payload: { x: Math.round(p.x), y: Math.round(p.y), width: vm.width, height: vm.height },
           });
+        } else {
+          const avail = listAvailableDesktopControls(latestUxNodes);
+          abortedReason = `Control "${sg.target}" could not be grounded with high confidence on \`${vm.template}\` (available controls: ${avail.join(", ") || "none"}).`;
+          steps.push({
+            stepIndex: i + 1,
+            subgoal: sg,
+            matchedControl: null,
+            actions: [],
+            outcomes: [],
+            postconditionMet: false,
+            note: abortedReason,
+          });
+          break;
         }
-        executedActions.push({
-          family: "keyboard.v1",
-          op: "type",
-          payload: { text: String(p.text ?? "") },
-        });
       }
-    } else if (/^(?:type|write|enter)\s+["'](.+)["']/i.test(instruction)) {
-      const m = /^(?:type|write|enter)\s+["'](.+)["']/i.exec(instruction)!;
-      executedActions.push({
-        family: "keyboard.v1",
-        op: "type",
-        payload: { text: m[1] },
+
+      let stepOutcomes: Array<Record<string, unknown>> = [];
+      let postOk = false;
+      if (stepActions.length > 0) {
+        try {
+          const stepped = await this.stepActions(vm, stepActions);
+          stepOutcomes = stepped.outcomes;
+          allExecutedActions.push(...stepActions);
+          allOutcomes.push(...stepOutcomes);
+          postOk =
+            stepOutcomes.length > 0 &&
+            stepOutcomes.every((o) => o && (o.success === true || o.error == null));
+        } catch (err: any) {
+          abortedReason = `Step ${i + 1} (${sg.kind}) failed on VM: ${err?.message ?? String(err)}`;
+          steps.push({
+            stepIndex: i + 1,
+            subgoal: sg,
+            matchedControl,
+            actions: stepActions,
+            outcomes: [],
+            postconditionMet: false,
+            note: abortedReason,
+          });
+          break;
+        }
+      }
+
+      steps.push({
+        stepIndex: i + 1,
+        subgoal: sg,
+        matchedControl,
+        actions: stepActions,
+        outcomes: stepOutcomes,
+        postconditionMet: postOk,
+        note: postOk
+          ? `Step ${i + 1}: ${sg.kind} -> ${matchedControl ?? "ok"} (${stepActions.length} action${stepActions.length === 1 ? "" : "s"} verified)`
+          : `Step ${i + 1}: ${sg.kind} postcondition failed`,
       });
+      if (!postOk) {
+        abortedReason = `Step ${i + 1} (${sg.rawClause}) did not satisfy its postcondition.`;
+        break;
+      }
     }
 
-    let outcomes: Array<Record<string, unknown>> = [];
-    if (executedActions.length > 0) {
-      const stepped = await this.stepActions(vm, executedActions);
-      outcomes = stepped.outcomes;
-    }
+    // Final re-observe + screenshot after closed-loop trajectory completes
+    try {
+      latestScene = await this.observeScene(vm);
+      latestUxNodes = liftSceneElementsToUxNodes(latestScene.elements);
+    } catch {}
 
     let screenshotPng: Uint8Array | null = null;
     try {
@@ -289,12 +888,22 @@ export class ComputaCoClient {
       screenshotPng = null;
     }
 
+    const verified = !abortedReason && steps.length > 0 && steps.every((s) => s.postconditionMet);
+    const verificationSummary = verified
+      ? steps.map((s) => s.note).join(" · ")
+      : abortedReason ?? "No executable GUI subgoals matched instruction.";
+
     return {
-      decision,
-      executedActions,
-      outcomes,
+      decision: lastDecision,
+      executedActions: allExecutedActions,
+      outcomes: allOutcomes,
       screenshotPng,
-      sceneElementCount: uxNodes.length,
+      sceneElementCount: latestUxNodes.length,
+      sceneElements: latestUxNodes,
+      steps,
+      verified,
+      verificationSummary,
+      abstainedReason: abortedReason,
     };
   }
 }

@@ -19,7 +19,7 @@ export { VARIANT_SPECS, createVariant, } from "./variants.js";
 export { inspectArchitecture, materializeToPython, materializeToTypeScript, } from "./materialize.js";
 export { ConceptGraph, WorkingMemory, analyzeUploadedFiles, classifyRgbColorName, evaluateMathExpression, } from "./cognition.js";
 export { EXTENDED_CONCEPTS, tryBasicKnowledgeAndTools, tryGenerateCode, } from "./knowledge.js";
-export { ComputaCoClient, } from "./computaco.js";
+export { ComputaCoClient, canonicalizeAppName, decomposeGuiInstruction, liftSceneElementsToUxNodes, } from "./computaco.js";
 export { ToolRegistry, registerCommandAgiResourceStubs, } from "./tools.js";
 export { LearnedTokenEmbeddings, } from "./learned-embeddings.js";
 export { DiscourseMemory, parseNaturalQuestion, resolveTopicCoreference, } from "./discourse.js";
@@ -38,5 +38,6 @@ export { extractSalientEntities, resolveEpisodicMemory, } from "./episodic-memor
 export { classifyDesignDomain, composeProjectAndSubsystem, extractExplicitArchitectureSubject, extractExplicitDesignKickoffSubject, extractSketchRequest, inferDesignDialogueFrame, runDesignDialogueTurn, slugifySubject, synthesizeVectorBlueprintSvg, titleCaseSubject, } from "./conversational-design.js";
 export { tryEverydayBrainstormingAndPlanning, trySymbolicMathAndPuzzles, trySystemsAndMechanismReasoning, } from "./systems-and-life.js";
 export { analyzeWorkspaceOrUploadedFiles, } from "./uploaded-file-intelligence.js";
+export { extractLatestCodeArtifact, tryMultiTurnDiscourse, } from "./multiturn-discourse.js";
 export * from "./structural/index.js";
 //# sourceMappingURL=index.js.map
