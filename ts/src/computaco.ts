@@ -192,12 +192,12 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
   });
   const unmask = (s: string) => s.replace(/__QUOTE_(\d+)__/g, (_, idx) => quotePlaceholders[Number(idx)] ?? "");
 
-  // Split compound clauses on `, then `, ` then `, ` and then `, or ` and <imperative-verb>`
+  // Split compound clauses on `, then `, `, and <verb>`, `, <verb>`, ` and then `, ` then `, `;`, or ` and <imperative-verb>`
   const rawClauses = masked
     .split(
-      /\s*(?:,\s*then\s+|\s+and\s+then\s+|\s+then\s+|;\s*|\s+and\s+(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list)\b))/i,
+      /\s*(?:,\s*then\s+|,?\s+and\s+then\s+|\s+then\s+|;\s*|(?:,\s*and\s+|,\s+|\s+and\s+)(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list)\b))/i,
     )
-    .map((c) => unmask(c).trim())
+    .map((c) => unmask(c).trim().replace(/[.!;]+$/, "").trim())
     .filter(Boolean);
 
   const subgoals: GuiSubgoal[] = [];

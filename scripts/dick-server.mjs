@@ -963,9 +963,10 @@ function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
         }
         if (
           isTechOrWebCtx &&
-          /\b(herbivorous|mammal|shrubs rather than grass|species of (?:bird|plant|fish|insect)|genus of)\b/i.test(
+          (/\b(herbivorous|mammal|shrubs rather than grass|species of (?:bird|plant|fish|insect)|genus of|sedimentary basin|crustal shortening)\b/i.test(
             r.definition,
-          )
+          ) ||
+            /\((?:geology|botany|zoology|anatomy|sport|architecture)\)/i.test(r.key))
         ) {
           continue;
         }
@@ -5455,11 +5456,7 @@ const server = http.createServer(async (req, res) => {
               };
               break;
             }
-            if (candE < -0.75) {
-              bestNativeEnergy = candE;
-              chosenNative = candOut;
-              break;
-            }
+            // Strict fail-closed invariant: NEVER admit a neural Python code rollout when 0 executable assertions verified its semantics!
           } else if (isCoherentNativeGeneration(effectiveText, candOut.text)) {
             const eScore = await queryNeuralEnergy({
               query: effectiveText,

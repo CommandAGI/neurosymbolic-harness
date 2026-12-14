@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, tables, defeasible specificity, rate*time, Allen temporal, disjunctive failover, or P=V*I
-                variant = i % 12
+                # Genuinely understood: grounded entities, scoped regimes, unit-converted valid bounds, tables, defeasible specificity, rate*time, Allen temporal, disjunctive failover, P=V*I, Celarent universal exclusion, transitive comparative order, or m=rho*V
+                variant = i % 15
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -315,8 +315,26 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"Primary {a} is offline. The {b} activates only if {c} validation passes."
                     )
                     feats = [1.0, 1.0, 0.84, 0.15, 0.0, 0.0, 0.82, 1.0]
+                elif variant == 11:
+                    # Valid Celarent universal exclusion ("No M is P. Every S is an M.")
+                    adj_prop = rng.choice(["cold-blooded", "volatile", "radioactive", "compressible"])
+                    txt = f"No {a_cls} is {adj_prop}. Every {a} is a {a_cls}."
+                    feats = [1.0, 1.0, 0.84, 0.20, 0.0, 0.0, 0.83, 1.0]
+                elif variant == 12:
+                    # Valid transitive strict comparative order DAG
+                    txt = (
+                        f"System {a} is faster than System {b}. "
+                        f"System {c} is slower than System {b}."
+                    )
+                    feats = [1.0, 1.0, 0.85, 0.0, 0.0, 0.0, 0.82, 1.0]
+                elif variant == 13:
+                    # Valid density-mass-volume conservation m = rho * V
+                    vol_l = rng.choice([20, 40, 50])
+                    mass_kg = int(1.5 * vol_l)
+                    txt = f"Fluid density is 1.5 kg/L. Tank volume is {vol_l} L. Fluid mass is {mass_kg} kg."
+                    feats = [1.0, 1.0, 0.80, 0.0, 0.75, 0.0, 0.84, 1.0]
                 else:
-                    # Valid P = V * I electrical law & multi-component additive budget
+                    # Valid P = V * I electrical law
                     v_val = rng.choice([12, 24, 48])
                     i_val = rng.choice([2, 3, 5])
                     p_val = v_val * i_val
@@ -335,8 +353,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 1})
 
             elif mode_idx == 2:
-                # Logical / causal contradiction (unscoped clash, SAME-regime clash, taxonomic inheritance clash, or mutual-exclusion clash)
-                c_sub = (i // 4) % 4
+                # Logical / causal contradiction (unscoped clash, SAME-regime clash, taxonomic clash, mutex clash, Celarent clash, or comparative cycle)
+                c_sub = (i // 4) % 6
                 if c_sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. {b.capitalize()} {pv2} {c}. "
@@ -350,17 +368,25 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"Every {a} is a {a_cls}. {a_cls.capitalize()} cannot {cap}. "
                         f"{a.capitalize()} can {cap}."
                     )
-                else:
+                elif c_sub == 3:
                     txt = (
                         f"Primary {a} and backup {b} cannot both be active simultaneously. "
                         f"Primary {a} is active. Backup {b} is active."
+                    )
+                elif c_sub == 4:
+                    adj_prop = rng.choice(["cold-blooded", "volatile", "radioactive"])
+                    txt = f"No {a_cls} is {adj_prop}. Every {a} is a {a_cls}. {a.capitalize()} is {adj_prop}."
+                else:
+                    txt = (
+                        f"System {a} is faster than System {b}. System {b} is faster than System {c}. "
+                        f"System {c} is faster than System {a}."
                     )
                 feats = [1.0, 1.0, 0.88, 0.45, 0.0, 0.0, 0.48, 1.0]
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency (bound violation, cross-unit violation, dimensional mismatch, broken ledger, shares > 100%, table mismatch, rate*duration overrun, Allen temporal inversion, additive budget overrun, or P != V*I)
-                sub = (i // 4) % 10
+                # Quantitative inconsistency (bound violation, cross-unit, dimensional, ledger, >100%, table, rate*duration, temporal, additive budget, P!=V*I, d!=v*t, or m!=rho*V)
+                sub = (i // 4) % 12
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -378,7 +404,6 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"{a.capitalize()} accounts for 48%, {b} accounts for 39%, and {c} accounts for 28%."
                     )
                 elif sub == 3:
-                    # Cross-unit bound violation (2.4 s > 1500 ms, or 2500 MB > 2 GB)
                     cu_m, max_s, bad_s = rng.choice([
                         ("response latency", "1500 ms", "2.4 s"),
                         ("memory budget", "2 GB", "2500 MB"),
@@ -386,14 +411,12 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ])
                     txt = f"Maximum {cu_m} is {max_s}. The {cu_m} operates at {bad_s}."
                 elif sub == 4:
-                    # Dimensional unit mismatch (bar vs kg, GB vs ms)
                     dm_m, u_a, u_b = rng.choice([
                         ("chamber pressure", "50 bar", "30 kg"),
                         ("memory budget", "4 GB", "250 ms"),
                     ])
                     txt = f"Maximum {dm_m} is {u_a}. The {dm_m} operates at {u_b}."
                 elif sub == 5:
-                    # Markdown pipe table disagreeing with prose total
                     r1 = rng.randint(20, 55)
                     r2 = rng.randint(20, 55)
                     bad_tot = r1 + r2 + rng.choice([15, 22, -14])
@@ -402,25 +425,25 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         f"Total revenue reached ${bad_tot}M."
                     )
                 elif sub == 6:
-                    # Integrated Rate * Duration overrun (80 MB/s * 30 s = 2.4 GB > 2 GB, or 40 W * 3 h = 120 Wh > 100 Wh)
                     txt = rng.choice([
                         f"Maximum backup buffer size is 2 GB. The {a} recorder streams data at 80 MB/s for 30 s.",
                         f"Maximum battery energy is 100 Wh. The {a} motor draws 40 W for 3 h.",
                     ])
                 elif sub == 7:
-                    # Allen temporal precedence violation (14:00 > 13:30)
                     txt = (
                         f"Phase {a} finishes before Phase {b} starts. "
                         f"Phase {a} finishes at 14:00. Phase {b} starts at 13:30."
                     )
                 elif sub == 8:
-                    # Multi-component additive power budget overrun (450 + 380 + 260 = 1090 W > 1 kW)
                     txt = (
                         f"Maximum rack power budget is 1 kW. "
                         f"Server {a} draws 450 W. Server {b} draws 380 W. Server {c} draws 260 W."
                     )
+                elif sub == 9:
+                    txt = "Cruise groundspeed is 120 m/s. Flight duration is 10 min. Distance traveled is 95 km."
+                elif sub == 10:
+                    txt = "Fluid density is 1.2 kg/L. Tank volume is 50 L. Fluid mass is 85 kg."
                 else:
-                    # Physical-law P = V * I violation (12 V * 3 A = 36 W != 55 W)
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
                     bad_p = v_val * i_val + rng.choice([15, 22, -14])

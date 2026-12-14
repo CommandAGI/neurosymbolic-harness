@@ -631,76 +631,70 @@ export async function actOnUnkernelWithHarness({
         stepOutcomes.push({ success: true });
       }
 
-      // Independent guest filesystem postcondition check & stdout/file capture!
+      // Independent guest filesystem postcondition check & stdout/file capture (handles both absolute `/...` and relative paths)!
+      const cleanShellPath = (rawP) => String(rawP || "").replace(/["'`$\\]/g, "");
       let capturedOutput = null;
       if (sg.expectedDeletedFile) {
-        const fp = sg.expectedDeletedFile;
-        const probe = await session.comp.exec(
-          "sh",
-          ["-c", `for d in /root /home/user /tmp .; do if [ -e "$d/${fp.replace(/"/g, "")}" ]; then exit 1; fi; done; exit 0`],
-          { user: "root" },
-        );
+        const fp = cleanShellPath(sg.expectedDeletedFile);
+        const script = fp.startsWith("/")
+          ? `if [ -e "${fp}" ]; then exit 1; fi; exit 0`
+          : `for d in /root /home/user /tmp .; do if [ -e "$d/${fp}" ]; then exit 1; fi; done; exit 0`;
+        const probe = await session.comp.exec("sh", ["-c", script], { user: "root" });
         postOk = probe.exitCode === 0;
         if (!postOk) {
-          abortedReason = `Postcondition verification failed on real unkernel filesystem: file "${fp}" still exists.`;
+          abortedReason = `Postcondition verification failed on real unkernel filesystem: file "${sg.expectedDeletedFile}" still exists.`;
         }
       } else if (sg.expectedDirectory) {
-        const dp = sg.expectedDirectory;
-        const probe = await session.comp.exec(
-          "sh",
-          ["-c", `for d in /root /home/user /tmp .; do if [ -d "$d/${dp.replace(/"/g, "")}" ]; then exit 0; fi; done; exit 1`],
-          { user: "root" },
-        );
+        const dp = cleanShellPath(sg.expectedDirectory);
+        const script = dp.startsWith("/")
+          ? `[ -d "${dp}" ]`
+          : `for d in /root /home/user /tmp .; do if [ -d "$d/${dp}" ]; then exit 0; fi; done; exit 1`;
+        const probe = await session.comp.exec("sh", ["-c", script], { user: "root" });
         postOk = probe.exitCode === 0;
         if (!postOk) {
-          abortedReason = `Postcondition verification failed on real unkernel filesystem: directory "${dp}" was not created.`;
+          abortedReason = `Postcondition verification failed on real unkernel filesystem: directory "${sg.expectedDirectory}" was not created.`;
         }
       } else if (sg.expectedReadFile) {
-        const fp = sg.expectedReadFile;
-        const probe = await session.comp.exec(
-          "sh",
-          ["-c", `for d in /root /home/user /tmp .; do if [ -f "$d/${fp.replace(/"/g, "")}" ]; then printf 'FOUND:'; cat "$d/${fp.replace(/"/g, "")}"; exit 0; fi; done; exit 1`],
-          { user: "root" },
-        );
+        const fp = cleanShellPath(sg.expectedReadFile);
+        const script = fp.startsWith("/")
+          ? `if [ -f "${fp}" ]; then printf 'FOUND:'; cat "${fp}"; exit 0; fi; exit 1`
+          : `for d in /root /home/user /tmp .; do if [ -f "$d/${fp}" ]; then printf 'FOUND:'; cat "$d/${fp}"; exit 0; fi; done; exit 1`;
+        const probe = await session.comp.exec("sh", ["-c", script], { user: "root" });
         if (probe.exitCode === 0 && String(probe.stdout || "").startsWith("FOUND:")) {
           capturedOutput = String(probe.stdout).slice("FOUND:".length).trim();
           postOk = true;
         } else {
           postOk = false;
-          abortedReason = `File "${fp}" was not found on real unkernel filesystem.`;
+          abortedReason = `File "${sg.expectedReadFile}" was not found on real unkernel filesystem.`;
         }
       } else if (sg.expectedListDir) {
-        const dp = sg.expectedListDir;
-        const probe = await session.comp.exec(
-          "sh",
-          [
-            "-c",
-            dp === "." || dp === "/root"
-              ? `ls -la /root`
-              : `for d in /root /home/user /tmp .; do if [ -d "$d/${dp.replace(/"/g, "")}" ]; then ls -la "$d/${dp.replace(/"/g, "")}"; exit 0; fi; done; exit 1`,
-          ],
-          { user: "root" },
-        );
+        const dp = cleanShellPath(sg.expectedListDir);
+        const script =
+          dp === "." || dp === "/root"
+            ? `ls -la /root`
+            : dp.startsWith("/")
+              ? `if [ -d "${dp}" ]; then ls -la "${dp}"; exit 0; fi; exit 1`
+              : `for d in /root /home/user /tmp .; do if [ -d "$d/${dp}" ]; then ls -la "$d/${dp}"; exit 0; fi; done; exit 1`;
+        const probe = await session.comp.exec("sh", ["-c", script], { user: "root" });
         if (probe.exitCode === 0) {
           capturedOutput = String(probe.stdout || "").trim();
           postOk = true;
         } else {
           postOk = false;
-          abortedReason = `Directory "${dp}" was not found on real unkernel filesystem.`;
+          abortedReason = `Directory "${sg.expectedListDir}" was not found on real unkernel filesystem.`;
         }
       } else if (sg.expectedFile?.path) {
-        const fp = sg.expectedFile.path;
-        const probe = await session.comp.exec(
-          "sh",
-          ["-c", `for d in /root /home/user /tmp .; do if [ -f "$d/${fp.replace(/"/g, "")}" ]; then printf 'FOUND:'; cat "$d/${fp.replace(/"/g, "")}"; exit 0; fi; done; exit 1`],
-          { user: "root" },
-        );
+        const fp = cleanShellPath(sg.expectedFile.path);
+        const script = fp.startsWith("/")
+          ? `if [ -f "${fp}" ]; then printf 'FOUND:'; cat "${fp}"; exit 0; fi; exit 1`
+          : `for d in /root /home/user /tmp .; do if [ -f "$d/${fp}" ]; then printf 'FOUND:'; cat "$d/${fp}"; exit 0; fi; done; exit 1`;
+        const probe = await session.comp.exec("sh", ["-c", script], { user: "root" });
         if (probe.exitCode === 0 && String(probe.stdout || "").startsWith("FOUND:")) {
           const actualContent = String(probe.stdout).slice("FOUND:".length).trim();
           postOk = !sg.expectedFile.content || actualContent.includes(sg.expectedFile.content.trim());
         } else {
           postOk = false;
-          abortedReason = `Postcondition verification failed on real unkernel filesystem: file "${fp}" was not created.`;
+          abortedReason = `Postcondition verification failed on real unkernel filesystem: file "${sg.expectedFile.path}" was not created.`;
         }
       } else {
         const outProbe = await session.comp

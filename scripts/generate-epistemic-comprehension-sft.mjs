@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 900;
+  const totalFamilies = 1152;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 10;
+    const kind = i % 12;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -278,7 +278,7 @@ async function main() {
           family: "necessary_only_if_non_sufficiency",
         });
       }
-    } else {
+    } else if (kind === 9) {
       // 10. Disjunctive Syllogism ('Either A or B ... A is offline') -> UNDERSTOOD + Modus Tollendo Ponens QA!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Either primary ${a} or backup ${b} handles telemetry. Primary ${a} is offline.`;
@@ -291,6 +291,37 @@ async function main() {
             [`Based on that rule, which link handles telemetry?`, r2.answer],
           ],
           family: "disjunctive_syllogism_failover",
+        });
+      }
+    } else if (kind === 10) {
+      // 11. Aristotle Celarent Universal Exclusion ('No M is P. Every S is an M.') -> UNDERSTOOD + follow-up QA!
+      const eng = new EpistemicComprehensionEngine();
+      const adj = ["cold-blooded", "volatile", "radioactive", "compressible"][i % 4];
+      const passage = `No ${aCls} is ${adj}. Every ${a} is a ${aCls}.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = eng.tryAnswerFollowUp(`Based on that passage, is a ${a} ${adj}?`);
+      if (r1.verdict === "UNDERSTOOD" && r2?.handled) {
+        rows.push({
+          turns: [
+            [`Ingest and verify this passage: ${passage}`, conciseReportReply(r1)],
+            [`Based on that passage, is a ${a} ${adj}?`, r2.answer],
+          ],
+          family: "celarent_universal_exclusion",
+        });
+      }
+    } else {
+      // 12. Density-mass-volume conservation m = rho * V violation -> quarantine -> Socratic mass repair -> UNDERSTOOD!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Fluid density is 1.2 kg/L. Tank volume is 50 L. Fluid mass is 85 kg.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Fluid mass is 60 kg`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this tank spec: ${passage}`, conciseReportReply(r1)],
+            [`Fluid mass is 60 kg`, r2.answer],
+          ],
+          family: "density_conservation_and_repair",
         });
       }
     }

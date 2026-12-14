@@ -3257,5 +3257,127 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5ak. Multi-Turn `Trie` -> Lexicographical `autocomplete(prefix, limit=5)` Refactor!
+  if (
+    /\bautocomplete\s*\(/i.test(prompt) &&
+    (/\btrie\b/i.test(lo) || (latestCode && /\bclass Trie\b/.test(latestCode.code)))
+  ) {
+    const trieAutoCode = [
+      `class Trie:`,
+      `    def __init__(self) -> None:`,
+      `        self.children: dict[str, "Trie"] = {}`,
+      `        self.is_end: bool = False`,
+      ``,
+      `    def insert(self, word: str) -> None:`,
+      `        node = self`,
+      `        for ch in word:`,
+      `            node = node.children.setdefault(ch, Trie())`,
+      `        node.is_end = True`,
+      ``,
+      `    def search(self, word: str) -> bool:`,
+      `        node = self._walk(word)`,
+      `        return node is not None and node.is_end`,
+      ``,
+      `    def starts_with(self, prefix: str) -> bool:`,
+      `        return self._walk(prefix) is not None`,
+      ``,
+      `    def _walk(self, prefix: str) -> "Trie | None":`,
+      `        node: Trie | None = self`,
+      `        for ch in prefix:`,
+      `            if node is None or ch not in node.children:`,
+      `                return None`,
+      `            node = node.children[ch]`,
+      `        return node`,
+      ``,
+      `    def autocomplete(self, prefix: str, limit: int = 5) -> list[str]:`,
+      `        start_node = self._walk(prefix)`,
+      `        if start_node is None or limit <= 0:`,
+      `            return []`,
+      `        results: list[str] = []`,
+      `        buf: list[str] = list(prefix)`,
+      ``,
+      `        def dfs(node: "Trie") -> None:`,
+      `            if len(results) >= limit:`,
+      `                return`,
+      `            if node.is_end:`,
+      `                results.append("".join(buf))`,
+      `                if len(results) >= limit:`,
+      `                    return`,
+      `            for ch in sorted(node.children.keys()):`,
+      `                buf.append(ch)`,
+      `                dfs(node.children[ch])`,
+      `                buf.pop()`,
+      `                if len(results) >= limit:`,
+      `                    return`,
+      ``,
+      `        dfs(start_node)`,
+      `        return results`,
+    ].join("\n");
+    const verifyTrieAuto = [
+      trieAutoCode,
+      `t = Trie()`,
+      `for w in ["apple", "app", "application", "apt", "banana", "apply"]: t.insert(w)`,
+      `assert t.autocomplete("app", limit=3) == ["app", "apple", "application"]`,
+      `assert t.autocomplete("zzz") == []`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_trie_autocomplete",
+      pythonCodeToVerify: verifyTrieAuto,
+      answer:
+        `Walk to the \`prefix\` subtrie in $O(|\\text{prefix}|)$ time, then run a **bounded lexicographical DFS** over \`sorted(node.children.keys())\` that halts immediately once \`len(results) == limit\`:\n\n` +
+        `\`\`\`python\n${trieAutoCode}\n\`\`\``,
+    };
+  }
+
+  // 5al. Database Write-Ahead Logging (`WAL` / ARIES `pageLSN <= flushedLSN`, Group Commit & Checkpointing)!
+  if (/\b(?:write[-\s]*ahead\s+log(?:ging)?|\bwal\b)\b/i.test(lo) && /\b(durab|crash|commit|b-?tree|flushing|checkpoint)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_wal_crash_recovery_aries",
+      answer:
+        `A **Write-Ahead Log (\`WAL\`, ARIES protocol)** decouples **transaction durability** (fast sequential append) from **B-tree data-page layout** (deferred background random writes):\n\n` +
+        `1. **Sequential \`fsync\` vs. Scattered Random Page Flushes:** Updating 4 indexed rows can dirty **10+ scattered 8 KiB B-tree pages** across a 500 GB table. Flushing all 10 random pages synchronously on \`COMMIT\` destroys IOPS and risks torn partial writes. Instead, \`COMMIT\` appends a compact redo/undo record (often $<200$ bytes) to the **append-only sequential WAL file** and issues **one sequential \`fsync\`** (frequently amortized across dozens of concurrent transactions via **group commit**), while dirty B-tree pages stay in the in-memory buffer pool!\n` +
+        `2. **The Two ARIES Invariants:**\n` +
+        `   - **Force-WAL-at-Commit (Durability):** A transaction is not acknowledged as committed until its \`COMMIT\` WAL record's Log Sequence Number (\`LSN\`) reaches non-volatile storage (\`flushedLSN\`).\n` +
+        `   - **WAL-Before-Data (Atomicity on Steal):** If the buffer pool evicts an uncommitted dirty page early, the engine guarantees \`pageLSN <= flushedLSN\` first so its **undo** record is already on disk.\n` +
+        `3. **Crash Recovery & Checkpointing:** After a power loss, ARIES replays **Redo** forward from the last **checkpoint** to reconstruct exact page state (including committed changes whose B-tree pages were never flushed), then runs **Undo** backward to roll back incomplete transactions. Periodic background **checkpoints** flush dirty buffer-pool pages to disk so old WAL segments can be recycled and recovery time stays bounded.`,
+    };
+  }
+
+  // 5am. RTOS Priority Inversion (Mars Pathfinder `vxWorks` Reset) & Priority Inheritance / Priority Ceiling!
+  if (/\bpriority\s+inversion\b/i.test(lo) || (/\bmars\s+pathfinder\b/i.test(lo) && /\bpriority\b/i.test(lo))) {
+    return {
+      handled: true,
+      route: "discourse:rtos_priority_inversion_inheritance",
+      answer:
+        `**Unbounded priority inversion** occurs when a **high-priority task $T_H$** is indirectly preempted for an arbitrary duration by an unrelated **medium-priority task $T_M$** because a **low-priority task $T_L$** holds a mutex $M$ that $T_H$ needs:\n\n` +
+        `1. **The 3-Task Preemption Trap (Mars Pathfinder \`vxWorks\`, 1997):**\n` +
+        `   - Low-priority meteorological task $T_L$ acquires shared information-bus mutex $M$.\n` +
+        `   - High-priority bus-management task $T_H$ wakes up and blocks waiting for $T_L$ to release $M$.\n` +
+        `   - Before $T_L$ can finish its critical section, medium-priority communications task $T_M$ (which **never touches mutex $M$**) becomes runnable and **preempts $T_L$**! Because $T_L$ cannot run to release $M$, $T_M$ effectively runs ahead of $T_H$ until the hardware watchdog timer thinks $T_H$ hung and resets the spacecraft.\n` +
+        `2. **How Priority Inheritance & Priority Ceiling Fix It:**\n` +
+        `   - **Priority Inheritance (\`PTHREAD_PRIO_INHERIT\`):** The instant $T_H$ blocks on mutex $M$ held by $T_L$, the scheduler **temporarily elevates $T_L$'s effective priority to $\\max(\\text{prio}(T_L), \\text{prio}(T_H))$** (transitively across lock chains). Now $T_M$ cannot preempt $T_L$; $T_L$ finishes its critical section in bounded time, unlocks $M$, reverts to its base priority, and $T_H$ runs immediately.\n` +
+        `   - **Priority Ceiling Protocol (\`PTHREAD_PRIO_PROTECT\`):** Assigns each mutex a static ceiling equal to the highest priority of any task that ever locks it, elevating the holder immediately on \`lock()\` (which also prevents multi-mutex deadlock).`,
+    };
+  }
+
+  // 5an. Neuronal Na+/K+-ATPase Pump (3 Na+ out : 2 K+ in) & K+ Leak Channel Nernst / GHK -70 mV Resting Potential!
+  if (
+    (/\bsodium[-\s]*potassium\s+pump\b/i.test(lo) || /\bna\+?\s*\/\s*k\+?[-\s]*atpase\b/i.test(lo)) &&
+    /\b(resting|potential|-70\s*mv|neuron|membrane)\b/i.test(lo)
+  ) {
+    return {
+      handled: true,
+      route: "discourse:bio_sodium_potassium_pump_resting_potential",
+      answer:
+        `A neuron's **$\\approx -70\\text{ mV}$ resting membrane potential** emerges from the **two-stage coupling** between the active **$\\text{Na}^+/\\text{K}^+$-ATPase pump** and passive **$\\text{K}^+$ leak channels** (governed by the Goldman–Hodgkin–Katz equation):\n\n` +
+        `1. **Stage 1 — Building Chemical Gradients ($\\text{Na}^+/\\text{K}^+$-ATPase):** Each ATP hydrolyzed pumps **$3\\text{ Na}^+$ ions out** and **$2\\text{ K}^+$ ions in** against their electrochemical gradients, maintaining steep transmembrane concentrations ($[\\text{K}^+]_{\\text{in}} \\approx 140\\text{ mM} \\gg [\\text{K}^+]_{\\text{out}} \\approx 4\\text{ mM}$, and $[\\text{Na}^+]_{\\text{out}} \\approx 145\\text{ mM} \\gg [\\text{Na}^+]_{\\text{in}} \\approx 12\\text{ mM}$). Although the $3:2$ stoichiometry is electrogenic, its *direct* pump current contributes only **$\\approx -3$ to $-5\\text{ mV}$**.\n` +
+        `2. **Stage 2 — Selective $\\text{K}^+$ Leak Diffusion Sets $\\approx -70\\text{ mV}$:** At rest, the membrane has many open **$\\text{K}^+$ leak channels** and very few open $\\text{Na}^+$ channels ($P_{\\text{K}} : P_{\\text{Na}} \\approx 25 : 1$). $\\text{K}^+$ diffuses *outward* down its steep concentration gradient, leaving net negative intracellular anions ($\\text{A}^-$) behind until inward electrostatic attraction balances outward diffusion near potassium's Nernst potential:\n` +
+        `   $$E_{\\text{K}} = \\frac{RT}{zF}\\ln\\frac{[\\text{K}^+]_{\\text{out}}}{[\\text{K}^+]_{\\text{in}}} \\approx -90\\text{ mV}$$\n` +
+        `   The small trickle of inward $\\text{Na}^+$ leak ($E_{\\text{Na}} \\approx +60\\text{ mV}$) pulls the steady-state Goldman–Hodgkin–Katz voltage slightly positive of $E_{\\text{K}}$ to **$\\approx -70\\text{ mV}$** — and without the $\\text{Na}^+/\\text{K}^+$-ATPase continually replenishing those gradients, the leak currents would gradually run down to $0\\text{ mV}$.`,
+    };
+  }
+
   return null;
 }

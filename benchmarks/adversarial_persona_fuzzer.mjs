@@ -2433,6 +2433,86 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 89. Wave 28A: Aristotle Celarent Universal Exclusion ('No M is P') Contradiction + QA & Density m=rho*V Conservation Repair ──
+  {
+    sessionId: "fuzz_wave28_celarent_and_density_conservation",
+    category: "wave28_celarent_density_diophantine_trie_wal_rtos",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this biology passage: No mammal is cold-blooded. Every whale is a mammal. Whales are cold-blooded.",
+        mustMatch: /NOT_UNDERSTOOD[\s\S]*logical_contradiction/i,
+      },
+      {
+        prompt:
+          "Ingest and verify this biology passage: No mammal is cold-blooded. Every whale is a mammal.",
+        mustMatch: /UNDERSTOOD[\s\S]*celarent_universal_exclusion/,
+      },
+      {
+        prompt: "Based on that passage, is a whale cold-blooded?",
+        mustMatch: /^\*\*No\*\*/,
+      },
+      {
+        prompt:
+          "Ingest and audit this tank spec: Fluid density is 1.2 kg/L. Tank volume is 50 L. Fluid mass is 85 kg.",
+        mustMatch: /physical_law_conservation[\s\S]*60 kg/i,
+      },
+      {
+        prompt: "Fluid mass is 60 kg",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+    ],
+  },
+
+  // ── 90. Wave 28B: Z/mZ Diophantine Obstruction, Handshaking Parity, Trie -> Autocomplete, WAL/ARIES, Priority Inversion & Na+/K+-ATPase ──
+  {
+    sessionId: "fuzz_wave28_diophantine_handshaking_trie_wal_rtos_nak",
+    category: "wave28_celarent_density_diophantine_trie_wal_rtos",
+    turns: [
+      {
+        prompt: "write a python `Trie` class supporting `insert(word)`, `search(word)`, and `starts_with(prefix)`",
+        mustMatch: /class Trie[\s\S]*def starts_with/,
+        pyAssert:
+          't=Trie(); t.insert("apple"); assert t.search("apple") and not t.search("app") and t.starts_with("app")',
+      },
+      {
+        prompt:
+          "now add an `autocomplete(prefix, limit=5)` method returning up to `limit` matching words in lexicographical order",
+        mustMatch: /def autocomplete[\s\S]*sorted/,
+        pyAssert:
+          't=Trie(); [t.insert(w) for w in ["apple","app","application","apt","banana"]]; assert t.autocomplete("app", limit=3)==["app","apple","application"]',
+      },
+      {
+        prompt: "prove that the Diophantine equation x^2 + y^2 = 4*z + 3 has no integer solutions",
+        mustMatch: /HARD_VERIFIED[\s\S]*modular_obstruction_certificate\(ℤ\/4ℤ\)/,
+      },
+      {
+        prompt: "prove or disprove: the Diophantine equation x^2 + y^2 = 13 has no integer solutions",
+        mustMatch: /FALSIFIED[\s\S]*= 13/,
+      },
+      {
+        prompt: "prove that in any finite undirected graph, the number of vertices of odd degree is even",
+        mustMatch: /HARD_VERIFIED[\s\S]*handshaking_double_counting/,
+      },
+      {
+        prompt:
+          "how does a database Write-Ahead Log (WAL) guarantee crash durability while allowing fast sequential writes instead of random B-tree fsyncs?",
+        mustMatch: /pageLSN[\s\S]*flushedLSN[\s\S]*checkpoint/i,
+      },
+      {
+        prompt:
+          "what is priority inversion in a real-time OS (like Mars Pathfinder), and how does priority inheritance fix it?",
+        mustMatch: /Pathfinder[\s\S]*Priority Inheritance/i,
+        mustNotMatch: /Inversion \(geology\)|sedimentary basin/i,
+      },
+      {
+        prompt:
+          "how does the sodium-potassium pump (Na+/K+-ATPase) maintain a neuron's -70 mV resting membrane potential alongside potassium leak channels?",
+        mustMatch: /3\\text\{ Na\}\^\+[\s\S]*2\\text\{ K\}\^\+[\s\S]*Nernst/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

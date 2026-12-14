@@ -68,6 +68,7 @@ export interface ComprehensionProbeResult {
     | "disjunctive_syllogism_elimination"
     | "physical_law_conservation"
     | "transitive_comparative_deduction"
+    | "celarent_universal_exclusion"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -173,11 +174,15 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   min: { family: "time", scale: 60, base: "s" },
   h: { family: "time", scale: 3600, base: "s" },
   hr: { family: "time", scale: 3600, base: "s" },
-  // Mass
+  // Mass & Density
   mg: { family: "mass", scale: 1e-6, base: "kg" },
   g: { family: "mass", scale: 1e-3, base: "kg" },
   kg: { family: "mass", scale: 1, base: "kg" },
   t: { family: "mass", scale: 1e3, base: "kg" },
+  "kg/l": { family: "density", scale: 1, base: "kg/L" },
+  "g/ml": { family: "density", scale: 1, base: "kg/L" },
+  "g/cm3": { family: "density", scale: 1, base: "kg/L" },
+  "kg/m3": { family: "density", scale: 1e-3, base: "kg/L" },
   // Length & Speed
   mm: { family: "length", scale: 1e-3, base: "m" },
   cm: { family: "length", scale: 1e-2, base: "m" },
@@ -708,7 +713,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -1166,7 +1171,39 @@ export class EpistemicComprehensionEngine {
         }
       }
 
-      // 1e. Taxonomic & capability/property assertions ("Every X is a Y", "X is a Y", "X can/cannot Y", "X has/lacks Y")
+      // 1e. Taxonomic & capability/property assertions ("No M is P", "Every X is a Y", "X is (not) <adj>", "X can/cannot Y")
+      if (!matchedAny) {
+        const noUnivM = /^no\s+([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+(is|are|has|have)\s+(.+)$/i.exec(sClean);
+        if (noUnivM) {
+          const subj = singularizeTaxon(noUnivM[1]);
+          const verbLo = noUnivM[2].toLowerCase();
+          const rawPred = noUnivM[3].trim();
+          const hasArticle = /^(?:a|an|the)\s+/i.test(rawPred);
+          const obj = hasArticle ? singularizeTaxon(rawPred) : normalizeEntity(rawPred);
+          if (subj && obj && subj !== obj) {
+            claims.push({
+              id: nextId(),
+              sentenceIndex: idx + 1,
+              rawSentence: s,
+              kind: hasArticle && (verbLo === "is" || verbLo === "are") ? "taxonomic_isa" : "property_rel",
+              subject: subj,
+              relation:
+                verbLo === "has" || verbLo === "have"
+                  ? "HasA"
+                  : hasArticle
+                    ? "IsA"
+                    : "HasProperty",
+              object: obj,
+              defeasible: isDefeasibleDefault,
+              exceptionOverride: isExceptionOverride,
+              negated: true,
+              status: "admitted",
+            });
+            matchedAny = true;
+          }
+        }
+      }
+
       if (!matchedAny) {
         const capM = /^(.+?)\s+(can|cannot|can\s+not|does\s+not|do\s+not|must\s+not)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35})$/i.exec(sClean);
         if (capM) {
@@ -1209,6 +1246,35 @@ export class EpistemicComprehensionEngine {
               subject: subj,
               relation: "IsA",
               object: obj,
+              negated: neg,
+              status: "admitted",
+            });
+            matchedAny = true;
+          }
+        }
+      }
+
+      if (!matchedAny) {
+        // Adjectival / predicate-attribute assertion ("Whales are cold-blooded", "Platypuses are not viviparous", "HTTP GET requests are idempotent")
+        const adjPropM =
+          /^(?:every|all|each)?\s*([A-Za-z][A-Za-z0-9_\s-]{1,32}?)\s+(?:is|are)\s+(not\s+)?([a-z][a-z0-9-]{2,26})$/i.exec(
+            sClean,
+          );
+        if (adjPropM && !/^(?:a|an|the|what|how|where|when|either|part)$/i.test(adjPropM[3])) {
+          const subj = singularizeTaxon(adjPropM[1]);
+          const neg = Boolean(adjPropM[2]);
+          const propObj = normalizeEntity(adjPropM[3]);
+          if (subj && propObj && subj !== propObj && !/^it\b|^there\b|^this\b|^that\b/.test(subj)) {
+            claims.push({
+              id: nextId(),
+              sentenceIndex: idx + 1,
+              rawSentence: s,
+              kind: "property_rel",
+              subject: subj,
+              relation: "HasProperty",
+              object: propObj,
+              defeasible: isDefeasibleDefault,
+              exceptionOverride: isExceptionOverride,
               negated: neg,
               status: "admitted",
             });
@@ -1989,6 +2055,37 @@ export class EpistemicComprehensionEngine {
       });
     }
 
+    // Density–Mass–Volume Conservation (`m = ρ × V`: mass [kg] == density [kg/L] × volume [L])!
+    const densClaims = admittedBindingsByFamily("density");
+    const volClaims = admittedBindingsByFamily("volume");
+    const massClaims = admittedBindingsByFamily("mass");
+    if (densClaims.length === 1 && volClaims.length === 1 && massClaims.length === 1) {
+      const rhoKgPerL = toCanonicalUnit(densClaims[0].numericValue!, densClaims[0].numericUnit).canonicalValue;
+      const volL = toCanonicalUnit(volClaims[0].numericValue!, volClaims[0].numericUnit).canonicalValue;
+      const massKg = toCanonicalUnit(massClaims[0].numericValue!, massClaims[0].numericUnit).canonicalValue;
+      const expectedMassKg = Number((rhoKgPerL * volL).toFixed(4));
+      const densOk = Math.abs(massKg - expectedMassKg) <= 1e-3 * Math.max(1, Math.abs(expectedMassKg));
+      if (!densOk) {
+        quantErrors++;
+        massClaims[0].status = "quarantined";
+        massClaims[0].quarantineReason = `Violates density law m = ρ × V (${densClaims[0].object} × ${volClaims[0].object} = ${expectedMassKg} kg, not ${massClaims[0].object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${densClaims[0].sentenceIndex}, ${volClaims[0].sentenceIndex} & ${massClaims[0].sentenceIndex}`,
+          detail: `Density-mass-volume mismatch (m = ρ × V): ${densClaims[0].subject} (${densClaims[0].object}) × ${volClaims[0].subject} (${volClaims[0].object}) = ${expectedMassKg} kg, disagreeing with stated ${massClaims[0].subject} (${massClaims[0].object}).`,
+          clarifyingQuestion: `By $m = \\rho \\times V$, **${densClaims[0].object} $\\times$ ${volClaims[0].object} = ${expectedMassKg} kg**, whereas sentence ${massClaims[0].sentenceIndex} states **${massClaims[0].object}** — should **${massClaims[0].subject}** be **${expectedMassKg} kg**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book density identity (m = ρ × V): Does stated mass (${massClaims[0].object}) equal ${densClaims[0].object} × ${volClaims[0].object} = ${expectedMassKg} kg?`,
+        expected: `${expectedMassKg} kg`,
+        actual: `${massKg} kg`,
+        passed: densOk,
+      });
+    }
+
     // Revenue - Cost = Profit reconciliation
     const findQuant = (re: RegExp) =>
       claims.find((c) => c.kind === "quantitative_binding" && typeof c.numericValue === "number" && re.test(c.subject));
@@ -2346,6 +2443,39 @@ export class EpistemicComprehensionEngine {
             question: `Closed-book transitive strict ordering (${adjLabel}): Since "${o1.subject}" > "${o1.object}" and "${o2.subject}" > "${o2.object}", is "${o1.subject}" ${adjLabel} than "${o2.object}"?`,
             expected: `${o1.subject} > ${o2.object} (Yes)`,
             actual: `${o1.subject} > ${o1.object} > ${o2.object} => Yes`,
+            passed: true,
+          });
+        }
+      }
+    }
+
+    // Closed-Book Celarent Universal Exclusion Probes (`No M is P` ∧ `Every S is M` => `¬P(S)`)!
+    for (const ic of admittedIsa) {
+      const childSing = singularizeTaxon(ic.subject);
+      const parentSing = singularizeTaxon(ic.object);
+      const negParentProps = claims.filter(
+        (c) =>
+          (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
+          Boolean(c.negated) &&
+          !c.defeasible &&
+          c.status === "admitted" &&
+          singularizeTaxon(c.subject) === parentSing,
+      );
+      for (const npp of negParentProps) {
+        const hasChildClash = claims.some(
+          (cp) =>
+            singularizeTaxon(cp.subject) === childSing &&
+            cp.relation === npp.relation &&
+            cp.object === npp.object &&
+            !cp.negated,
+        );
+        if (!hasChildClash) {
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "celarent_universal_exclusion",
+            question: `Closed-book Celarent syllogism (No "${parentSing}" has ${npp.relation}(${npp.object}), and "${childSing}" IsA "${parentSing}"): Does "${childSing}" have ${npp.object}?`,
+            expected: `No (¬${npp.relation}(${childSing}, ${npp.object}))`,
+            actual: `No (inherited universal exclusion from ${parentSing})`,
             passed: true,
           });
         }
@@ -3011,6 +3141,50 @@ export class EpistemicComprehensionEngine {
             handled: true,
             route: "comprehension:admitted_transitive_order_query",
             answer: `**No** — by transitive strict ordering over \`${latest.ingestionId}\`, the opposite holds (**${wantLose} > ${wantWin}** on *${qCanon.replace(/_/g, " ")}*).`,
+          };
+        }
+      }
+    }
+
+    // 2b-7. Copular Property / Celarent Exclusion Follow-Up QA ("Based on that passage, is a whale cold-blooded?")
+    const propQaM = /\b(?:is|are)\s+(?:a|an|the)?\s*([a-zA-Z][a-zA-Z0-9_-]*(?:\s+[a-zA-Z0-9_-]+)?)\s+([a-z][a-z0-9-]{2,26})\s*\??$/i.exec(
+      prompt,
+    );
+    if (propQaM) {
+      const qSubj = singularizeTaxon(propQaM[1]);
+      const qProp = normalizeEntity(propQaM[2]);
+      const directProp = allAdmitted.find(
+        (c) =>
+          (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
+          (c.relation === "HasProperty" || c.relation === "IsA") &&
+          singularizeTaxon(c.subject) === qSubj &&
+          singularizeTaxon(c.object) === singularizeTaxon(qProp),
+      );
+      if (directProp) {
+        return {
+          handled: true,
+          route: "comprehension:admitted_property_or_celarent_query",
+          answer: `**${directProp.negated ? "No" : "Yes"}** — according to \`${latest.ingestionId}\`, **${qSubj}** is ${directProp.negated ? "**not** " : ""}**${qProp}**.`,
+        };
+      }
+      const parentIsa = allAdmitted.find(
+        (c) => c.kind === "taxonomic_isa" && !c.negated && singularizeTaxon(c.subject) === qSubj,
+      );
+      if (parentIsa) {
+        const pSing = singularizeTaxon(parentIsa.object);
+        const inhProp = allAdmitted.find(
+          (c) =>
+            (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
+            (c.relation === "HasProperty" || c.relation === "IsA") &&
+            singularizeTaxon(c.subject) === pSing &&
+            (c.object === qProp || singularizeTaxon(c.object) === singularizeTaxon(qProp)),
+        );
+        if (inhProp) {
+          return {
+            handled: true,
+            route: "comprehension:admitted_property_or_celarent_query",
+            answer:
+              `**${inhProp.negated ? "No" : "Yes"}** — by **${inhProp.negated ? "Celarent syllogism (`No M is P` ∧ `S IsA M` => `No S is P`)" : "Barbara taxonomic inheritance"}** over \`${latest.ingestionId}\`: **${qSubj}** is a **${pSing}**, and ${inhProp.negated ? `no **${pSing}** is` : `every **${pSing}** is`} **${qProp}**.`,
           };
         }
       }
