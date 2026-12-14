@@ -589,6 +589,9 @@ export function isGoalDrivenChecklistRequest(prompt) {
     if (/^(?:add|append|put|insert)\b[\s\S]*?\bto\s+(?:the\s+|my\s+)?(?:checklist|todo\s+list|task\s+list)\b/i.test(lo)) {
         return false;
     }
+    if (/\b(?:checklist|todo\s+list|task\s+list)\b\s*(?:with|containing|items?\s*:|:)\s*[^,;\n]+[,;]/i.test(prompt)) {
+        return false;
+    }
     return (/\b(make|create|build|draft|write|generate|put\s+together|give\s+me)\b[\s\S]*?\b(checklist|execution\s+plan|30[\s-]*day|roadmap|action\s+plan|launch\s+plan|sprint\s+plan)\b/i.test(lo) ||
         /\b(more\s+concrete|week\s+by\s+week|actual\s+engineering\s+deliverables|tighten\s+(?:the\s+)?checklist|rewrite\s+(?:the\s+)?checklist)\b/i.test(lo));
 }

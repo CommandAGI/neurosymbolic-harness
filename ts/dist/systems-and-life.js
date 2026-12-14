@@ -957,6 +957,213 @@ export function trySymbolicMathAndPuzzles(prompt) {
             answer: `**All 12 months** have at least 28 days (every month reaches day 28; only **February** has *exactly* 28 days in non-leap years).`,
         };
     }
+    // 2p. Number Theory: GCD/LCM, Modular Exponentiation (BigInt), Base Conversions & Parity-Divisibility Constraints
+    if (/\b(?:gcd|greatest\s+common\s+divisor|lcm|least\s+common\s+multiple)\b/i.test(lo)) {
+        const ints = [...prompt.matchAll(/\b(\d{1,12})\b/g)].map((m) => Number(m[1])).filter((n) => n > 0);
+        if (ints.length >= 2) {
+            const gcd2 = (a, b) => (b === 0 ? a : gcd2(b, a % b));
+            const lcm2 = (a, b) => (a / gcd2(a, b)) * b;
+            const g = ints.reduce((acc, x) => gcd2(acc, x));
+            const l = ints.reduce((acc, x) => lcm2(acc, x));
+            return {
+                handled: true,
+                route: "math:gcd_lcm",
+                answer: `For \`(${ints.join(", ")})\`:\n\n` +
+                    `• **GCD:** **${g.toLocaleString("en-US")}**\n` +
+                    `• **LCM:** **${l.toLocaleString("en-US")}**`,
+            };
+        }
+    }
+    const modPowM = /\b(\d{1,12})\s*(?:\^|\*\*)\s*(\d{1,12})\s*(?:mod|modulo|%)\s*(\d{1,12})\b/i.exec(prompt);
+    if (modPowM) {
+        let base = BigInt(modPowM[1]);
+        let exp = BigInt(modPowM[2]);
+        const mod = BigInt(modPowM[3]);
+        if (mod > 0n) {
+            let res = 1n % mod;
+            base = base % mod;
+            while (exp > 0n) {
+                if (exp & 1n)
+                    res = (res * base) % mod;
+                exp >>= 1n;
+                base = (base * base) % mod;
+            }
+            return {
+                handled: true,
+                route: "math:modular_exponentiation",
+                answer: `**${res.toString()}**\n\n$$${modPowM[1]}^{${modPowM[2]}} \\equiv \\mathbf{${res.toString()}} \\pmod{${modPowM[3]}}$$`,
+            };
+        }
+    }
+    // Multi-radix base conversions ("convert 255 from decimal to binary and hexadecimal", "convert binary 101101 to decimal")
+    if (/\bconvert\b/i.test(lo) && /\b(?:binary|hex(?:adecimal)?|octal|decimal)\b/i.test(lo)) {
+        const binToDecM = /\bbinary\s+([01]{2,64})\s+to\s+decimal\b|\b([01]{2,64})\s+(?:from\s+|in\s+)?binary\s+to\s+decimal\b/i.exec(prompt);
+        if (binToDecM) {
+            const bits = binToDecM[1] || binToDecM[2];
+            const val = BigInt(`0b${bits}`);
+            return {
+                handled: true,
+                route: "math:base_conversion",
+                answer: `Binary \`${bits}\` = **${val.toString(10)}** in decimal *(hex: \`0x${val.toString(16).toUpperCase()}\`)*.`,
+            };
+        }
+        const hexToDecM = /\bhex(?:adecimal)?\s+(?:0x)?([0-9a-f]{1,16})\s+to\s+decimal\b/i.exec(prompt);
+        if (hexToDecM) {
+            const hx = hexToDecM[1];
+            const val = BigInt(`0x${hx}`);
+            return {
+                handled: true,
+                route: "math:base_conversion",
+                answer: `Hex \`0x${hx.toUpperCase()}\` = **${val.toString(10)}** in decimal *(binary: \`${val.toString(2)}\`)*.`,
+            };
+        }
+        const decToM = /\bconvert\s+(\d{1,15})\s+(?:from\s+decimal\s+)?to\s+([a-z,\s]+)$/i.exec(prompt.replace(/[?.!]+$/, ""));
+        if (decToM && /\b(?:binary|hex(?:adecimal)?|octal)\b/i.test(decToM[2])) {
+            const n = BigInt(decToM[1]);
+            const targets = decToM[2].toLowerCase();
+            const parts = [];
+            if (/binary/.test(targets))
+                parts.push(`• **Binary (base 2):** \`${n.toString(2)}\` (\`0b${n.toString(2)}\`)`);
+            if (/hex/.test(targets))
+                parts.push(`• **Hexadecimal (base 16):** \`${n.toString(16).toUpperCase()}\` (\`0x${n.toString(16).toUpperCase()}\`)`);
+            if (/octal/.test(targets))
+                parts.push(`• **Octal (base 8):** \`${n.toString(8)}\` (\`0o${n.toString(8)}\`)`);
+            return {
+                handled: true,
+                route: "math:base_conversion",
+                answer: `Base conversions for decimal **${n.toString(10)}**:\n\n${parts.join("\n")}`,
+            };
+        }
+    }
+    // Algebraic 2=1 / a=b division-by-zero proof fallacy detector
+    if (/\ba\s*=\s*b\b/i.test(lo) && /\bdivid(?:e|ing)\b[\s\S]*?\ba\s*-\s*b\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "math:proof_fallacy_division_by_zero",
+            answer: `**The flaw is illegal division by zero when dividing both sides by $(a - b)$:**\n\n` +
+                `• Premise 1 sets $a = b$, which immediately implies **$a - b = 0$**.\n` +
+                `• In the step $(a - b)(a + b) = b(a - b)$ (which simply states $0 = 0$), canceling $(a - b)$ divides by **$0$**, which is undefined in any field and allows deriving arbitrary false equalities like $2 = 1$.`,
+        };
+    }
+    // Unsatisfiable / Bounded Number-Theory Parity + Divisibility Constraint Solver ("positive integer divisible by 6 and odd")
+    const divOddM = /\b(?:positive\s+)?integer\b[\s\S]*?\bdivisible\s+by\s+(\d+)\b[\s\S]*?\band\s+(odd|even)\b/i.exec(prompt);
+    if (divOddM) {
+        const m = Number(divOddM[1]);
+        const wantOdd = divOddM[2].toLowerCase() === "odd";
+        if (wantOdd && m % 2 === 0) {
+            return {
+                handled: true,
+                route: "math:unsatisfiable_parity_constraint",
+                answer: `**Impossible — no such integer exists.**\n\n` +
+                    `Because **${m} = 2 × ${m / 2}** is even, every integer divisible by ${m} has the form $n = ${m}k = 2(${m / 2}k)$, which is **strictly even** and can never be odd.`,
+            };
+        }
+        const witness = wantOdd ? (m % 2 === 1 ? m : null) : (m % 2 === 0 ? m : 2 * m);
+        if (witness !== null) {
+            return {
+                handled: true,
+                route: "math:divisibility_witness",
+                answer: `**${witness}** satisfies both constraints (divisible by ${m}: \`${witness} / ${m} = ${witness / m}\`, and **${wantOdd ? "odd" : "even"}**).`,
+            };
+        }
+    }
+    // 2q. Quantitative Finance & Statistics: Expected Value, NPV, CAGR, Pearson r & Break-Even Units
+    if (/\bexpected\s+value\b/i.test(lo) && /\bprobability\b/i.test(lo)) {
+        const pairs = [...prompt.matchAll(/(-?\$?\d+(?:\.\d+)?)\s+with\s+probability\s+(\d+(?:\.\d+)?%?)/gi)];
+        if (pairs.length >= 2) {
+            const parsedPairs = pairs.map((m) => {
+                const val = Number(m[1].replace(/\$/g, ""));
+                const pRaw = m[2];
+                const p = pRaw.endsWith("%") ? Number(pRaw.slice(0, -1)) / 100 : Number(pRaw);
+                return { val, p, hasDollar: m[1].includes("$") };
+            });
+            const ev = parsedPairs.reduce((acc, item) => acc + item.val * item.p, 0);
+            const isUsd = parsedPairs.some((x) => x.hasDollar);
+            return {
+                handled: true,
+                route: "math:expected_value",
+                answer: `**Expected Value $E[X] =$ ${isUsd ? `$${ev.toFixed(2)}` : fmtNum(ev, 4)}**\n\n` +
+                    `$$E[X] = \\sum_i x_i p_i = ${parsedPairs.map((x) => `(${x.val})(${x.p})`).join(" + ")} = ${isUsd ? `\\$${ev.toFixed(2)}` : fmtNum(ev, 4)}$$`,
+            };
+        }
+    }
+    if (/\b(?:npv|net\s+present\s+value)\b/i.test(lo)) {
+        const rateM = /(\d+(?:\.\d+)?)\s*%\s*(?:discount\s+rate|rate|wacc)/i.exec(prompt);
+        const outlayM = /(-\s*\$?\s*[\d,]+(?:\.\d+)?|\$?\s*[\d,]+(?:\.\d+)?)\s*(?:initial\s+)?outlay|initial\s+(-\s*\$?\s*[\d,]+(?:\.\d+)?)\s*outlay/i.exec(prompt);
+        const cfBlockM = /cash\s+flows?\s+of\s+([^\n]+?)\s+(?:in\s+years?|at\s+a)/i.exec(prompt);
+        if (rateM && outlayM && cfBlockM) {
+            const r = Number(rateM[1]) / 100;
+            const raw0 = (outlayM[1] || outlayM[2]).replace(/[$\s,]/g, "");
+            const cf0 = raw0.startsWith("-") ? Number(raw0) : -Math.abs(Number(raw0));
+            const cfs = [...cfBlockM[1].matchAll(/\$?\s*(-?[\d,]+(?:\.\d+)?)/g)].map((m) => Number(m[1].replace(/,/g, "")));
+            if (cfs.length >= 1) {
+                const pvSum = cfs.reduce((acc, c, idx) => acc + c / Math.pow(1 + r, idx + 1), 0);
+                const npv = cf0 + pvSum;
+                return {
+                    handled: true,
+                    route: "math:net_present_value",
+                    answer: `**NPV = $${npv.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}**\n\n` +
+                        `$$\\text{NPV} = ${cf0} + ${cfs.map((c, i) => `\\frac{${c}}{(1 + ${r})^{${i + 1}}}`).join(" + ")} = \\$${npv.toFixed(2)}$$`,
+                };
+            }
+        }
+    }
+    if (/\bcagr\b|\bcompound\s+annual\s+growth\s+rate\b/i.test(lo)) {
+        const cagrM = /\bfrom\s+\$?\s*([\d,]+(?:\.\d+)?)\s+to\s+\$?\s*([\d,]+(?:\.\d+)?)\s+(?:over|in)\s+(\d+(?:\.\d+)?)\s*years?/i.exec(prompt);
+        if (cagrM) {
+            const v0 = Number(cagrM[1].replace(/,/g, ""));
+            const vt = Number(cagrM[2].replace(/,/g, ""));
+            const yrs = Number(cagrM[3]);
+            if (v0 > 0 && vt > 0 && yrs > 0) {
+                const cagr = (Math.pow(vt / v0, 1 / yrs) - 1) * 100;
+                return {
+                    handled: true,
+                    route: "math:cagr",
+                    answer: `**CAGR = ${cagr.toFixed(2)}%**\n\n` +
+                        `$$\\text{CAGR} = \\left(\\frac{${vt.toLocaleString("en-US")}}{${v0.toLocaleString("en-US")}}\\right)^{1/${yrs}} - 1 = ${cagr.toFixed(2)}\\%$$`,
+                };
+            }
+        }
+    }
+    if (/\b(?:pearson\s+)?correlation(?:\s+coefficient)?\b/i.test(lo)) {
+        const vecs = [...prompt.matchAll(/\[\s*([-0-9.,\s]+)\s*\]/g)];
+        if (vecs.length >= 2) {
+            const xs = vecs[0][1].split(",").map((s) => Number(s.trim()));
+            const ys = vecs[1][1].split(",").map((s) => Number(s.trim()));
+            if (xs.length === ys.length && xs.length >= 2 && xs.every(Number.isFinite) && ys.every(Number.isFinite)) {
+                const n = xs.length;
+                const mx = xs.reduce((a, b) => a + b, 0) / n;
+                const my = ys.reduce((a, b) => a + b, 0) / n;
+                const cov = xs.reduce((acc, x, i) => acc + (x - mx) * (ys[i] - my), 0);
+                const sx = Math.sqrt(xs.reduce((acc, x) => acc + (x - mx) ** 2, 0));
+                const sy = Math.sqrt(ys.reduce((acc, y) => acc + (y - my) ** 2, 0));
+                const r = sx > 0 && sy > 0 ? cov / (sx * sy) : 0;
+                return {
+                    handled: true,
+                    route: "math:pearson_correlation",
+                    answer: `**Pearson $r =$ ${fmtNum(r, 4)}** *(for $n = ${n}$ paired observations, $\\bar{x} = ${fmtNum(mx)}$, $\\bar{y} = ${fmtNum(my)}$)*.`,
+                };
+            }
+        }
+    }
+    if (/\bbreak[-\s]*even\b/i.test(lo)) {
+        const priceM = /sells?\s+for\s+\$\s*([\d,]+(?:\.\d+)?)/i.exec(prompt);
+        const varM = /\$\s*([\d,]+(?:\.\d+)?)\s+variable\s+cost/i.exec(prompt);
+        const fixM = /\$\s*([\d,]+(?:\.\d+)?)\s+(?:[a-z]+\s+)?fixed\s+costs?/i.exec(prompt);
+        if (priceM && varM && fixM) {
+            const p = Number(priceM[1].replace(/,/g, ""));
+            const v = Number(varM[1].replace(/,/g, ""));
+            const f = Number(fixM[1].replace(/,/g, ""));
+            if (p > v) {
+                const units = Math.ceil(f / (p - v));
+                return {
+                    handled: true,
+                    route: "math:break_even_units",
+                    answer: `**${units.toLocaleString("en-US")} units** to break even *(unit contribution margin = $\\$${fmtNum(p - v)}$, break-even revenue = $\\$${(units * p).toLocaleString("en-US")}$)*.`,
+                };
+            }
+        }
+    }
     // 3. Compound Interest ("If I invest $10,000 at 8% annual compound interest for 10 years...")
     const ciM = /\$\s*([\d,]+(?:\.\d+)?)\b[\s\S]*?(\d+(?:\.\d+)?)\s*%[\s\S]*?\b(?:compound|interest)\b[\s\S]*?(\d+(?:\.\d+)?)\s*years?/i.exec(prompt);
     if (ciM) {
@@ -1384,6 +1591,63 @@ export function trySystemsAndMechanismReasoning(prompt) {
                 `• **Dirty Read** *(prevented by \`READ COMMITTED\`)*: Transaction $T_1$ reads uncommitted row modifications written by $T_2$; if $T_2$ rolls back, $T_1$ observed data that never existed.\n` +
                 `• **Non-Repeatable Read** *(prevented by \`REPEATABLE READ\`)*: $T_1$ reads the **same existing row** twice and gets different column values because $T_2$ committed an \`UPDATE\` or \`DELETE\` on that row in between.\n` +
                 `• **Phantom Read** *(prevented by \`SERIALIZABLE\`, and by MVCC snapshot isolation in PostgreSQL)*: $T_1$ re-runs a **range/predicate query** (\`WHERE amount > 100\`) and sees **newly inserted or deleted rows** committed by $T_2$ that were absent on the first scan.`,
+        };
+    }
+    // 0d. Networking (CIDR Subnetting), HTTP 401 vs 403, JWT vs Sessions, Linux Load Average & DOM XSS Doctor
+    const cidrM = /\/([0-9]|[12][0-9]|3[0-2])\b[\s\S]*?\b(?:ipv4|subnet|usable\s+hosts?|ip\s+addresses)\b|\b(?:usable\s+hosts?|ip\s+addresses)\b[\s\S]*?\/([0-9]|[12][0-9]|3[0-2])\b/i.exec(prompt);
+    if (cidrM) {
+        const prefix = Number(cidrM[1] || cidrM[2]);
+        const hostBits = 32 - prefix;
+        const total = Math.pow(2, hostBits);
+        const usable = prefix === 32 ? 1 : prefix === 31 ? 2 : Math.max(0, total - 2);
+        return {
+            handled: true,
+            route: "systems:ipv4_cidr_subnet",
+            answer: `A **\`/${prefix}\` IPv4 subnet** has **$32 - ${prefix} = ${hostBits}$ host bits**:\n\n` +
+                `• **Total IPv4 addresses:** $2^{${hostBits}} =$ **${total.toLocaleString("en-US")}**\n` +
+                `• **Usable host IP addresses:** **${usable.toLocaleString("en-US")}**${prefix <= 30 ? ` *(subtracting 1 network address and 1 broadcast address)*` : ""}`,
+        };
+    }
+    if (/\b401\b[\s\S]*?\b403\b|\b403\b[\s\S]*?\b401\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:http_401_vs_403",
+            answer: `**HTTP \`401 Unauthorized\` vs. \`403 Forbidden\` (RFC 9110):**\n\n` +
+                `• **\`401 Unauthorized\` (Authentication missing/invalid):** *"Who are you?"* — The request lacks valid authentication credentials (missing/expired token or session). Re-authenticating can succeed.\n` +
+                `• **\`403 Forbidden\` (Authorization denied):** *"I know who you are, and you lack permission."* — The caller's identity is authenticated, but their role/ACL does not grant access to this resource; re-sending the same credentials will still be rejected.`,
+        };
+    }
+    if (/\bjwt\b[\s\S]*?\b(?:sessions?|cookies?)\b|\b(?:sessions?|cookies?)\b[\s\S]*?\bjwt\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:jwt_vs_session_cookies",
+            answer: `**Stateless JWTs vs. Server-Side Session Cookies:**\n\n` +
+                `• **Revocation & Logout:** **Server-side sessions** allow **instant revocation** (deleting one Redis/DB row kills compromised sessions immediately). **Stateless JWTs** remain valid until \`exp\` unless you maintain a server-side denylist or use very short-lived (5–15 min) access JWTs paired with revocable refresh tokens.\n` +
+                `• **Browser Storage Security:** Never store tokens in \`localStorage\` (readable by any XSS payload). Use **\`HttpOnly; Secure; SameSite=Lax\` cookies** (+ CSRF protection) for web apps, and reserve bearer JWTs for service-to-service / API gateways where zero-DB signature verification matters.`,
+        };
+    }
+    const loadAvgM = /\b(\d+)[-\s]*core\b[\s\S]*?\bload\s+average\s+of\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (loadAvgM) {
+        const cores = Number(loadAvgM[1]);
+        const load = Number(loadAvgM[2]);
+        const ratio = cores > 0 ? load / cores : load;
+        return {
+            handled: true,
+            route: "systems:linux_load_average",
+            answer: `On a **${cores}-core Linux server**, a load average of **${fmtNum(load)}** represents **${fmtNum(ratio, 2)}× core saturation**:\n\n` +
+                `• Linux load average counts **both runnable CPU threads (\`R\` state) AND threads blocked in uninterruptible kernel I/O (\`D\` state, e.g. disk/NFS stalls)**.\n` +
+                `• With ${cores} cores, \`${fmtNum(cores)}.0\` means full CPU capacity with zero queue; \`${fmtNum(load)}\` means on average **${fmtNum(cores)} tasks are executing/stalled on cores while ~${fmtNum(Math.max(0, load - cores))} additional tasks wait queued** — inspect \`vmstat 1\` / \`pidstat\` to check whether CPU (\`us + sy\`) or disk I/O wait (\`wa\`) is driving the queue.`,
+        };
+    }
+    if (/\binnerhtml\b/i.test(lo) && /\b(?:security|vulnerability|xss|fix|unsafe)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:security_dom_xss_innerhtml",
+            answer: `**Vulnerability — DOM-Based Cross-Site Scripting (XSS):**\n\n` +
+                `Assigning untrusted user input to \`element.innerHTML\` parses and executes injected HTML/JavaScript payloads (such as \`<img src=x onerror="fetch(...)">\`) in the victim's origin.\n\n` +
+                `• **Fix (plain text):** Assign to **\`element.textContent\`**, which treats the string strictly as inert text nodes:\n` +
+                "```javascript\nelement.textContent = userComment;\n```\n" +
+                `• **If rich HTML formatting is genuinely required:** Pass through an allowlist sanitizer (\`DOMPurify.sanitize(userComment)\`) plus a strict \`Content-Security-Policy\`.`,
         };
     }
     // 1. Node.js / V8 Memory Leak Debugging

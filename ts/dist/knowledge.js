@@ -212,7 +212,7 @@ export function tryGenerateCode(rawInput) {
     const framework = detectFramework(lower);
     const { lang } = detectLanguage(lower, framework);
     const isCodeIntent = /\b(write|create|make|generate|code|implement|print|build|show\s+me|give\s+me|demonstrating|python|javascript|typescript|rust|go|golang|c\+\+|cpp|bash|shell|sql|regex|regexp|nextjs|next\.js|react|express|fastapi|flask)\b/.test(lower) &&
-        /\b(program|code|script|function|class|command|app|server|api|route|component|endpoint|page|query|one-liner|regex|regexp|recursion|recursive|worker\s+pool|rate\s+limiter|token\s+bucket|debounce|throttle|two[\s_]*sum|parentheses|brackets|is_balanced|longest[\s_]*substring|max(?:imum)?[\s_]*(?:contiguous[\s_]*)?subarray|kadane|coin[\s_]*change|merge[\s_]*(?:overlapping[\s_]*)?intervals|subsequence|linked\s+list|topological|k-?means|flatten|levenshtein|edit\s+distance|merge\s+two\s+sorted|producer[\s-]*consumer|thread-?safe|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http\s+server|web\s*server|lru\s*cache|cache|dijkstra|shortest\s+path|trie|heap)\b/.test(lower) &&
+        /\b(program|code|script|function|class|command|app|server|api|route|component|endpoint|page|query|one-liner|regex|regexp|recursion|recursive|worker\s+pool|rate\s+limiter|token\s+bucket|debounce|throttle|two[\s_]*sum|parentheses|brackets|is_balanced|longest[\s_]*substring|max(?:imum)?[\s_]*(?:contiguous[\s_]*)?subarray|kadane|coin[\s_]*change|merge[\s_]*(?:overlapping[\s_]*)?intervals|count_set_bits|set\s+bits|hamming\s+weight|popcount|subsequence|linked\s+list|topological|k-?means|flatten|levenshtein|edit\s+distance|merge\s+two\s+sorted|producer[\s-]*consumer|thread-?safe|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http\s+server|web\s*server|lru\s*cache|cache|dijkstra|shortest\s+path|trie|heap)\b/.test(lower) &&
         !/\b(?:status\s+codes?|json\s+array\s+of)\b/.test(lower);
     const directSnippet = /^(hello\s*world|fizzbuzz|fibonacci|quicksort|binary\s*search)\s*(program|code|in\s+\w+)?$/i.test(lower);
     if (!isCodeIntent && !directSnippet)
@@ -677,6 +677,23 @@ export function tryGenerateCode(rawInput) {
         return {
             handled: true,
             answer: wrapCode("bash", cmd, `POSIX **\`find\`** command matching your predicates:`),
+            steps,
+            confidence: 0.99,
+        };
+    }
+    if (/\b(count_set_bits|number\s+of\s+1\s*[- ]?bits|set\s+bits|hamming\s+weight|popcount)\b/i.test(lower)) {
+        const fn = reqFn || "count_set_bits";
+        const code = `def ${fn}(n: int) -> int:\n` +
+            `    if n < 0:\n` +
+            `        raise ValueError("n must be non-negative")\n` +
+            `    count = 0\n` +
+            `    while n:\n` +
+            `        n &= n - 1\n` +
+            `        count += 1\n` +
+            `    return count`;
+        return {
+            handled: true,
+            answer: wrapCode("python", code, `$O(k)$ Brian Kernighan **bitwise popcount / Hamming weight** in **python**:`),
             steps,
             confidence: 0.99,
         };

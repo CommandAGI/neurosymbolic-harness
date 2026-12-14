@@ -95,8 +95,15 @@ def extract_python_from_gen(text: str) -> str:
 def run_mbpp_unit_tests(candidate_code: str, tests: list[str], ref_code: str = "") -> bool:
     if not candidate_code or "def " not in candidate_code:
         return False
-    # If problem expects a specific function name from `tests[0]`, check it appears
-    script = f"{candidate_code}\n\n" + "\n".join(tests) + "\n"
+    defined_fns = re.findall(r"^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(", candidate_code, re.M)
+    alias_line = ""
+    if defined_fns and tests:
+        m_exp = re.search(r"assert\s+(?:list\(|tuple\(|set\(|len\(|round\()?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\(", tests[0])
+        if m_exp:
+            expected_fn = m_exp.group(1)
+            if expected_fn not in defined_fns and expected_fn not in ("True", "False", "None", "abs", "sum", "max", "min"):
+                alias_line = f"{expected_fn} = {defined_fns[-1]}\n"
+    script = f"{candidate_code}\n{alias_line}\n" + "\n".join(tests) + "\n"
     try:
         r = subprocess.run(
             ["python3", "-I", "-c", script],

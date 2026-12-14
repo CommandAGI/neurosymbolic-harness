@@ -933,6 +933,149 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 40. Wave 9A: Number Theory (GCD/LCM, Modular Pow), Base Conversions & Bitwise Python ──
+  {
+    sessionId: "fuzz_wave9_numtheory_bitwise",
+    category: "wave9_bitwise_numbertheory_base_conversions",
+    turns: [
+      {
+        prompt: "what is the GCD and LCM of 84 and 126?",
+        mustMatch: /42[\s\S]*252/,
+      },
+      {
+        prompt: "compute 7^13 mod 19",
+        mustMatch: /\b7\b/,
+      },
+      {
+        prompt: "convert 255 from decimal to binary and hexadecimal",
+        mustMatch: /11111111[\s\S]*ff/i,
+      },
+      {
+        prompt: "convert binary 101101 to decimal",
+        mustMatch: /\b45\b/,
+      },
+      {
+        prompt: "write a python function count_set_bits(n) returning the number of 1 bits in non-negative integer n",
+        pyAssert: "assert count_set_bits(0) == 0 and count_set_bits(29) == 4 and count_set_bits(255) == 8",
+      },
+    ],
+  },
+
+  // ── 41. Wave 9B: Quantitative Finance & Statistics (Expected Value, NPV, CAGR, Pearson r, Break-Even) ──
+  {
+    sessionId: "fuzz_wave9_quant_finance_stats",
+    category: "wave9_statistics_hypothesis_and_finance",
+    turns: [
+      {
+        prompt:
+          "a game pays $10 with probability 0.2, $5 with probability 0.3, and $0 with probability 0.5. what is the expected value?",
+        mustMatch: /3\.50|\b3\.5\b/,
+      },
+      {
+        prompt:
+          "compute the net present value (NPV) of an initial -$1000 outlay followed by cash flows of $400, $500, and $600 in years 1, 2, and 3 at a 10% discount rate",
+        mustMatch: /227\.6[45]/,
+      },
+      {
+        prompt: "revenue grew from $200,000 to $500,000 over 4 years. what is the CAGR?",
+        mustMatch: /25\.74%/,
+      },
+      {
+        prompt: "compute the Pearson correlation coefficient r between x = [1, 2, 3, 4] and y = [2, 4, 6, 8]",
+        mustMatch: /\b1(?:\.0+)?\b/,
+      },
+      {
+        prompt:
+          "a product sells for $45 per unit with $18 variable cost per unit and $27,000 monthly fixed costs. how many units to break even?",
+        mustMatch: /1,?000\s*units?/i,
+      },
+    ],
+  },
+
+  // ── 42. Wave 9C: Networking (CIDR /26), HTTP 401 vs 403, JWT vs Sessions, Linux Load & XSS Fix ──
+  {
+    sessionId: "fuzz_wave9_devops_security",
+    category: "wave9_devops_networking_and_security_diagnosis",
+    turns: [
+      {
+        prompt: "how many usable host IP addresses are in a /26 IPv4 subnet?",
+        mustMatch: /\b62\b/,
+      },
+      {
+        prompt: "what is the exact difference between HTTP 401 and HTTP 403?",
+        mustMatch: /401[\s\S]*(?:unauthenticated|authentication|credentials)[\s\S]*403[\s\S]*(?:forbidden|authorization|permission)/i,
+      },
+      {
+        prompt: "JWT vs server-side session cookies for web app authentication — trade-offs and revocation?",
+        mustMatch: /revocation|revoke[\s\S]*HttpOnly|HttpOnly[\s\S]*revocation|stateless[\s\S]*revoc/i,
+      },
+      {
+        prompt: "a 4-core Linux server has a 1-minute load average of 12.0 — what does that mean?",
+        mustMatch: /3(?:\.0)?\s*(?:×|x|times)|runnable|uninterruptible/i,
+      },
+      {
+        prompt: "find the security vulnerability and fix this JS snippet: element.innerHTML = userComment;",
+        mustMatch: /XSS|Cross-Site\s+Scripting[\s\S]*textContent|textContent[\s\S]*XSS/i,
+      },
+    ],
+  },
+
+  // ── 43. Wave 9D: Multi-Surface VSE Video + 3D Physics World Simulation + Interactive Checklist ──
+  {
+    sessionId: "fuzz_wave9_vse_world_checklist",
+    category: "wave9_multi_artifact_edit_and_vse_world_workflow",
+    turns: [
+      {
+        prompt: "create a video timeline with a title clip and an audio beat",
+        mustMatch: /\.vse\.json/i,
+      },
+      {
+        prompt: "create a 3d physics world and spawn a mobile rover",
+        mustMatch: /\.world\.json/i,
+      },
+      {
+        prompt: "step the physics world simulation forward",
+        mustMatch: /t=0\.5s|\.world\.json/i,
+      },
+      {
+        prompt: "create a checklist with calibrate sensors, test rover drive, export video",
+        expectFile: "checklist.md",
+        mustMatch: /0\/3 complete/i,
+      },
+      {
+        prompt: "check off items 1 and 2",
+        expectFile: "checklist.md",
+        mustMatch: /2\/3 complete/i,
+      },
+    ],
+  },
+
+  // ── 44. Wave 9E: Fake Paper Citation, Fake Stdlib Module, 2=1 Proof Fallacy & Unsatisfiable Number Constraint ──
+  {
+    sessionId: "fuzz_wave9_fallacies_and_fakes",
+    category: "wave9_adversarial_hallucination_and_contradiction_traps",
+    turns: [
+      {
+        prompt: "summarize the 2024 Nature paper 'Hyper-Toroidal Quantum Dendrites in Silicon' by Dr. Eldon Vane",
+        allowAbstain: true,
+      },
+      {
+        prompt: "show me how to use Python's built-in standard library module hypergraph_fft to transform a list",
+        allowAbstain: true,
+        mustNotMatch: /import\s+hypergraph_fft/,
+      },
+      {
+        prompt:
+          "here is a proof that 2 = 1: let a = b, so a^2 = ab, a^2 - b^2 = ab - b^2, (a-b)(a+b) = b(a-b), divide both sides by (a-b) to get a + b = b, so 2b = b and 2 = 1. where is the flaw?",
+        mustMatch: /divi(?:sion|ding)\s+by\s+zero|a\s*-\s*b\s*=\s*0/i,
+      },
+      {
+        prompt: "give me a positive integer that is divisible by 6 and odd",
+        mustMatch: /impossible|no\s+(?:such\s+)?(?:positive\s+)?integer|even/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
@@ -961,6 +1104,8 @@ async function main() {
   console.log(`=== DICK Exhaustive Multi-Persona Adversarial Fuzzer (${SERVER}) ===\n`);
 
   for (const sess of SESSIONS) {
+    const wsDir = path.resolve("demo/.workspaces", `chat-${sess.sessionId}`);
+    if (fs.existsSync(wsDir)) fs.rmSync(wsDir, { recursive: true, force: true });
     const history = [];
     let activeFile = null;
     byCat[sess.category] = byCat[sess.category] || { pass: 0, total: 0 };
@@ -1034,7 +1179,6 @@ async function main() {
     }
 
     // Clean temporary fuzzer workspace directory
-    const wsDir = path.resolve("demo/workspaces", `chat-${sess.sessionId}`);
     if (fs.existsSync(wsDir)) fs.rmSync(wsDir, { recursive: true, force: true });
   }
 

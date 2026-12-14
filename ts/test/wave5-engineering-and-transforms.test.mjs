@@ -236,3 +236,34 @@ test("Wave 8: JSON-array tabular analytics, voltage divider, Shannon entropy, F1
     /\*\*All 12 months\*\*/
   );
 });
+
+test("Wave 9: GCD/LCM, BigInt modular pow, base conversions, NPV/CAGR/Pearson r, CIDR /26, DOM XSS & division-by-zero proof fallacy", () => {
+  assert.match(trySymbolicMathAndPuzzles("what is the GCD and LCM of 84 and 126?")?.answer || "", /42[\s\S]*252/);
+  assert.match(trySymbolicMathAndPuzzles("compute 7^13 mod 19")?.answer || "", /\*\*7\*\*/);
+  assert.match(
+    trySymbolicMathAndPuzzles("convert 255 from decimal to binary and hexadecimal")?.answer || "",
+    /11111111[\s\S]*FF/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles(
+      "compute the net present value (NPV) of an initial -$1000 outlay followed by cash flows of $400, $500, and $600 in years 1, 2, and 3 at a 10% discount rate"
+    )?.answer || "",
+    /227\.65/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("revenue grew from $200,000 to $500,000 over 4 years. what is the CAGR?")?.answer || "",
+    /25\.74%/
+  );
+  assert.match(
+    trySystemsAndMechanismReasoning("how many usable host IP addresses are in a /26 IPv4 subnet?")?.answer || "",
+    /\*\*62\*\*/
+  );
+  assert.match(
+    trySystemsAndMechanismReasoning("find the security vulnerability and fix this JS snippet: element.innerHTML = userComment;")?.answer || "",
+    /XSS[\s\S]*textContent/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("give me a positive integer that is divisible by 6 and odd")?.answer || "",
+    /Impossible/
+  );
+});
