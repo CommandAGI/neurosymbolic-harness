@@ -88,6 +88,7 @@ export interface ComprehensionProbeResult {
     | "inclusion_exclusion_union_probability"
     | "bayes_conditional_probability_reconciliation"
     | "total_probability_partition_reconciliation"
+    | "expected_value_lottery_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -886,8 +887,35 @@ export class EpistemicComprehensionEngine {
           matchedAny = true;
         }
       }
-      const indepEventsM =
+      const lotteryOutcomeM =
         !jointProbM && !unionProbM && !condProbNegM && !condProbM
+          ? /^outcome\s+([a-zA-Z0-9_-]{1,24})\s+(?:pays|yields|returns)\s+(\$?)(-?\d+(?:\.\d+)?)\s*([a-zA-Z%]*)\s+with\s+probability\s+(\d+(?:\.\d+)?)\s*%$/i.exec(
+              sClean,
+            )
+          : null;
+      if (lotteryOutcomeM) {
+        const outName = normalizeEntity(lotteryOutcomeM[1]);
+        const hasDol = lotteryOutcomeM[2] === "$";
+        const payVal = Number(lotteryOutcomeM[3]);
+        const payUnit = ((hasDol ? "$" : "") + (lotteryOutcomeM[4] || "")).trim();
+        const probPct = Number(lotteryOutcomeM[5]);
+        claims.push({
+          id: nextId(),
+          sentenceIndex: idx + 1,
+          rawSentence: s,
+          kind: "quantitative_binding",
+          subject: `outcome ${outName}`,
+          relation: `LotteryPayoff:${outName}|${probPct}`,
+          object: `${hasDol ? "$" : ""}${payVal}${!hasDol && payUnit ? " " + payUnit : ""} @ ${probPct}%`,
+          numericValue: payVal,
+          numericUnit: payUnit,
+          status: "admitted",
+        });
+        definedInText[`outcome ${outName}`] = "lottery outcome";
+        matchedAny = true;
+      }
+      const indepEventsM =
+        !jointProbM && !unionProbM && !condProbNegM && !condProbM && !lotteryOutcomeM
           ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(
               sClean,
             )
@@ -4412,6 +4440,93 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Discrete Expected Value / Lottery Payoff Reconciliation (`E[X] = sum_i (p_i / 100) * x_i` with `sum_i p_i = 100%`)!
+    const lotteryClaims = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LotteryPayoff:") && c.status === "admitted" && typeof c.numericValue === "number",
+    );
+    if (lotteryClaims.length >= 2) {
+      const probs = lotteryClaims.map((c) => Number(c.relation.split("|")[1]));
+      const probSum = probs.reduce((a, b) => a + b, 0);
+      const evClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bexpected\s+(?:payoff|value|return)\b/i.test(c.subject),
+      );
+      if (Math.abs(probSum - 100) <= 1e-2 && evClaim) {
+        const expEV = Number(
+          lotteryClaims.reduce((acc, c, idx) => acc + (probs[idx] / 100) * c.numericValue!, 0).toFixed(4),
+        );
+        const evUnit = evClaim.numericUnit || lotteryClaims[0].numericUnit || "";
+        const fmtVal = (v: number) => (evUnit.startsWith("$") ? `$${v}${evUnit.slice(1)}` : `${v}${evUnit ? " " + evUnit : ""}`);
+        const evOk = Math.abs(evClaim.numericValue! - expEV) <= 2e-2;
+        if (!evOk) {
+          quantErrors++;
+          evClaim.status = "quarantined";
+          evClaim.quarantineReason = `Violates discrete expected value E[X] = ∑ p_i x_i (expected ${fmtVal(expEV)}, not ${evClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentence ${evClaim.sentenceIndex}`,
+            detail: `Expected-value mismatch (E[X] = ∑ p_i x_i): weighted payoff sum equals ${fmtVal(expEV)}, disagreeing with stated ${evClaim.subject} (${evClaim.object}).`,
+            clarifyingQuestion: `By linearity of expectation ($E[X] = \\sum p_i x_i$), the probability-weighted payoff equals **${fmtVal(expEV)}**, whereas sentence ${evClaim.sentenceIndex} states **${evClaim.object}** — should **${evClaim.subject}** be **${fmtVal(expEV)}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "expected_value_lottery_reconciliation",
+          question: `Closed-book expected value (E[X] = ∑ p_i x_i): Does stated ${evClaim.subject} (${evClaim.object}) equal ${fmtVal(expEV)}?`,
+          expected: fmtVal(expEV),
+          actual: fmtVal(evClaim.numericValue!),
+          passed: evOk,
+        });
+      }
+    }
+
+    // Mechanical Lever / Rotational Torque Equilibrium Conservation (`F_1 * d_1 = F_2 * d_2`: 2 forces × 2 moment arms)!
+    const leverForceClaims = admittedBindingsByFamily("force");
+    const leverArmClaims = admittedBindingsByFamily("length");
+    if (leverForceClaims.length === 2 && leverArmClaims.length === 2) {
+      const isSide1 = (s: string) => /\b(?:effort|input|primary|left|arm\s*1|force\s*1)\b/i.test(s);
+      const f1c = leverForceClaims.find((c) => isSide1(c.subject)) || leverForceClaims[0];
+      const f2c = leverForceClaims.find((c) => c !== f1c)!;
+      const d1c = leverArmClaims.find((c) => isSide1(c.subject)) || leverArmClaims[0];
+      const d2c = leverArmClaims.find((c) => c !== d1c)!;
+      const f1N = toCanonicalUnit(f1c.numericValue!, f1c.numericUnit).canonicalValue;
+      const f2N = toCanonicalUnit(f2c.numericValue!, f2c.numericUnit).canonicalValue;
+      const d1M = toCanonicalUnit(d1c.numericValue!, d1c.numericUnit).canonicalValue;
+      const d2M = toCanonicalUnit(d2c.numericValue!, d2c.numericUnit).canonicalValue;
+      if (d2M > 0) {
+        const expF2N = (f1N * d1M) / d2M;
+        const f2Scale = toCanonicalUnit(1, f2c.numericUnit).canonicalValue || 1;
+        const expStatedF2 = Number((expF2N / f2Scale).toFixed(4));
+        const f2UnitLbl = f2c.numericUnit || "N";
+        const dispExpF2 = `${expStatedF2} ${f2UnitLbl}`;
+        const dispActF2 = `${f2c.numericValue} ${f2UnitLbl}`;
+        const torqueOk = Math.abs(f2N - expF2N) <= 1e-3 * Math.max(1e-6, Math.abs(expF2N));
+        if (!torqueOk) {
+          quantErrors++;
+          f2c.status = "quarantined";
+          f2c.quarantineReason = `Violates static torque equilibrium F₁d₁ = F₂d₂ (expected ${dispExpF2}, not ${f2c.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${f1c.sentenceIndex}, ${d1c.sentenceIndex}, ${d2c.sentenceIndex} & ${f2c.sentenceIndex}`,
+            detail: `Lever-torque equilibrium mismatch (F₁d₁ = F₂d₂): (${f1c.object} × ${d1c.object}) / ${d2c.object} = ${dispExpF2}, disagreeing with stated ${f2c.subject} (${f2c.object}).`,
+            clarifyingQuestion: `By rotational torque equilibrium ($\\tau_1 = F_1 d_1 = F_2 d_2 = \\tau_2$), **(${f1c.object} $\\times$ ${d1c.object}) / ${d2c.object} = ${dispExpF2}**, whereas sentence ${f2c.sentenceIndex} states **${f2c.object}** — should **${f2c.subject}** be **${dispExpF2}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "physical_law_conservation",
+          question: `Closed-book lever torque equilibrium (F₁d₁ = F₂d₂): Does stated ${f2c.subject} (${f2c.object}) equal ${dispExpF2}?`,
+          expected: dispExpF2,
+          actual: dispActF2,
+          passed: torqueOk,
+        });
+      }
+    }
+
     // Mechanical Work Conservation (`W = F * d`: constant collinear force [N] × displacement [m] = mechanical work [J])!
     const workForceClaims = admittedBindingsByFamily("force");
     const workDispClaims = admittedBindingsByFamily("length");
@@ -6349,6 +6464,30 @@ export class EpistemicComprehensionEngine {
           answer:
             `**${post}%** — by **conditional probability ($P(A \\mid B) = \\frac{P(A \\land B)}{P(B)}$)** over \`${latest.ingestionId}\`: **${jpC.numericValue}% / ${pbC.numericValue}% = ${post}%**.`,
         };
+      }
+    }
+
+    // 2b-13. Discrete Expected Value & Standard Deviation Follow-Up QA ("Based on that payoff model, what is the expected payoff?")
+    if (/\bwhat\s+is\s+(?:the\s+)?expected\s+(?:payoff|value|return)\b/i.test(prompt)) {
+      const admLot = latest.admittedClaims.filter(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LotteryPayoff:") && typeof c.numericValue === "number",
+      );
+      if (admLot.length >= 2) {
+        const ps = admLot.map((c) => Number(c.relation.split("|")[1]));
+        const pSum = ps.reduce((a, b) => a + b, 0);
+        if (Math.abs(pSum - 100) <= 1e-2) {
+          const ev = Number(admLot.reduce((acc, c, i) => acc + (ps[i] / 100) * c.numericValue!, 0).toFixed(4));
+          const ex2 = admLot.reduce((acc, c, i) => acc + (ps[i] / 100) * c.numericValue! * c.numericValue!, 0);
+          const std = Number(Math.sqrt(Math.max(0, ex2 - ev * ev)).toFixed(4));
+          const u = admLot[0].numericUnit || "";
+          const fmt = (v: number) => (u.startsWith("$") ? `$${v}${u.slice(1)}` : `${v}${u ? " " + u : ""}`);
+          return {
+            handled: true,
+            route: "comprehension:admitted_expected_value_query",
+            answer:
+              `**${fmt(ev)}** — by **discrete expectation ($E[X] = \\sum_{i} p_i x_i$)** over \`${latest.ingestionId}\` (with standard deviation $\\sigma = \\mathbf{${fmt(std)}}$).`,
+          };
+        }
       }
     }
 

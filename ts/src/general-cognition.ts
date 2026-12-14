@@ -38,6 +38,50 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Gaussian Thin-Lens Imaging & Lateral Magnification Solver (`1/f = 1/d_o + 1/d_i`, `M = -d_i / d_o`)!
+  if (
+    (/\bthin[-\s]*lens\b/i.test(lo) || (/\bfocal\s+length\b/i.test(lo) && /\b(?:converging|diverging|convex|concave|lens)\b/i.test(lo))) &&
+    /\d/.test(prompt)
+  ) {
+    const fM = /\bfocal\s+length(?:\s*(?:of|is|=|:))?\s*(-?\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+    const doM =
+      /\b(?:object(?:\s+is)?(?:\s+placed|\s+located)?(?:\s+at)?|object\s+distance(?:\s*(?:of|is|=|:))?)\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(
+        prompt,
+      );
+    if (fM && doM) {
+      const toCm = (v: number, u: string) => (u.toLowerCase() === "mm" ? v * 0.1 : u.toLowerCase() === "m" ? v * 100 : v);
+      const isDiverging = /\b(?:diverging|concave)\b/i.test(lo);
+      const rawF = toCm(Math.abs(Number(fM[1])), fM[2]);
+      const f = Number(fM[1]) < 0 || isDiverging ? -rawF : rawF;
+      const dObj = toCm(Number(doM[1]), doM[2]);
+      if (dObj > 0 && Math.abs(f) > 0) {
+        if (Math.abs(dObj - f) < 1e-9) {
+          return {
+            handled: true,
+            route: "general:thin_lens_collimated_infinity",
+            answer:
+              `Applying the **Gaussian Thin-Lens Equation** ($f = ${f.toFixed(2)}\\text{ cm}$, $d_o = ${dObj.toFixed(2)}\\text{ cm}$):\n\n` +
+              `• **Object at Focal Point ($d_o = f$):** $\\frac{1}{d_i} = \\frac{1}{f} - \\frac{1}{d_o} = 0 \\implies d_i \\to \\infty$ (emerging rays are **parallel / collimated**, forming no finite image!).`,
+          };
+        }
+        const dImg = 1 / (1 / f - 1 / dObj);
+        const mag = -dImg / dObj;
+        const kindDesc =
+          dImg > 0
+            ? `**Real, Inverted** (opposite side of lens), ${Math.abs(mag) > 1.0001 ? "enlarged" : Math.abs(mag) < 0.9999 ? "diminished" : "same-size"}`
+            : `**Virtual, Upright** (same side as object), ${Math.abs(mag) > 1.0001 ? "enlarged" : "diminished"}`;
+        return {
+          handled: true,
+          route: "general:thin_lens_gaussian_optics",
+          answer:
+            `Solving the **Gaussian Thin-Lens Equation** ($f = ${f.toFixed(2)}\\text{ cm}$, $d_o = ${dObj.toFixed(2)}\\text{ cm}$):\n\n` +
+            `• **Image Distance ($d_i = ${dImg.toFixed(2)}\\text{ cm}$):** $$\\frac{1}{d_i} = \\frac{1}{f} - \\frac{1}{d_o} = \\frac{1}{${f.toFixed(2)}} - \\frac{1}{${dObj.toFixed(2)}} \\implies d_i = \\mathbf{${dImg.toFixed(2)}\\text{ cm}}$$\n` +
+            `• **Lateral Magnification ($M = ${mag.toFixed(2)}\\times$) & Image Nature:** $$M = -\\frac{d_i}{d_o} = \\mathbf{${mag.toFixed(2)}\\times} \\quad (\\text{${kindDesc.replace(/\*\*/g, "")}})$$`,
+        };
+      }
+    }
+  }
+
   // Tsiolkovsky Ideal Rocket Equation Solver (`delta_v = I_sp * g_0 * ln(m_0 / m_f) = v_e * ln(m_0 / m_f)`)!
   if (
     (/\btsiolkovsky\b|\brocket\s+equation\b/i.test(lo) || (/\bspecific\s+impulse\b|\bi_?sp\b/i.test(lo) && /\b(?:wet|initial)\s+mass\b/i.test(lo) && /\bdry\s+mass\b/i.test(lo))) &&

@@ -4923,7 +4923,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5bz. Maximum Bipartite Matching (`max_bipartite_matching(num_left, num_right, edges)`) via Augmenting Paths!
   if (
-    !/\bhopcroft[-\s_]*karp\b|\bvertex\s+cover\b|\bk[oö]nig\b/i.test(lo) &&
+    !/\bhopcroft[-\s_]*karp\b|\bvertex\s+cover\b|\bk[oöő]nig\b/i.test(lo) &&
     (/\bmax_bipartite_matching\b/i.test(lo) ||
       (/\bmaximum\s+(?:bipartite\s+)?matching\b/i.test(lo) && /\bbipartite\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo)))
   ) {
@@ -6647,11 +6647,11 @@ export function tryMultiTurnDiscourse(opts: {
     /\bhopcroft_karp_matching\b|\bhopcroft[-\s]*karp\b|\bbipartite_min_vertex_cover\b/i.test(lo) ||
     (latestCode &&
       /\bdef hopcroft_karp_matching\b/.test(latestCode.code) &&
-      /\b(?:vertex\s+cover|k[oö]nig|bipartite_min_vertex_cover)\b/i.test(lo))
+      /\b(?:vertex\s+cover|k[oöő]nig|bipartite_min_vertex_cover)\b/i.test(lo))
   ) {
     if (
       /\bbipartite_min_vertex_cover\b/i.test(lo) ||
-      (latestCode && /\bdef hopcroft_karp_matching\b/.test(latestCode.code) && /\b(?:vertex\s+cover|k[oö]nig)\b/i.test(lo))
+      (latestCode && /\bdef hopcroft_karp_matching\b/.test(latestCode.code) && /\b(?:vertex\s+cover|k[oöő]nig)\b/i.test(lo))
     ) {
       const mvcCode = [
         `from collections import deque`,
@@ -7398,6 +7398,326 @@ export function tryMultiTurnDiscourse(opts: {
         `2. **\`QLoRA\` (Dettmers et al., 2023 — Fitting 65B/70B Fine-Tuning on One GPU):**\n` +
         `   - **4-Bit NormalFloat (\`NF4\`):** Information-theoretically optimal 16-level quantile codebook for zero-mean Gaussian pretrained weights $\\mathcal{N}(0, \\sigma^2)$.\n` +
         `   - **Double Quantization & Paged Optimizers:** Quantizing the FP32 blockwise scales ($64$-weight blocks) into FP8 saves an additional $\\sim 0.37\\text{ bits/param}$, while CUDA unified-memory paged AdamW states prevent OOM spikes on long sequence batches.`,
+    };
+  }
+
+  // 5ef. Multi-Turn Probabilistic `SkipList` (`insert` / `search` / `delete` in O(log n)) -> `range_query(lo, hi)`!
+  if (
+    /\bskiplist\b|\bskip\s+list\b/i.test(lo) ||
+    (latestCode && /\bclass SkipList\b/.test(latestCode.code) && /\b(?:range_query|range\s+scan|between)\b/i.test(lo))
+  ) {
+    if (
+      (/\bskiplist\b|\bskip\s+list\b/i.test(lo) && /\brange_query\b/i.test(lo)) ||
+      (latestCode && /\bclass SkipList\b/.test(latestCode.code) && /\b(?:range_query|range\s+scan|between)\b/i.test(lo))
+    ) {
+      const slRangeCode = [
+        `import random`,
+        ``,
+        `class _SkipNode:`,
+        `    __slots__ = ("key", "forward")`,
+        `    def __init__(self, key: int, level: int):`,
+        `        self.key = key`,
+        `        self.forward: list[_SkipNode | None] = [None] * (level + 1)`,
+        ``,
+        `class SkipList:`,
+        `    def __init__(self, max_level: int = 16, p: float = 0.5, seed: int = 42):`,
+        `        self.max_level = max_level`,
+        `        self.p = p`,
+        `        self.level = 0`,
+        `        self.head = _SkipNode(-10**18, max_level)`,
+        `        self._rng = random.Random(seed)`,
+        ``,
+        `    def _random_level(self) -> int:`,
+        `        lvl = 0`,
+        `        while self._rng.random() < self.p and lvl < self.max_level:`,
+        `            lvl += 1`,
+        `        return lvl`,
+        ``,
+        `    def search(self, key: int) -> bool:`,
+        `        cur = self.head`,
+        `        for i in range(self.level, -1, -1):`,
+        `            while cur.forward[i] is not None and cur.forward[i].key < key:`,
+        `                cur = cur.forward[i]`,
+        `        nxt = cur.forward[0]`,
+        `        return nxt is not None and nxt.key == key`,
+        ``,
+        `    def insert(self, key: int) -> None:`,
+        `        update: list[_SkipNode] = [self.head] * (self.max_level + 1)`,
+        `        cur = self.head`,
+        `        for i in range(self.level, -1, -1):`,
+        `            while cur.forward[i] is not None and cur.forward[i].key < key:`,
+        `                cur = cur.forward[i]`,
+        `            update[i] = cur`,
+        `        nxt = cur.forward[0]`,
+        `        if nxt is not None and nxt.key == key:`,
+        `            return`,
+        `        lvl = self._random_level()`,
+        `        if lvl > self.level:`,
+        `            for i in range(self.level + 1, lvl + 1):`,
+        `                update[i] = self.head`,
+        `            self.level = lvl`,
+        `        node = _SkipNode(key, lvl)`,
+        `        for i in range(lvl + 1):`,
+        `            node.forward[i] = update[i].forward[i]`,
+        `            update[i].forward[i] = node`,
+        ``,
+        `    def delete(self, key: int) -> bool:`,
+        `        update: list[_SkipNode] = [self.head] * (self.max_level + 1)`,
+        `        cur = self.head`,
+        `        for i in range(self.level, -1, -1):`,
+        `            while cur.forward[i] is not None and cur.forward[i].key < key:`,
+        `                cur = cur.forward[i]`,
+        `            update[i] = cur`,
+        `        target = cur.forward[0]`,
+        `        if target is None or target.key != key:`,
+        `            return False`,
+        `        for i in range(self.level + 1):`,
+        `            if update[i].forward[i] is not target:`,
+        `                break`,
+        `            update[i].forward[i] = target.forward[i]`,
+        `        while self.level > 0 and self.head.forward[self.level] is None:`,
+        `            self.level -= 1`,
+        `        return True`,
+        ``,
+        `    def range_query(self, lo: int, hi: int) -> list[int]:`,
+        `        if lo > hi:`,
+        `            return []`,
+        `        cur = self.head`,
+        `        for i in range(self.level, -1, -1):`,
+        `            while cur.forward[i] is not None and cur.forward[i].key < lo:`,
+        `                cur = cur.forward[i]`,
+        `        cur = cur.forward[0]`,
+        `        out: list[int] = []`,
+        `        while cur is not None and cur.key <= hi:`,
+        `            out.append(cur.key)`,
+        `            cur = cur.forward[0]`,
+        `        return out`,
+      ].join("\n");
+      const verifySlRange = [
+        slRangeCode,
+        `sl = SkipList()`,
+        `for x in [40, 10, 30, 20, 50, 25]:`,
+        `    sl.insert(x)`,
+        `assert sl.range_query(18, 42) == [20, 25, 30, 40]`,
+        `sl.delete(25)`,
+        `assert sl.range_query(18, 42) == [20, 30, 40]`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_skiplist_range_query",
+        pythonCodeToVerify: verifySlRange,
+        answer:
+          `Because level-0 of a **\`SkipList\`** links every key in sorted order (like a B+Tree leaf chain!), \`range_query(lo, hi)\` descends the express levels to the predecessor of \`lo\` in **$O(\\log n)$ expected time** and scans level-0 \`forward[0]\` pointers through \`<= hi\` in **$O(k)$ sequential steps**:\n\n` +
+          `\`\`\`python\n${slRangeCode}\n\`\`\``,
+      };
+    }
+    const slCode = [
+      `import random`,
+      ``,
+      `class _SkipNode:`,
+      `    __slots__ = ("key", "forward")`,
+      `    def __init__(self, key: int, level: int):`,
+      `        self.key = key`,
+      `        self.forward: list[_SkipNode | None] = [None] * (level + 1)`,
+      ``,
+      `class SkipList:`,
+      `    def __init__(self, max_level: int = 16, p: float = 0.5, seed: int = 42):`,
+      `        self.max_level = max_level`,
+      `        self.p = p`,
+      `        self.level = 0`,
+      `        self.head = _SkipNode(-10**18, max_level)`,
+      `        self._rng = random.Random(seed)`,
+      ``,
+      `    def _random_level(self) -> int:`,
+      `        lvl = 0`,
+      `        while self._rng.random() < self.p and lvl < self.max_level:`,
+      `            lvl += 1`,
+      `        return lvl`,
+      ``,
+      `    def search(self, key: int) -> bool:`,
+      `        cur = self.head`,
+      `        for i in range(self.level, -1, -1):`,
+      `            while cur.forward[i] is not None and cur.forward[i].key < key:`,
+      `                cur = cur.forward[i]`,
+      `        nxt = cur.forward[0]`,
+      `        return nxt is not None and nxt.key == key`,
+      ``,
+      `    def insert(self, key: int) -> None:`,
+      `        update: list[_SkipNode] = [self.head] * (self.max_level + 1)`,
+      `        cur = self.head`,
+      `        for i in range(self.level, -1, -1):`,
+      `            while cur.forward[i] is not None and cur.forward[i].key < key:`,
+      `                cur = cur.forward[i]`,
+      `            update[i] = cur`,
+      `        nxt = cur.forward[0]`,
+      `        if nxt is not None and nxt.key == key:`,
+      `            return`,
+      `        lvl = self._random_level()`,
+      `        if lvl > self.level:`,
+      `            for i in range(self.level + 1, lvl + 1):`,
+      `                update[i] = self.head`,
+      `            self.level = lvl`,
+      `        node = _SkipNode(key, lvl)`,
+      `        for i in range(lvl + 1):`,
+      `            node.forward[i] = update[i].forward[i]`,
+      `            update[i].forward[i] = node`,
+      ``,
+      `    def delete(self, key: int) -> bool:`,
+      `        update: list[_SkipNode] = [self.head] * (self.max_level + 1)`,
+      `        cur = self.head`,
+      `        for i in range(self.level, -1, -1):`,
+      `            while cur.forward[i] is not None and cur.forward[i].key < key:`,
+      `                cur = cur.forward[i]`,
+      `            update[i] = cur`,
+      `        target = cur.forward[0]`,
+      `        if target is None or target.key != key:`,
+      `            return False`,
+      `        for i in range(self.level + 1):`,
+      `            if update[i].forward[i] is not target:`,
+      `                break`,
+      `            update[i].forward[i] = target.forward[i]`,
+      `        while self.level > 0 and self.head.forward[self.level] is None:`,
+      `            self.level -= 1`,
+      `        return True`,
+    ].join("\n");
+    const verifySl = [
+      slCode,
+      `sl = SkipList()`,
+      `for x in [30, 10, 20, 40]:`,
+      `    sl.insert(x)`,
+      `assert sl.search(20) and not sl.search(25)`,
+      `assert sl.delete(20) and not sl.search(20)`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_probabilistic_skiplist",
+      pythonCodeToVerify: verifySl,
+      answer:
+        `Pugh's **Probabilistic \`SkipList\`** promotes each inserted node to level $k$ with geometric probability $p^k$ ($p = 0.5$), achieving **$O(\\log n)$ expected search/insert/delete time** and **$O(n)$ expected pointers** ($\\sum_{k \\ge 0} p^k = 2$) without complex red-black rebalancing rotations (used in **Redis \`ZSET\`** and **LevelDB/RocksDB \`MemTable\`**):\n\n` +
+        `\`\`\`python\n${slCode}\n\`\`\``,
+    };
+  }
+
+  // 5eg. Kuhn–Munkres Hungarian Minimum-Cost Bipartite Assignment (`hungarian_min_cost_assignment(cost_matrix)`) in O(n^3)!
+  if (
+    /\bhungarian_min_cost_assignment\b/i.test(lo) ||
+    (/\b(?:hungarian\s+algorithm|kuhn[-\s]*munkres)\b/i.test(lo) && /\b(?:python|def|write|implement|assignment)\b/i.test(lo))
+  ) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "hungarian_min_cost_assignment";
+    const hungCode = [
+      `def ${fnName}(`,
+      `    cost: list[list[float]],`,
+      `) -> tuple[float, list[int]]:`,
+      `    n = len(cost)`,
+      `    m = len(cost[0]) if n > 0 else 0`,
+      `    if n > m:`,
+      `        raise ValueError("num_rows must be <= num_cols")`,
+      `    u = [0.0] * (n + 1)`,
+      `    v = [0.0] * (m + 1)`,
+      `    p = [0] * (m + 1)`,
+      `    way = [0] * (m + 1)`,
+      `    INF = float("inf")`,
+      ``,
+      `    for i in range(1, n + 1):`,
+      `        p[0] = i`,
+      `        j0 = 0`,
+      `        minv = [INF] * (m + 1)`,
+      `        used = [False] * (m + 1)`,
+      `        while True:`,
+      `            used[j0] = True`,
+      `            i0 = p[j0]`,
+      `            delta = INF`,
+      `            j1 = 0`,
+      `            for j in range(1, m + 1):`,
+      `                if not used[j]:`,
+      `                    cur = cost[i0 - 1][j - 1] - u[i0] - v[j]`,
+      `                    if cur < minv[j]:`,
+      `                        minv[j] = cur`,
+      `                        way[j] = j0`,
+      `                    if minv[j] < delta:`,
+      `                        delta = minv[j]`,
+      `                        j1 = j`,
+      `            for j in range(m + 1):`,
+      `                if used[j]:`,
+      `                    u[p[j]] += delta`,
+      `                    v[j] -= delta`,
+      `                else:`,
+      `                    minv[j] -= delta`,
+      `            j0 = j1`,
+      `            if p[j0] == 0:`,
+      `                break`,
+      `        while True:`,
+      `            j1 = way[j0]`,
+      `            p[j0] = p[j1]`,
+      `            j0 = j1`,
+      `            if j0 == 0:`,
+      `                break`,
+      ``,
+      `    assignment = [-1] * n`,
+      `    for j in range(1, m + 1):`,
+      `        if p[j] != 0:`,
+      `            assignment[p[j] - 1] = j - 1`,
+      `    total_cost = sum(cost[i][assignment[i]] for i in range(n))`,
+      `    return total_cost, assignment`,
+    ].join("\n");
+    const verifyHung = [
+      hungCode,
+      `mat = [[9, 2, 7, 8], [6, 4, 3, 7], [5, 8, 1, 8], [7, 6, 9, 4]]`,
+      `tot, assign = ${fnName}(mat)`,
+      `assert tot == 13 and assign == [1, 0, 2, 3]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_hungarian_kuhn_munkres_assignment",
+      pythonCodeToVerify: verifyHung,
+      answer:
+        `The **$O(n^3)$ Potential-Augmented Hungarian (Kuhn–Munkres / Jonker–Volgenant) Algorithm** maintains dual LP row/column potentials \`u[i] + v[j] <= cost[i][j]\` and runs one $O(n^2)$ incremental shortest-augmenting-path pass per row (never exceeding $n^3$ operations, vs. $O(n^4)$ naive matrix zero-covering):\n\n` +
+        `\`\`\`python\n${hungCode}\n\`\`\``,
+    };
+  }
+
+  // 5eh. Linux Kernel Security Sandboxing: `seccomp-bpf`, `Landlock` Unprivileged Filesystem LSM & User Namespaces!
+  if (/\bseccomp(?:-bpf)?\b|\blandlock\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_seccomp_bpf_and_landlock_sandboxing",
+      answer:
+        `Defense-in-depth unprivileged Linux sandboxing (used by Chrome, Firecracker jailers, and untrusted code runners) layers **User/Mount/PID Namespaces**, **\`Landlock\` LSM**, and **\`seccomp-bpf\`**:\n\n` +
+        `1. **\`seccomp-bpf\` (Shrinking the Kernel Syscall Attack Surface):**\n` +
+        `   - Most container escapes exploit bugs inside obscure Linux kernel syscalls (\`keyctl\`, \`userfaultfd\`, \`io_uring\`, \`bpf\`, \`perf_event_open\`). Attaching a classic BPF filter via \`prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, ...)\` (after \`PR_SET_NO_NEW_PRIVS\`) inspects \`seccomp_data { nr, arch, args[6] }\` at every syscall entry — **Note:** \`seccomp-bpf\` **cannot safely dereference user-space pointer arguments** (such as file path strings!) because another thread could mutate user memory between filter check and kernel copy (\`TOCTOU\`!).\n` +
+        `2. **\`Landlock\` LSM (Unprivileged Path-Hierarchy Sandboxing, Linux 5.13+):**\n` +
+        `   - Because \`seccomp-bpf\` cannot inspect file paths and \`chroot\`/\`mount\` namespaces traditionally require setup setup privileges, **\`Landlock\`** lets any unprivileged process restrict its own (and children's) filesystem/TCP access rights (\`LANDLOCK_ACCESS_FS_READ_FILE\`, \`WRITE_FILE\`, \`CONNECT_TCP\`) directly at VFS inode resolution — completely immune to pointer \`TOCTOU\` races.`,
+    };
+  }
+
+  // 5ei. Distributed Systems Verification: FoundationDB Deterministic Simulation Testing (`Buggify` Single-Threaded Seeded Reactor)!
+  if (/\bbuggify\b|\bdeterministic\s+simulation\s+testing\b|\bfoundationdb\b[\s\S]*\bsimulat/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:dist_deterministic_simulation_testing_buggify",
+      answer:
+        `**Deterministic Simulation Testing (\`DST\`, pioneered by FoundationDB and adopted by TigerBeetle & Antithesis)** finds multi-node consensus, recovery, and split-brain bugs that years of Jepsen/chaos testing on real clusters rarely reproduce:\n\n` +
+        `1. **Collapsing a Distributed Cluster into One Single-Threaded Deterministic Event Loop:**\n` +
+        `   - Every non-deterministic OS boundary — **TCP sockets, NVMe disk async I/O, wall/monotonic clocks, thread scheduling, and PRNGs** — is abstracted behind an interface. In simulation mode, an entire 9-node cluster runs inside **one single-threaded discrete-event priority queue** seeded by a single 64-bit integer \`seed\`!\n` +
+        `   - Because no real wall-clock waiting occurs (when all virtual nodes sleep for a 10-second Raft election timeout, the simulator advances virtual time \`t += 10.0s\` in **nanoseconds**!), a cluster can simulate **years of uptime and millions of faults every night**.\n` +
+        `2. **\`BUGGIFY\` Cooperative Fault Injection & Exact Bit-For-Bit Replay:**\n` +
+        `   - Engineers sprinkle \`BUGGIFY\` macros directly inside rare edge-case branches (artificially reordering packets, returning short disk writes, stalling clocks, partitioning leaders).\n` +
+        `   - Whenever a linearizability or durability invariant fails, **re-running with that single 64-bit \`seed\` reproduces the exact instruction-by-instruction failure 100% deterministically** inside \`gdb\`.`,
+    };
+  }
+
+  // 5ej. Machine Learning / Conditional Compute: `Mixture-of-Depths` (`MoD`) Top-k Token Routing vs. Autoregressive Early-Exit Traps!
+  if (/\bmixture[-\s]*of[-\s]*depths\b|\bmod\b[\s\S]*\b(?:early[-\s]*exit|token\s+routing|transformer\s+block)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_mixture_of_depths_vs_early_exit",
+      answer:
+        `**\`Mixture-of-Depths\` (\`MoD\`, Raposo et al., 2024)** allocates variable FLOPs per token across transformer layers with a **static, hardware-friendly tensor shape**, avoiding the KV-cache causality trap that plagues naive **token-level Early Exit**:\n\n` +
+        `1. **Why Naive Token-Level Early Exit Breaks Autoregressive KV Caching:**\n` +
+        `   - If token $t$ exits at layer 8 out of 32 during autoregressive decoding, layers $9\\dots 32$ **never compute $(K_t, V_t)$** for token $t$ — so when difficult future token $t + 5$ reaches layer 24 and attends back to token $t$, token $t$'s deep KV states are missing (forcing either expensive retroactive KV recomputation or degraded dummy projections)!\n` +
+        `2. **How \`MoD\` Routes Around Blocks with Exact Static FLOP Budgets:**\n` +
+        `   - At an \`MoD\` layer with capacity budget $C < S$ (e.g. $C = 0.125 S$, $12.5\\%$ of sequence length), a lightweight scalar router $r_i = w^\\top x_i$ scores each token, and **only the Top-$C$ tokens** enter Self-Attention + MLP (weighted by router score to keep gradients flowing to $w$), while the remaining $S - C$ tokens **bypass the entire block via the residual identity path** ($x_i^{(l+1)} = x_i^{(l)}$)!\n` +
+        `   - **Autoregressive Causal Routing Fix:** Because Top-$C$ across a sequence is non-causal at inference time (token $t$ doesn't know future tokens' scores), \`MoD\` trains an auxiliary binary BCE predictor ($<1\\%$ overhead) predicting whether $r_t$ would place in Top-$C$, guaranteeing causal per-token routing and static training tensor shapes.`,
     };
   }
 

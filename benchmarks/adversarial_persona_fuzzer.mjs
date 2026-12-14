@@ -4263,6 +4263,108 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 129: Wave 48 — Discrete Expected Value Lottery + EV/StdDev QA & Lever Torque F1*d1=F2*d2 Auditing ──
+  {
+    sessionId: "fuzz_wave48_epistemic_expected_value_and_lever_torque",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nOutcome Alpha pays $100 with probability 40%. Outcome Beta pays $20 with probability 60%. Expected payoff is $70.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*\$52/i,
+      },
+      {
+        prompt: "Expected payoff is $52",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nOutcome Win pays $80 with probability 50%. Outcome Loss pays $20 with probability 50%.",
+        mustMatch: /UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that payoff distribution, what is the expected payoff?",
+        mustMatch: /^\*\*\$50\*\*[\s\S]*\$30/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEffort force is 150 N. Effort arm is 80 cm. Load arm is 20 cm. Balanced load force is 480 N.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*600 N/i,
+      },
+      {
+        prompt: "Balanced load force is 600 N",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 130 (130-Session Milestone): Wave 48 — Erdős-Ko-Rado (+ Falsifier), Zeckendorf (+ Falsifier), SkipList -> range_query, Hungarian O(n^3), seccomp/Landlock, Buggify DST, MoD & Thin-Lens ──
+  {
+    sessionId: "fuzz_wave48_ekr_zeckendorf_skiplist_hungarian_seccomp_dst_mod_thinlens",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python probabilistic `SkipList` class supporting `insert(key)`, `search(key)`, and `delete(key)` in O(log n) expected time",
+        mustMatch: /class SkipList:/,
+        pyAssert:
+          "sl = SkipList();\nfor x in [25, 10, 40, 15]: sl.insert(x)\nassert sl.search(15) and not sl.search(99)\nassert sl.delete(15) and not sl.search(15)",
+      },
+      {
+        prompt:
+          "now add `range_query(lo, hi)` returning all keys in `[lo, hi]` in sorted order in O(log n + k) time",
+        mustMatch: /def range_query/,
+        pyAssert:
+          "sl = SkipList();\nfor x in [40, 10, 30, 20, 50, 25]: sl.insert(x)\nassert sl.range_query(18, 42) == [20, 25, 30, 40]",
+      },
+      {
+        prompt:
+          "write a python function `hungarian_min_cost_assignment(cost)` solving minimum-cost bipartite assignment in O(n^3) time using Kuhn-Munkres potentials",
+        mustMatch: /def hungarian_min_cost_assignment/,
+        pyAssert:
+          "tot, a = hungarian_min_cost_assignment([[9, 2, 7, 8], [6, 4, 3, 7], [5, 8, 1, 8], [7, 6, 9, 4]]); assert tot == 13 and a == [1, 0, 2, 3]",
+      },
+      {
+        prompt:
+          "prove the Erdos-Ko-Rado theorem that for n >= 2k, any pairwise-intersecting family of k-subsets of [n] has size at most C(n - 1, k - 1)",
+        mustMatch: /HARD_VERIFIED[\s\S]*32,768 families/,
+      },
+      {
+        prompt:
+          "prove the Erdos-Ko-Rado bound C(n - 1, k - 1) holds for n = 5, k = 3",
+        mustMatch: /FALSIFIED[\s\S]*C\(5, 3\) = 10 > 6/,
+      },
+      {
+        prompt:
+          "prove Zeckendorfs theorem that every positive integer has a unique representation as a sum of non-consecutive Fibonacci numbers",
+        mustMatch: /HARD_VERIFIED[\s\S]*exact multiplicity = 1/,
+      },
+      {
+        prompt:
+          "prove Zeckendorfs theorem holds without the non-consecutive restriction on distinct Fibonacci numbers",
+        mustMatch: /FALSIFIED[\s\S]*5 = 3 \+ 2/,
+      },
+      {
+        prompt:
+          "why cant seccomp-bpf inspect file path pointer arguments safely, and how does Linux Landlock LSM complement seccomp-bpf for unprivileged sandboxing?",
+        mustMatch: /TOCTOU[\s\S]*LANDLOCK_ACCESS_FS/i,
+      },
+      {
+        prompt:
+          "how does FoundationDB use Deterministic Simulation Testing and BUGGIFY fault injection to reproduce distributed race bugs from a single seed?",
+        mustMatch: /single-threaded[\s\S]*BUGGIFY/i,
+      },
+      {
+        prompt:
+          "compare Mixture-of-Depths (MoD) token capacity routing against naive token-level early exit in autoregressive transformers",
+        mustMatch: /KV[\s\S]*Top-\$?C/i,
+      },
+      {
+        prompt:
+          "using the thin-lens equation, an object is placed 15 cm in front of a converging lens of focal length 10 cm. find the image distance, lateral magnification, and whether the image is real or virtual",
+        mustMatch: /30\.00\\text\{ cm\}[\s\S]*-2\.00\\times[\s\S]*Real, Inverted/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
