@@ -386,6 +386,17 @@ function queryVerifiedCodeOrHowtoIndex(rawQuery) {
         if (asksKthOrderStat && !/\b(?:kth|k-th|nth|n-th)\b/i.test(c.prompt)) {
           continue;
         }
+        // Structural problem-modifier guard: never drop crucial problem invariants like "circular" (e.g. `max_subarray_circular` -> non-circular subarray)!
+        const STRUCTURAL_CODE_MODS = [
+          "circular", "cyclic", "rotated", "weighted", "directed", "bidirectional",
+          "rolling", "persistent", "concurrent", "immutable", "streaming", "lazy",
+        ];
+        const droppedRequiredMod = STRUCTURAL_CODE_MODS.some(
+          (mod) => new RegExp(`\\b${mod}\\b`, "i").test(lo) && !new RegExp(`\\b${mod}\\b`, "i").test(String(c.prompt || "")),
+        );
+        if (droppedRequiredMod) {
+          continue;
+        }
         // Reject `print(...)`-only `def` snippets that never `return` or `yield` a value when user asks for a function (not printing)!
         if (
           c.lang === "python" &&
@@ -813,6 +824,10 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "concentration", "membrane", "pressure", "temperature", "speed", "force", "forces", "power",
   "compare", "comparison", "versus", "describe", "walk", "question", "answer", "example", "examples",
   "degree", "degrees", "sideways", "straight",
+  "output", "outputs", "input", "inputs", "distribution", "distributions", "target", "targets",
+  "draft", "drafts", "sample", "samples", "sampling", "value", "values", "number", "numbers",
+  "function", "functions", "feature", "features", "token", "tokens", "layer", "layers",
+  "weight", "weights", "parameter", "parameters", "score", "scores", "space", "spaces", "result", "results",
 ]);
 
 function singularizeKgWord(w) {

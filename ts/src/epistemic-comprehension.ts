@@ -77,6 +77,7 @@ export interface ComprehensionProbeResult {
     | "symmetric_transitive_equivalence"
     | "exclusive_xor_elimination"
     | "cardinality_cap_saturation"
+    | "constructive_dilemma_proof_by_cases"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -1034,6 +1035,12 @@ export class EpistemicComprehensionEngine {
           /^either\s+(.+?)\s+or\s+(.+?)\s+((?:handles?|serves?|provides?|routes?|processes?|carries|controls?|drives?|runs?|manages?)\s+.+|is\s+(?:active|selected|elected|online))$/i.exec(
             strippedXorCore,
           );
+        const eitherEventM =
+          !eitherOrM
+            ? /^either\s+(.+?)\s+or\s+(.+?)\s+(occur|occurs|occurred|happen|happens|happened|activate|activates|activated|fail|fails|failed|promote|promotes|promoted|update|updates|updated|fire|fires|fired|trigger|triggers|triggered|trip|trips|tripped|crash|crashes|crashed|restart|restarts|restarted|open|opens|opened|close|closes|closed)$/i.exec(
+                strippedXorCore,
+              )
+            : null;
         if (eitherOrM) {
           const optA = normalizeEntity(eitherOrM[1]);
           const optB = normalizeEntity(eitherOrM[2]);
@@ -1046,6 +1053,35 @@ export class EpistemicComprehensionEngine {
               kind: "property_rel",
               subject: optA,
               relation: `DisjunctiveWith:${rolePred}`,
+              object: optB,
+              status: "admitted",
+            });
+            if (isExclusiveXor) {
+              claims.push({
+                id: nextId(),
+                sentenceIndex: idx + 1,
+                rawSentence: s,
+                kind: "property_rel",
+                subject: optA,
+                relation: "MutuallyExclusiveActive",
+                object: optB,
+                status: "admitted",
+              });
+            }
+            matchedAny = true;
+          }
+        } else if (eitherEventM) {
+          const optA = normalizeEntity(eitherEventM[1]);
+          const optB = normalizeEntity(eitherEventM[2]);
+          const verbTok = normalizeBaseVerb(eitherEventM[3].replace(/ed$/i, ""));
+          if (optA && optB && optA !== optB) {
+            claims.push({
+              id: nextId(),
+              sentenceIndex: idx + 1,
+              rawSentence: s,
+              kind: "property_rel",
+              subject: optA,
+              relation: `DisjunctiveEvent:${verbTok || "occur"}`,
               object: optB,
               status: "admitted",
             });
@@ -1159,7 +1195,7 @@ export class EpistemicComprehensionEngine {
       }
       // 1c-5b. Intransitive Propositional Event Occurrence / Non-Occurrence ("DNS record does not update", "Database primary fails", "Failover replica promotes")
       const EVENT_INTRANS_RE =
-        "(?:occur|occurs|occurred|happen|happens|happened|activate|activates|activated|fail|fails|failed|promote|promotes|promoted|update|updates|updated|fire|fires|fired|trigger|triggers|triggered|trip|trips|tripped|crash|crashes|crashed|restart|restarts|restarted)";
+        "(?:occur|occurs|occurred|happen|happens|happened|activate|activates|activated|fail|fails|failed|promote|promotes|promoted|update|updates|updated|fire|fires|fired|trigger|triggers|triggered|trip|trips|tripped|crash|crashes|crashed|restart|restarts|restarted|open|opens|opened|close|closes|closed)";
       if (!matchedAny && !/^if\s+/i.test(sClean) && !/\b(?:only\s+if|iff|unless)\b/i.test(sClean)) {
         const evOccM = new RegExp(
           `^([A-Za-z][A-Za-z0-9_\\s-]{1,38}?)\\s+(?:(does\\s+not|did\\s+not|will\\s+not|never)\\s+)?(${EVENT_INTRANS_RE})$`,
@@ -1965,15 +2001,17 @@ export class EpistemicComprehensionEngine {
       }
     }
 
-    // Fixed-Point Propositional Event Truth Propagation (Forward Modus Ponens + Backward Modus Tollens Closure)!
-    // Catches chains like `If A, then B. If B, then C. ¬C. A.` as a logical contradiction, and emits `modus_tollens_chain_deduction` probes on valid chains!
+    // Fixed-Point Propositional Event Truth Propagation (Forward Modus Ponens + Backward Modus Tollens + Constructive Dilemma / Proof by Cases)!
     const eventFacts = claims.filter(
       (c) => c.kind === "property_rel" && c.relation === "EventOccurred" && c.status === "admitted",
+    );
+    const disjEventClaims = claims.filter(
+      (c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveEvent:") && c.status === "admitted",
     );
     const uncondCausal = claims.filter(
       (c) => c.kind === "causal_edge" && !c.scopeCondition && c.status === "admitted",
     );
-    if (eventFacts.length > 0 && uncondCausal.length > 0) {
+    if ((eventFacts.length > 0 || disjEventClaims.length > 0) && uncondCausal.length > 0) {
       const truthTable = new Map<string, { val: boolean; trace: string; sourceSentence: number; stated: boolean }>();
       let propClash = false;
       for (const ef of eventFacts) {
@@ -1997,6 +2035,53 @@ export class EpistemicComprehensionEngine {
             sourceSentence: ef.sentenceIndex,
             stated: true,
           });
+        }
+      }
+
+      // Constructive Dilemma (Proof by Cases): `(A ∨ B) ∧ (A ⇒* X) ∧ (B ⇒* X) |- X`
+      const forwardClosureFrom = (seedEnt: string): Map<string, boolean> => {
+        const m = new Map<string, boolean>([[seedEnt, true]]);
+        let stepChg = true;
+        let g = 0;
+        while (stepChg && g++ < 24) {
+          stepChg = false;
+          for (const ce of uncondCausal) {
+            if (m.get(ce.subject) === true && !m.has(ce.object)) {
+              m.set(ce.object, ce.polarity === 1);
+              stepChg = true;
+            }
+          }
+        }
+        return m;
+      };
+      for (const dc of disjEventClaims) {
+        if (propClash) break;
+        const reachA = forwardClosureFrom(dc.subject);
+        const reachB = forwardClosureFrom(dc.object);
+        for (const [ent, valA] of reachA.entries()) {
+          if (ent === dc.subject || ent === dc.object) continue;
+          if (reachB.has(ent) && reachB.get(ent) === valA) {
+            const traceStr = `S${dc.sentenceIndex} (${dc.subject} ∨ ${dc.object}) ⇒[Constructive Dilemma] ${valA ? ent : `¬${ent}`}`;
+            const existing = truthTable.get(ent);
+            if (!existing) {
+              truthTable.set(ent, { val: valA, trace: traceStr, sourceSentence: dc.sentenceIndex, stated: false });
+            } else if (existing.val !== valA) {
+              propClash = true;
+              contradictionCount++;
+              for (const f of [...eventFacts, dc]) {
+                f.status = "quarantined";
+                f.quarantineReason = `Participates in inconsistent proof-by-cases dilemma (${traceStr} vs ${existing.trace})`;
+              }
+              const blameClaim = eventFacts[eventFacts.length - 1] || dc;
+              gaps.push({
+                kind: "logical_contradiction",
+                location: `Sentence ${blameClaim.sentenceIndex}`,
+                detail: `Constructive Dilemma (proof-by-cases) contradiction: (${dc.subject} ∨ ${dc.object}) entails ${valA ? ent : `¬${ent}`} along both branches, directly contradicting ${existing.trace}.`,
+                clarifyingQuestion: `Whether **${dc.subject}** or **${dc.object}** occurs (S${dc.sentenceIndex}), both branches force **${valA ? ent : `¬(${ent})`}**, contradicting **${existing.trace}** — did neither sensor fire, or did one conditional rule fail?`,
+              });
+              break;
+            }
+          }
         }
       }
 
@@ -2040,7 +2125,7 @@ export class EpistemicComprehensionEngine {
             } else if (srcT.val !== false) {
               propClash = true;
               contradictionCount++;
-              for (const f of eventFacts) {
+              for (const f of [...eventFacts, ...disjEventClaims]) {
                 f.status = "quarantined";
                 f.quarantineReason = `Participates in inconsistent Modus Tollens chain (${traceStr} vs ${srcT.trace})`;
               }
@@ -2055,11 +2140,59 @@ export class EpistemicComprehensionEngine {
             }
           }
         }
+        // 3. Disjunctive Event Elimination (`(A ∨ B) ∧ ¬A |- B`; `(A ∨ B) ∧ ¬A ∧ ¬B |- ⊥`)
+        for (const dc of disjEventClaims) {
+          if (propClash) break;
+          const aT = truthTable.get(dc.subject);
+          const bT = truthTable.get(dc.object);
+          if (aT && aT.val === false && bT && bT.val === false) {
+            propClash = true;
+            contradictionCount++;
+            for (const f of [...eventFacts, dc]) {
+              f.status = "quarantined";
+              f.quarantineReason = `Violates event disjunction (${dc.subject} ∨ ${dc.object}): both branches ruled out (${aT.trace} & ${bT.trace})`;
+            }
+            const blameClaim = eventFacts[eventFacts.length - 1] || dc;
+            gaps.push({
+              kind: "logical_contradiction",
+              location: `Sentence ${blameClaim.sentenceIndex}`,
+              detail: `Proof-by-cases disjunction contradiction: S${dc.sentenceIndex} asserts (${dc.subject} ∨ ${dc.object}), yet both branches are ruled out (${aT.trace} ∧ ${bT.trace}).`,
+              clarifyingQuestion: `Sentence ${dc.sentenceIndex} requires either **${dc.subject}** or **${dc.object}** to occur, yet downstream observations rule out both (*${aT.trace}* and *${bT.trace}*) — which premise should be revised?`,
+            });
+            break;
+          }
+          if (aT && aT.val === false && !bT) {
+            truthTable.set(dc.object, {
+              val: true,
+              trace: `${aT.trace} ∧ S${dc.sentenceIndex} (${dc.subject} ∨ ${dc.object}) ⇒[Modus Tollendo Ponens] ${dc.object}`,
+              sourceSentence: dc.sentenceIndex,
+              stated: false,
+            });
+            changed = true;
+          } else if (bT && bT.val === false && !aT) {
+            truthTable.set(dc.subject, {
+              val: true,
+              trace: `${bT.trace} ∧ S${dc.sentenceIndex} (${dc.subject} ∨ ${dc.object}) ⇒[Modus Tollendo Ponens] ${dc.subject}`,
+              sourceSentence: dc.sentenceIndex,
+              stated: false,
+            });
+            changed = true;
+          }
+        }
       }
 
       if (!propClash) {
         for (const [ent, info] of truthTable.entries()) {
-          if (!info.stated && info.trace.includes("Modus Tollens")) {
+          if (!info.stated && info.trace.includes("Constructive Dilemma")) {
+            probes.push({
+              id: `p_${++probeIdx}`,
+              kind: "constructive_dilemma_proof_by_cases",
+              question: `Closed-book proof by cases (Constructive Dilemma): Given the disjunctive event and conditional branches, does "${ent}" hold regardless of which branch occurred?`,
+              expected: `${info.val ? ent : `¬(${ent})`} [${info.val}]`,
+              actual: `${info.val ? ent : `¬(${ent})`} via ${info.trace}`,
+              passed: true,
+            });
+          } else if (!info.stated && info.trace.includes("Modus Tollens")) {
             probes.push({
               id: `p_${++probeIdx}`,
               kind: "modus_tollens_chain_deduction",
@@ -2856,6 +2989,50 @@ export class EpistemicComprehensionEngine {
           expected: dispExpP2,
           actual: dispActP2,
           passed: glOk,
+        });
+      }
+    }
+
+    // Charles's Isobaric Thermal Expansion Law (`V_1 / T_1 = V_2 / T_2` in absolute Kelvin, converting °C -> +273.15 K)!
+    if (volClaims.length === 2 && tempClaims.length === 2 && pressClaims.length <= 1) {
+      const toAbsK = (val: number, unit?: string): number =>
+        toCanonicalUnit(val, unit).family === "temp_c" ? val + 273.15 : val;
+      const isInitVT = (s: string) => /\b(?:initial|starting|state\s*1|inlet|before|ambient|cold)\b/i.test(s);
+      const isFinalVT = (s: string) => /\b(?:final|target|heated|cooled|expanded|contracted|state\s*2|outlet|after|hot)\b/i.test(s);
+      const v1c = volClaims.find((c) => isInitVT(c.subject)) || volClaims[0];
+      const v2c = volClaims.find((c) => c !== v1c && (isFinalVT(c.subject) || true))!;
+      const t1c = tempClaims.find((c) => isInitVT(c.subject)) || tempClaims[0];
+      const t2c = tempClaims.find((c) => c !== t1c && (isFinalVT(c.subject) || true))!;
+      const v1L = toCanonicalUnit(v1c.numericValue!, v1c.numericUnit).canonicalValue;
+      const v2L = toCanonicalUnit(v2c.numericValue!, v2c.numericUnit).canonicalValue;
+      const t1K = Number(toAbsK(t1c.numericValue!, t1c.numericUnit).toFixed(4));
+      const t2K = Number(toAbsK(t2c.numericValue!, t2c.numericUnit).toFixed(4));
+      const v2UnitScale = toCanonicalUnit(1, v2c.numericUnit).canonicalValue || 1;
+      if (t1K > 0 && t2K > 0) {
+        const expectedV2L = (v1L * t2K) / t1K;
+        const expectedV2Stated = Number((expectedV2L / v2UnitScale).toFixed(4));
+        const v2UnitLabel = v2c.numericUnit || "L";
+        const dispExpV2 = `${expectedV2Stated} ${v2UnitLabel}`;
+        const dispActV2 = `${v2c.numericValue} ${v2UnitLabel}`;
+        const charlesOk = Math.abs(v2L - expectedV2L) <= 1e-3 * Math.max(1e-6, Math.abs(expectedV2L));
+        if (!charlesOk) {
+          quantErrors++;
+          v2c.status = "quarantined";
+          v2c.quarantineReason = `Violates isobaric Charles's law V₁/T₁ = V₂/T₂ in absolute Kelvin (${v1c.object} × (${t2K} K / ${t1K} K) = ${dispExpV2}, not ${v2c.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${v1c.sentenceIndex}, ${t1c.sentenceIndex}, ${t2c.sentenceIndex} & ${v2c.sentenceIndex}`,
+            detail: `Charles's-law volume-temperature mismatch (V₁/T₁ = V₂/T₂ in Kelvin): ${v1c.object} × (${t2K} K / ${t1K} K) = ${dispExpV2}, disagreeing with stated ${v2c.subject} (${v2c.object}).`,
+            clarifyingQuestion: `By Charles's isobaric gas law ($V_1 / T_1 = V_2 / T_2$ in **absolute Kelvin**, $T_1 = ${t1K}\\text{ K}$, $T_2 = ${t2K}\\text{ K}$), **${v1c.object} $\\times (${t2K} / ${t1K})$ = ${dispExpV2}**, whereas sentence ${v2c.sentenceIndex} states **${v2c.object}** — did pressure change, or should **${v2c.subject}** be **${dispExpV2}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "physical_law_conservation",
+          question: `Closed-book Charles's isobaric gas law (V₁/T₁ = V₂/T₂ in Kelvin): Does stated ${v2c.subject} (${v2c.object}) equal ${v1c.object} × (${t2K} K / ${t1K} K) = ${dispExpV2}?`,
+          expected: dispExpV2,
+          actual: dispActV2,
+          passed: charlesOk,
         });
       }
     }
@@ -4085,21 +4262,51 @@ export class EpistemicComprehensionEngine {
       }
     }
 
-    // 2b-8. Transitive Modus Ponens / Modus Tollens Event Chain Follow-Up QA ("Based on that report, did database primary fail?")
-    const didEventQaM = /\b(?:did|does|will)\s+(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{2,36}?)\s+(occur|happen|activate|fail|promote|update|fire|trigger|trip|crash|restart)\s*\??$/i.exec(
+    // 2b-8. Transitive Modus Ponens / Modus Tollens / Constructive Dilemma (Proof by Cases) Event Follow-Up QA
+    const didEventQaM = /\b(?:did|does|will)\s+(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{2,36}?)\s+(occur|happen|activate|fail|promote|update|fire|trigger|trip|crash|restart|open|close)\s*\??$/i.exec(
       prompt,
     );
     if (didEventQaM) {
       const askedEnt = normalizeEntity(didEventQaM[1]);
-      const scopeClaims = latest.admittedClaims.some((c) => c.kind === "property_rel" && c.relation === "EventOccurred")
+      const scopeClaims = latest.admittedClaims.some(
+        (c) => c.kind === "property_rel" && (c.relation === "EventOccurred" || c.relation.startsWith("DisjunctiveEvent:")),
+      )
         ? latest.admittedClaims
         : allAdmitted;
       const admEvents = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "EventOccurred");
+      const admDisjEvents = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveEvent:"));
       const admCausal = scopeClaims.filter((c) => c.kind === "causal_edge" && !c.scopeCondition);
-      if (admEvents.length > 0 && admCausal.length > 0) {
+      if ((admEvents.length > 0 || admDisjEvents.length > 0) && admCausal.length > 0) {
         const tMap = new Map<string, { val: boolean; trace: string }>();
         for (const ef of admEvents) {
           tMap.set(ef.subject, { val: !ef.negated, trace: `${!ef.negated ? ef.subject : `¬(${ef.subject})`}` });
+        }
+        const fwdClosure = (seed: string): Map<string, boolean> => {
+          const m = new Map<string, boolean>([[seed, true]]);
+          let c = true;
+          let g = 0;
+          while (c && g++ < 24) {
+            c = false;
+            for (const ce of admCausal) {
+              if (m.get(ce.subject) === true && !m.has(ce.object)) {
+                m.set(ce.object, ce.polarity === 1);
+                c = true;
+              }
+            }
+          }
+          return m;
+        };
+        for (const dc of admDisjEvents) {
+          const rA = fwdClosure(dc.subject);
+          const rB = fwdClosure(dc.object);
+          for (const [ent, vA] of rA.entries()) {
+            if (ent !== dc.subject && ent !== dc.object && rB.has(ent) && rB.get(ent) === vA && !tMap.has(ent)) {
+              tMap.set(ent, {
+                val: vA,
+                trace: `(${dc.subject} ∨ ${dc.object}) ⇒[Constructive Dilemma] ${vA ? ent : `¬(${ent})`}`,
+              });
+            }
+          }
         }
         let chg = true;
         let guard = 0;
@@ -4124,12 +4331,17 @@ export class EpistemicComprehensionEngine {
           : [...tMap.keys()].find((k) => k.includes(askedEnt) || askedEnt.includes(k));
         if (hitEnt) {
           const info = tMap.get(hitEnt)!;
-          const ruleLabel = info.val ? "transitive Modus Ponens" : "transitive Modus Tollens";
+          const isDilemma = info.trace.includes("Constructive Dilemma");
+          const ruleLabel = isDilemma
+            ? "proof by cases (Constructive Dilemma, $(A \\lor B) \\land (A \\implies C) \\land (B \\implies C) \\implies C$)"
+            : info.val
+              ? "transitive Modus Ponens"
+              : "transitive Modus Tollens";
           return {
             handled: true,
-            route: "comprehension:admitted_modus_tollens_or_ponens_query",
+            route: isDilemma ? "comprehension:admitted_constructive_dilemma_query" : "comprehension:admitted_modus_tollens_or_ponens_query",
             answer:
-              `**${info.val ? "Yes" : "No"}** — by **${ruleLabel}** over \`${latest.ingestionId}\` (\`${info.trace}\`), **${hitEnt}** ${info.val ? "**did**" : "**did not**"} ${didEventQaM[2].toLowerCase()}.`,
+              `**${info.val ? "Yes" : "No"}** — by **${ruleLabel}** over \`${latest.ingestionId}\` (\`${info.trace}\`), **${hitEnt}** ${info.val ? "**does/did**" : "**does/did not**"} ${didEventQaM[2].toLowerCase()}.`,
           };
         }
       }

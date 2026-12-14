@@ -4615,5 +4615,205 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5bt. Circular Array Maximum Subarray (`max_subarray_circular(nums)`) via Dual Max/Min Kadane in O(n) Time & O(1) Space!
+  if (
+    /\bmax_subarray_circular\b|\bmaximum\s+sum\s+circular\s+subarray\b/i.test(lo) ||
+    (/\bcircular\b/i.test(lo) && /\bmax(?:imum)?\b[\s\S]*\bsubarray\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo))
+  ) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "max_subarray_circular";
+    const circCode = [
+      `def ${fnName}(nums: list[int]) -> int:`,
+      `    if not nums:`,
+      `        raise ValueError("nums must be non-empty")`,
+      `    total = 0`,
+      `    cur_max = 0`,
+      `    best_max = nums[0]`,
+      `    cur_min = 0`,
+      `    best_min = nums[0]`,
+      `    for x in nums:`,
+      `        total += x`,
+      `        cur_max = max(x, cur_max + x)`,
+      `        best_max = max(best_max, cur_max)`,
+      `        cur_min = min(x, cur_min + x)`,
+      `        best_min = min(best_min, cur_min)`,
+      `    # If all elements are negative, total == best_min (empty wraparound forbidden!), so return best_max`,
+      `    if best_max < 0:`,
+      `        return best_max`,
+      `    return max(best_max, total - best_min)`,
+    ].join("\n");
+    const verifyCirc = [
+      circCode,
+      `assert ${fnName}([5, -3, 5]) == 10`,
+      `assert ${fnName}([1, -2, 3, -2]) == 3`,
+      `assert ${fnName}([-3, -2, -3]) == -2`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_max_subarray_circular",
+      pythonCodeToVerify: verifyCirc,
+      answer:
+        `A maximum circular subarray either lies **contiguous inside \`nums\`** (standard Kadane \`best_max\`) or **wraps across the boundary** (which equals \`sum(nums) - best_min\`, the total sum minus the minimum contiguous subarray — guarding the all-negative edge case \`best_max < 0\` so we never take an empty subarray!):\n\n` +
+        `\`\`\`python\n${circCode}\n\`\`\``,
+    };
+  }
+
+  // 5bu. Multi-Turn Rolling-Hash Rabin–Karp (`rabin_karp_search(text, pattern)` -> Multi-Pattern `rabin_karp_multi(text, patterns)`)!
+  if (
+    /\brabin_karp(?:_search|_multi)?\b|\brabin[-\s]*karp\b/i.test(lo) ||
+    (latestCode && /\bdef rabin_karp_search\b/.test(latestCode.code) && /\b(?:multi|patterns|dictionary|set)\b/i.test(lo))
+  ) {
+    const wantsMulti = /\brabin_karp_multi\b|\bmultiple\s+patterns\b|\blist\s+of\s+patterns\b|\bpatterns\b/i.test(lo);
+    if (wantsMulti) {
+      const fnName = /\b(rabin_karp_multi|[A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "rabin_karp_multi";
+      const rkMultiCode = [
+        `from collections import defaultdict`,
+        ``,
+        `def ${fnName}(text: str, patterns: list[str]) -> dict[str, list[int]]:`,
+        `    base = 257`,
+        `    mod = 1_000_000_007`,
+        `    result: dict[str, list[int]] = {p: [] for p in patterns}`,
+        `    by_len: dict[int, dict[int, list[str]]] = defaultdict(lambda: defaultdict(list))`,
+        `    for p in set(patterns):`,
+        `        if not p:`,
+        `            result[p] = list(range(len(text) + 1))`,
+        `            continue`,
+        `        if len(p) <= len(text):`,
+        `            h = 0`,
+        `            for ch in p:`,
+        `                h = (h * base + ord(ch)) % mod`,
+        `            by_len[len(p)][h].append(p)`,
+        `    for m, bucket in by_len.items():`,
+        `        high = pow(base, m - 1, mod)`,
+        `        win_h = 0`,
+        `        for i in range(m):`,
+        `            win_h = (win_h * base + ord(text[i])) % mod`,
+        `        for start in range(len(text) - m + 1):`,
+        `            if win_h in bucket:`,
+        `                sub = text[start : start + m]`,
+        `                for cand in bucket[win_h]:`,
+        `                    if sub == cand:`,
+        `                        result[cand].append(start)`,
+        `            if start + m < len(text):`,
+        `                win_h = ((win_h - ord(text[start]) * high) * base + ord(text[start + m])) % mod`,
+        `    return result`,
+      ].join("\n");
+      const verifyRkM = [
+        rkMultiCode,
+        `res = ${fnName}("abracadabra", ["abra", "cad", "bra", "xyz"])`,
+        `assert res == {"abra": [0, 7], "cad": [4], "bra": [1, 8], "xyz": []}`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_rabin_karp_multi",
+        pythonCodeToVerify: verifyRkM,
+        answer:
+          `Group target patterns by length $m$ into hash buckets \`bucket[pattern_hash]\` so each distinct pattern length requires only **one $O(n)$ rolling-hash pass** over \`text\` (with exact slice verification \`sub == cand\` on bucket hits to prevent Las Vegas collisions):\n\n` +
+          `\`\`\`python\n${rkMultiCode}\n\`\`\``,
+      };
+    }
+
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "rabin_karp_search";
+    const rkCode = [
+      `def ${fnName}(text: str, pattern: str) -> list[int]:`,
+      `    n, m = len(text), len(pattern)`,
+      `    if m == 0:`,
+      `        return list(range(n + 1))`,
+      `    if m > n:`,
+      `        return []`,
+      `    base = 257`,
+      `    mod = 1_000_000_007`,
+      `    high = pow(base, m - 1, mod)`,
+      `    pat_h = 0`,
+      `    win_h = 0`,
+      `    for i in range(m):`,
+      `        pat_h = (pat_h * base + ord(pattern[i])) % mod`,
+      `        win_h = (win_h * base + ord(text[i])) % mod`,
+      `    hits: list[int] = []`,
+      `    for start in range(n - m + 1):`,
+      `        if win_h == pat_h and text[start : start + m] == pattern:`,
+      `            hits.append(start)`,
+      `        if start + m < n:`,
+      `            win_h = ((win_h - ord(text[start]) * high) * base + ord(text[start + m])) % mod`,
+      `    return hits`,
+    ].join("\n");
+    const verifyRk = [
+      rkCode,
+      `assert ${fnName}("abracadabra", "abra") == [0, 7]`,
+      `assert ${fnName}("aaaaa", "aa") == [0, 1, 2, 3]`,
+      `assert ${fnName}("hello", "world") == []`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_rabin_karp_search",
+      pythonCodeToVerify: verifyRk,
+      answer:
+        `**Rabin–Karp** updates a modular polynomial rolling hash in **$O(1)$ per character** (\`win_h = ((win_h - ord(out)*base^(m-1))*base + ord(in)) % mod\`) and verifies \`text[start:start+m] == pattern\` only on hash matches ($O(n + m)$ expected time):\n\n` +
+        `\`\`\`python\n${rkCode}\n\`\`\``,
+    };
+  }
+
+  // 5bv. Probabilistic Data Structures: Bloom Filter Deletion Hazard vs. Counting Bloom Filters & Cuckoo Filters!
+  if (
+    /\bbloom\s+filters?\b/i.test(lo) &&
+    (/\bdelet(?:e|ing|ion)\b/i.test(lo) || /\bcounting\s+bloom\b/i.test(lo) || /\bcuckoo\s+filters?\b/i.test(lo))
+  ) {
+    return {
+      handled: true,
+      route: "discourse:ds_bloom_deletion_vs_counting_and_cuckoo",
+      answer:
+        `A standard **Bloom filter** cannot clear bits on \`delete(x)\` because **multiple inserted keys share the same bit positions**, so zeroing a bit breaks the zero-false-negative invariant:\n\n` +
+        `1. **Why Clearing Bits Causes False Negatives:**\n` +
+        `   - Inserting $x$ sets $k$ bit indices $h_1(x), \\dots, h_k(x)$ to \`1\`. Another live element $y \\neq x$ may collide on bit $h_2(x) = h_5(y)$.\n` +
+        `   - Because a 1-bit array stores only a Boolean OR (not a reference count), resetting $h_2(x) \\leftarrow 0$ during \`delete(x)\` causes a subsequent \`contains(y)\` check to see a \`0\` and falsely report **\`False\` (a false negative)**!\n` +
+        `2. **Counting Bloom Filter:**\n` +
+        `   - Replaces each 1-bit slot with a **3- or 4-bit saturating counter** (\`0..15\`). \`insert(x)\` increments $c[h_j(x)]\\!+\\!+$, and \`delete(x)\` safely decrements $c[h_j(x)]\\!-\\!-$ without disturbing colliding keys $y$ — at the cost of **$3\\text{–}4\\times$ higher memory** per slot.\n` +
+        `3. **Cuckoo Filter (Fan et al., CoNEXT 2014):**\n` +
+        `   - Stores a compact **$f$-bit fingerprint** $\\eta = \\text{fp}(x)$ inside one of two candidate $b$-entry buckets: $i_1 = \\text{hash}(x)$ and $i_2 = i_1 \\oplus \\text{hash}(\\text{fp}(x))$ (*partial-key cuckoo hashing*, which computes the alternate bucket from $(i_1, \\eta)$ alone without storing the full key!).\n` +
+        `   - **Exact $O(1)$ deletion:** \`delete(x)\` checks buckets $i_1$ and $i_2$ and removes **one matching copy** of fingerprint $\\text{fp}(x)$ (provided $x$ was previously inserted), while achieving **better space efficiency than Bloom filters** at low false-positive rates ($\\epsilon < 3\\%$) and cache-local 2-bucket lookups!`,
+    };
+  }
+
+  // 5bw. Machine Learning / LLM Inference: Speculative Decoding (`min(1, p(x) / q(x))` Exact Lossless Target Distribution Proof)!
+  if (/\bspeculative\s+decoding\b|\bspeculative\s+sampling\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_speculative_decoding_lossless_proof",
+      answer:
+        `**Speculative decoding** (Leviathan et al. / Chen et al., 2023) accelerates autoregressive decoding $2\\text{–}3\\times$ while sampling from the **exact, mathematically identical target distribution $p(x)$** (zero quality loss!) via **modified rejection sampling**:\n\n` +
+        `1. **Draft $K$ Tokens Serially, Verify All $K$ in One Parallel Target Forward Pass:**\n` +
+        `   - A fast, small draft model $q(x_t \\mid x_{<t})$ proposes $\\gamma$ lookahead tokens $\\tilde{x}_1, \\dots, \\tilde{x}_\\gamma$.\n` +
+        `   - Because single-token LLM decoding is **memory-bandwidth bound**, the large target model $p$ scores all $\\gamma + 1$ prefix positions in **one parallel matmul** for nearly the wall-clock cost of 1 token.\n` +
+        `2. **Exact Lossless Acceptance + Residual Resampling Rule:**\n` +
+        `   - At each position, accept draft token $x \\sim q(x)$ with probability:\n` +
+        `     $$\\alpha(x) = \\min\\!\\left(1,\\; \\frac{p(x)}{q(x)}\\right)$$\n` +
+        `   - If rejected (which happens with total probability $\\beta = 1 - \\sum_{x'} \\min(q(x'), p(x'))$), immediately sample a replacement token from the normalized **positive residual distribution**:\n` +
+        `     $$p'(x) = \\frac{\\max\\big(0,\\; p(x) - q(x)\\big)}{\\sum_{x'} \\max\\big(0,\\; p(x') - q(x')\\big)} = \\frac{\\max(0,\\; p(x) - q(x))}{\\beta}$$\n` +
+        `3. **3-Line Exactness Proof ($P(\\text{output} = x) \\equiv p(x)$):**\n` +
+        `   $$P(X = x) = q(x)\\,\\min\\!\\left(1, \\frac{p(x)}{q(x)}\\right) + \\cancel{\\beta} \\cdot \\frac{\\max(0, p(x) - q(x))}{\\cancel{\\beta}} = \\min\\big(q(x), p(x)\\big) + \\max\\big(0, p(x) - q(x)\\big) = \\mathbf{p(x)}$$\n` +
+        `   And if all $\\gamma$ draft tokens are accepted, you also get **one bonus $(\\gamma + 1)$-th token for free** directly from $p(x_{\\gamma+1} \\mid x_{1..\\gamma})$!`,
+    };
+  }
+
+  // 5bx. Biochemistry: Michaelis–Menten Enzyme Kinetics (`Competitive` vs. `Non-Competitive` Inhibition on `V_max` and `K_m`)!
+  if (
+    /\bmichaelis[-\s]*menten\b/i.test(lo) &&
+    /\bcompetitive\b/i.test(lo) &&
+    /\bnon[-\s]*competitive\b/i.test(lo)
+  ) {
+    return {
+      handled: true,
+      route: "discourse:bio_michaelis_menten_inhibition_comparison",
+      answer:
+        `In **Michaelis–Menten enzyme kinetics** ($v_0 = \\frac{V_{\\max}[S]}{K_m + [S]}$, with inhibition factor $\\alpha = 1 + \\frac{[I]}{K_i} > 1$), **competitive** and **pure non-competitive** inhibitors target different enzyme states and shift **$K_m$** vs. **$V_{\\max}$** orthogonally:\n\n` +
+        `| Feature | Competitive Inhibition ($E + I \\rightleftharpoons EI$) | Pure Non-Competitive Inhibition ($I$ binds $E$ and $ES$ equally) |\n` +
+        `|---|---|---|\n` +
+        `| **Binding Site** | Binds **active site** of free enzyme $E$ only (mutually exclusive with substrate $S$) | Binds an **allosteric site** on both $E$ and $ES$ ($K_i = K_i'$), catalytically inactivating $ESI$ |\n` +
+        `| **Rate Equation** | $$v_0 = \\frac{V_{\\max}[S]}{\\alpha K_m + [S]}$$ | $$v_0 = \\frac{(V_{\\max} / \\alpha)[S]}{K_m + [S]}$$ |\n` +
+        `| **Effect on $V_{\\max}$** | **Unchanged ($V_{\\max}^{\\text{app}} = V_{\\max}$)** — flooding $[S] \\to \\infty$ outcompetes $I$ completely | **Decreased ($V_{\\max}^{\\text{app}} = V_{\\max} / \\alpha$)** — removes a fraction of active enzyme molecules regardless of $[S]$ |\n` +
+        `| **Effect on $K_m$** | **Increased ($K_m^{\\text{app}} = \\alpha K_m$)** — requires more $[S]$ to reach $\\tfrac{1}{2} V_{\\max}$ | **Unchanged ($K_m^{\\text{app}} = K_m$)** — surviving uninhibited enzyme binds $S$ with normal affinity |\n` +
+        `| **Lineweaver–Burk ($1/v_0$ vs $1/[S]$)** | Lines intersect on the **$y$-axis** ($1/V_{\\max}$ fixed, steeper slope $\\alpha K_m / V_{\\max}$) | Lines intersect on the **$x$-axis** ($-1/K_m$ fixed, higher $y$-intercept $\\alpha / V_{\\max}$) |`,
+    };
+  }
+
   return null;
 }

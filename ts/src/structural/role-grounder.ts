@@ -308,22 +308,27 @@ export function groundAffordancesAndRoles(
   }
 
   // 15. Biochemical Enzyme Kinetics & SIR Epidemiological Compartment Dynamics
-  // Guard: never match metric distance unit "180 km" (kilometers) as Michaelis constant K_m!
+  // Guard: never match metric distance unit "180 km" (kilometers) as Michaelis constant K_m,
+  // and do NOT hijack purely qualitative/conceptual comparison questions (e.g. "how do competitive vs non-competitive inhibition affect V_max and K_m?") with default simulation numbers!
   if (/\b(michaelis[\s-]*menten|vmax|k_m\b|km\s*(?:=|:)|enzyme\s+kinetics|competitive\s+inhibit|noncompetitive\s+inhibit)\b/i.test(lo)) {
-    signals.push("biology.kinetics");
-    bindings.kinetics_mode = "michaelis_menten";
     const vmM = /\bv_?max\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
     const kmM = /\bk_?m\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
     const sM = /(?:\[s\]_?0?|substrate(?:\s+concentration)?)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
     const iM = /(?:\[i\]|inhibitor(?:\s+concentration)?)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
     const kiM = /\bk_?i\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
-    if (vmM) bindings.vmax = Number(vmM[1]);
-    if (kmM) bindings.km = Number(kmM[1]);
-    if (sM) bindings.substrate_s = Number(sM[1]);
-    if (iM) bindings.inhibitor_i = Number(iM[1]);
-    if (kiM) bindings.ki = Number(kiM[1]);
-    if (/\bnon[\s-]*competitive\b/i.test(lo)) bindings.inhibition_type = "noncompetitive";
-    else if (/\bcompetitive\b/i.test(lo)) bindings.inhibition_type = "competitive";
+    const hasNumericKineticInput = Boolean(vmM || kmM || sM || iM || kiM);
+    const asksNumericSim = /\b(?:simulate|calculate|compute|integrate|rk4|trajectory|velocity\s+at|rate\s+at)\b/i.test(lo);
+    if (hasNumericKineticInput || asksNumericSim) {
+      signals.push("biology.kinetics");
+      bindings.kinetics_mode = "michaelis_menten";
+      if (vmM) bindings.vmax = Number(vmM[1]);
+      if (kmM) bindings.km = Number(kmM[1]);
+      if (sM) bindings.substrate_s = Number(sM[1]);
+      if (iM) bindings.inhibitor_i = Number(iM[1]);
+      if (kiM) bindings.ki = Number(kiM[1]);
+      if (/\bnon[\s-]*competitive\b/i.test(lo)) bindings.inhibition_type = "noncompetitive";
+      else if (/\bcompetitive\b/i.test(lo)) bindings.inhibition_type = "competitive";
+    }
   } else if (/\b(\bsir\b\s+(?:model|epidemic|compartment|outbreak)|epidemic\s+sir|reproduction\s+number.*beta.*gamma|beta\s*=\s*\d.*gamma\s*=\s*\d)\b/i.test(lo)) {
     signals.push("biology.kinetics");
     bindings.kinetics_mode = "sir_epidemic";

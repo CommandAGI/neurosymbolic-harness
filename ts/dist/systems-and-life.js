@@ -1767,7 +1767,8 @@ export function trySystemsAndMechanismReasoning(prompt) {
                 `• **LSM-Tree (write-optimized, append-only):** Writes append sequentially to a **WAL + in-memory \`MemTable\`** and flush immutable sorted **\`SSTable\`** runs merged by background **compaction** (**high sequential write throughput & compact space**), at the cost of checking multiple SSTable levels/Bloom filters on reads (**higher read & compaction amplification**).`,
         };
     }
-    if (/\bbloom\s+filters?\b[\s\S]*?\bfalse\s+negatives?\b/i.test(lo)) {
+    if (/\bbloom\s+filters?\b[\s\S]*?\bfalse\s+negatives?\b/i.test(lo) &&
+        !/\b(?:delet(?:e|ing|ion)|counting\s+bloom|cuckoo)\b/i.test(lo)) {
         return {
             handled: true,
             route: "systems:bloom_filter_invariant",

@@ -3047,6 +3047,100 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 103: Wave 35 — Constructive Dilemma Proof-by-Cases & Charles's Law V1/T1=V2/T2 Auditing ──
+  {
+    sessionId: "fuzz_wave35_epistemic_dilemma_and_charles",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEither primary sensor or secondary sensor fires. If primary sensor fires, safety valve closes. If secondary sensor fires, safety valve closes. Safety valve does not close.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Constructive Dilemma/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nEither primary sensor or secondary sensor fires. If primary sensor fires, safety valve closes. If secondary sensor fires, safety valve closes.",
+        mustMatch: /UNDERSTOOD[\s\S]*constructive_dilemma_proof_by_cases/i,
+      },
+      {
+        prompt: "Based on that safety spec, does the safety valve close?",
+        mustMatch: /^\*\*Yes\*\*[\s\S]*Constructive Dilemma/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nInitial gas volume is 4 L. Initial gas temperature is 300 K. Final gas temperature is 450 K. Final gas volume is 8 L.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Charles's-law/i,
+      },
+      {
+        prompt: "Final gas volume is 6 L",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 104: Wave 35 — GCD*LCM, Basel <2, Circular Kadane, Rabin-Karp Multi, Cuckoo, Speculative Decoding, Michaelis-Menten & Put-Call Parity ──
+  {
+    sessionId: "fuzz_wave35_gcdlcm_basel_circkadane_rabinkarp_cuckoo_specdec_mm_putcall",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python function `max_subarray_circular(nums)` that returns the maximum possible sum of a non-empty subarray of a circular integer array `nums` in O(n) time",
+        mustMatch: /def max_subarray_circular[\s\S]*total - best_min/,
+        pyAssert:
+          "assert max_subarray_circular([5, -3, 5]) == 10 and max_subarray_circular([-3, -2, -3]) == -2",
+      },
+      {
+        prompt:
+          "write a python function `rabin_karp_search(text, pattern)` returning all starting indices where `pattern` occurs in `text` using a rolling polynomial hash",
+        mustMatch: /def rabin_karp_search/,
+        pyAssert: 'assert rabin_karp_search("abracadabra", "abra") == [0, 7] and rabin_karp_search("aaaaa", "aa") == [0, 1, 2, 3]',
+      },
+      {
+        prompt:
+          "now extend it into `rabin_karp_multi(text, patterns)` returning a dict mapping each pattern to its list of match start indices",
+        mustMatch: /def rabin_karp_multi/,
+        pyAssert:
+          'assert rabin_karp_multi("abracadabra", ["abra", "cad", "xyz"]) == {"abra": [0, 7], "cad": [4], "xyz": []}',
+      },
+      {
+        prompt:
+          "prove that for any two positive integers a and b, gcd(a, b) * lcm(a, b) = a * b, and test whether gcd(a, b, c) * lcm(a, b, c) = a * b * c holds for three positive integers",
+        mustMatch: /HARD_VERIFIED[\s\S]*\(2, 2, 2\)/,
+      },
+      {
+        prompt:
+          "prove that the sum of reciprocals of squares 1 + 1/4 + 1/9 + ... + 1/n^2 converges and is strictly less than 2 for all N >= 2",
+        mustMatch: /HARD_VERIFIED[\s\S]*telescoping_majorant/,
+      },
+      {
+        prompt:
+          "why cant you delete an element from a standard Bloom filter without risking false negatives, and how do Counting Bloom filters and Cuckoo filters solve deletion?",
+        mustMatch: /Cuckoo Filter[\s\S]*fingerprint/i,
+      },
+      {
+        prompt:
+          "how does speculative decoding with a small draft model q(x) and large target model p(x) guarantee the exact same output distribution as sampling from p(x) alone?",
+        mustMatch: /\\min\\!\\left\(1,[\s\S]*\\max\(0,[\s\S]*p\(x\) - q\(x\)\)/,
+        mustNotMatch: /Output is what comes out of something/i,
+      },
+      {
+        prompt:
+          "in Michaelis-Menten enzyme kinetics, how do competitive inhibition and non-competitive inhibition affect V_max and K_m differently?",
+        mustMatch: /Unchanged[\s\S]*Lineweaver–Burk/i,
+        mustNotMatch: /120\\,\\mu\\text\{M\/s\}/,
+      },
+      {
+        prompt:
+          "explain the difference between Linux epoll level-triggered (LT) and edge-triggered (EPOLLET) modes, and why EPOLLET requires O_NONBLOCK sockets drained in a loop until EAGAIN",
+        mustMatch: /EAGAIN/i,
+      },
+      {
+        prompt:
+          "using put-call parity with continuous compounding, if a non-dividend stock trades at $105, a 1-year European put with strike $100 trades at $4.50, and the risk-free rate is 5%, what is the no-arbitrage price of the 1-year European call?",
+        mustMatch: /\$14\.38/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

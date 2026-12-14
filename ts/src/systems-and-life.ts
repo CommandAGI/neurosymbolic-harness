@@ -1987,7 +1987,10 @@ export function trySystemsAndMechanismReasoning(prompt: string): GeneralCognitio
     };
   }
 
-  if (/\bbloom\s+filters?\b[\s\S]*?\bfalse\s+negatives?\b/i.test(lo)) {
+  if (
+    /\bbloom\s+filters?\b[\s\S]*?\bfalse\s+negatives?\b/i.test(lo) &&
+    !/\b(?:delet(?:e|ing|ion)|counting\s+bloom|cuckoo)\b/i.test(lo)
+  ) {
     return {
       handled: true,
       route: "systems:bloom_filter_invariant",

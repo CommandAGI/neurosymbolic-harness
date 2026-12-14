@@ -20,6 +20,46 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Black–Scholes / European Option Put–Call Parity Solver (`C - P = S_0 - K * exp(-r * T)`)!
+    if (/\bput[-\s]*call\s+parity\b/i.test(lo) || (/\beuropean\s+put\b/i.test(lo) && /\beuropean\s+call\b/i.test(lo) && /\bstrike\b/i.test(lo))) {
+        const spotM = /\bstock\s+(?:trades?\s+at|price\s+is|is(?:\s+at)?)\s+\$([\d,]+(?:\.\d+)?)|\bS_?0\s*=\s*\$?([\d,]+(?:\.\d+)?)/i.exec(prompt);
+        const strikeM = /\bstrike(?:\s+price)?(?:\s+of|\s+is)?\s+\$([\d,]+(?:\.\d+)?)|\bK\s*=\s*\$?([\d,]+(?:\.\d+)?)/i.exec(prompt);
+        const promptNoStrike = prompt.replace(/\b(?:with\s+)?strike(?:\s+price)?(?:\s+of|\s+is)?\s+\$[\d,]+(?:\.\d+)?/gi, "");
+        const putM = /\bput\b[^,.?!]{0,45}?(?:trades?\s+at|priced?\s+at|costs?|is|=)\s+\$([\d,]+(?:\.\d+)?)|\bP\s*=\s*\$?([\d,]+(?:\.\d+)?)/i.exec(promptNoStrike);
+        const callM = /\bcall\b[^,.?!]{0,45}?(?:trades?\s+at|priced?\s+at|costs?|is|=)\s+\$([\d,]+(?:\.\d+)?)|\bC\s*=\s*\$?([\d,]+(?:\.\d+)?)/i.exec(promptNoStrike);
+        const rateM = /\brisk[-\s]*free\s+rate(?:\s+is|\s+of)?\s+(\d+(?:\.\d+)?)\s*%|\br\s*=\s*(\d+(?:\.\d+)?)\s*%/i.exec(prompt);
+        const timeYrM = /\b(\d+(?:\.\d+)?)[-\s]*(?:year|yr)s?\b/i.exec(prompt);
+        const timeMoM = !timeYrM ? /\b(\d+(?:\.\d+)?)[-\s]*months?\b/i.exec(prompt) : null;
+        if (spotM && strikeM && rateM && (putM || callM)) {
+            const s0 = Number((spotM[1] || spotM[2]).replace(/,/g, ""));
+            const K = Number((strikeM[1] || strikeM[2]).replace(/,/g, ""));
+            const r = Number(rateM[1] || rateM[2]) / 100;
+            const T = timeYrM ? Number(timeYrM[1]) : timeMoM ? Number(timeMoM[1]) / 12 : 1.0;
+            const pvK = K * Math.exp(-r * T);
+            if (putM && !callM) {
+                const P = Number((putM[1] || putM[2]).replace(/,/g, ""));
+                const C = P + s0 - pvK;
+                return {
+                    handled: true,
+                    route: "general:put_call_parity_pricing",
+                    answer: `Applying continuous-compounding **European Put–Call Parity** ($C - P = S_0 - K e^{-r T}$) for a non-dividend-paying asset ($S_0 = \\$${s0.toFixed(2)}, K = \\$${K.toFixed(2)}, P = \\$${P.toFixed(2)}, r = ${(r * 100).toFixed(2)}\\%, T = ${Number(T.toFixed(4))}\\text{ yr}$):\n\n` +
+                        `• **Present value of strike ($K e^{-r T}$):** $$\\$${K.toFixed(2)} \\times e^{-${r.toFixed(4)} \\times ${Number(T.toFixed(4))}} = \\mathbf{\\$${pvK.toFixed(4)}}$$\n` +
+                        `• **No-arbitrage European call price ($C$ = $${C.toFixed(2)}):** $$C = P + S_0 - K e^{-r T} = \\$${P.toFixed(2)} + \\$${s0.toFixed(2)} - \\$${pvK.toFixed(4)} = \\mathbf{\\$${C.toFixed(2)}}\\;(\\$${C.toFixed(4)})$$`,
+                };
+            }
+            if (callM && !putM) {
+                const C = Number((callM[1] || callM[2]).replace(/,/g, ""));
+                const P = C - s0 + pvK;
+                return {
+                    handled: true,
+                    route: "general:put_call_parity_pricing",
+                    answer: `Applying continuous-compounding **European Put–Call Parity** ($P = C - S_0 + K e^{-r T}$) with $S_0 = \\$${s0.toFixed(2)}, K = \\$${K.toFixed(2)}, C = \\$${C.toFixed(2)}, r = ${(r * 100).toFixed(2)}\\%, T = ${Number(T.toFixed(4))}\\text{ yr}$:\n\n` +
+                        `• **Present value of strike ($K e^{-r T}$):** $$\\$${pvK.toFixed(4)}$$\n` +
+                        `• **No-arbitrage European put price ($P$ = $${P.toFixed(2)}):** $$P = \\$${C.toFixed(2)} - \\$${s0.toFixed(2)} + \\$${pvK.toFixed(4)} = \\mathbf{\\$${P.toFixed(2)}}\\;(\\$${P.toFixed(4)})$$`,
+                };
+            }
+        }
+    }
     // Shannon–Hartley Noisy Channel Capacity Solver (`C = B * log2(1 + SNR_linear)`, converting dB -> 10^(dB / 10))!
     if (/\bshannon[-\s]*hartley\b/i.test(lo) ||
         (/\bchannel\s+capacity\b|\bmaximum\s+(?:theoretical\s+)?data\s+rate\b/i.test(lo) && /\bsnr\b|\bsignal[-\s]*to[-\s]*noise\b|\bdb\b/i.test(lo))) {
