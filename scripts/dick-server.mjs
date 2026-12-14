@@ -4818,7 +4818,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
       if (
-        /\b(?:spawn|spin\s*up|boot|launch|start|connect|create)\s+(?:a\s+|an\s+|new\s+|local\s+|cloud\s+|computaco\s+|unkernel\s+|linux\s+|windows\s+|macos\s+|browser\s+)*(?:computer|vm|virtual\s+machine|desktop|container|unkernel)\b/i.test(
+        /\b(?:spawn|spin\s*up|boot|launch|start|connect|create)\s+(?:a\s+|an\s+|new\s+|local\s+|cloud\s+|computaco\s+|unkernel-(?:linux|windows|macos)\s+|unkernel\s+|agent-desktop\s+|company-2026\s+|robotics-co\s+|lantern-media\s+|linux\s+|windows\s+|macos\s+|browser\s+)*(?:computer|vm|virtual\s+machine|desktop|container|unkernel)\b/i.test(
           lo,
         ) &&
         !/\bcreate\s+(?:a\s+|an\s+)?(?:new\s+)?(?:text\s+)?(?:file|folder|directory)\b/i.test(lo)
@@ -5306,7 +5306,7 @@ const server = http.createServer(async (req, res) => {
       let chosenVerifiedAssertionCount = 0;
       let bestNativeEnergy = Infinity;
       const isExplicitPythonFnAsk =
-        /^(?:please\s+)?(?:write|implement|code)\s+(?:a\s+|an\s+)?(?:python|py)\s+(?:function|class)\b/i.test(effectiveText);
+        /^(?:please\s+)?(?:write|implement|code)\s+(?:a\s+|an\s+)?(?:python|py)\b[\s\S]{0,65}?\b(?:function|class|def)\b/i.test(effectiveText);
       const ungroundedFactoid = !isExplicitPythonFnAsk && isUngroundedExtrinsicFactoidQuery(effectiveText);
       if (ungroundedFactoid) {
         traceLines.push("epistemic_guard: ungrounded_extrinsic_factoid -> fail-closed abstention (skip unverified small-LM weights)");

@@ -2362,6 +2362,77 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 87. Wave 27A: Kinematics d=v*t Conservation + Repair & Transitive Strict-Order Cycle Detection + Comparative QA ──
+  {
+    sessionId: "fuzz_wave27_kinematics_and_strict_comparative_order",
+    category: "wave27_kinematics_strictorder_cauchyschwarz_dsu_crispr",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this flight log: Cruise groundspeed is 120 m/s. Flight duration is 10 min. Distance traveled is 95 km.",
+        mustMatch: /physical_law_conservation[\s\S]*72 km/i,
+      },
+      {
+        prompt: "Distance traveled is 72 km",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "Read and verify this ranking: Model Alpha is faster than Model Beta. Model Beta is faster than Model Gamma. Model Gamma is faster than Model Alpha.",
+        mustMatch: /Circular StrictOrder:faster cycle/i,
+      },
+      {
+        prompt:
+          "Read and verify this ranking: Model Alpha is faster than Model Beta. Model Gamma is slower than Model Beta.",
+        mustMatch: /UNDERSTOOD[\s\S]*transitive_comparative_deduction/,
+      },
+      {
+        prompt: "Based on that ranking, is Model Alpha faster than Model Gamma?",
+        mustMatch: /^\*\*Yes\*\*/,
+      },
+    ],
+  },
+
+  // ── 88. Wave 27B: Cauchy-Schwarz, Mersenne 2^p-1 Falsifier, UnionFind -> Kruskal MST, Cache Stampede Singleflight & CRISPR-Cas9 PAM ──
+  {
+    sessionId: "fuzz_wave27_cauchyschwarz_mersenne_dsu_singleflight_crispr",
+    category: "wave27_kinematics_strictorder_cauchyschwarz_dsu_crispr",
+    turns: [
+      {
+        prompt: "write a python `UnionFind` (Disjoint Set Union) class with path compression and union by rank",
+        mustMatch: /class UnionFind[\s\S]*def union/,
+        pyAssert:
+          "uf=UnionFind(4); assert uf.union(0,1) and uf.union(2,3) and uf.find(0)!=uf.find(2) and uf.union(1,3) and uf.components==1",
+      },
+      {
+        prompt:
+          "now use it to write `kruskal_mst(n, edges)` returning the minimum spanning tree total weight (or -1 if disconnected)",
+        mustMatch: /def kruskal_mst/,
+        pyAssert:
+          "assert kruskal_mst(4, [(0,1,1),(1,2,2),(0,2,5),(2,3,3)]) == 6 and kruskal_mst(4, [(0,1,1),(2,3,2)]) == -1",
+      },
+      {
+        prompt:
+          "prove the 2D Cauchy-Schwarz inequality (a1*b1 + a2*b2)^2 <= (a1^2 + a2^2)*(b1^2 + b2^2) for all real numbers",
+        mustMatch: /HARD_VERIFIED[\s\S]*lagrange_sum_of_squares_identity/i,
+      },
+      {
+        prompt: "prove or disprove: 2^p - 1 is prime for every prime number p",
+        mustMatch: /FALSIFIED[\s\S]*2047 = 23 × 89/,
+      },
+      {
+        prompt:
+          "what is a cache stampede (thundering herd) when a hot Redis key expires, and how does singleflight request coalescing prevent database overload?",
+        mustMatch: /Singleflight[\s\S]*XFetch/i,
+      },
+      {
+        prompt:
+          "how does CRISPR-Cas9 find and cut a target DNA sequence, and why does Cas9 check the PAM (NGG) motif first?",
+        mustMatch: /5'-NGG-3'[\s\S]*HNH[\s\S]*RuvC/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

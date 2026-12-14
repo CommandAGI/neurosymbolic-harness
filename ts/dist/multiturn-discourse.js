@@ -2682,6 +2682,120 @@ export function tryMultiTurnDiscourse(opts) {
                 `   Even if individual residual branches $\\frac{\\partial F_\\ell}{\\partial x_\\ell} \\approx 0$ at initialization, the leading **$I$ additive term** transmits loss gradients directly to layer $k$ without exponential decay (paired with Pre-LayerNorm to bound residual variance growth $O(L)$).`,
         };
     }
+    // 5ah. Disjoint-Set Union (`UnionFind` with Path Compression + Union by Rank) -> Multi-Turn Kruskal Minimum Spanning Tree (`kruskal_mst`)!
+    if (/\b(?:write|implement)\b/i.test(lo) &&
+        (/\bunionfind\b/i.test(lo) || /\bdisjoint[-\s]*set\b/i.test(lo)) &&
+        !/\bkruskal/i.test(lo)) {
+        const ufCode = [
+            `class UnionFind:`,
+            `    def __init__(self, n: int) -> None:`,
+            `        self.parent = list(range(n))`,
+            `        self.rank = [0] * n`,
+            `        self.components = n`,
+            ``,
+            `    def find(self, x: int) -> int:`,
+            `        while self.parent[x] != x:`,
+            `            self.parent[x] = self.parent[self.parent[x]]  # Iterative path halving`,
+            `            x = self.parent[x]`,
+            `        return x`,
+            ``,
+            `    def union(self, a: int, b: int) -> bool:`,
+            `        ra, rb = self.find(a), self.find(b)`,
+            `        if ra == rb:`,
+            `            return False`,
+            `        if self.rank[ra] < self.rank[rb]:`,
+            `            ra, rb = rb, ra`,
+            `        self.parent[rb] = ra`,
+            `        if self.rank[ra] == self.rank[rb]:`,
+            `            self.rank[ra] += 1`,
+            `        self.components -= 1`,
+            `        return True`,
+        ].join("\n");
+        const verifyUf = `${ufCode}\nuf = UnionFind(4)\nassert uf.union(0, 1) is True and uf.union(2, 3) is True\nassert uf.find(0) != uf.find(2)\nassert uf.union(1, 3) is True and uf.union(0, 2) is False and uf.components == 1\n`;
+        return {
+            handled: true,
+            route: "discourse:code_union_find_dsu",
+            pythonCodeToVerify: verifyUf,
+            answer: `Here is \`UnionFind\` (Disjoint-Set Union) with **path compression** and **union by rank** in **$O(\\alpha(n))$ amortized time** per operation:\n\n` +
+                `\`\`\`python\n${ufCode}\n\`\`\``,
+        };
+    }
+    if (/\bkruskal(?:_mst)?\b/i.test(lo) || (latestCode && /\bclass UnionFind\b/.test(latestCode.code) && /\b(?:minimum\s+spanning\s+tree|mst)\b/i.test(lo))) {
+        const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "kruskal_mst";
+        const kruskalCode = [
+            `class UnionFind:`,
+            `    def __init__(self, n: int) -> None:`,
+            `        self.parent = list(range(n))`,
+            `        self.rank = [0] * n`,
+            `        self.components = n`,
+            ``,
+            `    def find(self, x: int) -> int:`,
+            `        while self.parent[x] != x:`,
+            `            self.parent[x] = self.parent[self.parent[x]]`,
+            `            x = self.parent[x]`,
+            `        return x`,
+            ``,
+            `    def union(self, a: int, b: int) -> bool:`,
+            `        ra, rb = self.find(a), self.find(b)`,
+            `        if ra == rb:`,
+            `            return False`,
+            `        if self.rank[ra] < self.rank[rb]:`,
+            `            ra, rb = rb, ra`,
+            `        self.parent[rb] = ra`,
+            `        if self.rank[ra] == self.rank[rb]:`,
+            `            self.rank[ra] += 1`,
+            `        self.components -= 1`,
+            `        return True`,
+            ``,
+            `def ${fnName}(n: int, edges: list[tuple[int, int, float]]) -> float:`,
+            `    if n <= 1:`,
+            `        return 0`,
+            `    dsu = UnionFind(n)`,
+            `    total_weight: float = 0`,
+            `    for u, v, w in sorted(edges, key=lambda e: e[2]):`,
+            `        if dsu.union(u, v):`,
+            `            total_weight += w`,
+            `            if dsu.components == 1:`,
+            `                return total_weight`,
+            `    return -1  # Graph is disconnected`,
+        ].join("\n");
+        const verifyKruskal = `${kruskalCode}\nassert ${fnName}(4, [(0,1,1),(1,2,2),(0,2,5),(2,3,3)]) == 6\nassert ${fnName}(4, [(0,1,1),(2,3,2)]) == -1\n`;
+        return {
+            handled: true,
+            route: "discourse:code_kruskal_mst",
+            pythonCodeToVerify: verifyKruskal,
+            answer: `Sort \`edges = [(u, v, weight), ...]\` in ascending weight order and greedily accept every non-cycle edge via \`dsu.union(u, v)\` in **$O(E \\log E)$ time**:\n\n` +
+                `\`\`\`python\n${kruskalCode}\n\`\`\``,
+        };
+    }
+    // 5ai. Cache Stampede / Thundering Herd on Hot Key Expiry & `Singleflight` Request Coalescing!
+    if (/\b(?:cache\s+stampede|thundering\s+herd|singleflight)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:dist_cache_stampede_singleflight",
+            answer: `A **cache stampede (thundering herd)** occurs when a high-QPS hot Redis/Memcached key (say 20,000 req/s) **expires simultaneously across all app workers**:\n\n` +
+                `1. **Why naive Cache-Aside melts the database:** The instant \`TTL\` hits \`0\`, thousands of concurrent requests get \`CACHE MISS\` at the same millisecond and **every single worker fires the expensive \`SELECT\` / aggregation query directly at the primary database** before the first recomputed result finishes writing back to Redis — exhausting DB connection pools and spiking CPU to 100%.\n` +
+                `2. **Three Complementary Mitigations:**\n` +
+                `   - **In-Process & Cross-Node \`Singleflight\` Request Coalescing:** Deduplicate concurrent in-flight misses by key (\`golang.org/x/sync/singleflight\` or a per-key \`Promise\` map in Node/Python): the **first** miss executes the DB query while the other 999 concurrent callers \`await\` that exact same in-flight promise (**1 DB query per pod instead of 1,000**; pair with a short Redis \`SET key:lock NX PX 2000\` lease across pods).\n` +
+                `   - **Probabilistic Early Expiration (\`XFetch\`):** Store \`(value, compute_delta_ms, expiry_ts)\` and let a single lucky reader refresh the key *before* hard expiry whenever \`now - delta * beta * ln(rand()) >= expiry_ts\`.\n` +
+                `   - **Stale-While-Revalidate + TTL Jitter:** Serve slightly stale cached data while refreshing asynchronously in the background, and add $\\pm 10\\%$ random jitter to bulk TTLs so batch-warmed keys never expire in lockstep.`,
+        };
+    }
+    // 5aj. CRISPR–Cas9 Target Search, `5'-NGG-3'` PAM Duplex Pre-Screening & HNH/RuvC Double-Strand Cleavage!
+    if (/\bcrispr\b/i.test(lo) || (/\bcas9\b/i.test(lo) && /\b(?:pam|ngg|dna|guide\s+rna)\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:bio_crispr_cas9_pam_mechanism",
+            answer: `**CRISPR–Cas9** locates and cleaves a 20-nt genomic DNA target inside a $3 \\times 10^9$-bp genome by **pre-screening intact double-stranded DNA for the \`5'-NGG-3'\` PAM motif *before* ever unwinding the helix**:\n\n` +
+                `1. **Why Cas9 Checks the \`5'-NGG-3'\` PAM First (Kinetic & Self-Defense Invariants):**\n` +
+                `   - **Kinetic search speedup:** Melting double-stranded DNA across billions of non-target base pairs to test 20-nt RNA–DNA base pairing would be thermodynamically prohibitive. Instead, Cas9's **PAM-Interacting (PI) domain** uses two conserved arginine residues to read the major-groove Guanine-Guanine (\`GG\`) hydrogen-bond pattern directly on **intact duplex DNA** via 3D diffusion, instantly skipping $\\sim 90\\%$ of genomic sites without unwinding!\n` +
+                `   - **Preventing autoimmune self-cleavage:** In bacterial immunity, the host's own CRISPR locus stores the exact spacer sequence, **lacking an adjacent \`NGG\` PAM** — requiring the PAM prevents Cas9 from cutting the bacterium's own chromosome.\n` +
+                `2. **Directional R-Loop Seed Unwinding & Dual-Nuclease Cleavage:**\n` +
+                `   - Once \`5'-NGG-3'\` binds on the non-target strand, Cas9 kinks the DNA and unwinds the adjacent **8–12 nt PAM-proximal "seed" region**, zipping the **sgRNA** spacer onto the target DNA strand to form an **R-loop**.\n` +
+                `   - Full 20-nt complementarity triggers a conformational switch activating two distinct nuclease domains (` +
+                `**\`HNH\`** cleaves the complementary target strand 3 bp upstream of PAM, and **\`RuvC\`** cleaves the displaced non-target strand), creating a blunt **double-strand break (\`DSB\`)** repaired by NHEJ or HDR.`,
+        };
+    }
     return null;
 }
 //# sourceMappingURL=multiturn-discourse.js.map

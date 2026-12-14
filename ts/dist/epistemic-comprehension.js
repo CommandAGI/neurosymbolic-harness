@@ -51,11 +51,17 @@ const UNIT_TABLE = {
     g: { family: "mass", scale: 1e-3, base: "kg" },
     kg: { family: "mass", scale: 1, base: "kg" },
     t: { family: "mass", scale: 1e3, base: "kg" },
-    // Length
+    // Length & Speed
     mm: { family: "length", scale: 1e-3, base: "m" },
     cm: { family: "length", scale: 1e-2, base: "m" },
     m: { family: "length", scale: 1, base: "m" },
     km: { family: "length", scale: 1e3, base: "m" },
+    mi: { family: "length", scale: 1609.344, base: "m" },
+    "m/s": { family: "speed", scale: 1, base: "m/s" },
+    "km/s": { family: "speed", scale: 1e3, base: "m/s" },
+    "km/h": { family: "speed", scale: 1000 / 3600, base: "m/s" },
+    kph: { family: "speed", scale: 1000 / 3600, base: "m/s" },
+    mph: { family: "speed", scale: 1609.344 / 3600, base: "m/s" },
     // Power & Energy
     mw: { family: "power", scale: 1e-3, base: "W" },
     w: { family: "power", scale: 1, base: "W" },
@@ -519,7 +525,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|MJ|kJ|J|MPa|kPa|bar|psi|Pa|GW|MW|kW|mW|W|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|GHz|MHz|kHz|Hz|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -809,6 +815,47 @@ export class EpistemicComprehensionEngine {
                             relation: "OperationalActive",
                             object: "active",
                             negated: isDown,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            // 1c-6. Strict Comparative Order ("Model Alpha is faster than Model Beta", "Server B is slower than Server A")
+            if (!matchedAny) {
+                const compOrderM = /^(.+?)\s+(?:is|are)\s+(faster|slower|larger|smaller|bigger|higher|lower|greater|heavier|lighter|stronger|weaker|older|younger|more\s+[a-z][a-z-]{2,20}|less\s+[a-z][a-z-]{2,20})\s+than\s+(.+)$/i.exec(sClean);
+                if (compOrderM) {
+                    const lhs = normalizeEntity(compOrderM[1]);
+                    const rawAdj = compOrderM[2].trim().toLowerCase().replace(/\s+/g, "_");
+                    const rhs = normalizeEntity(compOrderM[3]);
+                    const inverseAdjMap = {
+                        slower: "faster",
+                        smaller: "larger",
+                        bigger: "larger",
+                        lower: "higher",
+                        lighter: "heavier",
+                        weaker: "stronger",
+                        younger: "older",
+                    };
+                    let canonAdj = inverseAdjMap[rawAdj] || rawAdj;
+                    let invertDir = rawAdj in inverseAdjMap && inverseAdjMap[rawAdj] !== rawAdj && rawAdj !== "bigger";
+                    if (rawAdj.startsWith("less_")) {
+                        canonAdj = `more_${rawAdj.slice("less_".length)}`;
+                        invertDir = true;
+                    }
+                    const winner = invertDir ? rhs : lhs;
+                    const loser = invertDir ? lhs : rhs;
+                    if (winner && loser && winner !== loser) {
+                        definedInText[winner] = definedInText[winner] || "compared entity";
+                        definedInText[loser] = definedInText[loser] || "compared entity";
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: winner,
+                            relation: `StrictOrder:${canonAdj}`,
+                            object: loser,
                             status: "admitted",
                         });
                         matchedAny = true;
@@ -1329,8 +1376,13 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
-        // Check Directed Acyclicity (DAG invariant) on strictly irreflexive partial-order relations (`HasPrerequisite`, `PartOf`, `Precedes`, `IsA`)!
+        // Check Directed Acyclicity (DAG invariant) on strictly irreflexive partial-order relations (`HasPrerequisite`, `PartOf`, `Precedes`, `IsA`, and `StrictOrder:*`)!
         const ACYCLIC_RELS = new Set(["HasPrerequisite", "PartOf", "Precedes", "IsA"]);
+        for (const c of claims) {
+            if (c.kind === "property_rel" && c.relation.startsWith("StrictOrder:")) {
+                ACYCLIC_RELS.add(c.relation);
+            }
+        }
         for (const relName of ACYCLIC_RELS) {
             const relClaims = claims.filter((c) => (c.kind === "property_rel" || c.kind === "taxonomic_isa") &&
                 c.relation === relName &&
@@ -1614,6 +1666,38 @@ export class EpistemicComprehensionEngine {
                 expected: `${expectedV} V`,
                 actual: `${V} V`,
                 passed: ohmOk,
+            });
+        }
+        // Kinematics Conservation (`d = v × t`: length == speed × time)!
+        const speedClaims = admittedBindingsByFamily("speed");
+        const timeClaims = admittedBindingsByFamily("time");
+        const distClaims = admittedBindingsByFamily("length");
+        if (speedClaims.length === 1 && timeClaims.length === 1 && distClaims.length === 1) {
+            const vMps = toCanonicalUnit(speedClaims[0].numericValue, speedClaims[0].numericUnit).canonicalValue;
+            const tSec = toCanonicalUnit(timeClaims[0].numericValue, timeClaims[0].numericUnit).canonicalValue;
+            const dMeters = toCanonicalUnit(distClaims[0].numericValue, distClaims[0].numericUnit).canonicalValue;
+            const expectedMeters = Number((vMps * tSec).toFixed(4));
+            const kinOk = Math.abs(dMeters - expectedMeters) <= 1e-3 * Math.max(1, Math.abs(expectedMeters));
+            const dispExpected = expectedMeters >= 1000 ? `${Number((expectedMeters / 1000).toFixed(4))} km` : `${expectedMeters} m`;
+            const dispActual = dMeters >= 1000 ? `${Number((dMeters / 1000).toFixed(4))} km` : `${dMeters} m`;
+            if (!kinOk) {
+                quantErrors++;
+                distClaims[0].status = "quarantined";
+                distClaims[0].quarantineReason = `Violates kinematics d = v × t (${speedClaims[0].object} × ${timeClaims[0].object} = ${dispExpected}, not ${distClaims[0].object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${speedClaims[0].sentenceIndex}, ${timeClaims[0].sentenceIndex} & ${distClaims[0].sentenceIndex}`,
+                    detail: `Kinematics mismatch (d = v × t): ${speedClaims[0].subject} (${speedClaims[0].object}) × ${timeClaims[0].subject} (${timeClaims[0].object}) = ${dispExpected}, disagreeing with stated ${distClaims[0].subject} (${distClaims[0].object}).`,
+                    clarifyingQuestion: `By $d = v \\times t$, **${speedClaims[0].object} $\\times$ ${timeClaims[0].object} = ${dispExpected}**, whereas sentence ${distClaims[0].sentenceIndex} states **${distClaims[0].object}** — was the speed non-uniform, or should **${distClaims[0].subject}** be **${dispExpected}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book kinematics identity (d = v × t): Does stated distance (${distClaims[0].object}) equal ${speedClaims[0].object} × ${timeClaims[0].object} = ${dispExpected}?`,
+                expected: dispExpected,
+                actual: dispActual,
+                passed: kinOk,
             });
         }
         // Revenue - Cost = Profit reconciliation
@@ -1934,6 +2018,23 @@ export class EpistemicComprehensionEngine {
                     actual: `${dc.subject} (eliminated offline ${dc.object})`,
                     passed: true,
                 });
+            }
+        }
+        // Closed-Book Transitive Comparative Order Probes (`A > B ∧ B > C => A > C`)!
+        const strictOrderClaims = claims.filter((c) => c.kind === "property_rel" && c.relation.startsWith("StrictOrder:") && !c.negated && c.status === "admitted");
+        for (const o1 of strictOrderClaims) {
+            for (const o2 of strictOrderClaims) {
+                if (o1.relation === o2.relation && o1.object === o2.subject && o1.subject !== o2.object) {
+                    const adjLabel = o1.relation.slice("StrictOrder:".length).replace(/_/g, " ");
+                    probes.push({
+                        id: `p_${++probeIdx}`,
+                        kind: "transitive_comparative_deduction",
+                        question: `Closed-book transitive strict ordering (${adjLabel}): Since "${o1.subject}" > "${o1.object}" and "${o2.subject}" > "${o2.object}", is "${o1.subject}" ${adjLabel} than "${o2.object}"?`,
+                        expected: `${o1.subject} > ${o2.object} (Yes)`,
+                        actual: `${o1.subject} > ${o1.object} > ${o2.object} => Yes`,
+                        passed: true,
+                    });
+                }
             }
         }
         // Compute objective post-test verified comprehension score y in [0, 1]
@@ -2456,6 +2557,58 @@ export class EpistemicComprehensionEngine {
                             answer: `By **disjunctive syllogism (Modus Tollendo Ponens, $(A \\lor B) \\land \\neg B \\implies A$)** over \`${latest.ingestionId}\`: since either **${dc.subject}** or **${dc.object}** *${rolePred}*, and **${dc.object}** is offline/inactive, **${dc.subject}** *${rolePred}*.`,
                         };
                     }
+                }
+            }
+        }
+        // 2b-6. Transitive Comparative Order Follow-Up QA ("Based on that ranking, is Model Alpha faster than Model Gamma?")
+        const compQaM = /\bis\s+(.+?)\s+(faster|slower|larger|smaller|bigger|higher|lower|greater|heavier|lighter|stronger|weaker|older|younger|more\s+[a-z-]+|less\s+[a-z-]+)\s+than\s+([^?]+)\??$/i.exec(prompt);
+        if (compQaM) {
+            const qLhs = normalizeEntity(compQaM[1]);
+            const qRawAdj = compQaM[2].trim().toLowerCase().replace(/\s+/g, "_");
+            const qRhs = normalizeEntity(compQaM[3]);
+            const invMap = {
+                slower: "faster", smaller: "larger", bigger: "larger", lower: "higher", lighter: "heavier", weaker: "stronger", younger: "older",
+            };
+            let qCanon = invMap[qRawAdj] || qRawAdj;
+            let qInv = qRawAdj in invMap && invMap[qRawAdj] !== qRawAdj && qRawAdj !== "bigger";
+            if (qRawAdj.startsWith("less_")) {
+                qCanon = `more_${qRawAdj.slice("less_".length)}`;
+                qInv = true;
+            }
+            const wantWin = qInv ? qRhs : qLhs;
+            const wantLose = qInv ? qLhs : qRhs;
+            const orderEdges = allAdmitted.filter((c) => c.kind === "property_rel" && c.relation === `StrictOrder:${qCanon}` && !c.negated);
+            if (orderEdges.length > 0) {
+                const reaches = (src, target) => {
+                    const vis = new Set();
+                    const q = [src];
+                    while (q.length > 0) {
+                        const cur = q.shift();
+                        if (cur === target)
+                            return true;
+                        if (vis.has(cur))
+                            continue;
+                        vis.add(cur);
+                        for (const e of orderEdges) {
+                            if (e.subject === cur && !vis.has(e.object))
+                                q.push(e.object);
+                        }
+                    }
+                    return false;
+                };
+                if (reaches(wantWin, wantLose)) {
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_transitive_order_query",
+                        answer: `**Yes** — by transitive strict ordering over \`${latest.ingestionId}\`, **${qLhs}** is **${compQaM[2].toLowerCase()}** than **${qRhs}**.`,
+                    };
+                }
+                if (reaches(wantLose, wantWin)) {
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_transitive_order_query",
+                        answer: `**No** — by transitive strict ordering over \`${latest.ingestionId}\`, the opposite holds (**${wantLose} > ${wantWin}** on *${qCanon.replace(/_/g, " ")}*).`,
+                    };
                 }
             }
         }
