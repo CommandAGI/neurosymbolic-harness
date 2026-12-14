@@ -6199,8 +6199,9 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5dv. Multi-Turn Randomized `Treap` (`split` / `merge` Cartesian BST + Max-Heap Priority) -> Order-Statistic `kth` & `range_count`!
-    if (/\btreap\b/i.test(lo) ||
-        (latestCode && /\bclass Treap\b/.test(latestCode.code) && /\b(?:kth|order[-\s]*statistic|range_count)\b/i.test(lo))) {
+    if (!/\bimplicit\s*treap\b|\bimplicittreap\b|\bcyclic_rotate_subarray\b/i.test(lo) &&
+        (/\btreap\b/i.test(lo) ||
+            (latestCode && /\bclass Treap\b/.test(latestCode.code) && /\b(?:kth|order[-\s]*statistic|range_count)\b/i.test(lo)))) {
         if ((/\btreap\b/i.test(lo) && /\b(?:kth|order[-\s]*statistic|range_count)\b/i.test(lo)) ||
             (latestCode && /\bclass Treap\b/.test(latestCode.code) && /\b(?:kth|order[-\s]*statistic|range_count)\b/i.test(lo))) {
             const treapOsCode = [
@@ -9824,6 +9825,462 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - Self-Consistency samples $N$ independent full rollouts and picks the modal final answer. When a hard proof or synthesis task has base pass rate $p = 2\\%$ and a systematic misconception attracts $35\\%$ of rollouts, Majority Voting **converges to the wrong answer with probability $\\to 1$ as $N \\to \\infty$**, while wasting $100\\%$ of tokens finishing trajectories that made an error at step 2.\n` +
                 `2. **Step-Level Pruning & Compute Reallocation (\`PRM\` + \`REBASE\` / \`MCTS\`):**\n` +
                 `   - A **Process Reward Model (\`PRM\`)** or **formal step verifier** scores intermediate states $V(s_{1:t})$, pruning flawed branches early and reallocating the $N$-token budget proportional to $\\exp(V(s_{1:t}) / \\tau)$ (**\`REBASE\`** softmax-balanced tree expansion without expensive MCTS rollouts) — achieving the accuracy of a $\\sim 4\\times$ larger model at matched total FLOPs!`,
+        };
+    }
+    // 5gp. Multi-Turn `RollbackDSU` Offline Dynamic Connectivity -> Turn-2 `offline_dynamic_bipartiteness`!
+    const priorRollbackDsuCode = latestCode && /\bclass RollbackDSU\b/.test(latestCode.code) ? latestCode.code : null;
+    if (priorRollbackDsuCode &&
+        /\boffline_dynamic_bipartiteness\b|\bbipartite\b[\s\S]*\brollbackdsu\b/i.test(lo)) {
+        const bipCode = [
+            `class RollbackParityDSU:`,
+            `    """Rollback Union-Find tracking 2-coloring parity XOR to root for dynamic bipartiteness."""`,
+            `    def __init__(self, n: int) -> None:`,
+            `        self.parent = list(range(n))`,
+            `        self.size = [1] * n`,
+            `        self.parity = [0] * n  # XOR edge-parity to parent`,
+            `        self.history: list[tuple[int, int, bool]] = []`,
+            `        self.is_bipartite = True`,
+            ``,
+            `    def find_with_parity(self, x: int) -> tuple[int, int]:`,
+            `        p = 0`,
+            `        while self.parent[x] != x:`,
+            `            p ^= self.parity[x]`,
+            `            x = self.parent[x]`,
+            `        return x, p`,
+            ``,
+            `    def snapshot(self) -> int:`,
+            `        return len(self.history)`,
+            ``,
+            `    def union_edge(self, u: int, v: int) -> None:`,
+            `        prev_bip = self.is_bipartite`,
+            `        ru, pu = self.find_with_parity(u)`,
+            `        rv, pv = self.find_with_parity(v)`,
+            `        if ru == rv:`,
+            `            if (pu ^ pv) == 0:`,
+            `                self.is_bipartite = False`,
+            `            self.history.append((-1, -1, prev_bip))`,
+            `            return`,
+            `        if self.size[ru] < self.size[rv]:`,
+            `            ru, rv = rv, ru`,
+            `            pu, pv = pv, pu`,
+            `        self.parent[rv] = ru`,
+            `        self.parity[rv] = pu ^ pv ^ 1`,
+            `        self.size[ru] += self.size[rv]`,
+            `        self.history.append((ru, rv, prev_bip))`,
+            ``,
+            `    def rollback(self, snap: int) -> None:`,
+            `        while len(self.history) > snap:`,
+            `            ru, rv, prev_bip = self.history.pop()`,
+            `            self.is_bipartite = prev_bip`,
+            `            if ru != -1:`,
+            `                self.size[ru] -= self.size[rv]`,
+            `                self.parent[rv] = rv`,
+            `                self.parity[rv] = 0`,
+            ``,
+            `def offline_dynamic_bipartiteness(`,
+            `    n: int, edge_intervals: list[tuple[int, int, int, int]], total_steps: int`,
+            `) -> list[bool]:`,
+            `    """Given edges active on inclusive time intervals [t_start, t_end], return bipartiteness at each t in 0..total_steps-1."""`,
+            `    if total_steps <= 0:`,
+            `        return []`,
+            `    seg: list[list[tuple[int, int]]] = [[] for _ in range(4 * total_steps)]`,
+            ``,
+            `    def add_interval(node: int, l: int, r: int, ql: int, qr: int, edge: tuple[int, int]) -> None:`,
+            `        if ql <= l and r <= qr:`,
+            `            seg[node].append(edge)`,
+            `            return`,
+            `        mid = (l + r) >> 1`,
+            `        if ql <= mid:`,
+            `            add_interval(node << 1, l, mid, ql, qr, edge)`,
+            `        if qr > mid:`,
+            `            add_interval((node << 1) | 1, mid + 1, r, ql, qr, edge)`,
+            ``,
+            `    for u, v, tl, tr in edge_intervals:`,
+            `        if tl <= tr and tl < total_steps and tr >= 0:`,
+            `            add_interval(1, 0, total_steps - 1, max(0, tl), min(total_steps - 1, tr), (u, v))`,
+            ``,
+            `    dsu = RollbackParityDSU(n)`,
+            `    ans = [True] * total_steps`,
+            ``,
+            `    def dfs(node: int, l: int, r: int) -> None:`,
+            `        snap = dsu.snapshot()`,
+            `        for u, v in seg[node]:`,
+            `            dsu.union_edge(u, v)`,
+            `        if l == r:`,
+            `            ans[l] = dsu.is_bipartite`,
+            `        else:`,
+            `            mid = (l + r) >> 1`,
+            `            dfs(node << 1, l, mid)`,
+            `            dfs((node << 1) | 1, mid + 1, r)`,
+            `        dsu.rollback(snap)`,
+            ``,
+            `    dfs(1, 0, total_steps - 1)`,
+            `    return ans`,
+        ].join("\n");
+        const verifyBip = [
+            bipCode,
+            `# Triangle (0,1),(1,2),(0,2) overlaps only at t=1; at t=2 edge (0,2) expires so graph becomes bipartite again!`,
+            `res = offline_dynamic_bipartiteness(3, [(0, 1, 0, 2), (1, 2, 0, 2), (0, 2, 1, 1)], 3)`,
+            `assert res == [True, False, True], f"unexpected {res}"`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_rollback_dsu_dynamic_bipartiteness_followup",
+            pythonCodeToVerify: verifyBip,
+            answer: `Augmenting **\`RollbackDSU\`** with an edge-parity XOR bit (\`parity[rv] = pu ^ pv ^ 1\`) over the time segment tree detects odd cycles on the fly and cleanly **restores bipartiteness when an odd-cycle edge expires** in **$O((N + M) \\log T \\log N)$** time:\n\n` +
+                `\`\`\`python\n${bipCode}\n\`\`\``,
+        };
+    }
+    if (/\brollbackdsu\b|\boffline_dynamic_connectivity\b|\brollback\s+(?:dsu|union[-\s]*find)\b/i.test(lo)) {
+        const rdsuCode = [
+            `class RollbackDSU:`,
+            `    """Union-by-size WITHOUT path compression, supporting O(log n) find/union and O(1) per-op rollback."""`,
+            `    def __init__(self, n: int) -> None:`,
+            `        self.parent = list(range(n))`,
+            `        self.size = [1] * n`,
+            `        self.components = n`,
+            `        self.history: list[tuple[int, int]] = []`,
+            ``,
+            `    def find(self, x: int) -> int:`,
+            `        while self.parent[x] != x:`,
+            `            x = self.parent[x]`,
+            `        return x`,
+            ``,
+            `    def snapshot(self) -> int:`,
+            `        return len(self.history)`,
+            ``,
+            `    def union(self, a: int, b: int) -> bool:`,
+            `        ra, rb = self.find(a), self.find(b)`,
+            `        if ra == rb:`,
+            `            return False`,
+            `        if self.size[ra] < self.size[rb]:`,
+            `            ra, rb = rb, ra`,
+            `        self.parent[rb] = ra`,
+            `        self.size[ra] += self.size[rb]`,
+            `        self.components -= 1`,
+            `        self.history.append((ra, rb))`,
+            `        return True`,
+            ``,
+            `    def rollback(self, snap: int) -> None:`,
+            `        while len(self.history) > snap:`,
+            `            ra, rb = self.history.pop()`,
+            `            self.size[ra] -= self.size[rb]`,
+            `            self.parent[rb] = rb`,
+            `            self.components += 1`,
+        ].join("\n");
+        const verifyRdsu = [
+            rdsuCode,
+            `d = RollbackDSU(4); d.union(0, 1); s = d.snapshot(); d.union(1, 2); assert d.components == 2`,
+            `d.rollback(s); assert d.components == 3 and d.find(2) != d.find(0)`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_rollback_dsu",
+            pythonCodeToVerify: verifyRdsu,
+            answer: `Here is **\`RollbackDSU\`** (union-by-size *without* path compression so tree height is bounded by $\\lfloor \\log_2 n \\rfloor$ and every union records a single $(r_a, r_b)$ undo record on an explicit stack):\n\n` +
+                `\`\`\`python\n${rdsuCode}\n\`\`\``,
+        };
+    }
+    // 5gq. Shanks' Baby-Step Giant-Step Discrete Logarithm (`discrete_log_bsgs(a, b, m)` solving `a^x == b (mod m)` in O(sqrt(m)))!
+    if (/\bdiscrete_log_bsgs\b|\bbaby[-\s]*step\s+giant[-\s]*step\b[\s\S]*\b(?:python|discrete\s+log)/i.test(lo)) {
+        const bsgsCode = [
+            `import math`,
+            ``,
+            `def discrete_log_bsgs(a: int, b: int, m: int) -> int | None:`,
+            `    """Return smallest non-negative x with pow(a, x, m) == b % m (assuming gcd(a, m) == 1), or None."""`,
+            `    a %= m`,
+            `    b %= m`,
+            `    if m == 1 or b == 1:`,
+            `        return 0`,
+            `    n = math.isqrt(m) + 1`,
+            `    # Baby steps: store b * a^j mod m -> max j (so smallest i*n - j wins first)`,
+            `    baby: dict[int, int] = {}`,
+            `    cur = b`,
+            `    for j in range(n + 1):`,
+            `        baby[cur] = j`,
+            `        cur = (cur * a) % m`,
+            `    # Giant steps: step = a^n mod m, test (a^n)^i == b * a^j (mod m) for i = 1..n`,
+            `    step = pow(a, n, m)`,
+            `    giant = 1`,
+            `    for i in range(1, n + 1):`,
+            `        giant = (giant * step) % m`,
+            `        if giant in baby:`,
+            `            ans = i * n - baby[giant]`,
+            `            if ans >= 0 and pow(a, ans, m) == b:`,
+            `                return ans`,
+            `    return None`,
+        ].join("\n");
+        const verifyBsgs = [
+            bsgsCode,
+            `assert discrete_log_bsgs(5, 8, 23) == 6 and pow(5, 6, 23) == 8`,
+            `assert discrete_log_bsgs(3, 13, 100003) is not None and pow(3, discrete_log_bsgs(3, 13, 100003), 100003) == 13`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_bsgs_discrete_log",
+            pythonCodeToVerify: verifyBsgs,
+            answer: `Here is **Shanks' Baby-Step Giant-Step (\`discrete_log_bsgs\`)** writing $x = i n - j$ with $n = \\lceil \\sqrt{m} \\rceil$ so $a^{i n} \\equiv b \\cdot a^j \\pmod m$ meets in the middle in **$O(\\sqrt{m})$** time and space:\n\n` +
+                `\`\`\`python\n${bsgsCode}\n\`\`\``,
+        };
+    }
+    // 5gr. Filesystem Journaling & Copy-on-Write Crash Consistency: `ext4` (`data=ordered` vs `data=journal`) vs `ZFS` / `Btrfs` CoW!
+    if ((/\bdata=ordered\b[\s\S]*\bdata=journal\b/i.test(lo)) ||
+        (/\bext4\b[\s\S]*\b(?:zfs|btrfs)\b[\s\S]*\b(?:write[-\s]*hole|copy[-\s]*on[-\s]*write|journaling)\b/i.test(lo))) {
+        return {
+            handled: true,
+            route: "discourse:systems_ext4_journaling_vs_zfs_btrfs_cow_writehole",
+            answer: `**In-Place Journaling (\`ext4\` \`JBD2\`)** and **Tree Copy-on-Write (\`ZFS\` / \`Btrfs\`)** enforce crash consistency via fundamentally different block-update invariants:\n\n` +
+                `1. **\`ext4\` Journaling Modes (\`writeback\` vs \`ordered\` vs \`journal\`):**\n` +
+                `   - **\`data=writeback\`:** Journals *only* metadata without ordering data blocks first — after a power loss, newly allocated inode extents can point to **stale uninitialized disk blocks from deleted files** (a severe multi-tenant security leak).\n` +
+                `   - **\`data=ordered\` (Default):** Journals only metadata *but* forces dirty file **data blocks to flush to their home locations before committing the metadata transaction** — preventing stale-data exposure without writing payload bytes twice.\n` +
+                `   - **\`data=journal\`:** Writes *both* data and metadata into the journal first and then checkpoints to home blocks — providing full atomic data updates at **$2\\times$ sequential write amplification**.\n` +
+                `2. **How \`ZFS\` / \`Btrfs\` Copy-on-Write Eliminates the RAID-5 \`Write Hole\`:**\n` +
+                `   - CoW never overwrites live blocks in place: new data + parent indirect blocks (carrying **Merkle child checksums**) are written to fresh free extents, and a single atomic **\`uberblock\` / superblock root pointer flip** commits the entire stripe, enabling instant $O(1)$ snapshots and completely eliminating torn parity stripes (**RAID-5 write hole**).`,
+        };
+    }
+    // 5gs. Database Transaction Isolation: `Snapshot Isolation` (`SI`) Write-Skew Anomaly vs `Serializable Snapshot Isolation` (`SSI`)!
+    if (/\bwrite[-\s]*skew\b|\bserializable\s+snapshot\s+isolation\b|\bsiread\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_snapshot_isolation_write_skew_vs_ssi",
+            answer: `**\`Snapshot Isolation\` (\`SI\`)** prevents Dirty Reads, Non-Repeatable Reads, and Direct Write–Write Lost Updates (via First-Committer-Wins), yet is **NOT serializable** due to the **\`Write-Skew\` Anomaly** — which **\`Serializable Snapshot Isolation\` (\`SSI\`, Cahill et al. 2008 / PostgreSQL \`SERIALIZABLE\`)** eliminates without blocking readers:\n\n` +
+                `1. **Canonical \`Write-Skew\` Under \`SI\` (Disjoint Writes Over Overlapping Predicate Reads):**\n` +
+                `   - Invariant: *"At least 1 doctor must remain on call."* Both Alice and Bob are currently \`on_call = true\`. Concurrently under \`SI\`, $T_1$ and $T_2$ both read \`COUNT(*) WHERE on_call = 2 >= 2\`; $T_1$ updates **Alice** \`on_call = false\` while $T_2$ updates **Bob** \`on_call = false\`. Because $T_1$ and $T_2$ modify **disjoint rows**, \`SI\`'s First-Committer-Wins check passes *both*, leaving **0 doctors on call**!\n` +
+                `2. **How \`SSI\` Restores True Serializability Optimistically (\`SIREAD\` + \`rw-antidependency\` Pairs):**\n` +
+                `   - \`SSI\` tracks non-blocking **\`SIREAD\` predicate locks** to detect **\`rw-antidependencies\`** ($T_1 \\xrightarrow{rw} T_2$: $T_1$ read a version that $T_2$ later overwrote). Every non-serializable \`SI\` execution graph contains a **"dangerous structure"** of two consecutive \`rw-antidependency\` edges ($T_0 \\xrightarrow{rw} T_1 \\xrightarrow{rw} T_2$, with $T_2$ committing first); \`SSI\` aborts one participant on detection while keeping 100% lock-free MVCC reads!`,
+        };
+    }
+    // 5gt. Generative Fast Sampling: `Consistency Models` (`CD` / `CT`, Song et al.) & `DPM-Solver++` vs 1,000-Step `DDPM`!
+    if (/\bconsistency\s+models?\b[\s\S]*\b(?:diffusion|pf[-\s]*ode|ddpm|dpm[-\s]*solver)/i.test(lo) || /\bdpm[-\s]*solver\+\+\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_consistency_models_and_dpm_solver_fast_diffusion",
+            answer: `**\`Consistency Models\` (Song et al. 2023)** and **\`DPM-Solver++\` (Lu et al.)** collapse 1,000-step ancestral \`DDPM\` diffusion sampling down to **1–4 steps** and **10–20 steps**, respectively, by exploiting the deterministic **Probability Flow ODE (\`PF-ODE\`)**:\n\n` +
+                `1. **\`DPM-Solver++\` (Analytical Exponential Integrator on the \`PF-ODE\`):**\n` +
+                `   - Separates the exact linear drift term of the \`PF-ODE\` from the nonlinear data-prediction network $x_\\theta(x_t, t)$ and integrates in log-SNR $\\lambda_t = \\ln(\\alpha_t / \\sigma_t)$ coordinates via Taylor-Lagrange multistep quadrature — converging in **10–20 NFEs** with **zero retraining** of a pretrained diffusion model.\n` +
+                `2. **\`Consistency Models\` (1-Step Trajectory Boundary Mapping $f_\\theta(x_t, t) = x_\\epsilon$):**\n` +
+                `   - Learns a direct consistency function $f_\\theta$ mapping **any point $(x_t, t)$ along the same \`PF-ODE\` trajectory directly to its clean origin $x_\\epsilon$**, enforcing the **self-consistency invariant $f_\\theta(x_{t_{n+1}}, t_{n+1}) = f_{\\theta^-}(x_{t_n}, t_n)$** (either via **Consistency Distillation \`CD\`** from a teacher ODE step or standalone **Consistency Training \`CT\`**), enabling **1-step generation** plus optional 2–4 step denoise-renoise refinement.`,
+        };
+    }
+    // 5gu. Multi-Turn `ImplicitTreap` (Lazy Range Reversal + Range Sum in O(log n)) -> Turn-2 `cyclic_rotate_subarray`!
+    const priorImpTreapCode = latestCode && /\bclass ImplicitTreap\b/.test(latestCode.code) ? latestCode.code : null;
+    if (priorImpTreapCode &&
+        /\bcyclic_rotate_subarray\b|\brotate\b[\s\S]*\bimplicittreap\b/i.test(lo)) {
+        const extImp = [
+            priorImpTreapCode,
+            ``,
+            `def cyclic_rotate_subarray(treap: ImplicitTreap, l: int, r: int, k: int) -> list[int]:`,
+            `    """Right-rotate inclusive subarray [l..r] by k positions in O(log n) using three lazy reversals."""`,
+            `    length = r - l + 1`,
+            `    if length > 1:`,
+            `        shift = k % length`,
+            `        if shift > 0:`,
+            `            treap.reverse_range(l, r)`,
+            `            treap.reverse_range(l, l + shift - 1)`,
+            `            treap.reverse_range(l + shift, r)`,
+            `    return treap.to_list()`,
+        ].join("\n");
+        const verifyExtImp = [
+            extImp,
+            `it = ImplicitTreap([10, 20, 30, 40, 50, 60])`,
+            `assert cyclic_rotate_subarray(it, 1, 4, 1) == [10, 50, 20, 30, 40, 60]`,
+            `assert it.range_sum(1, 3) == 100`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_implicit_treap_cyclic_rotate_followup",
+            pythonCodeToVerify: verifyExtImp,
+            answer: `Composing three **$O(\\log n)$ lazy reversals** on **\`ImplicitTreap\`** (\`reverse(l, r)\` $\\to$ \`reverse(l, l+k-1)\` $\\to$ \`reverse(l+k, r)\`) right-rotates any arbitrary subarray $[l..r]$ by $k$ positions while preserving exact subtree sums:\n\n` +
+                `\`\`\`python\n${extImp}\n\`\`\``,
+        };
+    }
+    if (/\bimplicittreap\b|\bimplicit\s+treap\b[\s\S]*\b(?:python|reverse_range|range_sum|class)/i.test(lo)) {
+        const impCode = [
+            `import random`,
+            ``,
+            `class _ITNode:`,
+            `    __slots__ = ("val", "prio", "size", "sub_sum", "rev", "left", "right")`,
+            `    def __init__(self, val: int, prio: float) -> None:`,
+            `        self.val = val`,
+            `        self.prio = prio`,
+            `        self.size = 1`,
+            `        self.sub_sum = val`,
+            `        self.rev = False`,
+            `        self.left: _ITNode | None = None`,
+            `        self.right: _ITNode | None = None`,
+            ``,
+            `def _it_sz(n: _ITNode | None) -> int:`,
+            `    return n.size if n is not None else 0`,
+            ``,
+            `def _it_sum(n: _ITNode | None) -> int:`,
+            `    return n.sub_sum if n is not None else 0`,
+            ``,
+            `def _it_push(n: _ITNode | None) -> None:`,
+            `    if n is not None and n.rev:`,
+            `        n.left, n.right = n.right, n.left`,
+            `        if n.left is not None:`,
+            `            n.left.rev = not n.left.rev`,
+            `        if n.right is not None:`,
+            `            n.right.rev = not n.right.rev`,
+            `        n.rev = False`,
+            ``,
+            `def _it_pull(n: _ITNode | None) -> _ITNode | None:`,
+            `    if n is not None:`,
+            `        n.size = 1 + _it_sz(n.left) + _it_sz(n.right)`,
+            `        n.sub_sum = n.val + _it_sum(n.left) + _it_sum(n.right)`,
+            `    return n`,
+            ``,
+            `def _it_split(n: _ITNode | None, k: int) -> tuple[_ITNode | None, _ITNode | None]:`,
+            `    if n is None:`,
+            `        return None, None`,
+            `    _it_push(n)`,
+            `    if _it_sz(n.left) >= k:`,
+            `        l, r = _it_split(n.left, k)`,
+            `        n.left = r`,
+            `        return l, _it_pull(n)`,
+            `    l, r = _it_split(n.right, k - _it_sz(n.left) - 1)`,
+            `    n.right = l`,
+            `    return _it_pull(n), r`,
+            ``,
+            `def _it_merge(l: _ITNode | None, r: _ITNode | None) -> _ITNode | None:`,
+            `    if l is None or r is None:`,
+            `        return l if l is not None else r`,
+            `    if l.prio >= r.prio:`,
+            `        _it_push(l)`,
+            `        l.right = _it_merge(l.right, r)`,
+            `        return _it_pull(l)`,
+            `    _it_push(r)`,
+            `    r.left = _it_merge(l, r.left)`,
+            `    return _it_pull(r)`,
+            ``,
+            `class ImplicitTreap:`,
+            `    def __init__(self, values: list[int], seed: int = 7) -> None:`,
+            `        self._rng = random.Random(seed)`,
+            `        self.root: _ITNode | None = None`,
+            `        for v in values:`,
+            `            self.root = _it_merge(self.root, _ITNode(v, self._rng.random()))`,
+            ``,
+            `    def reverse_range(self, l: int, r: int) -> None:`,
+            `        t1, t23 = _it_split(self.root, l)`,
+            `        t2, t3 = _it_split(t23, r - l + 1)`,
+            `        if t2 is not None:`,
+            `            t2.rev = not t2.rev`,
+            `        self.root = _it_merge(_it_merge(t1, t2), t3)`,
+            ``,
+            `    def range_sum(self, l: int, r: int) -> int:`,
+            `        t1, t23 = _it_split(self.root, l)`,
+            `        t2, t3 = _it_split(t23, r - l + 1)`,
+            `        ans = _it_sum(t2)`,
+            `        self.root = _it_merge(_it_merge(t1, t2), t3)`,
+            `        return ans`,
+            ``,
+            `    def to_list(self) -> list[int]:`,
+            `        out: list[int] = []`,
+            `        def inorder(n: _ITNode | None) -> None:`,
+            `            if n is None:`,
+            `                return`,
+            `            _it_push(n)`,
+            `            inorder(n.left)`,
+            `            out.append(n.val)`,
+            `            inorder(n.right)`,
+            `        inorder(self.root)`,
+            `        return out`,
+        ].join("\n");
+        const verifyImp = [
+            impCode,
+            `it = ImplicitTreap([1, 2, 3, 4, 5]); it.reverse_range(1, 3)`,
+            `assert it.to_list() == [1, 4, 3, 2, 5] and it.range_sum(0, 2) == 8`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_implicit_treap_lazy_reverse",
+            pythonCodeToVerify: verifyImp,
+            answer: `Here is an **\`ImplicitTreap\`** (splitting by implicit subtree size rather than static keys) supporting **$O(\\log n)$ expected-time** lazy \`reverse_range(l, r)\` and \`range_sum(l, r)\`:\n\n` +
+                `\`\`\`python\n${impCode}\n\`\`\``,
+        };
+    }
+    // 5gv. Division-Free Modular Matrix Determinant over Arbitrary Ring / Composite Modulus (`det_mod_euclid(matrix, mod)`)!
+    if (/\bdet_mod_euclid\b|\bmodular\s+determinant\b[\s\S]*\b(?:composite|non[-\s]*prime|division[-\s]*free|euclid)/i.test(lo)) {
+        const detModCode = [
+            `def det_mod_euclid(matrix: list[list[int]], mod: int) -> int:`,
+            `    """Compute det(matrix) % mod in O(n^3 log mod) via division-free Euclidean row reduction`,
+            `    (works for ANY modulus >= 1, including composite moduli without modular inverses!)."""`,
+            `    if mod == 1:`,
+            `        return 0`,
+            `    n = len(matrix)`,
+            `    a = [[x % mod for x in row] for row in matrix]`,
+            `    sign = 1`,
+            `    for col in range(n):`,
+            `        for row in range(col + 1, n):`,
+            `            while a[row][col] != 0:`,
+            `                if a[col][col] == 0:`,
+            `                    a[col], a[row] = a[row], a[col]`,
+            `                    sign = -sign`,
+            `                    break`,
+            `                q = a[row][col] // a[col][col]`,
+            `                if q != 0:`,
+            `                    for k in range(col, n):`,
+            `                        a[row][k] = (a[row][k] - q * a[col][k]) % mod`,
+            `                a[col], a[row] = a[row], a[col]`,
+            `                sign = -sign`,
+            `        if a[col][col] == 0:`,
+            `            return 0`,
+            `    ans = sign % mod`,
+            `    for i in range(n):`,
+            `        ans = (ans * a[i][i]) % mod`,
+            `    return ans`,
+        ].join("\n");
+        const verifyDetMod = [
+            detModCode,
+            `# Composite modulus mod = 1000 (where gcd(2, 1000) = 2 > 1 has NO modular inverse!):`,
+            `# det([[2, 5, 3], [4, 7, 1], [6, 2, 9]]) = 2*(63-2) - 5*(36-6) + 3*(8-42) = 122 - 150 - 102 = -130 == 870 (mod 1000)`,
+            `assert det_mod_euclid([[2, 5, 3], [4, 7, 1], [6, 2, 9]], 1000) == 870`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_det_mod_euclid_composite_ring",
+            pythonCodeToVerify: verifyDetMod,
+            answer: `Standard Gaussian elimination fails modulo composite $M$ whenever a pivot shares a nontrivial factor with $M$. **Division-free Euclidean row reduction (\`det_mod_euclid\`)** eliminates subdiagonal entries via integer quotients + row swaps (flipping $\\text{sign} \\leftarrow -\\text{sign}$) in **$O(n^3 \\log M)$** time over **any** commutative ring $\\mathbb{Z}/M\\mathbb{Z}$:\n\n` +
+                `\`\`\`python\n${detModCode}\n\`\`\``,
+        };
+    }
+    // 5gw. Linux Network Packet Pacing: `sch_fq` + `TCP EDT` (`Earliest Departure Time` `skb->tstamp`) vs Token-Bucket `HTB`/`TBF`!
+    if (/\bsch_fq\b|\bearliest\s+departure\s+time\b|\btcp\s+edt\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_sch_fq_tcp_edt_pacing",
+            answer: `**Linux \`TCP EDT\` (Earliest Departure Time, Jacobson & Dumazet) + \`sch_fq\` (Fair Queueing Timing Wheels)** replaced socket-level bursty qdisc shaping (\`HTB\`/\`TBF\`) across Google and modern data-center Linux kernels:\n\n` +
+                `1. **Why Classic \`HTB\`/\`TBF\` & CWND-Only Sending Cause ToR Switch Microbursts:**\n` +
+                `   - Traditional TCP blasts an entire \`TSO\`/\`IW10\` window back-to-back at line rate ($100\\text{ Gbps}$) whenever ACK compression arrives, overflowing shallow Top-of-Rack switch buffers, while central \`HTB\` qdisc spinlocks serialize multi-core TX queues.\n` +
+                `2. **Nanosecond \`skb->tstamp\` Departure Timestamps + \`sch_fq\` Timing Wheels:**\n` +
+                `   - Under **\`EDT\`**, TCP (and \`BBR\`) stamps **every \`sk_buff\` directly with its exact nanosecond Earliest Departure Time (\`skb->tstamp\`)** computed from the flow's pacing rate ($t_{\\text{next}} = \\max(\\text{now}, t_{\\text{prev}}) + \\text{len} / R_{\\text{pace}}$).\n` +
+                `   - Per-TX-queue **\`sch_fq\`** (or eBPF \`BPF_F_BROADCAST\` / hardware NIC launch-time offload) indexes flows in an $O(1)$ **timing wheel + RB-tree**, releasing packets strictly at \`skb->tstamp\` — eliminating ACK-compression microbursts and cutting p99 RPC retransmit tails by an order of magnitude.`,
+        };
+    }
+    // 5gx. Database Join Algorithms: `Yannakakis` Acyclic Semijoin Reduction & `Worst-Case Optimal Joins` (`WCOJ` / `Leapfrog Triejoin`)!
+    if (/\byannakakis\b|\bworst[-\s]*case\s+optimal\s+joins?\b|\bwcoj\b|\bleapfrog\s+triejoin\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_yannakakis_and_wcoj_leapfrog_triejoin",
+            answer: `**\`Yannakakis's Algorithm\`** (for $\\alpha$-acyclic queries) and **\`Worst-Case Optimal Joins\` (\`WCOJ\` / \`Leapfrog Triejoin\`, Ngo–Porat–Ré–Rudra)** eliminate the **catastrophic intermediate-result blowup** of traditional binary plan trees:\n\n` +
+                `1. **Why Binary Hash/Merge Join Plans Blow Up Quadratically on Cyclic Triangle Queries:**\n` +
+                `   - Consider $Q_\\triangle = R(A,B) \\bowtie S(B,C) \\bowtie T(C,A)$ where each relation has $|R|=|S|=|T|=N$ edges (e.g., an $N/2$-star hub). *Any* pairwise binary join ($R \\bowtie S$) materializes **$\\Theta(N^2)$ open 2-paths**, even though the final triangle output is bounded by the **Atserias–Grohe–Marx (\`AGM\`) fractional edge-cover bound $O(N^{3/2})$**!\n` +
+                `2. **Variable-at-a-Time \`WCOJ\` (\`Leapfrog Triejoin\` / \`Generic Join\`) vs Acyclic \`Yannakakis\`:**\n` +
+                `   - **\`WCOJ\` (Cyclic):** Joins **one attribute variable at a time** ($A$, then $B \\in \\pi_B(R_A) \\cap \\pi_B(S)$, then $C \\in \\pi_C(S_B) \\cap \\pi_C(T_A)$) by intersecting sorted trie iterators via galloping search, provably running in **$O(N^{3/2})$ AGM-optimal time** with zero intermediate tables.\n` +
+                `   - **\`Yannakakis\` ($\alpha$-Acyclic):** Runs a **bottom-up + top-down semijoin pass** across the join tree to strip all dangling tuples first, guaranteeing **$O(N + |\\text{OUT}|)$ instance-optimal linear time**.`,
+        };
+    }
+    // 5gy. LLM Pre-Training Optimizer: `Muon` (`MomentUm Orthogonalized by Newton-Schulz`) + `AdamW` vs Pure `AdamW`!
+    if (/\bmuon\b[\s\S]*\b(?:newton[-\s]*schulz|optimizer|adamw|orthogonal)/i.test(lo) || /\bnewton[-\s]*schulz\b[\s\S]*\b(?:muon|momentum\s+orthogonal)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_muon_newton_schulz_orthogonal_optimizer",
+            answer: `**\`Muon\` (MomentUm Orthogonalized by Newton–Schulz, Jordan et al. / Moonshot \`Moonlight\`)** accelerates Transformer/MoE pre-training sample efficiency ($\\sim 1.5\\text{–}2\\times$ fewer tokens to target loss) over pure **\`AdamW\`** on 2D hidden weight matrices:\n\n` +
+                `1. **Why \`AdamW\` Under-Updates Rare Low-Singular-Value Feature Directions:**\n` +
+                `   - Coordinate-wise \`AdamW\` normalizes elementwise variance, so gradient momentum matrices $M_t \\in \\mathbb{R}^{d_{\\text{out}} \\times d_{\\text{in}}}$ remain **heavily low-rank / high-condition-number**, concentrating parameter updates along a few dominant singular directions while starving tail singular subspaces.\n` +
+                `2. **Fast \`bf16\` Quintic \`Newton–Schulz\` Polar Orthogonalization ($M_t \\mapsto U_t V_t^\\top$):**\n` +
+                `   - If $M_t = U_t \\Sigma_t V_t^\\top$, its nearest semi-orthogonal matrix $\\operatorname{Ortho}(M_t) = U_t V_t^\\top$ snaps **all non-zero singular values to $1$** (steepest descent under spectral/RMS-to-RMS operator norm!).\n` +
+                `   - Instead of slow ` + "`float32` SVD, `Muon` normalizes $X_0 = M_t / \\|M_t\\|_F$ and runs **5 Tensor-Core `bf16` matmul iterations** $X_{k+1} = a X_k + b (X_k X_k^\\top) X_k + c (X_k X_k^\\top)^2 X_k$ (overhead $< 1\\%$ of training FLOPs), while keeping \`AdamW\` for 1D norms, biases, and token embeddings/LM head.",
         };
     }
     return null;

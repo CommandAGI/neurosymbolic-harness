@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 64 structural families (including Waves 31-59)
-                variant = i % 64
+                # Genuinely understood across 70 structural families (including Waves 31-62)
+                variant = i % 70
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -552,6 +552,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Series Capacitor Reciprocal Equivalence (1/C_eq = 1/C_1 + 1/C_2)
                     txt = "Stage 1 capacitance is 60 uF. Stage 2 capacitance is 30 uF. Series equivalent capacitance is 20 uF."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 63:
+                    # Valid M/M/1 Queueing Sojourn Latency (W = 1 / (mu - lambda))
+                    txt = "Arrival rate is 80 req/s. Service rate is 100 req/s. Mean sojourn latency is 50 ms."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 64:
+                    # Valid Rotational Angular Momentum Conservation (L = I * omega)
+                    txt = "Reaction wheel moment of inertia is 5 kg*m^2. Wheel angular velocity is 40 rad/s. Angular momentum is 200 kg*m^2/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 65:
+                    # Valid Continuous Uniform(a, b) Moments
+                    txt = f"The {a} jitter follows a continuous uniform distribution from 10 to 40. Mean {a} jitter is 25. Variance of {a} jitter is 75."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 66:
+                    # Valid Magnetic Lorentz Force (F = B * I * L)
+                    txt = "Magnetic flux density is 2 tesla. Conductor current is 15 A. Active wire length is 50 cm. Magnetic Lorentz force is 15 N."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 67:
+                    # Valid Gaussian Z-Score Standardization (Z = (x - mu) / sigma)
+                    txt = f"The {a} latency follows a normal distribution with mean 100 and standard deviation 15. Observed {a} latency is 130. Standardized z-score is 2."
+                    feats = [1.0, 1.0, 0.83, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 68:
+                    # Valid Spherical Inverse-Square Intensity (I = P / (4 * pi * r^2))
+                    txt = "Beacon acoustic power is 1256.6371 W. Sensor radial distance is 5 m. Measured wave intensity is 4 W/m^2."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -647,8 +671,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 60 physical/conservation/bound laws (including Waves 31-59)
-                sub = (i // 4) % 60
+                # Quantitative inconsistency across 66 physical/conservation/bound laws (including Waves 31-62)
+                sub = (i // 4) % 66
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -801,6 +825,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = f"The {a} lifetime follows an exponential distribution with failure rate 0.02 per hour. Mean time to failure is 80 hr."
                 elif sub == 58:
                     txt = "Stage 1 capacitance is 60 uF. Stage 2 capacitance is 30 uF. Series equivalent capacitance is 90 uF."
+                elif sub == 59:
+                    txt = "Arrival rate is 80 req/s. Service rate is 100 req/s. Mean sojourn latency is 90 ms."
+                elif sub == 60:
+                    txt = "Reaction wheel moment of inertia is 5 kg*m^2. Wheel angular velocity is 40 rad/s. Angular momentum is 280 kg*m^2/s."
+                elif sub == 61:
+                    txt = f"The {a} jitter follows a continuous uniform distribution from 10 to 40. Mean {a} jitter is 25. Variance of {a} jitter is 110."
+                elif sub == 62:
+                    txt = "Magnetic flux density is 2 tesla. Conductor current is 15 A. Active wire length is 50 cm. Magnetic Lorentz force is 25 N."
+                elif sub == 63:
+                    txt = f"The {a} latency follows a normal distribution with mean 100 and standard deviation 15. Observed {a} latency is 130. Standardized z-score is 3.2."
+                elif sub == 64:
+                    txt = "Beacon acoustic power is 1256.6371 W. Sensor radial distance is 5 m. Measured wave intensity is 9 W/m^2."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

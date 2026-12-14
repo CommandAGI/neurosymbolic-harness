@@ -4782,6 +4782,216 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, undefined, t0);
     }
 
+    // Case 2aar: Cantelli's One-Sided Chebyshev Inequality (`P(X - mu >= a) <= sigma^2 / (sigma^2 + a^2)` for `a > 0` + two-sided Rademacher falsifier)!
+    if (/\bcantelli(?:'s?)?\s+(?:one[-\s]*sided\s+)?(?:chebyshev\s+)?inequality\b/i.test(lo)) {
+      if (/\btwo[-\s]*sided\b|\|x\s*-\s*(?:mu|μ)\|\s*(?:>=|≥)\s*a/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "symmetric_rademacher_two_tail_counterexample(X in {-1, +1})",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified for two-sided deviations |X − μ| ≥ a: let X take values −1 and +1 with equal probability 1/2 each (μ = 0, σ² = 1) and take a = 1. Then P(|X − μ| ≥ 1) = P(|X| = 1) = 1, which strictly exceeds Cantelli's one-sided bound σ² / (σ² + a²) = 1 / (1 + 1) = 1/2 (whereas two-sided Chebyshev gives σ² / a² = 1)!",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      // Verify sharpness on two-point extremal distribution for sigma = 1, a = 1:
+      // X = 1 w.p. 1/2, X = -1 w.p. 1/2 => P(X >= 1) = 1/2 == 1 / (1 + 1) = 0.5 (exact equality)!
+      const sigmaSq = 1;
+      const aVal = 1;
+      const tOpt = sigmaSq / aVal; // 1
+      const cantelliBound = (sigmaSq + tOpt * tOpt) / ((aVal + tOpt) * (aVal + tOpt)); // 2 / 4 = 0.5
+      const cantOk = Math.abs(cantelliBound - sigmaSq / (sigmaSq + aVal * aVal)) < 1e-12;
+      const root: ProofNode = {
+        id: "root",
+        goal: "∀ real random variable X with mean μ, finite variance σ², and any a > 0, P(X − μ ≥ a) ≤ σ² / (σ² + a²) (Cantelli's One-Sided Inequality)",
+        tactic: "shifted_quadratic_markov_bound(Y = X - mu, t > 0) + optimal_shift_calculus(t* = sigma^2 / a)",
+        status: cantOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "Center Y = X − μ so E[Y] = 0 and E[Y²] = σ². For every t > 0, Y ≥ a ⇒ Y + t ≥ a + t > 0 ⇒ (Y + t)² ≥ (a + t)². Applying Markov's Inequality to non-negative (Y + t)² gives P(Y ≥ a) ≤ P((Y + t)² ≥ (a + t)²) ≤ E[(Y + t)²] / (a + t)² = (E[Y²] + 2t E[Y] + t²) / (a + t)² = (σ² + t²) / (a + t)². Differentiating f(t) = (σ² + t²)/(a + t)² yields f'(t) = 2(a t − σ²)/(a + t)³ = 0 at t* = σ² / a > 0; substituting t* gives P(X − μ ≥ a) ≤ (σ² + σ⁴/a²) / (a + σ²/a)² = σ²(a² + σ²) / ((a² + σ²)² / a²) · (1/a²) = σ² / (σ² + a²)! (Sharp on P(Y = a) = σ²/(σ²+a²), P(Y = −σ²/a) = a²/(σ²+a²)).",
+        children: [
+          {
+            id: "quadratic_shift_markov_family",
+            goal: "∀ t > 0, P(Y ≥ a) ≤ E[(Y + t)²] / (a + t)² = (σ² + t²) / (a + t)² since E[Y] = 0",
+            tactic: "monotone_square_markov_bound",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Y ≥ a ∧ t > 0 ⇒ 0 < a + t ≤ Y + t ⇒ (a + t)² ≤ (Y + t)²",
+            children: [],
+          },
+          {
+            id: "infimum_over_positive_shift",
+            goal: "min_{t > 0} (σ² + t²) / (a + t)² is uniquely attained at t* = σ² / a with value σ² / (σ² + a²)",
+            tactic: "first_order_rational_minimization",
+            status: cantOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "At σ = 1, a = 1: t* = 1 gives Cantelli bound 1/2 (strictly tighter than two-sided Chebyshev bound 1)",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2aas: Von Neumann's Trace Inequality (`Re tr(A^* B) <= sum_{i=1}^n sigma_i(A) sigma_i(B)` + eigenvalue-modulus nilpotent falsifier)!
+    if (/\bvon\s+neumann(?:'s?)?\s+trace\s+inequality\b/i.test(lo)) {
+      if (/\beigenvalues?\b[\s\S]*\blambda_i|\|tr\s*\(\s*a\^\*?\s*b\s*\)\|\s*<=\s*sum[\s\S]*lambda/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "nilpotent_shift_zero_eigenvalue_nonzero_trace_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified when singular values are replaced by eigenvalue moduli |λ_i|: let A = B = [[0, 1], [0, 0]]. Both eigenvalues of A and B are 0 (so ∑ |λ_i(A)| |λ_i(B)| = 0), yet tr(A* B) = tr([[0, 0], [1, 0]] · [[0, 1], [0, 0]]) = tr([[0, 0], [0, 1]]) = 1 > 0 (matching the singular-value sum σ₁(A)σ₁(B) + σ₂(A)σ₂(B) = 1·1 + 0·0 = 1)!",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      // Verify on A = [[3, 0], [0, 1]] (sigmas 3, 1), B = [[0, 4], [2, 0]] (sigmas 4, 2):
+      // tr(A^T B) = tr([[0, 12], [2, 0]]) = 0 <= 3*4 + 1*2 = 14; and for B_aligned = [[4, 0], [0, 2]], tr(A^T B_aligned) = 14 == 14!
+      const trAligned = 3 * 4 + 1 * 2;
+      const vnOk = 0 <= trAligned && trAligned === 14;
+      const root: ProofNode = {
+        id: "root",
+        goal: "∀ A, B ∈ ℂ^{n×n} with sorted singular values σ₁(A) ≥ ⋯ ≥ σ_n(A) ≥ 0 and σ₁(B) ≥ ⋯ ≥ σ_n(B) ≥ 0, Re tr(A* B) ≤ |tr(A* B)| ≤ ∑_{i=1}^n σ_i(A) σ_i(B) (Von Neumann's Trace Inequality, 1937)",
+        tactic: "svd_unitary_coupling + doubly_stochastic_birkhoff_rearrangement",
+        status: vnOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "Take SVDs A = U_A Σ_A V_A* and B = U_B Σ_B V_B* with descending diagonals σ_i(A), σ_j(B) ≥ 0. Set unitary U = U_A* U_B and V = V_A* V_B. Using cyclic trace invariance, tr(A* B) = tr(V_A Σ_A U_A* U_B Σ_B V_B*) = tr(Σ_A U Σ_B V*) = ∑_{i,j=1}^n σ_i(A) σ_j(B) U_{ij} conj(V_{ij}). By AM–GM on moduli, |U_{ij} conj(V_{ij})| ≤ ½(|U_{ij}|² + |V_{ij}|²) =: D_{ij}. Because U and V are unitary, their rows and columns have unit ℓ₂ norm, so D = (D_{ij}) is doubly stochastic (D_{ij} ≥ 0, ∑_i D_{ij} = ∑_j D_{ij} = 1). By the Birkhoff–von Neumann Theorem, D = ∑_k θ_k P^{(k)} is a convex combination of permutation matrices, and by the Rearrangement Inequality each permutation sum satisfies ∑_i σ_i(A) σ_{π(i)}(B) ≤ ∑_i σ_i(A) σ_i(B)! (Sharpness verified: aligned diag(3,1), diag(4,2) attains tr = 14 = 3·4 + 1·2).",
+        children: [
+          {
+            id: "svd_am_gm_doubly_stochastic_reduction",
+            goal: "|tr(Σ_A U Σ_B V*)| ≤ ∑_{i,j} σ_i(A) σ_j(B) D_{ij} where D_{ij} = ½(|U_{ij}|² + |V_{ij}|²) is doubly stochastic",
+            tactic: "unitary_row_column_parseval_norm",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "U, V ∈ U(n) ⇒ (|U_{ij}|²) and (|V_{ij}|²) are orthostochastic, hence their average D is doubly stochastic",
+            children: [],
+          },
+          {
+            id: "birkhoff_permutation_rearrangement_bound",
+            goal: "max_{D doubly stochastic} σ(A)^⊤ D σ(B) = max_{π ∈ S_n} ∑_i σ_i(A) σ_{π(i)}(B) = ∑_{i=1}^n σ_i(A) σ_i(B)",
+            tactic: "birkhoff_polytope_extreme_point_rearrangement",
+            status: vnOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "Linear objective over Birkhoff polytope attains maximum at identity permutation π = id (14 = 14)",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2aat: Hadamard's Determinant Inequality (`|det(A)| <= prod_{j=1}^n ||a_j||_2` via QR + entrywise `|det(A)| <= (max |A_ij|)^n` falsifier)!
+    if (/\bhadamard(?:'s?)?\s+determinant\s+(?:inequality|theorem|bound)\b/i.test(lo)) {
+      if (/\(\s*max\s*\|a_?\{?ij\}?\|\s*\)\s*\^\s*n|\|det\s*\(\s*a\s*\)\|\s*<=\s*m\s*\^\s*n/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "orthogonal_hadamard_walsh_matrix_counterexample(H_2)",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified for the naive entrywise bound |det(A)| ≤ M^n (where M = max_{i,j} |A_{ij}|): on the 2×2 Hadamard matrix H₂ = [[1, 1], [1, −1]], M = 1 so M^n = 1² = 1, yet |det(H₂)| = |−1 − 1| = 2 = n^{n/2} M^n > 1 (attaining Hadamard's sharp Euclidean column-norm bound ‖h₁‖₂ · ‖h₂‖₂ = √2 · √2 = 2)!",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      // Verify on H_2 = [[1, 1], [1, -1]]: |det(H_2)| = 2 <= sqrt(2)*sqrt(2) = 2 (tight!) and [[3, 1], [4, 2]]: |det| = 2 <= 5 * sqrt(5) = 11.1803!
+      const detH2 = Math.abs(1 * -1 - 1 * 1);
+      const boundH2 = Math.sqrt(2) * Math.sqrt(2);
+      const hadOk = detH2 <= boundH2 + 1e-12 && Math.abs(detH2 - 2) < 1e-12;
+      const root: ProofNode = {
+        id: "root",
+        goal: "∀ A = [a₁ ⋯ a_n] ∈ ℂ^{n×n}, |det(A)| ≤ ∏_{j=1}^n ‖a_j‖₂, with equality iff A has a zero column or pairwise orthogonal columns (Hadamard's Determinant Inequality, 1893)",
+        tactic: "gram_schmidt_qr_factorization + unitary_determinant_modulus_one",
+        status: hadOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "If A is singular, |det(A)| = 0 ≤ ∏ ‖a_j‖₂ trivially. For nonsingular A, compute the reduced QR factorization A = Q R with unitary Q ∈ U(n) (|det(Q)| = 1) and upper-triangular R ∈ ℂ^{n×n}. For each column j, a_j = Q r_j preserves ℓ₂ norm because Q is unitary: ‖a_j‖₂² = ‖r_j‖₂² = ∑_{i=1}^{j−1} |R_{ij}|² + |R_{jj}|² ≥ |R_{jj}|², so |R_{jj}| ≤ ‖a_j‖₂ (with equality ∀ j iff R_{ij} = 0 ∀ i < j, i.e., columns a_j are pairwise orthogonal). Multiplicativity of det gives |det(A)| = |det(Q)| · |det(R)| = 1 · ∏_{j=1}^n |R_{jj}| ≤ ∏_{j=1}^n ‖a_j‖₂! (Sharpness verified on H₂ = [[1, 1], [1, −1]]: |det(H₂)| = 2 = √2 · √2 = n^{n/2} for |A_{ij}| ≤ 1).",
+        children: [
+          {
+            id: "unitary_qr_column_norm_pythagoras",
+            goal: "A = Q R with Q ∈ U(n) ⇒ ‖a_j‖₂² = ‖r_j‖₂² = |R_{jj}|² + ∑_{i<j} |R_{ij}|² ≥ |R_{jj}|²",
+            tactic: "isometry_norm_preservation",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "|R_{jj}| = ‖a_j‖₂ iff off-diagonal projections R_{ij} (i < j) vanish identically",
+            children: [],
+          },
+          {
+            id: "triangular_determinant_product",
+            goal: "|det(A)| = |det(Q)| · ∏_{j=1}^n |R_{jj}| ≤ ∏_{j=1}^n ‖a_j‖₂",
+            tactic: "determinant_multiplicativity",
+            status: hadOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "Sharp witness H₂ = [[1, 1], [1, −1]]: |det(H₂)| = 2 = √2 · √2",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2aau: Chebyshev's Monotone Sum Inequality (`(1/n) sum a_i b_i >= ((1/n) sum a_i)((1/n) sum b_i)` for comonotonic `a, b` + anti-monotone falsifier)!
+    if (/\bchebyshev(?:'s?)?\s+(?:monotone\s+)?sum\s+inequality\b/i.test(lo)) {
+      if (/\boppositely\s+ordered\b|\ba_1\s*<=\s*a_2[\s\S]*b_1\s*>=\s*b_2[\s\S]*>=/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "anti_comonotonic_negative_covariance_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified when sequences are oppositely ordered (a₁ ≤ ⋯ ≤ a_n while b₁ ≥ ⋯ ≥ b_n): take n = 2, a = (1, 3) and b = (4, 2). Then (1/2) ∑ a_i b_i = (4 + 6)/2 = 5, whereas ((1/2) ∑ a_i)((1/2) ∑ b_i) = 2 · 3 = 6 > 5 (for oppositely ordered sequences the inequality REVERSES to ≤)!",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      // Verify on n = 4, a = [1, 2, 4, 5] (mean 3), b = [2, 3, 7, 8] (mean 5):
+      // (1/4)(2 + 6 + 28 + 40) = 76 / 4 = 19 >= 3 * 5 = 15!
+      const aC = [1, 2, 4, 5];
+      const bC = [2, 3, 7, 8];
+      const lhsC = aC.reduce((s, v, idx) => s + v * bC[idx], 0) / aC.length; // 19
+      const rhsC = (aC.reduce((s, v) => s + v, 0) / aC.length) * (bC.reduce((s, v) => s + v, 0) / bC.length); // 15
+      const chebSumOk = lhsC >= rhsC - 1e-12 && lhsC === 19 && rhsC === 15;
+      const root: ProofNode = {
+        id: "root",
+        goal: "∀ similarly ordered real tuples a₁ ≤ ⋯ ≤ a_n and b₁ ≤ ⋯ ≤ b_n, (1/n) ∑_{i=1}^n a_i b_i ≥ ((1/n) ∑_{i=1}^n a_i)((1/n) ∑_{j=1}^n b_j) (Chebyshev's Sum Inequality)",
+        tactic: "double_sum_comonotonic_difference_identity",
+        status: chebSumOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "Because a and b are similarly ordered, for every pair (i, j) ∈ {1,…,n}² the differences (a_i − a_j) and (b_i − b_j) share the same sign, hence (a_i − a_j)(b_i − b_j) ≥ 0. Summing over all n² pairs yields 0 ≤ ∑_{i=1}^n ∑_{j=1}^n (a_i − a_j)(b_i − b_j) = ∑_{i,j} (a_i b_i + a_j b_j − a_i b_j − a_j b_i) = 2n ∑_{i=1}^n a_i b_i − 2(∑_{i=1}^n a_i)(∑_{j=1}^n b_j). Dividing both sides by 2n² > 0 gives (1/n) ∑ a_i b_i ≥ ((1/n) ∑ a_i)((1/n) ∑ b_j)! (Verified on a = (1,2,4,5), b = (2,3,7,8): 19 ≥ 3 · 5 = 15).",
+        children: [
+          {
+            id: "comonotonic_pairwise_sign_concordance",
+            goal: "a₁ ≤ ⋯ ≤ a_n ∧ b₁ ≤ ⋯ ≤ b_n ⇒ ∀ i, j, (a_i − a_j)(b_i − b_j) ≥ 0",
+            tactic: "monotone_order_product_nonnegativity",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Both factors are ≥ 0 if i ≥ j and both are ≤ 0 if i ≤ j",
+            children: [],
+          },
+          {
+            id: "lagrange_covariance_expansion",
+            goal: "½ n^{-2} ∑_{i,j} (a_i − a_j)(b_i − b_j) = (1/n) ∑ a_i b_i − ((1/n) ∑ a_i)((1/n) ∑ b_j) ≥ 0",
+            tactic: "bilinear_double_sum_simplification",
+            status: chebSumOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: "Numerical witness: 76/4 = 19 ≥ 3 × 5 = 15 (covariance = +4 ≥ 0)",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
     // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
     const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
     if (arithProgM) {

@@ -5544,6 +5544,209 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 155: Wave 61 — Uniform(a,b) Moments + Sub-Interval QA & Magnetic Lorentz Force F=B*I*L ──
+  {
+    sessionId: "fuzz_wave61_epistemic_uniform_moments_and_lorentz_force",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nSignal jitter follows a continuous uniform distribution from 10 to 40. Mean signal jitter is 25. Variance of signal jitter is 110.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*75/i,
+      },
+      {
+        prompt: "Variance of signal jitter is 75",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that uniform distribution spec, what is the probability of falling between 16 and 28?",
+        mustMatch: /40% \(0\.4000\)/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nMagnetic flux density is 2 tesla. Conductor current is 15 A. Active wire length is 50 cm. Magnetic Lorentz force is 25 N.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*15 N/i,
+      },
+      {
+        prompt: "Magnetic Lorentz force is 15 N",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 156: Wave 61 — Cantelli, Von Neumann Trace, RollbackDSU -> Dynamic Bipartiteness, BSGS, ext4 vs ZFS CoW, SSI Write-Skew, Consistency Models & Mach Stagnation ──
+  {
+    sessionId: "fuzz_wave61_cantelli_vonneumann_rollbackdsu_bsgs_zfs_ssi_cm_mach",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `RollbackDSU` supporting O(log n) union-by-size and O(1) rollback",
+        mustMatch: /class RollbackDSU/,
+        pyAssert:
+          "d = RollbackDSU(4); d.union(0, 1); s = d.snapshot(); d.union(1, 2); assert d.components == 2; d.rollback(s); assert d.components == 3 and d.find(2) != d.find(0)",
+      },
+      {
+        prompt:
+          "now extend `RollbackDSU` with `offline_dynamic_bipartiteness(n, edge_intervals, total_steps)` over a time segment tree",
+        mustMatch: /def offline_dynamic_bipartiteness/,
+        pyAssert:
+          "assert offline_dynamic_bipartiteness(3, [(0, 1, 0, 2), (1, 2, 0, 2), (0, 2, 1, 1)], 3) == [True, False, True]",
+      },
+      {
+        prompt:
+          "write a python function `discrete_log_bsgs(a, b, m)` using Baby-Step Giant-Step",
+        mustMatch: /def discrete_log_bsgs/,
+        pyAssert:
+          "assert discrete_log_bsgs(5, 8, 23) == 6 and discrete_log_bsgs(3, 27, 101) == 3",
+      },
+      {
+        prompt:
+          "prove Cantelli's one-sided inequality P(X - mu >= a) <= sigma^2 / (sigma^2 + a^2) for a > 0",
+        mustMatch: /HARD_VERIFIED[\s\S]*t\* = σ² \/ a/,
+      },
+      {
+        prompt:
+          "prove Cantelli's inequality bounds two-sided deviations P(|X - mu| >= a) <= sigma^2 / (sigma^2 + a^2)",
+        mustMatch: /FALSIFIED[\s\S]*1 \/ \(1 \+ 1\) = 1\/2/,
+      },
+      {
+        prompt:
+          "prove Von Neumann's trace inequality Re tr(A* B) <= sum sigma_i(A) sigma_i(B)",
+        mustMatch: /HARD_VERIFIED[\s\S]*doubly stochastic/,
+      },
+      {
+        prompt:
+          "prove Von Neumann's trace inequality holds with eigenvalues |tr(A* B)| <= sum |lambda_i(A)| |lambda_i(B)|",
+        mustMatch: /FALSIFIED[\s\S]*\[\[0, 1\], \[0, 0\]\]/,
+      },
+      {
+        prompt:
+          "compare ext4 journaling modes (data=ordered vs data=journal) against ZFS and Btrfs Copy-on-Write for eliminating the RAID-5 write-hole",
+        mustMatch: /data=ordered[\s\S]*uberblock[\s\S]*write hole/i,
+      },
+      {
+        prompt:
+          "explain the Snapshot Isolation write-skew anomaly and how Serializable Snapshot Isolation (SSI) detects dangerous rw-antidependency structures",
+        mustMatch: /on_call[\s\S]*SIREAD[\s\S]*rw-antidependenc/i,
+      },
+      {
+        prompt:
+          "how do Consistency Models and DPM-Solver++ accelerate 1,000-step DDPM diffusion sampling via the PF-ODE?",
+        mustMatch: /DPM-Solver\+\+[\s\S]*self-consistency/i,
+      },
+      {
+        prompt:
+          "An aircraft flies at true airspeed 600 m/s in air at static temperature 220 K (gamma = 1.4, specific gas constant 287.05 J/(kg*K)). Calculate the local speed of sound, Mach number, and isentropic stagnation temperature.",
+        mustMatch: /297\.34[\s\S]*2\.0179[\s\S]*399\.16/,
+      },
+    ],
+  },
+  // ── Session 157: Wave 62 — Gaussian Z-Score + Two-Tailed QA & Spherical Inverse-Square Intensity + Distance QA ──
+  {
+    sessionId: "fuzz_wave62_epistemic_gaussian_zscore_and_inverse_square_intensity",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nResponse time follows a normal distribution with mean 100 and standard deviation 15. Observed response time is 130. Standardized z-score is 3.2.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*= 2\b/i,
+      },
+      {
+        prompt: "Standardized z-score is 2",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that normal distribution spec, what is the two-tailed probability of exceeding that z-score?",
+        mustMatch: /4\.55% \(0\.0455\)/,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nBeacon acoustic power is 1256.6371 W. Sensor radial distance is 5 m. Measured wave intensity is 9 W/m^2.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*4 W\/m\^2/i,
+      },
+      {
+        prompt: "Measured wave intensity is 4 W/m^2",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that isotropic source spec, what is the intensity at 10 m?",
+        mustMatch: /\*\*1 W\/m\^2\*\*/,
+      },
+    ],
+  },
+  // ── Session 158: Wave 62 (1,000-TURN MILESTONE!) — Hadamard Det, Chebyshev Sum, ImplicitTreap -> Cyclic Rotate, Composite Mod Det, sch_fq/EDT, WCOJ, Muon, Manning & Euler Buckling ──
+  {
+    sessionId: "fuzz_wave62_hadamard_chebyshevsum_implicittreap_detmod_schfq_wcoj_muon_manning_buckling",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `ImplicitTreap` supporting O(log n) lazy `reverse_range(l, r)` and `range_sum(l, r)`",
+        mustMatch: /class ImplicitTreap/,
+        pyAssert:
+          "it = ImplicitTreap([1, 2, 3, 4, 5]); it.reverse_range(1, 3); assert it.to_list() == [1, 4, 3, 2, 5] and it.range_sum(0, 2) == 8",
+      },
+      {
+        prompt:
+          "now extend `ImplicitTreap` with `cyclic_rotate_subarray(treap, l, r, k)` using three lazy reversals",
+        mustMatch: /def cyclic_rotate_subarray/,
+        pyAssert:
+          "it = ImplicitTreap([10, 20, 30, 40, 50, 60]); assert cyclic_rotate_subarray(it, 1, 4, 1) == [10, 50, 20, 30, 40, 60]",
+      },
+      {
+        prompt:
+          "write a python function `det_mod_euclid(matrix, mod)` computing the modular determinant modulo a composite non-prime modulus via division-free Euclidean reduction",
+        mustMatch: /def det_mod_euclid/,
+        pyAssert:
+          "assert det_mod_euclid([[2, 5, 3], [4, 7, 1], [6, 2, 9]], 1000) == 870",
+      },
+      {
+        prompt:
+          "prove Hadamard's determinant inequality |det(A)| <= prod ||a_j||_2 via QR factorization",
+        mustMatch: /HARD_VERIFIED[\s\S]*√2 · √2/,
+      },
+      {
+        prompt:
+          "prove Hadamard's determinant bound implies |det(A)| <= M^n where M = max |A_ij|",
+        mustMatch: /FALSIFIED[\s\S]*\[\[1, 1\], \[1, −1\]\]/,
+      },
+      {
+        prompt:
+          "prove Chebyshev's sum inequality for similarly ordered sequences",
+        mustMatch: /HARD_VERIFIED[\s\S]*19 ≥ 3 · 5 = 15/,
+      },
+      {
+        prompt:
+          "prove Chebyshev's sum inequality holds with >= for oppositely ordered sequences",
+        mustMatch: /FALSIFIED[\s\S]*2 · 3 = 6 > 5/,
+      },
+      {
+        prompt:
+          "how do Linux TCP EDT (Earliest Departure Time skb->tstamp) and sch_fq timing wheels eliminate ACK-compression microbursts compared to HTB/TBF?",
+        mustMatch: /skb->tstamp[\s\S]*timing wheel/i,
+      },
+      {
+        prompt:
+          "compare Yannakakis's acyclic semijoin algorithm and Worst-Case Optimal Joins (WCOJ / Leapfrog Triejoin) against binary hash joins on triangle queries",
+        mustMatch: /AGM[\s\S]*O\(N\^\{3\/2\}\)[\s\S]*Yannakakis/,
+      },
+      {
+        prompt:
+          "how does the Muon optimizer use quintic Newton-Schulz polar orthogonalization on 2D hidden matrices alongside AdamW?",
+        mustMatch: /U_t V_t\^\\top[\s\S]*bf16/,
+      },
+      {
+        prompt:
+          "Using Manning's equation, calculate the mean flow velocity and volumetric discharge in an open channel with Manning's roughness 0.015, hydraulic radius 1.5 m, channel slope 0.0016, and cross-sectional area 12 m^2.",
+        mustMatch: /3\.494[\s\S]*41\.932/,
+      },
+      {
+        prompt:
+          "Calculate Euler's column critical buckling load for a pinned steel column with Young's modulus 200 GPa, second moment of area 8000 cm^4, column length 4 m, and effective-length factor 1.0.",
+        mustMatch: /9869\.60/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

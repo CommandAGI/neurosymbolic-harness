@@ -386,7 +386,7 @@ export function groundAffordancesAndRoles(
   // 18. Propositional Boolean SAT / DPLL & Minimal Unsatisfiable Core (MUS)
   const hasParentheticalExample = /\(\s*(?:like|such\s+as|e\.g\.|i\.e\.|for\s+example|including)\b/i.test(prompt);
   const hasSymbolicCnf =
-    /\([^)]*(?:->|=>|\||∨)[^)]*\)\s*(?:&|&&|∧|;|\band\b)/i.test(prompt) ||
+    /\([^)]*(?:\s->\s|\s*=>\s*|\||∨)[^)]*\)\s*(?:&|&&|∧|;|\band\b\s*(?:\(|[~!¬]))/i.test(prompt) ||
     (!hasParentheticalExample && /\([^)]*\bor\b[^)]*\)\s*(?:&|&&|∧|\band\b\s*\()/i.test(prompt)) ||
     /\b(?:satisfiability|satisfiable|unsatisfiable|unsat\s+core|cnf|dpll)\b/i.test(lo);
   const hasNlConstraints =

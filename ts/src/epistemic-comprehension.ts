@@ -101,6 +101,8 @@ export interface ComprehensionProbeResult {
     | "littles_queueing_law_reconciliation"
     | "exponential_memoryless_hazard_reconciliation"
     | "mm1_queueing_sojourn_reconciliation"
+    | "uniform_interval_moment_reconciliation"
+    | "gaussian_zscore_standardization_reconciliation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -320,6 +322,16 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   mh: { family: "inductance", scale: 1e-3, base: "H" },
   henry: { family: "inductance", scale: 1, base: "H" },
   henries: { family: "inductance", scale: 1, base: "H" },
+  tesla: { family: "magnetic_field", scale: 1, base: "tesla" },
+  teslas: { family: "magnetic_field", scale: 1, base: "tesla" },
+  mt: { family: "magnetic_field", scale: 1e-3, base: "tesla" },
+  gauss: { family: "magnetic_field", scale: 1e-4, base: "tesla" },
+  "w/m^2": { family: "irradiance", scale: 1, base: "W/m^2" },
+  "w/m2": { family: "irradiance", scale: 1, base: "W/m^2" },
+  "kw/m^2": { family: "irradiance", scale: 1e3, base: "W/m^2" },
+  "kw/m2": { family: "irradiance", scale: 1e3, base: "W/m^2" },
+  "mw/cm^2": { family: "irradiance", scale: 10, base: "W/m^2" },
+  "mw/cm2": { family: "irradiance", scale: 10, base: "W/m^2" },
   turn: { family: "turns", scale: 1, base: "turns" },
   turns: { family: "turns", scale: 1, base: "turns" },
   bit: { family: "information", scale: 1, base: "bits" },
@@ -1351,6 +1363,58 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const uniformDistM = !matchedAny
+        ? /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+follows\s+a\s+(?:continuous\s+)?uniform\s+distribution\s+(?:from|between)\s+(-?\d+(?:\.\d+)?)\s+(?:to|and)\s+(-?\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (uniformDistM) {
+        const uSubj = normalizeEntity(uniformDistM[1]);
+        const uLow = Number(uniformDistM[2]);
+        const uHigh = Number(uniformDistM[3]);
+        if (uSubj && uHigh > uLow) {
+          definedInText[uSubj] = definedInText[uSubj] || "continuous uniform random variable";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: uSubj,
+            relation: `UniformInterval:${uSubj}|${uLow}|${uHigh}`,
+            object: `Uniform(${uLow}, ${uHigh})`,
+            numericValue: (uLow + uHigh) / 2,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const normalSpecM = !matchedAny
+        ? /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+follows\s+a\s+(?:normal|gaussian)\s+distribution\s+with\s+mean\s+(-?\d+(?:\.\d+)?)\s+and\s+standard\s+deviation\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (normalSpecM) {
+        const nSubj = normalizeEntity(normalSpecM[1]);
+        const nMean = Number(normalSpecM[2]);
+        const nStd = Number(normalSpecM[3]);
+        if (nSubj && nStd > 0) {
+          definedInText[nSubj] = definedInText[nSubj] || "Gaussian random variable";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: nSubj,
+            relation: `NormalDist:${nSubj}|${nMean}|${nStd}`,
+            object: `Normal(${nMean}, ${nStd}²)`,
+            numericValue: nMean,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -1378,7 +1442,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -5770,6 +5834,214 @@ export class EpistemicComprehensionEngine {
       });
     }
 
+    // Continuous Uniform Interval Mean & Variance Reconciliation (`X ~ Uniform(a, b)` => `E[X] = (a + b)/2`, `Var(X) = (b - a)^2 / 12`)!
+    const uniformSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("UniformInterval:") && c.status === "admitted",
+    );
+    if (uniformSpecs.length === 1) {
+      const us = uniformSpecs[0];
+      const [uName, uLowStr, uHighStr] = us.relation.slice("UniformInterval:".length).split("|");
+      const uA = Number(uLowStr);
+      const uB = Number(uHighStr);
+      if (uB > uA) {
+        const expUMean = Number(((uA + uB) / 2).toFixed(4));
+        const expUVar = Number((((uB - uA) * (uB - uA)) / 12).toFixed(4));
+        const uMeanClaim = claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            new RegExp(`\\b(?:mean|expected)\\s+${uName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(c.subject),
+        );
+        if (uMeanClaim) {
+          const umOk = Math.abs(uMeanClaim.numericValue! - expUMean) <= 2e-2;
+          if (!umOk) {
+            quantErrors++;
+            uMeanClaim.status = "quarantined";
+            uMeanClaim.quarantineReason = `Violates Uniform(${uA}, ${uB}) expectation E[X] = (${uA} + ${uB})/2 = ${expUMean} (stated ${uMeanClaim.numericValue})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${us.sentenceIndex} & ${uMeanClaim.sentenceIndex}`,
+              detail: `Uniform-mean mismatch (E[X] = (a+b)/2): (${uA} + ${uB}) / 2 = ${expUMean}, disagreeing with stated ${uMeanClaim.subject} (${uMeanClaim.numericValue}).`,
+              clarifyingQuestion: `For $X \\sim \\operatorname{Uniform}(${uA}, ${uB})$, **$E[X] = (${uA} + ${uB})/2 = ${expUMean}$**, whereas sentence ${uMeanClaim.sentenceIndex} states **${uMeanClaim.numericValue}** — should **${uMeanClaim.subject}** be **${expUMean}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "uniform_interval_moment_reconciliation",
+            question: `Closed-book Uniform(${uA}, ${uB}) mean (E[X] = (a+b)/2): Does stated ${uMeanClaim.subject} (${uMeanClaim.numericValue}) equal ${expUMean}?`,
+            expected: `${expUMean}`,
+            actual: `${uMeanClaim.numericValue}`,
+            passed: umOk,
+          });
+        }
+        const uVarClaim = claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            /\bvariance\b/i.test(c.subject),
+        );
+        if (uVarClaim) {
+          const uvOk = Math.abs(uVarClaim.numericValue! - expUVar) <= 2e-2;
+          if (!uvOk) {
+            quantErrors++;
+            uVarClaim.status = "quarantined";
+            uVarClaim.quarantineReason = `Violates Uniform(${uA}, ${uB}) variance Var(X) = (b − a)² / 12 = ${expUVar} (stated ${uVarClaim.numericValue})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${us.sentenceIndex} & ${uVarClaim.sentenceIndex}`,
+              detail: `Uniform-variance mismatch (Var(X) = (b−a)²/12): (${uB} − ${uA})² / 12 = ${expUVar}, disagreeing with stated ${uVarClaim.subject} (${uVarClaim.numericValue}).`,
+              clarifyingQuestion: `For $X \\sim \\operatorname{Uniform}(${uA}, ${uB})$, **$\\operatorname{Var}(X) = \\frac{(${uB} - ${uA})^2}{12} = ${expUVar}$**, whereas sentence ${uVarClaim.sentenceIndex} states **${uVarClaim.numericValue}** — should **${uVarClaim.subject}** be **${expUVar}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "uniform_interval_moment_reconciliation",
+            question: `Closed-book Uniform(${uA}, ${uB}) variance ((b−a)²/12): Does stated ${uVarClaim.subject} (${uVarClaim.numericValue}) equal ${expUVar}?`,
+            expected: `${expUVar}`,
+            actual: `${uVarClaim.numericValue}`,
+            passed: uvOk,
+          });
+        }
+      }
+    }
+
+    // Magnetic Lorentz Force on Current-Carrying Straight Conductor (`F = B * I * L`: magnetic_field [tesla] × current [A] × length [m] == force [N])!
+    const magBClaims = admittedBindingsByFamily("magnetic_field");
+    const magIClaims = admittedBindingsByFamily("current");
+    const magLClaims = admittedBindingsByFamily("length");
+    const magFClaims = admittedBindingsByFamily("force");
+    if (magBClaims.length === 1 && magIClaims.length === 1 && magLClaims.length === 1 && magFClaims.length === 1) {
+      const bc = magBClaims[0];
+      const ic = magIClaims[0];
+      const lc = magLClaims[0];
+      const fc = magFClaims[0];
+      const bTesla = toCanonicalUnit(bc.numericValue!, bc.numericUnit).canonicalValue;
+      const iAmp = toCanonicalUnit(ic.numericValue!, ic.numericUnit).canonicalValue;
+      const lMeter = toCanonicalUnit(lc.numericValue!, lc.numericUnit).canonicalValue;
+      const fNewton = toCanonicalUnit(fc.numericValue!, fc.numericUnit).canonicalValue;
+      const expFN = bTesla * iAmp * lMeter;
+      const fScale = toCanonicalUnit(1, fc.numericUnit).canonicalValue || 1;
+      const expStatedF = Number((expFN / fScale).toFixed(4));
+      const fUnitLbl = fc.numericUnit || "N";
+      const dispExpF = `${expStatedF} ${fUnitLbl}`;
+      const dispActF = `${fc.numericValue} ${fUnitLbl}`;
+      const lorOk = Math.abs(fNewton - expFN) <= 1.5e-3 * Math.max(1e-6, Math.abs(expFN));
+      if (!lorOk) {
+        quantErrors++;
+        fc.status = "quarantined";
+        fc.quarantineReason = `Violates magnetic Lorentz force F = B·I·L (${bc.object} × ${ic.object} × ${lc.object} = ${dispExpF}, not ${fc.object})`;
+        gaps.push({
+          kind: "quantitative_inconsistency",
+          location: `Sentences ${bc.sentenceIndex}, ${ic.sentenceIndex}, ${lc.sentenceIndex} & ${fc.sentenceIndex}`,
+          detail: `Lorentz-force mismatch (F = B·I·L): ${bc.object} × ${ic.object} × ${lc.object} = ${dispExpF}, disagreeing with stated ${fc.subject} (${fc.object}).`,
+          clarifyingQuestion: `By the **magnetic Lorentz force law** ($F = B I L$ for perpendicular field), **${bc.object} $\\times$ ${ic.object} $\\times$ ${lc.object} = ${dispExpF}**, whereas sentence ${fc.sentenceIndex} states **${fc.object}** — should **${fc.subject}** be **${dispExpF}**?`,
+        });
+      }
+      probes.push({
+        id: `p_${++probeIdx}`,
+        kind: "physical_law_conservation",
+        question: `Closed-book magnetic Lorentz force (F = B·I·L): Does stated ${fc.subject} (${fc.object}) equal ${dispExpF}?`,
+        expected: dispExpF,
+        actual: dispActF,
+        passed: lorOk,
+      });
+    }
+
+    // Gaussian / Normal Z-Score Standardization Reconciliation (`Z = (x - mu) / sigma`)!
+    const normalSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("NormalDist:") && c.status === "admitted",
+    );
+    if (normalSpecs.length === 1) {
+      const ns = normalSpecs[0];
+      const [, nMeanStr, nStdStr] = ns.relation.slice("NormalDist:".length).split("|");
+      const nMu = Number(nMeanStr);
+      const nSig = Number(nStdStr);
+      const obsClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bobserved\b/i.test(c.subject),
+      );
+      const zClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bz[-\s]*score\b/i.test(c.subject),
+      );
+      if (nSig > 0 && obsClaim && zClaim) {
+        const expZ = Number(((obsClaim.numericValue! - nMu) / nSig).toFixed(4));
+        const zOk = Math.abs(zClaim.numericValue! - expZ) <= 2e-2;
+        if (!zOk) {
+          quantErrors++;
+          zClaim.status = "quarantined";
+          zClaim.quarantineReason = `Violates Gaussian standardization Z = (x − μ) / σ = (${obsClaim.numericValue} − ${nMu}) / ${nSig} = ${expZ} (stated ${zClaim.numericValue})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${ns.sentenceIndex}, ${obsClaim.sentenceIndex} & ${zClaim.sentenceIndex}`,
+            detail: `Gaussian z-score mismatch (Z = (x−μ)/σ): (${obsClaim.numericValue} − ${nMu}) / ${nSig} = ${expZ}, disagreeing with stated ${zClaim.subject} (${zClaim.numericValue}).`,
+            clarifyingQuestion: `For $X \\sim \\mathcal{N}(${nMu}, ${nSig}^2)$ at observed $x = ${obsClaim.numericValue}$, **$Z = (x - \\mu)/\\sigma = ${expZ}$**, whereas sentence ${zClaim.sentenceIndex} states **${zClaim.numericValue}** — should **${zClaim.subject}** be **${expZ}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "gaussian_zscore_standardization_reconciliation",
+          question: `Closed-book Gaussian Z-score (Z = (x−μ)/σ): Does stated ${zClaim.subject} (${zClaim.numericValue}) equal ${expZ}?`,
+          expected: `${expZ}`,
+          actual: `${zClaim.numericValue}`,
+          passed: zOk,
+        });
+      }
+    }
+
+    // Spherical Inverse-Square Radiant/Acoustic Intensity Conservation (`I = P / (4 * pi * r^2)`: power [W] / (4π r² [m²]) == irradiance [W/m²])!
+    const isoPowClaims = admittedBindingsByFamily("power");
+    const isoRadClaims = admittedBindingsByFamily("length");
+    const isoIrrClaims = admittedBindingsByFamily("irradiance");
+    if (isoPowClaims.length === 1 && isoRadClaims.length === 1 && isoIrrClaims.length === 1) {
+      const pwc = isoPowClaims[0];
+      const rc = isoRadClaims[0];
+      const irc = isoIrrClaims[0];
+      const pWatts = toCanonicalUnit(pwc.numericValue!, pwc.numericUnit).canonicalValue;
+      const rMeters = toCanonicalUnit(rc.numericValue!, rc.numericUnit).canonicalValue;
+      const iWm2 = toCanonicalUnit(irc.numericValue!, irc.numericUnit).canonicalValue;
+      if (rMeters > 0) {
+        const expIWm2 = pWatts / (4 * Math.PI * rMeters * rMeters);
+        const iScale = toCanonicalUnit(1, irc.numericUnit).canonicalValue || 1;
+        const expStatedI = Number((expIWm2 / iScale).toFixed(4));
+        const iUnitLbl = irc.numericUnit || "W/m^2";
+        const dispExpI = `${expStatedI} ${iUnitLbl}`;
+        const dispActI = `${irc.numericValue} ${iUnitLbl}`;
+        const isoOk = Math.abs(iWm2 - expIWm2) <= 2e-3 * Math.max(1e-6, Math.abs(expIWm2));
+        if (!isoOk) {
+          quantErrors++;
+          irc.status = "quarantined";
+          irc.quarantineReason = `Violates spherical inverse-square law I = P / (4π r²) = ${dispExpI} (stated ${irc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${pwc.sentenceIndex}, ${rc.sentenceIndex} & ${irc.sentenceIndex}`,
+            detail: `Inverse-square intensity mismatch (I = P/(4π r²)): ${pwc.object} / (4π × (${rc.object})²) = ${dispExpI}, disagreeing with stated ${irc.subject} (${irc.object}).`,
+            clarifyingQuestion: `By **spherical inverse-square intensity conservation** ($I = \\frac{P}{4\\pi r^2}$), **$I = ${dispExpI}$**, whereas sentence ${irc.sentenceIndex} states **${irc.object}** — should **${irc.subject}** be **${dispExpI}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "physical_law_conservation",
+          question: `Closed-book spherical inverse-square law (I = P/(4π r²)): Does stated ${irc.subject} (${irc.object}) equal ${dispExpI}?`,
+          expected: dispExpI,
+          actual: dispActI,
+          passed: isoOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -7048,7 +7320,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -8491,6 +8763,79 @@ export class EpistemicComprehensionEngine {
               `**Utilization = ${rhoPct}%, Mean Queueing Wait = ${wqDisp} ${tUnit}** — for the admitted **M/M/1 queue** in \`${latest.ingestionId}\`, $\\rho = \\lambda / \\mu = ${Number(rho.toFixed(4))}$ and $W_q = \\frac{\\rho}{\\mu - \\lambda} = ${wqDisp}\\text{ ${tUnit}}$.`,
           };
         }
+      }
+    }
+
+    // 2b-26. Continuous Uniform Sub-Interval Probability Follow-Up QA ("Based on that uniform distribution spec, what is the probability of falling between 16 and 28?")
+    const unifSubM = /\bprobability\s+(?:of\s+)?(?:falling|landing|being|lying)\s+between\s+(-?\d+(?:\.\d+)?)\s+and\s+(-?\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (unifSubM) {
+      const admUnif = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("UniformInterval:"),
+      );
+      if (admUnif) {
+        const [, uLowStr, uHighStr] = admUnif.relation.slice("UniformInterval:".length).split("|");
+        const uA = Number(uLowStr);
+        const uB = Number(uHighStr);
+        const qLo = Math.min(Number(unifSubM[1]), Number(unifSubM[2]));
+        const qHi = Math.max(Number(unifSubM[1]), Number(unifSubM[2]));
+        const overlap = Math.max(0, Math.min(qHi, uB) - Math.max(qLo, uA));
+        const prob = overlap / (uB - uA);
+        const pct = Number((prob * 100).toFixed(2));
+        return {
+          handled: true,
+          route: "comprehension:admitted_uniform_subinterval_query",
+          answer:
+            `**${pct}% (${prob.toFixed(4)})** — for admitted $\\operatorname{Uniform}(${uA}, ${uB})$ in \`${latest.ingestionId}\`, $P(${qLo} \\le X \\le ${qHi}) = \\frac{${Number(overlap.toFixed(4))}}{${uB - uA}} = ${prob.toFixed(4)}$.`,
+        };
+      }
+    }
+
+    // 2b-27. Gaussian Two-Tailed Z-Score Exceedance Follow-Up QA ("Based on that normal distribution spec, what is the two-tailed probability of exceeding that z-score?")
+    if (/\btwo[-\s]*tailed\s+probability\b[\s\S]*\bz[-\s]*score\b/i.test(prompt)) {
+      const admZ = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && /\bz[-\s]*score\b/i.test(c.subject) && typeof c.numericValue === "number",
+      );
+      if (admZ) {
+        const zAbs = Math.abs(admZ.numericValue!);
+        // Abramowitz & Stegun 7.1.26 erfc approximation (max error < 1.5e-7)
+        const x = zAbs / Math.SQRT2;
+        const t = 1 / (1 + 0.3275911 * x);
+        const erfc =
+          t *
+          (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) *
+          Math.exp(-x * x);
+        const pct = Number((erfc * 100).toFixed(2));
+        return {
+          handled: true,
+          route: "comprehension:admitted_gaussian_twotailed_z_query",
+          answer:
+            `**${pct}% (${erfc.toFixed(4)})** — for admitted $|Z| = ${zAbs}$ in \`${latest.ingestionId}\`, $P(|Z| \\ge ${zAbs}) = \\operatorname{erfc}(${zAbs} / \\sqrt{2}) = ${erfc.toFixed(4)}$.`,
+        };
+      }
+    }
+
+    // 2b-28. Spherical Inverse-Square Intensity at New Distance Follow-Up QA ("Based on that isotropic source spec, what is the intensity at 10 m?")
+    const isoAtM = /\b(?:intensity|irradiance)\s+at\s+(\d+(?:\.\d+)?)\s*(m|cm|km)\b/i.exec(prompt);
+    if (isoAtM) {
+      const admPow = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && toCanonicalUnit(1, c.numericUnit).family === "power" && typeof c.numericValue === "number",
+      );
+      const admIrr = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && toCanonicalUnit(1, c.numericUnit).family === "irradiance" && typeof c.numericValue === "number",
+      );
+      if (admPow && admIrr) {
+        const pW = toCanonicalUnit(admPow.numericValue!, admPow.numericUnit).canonicalValue;
+        const rNewM = toCanonicalUnit(Number(isoAtM[1]), isoAtM[2]).canonicalValue;
+        const iNewWm2 = pW / (4 * Math.PI * rNewM * rNewM);
+        const iUnit = admIrr.numericUnit || "W/m^2";
+        const iScale = toCanonicalUnit(1, iUnit).canonicalValue || 1;
+        const dispI = Number((iNewWm2 / iScale).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_inverse_square_intensity_query",
+          answer:
+            `**${dispI} ${iUnit}** — by **spherical inverse-square spreading** ($I(r) = \\frac{P}{4\\pi r^2}$) over \`${latest.ingestionId}\` at $r = ${isoAtM[1]}\\text{ ${isoAtM[2]}}$.`,
+        };
       }
     }
 

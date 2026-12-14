@@ -20,6 +20,81 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Open-Channel Hydraulics `Manning's Equation` (`v = (1/n) * R_h^(2/3) * S^(1/2)` & Volumetric Discharge `Q = A * v`) Solver!
+    if (/\bmanning(?:'s?)?\s+(?:equation|formula|open[-\s]*channel|roughness)\b/i.test(lo) && /\d/.test(prompt)) {
+        const nM = /\b(?:manning(?:'s?)?\s+(?:roughness|n)|roughness\s+coefficient(?:\s+n)?)(?:\s*(?:of|is|=|:))?\s*(0\.\d+)\b/i.exec(prompt);
+        const rhM = /\bhydraulic\s+radius(?:\s+r_?h)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const sM = /\b(?:channel\s+slope|bed\s+slope|energy\s+slope|slope\s+s)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?(?:e-?\d+)?)\b/i.exec(prompt);
+        const areaM = /\b(?:cross[-\s]*sectional\s+area|flow\s+area|area\s+a)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\^?2\b/i.exec(prompt);
+        if (nM && rhM && sM) {
+            const nVal = Number(nM[1]);
+            const rh = Number(rhM[1]);
+            const slope = Number(sM[1]);
+            if (nVal > 0 && rh > 0 && slope > 0) {
+                const vel = (1 / nVal) * Math.pow(rh, 2 / 3) * Math.sqrt(slope);
+                const qFlow = areaM ? Number(areaM[1]) * vel : null;
+                return {
+                    handled: true,
+                    route: "general:manning_open_channel_flow",
+                    answer: `Applying **Manning's Open-Channel Flow Equation** ($v = \\frac{1}{n} R_h^{2/3} S^{1/2}$ with $n = ${nVal}$, $R_h = ${rh}\\text{ m}$, $S = ${slope}$):\n\n` +
+                        `• **Mean Flow Velocity ($v = ${vel.toFixed(3)}\\text{ m/s}$):** $$v = \\frac{1}{${nVal}} \\times ${rh}^{2/3} \\times \\sqrt{${slope}} = \\mathbf{${vel.toFixed(3)}\\text{ m/s}}$$` +
+                        (qFlow !== null
+                            ? `\n• **Volumetric Discharge ($Q = A v = ${qFlow.toFixed(3)}\\text{ m}^3\\text{/s}$):** $$Q = ${Number(areaM[1])} \\times ${vel.toFixed(3)} = \\mathbf{${qFlow.toFixed(3)}\\text{ m}^3\\text{/s}}$$`
+                            : ""),
+                };
+            }
+        }
+    }
+    // Structural Mechanics `Euler Column Critical Buckling Load` (`P_cr = pi^2 * E * I / (K * L)^2`) Solver!
+    if (/\beuler(?:'s?)?\s+(?:column\s+)?(?:critical\s+)?buckling\b/i.test(lo) && /\d/.test(prompt)) {
+        const eM = /\b(?:young(?:'s?)?\s+modulus|elastic\s+modulus)(?:\s+e)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*gpa\b/i.exec(prompt);
+        const iM = /\b(?:second\s+moment\s+of\s+area|area\s+moment\s+of\s+inertia)(?:\s+i)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(m\^4|cm\^4|mm\^4)\b/i.exec(prompt);
+        const lM = /\b(?:column\s+length|unsupported\s+length|length\s+l)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const kM = /\beffective[-\s]*length\s+factor(?:\s+k)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (eM && iM && lM) {
+            const ePa = Number(eM[1]) * 1e9;
+            const iRaw = Number(iM[1]);
+            const iUnit = iM[2].toLowerCase();
+            const iM4 = iRaw * (iUnit === "cm^4" ? 1e-8 : iUnit === "mm^4" ? 1e-12 : 1);
+            const lenM = Number(lM[1]);
+            const kFac = kM ? Number(kM[1]) : 1.0;
+            if (ePa > 0 && iM4 > 0 && lenM > 0 && kFac > 0) {
+                const pCrN = (Math.PI * Math.PI * ePa * iM4) / Math.pow(kFac * lenM, 2);
+                const pCrKn = pCrN / 1000;
+                return {
+                    handled: true,
+                    route: "general:euler_column_critical_buckling",
+                    answer: `Applying **Euler's Elastic Column Buckling Formula** ($P_{\\text{cr}} = \\frac{\\pi^2 E I}{(K L)^2}$ with $E = ${eM[1]}\\text{ GPa}$, $I = ${iM4.toExponential(3)}\\text{ m}^4$, $L = ${lenM}\\text{ m}$, $K = ${kFac}$):\n\n` +
+                        `• **Critical Buckling Load ($P_{\\text{cr}} = ${pCrKn.toFixed(2)}\\text{ kN}$):** $$P_{\\text{cr}} = \\frac{\\pi^2 \\times (${eM[1]}\\times 10^9) \\times ${iM4.toExponential(3)}}{(${kFac} \\times ${lenM})^2} = \\mathbf{${pCrKn.toFixed(2)}\\text{ kN}}$$`,
+                };
+            }
+        }
+    }
+    // Compressible Aerodynamics `Mach Number`, Speed of Sound (`a = sqrt(gamma * R_s * T)`), & Isentropic Stagnation Temperature (`T_0 = T * (1 + ((gamma - 1)/2) * M^2)`) Solver!
+    if (/\b(?:stagnation\s+temperature|isentropic\s+stagnation)\b/i.test(lo) && /\bmach\b|\bm\/s\b/i.test(lo) && /\d/.test(prompt)) {
+        const vM = /\b(?:true\s+airspeed|freestream\s+velocity|flight\s+speed|speed)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const tM = /\b(?:static\s+temperature|ambient\s+temperature|temperature\s+t)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        const gammaM = /\bgamma(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const rsM = /\b(?:specific\s+gas\s+constant|r_s)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*j\/\(kg\*k\)/i.exec(prompt);
+        if (vM && tM) {
+            const v = Number(vM[1]);
+            const tK = Number(tM[1]);
+            const gamma = gammaM ? Number(gammaM[1]) : 1.4;
+            const rs = rsM ? Number(rsM[1]) : 287.05;
+            if (v > 0 && tK > 0 && gamma > 1) {
+                const aSound = Math.sqrt(gamma * rs * tK);
+                const mach = v / aSound;
+                const t0K = tK * (1 + ((gamma - 1) / 2) * mach * mach);
+                return {
+                    handled: true,
+                    route: "general:compressible_mach_stagnation_temperature",
+                    answer: `Applying **Ideal-Gas Acoustic & Isentropic Stagnation Relations** ($a = \\sqrt{\\gamma R_s T}$, $M = v / a$, $T_0 = T\\!\\left(1 + \\frac{\\gamma - 1}{2} M^2\\right)$ with $\\gamma = ${gamma}$, $R_s = ${rs}\\text{ J/(kg}\\cdot\\text{K)}$, $T = ${tK}\\text{ K}$, $v = ${v}\\text{ m/s}$):\n\n` +
+                        `• **Local Speed of Sound ($a = ${aSound.toFixed(2)}\\text{ m/s}$) & Mach Number ($M = ${mach.toFixed(4)}$):** $$a = \\mathbf{${aSound.toFixed(2)}\\text{ m/s}}, \\quad M = \\frac{${v}}{${aSound.toFixed(2)}} = \\mathbf{${mach.toFixed(4)}}$$\n` +
+                        `• **Isentropic Stagnation (Total) Temperature ($T_0 = ${t0K.toFixed(2)}\\text{ K}$):** $$T_0 = ${tK}\\!\\left(1 + ${(0.5 * (gamma - 1)).toFixed(2)} \\times ${mach.toFixed(4)}^2\\right) = \\mathbf{${t0K.toFixed(2)}\\text{ K}}$$`,
+                };
+            }
+        }
+    }
     // Heat-Exchanger `Log-Mean Temperature Difference` (`LMTD`: `(dT1 - dT2) / ln(dT1 / dT2)` & Heat Duty `Q = U * A * LMTD`) Solver!
     if (/\b(?:lmtd|log[-\s]*mean\s+temperature\s+difference)\b/i.test(lo) && /\d/.test(prompt)) {
         const dtMatches = [...prompt.matchAll(/\b(?:delta\s*t_?[12]|end\s+[12]\s+temperature\s+difference|terminal\s+difference\s+[12])(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(k|°c|c)\b/gi)];

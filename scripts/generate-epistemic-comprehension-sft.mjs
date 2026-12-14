@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 6800;
+  const totalFamilies = 7400;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 68;
+    const kind = i % 74;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1157,7 +1157,7 @@ async function main() {
           family: "exponential_hazard_mttf_and_repair",
         });
       }
-    } else {
+    } else if (kind === 67) {
       // 68. Series Capacitor Reciprocal Equivalence (1/C_eq = 1/C_1 + 1/C_2) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Stage 1 capacitance is 60 uF. Stage 2 capacitance is 30 uF. Series equivalent capacitance is 90 uF.`;
@@ -1170,6 +1170,96 @@ async function main() {
             [`Series equivalent capacitance is 20 uF`, r2.answer],
           ],
           family: "series_capacitor_equivalence_and_repair",
+        });
+      }
+    } else if (kind === 68) {
+      // 69. M/M/1 Queueing Sojourn Latency (W = 1 / (mu - lambda)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Arrival rate is 80 req/s. Service rate is 100 req/s. Mean sojourn latency is 90 ms.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Mean sojourn latency is 50 ms`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this M/M/1 queue telemetry: ${passage}`, conciseReportReply(r1)],
+            [`Mean sojourn latency is 50 ms`, r2.answer],
+          ],
+          family: "mm1_queueing_sojourn_and_repair",
+        });
+      }
+    } else if (kind === 69) {
+      // 70. Rotational Angular Momentum Conservation (L = I * omega) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Reaction wheel moment of inertia is 5 kg*m^2. Wheel angular velocity is 40 rad/s. Angular momentum is 280 kg*m^2/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Angular momentum is 200 kg*m^2/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this reaction wheel spec: ${passage}`, conciseReportReply(r1)],
+            [`Angular momentum is 200 kg*m^2/s`, r2.answer],
+          ],
+          family: "angular_momentum_conservation_and_repair",
+        });
+      }
+    } else if (kind === 70) {
+      // 71. Continuous Uniform(a, b) Variance ((b - a)^2 / 12) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Signal jitter follows a continuous uniform distribution from 10 to 40. Mean signal jitter is 25. Variance of signal jitter is 110.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Variance of signal jitter is 75`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this uniform jitter distribution: ${passage}`, conciseReportReply(r1)],
+            [`Variance of signal jitter is 75`, r2.answer],
+          ],
+          family: "uniform_interval_moments_and_repair",
+        });
+      }
+    } else if (kind === 71) {
+      // 72. Magnetic Lorentz Force (F = B * I * L) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Magnetic flux density is 2 tesla. Conductor current is 15 A. Active wire length is 50 cm. Magnetic Lorentz force is 25 N.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Magnetic Lorentz force is 15 N`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Lorentz actuator spec: ${passage}`, conciseReportReply(r1)],
+            [`Magnetic Lorentz force is 15 N`, r2.answer],
+          ],
+          family: "magnetic_lorentz_force_and_repair",
+        });
+      }
+    } else if (kind === 72) {
+      // 73. Gaussian Z-Score Standardization (Z = (x - mu) / sigma) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Response time follows a normal distribution with mean 100 and standard deviation 15. Observed response time is 130. Standardized z-score is 3.2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Standardized z-score is 2`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Gaussian latency report: ${passage}`, conciseReportReply(r1)],
+            [`Standardized z-score is 2`, r2.answer],
+          ],
+          family: "gaussian_zscore_standardization_and_repair",
+        });
+      }
+    } else {
+      // 74. Spherical Inverse-Square Wave Intensity (I = P / (4 * pi * r^2)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Beacon acoustic power is 1256.6371 W. Sensor radial distance is 5 m. Measured wave intensity is 9 W/m^2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Measured wave intensity is 4 W/m^2`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this isotropic beacon spec: ${passage}`, conciseReportReply(r1)],
+            [`Measured wave intensity is 4 W/m^2`, r2.answer],
+          ],
+          family: "spherical_inverse_square_intensity_and_repair",
         });
       }
     }
