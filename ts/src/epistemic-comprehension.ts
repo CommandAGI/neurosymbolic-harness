@@ -89,6 +89,7 @@ export interface ComprehensionProbeResult {
     | "bayes_conditional_probability_reconciliation"
     | "total_probability_partition_reconciliation"
     | "expected_value_lottery_reconciliation"
+    | "markov_chebyshev_tail_probability_bound"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -308,6 +309,8 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   mh: { family: "inductance", scale: 1e-3, base: "H" },
   henry: { family: "inductance", scale: 1, base: "H" },
   henries: { family: "inductance", scale: 1, base: "H" },
+  turn: { family: "turns", scale: 1, base: "turns" },
+  turns: { family: "turns", scale: 1, base: "turns" },
   "j/(kg*k)": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kg*k": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
   "j/kgk": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
@@ -914,8 +917,38 @@ export class EpistemicComprehensionEngine {
         definedInText[`outcome ${outName}`] = "lottery outcome";
         matchedAny = true;
       }
-      const indepEventsM =
+      const tailProbM =
         !jointProbM && !unionProbM && !condProbNegM && !condProbM && !lotteryOutcomeM
+          ? /^(?:the\s+)?probability\s+that\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(exceeds|deviates\s+by\s+at\s+least)\s+(\d+(?:\.\d+)?)\s*([a-zA-Zµ°^0-9\/]+)\s+(?:is|equals|operates\s+at)\s+(-?\d+(?:\.\d+)?)\s*%$/i.exec(
+              sClean,
+            )
+          : null;
+      if (tailProbM) {
+        const metricName = normalizeEntity(tailProbM[1]);
+        const tailKind = /^exceeds/i.test(tailProbM[2]) ? "TailExceedsProb" : "TailDeviatesProb";
+        const threshVal = Number(tailProbM[3]);
+        const threshUnit = tailProbM[4].trim();
+        const pctVal = Number(tailProbM[5]);
+        if (metricName) {
+          const phrase = tailKind === "TailExceedsProb" ? `exceeds ${threshVal} ${threshUnit}` : `deviates by at least ${threshVal} ${threshUnit}`;
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: `probability that ${metricName} ${phrase}`,
+            relation: `${tailKind}:${metricName}|${threshVal}|${threshUnit}`,
+            object: `${pctVal}%`,
+            numericValue: pctVal,
+            numericUnit: "%",
+            status: "admitted",
+          });
+          definedInText[metricName] = definedInText[metricName] || "random variable metric";
+          matchedAny = true;
+        }
+      }
+      const indepEventsM =
+        !jointProbM && !unionProbM && !condProbNegM && !condProbM && !lotteryOutcomeM && !tailProbM
           ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(
               sClean,
             )
@@ -943,7 +976,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -4440,6 +4473,138 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Markov (`P(X >= a) <= E[X]/a`) & Chebyshev (`P(|X - mu| >= delta) <= sigma^2 / delta^2`) Tail-Probability Upper Bound Auditing!
+    const tailClaims = claims.filter(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        (c.relation.startsWith("TailExceedsProb:") || c.relation.startsWith("TailDeviatesProb:")) &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number",
+    );
+    for (const tc of tailClaims) {
+      const [kindPrefix, rest] = tc.relation.split(":");
+      const [metric, rawThresh, threshUnit] = rest.split("|");
+      const threshCanon = toCanonicalUnit(Number(rawThresh), threshUnit);
+      const meanC = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          normalizeEntity(c.subject.replace(/^(?:mean|average|expected)\s+/i, "")) === metric &&
+          !/^standard\s+deviation/i.test(c.subject),
+      );
+      const stdC = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          normalizeEntity(c.subject.replace(/^standard\s+deviation\s+(?:of\s+)?/i, "")) === metric,
+      );
+      const statedPct = tc.numericValue!;
+      if (kindPrefix === "TailDeviatesProb" && stdC) {
+        const sigCanon = toCanonicalUnit(stdC.numericValue!, stdC.numericUnit);
+        if (sigCanon.family === threshCanon.family && threshCanon.canonicalValue > 0) {
+          const chebMaxPct = Math.min(
+            100,
+            Number((100 * Math.pow(sigCanon.canonicalValue / threshCanon.canonicalValue, 2)).toFixed(4)),
+          );
+          const chebOk = statedPct <= chebMaxPct + 1e-4 && statedPct >= 0;
+          if (!chebOk) {
+            quantErrors++;
+            tc.status = "quarantined";
+            tc.quarantineReason = `Violates Chebyshev's Inequality P(|X − μ| ≥ δ) ≤ σ²/δ² = ${chebMaxPct}% (stated ${statedPct}%)`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${stdC.sentenceIndex} & ${tc.sentenceIndex}`,
+              detail: `Chebyshev tail-bound violation: for σ = ${stdC.object} and δ = ${rawThresh} ${threshUnit}, P(|X − μ| ≥ δ) ≤ σ²/δ² = ${chebMaxPct}%, which stated ${statedPct}% exceeds.`,
+              clarifyingQuestion: `By **Chebyshev's Inequality** ($P(|X - \\mu| \\ge \\delta) \\le \\sigma^2 / \\delta^2$), with $\\sigma = ${stdC.object}$ and $\\delta = ${rawThresh}\\text{ ${threshUnit}}$, the tail probability **cannot exceed ${chebMaxPct}%**, yet sentence ${tc.sentenceIndex} states **${statedPct}%** — should **${tc.subject}** be $\\le ${chebMaxPct}\\%$?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "markov_chebyshev_tail_probability_bound",
+            question: `Closed-book Chebyshev tail bound: Is P(|${metric} − μ| ≥ ${rawThresh} ${threshUnit}) = ${statedPct}% ≤ ${chebMaxPct}%?`,
+            expected: `<= ${chebMaxPct}%`,
+            actual: `${statedPct}%`,
+            passed: chebOk,
+          });
+        }
+      } else if (kindPrefix === "TailExceedsProb" && meanC) {
+        const muCanon = toCanonicalUnit(meanC.numericValue!, meanC.numericUnit);
+        if (muCanon.family === threshCanon.family && muCanon.canonicalValue > 0 && threshCanon.canonicalValue > muCanon.canonicalValue) {
+          const markovMaxPct = Math.min(
+            100,
+            Number((100 * (muCanon.canonicalValue / threshCanon.canonicalValue)).toFixed(4)),
+          );
+          const markovOk = statedPct <= markovMaxPct + 1e-4 && statedPct >= 0;
+          if (!markovOk) {
+            quantErrors++;
+            tc.status = "quarantined";
+            tc.quarantineReason = `Violates Markov's Inequality P(X ≥ a) ≤ E[X]/a = ${markovMaxPct}% (stated ${statedPct}%)`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${meanC.sentenceIndex} & ${tc.sentenceIndex}`,
+              detail: `Markov tail-bound violation: for non-negative mean E[${metric}] = ${meanC.object} and threshold a = ${rawThresh} ${threshUnit}, P(X ≥ a) ≤ E[X]/a = ${markovMaxPct}%, which stated ${statedPct}% exceeds.`,
+              clarifyingQuestion: `By **Markov's Inequality** ($P(X \\ge a) \\le E[X] / a$ for $X \\ge 0$), a mean of **${meanC.object}** forces $P(\\text{${metric}} \\ge ${rawThresh}\\text{ ${threshUnit}}) \\le \\mathbf{${markovMaxPct}\\%}$, yet sentence ${tc.sentenceIndex} states **${statedPct}%** — should **${tc.subject}** be $\\le ${markovMaxPct}\\%$?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "markov_chebyshev_tail_probability_bound",
+            question: `Closed-book Markov tail bound: Is P(${metric} ≥ ${rawThresh} ${threshUnit}) = ${statedPct}% ≤ ${markovMaxPct}%?`,
+            expected: `<= ${markovMaxPct}%`,
+            actual: `${statedPct}%`,
+            passed: markovOk,
+          });
+        }
+      }
+    }
+
+    // Ideal Transformer Turns-Ratio Voltage Conservation (`V_2 / V_1 = N_2 / N_1`)!
+    const turnsClaims = admittedBindingsByFamily("turns");
+    const xfmrVoltClaims = admittedBindingsByFamily("voltage");
+    if (turnsClaims.length === 2 && xfmrVoltClaims.length === 2) {
+      const isPrimary = (s: string) => /\b(?:primary|input|winding\s*1|coil\s*1)\b/i.test(s);
+      const n1c = turnsClaims.find((c) => isPrimary(c.subject)) || turnsClaims[0];
+      const n2c = turnsClaims.find((c) => c !== n1c)!;
+      const v1c = xfmrVoltClaims.find((c) => isPrimary(c.subject)) || xfmrVoltClaims[0];
+      const v2c = xfmrVoltClaims.find((c) => c !== v1c)!;
+      const n1 = n1c.numericValue!;
+      const n2 = n2c.numericValue!;
+      const v1V = toCanonicalUnit(v1c.numericValue!, v1c.numericUnit).canonicalValue;
+      const v2V = toCanonicalUnit(v2c.numericValue!, v2c.numericUnit).canonicalValue;
+      if (n1 > 0 && n2 > 0) {
+        const expV2V = (v1V * n2) / n1;
+        const v2Scale = toCanonicalUnit(1, v2c.numericUnit).canonicalValue || 1;
+        const expStatedV2 = Number((expV2V / v2Scale).toFixed(4));
+        const v2UnitLbl = v2c.numericUnit || "V";
+        const dispExpV2 = `${expStatedV2} ${v2UnitLbl}`;
+        const dispActV2 = `${v2c.numericValue} ${v2UnitLbl}`;
+        const xfmrOk = Math.abs(v2V - expV2V) <= 1e-3 * Math.max(1e-6, Math.abs(expV2V));
+        if (!xfmrOk) {
+          quantErrors++;
+          v2c.status = "quarantined";
+          v2c.quarantineReason = `Violates ideal transformer turns-ratio V₂ = V₁·(N₂/N₁) (expected ${dispExpV2}, not ${v2c.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${n1c.sentenceIndex}, ${n2c.sentenceIndex}, ${v1c.sentenceIndex} & ${v2c.sentenceIndex}`,
+            detail: `Transformer turns-ratio mismatch (V₂/V₁ = N₂/N₁): ${v1c.object} × (${n2} / ${n1}) = ${dispExpV2}, disagreeing with stated ${v2c.subject} (${v2c.object}).`,
+            clarifyingQuestion: `By Faraday's ideal transformer turns-ratio law ($V_2 = V_1 \\cdot N_2 / N_1$), **${v1c.object} $\\times$ (${n2} / ${n1}) = ${dispExpV2}**, whereas sentence ${v2c.sentenceIndex} states **${v2c.object}** — should **${v2c.subject}** be **${dispExpV2}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "physical_law_conservation",
+          question: `Closed-book ideal transformer turns ratio (V₂ = V₁·N₂/N₁): Does stated ${v2c.subject} (${v2c.object}) equal ${dispExpV2}?`,
+          expected: dispExpV2,
+          actual: dispActV2,
+          passed: xfmrOk,
+        });
+      }
+    }
+
     // Discrete Expected Value / Lottery Payoff Reconciliation (`E[X] = sum_i (p_i / 100) * x_i` with `sum_i p_i = 100%`)!
     const lotteryClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LotteryPayoff:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -5370,9 +5535,11 @@ export class EpistemicComprehensionEngine {
         } else if (qClaim.relation.startsWith("CondProbNeg:")) {
           const [cpnB, cpnA] = qClaim.relation.slice("CondProbNeg:".length).split("|").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
           subjPattern = `(?:${escSubj}|(?:the\\s+)?(?:conditional\\s+)?probability\\s+of\\s+${cpnB}\\s+(?:given\\s+(?:no|not)\\s+|without\\s+)${cpnA})`;
+        } else if (qClaim.relation.startsWith("TailExceedsProb:") || qClaim.relation.startsWith("TailDeviatesProb:")) {
+          subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -6486,6 +6653,55 @@ export class EpistemicComprehensionEngine {
             route: "comprehension:admitted_expected_value_query",
             answer:
               `**${fmt(ev)}** — by **discrete expectation ($E[X] = \\sum_{i} p_i x_i$)** over \`${latest.ingestionId}\` (with standard deviation $\\sigma = \\mathbf{${fmt(std)}}$).`,
+          };
+        }
+      }
+    }
+
+    // 2b-14. Markov / Chebyshev Maximum Tail-Probability Follow-Up QA ("Based on that latency summary, what is the maximum probability that latency exceeds 100 ms?")
+    const tailQaM =
+      /\bwhat\s+is\s+(?:the\s+)?(?:maximum|upper[-\s]*bound)\s+probability\s+that\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+(exceeds|deviates\s+by\s+at\s+least)\s+(\d+(?:\.\d+)?)\s*([a-zA-Zµ°^0-9\/]+)\??$/i.exec(
+        prompt,
+      );
+    if (tailQaM) {
+      const qMetric = normalizeEntity(tailQaM[1]);
+      const isExceed = /^exceeds/i.test(tailQaM[2]);
+      const qThresh = toCanonicalUnit(Number(tailQaM[3]), tailQaM[4]);
+      const meanC = latest.admittedClaims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          typeof c.numericValue === "number" &&
+          normalizeEntity(c.subject.replace(/^(?:mean|average|expected)\s+/i, "")) === qMetric &&
+          !/^standard\s+deviation/i.test(c.subject),
+      );
+      const stdC = latest.admittedClaims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          typeof c.numericValue === "number" &&
+          normalizeEntity(c.subject.replace(/^standard\s+deviation\s+(?:of\s+)?/i, "")) === qMetric,
+      );
+      if (!isExceed && stdC) {
+        const sigC = toCanonicalUnit(stdC.numericValue!, stdC.numericUnit);
+        if (sigC.family === qThresh.family && qThresh.canonicalValue > 0) {
+          const ub = Math.min(100, Number((100 * Math.pow(sigC.canonicalValue / qThresh.canonicalValue, 2)).toFixed(4)));
+          return {
+            handled: true,
+            route: "comprehension:admitted_chebyshev_tail_bound_query",
+            answer:
+              `**${ub}%** — by **Chebyshev's Inequality ($P(|X - \\mu| \\ge \\delta) \\le \\sigma^2 / \\delta^2$)** over \`${latest.ingestionId}\` ($\\sigma = ${stdC.object},\\; \\delta = ${tailQaM[3]}\\text{ ${tailQaM[4]}}$).`,
+          };
+        }
+      } else if (isExceed && meanC) {
+        const muC = toCanonicalUnit(meanC.numericValue!, meanC.numericUnit);
+        if (muC.family === qThresh.family && muC.canonicalValue > 0 && qThresh.canonicalValue > muC.canonicalValue) {
+          const ub = Math.min(100, Number((100 * (muC.canonicalValue / qThresh.canonicalValue)).toFixed(4)));
+          return {
+            handled: true,
+            route: "comprehension:admitted_markov_tail_bound_query",
+            answer:
+              `**${ub}%** — by **Markov's Inequality ($P(X \\ge a) \\le E[X] / a$)** over \`${latest.ingestionId}\` ($E[\\text{${qMetric}}] = ${meanC.object},\\; a = ${tailQaM[3]}\\text{ ${tailQaM[4]}}$).`,
           };
         }
       }

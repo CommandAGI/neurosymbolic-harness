@@ -4365,6 +4365,108 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 131: Wave 49 — Markov & Chebyshev Tail-Probability Bounds + Tail QA & Transformer Turns-Ratio V2=V1*(N2/N1) Auditing ──
+  {
+    sessionId: "fuzz_wave49_epistemic_markov_chebyshev_and_transformer_turns",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nMean request latency is 20 ms. The probability that request latency exceeds 100 ms is 35%.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Markov[\s\S]*20%/i,
+      },
+      {
+        prompt: "Probability that request latency exceeds 100 ms is 15%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nMean clock jitter is 12 ms. Standard deviation of clock jitter is 4 ms.",
+        mustMatch: /UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that telemetry, what is the maximum probability that clock jitter deviates by at least 10 ms?",
+        mustMatch: /^\*\*16%\*\*[\s\S]*Chebyshev/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nPrimary winding is 500 turns. Secondary winding is 100 turns. Primary voltage is 240 V. Secondary voltage is 80 V.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*48 V/i,
+      },
+      {
+        prompt: "Secondary voltage is 48 V",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 132: Wave 49 — Brouwer 1D (+ Falsifier), Helly 1D (+ Falsifier), SplayTree -> split/join, Misra-Gries, VXLAN PMTUD, Morsel-Driven, PRM vs ORM & Series RLC ──
+  {
+    sessionId: "fuzz_wave49_brouwer_helly_splay_misragries_vxlan_morsel_prm_rlc",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python top-down Sleator-Tarjan `SplayTree` class supporting `insert(key)`, `search(key)`, and `delete(key)` in O(log n) amortized time",
+        mustMatch: /class SplayTree:/,
+        pyAssert:
+          "st = SplayTree();\nfor x in [10, 20, 30, 40]: st.insert(x)\nassert st.search(20) and st.root.key == 20\nassert st.delete(20) and not st.search(20)",
+      },
+      {
+        prompt:
+          "now add `split(key)` and `SplayTree.join(left_tree, right_tree)` using splaying",
+        mustMatch: /def split[\s\S]*def join/,
+        pyAssert:
+          "st = SplayTree();\nfor x in [30, 10, 50, 20, 40]: st.insert(x)\nlt, rt = st.split(25)\nassert lt.inorder() == [10, 20] and rt.inorder() == [30, 40, 50]\nassert SplayTree.join(lt, rt).inorder() == [10, 20, 30, 40, 50]",
+      },
+      {
+        prompt:
+          "write a python function `misra_gries_heavy_hitters(stream, k)` deterministically tracking heavy hitters occurring more than N/k times using k-1 counters",
+        mustMatch: /def misra_gries_heavy_hitters/,
+        pyAssert:
+          'c = misra_gries_heavy_hitters(["X"]*6 + ["Y"]*5 + ["Z", "W"], 3); assert "X" in c and "Y" in c',
+      },
+      {
+        prompt:
+          "prove Brouwers 1D fixed-point theorem that every continuous function f : [0, 1] -> [0, 1] has a fixed point f(x) = x",
+        mustMatch: /HARD_VERIFIED[\s\S]*52-step bisection/,
+      },
+      {
+        prompt:
+          "prove Brouwers fixed-point theorem on the open interval (0, 1) -> (0, 1)",
+        mustMatch: /FALSIFIED[\s\S]*f\(x\) = x \/ 2/,
+      },
+      {
+        prompt:
+          "prove Hellys 1D interval theorem that if every pair of finitely many closed intervals in R intersects, then all of them share a common point",
+        mustMatch: /HARD_VERIFIED[\s\S]*\[2, 3\.5\]/,
+      },
+      {
+        prompt:
+          "prove Hellys 1D theorem holds for arbitrary non-convex subsets of R whose pairs all intersect",
+        mustMatch: /FALSIFIED[\s\S]*S_1 = \{0, 1\}/,
+      },
+      {
+        prompt:
+          "why do small SSH/TCP handshakes succeed over a VXLAN overlay while large TLS payloads hang silently due to PMTUD blackholes, and how does TCP MSS clamping fix it?",
+        mustMatch: /1450[\s\S]*ICMP Type 3 Code 4[\s\S]*TCPMSS/i,
+      },
+      {
+        prompt:
+          "compare DuckDB and Umbra morsel-driven vectorized query execution against classic Volcano pull-based tuple iterators",
+        mustMatch: /next\(\)[\s\S]*2\{?,\}?048[\s\S]*NUMA/i,
+      },
+      {
+        prompt:
+          "compare Process Reward Models (PRMs) against Outcome Reward Models (ORMs) for test-time search and RL training",
+        mustMatch: /Best-of-\$?N[\s\S]*reward hacking/i,
+      },
+      {
+        prompt:
+          "a series RLC circuit has inductance 10 mH, capacitance 10 uF, and resistance 5 ohms. calculate its resonant frequency, quality factor Q, and -3 dB bandwidth",
+        mustMatch: /503\.29 Hz[\s\S]*6\.32[\s\S]*79\.58 Hz/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

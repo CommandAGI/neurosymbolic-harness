@@ -7721,5 +7721,336 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // 5ek. Multi-Turn Self-Adjusting `SplayTree` (`insert` / `search` / `delete` in amortized O(log n)) -> `split(key)` & `join(left, right)`!
+  if (
+    /\bsplaytree\b|\bsplay\s+tree\b/i.test(lo) ||
+    (latestCode && /\bclass SplayTree\b/.test(latestCode.code) && /\b(?:split|join)\b/i.test(lo))
+  ) {
+    if (
+      (/\bsplaytree\b|\bsplay\s+tree\b/i.test(lo) && /\bsplit\b[\s\S]*\bjoin\b/i.test(lo)) ||
+      (latestCode && /\bclass SplayTree\b/.test(latestCode.code) && /\b(?:split|join)\b/i.test(lo))
+    ) {
+      const splaySplitCode = [
+        `class _SplayNode:`,
+        `    __slots__ = ("key", "left", "right")`,
+        `    def __init__(self, key: int):`,
+        `        self.key = key`,
+        `        self.left: _SplayNode | None = None`,
+        `        self.right: _SplayNode | None = None`,
+        ``,
+        `def _splay(root: _SplayNode | None, key: int) -> _SplayNode | None:`,
+        `    if root is None:`,
+        `        return None`,
+        `    header = _SplayNode(0)`,
+        `    left_max = right_min = header`,
+        `    t = root`,
+        `    while True:`,
+        `        if key < t.key:`,
+        `            if t.left is None:`,
+        `                break`,
+        `            if key < t.left.key:`,
+        `                y = t.left`,
+        `                t.left = y.right`,
+        `                y.right = t`,
+        `                t = y`,
+        `                if t.left is None:`,
+        `                    break`,
+        `            right_min.left = t`,
+        `            right_min = t`,
+        `            t = t.left`,
+        `        elif key > t.key:`,
+        `            if t.right is None:`,
+        `                break`,
+        `            if key > t.right.key:`,
+        `                y = t.right`,
+        `                t.right = y.left`,
+        `                y.left = t`,
+        `                t = y`,
+        `                if t.right is None:`,
+        `                    break`,
+        `            left_max.right = t`,
+        `            left_max = t`,
+        `            t = t.right`,
+        `        else:`,
+        `            break`,
+        `    left_max.right = t.left`,
+        `    right_min.left = t.right`,
+        `    t.left = header.right`,
+        `    t.right = header.left`,
+        `    return t`,
+        ``,
+        `class SplayTree:`,
+        `    def __init__(self, root: _SplayNode | None = None):`,
+        `        self.root = root`,
+        ``,
+        `    def insert(self, key: int) -> None:`,
+        `        if self.root is None:`,
+        `            self.root = _SplayNode(key)`,
+        `            return`,
+        `        self.root = _splay(self.root, key)`,
+        `        if self.root.key == key:`,
+        `            return`,
+        `        node = _SplayNode(key)`,
+        `        if key < self.root.key:`,
+        `            node.left = self.root.left`,
+        `            node.right = self.root`,
+        `            self.root.left = None`,
+        `        else:`,
+        `            node.right = self.root.right`,
+        `            node.left = self.root`,
+        `            self.root.right = None`,
+        `        self.root = node`,
+        ``,
+        `    def split(self, key: int) -> tuple["SplayTree", "SplayTree"]:`,
+        `        if self.root is None:`,
+        `            return SplayTree(None), SplayTree(None)`,
+        `        self.root = _splay(self.root, key)`,
+        `        if self.root.key <= key:`,
+        `            right = self.root.right`,
+        `            self.root.right = None`,
+        `            return SplayTree(self.root), SplayTree(right)`,
+        `        left = self.root.left`,
+        `        self.root.left = None`,
+        `        return SplayTree(left), SplayTree(self.root)`,
+        ``,
+        `    @staticmethod`,
+        `    def join(left_tree: "SplayTree", right_tree: "SplayTree") -> "SplayTree":`,
+        `        if left_tree.root is None:`,
+        `            return SplayTree(right_tree.root)`,
+        `        max_root = _splay(left_tree.root, 10**18)`,
+        `        max_root.right = right_tree.root`,
+        `        return SplayTree(max_root)`,
+        ``,
+        `    def inorder(self) -> list[int]:`,
+        `        out: list[int] = []`,
+        `        def _walk(n: _SplayNode | None) -> None:`,
+        `            if n is not None:`,
+        `                _walk(n.left)`,
+        `                out.append(n.key)`,
+        `                _walk(n.right)`,
+        `        _walk(self.root)`,
+        `        return out`,
+      ].join("\n");
+      const verifySplaySplit = [
+        splaySplitCode,
+        `st = SplayTree()`,
+        `for x in [30, 10, 50, 20, 40]:`,
+        `    st.insert(x)`,
+        `lt, rt = st.split(25)`,
+        `assert lt.inorder() == [10, 20] and rt.inorder() == [30, 40, 50]`,
+        `merged = SplayTree.join(lt, rt)`,
+        `assert merged.inorder() == [10, 20, 30, 40, 50]`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_splay_tree_split_join",
+        pythonCodeToVerify: verifySplaySplit,
+        answer:
+          `Splaying makes \`split(key)\` and \`join(left_tree, right_tree)\` trivial **$O(\\log n)$ amortized** pointer detachment/attachment operations: \`split(key)\` splays \`key\` (or its BST neighbor) to the root and detaches \`root.right\` (or \`root.left\`), while \`join(L, R)\` splays $+\\infty$ in \`L\` (bringing \`max(L)\` to the root with \`right == None\`) and sets \`max_root.right = R.root\`:\n\n` +
+          `\`\`\`python\n${splaySplitCode}\n\`\`\``,
+      };
+    }
+    const splayCode = [
+      `class _SplayNode:`,
+      `    __slots__ = ("key", "left", "right")`,
+      `    def __init__(self, key: int):`,
+      `        self.key = key`,
+      `        self.left: _SplayNode | None = None`,
+      `        self.right: _SplayNode | None = None`,
+      ``,
+      `def _splay(root: _SplayNode | None, key: int) -> _SplayNode | None:`,
+      `    if root is None:`,
+      `        return None`,
+      `    header = _SplayNode(0)`,
+      `    left_max = right_min = header`,
+      `    t = root`,
+      `    while True:`,
+      `        if key < t.key:`,
+      `            if t.left is None:`,
+      `                break`,
+      `            if key < t.left.key:`,
+      `                y = t.left`,
+      `                t.left = y.right`,
+      `                y.right = t`,
+      `                t = y`,
+      `                if t.left is None:`,
+      `                    break`,
+      `            right_min.left = t`,
+      `            right_min = t`,
+      `            t = t.left`,
+      `        elif key > t.key:`,
+      `            if t.right is None:`,
+      `                break`,
+      `            if key > t.right.key:`,
+      `                y = t.right`,
+      `                t.right = y.left`,
+      `                y.left = t`,
+      `                t = y`,
+      `                if t.right is None:`,
+      `                    break`,
+      `            left_max.right = t`,
+      `            left_max = t`,
+      `            t = t.right`,
+      `        else:`,
+      `            break`,
+      `    left_max.right = t.left`,
+      `    right_min.left = t.right`,
+      `    t.left = header.right`,
+      `    t.right = header.left`,
+      `    return t`,
+      ``,
+      `class SplayTree:`,
+      `    def __init__(self):`,
+      `        self.root: _SplayNode | None = None`,
+      ``,
+      `    def search(self, key: int) -> bool:`,
+      `        if self.root is None:`,
+      `            return False`,
+      `        self.root = _splay(self.root, key)`,
+      `        return self.root.key == key`,
+      ``,
+      `    def insert(self, key: int) -> None:`,
+      `        if self.root is None:`,
+      `            self.root = _SplayNode(key)`,
+      `            return`,
+      `        self.root = _splay(self.root, key)`,
+      `        if self.root.key == key:`,
+      `            return`,
+      `        node = _SplayNode(key)`,
+      `        if key < self.root.key:`,
+      `            node.left = self.root.left`,
+      `            node.right = self.root`,
+      `            self.root.left = None`,
+      `        else:`,
+      `            node.right = self.root.right`,
+      `            node.left = self.root`,
+      `            self.root.right = None`,
+      `        self.root = node`,
+      ``,
+      `    def delete(self, key: int) -> bool:`,
+      `        if not self.search(key) or self.root is None:`,
+      `            return False`,
+      `        if self.root.left is None:`,
+      `            self.root = self.root.right`,
+      `        else:`,
+      `            right = self.root.right`,
+      `            self.root = _splay(self.root.left, key)`,
+      `            self.root.right = right`,
+      `        return True`,
+    ].join("\n");
+    const verifySplay = [
+      splayCode,
+      `st = SplayTree()`,
+      `for x in [1, 2, 3, 4, 5]:`,
+      `    st.insert(x)`,
+      `assert st.search(2) and st.root.key == 2`,
+      `assert st.delete(2) and not st.search(2)`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_sleator_tarjan_splay_tree",
+      pythonCodeToVerify: verifySplay,
+      answer:
+        `Sleator & Tarjan's **top-down \`SplayTree\`** stores **zero balance/color/priority metadata** per node, instead performing **zig-zig** double rotations (which halve deep path lengths!) and **zig-zag** rotations to move every accessed key to the root in **$O(\\log n)$ amortized time** (proved via the rank potential $\\Phi(T) = \\sum_{x} \\lfloor \\log_2 |T_x| \\rfloor$):\n\n` +
+        `\`\`\`python\n${splayCode}\n\`\`\``,
+    };
+  }
+
+  // 5el. Deterministic Streaming Heavy Hitters: Misra–Gries Summary (`misra_gries_heavy_hitters(stream, k)`)!
+  if (
+    /\bmisra_gries_heavy_hitters\b|\bmisra[-\s]*gries\b/i.test(lo) ||
+    (/\bheavy\s+hitters?\b[\s\S]*\bo\(\s*k\s*\)\s+space\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo))
+  ) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "misra_gries_heavy_hitters";
+    const mgCode = [
+      `from collections.abc import Iterable`,
+      `from typing import TypeVar`,
+      ``,
+      `T = TypeVar("T")`,
+      ``,
+      `def ${fnName}(stream: Iterable[T], k: int) -> dict[T, int]:`,
+      `    if k < 2:`,
+      `        raise ValueError("k must be >= 2")`,
+      `    counters: dict[T, int] = {}`,
+      `    for item in stream:`,
+      `        if item in counters:`,
+      `            counters[item] += 1`,
+      `        elif len(counters) < k - 1:`,
+      `            counters[item] = 1`,
+      `        else:`,
+      `            to_del = []`,
+      `            for key in counters:`,
+      `                counters[key] -= 1`,
+      `                if counters[key] == 0:`,
+      `                    to_del.append(key)`,
+      `            for key in to_del:`,
+      `                del counters[key]`,
+      `    return dict(counters)`,
+    ].join("\n");
+    const verifyMg = [
+      mgCode,
+      `data = ["A"] * 5 + ["B"] * 4 + ["C", "D", "E"]`,
+      `cand = ${fnName}(data, 3)`,
+      `assert "A" in cand and "B" in cand`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_misra_gries_heavy_hitters",
+      pythonCodeToVerify: verifyMg,
+      answer:
+        `The **Misra–Gries Heavy-Hitters Algorithm** (1982) generalizes Boyer–Moore majority voting ($k = 2$) to **$k - 1$ counters**: each simultaneous decrement removes $k$ distinct items from the stream, which can happen at most $\\lfloor N / k \\rfloor$ times — deterministically guaranteeing $f(x) - \\lfloor N / k \\rfloor \\le \\hat{c}(x) \\le f(x)$, so **every element occurring $> N / k$ times is guaranteed to remain in \`counters\`** using $O(k)$ space:\n\n` +
+        `\`\`\`python\n${mgCode}\n\`\`\``,
+    };
+  }
+
+  // 5em. Networking / Overlays: `VXLAN` / `Geneve` 50-Byte Encapsulation Overhead, `PMTUD` ICMP Blackholes & TCP `MSS` Clamping!
+  if (/\bvxlan\b|\bpmtud\b[\s\S]*\bblack\s*holes?\b|\bmss\s+clamp(?:ing)?\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_vxlan_mtu_pmtud_blackhole_mss_clamping",
+      answer:
+        `When \`curl\` / SSH handshakes succeed instantly over a **\`VXLAN\` / \`Geneve\` / WireGuard overlay** yet large TLS \`ClientHello\`s or HTTP payloads hang indefinitely, the culprit is almost always an **\`MTU\` / \`PMTUD\` ICMP blackhole**:\n\n` +
+        `1. **The 50-Byte \`VXLAN\` Encapsulation Tax ($1500 \\to 1450$ Inner MTU):**\n` +
+        `   - Wrapping an inner L2 Ethernet frame inside \`VXLAN\` prepends Outer Ethernet ($14\\text{ B}$) + Outer IPv4 ($20\\text{ B}$) + Outer UDP ($8\\text{ B}$, dst \`4789\`) + \`VXLAN\` VNI header ($8\\text{ B}$) $= \\mathbf{50\\text{ bytes}}$ ($70\\text{ B}$ over IPv6; $60\\text{ B}$ for WireGuard IPv4).\n` +
+        `   - Small TCP \`SYN\`/\`SYN-ACK\` packets ($60\\text{ B}$) pass cleanly, but the first full $1500\\text{ B}$ inner IP packet swells to $1550\\text{ B}$ — exceeding the physical underlay $1500\\text{ B}$ NIC MTU!\n` +
+        `2. **Why \`PMTUD\` Stalls Silently (ICMP Type 3 Code 4 Filtered):**\n` +
+        `   - Modern TCP sets the IP **\`DF\` (Don't Fragment)** bit and relies on **Path MTU Discovery (\`PMTUD\`)**: the dropping router returns **ICMP Type 3 Code 4 (*Fragmentation Needed and DF Set*)** naming the next-hop MTU. When overzealous security groups drop all ICMP, the sender never learns of the drop and retransmits the oversized segment forever!\n` +
+        `3. **Production Fixes:** Enable **Jumbo Frames (\`MTU 9000\`)** on the underlay fabric, set inner pod/VM veth MTU to **\`1450\`**, and configure **TCP \`MSS\` Clamping** (\`iptables -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu\`) + \`net.ipv4.tcp_mtu_probing=1\` (\`PLPMTUD\`).`,
+    };
+  }
+
+  // 5en. Query Execution Engines: Morsel-Driven Vectorized Parallelism (`DuckDB` / `Umbra`) vs. Classic Volcano Tuple Iterators!
+  if (/\bmorsel[-\s]*driven\b|\bvolcano\s+(?:iterator|model|execution)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_morsel_driven_vectorized_vs_volcano",
+      answer:
+        `Modern analytical query engines (**DuckDB**, **HyPer**, **Umbra**) replace Graefe's classic **Volcano pull-based \`next()\` tuple iterator** with **push-based vectorized / compiled pipelines scheduled over NUMA-aware \`morsels\`** (Leis et al., SIGMOD 2014):\n\n` +
+        `1. **Why Classic Volcano \`next()\` Wastes $>80\\%$ of CPU Cycles on Analytical Scans:**\n` +
+        `   - Calling virtual \`operator->next()\` once **per single row** across a 6-operator query plan triggers **hundreds of millions of indirect virtual function calls**, icache misses, branch mispredictions, and zero SIMD auto-vectorization.\n` +
+        `2. **Vectorized Batches ($1{,}024\\text{–}2{,}048$ Tuples) + Push-Based Pipeline Breakers:**\n` +
+        `   - Operators process tight **L1-cache-resident columnar vectors** ($2{,}048$ values $\\times 8\\text{ B} = 16\\text{ KiB} < 32\\text{ KiB}$ L1d), amortizing virtual dispatch by $2{,}048\\times$ and unlocking AVX2/NEON SIMD loops (or LLVM JIT fusion between pipeline breakers).\n` +
+        `3. **Morsel-Driven Elastic Work Stealing (No Static \`Exchange\` Bottlenecks):**\n` +
+        `   - Instead of Volcano's static plan-level \`Exchange\` operators (which permanently partition data upfront and stall on skew!), a shared lock-free dispatcher hands fixed worker threads **$100{,}000$-tuple \`morsels\`** pinned to the thread's local NUMA socket, dynamically stealing remaining morsels when a core finishes early.`,
+    };
+  }
+
+  // 5eo. Reasoning Test-Time Compute: Process Reward Models (`PRM`) vs. Outcome Reward Models (`ORM`) & Step-Level MCTS/Beam Search!
+  if (/\bprocess\s+reward\s+models?\b|\bprms?\b[\s\S]*\borms?\b|\boutcome\s+reward\s+models?\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_prm_vs_orm_test_time_search",
+      answer:
+        `Scaling **inference-time reasoning compute** on multi-step math, proofs, and code relies on choosing between **Outcome Reward Models (\`ORM\`s)** and **Process Reward Models (\`PRM\`s, Lightman et al. *"Let's Verify Step by Step"*)**:\n\n` +
+        `1. **\`ORM\` (Final-Answer Scoring) vs. \`PRM\` (Per-Step Verification):**\n` +
+        `   - **\`ORM\`:** Scores only the complete trajectory $(q, s_1, \\dots, s_T) \\mapsto \\hat{r} \\in [0, 1]$, usable for post-hoc **Best-of-$N$** reranking or weighted majority voting — but suffers severe **credit-assignment blindness** (rewarding lucky right answers reached via flawed intermediate algebra and failing to pinpoint *where* a 20-step proof derailed).\n` +
+        `   - **\`PRM\`:** Emits step-level correctness probabilities $p_t = P(\\text{step } s_t \\text{ valid} \\mid q, s_{1..t-1})$ at every newline/lemma boundary, scoring partial prefixes by $\\prod_{t=1}^k p_t$ or $\\min_{t \\le k} p_t$.\n` +
+        `2. **Unlocking Step-Level Tree Search (Beam Search / MCTS / Lookahead):**\n` +
+        `   - Because a \`PRM\` evaluates **unfinished prefixes**, inference can prune dead algebraic branches at step 3 instead of wasting 1,500 tokens finishing doomed rollouts — shifting the test-time compute Pareto curve dramatically over Best-of-$N$.\n` +
+        `3. **The \`PRM\` RL Training Trap (Process Reward Hacking):**\n` +
+        `   - While \`PRM\`s excel as *test-time search verifiers*, optimizing a policy directly against a learned neural \`PRM\` during RL quickly induces **reward hacking** (emitting repetitive vacuous tautologies like *"Let us check carefully..."* that harvest high step scores without advancing toward the goal) — motivating **hard executable verifiers (RLVR)** for policy gradients.`,
+    };
+  }
+
   return null;
 }

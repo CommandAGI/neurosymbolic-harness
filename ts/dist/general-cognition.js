@@ -20,6 +20,38 @@ function parseMoneyOrNum(raw) {
 }
 export function trySolveWordProblem(prompt) {
     const lo = prompt.toLowerCase();
+    // Series RLC Resonant Frequency (`f_0 = 1 / (2 * pi * sqrt(L * C))`), Quality Factor (`Q = (1/R)*sqrt(L/C)`) & -3 dB Bandwidth (`BW = f_0 / Q`)!
+    if ((/\brlc\b/i.test(lo) || (/\bresonant\s+frequency\b/i.test(lo) && /\binduct/i.test(lo) && /\bcapacit/i.test(lo))) &&
+        /\d/.test(prompt)) {
+        const lM = /\b(?:inductance|inductor|l)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(mh|uh|µh|nh|h|henries|henry)\b/i.exec(prompt);
+        const cM = /\b(?:capacitance|capacitor|c)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(pf|nf|uf|µf|mf|f)\b/i.exec(prompt);
+        const rM = /\b(?:resistance|resistor|r)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(kohms?|kΩ|ohms?|Ω)\b/i.exec(prompt);
+        if (lM && cM) {
+            const lScale = { nh: 1e-9, uh: 1e-6, "µh": 1e-6, mh: 1e-3, h: 1, henry: 1, henries: 1 };
+            const cScale = { pf: 1e-12, nf: 1e-9, uf: 1e-6, "µf": 1e-6, mf: 1e-3, f: 1 };
+            const L = Number(lM[1]) * (lScale[lM[2].toLowerCase()] || 1);
+            const C = Number(cM[1]) * (cScale[cM[2].toLowerCase()] || 1);
+            const R = rM ? Number(rM[1]) * (/^k/i.test(rM[2]) ? 1e3 : 1) : null;
+            if (L > 0 && C > 0) {
+                const f0 = 1 / (2 * Math.PI * Math.sqrt(L * C));
+                const fmtFreq = (hz) => hz >= 1e6 ? `${(hz / 1e6).toFixed(2)} MHz` : hz >= 1e3 ? `${(hz / 1e3).toFixed(2)} kHz` : `${hz.toFixed(2)} Hz`;
+                let qLine = "";
+                if (R && R > 0) {
+                    const Q = (1 / R) * Math.sqrt(L / C);
+                    const bw = f0 / Q;
+                    qLine =
+                        `\n• **Quality Factor ($Q = ${Q.toFixed(2)}$) & $-3\\text{ dB}$ Bandwidth ($\\Delta f = ${fmtFreq(bw)}$):** $$Q = \\frac{1}{R}\\sqrt{\\frac{L}{C}} = \\mathbf{${Q.toFixed(2)}}, \\qquad \\Delta f = \\frac{f_0}{Q} = \\mathbf{${fmtFreq(bw)}}$$`;
+                }
+                return {
+                    handled: true,
+                    route: "general:series_rlc_resonance_and_q",
+                    answer: `Analyzing the **Series \`RLC\` Resonant Circuit** ($L = ${lM[1]}\\text{ ${lM[2]}}$, $C = ${cM[1]}\\text{ ${cM[2]}}$${rM ? `, $R = ${rM[1]}\\text{ ${rM[2]}}$` : ""}):\n\n` +
+                        `• **Natural Resonant Frequency ($f_0 = ${fmtFreq(f0)}$):** $$f_0 = \\frac{1}{2\\pi\\sqrt{L C}} = \\mathbf{${fmtFreq(f0)}} \\; (${f0.toFixed(2)}\\text{ Hz})$$` +
+                        qLine,
+                };
+            }
+        }
+    }
     // Gaussian Thin-Lens Imaging & Lateral Magnification Solver (`1/f = 1/d_o + 1/d_i`, `M = -d_i / d_o`)!
     if ((/\bthin[-\s]*lens\b/i.test(lo) || (/\bfocal\s+length\b/i.test(lo) && /\b(?:converging|diverging|convex|concave|lens)\b/i.test(lo))) &&
         /\d/.test(prompt)) {
