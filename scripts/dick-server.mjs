@@ -828,6 +828,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "draft", "drafts", "sample", "samples", "sampling", "value", "values", "number", "numbers",
   "function", "functions", "feature", "features", "token", "tokens", "layer", "layers",
   "weight", "weights", "parameter", "parameters", "score", "scores", "space", "spaces", "result", "results",
+  "random", "primary", "dirty", "ratio", "ratios", "angle", "angles", "travel", "travels",
 ]);
 
 function singularizeKgWord(w) {

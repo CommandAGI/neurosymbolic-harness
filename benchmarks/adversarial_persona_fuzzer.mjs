@@ -3326,6 +3326,97 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 109: Wave 38 — Inhibitory Backward Modus Tollens ('P => ¬Q' + 'Q' |- '¬P') & 1D Inelastic Momentum Conservation Auditing ──
+  {
+    sessionId: "fuzz_wave38_epistemic_inhibitory_modustollens_and_momentum",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nIf emergency brake activates, motor drive does not fire. Motor drive fires. Emergency brake activates.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Modus/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nIf emergency brake activates, motor drive does not fire. Motor drive fires.",
+        mustMatch: /UNDERSTOOD[\s\S]*modus_tollens_chain_deduction/i,
+      },
+      {
+        prompt: "Based on that report, did emergency brake activate?",
+        mustMatch: /^\*\*No\*\*[\s\S]*Modus Tollens/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nCart Alpha mass is 4 kg. Cart Alpha initial velocity is 6 m/s. Cart Beta mass is 2 kg. Cart Beta initial velocity is 0 m/s. Final coupled velocity is 5 m/s.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*momentum-conservation mismatch/i,
+      },
+      {
+        prompt: "Final coupled velocity is 4 m/s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 110: Wave 38 — Euler Totient + Falsifier, Tree n-1 Edges, Aho-Corasick, Hierholzer, Dirty Ratios, UUIDv7, Ring Attention & Snell's Law ──
+  {
+    sessionId: "fuzz_wave38_totient_treeedges_ahocorasick_hierholzer_dirtyratio_uuidv7_ringattn_snell",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `AhoCorasick` class building a multi-pattern trie with BFS failure links and a `search(text)` method returning `(end_index, pattern)` matches",
+        mustMatch: /class AhoCorasick[\s\S]*self\.fail/,
+        pyAssert:
+          'ac = AhoCorasick(["he", "she", "his", "hers"]); assert ac.search("ushers") == [(3, "she"), (3, "he"), (5, "hers")]',
+      },
+      {
+        prompt:
+          "write a python function `eulerian_path(edges)` finding a directed Eulerian path or circuit in O(E) time using Hierholzers algorithm (returning None if none exists)",
+        mustMatch: /def eulerian_path[\s\S]*rev_path\.reverse\(\)/,
+        pyAssert:
+          'assert eulerian_path([("JFK","SFO"),("JFK","ATL"),("SFO","ATL"),("ATL","JFK"),("ATL","SFO")]) == ["JFK","ATL","JFK","SFO","ATL","SFO"] and eulerian_path([("A","B"),("C","D")]) is None',
+      },
+      {
+        prompt:
+          "prove Eulers totient theorem that a^phi(n) is congruent to 1 mod n whenever gcd(a, n) = 1, and show why it fails when gcd(a, n) > 1",
+        mustMatch: /HARD_VERIFIED[\s\S]*lagrange_theorem_on_unit_group/,
+      },
+      {
+        prompt:
+          "prove Eulers totient theorem that a^phi(n) is congruent to 1 mod n for all positive integers a and n",
+        mustMatch: /FALSIFIED[\s\S]*non_coprime_divisor_obstruction/,
+      },
+      {
+        prompt:
+          "prove by induction that every finite tree on n >= 1 vertices has exactly n - 1 edges",
+        mustMatch: /HARD_VERIFIED[\s\S]*maximal_simple_path_leaf_existence/,
+      },
+      {
+        prompt:
+          "explain Linux page-cache writeback tuning: vm.dirty_background_ratio vs vm.dirty_ratio, and why hitting dirty_ratio causes synchronous write() latency spikes",
+        mustMatch: /balance_dirty_pages[\s\S]*dirty_background_bytes/i,
+      },
+      {
+        prompt:
+          "why do random UUIDv4 primary keys thrash PostgreSQL or InnoDB B+ tree indexes compared to time-ordered UUIDv7 or Snowflake IDs?",
+        mustMatch: /UUIDv7[\s\S]*rightmost leaf page/i,
+      },
+      {
+        prompt:
+          "how does Ring Attention distribute million-token context sequences across GPUs by overlapping peer-to-peer KV-block transfers with FlashAttention online softmax?",
+        mustMatch: /NCCL[\s\S]*Striped Attention/i,
+      },
+      {
+        prompt:
+          "using Snells law, a laser beam in glass (n1 = 1.52) hits a glass-water boundary (n2 = 1.33) at an angle of incidence of 45 degrees. what is the refracted angle and what is the critical angle for total internal reflection?",
+        mustMatch: /53\.91°[\s\S]*61\.04°/,
+      },
+      {
+        prompt:
+          "using Snells law, a laser beam in glass (n1 = 1.52) hits a glass-air boundary (n2 = 1.00) at an angle of incidence of 60 degrees. what happens to the beam?",
+        mustMatch: /Total Internal Reflection/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

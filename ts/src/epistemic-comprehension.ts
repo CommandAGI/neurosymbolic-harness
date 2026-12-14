@@ -2129,8 +2129,8 @@ export class EpistemicComprehensionEngine {
               break;
             }
           }
-          // 2. Backward Modus Tollens: Q = false & (P => Q) |- P = false
-          if (!propClash && ce.polarity === 1 && dstT && dstT.val === false) {
+          // 2. Backward Modus Tollens: (Q = false & (P => Q) |- P = false) AND (Q = true & (P => ¬Q) |- P = false)
+          if (!propClash && dstT && ((ce.polarity === 1 && dstT.val === false) || (ce.polarity === -1 && dstT.val === true))) {
             const traceStr = `${dstT.trace} ⇒[Modus Tollens S${ce.sentenceIndex}] ¬${ce.subject}`;
             if (!srcT) {
               truthTable.set(ce.subject, { val: false, trace: traceStr, sourceSentence: ce.sentenceIndex, stated: false });
@@ -2951,6 +2951,57 @@ export class EpistemicComprehensionEngine {
         actual: dispActualJ,
         passed: ekOk,
       });
+    }
+
+    // 1D Perfectly Inelastic Collision Linear Momentum Conservation (`m_1 v_1 + m_2 v_2 = (m_1 + m_2) v_f`)!
+    if (massClaims.length === 2 && speedClaims.length === 3) {
+      const vfClaim = speedClaims.find((c) => /\b(?:final|coupled|combined|merged|post[-\s]*collision|after)\b/i.test(c.subject));
+      const initSpeeds = vfClaim ? speedClaims.filter((c) => c !== vfClaim) : [];
+      if (vfClaim && initSpeeds.length === 2) {
+        const stemPrefix = (s: string) =>
+          s
+            .replace(/\b(?:initial|starting|pre[-\s]*collision|mass|velocity|speed)\b/gi, "")
+            .replace(/\s+/g, " ")
+            .trim();
+        const m1c = massClaims[0];
+        const m2c = massClaims[1];
+        const m1Tag = stemPrefix(m1c.subject);
+        const v1c = initSpeeds.find((vc) => m1Tag && stemPrefix(vc.subject) === m1Tag) || initSpeeds[0];
+        const v2c = initSpeeds.find((vc) => vc !== v1c)!;
+        const m1Kg = toCanonicalUnit(m1c.numericValue!, m1c.numericUnit).canonicalValue;
+        const m2Kg = toCanonicalUnit(m2c.numericValue!, m2c.numericUnit).canonicalValue;
+        const v1Mps = toCanonicalUnit(v1c.numericValue!, v1c.numericUnit).canonicalValue;
+        const v2Mps = toCanonicalUnit(v2c.numericValue!, v2c.numericUnit).canonicalValue;
+        const vfMps = toCanonicalUnit(vfClaim.numericValue!, vfClaim.numericUnit).canonicalValue;
+        if (m1Kg + m2Kg > 0) {
+          const expectedVfMps = (m1Kg * v1Mps + m2Kg * v2Mps) / (m1Kg + m2Kg);
+          const vfScale = toCanonicalUnit(1, vfClaim.numericUnit).canonicalValue || 1;
+          const expectedVfStated = Number((expectedVfMps / vfScale).toFixed(4));
+          const vfUnitLbl = vfClaim.numericUnit || "m/s";
+          const dispExpVf = `${expectedVfStated} ${vfUnitLbl}`;
+          const dispActVf = `${vfClaim.numericValue} ${vfUnitLbl}`;
+          const momOk = Math.abs(vfMps - expectedVfMps) <= 1e-3 * Math.max(1e-6, Math.abs(expectedVfMps));
+          if (!momOk) {
+            quantErrors++;
+            vfClaim.status = "quarantined";
+            vfClaim.quarantineReason = `Violates conservation of linear momentum m₁v₁ + m₂v₂ = (m₁ + m₂)v_f (expected ${dispExpVf}, not ${vfClaim.object})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${m1c.sentenceIndex}, ${v1c.sentenceIndex}, ${m2c.sentenceIndex}, ${v2c.sentenceIndex} & ${vfClaim.sentenceIndex}`,
+              detail: `Inelastic momentum-conservation mismatch (m₁v₁ + m₂v₂ = (m₁ + m₂)v_f): (${m1c.object}×${v1c.object} + ${m2c.object}×${v2c.object}) / (${m1c.object} + ${m2c.object}) = ${dispExpVf}, disagreeing with stated ${vfClaim.subject} (${vfClaim.object}).`,
+              clarifyingQuestion: `By conservation of linear momentum ($v_f = \\frac{m_1 v_1 + m_2 v_2}{m_1 + m_2}$), **(${m1c.object} $\\times$ ${v1c.object} + ${m2c.object} $\\times$ ${v2c.object}) / (${m1c.object} + ${m2c.object}) = ${dispExpVf}**, whereas sentence ${vfClaim.sentenceIndex} states **${vfClaim.object}** — were external impulses applied, or should **${vfClaim.subject}** be **${dispExpVf}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "physical_law_conservation",
+            question: `Closed-book linear-momentum conservation (m₁v₁ + m₂v₂ = (m₁ + m₂)v_f): Does stated ${vfClaim.subject} (${vfClaim.object}) equal ${dispExpVf}?`,
+            expected: dispExpVf,
+            actual: dispActVf,
+            passed: momOk,
+          });
+        }
+      }
     }
 
     // Isothermal Boyle's Law Two-State Gas Conservation (`P_1 × V_1 = P_2 × V_2`, ONLY when temperature is constant / unstated `tempClaims.length <= 1`)!
@@ -4482,7 +4533,7 @@ export class EpistemicComprehensionEngine {
               tMap.set(ce.object, { val: dv, trace: `${sT.trace} ⇒ ${dv ? ce.object : `¬(${ce.object})`}` });
               chg = true;
             }
-            if (ce.polarity === 1 && dT && dT.val === false && !sT) {
+            if (dT && !sT && ((ce.polarity === 1 && dT.val === false) || (ce.polarity === -1 && dT.val === true))) {
               tMap.set(ce.subject, { val: false, trace: `${dT.trace} ⇒ ¬(${ce.subject})` });
               chg = true;
             }

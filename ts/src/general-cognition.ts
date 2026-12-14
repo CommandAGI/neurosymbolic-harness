@@ -38,6 +38,51 @@ function parseMoneyOrNum(raw: string): number {
 export function trySolveWordProblem(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
 
+  // Snell's Law Optical Refraction (`n_1 sin(theta_1) = n_2 sin(theta_2)`) & Critical Total-Internal-Reflection Angle (`arcsin(n_2 / n_1)`)!
+  if (
+    (/\bsnell'?s?\s+law\b/i.test(lo) || (/\brefractive\s+index\b|\bn_?1\s*=/i.test(lo) && /\b(?:refract|incidence|critical\s+angle|internal\s+reflection)\b/i.test(lo))) &&
+    /\d/.test(prompt)
+  ) {
+    const n1M = /\bn_?1\s*=\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+    const n2M = /\bn_?2\s*=\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+    const idxMatches = !n1M || !n2M ? [...prompt.matchAll(/\brefractive\s+index[^0-9]{0,16}?(\d+\.\d+)/gi)] : [];
+    const n1 = n1M ? Number(n1M[1]) : idxMatches[0] ? Number(idxMatches[0][1]) : NaN;
+    const n2 = n2M ? Number(n2M[1]) : idxMatches[1] ? Number(idxMatches[1][1]) : NaN;
+    const angM = /\b(?:angle(?:\s+of\s+incidence)?|incidence(?:\s+angle)?|at)\s+(?:of\s+)?(\d+(?:\.\d+)?)\s*(?:°|degrees?)\b/i.exec(
+      prompt,
+    );
+    if (Number.isFinite(n1) && Number.isFinite(n2) && n1 > 0 && n2 > 0 && angM) {
+      const theta1Deg = Number(angM[1]);
+      const theta1Rad = (theta1Deg * Math.PI) / 180;
+      const sinTheta2 = (n1 / n2) * Math.sin(theta1Rad);
+      const hasCrit = n1 > n2;
+      const critDeg = hasCrit ? (Math.asin(n2 / n1) * 180) / Math.PI : null;
+      const lines: string[] = [
+        `Applying **Snell's Law of Refraction** ($n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2$ with $n_1 = ${n1}$, $n_2 = ${n2}$, $\\theta_1 = ${theta1Deg}^\\circ$):\n`,
+      ];
+      if (sinTheta2 > 1.0) {
+        lines.push(
+          `• **Total Internal Reflection (\`TIR\` occurs!):** $$\\frac{n_1}{n_2}\\sin\\theta_1 = \\frac{${n1}}{${n2}}\\sin(${theta1Deg}^\\circ) = ${sinTheta2.toFixed(4)} > 1$$ — no refracted beam enters medium 2 ($\theta_1 = ${theta1Deg}^\\circ > \\theta_c = ${critDeg!.toFixed(2)}^\\circ$).`,
+        );
+      } else {
+        const theta2Deg = (Math.asin(sinTheta2) * 180) / Math.PI;
+        lines.push(
+          `• **Refracted angle ($\\theta_2$ = ${theta2Deg.toFixed(2)}°):** $$\\theta_2 = \\arcsin\\!\\left(\\frac{${n1}}{${n2}}\\sin ${theta1Deg}^\\circ\\right) = \\arcsin(${sinTheta2.toFixed(4)}) = \\mathbf{${theta2Deg.toFixed(2)}^\\circ}$$`,
+        );
+      }
+      if (critDeg !== null && /\bcritical\s+angle\b|\btotal\s+internal\s+reflection\b/i.test(lo)) {
+        lines.push(
+          `• **Critical angle for Total Internal Reflection ($\\theta_c$ = ${critDeg.toFixed(2)}°):** $$\\theta_c = \\arcsin\\!\\left(\\frac{n_2}{n_1}\\right) = \\arcsin\\!\\left(\\frac{${n2}}{${n1}}\\right) = \\mathbf{${critDeg.toFixed(2)}^\\circ}$$`,
+        );
+      }
+      return {
+        handled: true,
+        route: "general:snells_law_and_critical_angle",
+        answer: lines.join("\n"),
+      };
+    }
+  }
+
   // Classical Acoustic Doppler Shift Solver (`f_obs = f_0 * (c +- v_r) / (c -+ v_s)`)!
   if (
     (/\bdoppler\b/i.test(lo) || (/\bsiren\b|\btrain\s+horn\b|\bwhistle\b|\bemits?\s+a\b/i.test(lo) && /\bhz\b/i.test(lo))) &&

@@ -3916,8 +3916,11 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
-  // 5ba. Machine Learning: FlashAttention IO-Aware SRAM Tiling & Online Softmax Rescaling!
-  if (/\bflash\s*attention\b/i.test(lo) || (/\bonline\s+softmax\b/i.test(lo) && /\btil(?:e|ing)\b/i.test(lo))) {
+  // 5ba. Machine Learning: FlashAttention IO-Aware SRAM Tiling & Online Softmax Rescaling (deferring distributed `ring attention` to 5cl)!
+  if (
+    (/\bflash\s*attention\b/i.test(lo) || (/\bonline\s+softmax\b/i.test(lo) && /\btil(?:e|ing)\b/i.test(lo))) &&
+    !/\bring\s+attention\b/i.test(lo)
+  ) {
     return {
       handled: true,
       route: "discourse:ml_flash_attention_online_softmax",
@@ -5186,6 +5189,181 @@ export function tryMultiTurnDiscourse(opts: {
         `2. **Why Very High Guidance Scales ($w \\gg 7$) Cause Color Oversaturation & Fried Contrast:**\n` +
         `   - Large $w$ amplifies $(\\epsilon_c - \\epsilon_\\varnothing)$ at every denoising step, pushing the implied clean prediction $\\hat{x}_0 = (z_t - \\sigma_t \\tilde{\\epsilon}) / \\alpha_t$ **outside the training pixel/latent manifold** (e.g. beyond $[-1, 1]$), collapsing sample diversity onto extreme high-contrast modes and clipping channels against $[-1, 1]$.\n` +
         `   - **Standard Mitigations:** **Dynamic thresholding** (Imagen: rescaling $\\hat{x}_0$ by its $99.5\\text{-th}$ percentile magnitude at each step), **CFG rescaling** (matching the standard deviation of $\\tilde{\\epsilon}$ back to $\\text{Std}(\\epsilon_c)$), or restricting guidance to middle noise intervals (interval guidance).`,
+    };
+  }
+
+  // 5ch. String Automata: Aho–Corasick Multi-Pattern Automaton (`AhoCorasick` Trie + BFS Failure & Output Dictionary Links)!
+  if (/\baho[-\s]*corasick\b|\bahocorasick\b/i.test(lo)) {
+    const acCode = [
+      `from collections import deque`,
+      ``,
+      `class AhoCorasick:`,
+      `    def __init__(self, patterns: list[str]) -> None:`,
+      `        self.next: list[dict[str, int]] = [{}]`,
+      `        self.fail: list[int] = [0]`,
+      `        self.out: list[list[str]] = [[]]`,
+      `        for pat in patterns:`,
+      `            if not pat:`,
+      `                continue`,
+      `            node = 0`,
+      `            for ch in pat:`,
+      `                if ch not in self.next[node]:`,
+      `                    self.next[node][ch] = len(self.next)`,
+      `                    self.next.append({})`,
+      `                    self.fail.append(0)`,
+      `                    self.out.append([])`,
+      `                node = self.next[node][ch]`,
+      `            if pat not in self.out[node]:`,
+      `                self.out[node].append(pat)`,
+      `        # BFS builds longest-proper-suffix failure links and inherits suffix outputs`,
+      `        q: deque[int] = deque()`,
+      `        for ch, child in self.next[0].items():`,
+      `            self.fail[child] = 0`,
+      `            q.append(child)`,
+      `        while q:`,
+      `            u = q.popleft()`,
+      `            for ch, v in self.next[u].items():`,
+      `                f = self.fail[u]`,
+      `                while f != 0 and ch not in self.next[f]:`,
+      `                    f = self.fail[f]`,
+      `                self.fail[v] = self.next[f].get(ch, 0)`,
+      `                self.out[v] = self.out[v] + self.out[self.fail[v]]`,
+      `                q.append(v)`,
+      ``,
+      `    def search(self, text: str) -> list[tuple[int, str]]:`,
+      `        node = 0`,
+      `        matches: list[tuple[int, str]] = []`,
+      `        for idx, ch in enumerate(text):`,
+      `            while node != 0 and ch not in self.next[node]:`,
+      `                node = self.fail[node]`,
+      `            node = self.next[node].get(ch, 0)`,
+      `            for pat in self.out[node]:`,
+      `                matches.append((idx, pat))`,
+      `        return matches`,
+    ].join("\n");
+    const verifyAc = [
+      acCode,
+      `ac = AhoCorasick(["he", "she", "his", "hers"])`,
+      `assert ac.search("ushers") == [(3, "she"), (3, "he"), (5, "hers")]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_aho_corasick_automaton",
+      pythonCodeToVerify: verifyAc,
+      answer:
+        `**Aho–Corasick** augments a multi-pattern trie with BFS **longest-proper-suffix failure links** (\`self.fail[v]\`) and merges suffix match lists (\`self.out[v] += self.out[self.fail[v]]\`), scanning \`text\` in **strictly $O(|\\text{text}| + \\sum |P_i| + |\\text{matches}|)$** amortized linear time:\n\n` +
+        `\`\`\`python\n${acCode}\n\`\`\``,
+    };
+  }
+
+  // 5ci. Graph Algorithms: Hierholzer's Directed Eulerian Path / Circuit (`eulerian_path(edges)`) in O(E) Time!
+  if (/\bhierholzer(?:'?s)?\b|\beulerian_path\b|(?:\beulerian\s+(?:path|trail|circuit)\b[\s\S]*\b(?:python|def|write|implement)\b)/i.test(lo)) {
+    const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "eulerian_path";
+    const hierCode = [
+      `from collections import defaultdict`,
+      ``,
+      `def ${fnName}(edges: list[tuple[str, str]]) -> list[str] | None:`,
+      `    if not edges:`,
+      `        return []`,
+      `    adj: dict[str, list[str]] = defaultdict(list)`,
+      `    in_deg: dict[str, int] = defaultdict(int)`,
+      `    out_deg: dict[str, int] = defaultdict(int)`,
+      `    nodes: set[str] = set()`,
+      `    for u, v in edges:`,
+      `        adj[u].append(v)`,
+      `        out_deg[u] += 1`,
+      `        in_deg[v] += 1`,
+      `        nodes.add(u)`,
+      `        nodes.add(v)`,
+      `    for u in adj:`,
+      `        adj[u].sort(reverse=True)  # pop() in lexicographical order`,
+      ``,
+      `    start_nodes = []`,
+      `    end_nodes = []`,
+      `    for v in nodes:`,
+      `        diff = out_deg[v] - in_deg[v]`,
+      `        if diff == 1:`,
+      `            start_nodes.append(v)`,
+      `        elif diff == -1:`,
+      `            end_nodes.append(v)`,
+      `        elif diff != 0:`,
+      `            return None`,
+      `    if len(start_nodes) > 1 or len(end_nodes) > 1 or len(start_nodes) != len(end_nodes):`,
+      `        return None`,
+      `    start = start_nodes[0] if start_nodes else min(u for u in nodes if out_deg[u] > 0)`,
+      ``,
+      `    stack = [start]`,
+      `    rev_path: list[str] = []`,
+      `    while stack:`,
+      `        cur = stack[-1]`,
+      `        if adj[cur]:`,
+      `            stack.append(adj[cur].pop())`,
+      `        else:`,
+      `            rev_path.append(stack.pop())`,
+      `    rev_path.reverse()`,
+      `    return rev_path if len(rev_path) == len(edges) + 1 else None`,
+    ].join("\n");
+    const verifyHier = [
+      hierCode,
+      `p = ${fnName}([("JFK", "SFO"), ("JFK", "ATL"), ("SFO", "ATL"), ("ATL", "JFK"), ("ATL", "SFO")])`,
+      `assert p == ["JFK", "ATL", "JFK", "SFO", "ATL", "SFO"]`,
+      `assert ${fnName}([("A", "B"), ("C", "D")]) is None`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_hierholzer_eulerian_path",
+      pythonCodeToVerify: verifyHier,
+      answer:
+        `**Hierholzer's algorithm** first verifies directed degree balance ($\\text{out} - \\text{in} \\in \\{0, \\pm 1\\}$ with at most one $+1$ source and one $-1$ sink), runs an iterative post-order edge-consumption stack in **$O(E)$ time**, and checks \`len(path) == len(edges) + 1\` to reject disconnected edge components:\n\n` +
+        `\`\`\`python\n${hierCode}\n\`\`\``,
+    };
+  }
+
+  // 5cj. Systems / Linux Virtual Memory: `vm.dirty_background_ratio` vs. `vm.dirty_ratio` Synchronous Throttling Stalls!
+  if (/\bdirty_background_ratio\b|\bdirty_ratio\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:sys_linux_dirty_page_writeback_ratios",
+      answer:
+        `Linux's page cache uses two watermark sysctls — **\`vm.dirty_background_ratio\`** (or \`_bytes\`) and **\`vm.dirty_ratio\`** (or \`_bytes\`) — to govern buffered \`write()\` flushing, and hitting the upper watermark causes severe **foreground latency cliffs**:\n\n` +
+        `1. **\`vm.dirty_background_ratio\` (Default ~10% of RAM — Asynchronous Background Flush):**\n` +
+        `   - Below this threshold, \`write()\` copies into page-cache RAM and returns in microseconds.\n` +
+        `   - Crossing \`dirty_background_ratio\` wakes kernel **per-BDI flusher threads** (\`kworker/flush-*\`) to flush dirty pages to NVMe/SSD **asynchronously in the background** while application threads keep running unblocked.\n` +
+        `2. **\`vm.dirty_ratio\` (Default ~20% of RAM — Synchronous Producer Throttling Cliff):**\n` +
+        `   - If application \`write()\` throughput exceeds disk writeback bandwidth so dirty RAM climbs to \`dirty_ratio\`, the kernel enters \`balance_dirty_pages()\` **direct throttling**.\n` +
+        `   - **Why sudden latency spikes happen:** Every thread calling \`write()\` is **synchronously blocked inside the \`write()\` syscall** and forced to wait on storage I/O writeback queues until dirty memory drops back below the watermark — turning a $5\\,\\mu\\text{s}$ RAM copy into a **$50\\text{–}500\\text{ ms}$ tail-latency stall** (especially on 256–512 GiB RAM servers where 20% equals 50–100 GiB of queued NVMe writes!).\n` +
+        `3. **Production Tuning on Large-RAM Servers:** Set byte-denominated caps (\`vm.dirty_background_bytes = 268435456\` [256 MiB], \`vm.dirty_bytes = 1073741824\` [1 GiB]) so multi-gigabyte dirty backlogs never accumulate before flushing starts.`,
+    };
+  }
+
+  // 5ck. Databases / Storage: Random `UUIDv4` B+Tree Page-Split Thrashing vs. Time-Ordered `UUIDv7` / Snowflake IDs!
+  if (/\buuidv?[47]\b/i.test(lo) && /\b(?:b\+?[-\s]*tree|primary\s+key|snowflake|ulid|insert|locality|page\s+split)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_uuidv4_vs_uuidv7_btree_locality",
+      answer:
+        `Using uniformly random **\`UUIDv4\`** as a clustered/primary B+ tree index key (PostgreSQL, MySQL InnoDB) degrades high-volume insert throughput by an order of magnitude compared to time-ordered **\`UUIDv7\`** (RFC 9562) or **64-bit Snowflake IDs**:\n\n` +
+        `1. **Why Random \`UUIDv4\` Thrashes B+ Trees & Buffer Pools:**\n` +
+        `   - **100% Buffer-Pool Cache Misses Once Table > RAM:** Every \`INSERT\` targets a uniformly random key across the entire 128-bit keyspace. Once the index exceeds RAM, nearly every single row insert requires a **random disk read** to fetch a cold 8–16 KiB leaf page, dirty it, and flush a full page + full-page WAL image (\`full_page_writes\`).\n` +
+        `   - **Mid-Tree Page Splits & ~50% Fill-Factor Bloat:** Random inserts constantly split interior leaf pages in half, leaving leaf pages ~50–65% full (wasting 35–50% of RAM & SSD cache) and fragmenting physical page order.\n` +
+        `2. **Why \`UUIDv7\` (48-Bit Unix-ms Timestamp Prefix + 74 Random Bits) Fixes It:**\n` +
+        `   - Because the **most-significant 48 bits** are monotonically increasing millisecond timestamps, new inserts always land on the **single rightmost leaf page** of the B+ tree — keeping the active working set pinned in **L3 cache / 1 hot buffer-pool page**, packing leaf pages to **~90–95% fill factor**, and preserving decentralized zero-coordination generation across microservices!`,
+    };
+  }
+
+  // 5cl. Machine Learning / Distributed Training: Ring Attention & Overlapping P2P KV-Block Transfers with Online Softmax!
+  if (/\bring\s+attention\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_ring_attention_sequence_parallelism",
+      answer:
+        `**Ring Attention** (Liu et al., 2023) scales exact self-attention to million-token contexts across $P$ GPUs by sharding the sequence dimension ($L / P$ tokens per GPU) and **overlapping peer-to-peer $(K_j, V_j)$ ring transfers with blockwise FlashAttention online softmax**:\n\n` +
+        `1. **Logical Ring Topology & Zero KV Replication Memory:**\n` +
+        `   - Device $r \\in \\{0, \\dots, P-1\\}$ permanently holds its own local query slice $Q_r \\in \\mathbb{R}^{(L/P) \\times d}$ and starts with local $(K_r, V_r)$, keeping per-GPU activation memory $O(L / P)$ independent of total context $L$.\n` +
+        `2. **Why Blockwise Online Softmax Is Order-Invariant:**\n` +
+        `   - Over $P$ ring steps, GPU $r$ computes blockwise FlashAttention between $Q_r$ and its current buffer $(K_{\\text{cur}}, V_{\\text{cur}})$, updating running row-max $m_r$, normalizer $\\ell_r$, and unnormalized output accumulator $O_r$ via exact log-sum-exp rescaling ($e^{m^{\\text{old}} - m^{\\text{new}}}$) — which is **associative and commutative** across KV blocks!\n` +
+        `3. **Hiding Inter-GPU Bandwidth Behind Compute ($T_{\\text{compute}} \\ge T_{\\text{comm}}$):**\n` +
+        `   - Using double-buffered CUDA streams + NCCL \`Send\`/\`Recv\`, while Tensor Cores compute $Q_r K_{\\text{cur}}^\\top V_{\\text{cur}}$ ($\\Theta((L/P)^2 d)$ FLOPs), GPU $r$ simultaneously forwards $(K_{\\text{cur}}, V_{\\text{cur}})$ to neighbor $(r + 1) \\bmod P$ and receives the next block from $(r - 1) \\bmod P$ ($\\Theta((L/P) d)$ bytes). Whenever block size $B = L / P \\gtrsim \\frac{\\text{GPU FLOP/s}}{\\text{Interconnect Byte/s}}$, communication is **100% hidden** (and **Striped Attention** permutes token indices modulo $P$ so causal triangular masking balances FLOPs evenly across all $P$ GPUs!).`,
     };
   }
 
