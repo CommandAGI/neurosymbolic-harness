@@ -844,6 +844,7 @@ const GENERIC_KG_BACKGROUND_WORDS = new Set([
   "farkas", "birkhoff", "wavelet", "bufferbloat", "absorptivity", "cuvette", "absorbance", "stationary",
   "dilworth", "gershgorin", "dpdk", "vfio", "kivi", "opamp", "inverting", "noninverting",
   "minimax", "perron", "frobenius", "centroid", "stoer", "wagner", "nvme", "ahci", "hnsw", "simpo", "orpo", "reynolds",
+  "poisson", "cayley", "hamilton", "kraft", "mcmillan", "blossom", "edmonds", "cartesian",
 ]);
 
 function singularizeKgWord(w) {
@@ -4449,24 +4450,36 @@ const server = http.createServer(async (req, res) => {
           }
         }
       }
-      const DOC_NOUN_RE = "(?:text|passage|paragraph|document|spec|specification|update|schedule|protocol|note|notes|report|policy|rules|section)";
+      const DOC_NOUN_RE =
+        "(?:text|passage|paragraph|document|doc|spec|specification|update|schedule|protocol|note|notes|report|postmortem|incident|abstract|design|memo|contract|model|numbers|policy|rules|section)";
       const ingestMatch = !workspaceComprehensionDoc
         ? new RegExp(
             `^(?:please\\s+)?(?:` +
               `ingest(?:\\s+and\\s+(?:audit|verify|check|analyze|evaluate))?(?:\\s+this)?(?:\\s+[a-z0-9_-]+){0,3}(?:\\s+${DOC_NOUN_RE})?(?:\\s+and\\s+[^\\n:]{3,60})?|` +
               `(?:now\\s+)?read(?:\\s+and\\s+(?:verify|audit|check|analyze|ingest|evaluate))?\\s+this(?:\\s+[a-z0-9_-]+){0,3}(?:\\s+${DOC_NOUN_RE})?(?:\\s+and\\s+(?:tell\\s+me\\s+|verify\\s+|check\\s+|audit\\s+)[^\\n:?]{3,80})?|` +
+              `(?:sanity[-\\s]*check|spot\\s+any\\s+(?:contradictions?|inconsistenc(?:y|ies)|errors?|issues?|broken\\s+math)\\s+in)\\s+this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}(?:\\s+(?:for|and)\\s+[^\\n:?]{3,90})?|` +
+              `review\\s+this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}\\s+for\\s+(?:contradictions?|inconsistenc(?:y|ies)|comprehension|logical\\s+consistency)|` +
               `do\\s+you\\s+understand\\s+this(?:\\s+[a-z0-9_-]+){0,2}(?:\\s+${DOC_NOUN_RE})?|` +
+              `does\\s+this(?:\\s+[a-z0-9_-]+){0,3}\\s+${DOC_NOUN_RE}\\s+make\\s+sense(?:\\s*,?\\s*or\\s+[^\\n:?]{3,70})?|` +
+              `did\\s+i\\s+contradict\\s+myself\\s+in\\s+this(?:\\s+[a-z0-9_-]+){0,3}\\s+${DOC_NOUN_RE}|` +
               `(?:check|verify|audit)\\s+(?:if\\s+you\\s+understand\\s+this|(?:your\\s+)?comprehension\\s+of(?:\\s+this)?(?:\\s+[a-z0-9_-]+){0,2}|this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}(?:\\s+for\\s+[^\\n:?]{3,50})?)|` +
               `learn\\s+(?:from\\s+)?this(?:\\s+[a-z0-9_-]+){0,2}\\s+${DOC_NOUN_RE}` +
-              `)\\s*[:?]\\s*([\\s\\S]{16,})$`,
+              `)\\s*(?:[:?]|\\r?\\n)\\s*([\\s\\S]{16,})$`,
             "i",
           ).exec(rawText)
         : null;
-      const passageToIngest = workspaceComprehensionDoc
+      const rawCandPassage = workspaceComprehensionDoc
         ? workspaceComprehensionDoc.content.trim()
         : ingestMatch
           ? ingestMatch[1].trim()
           : null;
+      const isRawCodeOrDdl =
+        rawCandPassage &&
+        (/```/.test(rawCandPassage) ||
+          /\b(?:CREATE\s+TABLE|ALTER\s+TABLE|SELECT\s+.+\s+FROM|function\s+\w+\s*\(|def\s+\w+\s*\(|const\s+\w+\s*=)\b/i.test(
+            rawCandPassage,
+          ));
+      const passageToIngest = rawCandPassage && !isRawCodeOrDdl ? rawCandPassage : null;
       if (passageToIngest) {
         if (workspaceComprehensionDoc) {
           focusedFile = workspaceComprehensionDoc.path;
@@ -5212,7 +5225,7 @@ const server = http.createServer(async (req, res) => {
         const isStandaloneSqlAlgorithmQuery =
           /\bwrite\s+(?:a\s+|an\s+)?sql\s+query\s+to\s+(?:find|get|select|rank|calculate|compute)\b/i.test(effectiveText);
         const isProseOrCommsRequest =
-          /\b(?:status\s+page|incident\s+update|postmortem|email|memo|agenda|pros\s+and\s+cons|plain\s+(?:simple\s+)?english|blog\s+post|press\s+release)\b/i.test(
+          /\b(?:status\s+page|incident\s+update|postmortem|email|memo|agenda|pros\s+and\s+cons|plain\s+(?:simple\s+)?english|blog\s+post|press\s+release|trying\s+to\s+decide|deciding\s+whether|whether\s+to\s+(?:rewrite|migrate|switch)|should\s+(?:i|we)\s+(?:rewrite|migrate|switch|use)|is\s+it\s+worth\s+(?:rewriting|migrating)|months?\s+of\s+runway|thoughts\s*\?)\b/i.test(
             effectiveText
           );
         const isDiagnosticOrPastedCodeQuery =

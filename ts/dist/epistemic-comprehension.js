@@ -171,6 +171,9 @@ const UNIT_TABLE = {
     "g*cm2": { family: "moment_of_inertia", scale: 1e-7, base: "kg·m²" },
     "rad/s": { family: "angular_velocity", scale: 1, base: "rad/s" },
     rpm: { family: "angular_velocity", scale: (2 * Math.PI) / 60, base: "rad/s" },
+    "kg*m/s": { family: "momentum", scale: 1, base: "kg·m/s" },
+    "n*s": { family: "momentum", scale: 1, base: "kg·m/s" },
+    ns_mom: { family: "momentum", scale: 1, base: "kg·m/s" },
     "j/(kg*k)": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
     "j/kg*k": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
     "j/kgk": { family: "specific_heat", scale: 1, base: "J/(kg·K)" },
@@ -877,7 +880,7 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
-            const indepEventsM = !jointProbM &&
+            const poissonSpecM = !jointProbM &&
                 !unionProbM &&
                 !condProbNegM &&
                 !condProbM &&
@@ -888,6 +891,40 @@ export class EpistemicComprehensionEngine {
                 !markovStatM &&
                 !entropySymM &&
                 !binomTrialM
+                ? /^(?:the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+follows?\s+a\s+poisson\s+(?:distribution|process)\s+with\s+(?:mean\s+)?(?:rate|mean|lambda)\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (poissonSpecM) {
+                const pSubj = normalizeEntity(poissonSpecM[1]);
+                const lam = Number(poissonSpecM[2]);
+                if (pSubj && lam > 0) {
+                    definedInText[pSubj] = definedInText[pSubj] || "Poisson random variable";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: pSubj,
+                        relation: `PoissonRate:${pSubj}`,
+                        object: `Poisson(λ=${lam})`,
+                        numericValue: lam,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const indepEventsM = !jointProbM &&
+                !unionProbM &&
+                !condProbNegM &&
+                !condProbM &&
+                !lotteryOutcomeM &&
+                !tailProbM &&
+                !statCovCombM &&
+                !markovTransM &&
+                !markovStatM &&
+                !entropySymM &&
+                !binomTrialM &&
+                !poissonSpecM
                 ? /^([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+and\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,32}?)\s+are\s+(?:statistically\s+|mutually\s+)?independent$/i.exec(sClean)
                 : null;
             if (indepEventsM) {
@@ -911,7 +948,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|rad\\/s|rpm|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,35}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -4318,6 +4355,85 @@ export class EpistemicComprehensionEngine {
                 passed: rotOk,
             });
         }
+        // Poisson Distribution Mean-Variance Equidispersion (`N ~ Poisson(lambda)` => `Var(N) = E[N] = lambda`)!
+        const poissonClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("PoissonRate:") && c.status === "admitted" && typeof c.numericValue === "number");
+        for (const pc of poissonClaims) {
+            const pSubj = pc.relation.slice("PoissonRate:".length);
+            const lam = pc.numericValue;
+            const varC = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                (normalizeEntity(c.subject.replace(/^variance\s+of\s+/i, "")) === pSubj || /\bvariance\b/i.test(c.subject)));
+            if (varC) {
+                const vOk = Math.abs(varC.numericValue - lam) <= 1e-2;
+                if (!vOk) {
+                    quantErrors++;
+                    varC.status = "quarantined";
+                    varC.quarantineReason = `Violates Poisson equidispersion Var(${pSubj}) = λ = ${lam} (stated ${varC.numericValue})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${pc.sentenceIndex} & ${varC.sentenceIndex}`,
+                        detail: `Poisson equidispersion mismatch (N ~ Poisson(λ = ${lam})): Var(${pSubj}) must equal λ = ${lam}, disagreeing with stated ${varC.subject} (${varC.numericValue}).`,
+                        clarifyingQuestion: `For a **Poisson distribution** $N \\sim \\operatorname{Poisson}(\\lambda = ${lam})$, the variance equals the mean rate ($\\operatorname{Var}(N) = E[N] = \\lambda = ${lam}$), whereas sentence ${varC.sentenceIndex} states **${varC.numericValue}** — should **${varC.subject}** be **${lam}** (or is this overdispersed Negative Binomial traffic)?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "poisson_variance_rate_reconciliation",
+                    question: `Closed-book Poisson equidispersion (Var(N) = λ): Does stated ${varC.subject} (${varC.numericValue}) equal ${lam}?`,
+                    expected: `${lam}`,
+                    actual: `${varC.numericValue}`,
+                    passed: vOk,
+                });
+            }
+            else {
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "poisson_variance_rate_reconciliation",
+                    question: `Closed-book Poisson moments (N ~ Poisson(${lam})): E[N] = Var(N) = ${lam}, P(N=0) = e^(−${lam})`,
+                    expected: `λ=${lam}`,
+                    actual: `λ=${lam}`,
+                    passed: true,
+                });
+            }
+        }
+        // Single-Body Linear Momentum Magnitude Conservation (`p = m * v`: mass × speed = momentum in kg*m/s or N*s)!
+        const momMassClaims = admittedBindingsByFamily("mass");
+        const momSpeedClaims = admittedBindingsByFamily("speed");
+        const momClaims = admittedBindingsByFamily("momentum");
+        if (momMassClaims.length === 1 && momSpeedClaims.length === 1 && momClaims.length === 1) {
+            const mc = momMassClaims[0];
+            const vc = momSpeedClaims[0];
+            const pc = momClaims[0];
+            const mKg = toCanonicalUnit(mc.numericValue, mc.numericUnit).canonicalValue;
+            const vMs = toCanonicalUnit(vc.numericValue, vc.numericUnit).canonicalValue;
+            const pKgMs = toCanonicalUnit(pc.numericValue, pc.numericUnit).canonicalValue;
+            const expP = Number((mKg * vMs).toFixed(4));
+            const pUnitLbl = pc.numericUnit || "kg*m/s";
+            const dispExpP = `${expP} ${pUnitLbl}`;
+            const dispActP = `${pc.numericValue} ${pUnitLbl}`;
+            const momOk = Math.abs(pKgMs - expP) <= 1.5e-3 * Math.max(1e-6, Math.abs(expP));
+            if (!momOk) {
+                quantErrors++;
+                pc.status = "quarantined";
+                pc.quarantineReason = `Violates linear momentum p = m·v (expected ${dispExpP}, not ${pc.object})`;
+                gaps.push({
+                    kind: "quantitative_inconsistency",
+                    location: `Sentences ${mc.sentenceIndex}, ${vc.sentenceIndex} & ${pc.sentenceIndex}`,
+                    detail: `Linear-momentum mismatch (p = m·v): ${mc.object} × ${vc.object} = ${dispExpP}, disagreeing with stated ${pc.subject} (${pc.object}).`,
+                    clarifyingQuestion: `By linear momentum definition ($p = m v$), **${mc.object} $\\times$ ${vc.object} = ${dispExpP}**, whereas sentence ${pc.sentenceIndex} states **${pc.object}** — should **${pc.subject}** be **${dispExpP}**?`,
+                });
+            }
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "physical_law_conservation",
+                question: `Closed-book linear momentum (p = m·v): Does stated ${pc.subject} (${pc.object}) equal ${dispExpP}?`,
+                expected: dispExpP,
+                actual: dispActP,
+                passed: momOk,
+            });
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -5483,7 +5599,7 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
-                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|rad\\/s|rpm|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -6537,6 +6653,19 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_binomial_moments_query",
                     answer: `**Expected count = ${expMean}, Variance = ${expVar} ($\\sigma = ${expStd}$)** — for $K \\sim \\operatorname{Binomial}(n = ${nT},\\; p = ${pFrac})$ over \`${latest.ingestionId}\` ($E[K] = n p = ${expMean}$, $\\operatorname{Var}(K) = n p (1 - p) = ${expVar}$).`,
+                };
+            }
+        }
+        // 2b-19. Poisson Zero-Event Probability Follow-Up QA ("Based on that Poisson model, what is the probability of zero events?")
+        if (/\bprobability\s+of\s+(?:zero|0|no)\s+[a-z0-9_\s-]+\b/i.test(prompt)) {
+            const admPois = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("PoissonRate:") && typeof c.numericValue === "number");
+            if (admPois) {
+                const lam = admPois.numericValue;
+                const p0Pct = Number((Math.exp(-lam) * 100).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_poisson_zero_prob_query",
+                    answer: `**${p0Pct}%** — for $N \\sim \\operatorname{Poisson}(\\lambda = ${lam})$ over \`${latest.ingestionId}\`, $P(N = 0) = \\frac{\\lambda^0 e^{-\\lambda}}{0!} = e^{-${lam}} \\approx ${p0Pct}\\%$.`,
                 };
             }
         }

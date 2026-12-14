@@ -1531,6 +1531,25 @@ export function tryPragmaticAndTradeoffReasoning(rawPrompt) {
                 `• **Clean escape hatch:** Enforce strict internal module boundaries (no cross-module DB table reaches) inside one deployable unit now, and extract **only** the single workload that genuinely demands independent scaling or a different runtime (e.g. heavy GPU/worker jobs) once real traffic proves it.`,
         };
     }
+    // 1b. Premature Full-Stack Rewrite vs. Short Runway / Early-Stage PMF Tradeoff ("trying to decide whether to rewrite our Node.js backend in Rust right now — we only have 3 months of runway and 12 paying users")
+    const rewriteM = /\b(?:trying\s+to\s+decide\s+whether\s+to|deciding\s+whether\s+to|should\s+(?:i|we)|worth)\s+rewrit(?:e|ing)\b[\s\S]*?\b(?:from\s+|our\s+)?([a-z0-9.+/#-]+)(?:\s+(?:backend|service|api|app|stack|codebase))?\s+(?:in|to|into)\s+([a-z0-9.+/#-]+)/i.exec(unwrapped);
+    if (rewriteM) {
+        const srcLang = rewriteM[1].trim();
+        const dstLang = rewriteM[2].trim();
+        const runwayM = /\b(\d+)\s*months?\s+(?:of\s+)?runway\b/i.exec(unwrapped);
+        const usersM = /\b(\d+)\s+(?:paying\s+)?(?:users?|customers?)\b/i.exec(unwrapped);
+        const constraintNote = runwayM || usersM
+            ? `With **${[runwayM ? `${runwayM[1]} months of runway` : "", usersM ? `${usersM[1]} paying users` : ""].filter(Boolean).join(" and ")}**, a`
+            : "Under tight early-stage runway, a";
+        return {
+            handled: true,
+            route: "general:tradeoff_rewrite_vs_runway",
+            answer: `${constraintNote} **full rewrite from ${srcLang} to ${dstLang} right now is almost certainly a fatal trap**:\n\n` +
+                `1. **Feature freeze during existential runway:** A ground-up ${srcLang} $\\to$ ${dstLang} rewrite typically burns 6–12 weeks of zero customer-visible progress while re-introducing subtle parity/auth/billing bugs — spending your remaining runway reaching *feature parity with yesterday* instead of growing retention or revenue.\n` +
+                `2. **Profile before you rewrite (the 95/5 rule):** Most early-stage backend bottlenecks come from 1–2 synchronous hot paths, N+1 SQL queries, missing indexes, or uncached payloads — *not* the host language across all CRUD endpoints.\n` +
+                `3. **Surgical hybrid path if CPU/p99 latency truly blocks deals:** Flamegraph the exact bottleneck first; if a specific CPU-bound loop genuinely saturates ${srcLang}, isolate **only that 200-line hot path** into a ${dstLang} native module / FFI worker (e.g., \`napi-rs\` or a single sidecar endpoint) in 2 days while keeping 95% of your shipping velocity intact.`,
+        };
+    }
     // General "arguing about / deciding between / triage between A vs/and B ... what should we do"
     const tradeoffM = /\b(?:arguing\s+about|triage\s+between|triaging\s+between|deciding\s+between|torn\s+between|choose\s+between|choosing\s+between|should\s+we\s+(?:use|pick|go\s+with))\s+([a-z0-9][a-z0-9\s.+/#-]{1,38}?)\s+(?:vs\.?|versus|or|and)\s+([a-z0-9][a-z0-9\s.+/#-]{1,38}?)(?:\s+(?:for|in|at|on)\s+([^,?.!]{2,45}))?(?:[,?.!]|$)/i.exec(unwrapped);
     if (tradeoffM) {

@@ -4865,6 +4865,108 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 141: Wave 54 — Natural Human Comprehension Phrasing ("Does this spec make sense?", "Sanity-check this postmortem"), Poisson + QA & Linear Momentum ──
+  {
+    sessionId: "fuzz_wave54_natural_comprehension_poisson_and_momentum",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Does this battery spec make sense, or did I contradict myself?\nCharging current is 2.5 A. Charging duration is 40 s. Transferred electric charge is 150 coulombs.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*100 coulombs/i,
+      },
+      {
+        prompt: "Transferred electric charge is 100 coulombs",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt:
+          "Sanity-check this postmortem and tell me what doesn't add up:\nIf primary database fails, replica promotes. If replica promotes, router updates. Router does not update. Primary database fails.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*Modus Tollens/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nPacket drops follow a Poisson distribution with mean rate 4. Variance of packet drops is 9.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*equal λ = 4/i,
+      },
+      {
+        prompt: "Variance of packet drops is 4",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Poisson model, what is the probability of zero packet drops?",
+        mustMatch: /^\*\*1\.8316%\*\*[\s\S]*Poisson/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nGlider mass is 15 kg. Cruise velocity is 12 m/s. Linear momentum is 240 kg*m/s.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*180 kg\*m\/s/i,
+      },
+      {
+        prompt: "Linear momentum is 180 kg*m/s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 142: Wave 54 — Cayley-Hamilton, Kraft-McMillan, CartesianTree -> RMQ, Edmonds Blossom, Rewrite vs Runway & Node.js Event-Loop Profiling ──
+  {
+    sessionId: "fuzz_wave54_cayleyhamilton_kraft_cartesiantree_blossom_rewrite_and_nodejs_profiling",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python class `CartesianTree` constructing a min-heap Cartesian tree in O(n) monotonic-stack time",
+        mustMatch: /class CartesianTree/,
+        pyAssert:
+          "ct = CartesianTree([9, 3, 7, 1, 8, 5]); assert ct.inorder() == [9, 3, 7, 1, 8, 5] and [9, 3, 7, 1, 8, 5][ct.root] == 1",
+      },
+      {
+        prompt:
+          "now extend it with `range_min_via_cartesian_lca(arr, queries)` answering RMQ queries via LCA on the CartesianTree",
+        mustMatch: /def range_min_via_cartesian_lca/,
+        pyAssert:
+          "assert range_min_via_cartesian_lca([9, 3, 7, 1, 8, 5], [(0, 2), (1, 5), (4, 5)]) == [3, 1, 5]",
+      },
+      {
+        prompt:
+          "write a python function `edmonds_blossom_max_matching(n, edges)` computing a maximum matching in a general non-bipartite graph",
+        mustMatch: /def edmonds_blossom_max_matching/,
+        pyAssert:
+          "m = edmonds_blossom_max_matching(6, [(0,1),(1,2),(2,3),(3,4),(4,0),(4,5)]); assert len(m) == 3",
+      },
+      {
+        prompt:
+          "prove the Cayley-Hamilton theorem that every complex square matrix satisfies its own characteristic polynomial",
+        mustMatch: /HARD_VERIFIED[\s\S]*adjugate[\s\S]*telescop/i,
+      },
+      {
+        prompt:
+          "prove the Cayley-Hamilton theorem by substituting lambda = A directly into det(lambda I - A) to get det(A I - A) = det(0) = 0",
+        mustMatch: /FALSIFIED[\s\S]*SCALAR[\s\S]*MATRIX/,
+      },
+      {
+        prompt:
+          "prove the Kraft-McMillan inequality for prefix-free D-ary codes",
+        mustMatch: /HARD_VERIFIED[\s\S]*\(1, 2, 3, 3\)/,
+      },
+      {
+        prompt:
+          "prove the Kraft-McMillan inequality allows a binary prefix-free code with codeword lengths 1, 2, 2, 2",
+        mustMatch: /FALSIFIED[\s\S]*5\/4 = 1\.25 > 1/,
+      },
+      {
+        prompt:
+          "Hey, I'm trying to decide whether to rewrite our Node.js backend in Rust right now — we only have 3 months of runway and 12 paying users. Thoughts?",
+        mustMatch: /3 months of runway[\s\S]*napi-rs/i,
+        mustNotMatch: /Next\.js App Router|Hello, World/i,
+      },
+      {
+        prompt:
+          "ok fair point — how do I profile where the Node.js event loop is blocking before rewriting the whole thing?",
+        mustMatch: /monitorEventLoopDelay[\s\S]*--cpu-prof/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

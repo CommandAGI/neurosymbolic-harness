@@ -167,7 +167,7 @@ export function decomposeGuiInstruction(instruction) {
             continue;
         }
         // 3a-2. Read/show file contents or list directory contents inside OS:
-        const readFileM = /^(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?([^\s"']+|["'][^"']+["'])$/i.exec(clause);
+        const readFileM = /^(?:read(?:\s+back)?|show(?:\s+me)?|cat|view|print|display)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?([^\s"'`]+|["'`][^"'`]+["'`])(?:\s+(?:back|out|contents?))?(?:\s+to\s+me)?$/i.exec(clause);
         if (readFileM && !/^(?:files|directory|folder|dir)$/i.test(readFileM[1])) {
             const filePath = stripOuterQuotes(readFileM[1].trim());
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {

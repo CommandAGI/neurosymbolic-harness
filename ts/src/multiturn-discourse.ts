@@ -4928,7 +4928,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5bz. Maximum Bipartite Matching (`max_bipartite_matching(num_left, num_right, edges)`) via Augmenting Paths!
   if (
-    !/\bhopcroft[-\s_]*karp\b|\bvertex\s+cover\b|\bk[oöő]nig\b/i.test(lo) &&
+    !/\bhopcroft[-\s_]*karp\b|\bvertex\s+cover\b|\bk[oöő]nig\b|\bnon[-\s]*bipartite\b|\bblossom\b|\bedmonds\b/i.test(lo) &&
     (/\bmax_bipartite_matching\b/i.test(lo) ||
       (/\bmaximum\s+(?:bipartite\s+)?matching\b/i.test(lo) && /\bbipartite\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo)))
   ) {
@@ -9152,6 +9152,236 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Summing unnormalized token log-probs biases \`DPO\` toward verbose outputs. \`SimPO\` aligns the reward directly with beam-search generation metric **average per-token log-probability** plus a target winning margin $\\gamma > 0$:\n` +
         `     $$\\mathcal{L}_{\\text{SimPO}}(\\pi_\\theta) = -\\mathbb{E}_{(x, y_w, y_l)}\\!\\left[\\log \\sigma\\!\\left(\\frac{\\beta}{|y_w|}\\log \\pi_\\theta(y_w\\mid x) - \\frac{\\beta}{|y_l|}\\log \\pi_\\theta(y_l\\mid x) - \\gamma\\right)\\right]$$\n` +
         `   - Meanwhile, **\`ORPO\`** folds preference alignment directly into **single-stage SFT** via an odds-ratio penalty $\\log \\frac{\\operatorname{odds}_\\theta(y_w\\mid x)}{\\operatorname{odds}_\\theta(y_l\\mid x)}$, removing both the separate SFT warmup stage and $\\pi_{\\text{ref}}$.`,
+    };
+  }
+
+  // 5fj. Multi-Turn `CartesianTree` (O(n) Monotonic Stack Min-Heap Tree) -> `range_min_via_cartesian_lca(arr, queries)`!
+  if (
+    (/\bcartesian\s+tree\b|\bcartesiantree\b/i.test(lo) &&
+      /\b(?:python|class|def|implement|write|stack|lca|rmq)/i.test(lo)) ||
+    (/\brange_min_via_cartesian_lca\b/i.test(lo) &&
+      (Boolean(latestCode && /\bclass CartesianTree\b/.test(latestCode.code)) || /\b(?:python|def|implement|write)/i.test(lo)))
+  ) {
+    const wantsRmq = /\brange_min_via_cartesian_lca\b|\brmq\b[\s\S]*\blca\b/i.test(lo);
+    const ctCode = [
+      `class CartesianTree:`,
+      `    def __init__(self, arr: list[int]) -> None:`,
+      `        self.arr = arr`,
+      `        n = len(arr)`,
+      `        self.left = [-1] * n`,
+      `        self.right = [-1] * n`,
+      `        self.parent = [-1] * n`,
+      `        stack: list[int] = []`,
+      `        for i, val in enumerate(arr):`,
+      `            last_popped = -1`,
+      `            while stack and arr[stack[-1]] > val:`,
+      `                last_popped = stack.pop()`,
+      `            if stack:`,
+      `                self.right[stack[-1]] = i`,
+      `                self.parent[i] = stack[-1]`,
+      `            if last_popped != -1:`,
+      `                self.left[i] = last_popped`,
+      `                self.parent[last_popped] = i`,
+      `            stack.append(i)`,
+      `        self.root = stack[0] if stack else -1`,
+      ``,
+      `    def inorder(self) -> list[int]:`,
+      `        res: list[int] = []`,
+      `        def dfs(u: int) -> None:`,
+      `            if u == -1:`,
+      `                return`,
+      `            dfs(self.left[u])`,
+      `            res.append(self.arr[u])`,
+      `            dfs(self.right[u])`,
+      `        dfs(self.root)`,
+      `        return res`,
+    ].join("\n");
+
+    if (wantsRmq) {
+      const rmqCode = [
+        ctCode,
+        ``,
+        `def range_min_via_cartesian_lca(arr: list[int], queries: list[tuple[int, int]]) -> list[int]:`,
+        `    ct = CartesianTree(arr)`,
+        `    n = len(arr)`,
+        `    depth = [0] * n`,
+        `    if ct.root != -1:`,
+        `        st = [ct.root]`,
+        `        while st:`,
+        `            u = st.pop()`,
+        `            for ch in (ct.left[u], ct.right[u]):`,
+        `                if ch != -1:`,
+        `                    depth[ch] = depth[u] + 1`,
+        `                    st.append(ch)`,
+        `    out: list[int] = []`,
+        `    for l, r in queries:`,
+        `        u, v = l, r`,
+        `        while depth[u] > depth[v]:`,
+        `            u = ct.parent[u]`,
+        `        while depth[v] > depth[u]:`,
+        `            v = ct.parent[v]`,
+        `        while u != v:`,
+        `            u = ct.parent[u]`,
+        `            v = ct.parent[v]`,
+        `        out.append(arr[u])`,
+        `    return out`,
+      ].join("\n");
+      const verifyRmq = [
+        rmqCode,
+        `a = [9, 3, 7, 1, 8, 12, 10, 20, 15, 18, 5]`,
+        `qs = [(l, r) for l in range(len(a)) for r in range(l, len(a))]`,
+        `ans = range_min_via_cartesian_lca(a, qs)`,
+        `assert ans == [min(a[l:r+1]) for l, r in qs]`,
+      ].join("\n");
+      return {
+        handled: true,
+        route: "discourse:code_cartesian_tree_lca_rmq",
+        pythonCodeToVerify: verifyRmq,
+        answer:
+          `By the **Farach-Colton & Bender duality**, the minimum element in \`arr[l..r]\` is identically the **Lowest Common Ancestor $\\operatorname{LCA}(l, r)$** in \`arr\`'s min-heap **\`CartesianTree\`**:\n\n` +
+          `\`\`\`python\n${rmqCode}\n\`\`\``,
+      };
+    }
+
+    const verifyCt = [
+      ctCode,
+      `a = [9, 3, 7, 1, 8, 12, 10, 20, 15, 18, 5]`,
+      `ct = CartesianTree(a)`,
+      `assert ct.inorder() == a and a[ct.root] == 1`,
+      `for i in range(len(a)):`,
+      `    if ct.parent[i] != -1:`,
+      `        assert a[ct.parent[i]] <= a[i]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_cartesian_tree",
+      pythonCodeToVerify: verifyCt,
+      answer:
+        `**$O(n)$ Monotonic-Stack \`CartesianTree\`** maintains the right spine on a stack — each index is pushed once and popped at most once while simultaneously enforcing **in-order traversal $\\equiv$ original array** and **min-heap parent-child ordering**:\n\n` +
+        `\`\`\`python\n${ctCode}\n\`\`\``,
+    };
+  }
+
+  // 5fk. Edmonds' Blossom Algorithm for Maximum Matching in General Non-Bipartite Graphs (`edmonds_blossom_max_matching(n, edges)`)!
+  if (
+    (/\bedmonds(?:'s?)?\s+blossom\b|\bblossom\s+algorithm\b|\bedmonds_blossom_max_matching\b/i.test(lo)) &&
+    /\b(?:python|def|implement|write|matching)/i.test(lo)
+  ) {
+    const fnM = /\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)|`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(prompt);
+    const fnName = fnM ? fnM[1] || fnM[2] : "edmonds_blossom_max_matching";
+    const blossomCode = [
+      `from collections import deque`,
+      ``,
+      `def ${fnName}(n: int, edges: list[tuple[int, int]]) -> list[tuple[int, int]]:`,
+      `    adj: list[list[int]] = [[] for _ in range(n)]`,
+      `    for u, v in edges:`,
+      `        if u != v:`,
+      `            adj[u].append(v)`,
+      `            adj[v].append(u)`,
+      `    match = [-1] * n`,
+      `    p = [-1] * n`,
+      `    base = list(range(n))`,
+      `    used = [False] * n`,
+      `    blossom = [False] * n`,
+      ``,
+      `    def lca(a: int, b: int) -> int:`,
+      `        visited = [False] * n`,
+      `        while True:`,
+      `            a = base[a]`,
+      `            visited[a] = True`,
+      `            if match[a] == -1:`,
+      `                break`,
+      `            a = p[match[a]]`,
+      `        while True:`,
+      `            b = base[b]`,
+      `            if visited[b]:`,
+      `                return b`,
+      `            b = p[match[b]]`,
+      ``,
+      `    def mark_path(v: int, b: int, children: int) -> None:`,
+      `        while base[v] != b:`,
+      `            blossom[base[v]] = blossom[base[match[v]]] = True`,
+      `            p[v] = children`,
+      `            children = match[v]`,
+      `            v = p[match[v]]`,
+      ``,
+      `    def find_path(root: int) -> int:`,
+      `        for i in range(n):`,
+      `            used[i] = False`,
+      `            p[i] = -1`,
+      `            base[i] = i`,
+      `        used[root] = True`,
+      `        q = deque([root])`,
+      `        while q:`,
+      `            v = q.popleft()`,
+      `            for to in adj[v]:`,
+      `                if base[v] == base[to] or match[v] == to:`,
+      `                    continue`,
+      `                if to == root or (match[to] != -1 and p[match[to]] != -1):`,
+      `                    curbase = lca(v, to)`,
+      `                    for i in range(n):`,
+      `                        blossom[i] = False`,
+      `                    mark_path(v, curbase, to)`,
+      `                    mark_path(to, curbase, v)`,
+      `                    for i in range(n):`,
+      `                        if blossom[base[i]]:`,
+      `                            base[i] = curbase`,
+      `                            if not used[i]:`,
+      `                                used[i] = True`,
+      `                                q.append(i)`,
+      `                elif p[to] == -1:`,
+      `                    p[to] = v`,
+      `                    if match[to] == -1:`,
+      `                        return to`,
+      `                    to_m = match[to]`,
+      `                    used[to_m] = True`,
+      `                    q.append(to_m)`,
+      `        return -1`,
+      ``,
+      `    for i in range(n):`,
+      `        if match[i] == -1:`,
+      `            v = find_path(i)`,
+      `            while v != -1:`,
+      `                pv = p[v]`,
+      `                ppv = match[pv]`,
+      `                match[v] = pv`,
+      `                match[pv] = v`,
+      `                v = ppv`,
+      `    return [(u, match[u]) for u in range(n) if match[u] != -1 and u < match[u]]`,
+    ].join("\n");
+    const verifyBlossom = [
+      blossomCode,
+      `# Odd-cycle 5-blossom {0,1,2,3,4} + pendant stem (4,5) -> unique max matching of size 3!`,
+      `es = [(0,1),(1,2),(2,3),(3,4),(4,0),(4,5)]`,
+      `m = ${fnName}(6, es)`,
+      `assert len(m) == 3 and len({v for e in m for v in e}) == 6`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_edmonds_blossom_matching",
+      pythonCodeToVerify: verifyBlossom,
+      answer:
+        `**Edmonds' Blossom Algorithm ($O(V^3)$)** solves maximum matching on **general non-bipartite graphs** where odd alternating cycles (*blossoms* $B_{2k+1}$) break bipartite BFS coloring: contracting $B_{2k+1}$ to its \`lca\` base vertex preserves augmenting paths by Berge's Theorem:\n\n` +
+        `\`\`\`python\n${blossomCode}\n\`\`\``,
+    };
+  }
+
+  // 5fl. Systems / Node.js Runtime Performance: Profiling Event-Loop Blocking (`--cpu-prof`, `monitorEventLoopDelay`, Flamegraphs & `worker_threads`/`napi-rs`)!
+  if (
+    /\bnode(?:\.?js)?\b[\s\S]*\b(?:event[-\s]*loop|blocking|profile|profiling|flame\s*graphs?)/i.test(lo) ||
+    /\b(?:profile|diagnose|find)\b[\s\S]*\bevent[-\s]*loop\s+is\s+blocking\b/i.test(lo)
+  ) {
+    return {
+      handled: true,
+      route: "discourse:sys_nodejs_event_loop_profiling",
+      answer:
+        `To pinpoint **exact synchronous stalls blocking the Node.js V8/libuv event loop** before rewriting an entire service:\n\n` +
+        `1. **Measure True Event-Loop Queue Lag Continuously (\`perf_hooks.monitorEventLoopDelay\`):**\n` +
+        `   - Enable \`monitorEventLoopDelay({ resolution: 10 })\` and export \`p99\` / \`max\` lag in milliseconds. If \`p99\` event-loop delay spikes $>20\\text{–}50\\text{ ms}$, a synchronous JS/C++ call is starving all concurrent sockets on the single V8 thread.\n` +
+        `2. **Capture a Production V8 CPU Flamegraph (\`node --cpu-prof\` / \`0x\` / Inspector \`Profiler.start\`):**\n` +
+        `   - Run \`node --cpu-prof\` (or trigger a 15-second profile via \`node:inspector\` under load) and open the \`.cpuprofile\` in \`speedscope.app\` or Chrome DevTools. Wide flat plateaus at the top of the flamegraph immediately expose the culprit — almost always **giant \`JSON.parse\`/\`JSON.stringify\`**, **catastrophic backtracking RegEx (\`ReDoS\`)**, **synchronous \`zlib\`/\`crypto.pbkdf2Sync\`**, or **ORM hydrating 50k rows**.\n` +
+        `3. **Surgical Fixes Without a Full Rewrite:**\n` +
+        `   - Stream large payloads, switch sync crypto/zlib calls to async \`libuv\` threadpool variants (\`UV_THREADPOOL_SIZE=16\`), or offload the single CPU-heavy loop to **\`node:worker_threads\`** or a 200-line **Rust \`napi-rs\`** addon.`,
     };
   }
 
