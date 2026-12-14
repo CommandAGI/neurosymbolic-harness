@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 104 structural families (including Waves 31-80)
-                variant = (i // 2) % 104
+                # Genuinely understood across 106 structural families (including Waves 31-81, 110 total families)
+                variant = (i // 2) % 106
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -712,6 +712,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Malus's Polarizer Intensity (I = I0 * cos^2(theta))
                     txt = "Incident light intensity is 400 W/m^2. Polarizer analyzer angle is 60 deg. Transmitted light intensity is 100 W/m^2."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 103:
+                    # Valid Rayleigh Distribution Variance (((4 - pi) / 2) * sigma^2)
+                    txt = "A Rayleigh wind-speed distribution has scale 10. Rayleigh variance is 42.9204."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 104:
+                    # Valid Brewster's Polarization Angle (theta_B = arctan(n2 / n1))
+                    txt = "Incident refractive index is 1.0. Transmitted refractive index is 1.7321. Brewster polarization angle is 60.0007 deg."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -807,8 +815,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 100 physical/conservation/bound laws (including Waves 31-80)
-                sub = (i // 8) % 100
+                # Quantitative inconsistency across 102 physical/conservation/bound laws (including Waves 31-81)
+                sub = (i // 8) % 102
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1041,6 +1049,10 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Gumbel extreme-value distribution has location 10 and scale 3. Gumbel variance is 9."
                 elif sub == 98:
                     txt = "Incident light intensity is 400 W/m^2. Polarizer analyzer angle is 60 deg. Transmitted light intensity is 200 W/m^2."
+                elif sub == 99:
+                    txt = "A Rayleigh wind-speed distribution has scale 10. Rayleigh variance is 100."
+                elif sub == 100:
+                    txt = "Incident refractive index is 1.0. Transmitted refractive index is 1.7321. Brewster polarization angle is 45 deg."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

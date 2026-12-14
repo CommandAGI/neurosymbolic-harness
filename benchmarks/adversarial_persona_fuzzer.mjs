@@ -7424,7 +7424,7 @@ const SESSIONS = [
       },
       {
         prompt:
-          "prove Kakutani's fixed-point theorem holds without convex-valued sets for two-point values",
+          "prove Kakutani's fixed-point theorem holds without convex-valuedness on [0, 1]",
         mustMatch: /FALSIFIED[\s\S]*\{0, 1\}/,
       },
       {
@@ -7446,6 +7446,103 @@ const SESSIONS = [
         prompt:
           "For supersonic flight at Mach 2, calculate the Mach cone half-angle",
         mustMatch: /30\.00\^\\circ/,
+      },
+    ],
+  },
+  // ── Session 194: Wave 81 (110th Epistemic Family Milestone!) — Rayleigh Variance + Mean QA & Brewster Polarization Angle Conservation ──
+  {
+    sessionId: "fuzz_wave81_rayleigh_brewster",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA Rayleigh wind-speed distribution has scale 10. Rayleigh variance is 100.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*42\.9204/i,
+      },
+      {
+        prompt: "Rayleigh variance is 42.9204",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Rayleigh distribution, what is the Rayleigh mean?",
+        mustMatch: /12\.5331/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nIncident refractive index is 1.0. Transmitted refractive index is 1.7321. Brewster polarization angle is 45 deg.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*60\.0007 deg/i,
+      },
+      {
+        prompt: "Brewster polarization angle is 60.0007 deg",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 195: Wave 81 — Riesz-Thorin, Hille-Yosida, CuckooFilter -> Load Factor, CountSketch, DAMON/DAMOS, Bw-Tree, BLT & Rankine-Hugoniot Shock ──
+  {
+    sessionId: "fuzz_wave81_rieszthorin_hilleyosida_cuckoo_countsketch_damon_bwtree_blt_shock",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python `CuckooFilter` class using fingerprint XOR partial-key cuckoo hashing with `insert`, `contains`, and `delete`",
+        mustMatch: /class CuckooFilter/,
+        pyAssert:
+          "cf = CuckooFilter(16, 4)\nassert cf.insert('k1') and cf.contains('k1') and cf.delete('k1') and not cf.contains('k1')",
+      },
+      {
+        prompt:
+          "now extend it with `cuckoo_filter_load_factor(cf)` computing occupied slot fraction across all cuckoo buckets",
+        mustMatch: /def cuckoo_filter_load_factor/,
+        pyAssert:
+          "cf = CuckooFilter(16, 4)\nfor i in range(16): cf.insert(f'x{i}')\nassert abs(cuckoo_filter_load_factor(cf) - 0.25) < 1e-9",
+      },
+      {
+        prompt:
+          "write a python `CountSketch` class with signed 2-universal hash counters and median frequency estimation",
+        mustMatch: /class CountSketch/,
+        pyAssert:
+          "cs = CountSketch(7, 256)\ncs.add('hot', 400)\nassert abs(cs.estimate('hot') - 400) <= 5",
+      },
+      {
+        prompt:
+          "prove the Riesz-Thorin L^p complex interpolation theorem via Hadamard's Three-Lines Lemma",
+        mustMatch: /HARD_VERIFIED[\s\S]*Hadamard's Three-Lines Lemma/,
+      },
+      {
+        prompt:
+          "prove the Riesz-Thorin interpolation theorem holds without linearity for the squaring operator T(f) = f^2",
+        mustMatch: /FALSIFIED[\s\S]*f²/,
+      },
+      {
+        prompt:
+          "prove the Hille-Yosida theorem characterizing generators of contraction C_0-semigroups via Yosida approximants",
+        mustMatch: /HARD_VERIFIED[\s\S]*Yosida approximants/,
+      },
+      {
+        prompt:
+          "prove the Hille-Yosida contraction semigroup theorem holds for non-dissipative A = +I",
+        mustMatch: /FALSIFIED[\s\S]*e\^t/,
+      },
+      {
+        prompt:
+          "how do Linux DAMON and DAMOS perform adaptive region-based working-set monitoring and proactive page reclamation compared to kswapd?",
+        mustMatch: /DAMON[\s\S]*DAMOS/,
+      },
+      {
+        prompt:
+          "how does Microsoft's Bw-Tree achieve latch-free B+Tree concurrency via a logical PID Mapping Table and CAS delta chains?",
+        mustMatch: /Mapping Table[\s\S]*Delta Record/,
+      },
+      {
+        prompt:
+          "how does Meta's Byte Latent Transformer (BLT) allocate compute dynamically via next-byte entropy patching without a fixed BPE tokenizer?",
+        mustMatch: /entropy[\s\S]*Global Latent Transformer/,
+      },
+      {
+        prompt:
+          "Across a Rankine-Hugoniot normal shock at upstream Mach 2 with gamma 1.4, calculate downstream Mach number and static pressure ratio",
+        mustMatch: /0\.5774[\s\S]*4\.5000/,
       },
     ],
   },

@@ -379,6 +379,27 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    // Wave 81: Rankine–Hugoniot Normal Shock Downstream Mach Number (`M_2`) & Static Pressure Ratio (`P_2 / P_1`) Solver!
+    if (/\b(?:normal\s+shock|rankine[-\s–]*hugoniot)\b/i.test(lo) && /\d/.test(prompt)) {
+        const m1M = /\b(?:upstream\s+)?mach(?:\s+number)?(?:\s+m_?1)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const gamM = /\bgamma(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const m1 = m1M ? Number(m1M[1]) : 0;
+        const gam = gamM ? Number(gamM[1]) : 1.4;
+        if (m1 > 1 && gam > 1) {
+            const m2Sq = (1 + ((gam - 1) / 2) * m1 * m1) / (gam * m1 * m1 - (gam - 1) / 2);
+            const m2 = Math.sqrt(m2Sq);
+            const p2OverP1 = 1 + ((2 * gam) / (gam + 1)) * (m1 * m1 - 1);
+            const rho2OverRho1 = ((gam + 1) * m1 * m1) / (2 + (gam - 1) * m1 * m1);
+            return {
+                handled: true,
+                route: "general:rankine_hugoniot_normal_shock",
+                answer: `Applying the **Rankine–Hugoniot Normal Shock Relations** for upstream supersonic Mach $M_1 = ${m1.toFixed(4)}$ ($\\gamma = ${gam}$):\n\n` +
+                    `• **Downstream Subsonic Mach Number ($M_2$):** $$M_2 = \\sqrt{\\frac{1 + \\frac{\\gamma - 1}{2}M_1^2}{\\gamma M_1^2 - \\frac{\\gamma - 1}{2}}} = \\mathbf{${m2.toFixed(4)}}$$\n` +
+                    `• **Static Pressure Jump ($P_2 / P_1$):** $$\\frac{P_2}{P_1} = 1 + \\frac{2\\gamma}{\\gamma + 1}(M_1^2 - 1) = \\mathbf{${p2OverP1.toFixed(4)}}$$\n` +
+                    `• **Density / Velocity Compression ($\\rho_2 / \\rho_1 = u_1 / u_2$):** $$\\frac{\\rho_2}{\\rho_1} = \\frac{(\\gamma + 1)M_1^2}{2 + (\\gamma - 1)M_1^2} = \\mathbf{${rho2OverRho1.toFixed(4)}}$$`,
+            };
+        }
+    }
     // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
     if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
         const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

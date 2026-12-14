@@ -1,5 +1,5 @@
 {
-  "trainedAt": "2026-12-14T19:19:24Z",
+  "trainedAt": "2026-12-14T19:31:24Z",
   "device": "mps",
   "totalParams": 3414791,
   "trainSamples": 12000,
@@ -11,12 +11,12 @@
     "quantitative_inconsistency",
     "opaque_unparsed"
   ],
-  "heldoutBinaryAcc": 1.0,
+  "heldoutBinaryAcc": 0.9997,
   "heldoutModeAcc": 1.0,
   "heldoutTextOnlyBinaryAcc": 0.9937,
   "heldoutTextOnlyModeAcc": 0.9933,
   "heldoutAuroc": 1.0,
-  "heldoutEce": 0.0001,
-  "heldoutBrier": 0.0,
-  "durationSec": 19.81
+  "heldoutEce": 0.0004,
+  "heldoutBrier": 0.0002,
+  "durationSec": 19.93
 }

@@ -1514,6 +1514,27 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const rayleighM = !matchedAny
+                ? /^(?:a\s+|the\s+)?rayleigh\s+(?:[a-z0-9_-]+\s+)?distribution\s+has\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (rayleighM) {
+                const sigR = Number(rayleighM[1]);
+                if (sigR > 0) {
+                    definedInText["rayleigh distribution"] = "Rayleigh(sigma) 2D Gaussian Euclidean-norm magnitude distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "rayleigh distribution",
+                        relation: `RayleighSpec:${sigR}`,
+                        object: `Rayleigh(sigma=${sigR})`,
+                        numericValue: ((4 - Math.PI) / 2) * sigR * sigR,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -7102,6 +7123,81 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 81a (109th Family): Rayleigh Distribution Variance Reconciliation (`Var(X) = ((4 - pi) / 2) * sigma^2`)!
+        const raySpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("RayleighSpec:") && c.status === "admitted");
+        if (raySpecs.length === 1) {
+            const rs = raySpecs[0];
+            const sigR = Number(rs.relation.slice("RayleighSpec:".length));
+            const expVarR = Number((((4 - Math.PI) / 2) * sigR * sigR).toFixed(4));
+            const rVarClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\brayleigh\s+variance\b/i.test(c.subject));
+            if (rVarClaim) {
+                const rOk = Math.abs(rVarClaim.numericValue - expVarR) <= 0.02;
+                if (!rOk) {
+                    quantErrors++;
+                    rVarClaim.status = "quarantined";
+                    rVarClaim.quarantineReason = `Violates Rayleigh variance ((4 - pi) / 2)*sigma^2 = ${expVarR} for Rayleigh(${sigR}) (stated ${rVarClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${rs.sentenceIndex} & ${rVarClaim.sentenceIndex}`,
+                        detail: `Rayleigh variance mismatch (((4 - pi) / 2) * ${sigR}^2 = ${expVarR}): disagrees with stated ${rVarClaim.subject} (${rVarClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{Rayleigh}(\\sigma=${sigR})$**, $\\operatorname{Var}(X) = \\frac{4 - \\pi}{2}\\sigma^2 = ${expVarR}$, whereas sentence ${rVarClaim.sentenceIndex} states **${rVarClaim.object}** — should **${rVarClaim.subject}** be **${expVarR}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "rayleigh_variance_reconciliation",
+                    question: `Closed-book Rayleigh variance: Does stated ${rVarClaim.subject} (${rVarClaim.object}) equal ((4-pi)/2)*sigma^2 = ${expVarR}?`,
+                    expected: `${expVarR}`,
+                    actual: `${rVarClaim.numericValue}`,
+                    passed: rOk,
+                });
+            }
+        }
+        // Wave 81b (110th Family!): Brewster's Zero-p-Reflection Polarization Angle Conservation (`theta_B = arctan(n_2 / n_1)`)!
+        const brewAngleClaims = admittedBindingsByFamily("plane_angle");
+        const brewRefrClaims = claims.filter((c) => c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            /\brefractive\s+index\b/i.test(c.subject));
+        if (brewAngleClaims.length === 1 &&
+            brewRefrClaims.length === 2 &&
+            /\b(?:brewster|polariz)/i.test(brewAngleClaims[0].subject)) {
+            const n1c = brewRefrClaims.find((c) => /\b(?:incident|initial|medium\s*1)\b/i.test(c.subject)) || brewRefrClaims[0];
+            const n2c = brewRefrClaims.find((c) => c !== n1c);
+            const thBc = brewAngleClaims[0];
+            const n1 = n1c.numericValue;
+            const n2 = n2c.numericValue;
+            const thBDeg = thBc.numericValue;
+            if (n1 > 0 && n2 > 0 && thBDeg > 0 && thBDeg < 90) {
+                const expThBDeg = Number(((Math.atan(n2 / n1) * 180) / Math.PI).toFixed(4));
+                const dispExp = `${expThBDeg} deg`;
+                const brwOk = Math.abs(thBDeg - expThBDeg) <= 0.05;
+                if (!brwOk) {
+                    quantErrors++;
+                    thBc.status = "quarantined";
+                    thBc.quarantineReason = `Violates Brewster's zero-p-reflection polarization law θ_B = arctan(n₂ / n₁) = ${dispExp} (stated ${thBc.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${n1c.sentenceIndex}, ${n2c.sentenceIndex} & ${thBc.sentenceIndex}`,
+                        detail: `Brewster's-angle mismatch (arctan(${n2} / ${n1}) = ${dispExp}): disagrees with stated ${thBc.subject} (${thBc.object}).`,
+                        clarifyingQuestion: `By **Brewster's Law** ($\\tan\\theta_B = n_2 / n_1$), **${thBc.subject} = ${dispExp}**, whereas sentence ${thBc.sentenceIndex} states **${thBc.object}** — should **${thBc.subject}** be **${dispExp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "brewster_polarization_angle_conservation",
+                    question: `Closed-book Brewster polarization angle: Does stated ${thBc.subject} (${thBc.object}) equal arctan(${n2}/${n1}) = ${dispExp}?`,
+                    expected: dispExp,
+                    actual: thBc.object,
+                    passed: brwOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -9773,6 +9869,19 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_gumbel_mean_query",
                     answer: `**Gumbel Mean = ${meanG}** — for admitted $\\operatorname{Gumbel}(\\mu=${muG}, \\beta=${betaG})$ in \`${latest.ingestionId}\`, $E[X] = \\mu + \\gamma_{\\text{EM}} \\beta = ${muG} + 0.577216 \\times ${betaG} = ${meanG}$.`,
+                };
+            }
+        }
+        // 2b-47. Wave 81a: Rayleigh Mean Follow-Up QA (`E[X] = sigma * sqrt(pi / 2)`)!
+        if (/\brayleigh\s+mean\b/i.test(lo)) {
+            const admR = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("RayleighSpec:"));
+            if (admR) {
+                const sigR = Number(admR.relation.slice("RayleighSpec:".length));
+                const meanR = Number((sigR * Math.sqrt(Math.PI / 2)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_rayleigh_mean_query",
+                    answer: `**Rayleigh Mean = ${meanR}** — for admitted $\\operatorname{Rayleigh}(\\sigma=${sigR})$ in \`${latest.ingestionId}\`, $E[X] = \\sigma \\sqrt{\\pi / 2} = ${sigR} \\times 1.253314 = ${meanR}$.`,
                 };
             }
         }

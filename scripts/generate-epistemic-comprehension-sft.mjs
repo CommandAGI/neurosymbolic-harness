@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 10800;
+  const totalFamilies = 11000;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 108;
+    const kind = i % 110;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1757,7 +1757,7 @@ async function main() {
           family: "gumbel_extreme_value_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 107) {
       // 108. Malus's Polarizer Transmitted Intensity (I = I_0 * cos^2(theta)) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Incident light intensity is 400 W/m^2. Polarizer analyzer angle is 60 deg. Transmitted light intensity is 200 W/m^2.`;
@@ -1770,6 +1770,36 @@ async function main() {
             [`Transmitted light intensity is 100 W/m^2`, r2.answer],
           ],
           family: "malus_polarizer_intensity_and_repair",
+        });
+      }
+    } else if (kind === 108) {
+      // 109. Rayleigh Distribution Variance (((4 - pi) / 2) * sigma^2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Rayleigh wind-speed distribution has scale 10. Rayleigh variance is 100.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Rayleigh variance is 42.9204`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Rayleigh wind-speed spec: ${passage}`, conciseReportReply(r1)],
+            [`Rayleigh variance is 42.9204`, r2.answer],
+          ],
+          family: "rayleigh_variance_and_repair",
+        });
+      }
+    } else {
+      // 110. Brewster's Zero-p-Reflection Polarization Angle (theta_B = arctan(n_2 / n_1)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Incident refractive index is 1.0. Transmitted refractive index is 1.7321. Brewster polarization angle is 45 deg.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Brewster polarization angle is 60.0007 deg`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Brewster polarization spec: ${passage}`, conciseReportReply(r1)],
+            [`Brewster polarization angle is 60.0007 deg`, r2.answer],
+          ],
+          family: "brewster_polarization_angle_and_repair",
         });
       }
     }

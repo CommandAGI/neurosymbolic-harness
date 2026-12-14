@@ -13732,6 +13732,200 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - \`Titans\` adds **gradient momentum $S_t = \\eta_t S_{t-1} - \\theta_t \\nabla \\ell_t$** (continuing to memorize tokens immediately following a high-gradient "surprise" event!) and **adaptive weight decay $(1 - \\alpha_t) W_{t-1}$** so saturated memory slots gracefully forget stale context across $2\\text{M}+$ token windows!`,
         };
     }
+    // 5gdg. Wave 81: Multi-Turn `CuckooFilter` (XOR Partial-Key Cuckoo Hashing + Deletion) -> Turn-2 `cuckoo_filter_load_factor`!
+    const priorCfCode = latestCode && /\bclass CuckooFilter\b/.test(latestCode.code) ? latestCode.code : null;
+    if (priorCfCode &&
+        (/\bcuckoo_filter_load_factor\b/i.test(lo) || (/\bextend\b|\bload\s+factor\b|\boccupancy\b/i.test(lo) && /\bcuckoo/i.test(lo)))) {
+        const extCode = [
+            priorCfCode.trim(),
+            ``,
+            `def cuckoo_filter_load_factor(cf: CuckooFilter) -> float:`,
+            `    occupied = sum(len(b) for b in cf.buckets)`,
+            `    capacity = cf.num_buckets * cf.bucket_size`,
+            `    return occupied / capacity if capacity > 0 else 0.0`,
+        ].join("\n");
+        const verifyExt = [
+            extCode,
+            `cf_t = CuckooFilter(num_buckets=16, bucket_size=4)`,
+            `for idx in range(20):`,
+            `    assert cf_t.insert(f"item-{idx}")`,
+            `assert abs(cuckoo_filter_load_factor(cf_t) - 20 / 64) < 1e-9`,
+            `assert cf_t.delete("item-3")`,
+            `assert abs(cuckoo_filter_load_factor(cf_t) - 19 / 64) < 1e-9`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_cuckoo_filter_load_factor",
+            pythonCodeToVerify: verifyExt,
+            answer: `Here is **\`cuckoo_filter_load_factor(cf)\`**, computing exact fingerprint slot utilization across all $(m \\times b)$ bucket slots (typically reaching $\\sim 95\\%$ load factor with 4-slot buckets!):\n\n` +
+                `\`\`\`python\n${extCode}\n\`\`\``,
+        };
+    }
+    if (/\bcuckoofilter\b|\bcuckoo\s+filter\b[\s\S]*\b(?:python|class|fingerprint|xor|delete)/i.test(lo)) {
+        const cfCode = [
+            `import hashlib`,
+            ``,
+            `class CuckooFilter:`,
+            `    def __init__(self, num_buckets: int = 32, bucket_size: int = 4, max_kicks: int = 128) -> None:`,
+            `        assert num_buckets >= 2 and (num_buckets & (num_buckets - 1)) == 0, "num_buckets must be a power of 2"`,
+            `        self.num_buckets = num_buckets`,
+            `        self.mask = num_buckets - 1`,
+            `        self.bucket_size = bucket_size`,
+            `        self.max_kicks = max_kicks`,
+            `        self.buckets: list[list[int]] = [[] for _ in range(num_buckets)]`,
+            ``,
+            `    def _fingerprint(self, item: str) -> int:`,
+            `        h = int.from_bytes(hashlib.blake2b(item.encode(), digest_size=4).digest(), "little")`,
+            `        return (h & 0xFFFF) or 1`,
+            ``,
+            `    def _index_hash(self, data: bytes) -> int:`,
+            `        return int.from_bytes(hashlib.blake2b(data, digest_size=4).digest(), "little") & self.mask`,
+            ``,
+            `    def _alt_index(self, i1: int, fp: int) -> int:`,
+            `        return (i1 ^ self._index_hash(fp.to_bytes(2, "little"))) & self.mask`,
+            ``,
+            `    def insert(self, item: str) -> bool:`,
+            `        fp = self._fingerprint(item)`,
+            `        i1 = self._index_hash(item.encode())`,
+            `        i2 = self._alt_index(i1, fp)`,
+            `        for idx in (i1, i2):`,
+            `            if len(self.buckets[idx]) < self.bucket_size:`,
+            `                self.buckets[idx].append(fp)`,
+            `                return True`,
+            `        curr_idx = i1`,
+            `        curr_fp = fp`,
+            `        for k in range(self.max_kicks):`,
+            `            slot = k % self.bucket_size`,
+            `            curr_fp, self.buckets[curr_idx][slot] = self.buckets[curr_idx][slot], curr_fp`,
+            `            curr_idx = self._alt_index(curr_idx, curr_fp)`,
+            `            if len(self.buckets[curr_idx]) < self.bucket_size:`,
+            `                self.buckets[curr_idx].append(curr_fp)`,
+            `                return True`,
+            `        return False`,
+            ``,
+            `    def contains(self, item: str) -> bool:`,
+            `        fp = self._fingerprint(item)`,
+            `        i1 = self._index_hash(item.encode())`,
+            `        i2 = self._alt_index(i1, fp)`,
+            `        return fp in self.buckets[i1] or fp in self.buckets[i2]`,
+            ``,
+            `    def delete(self, item: str) -> bool:`,
+            `        fp = self._fingerprint(item)`,
+            `        i1 = self._index_hash(item.encode())`,
+            `        i2 = self._alt_index(i1, fp)`,
+            `        for idx in (i1, i2):`,
+            `            if fp in self.buckets[idx]:`,
+            `                self.buckets[idx].remove(fp)`,
+            `                return True`,
+            `        return False`,
+        ].join("\n");
+        const verifyCf = [
+            cfCode,
+            `cf = CuckooFilter(num_buckets=16, bucket_size=4)`,
+            `for w in ["alpha", "beta", "gamma", "delta", "epsilon"]:`,
+            `    assert cf.insert(w) and cf.contains(w)`,
+            `assert cf.delete("gamma") and not cf.contains("gamma")`,
+            `assert cf.contains("alpha") and cf.contains("epsilon")`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_cuckoo_filter_partial_key_xor",
+            pythonCodeToVerify: verifyCf,
+            answer: `Here is Fan–Andersen–Kaminsky–Mitzenmacher's **\`CuckooFilter\`** (CoNEXT 2014), using **partial-key cuckoo hashing** ($i_2 = i_1 \\oplus \\operatorname{hash}(\\text{fp})$, which derives the alternate bucket *solely* from the current bucket index and fingerprint without storing original keys!) to support **$O(1)$ lookups AND safe $O(1)$ deletions**:\n\n` +
+                `\`\`\`python\n${cfCode}\n\`\`\``,
+        };
+    }
+    // 5gdh. Wave 81: Streaming `CountSketch` Signed 2-Universal Hash Frequency Estimator (`d x w` median of +/-1 inner products)!
+    if (/\bcountsketch\b|\bcount[-\s]*sketch\b[\s\S]*\b(?:python|class|signed|median|frequency)/i.test(lo)) {
+        const csCode = [
+            `import hashlib`,
+            `import statistics`,
+            ``,
+            `class CountSketch:`,
+            `    def __init__(self, depth: int = 5, width: int = 128) -> None:`,
+            `        self.depth = depth`,
+            `        self.width = width`,
+            `        self.table = [[0] * width for _ in range(depth)]`,
+            ``,
+            `    def _bucket_and_sign(self, row: int, key: str) -> tuple[int, int]:`,
+            `        digest = hashlib.blake2b(f"{row}:{key}".encode(), digest_size=8).digest()`,
+            `        v = int.from_bytes(digest, "little")`,
+            `        bucket = (v >> 1) % self.width`,
+            `        sign = 1 if (v & 1) == 0 else -1`,
+            `        return bucket, sign`,
+            ``,
+            `    def add(self, key: str, delta: int = 1) -> None:`,
+            `        for r in range(self.depth):`,
+            `            b, s = self._bucket_and_sign(r, key)`,
+            `            self.table[r][b] += s * delta`,
+            ``,
+            `    def estimate(self, key: str) -> float:`,
+            `        ests = []`,
+            `        for r in range(self.depth):`,
+            `            b, s = self._bucket_and_sign(r, key)`,
+            `            ests.append(s * self.table[r][b])`,
+            `        return float(statistics.median(ests))`,
+        ].join("\n");
+        const verifyCs = [
+            csCode,
+            `cs = CountSketch(depth=7, width=256)`,
+            `cs.add("heavy_flow", 500)`,
+            `cs.add("medium_flow", 120)`,
+            `for i in range(40):`,
+            `    cs.add(f"noise_{i}", 1)`,
+            `assert abs(cs.estimate("heavy_flow") - 500) <= 10`,
+            `assert abs(cs.estimate("medium_flow") - 120) <= 10`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_charikar_count_sketch_l2_estimator",
+            pythonCodeToVerify: verifyCs,
+            answer: `Here is Charikar–Chen–Farach-Colton's **\`CountSketch\`**, pairing each row bucket hash $h_r(x)$ with an independent **Rademacher sign hash $s_r(x) \\in \\{-1, +1\\}$** and taking the **median** across rows so colliding background noise cancels unbiasedly ($E[\\hat{f}_x] = f_x$) with **$L_2$ error $\\pm \\epsilon \\|f_{-k}\\|_2$** (strictly sharper than \`Count-Min\`'s $L_1$ bound on Zipfian streams!):\n\n` +
+                `\`\`\`python\n${csCode}\n\`\`\``,
+        };
+    }
+    // 5gdi. Wave 81: Linux Kernel Memory Management: `DAMON` (`Data Access MONitor`) & `DAMOS` Proactive Reclamation vs `kswapd`!
+    if (/\bdamon\b[\s\S]*\b(?:damos|region|proactive|kswapd|access\s+monitor|page\s+reclaim)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_damon_and_damos_proactive_reclaim",
+            answer: `Linux's **\`DAMON\` (\`Data Access MONitor\`, Park 2021, merged in Linux 5.15+)** and **\`DAMOS\` (\`DAMON\`-based Operation Schemes)** decouple **working-set temperature tracking overhead from total RAM capacity** (monitoring $100+\\text{ GiB}$ heaps at $< 1\\%$ single-core CPU!):\n\n` +
+                `1. **Why Linear \`PTE\` Accessed-Bit Scanning Scales Poorly:**\n` +
+                `   - Scanning every 4 KiB page's hardware \`Accessed\` (\`Young\`) PTE bit across a $256\\text{ GiB}$ process touches $67\\text{ million}$ PTEs per pass, burning CPU and only running reactively inside \`kswapd\` when free pages hit low watermarks.\n` +
+                `2. **\`DAMON\` Adaptive Region Merging/Splitting + Single-Page Sampling:**\n` +
+                `   - \`DAMON\` groups virtually or physically contiguous pages sharing similar access rates into a bounded number $[R_{\\min}, R_{\\max}]$ (e.g. $10\\text{–}1000$) of **variable-sized Regions**.\n` +
+                `   - Every **sampling interval** (e.g. $5\\text{ ms}$), \`DAMON\` clears & checks the PTE \`Accessed\` bit of **just ONE randomly chosen page per region** ($O(R)$ constant cost!). Every **aggregation interval** (e.g. $100\\text{ ms}$), adjacent regions with matching access counts **merge**, while heterogeneous regions **split** at random boundaries to zoom in on hot sub-ranges!\n` +
+                `3. **\`DAMOS\` Proactive Cold-Region Actions:**\n` +
+                `   - \`DAMOS\` applies declarative quota-bounded actions (e.g. *"for regions $\\ge 4\\text{ MiB}$ with $0$ accesses for $\\ge 60\\text{ s}$, issue \`PAGEOUT\` / \`MADV_COLD\` or demote to CXL memory up to $200\\text{ MiB/s}$"*), reclaiming cold memory *before* latency-spiking direct-reclaim stalls occur!`,
+        };
+    }
+    // 5gdj. Wave 81: Latch-Free Multicore Storage Engines: Microsoft `Bw-Tree` (`Mapping Table` Logical `PID` + `CAS` Delta Chains)!
+    if (/\bbw[-\s]*tree\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_bw_tree_latch_free_mapping_table_delta_chains",
+            answer: `Microsoft's **\`Bw-Tree\`** (Levandoski, Lomet & Sengupta ICDE 2013, powering SQL Server **Hekaton**) achieves **100% latch-free B+Tree concurrency** and avoids random flash write amplification via two architectural invariants:\n\n` +
+                `1. **Logical \`PID\` Indirection via the \`Mapping Table\`:**\n` +
+                `   - Internal index links and sibling pointers NEVER store physical memory pointers — they store **64-bit Logical Page IDs (\`PIDs\`)** indexed into an in-memory **\`Mapping Table\`** (\`PID -> Node*\`).\n` +
+                `   - Consequently, redirecting a logical page modifies **a single 8-byte \`Mapping Table\` slot via atomic \`CAS\` (\`compare_and_swap\`)** without acquiring multi-node crabbing latches across parent/sibling pages!\n` +
+                `2. **Immutable Base Pages + \`CAS\`-Prepended \`Delta Records\` + Epoch GC:**\n` +
+                `   - Instead of mutating a B+Tree page in place (which causes multi-core cache-line invalidation and full-page flash overwrites), threads allocate a small immutable **\`Delta Record\`** (insert, delete, or **two-step \`Split Delta\` / \`Index-Term Delta\`**) pointing to the old root of the page's chain and \`CAS\` the \`Mapping Table[PID]\` pointer.\n` +
+                `   - Once a delta chain exceeds length threshold $L$ (e.g. $8$), a worker **consolidates** the chain into a fresh sorted base page and swaps it in via \`CAS\`, reclaiming retired chains safely once their **Epoch** drains!`,
+        };
+    }
+    // 5gdk. Wave 81: Tokenizer-Free Foundation Models: Meta `Byte Latent Transformer` (`BLT` Dynamic Next-Byte Entropy Patching)!
+    if (/\bbyte\s+latent\s+transformer\b|\bblt\b[\s\S]*\b(?:entropy|byte|patch|tokenizer)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_byte_latent_transformer_entropy_patching",
+            answer: `Meta's **\`Byte Latent Transformer\` (\`BLT\`, Pagnoni et al. Dec 2024)** matches BPE-tokenized LLMs at 8B scale while operating directly on **raw UTF-8 bytes** with **up to $50\\%$ fewer inference FLOPs** by replacing static BPE vocabularies with **learned next-byte entropy patching**:\n\n` +
+                `1. **Dynamic Compute Allocation via Next-Byte Shannon Entropy $H(x_t \\mid x_{<t})$:**\n` +
+                `   - Fixed BPE tokenizers spend identical heavy Transformer FLOPs on completely predictable tokens and high-surprise decision points, while suffering orthographic blindness and multilingual fragmentation.\n` +
+                `   - \`BLT\` runs a lightweight ~100M **byte-level causal language model** to score $H(p(x_t \\mid x_{<t}))$: whenever entropy spikes above a threshold $\\theta_g$ (e.g. at word starts, stems, or ambiguous branches), \`BLT\` starts a **new variable-length patch**, while grouping long predictable runs into a single patch!\n` +
+                `2. **Three-Tier Asymmetric Architecture (Local Byte Encoder $\\to$ Heavy Latent Global Transformer $\\to$ Local Byte Decoder):**\n` +
+                `   - Lightweight **Local Byte Encoder** layers with multi-hash byte $n$-gram embeddings pool variable-length byte spans via **cross-attention** into patch latents; the bulk of parameters/FLOPs live in the **Global Latent Transformer** over patches, and a lightweight **Local Byte Decoder** cross-attends back to patch latents to emit exact UTF-8 bytes!`,
+        };
+    }
     return null;
 }
 //# sourceMappingURL=multiturn-discourse.js.map
