@@ -267,8 +267,10 @@ def describe_rgb_color(rgb: np.ndarray) -> str:
     if b >= r and b >= g:
         return "atmospheric slate-blue" if sat < 0.22 else "vivid ocean/sky blue"
     if r >= g and g >= b:
+        if r > 0.55 and (r - max(g, b)) > 0.30:
+            return "vivid crimson / red"
         if r - g > 0.18:
-            return "warmamber / terracotta"
+            return "warm amber / terracotta"
         return "earthy ochre / golden-tan" if lum < 0.6 else "warm cream / sunlit gold"
     if g > r and g > b:
         return "muted sage / forest green" if sat < 0.25 else "lush emerald green"

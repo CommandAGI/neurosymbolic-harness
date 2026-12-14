@@ -212,7 +212,7 @@ export function tryGenerateCode(rawInput) {
     const framework = detectFramework(lower);
     const { lang } = detectLanguage(lower, framework);
     const isCodeIntent = /\b(write|create|make|generate|code|implement|print|build|show\s+me|give\s+me|demonstrating|python|javascript|typescript|rust|go|golang|c\+\+|cpp|bash|shell|sql|regex|regexp|nextjs|next\.js|react|express|fastapi|flask)\b/.test(lower) &&
-        /\b(program|code|script|function|class|command|app|server|api|route|component|endpoint|page|query|one-liner|regex|regexp|recursion|recursive|worker\s+pool|rate\s+limiter|token\s+bucket|debounce|throttle|two[\s_]*sum|parentheses|brackets|is_balanced|longest[\s_]*substring|max(?:imum)?[\s_]*(?:contiguous[\s_]*)?subarray|kadane|coin[\s_]*change|merge[\s_]*(?:overlapping[\s_]*)?intervals|count_set_bits|set\s+bits|hamming\s+weight|popcount|subsequence|linked\s+list|topological|k-?means|flatten|levenshtein|edit\s+distance|merge\s+two\s+sorted|producer[\s-]*consumer|thread-?safe|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http\s+server|web\s*server|lru\s*cache|cache|dijkstra|shortest\s+path|trie|heap)\b/.test(lower) &&
+        /\b(program|code|script|function|class|command|app|server|api|route|component|endpoint|page|query|one-liner|regex|regexp|recursion|recursive|worker\s+pool|rate\s+limiter|token\s+bucket|debounce|throttle|two[\s_]*sum|parentheses|brackets|is_balanced|longest[\s_]*substring|max(?:imum)?[\s_]*(?:contiguous[\s_]*)?subarray|kadane|coin[\s_]*change|merge[\s_]*(?:overlapping[\s_]*)?intervals|count_set_bits|set\s+bits|hamming\s+weight|popcount|topo_sort|topological|max_sliding_window|sliding\s+window|rle_encode|run[-\s]*length\s+encod|matmul|multipl(?:y|ies)\s+two\s+2d|subsequence|linked\s+list|k-?means|flatten|levenshtein|edit\s+distance|merge\s+two\s+sorted|producer[\s-]*consumer|thread-?safe|hello\s*world|fibonacci|fizzbuzz|factorial|prime|palindrome|reverse|binary\s*search|quicksort|merge\s*sort|sort|http\s+server|web\s*server|lru\s*cache|cache|dijkstra|shortest\s+path|trie|heap)\b/.test(lower) &&
         !/\b(?:status\s+codes?|json\s+array\s+of)\b/.test(lower);
     const directSnippet = /^(hello\s*world|fizzbuzz|fibonacci|quicksort|binary\s*search)\s*(program|code|in\s+\w+)?$/i.test(lower);
     if (!isCodeIntent && !directSnippet)
@@ -697,6 +697,105 @@ export function tryGenerateCode(rawInput) {
             steps,
             confidence: 0.99,
         };
+    }
+    if (/\b(topo_sort|topological\s+(?:sort|ordering))\b/i.test(lower)) {
+        const fn = reqFn || "topo_sort";
+        const code = `from collections import deque\n\n` +
+            `def ${fn}(num_nodes: int, edges: list[tuple[int, int]]) -> list[int]:\n` +
+            `    adj: list[list[int]] = [[] for _ in range(num_nodes)]\n` +
+            `    indeg = [0] * num_nodes\n` +
+            `    for u, v in edges:\n` +
+            `        adj[u].append(v)\n` +
+            `        indeg[v] += 1\n` +
+            `    q = deque(i for i in range(num_nodes) if indeg[i] == 0)\n` +
+            `    order: list[int] = []\n` +
+            `    while q:\n` +
+            `        u = q.popleft()\n` +
+            `        order.append(u)\n` +
+            `        for v in adj[u]:\n` +
+            `            indeg[v] -= 1\n` +
+            `            if indeg[v] == 0:\n` +
+            `                q.append(v)\n` +
+            `    if len(order) != num_nodes:\n` +
+            `        raise ValueError("Graph contains a directed cycle")\n` +
+            `    return order`;
+        return { handled: true, answer: wrapCode("python", code, `$O(V + E)$ Kahn's **DAG topological sort** (with cycle check) in **python**:`), steps, confidence: 0.99 };
+    }
+    if (/\bclass\s+trie\b|\btrie\b[\s\S]*?\bstarts_?with\b/i.test(lower)) {
+        const code = `class Trie:\n` +
+            `    def __init__(self) -> None:\n` +
+            `        self.children: dict[str, "Trie"] = {}\n` +
+            `        self.is_end: bool = False\n\n` +
+            `    def insert(self, word: str) -> None:\n` +
+            `        node = self\n` +
+            `        for ch in word:\n` +
+            `            if ch not in node.children:\n` +
+            `                node.children[ch] = Trie()\n` +
+            `            node = node.children[ch]\n` +
+            `        node.is_end = True\n\n` +
+            `    def search(self, word: str) -> bool:\n` +
+            `        node = self._walk(word)\n` +
+            `        return node is not None and node.is_end\n\n` +
+            `    def starts_with(self, prefix: str) -> bool:\n` +
+            `        return self._walk(prefix) is not None\n\n` +
+            `    def _walk(self, s: str) -> "Trie | None":\n` +
+            `        node: Trie | None = self\n` +
+            `        for ch in s:\n` +
+            `            if node is None or ch not in node.children:\n` +
+            `                return None\n` +
+            `            node = node.children[ch]\n` +
+            `        return node`;
+        return { handled: true, answer: wrapCode("python", code, `Prefix **Trie** (\`insert\`, \`search\`, \`starts_with\`) in **python**:`), steps, confidence: 0.99 };
+    }
+    if (/\b(max_sliding_window|maximum[\s\S]{0,24}sliding\s+window|sliding\s+window\s+maximum)\b/i.test(lower)) {
+        const fn = reqFn || "max_sliding_window";
+        const code = `from collections import deque\n\n` +
+            `def ${fn}(nums: list[int], k: int) -> list[int]:\n` +
+            `    if not nums or k <= 0:\n` +
+            `        return []\n` +
+            `    dq: deque[int] = deque()\n` +
+            `    out: list[int] = []\n` +
+            `    for i, val in enumerate(nums):\n` +
+            `        while dq and dq[0] <= i - k:\n` +
+            `            dq.popleft()\n` +
+            `        while dq and nums[dq[-1]] <= val:\n` +
+            `            dq.pop()\n` +
+            `        dq.append(i)\n` +
+            `        if i >= k - 1:\n` +
+            `            out.append(nums[dq[0]])\n` +
+            `    return out`;
+        return { handled: true, answer: wrapCode("python", code, `$O(n)$ monotonic-deque **sliding-window maximum** in **python**:`), steps, confidence: 0.99 };
+    }
+    if (/\b(rle_encode|run[-\s]*length\s+encod)/i.test(lower)) {
+        const fn = reqFn || "rle_encode";
+        const code = `def ${fn}(s: str) -> str:\n` +
+            `    if not s:\n` +
+            `        return ""\n` +
+            `    parts: list[str] = []\n` +
+            `    cur = s[0]\n` +
+            `    cnt = 1\n` +
+            `    for ch in s[1:]:\n` +
+            `        if ch == cur:\n` +
+            `            cnt += 1\n` +
+            `        else:\n` +
+            `            parts.append(f"{cur}{cnt}")\n` +
+            `            cur = ch\n` +
+            `            cnt = 1\n` +
+            `    parts.append(f"{cur}{cnt}")\n` +
+            `    return "".join(parts)`;
+        return { handled: true, answer: wrapCode("python", code, `$O(n)$ **Run-Length Encoder** in **python**:`), steps, confidence: 0.99 };
+    }
+    if (/\b(matmul|multipl(?:y|ies)\s+two\s+2d[\s\S]{0,20}matrices|matrix\s+multiplication)\b/i.test(lower)) {
+        const fn = reqFn || "matmul";
+        const code = `def ${fn}(A: list[list[float]], B: list[list[float]]) -> list[list[float]]:\n` +
+            `    if not A or not B or len(A[0]) != len(B):\n` +
+            `        raise ValueError("Incompatible matrix dimensions")\n` +
+            `    m, k, n = len(A), len(B), len(B[0])\n` +
+            `    return [\n` +
+            `        [sum(A[i][p] * B[p][j] for p in range(k)) for j in range(n)]\n` +
+            `        for i in range(m)\n` +
+            `    ]`;
+        return { handled: true, answer: wrapCode("python", code, `2D **matrix multiplication** in **python**:`), steps, confidence: 0.99 };
     }
     // 10. HTTP Server
     if (/\b(http\s+server|web\s*server|server)\b/.test(lower) && !/\bstatus\s+codes?\b/.test(lower)) {

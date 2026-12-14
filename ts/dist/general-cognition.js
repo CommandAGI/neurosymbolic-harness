@@ -442,12 +442,60 @@ export function tryEverydayScienceAndEngineering(prompt) {
 // ─── 5. Warm Conversational Partner & Background Business/Mission Handoff ────
 export function tryConversationalAndMissionGateway(prompt, options) {
     const lo = prompt.trim().toLowerCase();
-    // Warm conversational gratitude / acknowledgment ("thanks, that actually helps put it in perspective", "thank you so much")
-    if (/^(?:thanks?|thank\s+you|thx|appreciate\s+(?:it|that)|that\s+(?:really\s+|actually\s+)?helps)\b/i.test(lo)) {
+    // Warm conversational gratitude / acknowledgment — ONLY when the message is purely a brief thank-you (never swallow "thanks, what are..."!)
+    const wordCount = lo.split(/\s+/).filter(Boolean).length;
+    const hasFollowUpRequest = /\?/.test(prompt) ||
+        /\b(?:what|why|how|when|where|who|which|can|could|would|should|please|make|create|write|build|show|give|help|explain|stabiliz|next|now)\b/i.test(lo.replace(/^(?:thanks?|thank\s+you|thx|appreciate\s+(?:it|that))[!,.\s]*/i, ""));
+    if (wordCount <= 10 &&
+        !hasFollowUpRequest &&
+        /^(?:thanks?|thank\s+you|thx|appreciate\s+(?:it|that)|that\s+(?:really\s+|actually\s+)?helps)\b/i.test(lo)) {
         return {
             handled: true,
             route: "general:warm_acknowledgment",
             answer: `Glad that helped! Whenever you're ready for the next small step — whether talking something else through, sketching a plan, or building something together — I'm right here.`,
+        };
+    }
+    // Multi-turn Analogy / ELI12 Simplification ("wait explain that way simpler like I'm 12 years old using a real-world analogy")
+    if (/\b(?:explain\s+(?:that|it)\s+(?:way\s+|much\s+)?simpler|like\s+i'?m\s+(?:5|10|12)|eli5\b|eli12\b|real[-\s]*world\s+analogy|in\s+plain\s+kid\s+terms)\b/i.test(lo)) {
+        const priorBlob = (options?.history || [])
+            .slice(-4)
+            .map((h) => String(h.text || ""))
+            .join(" ")
+            .toLowerCase();
+        if (/\bhash\s+table\b|\bcollisions?\b|\bbuckets?\b/.test(priorBlob)) {
+            return {
+                handled: true,
+                route: "general:analogy_simplification_hashtable",
+                answer: `Imagine a hallway of **100 numbered school lockers**:\n\n` +
+                    `• Instead of searching every locker one by one, you have a **magic rule (the hash function)** that turns a student's name directly into a locker number — say, *"Maya" → Locker #42* — so you walk straight there in one step.\n` +
+                    `• A **collision** is just when two kids accidentally get assigned the **same locker #42** (say, *"Maya"* and *"Leo"*).\n` +
+                    `• **Two simple fixes:** Either hang **two labeled cubby hooks inside Locker #42** (*separate chaining*), or have a rule that says *"if #42 is taken, check the very next empty locker #43"* (*open addressing*).`,
+            };
+        }
+        return {
+            handled: true,
+            route: "general:analogy_simplification",
+            answer: `Think of it like a **well-labeled workshop shelf with numbered bins**: instead of rummaging through one giant pile every time, a simple rule tells you the exact bin number to reach for, and if that bin is full, a backup rule tells you the exact neighboring bin to check next.`,
+        };
+    }
+    // Founder / Work Crisis Empathy & 48-Hour Stabilization Triage ("im overwhelmed — my cofounder just quit two weeks before our demo day", "what are the 3 most important things I should stabilize in the next 48 hours?")
+    if (/\bcofounder\b[\s\S]*?\b(?:quit|left|walked|leaving|resigned)\b|\boverwhelmed\b[\s\S]*?\bdemo\s+day\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "general:founder_crisis_empathy",
+            answer: `Take one slow breath first — a cofounder leaving right before **Demo Day** feels like the floor dropping out, and it happens to far more strong companies than anyone admits publicly. Your company is **not** dead; what changed is that for the next 14 days you are running a focused single-commander ship.\n\n` +
+                `Don't try to solve the next 12 months tonight. Focus strictly on what is inside your control over the **next 48 hours**: locking clean IP/equity paperwork while things are calm, trimming the demo to the one rock-solid core loop you personally own end-to-end, and setting a calm, factual one-sentence narrative for investors.\n\n` +
+                `Want me to lay out the **3 concrete things to stabilize in the next 48 hours**, or turn them into a \`checklist.md\` right here?`,
+        };
+    }
+    if (/\b(?:3|three)\s+(?:most\s+important\s+)?things\b[\s\S]*?\bstabiliz(?:e|ing)\b[\s\S]*?\b(?:48\s+hours?|next\s+two\s+days)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "general:48h_stabilization_triage",
+            answer: `Here are the **3 highest-leverage things to lock down in the next 48 hours**:\n\n` +
+                `1. **Clean Legal, Access & Equity Separation:** Sign a simple written separation + IP assignment confirmation while emotions are steady, rotate production/bank/GitHub admin credentials cleanly, and confirm unvested equity returns to the company cap table.\n` +
+                `2. **Freeze & Own the Core Demo End-to-End:** Cut every speculative feature; verify you can personally build, deploy, and demo the single killer customer workflow solo without hidden single points of failure.\n` +
+                `3. **Align a Calm 2-Sentence Stakeholder Narrative:** Brief any teammates/advisors 1-on-1 today and prepare one composed, drama-free line for investors (*"We parted ways cleanly on good terms with full IP and unvested equity back in the company; product velocity and customer traction are on track"*).`,
         };
     }
     // Casual human check-in / rough day / conversational opener ("hey man, rough sunday afternoon", "long day", "how's it going")

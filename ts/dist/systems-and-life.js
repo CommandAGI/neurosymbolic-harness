@@ -1164,6 +1164,100 @@ export function trySymbolicMathAndPuzzles(prompt) {
             }
         }
     }
+    // 2r. Calculus Optimization, Definite Integrals, Infinite Geometric Series & Half-Life Exponential Decay
+    if (/\b(?:minimiz(?:e|es|ing)|maximiz(?:e|es|ing)|minimum\s+value|maximum\s+value)\b/i.test(lo) && /x\^2|x²/i.test(prompt)) {
+        const fnM = /(?:f\(x\)\s*=\s*|y\s*=\s*)([+-]?\s*\d*(?:\.\d+)?\s*x(?:\^2|²)[\s\dx+\-.^]*)/i.exec(prompt);
+        if (fnM) {
+            const poly = parseUnivariatePolynomial(fnM[1].replace(/²/g, "^2").replace(/\s+and\b[\s\S]*$/i, ""), "x");
+            if (poly) {
+                const coeffAt = (p) => poly.find((t) => t.power === p)?.coeff || 0;
+                const a = coeffAt(2);
+                const b = coeffAt(1);
+                const c = coeffAt(0);
+                if (Math.abs(a) > 1e-12) {
+                    const xStar = -b / (2 * a);
+                    const yStar = a * xStar * xStar + b * xStar + c;
+                    const kind = a > 0 ? "Global minimum" : "Global maximum";
+                    return {
+                        handled: true,
+                        route: "math:quadratic_optimization",
+                        answer: `**${kind}** occurs at **x = ${fmtNum(xStar, 6)}**, with value **$f(${fmtNum(xStar, 6)}) =$ ${fmtNum(yStar, 6)}**.\n\n` +
+                            `• First derivative: $f'(x) = ${fmtNum(2 * a)}x ${b >= 0 ? "+" : "-"} ${fmtNum(Math.abs(b))} = 0 \\implies x^* = -\\frac{${fmtNum(b)}}{2(${fmtNum(a)})} = ${fmtNum(xStar, 6)}$\n` +
+                            `• Second derivative: $f''(x) = ${fmtNum(2 * a)} ${a > 0 ? "> 0" : "< 0"}$ (strictly ${a > 0 ? "convex" : "concave"}).`,
+                    };
+                }
+            }
+        }
+    }
+    const defIntM = /\bdefinite\s+integral\s+of\s+(.+?)\s+from\s+(?:x\s*=\s*)?(-?\d+(?:\.\d+)?)\s+to\s+(?:x\s*=\s*)?(-?\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (defIntM) {
+        const terms = parseUnivariatePolynomial(defIntM[1].replace(/²/g, "^2").replace(/³/g, "^3"), "x");
+        const xLo = Number(defIntM[2]);
+        const xHi = Number(defIntM[3]);
+        if (terms && Number.isFinite(xLo) && Number.isFinite(xHi)) {
+            const evalAntideriv = (x) => terms.reduce((acc, t) => acc + (t.coeff / (t.power + 1)) * Math.pow(x, t.power + 1), 0);
+            const val = evalAntideriv(xHi) - evalAntideriv(xLo);
+            return {
+                handled: true,
+                route: "math:definite_integral",
+                answer: `**${fmtNum(val, 6)}**\n\n` +
+                    `$$\\int_{${fmtNum(xLo)}}^{${fmtNum(xHi)}} \\left(${formatPolynomial(terms)}\\right) dx = F(${fmtNum(xHi)}) - F(${fmtNum(xLo)}) = ${fmtNum(evalAntideriv(xHi), 6)} - (${fmtNum(evalAntideriv(xLo), 6)}) = \\mathbf{${fmtNum(val, 6)}}$$`,
+            };
+        }
+    }
+    if (/\bgeometric\s+series\b/i.test(lo)) {
+        const parseFrac = (tok) => {
+            const s = tok.trim();
+            if (s.includes("/")) {
+                const [num, den] = s.split("/").map(Number);
+                return den !== 0 ? num / den : NaN;
+            }
+            return Number(s);
+        };
+        const serM = /(-?\d+(?:\/\d+|\.\d+)?)\s*\+\s*(-?\d+(?:\/\d+|\.\d+)?)\s*\+\s*(-?\d+(?:\/\d+|\.\d+)?)/.exec(prompt);
+        if (serM) {
+            const a0 = parseFrac(serM[1]);
+            const a1 = parseFrac(serM[2]);
+            const a2 = parseFrac(serM[3]);
+            if (Number.isFinite(a0) && a0 !== 0 && Number.isFinite(a1) && Number.isFinite(a2)) {
+                const r = a1 / a0;
+                if (Math.abs(a2 / a1 - r) < 1e-6) {
+                    if (Math.abs(r) >= 1) {
+                        return {
+                            handled: true,
+                            route: "math:geometric_series_divergent",
+                            answer: `**No — the series diverges** in standard real analysis because $|r| = |${fmtNum(r)}| \\ge 1$ (partial sums $S_N = \\sum_{k=0}^N ${fmtNum(a0)}(${fmtNum(r)})^k$ grow unboundedly to $+\\infty$; values like $-1$ arise only under $2$-adic metrics or analytic continuation of $\\frac{1}{1 - z}$, not real convergence).`,
+                        };
+                    }
+                    const sum = a0 / (1 - r);
+                    return {
+                        handled: true,
+                        route: "math:geometric_series_convergent",
+                        answer: `**Sum = ${fmtNum(sum, 6)}** *(converges because $|r| = ${fmtNum(Math.abs(r))} < 1$)*\n\n` +
+                            `$$S = \\frac{a}{1 - r} = \\frac{${fmtNum(a0)}}{1 - ${fmtNum(r)}} = \\mathbf{${fmtNum(sum, 6)}}$$`,
+                    };
+                }
+            }
+        }
+    }
+    const halfLifeM = /\b(\d+(?:\.\d+)?)\s*(grams?|mg|kg|g|atoms?| nuclei|%)\b[\s\S]*?\bhalf[-\s]*life\s+of\s+(\d+(?:\.\d+)?)\s*(days?|hours?|years?|minutes?|seconds?)\b[\s\S]*?\bafter\s+(\d+(?:\.\d+)?)\s*\4\b/i.exec(prompt);
+    if (halfLifeM) {
+        const m0 = Number(halfLifeM[1]);
+        const massUnit = halfLifeM[2];
+        const tHalf = Number(halfLifeM[3]);
+        const timeUnit = halfLifeM[4];
+        const elapsed = Number(halfLifeM[5]);
+        if (tHalf > 0) {
+            const periods = elapsed / tHalf;
+            const rem = m0 * Math.pow(0.5, periods);
+            return {
+                handled: true,
+                route: "math:half_life_decay",
+                answer: `**${fmtNum(rem, 6)} ${massUnit}** remain after ${fmtNum(elapsed)} ${timeUnit} (**${fmtNum(periods, 4)} half-lives**):\n\n` +
+                    `$$N(t) = N_0 \\left(\\frac{1}{2}\\right)^{t / t_{1/2}} = ${fmtNum(m0)} \\left(\\frac{1}{2}\\right)^{${fmtNum(elapsed)} / ${fmtNum(tHalf)}} = \\mathbf{${fmtNum(rem, 6)}\\text{ ${massUnit}}}$$`,
+            };
+        }
+    }
     // 3. Compound Interest ("If I invest $10,000 at 8% annual compound interest for 10 years...")
     const ciM = /\$\s*([\d,]+(?:\.\d+)?)\b[\s\S]*?(\d+(?:\.\d+)?)\s*%[\s\S]*?\b(?:compound|interest)\b[\s\S]*?(\d+(?:\.\d+)?)\s*years?/i.exec(prompt);
     if (ciM) {
@@ -1648,6 +1742,44 @@ export function trySystemsAndMechanismReasoning(prompt) {
                 `• **Fix (plain text):** Assign to **\`element.textContent\`**, which treats the string strictly as inert text nodes:\n` +
                 "```javascript\nelement.textContent = userComment;\n```\n" +
                 `• **If rich HTML formatting is genuinely required:** Pass through an allowlist sanitizer (\`DOMPurify.sanitize(userComment)\`) plus a strict \`Content-Security-Policy\`.`,
+        };
+    }
+    // 0e. Distributed Systems & Storage Invariants: Idempotency Keys, B-Tree vs LSM-Tree, Bloom Filters & Backoff Jitter
+    if (/\bidempotency\s+keys?\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:idempotency_keys",
+            answer: `**Idempotency keys** turn non-idempotent \`POST /charge\` mutations into **at-most-once side effects under arbitrary client retries**:\n\n` +
+                `1. **Client-generated UUID per logical intent:** The client attaches \`Idempotency-Key: <uuid>\` on the initial request and reuses the **exact same key** on every timeout retry.\n` +
+                `2. **Atomic DB uniqueness & in-flight lock:** The server inserts \`(account_id, idempotency_key)\` under a \`UNIQUE\` constraint before charging. Concurrent duplicate retries see \`status = IN_PROGRESS\` (` +
+                "`409` or wait), never triggering a second gateway charge.\n" +
+                `3. **Cached response replay:** Once the charge commits, the serialized HTTP status + response body are stored alongside the key and **replayed verbatim** on any subsequent retry.`,
+        };
+    }
+    if (/\bb[-\s]*trees?\b[\s\S]*?\blsm[-\s]*trees?\b|\blsm[-\s]*trees?\b[\s\S]*?\bb[-\s]*trees?\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:btree_vs_lsm_tree",
+            answer: `**B-Tree (PostgreSQL / InnoDB) vs. LSM-Tree (RocksDB / LevelDB / Cassandra):**\n\n` +
+                `• **B-Tree (read-optimized, in-place page updates):** Point/range reads touch one deterministic $O(\\log_B N)$ tree path (**low read amplification**), but random writes dirty and rewrite whole 4–16 KB pages + WAL (**higher random write amplification & page fragmentation**).\n` +
+                `• **LSM-Tree (write-optimized, append-only):** Writes append sequentially to a **WAL + in-memory \`MemTable\`** and flush immutable sorted **\`SSTable\`** runs merged by background **compaction** (**high sequential write throughput & compact space**), at the cost of checking multiple SSTable levels/Bloom filters on reads (**higher read & compaction amplification**).`,
+        };
+    }
+    if (/\bbloom\s+filters?\b[\s\S]*?\bfalse\s+negatives?\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:bloom_filter_invariant",
+            answer: `**No — a standard Bloom filter (without deletions) can NEVER return a false negative** (it only has **false positives**):\n\n` +
+                `• Inserting element $x$ sets bit positions $h_1(x), \\dots, h_k(x)$ permanently to \`1\`.\n` +
+                `• Because bits never flip back from \`1\` to \`0\`, any previously inserted $x$ is **guaranteed** to find all $k$ bits equal to \`1\`. If even one bit is \`0\`, $x$ is **100% guaranteed absent**; a **false positive** occurs only when other elements happened to set all $k$ bit positions of an uninserted query $y$.`,
+        };
+    }
+    if (/\b(?:exponential\s+)?backoff\b[\s\S]*?\bjitter\b|\bjitter\b[\s\S]*?\bretr(?:y|ies)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "systems:backoff_jitter_thundering_herd",
+            answer: `Pure deterministic exponential backoff (\`1s, 2s, 4s, 8s\`) keeps every client that failed during the same outage **phase-locked in synchronized retry waves** (the **thundering herd** problem), hammering the recovering service all at once at $t = 1\\text{s}, 2\\text{s}, 4\\text{s}\\dots$\n\n` +
+                `Adding **random jitter** (e.g. **Full Jitter**: $\\text{sleep} \\sim \\text{Uniform}(0, \\min(\\text{cap}, \\text{base} \\cdot 2^{\\text{attempt}}))$) **desynchronizes** client retries smoothly across time so downstream capacity can recover without repeated retry-induced collapses.`,
         };
     }
     // 1. Node.js / V8 Memory Leak Debugging

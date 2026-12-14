@@ -1086,9 +1086,9 @@ export async function runWorkspaceAgentTurn(params: {
       return {
         handled: true,
         answer:
-          `${plan.markdownSummary}\n\n` +
+          `${plan.markdownSummary} (saved in \`${target}\`):\n\n` +
           plan.items.map((it) => `- [ ] ${it}`).join("\n") +
-          `\n\n*(${finalItems.filter((x) => x.checked).length}/${finalItems.length} complete — click any checkbox in the right surface or tell me which week/item to refine.)*`,
+          `\n\n*(${finalItems.filter((x) => x.checked).length}/${finalItems.length} complete in \`${target}\` — click any checkbox in the right surface or tell me which week/item to refine.)*`,
         steps,
         touchedFiles: [target],
         focusedFile: target,

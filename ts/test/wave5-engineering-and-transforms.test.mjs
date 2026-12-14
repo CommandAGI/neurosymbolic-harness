@@ -267,3 +267,35 @@ test("Wave 9: GCD/LCM, BigInt modular pow, base conversions, NPV/CAGR/Pearson r,
     /Impossible/
   );
 });
+
+test("Wave 10: quadratic optimization, definite integrals, geometric series divergence, thank-you follow-up guard & analogy simplification", () => {
+  assert.match(
+    trySymbolicMathAndPuzzles("find the x value that minimizes f(x) = 3x^2 - 12x + 7 and give the minimum value")?.answer || "",
+    /x = 2[\s\S]*-5/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("evaluate the definite integral of 3x^2 + 2x from x = 1 to x = 3")?.answer || "",
+    /\*\*34\*\*/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("does the infinite geometric series 1 + 2 + 4 + 8 + ... converge to -1 in standard real analysis?")?.answer || "",
+    /No — the series diverges/
+  );
+  assert.match(
+    trySymbolicMathAndPuzzles("a radioactive sample of 80 grams has a half-life of 5 days. how much remains after 15 days?")?.answer || "",
+    /10 grams/
+  );
+
+  // "thanks, what are..." must NOT be swallowed by warm_acknowledgment!
+  const follow = tryGeneralCognition("thanks, what are the 3 most important things I should stabilize in the next 48 hours?");
+  assert.equal(follow?.route, "general:48h_stabilization_triage");
+
+  const eli12 = tryGeneralCognition("wait explain that way simpler like I'm 12 years old using a real-world analogy", {
+    history: [
+      { role: "user", text: "explain how a hash table handles collisions" },
+      { role: "assistant", text: "Separate chaining and open addressing resolve bucket collisions." },
+    ],
+  });
+  assert.equal(eli12?.route, "general:analogy_simplification_hashtable");
+  assert.match(eli12?.answer || "", /locker/i);
+});

@@ -26,10 +26,18 @@ export declare function tryOfficeAndEverydayTasks(prompt: string): GeneralCognit
 export declare function tryEverydayScienceAndEngineering(prompt: string): GeneralCognitionResult | null;
 export declare function tryConversationalAndMissionGateway(prompt: string, options?: {
     contextSubject?: string | null;
+    history?: Array<{
+        role: string;
+        text?: string;
+    }>;
 }): GeneralCognitionResult | null;
 export declare function unwrapDiscourseIdioms(prompt: string): string;
 export declare function tryPragmaticAndTradeoffReasoning(rawPrompt: string): GeneralCognitionResult | null;
 export declare function tryGeneralCognition(prompt: string, options?: {
     contextSubject?: string | null;
+    history?: Array<{
+        role: string;
+        text?: string;
+    }>;
 }): GeneralCognitionResult | null;
 //# sourceMappingURL=general-cognition.d.ts.map

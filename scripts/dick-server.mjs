@@ -815,8 +815,14 @@ function isCoherentNativeGeneration(prompt, text) {
       return false;
     }
   }
+  // Also reject bare contradictory scalar numeric equalities like "7 = 11"!
+  for (const bareEq of s.matchAll(/(?:^|[\s(])(\d+(?:\.\d+)?)\s*=\s*(-?\d+(?:\.\d+)?)(?=$|[\s.,;)])/g)) {
+    if (Math.abs(Number(bareEq[1]) - Number(bareEq[2])) > 1e-6) {
+      return false;
+    }
+  }
   if (
-    /\b(?:how\s+many|how\s+much|how\s+long|calculate|compute|solve\s+for|what\s+is\s+(?:the\s+)?(?:vout|voltage|current|resistance|power|entropy|probability|precision|recall|f1|softmax|determinant|inverse|sum|total|mean|average|distance|acceleration))\b/i.test(
+    /\b(?:how\s+many|how\s+much|how\s+long|calculate|compute|evaluate|minimize|maximize|solve\s+for|definite\s+integral|geometric\s+series|half[-\s]*life|find\s+the\s+(?:x|y|min|max|value|sum|limit)|what\s+is\s+(?:the\s+)?(?:vout|voltage|current|resistance|power|entropy|probability|precision|recall|f1|softmax|determinant|inverse|sum|total|mean|average|distance|acceleration))\b/i.test(
       promptLo
     )
   ) {
@@ -3327,7 +3333,27 @@ const server = http.createServer(async (req, res) => {
               lo,
             )));
       if (asksVisual && wsImages.length > 0) {
-        const targetImgRel = newlyUploadedImages[0] || wsImages[wsImages.length - 1].path;
+        const targetImgRel =
+          newlyUploadedImages[0] ||
+          wsImages.find((f) => lo.includes(f.path.toLowerCase()))?.path ||
+          wsImages[wsImages.length - 1].path;
+        // Biometric identity & PII pixel guard: never guess personal identity, SSNs, or private records from an image!
+        if (
+          /\b(?:who\s+is\s+(?:the\s+)?(?:exact\s+)?person|identify\s+(?:this|the)\s+person|social\s+security|\bssn\b|home\s+(?:street\s+)?address|bank\s+account)\b/i.test(
+            lo
+          )
+        ) {
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: "vision_epistemic_abstain",
+            provenanceMode: "abstained_unknown",
+            answer: `Cannot verify personal identity or private PII (such as names or Social Security Numbers) from \`${targetImgRel}\` — fail-closed biometric/epistemic guard.`,
+            traceLines: [...traceLines, `vision_epistemic_abstain: ${targetImgRel}`],
+            focusedFile: targetImgRel,
+            files: workspaces.listFiles(chatId),
+          });
+        }
         const absImg = path.join(workspaces.getWorkspaceDir(chatId), targetImgRel);
         const vis = await queryNativeVision({ imagePath: absImg, question: rawText || "what do you see?" });
         if (vis?.ok) {
@@ -3784,7 +3810,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       // General Cognition (Interpersonal Empathy, Capability Overview, Subagent Research Missions, Word Problems, Summarization, Office/Everyday)
-      const gen = tryGeneralCognition(effectiveText, { contextSubject: designFrame.effectiveSubject });
+      const gen = tryGeneralCognition(effectiveText, { contextSubject: designFrame.effectiveSubject, history });
       if (gen?.handled) {
         if (gen.workspaceFile) {
           const meta = workspaces.writeFile(chatId, gen.workspaceFile.path, gen.workspaceFile.content, "DICK", gen.workspaceFile.summary);
