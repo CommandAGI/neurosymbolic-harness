@@ -560,8 +560,19 @@ export async function actOnUnkernelWithHarness({
         stepOutcomes.push({ success: true });
       }
 
-      // Independent guest filesystem postcondition check when a file creation was requested!
-      if (sg.expectedFile?.path) {
+      // Independent guest filesystem postcondition check when a file creation or deletion was requested!
+      if (sg.expectedDeletedFile) {
+        const fp = sg.expectedDeletedFile;
+        const probe = await session.comp.exec(
+          "sh",
+          ["-c", `for d in /root /home/user .; do if [ -e "$d/${fp.replace(/"/g, "")}" ]; then exit 1; fi; done; exit 0`],
+          { user: "root" },
+        );
+        postOk = probe.exitCode === 0;
+        if (!postOk) {
+          abortedReason = `Postcondition verification failed on real unkernel filesystem: file "${fp}" still exists.`;
+        }
+      } else if (sg.expectedFile?.path) {
         const fp = sg.expectedFile.path;
         const probe = await session.comp.exec(
           "sh",

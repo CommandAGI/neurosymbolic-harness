@@ -56,6 +56,7 @@ export type GuiSubgoal =
       kind: "shell_command";
       command: string;
       expectedFile?: { path: string; content?: string };
+      expectedDeletedFile?: string;
       rawClause: string;
     }
   | {
@@ -239,7 +240,7 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
       continue;
     }
 
-    // 3b. Append to file or delete file: "append 'line 2' to hello.txt", "delete file hello.txt"
+    // 3b. Append to file, delete file, or rename/copy file:
     const appendFileM = /^append\s+([\s\S]+?)\s+to\s+(?:file\s+)?([^\s"']+|["'][^"']+["'])$/i.exec(clause);
     if (appendFileM) {
       const content = splitTrailingKeyDirective(appendFileM[1]).cleanPayload;
@@ -252,6 +253,40 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
         kind: "shell_command",
         command: `printf '%s\\n' ${shellSingleQuote(content)} >> ${shellSingleQuote(filePath)}`,
         expectedFile: { path: filePath, content },
+        rawClause: clause,
+      });
+      continue;
+    }
+
+    const deleteFileM = /^(?:delete|remove)\s+(?:the\s+)?file\s+([^\s"']+|["'][^"']+["'])$/i.exec(clause);
+    if (deleteFileM) {
+      const filePath = stripOuterQuotes(deleteFileM[1].trim());
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({
+        kind: "shell_command",
+        command: `rm -f ${shellSingleQuote(filePath)}`,
+        expectedDeletedFile: filePath,
+        rawClause: clause,
+      });
+      continue;
+    }
+
+    const renameOrCopyM = /^(rename|move|copy)\s+(?:file\s+)?([^\s"']+|["'][^"']+["'])\s+to\s+([^\s"']+|["'][^"']+["'])$/i.exec(clause);
+    if (renameOrCopyM) {
+      const verb = renameOrCopyM[1].toLowerCase();
+      const src = stripOuterQuotes(renameOrCopyM[2].trim());
+      const dst = stripOuterQuotes(renameOrCopyM[3].trim());
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({
+        kind: "shell_command",
+        command: verb === "copy" ? `cp -r ${shellSingleQuote(src)} ${shellSingleQuote(dst)}` : `mv ${shellSingleQuote(src)} ${shellSingleQuote(dst)}`,
+        expectedFile: { path: dst },
         rawClause: clause,
       });
       continue;
@@ -894,45 +929,54 @@ export class ComputaCoClient {
           });
         }
       } else if (sg.kind === "click_target") {
-        const targetLo = sg.target.toLowerCase();
+        const targetLo = sg.target.toLowerCase().replace(/\s+link$/i, "").trim();
         const lexicalHit = safeNodes.find((n) => {
           const lbl = String(n.label || "").toLowerCase();
-          return lbl === targetLo || lbl.includes(targetLo) || targetLo.includes(lbl);
+          return lbl && (lbl === targetLo || lbl.includes(targetLo) || targetLo.includes(lbl));
         });
-        const d = await harness.decide({
-          sentence: `Click ${sg.target}`,
-          ux: { app: vm.template, nodes: safeNodes },
-        });
-        lastDecision = d;
-        const p = (d.output?.kind === "action" ? d.output.payload : null) as Record<string, any> | null;
-        if (lexicalHit) {
-          const pt = centerOfNode(lexicalHit);
-          matchedControl = `${lexicalHit.label} (${pt.x}, ${pt.y})`;
+        if (vm.isBrowserSession && lexicalHit && typeof lexicalHit.value === "string" && /^https?:\/\//i.test(lexicalHit.value)) {
+          matchedControl = `Link "${lexicalHit.label}" -> ${lexicalHit.value}`;
           stepActions.push({
-            family: "pointer.v1",
-            op: "click",
-            payload: { x: pt.x, y: pt.y, width: vm.width, height: vm.height },
-          });
-        } else if (p && typeof p.x === "number" && typeof p.y === "number" && p.y >= 36 && (d.output?.score ?? 0) >= 0.72) {
-          matchedControl = `${p.target?.label ?? "Grounded control"} (${Math.round(p.x)}, ${Math.round(p.y)})`;
-          stepActions.push({
-            family: "pointer.v1",
-            op: "click",
-            payload: { x: Math.round(p.x), y: Math.round(p.y), width: vm.width, height: vm.height },
+            family: "browser.v1",
+            op: "navigate",
+            payload: { url: lexicalHit.value },
           });
         } else {
-          const avail = listAvailableDesktopControls(latestUxNodes);
-          abortedReason = `Control "${sg.target}" could not be grounded with high confidence on \`${vm.template}\` (available controls: ${avail.join(", ") || "none"}).`;
-          steps.push({
-            stepIndex: i + 1,
-            subgoal: sg,
-            matchedControl: null,
-            actions: [],
-            outcomes: [],
-            postconditionMet: false,
-            note: abortedReason,
+          const d = await harness.decide({
+            sentence: `Click ${sg.target}`,
+            ux: { app: vm.template, nodes: safeNodes },
           });
-          break;
+          lastDecision = d;
+          const p = (d.output?.kind === "action" ? d.output.payload : null) as Record<string, any> | null;
+          if (lexicalHit) {
+            const pt = centerOfNode(lexicalHit);
+            matchedControl = `${lexicalHit.label} (${pt.x}, ${pt.y})`;
+            stepActions.push({
+              family: "pointer.v1",
+              op: "click",
+              payload: { x: pt.x, y: pt.y, width: vm.width, height: vm.height },
+            });
+          } else if (p && typeof p.x === "number" && typeof p.y === "number" && p.y >= 36 && (d.output?.score ?? 0) >= 0.72) {
+            matchedControl = `${p.target?.label ?? "Grounded control"} (${Math.round(p.x)}, ${Math.round(p.y)})`;
+            stepActions.push({
+              family: "pointer.v1",
+              op: "click",
+              payload: { x: Math.round(p.x), y: Math.round(p.y), width: vm.width, height: vm.height },
+            });
+          } else {
+            const avail = listAvailableDesktopControls(latestUxNodes);
+            abortedReason = `Control "${sg.target}" could not be grounded with high confidence on \`${vm.template}\` (available controls: ${avail.join(", ") || "none"}).`;
+            steps.push({
+              stepIndex: i + 1,
+              subgoal: sg,
+              matchedControl: null,
+              actions: [],
+              outcomes: [],
+              postconditionMet: false,
+              note: abortedReason,
+            });
+            break;
+          }
         }
       }
 
@@ -962,6 +1006,9 @@ export class ComputaCoClient {
         }
       }
 
+      const firstOutcomeErr = stepOutcomes
+        .map((o: any) => o?.error?.message || (typeof o?.error === "string" ? o.error : null))
+        .find(Boolean);
       steps.push({
         stepIndex: i + 1,
         subgoal: sg,
@@ -971,10 +1018,10 @@ export class ComputaCoClient {
         postconditionMet: postOk,
         note: postOk
           ? `Step ${i + 1}: ${sg.kind} -> ${matchedControl ?? "ok"} (${stepActions.length} action${stepActions.length === 1 ? "" : "s"} verified)`
-          : `Step ${i + 1}: ${sg.kind} postcondition failed`,
+          : `Step ${i + 1}: ${sg.kind} postcondition failed${firstOutcomeErr ? ` (${firstOutcomeErr})` : ""}`,
       });
       if (!postOk) {
-        abortedReason = `Step ${i + 1} (${sg.rawClause}) did not satisfy its postcondition.`;
+        abortedReason = `Step ${i + 1} (${sg.rawClause}) did not satisfy its postcondition${firstOutcomeErr ? `: ${firstOutcomeErr}` : "."}`;
         break;
       }
     }

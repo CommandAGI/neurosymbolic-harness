@@ -692,6 +692,351 @@ const CONTENT_STOPWORDS = new Set([
   "sentence", "actually", "honestly", "feel", "building", "none", "finished", "dont", "help",
 ]);
 
+const GENERIC_KG_BACKGROUND_WORDS = new Set([
+  "energy", "light", "sunlight", "water", "air", "earth", "surface", "ground", "body", "human", "humans",
+  "people", "person", "plant", "plants", "animal", "animals", "cell", "cells", "molecule", "molecules",
+  "liquid", "solid", "material", "materials", "chemical", "physical", "biological", "natural", "normal",
+  "special", "system", "systems", "process", "processes", "method", "methods", "model", "models",
+  "theory", "science", "scientific", "computer", "computers", "computing", "program", "programs",
+  "code", "software", "hardware", "data", "information", "network", "digital", "circuit", "circuits",
+  "branch", "execution", "instruction", "instructions", "message", "messages", "language", "languages",
+  "movement", "motion", "change", "changes", "region", "area", "areas", "boundary", "boundaries",
+  "along", "inside", "outside", "around", "across", "within", "without", "together", "apart",
+  "role", "roles", "play", "plays", "convert", "converts", "converting", "train", "trains", "training",
+  "happen", "happens", "occur", "occurs", "form", "forms", "cause", "causes", "effect", "effects",
+  "reason", "reasons", "factor", "factors", "level", "levels", "state", "states", "part", "parts",
+  "type", "types", "kind", "kinds", "thing", "things", "time", "times", "high", "low", "large", "small",
+  "strong", "weak", "fast", "slow", "different", "similar", "related", "interact", "interaction",
+  "concentration", "membrane", "pressure", "temperature", "speed", "force", "forces", "power",
+  "compare", "comparison", "versus", "describe", "walk", "question", "answer", "example", "examples",
+]);
+
+function singularizeKgWord(w) {
+  if (w.length > 4 && w.endsWith("ies")) return `${w.slice(0, -3)}y`;
+  if (w.length > 4 && w.endsWith("ves")) return `${w.slice(0, -3)}f`;
+  if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") && !w.endsWith("us") && !w.endsWith("is")) {
+    return w.slice(0, -1);
+  }
+  return w;
+}
+
+function isKnownKgOrEnglishWord(w) {
+  if (!w || w.length < 4) return true;
+  if (CONTENT_STOPWORDS.has(w) || GENERIC_KG_BACKGROUND_WORDS.has(w) || discourse.lookupAlias(w)) return true;
+  if (!kgDb) return false;
+  const stems = [
+    w,
+    singularizeKgWord(w),
+    w.replace(/es$/, ""),
+    w.replace(/ing$/, ""),
+    w.replace(/ing$/, "e"),
+    w.replace(/ed$/, ""),
+    w.replace(/ed$/, "e"),
+    w.replace(/ly$/, ""),
+    w.replace(/er$/, ""),
+    w.replace(/er$/, "e"),
+    w.replace(/est$/, ""),
+    w.replace(/tion$/, "te"),
+    w.replace(/ation$/, "ate"),
+    w.replace(/ics$/, "ic"),
+  ];
+  for (const st of stems) {
+    if (st.length < 3) continue;
+    if (kgDb.prepare("SELECT 1 FROM concepts WHERE key = ? LIMIT 1").get(st)) return true;
+    if (kgDb.prepare("SELECT 1 FROM senses WHERE lower(lemma) = ? LIMIT 1").get(st)) return true;
+  }
+  return false;
+}
+
+function isEncyclopedicSynthesisRow(row) {
+  if (!row || !row.definition) return false;
+  if (row.source !== "wikipedia-simple" && row.source !== "openalex-concepts") return false;
+  const d = String(row.definition).trim();
+  if (d.length < 48) return false;
+  if (
+    /wikimedia disambiguation|\bmay refer to\b|is a research concept\.|^this cluster of papers\b|\bis (?:a|an) (?:[a-z-]+\s+){0,2}(?:commune|village|town|municipality|county|district|parish|footballer|politician|actor|actress|singer|album|song|film|movie|novel|television series|toy company)\b|\bmake-believe robots\b/i.test(
+      d,
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function cleanEncyclopedicSummary(defText, maxSentences = 3) {
+  const cleaned = String(defText || "")
+    .replace(/\s*\(\/[^)]+\/\)\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const sents = cleaned.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const picked = sents.slice(0, maxSentences).map((s) => (/[.!?]$/.test(s) ? s : `${s}.`));
+  return picked.join(" ");
+}
+
+function extractGroundedConceptsFromUtterance(utterance, fullContextStr) {
+  if (!kgDb) return [];
+  const tokens = String(utterance || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9-\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (tokens.length === 0) return [];
+
+  const EDGE_STOP = new Set([
+    "a", "an", "the", "of", "in", "on", "at", "to", "for", "with", "by", "from", "into", "onto",
+    "and", "or", "but", "is", "are", "was", "were", "be", "been", "do", "does", "did", "can",
+    "could", "would", "should", "how", "why", "what", "when", "where", "which", "who", "that",
+    "this", "these", "those", "it", "its", "they", "them", "their", "about", "between", "along",
+    "role", "play", "plays", "work", "works", "happen", "happens", "explain", "describe", "compare",
+  ]);
+
+  const ctxLo = String(fullContextStr || utterance || "").toLowerCase();
+  const chooseDisambiguated = (baseKey, singKey) => {
+    const baseRow = kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(baseKey);
+    const singRow = singKey !== baseKey ? kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(singKey) : null;
+    const parenRows = kgDb
+      .prepare(
+        "SELECT * FROM concepts WHERE (key LIKE ? OR key LIKE ?) AND source IN ('wikipedia-simple', 'openalex-concepts') LIMIT 10",
+      )
+      .all(`${baseKey} (%)`, `${singKey} (%)`);
+    const pool = [];
+    const seen = new Set();
+    for (const r of [baseRow, singRow, ...parenRows]) {
+      if (r && isEncyclopedicSynthesisRow(r) && !seen.has(r.key)) {
+        seen.add(r.key);
+        pool.push(r);
+      }
+    }
+    if (pool.length === 0) return null;
+    if (pool.length === 1) return pool[0];
+    const selfSet = new Set([baseKey, singKey, ...baseKey.split(/\s+/), ...singKey.split(/\s+/)]);
+    const cues = new Set(
+      (ctxLo.match(/\b[a-z]{4,}\b/g) || []).filter((w) => !CONTENT_STOPWORDS.has(w) && !selfSet.has(w)),
+    );
+    if (/\b(compiler|code|program|programming|software|cpu|memory|kernel|thread|bytecode|runtime|algorithm|branch|speculative|computer|computing)\b/.test(ctxLo)) {
+      for (const dc of ["computing", "computer", "program", "programming", "software"]) cues.add(dc);
+    }
+    if (/\b(network|networking|packet|packets|router|traffic|tcp|udp|protocol)\b/.test(ctxLo)) {
+      for (const dc of ["networking", "network", "traffic"]) cues.add(dc);
+    }
+    if (/\b(physics|astronomy|space|gravity|relativity|star|galaxy|horizon|photon|quantum)\b/.test(ctxLo)) {
+      for (const dc of ["physics", "space-time", "relativity", "light", "gravity"]) cues.add(dc);
+    }
+    return pool
+      .map((c) => {
+        const hay = `${c.name} ${c.definition}`.toLowerCase();
+        const qual = (/\(([^)]+)\)/.exec(c.key)?.[1] || "").toLowerCase();
+        let score =
+          (c.key === baseKey || c.key === singKey ? 0.45 : 0) +
+          (c.source === "wikipedia-simple" ? 0.25 : 0.1);
+        for (const cue of cues) {
+          if (hay.includes(cue)) score += 0.9;
+          if (qual && qual.includes(cue)) score += 1.35;
+        }
+        return { c, score };
+      })
+      .sort((a, b) => b.score - a.score)[0].c;
+  };
+
+  const consumed = new Array(tokens.length).fill(false);
+  const found = [];
+  const seenConceptKeys = new Set();
+
+  for (let spanLen = Math.min(4, tokens.length); spanLen >= 1; spanLen--) {
+    for (let i = 0; i + spanLen <= tokens.length; i++) {
+      if (consumed.slice(i, i + spanLen).some(Boolean)) continue;
+      const slice = tokens.slice(i, i + spanLen);
+      if (EDGE_STOP.has(slice[0]) || EDGE_STOP.has(slice[slice.length - 1])) continue;
+      if (spanLen === 1) {
+        const w = slice[0];
+        if (w.length < 4 || CONTENT_STOPWORDS.has(w) || GENERIC_KG_BACKGROUND_WORDS.has(w)) continue;
+      }
+      const rawSpan = slice.join(" ");
+      const singSpan = [...slice.slice(0, -1), singularizeKgWord(slice[slice.length - 1])].join(" ");
+      let row = chooseDisambiguated(rawSpan, singSpan);
+
+      // 2-word stem permutation fallback (e.g., "tectonic plate" -> "plate tectonics")
+      if (!row && spanLen === 2) {
+        const revA = `${singularizeKgWord(slice[1])} ${slice[0]}`;
+        const revB = `${singularizeKgWord(slice[1])} ${singularizeKgWord(slice[0])}s`;
+        const revC = `${slice[1]} ${slice[0]}s`;
+        for (const candKey of [revA, revB, revC]) {
+          const r = chooseDisambiguated(candKey, candKey);
+          if (r) {
+            row = r;
+            break;
+          }
+        }
+      }
+
+      if (row) {
+        for (let k = i; k < i + spanLen; k++) consumed[k] = true;
+        if (!seenConceptKeys.has(row.key)) {
+          seenConceptKeys.add(row.key);
+          found.push({
+            row,
+            spanLen,
+            pos: i,
+            specificity: spanLen * 2.0 + (row.source === "wikipedia-simple" ? 0.5 : 0.3) + (i <= 3 ? 2.2 : 0),
+          });
+        }
+      }
+    }
+  }
+
+  return found.sort((a, b) => b.specificity - a.specificity || a.pos - b.pos).map((x) => x.row);
+}
+
+async function synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, stateSummary, sess) {
+  if (!kgDb) return null;
+  const raw = String(effectiveText || "").trim();
+  const lo = raw.toLowerCase();
+  if (!raw || raw.length > 260 || /```/.test(raw)) return null;
+  if (isUngroundedExtrinsicFactoidQuery(raw)) return null;
+
+  const isConceptualQuestion =
+    /[?]\s*$/.test(raw) ||
+    /^(?:how|why|what|explain|describe|compare|walk\s+me\s+through|and\s+(?:what|how|why))\b/i.test(lo);
+  if (!isConceptualQuestion) return null;
+
+  // Never intercept code, refactoring, drafting, math, workspace, computer-control, or personal-advice turns
+  if (
+    /^(?:can\s+you\s+|could\s+you\s+|please\s+)?(?:write|implement|refactor|debug|fix|optimize|port|convert|translate|draft|rewrite|shorten|tighten|summarize|critique|review|audit|spawn|launch|boot|start|open|click|type|press|navigate|go\s+to|take\s+a\s+screenshot|terminate|kill|stop|list|create|make|build|design|sketch|draw|delete|remove|rename|move|copy|calculate|compute|solve|prove)\b/i.test(
+      lo,
+    )
+  ) {
+    return null;
+  }
+  if (
+    /\b(?:in\s+python|in\s+typescript|in\s+javascript|in\s+rust|in\s+sql|python\s+function|unit\s+tests?|time\s+complexity|big-?o|status\s+page|email|memo|blog\s+post|landing\s+page|workspace|\.py\b|\.ts\b|\.js\b|\.sql\b|\.md\b|\.svg\b|\.3d\.tsx\b)\b/i.test(
+      lo,
+    )
+  ) {
+    return null;
+  }
+  if (/\b(?:i\s+feel|i\s+am\s+feeling|my\s+knee|my\s+startup|our\s+team|should\s+i|should\s+we|what\s+can\s+you\s+do|your\s+weights)\b/i.test(lo)) {
+    return null;
+  }
+
+  // Strict Epistemic OOV Guard: if any 5+-char alphabetic word in the prompt is unknown/fabricated, fail closed!
+  const alphaWords = lo.match(/\b[a-z]{5,}\b/g) || [];
+  for (const w of alphaWords) {
+    if (!isKnownKgOrEnglishWord(w)) {
+      return null;
+    }
+  }
+
+  const recentUserTurns = Array.isArray(history)
+    ? history.filter((m) => m && m.role === "user" && typeof m.text === "string").map((m) => m.text)
+    : [];
+  const prevUserText = recentUserTurns.length > 0 ? recentUserTurns[recentUserTurns.length - 1] : "";
+  const fullCtx = prevUserText ? `${prevUserText} ${raw}` : raw;
+
+  const currentConcepts = extractGroundedConceptsFromUtterance(raw, fullCtx).slice(0, 3);
+  if (currentConcepts.length === 0) return null;
+
+  // Anaphoric / multi-turn follow-up anchor ("and what role do chloroplasts play in that?")
+  const isAnaphoricFollowUp =
+    Boolean(prevUserText) &&
+    (/\b(that|it|its|they|them|those|this|there)\b/i.test(lo) ||
+      /^(?:and\b|what\s+about\b|how\s+about\b|what\s+role\b|why\s+(?:does|do)\s+(?:it|that|they)\b)/i.test(lo));
+  let priorAnchor = null;
+  if (isAnaphoricFollowUp) {
+    const prevConcepts = extractGroundedConceptsFromUtterance(prevUserText, fullCtx);
+    priorAnchor = prevConcepts.find((pc) => !currentConcepts.some((cc) => cc.key === pc.key)) || null;
+  }
+
+  const allConcepts = priorAnchor ? [...currentConcepts.slice(0, 2), priorAnchor] : currentConcepts.slice(0, 3);
+
+  // Independent DickCircuitEnergyNet verification on each constituent grounded concept (fail-closed!)
+  const energyChecks = await Promise.all(
+    allConcepts.map((c) =>
+      queryNeuralEnergy({
+        query: `What is ${c.name}?`,
+        stateSummary,
+        candidates: [`${c.name}: ${cleanEncyclopedicSummary(c.definition, 2).slice(0, 320)}`],
+      }),
+    ),
+  );
+  let maxEnergy = -Infinity;
+  for (const ec of energyChecks) {
+    const val = ec?.ok && typeof ec.candidateEnergies?.[0] === "number" ? ec.candidateEnergies[0] : Infinity;
+    if (val >= 0.8) return null;
+    if (val > maxEnergy) maxEnergy = val;
+  }
+
+  // Build grounded multi-concept & relational explanation
+  const sections = [];
+  for (const c of allConcepts) {
+    const isPrior = priorAnchor && c.key === priorAnchor.key;
+    const summary = cleanEncyclopedicSummary(c.definition, 3);
+    sections.push(
+      isPrior
+        ? `- **${c.name}** *(context from previous turn)*: ${summary}`
+        : allConcepts.length === 1
+          ? `**${c.name}** — ${summary}`
+          : `- **${c.name}**: ${summary}`,
+    );
+  }
+
+  // Extract direct cross-concept textual bridges & structural ConceptNet triples
+  const bridgeNotes = [];
+  if (allConcepts.length >= 2) {
+    for (let i = 0; i < allConcepts.length; i++) {
+      for (let j = 0; j < allConcepts.length; j++) {
+        if (i === j) continue;
+        const a = allConcepts[i];
+        const b = allConcepts[j];
+        const bBase = b.name.replace(/\s*\([^)]*\)\s*$/, "").toLowerCase();
+        const bStem = singularizeKgWord(bBase);
+        const matchingSents = String(a.definition)
+          .replace(/\s*\(\/[^)]+\/\)\s*/g, " ")
+          .split(/(?<=[.!?])\s+/)
+          .filter((s) => s.toLowerCase().includes(bBase) || (bStem.length >= 4 && s.toLowerCase().includes(bStem)));
+        if (matchingSents.length > 0 && bridgeNotes.length < 2) {
+          bridgeNotes.push(`**${a.name} ↔ ${b.name}:** ${matchingSents[0].trim()}`);
+        }
+      }
+    }
+  }
+
+  const relBadges = [];
+  for (const c of allConcepts.slice(0, 2)) {
+    const rels = sanitizeKgTriples(
+      kgDb
+        .prepare(
+          "SELECT rel, dst, MAX(weight) AS weight FROM triples WHERE src = ? AND rel IN ('IsA', 'HasA', 'PartOf', 'Causes', 'CapableOf', 'UsedFor', 'HasPrerequisite', 'HasSubevent') GROUP BY rel, dst ORDER BY weight DESC LIMIT 6",
+        )
+        .all(c.key),
+    ).slice(0, 4);
+    if (rels.length > 0) {
+      relBadges.push(`**${c.name} relations:** ` + rels.map((r) => `\`${r.rel}\` → ${r.dst}`).join(" · "));
+    }
+  }
+
+  if (sess?.spreading) {
+    sess.spreading.activate(
+      allConcepts.map((c) => c.key),
+      kgAdapter,
+      0.9,
+    );
+  }
+
+  const answerParts = [sections.join("\n\n")];
+  if (bridgeNotes.length > 0) {
+    answerParts.push(bridgeNotes.join("\n"));
+  }
+  if (relBadges.length > 0) {
+    answerParts.push(relBadges.join("\n"));
+  }
+
+  return {
+    concepts: allConcepts.map((c) => c.name),
+    maxEnergy: Number.isFinite(maxEnergy) ? maxEnergy : 0,
+    answer: answerParts.join("\n\n"),
+  };
+}
+
 function isUngroundedExtrinsicFactoidQuery(prompt) {
   const p = String(prompt || "").trim();
   const lo = p.toLowerCase();
@@ -2595,12 +2940,12 @@ registry.register({
       const fmtConstraint = extractFormatConstraints(raw);
       const parsedQ = parseNaturalQuestion(fmtConstraint.cleanedQuery);
 
-      async function lookupConceptOrWiki(term) {
+      async function lookupConceptOrWiki(term, contextText = raw) {
         const clean = String(term || "")
           .trim()
           .replace(/[?!.]+$/, "")
           .replace(
-            /\s+in\s+(?:computer\s+science|programming|software(?:\s+engineering)?|math(?:ematics)?|physics|biology|chemistry|statistics|economics|machine\s+learning|logic)$/i,
+            /\s+in\s+(?:computer\s+science|programming|software(?:\s+engineering)?|math(?:ematics)?|physics|biology|chemistry|statistics|economics|machine\s+learning|logic|networking|astronomy)$/i,
             ""
           )
           .trim();
@@ -2616,10 +2961,75 @@ registry.register({
           return w;
         }
 
-        let hit = kgDb ? kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(k) : null;
-        if (!hit && kgDb) {
-          const singK = singularizeTerm(k);
-          if (singK !== k) hit = kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(singK);
+        function isUsableConceptRow(row) {
+          if (!row || !row.definition) return false;
+          const d = String(row.definition).trim();
+          if (d.length < 24) return false;
+          if (/wikimedia disambiguation|\bmay refer to\b|is a research concept\.|^this cluster of papers\b/i.test(d)) return false;
+          return true;
+        }
+
+        const singK = singularizeTerm(k);
+        const baseHit = kgDb ? kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(k) : null;
+        const singHit = kgDb && singK !== k ? kgDb.prepare("SELECT * FROM concepts WHERE key = ?").get(singK) : null;
+        let hit = isUsableConceptRow(baseHit) ? baseHit : isUsableConceptRow(singHit) ? singHit : baseHit || singHit;
+
+        // Context-aware parenthetical sense disambiguation (e.g., "compiler vs interpreter" -> "Interpreter (computing)", "black hole in networking" -> "Black hole (networking)")
+        if (kgDb) {
+          const parenCands = kgDb
+            .prepare(
+              "SELECT * FROM concepts WHERE (key LIKE ? OR key LIKE ?) AND source IN ('wikipedia-simple', 'openalex-concepts') LIMIT 12",
+            )
+            .all(`${k} (%)`, `${singK} (%)`)
+            .filter((r) => isUsableConceptRow(r) && String(r.definition || "").trim().length >= 52);
+          const pool = [];
+          const seenKeys = new Set();
+          for (const cand of [baseHit, singHit, ...parenCands]) {
+            if (cand && isUsableConceptRow(cand) && !seenKeys.has(cand.key)) {
+              seenKeys.add(cand.key);
+              pool.push(cand);
+            }
+          }
+          if (pool.length > 1) {
+            const ctxLo = String(contextText || "").toLowerCase();
+            const selfWords = new Set([k, singK, ...k.split(/\s+/), ...singK.split(/\s+/)]);
+            const cues = new Set(
+              (ctxLo.match(/\b[a-z]{4,}\b/g) || []).filter((w) => !CONTENT_STOPWORDS.has(w) && !selfWords.has(w)),
+            );
+            if (/\b(compiler|code|program|programming|software|cpu|memory|kernel|thread|process|bytecode|runtime|algorithm|python|javascript|computer|computing)\b/.test(ctxLo)) {
+              for (const dc of ["computing", "computer", "program", "programming", "software", "code"]) cues.add(dc);
+            }
+            if (/\b(network|networking|packet|packets|router|routing|traffic|tcp|udp|ip|protocol)\b/.test(ctxLo)) {
+              for (const dc of ["networking", "network", "traffic", "packets"]) cues.add(dc);
+            }
+            if (/\b(physics|astronomy|space|gravity|relativity|star|galaxy|horizon|photon|quantum|force|mass|energy)\b/.test(ctxLo)) {
+              for (const dc of ["physics", "space-time", "relativity", "light", "gravity"]) cues.add(dc);
+            }
+            if (/\b(biology|biological|cell|cells|dna|gene|plant|plants|organelle|virus|vaccine|immune|organism)\b/.test(ctxLo)) {
+              for (const dc of ["biology", "cell", "cells", "organism", "biological"]) cues.add(dc);
+            }
+            if (cues.size > 0) {
+              const scored = pool
+                .map((c) => {
+                  const hay = `${c.name} ${c.definition}`.toLowerCase();
+                  const qualM = /\(([^)]+)\)/.exec(c.key);
+                  const qual = qualM ? qualM[1].toLowerCase() : "";
+                  let score =
+                    (c.key === k || c.key === singK ? 0.45 : 0) +
+                    (c.source === "wikipedia-simple" ? 0.25 : 0.1);
+                  for (const cue of cues) {
+                    if (hay.includes(cue)) score += 0.9;
+                    if (qual && qual.includes(cue)) score += 1.35;
+                  }
+                  if (/\b(toy company|hasbro|make-believe|live-action|television series|footballer)\b/i.test(c.definition)) {
+                    score -= 2.5;
+                  }
+                  return { c, score };
+                })
+                .sort((a, b) => b.score - a.score);
+              hit = scored[0].c;
+            }
+          }
         }
         // Exact WordNet 3.1 `senses` lemma lookup BEFORE multi-word FTS (prevents 1-word "precision" from drifting to modifier compound "precision cookie"!)
         if (!hit && kgDb && k.split(/\s+/).length <= 2) {
@@ -2789,7 +3199,8 @@ registry.register({
 
       // Side-by-side Concept Comparison ("difference between PyTorch and TensorFlow", "explain the difference between courage and recklessness in two sentences")
       if (parsedQ.kind === "comparison" && parsedQ.topicA && parsedQ.topicB) {
-        const [a, b] = await Promise.all([lookupConceptOrWiki(parsedQ.topicA), lookupConceptOrWiki(parsedQ.topicB)]);
+        const cmpCtx = `${raw} ${parsedQ.topicA} ${parsedQ.topicB}`;
+        const [a, b] = await Promise.all([lookupConceptOrWiki(parsedQ.topicA, cmpCtx), lookupConceptOrWiki(parsedQ.topicB, cmpCtx)]);
         if (a && b) {
           const sim = learnedEmbeddings ? learnedEmbeddings.similarity(a.name, b.name) : null;
           const answer = formatGroundedComparison(a, b, fmtConstraint, sim);
@@ -4318,6 +4729,43 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      // Greets cleanly and warmly
+      if (/^(hi|hello|hey|yo|sup|good\s+(?:morning|afternoon|evening))[!?.]*$/i.test(lo)) {
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "greeting",
+          answer: `Hey! Running on **DICK-${variant}**. What's on your mind — want to talk something through, drop an image in, co-build a deck/3D scene/spreadsheet, or spin up background research subagents?`,
+          traceLines: [...traceLines, `greeting: DICK-${variant}`],
+        });
+      }
+
+      // Architectural & Variant-Specific Self-Introspection ("what model variant am I talking to?", "are you wrapping an openai/anthropic api?", "how big are your neural weights?")
+      const VARIANT_PARAM_LABELS = { small: "11.75M", medium: "21.43M", large: "40.89M" };
+      if (
+        /\b(what\s+model(?:\s+variant)?\s+(?:am\s+i\s+talking\s+to|are\s+you)|which\s+(?:dick\s+)?variant\s+are\s+you|wrapping\s+(?:an?\s+)?(?:openai|anthropic|claude|gpt|gemini|external\s+llm)|calling\s+(?:openai|claude|gpt)|under\s+the\s+hood.*(?:llm|api|weights)|what\s+(?:operators?|packs?)\s+(?:do\s+you\s+have|are\s+loaded)|how\s+big\s+are\s+your\s+(?:neural\s+)?weights)\b/i.test(
+          lo
+        )
+      ) {
+        const packs = structuralRuntime.definitionGraph.listPacks();
+        const cards = structuralRuntime.definitionGraph.toControllerCards();
+        const libBytes = structuralRuntime.definitionGraph.serializedLibraryBytes();
+        const activeParams = VARIANT_PARAM_LABELS[variant] || "40.89M";
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "structural:architecture_introspection",
+          provenanceMode: "executable_reasoning",
+          answer:
+            `You are currently talking to **DICK-${variant}** (**${activeParams}** from-scratch recurrent parameters, running 100% locally with **zero external LLM APIs**):\n\n` +
+            `- **Active Recurrent Model:** \`DICK-${variant}\` (**${activeParams}** params — exact triangular 32-chunk Gated DeltaNet + weight-tied UT-loop recurrence + localized Product-Key Memory; full series: \`DICK-small\` **11.75M**, \`DICK-medium\` **21.43M**, \`DICK-large\` **40.89M**)\n` +
+            `- **Learned Compositional Controller:** \`DickCognitiveControllerNet\` (**8.24M** from-scratch params, Dual-Tower BPE + 4-Head State-to-Signature Cross-Attention + calibrated epistemic uncertainty head)\n` +
+            `- **Structural Vision Backbone:** \`DickStructuralVisionNetV2\` (**2.55M** stride-4 spatial grid) + \`DickStructuralVisionNet\` (**3.61M**)\n` +
+            `- **Admitted Structural Library:** **${packs.length} packs**, **${cards.length} typed operators & cross-resolution bridges** (**${(libBytes / 1024).toFixed(1)} KB** content-addressed JSON contracts)`,
+          traceLines: [...traceLines, `structural_introspection(DICK-${variant})`],
+        });
+      }
+
       // ── Path G: Joint Pairwise Energy-Gated Knowledge Circuit + Direct Native `DICK-{small|medium|large}` Circuit Weights ──
       const isFirstPersonAffectOrGreeting =
         /^(hi|hello|hey|yo|sup|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you)\b/i.test(lo) ||
@@ -4410,43 +4858,22 @@ const server = http.createServer(async (req, res) => {
             });
           }
         }
-      }
 
-      // Greets cleanly and warmly
-      if (/^(hi|hello|hey|yo|sup|good\s+(?:morning|afternoon|evening))[!?.]*$/i.test(lo)) {
-        return sendJson(res, 200, {
-          ok: true,
-          variant: `DICK-${variant}`,
-          circuit: "greeting",
-          answer: `Hey! Running on **DICK-${variant}**. What's on your mind — want to talk something through, drop an image in, co-build a deck/3D scene/spreadsheet, or spin up background research subagents?`,
-          traceLines: [...traceLines, `greeting: DICK-${variant}`],
-        });
-      }
-
-      //Architectural & Variant-Specific Self-Introspection ("what model variant am I talking to?", "are you wrapping an openai/anthropic api?", "how big are your neural weights?")
-      const VARIANT_PARAM_LABELS = { small: "11.75M", medium: "21.43M", large: "40.89M" };
-      if (
-        /\b(what\s+model(?:\s+variant)?\s+(?:am\s+i\s+talking\s+to|are\s+you)|which\s+(?:dick\s+)?variant\s+are\s+you|wrapping\s+(?:an?\s+)?(?:openai|anthropic|claude|gpt|gemini|external\s+llm)|calling\s+(?:openai|claude|gpt)|under\s+the\s+hood.*(?:llm|api|weights)|what\s+(?:operators?|packs?)\s+(?:do\s+you\s+have|are\s+loaded)|how\s+big\s+are\s+your\s+(?:neural\s+)?weights)\b/i.test(
-          lo
-        )
-      ) {
-        const packs = structuralRuntime.definitionGraph.listPacks();
-        const cards = structuralRuntime.definitionGraph.toControllerCards();
-        const libBytes = structuralRuntime.definitionGraph.serializedLibraryBytes();
-        const activeParams = VARIANT_PARAM_LABELS[variant] || "40.89M";
-        return sendJson(res, 200, {
-          ok: true,
-          variant: `DICK-${variant}`,
-          circuit: "structural:architecture_introspection",
-          provenanceMode: "executable_reasoning",
-          answer:
-            `You are currently talking to **DICK-${variant}** (**${activeParams}** from-scratch recurrent parameters, running 100% locally with **zero external LLM APIs**):\n\n` +
-            `- **Active Recurrent Model:** \`DICK-${variant}\` (**${activeParams}** params — exact triangular 32-chunk Gated DeltaNet + weight-tied UT-loop recurrence + localized Product-Key Memory; full series: \`DICK-small\` **11.75M**, \`DICK-medium\` **21.43M**, \`DICK-large\` **40.89M**)\n` +
-            `- **Learned Compositional Controller:** \`DickCognitiveControllerNet\` (**8.24M** from-scratch params, Dual-Tower BPE + 4-Head State-to-Signature Cross-Attention + calibrated epistemic uncertainty head)\n` +
-            `- **Structural Vision Backbone:** \`DickStructuralVisionNetV2\` (**2.55M** stride-4 spatial grid) + \`DickStructuralVisionNet\` (**3.61M**)\n` +
-            `- **Admitted Structural Library:** **${packs.length} packs**, **${cards.length} typed operators & cross-resolution bridges** (**${(libBytes / 1024).toFixed(1)} KB** content-addressed JSON contracts)`,
-          traceLines: [...traceLines, `structural_introspection(DICK-${variant})`],
-        });
+        // Compositional Multi-Concept & Relational KG Synthesis for open-ended "how/why/what happens/what role" & anaphoric follow-up questions
+        const multiKg = await synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, stateSummary, sess);
+        if (multiKg) {
+          traceLines.push(
+            `kg_multi_concept_synthesis: concepts=[${multiKg.concepts.join(", ")}] · E_max=${multiKg.maxEnergy.toFixed(2)}`,
+          );
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: "kg_multi_concept_synthesis",
+            provenanceMode: "retrieved_knowledge",
+            answer: multiKg.answer,
+            traceLines,
+          });
+        }
       }
 
       // Direct Native `DICK-{small|medium|large}` Circuit Model Forward Pass with Fast Single-Pass Rollout, Epistemic Factoid Abstention & Strict Degeneracy Verifier!

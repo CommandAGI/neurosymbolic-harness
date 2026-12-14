@@ -1559,6 +1559,60 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 62. Wave 14A: Grounded Multi-Concept KG Synthesis & Anaphoric Follow-Up Bridging (Photosynthesis -> Chloroplasts, Vaccines, Plate Tectonics) ──
+  {
+    sessionId: "fuzz_wave14_kg_multiconcept_science",
+    category: "wave14_grounded_multiconcept_kg_and_disambiguation",
+    turns: [
+      {
+        prompt: "how does photosynthesis convert sunlight into chemical energy?",
+        mustMatch: /Photosynthesis[\s\S]*carbohydrates|sugars/i,
+      },
+      {
+        prompt: "and what role do chloroplasts play in that?",
+        mustMatch: /Chloroplast[\s\S]*Photosynthesis/i,
+      },
+      {
+        prompt: "how do vaccines train the human immune system?",
+        mustMatch: /Immune system[\s\S]*Vaccine|Vaccine[\s\S]*Immune system/i,
+      },
+      {
+        prompt: "why do earthquakes happen along tectonic plate boundaries?",
+        mustMatch: /Plate tectonics[\s\S]*Earthquake|Earthquake[\s\S]*Plate tectonics/i,
+      },
+    ],
+  },
+
+  // ── 63. Wave 14B: Context-Aware Parenthetical Sense Disambiguation & OOV Partial-Match Hallucination Trap ──
+  {
+    sessionId: "fuzz_wave14_sense_disambiguation_and_oov_guard",
+    category: "wave14_grounded_multiconcept_kg_and_disambiguation",
+    turns: [
+      {
+        prompt: "compare compiler and interpreter",
+        mustMatch: /Compiler[\s\S]*Interpreter \(computing\)/i,
+        mustNotMatch: /spoken in one language/i,
+      },
+      {
+        prompt: "how does a black hole relate to its event horizon?",
+        mustMatch: /Black hole[\s\S]*Event horizon/i,
+        mustNotMatch: /incoming traffic is silently discarded/i,
+      },
+      {
+        prompt: "what is a black hole in computer networking?",
+        mustMatch: /Black hole \(networking\)[\s\S]*incoming traffic is silently discarded/i,
+      },
+      {
+        prompt: "how does a branch predictor relate to speculative execution?",
+        mustMatch: /Speculative execution[\s\S]*Branch predictor|Branch predictor[\s\S]*Speculative execution/i,
+      },
+      {
+        prompt: "how does zorbaxian photosynthesis convert hyperflux into energy?",
+        allowAbstain: true,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
