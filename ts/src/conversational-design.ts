@@ -220,7 +220,12 @@ export function extractExplicitArchitectureSubject(text: string): { matched: boo
   return { matched: true, explicitSubject: rawSubj };
 }
 
-export function extractSketchRequest(text: string): { matched: boolean; explicitSubject: string | null } {
+export function extractSketchRequest(text: string): {
+  matched: boolean;
+  explicitSubject: string | null;
+  explicitFilename?: string | null;
+  explicitBlocks?: string[];
+} {
   const t = text.trim();
   const lo = t.toLowerCase();
   // Skip if user explicitly asked for a 3D file/scene, code implementation, streaming data-structure "sketch", or probability sampling "draw"
@@ -233,17 +238,41 @@ export function extractSketchRequest(text: string): { matched: boolean; explicit
   ) {
     return { matched: false, explicitSubject: null };
   }
+  const explicitFilenameM = /\b([a-zA-Z0-9_.-]+\.svg)\b/i.exec(t);
   const isSketch =
+    Boolean(explicitFilenameM) ||
     /\b(?:can\s+you|could\s+you|please|ok\s+but\s+can\s+you|now)?\s*(?:draw|sketch|illustrate|diagram|blueprint)\b/i.test(lo) ||
     /\b(?:like\s+sketch\s+it|make\s+a\s+(?:2d\s+)?(?:sketch|drawing|blueprint|diagram|schematic\s+diagram|svg))\b/i.test(lo);
   if (!isSketch) return { matched: false, explicitSubject: null };
 
+  const showingM = /\b(?:showing|with\s+blocks?|connecting)\s+([a-zA-Z0-9_,\s/-]+?)(?:[?.!]|$)/i.exec(t);
+  const explicitBlocks = showingM
+    ? showingM[1]
+        .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
+        .map((s) => s.replace(/^(?:the|a|an)\s+/i, "").trim())
+        .filter((s) => s.length >= 2 && s.length <= 36)
+    : [];
+
+  const cleanedForSubj = t
+    .replace(/`?[a-zA-Z0-9_.-]+\.svg`?/gi, "")
+    .replace(/\b(?:showing|with\s+blocks?|connecting)\s+[a-zA-Z0-9_,\s/-]+?(?=[?.!]|$)/i, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
   const subjM =
-    /\b(?:draw|sketch|diagram|illustrate|blueprint)\s+(?:me\s+)?(?:a\s+|an\s+|the\s+)?(?:2d\s+)?(?:sketch\s+of\s+|diagram\s+of\s+|blueprint\s+of\s+|picture\s+of\s+)?(.+?)(?:\s+like\s+sketch\s+it|\s+for\s+me|[?.!]|$)/i.exec(
-      t
+    /\b(?:draw|sketch|diagram|illustrate|blueprint|create|make)\s+(?:me\s+)?(?:a\s+|an\s+|the\s+)?(?:2d\s+)?(?:(?:system\s+)?block\s+diagram(?:\s+(?:of|for))?\s+|sketch\s+of\s+|diagram\s+of\s+|blueprint\s+of\s+|picture\s+of\s+)?(.+?)(?:\s+like\s+sketch\s+it|\s+for\s+me|[?.!]|$)/i.exec(
+      cleanedForSubj,
     );
-  const candidate = subjM?.[1] ? cleanExtractedSubject(subjM[1]) : null;
-  return { matched: true, explicitSubject: candidate };
+  const fallbackFromFile = explicitFilenameM
+    ? explicitFilenameM[1].replace(/\.svg$/i, "").replace(/[-_]+/g, " ")
+    : null;
+  const candidate = (subjM?.[1] ? cleanExtractedSubject(subjM[1]) : null) || fallbackFromFile;
+  return {
+    matched: true,
+    explicitSubject: candidate,
+    explicitFilename: explicitFilenameM ? explicitFilenameM[1] : null,
+    explicitBlocks,
+  };
 }
 
 export function composeProjectAndSubsystem(project: string, subsystem: string): string {
@@ -735,7 +764,11 @@ function escXml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
 }
 
-export function synthesizeVectorBlueprintSvg(subject: string, domain?: DesignDomainKind): {
+export function synthesizeVectorBlueprintSvg(
+  subject: string,
+  domain?: DesignDomainKind,
+  opts?: { explicitFilename?: string | null; explicitBlocks?: string[] },
+): {
   filename: string;
   svg: string;
   title: string;
@@ -744,7 +777,7 @@ export function synthesizeVectorBlueprintSvg(subject: string, domain?: DesignDom
   const lo = subject.toLowerCase();
   const dom = domain || classifyDesignDomain(subject);
   const slug = slugifySubject(subject);
-  const filename = `${slug}-blueprint.svg`;
+  const filename = opts?.explicitFilename || `${slug}-blueprint.svg`;
   const title = `${titleCaseSubject(subject)} — Engineering Blueprint`;
 
   const headerAndGrid = (subLabel: string) => `<?xml version="1.0" encoding="UTF-8"?>
@@ -1017,6 +1050,46 @@ export function synthesizeVectorBlueprintSvg(subject: string, domain?: DesignDom
     };
   }
 
+  // 3b. Custom Named Block Diagram when user specifies explicit subsystem blocks (`showing Battery, Motor Controller, ...`)
+  if (opts?.explicitBlocks && opts.explicitBlocks.length >= 2) {
+    const blocks = opts.explicitBlocks.slice(0, 6);
+    const cols = blocks.length <= 3 ? blocks.length : Math.ceil(blocks.length / 2);
+    const nodeBoxes = blocks
+      .map((b, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const x = 72 + col * Math.floor(680 / cols);
+        const y = 140 + row * 175;
+        const w = Math.min(210, Math.floor(640 / cols) - 24);
+        const stroke = ["#38bdf8", "#fbbf24", "#4ade80", "#818cf8", "#f472b6", "#2dd4bf"][idx % 6];
+        const nextCol = (idx + 1) % cols;
+        const nextRow = Math.floor((idx + 1) / cols);
+        const nx = 72 + nextCol * Math.floor(680 / cols);
+        const ny = 140 + nextRow * 175;
+        const link =
+          idx < blocks.length - 1
+            ? `<line x1="${x + w}" y1="${y + 42}" x2="${nx}" y2="${ny + 42}" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowCyan)"/>`
+            : "";
+        return `
+    <rect x="${x}" y="${y}" width="${w}" height="84" rx="10" fill="#12263f" stroke="${stroke}" stroke-width="2"/>
+    <text x="${x + w / 2}" y="${y + 38}" fill="#f8fafc" font-size="12" font-weight="700" text-anchor="middle">${escXml(titleCaseSubject(b))}</text>
+    <text x="${x + w / 2}" y="${y + 58}" fill="${stroke}" font-size="9.5" text-anchor="middle">MODULE #${idx + 1} · BUS NODE</text>
+    ${link}`;
+      })
+      .join("");
+    const svg = `${headerAndGrid("SYSTEM BLOCK DIAGRAM & SUBSYSTEM INTERCONNECT TOPOLOGY")}
+  <g>${nodeBoxes}
+  </g>
+</svg>
+`;
+    return {
+      filename,
+      svg,
+      title,
+      callouts: blocks.map((b, i) => `**Node ${i + 1}: ${titleCaseSubject(b)}** — interconnected on primary power & telemetry bus`),
+    };
+  }
+
   // 4. General 4-Layer Hardware / Software System Blueprint Schematic (works for ANY subject!)
   const spec = buildArchitectureSpec(subject, dom);
   const tierBoxes = spec.tiers
@@ -1087,7 +1160,10 @@ export function runDesignDialogueTurn(params: {
       };
     }
     const dom = classifyDesignDomain(targetSubject);
-    const bp = synthesizeVectorBlueprintSvg(targetSubject, dom);
+    const bp = synthesizeVectorBlueprintSvg(targetSubject, dom, {
+      explicitFilename: sketchReq.explicitFilename,
+      explicitBlocks: sketchReq.explicitBlocks,
+    });
     return {
       handled: true,
       route: "design:vector_blueprint_svg",

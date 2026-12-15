@@ -59,13 +59,18 @@ export declare function extractExplicitArchitectureSubject(text: string): {
 export declare function extractSketchRequest(text: string): {
     matched: boolean;
     explicitSubject: string | null;
+    explicitFilename?: string | null;
+    explicitBlocks?: string[];
 };
 export declare function composeProjectAndSubsystem(project: string, subsystem: string): string;
 /**
  * Reconstruct the active multi-turn collaborative design frame from conversation history + workspace files.
  */
 export declare function inferDesignDialogueFrame(prompt: string, history?: DesignHistoryTurn[], workspaceFilePaths?: string[]): DesignDialogueFrame;
-export declare function synthesizeVectorBlueprintSvg(subject: string, domain?: DesignDomainKind): {
+export declare function synthesizeVectorBlueprintSvg(subject: string, domain?: DesignDomainKind, opts?: {
+    explicitFilename?: string | null;
+    explicitBlocks?: string[];
+}): {
     filename: string;
     svg: string;
     title: string;

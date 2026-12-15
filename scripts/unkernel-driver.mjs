@@ -714,12 +714,15 @@ export async function actOnUnkernelWithHarness({
         }
       } else if (sg.expectedFile?.path) {
         const fp = cleanShellPath(sg.expectedFile.path);
+        const needContent = Boolean(sg.expectedFile.content);
+        const readBodyCmd = needContent ? `cat` : `ls -la`;
         const script = fp.startsWith("/")
-          ? `if [ -f "${fp}" ]; then printf 'FOUND:'; cat "${fp}"; exit 0; fi; exit 1`
-          : `for d in /root /home/user /tmp .; do if [ -f "$d/${fp}" ]; then printf 'FOUND:'; cat "$d/${fp}"; exit 0; fi; done; exit 1`;
+          ? `if [ -e "${fp}" ]; then printf 'FOUND:'; ${readBodyCmd} "${fp}"; exit 0; fi; exit 1`
+          : `for d in /root /home/user /tmp .; do if [ -e "$d/${fp}" ]; then printf 'FOUND:'; ${readBodyCmd} "$d/${fp}"; exit 0; fi; done; exit 1`;
         const probe = await session.comp.exec("sh", ["-c", script], { user: "root" });
         if (probe.exitCode === 0 && String(probe.stdout || "").startsWith("FOUND:")) {
           const actualContent = String(probe.stdout).slice("FOUND:".length).trim();
+          if (!needContent && actualContent) capturedOutput = actualContent;
           postOk = !sg.expectedFile.content || actualContent.includes(sg.expectedFile.content.trim());
         } else {
           postOk = false;
@@ -827,7 +830,7 @@ export async function actOnUnkernelWithHarness({
       outcomes: stepOutcomes,
       postconditionMet: postOk,
       note: postOk
-        ? `Step ${i + 1}: ${sg.kind} -> ${matchedControl ?? "ok"} (verified)`
+        ? `Step ${i + 1}: ${sg.kind} -> ${matchedControl ?? "ok"}${sg.kind === "shell_command" && sg.command ? ` (\`${sg.command}\`)` : ""} (verified)`
         : abortedReason || `Step ${i + 1}: ${sg.kind} postcondition failed`,
     });
     if (!postOk) break;

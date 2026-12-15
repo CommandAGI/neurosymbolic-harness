@@ -136,6 +136,42 @@ function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename
     }
   }
 
+  // Quantitative / Engineering / JSON-emitting workspace Python scripts (e.g. solar watt-hours, power budget, status JSON)
+  const wattM = /\b(\d+(?:\.\d+)?)\s*(?:-\s*)?(?:w|watt|watts)\b/i.exec(prompt);
+  const hoursM = /\b(\d+(?:\.\d+)?)\s*(?:peak\s+sun\s+|sun\s+)?(?:h|hr|hrs|hour|hours)\b/i.exec(prompt);
+  if (wattM && hoursM && /\b(?:watt[-\s]*hours?|wh\b|kwh\b|energy|power|solar)\b/i.test(lo)) {
+    const watts = Number(wattM[1]);
+    const hours = Number(hoursM[1]);
+    return {
+      filename: explicitFilename,
+      fnName: "compute_daily_watt_hours",
+      description: `solar energy calculator \`compute_daily_watt_hours(${watts}W, ${hours}h)\``,
+      code:
+        `def compute_daily_watt_hours(power_watts: float, sun_hours: float) -> float:\n` +
+        `    return round(power_watts * sun_hours, 4)\n\n` +
+        `if __name__ == "__main__":\n` +
+        `    wh = compute_daily_watt_hours(${watts}, ${hours})\n` +
+        `    print(f"Daily energy: {wh} Wh ({wh / 1000.0:.4f} kWh)")\n`,
+    };
+  }
+
+  const printLitM = /\bthat\s+prints\s+(?:the\s+json\s+)?(?:`([^`]+)`|'([^']+)'|"([^"]+)")/i.exec(prompt);
+  if (printLitM) {
+    const payload = (printLitM[1] ?? printLitM[2] ?? printLitM[3] ?? "").trim();
+    if (payload && payload.length <= 240 && !/[\r\n]/.test(payload)) {
+      return {
+        filename: explicitFilename,
+        fnName: "main",
+        description: `script \`${explicitFilename}\``,
+        code:
+          `def main() -> None:\n` +
+          `    print(${JSON.stringify(payload)})\n\n` +
+          `if __name__ == "__main__":\n` +
+          `    main()\n`,
+      };
+    }
+  }
+
   // Fallback: check general verified Python code synthesizer (`tryGenerateCode`)
   const gen = tryGenerateCode(prompt);
   if (gen?.handled) {
@@ -229,18 +265,21 @@ function inferPrimitiveForCustomPart(partLabel: string): { shape: Parsed3DPart["
 }
 
 function extractCustomAddPartLabels(prompt: string): string[] {
-  const m = /\b(?:add|attach|mount|insert|place|put|include)\s+(.+?)(?:\s+(?:to|on|onto|into|in)\s+(?:it|the\s+[a-z0-9_-]+|this(?:\s+scene|\s+model|\s+file)?))?[?.!]*$/i.exec(
-    prompt.trim()
-  );
+  const m =
+    /\b(?:add|attach|mount|insert|place|put|include)\s+(.+?)(?:\s+(?:to|on|onto|into|in)\s+(?:`?[a-zA-Z0-9_.-]+\.3d\.tsx`?|it|the\s+[a-z0-9_-]+|this(?:\s+scene|\s+model|\s+file)?))?[?.!]*$/i.exec(
+      prompt.trim(),
+    );
   if (!m || !m[1]) return [];
   return m[1]
+    .replace(/\s+(?:to|on|onto|into|in)\s+`?[a-zA-Z0-9_.-]+\.3d\.tsx`?\s*$/i, "")
     .split(/\s*(?:,|\band\b|\+)\s*/i)
     .map((chunk) =>
       chunk
         .trim()
         .replace(/^(?:a|an|the|some|two|three|\d+)\s+/i, "")
+        .replace(/\s+(?:to|on|onto|into|in)\s+`?[a-zA-Z0-9_.-]+\.3d\.tsx`?$/i, "")
         .replace(/\s+(?:together|please|right\s+now|too|as\s+well)$/i, "")
-        .trim()
+        .trim(),
     )
     .filter((s) => s.length >= 2 && s.length <= 42 && !/^(?:stuff|tuff|things|it|more)$/i.test(s));
 }
@@ -780,36 +819,80 @@ export async function runWorkspaceAgentTurn(params: {
   }
 
   // ── 2d. Formula Spreadsheet & Bill-of-Materials (`.csv`) Authoring ──
+  const explicitCsvFileM = /\b([a-zA-Z0-9_.-]+\.(?:csv|tsv))\b/i.exec(text);
   const activeSheet = files.find((f) => f.path.endsWith(".csv") || f.path.endsWith(".tsv"))?.path ?? null;
   const wantsSheetAction =
     !asksSubagents &&
     !/\b(empty|blank)\b/i.test(lo) &&
-    /\b(make|create|build|draft|write|generate|export|populate)\b/i.test(lo) &&
-    /\b(bom\b|bill\s+of\s+materials|spreadsheet|\.csv\b|budget\s+sheet|cost\s+table)\b/i.test(lo);
+    (Boolean(explicitCsvFileM) ||
+      (/\b(make|create|build|draft|write|generate|export|populate)\b/i.test(lo) &&
+        /\b(bom\b|bill\s+of\s+materials|spreadsheet|\.csv\b|budget\s+sheet|cost\s+table)\b/i.test(lo)));
 
   if (wantsSheetAction) {
-    const subj = contextSubject || extractTopicFromPrompt(text) || "System";
-    const isBom = /\b(bom\b|bill\s+of\s+materials)\b/i.test(lo) || /\b(robot|hand|actuator|drone|quadcopter|pcb|hardware|wearable|bci)\b/i.test(subj);
+    const subj =
+      (explicitCsvFileM ? explicitCsvFileM[1].replace(/[-_]?(?:bom|sheet|model)?\.(?:csv|tsv)$/i, "").replace(/[-_]+/g, " ") : "") ||
+      contextSubject ||
+      extractTopicFromPrompt(text) ||
+      "System";
+    const isBom =
+      /\b(bom\b|bill\s+of\s+materials)\b/i.test(lo) ||
+      /\b(robot|rover|hand|actuator|drone|quadcopter|pcb|hardware|wearable|bci)\b/i.test(subj);
     const slug = slugifySubject(subj);
-    const target = activeSheet || (isBom ? `${slug}-bom.csv` : `${slug}-model.csv`);
-    const csvContent = isBom
-      ? [
-          "Part,Subsystem,Qty,Unit_Cost_USD,Line_Total_USD,Notes",
-          `Primary Actuators (${titleCaseSubject(subj)}),Actuation,4,145,=C2*D2,QDD BLDC + integrated FOC driver`,
-          "14-bit Magnetic Joint Encoders,Sensing,4,18,=C3*D3,AS5048A SPI absolute angle feedback",
-          "Machined 7075-T6 Structural Frame,Mechanical,1,210,=C4*D4,CNC anodized chassis & bearing seats",
-          "Force / Tactile Contact Sensors,Sensing,4,32,=C5*D5,500 Hz 3-axis load / contact pads",
-          "Real-Time Control & CAN-FD Spine PCB,Electronics,1,85,=C6*D6,STM32H7 + STO hardware watchdog",
-          "Power Bus Harness & Fasteners,Electrical,1,42,=C7*D7,24V/48V daisy-chain trunk + connectors",
-          "TOTAL_BOM,All,=SUM(C2:C7),,=SUM(E2:E7),Rev-A prototype unit BOM",
-        ].join("\n") + "\n"
-      : [
-          "Category,Month_1_USD,Month_2_USD,Month_3_USD,Quarter_Total_USD",
-          "Engineering & Prototyping,4200,3800,3500,=SUM(B2:D2)",
-          "Compute & Testing Infrastructure,650,720,800,=SUM(B3:D3)",
-          "Pilot Customer Revenue,1500,4500,9200,=SUM(B4:D4)",
-          "Net Cash Flow,=B4-B2-B3,=C4-C2-C3,=D4-D2-D3,=SUM(B5:D5)",
-        ].join("\n") + "\n";
+    const target = explicitCsvFileM ? explicitCsvFileM[1] : activeSheet || (isBom ? `${slug}-bom.csv` : `${slug}-model.csv`);
+    const customItemsM = /\bfor\s+([a-zA-Z0-9_,\s-]+?)(?:[.!]|$)/i.exec(text);
+    const customBomItems =
+      isBom && customItemsM
+        ? customItemsM[1]
+            .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
+            .map((s) => s.replace(/^(?:the|those|these|a|an)\s+/i, "").trim())
+            .filter((s) => s.length >= 2 && s.length <= 40 && !/\b(?:csv|spreadsheet|column|total)\b/i.test(s))
+        : [];
+    const csvContent =
+      isBom && customBomItems.length >= 2
+        ? [
+            "Item,Subsystem,Qty,UnitCost,Total,Notes",
+            ...customBomItems.map((item, idx) => {
+              const rowNum = idx + 2;
+              const ilo = item.toLowerCase();
+              const qty = /wheels?/.test(ilo) ? 4 : /motors?|servos?|actuators?/.test(ilo) ? 4 : 1;
+              const cost = /chassis|frame/.test(ilo)
+                ? 240
+                : /solar|panel|wing/.test(ilo)
+                  ? 185
+                  : /camera|mast|lidar/.test(ilo)
+                    ? 160
+                    : /wheel/.test(ilo)
+                      ? 65
+                      : 95;
+              const sub = /solar|battery|power/.test(ilo)
+                ? "Power"
+                : /camera|mast|lidar|sensor/.test(ilo)
+                  ? "Sensing"
+                  : /wheel|motor|servo/.test(ilo)
+                    ? "Mobility"
+                    : "Structure";
+              return `${titleCaseSubject(item)},${sub},${qty},${cost},=C${rowNum}*D${rowNum},Flight-grade module`;
+            }),
+            `TOTAL_BOM,All,=SUM(C2:C${customBomItems.length + 1}),,=SUM(E2:E${customBomItems.length + 1}),Prototype BOM total`,
+          ].join("\n") + "\n"
+        : isBom
+          ? [
+              "Part,Subsystem,Qty,Unit_Cost_USD,Line_Total_USD,Notes",
+              `Primary Actuators (${titleCaseSubject(subj)}),Actuation,4,145,=C2*D2,QDD BLDC + integrated FOC driver`,
+              "14-bit Magnetic Joint Encoders,Sensing,4,18,=C3*D3,AS5048A SPI absolute angle feedback",
+              "Machined 7075-T6 Structural Frame,Mechanical,1,210,=C4*D4,CNC anodized chassis & bearing seats",
+              "Force / Tactile Contact Sensors,Sensing,4,32,=C5*D5,500 Hz 3-axis load / contact pads",
+              "Real-Time Control & CAN-FD Spine PCB,Electronics,1,85,=C6*D6,STM32H7 + STO hardware watchdog",
+              "Power Bus Harness & Fasteners,Electrical,1,42,=C7*D7,24V/48V daisy-chain trunk + connectors",
+              "TOTAL_BOM,All,=SUM(C2:C7),,=SUM(E2:E7),Rev-A prototype unit BOM",
+            ].join("\n") + "\n"
+          : [
+              "Category,Month_1_USD,Month_2_USD,Month_3_USD,Quarter_Total_USD",
+              "Engineering & Prototyping,4200,3800,3500,=SUM(B2:D2)",
+              "Compute & Testing Infrastructure,650,720,800,=SUM(B3:D3)",
+              "Pilot Customer Revenue,1500,4500,9200,=SUM(B4:D4)",
+              "Net Cash Flow,=B4-B2-B3,=C4-C2-C3,=D4-D2-D3,=SUM(B5:D5)",
+            ].join("\n") + "\n";
 
     workspaces.writeFile(chatId, target, csvContent, "DICK", `Built formula spreadsheet ${target}`);
     steps.push({ tool: "sheet_author", args: { path: target, isBom }, ok: true, summary: `Wrote formula spreadsheet ${target}`, path: target });

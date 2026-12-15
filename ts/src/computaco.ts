@@ -202,7 +202,7 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
   // Split compound clauses on `, then `, `, and <verb>`, `, <verb>`, ` and then `, ` then `, `;`, or ` and <imperative-verb>`
   const rawClauses = masked
     .split(
-      /\s*(?:,\s*then\s+|,?\s+and\s+then\s+|\s+then\s+|;\s*|(?:,\s*and\s+|,\s+|\s+and\s+)(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list|check|print|display|inspect|get|apply|cd|change|search|grep|find|count)\b))/i,
+      /\s*(?:,\s*then\s+|,?\s+and\s+then\s+|\s+then\s+|;\s*|(?:,\s*and\s+|,\s+|\s+and\s+)(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list|check|verify|tar|archive|compress|zip|untar|extract|print|display|inspect|get|apply|cd|change|search|grep|find|count)\b))/i,
     )
     .map((c) =>
       unmask(c)
@@ -232,6 +232,7 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
   const subgoals: GuiSubgoal[] = [];
   let terminalContextActive = false;
   let activeShellCwd: string | null = null;
+  let lastScriptPath: string | null = null;
   const resolveWithCwd = (fp: string): string => {
     const clean = fp.trim();
     if (!activeShellCwd || clean.startsWith("/") || clean.startsWith("~")) return clean;
@@ -441,6 +442,76 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
       continue;
     }
 
+    // 3b-2. Write a Python/Shell script in OS ("write a python script app/healthcheck.py that prints '{"status": "ok"}'")
+    const writePyScriptM =
+      /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(python|bash|shell)\s+(?:script|file|program)\s+(?:named\s+|called\s+)?([^\s"']+|["'`][^"'`]+["'`])(?:\s+that\s+prints\s+([\s\S]+)|\s+(?:containing|with)\s+([\s\S]+))?$/i.exec(
+        clause,
+      );
+    if (writePyScriptM) {
+      const lang = writePyScriptM[1].toLowerCase();
+      const filePath = resolveWithCwd(stripOuterQuotes(writePyScriptM[2].trim()));
+      const printPayloadRaw = writePyScriptM[3] ? stripOuterQuotes(writePyScriptM[3].trim()) : "";
+      const bodyPayloadRaw = writePyScriptM[4] ? stripOuterQuotes(writePyScriptM[4].trim()) : "";
+      const scriptBody = printPayloadRaw
+        ? lang === "python"
+          ? `print(${JSON.stringify(printPayloadRaw)})`
+          : `printf '%s\\n' ${shellSingleQuote(printPayloadRaw)}`
+        : bodyPayloadRaw || (lang === "python" ? 'print("ok")' : "echo ok");
+      lastScriptPath = filePath;
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({
+        kind: "shell_command",
+        command: `${ensureParentDirPrefix(filePath)}printf '%s\\n' ${shellSingleQuote(scriptBody)} > ${shellSingleQuote(filePath)}`,
+        expectedFile: { path: filePath },
+        rawClause: clause,
+      });
+      continue;
+    }
+
+    // 3b-3. Tar / archive directory or file ("tar app into app_backup.tar.gz", "archive folder logs to logs.tar.gz")
+    const tarArchiveM =
+      /^(?:tar|archive|compress)\s+(?:the\s+)?(?:(?:folder|directory|dir)\s+)?([^\s"']+|["'`][^"'`]+["'`])\s+(?:into|to|as)\s+([^\s"']+|["'`][^"'`]+["'`])$/i.exec(
+        clause,
+      );
+    if (tarArchiveM) {
+      const srcPath = resolveWithCwd(stripOuterQuotes(tarArchiveM[1].trim()));
+      const dstArchive = resolveWithCwd(stripOuterQuotes(tarArchiveM[2].trim()));
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({
+        kind: "shell_command",
+        command: `${ensureParentDirPrefix(dstArchive)}tar -czf ${shellSingleQuote(dstArchive)} ${shellSingleQuote(srcPath)}`,
+        expectedFile: { path: dstArchive },
+        rawClause: clause,
+      });
+      continue;
+    }
+
+    // 3b-4. Verify / check file or directory exists ("verify app_backup.tar.gz exists", "check that app/probe.py exists")
+    const verifyExistsM =
+      /^(?:verify|check|confirm)\s+(?:that\s+)?(?:(?:the\s+)?(?:file|folder|directory|archive)\s+)?([^\s"']+|["'`][^"'`]+["'`])\s+exists$/i.exec(
+        clause,
+      );
+    if (verifyExistsM) {
+      const targetPath = resolveWithCwd(stripOuterQuotes(verifyExistsM[1].trim()));
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({
+        kind: "shell_command",
+        command: `test -e ${shellSingleQuote(targetPath)} && ls -la ${shellSingleQuote(targetPath)}`,
+        expectedFile: { path: targetPath },
+        rawClause: clause,
+      });
+      continue;
+    }
+
     // 3c. File creation in terminal / OS: "create a file hello.txt containing 'hello world'"
     const createFileM =
       /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:named\s+|called\s+)?([^\s"']+|["'][^"']+["'])(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s+([\s\S]+))?$/i.exec(
@@ -489,15 +560,21 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
       continue;
     }
 
-    // 4. Explicit shell execution: "run ls -la", "execute uname -a in the terminal"
+    // 4. Explicit shell execution: "run ls -la", "execute uname -a in the terminal", or anaphoric "run it"
     const runCmdM = /^(?:run|execute)\s+(?:command\s+)?([\s\S]+?)(?:\s+in\s+(?:the\s+)?terminal)?$/i.exec(clause);
     if (runCmdM) {
       const { cleanPayload } = splitTrailingKeyDirective(runCmdM[1]);
+      const resolvedCmd =
+        /^(?:it|that|the\s+script|that\s+script)$/i.test(cleanPayload.trim()) && lastScriptPath
+          ? lastScriptPath.endsWith(".py")
+            ? `python3 ${shellSingleQuote(lastScriptPath)}`
+            : `sh ${shellSingleQuote(lastScriptPath)}`
+          : stripOuterQuotes(cleanPayload);
       if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
         subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
         terminalContextActive = true;
       }
-      subgoals.push({ kind: "shell_command", command: cleanPayload, rawClause: clause });
+      subgoals.push({ kind: "shell_command", command: resolvedCmd, rawClause: clause });
       continue;
     }
 

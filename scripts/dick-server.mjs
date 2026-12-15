@@ -4779,15 +4779,21 @@ const server = http.createServer(async (req, res) => {
       }
 
       // ── Path D: Workspace Artifact Authoring Loop (`.slides.json`, `.3d.tsx`, `.vse.json`, `.eda.json`, `.world.json`, `checklist.md`, `.py`) ──
-      const shouldDeferWorkspaceAgentToComputer =
+      const hasActiveComputerInChat =
         state.computers.length > 0 &&
         Array.isArray(history) &&
         history.some((m) =>
           /(?:Booted local \*\*unkernel\*\*|Spawned ComputaCo VM|GUI OS trajectory|Captured live PNG screen|\bunkernel-(?:linux|windows|macos)\b)/i.test(
             String(m?.text || ""),
           ),
-        ) &&
+        );
+      const shouldDeferWorkspaceAgentToComputer =
+        hasActiveComputerInChat &&
+        !/\bin\s+this\s+workspace\b/i.test(lo) &&
         (/\b(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
+          /^(?:(?:create|make)\s+(?:a\s+)?(?:new\s+)?(?:folder|directory|dir)\b|(?:tar|archive|compress)\s+\S+|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:file|folder|directory|dir)\s+\S+|cd(?:\s+into|\s+to)?\s+\S+)/i.test(
+            lo,
+          ) ||
           (/^list\s+(?:the\s+)?(?:files|contents|directory|folder)/i.test(lo) && wsFiles.length === 0));
       const wsTurn = shouldDeferWorkspaceAgentToComputer
         ? { handled: false }
@@ -4961,7 +4967,7 @@ const server = http.createServer(async (req, res) => {
         const normOs = ukOsM ? (ukOsM[1].toLowerCase() === "mac" ? "macos" : ukOsM[1].toLowerCase()) : "linux";
         const wantsUk =
           /\bunkernel\b|\blocal\s+(?:linux|windows|macos|mac)\s+(?:vm|desktop|computer)\b/i.test(lo) ||
-          (!explicitCloud && /\b(?:windows|macos|mac)\b/i.test(lo));
+          (!explicitCloud && /\b(?:linux|windows|macos|mac)\b/i.test(lo));
         const tc = await registry.call(
           "spawn_computer",
           wantsUk
@@ -5004,17 +5010,18 @@ const server = http.createServer(async (req, res) => {
         );
       const isNaturalFollowUpOsOp =
         chatHasComputerContext &&
-        /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir)\b|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?file\s+\S+|append\s+.+\s+to\s+\S+|(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?\S+|list\s+(?:the\s+)?(?:files|contents|directory|folder)\b|(?:list|ls|dir)\s+(?!tools\b|computers?\b|templates?\b|models?\b|documents?\b|subagents?\b)\S+|(?:run|execute)\s+`?[^\n]+`?)/i.test(
+        !/\bin\s+this\s+workspace\b/i.test(lo) &&
+        /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir|(?:python|bash|shell)\s+script)\b|(?:tar|archive|compress)\s+\S+|(?:verify|check|confirm)\s+(?:that\s+)?\S+\s+exists\b|cd(?:\s+into|\s+to)?\s+\S+|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:(?:file|folder|directory|dir)\s+)?\S+|append\s+.+\s+to\s+\S+|(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?\S+|(?:list|check|show)\s+(?:what\s+files\s+are\s+in|(?:the\s+)?(?:files|contents|directory|folder))\b|(?:list|ls|dir)\s+(?!tools\b|computers?\b|templates?\b|models?\b|documents?\b|subagents?\b)\S+|(?:run|execute)\s+`?[^\n]+`?)/i.test(
           lo,
         );
       const isComputerActionPrompt =
         state.computers.length > 0 &&
-        !(/\b(program|code|function|script|slide|deck)\b/i.test(lo) && !/\b(terminal|computer|vm|desktop)\b/i.test(lo)) &&
-        (/^(click|open|launch|press|hit|tap|type|enter|navigate\s+to|go\s+to|visit)\b/i.test(lo) ||
-          /^(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop|terminal)\b/i.test(lo) ||
-          /\b(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop)(?:\s+[a-zA-Z0-9_-]+)?\s*[.!?]*$/i.test(lo) ||
-          /\b(?:in|inside)\s+(?:the\s+)?terminal\b/i.test(lo) ||
-          isNaturalFollowUpOsOp);
+        (isNaturalFollowUpOsOp ||
+          (!(/\b(program|code|function|script|slide|deck)\b/i.test(lo) && !/\b(terminal|computer|vm|desktop)\b/i.test(lo)) &&
+            (/^(click|open|launch|press|hit|tap|type|enter|navigate\s+to|go\s+to|visit)\b/i.test(lo) ||
+              /^(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop|terminal)\b/i.test(lo) ||
+              /\b(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop)(?:\s+[a-zA-Z0-9_-]+)?\s*[.!?]*$/i.test(lo) ||
+              /\b(?:in|inside)\s+(?:the\s+)?terminal\b/i.test(lo))));
       if (isComputerActionPrompt) {
         const tc = await registry.call("act_computer", {
           instruction: rawText,
@@ -5258,7 +5265,13 @@ const server = http.createServer(async (req, res) => {
         ) {
           const emb = codingRlUsesV2Emb ? learnedEmbeddingsV2 : learnedEmbeddings;
           const dec = codingRlPolicy.decide(grounded.correctedPrompt, priorState, emb);
-          if (dec?.markdownAnswer) {
+          const unrequestedSqlMismatch =
+            dec?.resolvedFramework === "sql" &&
+            priorState?.framework !== "sql" &&
+            !/\b(sql|sqlite|postgres|postgresql|mysql|duckdb|database\s+schema|table\s+schema|analytics\s+query)\b/i.test(
+              effectiveText,
+            );
+          if (dec?.markdownAnswer && !unrequestedSqlMismatch) {
             for (const [fn, content] of Object.entries(dec.files || {})) {
               const meta = workspaces.writeFile(chatId, fn, String(content), "DICK", `Synthesized ${fn}`);
               touchedFiles.push(meta.path);
@@ -5434,7 +5447,7 @@ const server = http.createServer(async (req, res) => {
 
         // Compositional Multi-Concept & Relational KG Synthesis for open-ended "how/why/what happens/what role" & anaphoric follow-up questions
         const isQuantitativePhysicsCalcQuery =
-          /\b(?:moving\s+at|travell?ing\s+at|neutrally\s+buoyant|buoyancy\s+force|compton\s+scatter|double[-\s]*slit|rydberg|fringe\s+spacing|cutoff\s+frequency|time\s+constant|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|k?ohms?|v|a|kg)|(?:\d+(?:\.\d+)?)\s*(?:kg\/m\^?3|g\/cm\^?3|kg\/l|uf|nf|pf|mh|uh))\b/i.test(
+          /\b(?:moving\s+at|travell?ing\s+at|neutrally\s+buoyant|buoyancy\s+force|compton\s+scatter|double[-\s]*slit|rydberg|fringe\s+spacing|schwarzschild\s+radius|resonant\s+frequency|primary\s+turns|secondary\s+turns|reflected\s+impedance|cutoff\s+frequency|time\s+constant|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|k?ohms?|v|a|kg)|(?:\d+(?:\.\d+)?)\s*(?:kg\/m\^?3|g\/cm\^?3|kg\/l|uf|nf|pf|mh|uh))\b/i.test(
             effectiveText,
           );
         const multiKg = !isQuantitativePhysicsCalcQuery

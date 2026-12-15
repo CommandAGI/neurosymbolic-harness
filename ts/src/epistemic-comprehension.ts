@@ -159,6 +159,10 @@ export interface ComprehensionProbeResult {
     | "young_double_slit_fringe_spacing_conservation"
     | "nakagami_power_variance_reconciliation"
     | "rydberg_hydrogen_transition_wavelength_conservation"
+    | "inverse_gaussian_variance_conservation"
+    | "rlc_quality_factor_conservation"
+    | "fisk_log_logistic_mean_conservation"
+    | "ideal_transformer_turns_voltage_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -2243,6 +2247,85 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const invGaussianM = !matchedAny
+        ? /^(?:an\s+|a\s+|the\s+)?inverse[-\s]*gaussian\s+(?:wald\s+)?distribution\s+has\s+(?:drift\s+)?mean\s+(\d+(?:\.\d+)?)\s+and\s+shape\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (invGaussianM) {
+        const muIg = Number(invGaussianM[1]);
+        const lamIg = Number(invGaussianM[2]);
+        if (muIg > 0 && lamIg > 0) {
+          definedInText["inverse-gaussian distribution"] = "Inverse-Gaussian Wald(mu, lambda) first-passage time distribution";
+          definedInText["inverse gaussian distribution"] = "Inverse-Gaussian Wald(mu, lambda) first-passage time distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "inverse-gaussian distribution",
+            relation: `InvGaussianSpec:${muIg}|${lamIg}`,
+            object: `IG(mu=${muIg}, lambda=${lamIg})`,
+            numericValue: (muIg * muIg * muIg) / lamIg,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const fiskM = !matchedAny
+        ? /^(?:a\s+|the\s+)?(?:fisk|log[-\s]*logistic)\s+distribution\s+has\s+scale\s+(\d+(?:\.\d+)?)\s+and\s+shape\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (fiskM) {
+        const alphaFisk = Number(fiskM[1]);
+        const betaFisk = Number(fiskM[2]);
+        if (alphaFisk > 0 && betaFisk > 1) {
+          const theta = Math.PI / betaFisk;
+          const expMean = (alphaFisk * theta) / Math.sin(theta);
+          definedInText["fisk distribution"] = "Log-Logistic Fisk(alpha, beta) survival time distribution";
+          definedInText["log-logistic distribution"] = "Log-Logistic Fisk(alpha, beta) survival time distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "fisk distribution",
+            relation: `FiskSpec:${alphaFisk}|${betaFisk}`,
+            object: `Fisk(alpha=${alphaFisk}, beta=${betaFisk})`,
+            numericValue: expMean,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const transformerTurnsM = !matchedAny
+        ? /^(?:an\s+|a\s+|the\s+)?ideal\s+transformer\s+has\s+(\d+(?:\.\d+)?)\s+primary\s+turns\s+and\s+(\d+(?:\.\d+)?)\s+secondary\s+turns$/i.exec(
+            sClean,
+          )
+        : null;
+      if (transformerTurnsM) {
+        const nPrim = Number(transformerTurnsM[1]);
+        const nSec = Number(transformerTurnsM[2]);
+        if (nPrim > 0 && nSec > 0) {
+          definedInText["ideal transformer"] = "Magnetic flux-coupled ideal AC transformer";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "ideal transformer",
+            relation: `TransformerTurnsSpec:${nPrim}|${nSec}`,
+            object: `Turns(${nPrim}:${nSec})`,
+            numericValue: nSec / nPrim,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -3297,6 +3380,8 @@ export class EpistemicComprehensionEngine {
       "chernoff", "hoeffding", "azuma", "jensen", "opamp", "pulley", "reflectance", "transmittance",
       "kumaraswamy", "maxwell", "inductive", "capacitive", "median", "mean", "variance", "mode", "square", "speed",
       "lomax", "nakagami", "rydberg", "fringe", "slit", "spectral",
+      "fisk", "gaussian", "inverse", "rlc", "resonant", "quality", "factor", "transformer", "turns", "primary", "secondary",
+      "series", "inductance", "capacitance", "resistance", "voltage", "ideal",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
@@ -9467,6 +9552,204 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 94a (135th Family): Inverse-Gaussian (Wald) First-Passage Variance Reconciliation (`Var(X) = mu^3 / lambda`)!
+    const igSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("InvGaussianSpec:") && c.status === "admitted",
+    );
+    for (const igs of igSpecs) {
+      const [muStr, lamStr] = igs.relation.slice("InvGaussianSpec:".length).split("|");
+      const muIg = Number(muStr);
+      const lamIg = Number(lamStr);
+      const expVar = Number(((muIg * muIg * muIg) / lamIg).toFixed(4));
+      const igClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\binverse[-\s]*gaussian\s+variance\b/i.test(c.subject),
+      );
+      if (igClaim) {
+        const igOk = Math.abs(igClaim.numericValue! - expVar) <= 0.01;
+        if (!igOk) {
+          quantErrors++;
+          igClaim.status = "quarantined";
+          igClaim.quarantineReason = `Violates Inverse-Gaussian(μ=${muIg}, λ=${lamIg}) variance μ³ / λ = ${expVar} (stated ${igClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${igs.sentenceIndex} & ${igClaim.sentenceIndex}`,
+            detail: `Inverse-Gaussian variance mismatch (${muIg}³ / ${lamIg} = ${expVar}): disagrees with stated ${igClaim.subject} (${igClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{IG}(\\mu=${muIg}, \\lambda=${lamIg})$**, $\\operatorname{Var}(X) = \\frac{\\mu^3}{\\lambda} = ${expVar}$, whereas sentence ${igClaim.sentenceIndex} states **${igClaim.object}** — should **${igClaim.subject}** be **${expVar}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "inverse_gaussian_variance_conservation",
+          question: `Closed-book Inverse-Gaussian variance: Does stated ${igClaim.subject} (${igClaim.object}) equal ${expVar}?`,
+          expected: `${expVar}`,
+          actual: `${igClaim.numericValue}`,
+          passed: igOk,
+        });
+      }
+    }
+
+    // Wave 94b (136th Family): Series RLC Quality Factor Conservation (`Q = (1 / R) * sqrt(L / C)`)!
+    const rlcLClaim = claims.find(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        c.relation === "HasQuantity" &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number" &&
+        /\binductance\b/i.test(c.subject),
+    );
+    const rlcCClaim = claims.find(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        c.relation === "HasQuantity" &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number" &&
+        /\bcapacitance\b/i.test(c.subject),
+    );
+    const rlcRClaim = claims.find(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        c.relation === "HasQuantity" &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number" &&
+        /\b(?:resistance|resistor)\b/i.test(c.subject),
+    );
+    const rlcQClaim = claims.find(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        c.relation === "HasQuantity" &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number" &&
+        /\b(?:rlc\s+)?quality\s+factor\b/i.test(c.subject),
+    );
+    if (rlcLClaim && rlcCClaim && rlcRClaim && rlcQClaim) {
+      const lHenries = toCanonicalUnit(rlcLClaim.numericValue!, rlcLClaim.numericUnit || "H").canonicalValue;
+      const cFarads = toCanonicalUnit(rlcCClaim.numericValue!, rlcCClaim.numericUnit || "F").canonicalValue;
+      const rOhms = toCanonicalUnit(rlcRClaim.numericValue!, rlcRClaim.numericUnit || "ohm").canonicalValue;
+      if (lHenries > 0 && cFarads > 0 && rOhms > 0) {
+        const expQ = Number((Math.sqrt(lHenries / cFarads) / rOhms).toFixed(4));
+        const rlcOk = Math.abs(rlcQClaim.numericValue! - expQ) <= Math.max(0.01, 0.002 * expQ);
+        if (!rlcOk) {
+          quantErrors++;
+          rlcQClaim.status = "quarantined";
+          rlcQClaim.quarantineReason = `Violates series RLC quality factor Q = (1/R)√(L/C) = ${expQ} (stated ${rlcQClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${rlcLClaim.sentenceIndex}, ${rlcCClaim.sentenceIndex}, ${rlcRClaim.sentenceIndex} & ${rlcQClaim.sentenceIndex}`,
+            detail: `RLC quality-factor mismatch ((1 / ${rlcRClaim.object}) × √(${rlcLClaim.object} / ${rlcCClaim.object}) = ${expQ}): disagrees with stated ${rlcQClaim.subject} (${rlcQClaim.object}).`,
+            clarifyingQuestion: `By the **series RLC quality-factor law** ($Q = \\frac{1}{R}\\sqrt{\\frac{L}{C}}$), **${rlcQClaim.subject} = ${expQ}**, whereas sentence ${rlcQClaim.sentenceIndex} states **${rlcQClaim.object}** — should **${rlcQClaim.subject}** be **${expQ}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "rlc_quality_factor_conservation",
+          question: `Closed-book RLC quality factor: Does stated ${rlcQClaim.subject} (${rlcQClaim.object}) equal ${expQ}?`,
+          expected: `${expQ}`,
+          actual: `${rlcQClaim.numericValue}`,
+          passed: rlcOk,
+        });
+      }
+    }
+
+    // Wave 95a (137th Family): Log-Logistic (Fisk) Distribution Mean Reconciliation (`E[X] = alpha * (pi / beta) / sin(pi / beta)`)!
+    const fiskSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("FiskSpec:") && c.status === "admitted",
+    );
+    for (const fks of fiskSpecs) {
+      const [aStr, bStr] = fks.relation.slice("FiskSpec:".length).split("|");
+      const aFisk = Number(aStr);
+      const bFisk = Number(bStr);
+      const expMean = Number(fks.numericValue!.toFixed(4));
+      const fkClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\b(?:fisk|log[-\s]*logistic)\s+mean\b/i.test(c.subject),
+      );
+      if (fkClaim) {
+        const fkOk = Math.abs(fkClaim.numericValue! - expMean) <= 0.01;
+        if (!fkOk) {
+          quantErrors++;
+          fkClaim.status = "quarantined";
+          fkClaim.quarantineReason = `Violates Fisk(α=${aFisk}, β=${bFisk}) mean α(π/β)/sin(π/β) = ${expMean} (stated ${fkClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${fks.sentenceIndex} & ${fkClaim.sentenceIndex}`,
+            detail: `Fisk mean mismatch (${aFisk}·(π/${bFisk})/sin(π/${bFisk}) = ${expMean}): disagrees with stated ${fkClaim.subject} (${fkClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Fisk}(\\alpha=${aFisk}, \\beta=${bFisk})$**, $\\mathbb{E}[X] = \\frac{\\alpha(\\pi/\\beta)}{\\sin(\\pi/\\beta)} = ${expMean}$, whereas sentence ${fkClaim.sentenceIndex} states **${fkClaim.object}** — should **${fkClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "fisk_log_logistic_mean_conservation",
+          question: `Closed-book Fisk mean: Does stated ${fkClaim.subject} (${fkClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${fkClaim.numericValue}`,
+          passed: fkOk,
+        });
+      }
+    }
+
+    // Wave 95b (138th Family): Ideal Transformer Turns-Ratio Secondary Voltage Conservation (`V_s = V_p * N_s / N_p`)!
+    const xfSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("TransformerTurnsSpec:") && c.status === "admitted",
+    );
+    for (const xfs of xfSpecs) {
+      const [npStr, nsStr] = xfs.relation.slice("TransformerTurnsSpec:".length).split("|");
+      const nPrim = Number(npStr);
+      const nSec = Number(nsStr);
+      const vpClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bprimary\s+voltage\b/i.test(c.subject),
+      );
+      const vsClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bsecondary\s+voltage\b/i.test(c.subject),
+      );
+      if (vpClaim && vsClaim) {
+        const vpVolts = toCanonicalUnit(vpClaim.numericValue!, vpClaim.numericUnit || "V").canonicalValue;
+        const expVsVolts = (vpVolts * nSec) / nPrim;
+        const vsUnit = (vsClaim.numericUnit || "V").trim();
+        const vsScale = /^kv$/i.test(vsUnit) ? 1e3 : /^mv$/i.test(vsUnit) ? 1e-3 : 1;
+        const expVsInUnit = Number((expVsVolts / vsScale).toFixed(4));
+        const dispExpVs = `${expVsInUnit} ${vsUnit}`;
+        const xfOk = Math.abs(vsClaim.numericValue! - expVsInUnit) <= 0.02;
+        if (!xfOk) {
+          quantErrors++;
+          vsClaim.status = "quarantined";
+          vsClaim.quarantineReason = `Violates Faraday ideal transformer turns law V_s = V_p · (N_s / N_p) = ${dispExpVs} (stated ${vsClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${xfs.sentenceIndex}, ${vpClaim.sentenceIndex} & ${vsClaim.sentenceIndex}`,
+            detail: `Ideal transformer voltage mismatch (${vpClaim.object} × ${nSec} / ${nPrim} = ${dispExpVs}): disagrees with stated ${vsClaim.subject} (${vsClaim.object}).`,
+            clarifyingQuestion: `By **Faraday's ideal transformer turns-ratio law** ($V_s = V_p \\frac{N_s}{N_p} = ${vpClaim.object} \\times \\frac{${nSec}}{${nPrim}}$), **${vsClaim.subject} = ${dispExpVs}**, whereas sentence ${vsClaim.sentenceIndex} states **${vsClaim.object}** — should **${vsClaim.subject}** be **${dispExpVs}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "ideal_transformer_turns_voltage_conservation",
+          question: `Closed-book ideal transformer turns ratio: Does stated ${vsClaim.subject} (${vsClaim.object}) equal ${dispExpVs}?`,
+          expected: dispExpVs,
+          actual: vsClaim.object,
+          passed: xfOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -12840,6 +13123,40 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_nakagami_second_moment_query",
           answer:
             `**Nakagami Mean-Square Envelope = ${omN}** — for $\\operatorname{Nakagami}$ spread $\\Omega = ${omN}$ in \`${latest.ingestionId}\`, $\\mathbb{E}[X^2] = \\Omega = ${omN}$.`,
+        };
+      }
+    }
+
+    // Wave 94a QA: Admitted Inverse-Gaussian Drift Mean Query (`E[X] = mu`)!
+    if (/\binverse[-\s]*gaussian\s+(?:drift\s+)?mean\b/i.test(prompt)) {
+      const admIg = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("InvGaussianSpec:"),
+      );
+      if (admIg) {
+        const [muStr] = admIg.relation.slice("InvGaussianSpec:".length).split("|");
+        const muN = Number(Number(muStr).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_inverse_gaussian_mean_query",
+          answer:
+            `**Inverse-Gaussian Mean = ${muN}** — for $\\operatorname{IG}(\\mu=${muN}, \\dots)$ in \`${latest.ingestionId}\`, $\\mathbb{E}[X] = \\mu = ${muN}$.`,
+        };
+      }
+    }
+
+    // Wave 95a QA: Admitted Fisk (Log-Logistic) Median Query (`Median(X) = alpha`)!
+    if (/\b(?:fisk|log[-\s]*logistic)\s+median\b/i.test(prompt)) {
+      const admFk = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("FiskSpec:"),
+      );
+      if (admFk) {
+        const [aStr] = admFk.relation.slice("FiskSpec:".length).split("|");
+        const aN = Number(Number(aStr).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_fisk_median_query",
+          answer:
+            `**Fisk Median = ${aN}** — for $\\operatorname{Fisk}(\\alpha=${aN}, \\dots)$ in \`${latest.ingestionId}\`, $\\operatorname{Median}(X) = \\alpha = ${aN}$.`,
         };
       }
     }

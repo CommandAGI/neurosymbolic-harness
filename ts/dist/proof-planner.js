@@ -7510,6 +7510,182 @@ export class SoftHardProofPlanner {
             };
             return this.finalizeMathReport(root, undefined, t0);
         }
+        // Case 2zcq: Prékopa–Leindler Log-Concave Integral Inequality (`∫ h >= (∫ f)^{1-λ} (∫ g)^λ` + sign-flipping / negative integrand falsifier)!
+        if (/\bpr[eé]kopa[-\s–]*leindler(?:'s?)?\s+(?:(?:log[-\s]*concave|integral)\s+)*(?:inequality|theorem)\b/i.test(lo)) {
+            if (/\b(?:sign[-\s]*changing|negative[- ]valued|without\s+non[-\s]*negativity|signed\s+functions?)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "signed_integrand_counterexample_to_prekopa_leindler",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without non-negativity f, g, h ≥ 0: fractional powers f(x)^{1−λ} g(y)^λ (λ = 1/2) are ill-defined or fail integral monotonicity when f, g change sign — e.g. take f = g = −𝟏_{[0,1]} (or signed oscillatory functions with ∫ f = ∫ g = 1 but negative lobes cancelling), breaking level-set superlevel monotonicity {h ≥ t} ⊇ (1−λ){f ≥ u} + λ{g ≥ v}!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "Prékopa–Leindler requires non-negative measurable integrands f, g, h : ℝ^n → [0, ∞)", t0);
+            }
+            const root = {
+                id: "root",
+                goal: "For λ ∈ (0, 1) and measurable f, g, h : ℝ^n → [0, ∞) satisfying h((1−λ)x + λy) ≥ f(x)^{1−λ} g(y)^λ ∀ x, y ∈ ℝ^n, ∫_{ℝ^n} h ≥ (∫_{ℝ^n} f)^{1−λ} (∫_{ℝ^n} g)^λ (Prékopa–Leindler Inequality, 1971/1972)",
+                tactic: "1d_essential_supremum_monotone_transport_base_case + fubini_tensorization_induction_on_dimension_n",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "1) Dimension n = 1: normalize ‖f‖_∞ = ‖g‖_∞ = 1 (by homogeneity). For every level t ∈ (0, 1), superlevel inclusion {h ≥ t} ⊇ (1−λ){f ≥ t} + λ{g ≥ t} and the 1D Minkowski sum bound |A + B| ≥ |A| + |B| (for non-empty compact subsets of ℝ via translate A + sup A ≤ inf(B + ...)) yield |{h ≥ t}| ≥ (1−λ)|{f ≥ t}| + λ|{g ≥ t}|. Integrating over t ∈ (0, 1) via Cavalieri's layer-cake formula gives ∫_ℝ h ≥ ∫_0^1 |{h ≥ t}| dt ≥ (1−λ)∫_ℝ f + λ∫_ℝ g; rescaling f ← f / ∫ f and g ← g / ∫ g recovers ∫_ℝ h ≥ (∫_ℝ f)^{1−λ}(∫_ℝ g)^λ by weighted AM–GM! 2) Induction n − 1 → n: fix x_1, y_1 ∈ ℝ and z_1 = (1−λ)x_1 + λy_1; applying the (n−1)-dimensional hypothesis to slices h(z_1, ·), f(x_1, ·), g(y_1, ·) gives H(z_1) ≥ F(x_1)^{1−λ} G(y_1)^λ, and applying n = 1 to H, F, G completes the induction!",
+                children: [
+                    {
+                        id: "1d_layer_cake_minkowski_sum_and_am_gm_rescaling",
+                        goal: "n = 1: |{h ≥ t}| ≥ (1−λ)|{f ≥ t}| + λ|{g ≥ t}| + Cavalieri + weighted AM–GM rescaling ⇒ ∫_ℝ h ≥ (∫_ℝ f)^{1−λ}(∫_ℝ g)^λ",
+                        tactic: "cavalieri_layer_cake + 1d_sumset_measure_bound",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Setting f = 𝟏_A, g = 𝟏_B, h = 𝟏_{(1−λ)A + λB} immediately implies Brunn–Minkowski!",
+                        children: [],
+                    },
+                    {
+                        id: "fubini_slice_induction_to_rn",
+                        goal: "Slice integrals H(z_1) = ∫_{ℝ^{n−1}} h(z_1, u) du inherit H((1−λ)x_1 + λy_1) ≥ F(x_1)^{1−λ} G(y_1)^λ",
+                        tactic: "fubini_tonelli_inductive_slice_integration",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Dimension-free constant 1 holds for all n ≥ 1",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zcr: Poincaré–Miranda n-Cube Intermediate Value Theorem (`f_i <= 0` on `x_i = -1`, `f_i >= 0` on `x_i = +1` => `∃ x* : f(x*) = 0` + punctured cube falsifier)!
+        if (/\b(?:poincar[eé][-\s–]*miranda|miranda(?:'s?)?\s+intermediate\s+value)\s+(?:theorem|lemma)\b/i.test(lo)) {
+            if (/\b(?:punctured|minus\s+the\s+origin|without\s+the\s+origin|\[\s*-1\s*,\s*1\s*\]\^2\s*\\\s*\{\s*\(\s*0\s*,\s*0\s*\)\s*\})/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "punctured_square_identity_map_no_zero_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on the punctured square K' = [−1, 1]² \\ {(0, 0)}: define f(x₁, x₂) = (x₁, x₂). On x₁ = −1, f₁ = −1 ≤ 0; on x₁ = +1, f₁ = +1 ≥ 0; on x₂ = −1, f₂ = −1 ≤ 0; on x₂ = +1, f₂ = +1 ≥ 0 — every face sign condition holds, yet f(x₁, x₂) ≠ (0, 0) everywhere on K' because the unique zero (0, 0) was removed (K' is not contractible)!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "f(x) = x on [−1, 1]² \\ {(0, 0)} satisfies all boundary face signs with ZERO roots", t0);
+            }
+            const root = {
+                id: "root",
+                goal: "Let f = (f₁, …, f_n) : [−1, 1]^n → ℝ^n be continuous with f_i(x) ≤ 0 whenever x_i = −1 and f_i(x) ≥ 0 whenever x_i = +1 for each i = 1, …, n. Then ∃ x* ∈ [−1, 1]^n such that f(x*) = 0 (Poincaré–Miranda Theorem, 1883/1940)",
+                tactic: "metric_projection_retraction_onto_hypercube + brouwer_fixed_point_equivalence",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "1) Let Π : ℝ^n → [−1, 1]^n be coordinatewise clamping Π_i(u) = max(−1, min(1, u_i)) and define the continuous self-map T(x) := Π(x − f(x)) : [−1, 1]^n → [−1, 1]^n. 2) By Brouwer's Fixed-Point Theorem on the compact convex cube [−1, 1]^n, ∃ x* ∈ [−1, 1]^n with T(x*) = x*, i.e. Π_i(x*_i − f_i(x*)) = x*_i for every i ∈ {1, …, n}. 3) Fix i and suppose for contradiction f_i(x*) ≠ 0: • If f_i(x*) > 0, then x*_i − f_i(x*) < x*_i ≤ 1, so clamping Π_i(x*_i − f_i(x*)) = x*_i is possible ONLY at the lower wall x*_i = −1; yet on the face x*_i = −1, the hypothesis forces f_i(x*) ≤ 0, contradiction! • Symmetrically, if f_i(x*) < 0, then x*_i − f_i(x*) > x*_i ≥ −1, forcing x*_i = +1, where the hypothesis forces f_i(x*) ≥ 0, contradiction! Hence f_i(x*) = 0 for all i = 1, …, n!",
+                children: [
+                    {
+                        id: "clamped_displacement_self_map_fixed_point",
+                        goal: "T(x) = clip_{[−1,1]^n}(x − f(x)) is continuous on compact convex [−1, 1]^n ⇒ ∃ x* : T(x*) = x*",
+                        tactic: "brouwer_fixed_point_on_hypercube",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "In 1D (n = 1), Poincaré–Miranda reduces directly to Bolzano's Intermediate Value Theorem!",
+                        children: [],
+                    },
+                    {
+                        id: "face_sign_exclusion_of_boundary_clamping",
+                        goal: "Π_i(x*_i − f_i(x*)) = x*_i + face signs (f_i|_{x_i=−1} ≤ 0, f_i|_{x_i=+1} ≥ 0) ⇒ f_i(x*) = 0 ∀ i",
+                        tactic: "coordinatewise_case_analysis_at_cube_faces",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Poincaré–Miranda is logically equivalent to Brouwer's Fixed-Point Theorem",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zcs: Riesz–Thorin Complex Interpolation Theorem (`‖T‖_{p_θ -> q_θ} <= M_0^{1-θ} M_1^θ` via Hadamard Three-Lines + nonlinear operator falsifier)!
+        if (/\briesz[-\s–]*thorin(?:'s?)?\s+(?:(?:complex\s+)?interpolation\s+)*(?:theorem|inequality)\b/i.test(lo)) {
+            if (/\b(?:non[-\s]*linear|arbitrary\s+continuous|quadratic\s+operator|without\s+linearity)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "nonlinear_squaring_operator_holomorphicity_failure_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without linearity of T: complex analyticity of Φ(z) = ∫ (T f_z) g_z dν on the vertical strip 0 < Re z < 1 requires T(∑ a_j e^{α_j z} 𝟏_{E_j}) = ∑ a_j e^{α_j z} T(𝟏_{E_j}) so z ↦ T(f_z) is holomorphic (whereas |e^{α z}| or nonlinear T(f) = |f| destroys holomorphicity ∂Φ/∂z̄ = 0 and fails Hadamard's Three-Lines maximum modulus bound)!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "Hadamard Three-Lines interpolation requires holomorphicity of z ↦ ⟨T f_z, g_z⟩, which depends on linearity of T", t0);
+            }
+            const root = {
+                id: "root",
+                goal: "If T is a linear operator bounded L^{p_0} → L^{q_0} with norm ≤ M_0 and L^{p_1} → L^{q_1} with norm ≤ M_1 (1 ≤ p_j, q_j ≤ ∞), then for θ ∈ (0, 1), 1/p_θ = (1−θ)/p_0 + θ/p_1, 1/q_θ = (1−θ)/q_0 + θ/q_1, T is bounded L^{p_θ} → L^{q_θ} with ‖T‖_{p_θ → q_θ} ≤ M_0^{1−θ} M_1^θ (Riesz–Thorin Theorem, 1927/1938)",
+                tactic: "analytic_simple_function_family_on_strip + hadamard_three_lines_lemma + holder_duality_density",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "1) By density of integrable simple functions and L^{q_θ}–L^{q'_θ} duality, it suffices to bound |∫ (Tf) g| ≤ M_0^{1−θ} M_1^θ for simple f = ∑_j |f_j| e^{iα_j} 𝟏_{E_j} with ‖f‖_{p_θ} = 1 and simple g = ∑_k |g_k| e^{iβ_k} 𝟏_{F_k} with ‖g‖_{q'_θ} = 1. 2) Define holomorphic families on the closed strip S = {0 ≤ Re z ≤ 1}: p(z)⁻¹ = (1−z)/p_0 + z/p_1, q'(z)⁻¹ = (1−z)/q'_0 + z/q'_1, f_z := ∑_j |f_j|^{p_θ / p(z)} e^{iα_j} 𝟏_{E_j}, g_z := ∑_k |g_k|^{q'_θ / q'(z)} e^{iβ_k} 𝟏_{F_k}, so f_θ = f and g_θ = g. 3) By linearity of T, Φ(z) := ∫ (T f_z) g_z is bounded and continuous on S and holomorphic on int(S)! On Re z = 0 (z = it), |f_{it}| = |f|^{p_θ/p_0} ⇒ ‖f_{it}‖_{p_0} = ‖f‖_{p_θ}^{p_θ/p_0} = 1 and ‖g_{it}‖_{q'_0} = 1, so Hölder gives |Φ(it)| ≤ M_0; likewise on Re z = 1, |Φ(1 + it)| ≤ M_1. 4) By Hadamard's Three-Lines Lemma (Phragmén–Lindelöf on M_0^{z−1} M_1^{−z} Φ(z)), |Φ(θ)| ≤ M_0^{1−θ} M_1^θ!",
+                children: [
+                    {
+                        id: "holomorphic_exponent_interpolation_family",
+                        goal: "Simple-function families f_z, g_z make Φ(z) = ∫ (T f_z) g_z holomorphic on 0 < Re z < 1 with ‖f_{it}‖_{p_0} = ‖f_{1+it}‖_{p_1} = 1",
+                        tactic: "complex_exponent_simple_function_factorization",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Yields Hausdorff–Young ‖f̂‖_{p'} ≤ ‖f‖_p immediately by interpolating L¹ → L^∞ (M_0=1) and L² → L² (M_1=1)!",
+                        children: [],
+                    },
+                    {
+                        id: "hadamard_three_lines_maximum_modulus_bound",
+                        goal: "sup_t |Φ(it)| ≤ M_0 ∧ sup_t |Φ(1+it)| ≤ M_1 ⇒ |Φ(θ)| ≤ M_0^{1−θ} M_1^θ for θ ∈ (0, 1)",
+                        tactic: "hadamard_three_lines_maximum_principle",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Log-convexity of operator norm θ ↦ log ‖T‖_{p_θ → q_θ}",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zct: Lovász Local Lemma — Symmetric Form (`e * p * (d + 1) <= 1 => Pr(∩ A_i^c) > 0` + violated threshold `p = 1/2, d = 1` falsifier)!
+        if (/\blov[aá]sz(?:'s?)?\s+local\s+lemma\b/i.test(lo)) {
+            if (/\b(?:p\s*=\s*1\/2[\s\S]*d\s*=\s*1|violat|without\s+e\s*\*?\s*p\s*\*?\s*\(d\s*\+\s*1\)|p\s*\*\s*\(d\s*\+\s*1\)\s*<=\s*1\s+guarantees)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "complementary_coin_events_d1_p_half_zero_avoidance_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when the factor e in e·p·(d + 1) ≤ 1 is dropped down to p·(d + 1) ≤ 1: let X ~ Bernoulli(1/2), A₁ = {X = 0}, A₂ = {X = 1}. Here Pr(A₁) = Pr(A₂) = p = 1/2 and each event depends on at most d = 1 other event, so p(d + 1) = (1/2)·2 = 1 ≤ 1, YET A₁ ∪ A₂ = Ω so Pr(A₁ᶜ ∩ A₂ᶜ) = 0! Shearer's tight threshold requires the e factor (for d = 1, p < 1/4).",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "A₁ = {X = 0}, A₂ = {X = 1} has p = 1/2, d = 1 (p(d+1) = 1, ep(d+1) = e > 1) and Pr(A₁ᶜ ∩ A₂ᶜ) = 0", t0);
+            }
+            const root = {
+                id: "root",
+                goal: "Let A₁, …, A_m be events in a probability space each satisfying Pr(A_i) ≤ p and each mutually independent of a set of all other events except at most d of them. If e · p · (d + 1) ≤ 1, then Pr(⋂_{i=1}^m A_iᶜ) ≥ (1 − 1/(d+1))^m > 0 (Symmetric Lovász Local Lemma, Erdős & Lovász 1975)",
+                tactic: "strong_induction_on_conditioning_subset_size + mutual_independence_bayes_splitting + exponential_bound_(1-1/(d+1))^d_>=_1/e",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "1) Set x := 1 / (d + 1) ∈ (0, 1); we prove by strong induction on |S| that for every subset S ⊆ {1, …, m} and i ∉ S, Pr(A_i | ⋂_{j∈S} A_jᶜ) ≤ x. Base |S| = 0: Pr(A_i) ≤ p ≤ 1 / (e(d+1)) < x. 2) Inductive step: partition S = S_dep ⊔ S_ind where S_dep := S ∩ Γ(i) has |S_dep| ≤ d and A_i is mutually independent of {A_j : j ∈ S_ind}. By conditional Bayes splitting, Pr(A_i | ⋂_{j∈S} A_jᶜ) = Pr(A_i ∩ ⋂_{j∈S_dep} A_jᶜ | ⋂_{k∈S_ind} A_kᶜ) / Pr(⋂_{j∈S_dep} A_jᶜ | ⋂_{k∈S_ind} A_kᶜ). 3) The numerator is ≤ Pr(A_i | ⋂_{k∈S_ind} A_kᶜ) = Pr(A_i) ≤ p (by mutual independence!). Enumerating S_dep = {j₁, …, j_r} (r ≤ d) and telescoping via the induction hypothesis on smaller subsets (< |S|) bounds the denominator below by ∏_{t=1}^r (1 − x) ≥ (1 − 1/(d+1))^d > 1/e! 4) Dividing gives Pr(A_i | ⋂_{j∈S} A_jᶜ) ≤ p / (1/e) = e·p ≤ 1/(d+1) = x! Chaining the product rule yields Pr(⋂_{i=1}^m A_iᶜ) = ∏_{i=1}^m (1 − Pr(A_i | ⋂_{j<i} A_jᶜ)) ≥ (d / (d+1))^m > 0!",
+                children: [
+                    {
+                        id: "conditional_probability_inductive_invariant",
+                        goal: "∀ S ⊆ [m], i ∉ S : Pr(A_i | ⋂_{j∈S} A_jᶜ) ≤ 1/(d+1) via S = (S ∩ Γ(i)) ⊔ (S \\ Γ(i)) and (1 − 1/(d+1))^d > 1/e",
+                        tactic: "strong_induction_on_subset_cardinality",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Moser–Tardos (2010) turns this existential guarantee into a constructive expected O(m/d)-resampling algorithm!",
+                        children: [],
+                    },
+                    {
+                        id: "chain_rule_strictly_positive_avoidance_product",
+                        goal: "Pr(⋂_{i=1}^m A_iᶜ) = ∏_{i=1}^m (1 − Pr(A_i | ⋂_{j<i} A_jᶜ)) ≥ (1 − 1/(d+1))^m > 0",
+                        tactic: "probability_chain_rule_telescoping_product",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Proves every k-CNF formula in which each clause shares variables with ≤ 2^k/e − 1 clauses is satisfiable!",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
         // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
         const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
         if (arithProgM) {

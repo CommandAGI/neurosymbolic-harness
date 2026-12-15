@@ -687,6 +687,55 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 94: Relativistic Astrophysics `Schwarzschild` Event-Horizon Radius (`r_s = 2 G M / c^2 ≈ 2.95325 km * (M / M_sun)`) Solver!
+  if (/\bschwarzschild\s+radius\b/i.test(lo) && /\d/.test(prompt)) {
+    const solarM = /\b(\d+(?:\.\d+)?)\s*(?:solar[-\s]*mass(?:es)?|m_?(?:sun|⊙))\b/i.exec(prompt);
+    const kgM = /\b(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*kg\b/i.exec(prompt);
+    const G_CONST = 6.67430e-11;
+    const C_LIGHT = 299792458;
+    const M_SUN = 1.98847e30;
+    const massKg = solarM ? Number(solarM[1]) * M_SUN : kgM ? Number(kgM[1]) : 0;
+    if (massKg > 0) {
+      const rsMeters = (2 * G_CONST * massKg) / (C_LIGHT * C_LIGHT);
+      const rsKm = rsMeters / 1000;
+      return {
+        handled: true,
+        route: "general:schwarzschild_event_horizon_radius",
+        answer:
+          `Analyzing the **Schwarzschild Event-Horizon Radius** ($M = ${solarM ? `${solarM[1]}\\;M_\\odot` : `${massKg.toExponential(4)}\\text{ kg}`}$):\n\n` +
+          `• **Schwarzschild Radius ($r_s = \\frac{2 G M}{c^2}$):** $$r_s = \\mathbf{${rsKm.toFixed(4)}\\text{ km}} \\quad (${rsMeters.toFixed(2)}\\text{ m})$$`,
+      };
+    }
+  }
+
+  // Wave 95: Power Engineering `Ideal Transformer` Turns-Ratio Secondary Voltage (`V_s = V_p * N_s / N_p`) & Reflected Impedance (`Z_p = (N_p/N_s)^2 Z_L`) Solver!
+  if (/\btransformer\b[\s\S]*\bturns?\b[\s\S]*\b(?:secondary\s+voltage|reflected\s+impedance|primary\s+voltage)\b/i.test(lo) && /\d/.test(prompt)) {
+    const npM = /(\d+(?:\.\d+)?)\s+primary\s+turns|\bprimary\b[^.,;\d]{0,16}(\d+(?:\.\d+)?)\s+turns/i.exec(prompt);
+    const nsM = /(\d+(?:\.\d+)?)\s+secondary\s+turns|\bsecondary\b[^.,;\d]{0,16}(\d+(?:\.\d+)?)\s+turns/i.exec(prompt);
+    const vpM = /\b(\d+(?:\.\d+)?)\s*(kv|mv|v)\b/i.exec(prompt);
+    const zlM = /\b(\d+(?:\.\d+)?)\s*(k?ohms?|k?[ωΩ])\b/i.exec(prompt);
+    const nPrim = npM ? Number(npM[1] ?? npM[2]) : 0;
+    const nSec = nsM ? Number(nsM[1] ?? nsM[2]) : 0;
+    if (nPrim > 0 && nSec > 0 && vpM) {
+      const vU = vpM[2].toLowerCase();
+      const vpV = Number(vpM[1]) * (vU === "kv" ? 1e3 : vU === "mv" ? 1e-3 : 1);
+      const vsV = (vpV * nSec) / nPrim;
+      const ratioA = nPrim / nSec;
+      const zlOhm = zlM ? Number(zlM[1]) * (zlM[2].toLowerCase().startsWith("k") ? 1e3 : 1) : 0;
+      const zpOhm = zlOhm > 0 ? ratioA * ratioA * zlOhm : null;
+      return {
+        handled: true,
+        route: "general:ideal_transformer_turns_ratio_and_impedance",
+        answer:
+          `Analyzing the **Ideal AC Transformer** ($N_p = ${nPrim}$, $N_s = ${nSec}$, turns ratio $a = N_p / N_s = ${ratioA.toFixed(4)}$, $V_p = ${vpV}\\text{ V}$):\n\n` +
+          `• **Secondary Voltage ($V_s = V_p \\frac{N_s}{N_p}$):** $$V_s = \\mathbf{${vsV.toFixed(4)}\\text{ V}}$$` +
+          (zpOhm !== null
+            ? `\n• **Primary Reflected Impedance ($Z_p = (N_p / N_s)^2 Z_L$ for $Z_L = ${zlOhm}\\;\\Omega$):** $$Z_p = \\mathbf{${zpOhm.toFixed(4)}\\;\\Omega}$$`
+            : ""),
+      };
+    }
+  }
+
   // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
   if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
     const H_PLANCK = 6.62607015e-34;

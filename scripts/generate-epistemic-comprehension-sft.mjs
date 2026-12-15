@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 12600;
+  const totalFamilies = 12960;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 134;
+    const kind = i % 138;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2147,7 +2147,7 @@ async function main() {
           family: "nakagami_power_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 133) {
       // 134. Rydberg Hydrogen Spectral Transition Wavelength (1 / (R_inf * (1/n_1^2 - 1/n_2^2))) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `A hydrogen transition drops from upper level 3 to lower level 2. Rydberg spectral wavelength is 520 nm.`;
@@ -2160,6 +2160,66 @@ async function main() {
             [`Rydberg spectral wavelength is 656.1123 nm`, r2.answer],
           ],
           family: "rydberg_hydrogen_wavelength_and_repair",
+        });
+      }
+    } else if (kind === 134) {
+      // 135. Inverse-Gaussian Variance + Mean QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An inverse-Gaussian distribution has drift mean 4 and shape 8. Inverse-Gaussian variance is 12.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Inverse-Gaussian variance is 8`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Inverse-Gaussian spec: ${passage}`, conciseReportReply(r1)],
+            [`Inverse-Gaussian variance is 8`, r2.answer],
+          ],
+          family: "inverse_gaussian_variance_and_repair",
+        });
+      }
+    } else if (kind === 135) {
+      // 136. Series RLC Quality Factor Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Series inductance is 10 mH. Series capacitance is 10 uF. Series resistance is 5 ohm. RLC quality factor is 12.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`RLC quality factor is 6.3246`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this RLC quality factor spec: ${passage}`, conciseReportReply(r1)],
+            [`RLC quality factor is 6.3246`, r2.answer],
+          ],
+          family: "rlc_quality_factor_and_repair",
+        });
+      }
+    } else if (kind === 136) {
+      // 137. Log-Logistic (Fisk) Mean + Median QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Fisk distribution has scale 10 and shape 2. Fisk mean is 20.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Fisk mean is 15.708`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Fisk distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Fisk mean is 15.708`, r2.answer],
+          ],
+          family: "fisk_log_logistic_mean_and_repair",
+        });
+      }
+    } else {
+      // 138. Ideal Transformer Turns-Ratio Secondary Voltage Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An ideal transformer has 500 primary turns and 125 secondary turns. Primary voltage is 240 V. Secondary voltage is 90 V.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Secondary voltage is 60 V`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this ideal transformer spec: ${passage}`, conciseReportReply(r1)],
+            [`Secondary voltage is 60 V`, r2.answer],
+          ],
+          family: "ideal_transformer_turns_voltage_and_repair",
         });
       }
     }

@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 130
+                variant = (i // 2) % 134
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -816,6 +816,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Rydberg Hydrogen Transition Wavelength (n=3 -> n=2 Balmer H-alpha)
                     txt = "A hydrogen transition drops from upper level 3 to lower level 2. Rydberg spectral wavelength is 656.1123 nm."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 129:
+                    # Valid Inverse-Gaussian(mu, lambda) Variance (mu^3 / lambda)
+                    txt = "An inverse-Gaussian distribution has drift mean 4 and shape 8. Inverse-Gaussian variance is 8."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 130:
+                    # Valid Series RLC Quality Factor ((1 / R) * sqrt(L / C))
+                    txt = "Series inductance is 10 mH. Series capacitance is 10 uF. Series resistance is 5 ohm. RLC quality factor is 6.3246."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 131:
+                    # Valid Fisk(alpha, beta) Mean (alpha * (pi/beta) / sin(pi/beta))
+                    txt = "A Fisk distribution has scale 10 and shape 2. Fisk mean is 15.708."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 132:
+                    # Valid Ideal Transformer Turns-Ratio Secondary Voltage (V_p * N_s / N_p)
+                    txt = "An ideal transformer has 500 primary turns and 125 secondary turns. Primary voltage is 240 V. Secondary voltage is 60 V."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -912,7 +928,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 126
+                sub = (i // 8) % 130
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1197,6 +1213,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Nakagami distribution has shape 2 and spread 16. Nakagami power variance is 200."
                 elif sub == 124:
                     txt = "A hydrogen transition drops from upper level 3 to lower level 2. Rydberg spectral wavelength is 520 nm."
+                elif sub == 125:
+                    txt = "An inverse-Gaussian distribution has drift mean 4 and shape 8. Inverse-Gaussian variance is 14."
+                elif sub == 126:
+                    txt = "Series inductance is 10 mH. Series capacitance is 10 uF. Series resistance is 5 ohm. RLC quality factor is 12."
+                elif sub == 127:
+                    txt = "A Fisk distribution has scale 10 and shape 2. Fisk mean is 20."
+                elif sub == 128:
+                    txt = "An ideal transformer has 500 primary turns and 125 secondary turns. Primary voltage is 240 V. Secondary voltage is 90 V."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

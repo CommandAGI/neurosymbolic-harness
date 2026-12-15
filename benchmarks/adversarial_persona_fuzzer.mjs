@@ -8756,6 +8756,188 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 220. Wave 94: Epistemic Inverse-Gaussian + RLC Resonance, Prékopa-Leindler & Poincaré-Miranda (+ Falsifiers), Multi-Turn WaveletMatrix, Misra-Gries, Firecracker, SlateDB, BLT & Audit #5 Surfaces ──
+  {
+    sessionId: "fuzz_wave94_invgaussian_rlc_prekopa_poincarem_waveletmatrix_misragries_firecracker_slatedb_blt",
+    category: "wave94_invgaussian_rlc_prekopa_poincarem_waveletmatrix_misragries_firecracker_slatedb_blt",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: An inverse-Gaussian distribution has drift mean 4 and shape 8. Inverse-Gaussian variance is 14.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b8\b/,
+      },
+      {
+        prompt: "Inverse-Gaussian variance is 8",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that inverse-Gaussian distribution, what is the inverse-Gaussian mean?",
+        mustMatch: /\b4\b/,
+      },
+      {
+        prompt:
+          "ingest this spec: Series inductance is 10 mH. Series capacitance is 10 uF. Series resistance is 5 ohm. RLC quality factor is 12.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*6\.3246/,
+      },
+      {
+        prompt: "RLC quality factor is 6.3246",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove the Prekopa-Leindler log-concave integral inequality for non-negative measurable functions on R^n",
+        mustMatch: /HARD_VERIFIED[\s\S]*Pr[eé]kopa/,
+      },
+      {
+        prompt: "prove the Prekopa-Leindler inequality holds for sign-changing negative-valued functions without non-negativity",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "prove the Poincare-Miranda theorem on the punctured square [-1, 1]^2 minus the origin",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "write Claude and Navarro's `WaveletMatrix` class in python with `access` and `rank`",
+        mustMatch: /class WaveletMatrix/,
+        pyAssert:
+          "wm = WaveletMatrix([3,1,4,1,5,9], bits=4)\nassert wm.access(4) == 5 and wm.rank(1, 5) == 2",
+      },
+      {
+        prompt: "now extend the WaveletMatrix with `wavelet_range_quantile(wm, l, r, k)` for range order statistics",
+        mustMatch: /def wavelet_range_quantile/,
+        pyAssert:
+          "wm = WaveletMatrix([5,1,9,3,7,2], bits=4)\nassert wavelet_range_quantile(wm, 1, 5, 0) == 1 and wavelet_range_quantile(wm, 1, 5, 2) == 7",
+      },
+      {
+        prompt: "write Misra and Gries's `MisraGriesHeavyHitters` streaming counter class in python",
+        mustMatch: /class MisraGriesHeavyHitters/,
+        pyAssert:
+          "mg = MisraGriesHeavyHitters(3)\nfor x in ['x']*5 + ['y']*4 + ['z']: mg.update(x)\nassert 'x' in mg.counts and 'y' in mg.counts",
+      },
+      {
+        prompt: "how does AWS Firecracker achieve sub-125ms MicroVM boot and sub-5ms snapshot restore over KVM compared to QEMU?",
+        mustMatch: /Firecracker[\s\S]*virtio[\s\S]*jailer/i,
+      },
+      {
+        prompt: "how does SlateDB run a zero-disk LSM-tree directly on S3 using conditional If-None-Match CAS writes?",
+        mustMatch: /SlateDB[\s\S]*If-None-Match/i,
+      },
+      {
+        prompt: "how does LLaDA (Large Language Diffusion with mAsking) train bidirectional masked diffusion LMs and overcome the reversal curse?",
+        mustMatch: /LLaDA[\s\S]*MASK/,
+      },
+      {
+        prompt: "build a 3d planetary rover `mars_rover.3d.tsx` with 4 wheels, a chassis, and a mast camera",
+        expectFile: "mars_rover.3d.tsx",
+        mustMatch: /mars_rover\.3d\.tsx/,
+      },
+      {
+        prompt: "add a solar panel wing to `mars_rover.3d.tsx`",
+        expectFile: "mars_rover.3d.tsx",
+        mustMatch: /\*\*Solar Panel Wing\*\*/,
+        mustNotMatch: /Solar Panel Wing To/i,
+      },
+      {
+        prompt: "create a bill of materials spreadsheet `rover_bom.csv` with columns Item, Qty, UnitCost, Total for chassis, wheels, mast camera, and solar wing",
+        expectFile: "rover_bom.csv",
+        mustMatch: /rover_bom\.csv/,
+      },
+      {
+        prompt: "draw a system block diagram `rover_arch.svg` showing Battery, Motor Controller, Mast Camera, and UHF Radio",
+        expectFile: "rover_arch.svg",
+        mustMatch: /rover_arch\.svg[\s\S]*Battery[\s\S]*UHF Radio/i,
+      },
+      {
+        prompt: "write a python script `rover_power.py` in this workspace that prints daily watt-hours for a 120W panel over 6.5 peak sun hours and run it",
+        expectFile: "rover_power.py",
+        mustMatch: /780(?:\.0)?\s*Wh/,
+      },
+      {
+        prompt: "Calculate the Schwarzschild radius of a 10 solar-mass black hole",
+        mustMatch: /29\.53\d*\s*\\text\{\s*km\s*\}/,
+      },
+    ],
+  },
+
+  // ── 221. Wave 95: Epistemic Fisk + Ideal Transformer, Riesz-Thorin & Lovász Local Lemma (+ Falsifiers), Multi-Turn EulerTourTree, Jump Consistent Hash, x86 MPK/PKU, Deletion Vectors & LCM ──
+  {
+    sessionId: "fuzz_wave95_fisk_transformer_rieszthorin_lll_eulertourtree_jumphash_mpk_deletionvectors_lcm",
+    category: "wave95_fisk_transformer_rieszthorin_lll_eulertourtree_jumphash_mpk_deletionvectors_lcm",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Fisk distribution has scale 10 and shape 2. Fisk mean is 20.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*15\.708/,
+      },
+      {
+        prompt: "Fisk mean is 15.708",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Fisk distribution, what is the Fisk median?",
+        mustMatch: /\b10\b/,
+      },
+      {
+        prompt:
+          "ingest this spec: An ideal transformer has 500 primary turns and 125 secondary turns. Primary voltage is 240 V. Secondary voltage is 90 V.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*60 V/,
+      },
+      {
+        prompt: "Secondary voltage is 60 V",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove the Riesz-Thorin complex interpolation theorem via Hadamard's three-lines lemma",
+        mustMatch: /HARD_VERIFIED[\s\S]*Hadamard/,
+      },
+      {
+        prompt: "prove the Riesz-Thorin interpolation theorem holds for arbitrary nonlinear operators without linearity",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "prove the symmetric Lovasz Local Lemma guarantees positive avoidance probability when e * p * (d + 1) <= 1",
+        mustMatch: /HARD_VERIFIED[\s\S]*Lov[aá]sz/,
+      },
+      {
+        prompt: "prove the Lovasz Local Lemma holds when p * (d + 1) <= 1 guarantees avoidance without e*p*(d+1) for p = 1/2 and d = 1",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "write Henzinger and King's dynamic forest `EulerTourTree` class in python with `link`, `cut`, and `connected`",
+        mustMatch: /class EulerTourTree/,
+        pyAssert:
+          "ett = EulerTourTree(4)\nett.link(0,1); ett.link(1,2)\nassert ett.connected(0,2) and not ett.connected(0,3)\nett.cut(0,1)\nassert not ett.connected(0,2)",
+      },
+      {
+        prompt: "now extend the EulerTourTree with `ett_component_size(ett, v)` to query connected component vertex count",
+        mustMatch: /def ett_component_size/,
+        pyAssert:
+          "ett = EulerTourTree(5)\nett.link(0,1); ett.link(1,2)\nassert ett_component_size(ett, 0) == 3 and ett_component_size(ett, 4) == 1",
+      },
+      {
+        prompt: "write Google's Lamping and Veach `jump_consistent_hash(key, num_buckets)` function in python",
+        mustMatch: /def jump_consistent_hash/,
+        pyAssert:
+          "assert 0 <= jump_consistent_hash(42, 16) < 16\nassert jump_consistent_hash(99, 1) == 0",
+      },
+      {
+        prompt: "how do x86 Memory Protection Keys (MPK / PKU, pkey_alloc, and WRPKRU) enable zero-syscall in-process sandboxing in Wasmtime?",
+        mustMatch: /WRPKRU[\s\S]*PKRU/i,
+      },
+      {
+        prompt: "how do RoaringBitmap Deletion Vectors in Delta Lake, Iceberg v3, and Paimon improve Merge-on-Read updates over Copy-on-Write Parquet rewrites?",
+        mustMatch: /Deletion Vectors[\s\S]*Roaring/i,
+      },
+      {
+        prompt: "how do Meta's Large Concept Models (LCM) perform sentence-level diffusion in SONAR embedding space?",
+        mustMatch: /Large Concept Models[\s\S]*SONAR/i,
+      },
+      {
+        prompt: "An ideal transformer with 500 primary turns and 125 secondary turns is driven by primary voltage 240 V into a 10 ohm load; calculate the secondary voltage and reflected impedance",
+        mustMatch: /60\.0000[\s\S]*160\.0000/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
