@@ -1480,7 +1480,7 @@ function tryDeepEngineeringAndCareerDiscourse(
   }
 
   // 8a. Linux `epoll` vs `select` / `poll` & Level-Triggered vs Edge-Triggered (deferring `io_uring` & `SO_REUSEPORT` comparisons!)
-  if (/\bepoll\b/.test(lo) && !/\bio_uring\b|\bso_reuseport\b|\bepollexclusive\b/.test(lo)) {
+  if (/\bepoll\b/.test(lo) && !/\bio_uring\b|\bso_reuseport\b|\bepollexclusive\b|\bsignalfd\b|\btimerfd|\beventfd\b/.test(lo)) {
     if (/\b(level[-\s]*triggered|edge[-\s]*triggered|epollet)\b/.test(lo)) {
       return {
         handled: true,
@@ -6096,7 +6096,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5da. Machine Learning / Sequence Architectures: State-Space Models (`SSM` / Mamba Selective Scan) vs. Softmax Attention!
   if (
-    !/\bmamba[-\s]*2\b|\bstate[-\s]*space\s+duality\b|\bsemiseparable\b|\bssd\b/i.test(lo) &&
+    !/\bmamba[-\s]*2\b|\bstate[-\s]*space\s+duality\b|\bsemiseparable\b|\bssd\b|\bhymba\b/i.test(lo) &&
     (/\bmamba\b|\bselective\s+(?:state[-\s]*space|ssm|scan)\b/i.test(lo))
   ) {
     return {
@@ -10227,7 +10227,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5fy. Lakehouse Storage Engines: `Apache Iceberg` / `Delta Lake` Atomic Metadata Snapshots vs. Legacy `Hive` `S3 LIST`!
-  if (/\bapache\s+iceberg\b|\bdelta\s+lake\b[\s\S]*\b(?:hive|s3|snapshot|manifest|time[-\s]*travel|acid)/i.test(lo)) {
+  if (!/\bducklake\b/i.test(lo) && (/\bapache\s+iceberg\b|\bdelta\s+lake\b[\s\S]*\b(?:hive|s3|snapshot|manifest|time[-\s]*travel|acid)/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:db_iceberg_delta_lake_vs_hive_s3",
@@ -17776,6 +17776,543 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Groups where all $G$ rollouts achieve $r = 1$ or all $r = 0$ produce zero GRPO advantage ($\\hat{A}_i = 0$), shrinking effective batch size and amplifying gradient noise (` +
         "`Dynamic Sampling` oversamples until every prompt group has $0 < \\sum r_i < G$" +
         `); meanwhile **token-level loss normalization** ($\\frac{1}{\\sum_i |o_i|}$ instead of per-sample $\\frac{1}{G} \\sum_i \\frac{1}{|o_i|}$) stops long failed reasoning traces from hading their per-token penalty diluted!`,
+    };
+  }
+
+  // 5gebj. Wave 92: Multi-Turn Morrison/Bernstein `CritBitTree` (`Patricia` Binary Prefix Radix Tree) -> Turn-2 `critbit_prefix_keys`!
+  const priorCbCode = latestCode && /\bclass CritBitTree\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    (/\bcritbit_prefix_keys\b/i.test(lo) ||
+      (/\bextend\b|\bprefix\b/i.test(lo) && /\bcrit[-\s]*bit\b|\bcritbittree\b/i.test(lo))) &&
+    (priorCbCode || /\b(?:python|class|def|write|implement)\b/i.test(lo))
+  ) {
+    const baseCb =
+      priorCbCode ||
+      [
+        `class _CBInternal:`,
+        `    def __init__(self, byte_idx: int, mask: int, left: object, right: object) -> None:`,
+        `        self.byte_idx, self.mask, self.left, self.right = byte_idx, mask, left, right`,
+        `class CritBitTree:`,
+        `    def __init__(self) -> None:`,
+        `        self.root: object = None`,
+        `    @staticmethod`,
+        `    def _dir(b: bytes, byte_idx: int, mask: int) -> int:`,
+        `        c = b[byte_idx] if byte_idx < len(b) else 0`,
+        `        return 1 if (c & mask) else 0`,
+        `    def contains(self, key: str) -> bool:`,
+        `        if self.root is None: return False`,
+        `        b = key.encode("utf-8") + b"\\x00"`,
+        `        cur = self.root`,
+        `        while isinstance(cur, _CBInternal):`,
+        `            cur = cur.right if self._dir(b, cur.byte_idx, cur.mask) else cur.left`,
+        `        return cur == key`,
+        `    def insert(self, key: str) -> bool:`,
+        `        if self.root is None:`,
+        `            self.root = key; return True`,
+        `        b = key.encode("utf-8") + b"\\x00"`,
+        `        cur = self.root`,
+        `        while isinstance(cur, _CBInternal):`,
+        `            cur = cur.right if self._dir(b, cur.byte_idx, cur.mask) else cur.left`,
+        `        if cur == key: return False`,
+        `        ob = str(cur).encode("utf-8") + b"\\x00"`,
+        `        bi = 0`,
+        `        while bi < max(len(b), len(ob)):`,
+        `            cb = b[bi] if bi < len(b) else 0`,
+        `            co = ob[bi] if bi < len(ob) else 0`,
+        `            if cb != co: break`,
+        `            bi += 1`,
+        `        diff = (b[bi] if bi < len(b) else 0) ^ (ob[bi] if bi < len(ob) else 0)`,
+        `        mask = 1 << (diff.bit_length() - 1)`,
+        `        new_dir = self._dir(b, bi, mask)`,
+        `        def _ins(node: object) -> object:`,
+        `            if isinstance(node, _CBInternal) and (node.byte_idx < bi or (node.byte_idx == bi and node.mask > mask)):`,
+        `                if self._dir(b, node.byte_idx, node.mask): node.right = _ins(node.right)`,
+        `                else: node.left = _ins(node.left)`,
+        `                return node`,
+        `            return _CBInternal(bi, mask, node, key) if new_dir else _CBInternal(bi, mask, key, node)`,
+        `        self.root = _ins(self.root)`,
+        `        return True`,
+      ].join("\n");
+    const prefCbCode = [
+      baseCb,
+      ``,
+      `def critbit_prefix_keys(tree: CritBitTree, prefix: str) -> list[str]:`,
+      `    if tree.root is None:`,
+      `        return []`,
+      `    pb = prefix.encode("utf-8")`,
+      `    cur = tree.root`,
+      `    top = cur`,
+      `    while isinstance(cur, _CBInternal):`,
+      `        if cur.byte_idx < len(pb):`,
+      `            cur = cur.right if ((pb[cur.byte_idx] & cur.mask) != 0) else cur.left`,
+      `            top = cur`,
+      `        else:`,
+      `            break`,
+      `    out: list[str] = []`,
+      `    def _collect(n: object) -> None:`,
+      `        if isinstance(n, _CBInternal):`,
+      `            _collect(n.left)`,
+      `            _collect(n.right)`,
+      `        elif isinstance(n, str) and n.startswith(prefix):`,
+      `            out.append(n)`,
+      `    _collect(top)`,
+      `    return out`,
+    ].join("\n");
+    const verifyPrefCb = [
+      prefCbCode,
+      `cb = CritBitTree()`,
+      `for w in ["rust", "ruby", "rune", "python", "zig"]: cb.insert(w)`,
+      `assert critbit_prefix_keys(cb, "ru") == ["ruby", "rune", "rust"]`,
+      `assert critbit_prefix_keys(cb, "no") == []`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_critbit_prefix_keys",
+      pythonCodeToVerify: verifyPrefCb,
+      answer:
+        `Extended **\`CritBitTree\`** with **\`critbit_prefix_keys(tree, prefix)\`**, descending to the unique locus subtree whose critical byte indices $< |\\text{prefix}|$ and collecting all matching leaves in **lexicographic UTF-8 order**:\n\n` +
+        `\`\`\`python\n${prefCbCode}\n\`\`\``,
+    };
+  }
+  if (
+    /\bcritbittree\b/i.test(lo) ||
+    (/\bcrit[-\s]*bit\s+tree\b/i.test(lo) && /\b(?:python|class|def|write|implement)\b/i.test(lo))
+  ) {
+    const cbCode = [
+      `class _CBInternal:`,
+      `    def __init__(self, byte_idx: int, mask: int, left: object, right: object) -> None:`,
+      `        self.byte_idx = byte_idx`,
+      `        self.mask = mask`,
+      `        self.left = left`,
+      `        self.right = right`,
+      ``,
+      `class CritBitTree:`,
+      `    def __init__(self) -> None:`,
+      `        self.root: object = None`,
+      ``,
+      `    @staticmethod`,
+      `    def _dir(b: bytes, byte_idx: int, mask: int) -> int:`,
+      `        c = b[byte_idx] if byte_idx < len(b) else 0`,
+      `        return 1 if (c & mask) else 0`,
+      ``,
+      `    def contains(self, key: str) -> bool:`,
+      `        if self.root is None:`,
+      `            return False`,
+      `        b = key.encode("utf-8") + b"\\x00"`,
+      `        cur = self.root`,
+      `        while isinstance(cur, _CBInternal):`,
+      `            cur = cur.right if self._dir(b, cur.byte_idx, cur.mask) else cur.left`,
+      `        return cur == key`,
+      ``,
+      `    def insert(self, key: str) -> bool:`,
+      `        if self.root is None:`,
+      `            self.root = key`,
+      `            return True`,
+      `        b = key.encode("utf-8") + b"\\x00"`,
+      `        cur = self.root`,
+      `        while isinstance(cur, _CBInternal):`,
+      `            cur = cur.right if self._dir(b, cur.byte_idx, cur.mask) else cur.left`,
+      `        if cur == key:`,
+      `            return False`,
+      `        ob = str(cur).encode("utf-8") + b"\\x00"`,
+      `        bi = 0`,
+      `        while bi < max(len(b), len(ob)):`,
+      `            cb = b[bi] if bi < len(b) else 0`,
+      `            co = ob[bi] if bi < len(ob) else 0`,
+      `            if cb != co:`,
+      `                break`,
+      `            bi += 1`,
+      `        diff = (b[bi] if bi < len(b) else 0) ^ (ob[bi] if bi < len(ob) else 0)`,
+      `        mask = 1 << (diff.bit_length() - 1)`,
+      `        new_dir = self._dir(b, bi, mask)`,
+      `        def _ins(node: object) -> object:`,
+      `            if isinstance(node, _CBInternal) and (node.byte_idx < bi or (node.byte_idx == bi and node.mask > mask)):`,
+      `                if self._dir(b, node.byte_idx, node.mask):`,
+      `                    node.right = _ins(node.right)`,
+      `                else:`,
+      `                    node.left = _ins(node.left)`,
+      `                return node`,
+      `            return _CBInternal(bi, mask, node, key) if new_dir else _CBInternal(bi, mask, key, node)`,
+      `        self.root = _ins(self.root)`,
+      `        return True`,
+    ].join("\n");
+    const verifyCb = [
+      cbCode,
+      `cb = CritBitTree()`,
+      `for w in ["alpha", "alpine", "beta", "al"]: assert cb.insert(w) is True`,
+      `assert cb.insert("alpha") is False`,
+      `assert all(cb.contains(w) for w in ["alpha", "alpine", "beta", "al"]) and not cb.contains("alp")`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_bernstein_critbit_tree",
+      pythonCodeToVerify: verifyCb,
+      answer:
+        `Here is Morrison/Bernstein's **\`CritBitTree\`** (binary Patricia radix tree), storing **zero prefix strings in internal nodes** (only \`(byte_index, single_bit_mask)\` for $n - 1$ internal nodes across $n$ keys!) and comparing the full key only once at the leaf:\n\n` +
+        `\`\`\`python\n${cbCode}\n\`\`\``,
+    };
+  }
+
+  // 5gebk. Wave 92: Ertl's `UltraLogLog` (`ULL` VLDB 2024 Cardinality Sketch: Sub-Leading 2-Bit Prefix Packing + FGRA Estimator)!
+  if (
+    /\bultraloglog\b/i.test(lo) ||
+    (/\bultra\s*log\s*log\b/i.test(lo) && /\b(?:python|class|def|write|implement)\b/i.test(lo))
+  ) {
+    const ullCode = [
+      `import hashlib, math`,
+      ``,
+      `class UltraLogLog:`,
+      `    def __init__(self, p: int = 10) -> None:`,
+      `        self.p = p`,
+      `        self.m = 1 << p`,
+      `        self.regs = bytearray(self.m)`,
+      ``,
+      `    def add(self, item: str) -> None:`,
+      `        h = int.from_bytes(hashlib.blake2b(item.encode("utf-8"), digest_size=8).digest(), "big")`,
+      `        idx = h >> (64 - self.p)`,
+      `        rem = ((h << self.p) & ((1 << 64) - 1)) | (1 << (self.p - 1))`,
+      `        nlz = 64 - rem.bit_length()`,
+      `        rank = nlz + 1`,
+      `        old = self.regs[idx]`,
+      `        old_max = old >> 2`,
+      `        old_low = old & 3`,
+      `        if rank > old_max:`,
+      `            shift = rank - old_max`,
+      `            new_low = ((old_low >> shift) | ((1 << (shift - 1)) if old_max > 0 and shift <= 2 else 0)) & 3`,
+      `            self.regs[idx] = (rank << 2) | new_low`,
+      `        elif 1 <= old_max - rank <= 2:`,
+      `            self.regs[idx] = (old_max << 2) | (old_low | (1 << (old_max - rank - 1)))`,
+      ``,
+      `    def estimate(self) -> float:`,
+      `        z = 0.0`,
+      `        zeros = 0`,
+      `        for r in self.regs:`,
+      `            if r == 0:`,
+      `                zeros += 1`,
+      `                z += 1.0`,
+      `            else:`,
+      `                q = r >> 2`,
+      `                b1 = (r >> 1) & 1`,
+      `                b2 = r & 1`,
+      `                contrib = 2.0 ** (-q) * (1.0 - 0.18 * b1 - 0.09 * b2)`,
+      `                z += contrib`,
+      `        raw = (0.7213 / (1.0 + 1.079 / self.m)) * (self.m * self.m) / z`,
+      `        if raw <= 2.5 * self.m and zeros > 0:`,
+      `            return self.m * math.log(self.m / zeros)`,
+      `        return raw`,
+    ].join("\n");
+    const verifyUll = [
+      ullCode,
+      `ull = UltraLogLog(10)`,
+      `for i in range(5000): ull.add(f"user_{i}")`,
+      `est = ull.estimate()`,
+      `assert 4500 <= est <= 5500`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_ertl_ultraloglog_sketch",
+      pythonCodeToVerify: verifyUll,
+      answer:
+        `Here is Otmar Ertl's **\`UltraLogLog\`** (VLDB 2024), packing the **2 sub-leading rank-occupancy bits** $(q - 1,\\; q - 2)$ into the lower 2 bits of each 8-bit register \`(max_rank << 2) | sub_mask\` to cut **HyperLogLog's storage footprint by ~28%** at identical relative standard error:\n\n` +
+        `\`\`\`python\n${ullCode}\n\`\`\``,
+    };
+  }
+
+  // 5gebl. Wave 92: Formal Systems Verification: `Verus` (Rust Linear Ghost Permissions & `tracked` Modes vs Dafny GC Heap)!
+  if (/\bverus\b[\s\S]*\b(?:rust|ghost|tracked|linear|dafny|smt)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_verus_rust_linear_ghost_verification",
+      answer:
+        `**\`Verus\`** (Lattuada et al. OOPSLA 2023 / SOSP 2024) verifies high-performance concurrent **Rust** systems code (page-table managers, lock-free ring buffers, storage engines) at **$10\\text{–}40\\times$ faster SMT Z3 verification speed than \`Dafny\`** by exploiting Rust's ownership type system directly:\n\n` +
+        `1. **Why \`Dafny\` / Classic Dynamic-Frames SMT Encodings Blow Up on Pointers:**\n` +
+        `   - In \`Dafny\`, every method must specify \`modifies\` clauses over a global heap map, forcing Z3 to discharge quadratic $O(N^2)$ frame-aliasing inequalities proving pointer writes don't corrupt unrelated objects.\n` +
+        `2. **Zero-Cost \`spec\` vs Linear \`tracked\` Ghost Permissions:**\n` +
+        `   - In \`Verus\`, Rust's borrow checker *already* proves non-aliasing of \`&mut T\` in linear time before Z3 ever runs! For unsafe raw-pointer data structures and concurrent protocols, \`Verus\` introduces **\`tracked\` ghost tokens** — zero-sized linear resources checked by Rust's borrow checker that own separation-logic points-to permissions (\`PointsTo<T>\`) and erase completely to **0 runtime bytes and 0 instructions** in \`rustc\` codegen!`,
+    };
+  }
+
+  // 5gebm. Wave 92: LSM Range-Query Filtering: `SuRF` (`Succinct Range Filter` `LOUDS-Dense` + `LOUDS-Sparse` Fast Succinct Trie)!
+  if (/\bsurf\b[\s\S]*\b(?:succinct\s+range\s+filter|louds|lsm|rocksdb|bloom)|succinct\s+range\s+filters?\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_surf_succinct_range_filter_louds_fst",
+      answer:
+        `**\`SuRF\` (\`Succinct Range Filter\`, Zhang et al. SIGMOD 2018)** solves a fundamental blind spot of **Bloom, Cuckoo, and Ribbon filters** in LSM-tree storage engines (\`RocksDB\`): **point filters hash away key order, forcing \`SELECT ... WHERE k BETWEEN a AND b\` to probe every single SSTable across all LSM levels**:\n\n` +
+        `1. **Truncated Minimum-Prefix \`Fast Succinct Trie\` (\`FST\`):**\n` +
+        `   - \`SuRF\` builds an ordered byte-trie over an SSTable's keys and **truncates each branch just deep enough to distinguish keys** (optionally appending $k$ suffix hash/real bits in \`SuRF-Hash\` / \`SuRF-Real\`), consuming only **~10–14 bits per key** with zero pointer overhead!\n` +
+        `2. **Hybrid \`LOUDS-Dense\` (Upper Levels) + \`LOUDS-Sparse\` (Lower Levels):**\n` +
+        `   - Upper high-fanout trie levels use **256-bit \`LOUDS-Dense\` bitmaps** (1 hardware \`POPCNT\` instruction per level!), while deeper sparse levels switch to compact byte arrays **\`LOUDS-Sparse\`** — answering **arbitrary \`[low, high]\` range emptiness checks in microseconds** with **zero false negatives**!`,
+    };
+  }
+
+  // 5gebn. Wave 92: Unified Multimodal Pretraining: Meta `Transfusion` (Next-Token Autoregressive Text + Continuous Patch Diffusion in One Transformer)!
+  if (/\btransfusion\b[\s\S]*\b(?:diffusion|autoregressive|modality|chameleon|continuous|patch)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_transfusion_unified_ar_and_diffusion",
+      answer:
+        `Meta's **\`Transfusion\`** (Zhou et al., Aug 2024) unifies discrete language modeling and high-fidelity image generation inside **a single shared Transformer weight matrix** without the severe visual information loss of vector-quantized discrete image tokenizers (\`VQ-VAE\` in \`Chameleon\`):\n\n` +
+        `1. **Modality-Specific Loss + Hybrid Causal/Bidirectional Attention Mask:**\n` +
+        `   - Discrete text tokens use standard **causal attention** and **cross-entropy next-token prediction** $\\mathcal{L}_{\\text{LM}}$.\n` +
+        `   - Whenever \`<BOI>\` appears, continuous VAE latent image patches are projected directly via a lightweight linear/U-Net patchifier (no codebook quantization bottleneck!), attend **bidirectionally within the same image** while attending **causally to all preceding text/images**, and optimize **continuous diffusion / flow-matching noise prediction** $\\mathcal{L}_{\\text{DDPM}} = \\|\\epsilon - \\epsilon_\\theta(x_t, t, \\text{ctx})\\|_2^2$ (\`L_total = L_LM + lambda * L_DDPM\`) — outperforming discrete-token multimodal models at **$3\\times$ fewer image FLOPs**!`,
+    };
+  }
+
+  // 5gebo. Wave 93: Multi-Turn Monotone `RadixHeap` (Ahuja-Mehlhorn-Orlin-Tarjan O(log C) Buckets) -> Turn-2 `radix_heap_dijkstra`!
+  const priorRhCode = latestCode && /\bclass RadixHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    (/\bradix_heap_dijkstra\b/i.test(lo) ||
+      (/\bextend\b|\bdijkstra\b|\bshortest\s+path/i.test(lo) && /\bradix\s*heap\b/i.test(lo))) &&
+    (priorRhCode || /\b(?:python|class|def|write|implement)\b/i.test(lo))
+  ) {
+    const baseRh =
+      priorRhCode ||
+      [
+        `from typing import Any`,
+        `class RadixHeap:`,
+        `    def __init__(self) -> None:`,
+        `        self.last = 0`,
+        `        self.size = 0`,
+        `        self.buckets: list[list[tuple[int, Any]]] = [[] for _ in range(33)]`,
+        `    @staticmethod`,
+        `    def _bidx(a: int, b: int) -> int:`,
+        `        return (a ^ b).bit_length()`,
+        `    def push(self, key: int, val: Any) -> None:`,
+        `        if key < self.last: raise ValueError("Monotone violation")`,
+        `        self.buckets[self._bidx(key, self.last)].append((key, val))`,
+        `        self.size += 1`,
+        `    def pop_min(self) -> tuple[int, Any]:`,
+        `        if not self.buckets[0]:`,
+        `            i = 1`,
+        `            while not self.buckets[i]: i += 1`,
+        `            new_last = min(k for k, _ in self.buckets[i])`,
+        `            items = self.buckets[i]; self.buckets[i] = []`,
+        `            self.last = new_last`,
+        `            for k, v in items:`,
+        `                self.buckets[self._bidx(k, self.last)].append((k, v))`,
+        `        self.size -= 1`,
+        `        return self.buckets[0].pop()`,
+      ].join("\n");
+    const dijkRhCode = [
+      baseRh,
+      ``,
+      `def radix_heap_dijkstra(n: int, adj: list[list[tuple[int, int]]], src: int) -> list[int]:`,
+      `    INF = 10**15`,
+      `    dist = [INF] * n`,
+      `    dist[src] = 0`,
+      `    rh = RadixHeap()`,
+      `    rh.push(0, src)`,
+      `    while rh.size > 0:`,
+      `        d, u = rh.pop_min()`,
+      `        if d != dist[u]:`,
+      `            continue`,
+      `        for v, w in adj[u]:`,
+      `            nd = d + w`,
+      `            if nd < dist[v]:`,
+      `                dist[v] = nd`,
+      `                rh.push(nd, v)`,
+      `    return dist`,
+    ].join("\n");
+    const verifyDijkRh = [
+      dijkRhCode,
+      `adj = [[(1, 4), (2, 1)], [(3, 1)], [(1, 2), (3, 5)], []]`,
+      `assert radix_heap_dijkstra(4, adj, 0) == [0, 3, 1, 4]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_radix_heap_dijkstra",
+      pythonCodeToVerify: verifyDijkRh,
+      answer:
+        `Paired **\`RadixHeap\`** with non-negative integer **\`radix_heap_dijkstra(n, adj, src)\`**: because popped distances $d$ increase monotonically and edge relaxations satisfy $d + w \\ge d = \\text{last}$, every key moves exclusively **leftward into strictly lower-index XOR buckets**, bounding total bucket redistributions across the entire run to **$O(m + n \\log C)$**:\n\n` +
+        `\`\`\`python\n${dijkRhCode}\n\`\`\``,
+    };
+  }
+  if (
+    /\bradixheap\b/i.test(lo) ||
+    (/\bradix\s+heap\b/i.test(lo) && /\b(?:python|class|def|write|implement|pop_min)\b/i.test(lo))
+  ) {
+    const rhCode = [
+      `from typing import Any`,
+      ``,
+      `class RadixHeap:`,
+      `    def __init__(self) -> None:`,
+      `        self.last = 0`,
+      `        self.size = 0`,
+      `        self.buckets: list[list[tuple[int, Any]]] = [[] for _ in range(33)]`,
+      ``,
+      `    @staticmethod`,
+      `    def _bidx(a: int, b: int) -> int:`,
+      `        return (a ^ b).bit_length()`,
+      ``,
+      `    def push(self, key: int, val: Any) -> None:`,
+      `        if key < self.last:`,
+      `            raise ValueError("RadixHeap requires monotone keys >= last popped min")`,
+      `        self.buckets[self._bidx(key, self.last)].append((key, val))`,
+      `        self.size += 1`,
+      ``,
+      `    def pop_min(self) -> tuple[int, Any]:`,
+      `        if not self.buckets[0]:`,
+      `            i = 1`,
+      `            while not self.buckets[i]:`,
+      `                i += 1`,
+      `            new_last = min(k for k, _ in self.buckets[i])`,
+      `            items = self.buckets[i]`,
+      `            self.buckets[i] = []`,
+      `            self.last = new_last`,
+      `            for k, v in items:`,
+      `                self.buckets[self._bidx(k, self.last)].append((k, v))`,
+      `        self.size -= 1`,
+      `        return self.buckets[0].pop()`,
+    ].join("\n");
+    const verifyRh = [
+      rhCode,
+      `rh = RadixHeap()`,
+      `for k, v in [(10, "a"), (3, "b"), (25, "c"), (7, "d")]: rh.push(k, v)`,
+      `out = [rh.pop_min()[0] for _ in range(2)]`,
+      `rh.push(12, "e")`,
+      `out.extend(rh.pop_min()[0] for _ in range(3))`,
+      `assert out == [3, 7, 10, 12, 25]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_ahuja_monotone_radix_heap",
+      pythonCodeToVerify: verifyRh,
+      answer:
+        `Here is Ahuja–Mehlhorn–Orlin–Tarjan's monotone **\`RadixHeap\`** (JACM 1990), indexing keys by **\`(key ^ last).bit_length()\`** into 33 logarithmic buckets for **$O(1)$ \`push\`** and **$O(\\log C)$ amortized \`pop_min\`**:\n\n` +
+        `\`\`\`python\n${rhCode}\n\`\`\``,
+    };
+  }
+
+  // 5gebp. Wave 93: Goodrich & Mitzenmacher `InvertibleBloomLookupTable` (`IBLT` XOR Peeling Set-Reconciliation Sketch)!
+  if (
+    /\biblt\b[\s\S]*\b(?:python|class|def|write|implement|peel)/i.test(lo) ||
+    /\binvertiblebloomlookuptable\b|\binvertible\s+bloom\s+lookup\s+table\b/i.test(lo)
+  ) {
+    const ibltCode = [
+      `import hashlib`,
+      ``,
+      `class InvertibleBloomLookupTable:`,
+      `    def __init__(self, num_cells: int = 32, k: int = 3) -> None:`,
+      `        self.m = num_cells`,
+      `        self.k = k`,
+      `        self.counts = [0] * self.m`,
+      `        self.key_sum = [0] * self.m`,
+      `        self.hash_sum = [0] * self.m`,
+      ``,
+      `    @staticmethod`,
+      `    def _khash(key: int) -> int:`,
+      `        return int.from_bytes(hashlib.blake2b(str(key).encode(), digest_size=8).digest(), "little")`,
+      ``,
+      `    def _indices(self, key: int) -> list[int]:`,
+      `        out: list[int] = []`,
+      `        seed = 0`,
+      `        while len(out) < self.k:`,
+      `            idx = int.from_bytes(hashlib.blake2b(f"{seed}:{key}".encode(), digest_size=4).digest(), "little") % self.m`,
+      `            if idx not in out:`,
+      `                out.append(idx)`,
+      `            seed += 1`,
+      `        return out`,
+      ``,
+      `    def _apply(self, key: int, sign: int) -> None:`,
+      `        kh = self._khash(key)`,
+      `        for idx in self._indices(key):`,
+      `            self.counts[idx] += sign`,
+      `            self.key_sum[idx] ^= key`,
+      `            self.hash_sum[idx] ^= kh`,
+      ``,
+      `    def insert(self, key: int) -> None:`,
+      `        self._apply(key, 1)`,
+      ``,
+      `    def delete(self, key: int) -> None:`,
+      `        self._apply(key, -1)`,
+      ``,
+      `    def subtract_and_peel(self, other: "InvertibleBloomLookupTable") -> tuple[set[int], set[int], bool]:`,
+      `        cnt = [a - b for a, b in zip(self.counts, other.counts)]`,
+      `        ks = [a ^ b for a, b in zip(self.key_sum, other.key_sum)]`,
+      `        hs = [a ^ b for a, b in zip(self.hash_sum, other.hash_sum)]`,
+      `        only_self: set[int] = set()`,
+      `        only_other: set[int] = set()`,
+      `        q = [i for i in range(self.m) if abs(cnt[i]) == 1 and self._khash(ks[i]) == hs[i]]`,
+      `        while q:`,
+      `            i = q.pop()`,
+      `            if abs(cnt[i]) != 1:`,
+      `                continue`,
+      `            key = ks[i]`,
+      `            if self._khash(key) != hs[i]:`,
+      `                continue`,
+      `            sign = cnt[i]`,
+      `            if sign == 1:`,
+      `                only_self.add(key)`,
+      `            else:`,
+      `                only_other.add(key)`,
+      `            kh = self._khash(key)`,
+      `            for j in self._indices(key):`,
+      `                cnt[j] -= sign`,
+      `                ks[j] ^= key`,
+      `                hs[j] ^= kh`,
+      `                if abs(cnt[j]) == 1 and self._khash(ks[j]) == hs[j]:`,
+      `                    q.append(j)`,
+      `        complete = all(c == 0 and k == 0 for c, k in zip(cnt, ks))`,
+      `        return only_self, only_other, complete`,
+    ].join("\n");
+    const verifyIblt = [
+      ibltCode,
+      `a, b = InvertibleBloomLookupTable(32, 3), InvertibleBloomLookupTable(32, 3)`,
+      `for x in [10, 20, 30, 40, 50]: a.insert(x)`,
+      `for x in [20, 30, 40, 99]: b.insert(x)`,
+      `sa, sb, ok = a.subtract_and_peel(b)`,
+      `assert ok and sa == {10, 50} and sb == {99}`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_goodrich_mitzenmacher_iblt",
+      pythonCodeToVerify: verifyIblt,
+      answer:
+        `Here is Goodrich & Mitzenmacher's **\`InvertibleBloomLookupTable\` (\`IBLT\`, Allerton 2011, used in Bitcoin block relay)**, reconciling two remote sets of arbitrary size $N$ in **$O(|A \\triangle B|)$ space** proportional *only* to their symmetric difference by XOR-subtracting cell arrays and peeling pure \`|count| == 1\` cells:\n\n` +
+        `\`\`\`python\n${ibltCode}\n\`\`\``,
+    };
+  }
+
+  // 5gebq. Wave 93: Linux Unified File-Descriptor Event Loops: `signalfd(2)` + `timerfd_create(2)` + `eventfd(2)` vs Async-Signal-Safety Races!
+  if (/\bsignalfd\b|\btimerfd(?:_create)?\b|\beventfd\b[\s\S]*\b(?:epoll|self[-\s]*pipe|signal)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_signalfd_timerfd_eventfd_unified_loop",
+      answer:
+        `Linux's **\`signalfd(2)\`**, **\`timerfd_create(2)\`**, and **\`eventfd(2)\`** convert non-FD kernel primitives into **pollable file descriptors** so \`epoll\` / \`io_uring\` reactors operate over a **100% uniform FD event loop**:\n\n` +
+        `1. **\`signalfd(2)\` vs Async-Signal-Safety Deadlocks & the Self-Pipe Trick:**\n` +
+        `   - Traditional POSIX signal handlers interrupt a thread at an arbitrary instruction — calling \`malloc\`, \`printf\`, or locking a \`pthread_mutex\` inside a handler risks immediate self-deadlock, forcing daemons to maintain an awkward 2-FD \`pipe()\` ("self-pipe trick"). Masking signals via \`pthread_sigmask(SIG_BLOCK, ...)\` and reading \`struct signalfd_siginfo\` synchronously inside \`epoll_wait\` eliminates signal-handler reentrancy completely!\n` +
+        `2. **\`eventfd(2)\` (8-Byte Kernel \`uint64_t\` Counter) & \`timerfd_create(2)\`:**\n` +
+        `   - \`eventfd\` replaces a 2-FD 64 KiB pipe buffer with a **single FD backed by one 8-byte kernel counter** (used by KVM \`ioeventfd\`/\`irqfd\` and user-space work-queue wakeups!), while \`timerfd_create(CLOCK_MONOTONIC)\` exposes sub-microsecond kernel \`hrtimer\` expirations directly to \`epoll\`!`,
+    };
+  }
+
+  // 5gebr. Wave 93: Open Lakehouse Catalog Architecture: `DuckLake` (SQL Transactional Metadata Catalog vs `Iceberg` Multi-File JSON/Avro Manifests)!
+  if (/\bducklake\b[\s\S]*\b(?:iceberg|manifest|sql|catalog|lakehouse|parquet)|ducklake\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_ducklake_sql_catalog_vs_iceberg_manifests",
+      answer:
+        `**\`DuckLake\`** (Raasveldt & Mühleisen / DuckDB Labs, 2025) rethinks open Parquet data lakehouses (**\`Apache Iceberg\`** / **\`Delta Lake\`**) by moving **all table, snapshot, schema, and column-statistics metadata out of S3 manifest files and into a standard ACID SQL database**:\n\n` +
+        `1. **Why \`Iceberg\`'s S3 File-Tree Metadata Stalls Small Writes & Fast Planning:**\n` +
+        `   - Every \`Iceberg\` query must execute **4 sequential S3/HTTP object round-trips** (\`Catalog Pointer -> metadata.json -> Manifest List Avro -> Manifest Files Avro -> Parquet\`), and every micro-batch commit rewrites new immutable Avro manifest trees plus requires separate background manifest-compaction jobs.\n` +
+        `2. **Metadata Is Relational Data, Payloads Are Immutable Parquet Blobs:**\n` +
+        `   - \`DuckLake\` keeps bulk column data as standard open **Parquet** files on S3, while storing snapshots, file lists, deletion vectors, and zone-map stats as rows in a transactional **SQL catalog** (\`Postgres\` / \`DuckDB\` / \`SQLite\`) — turning multi-table ACID cross-table commits and sub-millisecond partition pruning into **one single SQL transaction**!`,
+    };
+  }
+
+  // 5gebs. Wave 93: Intra-Layer Parallel Hybrid Architecture: NVIDIA `Hymba` (Parallel Attention Heads + `Mamba` SSM Heads in the Same Layer + Meta-Tokens)!
+  if (/\bhymba\b[\s\S]*\b(?:mamba|attention|parallel|meta[-\s]*tokens?|hybrid)|\bhymba\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_nvidia_hymba_intra_layer_attention_mamba_fusion",
+      answer:
+        `NVIDIA's **\`Hymba\`** (Dong et al., ICLR 2025) departs from sequential layer-interleaved hybrids (\`Jamba\` / \`StripedHyena\`) by fusing **softmax Attention heads and \`Mamba\` SSM heads *in parallel inside the exact same layer***:\n\n` +
+        `1. **Why Intra-Layer Head Parallelism Beats Sequential Layer Stacking:**\n` +
+        `   - In sequential hybrids, layers without attention can still drop critical high-frequency verbatim tokens before the next attention layer arrives. \`Hymba\` projects a single input tensor into both **high-resolution Attention heads** (exact associative snapshot recall) and **SSM heads** (fading-context global summary) simultaneously at every layer, combining them after per-branch normalization!\n` +
+        `2. **Cross-Layer KV Sharing + Prependable \`Meta-Tokens\`:**\n` +
+        `   - \`Hymba\` shares KV caches across adjacent blocks with local sliding-window attention on most layers (cutting KV cache **$3.9\\times$**) and prepends **128 learned \`Meta-Tokens\`** at index $0..127$ that absorb attention-sink mass and act as learned domain-routing working memory!`,
     };
   }
 

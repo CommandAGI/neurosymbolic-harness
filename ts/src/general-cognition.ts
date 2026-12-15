@@ -635,6 +635,58 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 92: Physical Optics `Young's Double-Slit` Interference Fringe Spacing (`Delta y = lambda * L / d`) & First-Order Angle (`theta_1 = arcsin(lambda / d)`) Solver!
+  if (/\b(?:double[-\s]*slit|young(?:'?s)?\s+(?:slit|interference))\b/i.test(lo) && /\d/.test(prompt)) {
+    const lamM = /(\d+(?:\.\d+)?)\s*nm\b/i.exec(prompt);
+    const screenM = /\bscreen[\s\S]{0,25}?(\d+(?:\.\d+)?)\s*(cm|m)\b|(\d+(?:\.\d+)?)\s*(cm|m)\s+(?:away|from|screen)\b/i.exec(prompt);
+    const slitM = /\bslits?[\s\S]{0,25}?(\d+(?:\.\d+)?)\s*(mm|um|µm)\b|(\d+(?:\.\d+)?)\s*(mm|um|µm)\s+slit/i.exec(prompt);
+    if (lamM && screenM && slitM) {
+      const lamMeters = Number(lamM[1]) * 1e-9;
+      const lVal = Number(screenM[1] ?? screenM[3]);
+      const lUnit = String(screenM[2] ?? screenM[4]).toLowerCase();
+      const lMeters = lVal * (lUnit === "cm" ? 1e-2 : 1);
+      const dVal = Number(slitM[1] ?? slitM[3]);
+      const dUnit = String(slitM[2] ?? slitM[4]).toLowerCase();
+      const dMeters = dVal * (dUnit === "mm" ? 1e-3 : 1e-6);
+      if (lamMeters > 0 && lMeters > 0 && dMeters > lamMeters) {
+        const fringeMm = ((lamMeters * lMeters) / dMeters) * 1e3;
+        const thetaDeg = (Math.asin(lamMeters / dMeters) * 180) / Math.PI;
+        return {
+          handled: true,
+          route: "general:young_double_slit_fringe_spacing",
+          answer:
+            `Analyzing **Young's Double-Slit Interference** ($\\lambda = ${lamM[1]}\\text{ nm}$, $L = ${lMeters}\\text{ m}$, $d = ${dVal}\\text{ ${dUnit}}$):\n\n` +
+            `• **Adjacent Bright-Fringe Spacing ($\\Delta y = \\frac{\\lambda L}{d}$):** $$\\Delta y = \\mathbf{${fringeMm.toFixed(4)}\\text{ mm}}$$\n` +
+            `• **First-Order Diffraction Angle ($\\theta_1 = \\arcsin(\\lambda / d)$):** $$\\theta_1 = \\mathbf{${thetaDeg.toFixed(4)}^\\circ}$$`,
+        };
+      }
+    }
+  }
+
+  // Wave 93: Atomic Physics `Rydberg` Hydrogen Spectral Transition Wavelength (`1 / lambda = R_inf * (1/n_1^2 - 1/n_2^2)`) & Photon Energy (`E = hc / lambda`) Solver!
+  if (/\b(?:rydberg|balmer|lyman|paschen)\b[\s\S]*\bhydrogen\b|\bhydrogen\b[\s\S]*\btransition\b[\s\S]*\bn\s*=\s*\d+/i.test(lo) && /\d/.test(prompt)) {
+    const lvls = [...prompt.matchAll(/\bn_?[12]?\s*=\s*(\d+)|\blevel\s+(\d+)/gi)]
+      .map((m) => Number(m[1] ?? m[2]))
+      .filter((x) => Number.isInteger(x) && x >= 1);
+    if (lvls.length >= 2) {
+      const nHigh = Math.max(lvls[0], lvls[1]);
+      const nLow = Math.min(lvls[0], lvls[1]);
+      if (nHigh > nLow && nLow >= 1) {
+        const R_INF_NM_INV = 0.01097373156816;
+        const lamNm = 1 / (R_INF_NM_INV * (1 / (nLow * nLow) - 1 / (nHigh * nHigh)));
+        const energyEv = 1239.841984 / lamNm;
+        return {
+          handled: true,
+          route: "general:rydberg_hydrogen_transition_wavelength_and_energy",
+          answer:
+            `Analyzing the **Rydberg Hydrogen Emission Transition** ($n_2 = ${nHigh} \\to n_1 = ${nLow}$, $R_\\infty = 1.097373 \\times 10^7\\text{ m}^{-1}$):\n\n` +
+            `• **Vacuum Wavelength ($\\lambda = \\left[R_\\infty(\\frac{1}{n_1^2} - \\frac{1}{n_2^2})\\right]^{-1}$):** $$\\lambda = \\mathbf{${lamNm.toFixed(4)}\\text{ nm}}$$\n` +
+            `• **Emitted Photon Energy ($E = hc / \\lambda$):** $$E = \\mathbf{${energyEv.toFixed(4)}\\text{ eV}}$$`,
+        };
+      }
+    }
+  }
+
   // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
   if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
     const H_PLANCK = 6.62607015e-34;

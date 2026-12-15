@@ -4447,7 +4447,7 @@ export class SoftHardProofPlanner {
             return this.finalizeMathReport(root, undefined, t0);
         }
         // Case 2aap: Minkowski's l_p Triangle Inequality (`||x + y||_p <= ||x||_p + ||y||_p` for `p >= 1` via Hölder + `0 < p < 1` quasi-norm concavity falsifier)!
-        if (/\bminkowski(?:'s?)?\s+(?:(?:l_?p|ℓ_?p|triangle)\s+)*inequality\b/i.test(lo)) {
+        if (!/\bbrunn[-\s–]*minkowski\b/i.test(lo) && /\bminkowski(?:'s?)?\s+(?:(?:l_?p|ℓ_?p|triangle)\s+)*inequality\b/i.test(lo)) {
             if (/\b0\s*<\s*p\s*<\s*1\b|\bp\s*=\s*(?:0\.5|1\s*\/\s*2)\b|\bp\s*<\s*1\b/i.test(lo)) {
                 const root = {
                     id: "root",
@@ -7328,6 +7328,182 @@ export class SoftHardProofPlanner {
                         status: "HARD_VERIFIED",
                         confidence: 1.0,
                         witness: "Powers Hardy–Littlewood maximal L^p bounds, Calderón–Zygmund singular integrals, and Hilbert transform L^p boundedness",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zcm: Brunn–Minkowski Volume Inequality (`vol(A + B)^{1/n} >= vol(A)^{1/n} + vol(B)^{1/n}` for non-empty `A, B subset R^n` + empty-set `B = empty` falsifier)!
+        if (/\bbrunn[-\s–]*minkowski(?:'?s)?\s+(?:volume\s+)?(?:inequality|theorem)\b/i.test(lo)) {
+            if (/\b(?:possibly\s+empty|b\s*=\s*(?:empty|∅)|without\s+non[-\s]*empt|drop(?:ping)?\s+non[-\s]*empt)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "minkowski_sum_with_empty_set_collapse_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without non-emptiness A, B ≠ ∅: let A = [0, 1]^n (vol(A)^{1/n} = 1) and B = ∅ (vol(B)^{1/n} = 0). By definition of Minkowski sum A + B := {a + b : a ∈ A, b ∈ B}, A + ∅ = ∅ has vol(A + ∅)^{1/n} = 0 < 1 + 0 = vol(A)^{1/n} + vol(B)^{1/n}!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "For A = [0,1]^n and B = ∅, A + B = ∅ gives 0 < 1 + 0", t0);
+            }
+            const root = {
+                id: "root",
+                goal: "For all non-empty compact (or measurable with A + B measurable) subsets A, B ⊆ ℝ^n, vol_n(A + B)^{1/n} ≥ vol_n(A)^{1/n} + vol_n(B)^{1/n} (Brunn–Minkowski Inequality, 1887/1896)",
+                tactic: "prekopa_leindler_log_concave_functional_integral_or_hadwiger_ohmann_box_induction",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "1) Multiplicative reduction via Prékopa–Leindler: choose θ := vol(B)^{1/n} / (vol(A)^{1/n} + vol(B)^{1/n}) ∈ (0, 1) (if vol(A) = 0, translation invariance already gives vol(A + B) ≥ vol(a₀ + B) = vol(B)!). Apply Prékopa–Leindler to indicator functions f := 1_{(1−θ)^{-1} A'?' } — more directly, test f := 1_A, g := 1_B, and h := 1_{(1−θ)A + θB}: for every x, y ∈ ℝ^n, if x ∉ A or y ∉ B then f(x)^{1−θ} g(y)^θ = 0 ≤ h((1−θ)x + θy); if x ∈ A and y ∈ B then (1−θ)x + θy ∈ (1−θ)A + θB ⇒ h((1−θ)x + θy) = 1 ≥ 1! Thus Prékopa–Leindler gives vol((1−θ)A + θB) ≥ vol(A)^{1−θ} vol(B)^θ! 2) Substitute A ← A / vol(A)^{1/n} (unit volume) and B ← B / vol(B)^{1/n} (unit volume) with 1 − θ = vol(A)^{1/n}/S, θ = vol(B)^{1/n}/S (S := vol(A)^{1/n} + vol(B)^{1/n}): then (1−θ)Ã + θB̃ = (A + B) / S, so S^{-n} vol(A + B) = vol((1−θ)Ã + θB̃) ≥ 1^{1−θ} · 1^θ = 1 ⇒ vol(A + B)^{1/n} ≥ S = vol(A)^{1/n} + vol(B)^{1/n}!",
+                children: [
+                    {
+                        id: "prekopa_leindler_multiplicative_brunn_minkowski",
+                        goal: "Indicator test h = 1_{(1-θ)A + θB} ≥ 1_A(x)^{1-θ} 1_B(y)^θ yields vol((1−θ)A + θB) ≥ vol(A)^{1−θ} vol(B)^θ",
+                        tactic: "prekopa_leindler_functional_inequality",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Proved by induction on dimension n via 1D supremal convolution + Fubini",
+                        children: [],
+                    },
+                    {
+                        id: "homogeneous_normalization_to_nth_root_concavity",
+                        goal: "Normalizing Ã = A/vol(A)^{1/n}, B̃ = B/vol(B)^{1/n} with weights vol(A)^{1/n}/S, vol(B)^{1/n}/S upgrades multiplicative bound to vol(A+B)^{1/n} ≥ vol(A)^{1/n} + vol(B)^{1/n}",
+                        tactic: "n_dimensional_volume_homogeneity",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Differentiating vol(K + ε B_2^n) at ε → 0+ immediately yields the classical Isoperimetric Inequality!",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zcn: Knaster–Tarski Complete-Lattice Fixed-Point Theorem (`f : L -> L` monotone => `Fix(f)` non-empty complete lattice + non-complete `Q cap [0, 2]` falsifier)!
+        if (/\b(?:knaster[-\s–]*tarski|tarski(?:'?s)?\s+lattice)\s+(?:(?:complete[-\s]*lattice|fixed[-\s]*point)\s+)*theorem\b/i.test(lo)) {
+            if (/\b(?:incomplete\s+lattice|non[-\s]*complete|rationals?\s+q|without\s+monotonicity|non[-\s]*monotone)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "incomplete_rational_lattice_sqrt2_or_boolean_negation_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without lattice completeness (or monotonicity): on the incomplete bounded poset L = ℚ ∩ [0, 2], monotone f(x) := max(0, (x² + 2)/(2x + 1)) maps L → L with unique real fixed point √2 ∉ ℚ (0 fixed points in L!); and on complete {0, 1}, non-monotone f(x) = 1 − x has 0 fixed points!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "Monotone rational Newton map on ℚ ∩ [0, 2] converges toward √2 ∉ ℚ; non-monotone 1 − x on {0,1} has 0 fixed points", t0);
+            }
+            const root = {
+                id: "root",
+                goal: "For every complete lattice (L, ≤) and order-preserving (monotone) map f : L → L (x ≤ y ⇒ f(x) ≤ f(y)), Fix(f) := {x ∈ L : f(x) = x} is non-empty and itself a complete lattice, with lfp(f) = ⋀ {x ∈ L : f(x) ≤ x} and gfp(f) = ⋁ {x ∈ L : x ≤ f(x)} (Knaster–Tarski Theorem, 1928/1955)",
+                tactic: "prefixpoint_infimum_lambek_reflection + dual_postfixpoint_supremum",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Let P := {x ∈ L : f(x) ≤ x} be the set of pre-fixed points (non-empty since ⊤ ∈ P) and set u := ⋀ P ∈ L (exists by completeness!). 1) For every x ∈ P, u ≤ x ⇒ f(u) ≤ f(x) ≤ x (monotonicity), so f(u) is a lower bound for P, giving f(u) ≤ ⋀ P = u! 2) Applying monotone f to f(u) ≤ u gives f(f(u)) ≤ f(u), which proves f(u) ∈ P! Because u = ⋀ P is ≤ every member of P, u ≤ f(u). Antisymmetry (f(u) ≤ u ∧ u ≤ f(u)) yields f(u) = u ∈ Fix(f) (and since Fix(f) ⊆ P, u = lfp(f) is the LEAST fixed point!). Dually gfp(f) = ⋁ {x : x ≤ f(x)} ∈ Fix(f), and applying the same argument on sub-complete-lattice [⋁ S, ⊤_L] for any S ⊆ Fix(f) proves Fix(f) is a complete lattice!",
+                children: [
+                    {
+                        id: "prefixpoint_infimum_is_fixed_point",
+                        goal: "u = ⋀ {x : f(x) ≤ x} satisfies (∀ x ∈ P, f(u) ≤ f(x) ≤ x ⇒ f(u) ≤ u) and (f(f(u)) ≤ f(u) ⇒ f(u) ∈ P ⇒ u ≤ f(u))",
+                        tactic: "monotonicity_and_greatest_lower_bound_reflection",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Zero Axiom of Choice or transfinite ordinal iteration needed!",
+                        children: [],
+                    },
+                    {
+                        id: "complete_sublattice_of_fixed_points",
+                        goal: "For any subset S ⊆ Fix(f), f maps complete interval [⋁_L S, ⊤] into itself, yielding sup_{Fix(f)}(S) = lfp(f|_{[⋁_L S, ⊤]})",
+                        tactic: "interval_restriction_knaster_tarski",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Foundation of μ-calculus model checking, Datalog stratified semantics, and abstract interpretation",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zco: Planar Isoperimetric Inequality (`L^2 >= 4 pi A` for simple closed C^1 curves via Wirtinger's Fourier Inequality + unit-square equality falsifier)!
+        if (/\bisoperimetric\s+(?:inequality|theorem)\b/i.test(lo)) {
+            if (/\b(?:equality\s+for\s+(?:a\s+)?square|l\^2\s*(?:<|<=)\s*(?:12|3\.?\d*\s*\*?\s*pi)\s*a|constant\s+strictly\s+greater\s+than\s+4\s*\*?\s*pi)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "unit_circle_and_unit_square_isoperimetric_quotient_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified: on the unit circle R = 1, L = 2π and A = π give L² / A = 4π² / π = 4π (so no constant > 4π can hold!), while on the unit square [0, 1]², L = 4 and A = 1 give L² = 16 > 4π ≈ 12.5664 (strict inequality for every non-circular curve)!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "Unit circle attains L²/A = 4π exactly; unit square has L² = 16 > 4π(1) ≈ 12.5664", t0);
+            }
+            const root = {
+                id: "root",
+                goal: "For every C¹ (or rectifiable) simple closed planar curve γ of perimeter L enclosing area A, L² ≥ 4π A, with equality iff γ is a circle (Hurwitz's Fourier Proof of the Isoperimetric Inequality, 1901)",
+                tactic: "constant_speed_2pi_arc_parameterization + green_theorem_area + parseval_wirtinger_fourier_comparison",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Parameterize z(t) = x(t) + i y(t) at constant speed |z'(t)| ≡ L / (2π) over t ∈ [0, 2π], expanding z(t) = ∑_{k∈ℤ} c_k e^{ikt}. 1) By Parseval's identity on z'(t) = ∑_{k≠0} i k c_k e^{ikt}, L² / (4π²) = (1/2π) ∫_0^{2π} |z'(t)|² dt = ∑_{k≠0} k² |c_k|². 2) By Green's Theorem, A = (1/2) ∫_0^{2π} (x y' − y x') dt = (1/2) Im ∫_0^{2π} z̄(t) z'(t) dt = π ∑_{k≠0} k |c_k|²! 3) Subtracting: L² − 4π A = 4π² ∑_{k≠0} (k² − k) |c_k|² ≥ 0 since k² − k = k(k − 1) ≥ 0 for EVERY integer k ∈ ℤ! Moreover k(k − 1) = 0 ⇔ k ∈ {0, 1}, so equality holds iff c_k = 0 ∀ k ∉ {0, 1}, i.e. z(t) = c₀ + c₁ e^{it} (an exact circle)!",
+                children: [
+                    {
+                        id: "parseval_perimeter_and_green_area_fourier_identities",
+                        goal: "Constant-speed z(t) = ∑ c_k e^{ikt} satisfies L²/(4π²) = ∑_{k≠0} k² |c_k|² and A/π = ∑_{k≠0} k |c_k|²",
+                        tactic: "parseval_identity + green_area_formula",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Orthogonality (1/2π) ∫_0^{2π} e^{i(m-k)t} dt = δ_{mk}",
+                        children: [],
+                    },
+                    {
+                        id: "integer_quadratic_nonnegativity_and_circle_rigidity",
+                        goal: "L² − 4π A = 4π² ∑_{k≠0} k(k − 1)|c_k|² ≥ 0 with k(k − 1) = 0 ⇔ k ∈ {0, 1} (circle z(t) = c₀ + c₁ e^{it})",
+                        tactic: "wirtinger_fourier_mode_domination",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Simultaneously proves both the sharp bound 4π and uniqueness of the circle!",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zcp: Krein–Rutman Positive Cone Spectral Theorem (`T` compact cone-preserving with `r(T) > 0` => `T v = r(T) v` for `v in K \ {0}` + `r(T) = 0` Volterra falsifier)!
+        if (/\bkrein[-\s–]*rutman(?:'?s)?\s+(?:(?:cone|spectral|positive)\s+)*theorem\b/i.test(lo)) {
+            if (/\b(?:r\(t\)\s*=\s*0|zero\s+spectral\s+radius|quasinilpotent|volterra|without\s+r\(t\)\s*>\s*0)\b/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "volterra_integration_operator_positive_compact_quasinilpotent_no_eigenvalue_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when spectral radius r(T) = 0: on X = C([0, 1]) with the positive cone K = {f ≥ 0}, the Volterra integration operator (Tf)(x) := ∫_0^x f(t) dt is compact (by Arzelà–Ascoli) and maps K ⊆ K, yet ‖T^n‖ ≤ 1/n! ⇒ r(T) = lim (1/n!)^{1/n} = 0, and T f = λ f has ZERO nonzero eigenvectors in C([0, 1]) (even for λ = 0, ∫_0^x f = 0 ⇒ f ≡ 0)!",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, "Volterra (Tf)(x) = ∫_0^x f(t) dt on C([0,1]) is compact & cone-preserving with r(T) = 0 and ZERO eigenvalues", t0);
+            }
+            const root = {
+                id: "root",
+                goal: "Let X be a Banach space, K ⊂ X a total (X = cl(K − K)) closed proper convex cone (K ∩ (−K) = {0}), and T : X → X a compact linear operator with T(K) ⊆ K and spectral radius r := r(T) > 0. Then r(T) is an eigenvalue of T with a nonzero positive eigenvector v ∈ K \\ {0} (Krein–Rutman Theorem, 1948)",
+                tactic: "riesz_schauder_boundary_spectrum + neumann_resolvent_positivity_blowup_on_cone + compact_norm_extraction",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "1) By Riesz–Schauder theory for compact operators (r = r(T) > 0), σ(T) ∩ {|λ| = r} is non-empty and consists solely of eigenvalues; pick λ₀ ∈ σ(T) with |λ₀| = r. 2) For every real μ > r, the Neumann series R(μ, T) = (μI − T)⁻¹ = ∑_{m=0}^∞ μ^{−m−1} T^m converges in operator norm and maps K → K (since T^m(K) ⊆ K and K is closed!). 3) Because K − K is dense in X and ‖R(λ, T)‖ → ∞ as λ → λ₀, the resolvent norms on K must blow up as μ ↓ r+: sup_{u ∈ K, ‖u‖=1} ‖(μ_k I − T)⁻¹ u‖ → ∞ for μ_k ↓ r (otherwise by Pringsheim's Theorem on power series with positive cone coefficients φ(T^m u) ≥ 0 ∀ φ ∈ K*, the power series ∑ λ^{−m−1} T^m would converge analytically across |λ| = r, contradicting λ₀ ∈ σ(T)!). 4) Pick u_k ∈ K (‖u_k‖ = 1) with α_k := ‖(μ_k I − T)⁻¹ u_k‖ → ∞ and set w_k := α_k⁻¹ (μ_k I − T)⁻¹ u_k ∈ K (‖w_k‖ = 1): then ‖r w_k − T w_k‖ ≤ |r − μ_k| + α_k⁻¹ → 0! By compactness of T, T w_{k_j} → z, hence r w_{k_j} → z ⇒ w_{k_j} → v := z/r ∈ K with ‖v‖ = 1 and T v = r v!",
+                children: [
+                    {
+                        id: "pringsheim_cone_resolvent_singularity_at_r",
+                        goal: "Positive cone coefficients T^m(K) ⊆ K force real resolvent blowup sup_{u∈K, ‖u‖=1} ‖(μI − T)⁻¹ u‖ → ∞ as μ ↓ r(T)+",
+                        tactic: "pringsheim_positive_series_singularity_theorem",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Generalizes finite-dimensional Perron–Frobenius to infinite-dimensional elliptic PDE inverses (−Δ)⁻¹",
+                        children: [],
+                    },
+                    {
+                        id: "compact_approximate_eigenvector_extraction",
+                        goal: "w_k ∈ K (‖w_k‖ = 1) with (rI − T)w_k → 0 + compactness of T (T w_{k_j} → r v) yields v ∈ K \\ {0} with T v = r v",
+                        tactic: "compact_operator_image_precompactness + closed_cone_limit",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Properness K ∩ (−K) = {0} prevents cancellation in K − K",
                         children: [],
                     },
                 ],

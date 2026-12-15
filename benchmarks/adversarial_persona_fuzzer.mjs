@@ -8541,6 +8541,221 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 216. Wave 92A: Epistemic Lomax Mean + Variance QA, Young Double-Slit Fringe Spacing, Brunn-Minkowski & Knaster-Tarski (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave92_lomax_doubleslit_brunnminkowski_and_knastertarski",
+    category: "wave92_lomax_doubleslit_brunnminkowski_knastertarski_critbit_ultraloglog_verus_surf_transfusion",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Lomax distribution has shape 3 and scale 12. Lomax mean is 10.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b6\b/,
+      },
+      {
+        prompt: "Lomax mean is 6",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Lomax distribution, what is the Lomax variance?",
+        mustMatch: /Lomax Variance = 108/,
+      },
+      {
+        prompt:
+          "ingest this spec: Laser wavelength is 600 nm. Screen distance is 2 m. Slit separation is 0.4 mm. Fringe spacing is 5 mm.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*3 mm/,
+      },
+      {
+        prompt: "Fringe spacing is 3 mm",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "can you prove the Brunn-Minkowski inequality vol(A + B)^(1/n) >= vol(A)^(1/n) + vol(B)^(1/n) from Prekopa-Leindler?",
+        mustMatch: /HARD_VERIFIED[\s\S]*Prékopa–Leindler/i,
+        mustNotMatch: /Triangle Inequality/,
+      },
+      {
+        prompt:
+          "prove the Brunn-Minkowski inequality holds for possibly empty sets when B = empty",
+        mustMatch: /FALSIFIED[\s\S]*0 < 1/i,
+      },
+      {
+        prompt:
+          "prove the Knaster-Tarski fixed-point theorem holds on an incomplete lattice of rationals Q",
+        mustMatch: /FALSIFIED[\s\S]*√2/i,
+      },
+    ],
+  },
+
+  // ── 217. Wave 92B: Multi-Turn CritBitTree -> Prefix Keys, UltraLogLog, Verus, SuRF, Transfusion, World/VSE/Slides Custom Filenames & Variant Introspection ──
+  {
+    sessionId: "fuzz_wave92_critbit_ull_verus_surf_transfusion_and_audit4_surfaces",
+    category: "wave92_lomax_doubleslit_brunnminkowski_knastertarski_critbit_ultraloglog_verus_surf_transfusion",
+    turns: [
+      {
+        prompt:
+          "write Bernstein's `CritBitTree` binary Patricia radix tree class in python with `insert(key)` and `contains(key)`",
+        mustMatch: /class CritBitTree/,
+        pyAssert:
+          "cb = CritBitTree()\nfor w in ['rust','ruby','python']: cb.insert(w)\nassert cb.contains('rust') and not cb.contains('ru')",
+      },
+      {
+        prompt:
+          "now extend the CritBitTree with `critbit_prefix_keys(tree, prefix)` returning all matching keys in sorted order",
+        mustMatch: /def critbit_prefix_keys/,
+        pyAssert:
+          "cb = CritBitTree()\nfor w in ['rust','ruby','rune','zig']: cb.insert(w)\nassert critbit_prefix_keys(cb, 'ru') == ['ruby','rune','rust']",
+      },
+      {
+        prompt:
+          "write Ertl's `UltraLogLog` cardinality sketch class in python with `add(item)` and `estimate()`",
+        mustMatch: /class UltraLogLog/,
+        pyAssert:
+          "ull = UltraLogLog(10)\nfor i in range(2000): ull.add(f'u{i}')\nassert 1700 <= ull.estimate() <= 2300",
+      },
+      {
+        prompt:
+          "how does Verus use Rust linear tracked ghost permissions to verify systems code faster than Dafny in SMT?",
+        mustMatch: /tracked[\s\S]*borrow checker/i,
+      },
+      {
+        prompt:
+          "how does SuRF (Succinct Range Filter) use LOUDS-Dense and LOUDS-Sparse tries to filter LSM range queries in RocksDB?",
+        mustMatch: /LOUDS-Dense[\s\S]*LOUDS-Sparse/,
+      },
+      {
+        prompt:
+          "create a world simulation `warehouse_sim.world.json` with two mobile AMRs, a pallet rack, and a charging dock",
+        expectFile: "warehouse_sim.world.json",
+        mustMatch: /warehouse_sim\.world\.json[\s\S]*4 entities/,
+      },
+      {
+        prompt:
+          "make a launch video timeline `launch_cut.vse.json` with an intro title clip, live robot demo clip, and benchmark chart clip",
+        expectFile: "launch_cut.vse.json",
+        mustMatch: /launch_cut\.vse\.json[\s\S]*10s total/,
+      },
+      {
+        prompt: "which model variant am i talking to right now?",
+        variant: "small",
+        mustMatch: /DICK-small[\s\S]*11\.75M/,
+      },
+      {
+        prompt: "create a 5-slide presentation `seed_deck.slides.json` about structural neurosymbolic intelligence",
+        expectFile: "seed_deck.slides.json",
+        mustMatch: /5\s+slides/,
+      },
+      {
+        prompt: "append a slide on fail-closed epistemic verification to `seed_deck.slides.json`",
+        expectFile: "seed_deck.slides.json",
+        mustMatch: /6\s+slides/,
+      },
+      {
+        prompt: "summarize all the files we built in this workspace",
+        mustMatch: /(?=[\s\S]*warehouse_sim\.world\.json[\s\S]*4\s+entities)(?=[\s\S]*seed_deck\.slides\.json[\s\S]*6\s+slides)/i,
+      },
+    ],
+  },
+
+  // ── 218. Wave 93A: Epistemic Nakagami Power Variance + Second Moment QA, Rydberg Hydrogen Wavelength, Isoperimetric & Krein-Rutman (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave93_nakagami_rydberg_isoperimetric_and_kreinrutman",
+    category: "wave93_nakagami_rydberg_isoperimetric_kreinrutman_radixheap_iblt_signalfd_ducklake_hymba",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Nakagami distribution has shape 2 and spread 16. Nakagami power variance is 200.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b128\b/,
+      },
+      {
+        prompt: "Nakagami power variance is 128",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Nakagami distribution, what is the Nakagami mean square?",
+        mustMatch: /16/,
+      },
+      {
+        prompt:
+          "ingest this spec: A hydrogen transition drops from upper level 3 to lower level 2. Rydberg spectral wavelength is 520 nm.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*656\.1123 nm/,
+      },
+      {
+        prompt: "Rydberg spectral wavelength is 656.1123 nm",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove the planar isoperimetric inequality L^2 >= 4 pi A via Parseval and Green's theorem Fourier series",
+        mustMatch: /HARD_VERIFIED[\s\S]*Parseval/i,
+      },
+      {
+        prompt:
+          "prove the planar isoperimetric inequality attains equality for a square",
+        mustMatch: /FALSIFIED[\s\S]*16/i,
+      },
+      {
+        prompt:
+          "prove the Krein-Rutman theorem guarantees a positive eigenvector when spectral radius r(T) = 0",
+        mustMatch: /FALSIFIED[\s\S]*Volterra/i,
+      },
+    ],
+  },
+
+  // ── 219. Wave 93B: Multi-Turn RadixHeap -> Dijkstra, Goodrich-Mitzenmacher IBLT, signalfd/timerfd, DuckLake, NVIDIA Hymba, Double-Slit & Rydberg Solvers ──
+  {
+    sessionId: "fuzz_wave93_radixheap_iblt_signalfd_ducklake_hymba_and_rydberg",
+    category: "wave93_nakagami_rydberg_isoperimetric_kreinrutman_radixheap_iblt_signalfd_ducklake_hymba",
+    turns: [
+      {
+        prompt:
+          "write Ahuja's monotone `RadixHeap` class in python with `push(key, val)` and `pop_min()`",
+        mustMatch: /class RadixHeap/,
+        pyAssert:
+          "rh = RadixHeap(); rh.push(9,'a'); rh.push(2,'b'); assert rh.pop_min()[0] == 2 and rh.pop_min()[0] == 9",
+      },
+      {
+        prompt:
+          "now extend the RadixHeap with `radix_heap_dijkstra(n, adj, src)` for single-source shortest paths",
+        mustMatch: /def radix_heap_dijkstra/,
+        pyAssert:
+          "adj = [[(1,4),(2,1)],[(3,1)],[(1,2),(3,5)],[]]\nassert radix_heap_dijkstra(4, adj, 0) == [0,3,1,4]",
+      },
+      {
+        prompt:
+          "write Goodrich and Mitzenmacher's `InvertibleBloomLookupTable` (`IBLT`) class in python with XOR peeling",
+        mustMatch: /class InvertibleBloomLookupTable/,
+        pyAssert:
+          "a, b = InvertibleBloomLookupTable(24,3), InvertibleBloomLookupTable(24,3)\nfor x in [1,2,3]: a.insert(x)\nfor x in [2,3,9]: b.insert(x)\nsa, sb, ok = a.subtract_and_peel(b)\nassert ok and sa == {1} and sb == {9}",
+      },
+      {
+        prompt:
+          "how do Linux signalfd, timerfd_create, and eventfd unify epoll event loops and avoid async-signal-safety races?",
+        mustMatch: /signalfd[\s\S]*eventfd/i,
+      },
+      {
+        prompt:
+          "how does DuckLake replace Apache Iceberg's S3 Avro manifest file trees with a transactional SQL catalog?",
+        mustMatch: /DuckLake[\s\S]*Parquet[\s\S]*SQL/i,
+      },
+      {
+        prompt:
+          "how does NVIDIA Hymba fuse parallel attention heads and Mamba SSM heads inside the same layer with meta-tokens?",
+        mustMatch: /Hymba[\s\S]*Meta-Tokens/i,
+      },
+      {
+        prompt:
+          "In a Young's double-slit experiment with 600 nm laser light, slits 0.4 mm apart, and a screen 2 m away, calculate the fringe spacing",
+        mustMatch: /3\.0000\\text\{ mm\}/,
+      },
+      {
+        prompt:
+          "Using the Rydberg formula for hydrogen, calculate the wavelength and photon energy for the Balmer transition from n = 3 to n = 2",
+        mustMatch: /656\.1123[\s\S]*1\.8897/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

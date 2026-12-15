@@ -681,14 +681,22 @@ export async function runWorkspaceAgentTurn(params: {
   // ── 2b. Presentation / Pitch Deck (`.slides.json`) Authoring & Multi-Turn Co-Editing ──
   // Skip if user explicitly asked to spin up background subagents so the subagent orchestrator runs!
   const asksSubagents = /\b(subagents?|background\s+agents?|team\s+of\s+agents?)\b/i.test(lo);
-  const activeSlides = files.find((f) => f.path.endsWith(".slides.json"))?.path ?? null;
+  const explicitSlidesFileM = /\b([a-zA-Z0-9_.-]+\.slides\.json)\b/i.test(text)
+    ? /\b([a-zA-Z0-9_.-]+\.slides\.json)\b/i.exec(text)
+    : null;
+  const focusedSlides =
+    activeFile && activeFile.endsWith(".slides.json") && files.some((f) => f.path === activeFile)
+      ? activeFile
+      : null;
+  const activeSlides = focusedSlides ?? files.find((f) => f.path.endsWith(".slides.json"))?.path ?? null;
   const wantsSlidesAction =
     !asksSubagents &&
-    (/\b(\.slides\.json|pitch\s*deck|slide\s*deck|presentation|slides?)\b/i.test(lo) &&
-      /\b(make|create|build|draft|write|generate|populate|edit|update|change|add|remove|delete|rewrite|focus|tailor)\b/i.test(lo));
+    (Boolean(explicitSlidesFileM) ||
+      (/\b(\.slides\.json|pitch\s*deck|slide\s*deck|presentation|slides?)\b/i.test(lo) &&
+        /\b(make|create|build|draft|write|generate|populate|edit|update|change|add|append|insert|remove|delete|drop|rewrite|focus|tailor)\b/i.test(lo)));
 
   if (wantsSlidesAction) {
-    const target = activeSlides || "deck.slides.json";
+    const target = explicitSlidesFileM ? explicitSlidesFileM[1] : activeSlides || "deck.slides.json";
     const existingRaw = workspaces.readFile(chatId, target)?.content;
     let existingDeck: SlideDeckDocument | null = null;
     if (existingRaw) {
@@ -698,11 +706,29 @@ export async function runWorkspaceAgentTurn(params: {
       existingDeck &&
       Array.isArray(existingDeck.slides) &&
       existingDeck.slides.some((s) => s.title && s.title.trim().length > 0) &&
-      /\badd\s+(?:a\s+|an\s+|new\s+)?slide\b/i.test(lo);
+      /\b(?:add|append|insert)\s+(?:a\s+|an\s+|another\s+|one\s+more\s+|new\s+)?slide\b/i.test(lo);
+    const deleteSlideM =
+      existingDeck &&
+      Array.isArray(existingDeck.slides) &&
+      existingDeck.slides.length > 1
+        ? /\b(?:remove|delete|drop)\s+(?:the\s+)?(?:(last)\s+slide|slide\s+#?(\d+))\b/i.exec(lo)
+        : null;
 
     let deck: SlideDeckDocument;
-    if (isAddSingleSlide && existingDeck) {
-      const slideTopic = extractTopicFromPrompt(text.replace(/^.*?\badd\s+(?:a\s+|an\s+|new\s+)?slide\b/i, ""));
+    if (deleteSlideM && existingDeck) {
+      deck = existingDeck;
+      const idx = deleteSlideM[1]
+        ? deck.slides.length - 1
+        : Math.max(0, Math.min(deck.slides.length - 1, parseInt(deleteSlideM[2], 10) - 1));
+      deck.slides.splice(idx, 1);
+      deck.slides.forEach((s, i) => {
+        s.id = `slide-${i + 1}`;
+      });
+    } else if (isAddSingleSlide && existingDeck) {
+      const cleanedPrompt = text
+        .replace(/^.*?\b(?:add|append|insert)\s+(?:a\s+|an\s+|another\s+|one\s+more\s+|new\s+)?slide\b/i, "")
+        .replace(/\s+(?:to|in|into)\s+`?[a-zA-Z0-9_.-]+\.slides\.json`?\s*[.?!]*$/i, "");
+      const slideTopic = extractTopicFromPrompt(cleanedPrompt);
       const facts = researchFn ? (researchFn(slideTopic) || []) : [];
       deck = existingDeck;
       deck.slides.push({
@@ -1347,15 +1373,17 @@ export async function runWorkspaceAgentTurn(params: {
   }
 
   // ── 4. Video Sequence Editor (`.vse.json`) Editing & Composition ──
+  const explicitVseFileM = /\b([a-zA-Z0-9_.-]+\.vse\.json)\b/i.exec(text);
   const activeVse = findTarget("vse");
   const wantsVseAction =
+    Boolean(explicitVseFileM) ||
     /\b(\.vse\.json|vse|video\s+(?:editor|timeline|sequence|project|clip)|launch\s+(?:video|sequence|reel))\b/i.test(lo) ||
     (Boolean(activeVse) && /\b(add|insert|append|remove|delete|clear|build|populate)\b.*\b(clip|clips|scene|scenes|title|overlay|audio|beat|tone|timeline|intro|outro)\b/i.test(lo));
 
   if (wantsVseAction) {
-    let target = activeVse;
-    if (!target) {
-      const meta = workspaces.createBlank(chatId, "vse", undefined, "DICK");
+    let target = explicitVseFileM ? explicitVseFileM[1] : activeVse;
+    if (!target || !files.some((f) => f.path === target)) {
+      const meta = workspaces.createBlank(chatId, "vse", explicitVseFileM?.[1], "DICK");
       target = meta.path;
       steps.push({ tool: "fs_write", args: { path: target, blank: true }, ok: true, summary: `Initialized empty VSE ${target}`, path: target });
     }
@@ -1376,8 +1404,14 @@ export async function runWorkspaceAgentTurn(params: {
     } else {
       const quoteM = /["']([^"']{2,64})["']/.exec(text);
       const startM = /\b(?:at|from)\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(lo);
-      const durM = /\b(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/i.exec(lo);
-      const isMulti = /\b(sequence|intro|3\s+scenes|scenes|storyboard|launch|reel|full)\b/i.test(lo) && !quoteM;
+      const durM = /\b(\d+(?:\.\d+)?)[-\s]*(?:s|sec|seconds?)\b/i.exec(lo);
+      const isIncrementalSingleClip =
+        vse.clips.length > 0 &&
+        /\b(add|insert|append)\s+(?:a\s+|an\s+)?(?:\d+(?:\.\d+)?[-\s]*(?:s|sec|seconds?)\s+)?(?:closing|opening|new|title|text|audio|video)?[\s\S]*\bclip\b/i.test(
+          lo,
+        ) &&
+        !/\b(clips|scenes)\b/i.test(lo);
+      const isMulti = !isIncrementalSingleClip && /\b(sequence|intro|3\s+scenes|scenes|storyboard|launch|reel|full)\b/i.test(lo) && !quoteM;
 
       if (isMulti) {
         const baseStart = vse.clips.reduce((acc, c) => Math.max(acc, c.startSec + c.durationSec), 0);
@@ -1562,6 +1596,16 @@ export async function runWorkspaceAgentTurn(params: {
         } catch {
           // keep default
         }
+      } else if (f.path.endsWith(".world.json") && raw) {
+        try {
+          const wd = JSON.parse(raw) as { entities?: unknown[] };
+          detail = `World simulation · ${(wd.entities || []).length} entities`;
+        } catch {
+          // keep default
+        }
+      } else if (f.path.endsWith(".svg") && raw) {
+        const elCount = (raw.match(/<(?:rect|circle|ellipse|line|polyline|polygon|path|text)\b/gi) || []).length;
+        detail = `SVG vector graphic · ${elCount} vector element(s)`;
       } else if (f.path.endsWith(".csv") && raw) {
         const rowsCount = Math.max(0, raw.trim().split(/\r?\n/).length - 1);
         detail = `Live formula spreadsheet · ${rowsCount} data row(s)`;
@@ -1615,14 +1659,16 @@ export async function runWorkspaceAgentTurn(params: {
   }
 
   // ── 7. 3D World / Physics Simulation (`*.world.json`) ──
+  const explicitWorldFileM = /\b([a-zA-Z0-9_.-]+\.world\.json)\b/i.exec(text);
   const activeWorld = findTarget("world");
   if (
-    /\b(\.world\.json|3d\s+world|physics\s+world|simulation\s+world)\b/i.test(lo) ||
+    Boolean(explicitWorldFileM) ||
+    /\b(\.world\.json|3d\s+world|physics\s+world|simulation\s+world|world\s+simulation)\b/i.test(lo) ||
     (Boolean(activeWorld) && /\b(spawn|add|step|simulate|gravity|clear)\b/i.test(lo))
   ) {
-    let target = activeWorld;
-    if (!target) {
-      target = workspaces.createBlank(chatId, "world", undefined, "DICK").path;
+    let target = explicitWorldFileM ? explicitWorldFileM[1] : activeWorld;
+    if (!target || !files.some((f) => f.path === target)) {
+      target = workspaces.createBlank(chatId, "world", explicitWorldFileM?.[1], "DICK").path;
       steps.push({ tool: "fs_write", args: { path: target, blank: true }, ok: true, summary: `Initialized empty world ${target}`, path: target });
     }
     const world = parseWorldDocument(workspaces.readFile(chatId, target)?.content || "{}");
@@ -1630,7 +1676,7 @@ export async function runWorkspaceAgentTurn(params: {
     if (/\b(clear|reset)\b/i.test(lo)) {
       world.entities = [];
       world.simTimeSec = 0;
-    } else if (/\b(step|simulate|advance)\b/i.test(lo)) {
+    } else if (/\b(step|simulate|advance)\b/i.test(lo) && !/\b(create|make|build|add|spawn)\b/i.test(lo)) {
       for (let s = 0; s < 5; s++) {
         world.simTimeSec = Number((world.simTimeSec + 0.1).toFixed(2));
         for (const e of world.entities) {
@@ -1639,17 +1685,54 @@ export async function runWorkspaceAgentTurn(params: {
         }
       }
     } else {
-      const kind: WorldEntity["kind"] = /robot/.test(lo) ? "robot" : /building|factory|lab|house/.test(lo) ? "building" : /vehicle|rover|car/.test(lo) ? "vehicle" : /sensor|tower/.test(lo) ? "sensor" : "prop";
-      const n = world.entities.length + 1;
-      world.entities.push({
-        id: `${kind}_${n}`,
-        name: `${kind[0].toUpperCase() + kind.slice(1)} ${n}`,
-        kind,
-        pos: [((n * 33) % 100) - 50, kind === "building" ? 18 : 10, ((n * 27) % 80) - 40],
-        vel: kind === "robot" || kind === "vehicle" ? [6, 0, -4] : [0, 0, 0],
-        size: kind === "building" ? [38, 36, 32] : [14, 20, 14],
-        color: col,
-      });
+      const WORD_NUMS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+      const specTailM =
+        /\bwith\s+([\s\S]+)$/i.exec(text) ||
+        /\b(?:add|spawn)\s+([\s\S]+?)(?:\s+(?:to|in|into)\s+(?:that|the|this)\s+(?:world|simulation)[\s\S]*)?$/i.exec(text);
+      const rawClauses = specTailM
+        ? specTailM[1]
+            .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
+            .map((s) => s.replace(/[.!]+$/, "").trim())
+            .filter((s) => s.length >= 2)
+        : [text];
+      for (const rawClause of rawClauses) {
+        const cntM = /^(?:(a|an|one|two|three|four|five|six|\d+)\s+)?([\s\S]+)$/i.exec(rawClause);
+        const rawCntTok = (cntM?.[1] || "1").toLowerCase();
+        const count =
+          rawCntTok === "a" || rawCntTok === "an"
+            ? 1
+            : WORD_NUMS[rawCntTok] ?? Math.max(1, Math.min(8, Number(rawCntTok) || 1));
+        const baseNameRaw = (cntM?.[2] || rawClause)
+          .replace(/\b[a-zA-Z0-9_.-]+\.world\.json\b/gi, "")
+          .replace(/^(?:create|make|build)\s+(?:a\s+|an\s+)?(?:world\s+simulation|3d\s+world)\s*/i, "")
+          .trim();
+        const singularLabel = count > 1 ? baseNameRaw.replace(/s$/i, "") : baseNameRaw;
+        const cLo = singularLabel.toLowerCase();
+        const kind: WorldEntity["kind"] = /\b(robot|amr|arm|manipulator|drone|humanoid|quadruped)\b/.test(cLo)
+          ? "robot"
+          : /\b(building|factory|lab|house|warehouse)\b/.test(cLo)
+            ? "building"
+            : /\b(vehicle|rover|car|agv|forklift|truck)\b/.test(cLo)
+              ? "vehicle"
+              : /\b(sensor|tower|lidar|beacon|camera|radar)\b/.test(cLo)
+                ? "sensor"
+                : "prop";
+        for (let k = 0; k < count; k++) {
+          const n = world.entities.length + 1;
+          const niceLabel = singularLabel
+            ? titleCaseSubject(singularLabel) + (count > 1 ? ` ${k + 1}` : "")
+            : `${kind[0].toUpperCase() + kind.slice(1)} ${n}`;
+          world.entities.push({
+            id: `${kind}_${n}`,
+            name: niceLabel,
+            kind,
+            pos: [((n * 33) % 100) - 50, kind === "building" ? 18 : 10, ((n * 27) % 80) - 40],
+            vel: kind === "robot" || kind === "vehicle" ? [6, 0, -4] : [0, 0, 0],
+            size: kind === "building" ? [38, 36, 32] : [14, 20, 14],
+            color: col,
+          });
+        }
+      }
     }
     workspaces.writeFile(chatId, target, JSON.stringify(world, null, 2) + "\n", "DICK", `Updated world ${target}`);
     steps.push({ tool: "world_edit", args: { path: target, entities: world.entities.length }, ok: true, summary: `${world.entities.length} entities, t=${world.simTimeSec}s`, path: target });

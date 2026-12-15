@@ -155,6 +155,10 @@ export interface ComprehensionProbeResult {
     | "rc_time_constant_conservation"
     | "maxwell_boltzmann_second_moment_reconciliation"
     | "rl_inductive_time_constant_conservation"
+    | "lomax_distribution_mean_reconciliation"
+    | "young_double_slit_fringe_spacing_conservation"
+    | "nakagami_power_variance_reconciliation"
+    | "rydberg_hydrogen_transition_wavelength_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -855,7 +859,7 @@ export class EpistemicComprehensionEngine {
       // 1b. Hard operating bounds (MaxBound & MinBound):
       //     "Maximum manifold pressure is 50 bar", "temperature must not exceed 80 C", "Minimum battery voltage is 11.5 V"
       const maxBoundM =
-        /(?:maximum|max)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:is|cannot\s+exceed|must\s+not\s+exceed|equals)\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(
+        /\b(?:maximum|max)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:is|cannot\s+exceed|must\s+not\s+exceed|equals)\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(
           sClean,
         ) ||
         /^([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:cannot|must\s+not|may\s+not)\s+exceed\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(
@@ -883,7 +887,7 @@ export class EpistemicComprehensionEngine {
       }
 
       const minBoundM =
-        /(?:minimum|min)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:is|must\s+be(?:\s+at\s+least)?|equals)\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(
+        /\b(?:minimum|min)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:is|must\s+be(?:\s+at\s+least)?|equals)\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(
           sClean,
         ) ||
         /^([a-zA-Z][a-zA-Z0-9_\s-]{1,35}?)\s+(?:must\s+(?:be\s+at\s+least|stay\s+above|remain\s+above|exceed)|cannot\s+(?:drop|fall)\s+below)\s+\$?(-?\d+(?:\.\d+)?)\s*([a-zA-Z%°µ/]+)?/i.exec(
@@ -2162,6 +2166,83 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const lomaxM = !matchedAny
+        ? /^(?:a\s+|the\s+)?lomax\s+distribution\s+has\s+shape\s+(\d+(?:\.\d+)?)\s+and\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (lomaxM) {
+        const alphaL = Number(lomaxM[1]);
+        const lambdaL = Number(lomaxM[2]);
+        if (alphaL > 1 && lambdaL > 0) {
+          definedInText["lomax distribution"] = "Lomax(alpha, lambda) Pareto Type II heavy-tailed distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "lomax distribution",
+            relation: `LomaxSpec:${alphaL}|${lambdaL}`,
+            object: `Lomax(alpha=${alphaL}, lambda=${lambdaL})`,
+            numericValue: lambdaL / (alphaL - 1),
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const nakagamiM = !matchedAny
+        ? /^(?:a\s+|the\s+)?nakagami\s+(?:fading\s+)?distribution\s+has\s+shape\s+(\d+(?:\.\d+)?)\s+and\s+spread\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (nakagamiM) {
+        const mNak = Number(nakagamiM[1]);
+        const omegaNak = Number(nakagamiM[2]);
+        if (mNak >= 0.5 && omegaNak > 0) {
+          definedInText["nakagami distribution"] = "Nakagami(m, Omega) wireless multipath envelope distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "nakagami distribution",
+            relation: `NakagamiSpec:${mNak}|${omegaNak}`,
+            object: `Nakagami(m=${mNak}, Omega=${omegaNak})`,
+            numericValue: (omegaNak * omegaNak) / mNak,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const rydbergM = !matchedAny
+        ? /^(?:a\s+|the\s+)?hydrogen\s+transition\s+drops\s+from\s+upper\s+level\s+(\d+)\s+to\s+lower\s+level\s+(\d+)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (rydbergM) {
+        const nUpper = Number(rydbergM[1]);
+        const nLower = Number(rydbergM[2]);
+        if (nLower >= 1 && nUpper > nLower) {
+          const R_INF_NM_INV = 0.01097373156816;
+          const expNm = 1 / (R_INF_NM_INV * (1 / (nLower * nLower) - 1 / (nUpper * nUpper)));
+          definedInText["hydrogen transition"] = "Bohr-Rydberg atomic hydrogen spectral emission transition";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "hydrogen transition",
+            relation: `RydbergSpec:${nUpper}|${nLower}`,
+            object: `Hydrogen(n=${nUpper}→${nLower})`,
+            numericValue: expNm,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -3215,6 +3296,7 @@ export class EpistemicComprehensionEngine {
       "poisson", "binomial", "dirichlet", "pareto", "laplace", "cauchy", "wald", "chebyshev",
       "chernoff", "hoeffding", "azuma", "jensen", "opamp", "pulley", "reflectance", "transmittance",
       "kumaraswamy", "maxwell", "inductive", "capacitive", "median", "mean", "variance", "mode", "square", "speed",
+      "lomax", "nakagami", "rydberg", "fringe", "slit", "spectral",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
@@ -9216,6 +9298,175 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 92a (131st Family): Lomax(alpha, lambda) Heavy-Tailed Mean Reconciliation (`E[X] = lambda / (alpha - 1)` for `alpha > 1`)!
+    const lomaxSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LomaxSpec:") && c.status === "admitted",
+    );
+    for (const ls of lomaxSpecs) {
+      const [alStr, lamStr] = ls.relation.slice("LomaxSpec:".length).split("|");
+      const alphaL = Number(alStr);
+      const lambdaL = Number(lamStr);
+      const expMeanL = Number((lambdaL / (alphaL - 1)).toFixed(4));
+      const lClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\blomax\s+mean\b/i.test(c.subject),
+      );
+      if (lClaim) {
+        const lOk = Math.abs(lClaim.numericValue! - expMeanL) <= 0.01;
+        if (!lOk) {
+          quantErrors++;
+          lClaim.status = "quarantined";
+          lClaim.quarantineReason = `Violates Lomax(α=${alphaL}, λ=${lambdaL}) mean λ / (α - 1) = ${expMeanL} (stated ${lClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${ls.sentenceIndex} & ${lClaim.sentenceIndex}`,
+            detail: `Lomax mean mismatch (${lambdaL} / (${alphaL} - 1) = ${expMeanL}): disagrees with stated ${lClaim.subject} (${lClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Lomax}(\\alpha=${alphaL}, \\lambda=${lambdaL})$** (Pareto Type II), $\\mathbb{E}[X] = \\frac{\\lambda}{\\alpha - 1} = ${expMeanL}$, whereas sentence ${lClaim.sentenceIndex} states **${lClaim.object}** — should **${lClaim.subject}** be **${expMeanL}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "lomax_distribution_mean_reconciliation",
+          question: `Closed-book Lomax mean: Does stated ${lClaim.subject} (${lClaim.object}) equal ${expMeanL}?`,
+          expected: `${expMeanL}`,
+          actual: `${lClaim.numericValue}`,
+          passed: lOk,
+        });
+      }
+    }
+
+    // Wave 92b (132nd Family): Young's Double-Slit Interference Fringe Spacing Conservation (`Delta y = lambda * L / d`)!
+    const ydsWaveClaims = admittedBindingsByFamily("wavelength");
+    const ydsLenClaims = admittedBindingsByFamily("length");
+    if (ydsWaveClaims.length === 1 && ydsLenClaims.length === 3) {
+      const screenC = ydsLenClaims.find((c) => /\bscreen\b/i.test(c.subject));
+      const slitC = ydsLenClaims.find((c) => /\bslit\b/i.test(c.subject));
+      const fringeC = ydsLenClaims.find((c) => /\bfringe\b/i.test(c.subject));
+      if (screenC && slitC && fringeC) {
+        const wc = ydsWaveClaims[0];
+        const lamM = toCanonicalUnit(wc.numericValue!, wc.numericUnit!).canonicalValue * 1e-9; // nm -> m
+        const screenM = toCanonicalUnit(screenC.numericValue!, screenC.numericUnit!).canonicalValue;
+        const slitM = toCanonicalUnit(slitC.numericValue!, slitC.numericUnit!).canonicalValue;
+        const fringeM = toCanonicalUnit(fringeC.numericValue!, fringeC.numericUnit!).canonicalValue;
+        if (lamM > 0 && screenM > 0 && slitM > 0) {
+          const expFringeM = (lamM * screenM) / slitM;
+          const fScale = toCanonicalUnit(1, fringeC.numericUnit).canonicalValue || 1;
+          const expStatedF = Number((expFringeM / fScale).toFixed(4));
+          const unitLbl = fringeC.numericUnit || "mm";
+          const dispExp = `${expStatedF} ${unitLbl}`;
+          const ydsOk = Math.abs(fringeM - expFringeM) <= 2e-3 * Math.max(1e-9, expFringeM);
+          if (!ydsOk) {
+            quantErrors++;
+            fringeC.status = "quarantined";
+            fringeC.quarantineReason = `Violates Young's double-slit fringe spacing Δy = λ L / d = ${dispExp} (stated ${fringeC.object})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${wc.sentenceIndex}, ${screenC.sentenceIndex}, ${slitC.sentenceIndex} & ${fringeC.sentenceIndex}`,
+              detail: `Young double-slit fringe-spacing mismatch (λ L / d = ${dispExp}): disagrees with stated ${fringeC.subject} (${fringeC.object}).`,
+              clarifyingQuestion: `By **Young's double-slit interference law** ($\\Delta y = \\frac{\\lambda L}{d}$), **${fringeC.subject} = ${dispExp}**, whereas sentence ${fringeC.sentenceIndex} states **${fringeC.object}** — should **${fringeC.subject}** be **${dispExp}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: "young_double_slit_fringe_spacing_conservation",
+            question: `Closed-book Young double-slit fringe spacing: Does stated ${fringeC.subject} (${fringeC.object}) equal ${dispExp}?`,
+            expected: dispExp,
+            actual: fringeC.object,
+            passed: ydsOk,
+          });
+        }
+      }
+    }
+
+    // Wave 93a (133rd Family): Nakagami-m Wireless Fading Power-Variance Reconciliation (`Var(X^2) = Omega^2 / m`)!
+    const nakSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("NakagamiSpec:") && c.status === "admitted",
+    );
+    for (const ns of nakSpecs) {
+      const [mStr, omStr] = ns.relation.slice("NakagamiSpec:".length).split("|");
+      const mNak = Number(mStr);
+      const omegaNak = Number(omStr);
+      const expPVar = Number(((omegaNak * omegaNak) / mNak).toFixed(4));
+      const nClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bnakagami\s+power\s+variance\b/i.test(c.subject),
+      );
+      if (nClaim) {
+        const nOk = Math.abs(nClaim.numericValue! - expPVar) <= 0.01;
+        if (!nOk) {
+          quantErrors++;
+          nClaim.status = "quarantined";
+          nClaim.quarantineReason = `Violates Nakagami(m=${mNak}, Ω=${omegaNak}) squared-envelope power variance Ω² / m = ${expPVar} (stated ${nClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${ns.sentenceIndex} & ${nClaim.sentenceIndex}`,
+            detail: `Nakagami power-variance mismatch (${omegaNak}^2 / ${mNak} = ${expPVar}): disagrees with stated ${nClaim.subject} (${nClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Nakagami}(m=${mNak}, \\Omega=${omegaNak})$** ($X^2 \\sim \\operatorname{Gamma}(m, \\Omega/m)$), $\\operatorname{Var}(X^2) = \\frac{\\Omega^2}{m} = ${expPVar}$, whereas sentence ${nClaim.sentenceIndex} states **${nClaim.object}** — should **${nClaim.subject}** be **${expPVar}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "nakagami_power_variance_reconciliation",
+          question: `Closed-book Nakagami power variance: Does stated ${nClaim.subject} (${nClaim.object}) equal ${expPVar}?`,
+          expected: `${expPVar}`,
+          actual: `${nClaim.numericValue}`,
+          passed: nOk,
+        });
+      }
+    }
+
+    // Wave 93b (134th Family): Rydberg Hydrogen Spectral Transition Wavelength Conservation (`1 / lambda = R_inf * (1/n_1^2 - 1/n_2^2)`)!
+    const rydSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("RydbergSpec:") && c.status === "admitted",
+    );
+    for (const rs of rydSpecs) {
+      const [nUpStr, nLoStr] = rs.relation.slice("RydbergSpec:".length).split("|");
+      const nUp = Number(nUpStr);
+      const nLo = Number(nLoStr);
+      const expNm = Number(rs.numericValue!.toFixed(4));
+      const rydWClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\brydberg\b[\s\S]*\bwavelength\b/i.test(c.subject),
+      );
+      if (rydWClaim) {
+        const actNm = toCanonicalUnit(rydWClaim.numericValue!, rydWClaim.numericUnit || "nm").canonicalValue;
+        const unitLbl = rydWClaim.numericUnit || "nm";
+        const dispExp = `${expNm} ${unitLbl}`;
+        const rydOk = Math.abs(actNm - expNm) <= 0.05;
+        if (!rydOk) {
+          quantErrors++;
+          rydWClaim.status = "quarantined";
+          rydWClaim.quarantineReason = `Violates Rydberg hydrogen transition (n=${nUp}→${nLo}) wavelength λ = ${dispExp} (stated ${rydWClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${rs.sentenceIndex} & ${rydWClaim.sentenceIndex}`,
+            detail: `Rydberg transition wavelength mismatch (1 / [R_∞ (1/${nLo}² - 1/${nUp}²)] = ${dispExp}): disagrees with stated ${rydWClaim.subject} (${rydWClaim.object}).`,
+            clarifyingQuestion: `By the **Rydberg formula** ($\\frac{1}{\\lambda} = R_\\infty(\\frac{1}{n_1^2} - \\frac{1}{n_2^2})$ for $n = ${nUp} \\to ${nLo}$), **${rydWClaim.subject} = ${dispExp}**, whereas sentence ${rydWClaim.sentenceIndex} states **${rydWClaim.object}** — should **${rydWClaim.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "rydberg_hydrogen_transition_wavelength_conservation",
+          question: `Closed-book Rydberg wavelength: Does stated ${rydWClaim.subject} (${rydWClaim.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: rydWClaim.object,
+          passed: rydOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -12551,6 +12802,44 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_maxwell_boltzmann_mode_query",
           answer:
             `**Maxwell–Boltzmann Mode = ${modeMB}** — for scale $a = ${aM}$ in \`${latest.ingestionId}\`, the most-probable speed is $v_p = \\sqrt{2}\\,a = ${modeMB}$.`,
+        };
+      }
+    }
+
+    // Wave 92a QA: Admitted Lomax Variance Query (`Var(X) = lambda^2 * alpha / ((alpha - 1)^2 * (alpha - 2))` for `alpha > 2`)!
+    if (/\blomax\s+variance\b/i.test(prompt)) {
+      const admL = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LomaxSpec:"),
+      );
+      if (admL) {
+        const [alStr, lamStr] = admL.relation.slice("LomaxSpec:".length).split("|");
+        const alphaL = Number(alStr);
+        const lambdaL = Number(lamStr);
+        if (alphaL > 2) {
+          const varL = Number(((lambdaL * lambdaL * alphaL) / (Math.pow(alphaL - 1, 2) * (alphaL - 2))).toFixed(4));
+          return {
+            handled: true,
+            route: "comprehension:admitted_lomax_variance_query",
+            answer:
+              `**Lomax Variance = ${varL}** — for $\\operatorname{Lomax}(\\alpha=${alphaL}, \\lambda=${lambdaL})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\lambda^2 \\alpha}{(\\alpha - 1)^2 (\\alpha - 2)} = ${varL}$.`,
+          };
+        }
+      }
+    }
+
+    // Wave 93a QA: Admitted Nakagami Second-Moment / Mean-Square Envelope Query (`E[X^2] = Omega`)!
+    if (/\bnakagami\s+(?:second\s+moment|mean\s+square)\b/i.test(prompt)) {
+      const admN = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("NakagamiSpec:"),
+      );
+      if (admN) {
+        const [, omStr] = admN.relation.slice("NakagamiSpec:".length).split("|");
+        const omN = Number(Number(omStr).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_nakagami_second_moment_query",
+          answer:
+            `**Nakagami Mean-Square Envelope = ${omN}** — for $\\operatorname{Nakagami}$ spread $\\Omega = ${omN}$ in \`${latest.ingestionId}\`, $\\mathbb{E}[X^2] = \\Omega = ${omN}$.`,
         };
       }
     }

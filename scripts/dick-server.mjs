@@ -5313,10 +5313,10 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      // Architectural & Variant-Specific Self-Introspection ("what model variant am I talking to?", "are you wrapping an openai/anthropic api?", "how big are your neural weights?")
+      // Architectural & Variant-Specific Self-Introspection ("what/which model variant am I talking to?", "are you wrapping an openai/anthropic api?", "how big are your neural weights?")
       const VARIANT_PARAM_LABELS = { small: "11.75M", medium: "21.43M", large: "40.89M" };
       if (
-        /\b(what\s+model(?:\s+variant)?\s+(?:am\s+i\s+talking\s+to|are\s+you)|which\s+(?:dick\s+)?variant\s+are\s+you|wrapping\s+(?:an?\s+)?(?:openai|anthropic|claude|gpt|gemini|external\s+llm)|calling\s+(?:openai|claude|gpt)|under\s+the\s+hood.*(?:llm|api|weights)|what\s+(?:operators?|packs?)\s+(?:do\s+you\s+have|are\s+loaded)|how\s+big\s+are\s+your\s+(?:neural\s+)?weights)\b/i.test(
+        /\b((?:what|which)\s+(?:dick\s+)?(?:model(?:\s+variant|\s+size)?|variant)\s+(?:am\s+i\s+(?:talking\s+to|using|chatting\s+with)|are\s+you|is\s+this)|how\s+many\s+parameters\s+do\s+you\s+have|wrapping\s+(?:an?\s+)?(?:openai|anthropic|claude|gpt|gemini|external\s+llm)|calling\s+(?:openai|claude|gpt)|under\s+the\s+hood.*(?:llm|api|weights)|what\s+(?:operators?|packs?)\s+(?:do\s+you\s+have|are\s+loaded)|how\s+big\s+are\s+your\s+(?:neural\s+)?weights)\b/i.test(
           lo
         )
       ) {
@@ -5434,7 +5434,7 @@ const server = http.createServer(async (req, res) => {
 
         // Compositional Multi-Concept & Relational KG Synthesis for open-ended "how/why/what happens/what role" & anaphoric follow-up questions
         const isQuantitativePhysicsCalcQuery =
-          /\b(?:moving\s+at|travell?ing\s+at|neutrally\s+buoyant|buoyancy\s+force|compton\s+scatter|cutoff\s+frequency|time\s+constant|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|k?ohms?|v|a|kg)|(?:\d+(?:\.\d+)?)\s*(?:kg\/m\^?3|g\/cm\^?3|kg\/l|uf|nf|pf|mh|uh))\b/i.test(
+          /\b(?:moving\s+at|travell?ing\s+at|neutrally\s+buoyant|buoyancy\s+force|compton\s+scatter|double[-\s]*slit|rydberg|fringe\s+spacing|cutoff\s+frequency|time\s+constant|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|k?ohms?|v|a|kg)|(?:\d+(?:\.\d+)?)\s*(?:kg\/m\^?3|g\/cm\^?3|kg\/l|uf|nf|pf|mh|uh))\b/i.test(
             effectiveText,
           );
         const multiKg = !isQuantitativePhysicsCalcQuery

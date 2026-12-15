@@ -132,7 +132,7 @@ async function main() {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 130;
+    const kind = i % 134;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2087,7 +2087,7 @@ async function main() {
           family: "maxwell_boltzmann_second_moment_and_repair",
         });
       }
-    } else {
+    } else if (kind === 129) {
       // 130. RL Series Inductive Time Constant (tau_L = L / R) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Coil inductance is 120 mH. Coil resistance is 30 ohm. RL time constant is 9 ms.`;
@@ -2100,6 +2100,66 @@ async function main() {
             [`RL time constant is 4 ms`, r2.answer],
           ],
           family: "rl_inductive_time_constant_and_repair",
+        });
+      }
+    } else if (kind === 130) {
+      // 131. Lomax(alpha, lambda) Heavy-Tailed Mean (lambda / (alpha - 1)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Lomax distribution has shape 3 and scale 12. Lomax mean is 10.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Lomax mean is 6`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Lomax heavy-tailed spec: ${passage}`, conciseReportReply(r1)],
+            [`Lomax mean is 6`, r2.answer],
+          ],
+          family: "lomax_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 131) {
+      // 132. Young Double-Slit Interference Fringe Spacing (Delta y = lambda * L / d) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Laser wavelength is 600 nm. Screen distance is 2 m. Slit separation is 0.4 mm. Fringe spacing is 5 mm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Fringe spacing is 3 mm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Young double-slit spec: ${passage}`, conciseReportReply(r1)],
+            [`Fringe spacing is 3 mm`, r2.answer],
+          ],
+          family: "young_double_slit_fringe_spacing_and_repair",
+        });
+      }
+    } else if (kind === 132) {
+      // 133. Nakagami-m Fading Squared-Envelope Power Variance (Omega^2 / m) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Nakagami distribution has shape 2 and spread 16. Nakagami power variance is 200.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Nakagami power variance is 128`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Nakagami fading spec: ${passage}`, conciseReportReply(r1)],
+            [`Nakagami power variance is 128`, r2.answer],
+          ],
+          family: "nakagami_power_variance_and_repair",
+        });
+      }
+    } else {
+      // 134. Rydberg Hydrogen Spectral Transition Wavelength (1 / (R_inf * (1/n_1^2 - 1/n_2^2))) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A hydrogen transition drops from upper level 3 to lower level 2. Rydberg spectral wavelength is 520 nm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Rydberg spectral wavelength is 656.1123 nm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Rydberg hydrogen transition spec: ${passage}`, conciseReportReply(r1)],
+            [`Rydberg spectral wavelength is 656.1123 nm`, r2.answer],
+          ],
+          family: "rydberg_hydrogen_wavelength_and_repair",
         });
       }
     }

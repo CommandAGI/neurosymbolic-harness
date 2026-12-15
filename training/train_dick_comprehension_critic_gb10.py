@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 126 structural families (including Waves 31-91, 130 total families)
-                variant = (i // 2) % 126
+                # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
+                variant = (i // 2) % 130
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -800,6 +800,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid RL Series Inductive Time Constant (tau_L = L / R)
                     txt = "Coil inductance is 120 mH. Coil resistance is 30 ohm. RL time constant is 4 ms."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 125:
+                    # Valid Lomax(alpha, lambda) Heavy-Tailed Mean (lambda / (alpha - 1))
+                    txt = "A Lomax distribution has shape 3 and scale 12. Lomax mean is 6."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 126:
+                    # Valid Young Double-Slit Interference Fringe Spacing (Delta y = lambda * L / d)
+                    txt = "Laser wavelength is 600 nm. Screen distance is 2 m. Slit separation is 0.4 mm. Fringe spacing is 3 mm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 127:
+                    # Valid Nakagami-m Squared-Envelope Power Variance (Omega^2 / m)
+                    txt = "A Nakagami distribution has shape 2 and spread 16. Nakagami power variance is 128."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 128:
+                    # Valid Rydberg Hydrogen Transition Wavelength (n=3 -> n=2 Balmer H-alpha)
+                    txt = "A hydrogen transition drops from upper level 3 to lower level 2. Rydberg spectral wavelength is 656.1123 nm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -895,8 +911,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 122 physical/conservation/bound laws (including Waves 31-91)
-                sub = (i // 8) % 122
+                # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
+                sub = (i // 8) % 126
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1173,6 +1189,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Maxwell-Boltzmann distribution has scale 4. Maxwell-Boltzmann mean square speed is 80."
                 elif sub == 120:
                     txt = "Coil inductance is 120 mH. Coil resistance is 30 ohm. RL time constant is 9 ms."
+                elif sub == 121:
+                    txt = "A Lomax distribution has shape 3 and scale 12. Lomax mean is 10."
+                elif sub == 122:
+                    txt = "Laser wavelength is 600 nm. Screen distance is 2 m. Slit separation is 0.4 mm. Fringe spacing is 5 mm."
+                elif sub == 123:
+                    txt = "A Nakagami distribution has shape 2 and spread 16. Nakagami power variance is 200."
+                elif sub == 124:
+                    txt = "A hydrogen transition drops from upper level 3 to lower level 2. Rydberg spectral wavelength is 520 nm."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
