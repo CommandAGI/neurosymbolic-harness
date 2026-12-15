@@ -8938,6 +8938,186 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 222. Wave 96: Epistemic Fréchet + Kepler Third Law, König & Young Convolution (+ Falsifiers), Multi-Turn DominatorTree, Algorithm L, devmem TCP, Postgres 18 AIO, ZigZag Ring Attention & Audit #6 ──
+  {
+    sessionId: "fuzz_wave96_frechet_kepler_konig_young_dominator_algorithml_devmem_pg18aio_ringattn_audit6",
+    category: "wave96_frechet_kepler_konig_young_dominator_algorithml_devmem_pg18aio_ringattn_audit6",
+    turns: [
+      {
+        prompt: "ingest this spec: A Frechet distribution has shape 2 and scale 10. Frechet median is 18.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*12\.0112/,
+      },
+      {
+        prompt: "Frechet median is 12.0112",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Frechet distribution, what is the Frechet mode?",
+        mustMatch: /8\.165/,
+      },
+      {
+        prompt: "ingest this spec: An exoplanet has semi-major axis 4 AU around a 1 solar-mass star. Orbital period is 12 years.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*8 years/,
+      },
+      {
+        prompt: "Orbital period is 8 years",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove Tutte's 1-factor perfect matching theorem o(G - S) <= |S|",
+        mustMatch: /HARD_VERIFIED[\s\S]*Tutte/,
+      },
+      {
+        prompt: "prove Tutte's 1-factor theorem allows a perfect matching on the claw K_{1,3} where o(G - S) > |S|",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "prove Young's convolution inequality when 1 + 1/r != 1/p + 1/q violating dilation scaling",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "write Cooper, Harvey, and Kennedy's CFG immediate dominator solver `compute_idom(n, cfg, entry)` in python",
+        mustMatch: /def compute_idom/,
+        pyAssert:
+          "cfg = [[1,2],[3],[3],[4],[]]\nassert compute_idom(5, cfg, 0) == {0:0, 1:0, 2:0, 3:0, 4:3}",
+      },
+      {
+        prompt: "now extend `compute_idom` with `dominance_frontier(n, cfg, idom)` for SSA phi-nodes",
+        mustMatch: /def dominance_frontier/,
+        pyAssert:
+          "cfg = [[1,2],[3],[3],[]]\nidom = compute_idom(4, cfg, 0)\ndf = dominance_frontier(4, cfg, idom)\nassert df[1] == {3} and df[2] == {3}",
+      },
+      {
+        prompt: "write Kim-Hung Li's geometric-jump reservoir sampling `AlgorithmLReservoir` class in python",
+        mustMatch: /class AlgorithmLReservoir/,
+        pyAssert:
+          "s = AlgorithmLReservoir(8, seed=3)\nfor i in range(1000): s.push(i)\nassert len(s.reservoir) == 8 and len(set(s.reservoir)) == 8",
+      },
+      {
+        prompt: "how does Linux devmem TCP (NETDEV_DMABUF) deliver zero-copy NIC-to-GPU TCP without bouncing payloads through host RAM?",
+        mustMatch: /devmem TCP[\s\S]*Header-Data Split/i,
+      },
+      {
+        prompt: "how does PostgreSQL 18 native asynchronous I/O (PgAioHandle and io_uring) eliminate synchronous pread stalls?",
+        mustMatch: /PgAioHandle[\s\S]*io_uring/i,
+      },
+      {
+        prompt: "how does ZigZag Ring Attention balance causal-mask FLOPs across GPUs in million-token Context Parallelism?",
+        mustMatch: /ZigZag[\s\S]*Ring Attention/i,
+      },
+      {
+        prompt: "hey, i am designing a battery-powered underwater ROV and feeling overwhelmed — where should i start?",
+        mustMatch: /Underwater Rov/i,
+      },
+      {
+        prompt: "create a project checklist `rov_plan.md` with pressure hull test, thruster ESC calibration, and tether telemetry check",
+        expectFile: "rov_plan.md",
+        mustMatch: /0\/3 complete/,
+      },
+      {
+        prompt: "check off item 1 in `rov_plan.md`",
+        expectFile: "rov_plan.md",
+        mustMatch: /1\/3 complete/,
+      },
+      {
+        prompt: "write a python function `hydrostatic_gauge_kpa(depth_m, rho=1025.0, g=9.80665)` in `rov_depth.py` in this workspace that returns `(rho * g * depth_m) / 1000.0` and run it",
+        expectFile: "rov_depth.py",
+        mustMatch: /def hydrostatic_gauge_kpa/,
+      },
+      {
+        prompt: "evaluate `hydrostatic_gauge_kpa(50)` and `hydrostatic_gauge_kpa(300)` against `rov_depth.py`",
+        expectFile: "rov_depth.py",
+        mustMatch: /502\.59[\s\S]*3015\.54/,
+      },
+      {
+        prompt: "what happens to LiFePO4 battery internal resistance at 2°C ocean water vs 25°C, and does heating the pack waste more energy than it saves?",
+        mustMatch: /Arrhenius[\s\S]*Wh\/kg/i,
+      },
+      {
+        prompt: "Using Kepler's third law, calculate the orbital period of a planet with semi-major axis 4 AU around a 1 solar-mass star",
+        mustMatch: /8\.0000\\text\{ years\}/,
+      },
+    ],
+  },
+
+  // ── 223. Wave 97: Epistemic Burr XII + Mach Cone, Sperner & Erdős-Ko-Rado (+ Falsifiers), Multi-Turn BWTFMIndex, HRW Rendezvous Hash, Linux PSI, SQLite WAL2, DeepSeek mHC & Mach Cone Solver ──
+  {
+    sessionId: "fuzz_wave97_burr_machcone_sperner_ekr_fmindex_hrw_psi_wal2_mhc",
+    category: "wave97_burr_machcone_sperner_ekr_fmindex_hrw_psi_wal2_mhc",
+    turns: [
+      {
+        prompt: "ingest this spec: A Burr distribution has inner shape 2 and outer shape 1. Burr median is 3.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b1\b/,
+      },
+      {
+        prompt: "Burr median is 1",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Burr distribution, what is the Burr unit survival?",
+        mustMatch: /0\.5/,
+      },
+      {
+        prompt: "ingest this spec: A supersonic aircraft flies at Mach 2. Mach cone half-angle is 45 deg.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*30 deg/,
+      },
+      {
+        prompt: "Mach cone half-angle is 30 deg",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove Sperner's lemma guarantees an odd number of panchromatic n-simplices",
+        mustMatch: /HARD_VERIFIED[\s\S]*Sperner/,
+      },
+      {
+        prompt: "prove Sperner's lemma holds for an arbitrary boundary coloring without Sperner boundary conditions",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "prove Bollobas's set-pairs inequality sum C(|A_i| + |B_i|, |A_i|)^(-1) <= 1 via random permutation separation",
+        mustMatch: /HARD_VERIFIED[\s\S]*Bollob[aá]s/,
+      },
+      {
+        prompt: "prove Bollobas's set-pairs inequality allows 7 pairs with a = 2 and b = 2 strictly more than C(a + b, a)",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "write Ferragina and Manzini's Burrows-Wheeler `BWTFMIndex` class in python with `count_pattern`",
+        mustMatch: /class BWTFMIndex/,
+        pyAssert:
+          "fm = BWTFMIndex('banana')\nassert fm.count_pattern('ana') == 2 and fm.count_pattern('z') == 0",
+      },
+      {
+        prompt: "now extend the BWTFMIndex with `fm_locate_positions(fm, pattern)` to return sorted match offsets",
+        mustMatch: /def fm_locate_positions/,
+        pyAssert:
+          "fm = BWTFMIndex('mississippi')\nassert fm_locate_positions(fm, 'issi') == [1, 4]",
+      },
+      {
+        prompt: "write Thaler and Ravishankar's Highest Random Weight `hrw_rendezvous_hash(key, nodes)` function in python",
+        mustMatch: /def hrw_rendezvous_hash/,
+        pyAssert:
+          "assert hrw_rendezvous_hash('k1', ['n1', 'n2', 'n3']) in {'n1', 'n2', 'n3'}",
+      },
+      {
+        prompt: "how does Linux SCHED_DEADLINE combine Earliest Deadline First (EDF) and Constant Bandwidth Server (CBS) throttling for hard real-time loops?",
+        mustMatch: /SCHED_DEADLINE[\s\S]*CBS/i,
+      },
+      {
+        prompt: "how does SQLite WAL2 dual write-ahead logging eliminate checkpoint starvation under continuous concurrent readers?",
+        mustMatch: /WAL2[\s\S]*wal2/i,
+      },
+      {
+        prompt: "how do Manifold-Constrained Hyper-Connections (mHC) use Sinkhorn projection onto the Birkhoff polytope to stabilize multi-stream residuals?",
+        mustMatch: /Sinkhorn[\s\S]*Birkhoff/i,
+      },
+      {
+        prompt: "Calculate the supersonic Mach cone half-angle for a jet flying at Mach 2",
+        mustMatch: /30\.00(?:\d*)\^\\circ/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

@@ -736,6 +736,28 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 96: Celestial Mechanics `Kepler's Third Law` Orbital Period (`T = sqrt(a^3 / M_*)` in years) & Mean Orbital Speed Solver!
+  if (/\b(?:kepler(?:'s?)?\s+third\s+law|semi[-\s]*major\s+axis)\b[\s\S]*\b(?:orbital\s+period|au\b)/i.test(lo) && /\d/.test(prompt)) {
+    const aM = /\b(\d+(?:\.\d+)?)\s*au\b/i.exec(prompt);
+    const starM = /\b(\d+(?:\.\d+)?)\s*(?:solar[-\s]*mass(?:es)?|m_?(?:sun|⊙))\b/i.exec(prompt);
+    if (aM) {
+      const aAu = Number(aM[1]);
+      const mStar = starM ? Number(starM[1]) : 1.0;
+      if (aAu > 0 && mStar > 0) {
+        const periodYr = Math.sqrt((aAu * aAu * aAu) / mStar);
+        const speedKms = (29.7847 * aAu) / periodYr;
+        return {
+          handled: true,
+          route: "general:kepler_third_law_orbital_period",
+          answer:
+            `Analyzing the **Keplerian Orbit** ($a = ${aAu}\\text{ AU}$, $M_\\star = ${mStar}\\;M_\\odot$):\n\n` +
+            `• **Orbital Period ($T = \\sqrt{a^3 / M_\\star}$):** $$T = \\mathbf{${periodYr.toFixed(4)}\\text{ years}}$$\n` +
+            `• **Mean Circular Orbital Speed ($v \\approx \\frac{2\\pi a}{T}$):** $$v = \\mathbf{${speedKms.toFixed(4)}\\text{ km/s}}$$`,
+        };
+      }
+    }
+  }
+
   // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
   if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
     const H_PLANCK = 6.62607015e-34;

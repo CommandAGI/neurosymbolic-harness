@@ -1894,6 +1894,100 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const frechetEvM = !matchedAny
+                ? /^(?:a\s+|the\s+)?fr[eé]chet\s+(?:extreme[-\s]*value\s+)?distribution\s+has\s+shape\s+(\d+(?:\.\d+)?)\s+and\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (frechetEvM) {
+                const aFr = Number(frechetEvM[1]);
+                const sFr = Number(frechetEvM[2]);
+                if (aFr > 0 && sFr > 0) {
+                    const expMed = sFr / Math.pow(Math.LN2, 1 / aFr);
+                    definedInText["frechet distribution"] = "Fréchet(alpha, s) Type-II extreme-value maximum distribution";
+                    definedInText["fréchet distribution"] = "Fréchet(alpha, s) Type-II extreme-value maximum distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "frechet distribution",
+                        relation: `FrechetEvSpec:${aFr}|${sFr}`,
+                        object: `Frechet(alpha=${aFr}, s=${sFr})`,
+                        numericValue: expMed,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const keplerOrbitM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?(?:planet|exoplanet|orbit)\s+has\s+semi[-\s]*major\s+axis\s+(\d+(?:\.\d+)?)\s*au(?:\s+around\s+a\s+(\d+(?:\.\d+)?)\s*solar[-\s]*mass\s+star)?$/i.exec(sClean)
+                : null;
+            if (keplerOrbitM) {
+                const aAu = Number(keplerOrbitM[1]);
+                const mStar = keplerOrbitM[2] ? Number(keplerOrbitM[2]) : 1.0;
+                if (aAu > 0 && mStar > 0) {
+                    const expYr = Math.sqrt((aAu * aAu * aAu) / mStar);
+                    definedInText["exoplanet orbit"] = "Keplerian two-body heliocentric/stellar orbit";
+                    definedInText["planet"] = "Keplerian orbiting planet";
+                    definedInText["exoplanet"] = "Keplerian orbiting exoplanet";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "exoplanet orbit",
+                        relation: `KeplerOrbitSpec:${aAu}|${mStar}`,
+                        object: `Orbit(a=${aAu} AU, M=${mStar} M_sun)`,
+                        numericValue: expYr,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const burrM = !matchedAny
+                ? /^(?:a\s+|the\s+)?burr\s+(?:type[-\s]*xii\s+)?distribution\s+has\s+inner\s+shape\s+(\d+(?:\.\d+)?)\s+and\s+outer\s+shape\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (burrM) {
+                const cBurr = Number(burrM[1]);
+                const kBurr = Number(burrM[2]);
+                if (cBurr > 0 && kBurr > 0) {
+                    const expMed = Math.pow(Math.pow(2, 1 / kBurr) - 1, 1 / cBurr);
+                    definedInText["burr distribution"] = "Burr Type XII (Singh-Maddala) heavy-tailed distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "burr distribution",
+                        relation: `BurrSpec:${cBurr}|${kBurr}`,
+                        object: `BurrXII(c=${cBurr}, k=${kBurr})`,
+                        numericValue: expMed,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const machSpecM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?supersonic\s+(?:aircraft|vehicle|jet|flow)\s+flies\s+at\s+mach\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (machSpecM) {
+                const machNum = Number(machSpecM[1]);
+                if (machNum > 1) {
+                    const expDeg = (Math.asin(1 / machNum) * 180) / Math.PI;
+                    definedInText["supersonic flow"] = "Supersonic acoustic Mach shockwave cone";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "supersonic flow",
+                        relation: `MachConeSpec:${machNum}`,
+                        object: `Mach(${machNum})`,
+                        numericValue: expDeg,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -1917,7 +2011,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -2827,6 +2921,7 @@ export class EpistemicComprehensionEngine {
             "lomax", "nakagami", "rydberg", "fringe", "slit", "spectral",
             "fisk", "gaussian", "inverse", "rlc", "resonant", "quality", "factor", "transformer", "turns", "primary", "secondary",
             "series", "inductance", "capacitance", "resistance", "voltage", "ideal",
+            "frechet", "fréchet", "burr", "orbital", "period", "exoplanet", "cone", "half", "angle", "supersonic",
         ]);
         const isKnownFn = opts.isKnownSymbol;
         const isEntityGrounded = (entityPhrase) => {
@@ -8660,6 +8755,148 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 96a (139th Family): Fréchet Extreme-Value Median Reconciliation (`Median(X) = s / (ln 2)^(1 / alpha)`)!
+        const frEvSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("FrechetEvSpec:") && c.status === "admitted");
+        for (const frs of frEvSpecs) {
+            const [aStr, sStr] = frs.relation.slice("FrechetEvSpec:".length).split("|");
+            const aFr = Number(aStr);
+            const sFr = Number(sStr);
+            const expMed = Number(frs.numericValue.toFixed(4));
+            const frClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bfr[eé]chet\s+median\b/i.test(c.subject));
+            if (frClaim) {
+                const frOk = Math.abs(frClaim.numericValue - expMed) <= 0.01;
+                if (!frOk) {
+                    quantErrors++;
+                    frClaim.status = "quarantined";
+                    frClaim.quarantineReason = `Violates Fréchet(α=${aFr}, s=${sFr}) median s / (ln 2)^(1/α) = ${expMed} (stated ${frClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${frs.sentenceIndex} & ${frClaim.sentenceIndex}`,
+                        detail: `Fréchet median mismatch (${sFr} / (ln 2)^(1/${aFr}) = ${expMed}): disagrees with stated ${frClaim.subject} (${frClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{Fr\\acute{e}chet}(\\alpha=${aFr}, s=${sFr})$**, $\\operatorname{Median}(X) = \\frac{s}{(\\ln 2)^{1/\\alpha}} = ${expMed}$, whereas sentence ${frClaim.sentenceIndex} states **${frClaim.object}** — should **${frClaim.subject}** be **${expMed}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "frechet_extreme_value_median_reconciliation",
+                    question: `Closed-book Fréchet median: Does stated ${frClaim.subject} (${frClaim.object}) equal ${expMed}?`,
+                    expected: `${expMed}`,
+                    actual: `${frClaim.numericValue}`,
+                    passed: frOk,
+                });
+            }
+        }
+        // Wave 96b (140th Family): Kepler's Third Law Orbital Period Conservation (`T = sqrt(a^3 / M_*)` in years)!
+        const kepSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("KeplerOrbitSpec:") && c.status === "admitted");
+        for (const kps of kepSpecs) {
+            const [aStr, mStr] = kps.relation.slice("KeplerOrbitSpec:".length).split("|");
+            const aAu = Number(aStr);
+            const mStar = Number(mStr);
+            const expYr = Number(kps.numericValue.toFixed(4));
+            const kpClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\borbital\s+period\b/i.test(c.subject));
+            if (kpClaim) {
+                const uLbl = (kpClaim.numericUnit || "years").trim();
+                const dispExp = `${expYr}${uLbl ? ` ${uLbl}` : ""}`;
+                const kpOk = Math.abs(kpClaim.numericValue - expYr) <= 0.02;
+                if (!kpOk) {
+                    quantErrors++;
+                    kpClaim.status = "quarantined";
+                    kpClaim.quarantineReason = `Violates Kepler's third law T = √(a³ / M*) = ${dispExp} (stated ${kpClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${kps.sentenceIndex} & ${kpClaim.sentenceIndex}`,
+                        detail: `Kepler orbital-period mismatch (√(${aAu}³ / ${mStar}) = ${dispExp}): disagrees with stated ${kpClaim.subject} (${kpClaim.object}).`,
+                        clarifyingQuestion: `By **Kepler's Third Law** ($T = \\sqrt{a^3 / M_\\star} = \\sqrt{${aAu}^3 / ${mStar}}$), **${kpClaim.subject} = ${dispExp}**, whereas sentence ${kpClaim.sentenceIndex} states **${kpClaim.object}** — should **${kpClaim.subject}** be **${dispExp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "kepler_third_law_orbital_period_conservation",
+                    question: `Closed-book Kepler third law: Does stated ${kpClaim.subject} (${kpClaim.object}) equal ${dispExp}?`,
+                    expected: dispExp,
+                    actual: kpClaim.object,
+                    passed: kpOk,
+                });
+            }
+        }
+        // Wave 97a (141st Family): Burr Type XII (Singh–Maddala) Median Reconciliation (`Median(X) = (2^(1/k) - 1)^(1/c)`)!
+        const burrSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BurrSpec:") && c.status === "admitted");
+        for (const brs of burrSpecs) {
+            const [cStr, kStr] = brs.relation.slice("BurrSpec:".length).split("|");
+            const cB = Number(cStr);
+            const kB = Number(kStr);
+            const expMed = Number(brs.numericValue.toFixed(4));
+            const brClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bburr\s+median\b/i.test(c.subject));
+            if (brClaim) {
+                const brOk = Math.abs(brClaim.numericValue - expMed) <= 0.01;
+                if (!brOk) {
+                    quantErrors++;
+                    brClaim.status = "quarantined";
+                    brClaim.quarantineReason = `Violates BurrXII(c=${cB}, k=${kB}) median (2^(1/k) − 1)^(1/c) = ${expMed} (stated ${brClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${brs.sentenceIndex} & ${brClaim.sentenceIndex}`,
+                        detail: `Burr Type XII median mismatch ((2^(1/${kB}) − 1)^(1/${cB}) = ${expMed}): disagrees with stated ${brClaim.subject} (${brClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{BurrXII}(c=${cB}, k=${kB})$** ($F(x) = 1 - (1 + x^c)^{-k}$), $\\operatorname{Median}(X) = (2^{1/k} - 1)^{1/c} = ${expMed}$, whereas sentence ${brClaim.sentenceIndex} states **${brClaim.object}** — should **${brClaim.subject}** be **${expMed}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "burr_xii_distribution_median_reconciliation",
+                    question: `Closed-book Burr XII median: Does stated ${brClaim.subject} (${brClaim.object}) equal ${expMed}?`,
+                    expected: `${expMed}`,
+                    actual: `${brClaim.numericValue}`,
+                    passed: brOk,
+                });
+            }
+        }
+        // Wave 97b (142nd Family): Supersonic Mach Cone Half-Angle Conservation (`theta_M = arcsin(1 / M)` in degrees)!
+        const machSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MachConeSpec:") && c.status === "admitted");
+        for (const mcs of machSpecs) {
+            const mVal = Number(mcs.relation.slice("MachConeSpec:".length));
+            const expDeg = Number(mcs.numericValue.toFixed(4));
+            const mcClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bmach\s+cone\s+(?:half[-\s]*)?angle\b/i.test(c.subject));
+            if (mcClaim) {
+                const uLbl = (mcClaim.numericUnit || "deg").trim();
+                const dispExp = `${expDeg}${uLbl ? ` ${uLbl}` : ""}`;
+                const mcOk = Math.abs(mcClaim.numericValue - expDeg) <= 0.02;
+                if (!mcOk) {
+                    quantErrors++;
+                    mcClaim.status = "quarantined";
+                    mcClaim.quarantineReason = `Violates supersonic Mach cone law θ_M = arcsin(1 / M) = ${dispExp} (stated ${mcClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${mcs.sentenceIndex} & ${mcClaim.sentenceIndex}`,
+                        detail: `Mach cone half-angle mismatch (arcsin(1 / ${mVal}) = ${dispExp}): disagrees with stated ${mcClaim.subject} (${mcClaim.object}).`,
+                        clarifyingQuestion: `By **Mach's supersonic shockwave cone law** ($\\sin\\theta_M = \\frac{1}{M} = \\frac{1}{${mVal}}$), **${mcClaim.subject} = ${dispExp}**, whereas sentence ${mcClaim.sentenceIndex} states **${mcClaim.object}** — should **${mcClaim.subject}** be **${dispExp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "supersonic_mach_cone_angle_conservation",
+                    question: `Closed-book Mach cone half-angle: Does stated ${mcClaim.subject} (${mcClaim.object}) equal ${dispExp}?`,
+                    expected: dispExp,
+                    actual: mcClaim.object,
+                    passed: mcOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -11558,6 +11795,35 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_fisk_median_query",
                     answer: `**Fisk Median = ${aN}** — for $\\operatorname{Fisk}(\\alpha=${aN}, \\dots)$ in \`${latest.ingestionId}\`, $\\operatorname{Median}(X) = \\alpha = ${aN}$.`,
+                };
+            }
+        }
+        // Wave 96a QA: Admitted Fréchet Extreme-Value Mode Query (`Mode(X) = s * (alpha / (alpha + 1))^(1 / alpha)`)!
+        if (/\bfr[eé]chet\s+mode\b/i.test(prompt)) {
+            const admFr = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("FrechetEvSpec:"));
+            if (admFr) {
+                const [aStr, sStr] = admFr.relation.slice("FrechetEvSpec:".length).split("|");
+                const aFr = Number(aStr);
+                const sFr = Number(sStr);
+                const modeVal = Number((sFr * Math.pow(aFr / (aFr + 1), 1 / aFr)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_frechet_mode_query",
+                    answer: `**Fréchet Mode = ${modeVal}** — for $\\operatorname{Fr\\acute{e}chet}(\\alpha=${aFr}, s=${sFr})$ in \`${latest.ingestionId}\`, $\\operatorname{Mode}(X) = s\\left(\\frac{\\alpha}{\\alpha + 1}\\right)^{1/\\alpha} = ${modeVal}$.`,
+                };
+            }
+        }
+        // Wave 97a QA: Admitted Burr Type XII Unit Survival Probability (`S(1) = 2^(-k)`)!
+        if (/\bburr\s+(?:unit\s+)?survival\b/i.test(prompt)) {
+            const admBr = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BurrSpec:"));
+            if (admBr) {
+                const [, kStr] = admBr.relation.slice("BurrSpec:".length).split("|");
+                const kB = Number(kStr);
+                const survVal = Number(Math.pow(2, -kB).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_burr_unit_survival_query",
+                    answer: `**Burr Unit Survival $S(1) = ${survVal}$** — for $\\operatorname{BurrXII}(k=${kB})$ in \`${latest.ingestionId}\`, $S(1) = (1 + 1^c)^{-k} = 2^{-${kB}} = ${survVal}$.`,
                 };
             }
         }

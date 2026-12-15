@@ -111,9 +111,10 @@ export function extractExplicitDesignKickoffSubject(text) {
     if (/\b(\.slides\.json|\.3d\.tsx|\.vse\.json|\.eda\.json|\.world\.json|\.py\b|\.html\b|pitch\s*deck|slide\s*deck|checklist|spreadsheet|background\s+agents?|subagents?|rest\s+api|crud\s+api|fastapi|express\s+app|electron\s+app|react\s+app)\b/i.test(t)) {
         return null;
     }
-    // Strip trailing second-sentence helper asks ("help me think through...", "what are the core subsystems?", "where should we start?")
+    // Strip trailing second-sentence or em-dash helper asks ("and feeling overwhelmed — where should i start?", "help me think through...", "what are the core subsystems?")
     const firstClause = t
-        .replace(/[.?!]+\s*(?:help\s+me\b|can\s+you\b|could\s+you\b|what\s+(?:are|should)\b|where\s+should\b|how\s+should\b|let'?s\s+(?:think|start|break)\b).*$/i, "")
+        .replace(/(?:\s+and\s+(?:feeling|i'?m|im|we'?re|kind\s+of|pretty|super)\s+[^.!?;—–-]+)?(?:\s*[.?!;]+|\s+[—–-]+\s*|\s+and\s+)\s*(?:help\s+me\b|can\s+you\b|could\s+you\b|what\s+(?:are|should)\b|where\s+(?:should|do)\b|how\s+(?:should|do)\b|let'?s\s+(?:think|start|break)\b).*$/i, "")
+        .replace(/\s+and\s+feeling\s+[a-z\s]+$/i, "")
         .trim();
     const patterns = [
         /^(?:(?:hey|hi|hello|yo|ok|okay|so|wait|actually|scratch\s+that|never\s*mind)[!,.\s—–-]*)*(?:let'?s|lets|we\s+should|can\s+we|could\s+we|shall\s+we)\s+(?:switch\s+to\s+(?:designing|building|making)?|pivot\s+to\s+(?:designing|building|making)?|design|build|make|create|architect|engineer|prototype|invent|develop)\s+(.+)$/i,

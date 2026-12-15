@@ -53,19 +53,28 @@ function isSafePythonInlineExpr(expr: string): boolean {
 }
 
 function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename: string): GeneralPythonModuleSpec | null {
-  const fnM = /\b(?:function|def)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)/i.exec(prompt);
+  const fnM = /\b(?:function|def)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`?/i.exec(prompt);
   const impM =
     /\bimports?\s+([a-zA-Z_][a-zA-Z0-9_,\s]*?)\s+from\s+([a-zA-Z_][a-zA-Z0-9_]*)(?:\.py)?\b/i.exec(prompt);
   const lo = prompt.toLowerCase();
 
   if (fnM) {
     const fnName = fnM[1];
-    const rawParams = fnM[2]
+    const rawParamSpecs = fnM[2]
       .split(",")
-      .map((p) => p.trim().split(":")[0].split("=")[0].trim())
-      .filter((p) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(p));
-    const params = rawParams.length > 0 ? rawParams : ["x"];
-    const typedSig = params.map((p) => `${p}: float`).join(", ");
+      .map((p) => {
+        const trimmedP = p.trim();
+        const eqParts = trimmedP.split("=");
+        const namePart = eqParts[0].split(":")[0].trim();
+        const defVal = eqParts.length > 1 ? eqParts.slice(1).join("=").trim() : null;
+        return { name: namePart, defVal: defVal && /^-?\d+(?:\.\d+)?$/.test(defVal) ? defVal : null };
+      })
+      .filter((p) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(p.name));
+    const params = rawParamSpecs.length > 0 ? rawParamSpecs.map((p) => p.name) : ["x"];
+    const typedSig =
+      rawParamSpecs.length > 0
+        ? rawParamSpecs.map((p) => (p.defVal ? `${p.name}: float = ${p.defVal}` : `${p.name}: float`)).join(", ")
+        : "x: float";
     const p0 = params[0];
     const p1 = params[1] || params[0];
     const p2 = params[2] || "1.0";
@@ -83,18 +92,29 @@ function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename
     }
 
     let bodyLines: string[] | null = null;
-    let smokeCall = `${fnName}(${params.map((_, i) => (i === 0 ? "200.0" : i === 1 ? "120.0" : "8.5")).join(", ")})`;
+    const smokeArgs =
+      rawParamSpecs.length > 0
+        ? rawParamSpecs.map((p, i) => p.defVal ?? (i === 0 ? "200.0" : i === 1 ? "120.0" : "8.5")).join(", ")
+        : "200.0";
+    let smokeCall = `${fnName}(${smokeArgs})`;
     let desc = `${fnName}(${params.join(", ")})`;
 
     const retExprM = /\b(?:that\s+)?returns?\s+(.+?)(?:\s*$|[;\n]|\.\s)/i.exec(prompt);
+    const cleanedRetExpr = retExprM
+      ? retExprM[1]
+          .replace(/\s+and\s+(?:run|execute|test|verify)\b.*$/i, "")
+          .trim()
+          .replace(/^`([^`]+)`$/, "$1")
+          .trim()
+      : "";
     const hasExplicitExpr =
-      retExprM &&
-      isSafePythonInlineExpr(retExprM[1]) &&
-      params.some((p) => new RegExp(`\\b${p}\\b`).test(retExprM[1])) &&
-      /[+\-*/%<>=()]/.test(retExprM[1]);
+      Boolean(cleanedRetExpr) &&
+      isSafePythonInlineExpr(cleanedRetExpr) &&
+      params.some((p) => new RegExp(`\\b${p}\\b`).test(cleanedRetExpr)) &&
+      /[+\-*/%<>=()]/.test(cleanedRetExpr);
 
-    if (hasExplicitExpr && retExprM) {
-      bodyLines = [`    return ${retExprM[1].trim()}`];
+    if (hasExplicitExpr) {
+      bodyLines = [`    return ${cleanedRetExpr}`];
     } else if (/\bgross\s+margin\b/.test(lo)) {
       const scale = /\bpercent(?:age)?\b|%/.test(lo) ? " * 100.0" : "";
       bodyLines = [`    return ((${p0} - ${p1}) / ${p0})${scale}`];
@@ -824,9 +844,9 @@ export async function runWorkspaceAgentTurn(params: {
   const wantsSheetAction =
     !asksSubagents &&
     !/\b(empty|blank)\b/i.test(lo) &&
-    (Boolean(explicitCsvFileM) ||
-      (/\b(make|create|build|draft|write|generate|export|populate)\b/i.test(lo) &&
-        /\b(bom\b|bill\s+of\s+materials|spreadsheet|\.csv\b|budget\s+sheet|cost\s+table)\b/i.test(lo)));
+    !/^\s*(?:count|grep|search|find|read|cat|show|view|check|verify|delete|remove|rename|move|copy|tar|archive)\b/i.test(lo) &&
+    /\b(make|create|build|draft|write|generate|export|populate)\b/i.test(lo) &&
+    (Boolean(explicitCsvFileM) || /\b(bom\b|bill\s+of\s+materials|spreadsheet|\.csv\b|budget\s+sheet|cost\s+table)\b/i.test(lo));
 
   if (wantsSheetAction) {
     const subj =
@@ -1547,16 +1567,19 @@ export async function runWorkspaceAgentTurn(params: {
     };
   }
 
-  // ── 5. Interactive Checklist (`checklist.md`) ──
-  const activeChecklist = findTarget("checklist");
+  // ── 5. Interactive Checklist (`checklist.md` or explicit `<name>.md`) ──
+  const explicitChecklistMdM =
+    /\b(?:checklist|todo\s+list|task\s+list|check\s+off|uncheck|mark\s+done)\b[\s\S]*?\b([a-zA-Z0-9_.-]+\.md)\b/i.exec(text) ||
+    /\b([a-zA-Z0-9_.-]+\.md)\b[\s\S]*?\b(?:checklist|check\s+off|uncheck|mark\s+done)\b/i.exec(text);
+  const activeChecklist = (explicitChecklistMdM ? explicitChecklistMdM[1] : null) || findTarget("checklist");
   const wantsChecklist =
     /\b(checklist|todo\s+list|task\s+list)\b/i.test(lo) ||
     (Boolean(activeChecklist) && /\b(check\s+off|uncheck|mark\s+done|complete\s+item|add\s+(?:task|item|to\s+checklist))\b/i.test(lo));
 
   if (wantsChecklist) {
     let target = activeChecklist;
-    if (!target) {
-      const meta = workspaces.createBlank(chatId, "checklist", "checklist.md", "DICK");
+    if (!target || !files.some((f) => f.path === target)) {
+      const meta = workspaces.createBlank(chatId, "checklist", target || "checklist.md", "DICK");
       target = meta.path;
       steps.push({ tool: "fs_write", args: { path: target, blank: true }, ok: true, summary: `Created ${target}`, path: target });
     }
@@ -1567,6 +1590,7 @@ export async function runWorkspaceAgentTurn(params: {
     const itemNums = checkVerbM
       ? [...lo.matchAll(/(?:items?\s*|#|\band\s+)(\d+)\b/gi)].map((m) => Number(m[1]))
       : [];
+    const hasExplicitUserItemList = /\bwith\s+[^,\n]+,\s+[^,\n]+/i.test(text);
     if (checkVerbM && itemNums.length > 0) {
       const force = !/uncheck/i.test(checkVerbM[1]);
       const uniqueIdxs = [...new Set(itemNums)].map((n) => n - 1).filter((idx) => Boolean(items[idx]));
@@ -1590,7 +1614,7 @@ export async function runWorkspaceAgentTurn(params: {
           path: target,
         });
       }
-    } else if (isGoalDrivenChecklistRequest(text)) {
+    } else if (!hasExplicitUserItemList && isGoalDrivenChecklistRequest(text)) {
       const plan = synthesizeDomainExecutionChecklist(text);
       const baseHeader = items.length === 0 ? `# ${plan.title}\n\n` : `${md.trimEnd()}\n\n## ${plan.title}\n`;
       md = appendChecklistItems(baseHeader, plan.items);
@@ -1617,12 +1641,12 @@ export async function runWorkspaceAgentTurn(params: {
       };
     } else {
       let rawBody = text.trim();
-      const beforeToChecklist = /^(?:add|put|append|insert)\s+(.+?)\s+to\s+(?:the\s+|my\s+)?(?:checklist|todo\s+list|task\s+list)\b.*$/i.exec(rawBody);
+      const beforeToChecklist = /^(?:add|put|append|insert)\s+(.+?)\s+to\s+(?:the\s+|my\s+)?(?:`?[a-zA-Z0-9_.-]+\.md`?|checklist|todo\s+list|task\s+list)\b.*$/i.exec(rawBody);
       if (beforeToChecklist) {
         rawBody = beforeToChecklist[1].trim();
       } else {
         rawBody = rawBody
-          .replace(/^.*?\b(?:checklist|todo\s+list|task\s+list)\b\s*(?:with|for|:|to\s+include|items?)?\s*/i, "")
+          .replace(/^.*?\b(?:checklist|todo\s+list|task\s+list)\b(?:\s+`?[a-zA-Z0-9_.-]+\.md`?)?\s*(?:with|for|:|to\s+include|items?)?\s*/i, "")
           .replace(/^(?:add|put|create)\s+/i, "")
           .trim();
       }

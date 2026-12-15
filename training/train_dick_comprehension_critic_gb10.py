@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 134
+                variant = (i // 2) % 138
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -832,6 +832,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Ideal Transformer Turns-Ratio Secondary Voltage (V_p * N_s / N_p)
                     txt = "An ideal transformer has 500 primary turns and 125 secondary turns. Primary voltage is 240 V. Secondary voltage is 60 V."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 133:
+                    # Valid Frechet Extreme-Value Median (s / (ln 2)^(1/alpha))
+                    txt = "A Frechet distribution has shape 2 and scale 10. Frechet median is 12.0112."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 134:
+                    # Valid Kepler Third Law Orbital Period (sqrt(a^3 / M_*))
+                    txt = "An exoplanet has semi-major axis 4 AU around a 1 solar-mass star. Orbital period is 8 years."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 135:
+                    # Valid Burr Type XII Median ((2^(1/k) - 1)^(1/c))
+                    txt = "A Burr distribution has inner shape 2 and outer shape 1. Burr median is 1."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 136:
+                    # Valid Supersonic Mach Cone Half-Angle (arcsin(1 / M))
+                    txt = "A supersonic aircraft flies at Mach 2. Mach cone half-angle is 30 deg."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -928,7 +944,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 130
+                sub = (i // 8) % 134
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1221,6 +1237,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Fisk distribution has scale 10 and shape 2. Fisk mean is 20."
                 elif sub == 128:
                     txt = "An ideal transformer has 500 primary turns and 125 secondary turns. Primary voltage is 240 V. Secondary voltage is 90 V."
+                elif sub == 129:
+                    txt = "A Frechet distribution has shape 2 and scale 10. Frechet median is 18."
+                elif sub == 130:
+                    txt = "An exoplanet has semi-major axis 4 AU around a 1 solar-mass star. Orbital period is 12 years."
+                elif sub == 131:
+                    txt = "A Burr distribution has inner shape 2 and outer shape 1. Burr median is 3."
+                elif sub == 132:
+                    txt = "A supersonic aircraft flies at Mach 2. Mach cone half-angle is 45 deg."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

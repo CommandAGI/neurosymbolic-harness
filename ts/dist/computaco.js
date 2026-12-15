@@ -256,18 +256,21 @@ export function decomposeGuiInstruction(instruction) {
             });
             continue;
         }
-        const writeToFileM = /^(?:write|save|put)\s+([\s\S]+?)\s+(?:to|into)\s+(?:file\s+)?((?:[^\s"']*[./][^\s"']+)|(?:["'][^"']*[./][^"']+["']))$/i.exec(clause);
+        const writeToFileM = /^(?:write|save|put)\s+([\s\S]+?)\s+(?:to|into)\s+(?:file\s+)?((?:[^\s"']*[./][^\s"']+)|(?:["'`][^"'`]*[./][^"'`]+["'`]))$/i.exec(clause);
         if (writeToFileM && !/\b(?:field|box|input|bar|window)\b/i.test(writeToFileM[2])) {
-            const content = splitTrailingKeyDirective(writeToFileM[1]).cleanPayload;
+            const content = stripOuterQuotes(splitTrailingKeyDirective(writeToFileM[1]).cleanPayload);
             const filePath = resolveWithCwd(stripOuterQuotes(writeToFileM[2].trim()));
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
                 terminalContextActive = true;
             }
+            const writeCmd = /[\r\n]/.test(content)
+                ? `${ensureParentDirPrefix(filePath)}printf '%s' '${Buffer.from(content + "\n", "utf8").toString("base64")}' | base64 -d > ${shellSingleQuote(filePath)}`
+                : `${ensureParentDirPrefix(filePath)}printf '%s\\n' ${shellSingleQuote(content)} > ${shellSingleQuote(filePath)}`;
             subgoals.push({
                 kind: "shell_command",
-                command: `${ensureParentDirPrefix(filePath)}printf '%s\\n' ${shellSingleQuote(content)} > ${shellSingleQuote(filePath)}`,
-                expectedFile: { path: filePath, content },
+                command: writeCmd,
+                expectedFile: { path: filePath, content: content.split(/\r?\n/)[0] },
                 rawClause: clause,
             });
             continue;
@@ -369,22 +372,57 @@ export function decomposeGuiInstruction(instruction) {
             });
             continue;
         }
+        // 3b-5. Count lines/words/bytes in a file ("count how many lines are in rov_logs/dive1.csv")
+        const countFileM = /^count\s+(?:how\s+many\s+)?(lines|words|bytes|characters)\s+(?:are\s+)?(?:in|inside)\s+(?:(?:the\s+)?file\s+)?([^\s"']+|["'`][^"'`]+["'`])$/i.exec(clause);
+        if (countFileM) {
+            const unitKind = countFileM[1].toLowerCase();
+            const flag = unitKind === "words" ? "-w" : unitKind === "bytes" || unitKind === "characters" ? "-c" : "-l";
+            const targetPath = resolveWithCwd(stripOuterQuotes(countFileM[2].trim()));
+            if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+                subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+                terminalContextActive = true;
+            }
+            subgoals.push({
+                kind: "shell_command",
+                command: `wc ${flag} ${shellSingleQuote(targetPath)}`,
+                rawClause: clause,
+            });
+            continue;
+        }
+        // 3b-6. Grep / search for pattern in file ("grep for 25.0 in rov_logs/dive1.csv", "search for ERROR in app.log")
+        const grepFileM = /^(?:grep|search)\s+(?:for\s+)?([^\s"']+|["'`][^"'`]+["'`])\s+(?:in|inside)\s+(?:(?:the\s+)?file\s+)?([^\s"']+|["'`][^"'`]+["'`])$/i.exec(clause);
+        if (grepFileM) {
+            const pattern = stripOuterQuotes(grepFileM[1].trim());
+            const targetPath = resolveWithCwd(stripOuterQuotes(grepFileM[2].trim()));
+            if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+                subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+                terminalContextActive = true;
+            }
+            subgoals.push({
+                kind: "shell_command",
+                command: `grep -n ${shellSingleQuote(pattern)} ${shellSingleQuote(targetPath)}`,
+                rawClause: clause,
+            });
+            continue;
+        }
         // 3c. File creation in terminal / OS: "create a file hello.txt containing 'hello world'"
-        const createFileM = /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:named\s+|called\s+)?([^\s"']+|["'][^"']+["'])(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s+([\s\S]+))?$/i.exec(clause);
+        const createFileM = /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:named\s+|called\s+)?([^\s"']+|["'`][^"'`]+["'`])(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s+([\s\S]+))?$/i.exec(clause);
         if (createFileM) {
             const filePath = resolveWithCwd(stripOuterQuotes(createFileM[1].trim()));
-            const rawContent = createFileM[2] ? splitTrailingKeyDirective(createFileM[2]).cleanPayload : "";
+            const rawContent = createFileM[2] ? stripOuterQuotes(splitTrailingKeyDirective(createFileM[2]).cleanPayload) : "";
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
                 terminalContextActive = true;
             }
             const cmd = rawContent
-                ? `${ensureParentDirPrefix(filePath)}printf '%s\\n' ${shellSingleQuote(rawContent)} > ${shellSingleQuote(filePath)}`
+                ? /[\r\n]/.test(rawContent)
+                    ? `${ensureParentDirPrefix(filePath)}printf '%s' '${Buffer.from(rawContent + "\n", "utf8").toString("base64")}' | base64 -d > ${shellSingleQuote(filePath)}`
+                    : `${ensureParentDirPrefix(filePath)}printf '%s\\n' ${shellSingleQuote(rawContent)} > ${shellSingleQuote(filePath)}`
                 : `${ensureParentDirPrefix(filePath)}touch ${shellSingleQuote(filePath)}`;
             subgoals.push({
                 kind: "shell_command",
                 command: cmd,
-                expectedFile: { path: filePath, content: rawContent || undefined },
+                expectedFile: { path: filePath, content: rawContent ? rawContent.split(/\r?\n/)[0] : undefined },
                 rawClause: clause,
             });
             continue;

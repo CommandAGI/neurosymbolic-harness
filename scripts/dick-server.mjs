@@ -4791,7 +4791,7 @@ const server = http.createServer(async (req, res) => {
         hasActiveComputerInChat &&
         !/\bin\s+this\s+workspace\b/i.test(lo) &&
         (/\b(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
-          /^(?:(?:create|make)\s+(?:a\s+)?(?:new\s+)?(?:folder|directory|dir)\b|(?:tar|archive|compress)\s+\S+|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:file|folder|directory|dir)\s+\S+|cd(?:\s+into|\s+to)?\s+\S+)/i.test(
+          /^(?:(?:create|make)\s+(?:a\s+)?(?:new\s+)?(?:folder|directory|dir)\b|(?:tar|archive|compress)\s+\S+|(?:count|grep|search)\s+|\b(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:file|folder|directory|dir)\s+\S+|cd(?:\s+into|\s+to)?\s+\S+)/i.test(
             lo,
           ) ||
           (/^list\s+(?:the\s+)?(?:files|contents|directory|folder)/i.test(lo) && wsFiles.length === 0));
@@ -5011,7 +5011,7 @@ const server = http.createServer(async (req, res) => {
       const isNaturalFollowUpOsOp =
         chatHasComputerContext &&
         !/\bin\s+this\s+workspace\b/i.test(lo) &&
-        /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir|(?:python|bash|shell)\s+script)\b|(?:tar|archive|compress)\s+\S+|(?:verify|check|confirm)\s+(?:that\s+)?\S+\s+exists\b|cd(?:\s+into|\s+to)?\s+\S+|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:(?:file|folder|directory|dir)\s+)?\S+|append\s+.+\s+to\s+\S+|(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?\S+|(?:list|check|show)\s+(?:what\s+files\s+are\s+in|(?:the\s+)?(?:files|contents|directory|folder))\b|(?:list|ls|dir)\s+(?!tools\b|computers?\b|templates?\b|models?\b|documents?\b|subagents?\b)\S+|(?:run|execute)\s+`?[^\n]+`?)/i.test(
+        /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir|(?:python|bash|shell)\s+script)\b|(?:tar|archive|compress)\s+\S+|(?:count|grep|search)\s+(?:how\s+many\s+|for\s+|\S+)|(?:verify|check|confirm)\s+(?:that\s+)?\S+\s+exists\b|cd(?:\s+into|\s+to)?\s+\S+|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:(?:file|folder|directory|dir)\s+)?\S+|append\s+.+\s+to\s+\S+|(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?\S+|(?:list|check|show)\s+(?:what\s+files\s+are\s+in|(?:the\s+)?(?:files|contents|directory|folder))\b|(?:list|ls|dir)\s+(?!tools\b|computers?\b|templates?\b|models?\b|documents?\b|subagents?\b)\S+|(?:run|execute)\s+`?[^\n]+`?)/i.test(
           lo,
         );
       const isComputerActionPrompt =
@@ -5447,7 +5447,7 @@ const server = http.createServer(async (req, res) => {
 
         // Compositional Multi-Concept & Relational KG Synthesis for open-ended "how/why/what happens/what role" & anaphoric follow-up questions
         const isQuantitativePhysicsCalcQuery =
-          /\b(?:moving\s+at|travell?ing\s+at|neutrally\s+buoyant|buoyancy\s+force|compton\s+scatter|double[-\s]*slit|rydberg|fringe\s+spacing|schwarzschild\s+radius|resonant\s+frequency|primary\s+turns|secondary\s+turns|reflected\s+impedance|cutoff\s+frequency|time\s+constant|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|k?ohms?|v|a|kg)|(?:\d+(?:\.\d+)?)\s*(?:kg\/m\^?3|g\/cm\^?3|kg\/l|uf|nf|pf|mh|uh))\b/i.test(
+          /\b(?:moving\s+at|travell?ing\s+at|neutrally\s+buoyant|buoyancy\s+force|compton\s+scatter|double[-\s]*slit|rydberg|fringe\s+spacing|schwarzschild\s+radius|semi[-\s]*major\s+axis|mach\s+cone|resonant\s+frequency|primary\s+turns|secondary\s+turns|reflected\s+impedance|cutoff\s+frequency|time\s+constant|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|k?ohms?|v|a|kg)|(?:\d+(?:\.\d+)?)\s*(?:kg\/m\^?3|g\/cm\^?3|kg\/l|uf|nf|pf|mh|uh))\b/i.test(
             effectiveText,
           );
         const multiKg = !isQuantitativePhysicsCalcQuery

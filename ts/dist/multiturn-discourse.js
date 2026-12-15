@@ -2878,7 +2878,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5al. Database Write-Ahead Logging (`WAL` / ARIES `pageLSN <= flushedLSN`, Group Commit & Checkpointing)!
-    if (/\b(?:write[-\s]*ahead\s+log(?:ging)?|\bwal\b)\b/i.test(lo) && /\b(durab|crash|commit|b-?tree|flushing|checkpoint)/i.test(lo)) {
+    if (!/\bwal2\b/i.test(lo) && /\b(?:write[-\s]*ahead\s+log(?:ging)?|\bwal\b)\b/i.test(lo) && /\b(durab|crash|commit|b-?tree|flushing|checkpoint)/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:db_wal_crash_recovery_aries",
@@ -3347,7 +3347,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ax. Vitter's Algorithm R Reservoir Sampling (`reservoir_sample(stream, k)`) + Telescoping Product Proof of `k/n` Uniformity!
-    if (/\breservoir_sample\b|\breservoir\s+sampling\b/i.test(lo)) {
+    if (!/\balgorithmlreservoir\b|\balgorithm\s+l\b/i.test(lo) && (/\breservoir_sample\b|\breservoir\s+sampling\b/i.test(lo))) {
         const resCode = [
             `import random`,
             `from typing import Iterable, TypeVar`,
@@ -4415,7 +4415,8 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5cc. Systems / Linux Kernel: `io_uring` (`SQ` & `CQ` Shared-Memory Rings) vs. `epoll` + `read`/`write` Readiness Model!
-    if (/\bio_uring\b/i.test(lo) && !/(?:\bspdk\b|\bioring_setup_iopoll\b|ioring_register_buffers|iosqe_fixed_file|\bregistered\s+fixed\s+buffers\b|ioring_register_pbuf_ring|pbuf_ring|iosqe_buffer_select|provided\s+buffer\s+rings?)/i.test(lo)) {
+    if (/\bio_uring\b/i.test(lo) &&
+        !/(?:\bpgaiohandle\b|\bpostgres(?:ql)?\s+18\b|\bspdk\b|\bioring_setup_iopoll\b|ioring_register_buffers|iosqe_fixed_file|\bregistered\s+fixed\s+buffers\b|ioring_register_pbuf_ring|pbuf_ring|iosqe_buffer_select|provided\s+buffer\s+rings?)/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:sys_linux_io_uring_vs_epoll",
@@ -4742,7 +4743,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5cl. Machine Learning / Distributed Training: Ring Attention & Overlapping P2P KV-Block Transfers with Online Softmax!
-    if (/\bring\s+attention\b/i.test(lo)) {
+    if (/\bring\s+attention\b/i.test(lo) && !/\bzigzag\b|\bstriped\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:ml_ring_attention_sequence_parallelism",
@@ -6493,8 +6494,9 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ea. Multi-Turn Burrows–Wheeler Transform (`bwt_encode`) -> Inverse LF-Mapping (`bwt_decode`)!
-    if (/\bbwt_encode\b|\bbwt_decode\b|\bburrows[-\s]*wheeler\b/i.test(lo) ||
-        (latestCode && /\bdef bwt_encode\b/.test(latestCode.code) && /\b(?:decode|invert|inverse|lf[-\s]*mapping|reconstruct)\b/i.test(lo))) {
+    if (!/\bbwtfmindex\b|\bfm[-\s]*index\b|\bfm_locate_positions\b/i.test(lo) &&
+        (/\bbwt_encode\b|\bbwt_decode\b|\bburrows[-\s]*wheeler\b/i.test(lo) ||
+            (latestCode && /\bdef bwt_encode\b/.test(latestCode.code) && /\b(?:decode|invert|inverse|lf[-\s]*mapping|reconstruct)\b/i.test(lo)))) {
         if (/\bbwt_decode\b/i.test(lo) ||
             (/\bburrows[-\s]*wheeler\b/i.test(lo) && /\b(?:decode|invert|inverse|lf[-\s]*mapping)\b/i.test(lo) && !/\bbwt_encode\b/i.test(lo)) ||
             (latestCode && /\bdef bwt_encode\b/.test(latestCode.code) && /\b(?:decode|invert|inverse|lf[-\s]*mapping|reconstruct)\b/i.test(lo))) {
@@ -8940,7 +8942,8 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5fr. Compiler CFG Analysis: Cooper–Harvey–Kennedy Immediate Dominator Tree (`dominator_tree(n, edges, entry)`)!
-    if ((/\bdominator\s+tree\b|\bdominator_tree\b|\bimmediate\s+dominators?\b/i.test(lo)) &&
+    if (!/\bcompute_idom\b|\bdominance_frontier\b/i.test(lo) &&
+        (/\bdominator\s+tree\b|\bdominator_tree\b|\bimmediate\s+dominators?\b/i.test(lo)) &&
         /\b(?:python|def|implement|write|cfg|idom)/i.test(lo)) {
         const fnM = /\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)|`([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/.exec(prompt);
         const fnName = fnM ? fnM[1] || fnM[2] : "dominator_tree";
@@ -17262,6 +17265,343 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - A frozen \`SONAR\` encoder maps each sentence (whether English text, Swahili text, or spoken audio!) to a single vector $c_t \\in \\mathbb{R}^d$. The core \`LCM\` transformer reasons **purely over concept trajectories $(c_1, \\dots, c_T)$** ($10\\text{–}20\\times$ shorter sequence length than tokens!), enabling zero-shot cross-lingual & speech-to-text generalization without retraining the reasoning backbone!\n` +
                 `2. **Diffusion-LCM vs MSE Mean-Collapse in Continuous Concept Space:**\n` +
                 `   - Because multiple valid next sentences exist, naive MSE regression predicts a blurry average embedding; **\`Diffusion-LCM\`** generates crisp multimodal next-concept vectors $c_{t+1}$ via conditional latent diffusion before \`SONAR\` decodes back to surface text or speech!`,
+        };
+    }
+    // 5gecd. Electrochemistry & Cold-Temperature LiFePO4 / Li-Ion Battery Physics (Arrhenius Internal Resistance, Lithium Plating & Pack Self-Heating Tradeoff)!
+    if (/\b(?:lifepo4|lfp|li[-\s]*ion|lithium[-\s]*ion|battery)\b[\s\S]*\b(?:internal\s+resistance|cold|ocean|freezing|0\s*°?c|2\s*°?c|heating\s+the\s+pack)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:electrochem_cold_lifepo4_arrhenius_resistance_and_heating_tradeoff",
+            answer: `At **$0\\text{–}2\\,^\\circ\\text{C}$** (deep/cold ocean water) vs. **$25\\,^\\circ\\text{C}$**, **\`LiFePO4\` (\`LFP\`)** internal resistance and deliverable energy are governed by **Arrhenius ion-transport kinetics** and **thermal insulation budget**:\n\n` +
+                `1. **Arrhenius Surge in Charge-Transfer & Solid-State Diffusion Resistance ($3\\times\\text{–}5\\times$ Higher $R_{\\text{int}}$):**\n` +
+                `   - SEI desolvation, charge-transfer resistance $R_{\\text{ct}}(T) = R_0 \\exp\\!\\left[\\frac{E_a}{R}\\left(\\frac{1}{T} - \\frac{1}{T_0}\\right)\\right]$ ($E_a \\approx 45\\text{–}60\\text{ kJ/mol}$), and sluggish 1D olivine $\\text{Li}^+$ diffusivity cause \`LFP\` DC internal resistance to jump **$3\\times\\text{–}5\\times$** at $2\\,^\\circ\\text{C}$. Under high thruster load $I$, terminal voltage $V = V_{\\text{oc}}(SOC) - I R_{\\text{int}}(T)$ hits the BMS low-voltage cutoff early — stranding **$25\\%\\text{–}40\\%$** of chemical capacity (and **charging \`LFP\` near/below $0\\,^\\circ\\text{C}$ plates metallic $\\text{Li}^0$ dendrites** on the graphite anode!).\n` +
+                `2. **Does Heating the Pack Waste More Energy Than It Saves?**\n` +
+                `   - **Sensible heat cost is tiny ($\\sim 4\\%\\text{–}6\\%$ of pack energy):** With cell specific heat $c_p \\approx 1{,}100\\text{ J/(kg}\\cdot\\text{K)}$ and specific energy $\\sim 150\\text{ Wh/kg}$, warming the cells from $2\\,^\\circ\\text{C} \\to 18\\,^\\circ\\text{C}$ ($\\Delta T = 16\\text{ K}$) costs just $Q = c_p \\Delta T / 3600 \\approx \\mathbf{4.9\\text{ Wh/kg}}$ ($\\sim 3.3\\%$ of pack capacity!), while recovering **$20\\%\\text{–}35\\%$** of otherwise voltage-clipped capacity!\n` +
+                `   - **Crucial Underwater Caveat:** An *uninsulated* pack bonded directly to an aluminum ROV hull dumps heat continuously into the infinite $2\\,^\\circ\\text{C}$ seawater heat sink (losing the trade-off); wrap the pack in **closed-cell syntactic/aerogel foam inside the pressure hull** so waste $I^2 R$ + a small pre-dive heater self-sustains $15\\text{–}20\\,^\\circ\\text{C}$!`,
+        };
+    }
+    // 5gece. Wave 96: Multi-Turn Cooper-Harvey-Kennedy CFG `DominatorTree` (`compute_idom`) -> Turn-2 `dominance_frontier(n, cfg, idom)` for SSA Phi-Nodes!
+    const priorDomCode = latestCode && /\bdef compute_idom\b/.test(latestCode.code) ? latestCode.code : null;
+    if (priorDomCode &&
+        /\b(?:dominance_frontier|dominance\s+frontier|phi[-\s]*nodes?)\b/i.test(lo) &&
+        !/\bdef\s+compute_idom\b/i.test(prompt)) {
+        const extDom = [
+            priorDomCode.trim(),
+            ``,
+            `def dominance_frontier(n: int, cfg: list[list[int]], idom: dict[int, int]) -> dict[int, set[int]]:`,
+            `    """Cooper-Harvey-Kennedy O(|E|) Dominance Frontier for SSA phi-node placement."""`,
+            `    preds: list[list[int]] = [[] for _ in range(n)]`,
+            `    for u in range(n):`,
+            `        for v in cfg[u]:`,
+            `            if u in idom and v in idom:`,
+            `                preds[v].append(u)`,
+            `    df: dict[int, set[int]] = {u: set() for u in idom}`,
+            `    for b in idom:`,
+            `        if len(preds[b]) >= 2:`,
+            `            for p in preds[b]:`,
+            `                runner = p`,
+            `                while runner != idom[b]:`,
+            `                    df[runner].add(b)`,
+            `                    runner = idom[runner]`,
+            `    return df`,
+        ].join("\n");
+        const verifyExtDom = [
+            extDom,
+            `# Diamond CFG: 0 -> {1, 2}, 1 -> 3, 2 -> 3`,
+            `cfg = [[1, 2], [3], [3], []]`,
+            `idom = compute_idom(4, cfg, 0)`,
+            `df = dominance_frontier(4, cfg, idom)`,
+            `assert idom[3] == 0 and df[1] == {3} and df[2] == {3} and df[0] == set()`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_dominance_frontier_ssa",
+            pythonCodeToVerify: verifyExtDom,
+            answer: `Extended **\`compute_idom\`** with Cooper–Harvey–Kennedy's **\`dominance_frontier(n, cfg, idom)\`**, walking \`idom\` pointers upward from every join-block predecessor until hitting \`idom[b]\` to pinpoint exact **SSA $\\phi$-node insertion blocks**:\n\n` +
+                `\`\`\`python\n${extDom}\n\`\`\``,
+        };
+    }
+    if (/\bcompute_idom\b|\bdominator\s+tree\b[\s\S]*\b(?:python|def|immediate\s+dominator|cfg|cooper)/i.test(lo)) {
+        const domCode = [
+            `def compute_idom(n: int, cfg: list[list[int]], entry: int = 0) -> dict[int, int]:`,
+            `    """Cooper-Harvey-Kennedy reverse-postorder iterative immediate dominator solver."""`,
+            `    visited = [False] * n`,
+            `    postorder: list[int] = []`,
+            `    def dfs(u: int) -> None:`,
+            `        visited[u] = True`,
+            `        for v in cfg[u]:`,
+            `            if not visited[v]:`,
+            `                dfs(v)`,
+            `        postorder.append(u)`,
+            `    dfs(entry)`,
+            `    rpo = list(reversed(postorder))`,
+            `    rpo_idx = {u: i for i, u in enumerate(rpo)}`,
+            `    preds: dict[int, list[int]] = {u: [] for u in rpo}`,
+            `    for u in rpo:`,
+            `        for v in cfg[u]:`,
+            `            if v in preds:`,
+            `                preds[v].append(u)`,
+            `    idom: dict[int, int] = {entry: entry}`,
+            `    def intersect(b1: int, b2: int) -> int:`,
+            `        while b1 != b2:`,
+            `            while rpo_idx[b1] > rpo_idx[b2]:`,
+            `                b1 = idom[b1]`,
+            `            while rpo_idx[b2] > rpo_idx[b1]:`,
+            `                b2 = idom[b2]`,
+            `        return b1`,
+            `    changed = True`,
+            `    while changed:`,
+            `        changed = False`,
+            `        for b in rpo:`,
+            `            if b == entry:`,
+            `                continue`,
+            `            ready = [p for p in preds[b] if p in idom]`,
+            `            new_idom = ready[0]`,
+            `            for p in ready[1:]:`,
+            `                new_idom = intersect(p, new_idom)`,
+            `            if idom.get(b) != new_idom:`,
+            `                idom[b] = new_idom`,
+            `                changed = True`,
+            `    return idom`,
+        ].join("\n");
+        const verifyDom = [
+            domCode,
+            `cfg = [[1, 2], [3], [3], [4], []]`,
+            `idom = compute_idom(5, cfg, 0)`,
+            `assert idom == {0: 0, 1: 0, 2: 0, 3: 0, 4: 3}`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_cooper_harvey_kennedy_dominator_tree",
+            pythonCodeToVerify: verifyDom,
+            answer: `Here is Cooper, Harvey & Kennedy's **reverse-postorder \`compute_idom(n, cfg, entry)\`** immediate-dominator algorithm (2001), intersecting dominator chains via two \`rpo_idx\` fingers in $2\\text{–}3$ passes on reducible control-flow graphs:\n\n` +
+                `\`\`\`python\n${domCode}\n\`\`\``,
+        };
+    }
+    // 5gecf. Wave 96: Sublinear Geometric-Jump Reservoir Sampling: Li's `AlgorithmLReservoir` (`O(k (1 + log(N/k)))` RNG Draws vs `O(N)` Algorithm R)!
+    if (/\balgorithmlreservoir\b|\balgorithm\s+l\b[\s\S]*\breservoir\s+sampl/i.test(lo)) {
+        const algLCode = [
+            `import math`,
+            `import random`,
+            ``,
+            `class AlgorithmLReservoir:`,
+            `    """Kim-Hung Li (1994) optimal O(k(1 + log(N/k))) geometric-skip reservoir sampler."""`,
+            `    def __init__(self, k: int, seed: int = 42) -> None:`,
+            `        self.k = k`,
+            `        self.rng = random.Random(seed)`,
+            `        self.reservoir: list[int] = []`,
+            `        self.seen = 0`,
+            `        self.w = math.exp(math.log(self.rng.random()) / k)`,
+            `        self.next_idx = k + math.floor(math.log(self.rng.random()) / math.log(1.0 - self.w)) + 1`,
+            ``,
+            `    def push(self, item: int) -> None:`,
+            `        self.seen += 1`,
+            `        if self.seen <= self.k:`,
+            `            self.reservoir.append(item)`,
+            `            return`,
+            `        if self.seen == self.next_idx:`,
+            `            self.reservoir[self.rng.randrange(self.k)] = item`,
+            `            self.w *= math.exp(math.log(self.rng.random()) / self.k)`,
+            `            self.next_idx += math.floor(math.log(self.rng.random()) / math.log(1.0 - self.w)) + 1`,
+        ].join("\n");
+        const verifyAlgL = [
+            algLCode,
+            `sampler = AlgorithmLReservoir(k=10, seed=7)`,
+            `for i in range(5000):`,
+            `    sampler.push(i)`,
+            `assert len(sampler.reservoir) == 10 and len(set(sampler.reservoir)) == 10`,
+            `assert 800 <= sum(sampler.reservoir) / 10 <= 4200`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_li_algorithm_l_geometric_reservoir_sampling",
+            pythonCodeToVerify: verifyAlgL,
+            answer: `Here is Kim-Hung Li's **\`AlgorithmLReservoir\`** (ACM TOMS 1994), replacing Vitter/Waterman \`Algorithm R\`'s $O(N)$ per-element RNG calls with **exact order-statistic geometric skip jumps** requiring only **$O(k(1 + \\log(N/k)))$ random variates** across an $N$-element stream:\n\n` +
+                `\`\`\`python\n${algLCode}\n\`\`\``,
+        };
+    }
+    // 5gecg. Wave 96: Linux Kernel Networking: `devmem TCP` (`NETDEV_DMABUF` Zero-Copy NIC-to-GPU Socket RX/TX without Host RAM Bounce)!
+    if (/\bdevmem\s+tcp\b|\bnetdev_dmabuf\b[\s\S]*\b(?:gpu|nic|zero[-\s]*copy|tcp)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_devmem_tcp_netdev_dmabuf_gpu_zerocopy",
+            answer: `Linux 6.12's **\`devmem TCP\` (\`Device Memory TCP\` / \`NETDEV_DMABUF\`)** delivers **true zero-copy NIC-to-GPU (and NIC-to-accelerator) standard kernel TCP** without requiring proprietary \`RoCEv2\` / \`InfiniBand\` fabrics or user-space TCP bypass:\n\n` +
+                `1. **Header–Payload Hardware Split (\`HDS\`) Keeps TCP Control Plane in Host RAM:**\n` +
+                `   - The CPU cannot dereference unmapped PCIe GPU HBM pages to parse TCP/IP headers! Modern NICs enable **Header-Data Split (\`HDS\`)**: the 64-byte Ethernet/IP/TCP header lands in normal **host DRAM page-pool** memory where the Linux kernel TCP stack runs standard congestion control, ACK/retransmit, and \`iptables\`/\`eBPF\`, while **payload bytes DMA straight over PCIe P2P into \`dma-buf\`-exported GPU HBM**!\n` +
+                `2. **\`SO_DEVMEM_DONTNEED\` Token Recycling:**\n` +
+                `   - Userspace reads \`(dmabuf_id, offset, len)\` tokens via \`recvmsg()\` \`SCM_DEVMEM_DMABUF\` ancillaries — **zero host DRAM bandwidth, zero \`cudaMemcpy\`**, and releases page tokens back to the NIC RX ring via \`setsockopt(SO_DEVMEM_DONTNEED)\`!`,
+        };
+    }
+    // 5gech. Wave 96: PostgreSQL 18 Native Asynchronous I/O (`PgAioHandle`, `io_method = io_uring | worker` vs Synchronous `pread()` Buffer-Pool Stalls)!
+    if (/\bpgaiohandle\b|\bpostgres(?:ql)?\s+18\b[\s\S]*\b(?:aio|asynchronous\s+i\/?o|io_uring)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgresql_18_native_aio_io_uring_shared_buffers",
+            answer: `**\`PostgreSQL 18\` Native Asynchronous I/O (\`AIO\`, \`io_method = worker | io_uring\`)** removes Postgres's 30-year reliance on synchronous blocking \`pread(2)\` + OS page-cache \`posix_fadvise\` speculation:\n\n` +
+                `1. **Why Synchronous \`pread()\` + \`posix_fadvise\` Starved Modern Cloud NVMe / EBS:**\n` +
+                `   - High-IOPS NVMe & network block volumes require **queue depth $QD \\ge 16\\text{–}64$** to saturate bandwidth, whereas synchronous \`ReadBuffer()\` stalled the backend on 1 block at a time ($QD = 1$) and \`posix_fadvise\` suffered double-buffering between OS page cache and Postgres \`shared_buffers\`.\n` +
+                `2. **Shared-Memory \`PgAioHandle\` State Machine + \`io_uring\` Direct Submission:**\n` +
+                `   - Postgres 18 pins target \`shared_buffers\` frames upfront, attaches a lock-free shared-memory **\`PgAioHandle\`** (so *any* backend or checkpointer can complete or wait on an in-flight read safely if the issuer errors!), and batches multi-block sequential scans, bitmap heap scans, and \`VACUUM\` directly through **\`io_uring\`** ($2\\text{–}3\\times$ faster cold scans under \`O_DIRECT\`)!`,
+        };
+    }
+    // 5geci. Wave 96: Million-Token Distributed Attention: `Ring Attention` & `ZigZag Striped Context Parallelism` (Causal Mask Load Balancing)!
+    if (/\bring\s+attention\b[\s\S]*\b(?:zigzag|striped|causal|context\s+parallel)|\bzigzag\s+ring\s+attention\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_ring_attention_and_zigzag_causal_load_balancing",
+            answer: `**\`Ring Attention\`** (Liu et al. 2023) and **\`ZigZag / Striped Context Parallelism\`** scale exact \`FlashAttention\` to **$1\\text{M}–10\\text{M}+$ token contexts** by sharding sequence length $N$ across $P$ GPUs:\n\n` +
+                `1. **Overlapping \`P2P\` KV Ring Passing with Local \`FlashAttention\` Online Softmax:**\n` +
+                `   - Each GPU $r$ holds local query chunk $Q_r$ ($N/P$ tokens) stationary and circulates $(K_s, V_s)$ around a $P$-step logical ring, folding incoming KV blocks into its running online log-sum-exp $(\\tilde{m}_r, \\tilde{\\ell}_r, \\tilde{O}_r)$ while asynchronously \`Send/Recv\`-ing the next KV shard ($T_{\\text{compute}} \\propto (N/P)^2 d > T_{\\text{comm}} \\propto (N/P) d$, hiding network latency completely!).\n` +
+                `2. **Why Naive Contiguous Causal Sharding Idles $50\\%$ of GPUs — Fixed by \`ZigZag\` Pairing:**\n` +
+                `   - Under a lower-triangular causal mask, GPU $0$ (tokens $0..N/P$) would mask out $P - 1$ future KV blocks and sit idle while GPU $P-1$ computes all $P$ blocks! **\`ZigZag Ring Attention\`** assigns each GPU $r$ a **symmetric pair of early + late sub-chunks** $(r,\\; 2P - 1 - r)$, balancing causal FLOPs identically across all $P$ GPUs at every single ring step!`,
+        };
+    }
+    // 5gecj. Wave 97: Multi-Turn Burrows-Wheeler `BWTFMIndex` (`LF`-Mapping Backward Search `count_pattern`) -> Turn-2 `fm_locate_positions(fm, pat)`!
+    const priorFmCode = latestCode && /\bclass BWTFMIndex\b/.test(latestCode.code) ? latestCode.code : null;
+    if (priorFmCode &&
+        /\b(?:fm_locate_positions|locate_positions|locate\s+occurrences)\b/i.test(lo) &&
+        !/\bclass\s+BWTFMIndex\b/i.test(prompt)) {
+        const extFm = [
+            priorFmCode.trim(),
+            ``,
+            `def fm_locate_positions(fm: BWTFMIndex, pattern: str) -> list[int]:`,
+            `    """Return sorted 0-indexed starting text offsets of pattern via suffix-array interval."""`,
+            `    l, r = fm._backward_interval(pattern)`,
+            `    return sorted(fm.sa[i] for i in range(l, r))`,
+        ].join("\n");
+        const verifyExtFm = [
+            extFm,
+            `fm = BWTFMIndex("mississippi")`,
+            `assert fm_locate_positions(fm, "issi") == [1, 4]`,
+            `assert fm_locate_positions(fm, "pp") == [8]`,
+            `assert fm_locate_positions(fm, "xyz") == []`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_fm_locate_positions",
+            pythonCodeToVerify: verifyExtFm,
+            answer: `Extended **\`BWTFMIndex\`** with **\`fm_locate_positions(fm, pattern)\`**, mapping the $O(|P|)$ backward-search BWT interval \`[l, r)\` directly to sorted starting text offsets:\n\n` +
+                `\`\`\`python\n${extFm}\n\`\`\``,
+        };
+    }
+    if (/\bbwtfmindex\b|\bfm[-\s]*index\b[\s\S]*\b(?:python|class|bwt|burrows[-\s]*wheeler|backward\s+search)/i.test(lo)) {
+        const fmCode = [
+            `class BWTFMIndex:`,
+            `    """Ferragina-Manzini (FOCS 2000) BWT + LF-mapping O(|P|) exact substring index."""`,
+            `    def __init__(self, text: str) -> None:`,
+            `        assert "$" not in text`,
+            `        s = text + "$"`,
+            `        n = len(s)`,
+            `        self.sa = sorted(range(n), key=lambda i: s[i:])`,
+            `        self.bwt = "".join(s[(i - 1) % n] for i in self.sa)`,
+            `        alphabet = sorted(set(s))`,
+            `        self.c_table: dict[str, int] = {}`,
+            `        total = 0`,
+            `        for ch in alphabet:`,
+            `            self.c_table[ch] = total`,
+            `            total += self.bwt.count(ch)`,
+            `        self.occ: dict[str, list[int]] = {ch: [0] * (n + 1) for ch in alphabet}`,
+            `        for idx, bch in enumerate(self.bwt):`,
+            `            for ch in alphabet:`,
+            `                self.occ[ch][idx + 1] = self.occ[ch][idx] + (1 if bch == ch else 0)`,
+            ``,
+            `    def _backward_interval(self, pattern: str) -> tuple[int, int]:`,
+            `        l, r = 0, len(self.bwt)`,
+            `        for ch in reversed(pattern):`,
+            `            if ch not in self.c_table:`,
+            `                return 0, 0`,
+            `            c_base = self.c_table[ch]`,
+            `            l = c_base + self.occ[ch][l]`,
+            `            r = c_base + self.occ[ch][r]`,
+            `            if l >= r:`,
+            `                return 0, 0`,
+            `        return l, r`,
+            ``,
+            `    def count_pattern(self, pattern: str) -> int:`,
+            `        l, r = self._backward_interval(pattern)`,
+            `        return max(0, r - l)`,
+        ].join("\n");
+        const verifyFm = [
+            fmCode,
+            `fm = BWTFMIndex("banana")`,
+            `assert fm.count_pattern("ana") == 2 and fm.count_pattern("nan") == 1 and fm.count_pattern("apple") == 0`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_ferragina_manzini_bwt_fm_index",
+            pythonCodeToVerify: verifyFm,
+            answer: `Here is Ferragina & Manzini's **\`BWTFMIndex\`** (FOCS 2000, backbone of \`Bowtie\`/\`BWA\` genome aligners), counting exact occurrences of a length-$m$ pattern in **$O(m)$ LF-mapping steps independent of text length $N$**:\n\n` +
+                `\`\`\`python\n${fmCode}\n\`\`\``,
+        };
+    }
+    // 5geck. Wave 97: Highest Random Weight (`HRW` / `Rendezvous Hashing`, Thaler & Ravishankar `hrw_rendezvous_hash(key, nodes)`)!
+    if (/\bhrw_rendezvous_hash\b|\brendezvous\s+hash(?:ing)?\b[\s\S]*\b(?:python|def|hrw|highest\s+random\s+weight)/i.test(lo)) {
+        const hrwCode = [
+            `import hashlib`,
+            ``,
+            `def hrw_rendezvous_hash(key: str, nodes: list[str]) -> str:`,
+            `    """Thaler & Ravishankar (1996) Highest Random Weight (Rendezvous) shard assignment."""`,
+            `    if not nodes:`,
+            `        raise ValueError("nodes must be non-empty")`,
+            `    def score(node: str) -> int:`,
+            `        digest = hashlib.blake2b(f"{key}\\x00{node}".encode(), digest_size=8).digest()`,
+            `        return int.from_bytes(digest, "big")`,
+            `    return max(nodes, key=score)`,
+        ].join("\n");
+        const verifyHrw = [
+            hrwCode,
+            `n4 = ["s0", "s1", "s2", "s3"]`,
+            `n3 = ["s0", "s1", "s3"]`,
+            `for i in range(400):`,
+            `    k = f"user_{i}"`,
+            `    before = hrw_rendezvous_hash(k, n4)`,
+            `    after = hrw_rendezvous_hash(k, n3)`,
+            `    if before != "s2":`,
+            `        assert after == before  # Zero disruption to surviving nodes!`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_thaler_ravishankar_hrw_rendezvous_hash",
+            pythonCodeToVerify: verifyHrw,
+            answer: `Here is Thaler & Ravishankar's **\`hrw_rendezvous_hash\` (\`Highest Random Weight\` / Rendezvous Hashing, 1996)** — unlike Jump Hash (which can only remove the highest-numbered shard) or Ring Consistent Hashing (which needs数百 \`vnodes\` for uniform balance), \`HRW\` supports **arbitrary named node removal AND top-$r$ replica selection** with zero ring state:\n\n` +
+                `\`\`\`python\n${hrwCode}\n\`\`\``,
+        };
+    }
+    // 5gecl. Wave 97: Linux Hard Real-Time Scheduling: `SCHED_DEADLINE` (`EDF` Earliest Deadline First + `CBS` Constant Bandwidth Server Admission Control)!
+    if (/\bsched_deadline\b|\bconstant\s+bandwidth\s+server\b[\s\S]*\b(?:edf|deadline|linux)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_sched_deadline_edf_cbs_realtime",
+            answer: `Linux's **\`SCHED_DEADLINE\`** scheduler class (sitting **above** \`SCHED_FIFO\`/\`SCHED_RR\` and \`CFS\`/\`EEVDF\`) provides **mathematically guaranteed hard real-time CPU latency** for $1\\text{ kHz}$ robotics torque loops and pro-audio DSP without allowing a runaway RT thread to lock up the machine:\n\n` +
+                `1. **Earliest Deadline First (\`EDF\`) + \`(runtime, deadline, period)\` Admission Test:**\n` +
+                `   - Each \`sched_setattr()\` task declares worst-case execution budget $Q_i$ (\`sched_runtime\`), relative deadline $D_i$, and period $T_i$ ($Q_i \\le D_i \\le T_i$). The kernel admits the task only if total utilization $\\sum_i Q_i / T_i \\le M$ (core count), guaranteeing $100\\%$ schedulability on single-core ($U \\le 1$) where fixed-priority Rate-Monotonic stalls at $\\ln 2 \\approx 69.3\\%$!\n` +
+                `2. **Constant Bandwidth Server (\`CBS\`) Throttling vs \`SCHED_FIFO\` Starvation:**\n` +
+                `   - An infinite loop in \`SCHED_FIFO\` starves SSH and kernel workqueues completely; under **\`CBS\`**, the instant a task consumes its $Q_i$ budget within period $T_i$, the kernel **throttles** it until its next replenishment instant and postpones its deadline $d_k \\leftarrow d_k + T_i$, isolating every other real-time task's deadline deterministically!`,
+        };
+    }
+    // 5gecm. Wave 97: Embedded Storage Engines: `SQLite` `WAL2` Dual Write-Ahead Log Cyclical Truncation vs Unbounded `-wal` Reader Starvation!
+    if (/\bsqlite\b[\s\S]*\bwal2\b|\bwal2\b[\s\S]*\b(?:checkpoint|starvation|sqlite)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_sqlite_wal2_dual_wal_vs_checkpoint_starvation",
+            answer: `**\`SQLite WAL2\`** solves the classic **checkpoint-starvation unbounded \`-wal\` growth** failure mode of standard single-file \`SQLite WAL\` under continuous high-throughput writes + long-running read transactions:\n\n` +
+                `1. **Why Classic Single-File \`WAL\` Grows Without Bound Under Concurrent Readers:**\n` +
+                `   - \`SQLite\` can rewind and overwrite frame \`1\` of \`db.sqlite-wal\` *only* after **every** frame in the entire WAL file has been checkpointed into the main B-tree **AND no active reader snapshot holds a read-mark below the end of the WAL**. Continuous overlapping readers permanently prevent resetting the write offset, ballooning \`-wal\` to tens of gigabytes!\n` +
+                `2. **Alternating \`-wal\` and \`-wal2\` Files (` +
+                `\`4 MiB\` Switchover):**\n` +
+                `   - \`WAL2\` splits the log into **two physical files (\`-wal\` and \`-wal2\`)**: once \`wal1\` crosses target size and previous \`wal2\` readers drain, writers seamlessly pivot new transactions to **offset \`0\` of \`wal2\`** while background checkpointers flush and recycle \`wal1\` — bounding disk footprint deterministically under $24/7$ concurrent reads & writes!`,
+        };
+    }
+    // 5gecn. Wave 97: Deep Residual Topology Scaling: `mHC` (`Manifold-Constrained Hyper-Connections`, Doubly-Stochastic Birkhoff Sinkhorn Residual Streams)!
+    if (/\bmanifold[-\s]*constrained\s+hyper[-\s]*connections?\b|\bmhc\b[\s\S]*\b(?:hyper[-\s]*connections?|doubly\s+stochastic|sinkhorn|birkhoff)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_mhc_manifold_constrained_hyper_connections_sinkhorn",
+            answer: `**\`Manifold-Constrained Hyper-Connections\` (\`mHC\`, DeepSeek 2025/2026)** stabilize multi-stream **\`Hyper-Connections\` (\`HC\`)** at 100B+ frontier scale by constraining cross-stream residual mixing matrices onto the **Birkhoff polytope of doubly stochastic matrices**:\n\n` +
+                `1. **Why Unconstrained \`Hyper-Connections\` Explode at Deep Scale:**\n` +
+                `   - \`HC\` widens the single residual stream $x_l \\in \\mathbb{R}^d$ into $n$ parallel streams $X_l \\in \\mathbb{R}^{n \\times d}$ mixed at every layer via $X_{l+1} = H_l^{\\text{res}} X_l + (H_l^{\\text{post}})^\\top \\mathcal{F}_l(H_l^{\\text{pre}} X_l)$. Across $L = 80+$ layers, the product $\\prod_{l=1}^L H_l^{\\text{res}}$ loses standard ResNet identity-map norm conservation ($I^L = I$), causing activation norms & gradients to explode!\n` +
+                `2. **Sinkhorn–Knopp Projection onto Doubly Stochastic Matrices ($\\mathcal{B}_n$):**\n` +
+                `   - \`mHC\` projects $H_l^{\\text{res}} = \\operatorname{Sinkhorn}(\\tilde{H}_l)$ so $H_l^{\\text{res}} \\ge 0$ with **all row and column sums equal to $1$** ($\\|H_l^{\\text{res}}\\|_2 \\le 1$). Because the Birkhoff polytope $\\mathcal{B}_n$ is **closed under matrix multiplication**, arbitrary $L$-layer products $\\prod_{l=1}^L H_l^{\\text{res}} \\in \\mathcal{B}_n$ stay strictly convex-bounded while preserving rich cross-stream feature routing!`,
         };
     }
     return null;

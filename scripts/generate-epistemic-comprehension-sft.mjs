@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 12960;
+  const totalFamilies = 13348;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 138;
+    const kind = i % 142;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2207,7 +2207,7 @@ async function main() {
           family: "fisk_log_logistic_mean_and_repair",
         });
       }
-    } else {
+    } else if (kind === 137) {
       // 138. Ideal Transformer Turns-Ratio Secondary Voltage Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `An ideal transformer has 500 primary turns and 125 secondary turns. Primary voltage is 240 V. Secondary voltage is 90 V.`;
@@ -2220,6 +2220,66 @@ async function main() {
             [`Secondary voltage is 60 V`, r2.answer],
           ],
           family: "ideal_transformer_turns_voltage_and_repair",
+        });
+      }
+    } else if (kind === 138) {
+      // 139. Fréchet Extreme-Value Median + Mode QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Frechet distribution has shape 2 and scale 10. Frechet median is 18.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Frechet median is 12.0112`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Frechet distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Frechet median is 12.0112`, r2.answer],
+          ],
+          family: "frechet_extreme_value_median_and_repair",
+        });
+      }
+    } else if (kind === 139) {
+      // 140. Kepler Third Law Orbital Period Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An exoplanet has semi-major axis 4 AU around a 1 solar-mass star. Orbital period is 12 years.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Orbital period is 8 years`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Kepler orbit spec: ${passage}`, conciseReportReply(r1)],
+            [`Orbital period is 8 years`, r2.answer],
+          ],
+          family: "kepler_third_law_orbital_period_and_repair",
+        });
+      }
+    } else if (kind === 140) {
+      // 141. Burr Type XII Median + Unit Survival QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Burr distribution has inner shape 2 and outer shape 1. Burr median is 3.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Burr median is 1`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Burr Type XII spec: ${passage}`, conciseReportReply(r1)],
+            [`Burr median is 1`, r2.answer],
+          ],
+          family: "burr_xii_distribution_median_and_repair",
+        });
+      }
+    } else {
+      // 142. Supersonic Mach Cone Half-Angle Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A supersonic aircraft flies at Mach 2. Mach cone half-angle is 45 deg.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Mach cone half-angle is 30 deg`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this supersonic Mach cone spec: ${passage}`, conciseReportReply(r1)],
+            [`Mach cone half-angle is 30 deg`, r2.answer],
+          ],
+          family: "supersonic_mach_cone_angle_and_repair",
         });
       }
     }
