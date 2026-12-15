@@ -143,6 +143,10 @@ export interface ComprehensionProbeResult {
     | "thin_lens_gaussian_imaging_conservation"
     | "dirichlet_simplex_marginal_variance_reconciliation"
     | "wheatstone_bridge_resistance_ratio_conservation"
+    | "fisher_f_distribution_mean_reconciliation"
+    | "non_inverting_opamp_voltage_gain_conservation"
+    | "bates_uniform_mean_variance_reconciliation"
+    | "compton_xray_wavelength_shift_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -438,6 +442,7 @@ const UNIT_TABLE: Record<string, { family: string; scale: number; base: string }
   c: { family: "temp_c", scale: 1, base: "C" },
   "°c": { family: "temp_c", scale: 1, base: "C" },
   k: { family: "temp_k", scale: 1, base: "K" },
+  pm: { family: "wavelength", scale: 1e-3, base: "nm" },
   nm: { family: "wavelength", scale: 1, base: "nm" },
   ev: { family: "photon_energy", scale: 1, base: "eV" },
   bq: { family: "radioactivity", scale: 1, base: "Bq" },
@@ -1998,6 +2003,57 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const fisherFM = !matchedAny
+        ? /^(?:an\s+|a\s+|the\s+)?(?:fisher[-\s]*(?:snedecor\s+)?)?f[-\s]*distribution\s+has\s+numerator\s+(?:df|degrees\s+of\s+freedom)\s+(\d+(?:\.\d+)?)\s+and\s+denominator\s+(?:df|degrees\s+of\s+freedom)\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (fisherFM) {
+        const d1 = Number(fisherFM[1]);
+        const d2 = Number(fisherFM[2]);
+        if (d1 > 0 && d2 > 2) {
+          definedInText["f-distribution"] = "Fisher-Snedecor F(d1, d2) variance-ratio distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "f-distribution",
+            relation: `FisherFSpec:${d1}|${d2}`,
+            object: `F(d1=${d1}, d2=${d2})`,
+            numericValue: d2 / (d2 - 2),
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const batesM = !matchedAny
+        ? /^(?:a\s+|the\s+)?bates\s+(?:uniform[-\s]*mean\s+)?distribution\s+averages\s+(\d+)\s+draws\s+(?:on|from)\s+(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (batesM) {
+        const nB = Number(batesM[1]);
+        const aB = Number(batesM[2]);
+        const bB = Number(batesM[3]);
+        if (nB >= 1 && bB > aB) {
+          definedInText["bates distribution"] = "Bates(n, a, b) sample-mean distribution of n i.i.d. Uniform(a, b) variables";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "bates distribution",
+            relation: `BatesSpec:${nB}|${aB}|${bB}`,
+            object: `Bates(n=${nB}, [${aB}, ${bB}])`,
+            numericValue: Math.pow(bB - aB, 2) / (12 * nB),
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -2025,7 +2081,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -8511,6 +8567,182 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 86a (119th Family): Fisher–Snedecor F(d_1, d_2) Distribution Mean Reconciliation (`E[X] = d_2 / (d_2 - 2)` for `d_2 > 2`)!
+    const fisherFSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("FisherFSpec:") && c.status === "admitted",
+    );
+    if (fisherFSpecs.length === 1) {
+      const fs = fisherFSpecs[0];
+      const [d1Str, d2Str] = fs.relation.slice("FisherFSpec:".length).split("|");
+      const d1 = Number(d1Str);
+      const d2 = Number(d2Str);
+      const expMeanF = Number((d2 / (d2 - 2)).toFixed(4));
+      const fMeanClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bf[-\s]*distribution\s+mean\b/i.test(c.subject),
+      );
+      if (fMeanClaim) {
+        const fOk = Math.abs(fMeanClaim.numericValue! - expMeanF) <= 0.01;
+        if (!fOk) {
+          quantErrors++;
+          fMeanClaim.status = "quarantined";
+          fMeanClaim.quarantineReason = `Violates Fisher-Snedecor F(${d1}, ${d2}) mean d₂ / (d₂ - 2) = ${expMeanF} (stated ${fMeanClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${fs.sentenceIndex} & ${fMeanClaim.sentenceIndex}`,
+            detail: `Fisher-F mean mismatch (${d2} / (${d2} - 2) = ${expMeanF}): disagrees with stated ${fMeanClaim.subject} (${fMeanClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{F}(d_1=${d1}, d_2=${d2})$** ($d_2 > 2$), $E[X] = \\frac{d_2}{d_2 - 2} = ${expMeanF}$ (independent of $d_1$!), whereas sentence ${fMeanClaim.sentenceIndex} states **${fMeanClaim.object}** — should **${fMeanClaim.subject}** be **${expMeanF}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "fisher_f_distribution_mean_reconciliation",
+          question: `Closed-book Fisher-F mean: Does stated ${fMeanClaim.subject} (${fMeanClaim.object}) equal d2/(d2-2) = ${expMeanF}?`,
+          expected: `${expMeanF}`,
+          actual: `${fMeanClaim.numericValue}`,
+          passed: fOk,
+        });
+      }
+    }
+
+    // Wave 86b (120th Family!): Non-Inverting Operational Amplifier Closed-Loop Voltage Gain Conservation (`V_out = V_in * (1 + R_f / R_g)`)!
+    const opAmpVoltClaims = admittedBindingsByFamily("voltage");
+    const opAmpResClaims = admittedBindingsByFamily("resistance");
+    if (
+      opAmpVoltClaims.length === 2 &&
+      opAmpResClaims.length === 2 &&
+      opAmpVoltClaims.some((c) => /\binput\s+voltage\b/i.test(c.subject)) &&
+      opAmpVoltClaims.some((c) => /\boutput\s+voltage\b/i.test(c.subject)) &&
+      opAmpResClaims.some((c) => /\bfeedback\s+resistance\b/i.test(c.subject)) &&
+      opAmpResClaims.some((c) => /\b(?:ground|gain|inverting)\s+resistance\b/i.test(c.subject))
+    ) {
+      const vinc = opAmpVoltClaims.find((c) => /\binput\s+voltage\b/i.test(c.subject))!;
+      const voutc = opAmpVoltClaims.find((c) => /\boutput\s+voltage\b/i.test(c.subject))!;
+      const rfc = opAmpResClaims.find((c) => /\bfeedback\s+resistance\b/i.test(c.subject))!;
+      const rgc = opAmpResClaims.find((c) => c !== rfc)!;
+      const vinV = toCanonicalUnit(vinc.numericValue!, vinc.numericUnit!).canonicalValue;
+      const voutV = toCanonicalUnit(voutc.numericValue!, voutc.numericUnit!).canonicalValue;
+      const rfOhm = toCanonicalUnit(rfc.numericValue!, rfc.numericUnit!).canonicalValue;
+      const rgOhm = toCanonicalUnit(rgc.numericValue!, rgc.numericUnit!).canonicalValue;
+      if (rgOhm > 0 && rfOhm >= 0) {
+        const expVoutV = vinV * (1 + rfOhm / rgOhm);
+        const vScale = toCanonicalUnit(1, voutc.numericUnit).canonicalValue || 1;
+        const expStatedVout = Number((expVoutV / vScale).toFixed(4));
+        const unitLbl = voutc.numericUnit || "V";
+        const dispExp = `${expStatedVout} ${unitLbl}`;
+        const oaOk = Math.abs(voutV - expVoutV) <= 1.5e-3 * Math.max(1e-3, Math.abs(expVoutV));
+        if (!oaOk) {
+          quantErrors++;
+          voutc.status = "quarantined";
+          voutc.quarantineReason = `Violates ideal non-inverting op-amp closed-loop gain V_out = V_in * (1 + R_f / R_g) = ${dispExp} (stated ${voutc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${vinc.sentenceIndex}, ${rfc.sentenceIndex}, ${rgc.sentenceIndex} & ${voutc.sentenceIndex}`,
+            detail: `Non-inverting op-amp gain mismatch (V_in * (1 + R_f / R_g) = ${dispExp}): disagrees with stated ${voutc.subject} (${voutc.object}).`,
+            clarifyingQuestion: `For an **ideal non-inverting op-amp** ($V_{\\text{out}} = V_{\\text{in}}(1 + R_f / R_g)$), **${voutc.subject} = ${dispExp}**, whereas sentence ${voutc.sentenceIndex} states **${voutc.object}** — should **${voutc.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "non_inverting_opamp_voltage_gain_conservation",
+          question: `Closed-book non-inverting op-amp gain: Does stated ${voutc.subject} (${voutc.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: voutc.object,
+          passed: oaOk,
+        });
+      }
+    }
+
+    // Wave 87a (121st Family): Bates Uniform-Mean Distribution Variance Reconciliation (`Var(X) = (b - a)^2 / (12 * n)`)!
+    const batesSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("BatesSpec:") && c.status === "admitted",
+    );
+    if (batesSpecs.length === 1) {
+      const bs = batesSpecs[0];
+      const [nStr, aStr, bStr] = bs.relation.slice("BatesSpec:".length).split("|");
+      const nB = Number(nStr);
+      const aB = Number(aStr);
+      const bB = Number(bStr);
+      const expVarB = Number((Math.pow(bB - aB, 2) / (12 * nB)).toFixed(4));
+      const bVarClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bbates\s+variance\b/i.test(c.subject),
+      );
+      if (bVarClaim) {
+        const bOk = Math.abs(bVarClaim.numericValue! - expVarB) <= 0.01;
+        if (!bOk) {
+          quantErrors++;
+          bVarClaim.status = "quarantined";
+          bVarClaim.quarantineReason = `Violates Bates(n=${nB}, [${aB}, ${bB}]) variance (b - a)^2 / (12n) = ${expVarB} (stated ${bVarClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${bs.sentenceIndex} & ${bVarClaim.sentenceIndex}`,
+            detail: `Bates uniform-mean variance mismatch ((${bB} - ${aB})^2 / (12 * ${nB}) = ${expVarB}): disagrees with stated ${bVarClaim.subject} (${bVarClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Bates}(n=${nB}, [${aB}, ${bB}])$**, $\\operatorname{Var}(\\bar{U}_n) = \\frac{(b - a)^2}{12 n} = ${expVarB}$, whereas sentence ${bVarClaim.sentenceIndex} states **${bVarClaim.object}** — should **${bVarClaim.subject}** be **${expVarB}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "bates_uniform_mean_variance_reconciliation",
+          question: `Closed-book Bates variance: Does stated ${bVarClaim.subject} (${bVarClaim.object}) equal ${expVarB}?`,
+          expected: `${expVarB}`,
+          actual: `${bVarClaim.numericValue}`,
+          passed: bOk,
+        });
+      }
+    }
+
+    // Wave 87b (122nd Family): Compton X-Ray Photon Scattering Wavelength Shift Conservation (`Delta lambda = lambda_C * (1 - cos(theta))`, `lambda_C = 2.4263 pm`)!
+    const compAngleClaims = admittedBindingsByFamily("plane_angle");
+    const compWaveClaims = admittedBindingsByFamily("wavelength");
+    if (
+      compAngleClaims.length === 1 &&
+      compWaveClaims.length === 1 &&
+      /\bcompton\b/i.test(`${compAngleClaims[0].subject} ${compWaveClaims[0].subject}`)
+    ) {
+      const thc = compAngleClaims[0];
+      const dlc = compWaveClaims[0];
+      const thDeg = thc.numericValue!;
+      const dlNm = toCanonicalUnit(dlc.numericValue!, dlc.numericUnit!).canonicalValue;
+      if (thDeg > 0 && thDeg <= 180) {
+        const LAMBDA_C_PM = 2.42631023867;
+        const expShiftPm = LAMBDA_C_PM * (1 - Math.cos((thDeg * Math.PI) / 180));
+        const expShiftNm = expShiftPm * 1e-3;
+        const wScale = toCanonicalUnit(1, dlc.numericUnit).canonicalValue || 1e-3;
+        const expStated = Number((expShiftNm / wScale).toFixed(4));
+        const unitLbl = dlc.numericUnit || "pm";
+        const dispExp = `${expStated} ${unitLbl}`;
+        const cpOk = Math.abs(dlNm - expShiftNm) <= 1.5e-3 * Math.max(1e-6, expShiftNm);
+        if (!cpOk) {
+          quantErrors++;
+          dlc.status = "quarantined";
+          dlc.quarantineReason = `Violates Compton electron scattering shift Δλ = λ_C (1 - cos θ) = ${dispExp} (stated ${dlc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${thc.sentenceIndex} & ${dlc.sentenceIndex}`,
+            detail: `Compton wavelength-shift mismatch (λ_C * (1 - cos(${thDeg}°)) = ${dispExp}): disagrees with stated ${dlc.subject} (${dlc.object}).`,
+            clarifyingQuestion: `By **Compton's X-Ray Scattering Formula** ($\\Delta\\lambda = \\frac{h}{m_e c}(1 - \\cos\\theta)$ with $\\lambda_C = 2.4263\\text{ pm}$), **${dlc.subject} = ${dispExp}**, whereas sentence ${dlc.sentenceIndex} states **${dlc.object}** — should **${dlc.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "compton_xray_wavelength_shift_conservation",
+          question: `Closed-book Compton scattering shift: Does stated ${dlc.subject} (${dlc.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: dlc.object,
+          passed: cpOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -9789,7 +10021,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -11720,6 +11952,46 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_dirichlet_marginal_mean_query",
           answer:
             `**Dirichlet Marginal Mean = ${meanD}** — by simplex exchangeability of $\\operatorname{Dirichlet}(\\alpha=${aStr}, K=${kD})$ in \`${latest.ingestionId}\`, $E[X_i] = 1 / K = 1 / ${kD} = ${meanD}$.`,
+        };
+      }
+    }
+
+    // 2b-52. Wave 86a: Fisher–Snedecor F-Distribution Mode Follow-Up QA (`mode = (d_2 * (d_1 - 2)) / (d_1 * (d_2 + 2))` for `d_1 > 2`)!
+    if (/\bf[-\s]*distribution\s+mode\b/i.test(lo)) {
+      const admF = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("FisherFSpec:"),
+      );
+      if (admF) {
+        const [d1Str, d2Str] = admF.relation.slice("FisherFSpec:".length).split("|");
+        const d1 = Number(d1Str);
+        const d2 = Number(d2Str);
+        if (d1 > 2) {
+          const modeF = Number(((d2 * (d1 - 2)) / (d1 * (d2 + 2))).toFixed(4));
+          return {
+            handled: true,
+            route: "comprehension:admitted_fisher_f_mode_query",
+            answer:
+              `**F-Distribution Mode = ${modeF}** — for admitted $\\operatorname{F}(d_1=${d1}, d_2=${d2})$ in \`${latest.ingestionId}\`, $\\operatorname{mode}(X) = \\frac{d_2(d_1 - 2)}{d_1(d_2 + 2)} = ${modeF}$.`,
+          };
+        }
+      }
+    }
+
+    // 2b-53. Wave 87a: Bates Uniform-Mean Follow-Up QA (`E[X] = (a + b) / 2`)!
+    if (/\bbates\s+mean\b/i.test(lo)) {
+      const admB = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("BatesSpec:"),
+      );
+      if (admB) {
+        const [, aStr, bStr] = admB.relation.slice("BatesSpec:".length).split("|");
+        const aB = Number(aStr);
+        const bB = Number(bStr);
+        const meanB = Number(((aB + bB) / 2).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_bates_mean_query",
+          answer:
+            `**Bates Mean = ${meanB}** — for admitted $\\operatorname{Bates}([${aB}, ${bB}])$ in \`${latest.ingestionId}\`, $E[\\bar{U}_n] = (a + b) / 2 = (${aB} + ${bB}) / 2 = ${meanB}$.`,
         };
       }
     }

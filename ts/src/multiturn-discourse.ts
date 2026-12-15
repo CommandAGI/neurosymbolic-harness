@@ -3901,7 +3901,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
-  if (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo))) {
+  if (
+    !/\bcicada\b/i.test(lo) &&
+    (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo)))
+  ) {
     return {
       handled: true,
       route: "discourse:db_postgres_mvcc_and_vacuum",
@@ -4815,7 +4818,7 @@ export function tryMultiTurnDiscourse(opts: {
   // 5bw. Machine Learning / LLM Inference: Speculative Decoding (`min(1, p(x) / q(x))` Exact Lossless Target Distribution Proof)!
   if (
     (/\bspeculative\s+decoding\b|\bspeculative\s+sampling\b/i.test(lo)) &&
-    !/\beagle\b|\bmedusa\b|\bspecinfer\b|\bsequoia\b/i.test(lo)
+    !/\beagle\b|\bmedusa\b|\bspecinfer\b|\bsequoia\b|\bmulti[-\s]*token\s+prediction\b|\bmtp\b/i.test(lo)
   ) {
     return {
       handled: true,
@@ -5103,9 +5106,10 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5ce. Multi-Turn Suffix Array + Kasai's O(n) LCP Array -> Exact Distinct Non-Empty Substrings (`n*(n+1)//2 - sum(lcp)`)!
   if (
-    /\bcount_distinct_substrings\b|\bsuffix_and_lcp_array\b/i.test(lo) ||
-    (/\bsuffix\s+array\b/i.test(lo) && /\b(?:kasai|lcp|distinct\s+substrings|python|def|write)\b/i.test(lo)) ||
-    (latestCode && /\bdef suffix_and_lcp_array\b/.test(latestCode.code) && /\bdistinct\s+substrings\b/i.test(lo))
+    !/\bsuffixautomaton\b|\bsuffix\s+automaton\b|\bsam_longest_common_substring\b/i.test(lo) &&
+    (/\bcount_distinct_substrings\b|\bsuffix_and_lcp_array\b/i.test(lo) ||
+      (/\bsuffix\s+array\b/i.test(lo) && /\b(?:kasai|lcp|distinct\s+substrings|python|def|write)\b/i.test(lo)) ||
+      (latestCode && /\bdef suffix_and_lcp_array\b/.test(latestCode.code) && /\bdistinct\s+substrings\b/i.test(lo)))
   ) {
     const wantsDistinct = /\bcount_distinct_substrings\b|\bdistinct\s+(?:non[-\s]*empty\s+)?substrings\b/i.test(lo);
     if (wantsDistinct) {
@@ -16024,6 +16028,576 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Here $\\lambda = \\exp(\\lambda_{q_1} \\cdot \\lambda_{k_1}) - \\exp(\\lambda_{q_2} \\cdot \\lambda_{k_2}) + \\lambda_{\\text{init}}$ is a reparameterized learnable scalar initialized at $\\lambda_{\\text{init}} = 0.8 - 0.6 e^{-0.3(\\ell - 1)}$, followed by per-head \`GroupNorm\`.\n` +
         `2. **Emergent Sparse Retrieval & Activation-Outlier Suppression:**\n` +
         `   - Background common-mode attention noise cancels to $\\approx 0$, boosting 64K multi-needle retrieval accuracy by **$+20\\text{–}30\\%$** at **$65\\%$ of standard Transformer parameter/token compute** while drastically reducing massive activation outliers for cleaner 4-bit KV quantization!`,
+    };
+  }
+
+  // 5geaf. Wave 86: Multi-Turn Full Boyer–Moore String Search (`boyer_moore_search`: Bad-Character + Good-Suffix Shift Tables) -> Turn-2 `boyer_moore_count_nonoverlapping`!
+  const priorBmCode = latestCode && /\bdef boyer_moore_search\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    (/\bboyer_moore_count_nonoverlapping\b/i.test(lo) ||
+      (/\bextend\b|\bnon[-\s]*overlapping\b/i.test(lo) && /\bboyer[-\s]*moore\b/i.test(lo))) &&
+    (priorBmCode || /\b(?:python|def|write|implement)\b/i.test(lo))
+  ) {
+    const baseBm =
+      priorBmCode ||
+      [
+        `def boyer_moore_search(text: str, pattern: str) -> list[int]:`,
+        `    m, n = len(pattern), len(text)`,
+        `    if m == 0: return list(range(n + 1))`,
+        `    if m > n: return []`,
+        `    bad = {ch: i for i, ch in enumerate(pattern)}`,
+        `    suff = [0] * m`,
+        `    suff[m - 1] = m`,
+        `    g, f = m - 1, 0`,
+        `    for i in range(m - 2, -1, -1):`,
+        `        if i > g and suff[i + m - 1 - f] < i - g:`,
+        `            suff[i] = suff[i + m - 1 - f]`,
+        `        else:`,
+        `            if i < g: g = i`,
+        `            f = i`,
+        `            while g >= 0 and pattern[g] == pattern[g + m - 1 - f]:`,
+        `                g -= 1`,
+        `            suff[i] = f - g`,
+        `    good = [m] * m`,
+        `    j = 0`,
+        `    for i in range(m - 1, -1, -1):`,
+        `        if suff[i] == i + 1:`,
+        `            while j < m - 1 - i:`,
+        `                if good[j] == m: good[j] = m - 1 - i`,
+        `                j += 1`,
+        `    for i in range(m - 1):`,
+        `        good[m - 1 - suff[i]] = m - 1 - i`,
+        `    hits: list[int] = []`,
+        `    s = 0`,
+        `    while s <= n - m:`,
+        `        idx = m - 1`,
+        `        while idx >= 0 and pattern[idx] == text[s + idx]:`,
+        `            idx -= 1`,
+        `        if idx < 0:`,
+        `            hits.append(s)`,
+        `            s += good[0]`,
+        `        else:`,
+        `            s += max(good[idx], idx - bad.get(text[s + idx], -1))`,
+        `    return hits`,
+      ].join("\n");
+    const extCode = [
+      baseBm,
+      ``,
+      `def boyer_moore_count_nonoverlapping(text: str, pattern: str) -> int:`,
+      `    if not pattern:`,
+      `        return 0`,
+      `    m = len(pattern)`,
+      `    count = 0`,
+      `    next_allowed = 0`,
+      `    for pos in boyer_moore_search(text, pattern):`,
+      `        if pos >= next_allowed:`,
+      `            count += 1`,
+      `            next_allowed = pos + m`,
+      `    return count`,
+    ].join("\n");
+    const verifyExt = [
+      extCode,
+      `assert boyer_moore_search("aaaa", "aa") == [0, 1, 2]`,
+      `assert boyer_moore_count_nonoverlapping("aaaa", "aa") == 2`,
+      `assert boyer_moore_count_nonoverlapping("ababa_ababa", "aba") == 2`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_boyer_moore_nonoverlapping",
+      pythonCodeToVerify: verifyExt,
+      answer:
+        `Extended **\`boyer_moore_search\`** with **\`boyer_moore_count_nonoverlapping(text, pattern)\`**, greedily advancing \`next_allowed = pos + len(pattern)\` across all verified match offsets:\n\n` +
+        `\`\`\`python\n${extCode}\n\`\`\``,
+    };
+  }
+
+  if (/\bboyer_moore_search\b|\bboyer[-\s]*moore\b[\s\S]*\b(?:good[-\s]*suffix|string\s+search|pattern)/i.test(lo)) {
+    const bmCode = [
+      `def boyer_moore_search(text: str, pattern: str) -> list[int]:`,
+      `    """Full Boyer-Moore string search using max(Bad-Character, Good-Suffix) shifts."""`,
+      `    m, n = len(pattern), len(text)`,
+      `    if m == 0:`,
+      `        return list(range(n + 1))`,
+      `    if m > n:`,
+      `        return []`,
+      `    bad = {ch: i for i, ch in enumerate(pattern)}`,
+      `    suff = [0] * m`,
+      `    suff[m - 1] = m`,
+      `    g, f = m - 1, 0`,
+      `    for i in range(m - 2, -1, -1):`,
+      `        if i > g and suff[i + m - 1 - f] < i - g:`,
+      `            suff[i] = suff[i + m - 1 - f]`,
+      `        else:`,
+      `            if i < g:`,
+      `                g = i`,
+      `            f = i`,
+      `            while g >= 0 and pattern[g] == pattern[g + m - 1 - f]:`,
+      `                g -= 1`,
+      `            suff[i] = f - g`,
+      `    good = [m] * m`,
+      `    j = 0`,
+      `    for i in range(m - 1, -1, -1):`,
+      `        if suff[i] == i + 1:`,
+      `            while j < m - 1 - i:`,
+      `                if good[j] == m:`,
+      `                    good[j] = m - 1 - i`,
+      `                j += 1`,
+      `    for i in range(m - 1):`,
+      `        good[m - 1 - suff[i]] = m - 1 - i`,
+      `    hits: list[int] = []`,
+      `    s = 0`,
+      `    while s <= n - m:`,
+      `        idx = m - 1`,
+      `        while idx >= 0 and pattern[idx] == text[s + idx]:`,
+      `            idx -= 1`,
+      `        if idx < 0:`,
+      `            hits.append(s)`,
+      `            s += good[0]`,
+      `        else:`,
+      `            s += max(good[idx], idx - bad.get(text[s + idx], -1))`,
+      `    return hits`,
+    ].join("\n");
+    const verifyBm = [
+      bmCode,
+      `assert boyer_moore_search("GCATCGCAGAGAGTATACAGTACG", "GCAGAGAG") == [5]`,
+      `assert boyer_moore_search("abracadabra", "abra") == [0, 7]`,
+      `assert boyer_moore_search("aaaaa", "aa") == [0, 1, 2, 3]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_full_boyer_moore_bad_char_good_suffix",
+      pythonCodeToVerify: verifyBm,
+      answer:
+        `Here is the full **Boyer–Moore String Search (\`boyer_moore_search\`)**, scanning each window **right-to-left** and shifting by $\\max(\\text{good\\_suffix}[i],\\; i - \\text{bad\\_char}[T[s+i]])$ for **$O(n / m)$ sublinear average time** and **$O(n + m)$ linear worst-case time**:\n\n` +
+        `\`\`\`python\n${bmCode}\n\`\`\``,
+    };
+  }
+
+  // 5geag. Wave 86: Multi-Turn 2D Grid Connected Components (`count_islands` -> Turn-2 `max_island_area`)!
+  const priorIslandsCode = latestCode && /\bdef count_islands\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    (/\bmax_island_area\b/i.test(lo) || (/\bextend\b|\bmax(?:imum)?\s+area\b/i.test(lo) && /\bisland/i.test(lo))) &&
+    (priorIslandsCode || /\b(?:python|def|write|implement)\b/i.test(lo))
+  ) {
+    const baseIsl =
+      priorIslandsCode ||
+      [
+        `def count_islands(grid: list[list[int | str]]) -> int:`,
+        `    if not grid or not grid[0]: return 0`,
+        `    R, C = len(grid), len(grid[0])`,
+        `    seen = [[False] * C for _ in range(R)]`,
+        `    islands = 0`,
+        `    for r in range(R):`,
+        `        for c in range(C):`,
+        `            if str(grid[r][c]) == "1" and not seen[r][c]:`,
+        `                islands += 1`,
+        `                stack = [(r, c)]`,
+        `                seen[r][c] = True`,
+        `                while stack:`,
+        `                    cr, cc = stack.pop()`,
+        `                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):`,
+        `                        nr, nc = cr + dr, cc + dc`,
+        `                        if 0 <= nr < R and 0 <= nc < C and not seen[nr][nc] and str(grid[nr][nc]) == "1":`,
+        `                            seen[nr][nc] = True`,
+        `                            stack.append((nr, nc))`,
+        `    return islands`,
+      ].join("\n");
+    const extIsl = [
+      baseIsl,
+      ``,
+      `def max_island_area(grid: list[list[int | str]]) -> int:`,
+      `    if not grid or not grid[0]:`,
+      `        return 0`,
+      `    R, C = len(grid), len(grid[0])`,
+      `    seen = [[False] * C for _ in range(R)]`,
+      `    best = 0`,
+      `    for r in range(R):`,
+      `        for c in range(C):`,
+      `            if str(grid[r][c]) == "1" and not seen[r][c]:`,
+      `                area = 0`,
+      `                stack = [(r, c)]`,
+      `                seen[r][c] = True`,
+      `                while stack:`,
+      `                    cr, cc = stack.pop()`,
+      `                    area += 1`,
+      `                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):`,
+      `                        nr, nc = cr + dr, cc + dc`,
+      `                        if 0 <= nr < R and 0 <= nc < C and not seen[nr][nc] and str(grid[nr][nc]) == "1":`,
+      `                            seen[nr][nc] = True`,
+      `                            stack.append((nr, nc))`,
+      `                if area > best:`,
+      `                    best = area`,
+      `    return best`,
+    ].join("\n");
+    const verifyExtIsl = [
+      extIsl,
+      `g = [[1, 1, 0, 0], [1, 0, 0, 1], [0, 0, 1, 1]]`,
+      `assert count_islands(g) == 2 and max_island_area(g) == 3`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_max_island_area",
+      pythonCodeToVerify: verifyExtIsl,
+      answer:
+        `Extended **\`count_islands\`** with iterative DFS **\`max_island_area(grid)\`** ($O(R \\cdot C)$ time, immune to Python's recursion limit on $10^6$-cell grids):\n\n` +
+        `\`\`\`python\n${extIsl}\n\`\`\``,
+    };
+  }
+
+  if (/\bcount_islands\b|\bnumber\s+of\s+islands\b[\s\S]*\b(?:python|def|grid)/i.test(lo)) {
+    const islCode = [
+      `def count_islands(grid: list[list[int | str]]) -> int:`,
+      `    """Iterative 4-neighbor flood-fill island counter (O(R*C), non-mutating, recursion-limit safe)."""`,
+      `    if not grid or not grid[0]:`,
+      `        return 0`,
+      `    R, C = len(grid), len(grid[0])`,
+      `    seen = [[False] * C for _ in range(R)]`,
+      `    islands = 0`,
+      `    for r in range(R):`,
+      `        for c in range(C):`,
+      `            if str(grid[r][c]) == "1" and not seen[r][c]:`,
+      `                islands += 1`,
+      `                stack = [(r, c)]`,
+      `                seen[r][c] = True`,
+      `                while stack:`,
+      `                    cr, cc = stack.pop()`,
+      `                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):`,
+      `                        nr, nc = cr + dr, cc + dc`,
+      `                        if 0 <= nr < R and 0 <= nc < C and not seen[nr][nc] and str(grid[nr][nc]) == "1":`,
+      `                            seen[nr][nc] = True`,
+      `                            stack.append((nr, nc))`,
+      `    return islands`,
+    ].join("\n");
+    const verifyIsl = [
+      islCode,
+      `assert count_islands([["1","1","0","0","0"],["1","1","0","0","0"],["0","0","1","0","0"],["0","0","0","1","1"]]) == 3`,
+      `assert count_islands([[0, 0], [0, 0]]) == 0`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_count_islands_iterative_floodfill",
+      pythonCodeToVerify: verifyIsl,
+      answer:
+        `Here is a non-mutating, recursion-limit-safe **$O(R \\cdot C)$ \`count_islands(grid)\`** accepting either integer (\`0\`/\`1\`) or string (\`"0"\`/\`"1"\`) 2D grids:\n\n` +
+        `\`\`\`python\n${islCode}\n\`\`\``,
+    };
+  }
+
+  // 5geah. Wave 86: Linux Kernel VMA Management: `struct maple_tree` & Per-VMA Page-Fault Locks (`CONFIG_PER_VMA_LOCK`) vs `rb_tree` + `mmap_lock`!
+  if (/\bmaple_tree\b|\bmaple\s+tree\b[\s\S]*\b(?:vma|linux|rcu|mmap_lock)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_maple_tree_and_per_vma_locks",
+      answer:
+        `Linux's **\`struct maple_tree\`** (Liam Howlett & Matthew Wilcox, merged in Linux 6.1) + **Per-VMA Locks (\`CONFIG_PER_VMA_LOCK\`, Linux 6.4)** solved one of the kernel's longest-standing multithreaded scalability bottlenecks — **process-wide \`mmap_lock\` (\`mmap_sem\`) contention**:\n\n` +
+        `1. **Why the Old Intrusive VMA \`rb_tree\` Forced \`mmap_lock\` Serialization:**\n` +
+        `   - Red-black tree rotations mutate multiple parent/child pointers in place, making **lockless RCU traversal impossible**! Moreover, pointer-chasing 1-key-per-node \`rb_node\`s incurred a CPU cache miss at every tree level and could not natively represent **disjoint unmapped address gaps**.\n` +
+        `2. **Cache-Dense RCU-Safe B-Tree (\`maple_tree\`) + Per-VMA \`vma_start_read()\`:**\n` +
+        `   - \`maple_tree\` packs **16/10 range pivots per 256-byte cache-aligned B-tree node** (tracking maximum free gaps directly for $O(\\log_{16} N)$ \`mmap()\` free-hole allocation!) and performs Copy-on-Write node replacement so **readers walk the VMA tree completely locklessly under \`rcu_read_lock()\`**!\n` +
+        `   - Paired with \`CONFIG_PER_VMA_LOCK\`, anonymous/file page faults look up the target \`vm_area_struct\` under RCU and take only a **fine-grained per-VMA sequence lock** — never touching \`mm->mmap_lock\` even while sibling threads run concurrent \`mmap\`/\`munmap\`/\`mprotect\` calls!`,
+    };
+  }
+
+  // 5geai. Wave 86: LSM-Tree Compaction Design Space: `Dostoevsky` Fluid LSM & Lazy Leveling vs Pure Tiered / Leveled Trade-Offs!
+  if (/\bdostoevsky\b|\blazy\s+leveling\b[\s\S]*\b(?:lsm|tiered|leveled|compaction)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_dostoevsky_lazy_leveling_fluid_lsm",
+      answer:
+        `**\`Dostoevsky\`** (Dayan & Idreos SIGMOD 2018) unified LSM-tree compaction into the **\`Fluid LSM-Tree\`** continuum and proved that **\`Lazy Leveling\` strictly Pareto-dominates** both pure **Tiered** and pure **Leveled** LSM trees on mixed point-lookup + write workloads:\n\n` +
+        `1. **Why Pure Leveled Wastes Writes on Small Levels While Pure Tiered Hurts Reads on the Largest Level:**\n` +
+        `   - **Leveled LSM (RocksDB):** Re-merges every level $T$ times ($O(T \\cdot L)$ write amplification!), even though $>90\\%$ of total data sits in the **single largest level $L$**.\n` +
+        `   - **Tiered LSM (Cassandra):** Keeps $T$ unsorted runs at *every* level ($O(L)$ write cost), forcing point lookups without huge Bloom RAM and short range scans to probe **$O(T \\cdot L)$ runs** — dominated by the $T$ giant runs at level $L$!\n` +
+        `2. **\`Lazy Leveling\` (Tiered Levels $1 \\dots L-1$ + Single Merged Run at Largest Level $L$):**\n` +
+        `   - By tiering all intermediate levels ($O(1)$ write cost per level) and **leveling ONLY the bottom level $L$**, \`Lazy Leveling\` achieves **Tiered-like write cost $O(L + T)$** while matching **Leveled point-lookup Bloom memory & single-run level-$L$ range scans**!`,
+    };
+  }
+
+  // 5geaj. Wave 86: Pretraining & Inference Co-Design: `Multi-Token Prediction` (`MTP` in Gloeckle et al. / DeepSeek-V3)!
+  if (/\bmulti[-\s]*token\s+prediction\b|\bdeepseek[-\s]*v3\b[\s\S]*\bmtp\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_multi_token_prediction_mtp_pretraining_and_spec_decode",
+      answer:
+        `**\`Multi-Token Prediction\` (\`MTP\`, Gloeckle et al. ICML 2024; refined into sequential causal MTP modules in \`DeepSeek-V3\`)** fixes next-token cross-entropy's **myopic 1-step horizon** while giving the deployed model a **built-in self-speculative drafter for free**:\n\n` +
+        `1. **Denser Planning Gradients & Causal Sequential MTP Heads (\`DeepSeek-V3\`):**\n` +
+        `   - Standard teacher-forced next-token loss supervises only $x_{t+1}$, starving local representations of multi-step lookahead signals critical for coding and algorithmic lookahead.\n` +
+        `   - Whereas Gloeckle et al. predicted $x_{t+1}, \\dots, x_{t+D}$ via $D$ *independent* parallel heads, **\`DeepSeek-V3\` chains causal MTP modules** where depth-$k$ fuses \`[RMSNorm(h_t^{k-1}); Emb(x_{t+k})]\` through a lightweight Transformer block — preserving **complete causal token dependencies** along the predicted future chain while reusing the shared embedding & output unembedding matrices!\n` +
+        `2. **Zero-Extra-Model Self-Speculative Decoding at Inference:**\n` +
+        `   - At deployment, the MTP modules can either be **discarded completely** (zero memory/FLOP overhead, retaining the stronger trunk representations!) or **activated as an acceptance-rate-$85\\text{–}90\\%$ speculative draft head**, multiplying decode throughput **$1.8\\times$** without hosting a separate draft model!`,
+    };
+  }
+
+  // 5geak. Wave 87: Multi-Turn Burkhard–Keller `BKTree` (Discrete Metric-Space Triangle-Inequality Fuzzy String Tree) -> Turn-2 `bktree_nearest_k`!
+  const priorBkCode = latestCode && /\bclass BKTree\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    (/\bbktree_nearest_k\b/i.test(lo) ||
+      (/\bextend\b|\bnearest\b|\btop[-\s]*k\b/i.test(lo) && /\bbk[-\s]*tree\b|\bbktree\b/i.test(lo))) &&
+    (priorBkCode || /\b(?:python|class|def|write|implement)\b/i.test(lo))
+  ) {
+    const baseBk =
+      priorBkCode ||
+      [
+        `def _levenshtein(a: str, b: str) -> int:`,
+        `    if len(a) < len(b): a, b = b, a`,
+        `    prev = list(range(len(b) + 1))`,
+        `    for i, ca in enumerate(a, 1):`,
+        `        cur = [i] + [0] * len(b)`,
+        `        for j, cb in enumerate(b, 1):`,
+        `            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))`,
+        `        prev = cur`,
+        `    return prev[-1]`,
+        ``,
+        `class _BKNode:`,
+        `    def __init__(self, word: str) -> None:`,
+        `        self.word = word`,
+        `        self.children: dict[int, _BKNode] = {}`,
+        ``,
+        `class BKTree:`,
+        `    def __init__(self, words: list[str] | None = None) -> None:`,
+        `        self.root: _BKNode | None = None`,
+        `        for w in (words or []):`,
+        `            self.insert(w)`,
+        ``,
+        `    def insert(self, word: str) -> None:`,
+        `        if self.root is None:`,
+        `            self.root = _BKNode(word)`,
+        `            return`,
+        `        cur = self.root`,
+        `        while True:`,
+        `            d = _levenshtein(word, cur.word)`,
+        `            if d == 0: return`,
+        `            nxt = cur.children.get(d)`,
+        `            if nxt is None:`,
+        `                cur.children[d] = _BKNode(word)`,
+        `                return`,
+        `            cur = nxt`,
+        ``,
+        `    def search_within(self, query: str, max_dist: int) -> list[tuple[int, str]]:`,
+        `        if self.root is None: return []`,
+        `        hits: list[tuple[int, str]] = []`,
+        `        stack = [self.root]`,
+        `        while stack:`,
+        `            node = stack.pop()`,
+        `            d = _levenshtein(query, node.word)`,
+        `            if d <= max_dist:`,
+        `                hits.append((d, node.word))`,
+        `            for edge_d, child in node.children.items():`,
+        `                if d - max_dist <= edge_d <= d + max_dist:`,
+        `                    stack.append(child)`,
+        `        return sorted(hits)`,
+      ].join("\n");
+    const extBk = [
+      baseBk,
+      ``,
+      `def bktree_nearest_k(tree: BKTree, query: str, k: int) -> list[tuple[int, str]]:`,
+      `    if tree.root is None or k <= 0:`,
+      `        return []`,
+      `    best: list[tuple[int, str]] = []`,
+      `    bound = 10**9`,
+      `    stack = [tree.root]`,
+      `    while stack:`,
+      `        node = stack.pop()`,
+      `        d = _levenshtein(query, node.word)`,
+      `        best.append((d, node.word))`,
+      `        best.sort()`,
+      `        if len(best) > k:`,
+      `            best.pop()`,
+      `        if len(best) == k:`,
+      `            bound = best[-1][0]`,
+      `        for edge_d, child in sorted(node.children.items(), key=lambda kv: abs(kv[0] - d)):`,
+      `            if d - bound <= edge_d <= d + bound:`,
+      `                stack.append(child)`,
+      `    return best`,
+    ].join("\n");
+    const verifyExtBk = [
+      extBk,
+      `bk = BKTree(["book", "books", "cake", "boo", "boon", "cook", "cape", "cart"])`,
+      `assert bktree_nearest_k(bk, "boob", 2) == [(1, "boo"), (1, "book")]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_bktree_nearest_k",
+      pythonCodeToVerify: verifyExtBk,
+      answer:
+        `Extended **\`BKTree\`** with branch-and-bound **\`bktree_nearest_k(tree, query, k)\`**, dynamically tightening the triangle-inequality radius \`bound = best[-1][0]\` as closer candidates are discovered:\n\n` +
+        `\`\`\`python\n${extBk}\n\`\`\``,
+    };
+  }
+
+  if (/\bbktree\b|\bbk[-\s]*tree\b|\bburkhard[-\s]*keller\b/i.test(lo)) {
+    const bkCode = [
+      `def _levenshtein(a: str, b: str) -> int:`,
+      `    if len(a) < len(b):`,
+      `        a, b = b, a`,
+      `    prev = list(range(len(b) + 1))`,
+      `    for i, ca in enumerate(a, 1):`,
+      `        cur = [i] + [0] * len(b)`,
+      `        for j, cb in enumerate(b, 1):`,
+      `            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))`,
+      `        prev = cur`,
+      `    return prev[-1]`,
+      ``,
+      `class _BKNode:`,
+      `    def __init__(self, word: str) -> None:`,
+      `        self.word = word`,
+      `        self.children: dict[int, _BKNode] = {}`,
+      ``,
+      `class BKTree:`,
+      `    """Burkhard-Keller discrete metric tree pruning subtrees via |d(q, p) - d(c, p)| <= r."""`,
+      `    def __init__(self, words: list[str] | None = None) -> None:`,
+      `        self.root: _BKNode | None = None`,
+      `        for w in (words or []):`,
+      `            self.insert(w)`,
+      ``,
+      `    def insert(self, word: str) -> None:`,
+      `        if self.root is None:`,
+      `            self.root = _BKNode(word)`,
+      `            return`,
+      `        cur = self.root`,
+      `        while True:`,
+      `            d = _levenshtein(word, cur.word)`,
+      `            if d == 0:`,
+      `                return`,
+      `            nxt = cur.children.get(d)`,
+      `            if nxt is None:`,
+      `                cur.children[d] = _BKNode(word)`,
+      `                return`,
+      `            cur = nxt`,
+      ``,
+      `    def search_within(self, query: str, max_dist: int) -> list[tuple[int, str]]:`,
+      `        if self.root is None:`,
+      `            return []`,
+      `        hits: list[tuple[int, str]] = []`,
+      `        stack = [self.root]`,
+      `        while stack:`,
+      `            node = stack.pop()`,
+      `            d = _levenshtein(query, node.word)`,
+      `            if d <= max_dist:`,
+      `                hits.append((d, node.word))`,
+      `            for edge_d, child in node.children.items():`,
+      `                if d - max_dist <= edge_d <= d + max_dist:`,
+      `                    stack.append(child)`,
+      `        return sorted(hits)`,
+    ].join("\n");
+    const verifyBk = [
+      bkCode,
+      `bk = BKTree(["book", "books", "cake", "boo", "boon", "cook", "cape", "cart"])`,
+      `assert bk.search_within("boo", 1) == [(0, "boo"), (1, "book"), (1, "boon")]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_burkhard_keller_bktree",
+      pythonCodeToVerify: verifyBk,
+      answer:
+        `Here is Burkhard & Keller's **\`BKTree\`** for exact edit-distance fuzzy dictionary lookup: because Levenshtein distance is a true metric ($|d(q, p) - d(c, p)| \\le d(q, c) \\le r$), any child edge outside **$[d(q, p) - r,\\; d(q, p) + r]$** is pruned without computing its edit distance:\n\n` +
+        `\`\`\`python\n${bkCode}\n\`\`\``,
+    };
+  }
+
+  // 5geal. Wave 87: Streaming Quantile Compactors: Karnin–Lang–Liberty `KLLSketch` (`add`, `quantile`, Randomized Even/Odd Halving)!
+  if (/\bkllsketch\b|\bkll\s+(?:quantile\s+)?sketch\b[\s\S]*\b(?:python|class|quantile|compactor)/i.test(lo)) {
+    const kllCode = [
+      `import random`,
+      ``,
+      `class KLLSketch:`,
+      `    """Karnin-Lang-Liberty (FOCS 2016) exponentially decaying compactor quantile sketch."""`,
+      `    def __init__(self, k: int = 64, seed: int = 42) -> None:`,
+      `        self.k = max(8, k)`,
+      `        self.rng = random.Random(seed)`,
+      `        self.compactors: list[list[float]] = [[]]`,
+      `        self.n = 0`,
+      ``,
+      `    def _capacity(self, level: int) -> int:`,
+      `        top = len(self.compactors) - 1`,
+      `        return max(2, int(round(self.k * ((2.0 / 3.0) ** (top - level)))))`,
+      ``,
+      `    def add(self, x: float) -> None:`,
+      `        self.compactors[0].append(float(x))`,
+      `        self.n += 1`,
+      `        lvl = 0`,
+      `        while lvl < len(self.compactors):`,
+      `            if len(self.compactors[lvl]) >= self._capacity(lvl):`,
+      `                if lvl + 1 == len(self.compactors):`,
+      `                    self.compactors.append([])`,
+      `                buf = sorted(self.compactors[lvl])`,
+      `                self.compactors[lvl] = []`,
+      `                parity = self.rng.randint(0, 1)`,
+      `                self.compactors[lvl + 1].extend(buf[parity::2])`,
+      `            lvl += 1`,
+      ``,
+      `    def quantile(self, q: float) -> float:`,
+      `        weighted: list[tuple[float, int]] = []`,
+      `        for lvl, buf in enumerate(self.compactors):`,
+      `            w = 1 << lvl`,
+      `            for val in buf:`,
+      `                weighted.append((val, w))`,
+      `        weighted.sort(key=lambda t: t[0])`,
+      `        target = max(1.0, min(float(self.n), q * self.n))`,
+      `        cum = 0`,
+      `        for val, w in weighted:`,
+      `            cum += w`,
+      `            if cum >= target:`,
+      `                return val`,
+      `        return weighted[-1][0]`,
+    ].join("\n");
+    const verifyKll = [
+      kllCode,
+      `sk = KLLSketch(k=64, seed=7)`,
+      `for v in range(1, 1001):`,
+      `    sk.add(v)`,
+      `assert 465 <= sk.quantile(0.5) <= 535`,
+      `assert 865 <= sk.quantile(0.9) <= 935`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_kll_quantile_compactor_sketch",
+      pythonCodeToVerify: verifyKll,
+      answer:
+        `Here is Karnin–Lang–Liberty's **\`KLLSketch\`** (FOCS 2016, used in Apache DataSketches), achieving the information-theoretically optimal **$O\\!\\left(\\frac{1}{\\varepsilon}\\sqrt{\\log\\log(1/\\delta)}\\right)$ space** by shrinking lower-level compactor capacities geometrically as $(2/3)^{H - \\ell}$ so zero-mean $\\pm 2^\\ell$ random halving errors telescope cleanly:\n\n` +
+        `\`\`\`python\n${kllCode}\n\`\`\``,
+    };
+  }
+
+  // 5geam. Wave 87: Linux Secret Memory Isolation: `memfd_secret(2)` (Unmapping Pages from Kernel Direct Map vs `mlock` & Cold-Boot/Speculative Infoleaks)!
+  if (/\bmemfd_secret\b|\bkernel\s+direct\s+map\b[\s\S]*\b(?:secret|cryptographic\s+key|mlock)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_memfd_secret_direct_map_isolation",
+      answer:
+        `Linux's **\`memfd_secret(2)\`** (Rapoport, merged in Linux 5.14, gated by \`secretmem.enable=1\`) provides **stronger hardware page-table isolation for TLS/SSH private keys** than \`mlock(2)\` + \`MADV_DONTDUMP\` by **unmapping secret pages from the Linux kernel's own 1:1 physical direct map**:\n\n` +
+        `1. **Why \`mlock()\` Still Leaves Keys Exposed Inside Kernel Space:**\n` +
+        `   - \`mlock()\` only prevents swapping to disk and \`MADV_DONTDUMP\` omits pages from user core dumps. Because Linux maps nearly all physical DRAM into the **kernel direct map (\`physmap\`)** for fast \`kmalloc\`/DMA access, any kernel out-of-bounds read, DMA attack, or Spectre/Meltdown speculative gadget can still read user \`mlock\`ed keys!\n` +
+        `2. **Exclusive User PTE Mapping + Zero-On-Release:**\n` +
+        `   - When a process \`ftruncate\`s + \`mmap\`s an fd from \`memfd_secret(FD_CLOEXEC)\`, faulted 4 KiB pages are **shattered out of kernel huge-page direct mappings and unmapped from kernel page tables** (\`set_direct_map_invalid_noflush\`), leaving the page mapped **exclusively** in the owning user process's PTEs (` + "`ptrace`" + ` and kernel \`copy_from_user\` outside active context fail, and pages are unconditionally zeroed before returning to the buddy allocator)!`,
+    };
+  }
+
+  // 5gean. Wave 87: Multicore In-Memory OLTP Concurrency: `Cicada` Optimistic Multi-Version Concurrency & Contention-Aware Backoff!
+  if (/\bcicada\b[\s\S]*\b(?:mvcc|oltp|optimistic|in[-\s]*memory|contention)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_cicada_multiversion_optimistic_inmemory_oltp",
+      answer:
+        `**\`Cicada\`** (Lim, Kaminsky & Andersen SIGMOD 2017) sustains **millions of serializable TPS across high-contention YCSB/TPC-C hot rows** where both single-version \`Silo\` OCC and pessimistic \`2PL\` collapse:\n\n` +
+        `1. **Loosely Synchronized Per-Core Clocks + Inline Record Allocation:**\n` +
+        `   - Instead of banging on a global atomic \`fetch_and_add\` timestamp counter (the #1 multicore MVCC cache-line bottleneck!), each thread combines its local hardware \`RDTSC\` clock with a lightweight read-mostly clock-alignment offset, and embeds the latest version inline inside the table row header to eliminate pointer-chasing misses.\n` +
+        `2. **Best-Effort In-Flight Write Visibility & Contention-Aware Validation:**\n` +
+        `   - Under hot-key contention, pure OCC aborts 63 of 64 threads at commit. \`Cicada\` lets threads read **pre-allocated \`PENDING\` versions** in timestamp order (*early visibility* without blocking if the writer commits!), sorts validation checks by **most-contended records first** (failing fast before wasting cache lines!), and uses exponential contention backoff + rapid single-thread version garbage collection!`,
+    };
+  }
+
+  // 5geao. Wave 87: Million-Token Hybrid Linear Attention: `Lightning Attention` (`MiniMax-01` Intra/Inter-Block SRAM Tiling)!
+  if (/\blightning\s+attention\b|\bminimax[-\s]*01\b[\s\S]*\b(?:linear\s+attention|tiling|cumsum)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_lightning_attention_intra_inter_block_tiling",
+      answer:
+        `**\`Lightning Attention\`** (Qin et al. ICML 2024 / **\`MiniMax-01\` 456B** 4M-token hybrid architecture) eliminates the **causal \`cumsum\` I/O bottleneck** that previously made $O(N d^2)$ causal linear attention *slower* than $O(N^2 d)$ \`FlashAttention-2\` in practice:\n\n` +
+        `1. **Why Naive Causal Linear Attention Stalls GPU Tensor Cores:**\n` +
+        `   - Associative right-product $S_t = S_{t-1} + k_t v_t^\\top$ ($o_t = q_t S_t$) has $O(N d^2)$ FLOPs, *but* naive token-by-token prefix sums materialize $(d \\times d)$ states to HBM at every step with low arithmetic intensity.\n` +
+        `2. **\`Divide-and-Conquer\` Intra-Block Left-Product + Inter-Block Right-Product in SRAM:**\n` +
+        `   - \`Lightning Attention\` tiles $Q, K, V$ into SRAM blocks of size $B$: **intra-block** causal interactions run as dense Tensor-Core **left-product \`GEMM\`s** $((Q_b K_b^\\top) \\odot M) V_b$ with zero recurrence, while **inter-block** history updates a single SRAM state matrix $S \\leftarrow S + K_b^\\top V_b$ ($O_b += Q_b S$) — achieving **constant per-token training/prefill speed from 4K out to 4,000,000 tokens**!`,
     };
   }
 

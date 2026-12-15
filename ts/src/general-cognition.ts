@@ -515,6 +515,62 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
+  if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
+    const H_PLANCK = 6.62607015e-34;
+    const vM = /\b(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(km\/s|m\/s)\b/i.exec(prompt);
+    const mExplicit = /\bmass(?:\s+m)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(g|kg)\b/i.exec(prompt);
+    const vMs = vM ? Number(vM[1]) * (vM[2].toLowerCase() === "km/s" ? 1e3 : 1) : 0;
+    let massKg = mExplicit ? Number(mExplicit[1]) * (mExplicit[2].toLowerCase() === "g" ? 1e-3 : 1) : 0;
+    let particleLabel = "particle";
+    if (!massKg) {
+      if (/\belectron\b/i.test(lo)) {
+        massKg = 9.1093837015e-31;
+        particleLabel = "electron";
+      } else if (/\bproton\b/i.test(lo)) {
+        massKg = 1.67262192369e-27;
+        particleLabel = "proton";
+      } else if (/\bneutron\b/i.test(lo)) {
+        massKg = 1.67492749804e-27;
+        particleLabel = "neutron";
+      }
+    }
+    if (massKg > 0 && vMs > 0) {
+      const lamM = H_PLANCK / (massKg * vMs);
+      const lamNm = lamM * 1e9;
+      const lamPm = lamM * 1e12;
+      return {
+        handled: true,
+        route: "general:de_broglie_matter_wave_wavelength",
+        answer:
+          `Applying the **de Broglie Matter-Wave Relation** ($\\lambda = h / (m v)$) for ${particleLabel} ($m = ${massKg.toExponential(4)}\\text{ kg}$, $v = ${vMs.toExponential(4)}\\text{ m/s}$):\n\n` +
+          `• **de Broglie Wavelength ($\\lambda$):** $$\\lambda = \\frac{6.6261 \\times 10^{-34}}{${massKg.toExponential(4)} \\times ${vMs.toExponential(4)}} = \\mathbf{${lamM.toExponential(4)}\\text{ m}} \\; (\\mathbf{${lamNm.toFixed(4)}\\text{ nm}} = \\mathbf{${lamPm.toFixed(2)}\\text{ pm}})$$`,
+      };
+    }
+  }
+
+  // Wave 87: Optics `Fresnel` Normal-Incidence Power Reflectance & Transmittance (`R = ((n_1 - n_2) / (n_1 + n_2))^2`, `T = 1 - R`) Solver!
+  if (/\bfresnel\b[\s\S]*\b(?:reflectance|reflection|normal\s+incidence|refractive)\b/i.test(lo) && /\d/.test(prompt)) {
+    const n1M = /\b(?:n_?1|incident\s+index|from\s+(?:air\s+)?index)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const n2M = /\b(?:n_?2|substrate\s+index|glass\s+index|transmitted\s+index|into\s+(?:glass\s+)?index)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (n1M && n2M) {
+      const n1 = Number(n1M[1]);
+      const n2 = Number(n2M[1]);
+      if (n1 > 0 && n2 > 0) {
+        const refl = Math.pow((n1 - n2) / (n1 + n2), 2);
+        const trans = 1 - refl;
+        return {
+          handled: true,
+          route: "general:fresnel_normal_incidence_reflectance",
+          answer:
+            `Applying **Fresnel's Normal-Incidence Equations** across interface $n_1 = ${n1} \\to n_2 = ${n2}$:\n\n` +
+            `• **Power Reflectance ($R$):** $$R = \\left(\\frac{n_1 - n_2}{n_1 + n_2}\\right)^2 = \\mathbf{${refl.toFixed(4)}} \\; (\\mathbf{${(refl * 100).toFixed(2)}\\%})$$\n` +
+            `• **Power Transmittance ($T = 1 - R$):** $$T = \\mathbf{${trans.toFixed(4)}} \\; (\\mathbf{${(trans * 100).toFixed(2)}\\%})$$`,
+        };
+      }
+    }
+  }
+
   // Wave 85: Architectural Acoustics `Sabine` Reverberation Time (`RT_60 = 0.161 * V / A`) Solver!
   if (/\bsabine(?:'?s)?\b[\s\S]*\b(?:reverberation|rt_?60|absorption)\b|\brt_?60\b[\s\S]*\bvolume\b/i.test(lo) && /\d/.test(prompt)) {
     const vM = /\bvolume(?:\s+v)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:m\^?3|cubic\s+meters?)?\b/i.exec(prompt);

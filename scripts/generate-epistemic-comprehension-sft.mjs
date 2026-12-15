@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 11800;
+  const totalFamilies = 12200;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 118;
+    const kind = i % 122;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1907,7 +1907,7 @@ async function main() {
           family: "dirichlet_simplex_marginal_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 117) {
       // 118. Balanced Wheatstone Bridge Unknown Resistance (R_x = R_2 * R_3 / R_1) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Bridge resistor R1 is 100 ohms. Bridge resistor R2 is 250 ohms. Bridge resistor R3 is 120 ohms. Unknown resistor Rx is 200 ohms.`;
@@ -1920,6 +1920,66 @@ async function main() {
             [`Unknown resistor Rx is 300 ohms`, r2.answer],
           ],
           family: "wheatstone_bridge_resistance_and_repair",
+        });
+      }
+    } else if (kind === 118) {
+      // 119. Fisher-Snedecor F(d_1, d_2) Distribution Mean (d_2 / (d_2 - 2)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An F-distribution has numerator df 6 and denominator df 10. F-distribution mean is 2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`F-distribution mean is 1.25`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Fisher-F distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`F-distribution mean is 1.25`, r2.answer],
+          ],
+          family: "fisher_f_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 119) {
+      // 120. Non-Inverting Operational Amplifier Closed-Loop Voltage Gain (V_out = V_in * (1 + R_f / R_g)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Op-amp input voltage is 2 V. Feedback resistance is 4 kohm. Ground resistance is 1 kohm. Op-amp output voltage is 14 V.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Op-amp output voltage is 10 V`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this non-inverting op-amp spec: ${passage}`, conciseReportReply(r1)],
+            [`Op-amp output voltage is 10 V`, r2.answer],
+          ],
+          family: "non_inverting_opamp_voltage_gain_and_repair",
+        });
+      }
+    } else if (kind === 120) {
+      // 121. Bates Uniform-Mean Distribution Variance ((b - a)^2 / (12 * n)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Bates distribution averages 3 draws on 0 to 12. Bates variance is 12.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Bates variance is 4`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Bates uniform-mean spec: ${passage}`, conciseReportReply(r1)],
+            [`Bates variance is 4`, r2.answer],
+          ],
+          family: "bates_uniform_mean_variance_and_repair",
+        });
+      }
+    } else {
+      // 122. Compton X-Ray Photon Scattering Wavelength Shift (Delta lambda = 2.4263 * (1 - cos(theta)) pm) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Compton scattering angle is 90 deg. Compton wavelength shift is 4.8 pm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Compton wavelength shift is 2.4263 pm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Compton X-ray scattering spec: ${passage}`, conciseReportReply(r1)],
+            [`Compton wavelength shift is 2.4263 pm`, r2.answer],
+          ],
+          family: "compton_xray_wavelength_shift_and_repair",
         });
       }
     }

@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 114 structural families (including Waves 31-85, 118 total families)
-                variant = (i // 2) % 114
+                # Genuinely understood across 118 structural families (including Waves 31-87, 122 total families)
+                variant = (i // 2) % 118
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -752,6 +752,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Balanced Wheatstone Bridge Unknown Resistance (R_x = R_2 * R_3 / R_1)
                     txt = "Bridge resistor R1 is 100 ohms. Bridge resistor R2 is 250 ohms. Bridge resistor R3 is 120 ohms. Unknown resistor Rx is 300 ohms."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 113:
+                    # Valid Fisher-Snedecor F(d_1, d_2) Distribution Mean (d_2 / (d_2 - 2))
+                    txt = "An F-distribution has numerator df 6 and denominator df 10. F-distribution mean is 1.25."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 114:
+                    # Valid Non-Inverting Op-Amp Closed-Loop Voltage Gain (V_out = V_in * (1 + R_f / R_g))
+                    txt = "Op-amp input voltage is 2 V. Feedback resistance is 4 kohm. Ground resistance is 1 kohm. Op-amp output voltage is 10 V."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 115:
+                    # Valid Bates Uniform-Mean Distribution Variance ((b - a)^2 / (12 * n))
+                    txt = "A Bates distribution averages 3 draws on 0 to 12. Bates variance is 4."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 116:
+                    # Valid Compton X-Ray Photon Scattering Wavelength Shift (Delta lambda = 2.4263 * (1 - cos(theta)) pm)
+                    txt = "Compton scattering angle is 90 deg. Compton wavelength shift is 2.4263 pm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -847,8 +863,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 110 physical/conservation/bound laws (including Waves 31-85)
-                sub = (i // 8) % 110
+                # Quantitative inconsistency across 114 physical/conservation/bound laws (including Waves 31-87)
+                sub = (i // 8) % 114
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1101,6 +1117,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A symmetric Dirichlet distribution has concentration 2 across 4 categories. Dirichlet marginal variance is 0.15."
                 elif sub == 108:
                     txt = "Bridge resistor R1 is 100 ohms. Bridge resistor R2 is 250 ohms. Bridge resistor R3 is 120 ohms. Unknown resistor Rx is 200 ohms."
+                elif sub == 109:
+                    txt = "An F-distribution has numerator df 6 and denominator df 10. F-distribution mean is 2."
+                elif sub == 110:
+                    txt = "Op-amp input voltage is 2 V. Feedback resistance is 4 kohm. Ground resistance is 1 kohm. Op-amp output voltage is 14 V."
+                elif sub == 111:
+                    txt = "A Bates distribution averages 3 draws on 0 to 12. Bates variance is 12."
+                elif sub == 112:
+                    txt = "Compton scattering angle is 90 deg. Compton wavelength shift is 4.8 pm."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

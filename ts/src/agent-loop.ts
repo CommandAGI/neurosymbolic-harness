@@ -850,14 +850,25 @@ export async function runWorkspaceAgentTurn(params: {
   const isCollaborativeDesignKickoffOrPivot =
     /\b(?:let'?s|lets|switch\s+to|pivot\s+to|help\s+me)\s+(?:design(?:ing)?|architect(?:ing)?|engineer(?:ing)?)\b/i.test(lo) &&
     !/\b(\.3d\.tsx|3d\b|scene\b|cad\b)\b/i.test(lo);
+  const isNon3dIntellectualOrCodeQuery =
+    !/\b(\.3d\.tsx|3d\s+(?:file|scene|model|design|assembly|workspace|cad|object|part|version|view)|in\s+3d|make\s+it\s+3d)\b/i.test(
+      lo
+    ) &&
+    (/^\s*(?:prove|disprove|show\s+that|ingest|audit|calculate|compute|solve|evaluate|what\s+is|how\s+does|why\s+does|explain|compare)\b/i.test(
+      lo
+    ) ||
+      /\b(?:theorem|lemma|corollary|hilbert|banach|hausdorff|compact\s+convex|in\s+(?:python|typescript|javascript|rust|c\+\+|go)|python\s+(?:function|class))\b/i.test(
+        lo
+      ));
   const wants3dAction =
     !asksOtherArtifactFormat &&
     !isCollaborativeDesignKickoffOrPivot &&
+    !isNon3dIntellectualOrCodeQuery &&
     (/\b(\.3d\.tsx|3d\s+(?:file|scene|model|design|assembly|workspace|cad|object|part|version|view)|in\s+3d|make\s+it\s+3d|gearbox|planetary\s+gear|pedestal|solar\s+system|robot(?:ic)?\s*(?:arm|hand)|dexterous\s+hand|manipulator|gripper|rover)\b/i.test(
       lo
     ) ||
       (is3dCurrentlyFocused &&
-        /\b(add|attach|mount|place|put|insert|build|create|recolor|paint|color|clear|empty|remove|delete|scale|populate)\b/i.test(
+        /(?<!non[-\s])\b(add|attach|mount|place|put|insert|build|create|recolor|paint|color|clear|empty|remove|delete|scale|populate)\b/i.test(
           lo
         )));
 
@@ -869,7 +880,7 @@ export async function runWorkspaceAgentTurn(params: {
     if (!target) {
       const desiredName =
         explicit3dFileName ||
-        (contextSubject && !/\b(empty|blank)\b/i.test(lo)
+        (contextSubject && !/(?<!non[-\s])\b(empty|blank)\b/i.test(lo)
           ? `${slugifySubject(contextSubject)}.3d.tsx`
           : undefined);
       const meta = workspaces.createBlank(chatId, "3d", desiredName, "DICK");
@@ -882,7 +893,7 @@ export async function runWorkspaceAgentTurn(params: {
     const parsed = parse3dTsx(src);
 
     let actionNote = "";
-    if (/\b(clear|empty|reset)\b/i.test(lo) && parsed.parts.length > 0 && !hasCompoundPopulateClause) {
+    if (/(?<!non[-\s])\b(clear|empty|reset)\b/i.test(lo) && parsed.parts.length > 0 && !hasCompoundPopulateClause) {
       src = clear3dTsxElements(src);
       workspaces.writeFile(chatId, target, src, "DICK", `Cleared all parts in ${target}`);
       touched.add(target);

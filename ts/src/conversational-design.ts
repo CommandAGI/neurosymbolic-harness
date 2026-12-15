@@ -178,12 +178,20 @@ export function extractExplicitDesignKickoffSubject(text: string): string | null
     return null;
   }
 
+  // Strip trailing second-sentence helper asks ("help me think through...", "what are the core subsystems?", "where should we start?")
+  const firstClause = t
+    .replace(
+      /[.?!]+\s*(?:help\s+me\b|can\s+you\b|could\s+you\b|what\s+(?:are|should)\b|where\s+should\b|how\s+should\b|let'?s\s+(?:think|start|break)\b).*$/i,
+      ""
+    )
+    .trim();
+
   const patterns: RegExp[] = [
-    /^(?:(?:hey|hi|ok|okay|so|wait|actually|scratch\s+that|never\s*mind)[,.\s—–-]*)*(?:let'?s|lets|we\s+should|can\s+we|could\s+we|shall\s+we)\s+(?:switch\s+to\s+(?:designing|building|making)?|pivot\s+to\s+(?:designing|building|making)?|design|build|make|create|architect|engineer|prototype|invent|develop)\s+(.+)$/i,
-    /^(?:(?:actually|scratch\s+that|instead)[,.\s—–-]*)*(?:i\s+want\s+to|i'?d\s+like\s+to|i\s+am\s+trying\s+to|i'?m\s+building|we'?re\s+designing|we'?re\s+building|help\s+me|switch\s+to)\s+(?:design(?:ing)?|build(?:ing)?|architect(?:ing)?|engineer(?:ing)?|prototype|invent)?\s*(.+)$/i,
+    /^(?:(?:hey|hi|hello|yo|ok|okay|so|wait|actually|scratch\s+that|never\s*mind)[!,.\s—–-]*)*(?:let'?s|lets|we\s+should|can\s+we|could\s+we|shall\s+we)\s+(?:switch\s+to\s+(?:designing|building|making)?|pivot\s+to\s+(?:designing|building|making)?|design|build|make|create|architect|engineer|prototype|invent|develop)\s+(.+)$/i,
+    /^(?:(?:hey|hi|hello|yo|ok|okay|so|actually|scratch\s+that|instead)[!,.\s—–-]*)*(?:i\s+want\s+to|i'?d\s+like\s+to|i\s+am\s+trying\s+to|i\s+am|i'?m|im|we'?re|we\s+are|help\s+me|switch\s+to)\s+(?:design(?:ing)?|build(?:ing)?|architect(?:ing)?|engineer(?:ing)?|prototyp(?:e|ing)|invent(?:ing)?)\s+(.+)$/i,
   ];
   for (const rx of patterns) {
-    const m = rx.exec(t);
+    const m = rx.exec(firstClause);
     if (m && m[1]) {
       // Do not treat "make a 3d file..." or "draw it" as a project kickoff subject
       if (/\b(?:3d\s+(?:file|model|scene|cad)|sketch|diagram|blueprint)\b/i.test(m[1])) return null;

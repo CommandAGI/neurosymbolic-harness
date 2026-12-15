@@ -7938,6 +7938,204 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 204. Wave 86A: Epistemic Fisher-F Mean + Mode QA, Non-Inverting Op-Amp Gain, Lusin & Lax-Milgram (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave86_fisherf_opamp_lusin_and_laxmilgram",
+    category: "wave86_fisherf_opamp_lusin_laxmilgram_boyermoore_islands_mapletree_dostoevsky_mtp_debroglie",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: An F-distribution has numerator df 6 and denominator df 10. F-distribution mean is 2.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*1\.25/,
+      },
+      {
+        prompt: "F-distribution mean is 1.25",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that F-distribution, what is the F-distribution mode?",
+        mustMatch: /F-Distribution Mode = 0\.5556/,
+      },
+      {
+        prompt:
+          "ingest this spec: Op-amp input voltage is 2 V. Feedback resistance is 4 kohm. Ground resistance is 1 kohm. Op-amp output voltage is 14 V.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*10 V/,
+      },
+      {
+        prompt: "Op-amp output voltage is 10 V",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove Lusin's theorem that every Borel measurable function on [a, b] is continuous on a compact subset of arbitrarily small complement measure",
+        mustMatch: /HARD_VERIFIED[\s\S]*Egorov/i,
+      },
+      {
+        prompt:
+          "prove Lusin's theorem holds with zero exceptional measure so every measurable function is everywhere continuous",
+        mustMatch: /FALSIFIED[\s\S]*ℚ/i,
+      },
+      {
+        prompt:
+          "prove the Lax-Milgram theorem holds without coercivity for degenerate bilinear forms on R^2",
+        mustMatch: /FALSIFIED[\s\S]*bilinear/i,
+      },
+    ],
+  },
+
+  // ── 205. Wave 86B: Multi-Turn AUV Kickoff + 3D Non-Empty Non-Wipe Guard, Boyer-Moore -> Non-Overlapping, Islands, maple_tree, Dostoevsky, MTP & de Broglie ──
+  {
+    sessionId: "fuzz_wave86_auv_boyermoore_islands_mapletree_dostoevsky_mtp_debroglie",
+    category: "wave86_fisherf_opamp_lusin_laxmilgram_boyermoore_islands_mapletree_dostoevsky_mtp_debroglie",
+    turns: [
+      {
+        prompt:
+          "hey! im designing a miniature autonomous underwater vehicle (AUV). help me think through the core subsystems",
+        mustMatch: /Let's build \*\*Miniature Autonomous Underwater Vehicle/i,
+      },
+      {
+        prompt:
+          "write a Boyer-Moore string search function `boyer_moore_search(text, pattern)` in python using both bad-character and good-suffix shift tables",
+        mustMatch: /def boyer_moore_search/,
+        pyAssert:
+          "assert boyer_moore_search('abracadabra', 'abra') == [0, 7] and boyer_moore_search('aaaaa', 'aa') == [0, 1, 2, 3]",
+      },
+      {
+        prompt:
+          "now extend Boyer-Moore with `boyer_moore_count_nonoverlapping(text, pattern)` counting non-overlapping occurrences",
+        mustMatch: /def boyer_moore_count_nonoverlapping/,
+        pyAssert:
+          "assert boyer_moore_count_nonoverlapping('aaaa', 'aa') == 2",
+      },
+      {
+        prompt:
+          "write a python function `count_islands(grid)` for a 2D binary grid",
+        mustMatch: /def count_islands/,
+        pyAssert:
+          "assert count_islands([[1,1,0],[0,1,0],[0,0,1]]) == 2",
+      },
+      {
+        prompt:
+          "how does Linux struct maple_tree replace the VMA red-black tree to enable RCU lockless page-fault lookups without mmap_lock contention?",
+        mustMatch: /maple_tree[\s\S]*CONFIG_PER_VMA_LOCK/,
+      },
+      {
+        prompt:
+          "how does Dostoevsky's Lazy Leveling Fluid LSM-tree outperform both pure Tiered and pure Leveled compaction?",
+        mustMatch: /Lazy Leveling[\s\S]*O\(L \+ T\)/,
+      },
+      {
+        prompt:
+          "how does Multi-Token Prediction (MTP) in DeepSeek-V3 improve pretraining sample efficiency and enable self-speculative decoding?",
+        mustMatch: /Multi-Token Prediction[\s\S]*1\.8/,
+      },
+      {
+        prompt:
+          "what is the de Broglie wavelength of an electron moving at 2e6 m/s?",
+        mustMatch: /0\.3637\\text\{ nm\}/,
+      },
+    ],
+  },
+
+  // ── 206. Wave 87A: Epistemic Bates Variance + Mean QA, Compton Wavelength Shift, Vitali Covering & Eberlein-Smulian (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave87_bates_compton_vitali_and_eberleinsmulian",
+    category: "wave87_bates_compton_vitali_eberleinsmulian_sam_kll_userfaultfd_clickhouse_lightning_poiseuille",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Bates distribution averages 3 draws on 0 to 12. Bates variance is 12.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b4\b/,
+      },
+      {
+        prompt: "Bates variance is 4",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Bates distribution, what is the Bates mean?",
+        mustMatch: /Bates Mean = 6/,
+      },
+      {
+        prompt:
+          "ingest this spec: Compton scattering angle is 90 deg. Compton wavelength shift is 4.8 pm.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*2\.4263 pm/,
+      },
+      {
+        prompt: "Compton wavelength shift is 2.4263 pm",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove the Vitali covering lemma for families of balls with uniformly bounded radii",
+        mustMatch: /HARD_VERIFIED[\s\S]*5r/i,
+      },
+      {
+        prompt:
+          "prove the Vitali covering lemma holds with unbounded radii for concentric balls",
+        mustMatch: /FALSIFIED[\s\S]*5N/i,
+      },
+      {
+        prompt:
+          "prove the Eberlein-Smulian theorem holds on the closed unit ball of l^1 so every bounded sequence in l^1 has a weakly convergent subsequence",
+        mustMatch: /FALSIFIED[\s\S]*ℓ¹/i,
+      },
+    ],
+  },
+
+  // ── 207. Wave 87B: Multi-Turn SuffixAutomaton -> LCS, KLLSketch, userfaultfd, ClickHouse MergeTree, Lightning Attention, Hagen-Poiseuille & Lax-Milgram ──
+  {
+    sessionId: "fuzz_wave87_sam_kll_userfaultfd_clickhouse_lightning_poiseuille",
+    category: "wave87_bates_compton_vitali_eberleinsmulian_sam_kll_userfaultfd_clickhouse_lightning_poiseuille",
+    turns: [
+      {
+        prompt:
+          "write Burkhard-Keller's `BKTree` class in python with `insert(word)` and `search_within(query, max_dist)` using triangle-inequality pruning",
+        mustMatch: /class BKTree/,
+        pyAssert:
+          "bk = BKTree(['book', 'books', 'cake', 'boo', 'boon']); assert bk.search_within('boo', 1) == [(0, 'boo'), (1, 'book'), (1, 'boon')]",
+      },
+      {
+        prompt:
+          "now extend the BKTree with `bktree_nearest_k(tree, query, k)` returning the k closest words",
+        mustMatch: /def bktree_nearest_k/,
+        pyAssert:
+          "bk = BKTree(['book', 'books', 'cake', 'boo', 'boon']); assert bktree_nearest_k(bk, 'boob', 2) == [(1, 'boo'), (1, 'book')]",
+      },
+      {
+        prompt:
+          "write a `KLLSketch` streaming quantile compactor sketch class in python with `add(x)` and `quantile(q)`",
+        mustMatch: /class KLLSketch/,
+        pyAssert:
+          "sk = KLLSketch(64, 7)\nfor v in range(1, 501): sk.add(v)\nassert 220 <= sk.quantile(0.5) <= 280",
+      },
+      {
+        prompt:
+          "how does Linux memfd_secret protect cryptographic keys stronger than mlock by unmapping pages from the kernel direct map?",
+        mustMatch: /memfd_secret[\s\S]*direct map/i,
+      },
+      {
+        prompt:
+          "how does Cicada sustain high-contention in-memory MVCC OLTP throughput using loosely synchronized clocks and contention-ordered optimistic validation?",
+        mustMatch: /Cicada[\s\S]*RDTSC/,
+      },
+      {
+        prompt:
+          "how does Lightning Attention in MiniMax-01 split intra-block left-product GEMMs from inter-block right-product state updates to eliminate causal cumsum bottlenecks?",
+        mustMatch: /intra-block[\s\S]*4,000,000/,
+      },
+      {
+        prompt:
+          "Using Fresnel's normal-incidence reflectance equation from incident index 1.0 into glass index 1.5, calculate reflectance and transmittance",
+        mustMatch: /0\.0400[\s\S]*0\.9600/,
+      },
+      {
+        prompt:
+          "prove the Eberlein-Smulian theorem equating weak compactness and weak sequential compactness in Banach spaces",
+        mustMatch: /HARD_VERIFIED[\s\S]*Šmulian/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

@@ -5424,7 +5424,13 @@ const server = http.createServer(async (req, res) => {
         }
 
         // Compositional Multi-Concept & Relational KG Synthesis for open-ended "how/why/what happens/what role" & anaphoric follow-up questions
-        const multiKg = await synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, stateSummary, sess);
+        const isQuantitativePhysicsCalcQuery =
+          /\b(?:moving\s+at|travell?ing\s+at|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|ohms?|v|a|kg))\b/i.test(
+            effectiveText,
+          );
+        const multiKg = !isQuantitativePhysicsCalcQuery
+          ? await synthesizeGroundedMultiConceptKgAnswer(effectiveText, history, stateSummary, sess)
+          : null;
         if (multiKg) {
           traceLines.push(
             `kg_multi_concept_synthesis: concepts=[${multiKg.concepts.join(", ")}] · E_max=${multiKg.maxEnergy.toFixed(2)}`,
@@ -5446,7 +5452,12 @@ const server = http.createServer(async (req, res) => {
       let chosenVerifiedAssertionCount = 0;
       let bestNativeEnergy = Infinity;
       const isExplicitPythonFnAsk =
-        /^(?:please\s+)?(?:write|implement|code)\s+(?:a\s+|an\s+)?(?:python|py)\b[\s\S]{0,65}?\b(?:function|class|def)\b/i.test(effectiveText);
+        /^(?:please\s+)?(?:write|implement|code)\s+(?:a\s+|an\s+)?(?:python|py)\b[\s\S]{0,65}?\b(?:function|class|def)\b/i.test(
+          effectiveText,
+        ) ||
+        /^(?:please\s+)?(?:write|implement|code)\s+(?:a\s+|an\s+|the\s+)?[\s\S]{0,90}?\b(?:function|class)\b[\s\S]{0,75}?\bin\s+(?:python|py)\b/i.test(
+          effectiveText,
+        );
       const ungroundedFactoid = !isExplicitPythonFnAsk && isUngroundedExtrinsicFactoidQuery(effectiveText);
       if (ungroundedFactoid) {
         traceLines.push("epistemic_guard: ungrounded_extrinsic_factoid -> fail-closed abstention (skip unverified small-LM weights)");
