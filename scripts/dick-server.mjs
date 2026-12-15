@@ -3287,7 +3287,7 @@ registry.register({
           .trim()
           .replace(/[?!.]+$/, "")
           .replace(
-            /\s+in\s+(?:computer\s+science|programming|software(?:\s+engineering)?|math(?:ematics)?|physics|biology|chemistry|statistics|economics|machine\s+learning|logic|networking|astronomy)$/i,
+            /\s+in\s+(?:computer\s+science|(?:computer\s+|ip\s+|data\s+)?networking|programming|software(?:\s+engineering)?|math(?:ematics)?|physics|biology|chemistry|statistics|economics|machine\s+learning|logic|astronomy|computing)$/i,
             ""
           )
           .trim();
@@ -5051,9 +5051,16 @@ const server = http.createServer(async (req, res) => {
       }
 
       // ── Path F: Formal Proof Planner, TMS Logic, Pearl Causal SCM, Working Memory & General Cognition ──
-      const isMathProofQ =
-        /^(?:prove|disprove|formalize|explore\s+(?:the\s+)?proof|build\s+a\s+proof)\b/i.test(effectiveText) ||
+      const isExplicitMathProofQ =
+        /(?:^|[,;:—–-]\s*|\b(?:please|can\s+you|could\s+you|let'?s|help\s+me)\s+)(?:prove|disprove|formalize|explore\s+(?:the\s+)?proof|build\s+a\s+proof)\b/i.test(
+          effectiveText,
+        ) ||
         /\b(riemann\s+hypothesis|infinitely\s+many\s+primes|am[\s-]*gm\s+inequality|n\^?2\s*\+\s*n\s*\+\s*41|(?:log_\d+\(\d+\)|sqrt\(\d+\))\s+is\s+irrational)\b/i.test(
+          effectiveText,
+        );
+      const isNaturalTheoremHoldQ =
+        !isExplicitMathProofQ &&
+        /\b(?:does|is|can|will)\b[\s\S]{2,90}\b(?:theorem|lemma|inequality)\b[\s\S]*\b(?:hold|true|valid)\b/i.test(
           effectiveText,
         );
       const isOsProofQ =
@@ -5062,9 +5069,11 @@ const server = http.createServer(async (req, res) => {
         const rep = proofPlanner.proveWorkflowGoal(effectiveText, new UnifiedWorkspaceWorld(), { modality: "gui" });
         return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "proof_planner_os", answer: rep.markdownSummary, traceLines: [...traceLines, `proof_os: ${rep.verdict}`] });
       }
-      if (isMathProofQ) {
+      if (isExplicitMathProofQ || isNaturalTheoremHoldQ) {
         const rep = proofPlanner.proveMathGoal(effectiveText);
-        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "proof_planner_math", answer: rep.markdownSummary, traceLines: [...traceLines, `proof_math: ${rep.verdict}`] });
+        if (isExplicitMathProofQ || rep.verdict !== "OPEN_OBLIGATION") {
+          return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "proof_planner_math", answer: rep.markdownSummary, traceLines: [...traceLines, `proof_math: ${rep.verdict}`] });
+        }
       }
 
       const beliefParsed = parseBeliefAssertion(effectiveText);
@@ -5425,7 +5434,7 @@ const server = http.createServer(async (req, res) => {
 
         // Compositional Multi-Concept & Relational KG Synthesis for open-ended "how/why/what happens/what role" & anaphoric follow-up questions
         const isQuantitativePhysicsCalcQuery =
-          /\b(?:moving\s+at|travell?ing\s+at|neutrally\s+buoyant|buoyancy\s+force|compton\s+scatter|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|ohms?|v|a|kg)|(?:\d+(?:\.\d+)?)\s*(?:kg\/m\^?3|g\/cm\^?3|kg\/l))\b/i.test(
+          /\b(?:moving\s+at|travell?ing\s+at|neutrally\s+buoyant|buoyancy\s+force|compton\s+scatter|cutoff\s+frequency|time\s+constant|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|k?ohms?|v|a|kg)|(?:\d+(?:\.\d+)?)\s*(?:kg\/m\^?3|g\/cm\^?3|kg\/l|uf|nf|pf|mh|uh))\b/i.test(
             effectiveText,
           );
         const multiKg = !isQuantitativePhysicsCalcQuery

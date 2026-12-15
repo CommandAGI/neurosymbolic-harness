@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 122 structural families (including Waves 31-89, 126 total families)
-                variant = (i // 2) % 122
+                # Genuinely understood across 126 structural families (including Waves 31-91, 130 total families)
+                variant = (i // 2) % 126
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -784,6 +784,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Atwood Two-Mass Pulley Acceleration (g * |m_1 - m_2| / (m_1 + m_2))
                     txt = "Pulley mass A is 3 kg. Pulley mass B is 1 kg. Atwood pulley acceleration is 4.9033 m/s^2."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 121:
+                    # Valid Kumaraswamy(a, b) Median ((1 - 2^{-1/b})^{1/a})
+                    txt = "A Kumaraswamy distribution has shape a 1 and shape b 3. Kumaraswamy median is 0.2063."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 122:
+                    # Valid RC Series Capacitive Time Constant (tau = R * C)
+                    txt = "Series resistor is 2000 ohm. Filter capacitor is 50 uF. RC time constant is 100 ms."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 123:
+                    # Valid Maxwell-Boltzmann Second Moment (E[v^2] = 3 * a^2)
+                    txt = "A Maxwell-Boltzmann distribution has scale 4. Maxwell-Boltzmann mean square speed is 48."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 124:
+                    # Valid RL Series Inductive Time Constant (tau_L = L / R)
+                    txt = "Coil inductance is 120 mH. Coil resistance is 30 ohm. RL time constant is 4 ms."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -879,8 +895,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 118 physical/conservation/bound laws (including Waves 31-89)
-                sub = (i // 8) % 118
+                # Quantitative inconsistency across 122 physical/conservation/bound laws (including Waves 31-91)
+                sub = (i // 8) % 122
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1149,6 +1165,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "An arcsine distribution spans from 0 to 8. Arcsine variance is 16."
                 elif sub == 116:
                     txt = "Pulley mass A is 3 kg. Pulley mass B is 1 kg. Atwood pulley acceleration is 7.5 m/s^2."
+                elif sub == 117:
+                    txt = "A Kumaraswamy distribution has shape a 1 and shape b 3. Kumaraswamy median is 0.5."
+                elif sub == 118:
+                    txt = "Series resistor is 2000 ohm. Filter capacitor is 50 uF. RC time constant is 250 ms."
+                elif sub == 119:
+                    txt = "A Maxwell-Boltzmann distribution has scale 4. Maxwell-Boltzmann mean square speed is 80."
+                elif sub == 120:
+                    txt = "Coil inductance is 120 mH. Coil resistance is 30 ohm. RL time constant is 9 ms."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

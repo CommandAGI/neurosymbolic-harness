@@ -509,6 +509,63 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 90: Analog Electronics `RC` Series Low-Pass Filter Time Constant (`tau = R * C`) & `-3 dB` Cutoff Frequency (`f_c = 1 / (2 * pi * R * C)`) Solver!
+    if (/\brc\s+(?:low[-\s]*pass|filter|circuit|series|network)\b/i.test(lo) &&
+        /\b(?:time\s+constant|cutoff\s+frequency|-?3\s*db)\b/i.test(lo) &&
+        /\d/.test(prompt)) {
+        const rM = /(\d+(?:\.\d+)?)\s*(k(?:ohm|ohms|Ω|ω)|ohm|ohms|Ω|ω)\b/i.exec(prompt);
+        const cM = /(\d+(?:\.\d+)?)\s*(pF|nF|uF|µF|mF|F)\b/i.exec(prompt);
+        if (rM && cM) {
+            const rUnit = rM[2].toLowerCase();
+            const rOhm = Number(rM[1]) * (rUnit.startsWith("k") ? 1e3 : 1);
+            const cUnit = cM[2].toLowerCase();
+            const cScale = cUnit === "pf"
+                ? 1e-12
+                : cUnit === "nf"
+                    ? 1e-9
+                    : cUnit === "uf" || cUnit === "µf"
+                        ? 1e-6
+                        : cUnit === "mf"
+                            ? 1e-3
+                            : 1;
+            const cFarad = Number(cM[1]) * cScale;
+            if (rOhm > 0 && cFarad > 0) {
+                const tauMs = rOhm * cFarad * 1e3;
+                const fcHz = 1 / (2 * Math.PI * rOhm * cFarad);
+                return {
+                    handled: true,
+                    route: "general:rc_filter_time_constant_and_cutoff",
+                    answer: `Analyzing the **first-order RC low-pass filter** ($R = ${rOhm}\\,\\Omega$, $C = ${cM[1]}\\text{ ${cM[2]}}$):\n\n` +
+                        `• **Time Constant ($\\tau = R C$):** $$\\tau = \\mathbf{${tauMs.toFixed(4)}\\text{ ms}}$$\n` +
+                        `• **$-3\\text{ dB}$ Cutoff Frequency ($f_c = \\frac{1}{2\\pi R C}$):** $$f_c = \\mathbf{${fcHz.toFixed(4)}\\text{ Hz}}$$`,
+                };
+            }
+        }
+    }
+    // Wave 91: Electromagnetics `RL` Series Inductive Time Constant (`tau_L = L / R`) & `-3 dB` Corner Frequency (`f_c = R / (2 * pi * L)`) Solver!
+    if (/\brl\s+(?:inductive|series|circuit|filter|coil)\b/i.test(lo) &&
+        /\b(?:time\s+constant|corner\s+frequency|cutoff\s+frequency)\b/i.test(lo) &&
+        /\d/.test(prompt)) {
+        const lM = /(\d+(?:\.\d+)?)\s*(uH|µH|mH|H|henry|henries)\b/i.exec(prompt);
+        const rM = /(\d+(?:\.\d+)?)\s*(k(?:ohm|ohms|Ω|ω)|ohm|ohms|Ω|ω)\b/i.exec(prompt);
+        if (lM && rM) {
+            const lUnit = lM[2].toLowerCase();
+            const lScale = lUnit === "uh" || lUnit === "µh" ? 1e-6 : lUnit === "mh" ? 1e-3 : 1;
+            const lHenry = Number(lM[1]) * lScale;
+            const rOhm = Number(rM[1]) * (rM[2].toLowerCase().startsWith("k") ? 1e3 : 1);
+            if (lHenry > 0 && rOhm > 0) {
+                const tauMs = (lHenry / rOhm) * 1e3;
+                const fcHz = rOhm / (2 * Math.PI * lHenry);
+                return {
+                    handled: true,
+                    route: "general:rl_inductive_time_constant_and_corner",
+                    answer: `Analyzing the **first-order RL series circuit** ($L = ${lM[1]}\\text{ ${lM[2]}}$, $R = ${rOhm}\\,\\Omega$):\n\n` +
+                        `• **Inductive Time Constant ($\\tau_L = L / R$):** $$\\tau_L = \\mathbf{${tauMs.toFixed(4)}\\text{ ms}}$$\n` +
+                        `• **$-3\\text{ dB}$ Corner Frequency ($f_c = \\frac{R}{2\\pi L}$):** $$f_c = \\mathbf{${fcHz.toFixed(4)}\\text{ Hz}}$$`,
+                };
+            }
+        }
+    }
     // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
     if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
         const H_PLANCK = 6.62607015e-34;

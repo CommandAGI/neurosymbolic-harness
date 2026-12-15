@@ -111,7 +111,7 @@ export function decomposeGuiInstruction(instruction) {
     const unmask = (s) => s.replace(/__QUOTE_(\d+)__/g, (_, idx) => quotePlaceholders[Number(idx)] ?? "");
     // Split compound clauses on `, then `, `, and <verb>`, `, <verb>`, ` and then `, ` then `, `;`, or ` and <imperative-verb>`
     const rawClauses = masked
-        .split(/\s*(?:,\s*then\s+|,?\s+and\s+then\s+|\s+then\s+|;\s*|(?:,\s*and\s+|,\s+|\s+and\s+)(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list|check|print|display|inspect|get)\b))/i)
+        .split(/\s*(?:,\s*then\s+|,?\s+and\s+then\s+|\s+then\s+|;\s*|(?:,\s*and\s+|,\s+|\s+and\s+)(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list|check|print|display|inspect|get|apply|cd|change|search|grep|find|count)\b))/i)
         .map((c) => unmask(c)
         .trim()
         .replace(/[.!;]+$/, "")
@@ -132,11 +132,42 @@ export function decomposeGuiInstruction(instruction) {
     };
     const subgoals = [];
     let terminalContextActive = false;
+    let activeShellCwd = null;
+    const resolveWithCwd = (fp) => {
+        const clean = fp.trim();
+        if (!activeShellCwd || clean.startsWith("/") || clean.startsWith("~"))
+            return clean;
+        if (clean === ".")
+            return activeShellCwd;
+        return `${activeShellCwd.replace(/\/+$/, "")}/${clean.replace(/^\.\//, "")}`;
+    };
     if (startsInTerminal) {
         subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
         terminalContextActive = true;
     }
     for (const clause of rawClauses) {
+        // 0. Change working directory across compound shell steps: "cd into telemetry", "change directory to projects/src"
+        const cdDirM = /^(?:cd(?:\s+into|\s+to)?|change\s+(?:the\s+)?(?:working\s+)?directory\s+(?:to|into))\s+([^\s"']+|["'][^"']+["'])$/i.exec(clause);
+        if (cdDirM) {
+            const targetDir = stripOuterQuotes(cdDirM[1].trim());
+            activeShellCwd =
+                targetDir === "~" || targetDir.startsWith("/")
+                    ? targetDir
+                    : activeShellCwd
+                        ? `${activeShellCwd.replace(/\/+$/, "")}/${targetDir}`
+                        : targetDir;
+            if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+                subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+                terminalContextActive = true;
+            }
+            subgoals.push({
+                kind: "shell_command",
+                command: `mkdir -p ${shellSingleQuote(activeShellCwd)} && cd ${shellSingleQuote(activeShellCwd)}`,
+                expectedDirectory: activeShellCwd,
+                rawClause: clause,
+            });
+            continue;
+        }
         // 1. Pure key press: "press enter", "hit escape", "press ctrl+s"
         const keyOnly = /^(?:press|hit|tap)\s+(?:the\s+)?([a-z0-9+_-]+)(?:\s+key)?[.!]?$/i.exec(clause);
         if (keyOnly && /^(?:enter|return|esc|escape|tab|space|backspace|delete|up|down|left|right|ctrl\+\w+|alt\+\w+|cmd\+\w+)$/i.test(keyOnly[1])) {
@@ -154,7 +185,7 @@ export function decomposeGuiInstruction(instruction) {
         // 3. Directory/folder creation: "create a folder demo", "make a directory projects/src"
         const createDirM = /^(?:create|make)\s+(?:a\s+)?(?:new\s+)?(?:folder|directory|dir)\s+(?:named\s+|called\s+)?([^\s"']+|["'][^"']+["'])$/i.exec(clause);
         if (createDirM) {
-            const dirPath = stripOuterQuotes(createDirM[1].trim());
+            const dirPath = resolveWithCwd(stripOuterQuotes(createDirM[1].trim()));
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
                 terminalContextActive = true;
@@ -167,10 +198,34 @@ export function decomposeGuiInstruction(instruction) {
             });
             continue;
         }
-        // 3a-2. Read/show file contents or list directory contents inside OS:
+        // 3a-1. List/check directory contents inside OS ("list files in telemetry", "check what files are in telemetry", "show what is inside telemetry"):
+        const listDirM = /^(?:list|check|show|see|inspect)\s+(?:what\s+(?:files|items|entries)\s+(?:are\s+)?(?:in|inside|under)\s+|what(?:'s|\s+is)\s+(?:in|inside|under)\s+|(?:the\s+)?(?:files|contents|directory|folder)(?:\s+(?:in|of|inside|under))?\s*)([^\s"']*|"[^"]+"|'[^']+')?$/i.exec(clause) ||
+            /^(?:list|ls|dir)(?:\s+(?!tools$|computers$|templates$|models$|documents$|subagents$)([^\s"']+|["'][^"']+["']))$/i.exec(clause);
+        if (listDirM &&
+            !/\b(?:current\s+(?:working\s+)?directory|working\s+directory|pwd|disk\s+(?:space|usage)|current\s+user|whoami|kernel\s+version|running\s+processes)\b/i.test(clause)) {
+            const rawDirArg = listDirM[1] ? stripOuterQuotes(listDirM[1].trim()) : "";
+            const isActualFileRead = /^(?:show|view|inspect)\b/i.test(clause) &&
+                !/\b(?:what|files|folder|directory|dir|inside|under)\b/i.test(clause) &&
+                /\.[a-z0-9]{1,8}$/i.test(rawDirArg);
+            if (!isActualFileRead) {
+                const dirPath = resolveWithCwd(rawDirArg || ".");
+                if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+                    subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+                    terminalContextActive = true;
+                }
+                subgoals.push({
+                    kind: "shell_command",
+                    command: `ls -la ${shellSingleQuote(dirPath)}`,
+                    expectedListDir: dirPath,
+                    rawClause: clause,
+                });
+                continue;
+            }
+        }
+        // 3a-2. Read/show file contents inside OS:
         const readFileM = /^(?:read(?:\s+back)?|show(?:\s+me)?|cat|view|print|display)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?([^\s"'`]+|["'`][^"'`]+["'`])(?:\s+(?:back|out|contents?))?(?:\s+to\s+me)?$/i.exec(clause);
-        if (readFileM && !/^(?:files|directory|folder|dir)$/i.test(readFileM[1])) {
-            const filePath = stripOuterQuotes(readFileM[1].trim());
+        if (readFileM && !/^(?:files|directory|folder|dir|what)$/i.test(readFileM[1])) {
+            const filePath = resolveWithCwd(stripOuterQuotes(readFileM[1].trim()));
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
                 terminalContextActive = true;
@@ -183,27 +238,11 @@ export function decomposeGuiInstruction(instruction) {
             });
             continue;
         }
-        const listDirM = /^list\s+(?:the\s+)?(?:files|contents|directory|folder)(?:\s+(?:in|of|under)\s+([^\s"']+|["'][^"']+["']))?$/i.exec(clause) ||
-            /^(?:list|ls|dir)(?:\s+(?!tools$|computers$|templates$|models$|documents$|subagents$)([^\s"']+|["'][^"']+["']))$/i.exec(clause);
-        if (listDirM) {
-            const dirPath = listDirM[1] ? stripOuterQuotes(listDirM[1].trim()) : ".";
-            if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
-                subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
-                terminalContextActive = true;
-            }
-            subgoals.push({
-                kind: "shell_command",
-                command: `ls -la ${shellSingleQuote(dirPath)}`,
-                expectedListDir: dirPath,
-                rawClause: clause,
-            });
-            continue;
-        }
-        // 3b. Append to file, delete file, or rename/copy file:
+        // 3b. Append to file, delete file/folder, or rename/copy file:
         const appendFileM = /^append\s+([\s\S]+?)\s+to\s+(?:file\s+)?([^\s"']+|["'][^"']+["'])$/i.exec(clause);
         if (appendFileM) {
             const content = splitTrailingKeyDirective(appendFileM[1]).cleanPayload;
-            const filePath = stripOuterQuotes(appendFileM[2].trim());
+            const filePath = resolveWithCwd(stripOuterQuotes(appendFileM[2].trim()));
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
                 terminalContextActive = true;
@@ -219,7 +258,7 @@ export function decomposeGuiInstruction(instruction) {
         const writeToFileM = /^(?:write|save|put)\s+([\s\S]+?)\s+(?:to|into)\s+(?:file\s+)?((?:[^\s"']*[./][^\s"']+)|(?:["'][^"']*[./][^"']+["']))$/i.exec(clause);
         if (writeToFileM && !/\b(?:field|box|input|bar|window)\b/i.test(writeToFileM[2])) {
             const content = splitTrailingKeyDirective(writeToFileM[1]).cleanPayload;
-            const filePath = stripOuterQuotes(writeToFileM[2].trim());
+            const filePath = resolveWithCwd(stripOuterQuotes(writeToFileM[2].trim()));
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
                 terminalContextActive = true;
@@ -232,26 +271,33 @@ export function decomposeGuiInstruction(instruction) {
             });
             continue;
         }
-        const deleteFileM = /^(?:delete|remove)\s+(?:the\s+)?file\s+([^\s"']+|["'][^"']+["'])$/i.exec(clause);
+        const deleteFileM = /^(?:delete|remove)\s+(?:the\s+)?(?:(file|folder|directory|dir)\s+)?([^\s"']+|["'][^"']+["'])$/i.exec(clause);
         if (deleteFileM) {
-            const filePath = stripOuterQuotes(deleteFileM[1].trim());
-            if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
-                subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
-                terminalContextActive = true;
+            const explicitKind = (deleteFileM[1] || "").toLowerCase();
+            const rawDelTarget = stripOuterQuotes(deleteFileM[2].trim());
+            const looksLikeFsPath = Boolean(explicitKind) ||
+                (/[./]/.test(rawDelTarget) && !/^(?:button|icon|window|tab|row|item)$/i.test(rawDelTarget));
+            if (looksLikeFsPath) {
+                const filePath = resolveWithCwd(rawDelTarget);
+                const isDirKind = explicitKind === "folder" || explicitKind === "directory" || explicitKind === "dir";
+                if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+                    subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+                    terminalContextActive = true;
+                }
+                subgoals.push({
+                    kind: "shell_command",
+                    command: isDirKind ? `rm -rf ${shellSingleQuote(filePath)}` : `rm -f ${shellSingleQuote(filePath)}`,
+                    expectedDeletedFile: filePath,
+                    rawClause: clause,
+                });
+                continue;
             }
-            subgoals.push({
-                kind: "shell_command",
-                command: `rm -f ${shellSingleQuote(filePath)}`,
-                expectedDeletedFile: filePath,
-                rawClause: clause,
-            });
-            continue;
         }
         const renameOrCopyM = /^(rename|move|copy)\s+(?:file\s+)?([^\s"']+|["'][^"']+["'])\s+to\s+([^\s"']+|["'][^"']+["'])$/i.exec(clause);
         if (renameOrCopyM) {
             const verb = renameOrCopyM[1].toLowerCase();
-            const src = stripOuterQuotes(renameOrCopyM[2].trim());
-            const dst = stripOuterQuotes(renameOrCopyM[3].trim());
+            const src = resolveWithCwd(stripOuterQuotes(renameOrCopyM[2].trim()));
+            const dst = resolveWithCwd(stripOuterQuotes(renameOrCopyM[3].trim()));
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
                 terminalContextActive = true;
@@ -267,7 +313,7 @@ export function decomposeGuiInstruction(instruction) {
         // 3c. File creation in terminal / OS: "create a file hello.txt containing 'hello world'"
         const createFileM = /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:named\s+|called\s+)?([^\s"']+|["'][^"']+["'])(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s+([\s\S]+))?$/i.exec(clause);
         if (createFileM) {
-            const filePath = stripOuterQuotes(createFileM[1].trim());
+            const filePath = resolveWithCwd(stripOuterQuotes(createFileM[1].trim()));
             const rawContent = createFileM[2] ? splitTrailingKeyDirective(createFileM[2]).cleanPayload : "";
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });

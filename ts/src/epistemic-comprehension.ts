@@ -151,6 +151,10 @@ export interface ComprehensionProbeResult {
     | "fresnel_normal_reflectance_conservation"
     | "arcsine_distribution_variance_reconciliation"
     | "atwood_pulley_acceleration_conservation"
+    | "kumaraswamy_distribution_median_reconciliation"
+    | "rc_time_constant_conservation"
+    | "maxwell_boltzmann_second_moment_reconciliation"
+    | "rl_inductive_time_constant_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -2109,6 +2113,55 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const kumaraswamyM = !matchedAny
+        ? /^(?:a\s+|the\s+)?kumaraswamy\s+distribution\s+has\s+shape\s+a\s+(\d+(?:\.\d+)?)\s+and\s+shape\s+b\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (kumaraswamyM) {
+        const aK = Number(kumaraswamyM[1]);
+        const bK = Number(kumaraswamyM[2]);
+        if (aK > 0 && bK > 0) {
+          definedInText["kumaraswamy distribution"] = "Kumaraswamy(a, b) double-bounded [0, 1] distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "kumaraswamy distribution",
+            relation: `KumaraswamySpec:${aK}|${bK}`,
+            object: `Kumaraswamy(a=${aK}, b=${bK})`,
+            numericValue: Math.pow(1 - Math.pow(2, -1 / bK), 1 / aK),
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const maxwellM = !matchedAny
+        ? /^(?:a\s+|the\s+)?maxwell[-\s]+boltzmann\s+(?:speed\s+)?distribution\s+has\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (maxwellM) {
+        const aM = Number(maxwellM[1]);
+        if (aM > 0) {
+          definedInText["maxwell boltzmann distribution"] = "Maxwell-Boltzmann(a) 3D speed magnitude distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "maxwell boltzmann distribution",
+            relation: `MaxwellBoltzmannSpec:${aM}`,
+            object: `MaxwellBoltzmann(a=${aM})`,
+            numericValue: 3 * aM * aM,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -3161,6 +3214,7 @@ export class EpistemicComprehensionEngine {
       "michaelis", "menten", "hardy", "weinberg", "shannon", "nyquist", "hartley", "markov",
       "poisson", "binomial", "dirichlet", "pareto", "laplace", "cauchy", "wald", "chebyshev",
       "chernoff", "hoeffding", "azuma", "jensen", "opamp", "pulley", "reflectance", "transmittance",
+      "kumaraswamy", "maxwell", "inductive", "capacitive", "median", "mean", "variance", "mode", "square", "speed",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
@@ -8992,6 +9046,176 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 90a (127th Family): Kumaraswamy(a, b) Median Reconciliation (`F(x) = 1 - (1 - x^a)^b = 1/2 => median = (1 - 2^{-1/b})^{1/a}`)!
+    const kumSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("KumaraswamySpec:") && c.status === "admitted",
+    );
+    for (const ks of kumSpecs) {
+      const [aStr, bStr] = ks.relation.slice("KumaraswamySpec:".length).split("|");
+      const aK = Number(aStr);
+      const bK = Number(bStr);
+      const expMedK = Number(Math.pow(1 - Math.pow(2, -1 / bK), 1 / aK).toFixed(4));
+      const kMedClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bkumaraswamy\s+median\b/i.test(c.subject),
+      );
+      if (kMedClaim) {
+        const kOk = Math.abs(kMedClaim.numericValue! - expMedK) <= 0.005;
+        if (!kOk) {
+          quantErrors++;
+          kMedClaim.status = "quarantined";
+          kMedClaim.quarantineReason = `Violates Kumaraswamy(a=${aK}, b=${bK}) median (1 - 2^{-1/b})^{1/a} = ${expMedK} (stated ${kMedClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${ks.sentenceIndex} & ${kMedClaim.sentenceIndex}`,
+            detail: `Kumaraswamy median mismatch ((1 - 2^(-1/${bK}))^(1/${aK}) = ${expMedK}): disagrees with stated ${kMedClaim.subject} (${kMedClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Kumaraswamy}(a=${aK}, b=${bK})$** ($F(x) = 1 - (1 - x^a)^b$), the exact median is $\\tilde{x} = (1 - 2^{-1/b})^{1/a} = ${expMedK}$, whereas sentence ${kMedClaim.sentenceIndex} states **${kMedClaim.object}** — should **${kMedClaim.subject}** be **${expMedK}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "kumaraswamy_distribution_median_reconciliation",
+          question: `Closed-book Kumaraswamy median: Does stated ${kMedClaim.subject} (${kMedClaim.object}) equal ${expMedK}?`,
+          expected: `${expMedK}`,
+          actual: `${kMedClaim.numericValue}`,
+          passed: kOk,
+        });
+      }
+    }
+
+    // Wave 90b (128th Family): RC Series Circuit Capacitive Time-Constant Conservation (`tau = R * C`, `inductance == 0`)!
+    const rcResClaims = admittedBindingsByFamily("resistance");
+    const rcCapClaims = admittedBindingsByFamily("capacitance");
+    const rcIndClaims = admittedBindingsByFamily("inductance");
+    const rcTimeClaims = admittedBindingsByFamily("time");
+    if (
+      rcResClaims.length === 1 &&
+      rcCapClaims.length === 1 &&
+      rcIndClaims.length === 0 &&
+      rcTimeClaims.length === 1 &&
+      /\b(?:time\s+constant|tau|rc)\b/i.test(rcTimeClaims[0].subject)
+    ) {
+      const rc = rcResClaims[0];
+      const cc = rcCapClaims[0];
+      const tc = rcTimeClaims[0];
+      const rOhm = toCanonicalUnit(rc.numericValue!, rc.numericUnit!).canonicalValue;
+      const cFarad = toCanonicalUnit(cc.numericValue!, cc.numericUnit!).canonicalValue;
+      const tSec = toCanonicalUnit(tc.numericValue!, tc.numericUnit!).canonicalValue;
+      if (rOhm > 0 && cFarad > 0) {
+        const expTSec = rOhm * cFarad;
+        const tScale = toCanonicalUnit(1, tc.numericUnit).canonicalValue || 1;
+        const expStatedT = Number((expTSec / tScale).toFixed(4));
+        const unitLbl = tc.numericUnit || "s";
+        const dispExp = `${expStatedT} ${unitLbl}`;
+        const rcOk = Math.abs(tSec - expTSec) <= 2e-3 * Math.max(1e-9, expTSec);
+        if (!rcOk) {
+          quantErrors++;
+          tc.status = "quarantined";
+          tc.quarantineReason = `Violates RC series time constant τ = R · C = ${dispExp} (stated ${tc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${rc.sentenceIndex}, ${cc.sentenceIndex} & ${tc.sentenceIndex}`,
+            detail: `RC time-constant mismatch (R · C = ${rOhm} Ω × ${cFarad} F = ${dispExp}): disagrees with stated ${tc.subject} (${tc.object}).`,
+            clarifyingQuestion: `By **first-order RC relaxation** ($\\tau = R C$), **${tc.subject} = ${dispExp}**, whereas sentence ${tc.sentenceIndex} states **${tc.object}** — should **${tc.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "rc_time_constant_conservation",
+          question: `Closed-book RC time constant: Does stated ${tc.subject} (${tc.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: tc.object,
+          passed: rcOk,
+        });
+      }
+    }
+
+    // Wave 91a (129th Family): Maxwell-Boltzmann Speed Distribution Second-Moment Reconciliation (`E[X^2] = 3 a^2`)!
+    const mbSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MaxwellBoltzmannSpec:") && c.status === "admitted",
+    );
+    for (const mbs of mbSpecs) {
+      const aM = Number(mbs.relation.slice("MaxwellBoltzmannSpec:".length));
+      const expM2 = Number((3 * aM * aM).toFixed(4));
+      const mbClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bmaxwell[\s-]+boltzmann\s+(?:second\s+moment|mean\s+square\s+speed)\b/i.test(c.subject),
+      );
+      if (mbClaim) {
+        const mbOk = Math.abs(mbClaim.numericValue! - expM2) <= 0.01;
+        if (!mbOk) {
+          quantErrors++;
+          mbClaim.status = "quarantined";
+          mbClaim.quarantineReason = `Violates Maxwell-Boltzmann(a=${aM}) mean-square speed E[v²] = 3a² = ${expM2} (stated ${mbClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${mbs.sentenceIndex} & ${mbClaim.sentenceIndex}`,
+            detail: `Maxwell-Boltzmann second-moment mismatch (3 * ${aM}^2 = ${expM2}): disagrees with stated ${mbClaim.subject} (${mbClaim.object}).`,
+            clarifyingQuestion: `For a **3D Maxwell–Boltzmann speed distribution** with scale $a = ${aM}$ ($v = \\sqrt{v_x^2 + v_y^2 + v_z^2}$ where $v_i \\sim \\mathcal{N}(0, a^2)$), $\\mathbb{E}[v^2] = 3a^2 = ${expM2}$, whereas sentence ${mbClaim.sentenceIndex} states **${mbClaim.object}** — should **${mbClaim.subject}** be **${expM2}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "maxwell_boltzmann_second_moment_reconciliation",
+          question: `Closed-book Maxwell-Boltzmann second moment: Does stated ${mbClaim.subject} (${mbClaim.object}) equal ${expM2}?`,
+          expected: `${expM2}`,
+          actual: `${mbClaim.numericValue}`,
+          passed: mbOk,
+        });
+      }
+    }
+
+    // Wave 91b (130th Family): RL Series Inductive Time-Constant Conservation (`tau_L = L / R`, `capacitance == 0`)!
+    if (
+      rcIndClaims.length === 1 &&
+      rcResClaims.length === 1 &&
+      rcCapClaims.length === 0 &&
+      rcTimeClaims.length === 1 &&
+      /\b(?:time\s+constant|tau|rl)\b/i.test(rcTimeClaims[0].subject)
+    ) {
+      const lc = rcIndClaims[0];
+      const rc = rcResClaims[0];
+      const tc = rcTimeClaims[0];
+      const lHenry = toCanonicalUnit(lc.numericValue!, lc.numericUnit!).canonicalValue;
+      const rOhm = toCanonicalUnit(rc.numericValue!, rc.numericUnit!).canonicalValue;
+      const tSec = toCanonicalUnit(tc.numericValue!, tc.numericUnit!).canonicalValue;
+      if (lHenry > 0 && rOhm > 0) {
+        const expTSec = lHenry / rOhm;
+        const tScale = toCanonicalUnit(1, tc.numericUnit).canonicalValue || 1;
+        const expStatedT = Number((expTSec / tScale).toFixed(4));
+        const unitLbl = tc.numericUnit || "s";
+        const dispExp = `${expStatedT} ${unitLbl}`;
+        const rlOk = Math.abs(tSec - expTSec) <= 2e-3 * Math.max(1e-9, expTSec);
+        if (!rlOk) {
+          quantErrors++;
+          tc.status = "quarantined";
+          tc.quarantineReason = `Violates RL series inductive time constant τ_L = L / R = ${dispExp} (stated ${tc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${lc.sentenceIndex}, ${rc.sentenceIndex} & ${tc.sentenceIndex}`,
+            detail: `RL time-constant mismatch (L / R = ${lHenry} H / ${rOhm} Ω = ${dispExp}): disagrees with stated ${tc.subject} (${tc.object}).`,
+            clarifyingQuestion: `By **first-order RL inductive relaxation** ($\\tau_L = L / R$), **${tc.subject} = ${dispExp}**, whereas sentence ${tc.sentenceIndex} states **${tc.object}** — should **${tc.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "rl_inductive_time_constant_conservation",
+          question: `Closed-book RL time constant: Does stated ${tc.subject} (${tc.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: tc.object,
+          passed: rlOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -12275,6 +12499,58 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_arcsine_mean_query",
           answer:
             `**Arcsine Mean = ${meanA}** — by midpoint symmetry of $\\operatorname{Arcsine}([${aStr}, ${bStr}])$ in \`${latest.ingestionId}\`, $E[X] = (a + b) / 2 = ${meanA}$.`,
+        };
+      }
+    }
+
+    // Wave 90a QA: Admitted Kumaraswamy Mean Query (`E[X] = b * B(1 + 1/a, b)` via Lanczos log-gamma)!
+    if (/\bkumaraswamy\s+(?:mean|expectation|expected\s+value)\b/i.test(prompt)) {
+      const admK = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("KumaraswamySpec:"),
+      );
+      if (admK) {
+        const [aStr, bStr] = admK.relation.slice("KumaraswamySpec:".length).split("|");
+        const aK = Number(aStr);
+        const bK = Number(bStr);
+        const logGamma = (z: number): number => {
+          const g = 7;
+          const coef = [
+            0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+            -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
+            1.5056327351493116e-7,
+          ];
+          if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+          const zm = z - 1;
+          let x = coef[0];
+          for (let i = 1; i < g + 2; i++) x += coef[i] / (zm + i);
+          const t = zm + g + 0.5;
+          return 0.5 * Math.log(2 * Math.PI) + (zm + 0.5) * Math.log(t) - t + Math.log(x);
+        };
+        const meanK = Number(
+          (bK * Math.exp(logGamma(1 + 1 / aK) + logGamma(bK) - logGamma(1 + 1 / aK + bK))).toFixed(4),
+        );
+        return {
+          handled: true,
+          route: "comprehension:admitted_kumaraswamy_mean_query",
+          answer:
+            `**Kumaraswamy Mean = ${meanK}** — for $\\operatorname{Kumaraswamy}(a=${aK}, b=${bK})$ in \`${latest.ingestionId}\`, $E[X] = b\\,B(1 + 1/a,\\, b) = ${meanK}$.`,
+        };
+      }
+    }
+
+    // Wave 91a QA: Admitted Maxwell-Boltzmann Most-Probable Speed (Mode) Query (`Mode = sqrt(2) * a`)!
+    if (/\bmaxwell[-\s]+boltzmann\s+(?:mode|most\s+probable\s+speed)\b/i.test(prompt)) {
+      const admMB = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MaxwellBoltzmannSpec:"),
+      );
+      if (admMB) {
+        const aM = Number(admMB.relation.slice("MaxwellBoltzmannSpec:".length));
+        const modeMB = Number((Math.SQRT2 * aM).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_maxwell_boltzmann_mode_query",
+          answer:
+            `**Maxwell–Boltzmann Mode = ${modeMB}** — for scale $a = ${aM}$ in \`${latest.ingestionId}\`, the most-probable speed is $v_p = \\sqrt{2}\\,a = ${modeMB}$.`,
         };
       }
     }

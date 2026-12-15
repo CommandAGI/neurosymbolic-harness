@@ -799,35 +799,395 @@ export async function runWorkspaceAgentTurn(params: {
     };
   }
 
-  // ── 2c. Circuit / EDA Schematic (`.eda.json`) Authoring ──
-  const activeEda = files.find((f) => f.path.endsWith(".eda.json"))?.path ?? null;
-  if (!asksSubagents && (/\b(\.eda\.json|schematic|pcb\s+layout|circuit\s+board)\b/i.test(lo) || (Boolean(activeEda) && /\b(add|place|wire|connect|lay\s*out)\b.*\b(mcu|resistor|capacitor|sensor|driver|regulator|board|circuit)\b/i.test(lo)))) {
-    const target = activeEda || "board.eda.json";
-    const rawEdaTopic = extractTopicFromPrompt(text);
+  // ── 2c. Circuit / EDA Schematic (`.eda.json`) Authoring & Multi-Turn Co-Editing ──
+  const explicitEdaFileM = /\b([a-zA-Z0-9_.-]+\.eda\.json)\b/i.exec(text);
+  const focusedEda =
+    activeFile && activeFile.endsWith(".eda.json") && files.some((f) => f.path === activeFile)
+      ? activeFile
+      : null;
+  const activeEda = focusedEda ?? files.find((f) => f.path.endsWith(".eda.json"))?.path ?? null;
+  const isNonEdaTheoremOrCodeQuery =
+    !explicitEdaFileM &&
+    !/\b(\.eda\.json|schematic|pcb\s+layout|circuit\s+board)\b/i.test(lo) &&
+    (/\b(?:prove|disprove|theorem|lemma|ingest|audit|calculate|compute|time\s+constant|cutoff\s+frequency|in\s+python|python\s+(?:class|function))\b/i.test(
+      lo,
+    ) ||
+      /^\s*(?:what\s+is|how\s+does|why\s+does|explain|compare)\b/i.test(lo));
+  const mentionsEdaPart =
+    /\b(mcu|microcontroller|stm32|esp32|rp2040|resistor|capacitor|sensor|transducer|driver|transceiver|rs[-\s]?485|can[-\s]?bus|regulator|buck|ldo|tvs|diode|surge|mosfet|op[-\s]?amp|adc|eeprom|crystal|usb[-\s]?c|connector|board|circuit|schematic)\b/i.test(
+      lo,
+    );
+  if (
+    !asksSubagents &&
+    !isNonEdaTheoremOrCodeQuery &&
+    (Boolean(explicitEdaFileM) ||
+      /\b(\.eda\.json|schematic|pcb\s+layout|circuit\s+board)\b/i.test(lo) ||
+      (Boolean(activeEda) && /\b(add|place|wire|connect|attach|include|remove|delete|drop|lay\s*out)\b/i.test(lo) && mentionsEdaPart))
+  ) {
+    const target = explicitEdaFileM ? explicitEdaFileM[1] : activeEda || "board.eda.json";
+    const EDA_PART_CATALOG: Array<{
+      re: RegExp;
+      prefix: string;
+      kind: EdaDocument["components"][number]["kind"];
+      label: string;
+      value: string;
+      w: number;
+      h: number;
+      pins: EdaDocument["components"][number]["pins"];
+      netRole: "mcu" | "power" | "sensor" | "bus" | "protection" | "passive" | "connector";
+    }> = [
+      {
+        re: /\b(stm32|esp32|rp2040|mcu|microcontroller)\b/i,
+        prefix: "U",
+        kind: "ic",
+        label: /\bstm32\b/i.test(lo) ? "STM32G4 MCU" : /\besp32\b/i.test(lo) ? "ESP32-S3 MCU" : "RP2040 MCU",
+        value: "133MHz",
+        w: 118,
+        h: 96,
+        pins: [
+          { number: "1", name: "VDD", side: "left" },
+          { number: "2", name: "GND", side: "left" },
+          { number: "3", name: "SDA", side: "right" },
+          { number: "4", name: "UART_TX", side: "right" },
+        ],
+        netRole: "mcu",
+      },
+      {
+        re: /\b(buck(?:\s+regulator|\s+converter)?|dc[-\s]?dc)\b/i,
+        prefix: "U",
+        kind: "regulator",
+        label: "Buck Regulator 3V3",
+        value: "TPS54302",
+        w: 110,
+        h: 68,
+        pins: [
+          { number: "1", name: "VIN", side: "left" },
+          { number: "2", name: "VOUT_3V3", side: "right" },
+          { number: "3", name: "GND", side: "bottom" },
+        ],
+        netRole: "power",
+      },
+      {
+        re: /\b(ldo|linear\s+regulator|voltage\s+regulator)\b/i,
+        prefix: "U",
+        kind: "regulator",
+        label: "LDO 3V3",
+        value: "AP2112",
+        w: 104,
+        h: 64,
+        pins: [
+          { number: "1", name: "VIN", side: "left" },
+          { number: "2", name: "VOUT", side: "right" },
+        ],
+        netRole: "power",
+      },
+      {
+        re: /\b(pressure\s+transducer|pressure\s+sensor)\b/i,
+        prefix: "S",
+        kind: "sensor",
+        label: "Pressure Transducer",
+        value: "MS5837-30BA",
+        w: 116,
+        h: 66,
+        pins: [
+          { number: "1", name: "VDD", side: "left" },
+          { number: "2", name: "SDA", side: "left" },
+        ],
+        netRole: "sensor",
+      },
+      {
+        re: /\b(imu|accelerometer|gyroscope|temperature\s+sensor|thermistor|current\s+sensor|ina219|bme280|(?<!pressure\s)sensor)\b/i,
+        prefix: "S",
+        kind: "sensor",
+        label: /\bimu\b/i.test(lo) ? "6-Axis IMU" : /\bcurrent|ina219\b/i.test(lo) ? "INA219 Current Sensor" : "I2C Sensor",
+        value: /\bimu\b/i.test(lo) ? "ICM-42688" : /\bcurrent|ina219\b/i.test(lo) ? "INA219" : "BME280",
+        w: 108,
+        h: 64,
+        pins: [
+          { number: "1", name: "VDD", side: "left" },
+          { number: "2", name: "SDA", side: "left" },
+        ],
+        netRole: "sensor",
+      },
+      {
+        re: /\b(rs[-\s]?485(?:\s+transceiver)?|can(?:\s+bus)?\s+transceiver|transceiver|motor\s+driver|gate\s+driver)\b/i,
+        prefix: "U",
+        kind: "driver",
+        label: /\brs[-\s]?485\b/i.test(lo)
+          ? "RS-485 Transceiver"
+          : /\bcan\b/i.test(lo)
+            ? "CAN-FD Transceiver"
+            : "Bus Driver",
+        value: /\brs[-\s]?485\b/i.test(lo) ? "MAX3485" : /\bcan\b/i.test(lo) ? "TCAN1044" : "DRV8871",
+        w: 118,
+        h: 72,
+        pins: [
+          { number: "1", name: "VDD", side: "left" },
+          { number: "2", name: "DI_TX", side: "left" },
+          { number: "3", name: "BUS_A", side: "right" },
+          { number: "4", name: "BUS_B", side: "right" },
+        ],
+        netRole: "bus",
+      },
+      {
+        re: /\b(tvs(?:\s+surge)?(?:\s+protection)?(?:\s+diode)?|surge\s+protection(?:\s+diode)?|esd\s+diode|schottky\s+diode|diode)\b/i,
+        prefix: "D",
+        kind: "resistor",
+        label: /\btvs|surge|esd\b/i.test(lo) ? "TVS Surge Protection Diode" : "Schottky Protection Diode",
+        value: /\btvs|surge|esd\b/i.test(lo) ? "SMBJ24CA" : "SS34",
+        w: 114,
+        h: 58,
+        pins: [
+          { number: "1", name: "CLAMP", side: "left" },
+          { number: "2", name: "GND", side: "right" },
+        ],
+        netRole: "protection",
+      },
+      {
+        re: /\b(adc|op[-\s]?amp|operational\s+amplifier|eeprom|mosfet|crystal)\b/i,
+        prefix: "U",
+        kind: "ic",
+        label: /\badc\b/i.test(lo)
+          ? "24-Bit Sigma-Delta ADC"
+          : /\bop[-\s]?amp\b/i.test(lo)
+            ? "Precision Op-Amp"
+            : /\beeprom\b/i.test(lo)
+              ? "I2C EEPROM"
+              : /\bmosfet\b/i.test(lo)
+                ? "Power MOSFET"
+                : "Crystal Oscillator",
+        value: /\badc\b/i.test(lo) ? "ADS1220" : /\bop[-\s]?amp\b/i.test(lo) ? "OPA333" : "24LC256",
+        w: 108,
+        h: 64,
+        pins: [
+          { number: "1", name: "VDD", side: "left" },
+          { number: "2", name: "SIG", side: "right" },
+        ],
+        netRole: "sensor",
+      },
+      {
+        re: /\b(usb[-\s]?c|terminal\s+block|header|connector)\b/i,
+        prefix: "J",
+        kind: "connector",
+        label: /\busb[-\s]?c\b/i.test(lo) ? "USB-C Connector" : "Field Bus Connector",
+        value: /\busb[-\s]?c\b/i.test(lo) ? "USB-C-16P" : "Phoenix-4P",
+        w: 96,
+        h: 64,
+        pins: [
+          { number: "1", name: "VBUS", side: "right" },
+          { number: "2", name: "GND", side: "right" },
+        ],
+        netRole: "connector",
+      },
+      {
+        re: /\b(decoupling\s+capacitor|capacitor)\b/i,
+        prefix: "C",
+        kind: "capacitor",
+        label: "Decoupling Capacitor",
+        value: "100nF",
+        w: 84,
+        h: 52,
+        pins: [
+          { number: "1", name: "VDD", side: "left" },
+          { number: "2", name: "GND", side: "right" },
+        ],
+        netRole: "passive",
+      },
+      {
+        re: /\b(pull[-\s]?up\s+resistor|termination\s+resistor|resistor)\b/i,
+        prefix: "R",
+        kind: "resistor",
+        label: "Termination Resistor",
+        value: "120R",
+        w: 84,
+        h: 52,
+        pins: [
+          { number: "1", name: "A", side: "left" },
+          { number: "2", name: "B", side: "right" },
+        ],
+        netRole: "passive",
+      },
+    ];
+
+    const matchedCatalog = EDA_PART_CATALOG.filter((entry) => entry.re.test(lo));
+    const existingRaw = files.some((f) => f.path === target) ? workspaces.readFile(chatId, target)?.content : null;
+    let existingDoc: EdaDocument | null = null;
+    if (existingRaw) {
+      try {
+        const parsed = JSON.parse(existingRaw);
+        if (parsed && Array.isArray(parsed.components) && Array.isArray(parsed.nets)) {
+          existingDoc = parsed as EdaDocument;
+        }
+      } catch {}
+    }
+
+    const rebuildEdaNets = (comps: EdaDocument["components"]): EdaDocument["nets"] => {
+      const nets: EdaDocument["nets"] = [];
+      const vddNodes: Array<{ componentId: string; pin: string }> = [];
+      const gndNodes: Array<{ componentId: string; pin: string }> = [];
+      const sdaNodes: Array<{ componentId: string; pin: string }> = [];
+      const busNodes: Array<{ componentId: string; pin: string }> = [];
+      const clampNodes: Array<{ componentId: string; pin: string }> = [];
+      for (const c of comps) {
+        for (const p of c.pins) {
+          if (/^(?:VDD|VOUT|VOUT_3V3)$/i.test(p.name)) vddNodes.push({ componentId: c.id, pin: p.number });
+          if (/^GND$/i.test(p.name)) gndNodes.push({ componentId: c.id, pin: p.number });
+          if (/^(?:SDA|SIG)$/i.test(p.name)) sdaNodes.push({ componentId: c.id, pin: p.number });
+          if (/^(?:UART_TX|DI_TX)$/i.test(p.name)) busNodes.push({ componentId: c.id, pin: p.number });
+          if (/^(?:VIN|VBUS|CLAMP|BUS_A)$/i.test(p.name)) clampNodes.push({ componentId: c.id, pin: p.number });
+        }
+      }
+      if (vddNodes.length >= 2) nets.push({ id: "n_3v3", name: "3V3", color: "#c96b43", nodes: vddNodes });
+      if (sdaNodes.length >= 2) nets.push({ id: "n_sda", name: "I2C_SDA", color: "#2d7ab8", nodes: sdaNodes });
+      if (busNodes.length >= 2) nets.push({ id: "n_uart", name: "BUS_TX", color: "#4b9e6d", nodes: busNodes });
+      if (clampNodes.length >= 2) nets.push({ id: "n_vin_clamp", name: "VIN_PROTECTED", color: "#9b59b6", nodes: clampNodes });
+      if (gndNodes.length >= 2) nets.push({ id: "n_gnd", name: "GND", color: "#5c6670", nodes: gndNodes });
+      if (nets.length === 0 && comps.length >= 2) {
+        nets.push({
+          id: "n1",
+          name: "3V3",
+          color: "#c96b43",
+          nodes: [
+            { componentId: comps[0].id, pin: comps[0].pins[0]?.number || "1" },
+            { componentId: comps[1].id, pin: comps[1].pins[0]?.number || "1" },
+          ],
+        });
+      }
+      return nets;
+    };
+
+    const isIncrementalRemove =
+      Boolean(existingDoc) &&
+      /\b(remove|delete|drop)\b/i.test(lo) &&
+      !/\b(create|new\s+schematic)\b/i.test(lo);
+    const isIncrementalAdd =
+      Boolean(existingDoc) &&
+      !isIncrementalRemove &&
+      /\b(add|append|insert|include|wire|attach|place)\b/i.test(lo) &&
+      !/\b(create|build|make|start)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:circuit|schematic|board)\b/i.test(lo);
+
+    if (existingDoc && isIncrementalRemove && matchedCatalog.length > 0) {
+      const removeLabels = new Set(matchedCatalog.map((m) => m.label.toLowerCase()));
+      const removedNames: string[] = [];
+      const kept = existingDoc.components.filter((c) => {
+        const hit =
+          removeLabels.has(c.label.toLowerCase()) ||
+          matchedCatalog.some((m) => m.re.test(c.label));
+        if (hit) removedNames.push(`${c.designator} (${c.label})`);
+        return !hit;
+      });
+      existingDoc.components = kept;
+      existingDoc.nets = rebuildEdaNets(kept);
+      workspaces.writeFile(chatId, target, `${JSON.stringify(existingDoc, null, 2)}\n`, "DICK", `Removed parts from ${target}`);
+      steps.push({
+        tool: "eda_coedit",
+        args: { path: target, op: "remove", components: existingDoc.components.length, nets: existingDoc.nets.length },
+        ok: true,
+        summary: `Removed ${removedNames.length} component(s) from ${target}`,
+        path: target,
+      });
+      return {
+        handled: true,
+        answer: `Removed **${removedNames.join(", ") || "requested part"}** from **${existingDoc.name}** in \`${target}\` (**${existingDoc.components.length} components**, **${existingDoc.nets.length} nets** remaining).`,
+        steps,
+        touchedFiles: [target],
+        focusedFile: target,
+        traceLines,
+      };
+    }
+
+    if (existingDoc && isIncrementalAdd && matchedCatalog.length > 0) {
+      const usedIds = new Set(existingDoc.components.map((c) => c.id));
+      const usedDes = new Set(existingDoc.components.map((c) => c.designator));
+      const addedLabels: string[] = [];
+      for (const spec of matchedCatalog) {
+        let num = 1;
+        while (usedDes.has(`${spec.prefix}${num}`) || usedIds.has(`${spec.prefix.toLowerCase()}${num}`)) num++;
+        const des = `${spec.prefix}${num}`;
+        const cid = `${spec.prefix.toLowerCase()}${num}`;
+        usedDes.add(des);
+        usedIds.add(cid);
+        const idx = existingDoc.components.length;
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        existingDoc.components.push({
+          id: cid,
+          designator: des,
+          kind: spec.kind,
+          label: spec.label,
+          value: spec.value,
+          x: 42 + col * 190,
+          y: 96 + row * 132,
+          width: spec.w,
+          height: spec.h,
+          pins: spec.pins,
+        });
+        addedLabels.push(`${des} (${spec.label})`);
+      }
+      existingDoc.nets = rebuildEdaNets(existingDoc.components);
+      workspaces.writeFile(chatId, target, `${JSON.stringify(existingDoc, null, 2)}\n`, "DICK", `Added parts to ${target}`);
+      steps.push({
+        tool: "eda_coedit",
+        args: { path: target, op: "add", components: existingDoc.components.length, nets: existingDoc.nets.length },
+        ok: true,
+        summary: `Added ${addedLabels.length} component(s) to ${target}`,
+        path: target,
+      });
+      return {
+        handled: true,
+        answer: `Added **${addedLabels.join(", ")}** to **${existingDoc.name}** in \`${target}\` and wired nets (**${existingDoc.components.length} components**, **${existingDoc.nets.length} nets** total).`,
+        steps,
+        touchedFiles: [target],
+        focusedFile: target,
+        traceLines,
+      };
+    }
+
+    const rawEdaTopic = explicitEdaFileM
+      ? titleCaseSubject(explicitEdaFileM[1].replace(/\.eda\.json$/i, "").replace(/[_-]+/g, " "))
+      : extractTopicFromPrompt(text);
     const usesAnaphoricEda =
       /\b(?:for|of|on)\s+(?:it|this|that|this\s+project|this\s+system)\b/i.test(lo) ||
       /^(?:it|this|that|core\s+project|workspace\s+item|lay\s+out\s+circuit\s+schematic|circuit\s+schematic)$/i.test(
-        rawEdaTopic.trim()
+        rawEdaTopic.trim(),
       );
     const edaTopic = usesAnaphoricEda && contextSubject ? titleCaseSubject(contextSubject) : rawEdaTopic;
+    const chosenSpecs =
+      matchedCatalog.length >= 2
+        ? matchedCatalog
+        : [EDA_PART_CATALOG[0], EDA_PART_CATALOG[2], EDA_PART_CATALOG[4], ...matchedCatalog.filter((m) => m !== EDA_PART_CATALOG[0] && m !== EDA_PART_CATALOG[2] && m !== EDA_PART_CATALOG[4])];
+    const usedDes = new Set<string>();
+    const builtComps: EdaDocument["components"] = chosenSpecs.map((spec, idx) => {
+      let num = 1;
+      while (usedDes.has(`${spec.prefix}${num}`)) num++;
+      const des = `${spec.prefix}${num}`;
+      usedDes.add(des);
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      return {
+        id: des.toLowerCase(),
+        designator: des,
+        kind: spec.kind,
+        label: spec.label,
+        value: spec.value,
+        x: 42 + col * 190,
+        y: 96 + row * 132,
+        width: spec.w,
+        height: spec.h,
+        pins: spec.pins,
+      };
+    });
     const eda: EdaDocument = {
       name: `${edaTopic} Rev A`,
       gridMm: 2.54,
-      components: [
-        { id: "u1", designator: "U1", kind: "ic", label: "RP2040 MCU", value: "133MHz", x: 220, y: 110, width: 116, height: 96, pins: [{ number: "1", name: "VDD", side: "left" }, { number: "2", name: "GND", side: "left" }, { number: "3", name: "SDA", side: "right" }, { number: "4", name: "PWM", side: "right" }] },
-        { id: "u2", designator: "U2", kind: "regulator", label: "LDO 3V3", value: "AP2112", x: 42, y: 96, width: 104, height: 64, pins: [{ number: "1", name: "VIN", side: "left" }, { number: "2", name: "VOUT", side: "right" }] },
-        { id: "s1", designator: "S1", kind: "sensor", label: "I2C Sensor", value: "BME280", x: 420, y: 96, width: 108, height: 64, pins: [{ number: "1", name: "VDD", side: "left" }, { number: "2", name: "SDA", side: "left" }] },
-      ],
-      nets: [
-        { id: "n1", name: "3V3", color: "#c96b43", nodes: [{ componentId: "u2", pin: "2" }, { componentId: "u1", pin: "1" }, { componentId: "s1", pin: "1" }] },
-        { id: "n2", name: "I2C_SDA", color: "#2d7ab8", nodes: [{ componentId: "u1", pin: "3" }, { componentId: "s1", pin: "2" }] },
-      ],
+      components: builtComps,
+      nets: rebuildEdaNets(builtComps),
     };
     workspaces.writeFile(chatId, target, `${JSON.stringify(eda, null, 2)}\n`, "DICK", `Laid out schematic ${target}`);
     steps.push({ tool: "eda_author", args: { path: target, components: eda.components.length, nets: eda.nets.length }, ok: true, summary: `Laid out ${eda.components.length} components in ${target}`, path: target });
     return {
       handled: true,
-      answer: `Laid out **${eda.name}** (${eda.components.length} components, ${eda.nets.length} nets) in \`${target}\`. Inspect or add parts directly in the EDA surface.`,
+      answer: `Laid out **${eda.name}** (${eda.components.length} components: ${eda.components.map((c) => `${c.designator} ${c.label}`).join(", ")}; ${eda.nets.length} nets) in \`${target}\`. Inspect or add parts directly in the EDA surface.`,
       steps,
       touchedFiles: [target],
       focusedFile: target,

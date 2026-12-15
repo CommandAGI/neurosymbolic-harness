@@ -8335,6 +8335,212 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 212. Wave 90A (Milestone!): Epistemic Kumaraswamy Median + Mean QA, RC Time Constant, Minkowski Convex Body & Kirszbraun (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave90_kumaraswamy_rc_minkowski_and_kirszbraun",
+    category: "wave90_kumaraswamy_rc_minkowski_kirszbraun_roaring_cuckoo_pbuf_blink_nsa_eda",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Kumaraswamy distribution has shape a 1 and shape b 3. Kumaraswamy median is 0.5.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*0\.2063/,
+      },
+      {
+        prompt: "Kumaraswamy median is 0.2063",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Kumaraswamy distribution, what is the Kumaraswamy mean?",
+        mustMatch: /Kumaraswamy Mean = 0\.25/,
+      },
+      {
+        prompt:
+          "ingest this spec: Series resistor is 2000 ohm. Filter capacitor is 50 uF. RC time constant is 250 ms.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*100 ms/,
+      },
+      {
+        prompt: "RC time constant is 100 ms",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove Minkowski's convex-body lattice-point theorem for centrally symmetric convex sets of volume > 2^n det(Lambda)",
+        mustMatch: /HARD_VERIFIED[\s\S]*Blichfeldt/i,
+      },
+      {
+        prompt:
+          "prove Minkowski's convex-body theorem holds for an open cube of volume = 2^n",
+        mustMatch: /FALSIFIED[\s\S]*\(−1, 1\)\^n/i,
+      },
+      {
+        prompt:
+          "prove Kirszbraun's Lipschitz extension theorem preserves exact Lipschitz constants across arbitrary non-Hilbert Banach spaces",
+        mustMatch: /FALSIFIED[\s\S]*Banach/i,
+      },
+    ],
+  },
+
+  // ── 213. Wave 90B: Multi-Turn RoaringBitmapLite -> Jaccard, CuckooHashTable, io_uring PBUF_RING, B-Link Tree, DeepSeek NSA, EDA Co-Edit & Conversational Proof ──
+  {
+    sessionId: "fuzz_wave90_roaring_cuckoo_pbuf_blink_nsa_eda_and_caratheodory",
+    category: "wave90_kumaraswamy_rc_minkowski_kirszbraun_roaring_cuckoo_pbuf_blink_nsa_eda",
+    turns: [
+      {
+        prompt:
+          "write a python class `RoaringBitmapLite` with 16-bit chunk containers (`list` for sparse < 64 items and bitset `int` for dense) supporting `add(x)`, `__contains__(x)`, and `bitwise_and(other)`",
+        mustMatch: /class RoaringBitmapLite/,
+        pyAssert:
+          "a, b = RoaringBitmapLite(), RoaringBitmapLite()\nfor v in range(80): a.add(v)\nfor v in [10, 79, 999]: b.add(v)\nassert a.bitwise_and(b).cardinality() == 2",
+      },
+      {
+        prompt:
+          "now extend RoaringBitmapLite with `roaring_jaccard(bm_a, bm_b)` returning exact Jaccard similarity",
+        mustMatch: /def roaring_jaccard/,
+        pyAssert:
+          "a, b = RoaringBitmapLite(), RoaringBitmapLite()\nfor v in range(100): a.add(v)\nfor v in range(50, 150): b.add(v)\nassert abs(roaring_jaccard(a, b) - (50/150)) < 1e-9",
+      },
+      {
+        prompt:
+          "write Pagh and Rodler's two-table `CuckooHashTable` class in python with `insert`, `get`, and `delete`",
+        mustMatch: /class CuckooHashTable/,
+        pyAssert:
+          "ht = CuckooHashTable(8)\nfor i in range(25): ht.insert(f'k{i}', i)\nassert ht.get('k12') == 12 and ht.delete('k12') and ht.get('k12') is None",
+      },
+      {
+        prompt:
+          "how do Linux io_uring Provided Buffer Rings (IORING_REGISTER_PBUF_RING and IOSQE_BUFFER_SELECT) eliminate idle socket buffer waste?",
+        mustMatch: /IORING_REGISTER_PBUF_RING[\s\S]*IOSQE_BUFFER_SELECT/,
+      },
+      {
+        prompt:
+          "how does Lehman and Yao's B-Link Tree use high-key and right-sibling pointers to avoid latch crabbing bottlenecks?",
+        mustMatch: /high_key[\s\S]*right_link/,
+      },
+      {
+        prompt:
+          "create a circuit schematic `telemetry_node.eda.json` with an MCU, pressure transducer, RS-485 transceiver, and buck regulator",
+        expectFile: "telemetry_node.eda.json",
+        mustMatch: /4 components[\s\S]*telemetry_node\.eda\.json/,
+      },
+      {
+        prompt: "add a TVS surge protection diode to that schematic",
+        expectFile: "telemetry_node.eda.json",
+        mustMatch: /TVS Surge Protection Diode[\s\S]*5 components/,
+      },
+      {
+        prompt:
+          "wait — before we go deeper into hardware, prove Caratheodory's convex hull theorem in R^d that every point in conv(S) is a convex combination of at most d+1 points of S",
+        mustMatch: /HARD_VERIFIED[\s\S]*Carathéodory/i,
+      },
+    ],
+  },
+
+  // ── 214. Wave 91A: Epistemic Maxwell-Boltzmann Second Moment + Mode QA, RL Time Constant, Rademacher & Marcinkiewicz (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave91_maxwell_rl_rademacher_and_marcinkiewicz",
+    category: "wave91_maxwell_rl_rademacher_marcinkiewicz_rtree_ribbon_netkit_neon_dapo_csv",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Maxwell-Boltzmann distribution has scale 4. Maxwell-Boltzmann mean square speed is 80.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b48\b/,
+      },
+      {
+        prompt: "Maxwell-Boltzmann mean square speed is 48",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Maxwell-Boltzmann distribution, what is the Maxwell-Boltzmann mode?",
+        mustMatch: /5\.6569/,
+      },
+      {
+        prompt:
+          "ingest this spec: Coil inductance is 120 mH. Coil resistance is 30 ohm. RL time constant is 9 ms.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*4 ms/,
+      },
+      {
+        prompt: "RL time constant is 4 ms",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove Rademacher's theorem that every locally Lipschitz map on R^n is Frechet differentiable Lebesgue almost everywhere",
+        mustMatch: /HARD_VERIFIED[\s\S]*Fubini/i,
+      },
+      {
+        prompt:
+          "does Caratheodory's theorem hold with at most d points instead of d+1 in R^2?",
+        mustMatch: /FALSIFIED[\s\S]*\(1\/3, 1\/3\)/,
+      },
+      {
+        prompt:
+          "prove Marcinkiewicz interpolation upgrades weak-type (1, 1) to strong-type (1, 1) at the lower endpoint p = 1",
+        mustMatch: /FALSIFIED[\s\S]*Hardy–Littlewood/i,
+      },
+    ],
+  },
+
+  // ── 215. Wave 91B: Multi-Turn RTree -> MINDIST Nearest, RibbonFilter, Linux netkit, Neon Pageserver, DAPO, RC/RL Solvers & CSV Percentiles+Spikes ──
+  {
+    sessionId: "fuzz_wave91_rtree_ribbon_netkit_neon_dapo_and_csv_spikes",
+    category: "wave91_maxwell_rl_rademacher_marcinkiewicz_rtree_ribbon_netkit_neon_dapo_csv",
+    turns: [
+      {
+        prompt:
+          "write Guttman's 2D spatial `RTree` class in python with `insert(rect, payload)` and `search_intersecting(query_rect)`",
+        mustMatch: /class RTree/,
+        pyAssert:
+          "rt = RTree(3)\nfor i, r in enumerate([(0,0,4,4),(2,2,6,6),(10,10,15,15)]): rt.insert(r, f'R{i}')\nassert sorted(rt.search_intersecting((1,1,3,3))) == ['R0','R1']",
+      },
+      {
+        prompt:
+          "now extend the RTree with `rtree_nearest_rect(rt, px, py)` using MINDIST branch-and-bound",
+        mustMatch: /def rtree_nearest_rect/,
+        pyAssert:
+          "rt = RTree(3); rt.insert((0,0,2,2),'A'); rt.insert((10,10,12,12),'B')\nh = rtree_nearest_rect(rt, 9.0, 10.0)\nassert h is not None and abs(h[0] - 1.0) < 1e-9 and h[1] == 'B'",
+      },
+      {
+        prompt:
+          "write RocksDB's banded GF(2) `RibbonFilter` class in python with `contains(key)`",
+        mustMatch: /class RibbonFilter/,
+        pyAssert:
+          "ks = [f'k{i}' for i in range(40)]; rf = RibbonFilter(ks); assert all(rf.contains(k) for k in ks)",
+      },
+      {
+        prompt:
+          "how does the Linux 6.7 netkit (BPF_PROG_TYPE_NETKIT) device in Cilium avoid veth pair softirq backlog thrashing?",
+        mustMatch: /BPF_PROG_TYPE_NETKIT[\s\S]*softirq/i,
+      },
+      {
+        prompt:
+          "how does Neon disaggregate Postgres into Safekeepers and a Pageserver for instant copy-on-write LSN database branching?",
+        mustMatch: /Safekeeper[\s\S]*Pageserver[\s\S]*DeltaLayer/i,
+      },
+      {
+        prompt:
+          "how does DAPO fix GRPO entropy collapse and advantage dilution using Clip-Higher, Dynamic Sampling, and token-level loss?",
+        mustMatch: /Clip-Higher[\s\S]*Dynamic Sampling/i,
+      },
+      {
+        prompt:
+          "For an RC low-pass filter with 2 kohm resistance and 50 uF capacitance, calculate the time constant and -3 dB cutoff frequency",
+        mustMatch: /100\.0000[\s\S]*1\.59(?:15|2)/,
+      },
+      {
+        prompt:
+          "here is a sensor log CSV — what is the mean and 95th percentile latency_ms, and are there any error spikes?",
+        files: [
+          {
+            name: "sensors.csv",
+            type: "text/csv",
+            content: "ts,node,latency_ms,status\n1,n1,12.4,ok\n2,n2,14.1,ok\n3,n1,185.0,error\n4,n3,11.8,ok\n5,n2,13.6,ok\n",
+          },
+        ],
+        mustMatch: /47\.38[\s\S]*p95[\s\S]*status=error/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

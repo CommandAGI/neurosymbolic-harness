@@ -78,6 +78,16 @@ function analyzeTabularCsv(file: TextFileInput, prompt: string): FileIntelligenc
     .filter((r) => r.length >= 2 && !/^(?:total|sum|subtotal|grand\s+total)\b/i.test(r[0] || "") && !r.some((c) => c.trim().startsWith("=")));
   if (rows.length === 0) return null;
 
+  const calcPercentile = (ascVals: number[], p: number): number => {
+    if (ascVals.length === 0) return 0;
+    if (ascVals.length === 1) return ascVals[0];
+    const pos = (p / 100) * (ascVals.length - 1);
+    const loIdx = Math.floor(pos);
+    const hiIdx = Math.min(ascVals.length - 1, loIdx + 1);
+    const frac = pos - loIdx;
+    return ascVals[loIdx] * (1 - frac) + ascVals[hiIdx] * frac;
+  };
+
   // Identify label columns vs numeric columns
   const colStats: Array<{
     idx: number;
@@ -85,8 +95,11 @@ function analyzeTabularCsv(file: TextFileInput, prompt: string): FileIntelligenc
     values: Array<{ rowIdx: number; label: string; val: number }>;
     sum: number;
     mean: number;
-    maxRow: { label: string; val: number };
-    minRow: { label: string; val: number };
+    std: number;
+    p50: number;
+    p95: number;
+    maxRow: { label: string; val: number; rowIdx: number };
+    minRow: { label: string; val: number; rowIdx: number };
   }> = [];
 
   for (let c = 0; c < headers.length; c++) {
@@ -100,6 +113,11 @@ function analyzeTabularCsv(file: TextFileInput, prompt: string): FileIntelligenc
     if (vals.length >= Math.ceil(rows.length * 0.6)) {
       const sum = vals.reduce((a, b) => a + b.val, 0);
       const mean = sum / vals.length;
+      const variance =
+        vals.length > 1
+          ? vals.reduce((acc, x) => acc + (x.val - mean) * (x.val - mean), 0) / (vals.length - 1)
+          : 0;
+      const asc = [...vals].sort((a, b) => a.val - b.val).map((x) => x.val);
       const sorted = [...vals].sort((a, b) => b.val - a.val);
       colStats.push({
         idx: c,
@@ -107,18 +125,27 @@ function analyzeTabularCsv(file: TextFileInput, prompt: string): FileIntelligenc
         values: vals,
         sum,
         mean,
-        maxRow: { label: sorted[0].label, val: sorted[0].val },
-        minRow: { label: sorted[sorted.length - 1].label, val: sorted[sorted.length - 1].val },
+        std: Math.sqrt(variance),
+        p50: calcPercentile(asc, 50),
+        p95: calcPercentile(asc, 95),
+        maxRow: { label: sorted[0].label, val: sorted[0].val, rowIdx: sorted[0].rowIdx },
+        minRow: {
+          label: sorted[sorted.length - 1].label,
+          val: sorted[sorted.length - 1].val,
+          rowIdx: sorted[sorted.length - 1].rowIdx,
+        },
       });
     }
   }
 
   const lo = prompt.toLowerCase();
-  // Match specific column mentioned in prompt, or default to primary metric column (last or highest-magnitude numeric column)
+  // Prefer non-ID/non-timestamp metric columns unless explicitly asked for ts/id
+  const metricCols = colStats.filter((cs) => !/^(?:id|ts|timestamp|index|idx|seq)$/i.test(cs.name));
+  const candidateCols = metricCols.length > 0 ? metricCols : colStats;
   const matchedCol =
     colStats.find((cs) => lo.includes(cs.name.toLowerCase().replace(/_/g, " ")) || lo.includes(cs.name.toLowerCase())) ||
     colStats.find((cs) => cs.name.toLowerCase().split(/[_\s]+/).some((w) => w.length >= 3 && lo.includes(w))) ||
-    colStats[colStats.length - 1];
+    candidateCols[candidateCols.length - 1];
 
   if (!matchedCol) {
     return {
@@ -138,6 +165,8 @@ function analyzeTabularCsv(file: TextFileInput, prompt: string): FileIntelligenc
   const asksLowest = /\b(lowest|smallest|min(?:imum)?|least|worst|bottom)\b/i.test(lo);
   const asksTotal = /\b(total|sum|overall|combined)\b/i.test(lo);
   const asksAvg = /\b(average|mean)\b/i.test(lo);
+  const asksPercentile = /\b(percentile|p50|p90|p95|p99|median|quantile|quartile)\b/i.test(lo);
+  const asksSpikesOrErrors = /\b(error|fail|spike|outlier|anomal|alert|incident|status)\b/i.test(lo);
 
   const parts: string[] = [];
   if (asksHighest) {
@@ -146,16 +175,51 @@ function analyzeTabularCsv(file: TextFileInput, prompt: string): FileIntelligenc
   if (asksLowest) {
     parts.push(`• **Lowest \`${matchedCol.name}\`:** **${matchedCol.minRow.label}** at **${fmtVal(matchedCol.minRow.val)}**`);
   }
-  if (asksTotal || (!asksHighest && !asksLowest && !asksAvg)) {
+  if (asksTotal || (!asksHighest && !asksLowest && !asksAvg && !asksPercentile)) {
     parts.push(`• **Total \`${matchedCol.name}\`:** **${fmtVal(matchedCol.sum)}** *(across ${matchedCol.values.length} rows)*`);
   }
   if (asksAvg || (!asksHighest && !asksLowest)) {
     parts.push(`• **Mean \`${matchedCol.name}\`:** **${fmtVal(matchedCol.mean)}**`);
   }
+  if (asksPercentile || (!asksHighest && !asksLowest && matchedCol.values.length >= 4)) {
+    parts.push(
+      `• **Percentiles (\`${matchedCol.name}\`):** median (\`p50\`) = **${fmtVal(matchedCol.p50)}** · \`p95\` = **${fmtVal(matchedCol.p95)}** *(σ = ${fmtVal(matchedCol.std)})*`,
+    );
+  }
   if (!asksHighest && !asksLowest) {
     parts.push(
-      `• **Range:** max **${matchedCol.maxRow.label}** (${fmtVal(matchedCol.maxRow.val)}) · min **${matchedCol.minRow.label}** (${fmtVal(matchedCol.minRow.val)})`
+      `• **Range:** max **${matchedCol.maxRow.label}** (${fmtVal(matchedCol.maxRow.val)}) · min **${matchedCol.minRow.label}** (${fmtVal(matchedCol.minRow.val)})`,
     );
+  }
+
+  // Detect error rows & statistical outlier spikes across categorical/status + numeric columns
+  const statusColIdx = headers.findIndex((h) => /^(?:status|state|level|severity|outcome|result|health)$/i.test(h.trim()));
+  const absDevs = matchedCol.values.map((v) => Math.abs(v.val - matchedCol.p50)).sort((a, b) => a - b);
+  const mad = calcPercentile(absDevs, 50);
+  const anomalyLines: string[] = [];
+  for (const item of matchedCol.values) {
+    const row = rows[item.rowIdx] || [];
+    const statusVal = statusColIdx >= 0 ? String(row[statusColIdx] || "").trim() : "";
+    const isStatusErr = /\b(?:error|err|fail(?:ed|ure)?|timeout|critical|panic|down|5\d\d)\b/i.test(statusVal);
+    const isNumericSpike =
+      matchedCol.values.length >= 4 &&
+      matchedCol.p50 > 0 &&
+      item.val > matchedCol.p50 * 2.5 &&
+      (mad > 0 ? item.val - matchedCol.p50 > 3.5 * mad : item.val > matchedCol.mean + 1.5 * matchedCol.std);
+    if (isStatusErr || isNumericSpike) {
+      const ctxPairs = headers
+        .map((h, ci) => `${h}=${row[ci] ?? ""}`)
+        .slice(0, 5)
+        .join(", ");
+      anomalyLines.push(
+        `\`${ctxPairs}\`${isNumericSpike ? ` *(spike: ${(item.val / Math.max(1e-9, matchedCol.p50)).toFixed(1)}× median)*` : ""}`,
+      );
+    }
+  }
+  if (anomalyLines.length > 0 && (asksSpikesOrErrors || (!asksHighest && !asksLowest))) {
+    parts.push(`• **Anomalies / Error Spikes (${anomalyLines.length}):** ${anomalyLines.slice(0, 4).join("; ")}`);
+  } else if (asksSpikesOrErrors && anomalyLines.length === 0) {
+    parts.push(`• **Anomalies / Error Spikes:** **0** detected`);
   }
 
   // Include concise summary of any additional numeric columns when doing a general file profile

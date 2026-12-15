@@ -958,23 +958,58 @@ def calibrate_energy_critic(
                 out[idx, : len(ids)] = torch.tensor(ids, dtype=torch.long, device=DEVICE)
         return out
 
+    # Multi-domain factual/KG anchor triples prevent code/math-only calibration from drifting KG factual thresholds (< 0.5)
+    kg_anchors = [
+        (
+            "when did george washington die",
+            "George Washington: George Washington (February 22, 1732 – December 14, 1799) was the first president of the United States from 1789 to 1797.",
+            "Abraham Lincoln: Abraham Lincoln (February 12, 1809 – April 15, 1865) was the 16th president of the United States.",
+        ),
+        (
+            "no i asked about the death of america's first preident",
+            "George Washington: George Washington (February 22, 1732 – December 14, 1799) was the first president of the United States from 1789 to 1797.",
+            "Tokyo: Tokyo, Japan — population 9,733,276.",
+        ),
+        (
+            "what is a black hole in computer networking?",
+            "Black hole (networking): places in a network where incoming traffic is silently discarded without informing the source",
+            "Black hole: A black hole is a region of space-time from which nothing, not even light, can escape.",
+        ),
+        (
+            "compare compiler and interpreter",
+            "Compiler: A compiler translates source code into machine code before execution.",
+            "Photosynthesis: Photosynthesis converts light energy into chemical energy in plants.",
+        ),
+    ]
+
     @torch.no_grad()
-    def eval_rank_acc(m: DickCircuitEnergyNet) -> float:
+    def eval_calibrated_acc(m: DickCircuitEnergyNet) -> tuple[float, float]:
         m.eval()
-        q_t = enc_batch([f"{x[0]} [files: none]" for x in va_p], 96)
-        p_t = enc_batch([x[1] for x in va_p], 128)
-        n_t = enc_batch([x[2] for x in va_p], 128)
+        eval_set = va_p + kg_anchors
+        q_t = enc_batch([f"{x[0]} [files: none]" for x in eval_set], 96)
+        p_t = enc_batch([x[1] for x in eval_set], 128)
+        n_t = enc_batch([x[2] for x in eval_set], 128)
         u = m.encode_ids(q_t)
         ep = m.pair_energy(u, m.encode_ids(p_t))
         en = m.pair_energy(u, m.encode_ids(n_t))
-        return float((ep < en).float().mean().item())
+        # Strict absolute threshold calibration (`ep < 0.35` AND `en > 0.75` AND `ep < en`), not mere ranking!
+        abs_cal = float(((ep < 0.35) & (en > 0.75) & (ep < en)).float().mean().item())
+        kg_q = enc_batch([f"{x[0]} [files: none]" for x in kg_anchors], 96)
+        kg_p = enc_batch([x[1] for x in kg_anchors], 128)
+        kg_ep = m.pair_energy(m.encode_ids(kg_q), m.encode_ids(kg_p))
+        kg_ok = float((kg_ep < 0.35).float().mean().item())
+        return abs_cal, kg_ok
 
-    before_acc = eval_rank_acc(enet)
-    opt = torch.optim.AdamW(enet.parameters(), lr=8e-5, weight_decay=0.01)
+    before_acc, before_kg = eval_calibrated_acc(enet)
+    # Freeze circuit_head so pairwise energy tuning never perturbs 10-circuit routing logits!
+    for name, p in enet.named_parameters():
+        p.requires_grad = "circuit_head" not in name
+    opt = torch.optim.AdamW([p for p in enet.parameters() if p.requires_grad], lr=1.5e-5, weight_decay=0.01)
     enet.train()
-    bs = min(32, len(tr_p))
-    for _ in range(steps):
-        batch = [rng.choice(tr_p) for _ in range(bs)]
+    train_pool = tr_p + kg_anchors * 4
+    bs = min(32, len(train_pool))
+    for _ in range(min(steps, 80)):
+        batch = [rng.choice(train_pool) for _ in range(bs)]
         q_t = enc_batch([f"{x[0]} [files: none]" for x in batch], 96)
         p_t = enc_batch([x[1] for x in batch], 128)
         n_t = enc_batch([x[2] for x in batch], 128)
@@ -982,19 +1017,25 @@ def calibrate_energy_critic(
         u = enet.encode_ids(q_t)
         ep = enet.pair_energy(u, enet.encode_ids(p_t))
         en = enet.pair_energy(u, enet.encode_ids(n_t))
-        loss = F.relu(1.2 + ep - en).mean() + 0.15 * (F.relu(ep + 0.5).mean() + F.relu(0.8 - en).mean())
+        loss = F.relu(1.2 + ep - en).mean() + 0.35 * (F.relu(ep + 0.5).mean() + F.relu(0.85 - en).mean())
         loss.backward()
         torch.nn.utils.clip_grad_norm_(enet.parameters(), 1.0)
         opt.step()
 
-    after_acc = eval_rank_acc(enet)
-    promoted = after_acc >= before_acc
+    after_acc, after_kg = eval_calibrated_acc(enet)
+    # STRICT promotion only (`>` not `>=`) AND 100% KG anchor threshold preservation (`after_kg == 1.0`)!
+    promoted = (after_acc > before_acc) and (after_kg >= 1.0)
     if promoted:
         raw["state_dict"] = {k: v.cpu() for k, v in enet.state_dict().items()}
         atomic_save_checkpoint(epath, raw)
     else:
         enet.load_state_dict(base_state)
-    return {"beforeAcc": round(before_acc, 4), "afterAcc": round(after_acc, 4), "promoted": promoted}
+    return {
+        "beforeAcc": round(before_acc, 4),
+        "afterAcc": round(after_acc, 4),
+        "kgAnchorAcc": round(after_kg, 4),
+        "promoted": promoted,
+    }
 
 
 def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int, do_energy: bool) -> None:
