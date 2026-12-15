@@ -515,6 +515,60 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 88: Archimedes Hydrostatic Buoyancy & Neutral-Buoyancy Payload Capacity / Volume-Delta Solver!
+  if (/\b(?:neutrally\s+buoyant|buoyancy\s+force|net\s+buoyancy|extra\s+payload\s+mass)\b/i.test(lo) && /\d/.test(prompt)) {
+    const G_STD = 9.80665;
+    const rhoM = /\b(\d+(?:\.\d+)?)\s*(kg\/m\^?3|kg\/l)\b/i.exec(prompt);
+    const rhoKgM3 = rhoM
+      ? Number(rhoM[1]) * (/kg\/l/i.test(rhoM[2]) ? 1e3 : 1)
+      : /\bseawater\b/i.test(lo)
+        ? 1025.0
+        : 1000.0;
+    const volDeltaM = /\bfrom\s+(\d+(?:\.\d+)?)\s*(L|liters?|m\^?3)\s+to\s+(\d+(?:\.\d+)?)\s*(L|liters?|m\^?3)\b/i.exec(prompt);
+    const massM = /\b(\d+(?:\.\d+)?)\s*kg\b/i.exec(prompt);
+    const dryMassKg = massM ? Number(massM[1]) : 0;
+    if (volDeltaM) {
+      const v1M3 = Number(volDeltaM[1]) * (/^l/i.test(volDeltaM[2]) ? 1e-3 : 1);
+      const v2M3 = Number(volDeltaM[3]) * (/^l/i.test(volDeltaM[4]) ? 1e-3 : 1);
+      const dV = v2M3 - v1M3;
+      const extraPayloadKg = rhoKgM3 * dV;
+      const totalNeutralMassKg = rhoKgM3 * v2M3;
+      const totalPayloadMarginKg = dryMassKg > 0 ? totalNeutralMassKg - dryMassKg : extraPayloadKg;
+      return {
+        handled: true,
+        route: "general:archimedes_neutral_buoyancy_payload_delta",
+        answer:
+          `By **Archimedes' Principle** in fluid of density $\\rho = ${rhoKgM3}\\text{ kg/m}^3$ ($\\Delta V = ${((v2M3 - v1M3) * 1000).toFixed(2)}\\text{ L} = ${dV.toFixed(5)}\\text{ m}^3$):\n\n` +
+          `• **Incremental Neutral-Buoyancy Payload Gain ($\\Delta m = \\rho \\Delta V$):** $$\\Delta m = ${rhoKgM3} \\times ${dV.toFixed(5)} = \\mathbf{${extraPayloadKg.toFixed(4)}\\text{ kg}} \\; (\\Delta F_b = \\mathbf{${(extraPayloadKg * G_STD).toFixed(2)}\\text{ N}})$$` +
+          (dryMassKg > 0
+            ? `\n• **Total Neutral-Buoyancy Payload Margin at $V_2 = ${(v2M3 * 1000).toFixed(2)}\\text{ L}$ ($m_{\\text{hull}} = ${dryMassKg}\\text{ kg}$):** $$m_{\\text{payload,max}} = \\rho V_2 - m_{\\text{hull}} = ${totalNeutralMassKg.toFixed(4)} - ${dryMassKg} = \\mathbf{${totalPayloadMarginKg.toFixed(4)}\\text{ kg}}$$`
+            : ""),
+      };
+    }
+  }
+
+  // Wave 89: Classical Mechanics `Atwood` Two-Mass Pulley Acceleration & Rope Tension (`a = g * |m_1 - m_2| / (m_1 + m_2)`, `T = 2 * m_1 * m_2 * g / (m_1 + m_2)`) Solver!
+  if (/\batwood(?:'?s)?\s+(?:machine|pulley)\b/i.test(lo) && /\d/.test(prompt)) {
+    const massMatches = [...prompt.matchAll(/(\d+(?:\.\d+)?)\s*kg\b/gi)].map((m) => Number(m[1]));
+    if (massMatches.length >= 2) {
+      const m1 = massMatches[0];
+      const m2 = massMatches[1];
+      if (m1 > 0 && m2 > 0) {
+        const G_STD = 9.80665;
+        const acc = (G_STD * Math.abs(m1 - m2)) / (m1 + m2);
+        const tens = (2 * m1 * m2 * G_STD) / (m1 + m2);
+        return {
+          handled: true,
+          route: "general:atwood_machine_acceleration_and_tension",
+          answer:
+            `Analyzing the frictionless **Atwood Machine** ($m_1 = ${m1}\\text{ kg}$, $m_2 = ${m2}\\text{ kg}$, $g = 9.80665\\text{ m/s}^2$):\n\n` +
+            `• **Linear Acceleration ($a = g\\frac{|m_1 - m_2|}{m_1 + m_2}$):** $$a = \\mathbf{${acc.toFixed(4)}\\text{ m/s}^2}$$\n` +
+            `• **Rope Tension ($T = \\frac{2 m_1 m_2 g}{m_1 + m_2}$):** $$T = \\mathbf{${tens.toFixed(4)}\\text{ N}}$$`,
+        };
+      }
+    }
+  }
+
   // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
   if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
     const H_PLANCK = 6.62607015e-34;

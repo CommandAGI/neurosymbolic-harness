@@ -1170,6 +1170,63 @@ export async function runWorkspaceAgentTurn(params: {
     };
   }
 
+  // ── 5b. Live Workspace Multi-Surface Inventory & Summary ("summarize all the files we built in this workspace", "what files are in this workspace?") ──
+  if (
+    files.length > 0 &&
+    !/\b(?:note|notes\.md)\b/i.test(lo) &&
+    /\b(?:summarize|list|show|what\s+files)\b[\s\S]*\b(?:workspace|files\s+we\s+(?:built|created|have|made)|working\s+directory)\b/i.test(
+      lo
+    )
+  ) {
+    const bullets = files.map((f) => {
+      const doc = workspaces.readFile(chatId, f.path);
+      const raw = doc && !doc.isBinary ? doc.content : "";
+      let detail = `${f.surfaceKind}, ${f.size} B`;
+      if (f.path.endsWith(".3d.tsx") && raw) {
+        const p3 = parse3dTsx(raw);
+        detail = `3D CAD assembly · ${p3.parts.length} articulated part(s)`;
+      } else if (f.path.endsWith(".vse.json") && raw) {
+        const pv = parseVseDocument(raw);
+        detail = `Video Sequence Editor timeline · ${pv.clips.length} clip(s)`;
+      } else if (f.path.endsWith(".eda.json") && raw) {
+        try {
+          const eda = JSON.parse(raw) as EdaDocument;
+          detail = `EDA circuit schematic · ${(eda.components || []).length} components, ${(eda.nets || []).length} nets`;
+        } catch {
+          // keep default
+        }
+      } else if (f.path.endsWith(".slides.json") && raw) {
+        try {
+          const dk = JSON.parse(raw) as { slides?: unknown[] };
+          detail = `Presentation deck · ${(dk.slides || []).length} slides`;
+        } catch {
+          // keep default
+        }
+      } else if (f.path.endsWith(".csv") && raw) {
+        const rowsCount = Math.max(0, raw.trim().split(/\r?\n/).length - 1);
+        detail = `Live formula spreadsheet · ${rowsCount} data row(s)`;
+      } else if (f.path.endsWith(".py") && raw) {
+        const fns = [...raw.matchAll(/^(?:def|class)\s+([a-zA-Z_][a-zA-Z0-9_]*)/gm)].map((m) => m[1]);
+        detail = fns.length > 0 ? `Python script · defines ${fns.map((x) => `\`${x}\``).join(", ")}` : `Python script · ${f.size} B`;
+      }
+      return `• **\`${f.path}\`** — ${detail}`;
+    });
+    steps.push({
+      tool: "workspace_summary",
+      args: { count: files.length },
+      ok: true,
+      summary: `Summarized ${files.length} workspace artifact(s)`,
+    });
+    return {
+      handled: true,
+      answer: `Here are the **${files.length} artifact(s)** currently in this chat's workspace:\n\n${bullets.join("\n")}`,
+      steps,
+      touchedFiles: [],
+      focusedFile: activeFile || files[files.length - 1]?.path,
+      traceLines,
+    };
+  }
+
   // ── 6. Notes (`notes.md`) ──
   const activeNote = findTarget("note");
   if (/\b(add|append|write|save|log|summarize)\b.*\b(note|notes|notes\.md)\b/i.test(lo)) {
@@ -1352,7 +1409,7 @@ export async function runWorkspaceAgentTurn(params: {
     /\b(?:write|create|build|code|implement|run|execute)\b[\s\S]*?\b(?:python\s+(?:script|program|code|solver|simulation)|script\s+in\s+(?:this\s+)?workspace|[a-zA-Z0-9_.-]+\.py\b)/i.test(
       text
     ) ||
-    /\b(?:write|create|build|code|implement)\b[\s\S]*?\b(?:python|script)\b[\s\S]*?\b(?:kinematics|jacobian|torques?|pid|actuator|lif|neuron|fibonacci|primes?|sieve|lru)\b/i.test(
+    /\b(?:write|create|build|code|implement)\b[\s\S]*?\b(?:python|script)\b[\s\S]*?\b(?:kinematics|jacobian|torques?|pid|actuator|lif|neuron|fibonacci|primes?|sieve|lru|buoyancy|hydrostatic|archimedes)\b/i.test(
       text
     );
   const saveFileM = /\b(?:write|create|save|put|build)\b.*?\b(?:in|to|as|file)\s+["'`]?([a-zA-Z0-9_./-]+\.(?:py|js|mjs|html|css|json|csv|txt|md))["'`]?/i.exec(text);

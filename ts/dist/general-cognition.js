@@ -441,6 +441,146 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 84: Isentropic `de Laval` Nozzle Area–Mach Ratio (`A / A* = (1 / M) * ((2 / (gamma + 1)) * (1 + ((gamma - 1) / 2) * M^2))^((gamma + 1) / (2 * (gamma - 1)))`) Solver!
+    if (/\b(?:area[-\s–]*mach|de\s+laval\s+nozzle)\b/i.test(lo) && /\d/.test(prompt)) {
+        const mM = /\bmach(?:\s+number)?(?:\s+m)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const gamM = /\bgamma(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const m = mM ? Number(mM[1]) : 0;
+        const gam = gamM ? Number(gamM[1]) : 1.4;
+        if (m > 0 && gam > 1) {
+            const base = (2 / (gam + 1)) * (1 + ((gam - 1) / 2) * m * m);
+            const expn = (gam + 1) / (2 * (gam - 1));
+            const areaRatio = (1 / m) * Math.pow(base, expn);
+            return {
+                handled: true,
+                route: "general:delaval_nozzle_area_mach_ratio",
+                answer: `Applying the **Isentropic \`de Laval\` Area–Mach Relation** at $M = ${m.toFixed(4)}$ ($\\gamma = ${gam}$):\n\n` +
+                    `• **Nozzle Exit-to-Throat Area Ratio ($A / A^*$):** $$\\frac{A}{A^*} = \\frac{1}{M}\\left[\\frac{2}{\\gamma + 1}\\left(1 + \\frac{\\gamma - 1}{2}M^2\\right)\\right]^{\\frac{\\gamma + 1}{2(\\gamma - 1)}} = \\mathbf{${areaRatio.toFixed(4)}}$$`,
+            };
+        }
+    }
+    // Wave 88: Archimedes Hydrostatic Buoyancy & Neutral-Buoyancy Payload Capacity / Volume-Delta Solver!
+    if (/\b(?:neutrally\s+buoyant|buoyancy\s+force|net\s+buoyancy|extra\s+payload\s+mass)\b/i.test(lo) && /\d/.test(prompt)) {
+        const G_STD = 9.80665;
+        const rhoM = /\b(\d+(?:\.\d+)?)\s*(kg\/m\^?3|kg\/l)\b/i.exec(prompt);
+        const rhoKgM3 = rhoM
+            ? Number(rhoM[1]) * (/kg\/l/i.test(rhoM[2]) ? 1e3 : 1)
+            : /\bseawater\b/i.test(lo)
+                ? 1025.0
+                : 1000.0;
+        const volDeltaM = /\bfrom\s+(\d+(?:\.\d+)?)\s*(L|liters?|m\^?3)\s+to\s+(\d+(?:\.\d+)?)\s*(L|liters?|m\^?3)\b/i.exec(prompt);
+        const massM = /\b(\d+(?:\.\d+)?)\s*kg\b/i.exec(prompt);
+        const dryMassKg = massM ? Number(massM[1]) : 0;
+        if (volDeltaM) {
+            const v1M3 = Number(volDeltaM[1]) * (/^l/i.test(volDeltaM[2]) ? 1e-3 : 1);
+            const v2M3 = Number(volDeltaM[3]) * (/^l/i.test(volDeltaM[4]) ? 1e-3 : 1);
+            const dV = v2M3 - v1M3;
+            const extraPayloadKg = rhoKgM3 * dV;
+            const totalNeutralMassKg = rhoKgM3 * v2M3;
+            const totalPayloadMarginKg = dryMassKg > 0 ? totalNeutralMassKg - dryMassKg : extraPayloadKg;
+            return {
+                handled: true,
+                route: "general:archimedes_neutral_buoyancy_payload_delta",
+                answer: `By **Archimedes' Principle** in fluid of density $\\rho = ${rhoKgM3}\\text{ kg/m}^3$ ($\\Delta V = ${((v2M3 - v1M3) * 1000).toFixed(2)}\\text{ L} = ${dV.toFixed(5)}\\text{ m}^3$):\n\n` +
+                    `• **Incremental Neutral-Buoyancy Payload Gain ($\\Delta m = \\rho \\Delta V$):** $$\\Delta m = ${rhoKgM3} \\times ${dV.toFixed(5)} = \\mathbf{${extraPayloadKg.toFixed(4)}\\text{ kg}} \\; (\\Delta F_b = \\mathbf{${(extraPayloadKg * G_STD).toFixed(2)}\\text{ N}})$$` +
+                    (dryMassKg > 0
+                        ? `\n• **Total Neutral-Buoyancy Payload Margin at $V_2 = ${(v2M3 * 1000).toFixed(2)}\\text{ L}$ ($m_{\\text{hull}} = ${dryMassKg}\\text{ kg}$):** $$m_{\\text{payload,max}} = \\rho V_2 - m_{\\text{hull}} = ${totalNeutralMassKg.toFixed(4)} - ${dryMassKg} = \\mathbf{${totalPayloadMarginKg.toFixed(4)}\\text{ kg}}$$`
+                        : ""),
+            };
+        }
+    }
+    // Wave 89: Classical Mechanics `Atwood` Two-Mass Pulley Acceleration & Rope Tension (`a = g * |m_1 - m_2| / (m_1 + m_2)`, `T = 2 * m_1 * m_2 * g / (m_1 + m_2)`) Solver!
+    if (/\batwood(?:'?s)?\s+(?:machine|pulley)\b/i.test(lo) && /\d/.test(prompt)) {
+        const massMatches = [...prompt.matchAll(/(\d+(?:\.\d+)?)\s*kg\b/gi)].map((m) => Number(m[1]));
+        if (massMatches.length >= 2) {
+            const m1 = massMatches[0];
+            const m2 = massMatches[1];
+            if (m1 > 0 && m2 > 0) {
+                const G_STD = 9.80665;
+                const acc = (G_STD * Math.abs(m1 - m2)) / (m1 + m2);
+                const tens = (2 * m1 * m2 * G_STD) / (m1 + m2);
+                return {
+                    handled: true,
+                    route: "general:atwood_machine_acceleration_and_tension",
+                    answer: `Analyzing the frictionless **Atwood Machine** ($m_1 = ${m1}\\text{ kg}$, $m_2 = ${m2}\\text{ kg}$, $g = 9.80665\\text{ m/s}^2$):\n\n` +
+                        `• **Linear Acceleration ($a = g\\frac{|m_1 - m_2|}{m_1 + m_2}$):** $$a = \\mathbf{${acc.toFixed(4)}\\text{ m/s}^2}$$\n` +
+                        `• **Rope Tension ($T = \\frac{2 m_1 m_2 g}{m_1 + m_2}$):** $$T = \\mathbf{${tens.toFixed(4)}\\text{ N}}$$`,
+                };
+            }
+        }
+    }
+    // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
+    if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
+        const H_PLANCK = 6.62607015e-34;
+        const vM = /\b(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(km\/s|m\/s)\b/i.exec(prompt);
+        const mExplicit = /\bmass(?:\s+m)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(g|kg)\b/i.exec(prompt);
+        const vMs = vM ? Number(vM[1]) * (vM[2].toLowerCase() === "km/s" ? 1e3 : 1) : 0;
+        let massKg = mExplicit ? Number(mExplicit[1]) * (mExplicit[2].toLowerCase() === "g" ? 1e-3 : 1) : 0;
+        let particleLabel = "particle";
+        if (!massKg) {
+            if (/\belectron\b/i.test(lo)) {
+                massKg = 9.1093837015e-31;
+                particleLabel = "electron";
+            }
+            else if (/\bproton\b/i.test(lo)) {
+                massKg = 1.67262192369e-27;
+                particleLabel = "proton";
+            }
+            else if (/\bneutron\b/i.test(lo)) {
+                massKg = 1.67492749804e-27;
+                particleLabel = "neutron";
+            }
+        }
+        if (massKg > 0 && vMs > 0) {
+            const lamM = H_PLANCK / (massKg * vMs);
+            const lamNm = lamM * 1e9;
+            const lamPm = lamM * 1e12;
+            return {
+                handled: true,
+                route: "general:de_broglie_matter_wave_wavelength",
+                answer: `Applying the **de Broglie Matter-Wave Relation** ($\\lambda = h / (m v)$) for ${particleLabel} ($m = ${massKg.toExponential(4)}\\text{ kg}$, $v = ${vMs.toExponential(4)}\\text{ m/s}$):\n\n` +
+                    `• **de Broglie Wavelength ($\\lambda$):** $$\\lambda = \\frac{6.6261 \\times 10^{-34}}{${massKg.toExponential(4)} \\times ${vMs.toExponential(4)}} = \\mathbf{${lamM.toExponential(4)}\\text{ m}} \\; (\\mathbf{${lamNm.toFixed(4)}\\text{ nm}} = \\mathbf{${lamPm.toFixed(2)}\\text{ pm}})$$`,
+            };
+        }
+    }
+    // Wave 87: Optics `Fresnel` Normal-Incidence Power Reflectance & Transmittance (`R = ((n_1 - n_2) / (n_1 + n_2))^2`, `T = 1 - R`) Solver!
+    if (/\bfresnel\b[\s\S]*\b(?:reflectance|reflection|normal\s+incidence|refractive)\b/i.test(lo) && /\d/.test(prompt)) {
+        const n1M = /\b(?:n_?1|incident\s+index|from\s+(?:air\s+)?index)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const n2M = /\b(?:n_?2|substrate\s+index|glass\s+index|transmitted\s+index|into\s+(?:glass\s+)?index)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (n1M && n2M) {
+            const n1 = Number(n1M[1]);
+            const n2 = Number(n2M[1]);
+            if (n1 > 0 && n2 > 0) {
+                const refl = Math.pow((n1 - n2) / (n1 + n2), 2);
+                const trans = 1 - refl;
+                return {
+                    handled: true,
+                    route: "general:fresnel_normal_incidence_reflectance",
+                    answer: `Applying **Fresnel's Normal-Incidence Equations** across interface $n_1 = ${n1} \\to n_2 = ${n2}$:\n\n` +
+                        `• **Power Reflectance ($R$):** $$R = \\left(\\frac{n_1 - n_2}{n_1 + n_2}\\right)^2 = \\mathbf{${refl.toFixed(4)}} \\; (\\mathbf{${(refl * 100).toFixed(2)}\\%})$$\n` +
+                        `• **Power Transmittance ($T = 1 - R$):** $$T = \\mathbf{${trans.toFixed(4)}} \\; (\\mathbf{${(trans * 100).toFixed(2)}\\%})$$`,
+                };
+            }
+        }
+    }
+    // Wave 85: Architectural Acoustics `Sabine` Reverberation Time (`RT_60 = 0.161 * V / A`) Solver!
+    if (/\bsabine(?:'?s)?\b[\s\S]*\b(?:reverberation|rt_?60|absorption)\b|\brt_?60\b[\s\S]*\bvolume\b/i.test(lo) && /\d/.test(prompt)) {
+        const vM = /\bvolume(?:\s+v)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:m\^?3|cubic\s+meters?)?\b/i.exec(prompt);
+        const aM = /\b(?:absorption|sabins?)(?:\s+area)?(?:\s+a)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (vM && aM) {
+            const vol = Number(vM[1]);
+            const absA = Number(aM[1]);
+            if (vol > 0 && absA > 0) {
+                const rt60 = (0.161 * vol) / absA;
+                return {
+                    handled: true,
+                    route: "general:sabine_reverberation_time_rt60",
+                    answer: `Applying **Sabine's Reverberation Equation** for room volume $V = ${vol}\\text{ m}^3$ and effective absorption $A = ${absA}\\text{ sabins}$:\n\n` +
+                        `• **60-dB Decay Reverberation Time ($RT_{60} = 0.161 V / A$):** $$RT_{60} = \\frac{0.161 \\times ${vol}}{${absA}} = \\mathbf{${rt60.toFixed(4)}\\text{ s}}$$`,
+                };
+            }
+        }
+    }
     // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
     if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
         const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

@@ -8136,6 +8136,205 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 208. Wave 88A: Epistemic Triangular Variance + Mean QA, Fresnel Reflectance, Lebesgue Differentiation & Weyl Essential Spectrum (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave88_triangular_fresnel_lebesguediff_and_weyless",
+    category: "wave88_triangular_fresnel_lebesguediff_weyless_vptree_eliasfano_cachestat_aqe_xlstm_buoyancy",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A triangular distribution has minimum 0, maximum 12, and mode 6. Triangular variance is 12.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b6\b/,
+      },
+      {
+        prompt: "Triangular variance is 6",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that triangular distribution, what is the triangular mean?",
+        mustMatch: /Triangular Mean = 6/,
+      },
+      {
+        prompt:
+          "ingest this spec: Incident refractive index is 1.0. Transmitted refractive index is 1.5. Fresnel power reflectance is 12%.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*4%/,
+      },
+      {
+        prompt: "Fresnel power reflectance is 4%",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove the Lebesgue differentiation theorem via Hardy-Littlewood maximal weak-(1,1) bound",
+        mustMatch: /HARD_VERIFIED[\s\S]*Vitali/i,
+      },
+      {
+        prompt:
+          "prove the Lebesgue differentiation theorem holds at every point including jump discontinuity for the Heaviside indicator",
+        mustMatch: /FALSIFIED[\s\S]*1\/2/i,
+      },
+      {
+        prompt:
+          "prove Weyl's essential spectrum theorem holds for non-compact identity perturbation on l^2",
+        mustMatch: /FALSIFIED[\s\S]*\{1\}/i,
+      },
+    ],
+  },
+
+  // ── 209. Wave 88B: Multi-Turn VPTree -> vptree_knn, EliasFano, cachestat, AQE Skew-Join, xLSTM, Archimedes Buoyancy Script & Workspace Summary ──
+  {
+    sessionId: "fuzz_wave88_vptree_eliasfano_cachestat_aqe_xlstm_buoyancy_summary",
+    category: "wave88_triangular_fresnel_lebesguediff_weyless_vptree_eliasfano_cachestat_aqe_xlstm_buoyancy",
+    turns: [
+      {
+        prompt:
+          "write Yianilos's `VPTree` metric ball-tree class in python with `range_search(query, tau)`",
+        mustMatch: /class VPTree/,
+        pyAssert:
+          "vp = VPTree([(0.0, 0.0), (1.0, 0.0), (10.0, 10.0)]); assert [p for _, p in vp.range_search((0.0, 0.0), 1.5)] == [(0.0, 0.0), (1.0, 0.0)]",
+      },
+      {
+        prompt:
+          "now extend the VPTree with `vptree_knn(tree, query, k)` returning the k nearest points",
+        mustMatch: /def vptree_knn/,
+        pyAssert:
+          "vp = VPTree([(0.0, 0.0), (1.0, 1.0), (5.0, 5.0)]); assert [p for _, p in vptree_knn(vp, (0.9, 1.1), 2)] == [(1.0, 1.0), (0.0, 0.0)]",
+      },
+      {
+        prompt:
+          "write an `EliasFano` quasi-succinct monotone integer sequence class in python with `get(idx)` and `next_geq(target)`",
+        mustMatch: /class EliasFano/,
+        pyAssert:
+          "ef = EliasFano([2, 3, 5, 7, 11, 13, 24]); assert ef.get(4) == 11 and ef.next_geq(8) == 11",
+      },
+      {
+        prompt:
+          "how does the Linux cachestat(2) syscall inspect page-cache residency via XArray walks without mincore(2) mmap_lock VMA thrashing?",
+        mustMatch: /cachestat[\s\S]*XArray/,
+      },
+      {
+        prompt:
+          "how does Adaptive Query Execution (AQE) handle join skew and dynamic broadcast demotion at shuffle checkpoints?",
+        mustMatch: /Adaptive Query Execution[\s\S]*Broadcast/i,
+      },
+      {
+        prompt:
+          "how does xLSTM combine sLSTM exponential gating and mLSTM matrix covariance memory to reach parallel LLM training parity?",
+        mustMatch: /sLSTM[\s\S]*mLSTM/,
+      },
+      {
+        prompt:
+          "write a python script `buoyancy_sim.py` in this workspace that computes net buoyancy force in N for a 12 L hull weighing 9.5 kg in seawater (1025 kg/m^3) and run it",
+        mustMatch: /buoyancy_sim\.py[\s\S]*net_buoyancy_N/,
+        expectFile: "buoyancy_sim.py",
+      },
+      {
+        prompt:
+          "summarize all the files we built in this workspace",
+        mustMatch: /buoyancy_sim\.py[\s\S]*analyze_buoyancy/,
+      },
+    ],
+  },
+
+  // ── 210. Wave 89A: Epistemic Arcsine Variance + Mean QA, Atwood Pulley Acceleration, Helly d-Dim & Borsuk-Ulam (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave89_arcsine_atwood_hellyddim_and_borsukulam",
+    category: "wave89_arcsine_atwood_hellyddim_borsukulam_quadtree_minhashlsh_mseal_followerread_stripedhyena_compton",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: An arcsine distribution spans from 0 to 8. Arcsine variance is 16.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b8\b/,
+      },
+      {
+        prompt: "Arcsine variance is 8",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that arcsine distribution, what is the arcsine mean?",
+        mustMatch: /Arcsine Mean = 4/,
+      },
+      {
+        prompt:
+          "ingest this spec: Pulley mass A is 3 kg. Pulley mass B is 1 kg. Atwood pulley acceleration is 7.5 m/s^2.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*4\.9033/,
+      },
+      {
+        prompt: "Atwood pulley acceleration is 4.9033 m/s^2",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove Helly's d-dimensional convex intersection theorem by induction using Radon's affine dependence lemma",
+        mustMatch: /HARD_VERIFIED[\s\S]*Radon/i,
+      },
+      {
+        prompt:
+          "prove Helly's d-dimensional theorem holds with only d-wise pairwise intersections in R^2",
+        mustMatch: /FALSIFIED[\s\S]*triangle/i,
+      },
+      {
+        prompt:
+          "prove the Borsuk-Ulam antipodal theorem holds when mapping S^n into R^{n+1}",
+        mustMatch: /FALSIFIED[\s\S]*2x/i,
+      },
+    ],
+  },
+
+  // ── 211. Wave 89B: Multi-Turn QuadTree -> Circle Count, MinHashLSH, Linux mseal, Follower Reads, StripedHyena, Buoyancy Delta & Compton Recoil ──
+  {
+    sessionId: "fuzz_wave89_quadtree_minhashlsh_mseal_followerread_stripedhyena_compton",
+    category: "wave89_arcsine_atwood_hellyddim_borsukulam_quadtree_minhashlsh_mseal_followerread_stripedhyena_compton",
+    turns: [
+      {
+        prompt:
+          "write a 2D spatial `QuadTree` class in python with `insert(x, y)` and `query_rect(rx0, ry0, rx1, ry1)`",
+        mustMatch: /class QuadTree/,
+        pyAssert:
+          "qt = QuadTree(0, 0, 100, 100, 2)\nfor x, y in [(10,10),(20,20),(80,80)]: qt.insert(x, y)\nassert qt.query_rect(5, 5, 25, 25) == [(10,10),(20,20)]",
+      },
+      {
+        prompt:
+          "now extend the QuadTree with `quadtree_count_circle(qt, cx, cy, r)` counting points inside a circle",
+        mustMatch: /def quadtree_count_circle/,
+        pyAssert:
+          "qt = QuadTree(0, 0, 100, 100, 2)\nfor x, y in [(10,10),(12,11),(80,80)]: qt.insert(x, y)\nassert quadtree_count_circle(qt, 10, 10, 5.0) == 2",
+      },
+      {
+        prompt:
+          "write Broder's banded `MinHashLSH` class in python with `insert(doc_id, tokens)` and `query_candidates(tokens)`",
+        mustMatch: /class MinHashLSH/,
+        pyAssert:
+          "lsh = MinHashLSH(16, 4); lsh.insert('d1', {'a','b','c','d','e'}); assert 'd1' in lsh.query_candidates({'a','b','c','d','z'})",
+      },
+      {
+        prompt:
+          "how does the Linux mseal(2) memory sealing syscall protect browser JIT and RELRO VMAs against mprotect and munmap attacks?",
+        mustMatch: /mseal[\s\S]*VM_SEALED/,
+      },
+      {
+        prompt:
+          "how do Follower Reads in CockroachDB and TiDB use ReadIndex and Closed Timestamps to eliminate cross-region WAN Raft RTT?",
+        mustMatch: /ReadIndex[\s\S]*closed_timestamp/,
+      },
+      {
+        prompt:
+          "how does StripedHyena in Evo combine O(N log N) FFT long convolutions with sparse GQA attention?",
+        mustMatch: /FFT[\s\S]*25%/,
+      },
+      {
+        prompt:
+          "if we increase hull volume from 12 L to 15 L at the same 9.5 kg mass, how much extra payload mass in kg can it carry neutrally buoyant in 1025 kg/m^3 seawater?",
+        mustMatch: /3\.0750\\text\{ kg\}/,
+      },
+      {
+        prompt:
+          "For an Atwood machine with masses 3 kg and 1 kg, calculate the linear acceleration and rope tension",
+        mustMatch: /4\.9033[\s\S]*14\.7100/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

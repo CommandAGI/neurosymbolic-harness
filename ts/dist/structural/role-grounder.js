@@ -152,7 +152,8 @@ export function groundAffordancesAndRoles(prompt, baseBindings) {
                 : 95;
     }
     // 7. Computational Complexity / Arithmetic Carry / Fixed-Depth Transformer Circuit Analysis
-    if (/\b(carry|carrying|ripple[\s-]*carry|long\s+addition|multi[\s-]*digit\s+(?:addition|arithmetic|multiplication)|parity)\b/i.test(lo) &&
+    if (/\b(carry(?:\s+(?:bits?|chains?|propagation|lookahead)|\s+in\s+(?:long\s+|binary\s+|multi[-\s]*digit\s+)?addition)|carrying(?:\s+in\s+(?:long\s+|binary\s+|multi[-\s]*digit\s+)?addition)?|ripple[\s-]*carry|long\s+addition|multi[\s-]*digit\s+(?:addition|arithmetic|multiplication)|(?:bit|boolean|binary|xor|circuit|ac\^?0|tc\^?0)\s+parity|parity\s+(?:bits?|functions?|checks?|circuits?|problem))\b/i.test(lo) &&
+        !/\bcarry\s+(?:out|over\s+context|payload|traffic|passengers)\b/i.test(lo) &&
         /\b(neural\s+nets?|neural\s+networks?|transformers?|attention|llms?|models?|layers?|circuit|wire\s+capacity)\b/i.test(lo)) {
         signals.push("cs.complexity");
         bindings.operation_family = /multiplication/i.test(lo)

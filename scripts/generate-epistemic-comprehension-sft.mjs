@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 12200;
+  const totalFamilies = 12600;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 122;
+    const kind = i % 126;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1967,7 +1967,7 @@ async function main() {
           family: "bates_uniform_mean_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 121) {
       // 122. Compton X-Ray Photon Scattering Wavelength Shift (Delta lambda = 2.4263 * (1 - cos(theta)) pm) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Compton scattering angle is 90 deg. Compton wavelength shift is 4.8 pm.`;
@@ -1980,6 +1980,66 @@ async function main() {
             [`Compton wavelength shift is 2.4263 pm`, r2.answer],
           ],
           family: "compton_xray_wavelength_shift_and_repair",
+        });
+      }
+    } else if (kind === 122) {
+      // 123. Triangular Distribution Variance ((a^2 + b^2 + c^2 - ab - ac - bc) / 18) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A triangular distribution has minimum 0, maximum 12, and mode 6. Triangular variance is 12.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Triangular variance is 6`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this triangular distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Triangular variance is 6`, r2.answer],
+          ],
+          family: "triangular_distribution_variance_and_repair",
+        });
+      }
+    } else if (kind === 123) {
+      // 124. Fresnel Normal-Incidence Optical Power Reflectance (100 * ((n_1 - n_2) / (n_1 + n_2))^2 %) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Incident refractive index is 1.0. Transmitted refractive index is 1.5. Fresnel power reflectance is 12%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Fresnel power reflectance is 4%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Fresnel reflectance spec: ${passage}`, conciseReportReply(r1)],
+            [`Fresnel power reflectance is 4%`, r2.answer],
+          ],
+          family: "fresnel_normal_reflectance_and_repair",
+        });
+      }
+    } else if (kind === 124) {
+      // 125. Arcsine Distribution Variance ((b - a)^2 / 8) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An arcsine distribution spans from 0 to 8. Arcsine variance is 16.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Arcsine variance is 8`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this arcsine distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Arcsine variance is 8`, r2.answer],
+          ],
+          family: "arcsine_distribution_variance_and_repair",
+        });
+      }
+    } else {
+      // 126. Atwood Two-Mass Pulley Acceleration (g * |m_1 - m_2| / (m_1 + m_2)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Pulley mass A is 3 kg. Pulley mass B is 1 kg. Atwood pulley acceleration is 7.5 m/s^2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Atwood pulley acceleration is 4.9033 m/s^2`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Atwood machine spec: ${passage}`, conciseReportReply(r1)],
+            [`Atwood pulley acceleration is 4.9033 m/s^2`, r2.answer],
+          ],
+          family: "atwood_pulley_acceleration_and_repair",
         });
       }
     }

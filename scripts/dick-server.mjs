@@ -5425,7 +5425,7 @@ const server = http.createServer(async (req, res) => {
 
         // Compositional Multi-Concept & Relational KG Synthesis for open-ended "how/why/what happens/what role" & anaphoric follow-up questions
         const isQuantitativePhysicsCalcQuery =
-          /\b(?:moving\s+at|travell?ing\s+at|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|ohms?|v|a|kg))\b/i.test(
+          /\b(?:moving\s+at|travell?ing\s+at|neutrally\s+buoyant|buoyancy\s+force|compton\s+scatter|at\s+\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*(?:m\/s|km\/h|hz|khz|mhz|nm|pm|ev|bar|kpa|mpa|pa|ohms?|v|a|kg)|(?:\d+(?:\.\d+)?)\s*(?:kg\/m\^?3|g\/cm\^?3|kg\/l))\b/i.test(
             effectiveText,
           );
         const multiKg = !isQuantitativePhysicsCalcQuery

@@ -89,6 +89,50 @@ ${outFile ? `    with open(${JSON.stringify(outFile)}, "w", encoding="utf-8") as
             description: "Leaky Integrate-and-Fire (LIF) spiking neuron Euler ODE integrator with refractory period, ISI, and firing-rate verification",
         };
     }
+    // 1b. Archimedes Hydrostatic Buoyancy & Neutral-Buoyancy Payload Simulator
+    if (/\b(?:buoyancy|hydrostatic|neutrally\s+buoyant)\b/i.test(lo)) {
+        const fn = explicitFilename || "buoyancy_sim.py";
+        const volM = /\b(\d+(?:\.\d+)?)\s*(L|liters?|m\^?3)\b/i.exec(prompt);
+        const massM = /\b(?:weighing|mass(?:\s+of)?)\s*(\d+(?:\.\d+)?)\s*kg\b/i.exec(prompt);
+        const rhoM = /\b(\d+(?:\.\d+)?)\s*(kg\/m\^?3|kg\/L)\b/i.exec(prompt);
+        const volM3 = volM ? Number(volM[1]) * (/^l/i.test(volM[2]) ? 1e-3 : 1) : 0.012;
+        const massKg = massM ? Number(massM[1]) : 9.5;
+        const rhoKgM3 = rhoM ? Number(rhoM[1]) * (/kg\/l/i.test(rhoM[2]) ? 1e3 : 1) : 1025.0;
+        const code = `"""Archimedes Hydrostatic Buoyancy & Neutral-Buoyancy Payload Simulator."""
+import json
+
+G_STD = 9.80665
+
+def analyze_buoyancy(volume_m3: float = ${volM3}, dry_mass_kg: float = ${massKg}, fluid_density_kg_m3: float = ${rhoKgM3}) -> dict:
+    displaced_mass_kg = fluid_density_kg_m3 * volume_m3
+    buoyant_force_n = displaced_mass_kg * G_STD
+    weight_force_n = dry_mass_kg * G_STD
+    net_buoyancy_n = buoyant_force_n - weight_force_n
+    neutral_payload_margin_kg = displaced_mass_kg - dry_mass_kg
+    return {
+        "volume_L": round(volume_m3 * 1000.0, 4),
+        "dry_mass_kg": round(dry_mass_kg, 4),
+        "fluid_density_kg_m3": round(fluid_density_kg_m3, 4),
+        "displaced_fluid_mass_kg": round(displaced_mass_kg, 4),
+        "buoyant_force_N": round(buoyant_force_n, 4),
+        "gravity_weight_N": round(weight_force_n, 4),
+        "net_buoyancy_N": round(net_buoyancy_n, 4),
+        "neutral_payload_margin_kg": round(neutral_payload_margin_kg, 4),
+    }
+
+if __name__ == "__main__":
+    res = analyze_buoyancy()
+    assert abs(res["net_buoyancy_N"] - (res["buoyant_force_N"] - res["gravity_weight_N"])) < 1e-2
+    print("Archimedes Hydrostatic Buoyancy Analysis:", json.dumps(res, indent=2))
+${outFile ? `    with open(${JSON.stringify(outFile)}, "w", encoding="utf-8") as f:\n        json.dump(res, f, indent=2)\n` : ""}`;
+        return {
+            filename: fn,
+            code,
+            domain: "marine_hydrostatics",
+            expectedStdoutPattern: /net_buoyancy_N/,
+            description: "Archimedes hydrostatic buoyancy & neutral-buoyancy payload margin simulator",
+        };
+    }
     // 2. Fibonacci sequence
     if (/\bfib(?:onacci)?\b/i.test(lo)) {
         const fn = explicitFilename || "compute_fib.py";

@@ -202,7 +202,7 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
   // Split compound clauses on `, then `, `, and <verb>`, `, <verb>`, ` and then `, ` then `, `;`, or ` and <imperative-verb>`
   const rawClauses = masked
     .split(
-      /\s*(?:,\s*then\s+|,?\s+and\s+then\s+|\s+then\s+|;\s*|(?:,\s*and\s+|,\s+|\s+and\s+)(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list)\b))/i,
+      /\s*(?:,\s*then\s+|,?\s+and\s+then\s+|\s+then\s+|;\s*|(?:,\s*and\s+|,\s+|\s+and\s+)(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list|check|print|display|inspect|get)\b))/i,
     )
     .map((c) =>
       unmask(c)
@@ -408,6 +408,30 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
         expectedFile: { path: filePath, content: rawContent || undefined },
         rawClause: clause,
       });
+      continue;
+    }
+
+    // 3d. Colloquial OS inspection subgoals ("check the current directory", "check disk space", "check current user", "check kernel version")
+    const colloquialSysM =
+      /^(?:check|print|show|display|inspect|get)\s+(?:the\s+)?(current\s+(?:working\s+)?directory|working\s+directory|pwd|disk\s+(?:space|usage)|current\s+user|whoami|kernel\s+version|system\s+uname|running\s+processes)$/i.exec(
+        clause,
+      );
+    if (colloquialSysM) {
+      const targetKind = colloquialSysM[1].toLowerCase();
+      const mappedCmd = /directory|pwd/.test(targetKind)
+        ? "pwd"
+        : /disk/.test(targetKind)
+          ? "df -h"
+          : /user|whoami/.test(targetKind)
+            ? "whoami"
+            : /kernel|uname/.test(targetKind)
+              ? "uname -a"
+              : "ps aux";
+      if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+        subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+        terminalContextActive = true;
+      }
+      subgoals.push({ kind: "shell_command", command: mappedCmd, rawClause: clause });
       continue;
     }
 

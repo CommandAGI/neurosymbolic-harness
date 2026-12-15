@@ -111,12 +111,16 @@ export function extractExplicitDesignKickoffSubject(text) {
     if (/\b(\.slides\.json|\.3d\.tsx|\.vse\.json|\.eda\.json|\.world\.json|\.py\b|\.html\b|pitch\s*deck|slide\s*deck|checklist|spreadsheet|background\s+agents?|subagents?|rest\s+api|crud\s+api|fastapi|express\s+app|electron\s+app|react\s+app)\b/i.test(t)) {
         return null;
     }
+    // Strip trailing second-sentence helper asks ("help me think through...", "what are the core subsystems?", "where should we start?")
+    const firstClause = t
+        .replace(/[.?!]+\s*(?:help\s+me\b|can\s+you\b|could\s+you\b|what\s+(?:are|should)\b|where\s+should\b|how\s+should\b|let'?s\s+(?:think|start|break)\b).*$/i, "")
+        .trim();
     const patterns = [
-        /^(?:(?:hey|hi|ok|okay|so|wait|actually|scratch\s+that|never\s*mind)[,.\s—–-]*)*(?:let'?s|lets|we\s+should|can\s+we|could\s+we|shall\s+we)\s+(?:switch\s+to\s+(?:designing|building|making)?|pivot\s+to\s+(?:designing|building|making)?|design|build|make|create|architect|engineer|prototype|invent|develop)\s+(.+)$/i,
-        /^(?:(?:actually|scratch\s+that|instead)[,.\s—–-]*)*(?:i\s+want\s+to|i'?d\s+like\s+to|i\s+am\s+trying\s+to|i'?m\s+building|we'?re\s+designing|we'?re\s+building|help\s+me|switch\s+to)\s+(?:design(?:ing)?|build(?:ing)?|architect(?:ing)?|engineer(?:ing)?|prototype|invent)?\s*(.+)$/i,
+        /^(?:(?:hey|hi|hello|yo|ok|okay|so|wait|actually|scratch\s+that|never\s*mind)[!,.\s—–-]*)*(?:let'?s|lets|we\s+should|can\s+we|could\s+we|shall\s+we)\s+(?:switch\s+to\s+(?:designing|building|making)?|pivot\s+to\s+(?:designing|building|making)?|design|build|make|create|architect|engineer|prototype|invent|develop)\s+(.+)$/i,
+        /^(?:(?:hey|hi|hello|yo|ok|okay|so|actually|scratch\s+that|instead)[!,.\s—–-]*)*(?:i\s+want\s+to|i'?d\s+like\s+to|i\s+am\s+trying\s+to|i\s+am|i'?m|im|we'?re|we\s+are|help\s+me|switch\s+to)\s+(?:design(?:ing)?|build(?:ing)?|architect(?:ing)?|engineer(?:ing)?|prototyp(?:e|ing)|invent(?:ing)?)\s+(.+)$/i,
     ];
     for (const rx of patterns) {
-        const m = rx.exec(t);
+        const m = rx.exec(firstClause);
         if (m && m[1]) {
             // Do not treat "make a 3d file..." or "draw it" as a project kickoff subject
             if (/\b(?:3d\s+(?:file|model|scene|cad)|sketch|diagram|blueprint)\b/i.test(m[1]))
@@ -145,8 +149,12 @@ export function extractExplicitArchitectureSubject(text) {
 export function extractSketchRequest(text) {
     const t = text.trim();
     const lo = t.toLowerCase();
-    // Skip if user explicitly asked for a 3D file/scene rather than a 2D sketch/drawing
-    if (/\b(3d\s+(?:file|scene|model|assembly|cad)|\.3d\.tsx)\b/i.test(lo)) {
+    // Skip if user explicitly asked for a 3D file/scene, code implementation, streaming data-structure "sketch", or probability sampling "draw"
+    if (/\b(3d\s+(?:file|scene|model|assembly|cad)|\.3d\.tsx)\b/i.test(lo) ||
+        /\b(?:write|implement|code|refactor|debug)\b[\s\S]*\b(?:in\s+(?:python|typescript|javascript|rust|c\+\+|go)|class|function|def)\b/i.test(lo) ||
+        /\b(?:count[-\s]*min|countsketch|count\s+sketch|hyperloglog|minhash|ams|t[-\s]*digest|theta|kll|frequent[-\s]*directions)\s+sketch\b/i.test(lo) ||
+        /\bsketch\s+(?:class|algorithm|data\s+structure|estimator)\b/i.test(lo) ||
+        /\bdraw(?:n|s|ing)?\s+(?:random|uniform|iid|samples?|balls?|cards?|wafers?|without\s+replacement|with\s+replacement)\b/i.test(lo)) {
         return { matched: false, explicitSubject: null };
     }
     const isSketch = /\b(?:can\s+you|could\s+you|please|ok\s+but\s+can\s+you|now)?\s*(?:draw|sketch|illustrate|diagram|blueprint)\b/i.test(lo) ||

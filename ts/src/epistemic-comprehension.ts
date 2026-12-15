@@ -147,6 +147,10 @@ export interface ComprehensionProbeResult {
     | "non_inverting_opamp_voltage_gain_conservation"
     | "bates_uniform_mean_variance_reconciliation"
     | "compton_xray_wavelength_shift_conservation"
+    | "triangular_distribution_variance_reconciliation"
+    | "fresnel_normal_reflectance_conservation"
+    | "arcsine_distribution_variance_reconciliation"
+    | "atwood_pulley_acceleration_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -2054,6 +2058,57 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const triangularM = !matchedAny
+        ? /^(?:a\s+|the\s+)?triangular\s+distribution\s+has\s+minimum\s+(-?\d+(?:\.\d+)?)\s*,\s*maximum\s+(-?\d+(?:\.\d+)?)\s*,?\s+and\s+mode\s+(-?\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (triangularM) {
+        const aT = Number(triangularM[1]);
+        const bT = Number(triangularM[2]);
+        const cT = Number(triangularM[3]);
+        if (bT > aT && cT >= aT && cT <= bT) {
+          definedInText["triangular distribution"] = "Triangular(a, b, c) piecewise-linear bounded distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "triangular distribution",
+            relation: `TriangularSpec:${aT}|${bT}|${cT}`,
+            object: `Triangular(a=${aT}, b=${bT}, c=${cT})`,
+            numericValue: (aT * aT + bT * bT + cT * cT - aT * bT - aT * cT - bT * cT) / 18,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const arcsineM = !matchedAny
+        ? /^(?:an\s+|a\s+|the\s+)?arcsine\s+distribution\s+spans\s+from\s+(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (arcsineM) {
+        const aA = Number(arcsineM[1]);
+        const bA = Number(arcsineM[2]);
+        if (bA > aA) {
+          definedInText["arcsine distribution"] = "Arcsine(a, b) scaled Beta(1/2, 1/2) U-shaped distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "arcsine distribution",
+            relation: `ArcsineSpec:${aA}|${bA}`,
+            object: `Arcsine([${aA}, ${bA}])`,
+            numericValue: Math.pow(bA - aA, 2) / 8,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -3097,6 +3152,16 @@ export class EpistemicComprehensionEngine {
     }
 
     // Pass 2: Referential Grounding Audit (check all symbols referenced in non-definition claims!)
+    const BUILTIN_LAW_LEXICON = new Set([
+      "atwood", "fresnel", "arcsine", "compton", "wheatstone", "bates", "irwin", "snell",
+      "bragg", "malus", "brewster", "erlang", "doppler", "pascal", "torricelli", "rayleigh",
+      "gumbel", "weibull", "carnot", "poiseuille", "bernoulli", "coulomb", "faraday", "planck",
+      "stefan", "boltzmann", "wien", "hooke", "kepler", "reynolds", "mach", "biot", "fourier",
+      "archimedes", "helmholtz", "gibbs", "nernst", "henderson", "hasselbalch", "arrhenius",
+      "michaelis", "menten", "hardy", "weinberg", "shannon", "nyquist", "hartley", "markov",
+      "poisson", "binomial", "dirichlet", "pareto", "laplace", "cauchy", "wald", "chebyshev",
+      "chernoff", "hoeffding", "azuma", "jensen", "opamp", "pulley", "reflectance", "transmittance",
+    ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
       const norm = normalizeEntity(entityPhrase);
@@ -3113,6 +3178,7 @@ export class EpistemicComprehensionEngine {
         (w) =>
           w in definedInText ||
           this.definedGlossary.has(w) ||
+          BUILTIN_LAW_LEXICON.has(w) ||
           isKnownFn(w) ||
           isKnownFn(`${w}s`) ||
           isKnownFn(singularizeTaxon(w)),
@@ -3157,7 +3223,13 @@ export class EpistemicComprehensionEngine {
     const numericConstraintRisk = Math.min(1, quantClaims.length / 4);
     const allWords = (passage.toLowerCase().match(/\b[a-z]{5,}\b/g) || []).filter((w) => !STOP_ENTITIES.has(w));
     const oovCount = isKnownFn
-      ? allWords.filter((w) => !(w in definedInText) && !this.definedGlossary.has(w) && !isKnownFn(w)).length
+      ? allWords.filter(
+          (w) =>
+            !(w in definedInText) &&
+            !this.definedGlossary.has(w) &&
+            !BUILTIN_LAW_LEXICON.has(w) &&
+            !isKnownFn(w),
+        ).length
       : ungroundedSet.size;
     const oovRate = allWords.length > 0 ? Math.min(1, oovCount / allWords.length) : 0;
     let neuralCompat = 0.65;
@@ -8743,6 +8815,183 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 88a (123rd Family): Triangular Distribution Variance Reconciliation (`Var(X) = (a^2 + b^2 + c^2 - ab - ac - bc) / 18`)!
+    const triSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("TriangularSpec:") && c.status === "admitted",
+    );
+    if (triSpecs.length === 1) {
+      const ts = triSpecs[0];
+      const [aStr, bStr, cStr] = ts.relation.slice("TriangularSpec:".length).split("|");
+      const aT = Number(aStr);
+      const bT = Number(bStr);
+      const cT = Number(cStr);
+      const expVarT = Number(((aT * aT + bT * bT + cT * cT - aT * bT - aT * cT - bT * cT) / 18).toFixed(4));
+      const tVarClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\btriangular\s+variance\b/i.test(c.subject),
+      );
+      if (tVarClaim) {
+        const tOk = Math.abs(tVarClaim.numericValue! - expVarT) <= 0.01;
+        if (!tOk) {
+          quantErrors++;
+          tVarClaim.status = "quarantined";
+          tVarClaim.quarantineReason = `Violates Triangular(${aT}, ${bT}, ${cT}) variance (a²+b²+c²-ab-ac-bc)/18 = ${expVarT} (stated ${tVarClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${ts.sentenceIndex} & ${tVarClaim.sentenceIndex}`,
+            detail: `Triangular-distribution variance mismatch ((a^2+b^2+c^2-ab-ac-bc)/18 = ${expVarT}): disagrees with stated ${tVarClaim.subject} (${tVarClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Triangular}(a=${aT}, b=${bT}, c=${cT})$**, $\\operatorname{Var}(X) = \\frac{a^2 + b^2 + c^2 - ab - ac - bc}{18} = ${expVarT}$, whereas sentence ${tVarClaim.sentenceIndex} states **${tVarClaim.object}** — should **${tVarClaim.subject}** be **${expVarT}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "triangular_distribution_variance_reconciliation",
+          question: `Closed-book Triangular variance: Does stated ${tVarClaim.subject} (${tVarClaim.object}) equal ${expVarT}?`,
+          expected: `${expVarT}`,
+          actual: `${tVarClaim.numericValue}`,
+          passed: tOk,
+        });
+      }
+    }
+
+    // Wave 88b (124th Family): Fresnel Normal-Incidence Optical Power Reflectance Conservation (`R [%] = 100 * ((n_1 - n_2) / (n_1 + n_2))^2`)!
+    const fresnelPctClaims = admittedBindingsByFamily("percent");
+    const fresnelRefrClaims = claims.filter(
+      (c) =>
+        c.kind === "quantitative_binding" &&
+        c.relation === "HasQuantity" &&
+        c.status === "admitted" &&
+        typeof c.numericValue === "number" &&
+        /\brefractive\s+index\b/i.test(c.subject),
+    );
+    if (
+      fresnelPctClaims.length === 1 &&
+      fresnelRefrClaims.length === 2 &&
+      /\b(?:fresnel|normal[-\s]*incidence|power)\s+reflectance\b/i.test(fresnelPctClaims[0].subject)
+    ) {
+      const n1c = fresnelRefrClaims[0];
+      const n2c = fresnelRefrClaims[1];
+      const rc = fresnelPctClaims[0];
+      const n1 = n1c.numericValue!;
+      const n2 = n2c.numericValue!;
+      if (n1 > 0 && n2 > 0) {
+        const expReflPct = Number((100 * Math.pow((n1 - n2) / (n1 + n2), 2)).toFixed(4));
+        const dispExp = `${expReflPct}%`;
+        const frOk = Math.abs(rc.numericValue! - expReflPct) <= 0.05;
+        if (!frOk) {
+          quantErrors++;
+          rc.status = "quarantined";
+          rc.quarantineReason = `Violates Fresnel normal-incidence reflectance R = ((n₁ - n₂)/(n₁ + n₂))² = ${dispExp} (stated ${rc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${n1c.sentenceIndex}, ${n2c.sentenceIndex} & ${rc.sentenceIndex}`,
+            detail: `Fresnel normal-incidence reflectance mismatch (((${n1} - ${n2})/(${n1} + ${n2}))^2 = ${dispExp}): disagrees with stated ${rc.subject} (${rc.object}).`,
+            clarifyingQuestion: `By **Fresnel's Normal-Incidence Reflectance Formula** ($R = \\left(\\frac{n_1 - n_2}{n_1 + n_2}\\right)^2$), **${rc.subject} = ${dispExp}**, whereas sentence ${rc.sentenceIndex} states **${rc.object}** — should **${rc.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "fresnel_normal_reflectance_conservation",
+          question: `Closed-book Fresnel reflectance: Does stated ${rc.subject} (${rc.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: rc.object,
+          passed: frOk,
+        });
+      }
+    }
+
+    // Wave 89a (125th Family): Arcsine Distribution Variance Reconciliation (`Var(X) = (b - a)^2 / 8` on `[a, b]`)!
+    const arcSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ArcsineSpec:") && c.status === "admitted",
+    );
+    if (arcSpecs.length === 1) {
+      const as = arcSpecs[0];
+      const [aStr, bStr] = as.relation.slice("ArcsineSpec:".length).split("|");
+      const aA = Number(aStr);
+      const bA = Number(bStr);
+      const expVarA = Number((Math.pow(bA - aA, 2) / 8).toFixed(4));
+      const aVarClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\barcsine\s+variance\b/i.test(c.subject),
+      );
+      if (aVarClaim) {
+        const aOk = Math.abs(aVarClaim.numericValue! - expVarA) <= 0.01;
+        if (!aOk) {
+          quantErrors++;
+          aVarClaim.status = "quarantined";
+          aVarClaim.quarantineReason = `Violates Arcsine([${aA}, ${bA}]) variance (b - a)² / 8 = ${expVarA} (stated ${aVarClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${as.sentenceIndex} & ${aVarClaim.sentenceIndex}`,
+            detail: `Arcsine variance mismatch ((${bA} - ${aA})^2 / 8 = ${expVarA}): disagrees with stated ${aVarClaim.subject} (${aVarClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Arcsine}([${aA}, ${bA}])$** (scaled $\\operatorname{Beta}(\\tfrac{1}{2}, \\tfrac{1}{2})$), $\\operatorname{Var}(X) = \\frac{(b - a)^2}{8} = ${expVarA}$, whereas sentence ${aVarClaim.sentenceIndex} states **${aVarClaim.object}** — should **${aVarClaim.subject}** be **${expVarA}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "arcsine_distribution_variance_reconciliation",
+          question: `Closed-book Arcsine variance: Does stated ${aVarClaim.subject} (${aVarClaim.object}) equal ${expVarA}?`,
+          expected: `${expVarA}`,
+          actual: `${aVarClaim.numericValue}`,
+          passed: aOk,
+        });
+      }
+    }
+
+    // Wave 89b (126th Family): Atwood Two-Mass Pulley Linear Acceleration Conservation (`a = g * |m_1 - m_2| / (m_1 + m_2)`, `g = 9.80665 m/s^2`)!
+    const atwoodMassClaims = admittedBindingsByFamily("mass");
+    const atwoodAccClaims = admittedBindingsByFamily("acceleration");
+    if (
+      atwoodMassClaims.length === 2 &&
+      atwoodAccClaims.length === 1 &&
+      /\b(?:pulley|atwood)\b/i.test(
+        `${atwoodMassClaims[0].subject} ${atwoodMassClaims[1].subject} ${atwoodAccClaims[0].subject}`,
+      )
+    ) {
+      const m1c = atwoodMassClaims[0];
+      const m2c = atwoodMassClaims[1];
+      const acc = atwoodAccClaims[0];
+      const m1Kg = toCanonicalUnit(m1c.numericValue!, m1c.numericUnit!).canonicalValue;
+      const m2Kg = toCanonicalUnit(m2c.numericValue!, m2c.numericUnit!).canonicalValue;
+      const aMs2 = toCanonicalUnit(acc.numericValue!, acc.numericUnit!).canonicalValue;
+      if (m1Kg > 0 && m2Kg > 0) {
+        const G_STD = 9.80665;
+        const expAMs2 = (G_STD * Math.abs(m1Kg - m2Kg)) / (m1Kg + m2Kg);
+        const aScale = toCanonicalUnit(1, acc.numericUnit).canonicalValue || 1;
+        const expStatedA = Number((expAMs2 / aScale).toFixed(4));
+        const unitLbl = acc.numericUnit || "m/s^2";
+        const dispExp = `${expStatedA} ${unitLbl}`;
+        const atOk = Math.abs(aMs2 - expAMs2) <= 2e-3 * Math.max(1e-2, expAMs2);
+        if (!atOk) {
+          quantErrors++;
+          acc.status = "quarantined";
+          acc.quarantineReason = `Violates Atwood machine acceleration a = g |m₁ - m₂| / (m₁ + m₂) = ${dispExp} (stated ${acc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${m1c.sentenceIndex}, ${m2c.sentenceIndex} & ${acc.sentenceIndex}`,
+            detail: `Atwood pulley acceleration mismatch (g * |${m1Kg} - ${m2Kg}| / (${m1Kg} + ${m2Kg}) = ${dispExp}): disagrees with stated ${acc.subject} (${acc.object}).`,
+            clarifyingQuestion: `For an **ideal frictionless Atwood machine** ($a = g\\frac{|m_1 - m_2|}{m_1 + m_2}$ with $g = 9.80665\\text{ m/s}^2$), **${acc.subject} = ${dispExp}**, whereas sentence ${acc.sentenceIndex} states **${acc.object}** — should **${acc.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "atwood_pulley_acceleration_conservation",
+          question: `Closed-book Atwood pulley acceleration: Does stated ${acc.subject} (${acc.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: acc.object,
+          passed: atOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -11992,6 +12241,40 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_bates_mean_query",
           answer:
             `**Bates Mean = ${meanB}** — for admitted $\\operatorname{Bates}([${aB}, ${bB}])$ in \`${latest.ingestionId}\`, $E[\\bar{U}_n] = (a + b) / 2 = (${aB} + ${bB}) / 2 = ${meanB}$.`,
+        };
+      }
+    }
+
+    // 2b-54. Wave 88a: Triangular Distribution Mean Follow-Up QA (`E[X] = (a + b + c) / 3`)!
+    if (/\btriangular\s+mean\b/i.test(lo)) {
+      const admT = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("TriangularSpec:"),
+      );
+      if (admT) {
+        const [aStr, bStr, cStr] = admT.relation.slice("TriangularSpec:".length).split("|");
+        const meanT = Number(((Number(aStr) + Number(bStr) + Number(cStr)) / 3).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_triangular_mean_query",
+          answer:
+            `**Triangular Mean = ${meanT}** — for admitted $\\operatorname{Triangular}(a=${aStr}, b=${bStr}, c=${cStr})$ in \`${latest.ingestionId}\`, $E[X] = (a + b + c) / 3 = ${meanT}$.`,
+        };
+      }
+    }
+
+    // 2b-55. Wave 89a: Arcsine Distribution Mean Follow-Up QA (`E[X] = (a + b) / 2`)!
+    if (/\barcsine\s+mean\b/i.test(lo)) {
+      const admA = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ArcsineSpec:"),
+      );
+      if (admA) {
+        const [aStr, bStr] = admA.relation.slice("ArcsineSpec:".length).split("|");
+        const meanA = Number(((Number(aStr) + Number(bStr)) / 2).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_arcsine_mean_query",
+          answer:
+            `**Arcsine Mean = ${meanA}** — by midpoint symmetry of $\\operatorname{Arcsine}([${aStr}, ${bStr}])$ in \`${latest.ingestionId}\`, $E[X] = (a + b) / 2 = ${meanA}$.`,
         };
       }
     }

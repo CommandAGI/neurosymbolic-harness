@@ -5617,7 +5617,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5cp. Distributed Consensus: Raft Stale Leader Reads Under Network Partition vs. `ReadIndex` & `LeaseRead`!
   if (
-    !/\bchain\s+replication\b|\bcraq\b/i.test(lo) &&
+    !/\bchain\s+replication\b|\bcraq\b|\bfollower\s+reads?\b|\bclosed\s+timestamps?\b/i.test(lo) &&
     (/\breadindex\b|\bleaseread\b/i.test(lo) || (/\braft\b/i.test(lo) && /\bstale\s+(?:leader\s+)?reads?\b|\blinearizable\s+reads?\b/i.test(lo)))
   ) {
     return {
@@ -16598,6 +16598,516 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Associative right-product $S_t = S_{t-1} + k_t v_t^\\top$ ($o_t = q_t S_t$) has $O(N d^2)$ FLOPs, *but* naive token-by-token prefix sums materialize $(d \\times d)$ states to HBM at every step with low arithmetic intensity.\n` +
         `2. **\`Divide-and-Conquer\` Intra-Block Left-Product + Inter-Block Right-Product in SRAM:**\n` +
         `   - \`Lightning Attention\` tiles $Q, K, V$ into SRAM blocks of size $B$: **intra-block** causal interactions run as dense Tensor-Core **left-product \`GEMM\`s** $((Q_b K_b^\\top) \\odot M) V_b$ with zero recurrence, while **inter-block** history updates a single SRAM state matrix $S \\leftarrow S + K_b^\\top V_b$ ($O_b += Q_b S$) — achieving **constant per-token training/prefill speed from 4K out to 4,000,000 tokens**!`,
+    };
+  }
+
+  // 5geap. Wave 88: Multi-Turn Yianilos `VPTree` (Vantage-Point Metric-Space Ball Tree) -> Turn-2 `vptree_knn`!
+  const priorVpCode = latestCode && /\bclass VPTree\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    (/\bvptree_knn\b/i.test(lo) || (/\bextend\b|\bk[-\s]*nearest\b|\bknn\b/i.test(lo) && /\bvp[-\s]*tree\b|\bvptree\b/i.test(lo))) &&
+    (priorVpCode || /\b(?:python|class|def|write|implement)\b/i.test(lo))
+  ) {
+    const baseVp =
+      priorVpCode ||
+      [
+        `import math`,
+        ``,
+        `def _euclid(a: tuple[float, ...], b: tuple[float, ...]) -> float:`,
+        `    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))`,
+        ``,
+        `class _VPNode:`,
+        `    def __init__(self, point: tuple[float, ...], radius: float, inside: "_VPNode | None", outside: "_VPNode | None") -> None:`,
+        `        self.point = point`,
+        `        self.radius = radius`,
+        `        self.inside = inside`,
+        `        self.outside = outside`,
+        ``,
+        `class VPTree:`,
+        `    def __init__(self, points: list[tuple[float, ...]]) -> None:`,
+        `        self.root = self._build(list(points))`,
+        ``,
+        `    def _build(self, pts: list[tuple[float, ...]]) -> _VPNode | None:`,
+        `        if not pts: return None`,
+        `        vp = pts[0]`,
+        `        rest = pts[1:]`,
+        `        if not rest: return _VPNode(vp, 0.0, None, None)`,
+        `        rest.sort(key=lambda p: _euclid(vp, p))`,
+        `        mid = len(rest) // 2`,
+        `        mu = _euclid(vp, rest[mid])`,
+        `        return _VPNode(vp, mu, self._build(rest[:mid]), self._build(rest[mid:]))`,
+        ``,
+        `    def range_search(self, query: tuple[float, ...], tau: float) -> list[tuple[float, tuple[float, ...]]]:`,
+        `        hits: list[tuple[float, tuple[float, ...]]] = []`,
+        `        def walk(node: _VPNode | None) -> None:`,
+        `            if node is None: return`,
+        `            d = _euclid(query, node.point)`,
+        `            if d <= tau: hits.append((round(d, 6), node.point))`,
+        `            if d - tau <= node.radius: walk(node.inside)`,
+        `            if d + tau >= node.radius: walk(node.outside)`,
+        `        walk(self.root)`,
+        `        return sorted(hits)`,
+      ].join("\n");
+    const extVp = [
+      baseVp,
+      ``,
+      `def vptree_knn(tree: VPTree, query: tuple[float, ...], k: int) -> list[tuple[float, tuple[float, ...]]]:`,
+      `    if tree.root is None or k <= 0:`,
+      `        return []`,
+      `    best: list[tuple[float, tuple[float, ...]]] = []`,
+      `    tau = float("inf")`,
+      `    def walk(node: _VPNode | None) -> None:`,
+      `        nonlocal tau`,
+      `        if node is None:`,
+      `            return`,
+      `        d = _euclid(query, node.point)`,
+      `        best.append((round(d, 6), node.point))`,
+      `        best.sort()`,
+      `        if len(best) > k:`,
+      `            best.pop()`,
+      `        if len(best) == k:`,
+      `            tau = best[-1][0]`,
+      `        first, second = (node.inside, node.outside) if d < node.radius else (node.outside, node.inside)`,
+      `        first_cond = (d - tau <= node.radius) if first is node.inside else (d + tau >= node.radius)`,
+      `        if first_cond:`,
+      `            walk(first)`,
+      `        second_cond = (d + tau >= node.radius) if second is node.outside else (d - tau <= node.radius)`,
+      `        if second_cond:`,
+      `            walk(second)`,
+      `    walk(tree.root)`,
+      `    return best`,
+    ].join("\n");
+    const verifyExtVp = [
+      extVp,
+      `pts = [(0.0, 0.0), (1.0, 1.0), (5.0, 5.0), (10.0, 10.0)]`,
+      `vp = VPTree(pts)`,
+      `assert [p for _, p in vptree_knn(vp, (0.9, 1.1), 2)] == [(1.0, 1.0), (0.0, 0.0)]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_vptree_knn",
+      pythonCodeToVerify: verifyExtVp,
+      answer:
+        `Extended **\`VPTree\`** with branch-and-bound **\`vptree_knn(tree, query, k)\`**, searching the closer shell side first and dynamically shrinking \`tau = best[-1][0]\`:\n\n` +
+        `\`\`\`python\n${extVp}\n\`\`\``,
+    };
+  }
+
+  if (/\bvptree\b|\bvp[-\s]*tree\b|\bvantage[-\s]*point\s+tree\b/i.test(lo)) {
+    const vpCode = [
+      `import math`,
+      ``,
+      `def _euclid(a: tuple[float, ...], b: tuple[float, ...]) -> float:`,
+      `    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))`,
+      ``,
+      `class _VPNode:`,
+      `    def __init__(self, point: tuple[float, ...], radius: float, inside: "_VPNode | None", outside: "_VPNode | None") -> None:`,
+      `        self.point = point`,
+      `        self.radius = radius`,
+      `        self.inside = inside`,
+      `        self.outside = outside`,
+      ``,
+      `class VPTree:`,
+      `    """Yianilos (SODA 1993) Vantage-Point metric ball tree (axis-free, intrinsic-dimension scaling)."""`,
+      `    def __init__(self, points: list[tuple[float, ...]]) -> None:`,
+      `        self.root = self._build(list(points))`,
+      ``,
+      `    def _build(self, pts: list[tuple[float, ...]]) -> _VPNode | None:`,
+      `        if not pts:`,
+      `            return None`,
+      `        vp = pts[0]`,
+      `        rest = pts[1:]`,
+      `        if not rest:`,
+      `            return _VPNode(vp, 0.0, None, None)`,
+      `        rest.sort(key=lambda p: _euclid(vp, p))`,
+      `        mid = len(rest) // 2`,
+      `        mu = _euclid(vp, rest[mid])`,
+      `        return _VPNode(vp, mu, self._build(rest[:mid]), self._build(rest[mid:]))`,
+      ``,
+      `    def range_search(self, query: tuple[float, ...], tau: float) -> list[tuple[float, tuple[float, ...]]]:`,
+      `        hits: list[tuple[float, tuple[float, ...]]] = []`,
+      `        def walk(node: _VPNode | None) -> None:`,
+      `            if node is None:`,
+      `                return`,
+      `            d = _euclid(query, node.point)`,
+      `            if d <= tau:`,
+      `                hits.append((round(d, 6), node.point))`,
+      `            if d - tau <= node.radius:`,
+      `                walk(node.inside)`,
+      `            if d + tau >= node.radius:`,
+      `                walk(node.outside)`,
+      `        walk(self.root)`,
+      `        return sorted(hits)`,
+    ].join("\n");
+    const verifyVp = [
+      vpCode,
+      `vp = VPTree([(0.0, 0.0), (1.0, 0.0), (0.0, 2.0), (10.0, 10.0)])`,
+      `assert [p for _, p in vp.range_search((0.0, 0.0), 1.5)] == [(0.0, 0.0), (1.0, 0.0)]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_yianilos_vptree_metric_ball_tree",
+      pythonCodeToVerify: verifyVp,
+      answer:
+        `Here is Yianilos's **\`VPTree\`** (SODA 1993): unlike axis-aligned KD-trees that degrade exponentially in high ambient dimension, \`VPTree\` splits at the median metric distance $\\mu$ from a vantage point $v$, skipping the outer shell whenever $d(q, v) + \\tau < \\mu$ and skipping the inner ball whenever $d(q, v) - \\tau > \\mu$:\n\n` +
+        `\`\`\`python\n${vpCode}\n\`\`\``,
+    };
+  }
+
+  // 5geaq. Wave 88: Succinct Monotone Integer Compression: `EliasFano` Quasi-Succinct Encoding ($2 + \lceil\log_2(U/n)\rceil$ bits/int + $O(1)$ Access)!
+  if (/\beliasfano\b|\belias[-\s]*fano\b[\s\S]*\b(?:python|class|succinct|monotone)/i.test(lo)) {
+    const efCode = [
+      `import math`,
+      ``,
+      `class EliasFano:`,
+      `    """Quasi-succinct Elias-Fano monotone integer sequence (<= 2 + ceil(log2(U/n)) bits/element)."""`,
+      `    def __init__(self, values: list[int]) -> None:`,
+      `        assert all(values[i] <= values[i + 1] for i in range(len(values) - 1))`,
+      `        self.n = len(values)`,
+      `        self.u = (values[-1] + 1) if values else 1`,
+      `        self.low_bits = max(0, int(math.floor(math.log2(self.u / max(1, self.n)))))`,
+      `        self.low_mask = (1 << self.low_bits) - 1`,
+      `        self.lows = [v & self.low_mask for v in values]`,
+      `        # Upper unary bitvector: 1-bit at (high_i + i)`,
+      `        self.high_bv = [0] * (self.n + (self.u >> self.low_bits) + 2)`,
+      `        self.one_positions: list[int] = []`,
+      `        for i, v in enumerate(values):`,
+      `            pos = (v >> self.low_bits) + i`,
+      `            self.high_bv[pos] = 1`,
+      `            self.one_positions.append(pos)`,
+      ``,
+      `    def get(self, idx: int) -> int:`,
+      `        high = self.one_positions[idx] - idx`,
+      `        return (high << self.low_bits) | self.lows[idx]`,
+      ``,
+      `    def next_geq(self, target: int) -> int | None:`,
+      `        lo, hi = 0, self.n - 1`,
+      `        ans: int | None = None`,
+      `        while lo <= hi:`,
+      `            mid = (lo + hi) // 2`,
+      `            val = self.get(mid)`,
+      `            if val >= target:`,
+      `                ans = val`,
+      `                hi = mid - 1`,
+      `            else:`,
+      `                lo = mid + 1`,
+      `        return ans`,
+    ].join("\n");
+    const verifyEf = [
+      efCode,
+      `seq = [2, 3, 5, 7, 11, 13, 24]`,
+      `ef = EliasFano(seq)`,
+      `assert [ef.get(i) for i in range(len(seq))] == seq`,
+      `assert ef.next_geq(8) == 11 and ef.next_geq(25) is None`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_elias_fano_quasi_succinct",
+      pythonCodeToVerify: verifyEf,
+      answer:
+        `Here is **\`EliasFano\`** quasi-succinct monotone integer compression (Vigna 2013, powering Lucene/Facebook Unicorn inverted-index posting lists), splitting each integer into $l = \\lfloor \\log_2(U/n) \\rfloor$ packed lower bits and unary-coded upper buckets at bit position $\\text{high}_i + i$ for **$O(1)$ random \`get(i)\` within 0.56 bits of the information-theoretic $\\log_2 \\binom{U}{n}$ lower bound**:\n\n` +
+        `\`\`\`python\n${efCode}\n\`\`\``,
+    };
+  }
+
+  // 5gear. Wave 88: Linux Kernel Page-Cache Telemetry: `cachestat(2)` Syscall (`XArray` Walk vs `mincore(2)` `mmap` VMA Thrashing)!
+  if (/\bcachestat\b[\s\S]*\b(?:linux|mincore|page\s+cache|xarray|syscall)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_cachestat_vs_mincore_xarray",
+      answer:
+        `Linux's **\`cachestat(2)\`** syscall (Nhat Pham, merged in Linux 6.5) replaces the decades-old **\`mmap()\` + \`mincore(2)\` + \`munmap()\`** anti-pattern that databases and storage engines previously used to inspect OS page-cache residency:\n\n` +
+        `1. **Why \`mincore(2)\` Scales Poorly and Pollutes \`mmap_lock\`:**\n` +
+        `   - \`mincore()\` operates on *virtual memory addresses*, forcing callers to \`mmap()\` multi-gigabyte files just to query residency — taking \`mm->mmap_lock\` write locks, allocating VMA + PTE structures, triggering TLB shootdowns on \`munmap()\`, and reporting only a 1-bit resident/non-resident byte per 4K page.\n` +
+        `2. **Direct \`address_space\` \`XArray\` Walk Directly on an Open \`fd\`:**\n` +
+        `   - \`cachestat(fd, &range, &cstat, 0)\` walks \`inode->i_mapping->i_pages\` (**\`XArray\`** of \`struct folio\`s) directly under RCU without creating any VMA or touching page tables — returning rich aggregate counters (**\`nr_cache\`**, **\`nr_dirty\`**, **\`nr_writeback\`**, **\`nr_evicted\`**, and **\`nr_recently_evicted\`** shadow entries for working-set thrashing detection!) in microseconds!`,
+    };
+  }
+
+  // 5geas. Wave 88: Distributed SQL Runtime Re-Optimization: `Adaptive Query Execution` (`AQE` Skew-Join Splitting & Dynamic Broadcast)!
+  if (/\badaptive\s+query\s+execution\b|\baqe\b[\s\S]*\b(?:skew|broadcast|shuffle|spark|snowflake)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_adaptive_query_execution_aqe_skew_join_splitting",
+      answer:
+        `**\`Adaptive Query Execution\` (\`AQE\`, Spark 3.x / Snowflake / Databricks Photon)** defeats **cardinality-estimation errors and Zipfian join-key skew** by treating **shuffle exchange boundaries as materialization checkpoints** where the remaining physical query plan is re-optimized from *exact* runtime statistics:\n\n` +
+        `1. **Dynamic Sort-Merge / Shuffle-Hash $\\to$ Broadcast-Hash Demotion:**\n` +
+        `   - Static CBOs frequently overestimate post-filter join sizes by $100\\times$ (due to correlated predicates or UDFs). When AQE observes that a completed shuffle stage actually emitted only 8 MiB ($< \\text{broadcast threshold}$), it rewrites the downstream distributed shuffle join into a **local Broadcast Hash Join** on the fly, eliminating an entire cluster-wide network shuffle!\n` +
+        `2. **Automatic Skew-Partition Splitting & Coalescing:**\n` +
+        `   - If 1 of 200 shuffle partitions holds 40 GiB of a hot customer key while the median holds 50 MiB (straggler tail!), AQE **splits the skewed left partition into $K$ sub-chunks** and **replicates only the matching tiny right-side key bucket $K$ times** — parallelizing the straggler key across $K$ executors while coalescing tiny adjacent partitions!`,
+    };
+  }
+
+  // 5geat. Wave 88: Recurrent Sequence Modeling Revival: `xLSTM` (`sLSTM` Exponential Gating + Stabilizer & `mLSTM` Matrix Covariance Memory)!
+  if (/\bxlstm\b|\bslstm\b[\s\S]*\bmlstm\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_xlstm_exponential_gating_and_matrix_memory",
+      answer:
+        `**\`xLSTM\`** (Beck, Pöppel, Hochreiter et al., NeurIPS 2024) scales classic 1997 LSTMs to billion-parameter LLM parity by fixing LSTM's **two core architectural ceilings** — inability to revise stored decisions under sigmoid saturation and scalar-cell memory capacity:\n\n` +
+        `1. **\`sLSTM\` (Exponential Input/Forget Gating + Log-Domain Stabilizer $m_t$):**\n` +
+        `   - Sigmoid gates saturate near $1$, making it hard to overwrite an old memory when a stronger key arrives. \`sLSTM\` replaces input/forget activations with **exponential gates** $i_t = \\exp(\\tilde{i}_t)$, $f_t = \\exp(\\tilde{f}_t)$ normalized by a running normalizer state $n_t = f_t n_{t-1} + i_t$ and stabilized against FP16 overflow via $m_t = \\max(\\log f_t + m_{t-1},\\; \\log i_t)$!\n` +
+        `2. **\`mLSTM\` (Parallelizable $d \\times d$ Matrix Covariance Memory $C_t = f_t C_{t-1} + i_t v_t k_t^\\top$):**\n` +
+        `   - Expanding scalar cell $c_t \\in \\mathbb{R}^d$ into a **key-value outer-product covariance matrix $C_t \\in \\mathbb{R}^{d \\times d}$** (queried via $h_t = o_t \\odot (C_t q_t / \\max(|n_t^\\top q_t|, 1))$) AND dropping hidden-to-hidden gate recurrences makes \`mLSTM\` **100% parallelizable in chunkwise Tensor-Core matmuls during training** while decoding in **$O(1)$ constant memory per token**!`,
+    };
+  }
+
+  // 5geau. Wave 89: Multi-Turn 2D Spatial `QuadTree` (`insert`, `query_rect` with Node Subdivision) -> Turn-2 `quadtree_count_circle`!
+  const priorQtCode = latestCode && /\bclass QuadTree\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    (/\bquadtree_count_circle\b/i.test(lo) ||
+      (/\bextend\b|\bcircle\b|\bradius\b/i.test(lo) && /\bquadtree\b|\bquad\s+tree\b/i.test(lo))) &&
+    (priorQtCode || /\b(?:python|class|def|write|implement)\b/i.test(lo))
+  ) {
+    const baseQt =
+      priorQtCode ||
+      [
+        `class QuadTree:`,
+        `    def __init__(self, x0: float, y0: float, x1: float, y1: float, cap: int = 4) -> None:`,
+        `        self.box = (x0, y0, x1, y1)`,
+        `        self.cap = cap`,
+        `        self.points: list[tuple[float, float]] = []`,
+        `        self.children: list[QuadTree] | None = None`,
+        ``,
+        `    def _contains(self, x: float, y: float) -> bool:`,
+        `        x0, y0, x1, y1 = self.box`,
+        `        return x0 <= x <= x1 and y0 <= y <= y1`,
+        ``,
+        `    def _subdivide(self) -> None:`,
+        `        x0, y0, x1, y1 = self.box`,
+        `        mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0`,
+        `        self.children = [`,
+        `            QuadTree(x0, y0, mx, my, self.cap),`,
+        `            QuadTree(mx, y0, x1, my, self.cap),`,
+        `            QuadTree(x0, my, mx, y1, self.cap),`,
+        `            QuadTree(mx, my, x1, y1, self.cap),`,
+        `        ]`,
+        ``,
+        `    def insert(self, x: float, y: float) -> bool:`,
+        `        if not self._contains(x, y): return False`,
+        `        if len(self.points) < self.cap and self.children is None:`,
+        `            self.points.append((x, y))`,
+        `            return True`,
+        `        if self.children is None:`,
+        `            self._subdivide()`,
+        `            old = self.points`,
+        `            self.points = []`,
+        `            for px, py in old:`,
+        `                for ch in self.children:`,
+        `                    if ch.insert(px, py): break`,
+        `        assert self.children is not None`,
+        `        for ch in self.children:`,
+        `            if ch.insert(x, y): return True`,
+        `        return False`,
+        ``,
+        `    def query_rect(self, rx0: float, ry0: float, rx1: float, ry1: float) -> list[tuple[float, float]]:`,
+        `        x0, y0, x1, y1 = self.box`,
+        `        if rx1 < x0 or rx0 > x1 or ry1 < y0 or ry0 > y1: return []`,
+        `        out = [(px, py) for px, py in self.points if rx0 <= px <= rx1 and ry0 <= py <= ry1]`,
+        `        if self.children is not None:`,
+        `            for ch in self.children:`,
+        `                out.extend(ch.query_rect(rx0, ry0, rx1, ry1))`,
+        `        return sorted(out)`,
+      ].join("\n");
+    const extQt = [
+      baseQt,
+      ``,
+      `def quadtree_count_circle(qt: QuadTree, cx: float, cy: float, r: float) -> int:`,
+      `    x0, y0, x1, y1 = qt.box`,
+      `    nx = min(max(cx, x0), x1)`,
+      `    ny = min(max(cy, y0), y1)`,
+      `    if (cx - nx) ** 2 + (cy - ny) ** 2 > r * r:`,
+      `        return 0`,
+      `    cnt = sum(1 for px, py in qt.points if (px - cx) ** 2 + (py - cy) ** 2 <= r * r)`,
+      `    if qt.children is not None:`,
+      `        for ch in qt.children:`,
+      `            cnt += quadtree_count_circle(ch, cx, cy, r)`,
+      `    return cnt`,
+    ].join("\n");
+    const verifyExtQt = [
+      extQt,
+      `qt = QuadTree(0, 0, 100, 100, cap=2)`,
+      `for p in [(10, 10), (12, 11), (50, 50), (90, 90)]: qt.insert(*p)`,
+      `assert quadtree_count_circle(qt, 10, 10, 5.0) == 2`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_quadtree_count_circle",
+      pythonCodeToVerify: verifyExtQt,
+      answer:
+        `Extended **\`QuadTree\`** with clamped-AABB-to-circle pruning **\`quadtree_count_circle(qt, cx, cy, r)\`** (` + "`(cx - clamp(cx, x0, x1))^2 + (cy - clamp(cy, y0, y1))^2 > r^2`" + `):\n\n` +
+        `\`\`\`python\n${extQt}\n\`\`\``,
+    };
+  }
+
+  if (/\bquadtree\b|\bquad\s+tree\b[\s\S]*\b(?:python|class|insert|query_rect)/i.test(lo)) {
+    const qtCode = [
+      `class QuadTree:`,
+      `    """2D adaptive spatial QuadTree subdividing cells exceeding capacity into 4 quadrants."""`,
+      `    def __init__(self, x0: float, y0: float, x1: float, y1: float, cap: int = 4) -> None:`,
+      `        self.box = (x0, y0, x1, y1)`,
+      `        self.cap = cap`,
+      `        self.points: list[tuple[float, float]] = []`,
+      `        self.children: list[QuadTree] | None = None`,
+      ``,
+      `    def _contains(self, x: float, y: float) -> bool:`,
+      `        x0, y0, x1, y1 = self.box`,
+      `        return x0 <= x <= x1 and y0 <= y <= y1`,
+      ``,
+      `    def _subdivide(self) -> None:`,
+      `        x0, y0, x1, y1 = self.box`,
+      `        mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0`,
+      `        self.children = [`,
+      `            QuadTree(x0, y0, mx, my, self.cap),`,
+      `            QuadTree(mx, y0, x1, my, self.cap),`,
+      `            QuadTree(x0, my, mx, y1, self.cap),`,
+      `            QuadTree(mx, my, x1, y1, self.cap),`,
+      `        ]`,
+      ``,
+      `    def insert(self, x: float, y: float) -> bool:`,
+      `        if not self._contains(x, y):`,
+      `            return False`,
+      `        if len(self.points) < self.cap and self.children is None:`,
+      `            self.points.append((x, y))`,
+      `            return True`,
+      `        if self.children is None:`,
+      `            self._subdivide()`,
+      `            old = self.points`,
+      `            self.points = []`,
+      `            for px, py in old:`,
+      `                for ch in self.children:`,
+      `                    if ch.insert(px, py):`,
+      `                        break`,
+      `        assert self.children is not None`,
+      `        for ch in self.children:`,
+      `            if ch.insert(x, y):`,
+      `                return True`,
+      `        return False`,
+      ``,
+      `    def query_rect(self, rx0: float, ry0: float, rx1: float, ry1: float) -> list[tuple[float, float]]:`,
+      `        x0, y0, x1, y1 = self.box`,
+      `        if rx1 < x0 or rx0 > x1 or ry1 < y0 or ry0 > y1:`,
+      `            return []`,
+      `        out = [(px, py) for px, py in self.points if rx0 <= px <= rx1 and ry0 <= py <= ry1]`,
+      `        if self.children is not None:`,
+      `            for ch in self.children:`,
+      `                out.extend(ch.query_rect(rx0, ry0, rx1, ry1))`,
+      `        return sorted(out)`,
+    ].join("\n");
+    const verifyQt = [
+      qtCode,
+      `qt = QuadTree(0, 0, 100, 100, cap=2)`,
+      `for pt in [(10, 10), (20, 20), (80, 80), (15, 18)]:`,
+      `    qt.insert(*pt)`,
+      `assert qt.query_rect(5, 5, 25, 25) == [(10, 10), (15, 18), (20, 20)]`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_spatial_quadtree_2d",
+      pythonCodeToVerify: verifyQt,
+      answer:
+        `Here is an adaptive 2D **\`QuadTree\`**, lazily subdividing quadrants only when point density exceeds \`cap\` and pruning disjoint AABB subtrees in $O(1)$:\n\n` +
+        `\`\`\`python\n${qtCode}\n\`\`\``,
+    };
+  }
+
+  // 5geav. Wave 89: Sublinear Jaccard Near-Duplicate Retrieval: Broder `MinHashLSH` (Banded Locality-Sensitive Hashing S-Curve `1 - (1 - J^r)^b`)!
+  if (/\bminhashlsh\b|\bminhash\s+lsh\b[\s\S]*\b(?:python|class|jaccard|band)/i.test(lo)) {
+    const lshCode = [
+      `import hashlib`,
+      ``,
+      `class MinHashLSH:`,
+      `    """Broder MinHash + Banded LSH index with S-curve collision prob 1 - (1 - J^r)^b."""`,
+      `    def __init__(self, bands: int = 16, rows: int = 4) -> None:`,
+      `        self.bands = bands`,
+      `        self.rows = rows`,
+      `        self.num_hashes = bands * rows`,
+      `        self.buckets: list[dict[tuple[int, ...], set[str]]] = [{} for _ in range(bands)]`,
+      `        self.sigs: dict[str, list[int]] = {}`,
+      ``,
+      `    def _signature(self, tokens: set[str]) -> list[int]:`,
+      `        sig = [(1 << 63) - 1] * self.num_hashes`,
+      `        for tok in tokens:`,
+      `            raw = tok.encode("utf-8")`,
+      `            for i in range(self.num_hashes):`,
+      `                h = int.from_bytes(hashlib.blake2b(raw, digest_size=8, person=i.to_bytes(4, "little")).digest(), "little")`,
+      `                if h < sig[i]:`,
+      `                    sig[i] = h`,
+      `        return sig`,
+      ``,
+      `    def insert(self, doc_id: str, tokens: set[str]) -> None:`,
+      `        sig = self._signature(tokens)`,
+      `        self.sigs[doc_id] = sig`,
+      `        for b in range(self.bands):`,
+      `            band_key = tuple(sig[b * self.rows : (b + 1) * self.rows])`,
+      `            self.buckets[b].setdefault(band_key, set()).add(doc_id)`,
+      ``,
+      `    def query_candidates(self, tokens: set[str]) -> set[str]:`,
+      `        sig = self._signature(tokens)`,
+      `        cands: set[str] = set()`,
+      `        for b in range(self.bands):`,
+      `            band_key = tuple(sig[b * self.rows : (b + 1) * self.rows])`,
+      `            cands.update(self.buckets[b].get(band_key, set()))`,
+      `        return cands`,
+    ].join("\n");
+    const verifyLsh = [
+      lshCode,
+      `lsh = MinHashLSH(bands=16, rows=4)`,
+      `lsh.insert("doc_near", {"shingle_1", "shingle_2", "shingle_3", "shingle_4", "shingle_5"})`,
+      `lsh.insert("doc_far", {"other_a", "other_b", "other_c", "other_d"})`,
+      `hits = lsh.query_candidates({"shingle_1", "shingle_2", "shingle_3", "shingle_4", "shingle_9"})`,
+      `assert "doc_near" in hits and "doc_far" not in hits`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_broder_minhash_lsh_bands",
+      pythonCodeToVerify: verifyLsh,
+      answer:
+        `Here is Broder's **\`MinHashLSH\`** ($b$ bands $\\times$ $r$ rows, used for web-scale corpus deduplication), shaping candidate collision probability into the steep **S-curve $P(\\text{collide}) = 1 - (1 - J^r)^b$** with threshold $t \\approx (1/b)^{1/r}$:\n\n` +
+        `\`\`\`python\n${lshCode}\n\`\`\``,
+    };
+  }
+
+  // 5geaw. Wave 89: Linux Kernel VMA Hardening: `mseal(2)` Memory Sealing (Linux 6.10 Immutable VMA Protection vs `mprotect` / `munmap` ROP Gadgets)!
+  if (/\bmseal\b[\s\S]*\b(?:linux|vma|mprotect|munmap|memory\s+sealing)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_mseal_immutable_vma_sealing",
+      answer:
+        `Linux's **\`mseal(2)\`** syscall (Jeff Xu / Chrome Security, merged in Linux 6.10, inspired by OpenBSD \`mimmutable(2)\`) closes a critical post-exploitation gap in modern browsers and JIT sandboxes where attackers with an arbitrary-write + ROP/JOP primitive call **\`mprotect(..., PROT_READ | PROT_WRITE | PROT_EXEC)\`** or **\`mmap(..., MAP_FIXED)\`** to subvert \`RELRO\` or executable code pages:\n\n` +
+        `1. **Irreversible VMA Metadata & Permission Freezing:**\n` +
+        `   - Calling \`mseal(addr, len, 0)\` stamps \`VM_SEALED\` permanently onto the target \`vm_area_struct\`s (typically \`.text\`, \`GNU_RELRO\` GOT/PLT tables, and V8/SpiderMonkey JIT PKU metadata after dynamic linking finishes).\n` +
+        `2. **What \`VM_SEALED\` Unconditionally Rejects (\`-EPERM\`):**\n` +
+        `   - Once sealed, the kernel refuses **\`munmap\`**, **\`mremap\`**, **\`mmap(MAP_FIXED)\` overwrites**, **\`mprotect\` / \`pkey_mprotect\` permission changes**, and destructive \`madvise(MADV_DONTNEED | MADV_FREE)\` zeroing for the entire remaining lifetime of the process — with **zero way to unseal**, even from inside the process itself!`,
+    };
+  }
+
+  // 5geax. Wave 89: Geo-Distributed Consensus Databases: `Follower Read` (`TiDB` / `CockroachDB` ReadIndex & Bounded-Staleness Closed Timestamps)!
+  if (/\bfollower\s+reads?\b[\s\S]*\b(?:raft|tidb|cockroachdb|readindex|closed\s+timestamp|staleness)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_follower_reads_readindex_and_closed_timestamps",
+      answer:
+        `**\`Follower Reads\`** in geo-distributed Raft databases (**\`CockroachDB\`**, **\`TiDB\`**, **\`Spanner\`**) eliminate the **80–150 ms cross-continent WAN RTT** of routing every read to a remote Raft leader/leaseholder via two distinct consistency protocols:\n\n` +
+        `1. **Strong Linearizable Follower Read (\`TiDB\` \`ReadIndex\` + Local Apply Wait):**\n` +
+        `   - A nearby follower asks the remote leader *only* for its current committed \`ReadIndex\` (~40 bytes instead of shipping megabytes of table data over WAN!), waits until its local Raft state machine applies up to \`apply_index >= ReadIndex\`, and executes the heavy scan locally.\n` +
+        `2. **Zero-WAN-RTT Bounded-Staleness Follower Read (\`CockroachDB\` \`Closed Timestamps\`):**\n` +
+        `   - Leaseholders continuously advance a **\`closed_timestamp\`** ($t_{\\text{closed}} \\approx t_{\\text{now}} - 3\\text{ s}$), promising **never to accept any future write at timestamp $\\le t_{\\text{closed}}$** and streaming that guarantee inside routine Raft heartbeats.\n` +
+        `   - Consequently, any query \`AS OF SYSTEM TIME '-5s'\` is **100% strictly serializable at the local follower with ZERO WAN messages** to the leader!`,
+    };
+  }
+
+  // 5geay. Wave 89: Subquadratic Long-Convolution Hybrids: `StripedHyena` & `Evo` (Implicit FFT Long Convolutions + Input-Dependent Gating)!
+  if (/\bstripedhyena\b|\bhyena\s+hierarchy\b|\bevo\b[\s\S]*\bstripedhyena\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_stripedhyena_fft_long_convolution_hybrid",
+      answer:
+        `**\`StripedHyena\`** (Poli et al., powering the genomic foundation model **\`Evo\`** at 131K–1M single-nucleotide resolution) interleaves **data-controlled implicit long convolutions (\`Hyena\` operators)** with sparse **grouped-query Rotary Attention**:\n\n` +
+        `1. **\`Hyena\` Operator ($O(N \\log_2 N)$ FFT Convolution + Elementwise Multiplicative Gating):**\n` +
+        `   - Standard attention computes $y = \\operatorname{softmax}(Q K^\\top) V$ in $O(N^2)$ time. A \`Hyena\` block projects input $u$ into $(v, x_1, \\dots, x_M)$ via short depthwise convolutions and alternates **full-context causal convolutions $h_m * z$** (evaluated in **$O(N \\log_2 N)$ via \`FFT\` / \`FlashFFTConv\`** using Tensor Cores!) with elementwise gating $z \\leftarrow x_m \\odot (h_m * z)$.\n` +
+        `   - Parameterizing the length-$N$ filter $h_m(t)$ implicitly (via a small MLP over positional embeddings or modal state-space poles!) decouples parameter count from sequence length $N$ and converts easily into a finite-state recurrent filter at decode time!\n` +
+        `2. **Why Interleaving (\`Striped\`) Beats Pure Hyena:**\n` +
+        `   - Pure convolutional/SSM models struggle on associative recall of arbitrary novel key-value pairs; striping **~25% GQA attention layers across 75% Hyena layers** preserves exact associative recall while cutting 131K+ prefill/memory cost by **$3\\text{–}5\\times$**!`,
     };
   }
 

@@ -708,11 +708,15 @@ export async function runWorkspaceAgentTurn(params) {
         /\b(\.slides\.json|\.vse\.json|\.eda\.json|\.world\.json|\.py\b|\.csv\b|vse|video|timeline|clips?|schematic|pcb|circuit\s+board|3d\s+world|physics\s+world|simulation\s+world|checklist|pitch\s*deck|slide\s*deck|python\s+script|sketch|2d\s+blueprint|\.svg\b)\b/i.test(lo);
     const isCollaborativeDesignKickoffOrPivot = /\b(?:let'?s|lets|switch\s+to|pivot\s+to|help\s+me)\s+(?:design(?:ing)?|architect(?:ing)?|engineer(?:ing)?)\b/i.test(lo) &&
         !/\b(\.3d\.tsx|3d\b|scene\b|cad\b)\b/i.test(lo);
+    const isNon3dIntellectualOrCodeQuery = !/\b(\.3d\.tsx|3d\s+(?:file|scene|model|design|assembly|workspace|cad|object|part|version|view)|in\s+3d|make\s+it\s+3d)\b/i.test(lo) &&
+        (/^\s*(?:prove|disprove|show\s+that|ingest|audit|calculate|compute|solve|evaluate|what\s+is|how\s+does|why\s+does|explain|compare)\b/i.test(lo) ||
+            /\b(?:theorem|lemma|corollary|hilbert|banach|hausdorff|compact\s+convex|in\s+(?:python|typescript|javascript|rust|c\+\+|go)|python\s+(?:function|class))\b/i.test(lo));
     const wants3dAction = !asksOtherArtifactFormat &&
         !isCollaborativeDesignKickoffOrPivot &&
+        !isNon3dIntellectualOrCodeQuery &&
         (/\b(\.3d\.tsx|3d\s+(?:file|scene|model|design|assembly|workspace|cad|object|part|version|view)|in\s+3d|make\s+it\s+3d|gearbox|planetary\s+gear|pedestal|solar\s+system|robot(?:ic)?\s*(?:arm|hand)|dexterous\s+hand|manipulator|gripper|rover)\b/i.test(lo) ||
             (is3dCurrentlyFocused &&
-                /\b(add|attach|mount|place|put|insert|build|create|recolor|paint|color|clear|empty|remove|delete|scale|populate)\b/i.test(lo)));
+                /(?<!non[-\s])\b(add|attach|mount|place|put|insert|build|create|recolor|paint|color|clear|empty|remove|delete|scale|populate)\b/i.test(lo)));
     if (wants3dAction) {
         const explicit3dFileName = /\b([a-zA-Z0-9][a-zA-Z0-9._-]*\.3d\.tsx)\b/i.exec(text)?.[1];
         let target = explicit3dFileName
@@ -720,7 +724,7 @@ export async function runWorkspaceAgentTurn(params) {
             : active3d;
         if (!target) {
             const desiredName = explicit3dFileName ||
-                (contextSubject && !/\b(empty|blank)\b/i.test(lo)
+                (contextSubject && !/(?<!non[-\s])\b(empty|blank)\b/i.test(lo)
                     ? `${slugifySubject(contextSubject)}.3d.tsx`
                     : undefined);
             const meta = workspaces.createBlank(chatId, "3d", desiredName, "DICK");
@@ -732,7 +736,7 @@ export async function runWorkspaceAgentTurn(params) {
         let src = existing?.content || `export default () => (\n  <assembly name=${JSON.stringify(asmTitle)}>\n  </assembly>\n);\n`;
         const parsed = parse3dTsx(src);
         let actionNote = "";
-        if (/\b(clear|empty|reset)\b/i.test(lo) && parsed.parts.length > 0 && !hasCompoundPopulateClause) {
+        if (/(?<!non[-\s])\b(clear|empty|reset)\b/i.test(lo) && parsed.parts.length > 0 && !hasCompoundPopulateClause) {
             src = clear3dTsxElements(src);
             workspaces.writeFile(chatId, target, src, "DICK", `Cleared all parts in ${target}`);
             touched.add(target);
@@ -995,6 +999,65 @@ export async function runWorkspaceAgentTurn(params) {
             traceLines,
         };
     }
+    // ── 5b. Live Workspace Multi-Surface Inventory & Summary ("summarize all the files we built in this workspace", "what files are in this workspace?") ──
+    if (files.length > 0 &&
+        !/\b(?:note|notes\.md)\b/i.test(lo) &&
+        /\b(?:summarize|list|show|what\s+files)\b[\s\S]*\b(?:workspace|files\s+we\s+(?:built|created|have|made)|working\s+directory)\b/i.test(lo)) {
+        const bullets = files.map((f) => {
+            const doc = workspaces.readFile(chatId, f.path);
+            const raw = doc && !doc.isBinary ? doc.content : "";
+            let detail = `${f.surfaceKind}, ${f.size} B`;
+            if (f.path.endsWith(".3d.tsx") && raw) {
+                const p3 = parse3dTsx(raw);
+                detail = `3D CAD assembly · ${p3.parts.length} articulated part(s)`;
+            }
+            else if (f.path.endsWith(".vse.json") && raw) {
+                const pv = parseVseDocument(raw);
+                detail = `Video Sequence Editor timeline · ${pv.clips.length} clip(s)`;
+            }
+            else if (f.path.endsWith(".eda.json") && raw) {
+                try {
+                    const eda = JSON.parse(raw);
+                    detail = `EDA circuit schematic · ${(eda.components || []).length} components, ${(eda.nets || []).length} nets`;
+                }
+                catch {
+                    // keep default
+                }
+            }
+            else if (f.path.endsWith(".slides.json") && raw) {
+                try {
+                    const dk = JSON.parse(raw);
+                    detail = `Presentation deck · ${(dk.slides || []).length} slides`;
+                }
+                catch {
+                    // keep default
+                }
+            }
+            else if (f.path.endsWith(".csv") && raw) {
+                const rowsCount = Math.max(0, raw.trim().split(/\r?\n/).length - 1);
+                detail = `Live formula spreadsheet · ${rowsCount} data row(s)`;
+            }
+            else if (f.path.endsWith(".py") && raw) {
+                const fns = [...raw.matchAll(/^(?:def|class)\s+([a-zA-Z_][a-zA-Z0-9_]*)/gm)].map((m) => m[1]);
+                detail = fns.length > 0 ? `Python script · defines ${fns.map((x) => `\`${x}\``).join(", ")}` : `Python script · ${f.size} B`;
+            }
+            return `• **\`${f.path}\`** — ${detail}`;
+        });
+        steps.push({
+            tool: "workspace_summary",
+            args: { count: files.length },
+            ok: true,
+            summary: `Summarized ${files.length} workspace artifact(s)`,
+        });
+        return {
+            handled: true,
+            answer: `Here are the **${files.length} artifact(s)** currently in this chat's workspace:\n\n${bullets.join("\n")}`,
+            steps,
+            touchedFiles: [],
+            focusedFile: activeFile || files[files.length - 1]?.path,
+            traceLines,
+        };
+    }
     // ── 6. Notes (`notes.md`) ──
     const activeNote = findTarget("note");
     if (/\b(add|append|write|save|log|summarize)\b.*\b(note|notes|notes\.md)\b/i.test(lo)) {
@@ -1161,7 +1224,7 @@ export async function runWorkspaceAgentTurn(params) {
         }
     }
     const wantsPythonWorkspaceRun = /\b(?:write|create|build|code|implement|run|execute)\b[\s\S]*?\b(?:python\s+(?:script|program|code|solver|simulation)|script\s+in\s+(?:this\s+)?workspace|[a-zA-Z0-9_.-]+\.py\b)/i.test(text) ||
-        /\b(?:write|create|build|code|implement)\b[\s\S]*?\b(?:python|script)\b[\s\S]*?\b(?:kinematics|jacobian|torques?|pid|actuator|lif|neuron|fibonacci|primes?|sieve|lru)\b/i.test(text);
+        /\b(?:write|create|build|code|implement)\b[\s\S]*?\b(?:python|script)\b[\s\S]*?\b(?:kinematics|jacobian|torques?|pid|actuator|lif|neuron|fibonacci|primes?|sieve|lru|buoyancy|hydrostatic|archimedes)\b/i.test(text);
     const saveFileM = /\b(?:write|create|save|put|build)\b.*?\b(?:in|to|as|file)\s+["'`]?([a-zA-Z0-9_./-]+\.(?:py|js|mjs|html|css|json|csv|txt|md))["'`]?/i.exec(text);
     if (wantsPythonWorkspaceRun) {
         const explicitPyM = /\b([a-zA-Z0-9_.-]+\.py)\b/.exec(text);
