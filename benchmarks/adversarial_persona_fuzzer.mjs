@@ -7546,6 +7546,200 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 196: Wave 82 — Erlang-k Variance + Mean QA & Acoustic Doppler Frequency Shift Conservation (112 Families!) ──
+  {
+    sessionId: "fuzz_wave82_erlang_doppler",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nAn Erlang multi-stage lifetime has stages 4 and rate 0.5. Erlang variance is 8.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*16/i,
+      },
+      {
+        prompt: "Erlang variance is 16",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that Erlang distribution, what is the Erlang mean?",
+        mustMatch: /\b8\b/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nSource acoustic frequency is 680 Hz. Sound propagation speed is 340 m/s. Approaching source speed is 34 m/s. Observed Doppler frequency is 820 Hz.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*755\.5556 Hz/i,
+      },
+      {
+        prompt: "Observed Doppler frequency is 755.5556 Hz",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 197: Wave 82 — Egorov, Tietze, ZipTree -> Range Count, SpaceSaving, futex2/futex_waitv, FASTER HybridLog, Aux-Loss-Free MoE & Choked Nozzle ──
+  {
+    sessionId: "fuzz_wave82_egorov_tietze_ziptree_spacesaving_futex2_faster_moe_nozzle",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write a python Tarjan `ZipTree` class using geometric ranks and `unzip`/`zip` pointer surgery",
+        mustMatch: /class ZipTree/,
+        pyAssert:
+          "zt = ZipTree(seed=11)\nfor x in [20, 10, 30, 15]: zt.insert(x)\nassert zt.contains(15) and zt.delete(20) and not zt.contains(20) and zt.contains(10)",
+      },
+      {
+        prompt:
+          "now extend it with `zip_tree_range_count(zt, lo, hi)` counting keys in [lo, hi]",
+        mustMatch: /def zip_tree_range_count/,
+        pyAssert:
+          "zt = ZipTree(seed=5)\nfor x in [5, 10, 15, 20, 25]: zt.insert(x)\nassert zip_tree_range_count(zt, 10, 20) == 3",
+      },
+      {
+        prompt:
+          "write a python Metwally `SpaceSaving` heavy-hitter stream counter class tracking maximum overestimation error",
+        mustMatch: /class SpaceSaving/,
+        pyAssert:
+          "ss = SpaceSaving(3)\nfor x in ['a']*8 + ['b']*5 + ['c']*2 + ['d']: ss.observe(x)\nc, e = ss.query('a')\nassert c - e <= 8 <= c",
+      },
+      {
+        prompt:
+          "prove Egorov's theorem that pointwise a.e. convergence on a finite measure space implies almost-uniform convergence",
+        mustMatch: /HARD_VERIFIED[\s\S]*FINITE measure/,
+      },
+      {
+        prompt:
+          "prove Egorov's theorem holds on an infinite measure space like Lebesgue measure on R",
+        mustMatch: /FALSIFIED[\s\S]*1_\{\[n, n\+1\]\}/,
+      },
+      {
+        prompt:
+          "prove Tietze's continuous extension theorem for closed subsets of normal spaces via Urysohn's Lemma",
+        mustMatch: /HARD_VERIFIED[\s\S]*Weierstrass M-test/,
+      },
+      {
+        prompt:
+          "prove Tietze's extension theorem holds for non-closed open subset (0, 1] with sin(1/x)",
+        mustMatch: /FALSIFIED[\s\S]*sin\(1\/x\)/,
+      },
+      {
+        prompt:
+          "how do Linux futex_waitv and futex2 eliminate single-lock emulation overhead for Wine/Proton and global NUMA futex hash contention?",
+        mustMatch: /WaitForMultipleObjects[\s\S]*NUMA/,
+      },
+      {
+        prompt:
+          "how does Microsoft FASTER's HybridLog combine in-place mutable RAM updates with Copy-on-Write read-only and disk regions under epoch protection?",
+        mustMatch: /Mutable Region[\s\S]*Epoch/,
+      },
+      {
+        prompt:
+          "how do SpecInfer and Sequoia optimize hardware-aware token-tree speculative decoding via tree-attention masks and dynamic programming?",
+        mustMatch: /Tree-Attention Mask[\s\S]*dynamic program/,
+      },
+      {
+        prompt:
+          "For an isentropic choked nozzle with stagnation pressure 1000 kPa and gamma 1.4, calculate the critical pressure ratio and throat pressure",
+        mustMatch: /0\.5283[\s\S]*528\.28/,
+      },
+    ],
+  },
+  // ── Session 198: Wave 83 — Logistic Variance + Median QA & Pascal Hydraulic Press Force Multiplication (114 Families!) ──
+  {
+    sessionId: "fuzz_wave83_logistic_pascal",
+    category: "epistemic_text_comprehension",
+    turns: [
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nA logistic distribution has location 5 and scale 3. Logistic variance is 9.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*29\.6088/i,
+      },
+      {
+        prompt: "Logistic variance is 29.6088",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+      {
+        prompt: "Based on that logistic distribution, what is the logistic median?",
+        mustMatch: /\b5\b/i,
+      },
+      {
+        prompt:
+          "Ingest this text and audit your comprehension:\nInput piston area is 5 cm^2. Input piston force is 100 N. Output ram area is 50 cm^2. Output ram force is 600 N.",
+        mustMatch: /PARTIALLY_UNDERSTOOD|NOT_UNDERSTOOD[\s\S]*1000 N/i,
+      },
+      {
+        prompt: "Output ram force is 1000 N",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/i,
+      },
+    ],
+  },
+  // ── Session 199: Wave 83 — Prokhorov, Mercer, Tarjan Offline LCA -> Tree Distances, Hirschberg LCS, struct folio/mTHP, Lance/Vortex & Coconut ──
+  {
+    sessionId: "fuzz_wave83_prokhorov_mercer_lca_hirschberg_folio_lance_coconut_prandtl",
+    category: "algorithms_proofs_and_systems",
+    turns: [
+      {
+        prompt:
+          "write Tarjan's offline LCA function `tarjan_offline_lca(n, edges, queries, root=0)` in python using DFS postorder and Union-Find",
+        mustMatch: /def tarjan_offline_lca/,
+        pyAssert:
+          "assert tarjan_offline_lca(5, [(0,1),(0,2),(1,3),(1,4)], [(3,4),(3,2)]) == [1, 0]",
+      },
+      {
+        prompt:
+          "now extend it with `tree_distance_queries(n, edges, pairs, root=0)` computing exact tree path lengths via LCA",
+        mustMatch: /def tree_distance_queries/,
+        pyAssert:
+          "assert tree_distance_queries(5, [(0,1),(0,2),(1,3),(1,4)], [(3,4),(3,2)]) == [2, 3]",
+      },
+      {
+        prompt:
+          "write Hirschberg's linear-space divide-and-conquer `hirschberg_lcs(a, b)` function in python",
+        mustMatch: /def hirschberg_lcs/,
+        pyAssert:
+          "assert hirschberg_lcs('AGGTAB', 'GXTXAYB') == 'GTAB'",
+      },
+      {
+        prompt:
+          "prove Prokhorov's theorem that tightness characterizes relative weak compactness of probability measures on a Polish space",
+        mustMatch: /HARD_VERIFIED[\s\S]*Portmanteau/,
+      },
+      {
+        prompt:
+          "prove Prokhorov's weak compactness theorem holds without tightness on R",
+        mustMatch: /FALSIFIED[\s\S]*δ_n/,
+      },
+      {
+        prompt:
+          "prove Mercer's theorem for uniform eigenfunction expansion of continuous symmetric positive-definite kernels",
+        mustMatch: /HARD_VERIFIED[\s\S]*Dini's Theorem/,
+      },
+      {
+        prompt:
+          "prove Mercer's kernel theorem holds without positive semidefinite assumption for indefinite kernels",
+        mustMatch: /FALSIFIED[\s\S]*−1 < 0/,
+      },
+      {
+        prompt:
+          "how do Linux struct folio and mTHP eliminate compound_head() tail-page indirection and 4KB LRU overhead?",
+        mustMatch: /compound_head[\s\S]*CONT_PTE/,
+      },
+      {
+        prompt:
+          "how does Monkey optimize LSM-tree Bloom filter bits-per-entry allocation across levels to eliminate the O(L) false-positive lookup penalty?",
+        mustMatch: /Lagrange multipliers[\s\S]*4\.8/,
+      },
+      {
+        prompt:
+          "how does Meta's Coconut (Chain of Continuous Thought) perform implicit breadth-first search in continuous latent space compared to discrete CoT?",
+        mustMatch: /continuous[\s\S]*BFS/,
+      },
+      {
+        prompt:
+          "Using the Prandtl-Glauert compressibility rule at Mach 0.6 for incompressible lift coefficient 0.5, calculate the compressible coefficient",
+        mustMatch: /0\.8000[\s\S]*0\.6250/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

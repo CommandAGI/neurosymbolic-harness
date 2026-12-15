@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 106 structural families (including Waves 31-81, 110 total families)
-                variant = (i // 2) % 106
+                # Genuinely understood across 110 structural families (including Waves 31-83, 114 total families)
+                variant = (i // 2) % 110
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -720,6 +720,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Brewster's Polarization Angle (theta_B = arctan(n2 / n1))
                     txt = "Incident refractive index is 1.0. Transmitted refractive index is 1.7321. Brewster polarization angle is 60.0007 deg."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 105:
+                    # Valid Erlang-k Waiting-Time Variance (k / lambda^2)
+                    txt = "An Erlang multi-stage lifetime has stages 4 and rate 0.5. Erlang variance is 16."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 106:
+                    # Valid Acoustic Doppler Frequency Shift (f_obs = f_s * c / (c - v_s))
+                    txt = "Source acoustic frequency is 680 Hz. Sound propagation speed is 340 m/s. Approaching source speed is 34 m/s. Observed Doppler frequency is 755.5556 Hz."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 107:
+                    # Valid Logistic Distribution Variance ((pi^2 / 3) * s^2)
+                    txt = "A logistic distribution has location 5 and scale 3. Logistic variance is 29.6088."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 108:
+                    # Valid Pascal's Hydraulic Press Force Multiplication (F1 / A1 = F2 / A2)
+                    txt = "Input piston area is 5 cm^2. Input piston force is 100 N. Output ram area is 50 cm^2. Output ram force is 1000 N."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -815,8 +831,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 102 physical/conservation/bound laws (including Waves 31-81)
-                sub = (i // 8) % 102
+                # Quantitative inconsistency across 106 physical/conservation/bound laws (including Waves 31-83)
+                sub = (i // 8) % 106
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1053,6 +1069,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Rayleigh wind-speed distribution has scale 10. Rayleigh variance is 100."
                 elif sub == 100:
                     txt = "Incident refractive index is 1.0. Transmitted refractive index is 1.7321. Brewster polarization angle is 45 deg."
+                elif sub == 101:
+                    txt = "An Erlang multi-stage lifetime has stages 4 and rate 0.5. Erlang variance is 8."
+                elif sub == 102:
+                    txt = "Source acoustic frequency is 680 Hz. Sound propagation speed is 340 m/s. Approaching source speed is 34 m/s. Observed Doppler frequency is 820 Hz."
+                elif sub == 103:
+                    txt = "A logistic distribution has location 5 and scale 3. Logistic variance is 9."
+                elif sub == 104:
+                    txt = "Input piston area is 5 cm^2. Input piston force is 100 N. Output ram area is 50 cm^2. Output ram force is 600 N."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

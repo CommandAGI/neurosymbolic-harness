@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import math
 import os
@@ -90,7 +91,84 @@ EVAL_DECONTAM_SUBSTRINGS = (
     "poincare conjecture",
     "riemann hypothesis",
     "1974 world cup",
+    # Unseen Clean Coding Benchmark function-name & prompt stems (strictly excluded from training!)
+    "compress_rle_pairs",
+    "merge_closed_intervals",
+    "longest_balanced_paren_len",
+    "subarray_sum_equals_k_count",
+    "rotate_matrix_90_cw",
+    "group_words_by_char_signature",
+    "kth_smallest_in_bst_inorder",
+    "min_coins_exact_change",
+    "top_k_frequent_ints",
+    "eval_reverse_polish_tokens",
+    "spiral_matrix_order",
+    "longest_unique_char_substring",
+    "valid_ip_v4_dotted",
+    "product_except_self_list",
+    "search_insert_position_sorted",
+    "max_water_container_area",
+    "can_finish_dag_courses",
+    "next_greater_elements_right",
+    "sparse_vector_dot_product",
+    "pascal_triangle_nth_row",
+    "binary_search_rotated_min",
+    "edit_distance_levenshtein_dp",
+    "trie_count_with_prefix",
+    "sliding_window_maximums",
+    "decode_nested_bracket_string",
+    "lowest_common_prefix_strs",
+    "majority_element_boyer_moore",
+    "trap_rainwater_bars",
+    "find_all_anagram_starts",
+    "roman_numeral_to_int",
+    "int_to_roman_numeral",
+    "zigzagleveltraversal",
+    "max_profit_single_trade",
+    "house_robber_nonadjacent",
+    "climb_stairs_ways",
+    "is_bipartite_adj_list",
 )
+
+
+def normalize_prompt_stem(text: str) -> str:
+    cleaned = re.sub(r"[^a-z]+", " ", text.lower()).strip()
+    toks = [t for t in cleaned.split() if len(t) > 2 and t not in ("write", "python", "function", "find", "that", "given", "list", "return", "returns", "using")]
+    return " ".join(toks[:10])
+
+
+def is_heldout_epistemic_family(family: str) -> bool:
+    base_fam = re.sub(r"_1turn$", "", str(family or "").strip().lower())
+    if not base_fam:
+        return False
+    digest = hashlib.sha256(base_fam.encode("utf-8")).digest()
+    return (digest[0] % 5) == 4
+
+
+def load_decontaminated_mbpp_splits(mbpp_path: pathlib.Path | None = None) -> tuple[list[dict], list[dict], set, set[str]]:
+    p = mbpp_path or (DATA_DIR / "v3" / "mbpp_all.jsonl")
+    items: list[dict] = []
+    if p.exists():
+        with p.open() as fh:
+            for line in fh:
+                try:
+                    j = json.loads(line)
+                    q = str(j.get("prompt") or j.get("text") or "").strip()
+                    tests = j.get("test_list") or []
+                    code = str(j.get("code") or "").strip()
+                    if q and isinstance(tests, list) and len(tests) >= 1:
+                        items.append({"task_id": j.get("task_id"), "prompt": q, "tests": tests, "ref_code": code})
+                except Exception:
+                    pass
+    rng_split = random.Random(20261215)
+    rng_split.shuffle(items)
+    if len(items) <= 120:
+        tr_items, ev_items = items[: max(1, len(items) - 20)], items[-20:]
+    else:
+        tr_items, ev_items = items[:-90], items[-90:]
+    heldout_ids = {it["task_id"] for it in ev_items if it.get("task_id") is not None}
+    heldout_stems = {normalize_prompt_stem(it["prompt"]) for it in ev_items if normalize_prompt_stem(it["prompt"])}
+    return tr_items, ev_items, heldout_ids, heldout_stems
 
 
 def is_eval_contaminated(prompt_str: str) -> bool:
@@ -283,6 +361,7 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
         add_sequence([(q_e, r_e)], "epistemic", repeats=30)
 
     # Load Verified Epistemic Comprehension, Scoped Regimes & Socratic Quarantine-Repair SFT Corpus
+    # STRICT DECONTAMINATION: permanently exclude ~20% of epistemic families (`is_heldout_epistemic_family`)!
     for ep_cand in [
         DATA_DIR / "v3" / "epistemic_comprehension_sft_v1.jsonl",
         ART_DIR / "epistemic_comprehension_sft_v1.jsonl",
@@ -292,6 +371,8 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
                 for line in fh:
                     try:
                         j = json.loads(line)
+                        if is_heldout_epistemic_family(str(j.get("family") or "")):
+                            continue
                         raw_turns = j.get("turns")
                         if isinstance(raw_turns, list) and raw_turns:
                             t_pairs = [
@@ -306,13 +387,19 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
             break
 
     # ── Pillar 1: AST-Verified Executable Coding (`mbpp_all`, `code_instruct`, `codealpaca20k`) ──
+    # STRICT DECONTAMINATION: exclude all held-out MBPP task_ids & prompt stems from training and multi-turn synthesis!
     mbpp_path = DATA_DIR / "v3" / "mbpp_all.jsonl"
+    _, _, heldout_mbpp_ids, heldout_mbpp_stems = load_decontaminated_mbpp_splits(mbpp_path)
     if mbpp_path.exists():
         with mbpp_path.open() as fh:
             for line in fh:
                 try:
                     j = json.loads(line)
+                    if j.get("task_id") in heldout_mbpp_ids:
+                        continue
                     q = str(j.get("prompt") or j.get("text") or "").strip()
+                    if normalize_prompt_stem(q) in heldout_mbpp_stems:
+                        continue
                     c = extract_and_validate_code_pair(q, str(j.get("code") or ""))
                     if c:
                         add_sequence([(q, c)], "code", repeats=2)
@@ -332,6 +419,8 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
                     try:
                         j = json.loads(line)
                         q = str(j.get("prompt") or j.get("instruction") or "").strip()
+                        if normalize_prompt_stem(q) in heldout_mbpp_stems:
+                            continue
                         raw_r = str(j.get("response") or j.get("output") or "").strip()
                         c = extract_and_validate_code_pair(q, raw_r)
                         if c and add_sequence([(q, c)], "code", repeats=1):
@@ -545,7 +634,7 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
     for mt_turns in multiturn_curated:
         add_sequence(mt_turns, "multiturn", repeats=24)
 
-    # Synthesize AST-verified 2-turn `(write Python function -> time/space complexity & unit test follow-up)` sequences from MBPP
+    # Synthesize AST-verified 2-turn `(write Python function -> time/space complexity & unit test follow-up)` sequences from MBPP (TRAIN SPLIT ONLY!)
     if mbpp_path.exists():
         mt_code_kept = 0
         with mbpp_path.open() as fh:
@@ -554,7 +643,11 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
                     break
                 try:
                     j = json.loads(line)
+                    if j.get("task_id") in heldout_mbpp_ids:
+                        continue
                     q1 = str(j.get("prompt") or j.get("text") or "").strip()
+                    if normalize_prompt_stem(q1) in heldout_mbpp_stems:
+                        continue
                     raw_code = str(j.get("code") or "").strip()
                     tests = j.get("test_list") or []
                     c1 = extract_and_validate_code_pair(q1, raw_code)

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 11000;
+  const totalFamilies = 11400;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 110;
+    const kind = i % 114;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1787,7 +1787,7 @@ async function main() {
           family: "rayleigh_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 109) {
       // 110. Brewster's Zero-p-Reflection Polarization Angle (theta_B = arctan(n_2 / n_1)) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Incident refractive index is 1.0. Transmitted refractive index is 1.7321. Brewster polarization angle is 45 deg.`;
@@ -1800,6 +1800,66 @@ async function main() {
             [`Brewster polarization angle is 60.0007 deg`, r2.answer],
           ],
           family: "brewster_polarization_angle_and_repair",
+        });
+      }
+    } else if (kind === 110) {
+      // 111. Erlang-k Multi-Stage Waiting-Time Variance (k / lambda^2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An Erlang multi-stage lifetime has stages 4 and rate 0.5. Erlang variance is 8.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Erlang variance is 16`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Erlang-k lifetime spec: ${passage}`, conciseReportReply(r1)],
+            [`Erlang variance is 16`, r2.answer],
+          ],
+          family: "erlang_multistage_variance_and_repair",
+        });
+      }
+    } else if (kind === 111) {
+      // 112. Acoustic Doppler Frequency Shift (f_obs = f_s * c / (c - v_s)) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Source acoustic frequency is 680 Hz. Sound propagation speed is 340 m/s. Approaching source speed is 34 m/s. Observed Doppler frequency is 820 Hz.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Observed Doppler frequency is 755.5556 Hz`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Doppler acoustic spec: ${passage}`, conciseReportReply(r1)],
+            [`Observed Doppler frequency is 755.5556 Hz`, r2.answer],
+          ],
+          family: "doppler_acoustic_shift_and_repair",
+        });
+      }
+    } else if (kind === 112) {
+      // 113. Logistic Distribution Variance ((pi^2 / 3) * s^2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A logistic distribution has location 5 and scale 3. Logistic variance is 9.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Logistic variance is 29.6088`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this logistic distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Logistic variance is 29.6088`, r2.answer],
+          ],
+          family: "logistic_distribution_variance_and_repair",
+        });
+      }
+    } else {
+      // 114. Pascal's Hydraulic Press Force Multiplication (F_1 / A_1 = F_2 / A_2) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Input piston area is 5 cm^2. Input piston force is 100 N. Output ram area is 50 cm^2. Output ram force is 600 N.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Output ram force is 1000 N`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this hydraulic press spec: ${passage}`, conciseReportReply(r1)],
+            [`Output ram force is 1000 N`, r2.answer],
+          ],
+          family: "pascal_hydraulic_press_and_repair",
         });
       }
     }

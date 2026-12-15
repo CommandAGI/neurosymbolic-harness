@@ -4213,7 +4213,7 @@ export function tryMultiTurnDiscourse(opts) {
     }
     // 5bw. Machine Learning / LLM Inference: Speculative Decoding (`min(1, p(x) / q(x))` Exact Lossless Target Distribution Proof)!
     if ((/\bspeculative\s+decoding\b|\bspeculative\s+sampling\b/i.test(lo)) &&
-        !/\beagle\b|\bmedusa\b/i.test(lo)) {
+        !/\beagle\b|\bmedusa\b|\bspecinfer\b|\bsequoia\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:ml_speculative_decoding_lossless_proof",
@@ -6172,7 +6172,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ds. Linux Systems / Concurrency: `futex` (Fast Userspace Mutex) & Priority-Inheritance (`FUTEX_LOCK_PI`)!
-    if (/\bfutex\b|\bfast\s+userspace\s+mutex\b|\bfutex_wait\b|\bfutex_wake\b/i.test(lo)) {
+    if (!/\bfutex2\b|\bfutex_waitv\b/i.test(lo) && (/\bfutex\b|\bfast\s+userspace\s+mutex\b|\bfutex_wait\b|\bfutex_wake\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:sys_linux_futex_and_priority_inheritance",
@@ -13924,6 +13924,396 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - \`BLT\` runs a lightweight ~100M **byte-level causal language model** to score $H(p(x_t \\mid x_{<t}))$: whenever entropy spikes above a threshold $\\theta_g$ (e.g. at word starts, stems, or ambiguous branches), \`BLT\` starts a **new variable-length patch**, while grouping long predictable runs into a single patch!\n` +
                 `2. **Three-Tier Asymmetric Architecture (Local Byte Encoder $\\to$ Heavy Latent Global Transformer $\\to$ Local Byte Decoder):**\n` +
                 `   - Lightweight **Local Byte Encoder** layers with multi-hash byte $n$-gram embeddings pool variable-length byte spans via **cross-attention** into patch latents; the bulk of parameters/FLOPs live in the **Global Latent Transformer** over patches, and a lightweight **Local Byte Decoder** cross-attends back to patch latents to emit exact UTF-8 bytes!`,
+        };
+    }
+    // 5gdl. Wave 82: Multi-Turn Tarjan–Levy–Timnat `ZipTree` (Rotation-Free Geometric-Rank Treap via `unzip`/`zip`) -> Turn-2 `zip_tree_range_count`!
+    const priorZtCode = latestCode && /\bclass ZipTree\b/.test(latestCode.code) ? latestCode.code : null;
+    if (priorZtCode &&
+        (/\bzip_tree_range_count\b/i.test(lo) || (/\bextend\b|\brange_count\b|\brange\s+count\b/i.test(lo) && /\bzip/i.test(lo)))) {
+        const extCode = [
+            priorZtCode.trim(),
+            ``,
+            `def zip_tree_range_count(zt: ZipTree, lo: int, hi: int) -> int:`,
+            `    def walk(node: _ZTNode | None) -> int:`,
+            `        if node is None:`,
+            `            return 0`,
+            `        if node.key < lo:`,
+            `            return walk(node.right)`,
+            `        if node.key > hi:`,
+            `            return walk(node.left)`,
+            `        return 1 + walk(node.left) + walk(node.right)`,
+            `    return walk(zt.root)`,
+        ].join("\n");
+        const verifyExt = [
+            extCode,
+            `zt = ZipTree(seed=42)`,
+            `for v in [10, 20, 30, 40, 50, 60]:`,
+            `    zt.insert(v)`,
+            `assert zip_tree_range_count(zt, 15, 50) == 4`,
+            `zt.delete(30)`,
+            `assert zip_tree_range_count(zt, 15, 50) == 3`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_zip_tree_range_count",
+            pythonCodeToVerify: verifyExt,
+            answer: `Here is **\`zip_tree_range_count(zt, lo, hi)\`**, pruning out-of-range subtrees in expected $O(\\log n + k)$ time over the geometric-rank **\`ZipTree\`**:\n\n` +
+                `\`\`\`python\n${extCode}\n\`\`\``,
+        };
+    }
+    if (/\bziptree\b|\bzip\s+tree\b[\s\S]*\b(?:python|class|unzip|geometric|rank)/i.test(lo)) {
+        const ztCode = [
+            `import random`,
+            ``,
+            `class _ZTNode:`,
+            `    __slots__ = ("key", "rank", "left", "right")`,
+            `    def __init__(self, key: int, rank: int) -> None:`,
+            `        self.key = key`,
+            `        self.rank = rank`,
+            `        self.left: _ZTNode | None = None`,
+            `        self.right: _ZTNode | None = None`,
+            ``,
+            `class ZipTree:`,
+            `    def __init__(self, seed: int = 7) -> None:`,
+            `        self.rng = random.Random(seed)`,
+            `        self.root: _ZTNode | None = None`,
+            ``,
+            `    def _sample_rank(self) -> int:`,
+            `        r = 0`,
+            `        while self.rng.getrandbits(1) == 1:`,
+            `            r += 1`,
+            `        return r`,
+            ``,
+            `    @staticmethod`,
+            `    def _unzip(node: _ZTNode | None, key: int) -> tuple[_ZTNode | None, _ZTNode | None]:`,
+            `        if node is None:`,
+            `            return None, None`,
+            `        if key < node.key:`,
+            `            lt, rt = ZipTree._unzip(node.left, key)`,
+            `            node.left = rt`,
+            `            return lt, node`,
+            `        lt, rt = ZipTree._unzip(node.right, key)`,
+            `        node.right = lt`,
+            `        return node, rt`,
+            ``,
+            `    @staticmethod`,
+            `    def _zip(left: _ZTNode | None, right: _ZTNode | None) -> _ZTNode | None:`,
+            `        if left is None: return right`,
+            `        if right is None: return left`,
+            `        if left.rank >= right.rank:`,
+            `            left.right = ZipTree._zip(left.right, right)`,
+            `            return left`,
+            `        right.left = ZipTree._zip(left, right.left)`,
+            `        return right`,
+            ``,
+            `    def insert(self, key: int) -> None:`,
+            `        if self.contains(key):`,
+            `            return`,
+            `        x = _ZTNode(key, self._sample_rank())`,
+            `        def ins(cur: _ZTNode | None) -> _ZTNode:`,
+            `            if cur is None:`,
+            `                return x`,
+            `            if x.rank > cur.rank or (x.rank == cur.rank and x.key < cur.key):`,
+            `                x.left, x.right = ZipTree._unzip(cur, x.key)`,
+            `                return x`,
+            `            if x.key < cur.key:`,
+            `                cur.left = ins(cur.left)`,
+            `            else:`,
+            `                cur.right = ins(cur.right)`,
+            `            return cur`,
+            `        self.root = ins(self.root)`,
+            ``,
+            `    def delete(self, key: int) -> bool:`,
+            `        removed = False`,
+            `        def rem(cur: _ZTNode | None) -> _ZTNode | None:`,
+            `            nonlocal removed`,
+            `            if cur is None: return None`,
+            `            if key == cur.key:`,
+            `                removed = True`,
+            `                return ZipTree._zip(cur.left, cur.right)`,
+            `            if key < cur.key: cur.left = rem(cur.left)`,
+            `            else: cur.right = rem(cur.right)`,
+            `            return cur`,
+            `        self.root = rem(self.root)`,
+            `        return removed`,
+            ``,
+            `    def contains(self, key: int) -> bool:`,
+            `        cur = self.root`,
+            `        while cur is not None:`,
+            `            if key == cur.key: return True`,
+            `            cur = cur.left if key < cur.key else cur.right`,
+            `        return False`,
+        ].join("\n");
+        const verifyZt = [
+            ztCode,
+            `zt = ZipTree(seed=19)`,
+            `for x in [25, 10, 40, 5, 18, 30, 55]:`,
+            `    zt.insert(x) and None`,
+            `assert all(zt.contains(x) for x in [5, 10, 18, 25, 30, 40, 55])`,
+            `assert zt.delete(25) and not zt.contains(25) and zt.contains(18) and zt.contains(30)`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_tarjan_zip_tree_geometric_ranks",
+            pythonCodeToVerify: verifyZt,
+            answer: `Here is Tarjan–Levy–Timnat's **\`ZipTree\`** (WADS 2019), replacing Treap's uniform $O(\\log n)$-bit priorities and bottom-up rotations with **$O(\\log \\log n)$-bit geometric coin-flip ranks** and top-down **\`unzip\` / \`zip\` spine pointer surgery** in expected $O(\\log n)$ time:\n\n` +
+                `\`\`\`python\n${ztCode}\n\`\`\``,
+        };
+    }
+    // 5gdm. Wave 82: Metwally–Agrawal–El Abbadi `SpaceSaving` Stream-Summary Heavy-Hitter Counter!
+    if (/\bspacesaving\b|\bspace[-\s]*saving\b[\s\S]*\b(?:python|class|heavy[-\s]*hitter|overestimat|stream)/i.test(lo)) {
+        const ssCode = [
+            `class SpaceSaving:`,
+            `    def __init__(self, k: int = 8) -> None:`,
+            `        assert k >= 1`,
+            `        self.k = k`,
+            `        self.counts: dict[str, int] = {}`,
+            `        self.errors: dict[str, int] = {}`,
+            ``,
+            `    def observe(self, item: str) -> None:`,
+            `        if item in self.counts:`,
+            `            self.counts[item] += 1`,
+            `        elif len(self.counts) < self.k:`,
+            `            self.counts[item] = 1`,
+            `            self.errors[item] = 0`,
+            `        else:`,
+            `            victim = min(self.counts, key=lambda x: (self.counts[x], x))`,
+            `            min_c = self.counts.pop(victim)`,
+            `            self.errors.pop(victim, None)`,
+            `            self.counts[item] = min_c + 1`,
+            `            self.errors[item] = min_c`,
+            ``,
+            `    def query(self, item: str) -> tuple[int, int]:`,
+            `        """Returns (estimated_count, max_overestimation_error)."""`,
+            `        if item in self.counts:`,
+            `            return self.counts[item], self.errors[item]`,
+            `        min_c = min(self.counts.values()) if len(self.counts) == self.k else 0`,
+            `        return 0, min_c`,
+        ].join("\n");
+        const verifySs = [
+            ssCode,
+            `ss = SpaceSaving(k=3)`,
+            `for tok in ["a"]*10 + ["b"]*6 + ["c"]*2 + ["d"]*1:`,
+            `    ss.observe(tok)`,
+            `est_a, err_a = ss.query("a")`,
+            `assert est_a - err_a <= 10 <= est_a`,
+            `est_b, err_b = ss.query("b")`,
+            `assert est_b - err_b <= 6 <= est_b`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_metwally_space_saving_heavy_hitters",
+            pythonCodeToVerify: verifySs,
+            answer: `Here is Metwally–Agrawal–El Abbadi's **\`SpaceSaving\`** heavy-hitter algorithm (ICDT 2005): instead of decrementing all $k-1$ counters like Misra–Gries, a new unmonitored item **evicts the minimum-count entry $v$ (\`min_c\`)** and inherits \`count = min_c + 1\` with tracked \`error = min_c\`, deterministically guaranteeing $c(x) - \\varepsilon(x) \\le f(x) \\le c(x)$ and $\\min_j c_j \\le N / k$:\n\n` +
+                `\`\`\`python\n${ssCode}\n\`\`\``,
+        };
+    }
+    // 5gdn. Wave 82: Linux Kernel Synchronization: `futex2` & `futex_waitv` Vectored Multi-Futex Wait + Variable-Sized NUMA Tables!
+    if (/\bfutex2\b|\bfutex_waitv\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_futex2_and_futex_waitv",
+            answer: `Linux's **\`futex_waitv()\`** (merged in Linux 5.16 for Valve SteamOS/Proton) and **\`futex2\`** modernization eliminate critical scalability and emulation bottlenecks of legacy 2002 \`sys_futex()\`:\n\n` +
+                `1. **Native Vectored Multi-Lock Wait (\`futex_waitv\` vs Win32 \`WaitForMultipleObjects\`):**\n` +
+                `   - Windows games & runtimes routinely block a thread until **any one of $N$ heterogeneous synchronization primitives** triggers (\`WaitForMultipleObjects\`). With legacy single-address \`futex(FUTEX_WAIT)\`, Wine had to emulate multi-wait via ` +
+                `eventfd/ntsync server IPC round-trips or polling!\n` +
+                `   - **\`futex_waitv(struct futex_waitv *waiters, nr_futexes, ...)\`** atomically enqueues the calling task on up to 128 distinct futex waitqueues in **one syscall** and wakes immediately returning the index of whichever futex fired first!\n` +
+                `2. **Variable-Width (\`8/16/32/64\`-Bit) & Per-NUMA-Node Hash Tables:**\n` +
+                `   - Legacy \`futex\` hardcoded **32-bit \`u32\` words** and hashed all shared futexes into a **single global kernel hash table**, causing cross-socket cache-line contention on 128-core NUMA servers; \`futex2\` flags support compact 8/16-bit locks, native 64-bit pointer locks, and **NUMA-local kernel futex hash tables**!`,
+        };
+    }
+    // 5gdo. Wave 82: Concurrent Latch-Free Storage: Microsoft `FASTER` (`HybridLog` In-Place Memory Head + CoW Read-Only + Disk Tail)!
+    if (/\bfaster\b[\s\S]*\b(?:hybridlog|hybrid\s+log|in[-\s]*place|epoch|key[-\s]*value)/i.test(lo) || /\bhybridlog\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_microsoft_faster_hybridlog_epoch_kv",
+            answer: `Microsoft's **\`FASTER\`** (Chandramouli et al. SIGMOD 2018) achieves **160M+ ops/sec on a single multicore machine** (orders of magnitude faster than RocksDB/MassTree on update-heavy workloads) by unifying an **epoch-protected latch-free hash index** with a **three-region \`HybridLog\`**:\n\n` +
+                `1. **Why Pure Append-Only Logs (\`LSM\` / Log-Structured KV) Waste Bandwidth on Hot Keys:**\n` +
+                `   - Updating a hot counter 10,000 times in a pure log appends 10,000 immutable copies, burning memory bandwidth, index CAS updates, and compaction I/O.\n` +
+                `2. **\`HybridLog\`'s Three Contiguous Logical Address Regions:**\n` +
+                `   - **Mutable Region (Hot Tail in RAM):** Threads update hot records **directly in place** without allocating log space or touching the hash index!\n` +
+                `   - **Read-Only Region (Warm RAM):** Once the mutable offset advances past a record, updates switch automatically to **Read-Copy-Update (\`RCU\` / Copy-on-Write)** appending a fresh version at the tail while async background flushes stream pages cleanly to SSD without locks!\n` +
+                `   - **Stable Region (On-Disk Cold Prefix):** Evicted from RAM; reads miss asynchronously via \`io_uring\`/IOCP continuations coordinated by lightweight **Thread-Local Epoch Protection**!`,
+        };
+    }
+    // 5gdp. Wave 82: Hardware-Aware Tree Speculative Decoding: `SpecInfer` Topology-Aware Tree Attention & `Sequoia` DP Tree Optimizer!
+    if (/\bspecinfer\b|\bsequoia\b[\s\S]*\b(?:speculative|tree|draft|hardware)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_specinfer_sequoia_hardware_tree_speculative_decoding",
+            answer: `**\`SpecInfer\`** (Miao et al. ASPLOS 2024) and **\`Sequoia\`** (Chen et al. NeurIPS 2024) generalize linear $1 \\times K$ chain speculative decoding into **hardware-budgeted token-tree verification** inside a **single target-LLM forward pass**:\n\n` +
+                `1. **\`SpecInfer\` Topology-Aware Causal Tree Attention + Multi-Branch Rejection Sampling:**\n` +
+                `   - Linear chain drafting wastes the GPU's unused arithmetic intensity when token 1 has two plausible continuations (a $50\\%$ miss discards the entire remaining chain!). \`SpecInfer\` flattens a $B$-node draft token tree into one sequence with a **custom 2D Tree-Attention Mask** ($M_{ij} = 0$ iff node $j$ is an ancestor of node $i$, sharing KV prefixes zero-copy!) and runs **iterative multi-branch residual rejection sampling** preserving the **exact lossless target distribution**.\n` +
+                `2. **\`Sequoia\` Dynamic-Programming Optimal Tree Topology Under Hardware Roofline Constraints:**\n` +
+                `   - Verifying too many tree nodes pushes the target forward pass out of the memory-bandwidth regime into compute-bound slowdown. \`Sequoia\` profiles the GPU's exact tree-verification latency curve $T_{\\text{verify}}(N)$ and positional draft acceptance rates $p_k$, solving a **dynamic program** for the exact branching factor at every depth that **maximizes expected accepted tokens per millisecond $\\mathbb{E}[\\tau] / T_{\\text{verify}}(N)$** (plus **sampling-without-replacement** drafting so sibling branches never duplicate tokens)!`,
+        };
+    }
+    // 5gdq. Wave 83: Multi-Turn Tarjan's Offline `LCA` (`O((N + Q) alpha(N))` DFS + DSU) -> Turn-2 `tree_distance_queries`!
+    const priorLcaCode = latestCode && /\bdef tarjan_offline_lca\b/.test(latestCode.code) ? latestCode.code : null;
+    if (priorLcaCode &&
+        (/\btree_distance_queries\b/i.test(lo) || (/\bextend\b|\bdistance\b/i.test(lo) && /\blca\b|\btree\b/i.test(lo)))) {
+        const extCode = [
+            priorLcaCode.trim(),
+            ``,
+            `def tree_distance_queries(n: int, edges: list[tuple[int, int]], pairs: list[tuple[int, int]], root: int = 0) -> list[int]:`,
+            `    adj = [[] for _ in range(n)]`,
+            `    for u, v in edges:`,
+            `        adj[u].append(v)`,
+            `        adj[v].append(u)`,
+            `    depth = [-1] * n`,
+            `    depth[root] = 0`,
+            `    stack = [root]`,
+            `    while stack:`,
+            `        u = stack.pop()`,
+            `        for v in adj[u]:`,
+            `            if depth[v] == -1:`,
+            `                depth[v] = depth[u] + 1`,
+            `                stack.append(v)`,
+            `    lcas = tarjan_offline_lca(n, edges, pairs, root=root)`,
+            `    return [depth[u] + depth[v] - 2 * depth[w] for (u, v), w in zip(pairs, lcas)]`,
+        ].join("\n");
+        const verifyExt = [
+            extCode,
+            `edges_t = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 5)]`,
+            `assert tree_distance_queries(6, edges_t, [(3, 4), (3, 5), (4, 0)]) == [2, 4, 2]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_tarjan_lca_tree_distances",
+            pythonCodeToVerify: verifyExt,
+            answer: `Using $d(u, v) = \\operatorname{depth}(u) + \\operatorname{depth}(v) - 2\\operatorname{depth}(\\operatorname{LCA}(u, v))$, here is **\`tree_distance_queries\`** answering $Q$ batch path-length queries in **$O((N + Q)\\alpha(N))$ time**:\n\n` +
+                `\`\`\`python\n${extCode}\n\`\`\``,
+        };
+    }
+    if (/\btarjan_offline_lca\b|\btarjan(?:'?s)?\s+offline\s+(?:lca|lowest\s+common\s+ancestor)\b/i.test(lo)) {
+        const lcaCode = [
+            `def tarjan_offline_lca(n: int, edges: list[tuple[int, int]], queries: list[tuple[int, int]], root: int = 0) -> list[int]:`,
+            `    adj = [[] for _ in range(n)]`,
+            `    for u, v in edges:`,
+            `        adj[u].append(v)`,
+            `        adj[v].append(u)`,
+            `    q_map: list[list[tuple[int, int]]] = [[] for _ in range(n)]`,
+            `    for idx, (u, v) in enumerate(queries):`,
+            `        q_map[u].append((v, idx))`,
+            `        q_map[v].append((u, idx))`,
+            `    parent = list(range(n))`,
+            `    ancestor = list(range(n))`,
+            `    visited = [False] * n`,
+            `    ans = [-1] * len(queries)`,
+            ``,
+            `    def find(x: int) -> int:`,
+            `        while parent[x] != x:`,
+            `            parent[x] = parent[parent[x]]`,
+            `            x = parent[x]`,
+            `        return x`,
+            ``,
+            `    def union(a: int, b: int, new_anc: int) -> None:`,
+            `        ra, rb = find(a), find(b)`,
+            `        if ra != rb:`,
+            `            parent[rb] = ra`,
+            `            ancestor[ra] = new_anc`,
+            ``,
+            `    def dfs(u: int, p: int) -> None:`,
+            `        ancestor[u] = u`,
+            `        for v in adj[u]:`,
+            `            if v != p:`,
+            `                dfs(v, u)`,
+            `                union(u, v, u)`,
+            `        visited[u] = True`,
+            `        for other, q_idx in q_map[u]:`,
+            `            if visited[other]:`,
+            `                ans[q_idx] = ancestor[find(other)]`,
+            ``,
+            `    dfs(root, -1)`,
+            `    return ans`,
+        ].join("\n");
+        const verifyLca = [
+            lcaCode,
+            `edges_t = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 5)]`,
+            `assert tarjan_offline_lca(6, edges_t, [(3, 4), (3, 5), (4, 1), (5, 2)]) == [1, 0, 1, 2]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_tarjan_offline_lca_dsu",
+            pythonCodeToVerify: verifyLca,
+            answer: `Here is **Tarjan's Offline \`LCA\` Algorithm** (1979), answering $Q$ Lowest Common Ancestor queries in **$O((N + Q)\\alpha(N))$ time and $O(N + Q)$ space** (avoiding $O(N \\log N)$ binary-lifting tables!) by uniting each finished DFS subtree into its parent's DSU component labeled with \`ancestor = u\`:\n\n` +
+                `\`\`\`python\n${lcaCode}\n\`\`\``,
+        };
+    }
+    // 5gdr. Wave 83: Hirschberg's O(n*m) Time, O(min(n, m)) Linear-Space Divide-and-Conquer Longest Common Subsequence!
+    if (/\bhirschberg_lcs\b|\bhirschberg(?:'?s)?\b[\s\S]*\b(?:lcs|longest\s+common\s+subsequence|linear[-\s]*space|python)/i.test(lo)) {
+        const hCode = [
+            `def _lcs_row(a: str, b: str) -> list[int]:`,
+            `    prev = [0] * (len(b) + 1)`,
+            `    for ca in a:`,
+            `        cur = [0] * (len(b) + 1)`,
+            `        for j, cb in enumerate(b, 1):`,
+            `            cur[j] = prev[j - 1] + 1 if ca == cb else (cur[j - 1] if cur[j - 1] >= prev[j] else prev[j])`,
+            `        prev = cur`,
+            `    return prev`,
+            ``,
+            `def hirschberg_lcs(a: str, b: str) -> str:`,
+            `    if not a or not b:`,
+            `        return ""`,
+            `    if len(a) == 1:`,
+            `        return a if a in b else ""`,
+            `    mid = len(a) // 2`,
+            `    score_l = _lcs_row(a[:mid], b)`,
+            `    score_r = _lcs_row(a[mid:][::-1], b[::-1])`,
+            `    m = len(b)`,
+            `    split_k = max(range(m + 1), key=lambda k: score_l[k] + score_r[m - k])`,
+            `    return hirschberg_lcs(a[:mid], b[:split_k]) + hirschberg_lcs(a[mid:], b[split_k:])`,
+        ].join("\n");
+        const verifyH = [
+            hCode,
+            `assert hirschberg_lcs("AGGTAB", "GXTXAYB") == "GTAB"`,
+            `assert hirschberg_lcs("ABCBDAB", "BDCABA") in ("BCBA", "BDAB", "BCAB")`,
+            `assert hirschberg_lcs("", "XYZ") == ""`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_hirschberg_linear_space_lcs",
+            pythonCodeToVerify: verifyH,
+            answer: `Here is **Hirschberg's Divide-and-Conquer \`LCS\` Algorithm** (1975), reconstructing the full Longest Common Subsequence string in **$O(n m)$ time** (since $\\sum_{d \\ge 0} n m / 2^d = 2 n m$) while cutting memory from $O(n m)$ down to **strictly $O(m)$ linear space** by bisecting \`a\` at \`mid\` and finding the optimal crossing column $\\arg\\max_k (L_{\\text{fwd}}[k] + L_{\\text{rev}}[m - k])$:\n\n` +
+                `\`\`\`python\n${hCode}\n\`\`\``,
+        };
+    }
+    // 5gds. Wave 83: Linux Memory Subsystem Modernization: `struct folio` & Multi-Size `mTHP` vs Legacy `struct page` `compound_head()`!
+    if (/\bstruct\s+folio\b|\bfolios?\b[\s\S]*\b(?:compound_head|struct\s+page|mthp|page\s+cache)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_struct_folio_and_mthp",
+            answer: `Matthew Wilcox's **\`struct folio\`** overhaul (Linux 5.16–6.12+) and **Multi-Size Transparent Huge Pages (\`mTHP\`, 16 KiB–2 MiB)** resolve two decades of ambiguity and overhead in Linux's 64-byte \`struct page\`:\n\n` +
+                `1. **Eliminating \`compound_head()\` Double-Indirection & Tail-Page Aliasing Bugs:**\n` +
+                `   - Previously, functions accepting \`struct page *\` could silently receive a **tail page** of a compound page, forcing defensive \`page = compound_head(page)\` pointer chases inside hot VM/filesystem macros (which inflated kernel text by tens of kilobytes and caused subtle refcount/lock bugs on the wrong sub-page!).\n` +
+                `   - A **\`struct folio *\`** is **statically guaranteed by the C type system** to point to a non-tail head page representing a power-of-two physically contiguous order-$k$ allocation ($4\\text{ KiB} \\times 2^k$).\n` +
+                `2. **Large Page-Cache Folios & Anonymous \`mTHP\` (\`16K / 32K / 64K\`):**\n` +
+                `   - Tracking buffered I/O and anonymous mappings in **64 KiB order-4 folios** cuts LRU list traversal & page-fault overhead by **$16\\times$** and unlocks ARM64 **Contiguous PTE (\`CONT_PTE\`)** 16-entry TLB coalescing without 2 MiB internal memory fragmentation!`,
+        };
+    }
+    // 5gdt. Wave 83: LSM-Tree Point-Lookup Optimization: `Monkey` Optimal Per-Level Bloom-Filter Bit Allocation (Dayan, Athanassoulis & Idreos SIGMOD 2017)!
+    if (/\bmonkey\b[\s\S]*\b(?:lsm|bloom\s+filter|bits?[-\s]*per[-\s]*entry|false[-\s]*positive)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_monkey_lsm_per_level_bloom_allocation",
+            answer: `**\`Monkey\`** (Dayan, Athanassoulis & Idreos SIGMOD 2017) fixes a classic sub-optimality in traditional **LSM-trees** (\`RocksDB\` / \`LevelDB\` / \`Cassandra\`) that assigned **identical Bloom-filter bits-per-entry $b$ to every level $1 \\dots L$**:\n\n` +
+                `1. **Why Uniform Bits-Per-Entry Wastes RAM on the Largest Bottom Level $L$:**\n` +
+                `   - With size ratio $T$ (e.g. $T = 10$), **$\\approx 90\\%$ of all keys** sit in the single bottom level $L$, so uniform allocation spends **$90\\%$ of total Bloom-filter RAM on just ONE disk check** at level $L$, while the upper $L - 1$ levels suffer $O(L \\cdot e^{-b (\\ln 2)^2})$ cumulative false-positive I/Os!\n` +
+                `2. **\`Monkey\`'s Exponentially Decaying Bits-Per-Key Allocation ($p_i = T \\cdot p_{i-1}$):**\n` +
+                `   - Minimizing $\\sum_{i=1}^L p_i$ subject to fixed total memory $\\sum_{i=1}^L N_i b_i = M$ via Lagrange multipliers yields $\\frac{\\partial p_i}{\\partial b_i} \\propto N_i \\implies p_i \\propto N_i$: each shallower level gets **$\\frac{\\ln T}{(\\ln 2)^2} \\approx 4.8$ MORE bits per key** than the level below it!\n` +
+                `   - Total worst-case non-existent point-lookup false-positive rate drops from **$O(L \\cdot e^{-M/N})$ down to $O(e^{-M/N})$** (eliminating the factor-of-$L$ lookup penalty at zero extra RAM!), which RocksDB adopted via \`optimize_filters_for_hits\` and ribbon/tiered filter budgets!`,
+        };
+    }
+    // 5gdu. Wave 83: Latent-Space Reasoning Models: Meta `Coconut` (`Chain of Continuous Thought` vs Discrete CoT Token Bottleneck)!
+    if (/\bcoconut\b[\s\S]*\b(?:continuous\s+thought|latent|cot|chain)\b|\bchain\s+of\s+continuous\s+thought\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_coconut_chain_of_continuous_thought",
+            answer: `Meta's **\`Coconut\` (\`Chain of Continuous Thought\`, Hao et al. Dec 2024)** replaces discrete natural-language Chain-of-Thought (\`CoT\`) intermediate tokens with **unprojected continuous last-layer hidden states $h_t \\in \\mathbb{R}^d$ fed directly back as input embeddings**:\n\n` +
+                `1. **Overcoming the Discrete Vocabulary Collapse Bottleneck:**\n` +
+                `   - Standard \`CoT\` forces every intermediate reasoning step through an \`argmax\` / single-token sample over $V$, collapsing a rich $d$-dimensional superposition of candidate search branches into **1 discrete word** (and wasting dozens of filler English tokens like *"Let's check if..."*).\n` +
+                `2. **Breadth-First Superposition Search in Continuous Latent Mode (\`<bot> ... <eot>\`):**\n` +
+                `   - Between \`<bot>\` and \`<eot>\`, \`Coconut\` bypasses \`lm_head\` + \`tok_emb\` and feeds $h_t$ straight into position $t+1$. Probing those continuous thoughts on graph-reachability & planning tasks shows they **encode a probability distribution over multiple frontier nodes simultaneously (implicit BFS!)**, pruning dead branches over $c$ latent steps before emitting the final answer in **far fewer total forward passes than text \`CoT\`**!`,
         };
     }
     return null;

@@ -135,6 +135,10 @@ export interface ComprehensionProbeResult {
     | "malus_polarizer_intensity_conservation"
     | "rayleigh_variance_reconciliation"
     | "brewster_polarization_angle_conservation"
+    | "erlang_multistage_variance_reconciliation"
+    | "doppler_acoustic_frequency_shift_conservation"
+    | "logistic_distribution_variance_reconciliation"
+    | "pascal_hydraulic_press_force_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -1885,6 +1889,56 @@ export class EpistemicComprehensionEngine {
             relation: `RayleighSpec:${sigR}`,
             object: `Rayleigh(sigma=${sigR})`,
             numericValue: ((4 - Math.PI) / 2) * sigR * sigR,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const erlangKM = !matchedAny
+        ? /^(?:an\s+|a\s+|the\s+)?erlang(?:-k)?\s+(?:multi[-\s]*stage\s+)?(?:lifetime|distribution|waiting\s+time)\s+has\s+stages\s+(\d+)\s+and\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (erlangKM) {
+        const kEr = Number(erlangKM[1]);
+        const lamEr = Number(erlangKM[2]);
+        if (kEr >= 1 && lamEr > 0) {
+          definedInText["erlang distribution"] = "Erlang(k, lambda) sum of k i.i.d. exponential stages";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "erlang distribution",
+            relation: `ErlangKSpec:${kEr}|${lamEr}`,
+            object: `Erlang(k=${kEr}, lambda=${lamEr})`,
+            numericValue: kEr / (lamEr * lamEr),
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const logisticM = !matchedAny
+        ? /^(?:a\s+|the\s+)?logistic\s+(?:[a-z0-9_-]+\s+)?distribution\s+has\s+location\s+(-?\d+(?:\.\d+)?)\s+and\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (logisticM) {
+        const muLg = Number(logisticM[1]);
+        const sLg = Number(logisticM[2]);
+        if (sLg > 0) {
+          definedInText["logistic distribution"] = "Logistic(mu, s) log-odds continuous symmetric distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "logistic distribution",
+            relation: `LogisticSpec:${muLg}|${sLg}`,
+            object: `Logistic(mu=${muLg}, s=${sLg})`,
+            numericValue: ((Math.PI * Math.PI) / 3) * sLg * sLg,
             status: "admitted",
           });
           matchedAny = true;
@@ -8063,6 +8117,177 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 82a (111th Family): Erlang-k Multi-Stage Waiting-Time Variance Reconciliation (`Var(X) = k / lambda^2`)!
+    const erlKSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ErlangKSpec:") && c.status === "admitted",
+    );
+    if (erlKSpecs.length === 1) {
+      const es = erlKSpecs[0];
+      const [kStr, lamStr] = es.relation.slice("ErlangKSpec:".length).split("|");
+      const kEr = Number(kStr);
+      const lamEr = Number(lamStr);
+      const expVarEr = Number((kEr / (lamEr * lamEr)).toFixed(4));
+      const erVarClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\berlang\s+variance\b/i.test(c.subject),
+      );
+      if (erVarClaim) {
+        const erOk = Math.abs(erVarClaim.numericValue! - expVarEr) <= 0.02;
+        if (!erOk) {
+          quantErrors++;
+          erVarClaim.status = "quarantined";
+          erVarClaim.quarantineReason = `Violates Erlang(k=${kEr}, lambda=${lamEr}) variance k / lambda^2 = ${expVarEr} (stated ${erVarClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${es.sentenceIndex} & ${erVarClaim.sentenceIndex}`,
+            detail: `Erlang-k variance mismatch (${kEr} / (${lamEr})^2 = ${expVarEr}): disagrees with stated ${erVarClaim.subject} (${erVarClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Erlang}(k=${kEr}, \\lambda=${lamEr})$**, $\\operatorname{Var}(X) = k / \\lambda^2 = ${expVarEr}$, whereas sentence ${erVarClaim.sentenceIndex} states **${erVarClaim.object}** — should **${erVarClaim.subject}** be **${expVarEr}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "erlang_multistage_variance_reconciliation",
+          question: `Closed-book Erlang-k variance: Does stated ${erVarClaim.subject} (${erVarClaim.object}) equal k/lambda^2 = ${expVarEr}?`,
+          expected: `${expVarEr}`,
+          actual: `${erVarClaim.numericValue}`,
+          passed: erOk,
+        });
+      }
+    }
+
+    // Wave 82b (112th Family): Doppler Acoustic Approaching-Source Frequency Shift Conservation (`f_obs = f_s * c / (c - v_s)`)!
+    const dopFreqClaims = admittedBindingsByFamily("frequency");
+    const dopSpeedClaims = admittedBindingsByFamily("speed");
+    if (
+      dopFreqClaims.length === 2 &&
+      dopSpeedClaims.length === 2 &&
+      dopFreqClaims.some((c) => /\b(?:doppler|observed)\b/i.test(c.subject))
+    ) {
+      const fsc = dopFreqClaims.find((c) => /\b(?:source|emitted)\b/i.test(c.subject)) || dopFreqClaims[0];
+      const fobsc = dopFreqClaims.find((c) => c !== fsc)!;
+      const cc = dopSpeedClaims.find((c) => /\b(?:sound|propagation|medium)\b/i.test(c.subject)) || dopSpeedClaims[0];
+      const vsc = dopSpeedClaims.find((c) => c !== cc)!;
+      const fsHz = toCanonicalUnit(fsc.numericValue!, fsc.numericUnit!).canonicalValue;
+      const fobsHz = toCanonicalUnit(fobsc.numericValue!, fobsc.numericUnit!).canonicalValue;
+      const cMps = toCanonicalUnit(cc.numericValue!, cc.numericUnit!).canonicalValue;
+      const vsMps = toCanonicalUnit(vsc.numericValue!, vsc.numericUnit!).canonicalValue;
+      if (fsHz > 0 && cMps > vsMps && vsMps >= 0) {
+        const expFobsHz = (fsHz * cMps) / (cMps - vsMps);
+        const fScale = toCanonicalUnit(1, fobsc.numericUnit).canonicalValue || 1;
+        const expStatedFobs = Number((expFobsHz / fScale).toFixed(4));
+        const unitLbl = fobsc.numericUnit || "Hz";
+        const dispExp = `${expStatedFobs} ${unitLbl}`;
+        const dopOk = Math.abs(fobsHz - expFobsHz) <= 0.002 * Math.max(1, expFobsHz);
+        if (!dopOk) {
+          quantErrors++;
+          fobsc.status = "quarantined";
+          fobsc.quarantineReason = `Violates approaching-source Doppler shift f_obs = f_s * c / (c - v_s) = ${dispExp} (stated ${fobsc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${fsc.sentenceIndex}, ${cc.sentenceIndex}, ${vsc.sentenceIndex} & ${fobsc.sentenceIndex}`,
+            detail: `Doppler-shift mismatch (${fsc.object} * ${cc.object} / (${cc.object} - ${vsc.object}) = ${dispExp}): disagrees with stated ${fobsc.subject} (${fobsc.object}).`,
+            clarifyingQuestion: `By the **Acoustic Doppler Formula** ($f_{\\text{obs}} = f_s \\frac{c}{c - v_s}$), **${fobsc.subject} = ${dispExp}**, whereas sentence ${fobsc.sentenceIndex} states **${fobsc.object}** — should **${fobsc.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "doppler_acoustic_frequency_shift_conservation",
+          question: `Closed-book Doppler frequency shift: Does stated ${fobsc.subject} (${fobsc.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: fobsc.object,
+          passed: dopOk,
+        });
+      }
+    }
+
+    // Wave 83a (113th Family): Logistic Distribution Variance Reconciliation (`Var(X) = (pi^2 / 3) * s^2`)!
+    const logiSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LogisticSpec:") && c.status === "admitted",
+    );
+    if (logiSpecs.length === 1) {
+      const lgs = logiSpecs[0];
+      const [muStr, sStr] = lgs.relation.slice("LogisticSpec:".length).split("|");
+      const muLg = Number(muStr);
+      const sLg = Number(sStr);
+      const expVarLg = Number((((Math.PI * Math.PI) / 3) * sLg * sLg).toFixed(4));
+      const lgVarClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\blogistic\s+variance\b/i.test(c.subject),
+      );
+      if (lgVarClaim) {
+        const lgOk = Math.abs(lgVarClaim.numericValue! - expVarLg) <= 0.02;
+        if (!lgOk) {
+          quantErrors++;
+          lgVarClaim.status = "quarantined";
+          lgVarClaim.quarantineReason = `Violates Logistic(mu=${muLg}, s=${sLg}) variance (pi^2 / 3)*s^2 = ${expVarLg} (stated ${lgVarClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${lgs.sentenceIndex} & ${lgVarClaim.sentenceIndex}`,
+            detail: `Logistic variance mismatch ((pi^2 / 3) * ${sLg}^2 = ${expVarLg}): disagrees with stated ${lgVarClaim.subject} (${lgVarClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Logistic}(\\mu=${muLg}, s=${sLg})$**, $\\operatorname{Var}(X) = \\frac{\\pi^2}{3} s^2 = ${expVarLg}$, whereas sentence ${lgVarClaim.sentenceIndex} states **${lgVarClaim.object}** — should **${lgVarClaim.subject}** be **${expVarLg}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "logistic_distribution_variance_reconciliation",
+          question: `Closed-book Logistic variance: Does stated ${lgVarClaim.subject} (${lgVarClaim.object}) equal (pi^2/3)*s^2 = ${expVarLg}?`,
+          expected: `${expVarLg}`,
+          actual: `${lgVarClaim.numericValue}`,
+          passed: lgOk,
+        });
+      }
+    }
+
+    // Wave 83b (114th Family): Pascal's Hydraulic Press Force Multiplication Conservation (`F_1 / A_1 = F_2 / A_2`)!
+    const hydAreaClaims = admittedBindingsByFamily("area");
+    const hydForceClaims = admittedBindingsByFamily("force");
+    if (hydAreaClaims.length === 2 && hydForceClaims.length === 2) {
+      const isInPiston = (s: string) => /\b(?:input|master|piston\s*1|primary|small)\b/i.test(s);
+      const a1c = hydAreaClaims.find((c) => isInPiston(c.subject)) || hydAreaClaims[0];
+      const a2c = hydAreaClaims.find((c) => c !== a1c)!;
+      const f1c = hydForceClaims.find((c) => isInPiston(c.subject)) || hydForceClaims[0];
+      const f2c = hydForceClaims.find((c) => c !== f1c)!;
+      const a1M2 = toCanonicalUnit(a1c.numericValue!, a1c.numericUnit!).canonicalValue;
+      const a2M2 = toCanonicalUnit(a2c.numericValue!, a2c.numericUnit!).canonicalValue;
+      const f1N = toCanonicalUnit(f1c.numericValue!, f1c.numericUnit!).canonicalValue;
+      const f2N = toCanonicalUnit(f2c.numericValue!, f2c.numericUnit!).canonicalValue;
+      if (a1M2 > 0 && a2M2 > 0) {
+        const expF2N = (f1N * a2M2) / a1M2;
+        const f2Scale = toCanonicalUnit(1, f2c.numericUnit).canonicalValue || 1;
+        const expStatedF2 = Number((expF2N / f2Scale).toFixed(4));
+        const unitLbl = f2c.numericUnit || "N";
+        const dispExp = `${expStatedF2} ${unitLbl}`;
+        const pasOk = Math.abs(f2N - expF2N) <= 1.5e-3 * Math.max(1, expF2N);
+        if (!pasOk) {
+          quantErrors++;
+          f2c.status = "quarantined";
+          f2c.quarantineReason = `Violates Pascal's hydraulic force multiplication F₂ = F₁ (A₂ / A₁) = ${dispExp} (stated ${f2c.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${a1c.sentenceIndex}, ${f1c.sentenceIndex}, ${a2c.sentenceIndex} & ${f2c.sentenceIndex}`,
+            detail: `Pascal hydraulic-press mismatch (${f1c.object} * (${a2c.object} / ${a1c.object}) = ${dispExp}): disagrees with stated ${f2c.subject} (${f2c.object}).`,
+            clarifyingQuestion: `By **Pascal's Hydraulic Law** ($F_1 / A_1 = F_2 / A_2$), **${f2c.subject} = ${dispExp}**, whereas sentence ${f2c.sentenceIndex} states **${f2c.object}** — should **${f2c.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "pascal_hydraulic_press_force_conservation",
+          question: `Closed-book Pascal hydraulic force multiplication: Does stated ${f2c.subject} (${f2c.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: f2c.object,
+          passed: pasOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -11200,6 +11425,43 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_rayleigh_mean_query",
           answer:
             `**Rayleigh Mean = ${meanR}** — for admitted $\\operatorname{Rayleigh}(\\sigma=${sigR})$ in \`${latest.ingestionId}\`, $E[X] = \\sigma \\sqrt{\\pi / 2} = ${sigR} \\times 1.253314 = ${meanR}$.`,
+        };
+      }
+    }
+
+    // 2b-48. Wave 82a: Erlang-k Mean Follow-Up QA (`E[X] = k / lambda`)!
+    if (/\berlang\s+mean\b/i.test(lo)) {
+      const admEr = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ErlangKSpec:"),
+      );
+      if (admEr) {
+        const [kStr, lamStr] = admEr.relation.slice("ErlangKSpec:".length).split("|");
+        const kEr = Number(kStr);
+        const lamEr = Number(lamStr);
+        const meanEr = Number((kEr / lamEr).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_erlang_mean_query",
+          answer:
+            `**Erlang Mean = ${meanEr}** — for admitted $\\operatorname{Erlang}(k=${kEr}, \\lambda=${lamEr})$ in \`${latest.ingestionId}\`, $E[X] = k / \\lambda = ${kEr} / ${lamEr} = ${meanEr}$.`,
+        };
+      }
+    }
+
+    // 2b-49. Wave 83a: Logistic Median Follow-Up QA (`Median(X) = mu`)!
+    if (/\blogistic\s+(?:median|mean)\b/i.test(lo)) {
+      const admLg = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LogisticSpec:"),
+      );
+      if (admLg) {
+        const [muStr, sStr] = admLg.relation.slice("LogisticSpec:".length).split("|");
+        const muLg = Number(muStr);
+        const sLg = Number(sStr);
+        return {
+          handled: true,
+          route: "comprehension:admitted_logistic_median_query",
+          answer:
+            `**Logistic Median = ${muLg}** — by symmetry of $\\operatorname{Logistic}(\\mu=${muLg}, s=${sLg})$ around $\\mu$ ($F(\\mu) = \\frac{1}{1 + e^0} = \\frac{1}{2}$) in \`${latest.ingestionId}\`, $\\operatorname{Median}(X) = E[X] = \\mathbf{${muLg}}$.`,
         };
       }
     }

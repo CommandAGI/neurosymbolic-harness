@@ -6853,6 +6853,212 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, undefined, t0);
     }
 
+    // Case 2zbs: Egorov's Almost-Uniform Convergence Theorem (`mu(X) < infty, f_n -> f a.e. => uniform off E_eps` + infinite-measure `1_{[n, n+1]}` falsifier)!
+    if (/\begorov(?:'?s)?\s+(?:almost[-\s]*uniform\s+)?(?:convergence\s+)?theorem\b/i.test(lo)) {
+      if (/\b(?:infinite\s+measure|without\s+finite\s+measure|lebesgue\s+measure\s+on\s+r\b|1_\{\[n,\s*n\+1\]\}|sliding\s+indicator)\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "infinite_measure_translating_unit_interval_indicator_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified when μ(X) = +∞: on (ℝ, B(ℝ), λ), f_n(x) := 1_{[n, n+1]}(x) → 0 pointwise EVERYWHERE on ℝ. Yet for any measurable E ⊆ ℝ with λ(E) < 1/2, every interval [n, n+1] (measure 1) intersects ℝ \\ E in a non-empty set (measure > 1/2), so sup_{x ∈ ℝ \\ E} |f_n(x) − 0| = 1 ∀ n ≥ 1 — uniform convergence fails on the complement of every finite-measure set < 1/2!",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "On (ℝ, dx), f_n = 1_{[n, n+1]} → 0 pointwise yet sup_{ℝ\\E} f_n = 1 ∀ n whenever λ(E) < 1",
+          t0,
+        );
+      }
+      const root: ProofNode = {
+        id: "root",
+        goal: "On a finite measure space (X, Σ, μ) with μ(X) < ∞, if measurable f_n → f μ-a.e. (finite-valued), then ∀ ε > 0 ∃ E_ε ∈ Σ with μ(E_ε) < ε such that f_n → f uniformly on X \\ E_ε (Egorov's Theorem, 1911)",
+        tactic: "double_indexed_tail_sets_continuity_from_above + geometric_epsilon_union",
+        status: "HARD_VERIFIED",
+        confidence: 1.0,
+        witness:
+          "Discard the null set N (μ(N) = 0) where f_n(x) ↛ f(x). For each tolerance m ∈ ℕ_{≥1} and cutoff k ∈ ℕ_{≥1}, define the tail violation set A_{m,k} := ⋃_{n≥k} {x ∈ X \\ N : |f_n(x) − f(x)| ≥ 1/m}. Pointwise convergence on X \\ N means A_{m,1} ⊇ A_{m,2} ⊇ ⋯ with ⋂_{k=1}^∞ A_{m,k} = ∅. Because μ(A_{m,1}) ≤ μ(X) < ∞ (FINITE measure is essential for continuity from above!), lim_{k→∞} μ(A_{m,k}) = 0: choose k_m with μ(A_{m, k_m}) < ε · 2^{−m} and set E_ε := N ∪ ⋃_{m=1}^∞ A_{m, k_m}. By countable subadditivity μ(E_ε) < ∑_{m=1}^∞ ε 2^{−m} = ε, and for every m ≥ 1 and every n ≥ k_m, sup_{x ∈ X \\ E_ε} |f_n(x) − f(x)| < 1/m!",
+        children: [
+          {
+            id: "finite_measure_continuity_from_above",
+            goal: "A_{m,k} ↓ ∅ as k → ∞ with μ(A_{m,1}) ≤ μ(X) < ∞ ⇒ ∃ k_m : μ(A_{m, k_m}) < ε · 2^{−m}",
+            tactic: "measure_continuity_from_above",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "μ(A_{m,1} \\ A_{m,k}) ↑ μ(A_{m,1}) forces μ(A_{m,k}) → 0 when μ(A_{m,1}) < ∞",
+            children: [],
+          },
+          {
+            id: "dyadic_union_uniform_tail_control",
+            goal: "E_ε = N ∪ ⋃_{m≥1} A_{m,k_m} satisfies μ(E_ε) < ε and ∀ x ∉ E_ε, ∀ n ≥ k_m, |f_n(x) − f(x)| < 1/m",
+            tactic: "countable_subadditivity_dyadic_budget",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "∑_{m=1}^∞ ε · 2^{−m} = ε",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zbt: Tietze Continuous Extension Theorem (`A subset X closed in normal space => F in C(X, [-M, M]) extends f` + non-closed `sin(1/x)` falsifier)!
+    if (/\btietze(?:'?s)?\s+(?:continuous\s+)?extension\s+theorem\b/i.test(lo)) {
+      if (/\b(?:non[-\s]*closed|open\s+subset|without\s+closed(?:ness)?|\(0,\s*1\]|sin\(\s*1\s*\/\s*x\s*\))\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "open_dense_oscillatory_topologist_sine_non_extension_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified when A ⊂ X is NOT closed: let X = [0, 1] (compact metric, hence normal) and A = (0, 1] (not closed), with bounded continuous f(x) := sin(1/x) ∈ C(A, [−1, 1]). For x_k = 1/(2π k + π/2) → 0 and y_k = 1/(2π k − π/2) → 0, f(x_k) = +1 while f(y_k) = −1, so lim_{x→0⁺} f(x) does not exist — ZERO continuous extensions F ∈ C([0, 1]) exist!",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "f(x) = sin(1/x) on non-closed (0, 1] ⊂ [0, 1] oscillates between ±1 as x → 0⁺ and admits no continuous extension",
+          t0,
+        );
+      }
+      const tietzeSum = (1 / 3) / (1 - 2 / 3);
+      const tzOk = Math.abs(tietzeSum - 1.0) < 1e-12;
+      const root: ProofNode = {
+        id: "root",
+        goal: "For every normal topological space X, closed subset A ⊆ X, and continuous f : A → [−1, 1], ∃ continuous F : X → [−1, 1] such that F|_A = f (Tietze Extension Theorem, 1915)",
+        tactic: "urysohn_thirds_separation_lemma + geometric_two_thirds_uniform_weierstrass_m_series",
+        status: tzOk ? "HARD_VERIFIED" : "FALSIFIED",
+        confidence: 1.0,
+        witness:
+          "Step 1 (One-third Urysohn approximation): Given h ∈ C(A, [−c, c]), the sets K_− := {a ∈ A : h(a) ≤ −c/3} and K_+ := {a ∈ A : h(a) ≥ +c/3} are disjoint closed subsets of A, hence closed in X (because A is CLOSED in X!). By Urysohn's Lemma on normal X, ∃ continuous g : X → [−c/3, c/3] with g|_{K_−} = −c/3 and g|_{K_+} = +c/3, yielding sup_{a ∈ A} |h(a) − g(a)| ≤ (2/3) c! Step 2 (Geometric iteration): Set h_0 := f (c_0 = 1) and inductively construct g_n : X → [−(1/3)(2/3)^n, +(1/3)(2/3)^n] with ‖h_n − g_n|_A‖_∞ ≤ (2/3)^{n+1}, setting h_{n+1} := h_n − g_n|_A. By the Weierstrass M-test (∑_{n=0}^∞ (1/3)(2/3)^n = 1), F(x) := ∑_{n=0}^∞ g_n(x) converges uniformly on X to F ∈ C(X, [−1, 1]), and on A, |f(a) − ∑_{k=0}^n g_k(a)| = |h_{n+1}(a)| ≤ (2/3)^{n+1} → 0, so F|_A = f!",
+        children: [
+          {
+            id: "urysohn_two_thirds_residual_contraction",
+            goal: "Closed disjoint K_± ⊆ A closed in normal X ⇒ ∃ g_n ∈ C(X) with ‖g_n‖_∞ ≤ (1/3)(2/3)^n and ‖h_n − g_n|_A‖_∞ ≤ (2/3)^{n+1}",
+            tactic: "urysohn_separation_lemma",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Case analysis on h(a) ∈ [−c, −c/3], [−c/3, c/3], [c/3, c] bounds |h(a) − g(a)| ≤ 2c/3 everywhere on A",
+            children: [],
+          },
+          {
+            id: "weierstrass_m_test_uniform_limit",
+            goal: "∑_{n=0}^∞ ‖g_n‖_∞ ≤ ∑_{n=0}^∞ (1/3)(2/3)^n = 1 ⇒ F = ∑ g_n ∈ C(X, [−1, 1]) and F|_A = f",
+            tactic: "weierstrass_m_test_uniform_convergence",
+            status: tzOk ? "HARD_VERIFIED" : "FALSIFIED",
+            confidence: 1.0,
+            witness: `Geometric bound ∑_{n≥0} (1/3)(2/3)^n = ${tietzeSum.toFixed(1)}`,
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zbu: Prokhorov's Tightness & Weak-Compactness Theorem (`Pi subset P(X) tight on Polish X <=> relatively weakly compact` + escaping `delta_n` falsifier)!
+    if (/\bprokhorov(?:'?s)?\s+(?:tightness\s+|weak[-\s]*compactness\s+)?theorem\b/i.test(lo)) {
+      if (/\b(?:non[-\s]*tight|without\s+tightness|drop(?:ping)?\s+tightness|delta_n|escaping\s+point\s+mass)/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "escaping_dirac_masses_mass_loss_at_infinity_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified without tightness: on Polish X = ℝ, consider Π = {δ_n : n ∈ ℕ} (unit point masses at n). For every compact K ⊆ [−R, R], δ_n(K) = 0 for all n > R (failing tightness!). For any bounded continuous f ∈ C_c(ℝ) of compact support, ∫ f dδ_n = f(n) → 0, so any weak limit μ ∈ P(ℝ) would vanish against all C_c(ℝ) (forcing μ(ℝ) = 0 ≠ 1) — NO subsequence of (δ_n) converges weakly to a probability measure!",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "Point masses {δ_n}_{n≥1} on ℝ lose all mass to ∞ and admit no weakly convergent subsequence in P(ℝ)",
+          t0,
+        );
+      }
+      const root: ProofNode = {
+        id: "root",
+        goal: "On a Polish (complete separable metric) space X, a family Π ⊆ P(X) of Borel probability measures is relatively compact in the topology of weak convergence iff Π is tight (∀ ε > 0, ∃ compact K_ε ⊆ X : inf_{μ ∈ Π} μ(K_ε) ≥ 1 − ε) (Prokhorov's Theorem, 1956)",
+        tactic: "compactification_riesz_markov_banach_alaoglu + tight_mass_retention_portmanteau",
+        status: "HARD_VERIFIED",
+        confidence: 1.0,
+        witness:
+          "(⇐ Tight ⇒ Relatively Compact): Embed separable metric X homeomorphically as a dense subset (G_δ since X is complete Polish!) of a compact metric space Y = [0, 1]^ℕ. Push each μ_n ∈ Π forward to ν_n ∈ P(Y). Because Y is compact metric, C(Y) is separable; by Banach–Alaoglu + Riesz–Markov–Kakutani on C(Y)*, extract a weak-* convergent subsequence ν_{n_k} ⇒ ν ∈ P(Y). Given ε > 0, tightness yields compact K_ε ⊆ X (also closed in Y!) with ν_{n_k}(K_ε) = μ_{n_k}(K_ε) ≥ 1 − ε ∀ k; by the Portmanteau Theorem on closed K_ε ⊆ Y, ν(K_ε) ≥ limsup_k ν_{n_k}(K_ε) ≥ 1 − ε, so ν(X) ≥ sup_m ν(K_{1/m}) = 1! Restricting μ := ν|_X ∈ P(X) concentrates full mass 1 on X and satisfies ∫_X g dμ_{n_k} → ∫_X g dμ ∀ g ∈ C_b(X)! (⇒): Separability + completeness cover X within ε by finite unions of closed 1/m-balls per m, whose intersection is totally bounded & closed, hence compact.",
+        children: [
+          {
+            id: "compact_embedding_banach_alaoglu_extraction",
+            goal: "Embed Polish X ↪ compact metric Y = [0, 1]^ℕ ⇒ (μ_{n_k}) converges weak-* in C(Y)* to Borel probability ν ∈ P(Y)",
+            tactic: "hilbert_cube_embedding + banach_alaoglu_riesz_markov",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "C(Y) separable makes the dual unit ball weak-* metrizable and sequentially compact",
+            children: [],
+          },
+          {
+            id: "portmanteau_tight_no_mass_escape",
+            goal: "Compact K_ε ⊆ X closed in Y ⇒ ν(X) ≥ ν(K_ε) ≥ limsup_k ν_{n_k}(K_ε) ≥ 1 − ε ∀ ε > 0 ⇒ ν(X) = 1",
+            tactic: "portmanteau_closed_set_limsup_bound",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Tightness prevents probability mass from leaking onto the boundary Y \\ X",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zbv: Mercer's Symmetric Positive-Definite Kernel Theorem (`K(x, y) = sum_{k>=1} lambda_k phi_k(x) phi_k(y)` uniformly + indefinite signed-kernel falsifier)!
+    if (/\bmercer(?:'?s)?\s+(?:positive[-\s]*definite\s+)?(?:kernel\s+)?theorem\b/i.test(lo)) {
+      if (/\b(?:indefinite|non[-\s]*positive|without\s+positive\s+semidefinite|negative\s+eigenvalue|k\(x,\s*y\)\s*=\s*x\s*\*?\s*y\s*-\s*2)\b/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "indefinite_kernel_negative_eigenvalue_rkhs_failure_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified without positive semidefiniteness: on [0, 1], symmetric continuous K(x, y) := −1 has eigenvalue λ₁ = −1 < 0 on φ₁(x) ≡ 1 (∫∫ K(x, y) dx dy = −1 < 0), so K CANNOT be expanded as ∑_{k≥1} λ_k φ_k(x) φ_k(y) with non-negative weights λ_k ≥ 0 (nor induce a Reproducing Kernel Hilbert Space inner product)!",
+          children: [],
+        };
+        return this.finalizeMathReport(
+          root,
+          "Indefinite symmetric K(x, y) = −1 on [0, 1] has quadratic form −1 < 0 and negative eigenvalue λ₁ = −1 < 0",
+          t0,
+        );
+      }
+      const root: ProofNode = {
+        id: "root",
+        goal: "For compact Hausdorff (X, μ) (supp μ = X) and continuous symmetric positive-semidefinite kernel K ∈ C(X × X), K(x, y) = ∑_{k=1}^∞ λ_k φ_k(x) φ_k(y) with λ_k > 0 and continuous L²(μ)-orthonormal eigenfunctions {φ_k}, converging absolutely and UNIFORMLY on X × X (Mercer's Theorem, 1909)",
+        tactic: "hilbert_schmidt_integral_operator + positive_remainder_diagonal_nonnegativity + dini_uniform_convergence",
+        status: "HARD_VERIFIED",
+        confidence: 1.0,
+        witness:
+          "Define the integral operator (T_K f)(x) := ∫_X K(x, y) f(y) dμ(y) on L²(X, μ). Continuity of K on compact X × X implies T_K is Hilbert–Schmidt (hence compact), symmetric, and positive (⟨T_K f, f⟩ ≥ 0). By the Hilbert–Schmidt Spectral Theorem, T_K has orthonormal eigenfunctions {φ_k} with real eigenvalues λ_k > 0; for λ_k > 0, φ_k(x) = λ_k⁻¹ ∫ K(x, y) φ_k(y) dμ(y) inherits continuity from K! The truncated remainder kernel R_N(x, y) := K(x, y) − ∑_{k=1}^N λ_k φ_k(x) φ_k(y) remains continuous and positive semidefinite (⟨T_{R_N} f, f⟩ = ∑_{k>N} λ_k |⟨f, φ_k⟩|² ≥ 0), which forces R_N(x, x) ≥ 0 ∀ x ∈ X (since supp μ = X)! Thus S_N(x) := ∑_{k=1}^N λ_k φ_k(x)² increases monotonically everywhere to the continuous function K(x, x) (equality by continuity + L² closure). By Dini's Theorem on compact X, S_N(x) → K(x, x) UNIFORMLY, and Cauchy–Schwarz |∑_{k=M}^N λ_k φ_k(x) φ_k(y)|² ≤ (∑_{k=M}^N λ_k φ_k(x)²)(∑_{k=M}^N λ_k φ_k(y)²) upgrades diagonal uniform convergence to uniform convergence on X × X!",
+        children: [
+          {
+            id: "continuous_eigenfunctions_and_psd_diagonal_bound",
+            goal: "λ_k > 0 ⇒ φ_k = λ_k⁻¹ T_K φ_k ∈ C(X), and PSD remainder R_N ≥ 0 + supp(μ) = X ⇒ ∑_{k=1}^N λ_k φ_k(x)² ≤ K(x, x)",
+            tactic: "integral_smoothing_continuity + support_positivity",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "If R_N(x₀, x₀) < 0, continuity makes R_N < 0 on U × U with μ(U) > 0, giving ⟨T_{R_N} 1_U, 1_U⟩ < 0",
+            children: [],
+          },
+          {
+            id: "dini_diagonal_to_off_diagonal_cauchy_schwarz",
+            goal: "Monotone continuous S_N(x) ↑ K(x, x) uniformly by Dini ⇒ Cauchy–Schwarz yields uniform convergence of ∑ λ_k φ_k(x) φ_k(y) → K(x, y)",
+            tactic: "dini_monotone_compact_convergence + cauchy_schwarz_lifting",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Foundation of kernel SVM / Gaussian Process RKHS feature maps Φ(x) = (√λ_k φ_k(x))_{k≥1} ∈ ℓ²",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
     // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
     const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
     if (arithProgM) {

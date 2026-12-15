@@ -450,6 +450,51 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 82: Isentropic Choked Nozzle Sonic Throat (`M* = 1`) Critical Pressure (`P* / P_0`) & Temperature (`T* / T_0`) Ratio Solver!
+  if (/\b(?:choked\s+(?:nozzle|flow|throat)|critical\s+pressure\s+ratio)\b/i.test(lo) && /\d/.test(prompt)) {
+    const p0M = /\b(?:stagnation|reservoir|upstream|chamber)\s+pressure(?:\s+p_?0)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(kpa|mpa|bar|pa)?\b/i.exec(prompt);
+    const gamM = /\bgamma(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const gam = gamM ? Number(gamM[1]) : 1.4;
+    if (gam > 1) {
+      const tRatio = 2 / (gam + 1);
+      const pRatio = Math.pow(tRatio, gam / (gam - 1));
+      const p0Line = p0M
+        ? `\n• **Critical Throat Static Pressure ($P^*$):** $$P^* = ${Number(p0M[1])} \\times ${pRatio.toFixed(4)} = \\mathbf{${(Number(p0M[1]) * pRatio).toFixed(2)}\\text{ ${p0M[2] || "kPa"}}}$$`
+        : "";
+      return {
+        handled: true,
+        route: "general:isentropic_choked_nozzle_critical_ratio",
+        answer:
+          `For **Isentropic Choked Sonic Throat Flow ($M^* = 1$)** with $\\gamma = ${gam}$:\n\n` +
+          `• **Critical Temperature Ratio ($T^* / T_0$):** $$\\frac{T^*}{T_0} = \\frac{2}{\\gamma + 1} = \\mathbf{${tRatio.toFixed(4)}}$$\n` +
+          `• **Critical Choking Pressure Ratio ($P^* / P_0$):** $$\\frac{P^*}{P_0} = \\left(\\frac{2}{\\gamma + 1}\\right)^{\\frac{\\gamma}{\\gamma - 1}} = \\mathbf{${pRatio.toFixed(4)}}$$` +
+          p0Line,
+      };
+    }
+  }
+
+  // Wave 83: Prandtl–Glauert Subsonic Compressibility Lift / Pressure Coefficient Correction (`C_p = C_{p,0} / sqrt(1 - M^2)`) Solver!
+  if (/\bprandtl[-\s–]*glauert\b/i.test(lo) && /\d/.test(prompt)) {
+    const mM = /\bmach(?:\s+number)?(?:\s+m_?(?:inf|∞)?)?(?:\s*(?:of|is|=|:))?\s*(0\.\d+)\b/i.exec(prompt);
+    const c0M = /\b(?:incompressible\s+(?:lift|pressure)\s+coefficient|c_?\{?(?:l|p),?0\}?)(?:\s*(?:of|is|=|:))?\s*(-?\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (mM && c0M) {
+      const mInf = Number(mM[1]);
+      const c0 = Number(c0M[1]);
+      if (mInf > 0 && mInf < 1) {
+        const beta = Math.sqrt(1 - mInf * mInf);
+        const cComp = c0 / beta;
+        return {
+          handled: true,
+          route: "general:prandtl_glauert_subsonic_compressibility",
+          answer:
+            `Applying the **Prandtl–Glauert Subsonic Compressibility Rule** at $M_\\infty = ${mInf}$ ($C_0 = ${c0}$):\n\n` +
+            `• **Prandtl–Glauert Factor ($\\beta = \\sqrt{1 - M_\\infty^2}$):** $$\\beta = \\sqrt{1 - ${mInf}^2} = \\mathbf{${beta.toFixed(4)}}$$\n` +
+            `• **Compressible Coefficient ($C = C_0 / \\sqrt{1 - M_\\infty^2}$):** $$C = \\frac{${c0}}{${beta.toFixed(4)}} = \\mathbf{${cComp.toFixed(4)}}$$`,
+        };
+      }
+    }
+  }
+
   // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
   if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
     const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);
