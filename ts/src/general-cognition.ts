@@ -495,6 +495,46 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 84: Isentropic `de Laval` Nozzle Area–Mach Ratio (`A / A* = (1 / M) * ((2 / (gamma + 1)) * (1 + ((gamma - 1) / 2) * M^2))^((gamma + 1) / (2 * (gamma - 1)))`) Solver!
+  if (/\b(?:area[-\s–]*mach|de\s+laval\s+nozzle)\b/i.test(lo) && /\d/.test(prompt)) {
+    const mM = /\bmach(?:\s+number)?(?:\s+m)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const gamM = /\bgamma(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const m = mM ? Number(mM[1]) : 0;
+    const gam = gamM ? Number(gamM[1]) : 1.4;
+    if (m > 0 && gam > 1) {
+      const base = (2 / (gam + 1)) * (1 + ((gam - 1) / 2) * m * m);
+      const expn = (gam + 1) / (2 * (gam - 1));
+      const areaRatio = (1 / m) * Math.pow(base, expn);
+      return {
+        handled: true,
+        route: "general:delaval_nozzle_area_mach_ratio",
+        answer:
+          `Applying the **Isentropic \`de Laval\` Area–Mach Relation** at $M = ${m.toFixed(4)}$ ($\\gamma = ${gam}$):\n\n` +
+          `• **Nozzle Exit-to-Throat Area Ratio ($A / A^*$):** $$\\frac{A}{A^*} = \\frac{1}{M}\\left[\\frac{2}{\\gamma + 1}\\left(1 + \\frac{\\gamma - 1}{2}M^2\\right)\\right]^{\\frac{\\gamma + 1}{2(\\gamma - 1)}} = \\mathbf{${areaRatio.toFixed(4)}}$$`,
+      };
+    }
+  }
+
+  // Wave 85: Architectural Acoustics `Sabine` Reverberation Time (`RT_60 = 0.161 * V / A`) Solver!
+  if (/\bsabine(?:'?s)?\b[\s\S]*\b(?:reverberation|rt_?60|absorption)\b|\brt_?60\b[\s\S]*\bvolume\b/i.test(lo) && /\d/.test(prompt)) {
+    const vM = /\bvolume(?:\s+v)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(?:m\^?3|cubic\s+meters?)?\b/i.exec(prompt);
+    const aM = /\b(?:absorption|sabins?)(?:\s+area)?(?:\s+a)?(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (vM && aM) {
+      const vol = Number(vM[1]);
+      const absA = Number(aM[1]);
+      if (vol > 0 && absA > 0) {
+        const rt60 = (0.161 * vol) / absA;
+        return {
+          handled: true,
+          route: "general:sabine_reverberation_time_rt60",
+          answer:
+            `Applying **Sabine's Reverberation Equation** for room volume $V = ${vol}\\text{ m}^3$ and effective absorption $A = ${absA}\\text{ sabins}$:\n\n` +
+            `• **60-dB Decay Reverberation Time ($RT_{60} = 0.161 V / A$):** $$RT_{60} = \\frac{0.161 \\times ${vol}}{${absA}} = \\mathbf{${rt60.toFixed(4)}\\text{ s}}$$`,
+        };
+      }
+    }
+  }
+
   // Fluid Metering `Venturi Meter` Continuity + Bernoulli Volumetric Flow Rate (`Q = C_d * A_2 * sqrt(2 * dP / (rho * (1 - (A_2/A_1)^2)))`) Solver!
   if (/\bventuri\b/i.test(lo) && /\d/.test(prompt)) {
     const a1M = /\b(?:inlet\s+area|pipe\s+area|area\s+a_?1)(?:\s*(?:of|is|=|:))?\s*(\d+(?:\.\d+)?)\s*(cm\^2|m\^2)\b/i.exec(prompt);

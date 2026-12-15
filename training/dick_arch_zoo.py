@@ -883,14 +883,16 @@ class DickArchitectureModel(nn.Module):
     ) -> tuple[torch.Tensor, dict]:
         self.eval()
         cur = idx.clone()
+        prompt_len = int(cur.size(1))
         last_tel: dict = {}
         for _ in range(max_new):
             cond = cur[:, -self.cfg.max_seq:]
             logits, _, last_tel = self(cond, n_loops=n_loops)
             nxt_logits = logits[:, -1, :].float()
-            if repetition_penalty > 1.0 and cur.size(1) > 0:
+            if repetition_penalty > 1.0 and cur.size(1) > prompt_len:
+                gen_start = max(prompt_len, cur.size(1) - 96)
                 for b in range(cur.size(0)):
-                    seen = torch.unique(cur[b, -96:])
+                    seen = torch.unique(cur[b, gen_start:])
                     vals = nxt_logits[b, seen]
                     nxt_logits[b, seen] = torch.where(vals > 0, vals / repetition_penalty, vals * repetition_penalty)
             if temperature <= 1e-4:
@@ -976,6 +978,7 @@ class DickArchitectureModel(nn.Module):
         active_cache = cache if cache is not None else DickRecurrentDecodeCache()
         cond = idx[:, -self.cfg.max_seq :]
         cur = cond.clone()
+        prompt_len = int(cur.size(1))
         logits, last_tel = self.forward_incremental(cond, active_cache, n_loops=n_loops)
 
         for step_idx in range(max_new):
@@ -987,9 +990,10 @@ class DickArchitectureModel(nn.Module):
                 else:
                     logits, last_tel = self.forward_incremental(cur[:, -1:], active_cache, n_loops=n_loops)
             nxt_logits = logits[:, -1, :].float()
-            if repetition_penalty > 1.0 and cur.size(1) > 0:
+            if repetition_penalty > 1.0 and cur.size(1) > prompt_len:
+                gen_start = max(prompt_len, cur.size(1) - 96)
                 for b in range(cur.size(0)):
-                    seen = torch.unique(cur[b, -96:])
+                    seen = torch.unique(cur[b, gen_start:])
                     vals = nxt_logits[b, seen]
                     nxt_logits[b, seen] = torch.where(vals > 0, vals / repetition_penalty, vals * repetition_penalty)
             if temperature <= 1e-4:

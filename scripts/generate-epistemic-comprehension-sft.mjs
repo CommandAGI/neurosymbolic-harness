@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 11400;
+  const totalFamilies = 11800;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 114;
+    const kind = i % 118;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -1847,7 +1847,7 @@ async function main() {
           family: "logistic_distribution_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 113) {
       // 114. Pascal's Hydraulic Press Force Multiplication (F_1 / A_1 = F_2 / A_2) violation -> Socratic repair!
       const eng = new EpistemicComprehensionEngine();
       const passage = `Input piston area is 5 cm^2. Input piston force is 100 N. Output ram area is 50 cm^2. Output ram force is 600 N.`;
@@ -1860,6 +1860,66 @@ async function main() {
             [`Output ram force is 1000 N`, r2.answer],
           ],
           family: "pascal_hydraulic_press_and_repair",
+        });
+      }
+    } else if (kind === 114) {
+      // 115. Irwin-Hall Uniform-Sum Variance (n / 12) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An Irwin-Hall distribution has count 12. Irwin-Hall variance is 3.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Irwin-Hall variance is 1`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Irwin-Hall uniform-sum spec: ${passage}`, conciseReportReply(r1)],
+            [`Irwin-Hall variance is 1`, r2.answer],
+          ],
+          family: "irwin_hall_uniform_sum_variance_and_repair",
+        });
+      }
+    } else if (kind === 115) {
+      // 116. Thin-Lens Gaussian Imaging Equation (1/f = 1/d_o + 1/d_i) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Lens focal length is 20 cm. Object distance is 60 cm. Image distance is 45 cm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Image distance is 30 cm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this thin-lens imaging spec: ${passage}`, conciseReportReply(r1)],
+            [`Image distance is 30 cm`, r2.answer],
+          ],
+          family: "thin_lens_gaussian_imaging_and_repair",
+        });
+      }
+    } else if (kind === 116) {
+      // 117. Symmetric Dirichlet Simplex Marginal Variance ((K - 1) / (K^2 * (K * alpha + 1))) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A symmetric Dirichlet distribution has concentration 2 across 4 categories. Dirichlet marginal variance is 0.15.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Dirichlet marginal variance is 0.0208`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Dirichlet simplex spec: ${passage}`, conciseReportReply(r1)],
+            [`Dirichlet marginal variance is 0.0208`, r2.answer],
+          ],
+          family: "dirichlet_simplex_marginal_variance_and_repair",
+        });
+      }
+    } else {
+      // 118. Balanced Wheatstone Bridge Unknown Resistance (R_x = R_2 * R_3 / R_1) violation -> Socratic repair!
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Bridge resistor R1 is 100 ohms. Bridge resistor R2 is 250 ohms. Bridge resistor R3 is 120 ohms. Unknown resistor Rx is 200 ohms.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Unknown resistor Rx is 300 ohms`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Wheatstone bridge spec: ${passage}`, conciseReportReply(r1)],
+            [`Unknown resistor Rx is 300 ohms`, r2.answer],
+          ],
+          family: "wheatstone_bridge_resistance_and_repair",
         });
       }
     }

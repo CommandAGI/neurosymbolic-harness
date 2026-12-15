@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 110 structural families (including Waves 31-83, 114 total families)
-                variant = (i // 2) % 110
+                # Genuinely understood across 114 structural families (including Waves 31-85, 118 total families)
+                variant = (i // 2) % 114
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -736,6 +736,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Pascal's Hydraulic Press Force Multiplication (F1 / A1 = F2 / A2)
                     txt = "Input piston area is 5 cm^2. Input piston force is 100 N. Output ram area is 50 cm^2. Output ram force is 1000 N."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 109:
+                    # Valid Irwin-Hall Uniform-Sum Variance (n / 12)
+                    txt = "An Irwin-Hall distribution has count 12. Irwin-Hall variance is 1."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 110:
+                    # Valid Thin-Lens Gaussian Imaging Equation (1/f = 1/d_o + 1/d_i)
+                    txt = "Lens focal length is 20 cm. Object distance is 60 cm. Image distance is 30 cm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 111:
+                    # Valid Symmetric Dirichlet Simplex Marginal Variance ((K - 1) / (K^2 * (K * alpha + 1)))
+                    txt = "A symmetric Dirichlet distribution has concentration 2 across 4 categories. Dirichlet marginal variance is 0.0208."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 112:
+                    # Valid Balanced Wheatstone Bridge Unknown Resistance (R_x = R_2 * R_3 / R_1)
+                    txt = "Bridge resistor R1 is 100 ohms. Bridge resistor R2 is 250 ohms. Bridge resistor R3 is 120 ohms. Unknown resistor Rx is 300 ohms."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -831,8 +847,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 106 physical/conservation/bound laws (including Waves 31-83)
-                sub = (i // 8) % 106
+                # Quantitative inconsistency across 110 physical/conservation/bound laws (including Waves 31-85)
+                sub = (i // 8) % 110
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1077,6 +1093,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A logistic distribution has location 5 and scale 3. Logistic variance is 9."
                 elif sub == 104:
                     txt = "Input piston area is 5 cm^2. Input piston force is 100 N. Output ram area is 50 cm^2. Output ram force is 600 N."
+                elif sub == 105:
+                    txt = "An Irwin-Hall distribution has count 12. Irwin-Hall variance is 3."
+                elif sub == 106:
+                    txt = "Lens focal length is 20 cm. Object distance is 60 cm. Image distance is 45 cm."
+                elif sub == 107:
+                    txt = "A symmetric Dirichlet distribution has concentration 2 across 4 categories. Dirichlet marginal variance is 0.15."
+                elif sub == 108:
+                    txt = "Bridge resistor R1 is 100 ohms. Bridge resistor R2 is 250 ohms. Bridge resistor R3 is 120 ohms. Unknown resistor Rx is 200 ohms."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

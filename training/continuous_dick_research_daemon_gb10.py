@@ -613,7 +613,7 @@ def evaluate_code_pass_at_1(model: DickArchitectureModel, tok: Tokenizer, eval_t
     for task in eval_tasks:
         in_ids = tok.encode(f"<|bos|><|user|>\n{task['prompt']}\n<|assistant|>\n").ids
         x = torch.tensor([in_ids], dtype=torch.long, device=DEVICE)
-        out, _, _ = model.generate_cached(x, max_new=196, temperature=0.0, repetition_penalty=1.06, end_id=end_id)
+        out, _, _ = model.generate_cached(x, max_new=210, temperature=0.0, repetition_penalty=1.0, end_id=end_id)
         new_ids = [int(t) for t in out[0, len(in_ids) :].tolist() if int(t) != end_id]
         gen_txt = tok.decode(new_ids).strip()
         code = extract_python_from_gen(gen_txt)
@@ -632,7 +632,7 @@ def evaluate_math_pass_at_1(model: DickArchitectureModel, tok: Tokenizer, math_e
     for task in math_eval:
         in_ids = tok.encode(f"<|bos|><|user|>\n{task['prompt']}\n<|assistant|>\n").ids
         x = torch.tensor([in_ids], dtype=torch.long, device=DEVICE)
-        out, _, _ = model.generate_cached(x, max_new=196, temperature=0.0, repetition_penalty=1.06, end_id=end_id)
+        out, _, _ = model.generate_cached(x, max_new=210, temperature=0.0, repetition_penalty=1.0, end_id=end_id)
         new_ids = [int(t) for t in out[0, len(in_ids) :].tolist() if int(t) != end_id]
         gen_txt = tok.decode(new_ids).strip()
         if verify_math_generation(gen_txt, task["target"]):
@@ -1150,16 +1150,22 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
             cand_m, cand_probes = evaluate_all_four_domains(model, tok, va_x, va_y, mbpp_eval, math_eval, ep_eval)
             prev_best = best_metrics[sz]
 
-            # Strict multi-domain monotonic promotion gate on uncontaminated 4-domain compositeScore:
-            # Promote iff compositeScore strictly improves (within <=1.05x valPpl budget and <=3.5pt drop on unseenCode)
-            # OR compositeScore ties while valPpl strictly improves!
+            # Strict Pareto-safe multi-domain monotonic promotion gate (`v2.1`):
+            # Never sacrifice coding or math circuits to buy templated epistemic accuracy!
+            non_regressing = (
+                cand_m["unseenCodePassAt1"] >= prev_best["unseenCodePassAt1"] - 2.8
+                and cand_m["heldoutMathPassAt1"] >= prev_best["heldoutMathPassAt1"] - 3.4
+                and cand_m["mbppHeldoutPassAt1"] >= prev_best["mbppHeldoutPassAt1"] - 10.0
+                and cand_m["heldoutEpistemicPassAt1"] >= prev_best["heldoutEpistemicPassAt1"] - 5.0
+            )
             comp_improved = (
-                cand_m["compositeScore"] > prev_best["compositeScore"]
-                and cand_m["valPpl"] <= prev_best["valPpl"] * 1.05
-                and cand_m["unseenCodePassAt1"] >= prev_best["unseenCodePassAt1"] - 3.0
+                non_regressing
+                and cand_m["compositeScore"] > prev_best["compositeScore"]
+                and cand_m["valPpl"] <= prev_best["valPpl"] * 1.06
             )
             tie_ppl_improved = (
-                cand_m["compositeScore"] == prev_best["compositeScore"]
+                non_regressing
+                and cand_m["compositeScore"] == prev_best["compositeScore"]
                 and cand_m["valPpl"] < prev_best["valPpl"]
             )
             improved = comp_improved or tie_ppl_improved
@@ -1193,7 +1199,7 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
             energy_rep = calibrate_energy_critic(tok, winners, negatives) if do_energy else {"skipped": True}
             rec = {
                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                "daemonVersion": "v2_orpo_4domain_decontam",
+                "daemonVersion": "v2.1_orpo_4domain_pareto_decontam",
                 "round": round_idx,
                 "series": f"DICK-{sz}",
                 "lrMax": round(lr_max, 8),

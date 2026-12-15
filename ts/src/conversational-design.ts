@@ -215,8 +215,14 @@ export function extractExplicitArchitectureSubject(text: string): { matched: boo
 export function extractSketchRequest(text: string): { matched: boolean; explicitSubject: string | null } {
   const t = text.trim();
   const lo = t.toLowerCase();
-  // Skip if user explicitly asked for a 3D file/scene rather than a 2D sketch/drawing
-  if (/\b(3d\s+(?:file|scene|model|assembly|cad)|\.3d\.tsx)\b/i.test(lo)) {
+  // Skip if user explicitly asked for a 3D file/scene, code implementation, streaming data-structure "sketch", or probability sampling "draw"
+  if (
+    /\b(3d\s+(?:file|scene|model|assembly|cad)|\.3d\.tsx)\b/i.test(lo) ||
+    /\b(?:write|implement|code|refactor|debug)\b[\s\S]*\b(?:in\s+(?:python|typescript|javascript|rust|c\+\+|go)|class|function|def)\b/i.test(lo) ||
+    /\b(?:count[-\s]*min|countsketch|count\s+sketch|hyperloglog|minhash|ams|t[-\s]*digest|theta|kll|frequent[-\s]*directions)\s+sketch\b/i.test(lo) ||
+    /\bsketch\s+(?:class|algorithm|data\s+structure|estimator)\b/i.test(lo) ||
+    /\bdraw(?:n|s|ing)?\s+(?:random|uniform|iid|samples?|balls?|cards?|wafers?|without\s+replacement|with\s+replacement)\b/i.test(lo)
+  ) {
     return { matched: false, explicitSubject: null };
   }
   const isSketch =

@@ -201,12 +201,18 @@ def verify_python_code_syntax(code_str: str) -> bool:
 
 
 def strip_bloated_python_docstrings(code_str: str) -> str:
-    """Strip bloated >90-char NumPy/Sphinx docstrings so 168-token inference finishes the executable body."""
+    """Strip bloated >90-char docstrings and verbose standalone `# ...` comment lines so 196-token inference finishes `return`."""
     cleaned = re.sub(
         r'(\n[ \t]+)(?:"""[\s\S]{90,}?"""|\'\'\'[\s\S]{90,}?\'\'\')(?=\n)',
         "",
         code_str,
     )
+    no_comments = "\n".join(
+        ln for ln in cleaned.splitlines() if not ln.lstrip().startswith("#")
+    )
+    no_comments = re.sub(r"\n{3,}", "\n\n", no_comments).strip()
+    if no_comments and verify_python_code_syntax(no_comments):
+        return no_comments
     return cleaned if verify_python_code_syntax(cleaned) else code_str
 
 
@@ -361,7 +367,9 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
         add_sequence([(q_e, r_e)], "epistemic", repeats=30)
 
     # Load Verified Epistemic Comprehension, Scoped Regimes & Socratic Quarantine-Repair SFT Corpus
-    # STRICT DECONTAMINATION: permanently exclude ~20% of epistemic families (`is_heldout_epistemic_family`)!
+    # STRICT DECONTAMINATION + DOMAIN BALANCE: permanently exclude ~20% of epistemic families (`is_heldout_epistemic_family`),
+    # and take a family-stratified sample of 3,600 rows (`repeats=1`) so templated epistemic rows (~4%) never drown out code & math!
+    ep_candidates: list[list[tuple[str, str]]] = []
     for ep_cand in [
         DATA_DIR / "v3" / "epistemic_comprehension_sft_v1.jsonl",
         ART_DIR / "epistemic_comprehension_sft_v1.jsonl",
@@ -381,10 +389,13 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
                                 if isinstance(pair, list) and len(pair) == 2
                             ]
                             if t_pairs:
-                                add_sequence(t_pairs, "epistemic", repeats=2)
+                                ep_candidates.append(t_pairs)
                     except Exception:
                         pass
             break
+    rng.shuffle(ep_candidates)
+    for t_pairs in ep_candidates[:3600]:
+        add_sequence(t_pairs, "epistemic", repeats=1)
 
     # ── Pillar 1: AST-Verified Executable Coding (`mbpp_all`, `code_instruct`, `codealpaca20k`) ──
     # STRICT DECONTAMINATION: exclude all held-out MBPP task_ids & prompt stems from training and multi-turn synthesis!
@@ -402,13 +413,13 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
                         continue
                     c = extract_and_validate_code_pair(q, str(j.get("code") or ""))
                     if c:
-                        add_sequence([(q, c)], "code", repeats=2)
+                        add_sequence([(q, c)], "code", repeats=5)
                 except Exception:
                     pass
 
     for c_path, cap in [
-        (DATA_DIR / "v3" / "code_instruct.jsonl", 22000),
-        (DATA_DIR / "prompts" / "codealpaca20k.jsonl", 9000),
+        (DATA_DIR / "v3" / "code_instruct.jsonl", 13000),
+        (DATA_DIR / "prompts" / "codealpaca20k.jsonl", 7500),
     ]:
         if c_path.exists():
             kept = 0
@@ -423,7 +434,7 @@ def build_v3_multidomain_dataset(tok: Tokenizer, seq_len: int = 384):
                             continue
                         raw_r = str(j.get("response") or j.get("output") or "").strip()
                         c = extract_and_validate_code_pair(q, raw_r)
-                        if c and add_sequence([(q, c)], "code", repeats=1):
+                        if c and len(c) <= 560 and add_sequence([(q, c)], "code", repeats=1):
                             kept += 1
                     except Exception:
                         pass

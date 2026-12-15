@@ -7740,6 +7740,204 @@ const SESSIONS = [
       },
     ],
   },
+
+  // ── 200. Wave 84A: Epistemic Irwin-Hall Variance + Mean QA, Thin-Lens Gaussian Imaging, DCT & Fubini-Tonelli (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave84_irwinhall_thinlens_dct_and_fubini",
+    category: "wave84_irwinhall_thinlens_dct_fubini_intervaltree_cmcu_composefs_radixjoin_radixattn_delaval",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: An Irwin-Hall distribution has count 12. Irwin-Hall variance is 3.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b1\b/,
+      },
+      {
+        prompt: "Irwin-Hall variance is 1",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Irwin-Hall distribution, what is the Irwin-Hall mean?",
+        mustMatch: /Irwin[–-]Hall Mean = 6/,
+      },
+      {
+        prompt:
+          "ingest this spec: Lens focal length is 20 cm. Object distance is 60 cm. Image distance is 45 cm.",
+        mustMatch: /NOT_UNDERSTOOD[\s\S]*30 cm/,
+      },
+      {
+        prompt: "Image distance is 30 cm",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove Lebesgue's Dominated Convergence Theorem via Fatou's lemma on 2g - |f_n - f|",
+        mustMatch: /HARD_VERIFIED[\s\S]*Fatou/i,
+      },
+      {
+        prompt:
+          "prove the Dominated Convergence Theorem holds without domination on (0, 1)",
+        mustMatch: /FALSIFIED[\s\S]*1_\{\(0, 1\/n\)\}/i,
+      },
+      {
+        prompt:
+          "prove the Fubini-Tonelli theorem holds without absolute integrability for (x^2 - y^2)/(x^2 + y^2)^2 on (0, 1]^2",
+        mustMatch: /FALSIFIED[\s\S]*π\/4/i,
+      },
+    ],
+  },
+
+  // ── 201. Wave 84B: Multi-Turn IntervalTree -> Stab Point, Count-Min Conservative Update, composefs, Radix Hash Join, RadixAttention & de Laval ──
+  {
+    sessionId: "fuzz_wave84_intervaltree_cmcu_composefs_radixjoin_radixattn_delaval",
+    category: "wave84_irwinhall_thinlens_dct_fubini_intervaltree_cmcu_composefs_radixjoin_radixattn_delaval",
+    turns: [
+      {
+        prompt:
+          "write a CLRS augmented `IntervalTree` class in python with `insert(lo, hi)` and `query_overlaps(qlo, qhi)` pruning via `max_end`",
+        mustMatch: /class IntervalTree/,
+        pyAssert:
+          "t = IntervalTree()\nfor a, b in [(15,20),(10,30),(17,19),(5,20),(12,15),(30,40)]: t.insert(a, b)\nassert sorted(t.query_overlaps(6, 7)) == [(5, 20)]",
+      },
+      {
+        prompt:
+          "now extend it with `interval_tree_stab_point(tree, x)` returning all intervals containing point x",
+        mustMatch: /def interval_tree_stab_point/,
+        pyAssert:
+          "t = IntervalTree()\nfor a, b in [(1,5),(3,8),(6,10)]: t.insert(a, b)\nassert interval_tree_stab_point(t, 4) == [(1,5),(3,8)]",
+      },
+      {
+        prompt:
+          "write a `CountMinConservativeUpdate` sketch class in python with `add(key, delta)` and `query(key)`",
+        mustMatch: /class CountMinConservativeUpdate/,
+        pyAssert:
+          "cm = CountMinConservativeUpdate(4, 64); cm.add('alpha', 10); cm.add('beta', 3); assert cm.query('alpha') >= 10 and cm.query('beta') >= 3",
+      },
+      {
+        prompt:
+          "how does Linux composefs combine EROFS, OverlayFS metacopy, and fs-verity to eliminate page-cache duplication and detect tampering?",
+        mustMatch: /fs-verity[\s\S]*EROFS/,
+      },
+      {
+        prompt:
+          "why does a Radix Partitioned Hash Join use multi-pass radix fanout and software write-combining buffers to avoid TLB thrashing?",
+        mustMatch: /TLB[\s\S]*write-combining/i,
+      },
+      {
+        prompt:
+          "how do SGLang RadixAttention and vLLM Automatic Prefix Caching reuse KV-cache blocks across multi-turn and tree-structured requests?",
+        mustMatch: /Radix[\s\S]*KV/i,
+      },
+      {
+        prompt:
+          "For a de Laval nozzle at Mach 2.0 with gamma 1.4, calculate the exit-to-throat area-Mach ratio",
+        mustMatch: /1\.6875/,
+      },
+      {
+        prompt:
+          "prove the Fubini-Tonelli iterated integral theorem on sigma-finite product measure spaces",
+        mustMatch: /HARD_VERIFIED[\s\S]*Tonelli/i,
+      },
+    ],
+  },
+
+  // ── 202. Wave 85A: Epistemic Symmetric Dirichlet Marginal Variance + Mean QA, Wheatstone Bridge, Schauder & Radon-Nikodym (+ Falsifiers) ──
+  {
+    sessionId: "fuzz_wave85_dirichlet_wheatstone_schauder_and_radonnikodym",
+    category: "wave85_dirichlet_wheatstone_schauder_radonnikodym_dlx_chaitin_pidfd_seastar_difftransformer_sabine",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A symmetric Dirichlet distribution has concentration 2 across 4 categories. Dirichlet marginal variance is 0.15.",
+        mustMatch: /NOT_UNDERSTOOD[\s\S]*0\.0208/,
+      },
+      {
+        prompt: "Dirichlet marginal variance is 0.0208",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that symmetric Dirichlet distribution, what is the Dirichlet marginal mean?",
+        mustMatch: /Dirichlet Marginal Mean = 0\.25/,
+      },
+      {
+        prompt:
+          "ingest this spec: Bridge resistor R1 is 100 ohms. Bridge resistor R2 is 250 ohms. Bridge resistor R3 is 120 ohms. Unknown resistor Rx is 200 ohms.",
+        mustMatch: /NOT_UNDERSTOOD[\s\S]*300 ohms/,
+      },
+      {
+        prompt: "Unknown resistor Rx is 300 ohms",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove Schauder's fixed-point theorem for continuous self-maps of compact convex subsets of normed spaces",
+        mustMatch: /HARD_VERIFIED[\s\S]*Brouwer/i,
+      },
+      {
+        prompt:
+          "prove Schauder's fixed-point theorem holds without compactness on the closed unit ball of l^2",
+        mustMatch: /FALSIFIED[\s\S]*Kakutani/i,
+      },
+      {
+        prompt:
+          "prove the Radon-Nikodym theorem holds without absolute continuity for the Dirac delta measure against Lebesgue measure",
+        mustMatch: /FALSIFIED[\s\S]*δ_0/i,
+      },
+    ],
+  },
+
+  // ── 203. Wave 85B: Multi-Turn DancingLinks (DLX) -> Exact Cover Count, Chaitin-Briggs Register Allocator, pidfd, ScyllaDB Seastar, Diff Transformer & Sabine RT60 ──
+  {
+    sessionId: "fuzz_wave85_dlx_chaitin_pidfd_seastar_difftransformer_sabine",
+    category: "wave85_dirichlet_wheatstone_schauder_radonnikodym_dlx_chaitin_pidfd_seastar_difftransformer_sabine",
+    turns: [
+      {
+        prompt:
+          "write Donald Knuth's `DancingLinks` (DLX Algorithm X) class in python with `solve_all()` for exact cover",
+        mustMatch: /class DancingLinks/,
+        pyAssert:
+          "dlx = DancingLinks(4, [[0, 3], [0, 1], [1, 2], [2, 3]]); assert len(dlx.solve_all()) == 2",
+      },
+      {
+        prompt:
+          "now extend it with `dlx_count_exact_covers(num_cols, rows)` returning the number of exact-cover solutions",
+        mustMatch: /def dlx_count_exact_covers/,
+        pyAssert:
+          "assert dlx_count_exact_covers(4, [[0, 3], [0, 1], [1, 2], [2, 3]]) == 2",
+      },
+      {
+        prompt:
+          "write a Chaitin-Briggs graph-coloring register allocator `chaitin_briggs_allocate(k, vars_list, interference_edges)` in python with optimistic spilling",
+        mustMatch: /def chaitin_briggs_allocate/,
+        pyAssert:
+          "asg = chaitin_briggs_allocate(3, ['a','b','c'], [('a','b'),('b','c'),('a','c')]); assert len(set(asg.values())) == 3 and None not in asg.values()",
+      },
+      {
+        prompt:
+          "how do Linux pidfd (`CLONE_PIDFD`, `pidfd_open`, `pidfd_send_signal`) process handles eliminate PID recycling signal races?",
+        mustMatch: /PID[\s\S]*pidfd_send_signal/,
+      },
+      {
+        prompt:
+          "how does ScyllaDB's Seastar shard-per-core shared-nothing reactor architecture eliminate cross-core lock contention?",
+        mustMatch: /Seastar[\s\S]*SPSC/,
+      },
+      {
+        prompt:
+          "how does Microsoft's Diff Transformer (Differential Attention) cancel common-mode attention noise via dual-softmax subtraction?",
+        mustMatch: /65\\?%/,
+      },
+      {
+        prompt:
+          "Using Sabine's reverberation formula for room volume 500 m^3 and absorption 100 sabins, calculate RT60",
+        mustMatch: /0\.8050/,
+      },
+      {
+        prompt:
+          "prove the Radon-Nikodym theorem via von Neumann's L^2(mu + nu) Hilbert space Riesz representation trick",
+        mustMatch: /HARD_VERIFIED[\s\S]*Riesz/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

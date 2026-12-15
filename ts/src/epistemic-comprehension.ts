@@ -139,6 +139,10 @@ export interface ComprehensionProbeResult {
     | "doppler_acoustic_frequency_shift_conservation"
     | "logistic_distribution_variance_reconciliation"
     | "pascal_hydraulic_press_force_conservation"
+    | "irwin_hall_uniform_sum_variance_reconciliation"
+    | "thin_lens_gaussian_imaging_conservation"
+    | "dirichlet_simplex_marginal_variance_reconciliation"
+    | "wheatstone_bridge_resistance_ratio_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -1939,6 +1943,55 @@ export class EpistemicComprehensionEngine {
             relation: `LogisticSpec:${muLg}|${sLg}`,
             object: `Logistic(mu=${muLg}, s=${sLg})`,
             numericValue: ((Math.PI * Math.PI) / 3) * sLg * sLg,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const irwinHallM = !matchedAny
+        ? /^(?:an\s+|a\s+|the\s+)?irwin[-\s]*hall\s+(?:uniform[-\s]*sum\s+)?distribution\s+has\s+count\s+(\d+)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (irwinHallM) {
+        const nIh = Number(irwinHallM[1]);
+        if (nIh >= 1) {
+          definedInText["irwin-hall distribution"] = "IrwinHall(n) sum of n i.i.d. Uniform(0, 1) random variables";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "irwin-hall distribution",
+            relation: `IrwinHallSpec:${nIh}`,
+            object: `IrwinHall(n=${nIh})`,
+            numericValue: nIh / 12,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const dirichletM = !matchedAny
+        ? /^(?:a\s+|the\s+)?symmetric\s+dirichlet\s+(?:simplex\s+)?(?:prior|distribution)\s+has\s+concentration\s+(\d+(?:\.\d+)?)\s+across\s+(\d+)\s+categories$/i.exec(
+            sClean,
+          )
+        : null;
+      if (dirichletM) {
+        const alphaD = Number(dirichletM[1]);
+        const kD = Number(dirichletM[2]);
+        if (alphaD > 0 && kD >= 2) {
+          definedInText["dirichlet prior"] = "Symmetric Dirichlet(alpha, K) probability-simplex distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "dirichlet prior",
+            relation: `DirichletSymSpec:${alphaD}|${kD}`,
+            object: `Dirichlet(alpha=${alphaD}, K=${kD})`,
+            numericValue: (kD - 1) / (kD * kD * (kD * alphaD + 1)),
             status: "admitted",
           });
           matchedAny = true;
@@ -8288,6 +8341,176 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 84a (115th Family): Irwin-Hall Uniform-Sum Variance Reconciliation (`Var(X) = n / 12`)!
+    const ihSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("IrwinHallSpec:") && c.status === "admitted",
+    );
+    if (ihSpecs.length === 1) {
+      const ihs = ihSpecs[0];
+      const nIh = Number(ihs.relation.slice("IrwinHallSpec:".length));
+      const expVarIh = Number((nIh / 12).toFixed(4));
+      const ihVarClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\birwin[-\s]*hall\s+variance\b/i.test(c.subject),
+      );
+      if (ihVarClaim) {
+        const ihOk = Math.abs(ihVarClaim.numericValue! - expVarIh) <= 0.01;
+        if (!ihOk) {
+          quantErrors++;
+          ihVarClaim.status = "quarantined";
+          ihVarClaim.quarantineReason = `Violates Irwin-Hall(n=${nIh}) variance n / 12 = ${expVarIh} (stated ${ihVarClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${ihs.sentenceIndex} & ${ihVarClaim.sentenceIndex}`,
+            detail: `Irwin-Hall variance mismatch (${nIh} / 12 = ${expVarIh}): disagrees with stated ${ihVarClaim.subject} (${ihVarClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{IrwinHall}(n=${nIh})$** (sum of ${nIh} i.i.d. $\\operatorname{Uniform}(0, 1)$ variables), $\\operatorname{Var}(X) = n / 12 = ${expVarIh}$, whereas sentence ${ihVarClaim.sentenceIndex} states **${ihVarClaim.object}** — should **${ihVarClaim.subject}** be **${expVarIh}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "irwin_hall_uniform_sum_variance_reconciliation",
+          question: `Closed-book Irwin-Hall variance: Does stated ${ihVarClaim.subject} (${ihVarClaim.object}) equal n/12 = ${expVarIh}?`,
+          expected: `${expVarIh}`,
+          actual: `${ihVarClaim.numericValue}`,
+          passed: ihOk,
+        });
+      }
+    }
+
+    // Wave 84b (116th Family): Thin-Lens Gaussian Imaging Equation Conservation (`1/f = 1/d_o + 1/d_i <=> d_i = (f * d_o) / (d_o - f)`)!
+    const lensLenClaims = admittedBindingsByFamily("length");
+    if (
+      lensLenClaims.length === 3 &&
+      lensLenClaims.some((c) => /\bfocal\s+length\b/i.test(c.subject)) &&
+      lensLenClaims.some((c) => /\bobject\s+distance\b/i.test(c.subject)) &&
+      lensLenClaims.some((c) => /\bimage\s+distance\b/i.test(c.subject))
+    ) {
+      const fc = lensLenClaims.find((c) => /\bfocal\s+length\b/i.test(c.subject))!;
+      const doc = lensLenClaims.find((c) => /\bobject\s+distance\b/i.test(c.subject))!;
+      const dic = lensLenClaims.find((c) => /\bimage\s+distance\b/i.test(c.subject))!;
+      const fM = toCanonicalUnit(fc.numericValue!, fc.numericUnit!).canonicalValue;
+      const doM = toCanonicalUnit(doc.numericValue!, doc.numericUnit!).canonicalValue;
+      const diM = toCanonicalUnit(dic.numericValue!, dic.numericUnit!).canonicalValue;
+      if (fM > 0 && doM > fM && diM > 0) {
+        const expDiM = (fM * doM) / (doM - fM);
+        const diScale = toCanonicalUnit(1, dic.numericUnit).canonicalValue || 0.01;
+        const expStatedDi = Number((expDiM / diScale).toFixed(4));
+        const unitLbl = dic.numericUnit || "cm";
+        const dispExp = `${expStatedDi} ${unitLbl}`;
+        const tlOk = Math.abs(diM - expDiM) <= 1.5e-3 * Math.max(1e-6, expDiM);
+        if (!tlOk) {
+          quantErrors++;
+          dic.status = "quarantined";
+          dic.quarantineReason = `Violates thin-lens Gaussian imaging law 1/f = 1/d_o + 1/d_i => d_i = ${dispExp} (stated ${dic.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${fc.sentenceIndex}, ${doc.sentenceIndex} & ${dic.sentenceIndex}`,
+            detail: `Thin-lens imaging mismatch (f * d_o / (d_o - f) = ${dispExp}): disagrees with stated ${dic.subject} (${dic.object}).`,
+            clarifyingQuestion: `By the **Gaussian Thin-Lens Equation** ($\\frac{1}{f} = \\frac{1}{d_o} + \\frac{1}{d_i}$), **${dic.subject} = ${dispExp}**, whereas sentence ${dic.sentenceIndex} states **${dic.object}** — should **${dic.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "thin_lens_gaussian_imaging_conservation",
+          question: `Closed-book thin-lens Gaussian equation: Does stated ${dic.subject} (${dic.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: dic.object,
+          passed: tlOk,
+        });
+      }
+    }
+
+    // Wave 85a (117th Family): Symmetric Dirichlet Simplex Marginal Variance Reconciliation (`Var(X_i) = (K - 1) / (K^2 * (K*alpha + 1))`)!
+    const dirSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("DirichletSymSpec:") && c.status === "admitted",
+    );
+    if (dirSpecs.length === 1) {
+      const ds = dirSpecs[0];
+      const [aStr, kStr] = ds.relation.slice("DirichletSymSpec:".length).split("|");
+      const alphaD = Number(aStr);
+      const kD = Number(kStr);
+      const expVarD = Number(((kD - 1) / (kD * kD * (kD * alphaD + 1))).toFixed(4));
+      const dVarClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bdirichlet\s+(?:marginal\s+)?variance\b/i.test(c.subject),
+      );
+      if (dVarClaim) {
+        const dOk = Math.abs(dVarClaim.numericValue! - expVarD) <= 0.002;
+        if (!dOk) {
+          quantErrors++;
+          dVarClaim.status = "quarantined";
+          dVarClaim.quarantineReason = `Violates symmetric Dirichlet(alpha=${alphaD}, K=${kD}) marginal variance (K-1)/(K^2*(K*alpha+1)) = ${expVarD} (stated ${dVarClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${ds.sentenceIndex} & ${dVarClaim.sentenceIndex}`,
+            detail: `Dirichlet marginal-variance mismatch ((${kD} - 1) / (${kD}^2 * (${kD * alphaD} + 1)) = ${expVarD}): disagrees with stated ${dVarClaim.subject} (${dVarClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Dirichlet}(\\alpha=${alphaD}, K=${kD})$**, each component has marginal $\\operatorname{Beta}(\\alpha, (K-1)\\alpha)$ with $\\operatorname{Var}(X_i) = \\frac{K - 1}{K^2(K\\alpha + 1)} = ${expVarD}$, whereas sentence ${dVarClaim.sentenceIndex} states **${dVarClaim.object}** — should **${dVarClaim.subject}** be **${expVarD}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "dirichlet_simplex_marginal_variance_reconciliation",
+          question: `Closed-book Dirichlet marginal variance: Does stated ${dVarClaim.subject} (${dVarClaim.object}) equal ${expVarD}?`,
+          expected: `${expVarD}`,
+          actual: `${dVarClaim.numericValue}`,
+          passed: dOk,
+        });
+      }
+    }
+
+    // Wave 85b (118th Family): Balanced Wheatstone Bridge Unknown Resistance Conservation (`R_x = R_2 * R_3 / R_1`)!
+    const wheatResClaims = admittedBindingsByFamily("resistance");
+    if (
+      wheatResClaims.length === 4 &&
+      wheatResClaims.some((c) => /\br1\b/i.test(c.subject)) &&
+      wheatResClaims.some((c) => /\br2\b/i.test(c.subject)) &&
+      wheatResClaims.some((c) => /\br3\b/i.test(c.subject))
+    ) {
+      const r1c = wheatResClaims.find((c) => /\br1\b/i.test(c.subject))!;
+      const r2c = wheatResClaims.find((c) => /\br2\b/i.test(c.subject))!;
+      const r3c = wheatResClaims.find((c) => /\br3\b/i.test(c.subject))!;
+      const rxc = wheatResClaims.find((c) => c !== r1c && c !== r2c && c !== r3c)!;
+      const r1Ohm = toCanonicalUnit(r1c.numericValue!, r1c.numericUnit!).canonicalValue;
+      const r2Ohm = toCanonicalUnit(r2c.numericValue!, r2c.numericUnit!).canonicalValue;
+      const r3Ohm = toCanonicalUnit(r3c.numericValue!, r3c.numericUnit!).canonicalValue;
+      const rxOhm = toCanonicalUnit(rxc.numericValue!, rxc.numericUnit!).canonicalValue;
+      if (r1Ohm > 0 && r2Ohm > 0 && r3Ohm > 0) {
+        const expRxOhm = (r2Ohm * r3Ohm) / r1Ohm;
+        const rxScale = toCanonicalUnit(1, rxc.numericUnit).canonicalValue || 1;
+        const expStatedRx = Number((expRxOhm / rxScale).toFixed(4));
+        const unitLbl = rxc.numericUnit || "ohms";
+        const dispExp = `${expStatedRx} ${unitLbl}`;
+        const wbOk = Math.abs(rxOhm - expRxOhm) <= 1.5e-3 * Math.max(1, expRxOhm);
+        if (!wbOk) {
+          quantErrors++;
+          rxc.status = "quarantined";
+          rxc.quarantineReason = `Violates balanced Wheatstone bridge ratio R_x = R₂ R₃ / R₁ = ${dispExp} (stated ${rxc.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${r1c.sentenceIndex}, ${r2c.sentenceIndex}, ${r3c.sentenceIndex} & ${rxc.sentenceIndex}`,
+            detail: `Wheatstone-bridge balance mismatch (${r2c.object} * ${r3c.object} / ${r1c.object} = ${dispExp}): disagrees with stated ${rxc.subject} (${rxc.object}).`,
+            clarifyingQuestion: `At **Wheatstone bridge null balance** ($R_1 / R_2 = R_3 / R_x \\implies R_x = R_2 R_3 / R_1$), **${rxc.subject} = ${dispExp}**, whereas sentence ${rxc.sentenceIndex} states **${rxc.object}** — should **${rxc.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "wheatstone_bridge_resistance_ratio_conservation",
+          question: `Closed-book Wheatstone bridge balance: Does stated ${rxc.subject} (${rxc.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: rxc.object,
+          passed: wbOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -11462,6 +11685,41 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_logistic_median_query",
           answer:
             `**Logistic Median = ${muLg}** — by symmetry of $\\operatorname{Logistic}(\\mu=${muLg}, s=${sLg})$ around $\\mu$ ($F(\\mu) = \\frac{1}{1 + e^0} = \\frac{1}{2}$) in \`${latest.ingestionId}\`, $\\operatorname{Median}(X) = E[X] = \\mathbf{${muLg}}$.`,
+        };
+      }
+    }
+
+    // 2b-50. Wave 84a: Irwin-Hall Mean Follow-Up QA (`E[X] = n / 2`)!
+    if (/\birwin[-\s]*hall\s+mean\b/i.test(lo)) {
+      const admIh = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("IrwinHallSpec:"),
+      );
+      if (admIh) {
+        const nIh = Number(admIh.relation.slice("IrwinHallSpec:".length));
+        const meanIh = Number((nIh / 2).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_irwin_hall_mean_query",
+          answer:
+            `**Irwin–Hall Mean = ${meanIh}** — for admitted $\\operatorname{IrwinHall}(n=${nIh})$ in \`${latest.ingestionId}\`, $E[X] = n / 2 = ${nIh} / 2 = ${meanIh}$.`,
+        };
+      }
+    }
+
+    // 2b-51. Wave 85a: Symmetric Dirichlet Marginal Mean Follow-Up QA (`E[X_i] = 1 / K`)!
+    if (/\bdirichlet\s+(?:marginal\s+)?mean\b/i.test(lo)) {
+      const admD = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("DirichletSymSpec:"),
+      );
+      if (admD) {
+        const [aStr, kStr] = admD.relation.slice("DirichletSymSpec:".length).split("|");
+        const kD = Number(kStr);
+        const meanD = Number((1 / kD).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_dirichlet_marginal_mean_query",
+          answer:
+            `**Dirichlet Marginal Mean = ${meanD}** — by simplex exchangeability of $\\operatorname{Dirichlet}(\\alpha=${aStr}, K=${kD})$ in \`${latest.ingestionId}\`, $E[X_i] = 1 / K = 1 / ${kD} = ${meanD}$.`,
         };
       }
     }
