@@ -1,6 +1,6 @@
 {
-  "trainedAt": "2026-12-15T10:36:39Z",
-  "device": "mps",
+  "trainedAt": "2026-12-15T11:13:58Z",
+  "device": "cuda",
   "totalParams": 3414791,
   "trainSamples": 12000,
   "heldoutUnseenConceptFamilySamples": 3000,
@@ -13,10 +13,10 @@
   ],
   "heldoutBinaryAcc": 1.0,
   "heldoutModeAcc": 1.0,
-  "heldoutTextOnlyBinaryAcc": 0.9933,
-  "heldoutTextOnlyModeAcc": 0.9927,
+  "heldoutTextOnlyBinaryAcc": 0.9907,
+  "heldoutTextOnlyModeAcc": 0.99,
   "heldoutAuroc": 1.0,
-  "heldoutEce": 0.0,
+  "heldoutEce": 0.0001,
   "heldoutBrier": 0.0,
-  "durationSec": 18.79
+  "durationSec": 15.22
 }

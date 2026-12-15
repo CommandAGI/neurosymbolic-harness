@@ -4357,9 +4357,23 @@ const server = http.createServer(async (req, res) => {
       const wsImages = wsFiles.filter((f) => /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.path));
       const prevAssistant = [...history].reverse().find((h) => h.role === "assistant");
       const prevTouched = prevAssistant?.touchedFiles || [];
+      const lo = rawText.toLowerCase();
+      const explicitVisualCue =
+        newlyUploadedImages.length > 0 ||
+        (wsImages.length > 0 &&
+          (wsImages.some((f) => lo.includes(f.path.toLowerCase())) ||
+            /\b(image|picture|photo|painting|screenshot|foreground|background|palette|who\s+is\s+standing|what\s+do\s+you\s+see|what\s+is\s+in\s+(?:the\s+)?(?:image|picture|photo|screenshot)|where\s+(?:should|do|to)\s+(?:i\s+)?click|dismiss\s+(?:the\s+)?modal|click\s+(?:submit|button)|ui\s+coordinates?)\b/i.test(
+              lo,
+            )));
+      const targetsNonImageArtifactOrTool =
+        newlyUploadedTextFiles.length > 0 ||
+        /\b([a-zA-Z0-9_.-]+\.(?:json|jsonl|csv|tsv|py|js|mjs|ts|tsx|md|txt|sql|sh|yaml|yml|svg|html))\b/i.test(rawText) ||
+        /\b(write\s+a\s+python|python\s+(?:script|function|command|one-liner)|subagents?|background\s+agents?|ingest|boot\s+a|spawn\s+a|terminate\s+(?:the\s+)?computer|on\s+the\s+computer|schematic|simulation\s+world)\b/i.test(
+          lo,
+        );
       const stateSummary =
         `[files: ${wsFiles.length ? wsFiles.map((f) => f.path).slice(0, 6).join(", ") : "none"}]` +
-        (wsImages.length ? " [has_image: true]" : "");
+        (explicitVisualCue && !targetsNonImageArtifactOrTool ? " [has_image: true]" : "");
 
       // 1. Evaluate Neural Path Energy E_theta(x, S_t) in <2 ms
       const energyRep = rawText ? await queryNeuralEnergy({ query: rawText, stateSummary }) : null;
@@ -4371,16 +4385,10 @@ const server = http.createServer(async (req, res) => {
         );
       }
 
-      const lo = rawText.toLowerCase();
-
-      // ── Path A: Native Pixel Vision Circuit (Immediate Upload OR Workspace Image Follow-Up!) ──
+      // ── Path A: Native Pixel Vision Circuit (Immediate Upload OR Explicit Workspace Image Follow-Up!) ──
       const asksVisual =
         newlyUploadedImages.length > 0 ||
-        (wsImages.length > 0 &&
-          (topNeuralCircuit === "vision_inspect" ||
-            /\b(image|picture|photo|painting|screenshot|diagram|chart|foreground|background|color|colors|palette|mood|atmosphere|who\s+is\s+standing|what\s+do\s+you\s+see|what\s+is\s+in\s+(?:it|this|the)|where\s+(?:should|do|to)\s+(?:i\s+)?click|dismiss\s+(?:the\s+)?modal|click\s+(?:submit|button)|ui\s+coordinates?)\b/i.test(
-              lo,
-            )));
+        (wsImages.length > 0 && !targetsNonImageArtifactOrTool && explicitVisualCue);
       if (asksVisual && wsImages.length > 0) {
         const targetImgRel =
           newlyUploadedImages[0] ||
@@ -4432,7 +4440,7 @@ const server = http.createServer(async (req, res) => {
 
       // ── Path A2: Closed-Loop Epistemic Text Ingestion & Metacognitive Comprehension Self-Testing (Inline, Uploaded, or Existing Workspace Doc!) ──
       const DOC_NOUN_RE =
-        "(?:text|passage|paragraph|document|doc|spec|specification|update|schedule|protocol|note|notes|report|postmortem|incident|abstract|design|memo|contract|model|numbers|policy|rules|section)";
+        "(?:text|passage|paragraph|document|doc|spec|specification|update|schedule|protocol|note|notes|report|postmortem|incident|abstract|design|memo|contract|model|numbers|policy|rule|rules|section|log)";
       const inlineIngestMatch = new RegExp(
         `^(?:please\\s+)?(?:` +
           `ingest(?:\\s+and\\s+(?:audit|verify|check|analyze|evaluate))?(?:\\s+this)?(?:\\s+[a-z0-9_-]+){0,3}(?:\\s+${DOC_NOUN_RE})?(?:\\s+and\\s+[^\\n:]{3,60})?|` +
@@ -4784,14 +4792,14 @@ const server = http.createServer(async (req, res) => {
         Array.isArray(history) &&
         history.some((m) =>
           /(?:Booted local \*\*unkernel\*\*|Spawned ComputaCo VM|GUI OS trajectory|Captured live PNG screen|\bunkernel-(?:linux|windows|macos)\b)/i.test(
-            String(m?.text || ""),
+            String(m?.text || m?.content || ""),
           ),
         );
       const shouldDeferWorkspaceAgentToComputer =
         hasActiveComputerInChat &&
         !/\bin\s+this\s+workspace\b/i.test(lo) &&
         (/\b(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
-          /^(?:(?:create|make)\s+(?:a\s+)?(?:new\s+)?(?:folder|directory|dir)\b|(?:tar|archive|compress)\s+\S+|(?:count|grep|search)\s+|\b(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:file|folder|directory|dir)\s+\S+|cd(?:\s+into|\s+to)?\s+\S+)/i.test(
+          /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir)\b|(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner)\b|(?:tar|archive|compress)\s+\S+|(?:count|grep|search)\s+|\b(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:file|folder|directory|dir)\s+\S+|cd(?:\s+into|\s+to)?\s+\S+)/i.test(
             lo,
           ) ||
           (/^list\s+(?:the\s+)?(?:files|contents|directory|folder)/i.test(lo) && wsFiles.length === 0));
@@ -4821,12 +4829,14 @@ const server = http.createServer(async (req, res) => {
       }
 
       // ── Path D2: Multi-Turn Collaborative System Design, Architecture Specs, Elliptical Subsystems & 2D Vector Blueprints (`.svg`) ──
-      const designTurn = runDesignDialogueTurn({
-        prompt: effectiveText,
-        history,
-        workspaceFilePaths: wsFilePaths,
-        researchFn: researchFactsForTopic,
-      });
+      const designTurn = shouldDeferWorkspaceAgentToComputer
+        ? null
+        : runDesignDialogueTurn({
+            prompt: effectiveText,
+            history,
+            workspaceFilePaths: wsFilePaths,
+            researchFn: researchFactsForTopic,
+          });
       if (designTurn?.handled) {
         for (const mut of designTurn.workspaceMutations || []) {
           const meta = workspaces.writeFile(chatId, mut.path, mut.content, "DICK", mut.summary);
@@ -4919,6 +4929,7 @@ const server = http.createServer(async (req, res) => {
             tpls.map((t) => `• \`${t.id}\`${t.name ? ` — **${t.name}**` : ""}${t.description ? `: ${t.description}` : ""}`).join("\n"),
           toolCalls,
           traceLines: [...traceLines, "computaco: list_computer_templates"],
+          files: workspaces.listFiles(chatId),
         });
       }
       if (
@@ -4939,6 +4950,7 @@ const server = http.createServer(async (req, res) => {
             : "No active computers are running right now. Ask me to `spawn an unkernel linux computer` or `spawn a computer` anytime.",
           toolCalls,
           traceLines: [...traceLines, "computaco: list_computers"],
+          files: workspaces.listFiles(chatId),
         });
       }
       if (/\b(take\s+a\s+screenshot|screenshot|capture\s+(?:the\s+)?screen|show\s+(?:me\s+)?(?:the\s+)?(?:computer|vm)\s+screen)\b/i.test(lo)) {
@@ -4953,6 +4965,7 @@ const server = http.createServer(async (req, res) => {
             : `Error: ${tc.error}`,
           toolCalls,
           traceLines: [...traceLines, "computaco: screenshot_computer"],
+          files: workspaces.listFiles(chatId),
         });
       }
       if (
@@ -4986,6 +4999,56 @@ const server = http.createServer(async (req, res) => {
             : `Error: ${tc.error}`,
           toolCalls,
           traceLines: [...traceLines, "computaco: spawn_computer"],
+          files: workspaces.listFiles(chatId),
+        });
+      }
+      const compoundWorkThenTerminateM =
+        state.computers.length > 0
+          ? /^([\s\S]{6,}?)\s*(?:,\s*then|\s+and\s+then|;\s*(?:then\s+)?)\s*(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?)\b[.!]*$/i.exec(
+              rawText,
+            )
+          : null;
+      if (compoundWorkThenTerminateM) {
+        const workInstruction = compoundWorkThenTerminateM[1].trim();
+        const explicitWorkCidM = /\bon\s+(?:computer|vm|machine)\s+([a-zA-Z0-9_-]+)\b/i.exec(workInstruction);
+        const actTc = await registry.call("act_computer", {
+          instruction: workInstruction,
+          computerId: explicitWorkCidM ? explicitWorkCidM[1] : undefined,
+          variant,
+        });
+        toolCalls.push(actTc);
+        const d = actTc.data || {};
+        const stepLines =
+          Array.isArray(d.steps) && d.steps.length > 0
+            ? "\n\n" +
+              d.steps
+                .map((s) => {
+                  const cap = s?.capturedOutput ?? s?.subgoal?.capturedOutput;
+                  return `• ${s.note}${cap ? `\n\`\`\`text\n${String(cap).slice(0, 1200)}\n\`\`\`` : ""}`;
+                })
+                .join("\n")
+            : "";
+        const termTc = await registry.call("terminate_computer", /\ball\s+computers\b/i.test(lo) ? { computerId: "all" } : {});
+        toolCalls.push(termTc);
+        const termNote = termTc.ok
+          ? `\n\nTerminated computer \`${JSON.stringify(termTc.data?.terminated)}\`.`
+          : `\n\nTerminate error: ${termTc.error}`;
+        const answer = !actTc.ok
+          ? `Error: ${actTc.error}${termNote}`
+          : d.verified
+            ? `Completed and verified **${d.steps?.length || 1}-step GUI OS trajectory** on \`${d.computerId}\` (\`${d.template}\`):${stepLines}${termNote}`
+            : `Stopped fail-closed on \`${d.computerId}\` (\`${d.template}\`) — **postcondition not met:** ${d.abstainedReason || d.verificationSummary}${stepLines}${termNote}`;
+        return sendJson(res, 200, {
+          ok: true,
+          variant: `DICK-${variant}`,
+          circuit: "computaco_vm",
+          answer,
+          toolCalls,
+          traceLines: [
+            ...traceLines,
+            `computaco: act_computer(verified=${Boolean(d.verified)}, steps=${d.steps?.length || 0}) + terminate_computer`,
+          ],
+          files: workspaces.listFiles(chatId),
         });
       }
       if (/\b(terminate|stop|kill|destroy|shut\s*down)\b.*\b(computer|vm|machine|unkernel|all\s+computers)\b/i.test(lo)) {
@@ -4998,6 +5061,7 @@ const server = http.createServer(async (req, res) => {
           answer: tc.ok ? `Terminated computer \`${JSON.stringify(tc.data?.terminated)}\`.` : `Error: ${tc.error}`,
           toolCalls,
           traceLines: [...traceLines, "computaco: terminate_computer"],
+          files: workspaces.listFiles(chatId),
         });
       }
       const explicitTargetCidM = /\bon\s+(?:computer|vm|machine)\s+([a-zA-Z0-9_-]+)\b/i.exec(rawText);
@@ -5005,7 +5069,7 @@ const server = http.createServer(async (req, res) => {
         Array.isArray(history) &&
         history.some((m) =>
           /(?:Booted local \*\*unkernel\*\*|Spawned ComputaCo VM|GUI OS trajectory|Captured live PNG screen|\bunkernel-(?:linux|windows|macos)\b)/i.test(
-            String(m?.text || ""),
+            String(m?.text || m?.content || ""),
           ),
         );
       const isNaturalFollowUpOsOp =
@@ -5054,6 +5118,7 @@ const server = http.createServer(async (req, res) => {
             : undefined,
           toolCalls,
           traceLines: [...traceLines, `computaco: act_computer(verified=${Boolean(d.verified)}, steps=${d.steps?.length || 0})`],
+          files: workspaces.listFiles(chatId),
         });
       }
 

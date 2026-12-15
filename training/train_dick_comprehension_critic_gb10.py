@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 138
+                variant = (i // 2) % 142
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -848,6 +848,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Supersonic Mach Cone Half-Angle (arcsin(1 / M))
                     txt = "A supersonic aircraft flies at Mach 2. Mach cone half-angle is 30 deg."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 137:
+                    # Valid Dagum(p, a, b) Median (b * (2^(1/p) - 1)^(-1/a))
+                    txt = "A Dagum distribution has shape p 1, tail a 2, and scale b 10. Dagum median is 10."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 138:
+                    # Valid Helmholtz Twin-Coil Midpoint Field ((4/5)^(3/2) * mu_0 * N * I / R)
+                    txt = "A Helmholtz coil pair has 100 turns, radius 10 cm, and current 2 A. Helmholtz midpoint field is 1.7984 mT."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 139:
+                    # Valid Gompertz(eta, b) Survival Median ((1/b) * ln(1 + ln(2)/eta))
+                    txt = "A Gompertz distribution has frailty 0.5 and rate 0.2. Gompertz median is 4.3487."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 140:
+                    # Valid Jurin Capillary Rise Height (2 * gamma * cos(theta) / (rho * g * r))
+                    txt = "A capillary tube of radius 0.5 mm holds liquid with surface tension 72 mN/m, density 1000 kg/m3, and contact angle 0 deg. Capillary rise height is 29.3578 mm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -944,7 +960,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 134
+                sub = (i // 8) % 138
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1245,6 +1261,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Burr distribution has inner shape 2 and outer shape 1. Burr median is 3."
                 elif sub == 132:
                     txt = "A supersonic aircraft flies at Mach 2. Mach cone half-angle is 45 deg."
+                elif sub == 133:
+                    txt = "A Dagum distribution has shape p 1, tail a 2, and scale b 10. Dagum median is 16."
+                elif sub == 134:
+                    txt = "A Helmholtz coil pair has 100 turns, radius 10 cm, and current 2 A. Helmholtz midpoint field is 3.5 mT."
+                elif sub == 135:
+                    txt = "A Gompertz distribution has frailty 0.5 and rate 0.2. Gompertz median is 8."
+                elif sub == 136:
+                    txt = "A capillary tube of radius 0.5 mm holds liquid with surface tension 72 mN/m, density 1000 kg/m3, and contact angle 0 deg. Capillary rise height is 45 mm."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

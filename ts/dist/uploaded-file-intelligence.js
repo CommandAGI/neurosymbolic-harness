@@ -278,12 +278,34 @@ function analyzeReferenceProseOrJson(file, prompt) {
             }
             if (parsed && typeof parsed === "object") {
                 const keys = Object.keys(parsed);
-                const qWords = prompt
-                    .toLowerCase()
-                    .replace(/[^a-z0-9_]/g, " ")
-                    .split(/\s+/)
-                    .filter((w) => w.length >= 3);
-                const matchedKeys = keys.filter((k) => qWords.some((w) => k.toLowerCase().includes(w)));
+                const fileBaseLo = (file.path.split("/").pop() || file.path).toLowerCase();
+                const fileStemLo = fileBaseLo.replace(/\.[^.]+$/, "");
+                const fileNameParts = new Set(`${fileBaseLo} ${fileStemLo}`.replace(/[^a-z0-9_]/g, " ").split(/\s+/).filter(Boolean));
+                const JSON_Q_STOP = new Set([
+                    "what", "which", "where", "how", "does", "the", "and", "for", "from", "with", "into", "inside",
+                    "file", "json", "config", "configuration", "field", "fields", "key", "keys", "value", "values",
+                    "show", "list", "inspect", "summarize", "summary", "tell", "about", "check", "read", "parse",
+                ]);
+                const promptNoFile = prompt
+                    .replace(new RegExp(file.path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ")
+                    .replace(new RegExp(fileBaseLo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ");
+                const qIdentifiers = (promptNoFile.toLowerCase().match(/[a-z0-9_]{3,}/g) || []).filter((w) => !JSON_Q_STOP.has(w) && !fileNameParts.has(w));
+                const matchedKeys = keys.filter((k) => {
+                    const kLo = k.toLowerCase();
+                    return qIdentifiers.some((w) => kLo.includes(w) || (w.includes("_") && w.includes(kLo)));
+                });
+                const isGeneralJsonOverview = qIdentifiers.length === 0 ||
+                    /\b(?:all\s+(?:keys|fields)|summarize|summary|inspect|overview|what\s+is\s+in)\b/i.test(promptNoFile);
+                if (matchedKeys.length === 0 && !isGeneralJsonOverview) {
+                    const requestedLabel = qIdentifiers.join(", ");
+                    return {
+                        handled: true,
+                        route: "file_intel:json_key_missing",
+                        targetFile: file.path,
+                        answer: `Field \`${requestedLabel}\` is **not present** in \`${file.path}\` ` +
+                            `(available top-level keys: ${keys.slice(0, 12).map((k) => `\`${k}\``).join(", ")}).`,
+                    };
+                }
                 const previewKeys = (matchedKeys.length > 0 ? matchedKeys : keys).slice(0, 8);
                 return {
                     handled: true,

@@ -4370,7 +4370,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5bj. Storage Engines: LSM-Trees (RocksDB / Cassandra) vs. B+ Trees (PostgreSQL / InnoDB)!
-  if (!/\bb[-\s]*epsilon\b|\bb\^?ε\b|\bfractal\s+trees?\b/i.test(lo) && /\blsm[-\s]*trees?\b/i.test(lo) && /\bb\+?[-\s]*trees?\b/i.test(lo)) {
+  if (!/\bb[-\s]*epsilon\b|\bb\^?ε\b|\bfractal\s+trees?\b|\bpebble\b/i.test(lo) && /\blsm[-\s]*trees?\b/i.test(lo) && /\bb\+?[-\s]*trees?\b/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:db_lsm_tree_vs_btree",
@@ -8666,7 +8666,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ex. Database Concurrency Control: Kung–Robinson `OCC` (Optimistic Concurrency Control) vs. Pessimistic `2PL`!
-  if (!/\bsilo\b|\btid\s+word\b/i.test(lo) && (/\boptimistic\s+concurrency\s+control\b|\bocc\b[\s\S]*\b(?:2pl|two[-\s]*phase\s+locking|pessimistic)\b/i.test(lo))) {
+  if (!/\bsilo\b|\btid\s+word\b|\baria\b/i.test(lo) && (/\boptimistic\s+concurrency\s+control\b|\bocc\b[\s\S]*\b(?:2pl|two[-\s]*phase\s+locking|pessimistic)\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:db_occ_vs_pessimistic_2pl",
@@ -19137,6 +19137,561 @@ export function tryMultiTurnDiscourse(opts: {
         `   - \`HC\` widens the single residual stream $x_l \\in \\mathbb{R}^d$ into $n$ parallel streams $X_l \\in \\mathbb{R}^{n \\times d}$ mixed at every layer via $X_{l+1} = H_l^{\\text{res}} X_l + (H_l^{\\text{post}})^\\top \\mathcal{F}_l(H_l^{\\text{pre}} X_l)$. Across $L = 80+$ layers, the product $\\prod_{l=1}^L H_l^{\\text{res}}$ loses standard ResNet identity-map norm conservation ($I^L = I$), causing activation norms & gradients to explode!\n` +
         `2. **Sinkhorn–Knopp Projection onto Doubly Stochastic Matrices ($\\mathcal{B}_n$):**\n` +
         `   - \`mHC\` projects $H_l^{\\text{res}} = \\operatorname{Sinkhorn}(\\tilde{H}_l)$ so $H_l^{\\text{res}} \\ge 0$ with **all row and column sums equal to $1$** ($\\|H_l^{\\text{res}}\\|_2 \\le 1$). Because the Birkhoff polytope $\\mathcal{B}_n$ is **closed under matrix multiplication**, arbitrary $L$-layer products $\\prod_{l=1}^L H_l^{\\text{res}} \\in \\mathcal{B}_n$ stay strictly convex-bounded while preserving rich cross-stream feature routing!`,
+    };
+  }
+
+  // 5geco. Wave 98: Multi-Turn Suurballe's Edge-Disjoint Shortest-Path Pair (`suurballe_disjoint_pair_cost` -> `suurballe_reconstruct_two_paths`)!
+  const priorSuurballeCode =
+    latestCode && /\bdef suurballe_disjoint_pair_cost\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    (/\bsuurballe_reconstruct_two_paths\b/i.test(lo) ||
+      (/\breconstruct\b|\btwo\s+paths\b|\bxor[-\s]*cancel/i.test(lo) && /\bsuurballe\b/i.test(lo))) &&
+    (priorSuurballeCode || /\b(?:python|def|write|implement)\b/i.test(lo))
+  ) {
+    const baseSuurb =
+      priorSuurballeCode ||
+      [
+        `import heapq`,
+        ``,
+        `def suurballe_disjoint_pair_cost(n: int, edges: list[tuple[int, int, float]], s: int, t: int) -> tuple[float, list[tuple[int, int]], list[tuple[int, int]]] | None:`,
+        `    adj: list[list[tuple[int, float, int]]] = [[] for _ in range(n)]`,
+        `    for idx, (u, v, w) in enumerate(edges):`,
+        `        adj[u].append((v, float(w), idx))`,
+        `    INF = float("inf")`,
+        `    dist = [INF] * n`,
+        `    parent: list[tuple[int, int, float] | None] = [None] * n`,
+        `    dist[s] = 0.0`,
+        `    pq: list[tuple[float, int]] = [(0.0, s)]`,
+        `    while pq:`,
+        `        d, u = heapq.heappop(pq)`,
+        `        if d > dist[u]: continue`,
+        `        for v, w, eid in adj[u]:`,
+        `            if d + w < dist[v]:`,
+        `                dist[v] = d + w`,
+        `                parent[v] = (u, eid, w)`,
+        `                heapq.heappush(pq, (dist[v], v))`,
+        `    if dist[t] == INF: return None`,
+        `    p1_edges: list[tuple[int, int]] = []`,
+        `    p1_ids: set[int] = set()`,
+        `    cur = t`,
+        `    while cur != s:`,
+        `        u, eid, _ = parent[cur]  # type: ignore`,
+        `        p1_edges.append((u, cur))`,
+        `        p1_ids.add(eid)`,
+        `        cur = u`,
+        `    p1_edges.reverse()`,
+        `    radj: list[list[tuple[int, float, tuple[int, int], bool]]] = [[] for _ in range(n)]`,
+        `    for idx, (u, v, w) in enumerate(edges):`,
+        `        if dist[u] == INF or dist[v] == INF: continue`,
+        `        rw = float(w) + dist[u] - dist[v]`,
+        `        if idx in p1_ids:`,
+        `            radj[v].append((u, 0.0, (u, v), True))`,
+        `        else:`,
+        `            radj[u].append((v, max(0.0, rw), (u, v), False))`,
+        `    d2 = [INF] * n`,
+        `    par2: list[tuple[int, tuple[int, int], bool] | None] = [None] * n`,
+        `    d2[s] = 0.0`,
+        `    pq2: list[tuple[float, int]] = [(0.0, s)]`,
+        `    while pq2:`,
+        `        d, u = heapq.heappop(pq2)`,
+        `        if d > d2[u]: continue`,
+        `        for v, rw, orig_e, is_rev in radj[u]:`,
+        `            if d + rw < d2[v]:`,
+        `                d2[v] = d + rw`,
+        `                par2[v] = (u, orig_e, is_rev)`,
+        `                heapq.heappush(pq2, (d2[v], v))`,
+        `    if d2[t] == INF: return None`,
+        `    total_cost = round(2.0 * dist[t] + d2[t], 8)`,
+        `    p2_steps: list[tuple[int, int]] = []`,
+        `    cancelled: set[tuple[int, int]] = set()`,
+        `    cur = t`,
+        `    while cur != s:`,
+        `        u, orig_e, is_rev = par2[cur]  # type: ignore`,
+        `        if is_rev: cancelled.add(orig_e)`,
+        `        else: p2_steps.append(orig_e)`,
+        `        cur = u`,
+        `    rem = [e for e in p1_edges if e not in cancelled] + p2_steps`,
+        `    return total_cost, rem, p1_edges`,
+      ].join("\n");
+    const extCode = [
+      baseSuurb,
+      ``,
+      `def suurballe_reconstruct_two_paths(n: int, edges: list[tuple[int, int, float]], s: int, t: int) -> tuple[float, list[int], list[int]] | None:`,
+      `    res = suurballe_disjoint_pair_cost(n, edges, s, t)`,
+      `    if res is None: return None`,
+      `    cost, active_edges, _ = res`,
+      `    out_map: dict[int, list[int]] = {}`,
+      `    for u, v in active_edges:`,
+      `        out_map.setdefault(u, []).append(v)`,
+      `    paths: list[list[int]] = []`,
+      `    for _ in range(2):`,
+      `        path = [s]`,
+      `        cur = s`,
+      `        while cur != t:`,
+      `            nxt = out_map[cur].pop()`,
+      `            path.append(nxt)`,
+      `            cur = nxt`,
+      `        paths.append(path)`,
+      `    return cost, paths[0], paths[1]`,
+    ].join("\n");
+    const verifySuurbExt = [
+      extCode,
+      `# Trap diamond where greedy shortest path s->1->2->t (cost 3) shares edge (1,2) with crossing paths s->1->t (5) and s->2->t (5):`,
+      `g = [(0, 1, 1.0), (1, 2, 1.0), (2, 3, 1.0), (0, 2, 4.0), (1, 3, 4.0)]`,
+      `res = suurballe_reconstruct_two_paths(4, g, 0, 3)`,
+      `assert res is not None`,
+      `c, pA, pB = res`,
+      `assert abs(c - 10.0) < 1e-6`,
+      `eA = set(zip(pA, pA[1:]))`,
+      `eB = set(zip(pB, pB[1:]))`,
+      `assert len(eA & eB) == 0 and pA[0] == 0 and pA[-1] == 3 and pB[0] == 0 and pB[-1] == 3`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_suurballe_reconstruct_two_paths",
+      pythonCodeToVerify: verifySuurbExt,
+      answer:
+        `Here is **\`suurballe_reconstruct_two_paths\`**, XOR-cancelling every reversed shortest-path edge traversed during the second reduced-cost Dijkstra pass so the surviving residual DAG decomposes cleanly into two edge-disjoint $s \\to t$ paths of minimum combined cost:\n\n` +
+        `\`\`\`python\n${extCode}\n\`\`\``,
+    };
+  }
+
+  if (/\bsuurballe_disjoint_pair_cost\b|\bsuurballe(?:'s?)?\b[\s\S]*\b(?:disjoint|shortest|dijkstra|python)/i.test(lo)) {
+    const suurbCode = [
+      `import heapq`,
+      ``,
+      `def suurballe_disjoint_pair_cost(n: int, edges: list[tuple[int, int, float]], s: int, t: int) -> tuple[float, list[tuple[int, int]], list[tuple[int, int]]] | None:`,
+      `    """Suurballe (1974) min-total-cost pair of edge-disjoint s->t paths via Johnson potential reweighting."""`,
+      `    adj: list[list[tuple[int, float, int]]] = [[] for _ in range(n)]`,
+      `    for idx, (u, v, w) in enumerate(edges):`,
+      `        adj[u].append((v, float(w), idx))`,
+      `    INF = float("inf")`,
+      `    dist = [INF] * n`,
+      `    parent: list[tuple[int, int, float] | None] = [None] * n`,
+      `    dist[s] = 0.0`,
+      `    pq: list[tuple[float, int]] = [(0.0, s)]`,
+      `    while pq:`,
+      `        d, u = heapq.heappop(pq)`,
+      `        if d > dist[u]: continue`,
+      `        for v, w, eid in adj[u]:`,
+      `            if d + w < dist[v]:`,
+      `                dist[v] = d + w`,
+      `                parent[v] = (u, eid, w)`,
+      `                heapq.heappush(pq, (dist[v], v))`,
+      `    if dist[t] == INF: return None`,
+      `    p1_edges: list[tuple[int, int]] = []`,
+      `    p1_ids: set[int] = set()`,
+      `    cur = t`,
+      `    while cur != s:`,
+      `        u, eid, _ = parent[cur]  # type: ignore`,
+      `        p1_edges.append((u, cur))`,
+      `        p1_ids.add(eid)`,
+      `        cur = u`,
+      `    p1_edges.reverse()`,
+      `    # Reduced non-negative costs w'(u,v) = w(u,v) + dist[u] - dist[v] >= 0; reverse P1 edges at cost 0`,
+      `    radj: list[list[tuple[int, float, tuple[int, int], bool]]] = [[] for _ in range(n)]`,
+      `    for idx, (u, v, w) in enumerate(edges):`,
+      `        if dist[u] == INF or dist[v] == INF: continue`,
+      `        rw = float(w) + dist[u] - dist[v]`,
+      `        if idx in p1_ids:`,
+      `            radj[v].append((u, 0.0, (u, v), True))`,
+      `        else:`,
+      `            radj[u].append((v, max(0.0, rw), (u, v), False))`,
+      `    d2 = [INF] * n`,
+      `    par2: list[tuple[int, tuple[int, int], bool] | None] = [None] * n`,
+      `    d2[s] = 0.0`,
+      `    pq2: list[tuple[float, int]] = [(0.0, s)]`,
+      `    while pq2:`,
+      `        d, u = heapq.heappop(pq2)`,
+      `        if d > d2[u]: continue`,
+      `        for v, rw, orig_e, is_rev in radj[u]:`,
+      `            if d + rw < d2[v]:`,
+      `                d2[v] = d + rw`,
+      `                par2[v] = (u, orig_e, is_rev)`,
+      `                heapq.heappush(pq2, (d2[v], v))`,
+      `    if d2[t] == INF: return None`,
+      `    total_cost = round(2.0 * dist[t] + d2[t], 8)`,
+      `    p2_steps: list[tuple[int, int]] = []`,
+      `    cancelled: set[tuple[int, int]] = set()`,
+      `    cur = t`,
+      `    while cur != s:`,
+      `        u, orig_e, is_rev = par2[cur]  # type: ignore`,
+      `        if is_rev: cancelled.add(orig_e)`,
+      `        else: p2_steps.append(orig_e)`,
+      `        cur = u`,
+      `    rem = [e for e in p1_edges if e not in cancelled] + p2_steps`,
+      `    return total_cost, rem, p1_edges`,
+    ].join("\n");
+    const verifySuurb = [
+      suurbCode,
+      `g = [(0, 1, 1.0), (1, 2, 1.0), (2, 3, 1.0), (0, 2, 4.0), (1, 3, 4.0)]`,
+      `out = suurballe_disjoint_pair_cost(4, g, 0, 3)`,
+      `assert out is not None and abs(out[0] - 10.0) < 1e-6 and len(out[1]) == 4`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_suurballe_disjoint_shortest_pair",
+      pythonCodeToVerify: verifySuurb,
+      answer:
+        `Here is **Suurballe's Algorithm (\`suurballe_disjoint_pair_cost\`, 1974)** — whereas greedily deleting the shortest path $P_1$ can block *all* second paths in trap networks, Suurballe reweights edges by shortest-path potentials $w'(u,v) = w(u,v) + d(u) - d(v) \\ge 0$ and reverses $P_1$ at cost $0$ so **two standard non-negative Dijkstra passes** find the optimal edge-disjoint pair in $O(E \\log V)$:\n\n` +
+        `\`\`\`python\n${suurbCode}\n\`\`\``,
+    };
+  }
+
+  // 5gecp. Wave 98: Bentley–Saxe Static-to-Dynamic Logarithmic Transformation (`BentleySaxeIndex`)!
+  if (/\bbentleysaxeindex\b|\bbentley[-\s–]*saxe\b[\s\S]*\b(?:static[-\s]*to[-\s]*dynamic|logarithmic|python|class)/i.test(lo)) {
+    const bsCode = [
+      `import bisect`,
+      ``,
+      `class BentleySaxeIndex:`,
+      `    """Bentley & Saxe (1980) binary-carry static-to-dynamic index over immutable sorted runs."""`,
+      `    def __init__(self) -> None:`,
+      `        self.levels: list[list[int] | None] = []`,
+      `        self._count = 0`,
+      ``,
+      `    @staticmethod`,
+      `    def _merge_sorted(a: list[int], b: list[int]) -> list[int]:`,
+      `        out: list[int] = []`,
+      `        i = j = 0`,
+      `        while i < len(a) and j < len(b):`,
+      `            if a[i] <= b[j]:`,
+      `                out.append(a[i]); i += 1`,
+      `            else:`,
+      `                out.append(b[j]); j += 1`,
+      `        out.extend(a[i:]); out.extend(b[j:])`,
+      `        return out`,
+      ``,
+      `    def insert(self, key: int) -> None:`,
+      `        carry = [key]`,
+      `        lvl = 0`,
+      `        while lvl < len(self.levels) and self.levels[lvl] is not None:`,
+      `            carry = self._merge_sorted(self.levels[lvl], carry)  # type: ignore`,
+      `            self.levels[lvl] = None`,
+      `            lvl += 1`,
+      `        if lvl == len(self.levels):`,
+      `            self.levels.append(carry)`,
+      `        else:`,
+      `            self.levels[lvl] = carry`,
+      `        self._count += 1`,
+      ``,
+      `    def range_count(self, lo: int, hi: int) -> int:`,
+      `        total = 0`,
+      `        for run in self.levels:`,
+      `            if run is not None:`,
+      `                total += bisect.bisect_right(run, hi) - bisect.bisect_left(run, lo)`,
+      `        return total`,
+    ].join("\n");
+    const verifyBs = [
+      bsCode,
+      `idx = BentleySaxeIndex()`,
+      `for x in [15, 3, 9, 22, 7, 15, 1, 18, 11]:`,
+      `    idx.insert(x)`,
+      `assert idx.range_count(5, 16) == 5  # [7, 9, 11, 15, 15]`,
+      `assert sum(len(r) for r in idx.levels if r is not None) == 9`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_bentley_saxe_static_to_dynamic_index",
+      pythonCodeToVerify: verifyBs,
+      answer:
+        `Here is Bentley & Saxe's **\`BentleySaxeIndex\` (1980 Logarithmic Static-to-Dynamic Transformation)** — the theoretical ancestor of modern LSM-trees and Lucene segment merges, maintaining at most $\\lceil \\log_2(N + 1) \\rceil$ immutable static structures of sizes $2^k$ corresponding to the binary ones of $N$ ($O(\\log N)$ amortized insert, $O(\\log^2 N)$ decomposable query):\n\n` +
+        `\`\`\`python\n${bsCode}\n\`\`\``,
+    };
+  }
+
+  // 5gecq. Wave 98: Linux In-RAM Compressed Swap Tiers: `zswap` vs `zram` (`zsmalloc` Sub-Page Slab Classes & Cold-Page Disk Writeback)!
+  if (/\bzswap\b|\bzram\b[\s\S]*\b(?:zsmalloc|zbud|writeback|lru\s+inversion|swap)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_zswap_vs_zram_zsmalloc_writeback",
+      answer:
+        `Linux's **\`zswap\`** and **\`zram\`** both compress evicted anonymous pages (` + "`zstd` / `lz4` / `lzo-rle`" + `, $\\sim 3\\times$ ratio) into DRAM via **\`zsmalloc\`** sub-page size classes, but solve fundamentally different swap regimes:\n\n` +
+        `1. **\`zram\` (Standalone RAM Block Device — Zero Backing Disk):**\n` +
+        `   - Exposes \`/dev/zram0\` directly as a virtual swap block device backed by \`zsmalloc\` (which stitches discontiguous 4 KiB physical pages into non-power-of-two size classes from \`32 B\` to \`3,264 B\`, eliminating internal fragmentation!).\n` +
+        `   - **The \`LRU Inversion\` Trap:** Without a backing disk, the *coldest* pages swapped out hours ago stay pinned inside \`zram\` DRAM forever while *warmer* recently active pages hit \`zram\`'s memory cap and fail to swap out!\n` +
+        `2. **\`zswap\` (Frontswap Write-Through/Writeback DRAM Cache in Front of NVMe Swap):**\n` +
+        `   - Intercepts swap-outs synchronously before block I/O: hot/warm transient bursts compress and decompress in \`< 3 µs\` in DRAM (cutting SSD write wear by $70\\text{–}90\\%$), while \`zswap\`'s shrinker **evicts the oldest compressed pages out to backing NVMe swap** whenever the DRAM pool fills — preventing LRU inversion!`,
+    };
+  }
+
+  // 5gecr. Wave 98: LSM Storage Engine Architecture: CockroachDB `Pebble` Range-Deletion Tombstone Fragmentation & `RangeKey` Separation!
+  if (/\bpebble\b[\s\S]*\b(?:range\s+delet|rangekey|tombstone|cockroach)|range[-\s]*delete\s+tombstones?\b[\s\S]*\b(?:fragment|rangekey|lsm)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_cockroachdb_pebble_range_delete_and_rangekeys",
+      answer:
+        `**CockroachDB \`Pebble\`** solves two severe latency cliffs caused by **LSM range tombstones (\`RANGEDEL [start, end)@seq\`)** during \`DROP TABLE\`, MVCC GC, and SQL range scans:\n\n` +
+        `1. ** fragmented Non-Overlapping Span Invariant vs $O(T)$ Per-Key Tombstone Scans:**\n` +
+        `   - If thousands of overlapping \`DeleteRange\` intervals accumulate in a separate block, every point read or \`Next()\` iterator step must test $O(T)$ intervals. \`Pebble\` pre-splits overlapping range tombstones at flush/compaction boundaries into **disjoint, sorted key spans** (each carrying its descending sequence-number list), allowing binary search + synchronized forward cursor stepping in **$O(1)$ amortized per iterator step**!\n` +
+        `2. **\`RangeKey\` Separation (\`RangeKeySet\` vs \`RANGEDEL\` MVCC Tombstone Pollution):**\n` +
+        `   - CockroachDB uses MVCC keys \`user_key@hlc_ts\`, where logical range metadata (e.g. MVCC GC thresholds or transactional write-intents across a key prefix) is *not* an immediate physical deletion of all raw SST entries. \`Pebble\`'s dedicated **\`RangeKey\`** block stream interleaves range-level state alongside point keys via a \`FragmentedRangeKeyIterator\` without triggering premature compaction cascades!`,
+    };
+  }
+
+  // 5gecs. Wave 98: Bounded-Memory Infinite Context Transformers: Google `Infini-attention` (Compressive Delta-Rule Memory + Local Softmax Gate)!
+  if (/\binfini[-\s]*attention\b|\bcompressive\s+memory\b[\s\S]*\b(?:delta\s+rule|local\s+attention|segment)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_google_infini_attention_compressive_delta_memory",
+      answer:
+        `Google's **\`Infini-attention\`** (Munkhdalai et al. Apr 2024) processes **$1\\text{M}+$ token streams in $O(d^2)$ strictly bounded memory** by reusing the **exact same $Q, K, V$ projections** inside every attention head for both **exact local causal softmax** and a **compressive associative matrix memory $M_{s-1} \\in \\mathbb{R}^{d_k \\times d_v}$**:\n\n` +
+        `1. **Compressive Linear Retrieval + \`Linear + Delta\` Rule Update:**\n` +
+        `   - Before discarding segment $s$'s KV cache, \`Infini-attention\` retrieves historical context $A_{\\text{mem}} = \\frac{\\sigma(Q) M_{s-1}}{\\sigma(Q) z_{s-1}}$ (with $\\sigma(x) = \\operatorname{ELU}(x) + 1$) and updates $M_s$ via the **Delta Rule**:\n` +
+        `     $$M_s \\leftarrow M_{s-1} + \\sigma(K)^\\top \\!\\left(V - \\frac{\\sigma(K) M_{s-1}}{\\sigma(K) z_{s-1}}\\right)$$\n` +
+        `     Subtracting the already-stored projection *before* writing prevents redundant repeated tokens from saturating $M_s$'s spectral rank!\n` +
+        `2. **Single Learned Scalar Sigmoid Gate $\\beta$ per Head:**\n` +
+        `   - Each head blends $A = \\operatorname{sigmoid}(\\beta) \\odot A_{\\text{mem}} + (1 - \\operatorname{sigmoid}(\\beta)) \\odot A_{\\text{dot}}$, spontaneously specializing into **short-range local heads** ($\\sigma(\\beta) \\approx 0$) and **long-horizon retrieval heads** ($\\sigma(\\beta) \\approx 1$) with **zero extra $Q/K/V$ parameters**!`,
+    };
+  }
+
+  // 5gect. Wave 99: Multi-Turn Welzl's Randomized Linear-Time Smallest Enclosing Disk (`welzl_min_disk` -> `welzl_support_boundary`)!
+  const priorWelzlCode =
+    latestCode && /\bdef welzl_min_disk\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    (/\bwelzl_support_boundary\b/i.test(lo) ||
+      (/\bsupport\b|\bboundary\s+points?\b/i.test(lo) && /\bwelzl\b/i.test(lo))) &&
+    (priorWelzlCode || /\b(?:python|def|write|implement)\b/i.test(lo))
+  ) {
+    const baseWelzl =
+      priorWelzlCode ||
+      [
+        `import math, random`,
+        ``,
+        `def _circle_from_boundary(R: list[tuple[float, float]]) -> tuple[float, float, float]:`,
+        `    if not R: return (0.0, 0.0, 0.0)`,
+        `    if len(R) == 1: return (R[0][0], R[0][1], 0.0)`,
+        `    if len(R) == 2:`,
+        `        cx = 0.5 * (R[0][0] + R[1][0])`,
+        `        cy = 0.5 * (R[0][1] + R[1][1])`,
+        `        return (cx, cy, math.hypot(R[0][0] - cx, R[0][1] - cy))`,
+        `    (ax, ay), (bx, by), (cx_p, cy_p) = R[0], R[1], R[2]`,
+        `    d = 2.0 * (ax * (by - cy_p) + bx * (cy_p - ay) + cx_p * (ay - by))`,
+        `    if abs(d) < 1e-12:`,
+        `        best = (0.0, 0.0, float("inf"))`,
+        `        for i in range(3):`,
+        `            for j in range(i + 1, 3):`,
+        `                c = _circle_from_boundary([R[i], R[j]])`,
+        `                if all(math.hypot(px - c[0], py - c[1]) <= c[2] + 1e-9 for px, py in R) and c[2] < best[2]:`,
+        `                    best = c`,
+        `        return best`,
+        `    a2, b2, c2 = ax * ax + ay * ay, bx * bx + by * by, cx_p * cx_p + cy_p * cy_p`,
+        `    ux = (a2 * (by - cy_p) + b2 * (cy_p - ay) + c2 * (ay - by)) / d`,
+        `    uy = (a2 * (cx_p - bx) + b2 * (ax - cx_p) + c2 * (bx - ax)) / d`,
+        `    return (ux, uy, math.hypot(ax - ux, ay - uy))`,
+        ``,
+        `def welzl_min_disk(points: list[tuple[float, float]], seed: int = 7) -> tuple[float, float, float]:`,
+        `    pts = list(dict.fromkeys(points))`,
+        `    random.Random(seed).shuffle(pts)`,
+        `    disks: list[tuple[float, float, float]] = [(0.0, 0.0, -1.0)]`,
+        `    def inside(c: tuple[float, float, float], p: tuple[float, float]) -> bool:`,
+        `        return c[2] >= 0.0 and math.hypot(p[0] - c[0], p[1] - c[1]) <= c[2] + 1e-9`,
+        `    c = _circle_from_boundary([])`,
+        `    for i, p in enumerate(pts):`,
+        `        if not inside(c, p):`,
+        `            c = _circle_from_boundary([p])`,
+        `            for j in range(i):`,
+        `                if not inside(c, pts[j]):`,
+        `                    c = _circle_from_boundary([p, pts[j]])`,
+        `                    for k in range(j):`,
+        `                        if not inside(c, pts[k]):`,
+        `                            c = _circle_from_boundary([p, pts[j], pts[k]])`,
+        `    return (round(c[0], 9), round(c[1], 9), round(c[2], 9))`,
+      ].join("\n");
+    const extWelzl = [
+      baseWelzl,
+      ``,
+      `def welzl_support_boundary(points: list[tuple[float, float]], tol: float = 1e-6) -> tuple[tuple[float, float, float], list[tuple[float, float]]]:`,
+      `    cx, cy, r = welzl_min_disk(points)`,
+      `    boundary = [p for p in points if abs(math.hypot(p[0] - cx, p[1] - cy) - r) <= tol]`,
+      `    return (cx, cy, r), boundary`,
+    ].join("\n");
+    const verifyWelzlExt = [
+      extWelzl,
+      `pts = [(0.0, 0.0), (4.0, 0.0), (0.0, 3.0), (1.5, 1.0), (2.0, 1.5)]`,
+      `(cx, cy, r), sup = welzl_support_boundary(pts)`,
+      `assert abs(cx - 2.0) < 1e-6 and abs(cy - 1.5) < 1e-6 and abs(r - 2.5) < 1e-6`,
+      `assert (0.0, 0.0) in sup and (4.0, 0.0) in sup and (0.0, 3.0) in sup and (1.5, 1.0) not in sup`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_welzl_support_boundary",
+      pythonCodeToVerify: verifyWelzlExt,
+      answer:
+        `Here is **\`welzl_support_boundary\`**, extracting the exact circumference support points whose Euclidean distance to the unique smallest enclosing disk center $(c_x, c_y)$ matches $R$ within tolerance:\n\n` +
+        `\`\`\`python\n${extWelzl}\n\`\`\``,
+    };
+  }
+
+  if (/\bwelzl_min_disk\b|\bwelzl(?:'s?)?\b[\s\S]*\b(?:smallest\s+enclosing|minimum\s+enclosing|circle|disk|python)/i.test(lo)) {
+    const welzlCode = [
+      `import math, random`,
+      ``,
+      `def _circle_from_boundary(R: list[tuple[float, float]]) -> tuple[float, float, float]:`,
+      `    if not R: return (0.0, 0.0, 0.0)`,
+      `    if len(R) == 1: return (R[0][0], R[0][1], 0.0)`,
+      `    if len(R) == 2:`,
+      `        cx = 0.5 * (R[0][0] + R[1][0])`,
+      `        cy = 0.5 * (R[0][1] + R[1][1])`,
+      `        return (cx, cy, math.hypot(R[0][0] - cx, R[0][1] - cy))`,
+      `    (ax, ay), (bx, by), (cx_p, cy_p) = R[0], R[1], R[2]`,
+      `    d = 2.0 * (ax * (by - cy_p) + bx * (cy_p - ay) + cx_p * (ay - by))`,
+      `    if abs(d) < 1e-12:`,
+      `        best = (0.0, 0.0, float("inf"))`,
+      `        for i in range(3):`,
+      `            for j in range(i + 1, 3):`,
+      `                c = _circle_from_boundary([R[i], R[j]])`,
+      `                if all(math.hypot(px - c[0], py - c[1]) <= c[2] + 1e-9 for px, py in R) and c[2] < best[2]:`,
+      `                    best = c`,
+      `        return best`,
+      `    a2, b2, c2 = ax * ax + ay * ay, bx * bx + by * by, cx_p * cx_p + cy_p * cy_p`,
+      `    ux = (a2 * (by - cy_p) + b2 * (cy_p - ay) + c2 * (ay - by)) / d`,
+      `    uy = (a2 * (cx_p - bx) + b2 * (ax - cx_p) + c2 * (bx - ax)) / d`,
+      `    return (ux, uy, math.hypot(ax - ux, ay - uy))`,
+      ``,
+      `def welzl_min_disk(points: list[tuple[float, float]], seed: int = 7) -> tuple[float, float, float]:`,
+      `    """Welzl (1991) iterative randomized O(n) expected-time smallest enclosing disk."""`,
+      `    pts = list(dict.fromkeys(points))`,
+      `    random.Random(seed).shuffle(pts)`,
+      `    def inside(c: tuple[float, float, float], p: tuple[float, float]) -> bool:`,
+      `        return math.hypot(p[0] - c[0], p[1] - c[1]) <= c[2] + 1e-9`,
+      `    c = _circle_from_boundary([])`,
+      `    for i, p in enumerate(pts):`,
+      `        if not inside(c, p):`,
+      `            c = _circle_from_boundary([p])`,
+      `            for j in range(i):`,
+      `                if not inside(c, pts[j]):`,
+      `                    c = _circle_from_boundary([p, pts[j]])`,
+      `                    for k in range(j):`,
+      `                        if not inside(c, pts[k]):`,
+      `                            c = _circle_from_boundary([p, pts[j], pts[k]])`,
+      `    return (round(c[0], 9), round(c[1], 9), round(c[2], 9))`,
+    ].join("\n");
+    const verifyWelzl = [
+      welzlCode,
+      `cx, cy, r = welzl_min_disk([(0.0, 0.0), (4.0, 0.0), (0.0, 3.0), (1.0, 1.0)])`,
+      `assert abs(cx - 2.0) < 1e-6 and abs(cy - 1.5) < 1e-6 and abs(r - 2.5) < 1e-6`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_welzl_smallest_enclosing_disk",
+      pythonCodeToVerify: verifyWelzl,
+      answer:
+        `Here is **Welzl's Randomized $O(n)$ Expected-Time Smallest Enclosing Disk (\`welzl_min_disk\`, 1991)**, written iteratively to avoid Python recursion limits — by backwards analysis, the $i$-th shuffled point lies outside the optimal disk of the first $i - 1$ points with probability $\\le 3/i$, making the total expected work $\\sum_{i=1}^n O(1 + 3) = O(n)$:\n\n` +
+        `\`\`\`python\n${welzlCode}\n\`\`\``,
+    };
+  }
+
+  // 5gecu. Wave 99: Greenwald–Khanna Deterministic Streaming Quantile Summary (`GKQuantileSketch`)!
+  if (/\bgkquantilesketch\b|\bgreenwald[-\s–]*khanna\b[\s\S]*\b(?:quantile|epsilon|sketch|python|class)/i.test(lo)) {
+    const gkCode = [
+      `import math`,
+      ``,
+      `class GKQuantileSketch:`,
+      `    """Greenwald & Khanna (SIGMOD 2001) deterministic epsilon-approximate streaming quantile summary."""`,
+      `    def __init__(self, eps: float = 0.05) -> None:`,
+      `        self.eps = eps`,
+      `        self.n = 0`,
+      `        self.summary: list[list[float | int]] = []  # [val, g_i, delta_i]`,
+      ``,
+      `    def update(self, v: float) -> None:`,
+      `        val = float(v)`,
+      `        if not self.summary:`,
+      `            self.summary.append([val, 1, 0])`,
+      `        elif val < float(self.summary[0][0]):`,
+      `            self.summary.insert(0, [val, 1, 0])`,
+      `        elif val >= float(self.summary[-1][0]):`,
+      `            self.summary.append([val, 1, 0])`,
+      `        else:`,
+      `            idx = 0`,
+      `            while idx < len(self.summary) and float(self.summary[idx][0]) <= val:`,
+      `                idx += 1`,
+      `            delta = int(math.floor(2.0 * self.eps * self.n))`,
+      `            self.summary.insert(idx, [val, 1, max(0, delta)])`,
+      `        self.n += 1`,
+      `        if self.n % max(1, int(1.0 / (2.0 * self.eps))) == 0:`,
+      `            self._compress()`,
+      ``,
+      `    def _compress(self) -> None:`,
+      `        cap = int(math.floor(2.0 * self.eps * self.n))`,
+      `        i = len(self.summary) - 2`,
+      `        while i >= 1:`,
+      `            g_cur = int(self.summary[i][1])`,
+      `            g_nxt = int(self.summary[i + 1][1])`,
+      `            d_nxt = int(self.summary[i + 1][2])`,
+      `            if g_cur + g_nxt + d_nxt <= cap:`,
+      `                self.summary[i + 1][1] = g_cur + g_nxt`,
+      `                self.summary.pop(i)`,
+      `            i -= 1`,
+      ``,
+      `    def query(self, phi: float) -> float:`,
+      `        target = math.ceil(phi * self.n)`,
+      `        tol = math.ceil(self.eps * self.n)`,
+      `        r_min = 0`,
+      `        for val, g, delta in self.summary:`,
+      `            r_min += int(g)`,
+      `            r_max = r_min + int(delta)`,
+      `            if r_max - target <= tol and target - r_min <= tol:`,
+      `                return float(val)`,
+      `        return float(self.summary[-1][0])`,
+    ].join("\n");
+    const verifyGk = [
+      gkCode,
+      `gk = GKQuantileSketch(eps=0.05)`,
+      `for x in range(1, 201):`,
+      `    gk.update(float(x))`,
+      `med = gk.query(0.5)`,
+      `assert 88.0 <= med <= 112.0 and len(gk.summary) < 120`,
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_greenwald_khanna_quantile_sketch",
+      pythonCodeToVerify: verifyGk,
+      answer:
+        `Here is Greenwald & Khanna's **\`GKQuantileSketch\` (SIGMOD 2001)** — unlike randomized \`KLL\` or \`t-digest\`, \`GK\` guarantees **100% deterministic worst-case rank error $\\le \\varepsilon N$** across adversarial streams in $O\\!\\left(\\frac{1}{\\varepsilon} \\log(\\varepsilon N)\\right)$ tuples by maintaining $[v_i, g_i, \\Delta_i]$ where $g_i = r_{\\min}(v_i) - r_{\\min}(v_{i-1})$ and $g_i + \\Delta_i \\le \\lfloor 2\\varepsilon N \\rfloor$:\n\n` +
+        `\`\`\`python\n${gkCode}\n\`\`\``,
+    };
+  }
+
+  // 5gecv. Wave 99: Linux Filesystem Cryptography: `fscrypt` Per-Directory Encryption + `blk-crypto` Hardware Inline Encryption vs `dm-crypt`!
+  if (/\bfscrypt\b|\bblk-crypto\b[\s\S]*\b(?:inline\s+encryption|dm-crypt|fscrypt|ufs)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_fscrypt_blk_crypto_vs_dm_crypt",
+      answer:
+        `Linux's **\`fscrypt\`** (native VFS/ext4/F2FS/Btrfs per-directory encryption powering Android File-Based Encryption and ChromeOS vaults) + **\`blk-crypto\`** outperforms full-disk **\`dm-crypt\` (\`LUKS\`)** on both security granularity and storage I/O efficiency:\n\n` +
+        `1. **Per-User Key Eviction & Zero Double-Caching:**\n` +
+        `   - \`dm-crypt\` encrypts an entire block partition with one master key that stays resident in kernel RAM from boot until shutdown (so locking a laptop/phone screen does *not* evict \`dm-crypt\`'s key!).\n` +
+        `   - Unlike stacked \`eCryptfs\` (which duplicated every page in both lower ciphertext and upper plaintext page caches!), **\`fscrypt\`** stores *only* plaintext folios in the single VFS page cache, derives per-inode ` + "`AES-256-XTS`" + ` / \`Adiantum\` keys via **\`HKDF-SHA512\`**, and via \`FS_IOC_REMOVE_ENCRYPTION_KEY\` **evicts clean page-cache pages and wipes user keys the instant a user profile locks**!\n` +
+        `2. **\`blk-crypto\` Inline Encryption Engine (\`IEE\`) Passthrough:**\n` +
+        `   - Instead of burning CPU cycles in \`kcryptd\` workqueues, \`fscrypt\` attaches a \`bio_crypt_ctx\` keyslot + DUN directly to outgoing \`struct bio\`s so NVMe/UFS hardware **Inline Encryption Engines** encrypt/decrypt DMA transfers at wire speed with **0% host CPU overhead**!`,
+    };
+  }
+
+  // 5gecw. Wave 99: Deterministic OLTP Without Read/Write-Set Declarations: `Aria` (VLDB 2020 Batch Execution + Deterministic WAR Reordering vs `Calvin`)!
+  if (/\baria\b[\s\S]*\b(?:deterministic|calvin|reorder|batch|vldb)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_aria_deterministic_reordering_occ_vs_calvin",
+      answer:
+        `**\`Aria\`** (Lu et al. VLDB 2020) eliminates **\`Calvin\`'s biggest real-world limitation** — needing every transaction's complete read/write key set *before* execution begins (requiring expensive reconnaissance queries on secondary-index or data-dependent SQL workloads!):\n\n` +
+        `1. **Deterministic Speculative Batch Execution Against Snapshot $S_{b-1}$:**\n` +
+        `   - Given an agreed sequence of transactions $T_1, \\dots, T_B$ in batch $b$, every replica executes all $B$ transactions concurrently in **Read-Committed/Snapshot style against the previous batch's immutable state**, buffering writes into a deterministic reservation table (\`w_tid[key]\` / \`r_tid[key]\`) with **zero locks and zero pre-declared read/write sets**!\n` +
+        `2. **Deterministic Commit Check + \`Aria\` \`WAR\` Dependency Reordering:**\n` +
+        `   - Normally $T_i$ aborts onto the next batch if any earlier $T_j$ ($j < i$) wrote a key in $T_i$'s read/write set (\`RAW\` or \`WAW\` conflict). **\`Aria\`'s Reordering Rule** observes that if $T_i$ suffers *only* a **Write-After-Read (\`WAR\`)** anti-dependency with $T_j$ ($j < i$ wrote what $T_i$ read, *without* $T_j$ reading what $T_i$ wrote — i.e. no \`RAW\`!), $T_i$ can **still commit safely in the same batch** because its execution is serializably equivalent to placing $T_i$ *before* $T_j$!`,
+    };
+  }
+
+  // 5gecx. Wave 99: Decoupling Lexical Memory from Compute FLOPs: DeepSeek `Engram` / Conditional Multi-Head N-Gram Memory Offloading!
+  if (/\bengram\b[\s\S]*\b(?:deepseek|n[-\s]*gram|conditional\s+memory|offload|moe)|conditional\s+n[-\s]*gram\s+memory\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_deepseek_engram_conditional_ngram_memory",
+      answer:
+        `**\`Engram\` Conditional Memory** (DeepSeek 2026) complements **\`Mixture-of-Experts\` (\`MoE\`)** by separating **conditional static knowledge lookup ($O(1)$ deterministic N-gram table addressing)** from **conditional neural reasoning FLOPs (routed MoE FFNs)**:\n\n` +
+        `1. **Why Pure \`MoE\` Wastes Early-Layer Compute on Static Entity/Idiom Reconstruction:**\n` +
+        `   - Standard Transformers and MoE layers spend dozens of early-layer matrix multiplications repeatedly composing multi-token named entities, idioms, and boilerplate API identifiers out of subword BPE pieces.\n` +
+        `2. **Deterministic Multi-Head Hash N-Gram Lookup + Context-Aware Gating ($O(1)$ Host-DRAM Prefetch):**\n` +
+        `   - \`Engram\` hashes canonicalized suffix N-grams $(x_{t-k+1}, \\dots, x_t)$ across multiple prime-modulo embedding heads into massive tens-of-billions-parameter lookup tables. Because the lookup indices depend **exclusively on already-known input token IDs** (not intermediate hidden states!), the runtime **prefetches \`Engram\` embeddings asynchronously from inexpensive Host CPU DRAM over PCIe/CXL** with zero GPU HBM footprint, gating retrieved vectors via hidden-state query projections to boost both factual recall *and* downstream reasoning accuracy at matched active FLOPs!`,
     };
   }
 

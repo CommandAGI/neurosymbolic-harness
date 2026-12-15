@@ -1308,7 +1308,53 @@ export class BackgroundSubagentOrchestrator {
     const targetDeckPath = existingSlides ? existingSlides.path : "pitch-deck.slides.json";
     const now = new Date().toISOString();
 
-    const plans: AgentPlan[] = [
+    const customAuditM =
+      !/\b(?:business|startup|company|venture|pitch\s*deck|landing\s*page|waitlist)\b/i.test(mission) &&
+      !/\band\s+then\b/i.test(mission) &&
+      mission.includes(",")
+        ? /\bto\s+(?:audit|analyze|review|verify|evaluate|investigate|research|check|validate|inspect)\s+([\s\S]+?)(?:\s+(?:for|on|of|in)\s+([a-zA-Z0-9][a-zA-Z0-9\s'_-]{1,42}))?[?.!]*$/i.exec(
+            mission.trim(),
+          )
+        : null;
+    const customStreams = customAuditM
+      ? customAuditM[1]
+          .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
+          .map((s) => s.trim())
+          .filter((s) => s.length >= 3 && s.length <= 64)
+          .slice(0, 6)
+      : [];
+    const customSubject = (customAuditM?.[2] || ctx.topic || "active engineering workspace").trim();
+
+    const plans: AgentPlan[] =
+      customStreams.length >= 2
+        ? customStreams.map((stream, sIdx) => {
+            const slug = stream.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || `audit-${sIdx + 1}`;
+            const title = stream.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+            const outPath = `${slug}.md`;
+            return {
+              role: `${title} Auditor`,
+              specialty: `${title} verification for ${customSubject}`,
+              startDelayMs: Math.round(this.stepDelayMs * (0.15 + sIdx * 0.2)),
+              tasks: [
+                { stepLabel: `Auditing ${stream} constraints for ${customSubject}` },
+                {
+                  stepLabel: `Writing engineering audit brief ${outPath}`,
+                  write: () => ({
+                    path: outPath,
+                    content:
+                      `# ${title} — Engineering Audit (${customSubject})\n\n` +
+                      `## Scope\n- Target system: **${customSubject}**\n- Workstream: **${stream}**\n\n` +
+                      `## Verification Checklist\n` +
+                      `- [ ] Establish quantitative margin & worst-case operating envelope for ${stream}\n` +
+                      `- [ ] Define single-point-of-failure mitigations and fail-closed telemetry triggers\n` +
+                      `- [ ] Record bench acceptance test & sign-off criteria\n`,
+                    summary: `Wrote ${title} engineering audit in ${outPath}`,
+                  }),
+                },
+              ],
+            };
+          })
+        : [
       {
         role: "Domain & Knowledge Researcher",
         specialty: `KG research & strategy for ${ctx.topic}`,

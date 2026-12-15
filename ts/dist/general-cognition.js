@@ -679,6 +679,34 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 98: Electromagnetism `Helmholtz Twin-Coil` Uniform Midpoint Magnetic Field (`B = (4/5)^(3/2) * mu_0 * N * I / R`) Solver!
+    if (/\bhelmholtz\s+coils?\b/i.test(lo) && /\bturns?\b/i.test(lo) && /\bcurrent\b/i.test(lo) && /\d/.test(prompt)) {
+        const nM = /\b(\d+(?:\.\d+)?)\s*turns?\b/i.exec(prompt);
+        const rM = /\bradius(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+        const iM = /\bcurrent(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\s*(mA|A)\b/i.exec(prompt);
+        if (nM && rM && iM) {
+            const nTurns = Number(nM[1]);
+            const rRaw = Number(rM[1]);
+            const rUnit = rM[2].toLowerCase();
+            const iRaw = Number(iM[1]);
+            const iUnit = iM[2].toLowerCase();
+            const rMeters = rUnit === "mm" ? rRaw * 1e-3 : rUnit === "cm" ? rRaw * 1e-2 : rRaw;
+            const iAmps = iUnit === "ma" ? iRaw * 1e-3 : iRaw;
+            if (nTurns > 0 && rMeters > 0 && iAmps >= 0) {
+                const mu0 = 4e-7 * Math.PI;
+                const bTesla = Math.pow(0.8, 1.5) * ((mu0 * nTurns * iAmps) / rMeters);
+                const bMilliTesla = bTesla * 1e3;
+                const bGauss = bTesla * 1e4;
+                return {
+                    handled: true,
+                    route: "general:helmholtz_coil_midpoint_field",
+                    answer: `Analyzing the **Helmholtz Twin-Coil Midpoint Field** ($N = ${nTurns}\\text{ turns/coil}$, $R = ${rMeters}\\text{ m}$, separation $d = R$, $I = ${iAmps}\\text{ A}$):\n\n` +
+                        `• **Midpoint Magnetic Flux Density ($B = (4/5)^{3/2} \\frac{\\mu_0 N I}{R}$):** $$B = \\mathbf{${bMilliTesla.toFixed(4)}\\text{ mT}} \\quad (${bGauss.toFixed(2)}\\text{ gauss})$$\n` +
+                        `• **Second-Derivative Cancellation:** Setting axial coil spacing $d = R$ makes $\\partial^2 B_z / \\partial z^2 = 0$ at $z = 0$ (uniform to $O(z^4 / R^4)$).`,
+                };
+            }
+        }
+    }
     // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
     if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
         const H_PLANCK = 6.62607015e-34;
@@ -2424,6 +2452,36 @@ export function tryConversationalAndMissionGateway(prompt, options) {
         (/\b(help\s+me\s+start|start\s+a|launch\s+a|spin\s+up\s+a)\b.*\b(business|company|startup|venture)\b/i.test(lo) &&
             /\b(agent|agents|plan|build|do\s+it|go|background)\b/i.test(lo))) {
         const mission = prompt.trim();
+        const customAuditM = !/\b(?:business|startup|company|venture|pitch\s*deck|landing\s*page|waitlist)\b/i.test(lo) &&
+            !/\band\s+then\b/i.test(mission) &&
+            mission.includes(",")
+            ? /\bto\s+(?:audit|analyze|review|verify|evaluate|investigate|research|check|validate|inspect)\s+([\s\S]+?)(?:\s+(?:for|on|of|in)\s+([a-zA-Z0-9][a-zA-Z0-9\s'_-]{1,42}))?[?.!]*$/i.exec(mission)
+            : null;
+        const customStreams = customAuditM
+            ? customAuditM[1]
+                .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
+                .map((s) => s.trim())
+                .filter((s) => s.length >= 3 && s.length <= 64)
+            : [];
+        if (customStreams.length >= 2) {
+            const targetSubject = (customAuditM?.[2] || "the active system").trim();
+            const bulletLines = customStreams
+                .slice(0, 6)
+                .map((st) => {
+                const slug = st.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "audit";
+                const title = st.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+                return `• **${title} Auditor** → auditing **${st}** for **${targetSubject}** & writing \`${slug}.md\``;
+            })
+                .join("\n");
+            return {
+                handled: true,
+                route: "general:spawn_subagent_mission",
+                launchSubagentMission: mission,
+                answer: `I've spun up **${Math.min(6, customStreams.length)} parallel background subagents** in the right sidebar focused on **${targetSubject}** while we keep talking here:\n\n` +
+                    `${bulletLines}\n\n` +
+                    `Open the right drawer anytime to inspect or co-edit the audit reports as they land.`,
+            };
+        }
         const aboutM = /\b(?:research(?:\s+about|\s+on|\s+into)?|investigate|about|for|around)\s+(?:a|an|the)?\s*([a-z0-9][a-z0-9\s'-]{1,40}?)(?=\s+(?:and\s+then|and\s+(?:make|build|create))|[?.!,]|$)/i.exec(mission);
         const subjectLabel = aboutM ? aboutM[1].trim() : "your mission";
         return {

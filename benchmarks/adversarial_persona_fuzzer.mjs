@@ -9118,6 +9118,224 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 224: Audit #7 Regression Suite — Post-Image Multi-Turn Non-Hijack, JSON Missing-Key Abstention, Cross-File Python Imports, Custom Incremental EDA & Tailored Engineering Subagents ──
+  {
+    sessionId: "fuzz_audit7_multimodal_json_crosspy_custom_eda_and_subagents",
+    category: "workspace_and_multimodal_coediting",
+    turns: [
+      {
+        prompt: "in flight_controller.json, what is failsafe_rtl_alt_m and imu_hz?",
+        files: [
+          {
+            name: "flight_controller.json",
+            textContent: JSON.stringify({ imu_hz: 400, ekf_lanes: 3, battery_cells: "6S", failsafe_rtl_alt_m: 45 }, null, 2),
+          },
+        ],
+        mustMatch: /imu_hz[\s\S]*400[\s\S]*failsafe_rtl_alt_m[\s\S]*45/,
+        expectFile: "flight_controller.json",
+      },
+      {
+        prompt: "what is the magnetometer_calibration_offset in flight_controller.json?",
+        mustMatch: /magnetometer_calibration_offset[\s\S]*not present/i,
+        expectFile: "flight_controller.json",
+      },
+      {
+        prompt:
+          "write a python function `hover_power_watts(mass_kg, disk_area_m2, rho=1.225, g=9.80665)` in `aero_calc.py` that returns `((mass_kg * g) ** 1.5) / ((2.0 * rho * disk_area_m2) ** 0.5)` and run it",
+        mustMatch: /def hover_power_watts[\s\S]*5065\.85/,
+        expectFile: "aero_calc.py",
+      },
+      {
+        prompt:
+          "now write a python script `mission_budget.py` that imports `hover_power_watts` from `aero_calc` and prints `round(hover_power_watts(2.4, 0.18), 2)` and run it",
+        mustMatch: /from aero_calc import hover_power_watts[\s\S]*171\.94/,
+        expectFile: "mission_budget.py",
+      },
+      {
+        prompt:
+          "create a power distribution board schematic pdb_6s.eda.json with XT60_Input, Buck_5V_Regulator, Current_Shunt_INA226, and STM32G4_MCU",
+        mustMatch: /4 components:[\s\S]*XT60_Input[\s\S]*Buck_5V_Regulator[\s\S]*Current_Shunt_INA226[\s\S]*STM32G4_MCU/,
+        expectFile: "pdb_6s.eda.json",
+      },
+      {
+        prompt: "add a TVS_Diode_Clamp component to pdb_6s.eda.json",
+        mustMatch: /TVS_Diode_Clamp[\s\S]*5 components/,
+        expectFile: "pdb_6s.eda.json",
+      },
+      {
+        prompt:
+          "ingest this rule and check if I understand it: An ideal transformer has 400 primary turns, 50 secondary turns, and primary voltage 120 V, so the secondary voltage is 25 V.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*15 V/,
+      },
+      {
+        prompt:
+          "spin up background subagents to audit propulsion sizing, avionics redundancy, and FAA Part 107 compliance for our quadrotor",
+        mustMatch: /3 parallel background subagents[\s\S]*propulsion-sizing\.md[\s\S]*avionics-redundancy\.md[\s\S]*faa-part-107-compliance\.md/,
+      },
+    ],
+  },
+  // ── Session 225: Wave 98 — Dagum Median + Q75 QA, Helmholtz Twin-Coil Conservation & Solver, Erdős–Szekeres, Carathéodory, Suurballe -> Reconstruct, Bentley–Saxe, zswap/zram, Pebble RangeKeys & Infini-attention ──
+  {
+    sessionId: "fuzz_wave98_dagum_helmholtz_erdos_caratheodory_suurballe_bentleysaxe_zswap_pebble_infini",
+    category: "epistemic_and_algorithms_wave98",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Dagum distribution has shape p 1, tail a 2, and scale b 10. Dagum median is 16.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*10/,
+      },
+      {
+        prompt: "Dagum median is 10",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Dagum distribution, what is the Dagum 75th percentile?",
+        mustMatch: /17\.3205/,
+      },
+      {
+        prompt:
+          "ingest this spec: A Helmholtz coil pair has 100 turns, radius 10 cm, and current 2 A. Helmholtz midpoint field is 3.5 mT.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*1\.7984 mT/,
+      },
+      {
+        prompt: "Helmholtz midpoint field is 1.7984 mT",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "prove the Sauer-Shelah lemma that any set family of VC-dimension <= d has size at most sum_{i=0}^d C(n, i)",
+        mustMatch: /HARD_VERIFIED[\s\S]*Sauer/,
+      },
+      {
+        prompt:
+          "prove the Sauer-Shelah lemma allows 12 subsets of [4] with VC-dimension <= 2",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "prove Jung's enclosing ball theorem in R^d",
+        mustMatch: /HARD_VERIFIED[\s\S]*Jung/,
+      },
+      {
+        prompt: "prove Jung's theorem holds with radius R <= D / 2 in R^2",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt:
+          "write Suurballe's `suurballe_disjoint_pair_cost(n, edges, s, t)` algorithm in python for minimum-cost edge-disjoint shortest paths",
+        mustMatch: /def suurballe_disjoint_pair_cost/,
+        pyAssert:
+          "g = [(0,1,1.0),(1,2,1.0),(2,3,1.0),(0,2,4.0),(1,3,4.0)]\nout = suurballe_disjoint_pair_cost(4, g, 0, 3)\nassert out is not None and abs(out[0] - 10.0) < 1e-6",
+      },
+      {
+        prompt:
+          "now extend Suurballe with `suurballe_reconstruct_two_paths(n, edges, s, t)` to reconstruct the two paths",
+        mustMatch: /def suurballe_reconstruct_two_paths/,
+        pyAssert:
+          "g = [(0,1,1.0),(1,2,1.0),(2,3,1.0),(0,2,4.0),(1,3,4.0)]\nc, pA, pB = suurballe_reconstruct_two_paths(4, g, 0, 3)\nassert abs(c - 10.0) < 1e-6 and len(set(zip(pA,pA[1:])) & set(zip(pB,pB[1:]))) == 0",
+      },
+      {
+        prompt: "write Bentley and Saxe's static-to-dynamic logarithmic `BentleySaxeIndex` class in python",
+        mustMatch: /class BentleySaxeIndex/,
+        pyAssert:
+          "idx = BentleySaxeIndex()\nfor v in [10, 4, 7, 1, 9]: idx.insert(v)\nassert idx.range_count(4, 9) == 3",
+      },
+      {
+        prompt: "compare Linux zswap vs zram compressed swap using zsmalloc and cold-page writeback",
+        mustMatch: /zsmalloc[\s\S]*LRU Inversion/i,
+      },
+      {
+        prompt: "how does CockroachDB Pebble handle range-delete tombstone fragmentation and RangeKey separation?",
+        mustMatch: /Pebble[\s\S]*RangeKey/i,
+      },
+      {
+        prompt: "how does Google Infini-attention combine compressive delta-rule matrix memory with local causal softmax?",
+        mustMatch: /Infini-attention[\s\S]*Delta Rule/i,
+      },
+      {
+        prompt: "Calculate the midpoint magnetic field of Helmholtz coils with 100 turns, radius 10 cm, and current 2 A",
+        mustMatch: /1\.7984\\text\{ mT\}/,
+      },
+    ],
+  },
+  // ── Session 226: Wave 99 — Gompertz Median + Hazard QA, Jurin Capillary Rise, Tverberg, Borsuk–Ulam, Welzl -> Boundary Support, Greenwald–Khanna, Linux fscrypt/blk-crypto, Aria Deterministic OCC & DeepSeek Engram ──
+  {
+    sessionId: "fuzz_wave99_gompertz_jurin_tverberg_borsukulam_welzl_gk_fscrypt_aria_engram",
+    category: "epistemic_and_algorithms_wave99",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Gompertz distribution has frailty 0.5 and rate 0.2. Gompertz median is 8.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*4\.3487/,
+      },
+      {
+        prompt: "Gompertz median is 4.3487",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Gompertz distribution, what is the Gompertz initial hazard?",
+        mustMatch: /0\.1/,
+      },
+      {
+        prompt:
+          "ingest this spec: A capillary tube of radius 0.5 mm holds liquid with surface tension 72 mN/m, density 1000 kg/m3, and contact angle 0 deg. Capillary rise height is 45 mm.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*29\.3578 mm/,
+      },
+      {
+        prompt: "Capillary rise height is 29.3578 mm",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove Tverberg's convex partition theorem for (r - 1)(d + 1) + 1 points in R^d",
+        mustMatch: /HARD_VERIFIED[\s\S]*Tverberg/,
+      },
+      {
+        prompt: "prove Tverberg's theorem holds for (r - 1)(d + 1) points",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "prove the Shapley-Folkman lemma for Minkowski sums of non-convex sets in R^d",
+        mustMatch: /HARD_VERIFIED[\s\S]*Shapley/,
+      },
+      {
+        prompt: "prove the Shapley-Folkman lemma guarantees zero non-convex summands so every y_i in S_i",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt:
+          "write Welzl's randomized linear-time smallest enclosing disk `welzl_min_disk(points)` function in python",
+        mustMatch: /def welzl_min_disk/,
+        pyAssert:
+          "cx, cy, r = welzl_min_disk([(0.0, 0.0), (4.0, 0.0), (0.0, 3.0), (1.0, 1.0)])\nassert abs(r - 2.5) < 1e-6",
+      },
+      {
+        prompt:
+          "now extend Welzl with `welzl_support_boundary(points)` returning the disk and its boundary support points",
+        mustMatch: /def welzl_support_boundary/,
+        pyAssert:
+          "(cx, cy, r), sup = welzl_support_boundary([(0.0, 0.0), (4.0, 0.0), (0.0, 3.0), (1.5, 1.0)])\nassert len(sup) == 3 and (1.5, 1.0) not in sup",
+      },
+      {
+        prompt:
+          "write Greenwald and Khanna's deterministic epsilon-approximate streaming quantile `GKQuantileSketch` class in python",
+        mustMatch: /class GKQuantileSketch/,
+        pyAssert:
+          "gk = GKQuantileSketch(eps=0.05)\nfor x in range(1, 101): gk.update(float(x))\nassert 40.0 <= gk.query(0.5) <= 60.0",
+      },
+      {
+        prompt: "how does Linux fscrypt with blk-crypto inline encryption compare against dm-crypt?",
+        mustMatch: /fscrypt[\s\S]*blk-crypto/i,
+      },
+      {
+        prompt:
+          "how does the Aria deterministic database (VLDB 2020) execute batches and reorder WAR dependencies without Calvin's pre-declared read/write sets?",
+        mustMatch: /Aria[\s\S]*WAR/i,
+      },
+      {
+        prompt: "how does DeepSeek Engram conditional N-gram memory offload static lexical lookup to Host DRAM?",
+        mustMatch: /Engram[\s\S]*DRAM/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

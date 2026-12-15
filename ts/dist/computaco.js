@@ -405,8 +405,8 @@ export function decomposeGuiInstruction(instruction) {
             });
             continue;
         }
-        // 3c. File creation in terminal / OS: "create a file hello.txt containing 'hello world'"
-        const createFileM = /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:named\s+|called\s+)?([^\s"']+|["'`][^"'`]+["'`])(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s+([\s\S]+))?$/i.exec(clause);
+        // 3c. File creation in terminal / OS: "create a file hello.txt containing 'hello world'" or "write a file telemetry/imu.jsonl with:\n..."
+        const createFileM = /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:named\s+|called\s+)?([^\s"':]+|["'`][^"'`]+["'`])(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s*:?\s*([\s\S]+))?$/i.exec(clause);
         if (createFileM) {
             const filePath = resolveWithCwd(stripOuterQuotes(createFileM[1].trim()));
             const rawContent = createFileM[2] ? stripOuterQuotes(splitTrailingKeyDirective(createFileM[2]).cleanPayload) : "";
@@ -445,6 +445,36 @@ export function decomposeGuiInstruction(instruction) {
                 terminalContextActive = true;
             }
             subgoals.push({ kind: "shell_command", command: mappedCmd, rawClause: clause });
+            continue;
+        }
+        // 3e. Natural-language Python command / one-liner reading a JSONL/CSV/JSON file on the computer
+        const runPyDataM = /^(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner|snippet|expression)(?:\s+(?:on|in|inside)\s+(?:the\s+|that\s+|this\s+)?(?:computer|vm|machine|terminal|unkernel))?\s+that\s+reads\s+([^\s"']+|["'`][^"'`]+["'`])\s+and\s+prints\s+(?:the\s+)?(max(?:imum)?|min(?:imum)?|sum|total|avg|average|mean|count)(?:\s+of)?\s+([a-zA-Z_][a-zA-Z0-9_-]*)(?:\s+values?)?$/i.exec(clause);
+        if (runPyDataM) {
+            const targetPath = resolveWithCwd(stripOuterQuotes(runPyDataM[1].trim()));
+            const aggRaw = runPyDataM[2].toLowerCase();
+            const fieldName = runPyDataM[3].trim();
+            const aggExpr = aggRaw.startsWith("max")
+                ? "max(vals)"
+                : aggRaw.startsWith("min")
+                    ? "min(vals)"
+                    : aggRaw === "sum" || aggRaw === "total"
+                        ? "round(sum(vals), 6)"
+                        : aggRaw === "count"
+                            ? "len(vals)"
+                            : "round(sum(vals)/len(vals), 6)";
+            const pyOneLiner = targetPath.toLowerCase().endsWith(".csv")
+                ? `import csv; rows=list(csv.DictReader(open(${JSON.stringify(targetPath)}))); vals=[float(r[${JSON.stringify(fieldName)}]) for r in rows if r.get(${JSON.stringify(fieldName)}) not in (None,'')]; print(${aggExpr})`
+                : `import json; rows=[json.loads(l) for l in open(${JSON.stringify(targetPath)}) if l.strip()]; vals=[float(r[${JSON.stringify(fieldName)}]) for r in rows if ${JSON.stringify(fieldName)} in r]; print(${aggExpr})`;
+            const pyB64 = Buffer.from(pyOneLiner, "utf8").toString("base64");
+            if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+                subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+                terminalContextActive = true;
+            }
+            subgoals.push({
+                kind: "shell_command",
+                command: `python3 -c "import base64; exec(base64.b64decode('${pyB64}').decode())"`,
+                rawClause: clause,
+            });
             continue;
         }
         // 4. Explicit shell execution: "run ls -la", "execute uname -a in the terminal", or anaphoric "run it"

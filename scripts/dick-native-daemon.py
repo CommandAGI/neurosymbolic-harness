@@ -293,9 +293,11 @@ def describe_rgb_color(rgb: np.ndarray) -> str:
         return "pale ivory / bright mist white"
     if sat < 0.09:
         return "cool silver-grey" if b >= r else "warm stone grey"
+    if g > 0.60 and b > 0.60 and (min(g, b) - r) > 0.25:
+        return "vivid cyan / teal"
     if b >= r and b >= g:
         return "atmospheric slate-blue" if sat < 0.22 else "vivid ocean/sky blue"
-    if r >= g and g >= b:
+    if r >= g and r >= b:
         if r > 0.55 and (r - max(g, b)) > 0.30:
             return "vivid crimson / red"
         if r - g > 0.18:
@@ -356,6 +358,13 @@ def analyze_image_native(image_path: str, question: str = "") -> dict:
     top_col = describe_rgb_color(top_rgb)
     mid_col = describe_rgb_color(mid_rgb)
     bot_col = describe_rgb_color(bot_rgb)
+    left_rgb = arr[:, :120, :].mean(axis=(0, 1))
+    right_rgb = arr[:, 120:, :].mean(axis=(0, 1))
+    left_col = describe_rgb_color(left_rgb)
+    right_col = describe_rgb_color(right_rgb)
+    lr_diff = float(np.linalg.norm(left_rgb - right_rgb))
+    tb_diff = float(np.linalg.norm(top_rgb - bot_rgb))
+    has_lateral_split = lr_diff > 0.25 and lr_diff > tb_diff * 1.35 and left_col != right_col
     aspect = "portrait (vertical)" if orig_h > orig_w * 1.08 else ("landscape (wide)" if orig_w > orig_h * 1.08 else "nearly square")
 
     # Classify dominant visual medium from pixel statistics + VisionNet
@@ -382,14 +391,25 @@ def analyze_image_native(image_path: str, question: str = "") -> dict:
             f"with `{top_col}` header tones and `{mid_col}` body region."
         )
     else:
-        observations.append(
-            f"**Spatial Composition:** `{aspect}` frame (`{orig_w}×{orig_h}`) transitioning from `{top_col}` in the upper third "
-            f"through `{mid_col}` across the middle plane to `{bot_col}` in the foreground."
-        )
+        if has_lateral_split:
+            observations.append(
+                f"**Spatial Composition:** `{aspect}` frame (`{orig_w}×{orig_h}`) split laterally into **{left_col}** across the left half "
+                f"and **{right_col}** across the right half (`ΔRGB={lr_diff:.2f}`)."
+            )
+        else:
+            observations.append(
+                f"**Spatial Composition:** `{aspect}` frame (`{orig_w}×{orig_h}`) transitioning from `{top_col}` in the upper third "
+                f"through `{mid_col}` across the middle plane to `{bot_col}` in the foreground."
+            )
 
+    palette_summary = (
+        f"**{left_col}** (left region) and **{right_col}** (right region)"
+        if has_lateral_split
+        else f"**{top_col}**, **{mid_col}**, and **{bot_col}**"
+    )
     observations.append(
         f"**Lighting & Palette:** Mean luminance `{global_lum:.2f}` (dynamic contrast `σ={contrast_std:.2f}`), "
-        f"palette anchored by **{top_col}**, **{mid_col}**, and **{bot_col}**."
+        f"palette anchored by {palette_summary}."
     )
 
     q_lo = question.lower()
@@ -411,6 +431,8 @@ def analyze_image_native(image_path: str, question: str = "") -> dict:
             )
         elif is_ui_or_doc:
             lead = f"Looking at the `{orig_w}×{orig_h}` image, I see a **{('dark-mode software/code screenshot' if global_lum < 0.3 else 'structured chart, interface, or document')}** with crisp geometric edges and `{mid_col}` primary regions."
+        elif has_lateral_split:
+            lead = f"Looking at the `{orig_w}×{orig_h}` `{aspect}` image, I see two distinct lateral visual regions: **{left_col}** on the left half and **{right_col}** on the right half."
         else:
             lead = f"Looking at the `{orig_w}×{orig_h}` `{aspect}` image, I see a scene composed of **{top_col}** in the upper region, **{mid_col}** through the middle ground, and **{bot_col}** across the foreground."
 

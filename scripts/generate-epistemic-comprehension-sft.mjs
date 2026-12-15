@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 13348;
+  const totalFamilies = 13724;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 142;
+    const kind = i % 146;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2267,7 +2267,7 @@ async function main() {
           family: "burr_xii_distribution_median_and_repair",
         });
       }
-    } else {
+    } else if (kind === 141) {
       // 142. Supersonic Mach Cone Half-Angle Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A supersonic aircraft flies at Mach 2. Mach cone half-angle is 45 deg.`;
@@ -2280,6 +2280,66 @@ async function main() {
             [`Mach cone half-angle is 30 deg`, r2.answer],
           ],
           family: "supersonic_mach_cone_angle_and_repair",
+        });
+      }
+    } else if (kind === 142) {
+      // 143. Dagum Type-I Distribution Median Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Dagum distribution has shape p 1, tail a 2, and scale b 10. Dagum median is 16.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Dagum median is 10`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Dagum distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Dagum median is 10`, r2.answer],
+          ],
+          family: "dagum_distribution_median_and_repair",
+        });
+      }
+    } else if (kind === 143) {
+      // 144. Helmholtz Twin-Coil Midpoint Magnetic Field Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Helmholtz coil pair has 100 turns, radius 10 cm, and current 2 A. Helmholtz midpoint field is 3.5 mT.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Helmholtz midpoint field is 1.7984 mT`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Helmholtz coil spec: ${passage}`, conciseReportReply(r1)],
+            [`Helmholtz midpoint field is 1.7984 mT`, r2.answer],
+          ],
+          family: "helmholtz_coil_midpoint_field_and_repair",
+        });
+      }
+    } else if (kind === 144) {
+      // 145. Gompertz Survival Distribution Median Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Gompertz distribution has frailty 0.5 and rate 0.2. Gompertz median is 8.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Gompertz median is 4.3487`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Gompertz survival spec: ${passage}`, conciseReportReply(r1)],
+            [`Gompertz median is 4.3487`, r2.answer],
+          ],
+          family: "gompertz_survival_median_and_repair",
+        });
+      }
+    } else {
+      // 146. Jurin Capillary Rise Height Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A capillary tube of radius 0.5 mm holds liquid with surface tension 72 mN/m, density 1000 kg/m3, and contact angle 0 deg. Capillary rise height is 45 mm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Capillary rise height is 29.3578 mm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Jurin capillary rise spec: ${passage}`, conciseReportReply(r1)],
+            [`Capillary rise height is 29.3578 mm`, r2.answer],
+          ],
+          family: "jurin_capillary_rise_height_and_repair",
         });
       }
     }

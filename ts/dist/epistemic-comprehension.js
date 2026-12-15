@@ -1872,8 +1872,58 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const transformerCompoundM = !matchedAny
+                ? /^(?:an\s+|a\s+|the\s+)?ideal\s+(?:step[-\s]*(?:down|up)\s+)?transformer\s+has\s+(\d+(?:\.\d+)?)\s+primary\s+turns\s*,?\s*(?:and\s+)?(\d+(?:\.\d+)?)\s+secondary\s+turns\s*,?\s*(?:and\s+)?(?:a\s+|the\s+)?primary\s+voltage\s+(?:of\s+|is\s+|=\s*)?(\d+(?:\.\d+)?)\s*(kV|mV|V)\s*,?\s*(?:so|yielding|giving|producing|with|and)\s+(?:the\s+|a\s+)?secondary\s+voltage\s+(?:is\s+|of\s+|=\s*|equals\s+)?(\d+(?:\.\d+)?)\s*(kV|mV|V)$/i.exec(sClean)
+                : null;
+            if (transformerCompoundM) {
+                const nPrim = Number(transformerCompoundM[1]);
+                const nSec = Number(transformerCompoundM[2]);
+                const vpVal = Number(transformerCompoundM[3]);
+                const vpUnit = transformerCompoundM[4];
+                const vsVal = Number(transformerCompoundM[5]);
+                const vsUnit = transformerCompoundM[6];
+                if (nPrim > 0 && nSec > 0 && vpVal > 0 && vsVal >= 0) {
+                    definedInText["ideal transformer"] = "Magnetic flux-coupled ideal AC transformer";
+                    definedInText["primary voltage"] = "Transformer primary winding RMS voltage";
+                    definedInText["secondary voltage"] = "Transformer secondary winding RMS voltage";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "ideal transformer",
+                        relation: `TransformerTurnsSpec:${nPrim}|${nSec}`,
+                        object: `Turns(${nPrim}:${nSec})`,
+                        numericValue: nSec / nPrim,
+                        status: "admitted",
+                    }, {
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "primary voltage",
+                        relation: "HasQuantity",
+                        object: `${vpVal} ${vpUnit}`,
+                        numericValue: vpVal,
+                        numericUnit: vpUnit,
+                        status: "admitted",
+                    }, {
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "secondary voltage",
+                        relation: "HasQuantity",
+                        object: `${vsVal} ${vsUnit}`,
+                        numericValue: vsVal,
+                        numericUnit: vsUnit,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const transformerTurnsM = !matchedAny
-                ? /^(?:an\s+|a\s+|the\s+)?ideal\s+transformer\s+has\s+(\d+(?:\.\d+)?)\s+primary\s+turns\s+and\s+(\d+(?:\.\d+)?)\s+secondary\s+turns$/i.exec(sClean)
+                ? /^(?:an\s+|a\s+|the\s+)?ideal\s+(?:step[-\s]*(?:down|up)\s+)?transformer\s+has\s+(\d+(?:\.\d+)?)\s+primary\s+turns\s+and\s+(\d+(?:\.\d+)?)\s+secondary\s+turns$/i.exec(sClean)
                 : null;
             if (transformerTurnsM) {
                 const nPrim = Number(transformerTurnsM[1]);
@@ -1983,6 +2033,111 @@ export class EpistemicComprehensionEngine {
                         relation: `MachConeSpec:${machNum}`,
                         object: `Mach(${machNum})`,
                         numericValue: expDeg,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const dagumM = !matchedAny
+                ? /^(?:a\s+|the\s+)?dagum\s+(?:type[-\s]*i\s+)?distribution\s+has\s+shape\s+p\s+(\d+(?:\.\d+)?)\s*,?\s*tail\s+a\s+(\d+(?:\.\d+)?)\s*,?\s*and\s+scale\s+b\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (dagumM) {
+                const pDg = Number(dagumM[1]);
+                const aDg = Number(dagumM[2]);
+                const bDg = Number(dagumM[3]);
+                if (pDg > 0 && aDg > 0 && bDg > 0) {
+                    const expMed = bDg * Math.pow(Math.pow(2, 1 / pDg) - 1, -1 / aDg);
+                    definedInText["dagum distribution"] = "Dagum(p, a, b) Type-I inverse-Burr income/size distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "dagum distribution",
+                        relation: `DagumSpec:${pDg}|${aDg}|${bDg}`,
+                        object: `Dagum(p=${pDg}, a=${aDg}, b=${bDg})`,
+                        numericValue: expMed,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const helmholtzSpecM = !matchedAny
+                ? /^(?:a\s+|the\s+)?helmholtz\s+coil(?:\s+pair)?\s+has\s+(\d+(?:\.\d+)?)\s+turns(?:\s+per\s+coil)?\s*,?\s*radius\s+(\d+(?:\.\d+)?)\s*(m|cm|mm)\s*,?\s*and\s+current\s+(\d+(?:\.\d+)?)\s*(A|mA)$/i.exec(sClean)
+                : null;
+            if (helmholtzSpecM) {
+                const nTurns = Number(helmholtzSpecM[1]);
+                const rRaw = Number(helmholtzSpecM[2]);
+                const rUnit = helmholtzSpecM[3].toLowerCase();
+                const iRaw = Number(helmholtzSpecM[4]);
+                const iUnit = helmholtzSpecM[5].toLowerCase();
+                const rM = rUnit === "mm" ? rRaw * 1e-3 : rUnit === "cm" ? rRaw * 1e-2 : rRaw;
+                const iA = iUnit === "ma" ? iRaw * 1e-3 : iRaw;
+                if (nTurns > 0 && rM > 0 && iA >= 0) {
+                    const mu0 = 4e-7 * Math.PI;
+                    const bTesla = Math.pow(0.8, 1.5) * ((mu0 * nTurns * iA) / rM);
+                    definedInText["helmholtz coil"] = "Coaxial twin-coil uniform magnetic field apparatus (separation d = R)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "helmholtz coil",
+                        relation: `HelmholtzSpec:${nTurns}|${rM}|${iA}`,
+                        object: `Helmholtz(N=${nTurns}, R=${rM} m, I=${iA} A)`,
+                        numericValue: bTesla,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const gompertzM = !matchedAny
+                ? /^(?:a\s+|the\s+)?gompertz\s+(?:survival\s+)?distribution\s+has\s+frailty\s+(\d+(?:\.\d+)?)\s+and\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (gompertzM) {
+                const etaG = Number(gompertzM[1]);
+                const bG = Number(gompertzM[2]);
+                if (etaG > 0 && bG > 0) {
+                    const expMed = Math.log(1 + Math.LN2 / etaG) / bG;
+                    definedInText["gompertz distribution"] = "Gompertz(eta, b) exponential-hazard actuarial survival distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "gompertz distribution",
+                        relation: `GompertzSpec:${etaG}|${bG}`,
+                        object: `Gompertz(eta=${etaG}, b=${bG})`,
+                        numericValue: expMed,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const jurinSpecM = !matchedAny
+                ? /^(?:a\s+|the\s+)?capillary\s+tube\s+of\s+radius\s+(\d+(?:\.\d+)?)\s*(mm|cm|m)\s+holds\s+liquid\s+with\s+surface\s+tension\s+(\d+(?:\.\d+)?)\s*(mN\/m|N\/m)\s*,?\s*density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,?\s*and\s+contact\s+angle\s+(\d+(?:\.\d+)?)\s*deg$/i.exec(sClean)
+                : null;
+            if (jurinSpecM) {
+                const rRaw = Number(jurinSpecM[1]);
+                const rU = jurinSpecM[2].toLowerCase();
+                const gamRaw = Number(jurinSpecM[3]);
+                const gamU = jurinSpecM[4].toLowerCase();
+                const rhoVal = Number(jurinSpecM[5]);
+                const thetaDeg = Number(jurinSpecM[6]);
+                const rM = rU === "mm" ? rRaw * 1e-3 : rU === "cm" ? rRaw * 1e-2 : rRaw;
+                const gamNm = gamU === "mn/m" ? gamRaw * 1e-3 : gamRaw;
+                if (rM > 0 && gamNm > 0 && rhoVal > 0 && thetaDeg >= 0 && thetaDeg < 90) {
+                    const hMeters = (2 * gamNm * Math.cos((thetaDeg * Math.PI) / 180)) / (rhoVal * 9.81 * rM);
+                    definedInText["capillary tube"] = "Jurin capillary meniscus equilibrium column";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "capillary tube",
+                        relation: `JurinCapillarySpec:${rM}|${gamNm}|${rhoVal}|${thetaDeg}`,
+                        object: `Jurin(r=${rM} m, gamma=${gamNm} N/m, rho=${rhoVal} kg/m3, theta=${thetaDeg} deg)`,
+                        numericValue: hMeters,
                         status: "admitted",
                     });
                     matchedAny = true;
@@ -2922,6 +3077,7 @@ export class EpistemicComprehensionEngine {
             "fisk", "gaussian", "inverse", "rlc", "resonant", "quality", "factor", "transformer", "turns", "primary", "secondary",
             "series", "inductance", "capacitance", "resistance", "voltage", "ideal",
             "frechet", "fréchet", "burr", "orbital", "period", "exoplanet", "cone", "half", "angle", "supersonic",
+            "dagum", "gompertz", "frailty", "jurin", "capillary", "rise", "midpoint", "coil",
         ]);
         const isKnownFn = opts.isKnownSymbol;
         const isEntityGrounded = (entityPhrase) => {
@@ -8897,6 +9053,158 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 98a (143rd Family): Dagum Type-I Distribution Median Reconciliation (`Median = b * (2^(1/p) - 1)^(-1/a)`)!
+        const dagumSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DagumSpec:") && c.status === "admitted");
+        for (const dgs of dagumSpecs) {
+            const [pStr, aStr, bStr] = dgs.relation.slice("DagumSpec:".length).split("|");
+            const pDg = Number(pStr);
+            const aDg = Number(aStr);
+            const bDg = Number(bStr);
+            const expMed = Number(dgs.numericValue.toFixed(4));
+            const dgClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bdagum\s+median\b/i.test(c.subject));
+            if (dgClaim) {
+                const dgOk = Math.abs(dgClaim.numericValue - expMed) <= 0.01;
+                if (!dgOk) {
+                    quantErrors++;
+                    dgClaim.status = "quarantined";
+                    dgClaim.quarantineReason = `Violates Dagum(p=${pDg}, a=${aDg}, b=${bDg}) median b·(2^(1/p) − 1)^(-1/a) = ${expMed} (stated ${dgClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${dgs.sentenceIndex} & ${dgClaim.sentenceIndex}`,
+                        detail: `Dagum median mismatch (${bDg}·(2^(1/${pDg}) − 1)^(-1/${aDg}) = ${expMed}): disagrees with stated ${dgClaim.subject} (${dgClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{Dagum}(p=${pDg}, a=${aDg}, b=${bDg})$** ($F(x) = (1 + (x/b)^{-a})^{-p}$), $\\operatorname{Median}(X) = b(2^{1/p} - 1)^{-1/a} = ${expMed}$, whereas sentence ${dgClaim.sentenceIndex} states **${dgClaim.object}** — should **${dgClaim.subject}** be **${expMed}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "dagum_distribution_median_reconciliation",
+                    question: `Closed-book Dagum median: Does stated ${dgClaim.subject} (${dgClaim.object}) equal ${expMed}?`,
+                    expected: `${expMed}`,
+                    actual: `${dgClaim.numericValue}`,
+                    passed: dgOk,
+                });
+            }
+        }
+        // Wave 98b (144th Family): Helmholtz Twin-Coil Midpoint Magnetic Field Conservation (`B = (4/5)^(3/2) * mu_0 * N * I / R`)!
+        const helmSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("HelmholtzSpec:") && c.status === "admitted");
+        for (const hms of helmSpecs) {
+            const [nStr, rStr, iStr] = hms.relation.slice("HelmholtzSpec:".length).split("|");
+            const nTurns = Number(nStr);
+            const rM = Number(rStr);
+            const iA = Number(iStr);
+            const bTesla = hms.numericValue;
+            const hmClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:helmholtz|midpoint)\s+(?:magnetic\s+)?field\b/i.test(c.subject));
+            if (hmClaim) {
+                const uLbl = (hmClaim.numericUnit || "mT").trim();
+                const uScale = /^mt$/i.test(uLbl) ? 1e-3 : /^gauss$/i.test(uLbl) ? 1e-4 : 1;
+                const expInUnit = Number((bTesla / uScale).toFixed(4));
+                const dispExp = `${expInUnit} ${uLbl}`;
+                const hmOk = Math.abs(hmClaim.numericValue - expInUnit) <= 0.015;
+                if (!hmOk) {
+                    quantErrors++;
+                    hmClaim.status = "quarantined";
+                    hmClaim.quarantineReason = `Violates Helmholtz coil midpoint law B = (4/5)^(3/2) μ₀ N I / R = ${dispExp} (stated ${hmClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${hms.sentenceIndex} & ${hmClaim.sentenceIndex}`,
+                        detail: `Helmholtz midpoint field mismatch ((4/5)^(3/2)·μ₀·${nTurns}·${iA}/${rM} = ${dispExp}): disagrees with stated ${hmClaim.subject} (${hmClaim.object}).`,
+                        clarifyingQuestion: `By the **Helmholtz Twin-Coil Law** ($B = \\left(\\frac{4}{5}\\right)^{3/2}\\frac{\\mu_0 N I}{R}$ at $d = R = ${rM}\\text{ m}$), **${hmClaim.subject} = ${dispExp}**, whereas sentence ${hmClaim.sentenceIndex} states **${hmClaim.object}** — should **${hmClaim.subject}** be **${dispExp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "helmholtz_coil_midpoint_field_conservation",
+                    question: `Closed-book Helmholtz midpoint field: Does stated ${hmClaim.subject} (${hmClaim.object}) equal ${dispExp}?`,
+                    expected: dispExp,
+                    actual: hmClaim.object,
+                    passed: hmOk,
+                });
+            }
+        }
+        // Wave 99a (145th Family): Gompertz Survival Distribution Median Reconciliation (`Median = (1/b) * ln(1 + ln(2)/eta)`)!
+        const gompSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("GompertzSpec:") && c.status === "admitted");
+        for (const gms of gompSpecs) {
+            const [eStr, bStr] = gms.relation.slice("GompertzSpec:".length).split("|");
+            const etaG = Number(eStr);
+            const bG = Number(bStr);
+            const expMed = Number(gms.numericValue.toFixed(4));
+            const gmClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bgompertz\s+median\b/i.test(c.subject));
+            if (gmClaim) {
+                const gmOk = Math.abs(gmClaim.numericValue - expMed) <= 0.01;
+                if (!gmOk) {
+                    quantErrors++;
+                    gmClaim.status = "quarantined";
+                    gmClaim.quarantineReason = `Violates Gompertz(η=${etaG}, b=${bG}) median (1/b)·ln(1 + ln(2)/η) = ${expMed} (stated ${gmClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${gms.sentenceIndex} & ${gmClaim.sentenceIndex}`,
+                        detail: `Gompertz median mismatch ((1/${bG})·ln(1 + ln(2)/${etaG}) = ${expMed}): disagrees with stated ${gmClaim.subject} (${gmClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{Gompertz}(\\eta=${etaG}, b=${bG})$** ($S(t) = \\exp(-\\eta(e^{bt} - 1))$), $\\operatorname{Median}(T) = \\frac{1}{b}\\ln\\!\\left(1 + \\frac{\\ln 2}{\\eta}\\right) = ${expMed}$, whereas sentence ${gmClaim.sentenceIndex} states **${gmClaim.object}** — should **${gmClaim.subject}** be **${expMed}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "gompertz_survival_median_reconciliation",
+                    question: `Closed-book Gompertz median: Does stated ${gmClaim.subject} (${gmClaim.object}) equal ${expMed}?`,
+                    expected: `${expMed}`,
+                    actual: `${gmClaim.numericValue}`,
+                    passed: gmOk,
+                });
+            }
+        }
+        // Wave 99b (146th Family): Jurin's Capillary Rise Height Conservation (`h = 2 * gamma * cos(theta) / (rho * g * r)`)!
+        const jurinSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("JurinCapillarySpec:") && c.status === "admitted");
+        for (const jrs of jurinSpecs) {
+            const [rStr, gamStr, rhoStr, thStr] = jrs.relation.slice("JurinCapillarySpec:".length).split("|");
+            const rM = Number(rStr);
+            const gamNm = Number(gamStr);
+            const rhoVal = Number(rhoStr);
+            const thDeg = Number(thStr);
+            const hMeters = jrs.numericValue;
+            const jrClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bcapillary\s+(?:rise(?:\s+height)?|height)\b/i.test(c.subject));
+            if (jrClaim) {
+                const uLbl = (jrClaim.numericUnit || "mm").trim();
+                const uScale = /^mm$/i.test(uLbl) ? 1e-3 : /^cm$/i.test(uLbl) ? 1e-2 : 1;
+                const expInUnit = Number((hMeters / uScale).toFixed(4));
+                const dispExp = `${expInUnit} ${uLbl}`;
+                const jrOk = Math.abs(jrClaim.numericValue - expInUnit) <= 0.03;
+                if (!jrOk) {
+                    quantErrors++;
+                    jrClaim.status = "quarantined";
+                    jrClaim.quarantineReason = `Violates Jurin's capillary rise law h = 2γ cos(θ)/(ρ g r) = ${dispExp} (stated ${jrClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${jrs.sentenceIndex} & ${jrClaim.sentenceIndex}`,
+                        detail: `Jurin capillary rise mismatch (2·${gamNm}·cos(${thDeg}°)/(${rhoVal}·9.81·${rM}) = ${dispExp}): disagrees with stated ${jrClaim.subject} (${jrClaim.object}).`,
+                        clarifyingQuestion: `By **Jurin's Capillary Rise Law** ($h = \\frac{2\\gamma\\cos\\theta}{\\rho g r}$), **${jrClaim.subject} = ${dispExp}**, whereas sentence ${jrClaim.sentenceIndex} states **${jrClaim.object}** — should **${jrClaim.subject}** be **${dispExp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "jurin_capillary_rise_height_conservation",
+                    question: `Closed-book Jurin capillary rise: Does stated ${jrClaim.subject} (${jrClaim.object}) equal ${dispExp}?`,
+                    expected: dispExp,
+                    actual: jrClaim.object,
+                    passed: jrOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -11824,6 +12132,37 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_burr_unit_survival_query",
                     answer: `**Burr Unit Survival $S(1) = ${survVal}$** — for $\\operatorname{BurrXII}(k=${kB})$ in \`${latest.ingestionId}\`, $S(1) = (1 + 1^c)^{-k} = 2^{-${kB}} = ${survVal}$.`,
+                };
+            }
+        }
+        // Wave 98a QA: Admitted Dagum 75th-Percentile Query (`q_0.75 = b * ((4/3)^(1/p) - 1)^(-1/a)`)!
+        if (/\bdagum\s+(?:75th\s+percentile|upper\s+quartile|q75)\b/i.test(prompt)) {
+            const admDg = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DagumSpec:"));
+            if (admDg) {
+                const [pStr, aStr, bStr] = admDg.relation.slice("DagumSpec:".length).split("|");
+                const pDg = Number(pStr);
+                const aDg = Number(aStr);
+                const bDg = Number(bStr);
+                const q75 = Number((bDg * Math.pow(Math.pow(4 / 3, 1 / pDg) - 1, -1 / aDg)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_dagum_q75_query",
+                    answer: `**Dagum 75th Percentile $q_{0.75} = ${q75}$** — for $\\operatorname{Dagum}(p=${pDg}, a=${aDg}, b=${bDg})$ in \`${latest.ingestionId}\`, $q_{0.75} = b((4/3)^{1/p} - 1)^{-1/a} = ${q75}$.`,
+                };
+            }
+        }
+        // Wave 99a QA: Admitted Gompertz Initial Hazard Rate Query (`h(0) = eta * b`)!
+        if (/\bgompertz\s+initial\s+hazard\b/i.test(prompt)) {
+            const admGm = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("GompertzSpec:"));
+            if (admGm) {
+                const [eStr, bStr] = admGm.relation.slice("GompertzSpec:".length).split("|");
+                const etaG = Number(eStr);
+                const bG = Number(bStr);
+                const h0 = Number((etaG * bG).toFixed(6));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_gompertz_initial_hazard_query",
+                    answer: `**Gompertz Initial Hazard $h(0) = ${h0}$** — for $\\operatorname{Gompertz}(\\eta=${etaG}, b=${bG})$ in \`${latest.ingestionId}\`, $h(0) = \\eta b e^{0} = ${h0}$.`,
                 };
             }
         }

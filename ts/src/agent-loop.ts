@@ -55,7 +55,9 @@ function isSafePythonInlineExpr(expr: string): boolean {
 function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename: string): GeneralPythonModuleSpec | null {
   const fnM = /\b(?:function|def)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`?/i.exec(prompt);
   const impM =
-    /\bimports?\s+([a-zA-Z_][a-zA-Z0-9_,\s]*?)\s+from\s+([a-zA-Z_][a-zA-Z0-9_]*)(?:\.py)?\b/i.exec(prompt);
+    /\bimports?\s+`?([a-zA-Z_][a-zA-Z0-9_,\s`]*?)`?\s+from\s+`?([a-zA-Z_][a-zA-Z0-9_]*)`?(?:\.py)?(?=\s|$|[.,;)`])/i.exec(
+      prompt,
+    );
   const lo = prompt.toLowerCase();
 
   if (fnM) {
@@ -173,6 +175,41 @@ function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename
         `    wh = compute_daily_watt_hours(${watts}, ${hours})\n` +
         `    print(f"Daily energy: {wh} Wh ({wh / 1000.0:.4f} kWh)")\n`,
     };
+  }
+
+  // Cross-module importing / expression-evaluating workspace Python script (`mission_budget.py` importing `aero_calc`)
+  const printExprM = /\b(?:that\s+|and\s+)?prints?\s+`([^`\r\n]+)`/i.exec(prompt);
+  if (
+    printExprM &&
+    !/\bprints?\s+the\s+json\b/i.test(prompt) &&
+    !/^\s*[\[{]/.test(printExprM[1]) &&
+    (Boolean(impM) || (/[+\-*/()]/.test(printExprM[1]) && isSafePythonInlineExpr(printExprM[1].trim())))
+  ) {
+    const expr = printExprM[1].trim();
+    if (isSafePythonInlineExpr(expr)) {
+      let importHeader = "";
+      if (impM) {
+        const syms = impM[1]
+          .replace(/`/g, "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(s) && !/^(?:with|and|function|def)$/i.test(s));
+        const modName = impM[2].replace(/`/g, "").trim();
+        if (syms.length > 0 && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(modName)) {
+          importHeader = `from ${modName} import ${syms.join(", ")}\n\n`;
+        }
+      }
+      return {
+        filename: explicitFilename,
+        fnName: "main",
+        description: `script \`${explicitFilename}\``,
+        code:
+          `${importHeader}def main() -> None:\n` +
+          `    print(${expr})\n\n` +
+          `if __name__ == "__main__":\n` +
+          `    main()\n`,
+      };
+    }
   }
 
   const printLitM = /\bthat\s+prints\s+(?:the\s+json\s+)?(?:`([^`]+)`|'([^']+)'|"([^"]+)")/i.exec(prompt);
@@ -1138,7 +1175,155 @@ export async function runWorkspaceAgentTurn(params: {
       },
     ];
 
-    const matchedCatalog = EDA_PART_CATALOG.filter((entry) => entry.re.test(lo));
+    const buildCustomEdaSpec = (rawName: string) => {
+      const rawCleaned = rawName
+        .replace(/^(?:a|an|the)\s+/i, "")
+        .replace(/\s+(?:to|in|into|on|from)\s+(?:that|the|this)\s+(?:schematic|board|circuit|pcb).*$/i, "")
+        .replace(/\s+(?:component|part|module|chip|element)s?$/i, "")
+        .replace(new RegExp(`\\s+(?:to|in|into|on|from)\\s+${target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*$`, "i"), "")
+        .replace(/[`"']/g, "")
+        .trim();
+      if (!rawCleaned || rawCleaned.length < 2 || rawCleaned.length > 56) return null;
+      const cleaned = rawCleaned.includes("_")
+        ? rawCleaned
+        : rawCleaned
+            .split(/\s+/)
+            .map((w) => (/^[A-Z0-9-]{2,}$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+            .join(" ");
+      const cLo = cleaned.toLowerCase();
+      if (/^(?:schematic|board|pcb|circuit|nets?)$/.test(cLo)) return null;
+      if (/(?:xt60|xt30|usb|conn|header|jack|plug|terminal|input|port)/i.test(cLo)) {
+        return {
+          prefix: "J",
+          kind: "connector" as const,
+          label: cleaned,
+          value: /xt60/i.test(cLo) ? "XT60-PW" : /usb/i.test(cLo) ? "USB-C-16P" : "CONN-2P",
+          w: 102,
+          h: 64,
+          pins: [
+            { number: "1", name: "VBUS", side: "right" as const },
+            { number: "2", name: "GND", side: "right" as const },
+          ],
+        };
+      }
+      if (/(?:buck|ldo|regulator|converter|pmic|vr\b)/i.test(cLo)) {
+        return {
+          prefix: "U",
+          kind: "regulator" as const,
+          label: cleaned,
+          value: /5v/i.test(cLo) ? "TPS54302-5V" : "TPS54302-3V3",
+          w: 114,
+          h: 68,
+          pins: [
+            { number: "1", name: "VIN", side: "left" as const },
+            { number: "2", name: "VOUT", side: "right" as const },
+            { number: "3", name: "GND", side: "bottom" as const },
+          ],
+        };
+      }
+      if (/(?:tvs|diode|esd|clamp|surge|schottky|zener)/i.test(cLo)) {
+        return {
+          prefix: "D",
+          kind: "resistor" as const,
+          label: cleaned,
+          value: "SMBJ26CA",
+          w: 114,
+          h: 58,
+          pins: [
+            { number: "1", name: "CLAMP", side: "left" as const },
+            { number: "2", name: "GND", side: "right" as const },
+          ],
+        };
+      }
+      if (/(?:shunt|ina\d+|imu|sensor|transducer|thermistor|baro|mag|gyro|accel)/i.test(cLo)) {
+        return {
+          prefix: "S",
+          kind: "sensor" as const,
+          label: cleaned,
+          value: /ina226/i.test(cLo) ? "INA226" : /ina219/i.test(cLo) ? "INA219" : "ICM-42688",
+          w: 112,
+          h: 64,
+          pins: [
+            { number: "1", name: "VDD", side: "left" as const },
+            { number: "2", name: "SDA", side: "right" as const },
+            { number: "3", name: "GND", side: "bottom" as const },
+          ],
+        };
+      }
+      if (/(?:cap|capacitor)/i.test(cLo)) {
+        return {
+          prefix: "C",
+          kind: "capacitor" as const,
+          label: cleaned,
+          value: "100nF",
+          w: 86,
+          h: 52,
+          pins: [
+            { number: "1", name: "VDD", side: "left" as const },
+            { number: "2", name: "GND", side: "right" as const },
+          ],
+        };
+      }
+      if (/(?:res|resistor|pullup|pulldown)/i.test(cLo)) {
+        return {
+          prefix: "R",
+          kind: "resistor" as const,
+          label: cleaned,
+          value: "10k",
+          w: 86,
+          h: 52,
+          pins: [
+            { number: "1", name: "VDD", side: "left" as const },
+            { number: "2", name: "SDA", side: "right" as const },
+          ],
+        };
+      }
+      if (/(?:can|rs[-\s]?485|transceiver|driver|esc|mosfet|gate)/i.test(cLo)) {
+        return {
+          prefix: "U",
+          kind: "driver" as const,
+          label: cleaned,
+          value: "DRV8323",
+          w: 118,
+          h: 72,
+          pins: [
+            { number: "1", name: "VDD", side: "left" as const },
+            { number: "2", name: "DI_TX", side: "left" as const },
+            { number: "3", name: "BUS_A", side: "right" as const },
+            { number: "4", name: "GND", side: "bottom" as const },
+          ],
+        };
+      }
+      return {
+        prefix: "U",
+        kind: "ic" as const,
+        label: cleaned,
+        value: /stm32/i.test(cLo) ? "STM32G474" : /esp32/i.test(cLo) ? "ESP32-S3" : "RP2040",
+        w: 120,
+        h: 92,
+        pins: [
+          { number: "1", name: "VDD", side: "left" as const },
+          { number: "2", name: "GND", side: "left" as const },
+          { number: "3", name: "SDA", side: "right" as const },
+          { number: "4", name: "UART_TX", side: "right" as const },
+        ],
+      };
+    };
+
+    const withClauseM = /\bwith\s+([\s\S]+?)(?:\s+in\s+[a-zA-Z0-9_.-]+\.eda\.json)?[.!]*$/i.exec(text);
+    const incPartClauseM =
+      !withClauseM
+        ? /\b(?:add|append|insert|include|wire|attach|place|remove|delete|drop)\s+([\s\S]+?)(?:\s+(?:to|in|into|on|from)\s+[a-zA-Z0-9_.-]+\.eda\.json|\s+(?:to|in|into|on|from)\s+(?:the\s+)?(?:schematic|board|circuit))?[.!]*$/i.exec(
+            text,
+          )
+        : null;
+    const rawExplicitParts = (withClauseM?.[1] || incPartClauseM?.[1] || "")
+      .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
+      .map((s) => buildCustomEdaSpec(s))
+      .filter((x): x is NonNullable<ReturnType<typeof buildCustomEdaSpec>> => Boolean(x));
+
+    const matchedCatalog =
+      rawExplicitParts.length > 0 ? rawExplicitParts : EDA_PART_CATALOG.filter((entry) => entry.re.test(lo));
     const existingRaw = files.some((f) => f.path === target) ? workspaces.readFile(chatId, target)?.content : null;
     let existingDoc: EdaDocument | null = null;
     if (existingRaw) {
@@ -1199,9 +1384,12 @@ export async function runWorkspaceAgentTurn(params: {
       const removeLabels = new Set(matchedCatalog.map((m) => m.label.toLowerCase()));
       const removedNames: string[] = [];
       const kept = existingDoc.components.filter((c) => {
+        const cLo = c.label.toLowerCase();
         const hit =
-          removeLabels.has(c.label.toLowerCase()) ||
-          matchedCatalog.some((m) => m.re.test(c.label));
+          removeLabels.has(cLo) ||
+          matchedCatalog.some((m) =>
+            "re" in m && m.re instanceof RegExp ? m.re.test(c.label) : cLo.includes(m.label.toLowerCase()),
+          );
         if (hit) removedNames.push(`${c.designator} (${c.label})`);
         return !hit;
       });
@@ -1282,9 +1470,18 @@ export async function runWorkspaceAgentTurn(params: {
       );
     const edaTopic = usesAnaphoricEda && contextSubject ? titleCaseSubject(contextSubject) : rawEdaTopic;
     const chosenSpecs =
-      matchedCatalog.length >= 2
-        ? matchedCatalog
-        : [EDA_PART_CATALOG[0], EDA_PART_CATALOG[2], EDA_PART_CATALOG[4], ...matchedCatalog.filter((m) => m !== EDA_PART_CATALOG[0] && m !== EDA_PART_CATALOG[2] && m !== EDA_PART_CATALOG[4])];
+      rawExplicitParts.length >= 1
+        ? rawExplicitParts
+        : matchedCatalog.length >= 2
+          ? matchedCatalog
+          : [
+              EDA_PART_CATALOG[0],
+              EDA_PART_CATALOG[2],
+              EDA_PART_CATALOG[4],
+              ...matchedCatalog.filter(
+                (m) => m !== EDA_PART_CATALOG[0] && m !== EDA_PART_CATALOG[2] && m !== EDA_PART_CATALOG[4],
+              ),
+            ];
     const usedDes = new Set<string>();
     const builtComps: EdaDocument["components"] = chosenSpecs.map((spec, idx) => {
       let num = 1;
@@ -1810,7 +2007,10 @@ export async function runWorkspaceAgentTurn(params: {
             ? 1
             : WORD_NUMS[rawCntTok] ?? Math.max(1, Math.min(8, Number(rawCntTok) || 1));
         const baseNameRaw = (cntM?.[2] || rawClause)
+          .replace(/\b(?:to|in|into)\s+[a-zA-Z0-9_.-]+\.world\.json\b.*$/i, "")
           .replace(/\b[a-zA-Z0-9_.-]+\.world\.json\b/gi, "")
+          .replace(/\s+(?:entity|entities|object|objects)(?:\s+(?:to|in|into))?$/i, "")
+          .replace(/\s+(?:to|in|into)$/i, "")
           .replace(/^(?:create|make|build)\s+(?:a\s+|an\s+)?(?:world\s+simulation|3d\s+world)\s*/i, "")
           .trim();
         const singularLabel = count > 1 ? baseNameRaw.replace(/s$/i, "") : baseNameRaw;
@@ -1843,9 +2043,13 @@ export async function runWorkspaceAgentTurn(params: {
     }
     workspaces.writeFile(chatId, target, JSON.stringify(world, null, 2) + "\n", "DICK", `Updated world ${target}`);
     steps.push({ tool: "world_edit", args: { path: target, entities: world.entities.length }, ok: true, summary: `${world.entities.length} entities, t=${world.simTimeSec}s`, path: target });
+    const entityPreview =
+      world.entities.length > 0
+        ? `: ${world.entities.slice(0, 6).map((e) => `**${e.name}**`).join(", ")}${world.entities.length > 6 ? `, +${world.entities.length - 6} more` : ""}`
+        : "";
     return {
       handled: true,
-      answer: `Updated \`${target}\` (${world.entities.length} entities, \`t=${world.simTimeSec}s\`). Orbit or step the simulation directly in the glass surface.`,
+      answer: `Updated \`${target}\` (${world.entities.length} entities${entityPreview}; \`t=${world.simTimeSec}s\`). Orbit or step the simulation directly in the glass surface.`,
       steps,
       touchedFiles: [target],
       focusedFile: target,
@@ -1911,9 +2115,18 @@ export async function runWorkspaceAgentTurn(params: {
     }
   }
 
-  // Live evaluation of function call(s) against an existing workspace `.py` file
+  // Live evaluation of function call(s) against an existing workspace `.py` file (never hijack explicit `write/create <new>.py`!)
   const existingPyFiles = files.filter((f) => f.path.endsWith(".py"));
-  if (existingPyFiles.length > 0 && /\b(?:evaluate|test|call|run|check)\b/i.test(lo) && /[a-zA-Z_][a-zA-Z0-9_]*\s*\([^)]*\)/.test(text)) {
+  const isExplicitNewPyAuthoring =
+    /\b(?:write|create|build|implement|save)\b[\s\S]{0,64}?(?:\bpython\s+(?:script|file|module|function|program|class)\b|[a-zA-Z0-9_.-]+\.py\b)/i.test(
+      text,
+    );
+  if (
+    !isExplicitNewPyAuthoring &&
+    existingPyFiles.length > 0 &&
+    /\b(?:evaluate|test|call|run|check)\b/i.test(lo) &&
+    /[a-zA-Z_][a-zA-Z0-9_]*\s*\([^)]*\)/.test(text)
+  ) {
     const namedPy = existingPyFiles.find((f) => lo.includes(f.path.toLowerCase())) || existingPyFiles[0];
     const pyContent = workspaces.readFile(chatId, namedPy.path)?.content || "";
     const definedFns = [...pyContent.matchAll(/^def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gm)].map((m) => m[1]);
@@ -1991,7 +2204,11 @@ export async function runWorkspaceAgentTurn(params: {
           answer:
             `Created \`${genMod.filename}\` implementing **${genMod.description}** and verified execution in this chat's workspace (${r.durationMs} ms):\n\n` +
             `\`\`\`python\n${genMod.code.trim()}\n\`\`\`` +
-            (r.stdout.trim() ? `\n\nSmoke output:\n\`\`\`\n${r.stdout.trim()}\n\`\`\`` : ""),
+            (r.stdout.trim()
+              ? `\n\nSmoke output:\n\`\`\`\n${r.stdout.trim()}\n\`\`\``
+              : !r.ok && r.stderr.trim()
+                ? `\n\nRuntime error:\n\`\`\`\n${r.stderr.trim()}\n\`\`\``
+                : ""),
           steps,
           touchedFiles: [...touched],
           focusedFile: genMod.filename,
