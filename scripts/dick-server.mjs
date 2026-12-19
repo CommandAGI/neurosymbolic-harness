@@ -5016,13 +5016,15 @@ const server = http.createServer(async (req, res) => {
       }
       const compoundWorkThenTerminateM =
         state.computers.length > 0
-          ? /^([\s\S]{6,}?)\s*(?:,\s*then|\s+and\s+then|;\s*(?:then\s+)?)\s*(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?)\b[.!]*$/i.exec(
+          ? /^([\s\S]{6,}?)\s*(?:,\s*(?:and\s+)?then|\s+and\s+then|;\s*(?:then\s+)?)\s*(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?)\b[.!]*$/i.exec(
               rawText,
             )
           : null;
       if (compoundWorkThenTerminateM) {
-        const workInstruction = compoundWorkThenTerminateM[1].trim();
-        const explicitWorkCidM = /\bon\s+(?:computer|vm|machine)\s+([a-zA-Z0-9_-]+)\b/i.exec(workInstruction);
+        const workInstruction = compoundWorkThenTerminateM[1].replace(/[,;\s]+$/, "").trim();
+        const explicitWorkCidM = /\bon\s+(?:computer|vm|machine)\s+((?:uk|cw|vm)_[a-zA-Z0-9_-]+|[a-z0-9]+-[0-9a-f]{4,})\b/i.exec(
+          workInstruction,
+        );
         const actTc = await registry.call("act_computer", {
           instruction: workInstruction,
           computerId: explicitWorkCidM ? explicitWorkCidM[1] : undefined,

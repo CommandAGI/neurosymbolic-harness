@@ -733,6 +733,28 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 102: Sagnac Ring Interferometer Phase Shift & Fringe Shift (`ΔN = 4 A Ω / (λ c)`, `Δφ = 8 π A Ω / (λ c)`) Solver!
+    if (/\bsagnac\b[\s\S]*\b(?:fringe|phase|interferometer|gyroscope)\b/i.test(lo) && /\d/.test(prompt)) {
+        const areaM = /\barea(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\s*(?:m\^?2|cm\^?2)\b/i.exec(prompt);
+        const lamM = /\bwavelength(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\s*(nm|um|µm)\b/i.exec(prompt);
+        const omM = /\b(\d+(?:\.\d+)?)\s*rad\/s\b/i.exec(prompt);
+        if (areaM && lamM && omM) {
+            const aM2 = Number(areaM[1]) * (/cm/i.test(areaM[0]) ? 1e-4 : 1);
+            const lamMeters = Number(lamM[1]) * (/nm/i.test(lamM[2]) ? 1e-9 : 1e-6);
+            const omega = Number(omM[1]);
+            if (aM2 > 0 && lamMeters > 0 && omega >= 0) {
+                const dFringe = (4 * aM2 * omega) / (lamMeters * 3e8);
+                const dPhiRad = 2 * Math.PI * dFringe;
+                return {
+                    handled: true,
+                    route: "general:sagnac_interferometer_phase_and_fringe_shift",
+                    answer: `Analyzing the **Sagnac Ring Interferometer** ($A = ${aM2}\\text{ m}^2$, $\\lambda = ${lamM[1]}\\text{ ${lamM[2]}}$, $\\Omega = ${omega}\\text{ rad/s}$):\n\n` +
+                        `• **Fringe Shift ($\\Delta N = \\frac{4 A \\Omega}{\\lambda c}$):** $$\\Delta N = \\mathbf{${dFringe.toFixed(4)}}$$\n` +
+                        `• **Optical Phase Shift ($\\Delta\\phi = \\frac{8\\pi A \\Omega}{\\lambda c}$):** $$\\Delta\\phi = \\mathbf{${dPhiRad.toFixed(4)}\\text{ rad}}$$`,
+                };
+            }
+        }
+    }
     // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
     if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
         const H_PLANCK = 6.62607015e-34;

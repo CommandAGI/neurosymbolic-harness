@@ -9549,6 +9549,227 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 230: Live Unscripted Multi-Surface & unkernel OS Audit #9 Regressions (12 Linked Turns) ──
+  {
+    sessionId: "fuzz_audit9_multiturn_slides_3d_vse_svg_python_checklist_unkernel",
+    category: "audit9_multiturn_regressions",
+    turns: [
+      {
+        prompt: "hey dick, i've been up since 4am stressing about our hardware demo tomorrow and my brain feels fried",
+        mustMatch: /sleep|heavy lifting|offload/i,
+      },
+      {
+        prompt:
+          "let's channel that energy: create `demo_day.slides.json` as a 5-slide pitch deck for an autonomous warehouse drone inspection startup",
+        expectFile: "demo_day.slides.json",
+        mustMatch: /5 slides[\s\S]*demo_day\.slides\.json/i,
+      },
+      {
+        prompt:
+          "add a slide to `demo_day.slides.json` titled `Unit Economics & Payback` covering $1,800/month lease vs $9,500 manual scissor-lift audits",
+        expectFile: "demo_day.slides.json",
+        mustMatch: /6 slides[\s\S]*Unit Economics & Payback/,
+      },
+      {
+        prompt: "now create `drone_frame.3d.tsx` with a carbon center plate, 4 motor arms, and a lidar dome",
+        expectFile: "drone_frame.3d.tsx",
+        mustMatch: /Carbon Center Plate[\s\S]*Motor Arm 4[\s\S]*LIDAR Dome/i,
+      },
+      {
+        prompt: "in `drone_frame.3d.tsx`, color the lidar dome `#00e5ff` and add a battery pack underneath",
+        expectFile: "drone_frame.3d.tsx",
+        mustMatch: /Recolored[\s\S]*LIDAR Dome[\s\S]*#00e5ff[\s\S]*Battery Pack/i,
+      },
+      {
+        prompt: "create `demo_reel.vse.json` with 3 clips: `Warehouse Takeoff`, `Aisle Barcode Scan`, and `Auto Dock Charge`",
+        expectFile: "demo_reel.vse.json",
+        mustMatch: /demo_reel\.vse\.json`? \(3 clips, 12s total\)/,
+      },
+      {
+        prompt: "draw an architecture diagram `flight_loop.svg` showing `LiDAR` -> `SLAM` -> `MPC Planner` -> `ESC Motors`",
+        expectFile: "flight_loop.svg",
+        mustMatch: /LIDAR[\s\S]*SLAM[\s\S]*MPC Planner[\s\S]*ESC Motors/i,
+      },
+      {
+        prompt:
+          "write `battery_sim.py` with `flight_minutes(capacity_wh, hover_watts, reserve_frac=0.2)` returning usable hover time in minutes",
+        expectFile: "battery_sim.py",
+        mustMatch: /def flight_minutes/,
+      },
+      {
+        prompt: "run `flight_minutes(180, 240)` and `flight_minutes(180, 240, 0.1)` using `battery_sim.py`",
+        expectFile: "battery_sim.py",
+        mustMatch: /36\.0[\s\S]*40\.5/,
+      },
+      {
+        prompt:
+          "create `launch_checklist.md` with a markdown checklist of 4 items for tomorrow's warehouse drone demo, then check off the first item",
+        expectFile: "launch_checklist.md",
+        mustMatch: /- \[x\] [\s\S]*1\/4 complete/,
+      },
+      {
+        prompt: "boot a local unkernel computer",
+        mustMatch: /Booted local \*\*unkernel\*\*/i,
+      },
+      {
+        prompt:
+          "on the computer, create `/tmp/telemetry.csv` with `ts,rpm\\n1,4200\\n2,4500\\n3,4350`, run a python one-liner on the computer to print the mean rpm, and then terminate the computer",
+        mustMatch: /Completed and verified[\s\S]*4350\.0[\s\S]*Terminated computer/i,
+      },
+    ],
+  },
+  // ── Session 231: Wave 102 (152 Epistemic Families) — Topp-Leone + Midpoint CDF QA, Moseley K-Alpha X-Ray Energy, Sylvester-Gallai, Chvatal Art Gallery, DDSketch -> Merge, UkkonenSuffixTree, Linux tcx, DragonflyDB Dash, SageAttention2 & Sagnac Solver ──
+  {
+    sessionId: "fuzz_wave102_toppleone_moseley_sylvestergallai_chvatal_ddsketch_ukkonen_tcx_dragonfly_sageattention",
+    category: "wave102_152_epistemic_families",
+    turns: [
+      {
+        prompt: "ingest this spec: A Topp-Leone distribution has shape 2. Topp-Leone median is 0.72.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*0\.4588/,
+      },
+      {
+        prompt: "Topp-Leone median is 0.4588",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Topp-Leone distribution, what is the Topp-Leone midpoint CDF?",
+        mustMatch: /0\.5625/,
+      },
+      {
+        prompt: "ingest this spec: An X-ray target element has atomic number 29. K-alpha X-ray energy is 9500 eV.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*7996\.8 eV/,
+      },
+      {
+        prompt: "K-alpha X-ray energy is 7996.8 eV",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove the Sylvester-Gallai ordinary line theorem in R^2",
+        mustMatch: /HARD_VERIFIED[\s\S]*Kelly/i,
+      },
+      {
+        prompt: "prove the Sylvester-Gallai theorem holds in CP^2 on the Hesse configuration",
+        mustMatch: /FALSIFIED[\s\S]*Hesse/i,
+      },
+      {
+        prompt: "prove Chvatal's art gallery theorem for simple n-vertex polygons",
+        mustMatch: /HARD_VERIFIED[\s\S]*Fisk/i,
+      },
+      {
+        prompt: "prove Chvatal's art gallery theorem with floor(n / 4) guards",
+        mustMatch: /FALSIFIED[\s\S]*comb/i,
+      },
+      {
+        prompt: "write the VLDB 2019 `DDSketch` relative-error quantile sketch class in python",
+        mustMatch: /class DDSketch/,
+        pyAssert:
+          "sk = DDSketch(0.01)\nfor i in range(1, 201): sk.add(float(i))\nassert abs(sk.quantile(0.95) - 190.0) <= 4.0",
+      },
+      {
+        prompt: "now extend DDSketch with `ddsketch_merge(a, b)` to merge two distributed sketches",
+        mustMatch: /def ddsketch_merge/,
+        pyAssert:
+          "a = DDSketch(0.01); b = DDSketch(0.01)\nfor i in range(1, 51): a.add(float(i))\nfor i in range(51, 101): b.add(float(i))\nm = ddsketch_merge(a, b)\nassert m.count == 100 and abs(m.quantile(0.5) - 50.0) <= 2.0",
+      },
+      {
+        prompt: "implement Ukkonen's linear-time suffix tree `UkkonenSuffixTree` in python",
+        mustMatch: /class UkkonenSuffixTree/,
+        pyAssert:
+          "st = UkkonenSuffixTree('banana')\nassert st.contains('ana') and not st.contains('anc') and st.count_distinct_substrings() == 15",
+      },
+      {
+        prompt: "how does Linux tcx (BPF_LINK_TYPE_TCX) replace legacy clsact tc qdisc eBPF attachment?",
+        mustMatch: /tcx[\s\S]*bpf_mprog/i,
+      },
+      {
+        prompt: "how does DragonflyDB Dash hash table and shared-nothing fiber architecture improve on Redis?",
+        mustMatch: /DragonflyDB[\s\S]*Dash/i,
+      },
+      {
+        prompt: "how does SageAttention2 combine mean-subtracted key smoothing with INT8 and FP8 attention?",
+        mustMatch: /SageAttention[\s\S]*softmax/i,
+      },
+      {
+        prompt:
+          "Calculate the Sagnac interferometer fringe shift and phase shift for loop area 3 m2, wavelength 600 nm, rotating at 15 rad/s",
+        mustMatch: /1\.0000[\s\S]*6\.2832/,
+      },
+    ],
+  },
+  // ── Session 232: Wave 103 (154 Epistemic Families) — Chen Median + Unit Survival QA, Sagnac Fringe Shift, Gallai-Milgram, Von Neumann Minimax, TDigest -> Trimmed Mean, FibonacciHeap, PCIe ATS/PRI IOMMU SVA/PASID, BzTree PMwCAS & MoBA vs TTT-Linear ──
+  {
+    sessionId: "fuzz_wave103_chen_sagnac_gallaimilgram_vonneumann_tdigest_fibonacciheap_pasid_bztree_moba",
+    category: "wave103_154_epistemic_families",
+    turns: [
+      {
+        prompt: "ingest this spec: A Chen distribution has scale 1 and shape 2. Chen median is 1.25.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*0\.7257/,
+      },
+      {
+        prompt: "Chen median is 0.7257",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Chen distribution, what is the Chen unit survival?",
+        mustMatch: /0\.1794/,
+      },
+      {
+        prompt:
+          "ingest this spec: A Sagnac ring interferometer of loop area 3 m2 and wavelength 600 nm rotates at angular rate 15 rad/s. Sagnac fringe shift is 2.5.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b1\b/,
+      },
+      {
+        prompt: "Sagnac fringe shift is 1",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove the Gallai-Milgram directed path cover theorem for finite digraphs",
+        mustMatch: /HARD_VERIFIED[\s\S]*Dilworth/i,
+      },
+      {
+        prompt: "prove the Gallai-Milgram theorem covers every digraph with alpha(D) - 1 paths",
+        mustMatch: /FALSIFIED[\s\S]*edgeless/i,
+      },
+      {
+        prompt: "prove the Beck-Fiala discrepancy theorem for bounded-degree set systems",
+        mustMatch: /HARD_VERIFIED[\s\S]*2t − 1/,
+      },
+      {
+        prompt: "prove the Beck-Fiala discrepancy theorem achieves discrepancy t - 1",
+        mustMatch: /FALSIFIED[\s\S]*triangle hypergraph/i,
+      },
+      {
+        prompt: "write Dunning's `TDigest` streaming quantile sketch class in python",
+        mustMatch: /class TDigest/,
+        pyAssert:
+          "td = TDigest(40.0)\nfor v in range(1, 201): td.add(float(v))\nassert 190.0 <= td.quantile(0.98) <= 200.0",
+      },
+      {
+        prompt: "now extend TDigest with `tdigest_trimmed_mean(td, low_q, high_q)` for outlier-resistant trimmed means",
+        mustMatch: /def tdigest_trimmed_mean/,
+        pyAssert:
+          "td = TDigest(40.0)\nfor v in range(1, 101): td.add(float(v))\ntd.add(99999.0)\nassert 48.0 <= tdigest_trimmed_mean(td, 0.1, 0.9) <= 54.0",
+      },
+      {
+        prompt: "implement Fredman and Tarjan's `FibonacciHeap` in python with decrease_key",
+        mustMatch: /class FibonacciHeap/,
+        pyAssert:
+          "fh = FibonacciHeap()\nn1 = fh.insert(30, 'a'); n2 = fh.insert(10, 'b'); n3 = fh.insert(20, 'c')\nfh.decrease_key(n1, 5)\nassert fh.extract_min() == (5, 'a') and fh.extract_min() == (10, 'b')",
+      },
+      {
+        prompt: "how do PCIe ATS, PRI, and PASID enable IOMMU Shared Virtual Addressing without pin_user_pages?",
+        mustMatch: /PASID[\s\S]*PRI/i,
+      },
+      {
+        prompt: "compare BzTree PMwCAS latch-free B+-trees against FAST+FAIR persistent memory indexing",
+        mustMatch: /BzTree[\s\S]*PMwCAS[\s\S]*FAST\+FAIR/i,
+      },
+      {
+        prompt: "compare MoBA Mixture of Block Attention against TTT-Linear Test-Time Training layers",
+        mustMatch: /MoBA[\s\S]*TTT-Linear/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

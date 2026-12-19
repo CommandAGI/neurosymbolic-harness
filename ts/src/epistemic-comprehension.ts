@@ -175,6 +175,10 @@ export interface ComprehensionProbeResult {
     | "fabry_perot_finesse_conservation"
     | "birnbaum_saunders_variance_reconciliation"
     | "roche_rigid_tidal_limit_conservation"
+    | "topp_leone_distribution_median_reconciliation"
+    | "moseley_kalpha_xray_energy_conservation"
+    | "chen_distribution_median_reconciliation"
+    | "sagnac_interferometer_fringe_shift_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -2726,6 +2730,111 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const toppLeoneM = !matchedAny
+        ? /^(?:a\s+|the\s+)?topp[-\s–]*leone\s+(?:bounded\s+)?distribution\s+has\s+shape\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (toppLeoneM) {
+        const alphaTl = Number(toppLeoneM[1]);
+        if (alphaTl > 0) {
+          const expMed = 1 - Math.sqrt(Math.max(0, 1 - Math.pow(2, -1 / alphaTl)));
+          definedInText["topp leone distribution"] = "Topp-Leone(alpha) bounded [0, 1] J-shaped reliability distribution";
+          definedInText["topp-leone distribution"] = "Topp-Leone(alpha) bounded [0, 1] J-shaped reliability distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "topp leone distribution",
+            relation: `ToppLeoneSpec:${alphaTl}`,
+            object: `ToppLeone(alpha=${alphaTl})`,
+            numericValue: expMed,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const moseleyM = !matchedAny
+        ? /^(?:an?\s+|the\s+)?(?:x[-\s]*ray\s+)?target\s+element\s+has\s+atomic\s+number\s+(\d+)$/i.exec(sClean)
+        : null;
+      if (moseleyM) {
+        const zAtom = Number(moseleyM[1]);
+        if (zAtom >= 2) {
+          const expKAlphaEv = 10.2 * Math.pow(zAtom - 1, 2);
+          definedInText["target element"] = "X-ray anode target element obeying Moseley's K-alpha law";
+          definedInText["k alpha energy"] = "Moseley characteristic K-alpha X-ray photon energy";
+          definedInText["k-alpha energy"] = "Moseley characteristic K-alpha X-ray photon energy";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "target element",
+            relation: `MoseleySpec:${zAtom}`,
+            object: `Moseley(Z=${zAtom})`,
+            numericValue: expKAlphaEv,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const chenM = !matchedAny
+        ? /^(?:a\s+|the\s+)?chen\s+(?:bathtub\s+)?distribution\s+has\s+scale\s+(\d+(?:\.\d+)?)\s+and\s+shape\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (chenM) {
+        const lamCh = Number(chenM[1]);
+        const betaCh = Number(chenM[2]);
+        if (lamCh > 0 && betaCh > 0) {
+          const expMed = Math.pow(Math.log(1 + Math.LN2 / lamCh), 1 / betaCh);
+          definedInText["chen distribution"] = "Chen(lambda, beta) two-parameter bathtub-hazard lifetime distribution";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "chen distribution",
+            relation: `ChenSpec:${lamCh}|${betaCh}`,
+            object: `Chen(lambda=${lamCh}, beta=${betaCh})`,
+            numericValue: expMed,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const sagnacM = !matchedAny
+        ? /^(?:a\s+|the\s+)?sagnac\s+(?:ring\s+)?interferometer\s+of\s+(?:loop\s+)?area\s+(\d+(?:\.\d+)?)\s*(?:m2|m\^2)\s+and\s+wavelength\s+(\d+(?:\.\d+)?)\s*nm\s+rotates\s+at\s+(?:angular\s+rate\s+)?(\d+(?:\.\d+)?)\s*rad\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (sagnacM) {
+        const areaM2 = Number(sagnacM[1]);
+        const lamNm = Number(sagnacM[2]);
+        const omegaRad = Number(sagnacM[3]);
+        if (areaM2 > 0 && lamNm > 0 && omegaRad >= 0) {
+          const expFringe = (4 * areaM2 * omegaRad) / (lamNm * 1e-9 * 3e8);
+          definedInText["sagnac interferometer"] = "Rotating Sagnac optical ring interferometer";
+          definedInText["sagnac fringe shift"] = "Sagnac counter-propagating optical fringe shift";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "sagnac interferometer",
+            relation: `SagnacSpec:${areaM2}|${lamNm}|${omegaRad}`,
+            object: `Sagnac(A=${areaM2} m2, lambda=${lamNm} nm, Omega=${omegaRad} rad/s)`,
+            numericValue: expFringe,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -2753,7 +2862,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -3788,6 +3897,7 @@ export class EpistemicComprehensionEngine {
       "frechet", "fréchet", "burr", "orbital", "period", "exoplanet", "cone", "half", "angle", "supersonic",
       "dagum", "gompertz", "frailty", "jurin", "capillary", "rise", "midpoint", "coil",
       "benini", "fabry", "perot", "pérot", "finesse", "cavity", "birnbaum", "saunders", "fatigue", "roche", "tidal", "limit",
+      "topp", "leone", "moseley", "kalpha", "alpha", "atomic", "target", "element", "xray", "chen", "bathtub", "sagnac", "interferometer", "shift",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
@@ -10663,6 +10773,171 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 102a (151st Family): Topp–Leone Bounded Distribution Median Reconciliation (`Median = 1 - sqrt(1 - 2^(-1/alpha))`)!
+    const tlSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ToppLeoneSpec:") && c.status === "admitted",
+    );
+    for (const tls of tlSpecs) {
+      const aTl = Number(tls.relation.slice("ToppLeoneSpec:".length));
+      const expMed = Number(tls.numericValue!.toFixed(4));
+      const tlClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\btopp[-\s–]*leone\s+median\b/i.test(c.subject),
+      );
+      if (tlClaim) {
+        const tlOk = Math.abs(tlClaim.numericValue! - expMed) <= 0.005;
+        if (!tlOk) {
+          quantErrors++;
+          tlClaim.status = "quarantined";
+          tlClaim.quarantineReason = `Violates Topp-Leone(α=${aTl}) median 1 − √(1 − 2^(−1/α)) = ${expMed} (stated ${tlClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${tls.sentenceIndex} & ${tlClaim.sentenceIndex}`,
+            detail: `Topp-Leone median mismatch (1 − √(1 − 2^(−1/${aTl})) = ${expMed}): disagrees with stated ${tlClaim.subject} (${tlClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{ToppLeone}(\\alpha=${aTl})$** ($F(x) = (x(2-x))^\\alpha$ on $[0,1]$), $\\operatorname{Median}(X) = 1 - \\sqrt{1 - 2^{-1/\\alpha}} = ${expMed}$, whereas sentence ${tlClaim.sentenceIndex} states **${tlClaim.object}** — should **${tlClaim.subject}** be **${expMed}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "topp_leone_distribution_median_reconciliation",
+          question: `Closed-book Topp-Leone median: Does stated ${tlClaim.subject} (${tlClaim.object}) equal ${expMed}?`,
+          expected: `${expMed}`,
+          actual: `${tlClaim.numericValue}`,
+          passed: tlOk,
+        });
+      }
+    }
+
+    // Wave 102b (152nd Family): Moseley's Characteristic K-Alpha X-Ray Photon Energy Conservation (`E_{Kα} = 10.2 * (Z - 1)^2 eV`)!
+    const mosSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MoseleySpec:") && c.status === "admitted",
+    );
+    for (const mss of mosSpecs) {
+      const zAtom = Number(mss.relation.slice("MoseleySpec:".length));
+      const expEv = Number(mss.numericValue!.toFixed(4));
+      const msClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\b(?:k[-\s]*alpha|moseley)\s+(?:x[-\s]*ray\s+|photon\s+)?energy\b/i.test(c.subject),
+      );
+      if (msClaim) {
+        const uRaw = (msClaim.numericUnit || "eV").trim();
+        const isKev = /^kev$/i.test(uRaw);
+        const expInUnit = isKev ? Number((expEv / 1000).toFixed(4)) : expEv;
+        const dispExp = `${expInUnit} ${uRaw || "eV"}`;
+        const msOk = Math.abs(msClaim.numericValue! - expInUnit) <= (isKev ? 0.02 : 2.0);
+        if (!msOk) {
+          quantErrors++;
+          msClaim.status = "quarantined";
+          msClaim.quarantineReason = `Violates Moseley's K-alpha law E_{Kα} = 10.2 · (Z − 1)² = ${dispExp} (stated ${msClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${mss.sentenceIndex} & ${msClaim.sentenceIndex}`,
+            detail: `Moseley K-alpha energy mismatch (10.2·(${zAtom} − 1)² = ${dispExp}): disagrees with stated ${msClaim.subject} (${msClaim.object}).`,
+            clarifyingQuestion: `By **Moseley's Law** ($E_{K\\alpha} = \\frac{3}{4}\\,\\text{Ry}\\,(Z - 1)^2 = 10.2(Z - 1)^2\\text{ eV}$), **${msClaim.subject} = ${dispExp}**, whereas sentence ${msClaim.sentenceIndex} states **${msClaim.object}** — should **${msClaim.subject}** be **${dispExp}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "moseley_kalpha_xray_energy_conservation",
+          question: `Closed-book Moseley K-alpha energy: Does stated ${msClaim.subject} (${msClaim.object}) equal ${dispExp}?`,
+          expected: dispExp,
+          actual: msClaim.object,
+          passed: msOk,
+        });
+      }
+    }
+
+    // Wave 103a (153rd Family): Chen Two-Parameter Bathtub-Hazard Distribution Median Reconciliation (`Median = (ln(1 + ln(2)/lambda))^(1/beta)`)!
+    const chenSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ChenSpec:") && c.status === "admitted",
+    );
+    for (const chs of chenSpecs) {
+      const [lStr, bStr] = chs.relation.slice("ChenSpec:".length).split("|");
+      const lCh = Number(lStr);
+      const bCh = Number(bStr);
+      const expMed = Number(chs.numericValue!.toFixed(4));
+      const chClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bchen\s+median\b/i.test(c.subject),
+      );
+      if (chClaim) {
+        const chOk = Math.abs(chClaim.numericValue! - expMed) <= 0.005;
+        if (!chOk) {
+          quantErrors++;
+          chClaim.status = "quarantined";
+          chClaim.quarantineReason = `Violates Chen(λ=${lCh}, β=${bCh}) median [ln(1 + ln 2 / λ)]^(1/β) = ${expMed} (stated ${chClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${chs.sentenceIndex} & ${chClaim.sentenceIndex}`,
+            detail: `Chen median mismatch ([ln(1 + ln 2 / ${lCh})]^(1/${bCh}) = ${expMed}): disagrees with stated ${chClaim.subject} (${chClaim.object}).`,
+            clarifyingQuestion: `For **$\\operatorname{Chen}(\\lambda=${lCh}, \\beta=${bCh})$** ($S(x) = \\exp(\\lambda(1 - e^{x^\\beta}))$), $\\operatorname{Median}(X) = [\\ln(1 + \\ln 2 / \\lambda)]^{1/\\beta} = ${expMed}$, whereas sentence ${chClaim.sentenceIndex} states **${chClaim.object}** — should **${chClaim.subject}** be **${expMed}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "chen_distribution_median_reconciliation",
+          question: `Closed-book Chen median: Does stated ${chClaim.subject} (${chClaim.object}) equal ${expMed}?`,
+          expected: `${expMed}`,
+          actual: `${chClaim.numericValue}`,
+          passed: chOk,
+        });
+      }
+    }
+
+    // Wave 103b (154th Family): Sagnac Ring Interferometer Fringe Shift Conservation (`ΔN = 4 * A * Ω / (λ * c)`)!
+    const sagnacSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("SagnacSpec:") && c.status === "admitted",
+    );
+    for (const sgs of sagnacSpecs) {
+      const [aStr, lamStr, omStr] = sgs.relation.slice("SagnacSpec:".length).split("|");
+      const areaM2 = Number(aStr);
+      const lamNm = Number(lamStr);
+      const omRad = Number(omStr);
+      const expFringe = Number(sgs.numericValue!.toFixed(4));
+      const sgClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bsagnac\s+fringe\s+shift\b/i.test(c.subject),
+      );
+      if (sgClaim) {
+        const sgOk = Math.abs(sgClaim.numericValue! - expFringe) <= 0.015;
+        if (!sgOk) {
+          quantErrors++;
+          sgClaim.status = "quarantined";
+          sgClaim.quarantineReason = `Violates Sagnac interferometric fringe shift ΔN = 4 A Ω / (λ c) = ${expFringe} (stated ${sgClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${sgs.sentenceIndex} & ${sgClaim.sentenceIndex}`,
+            detail: `Sagnac fringe shift mismatch (4·${areaM2}·${omRad}/(${lamNm}e-9·3e8) = ${expFringe}): disagrees with stated ${sgClaim.subject} (${sgClaim.object}).`,
+            clarifyingQuestion: `By the **Sagnac Interferometer Law** ($\\Delta N = \\frac{4 A \\Omega}{\\lambda c}$), **${sgClaim.subject} = ${expFringe}**, whereas sentence ${sgClaim.sentenceIndex} states **${sgClaim.object}** — should **${sgClaim.subject}** be **${expFringe}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "sagnac_interferometer_fringe_shift_conservation",
+          question: `Closed-book Sagnac fringe shift: Does stated ${sgClaim.subject} (${sgClaim.object}) equal ${expFringe}?`,
+          expected: `${expFringe}`,
+          actual: `${sgClaim.numericValue}`,
+          passed: sgOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -11941,7 +12216,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -14226,6 +14501,42 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_birnbaum_saunders_mean_query",
           answer:
             `**Birnbaum–Saunders Mean = ${meanVal}** — for $\\operatorname{BirnbaumSaunders}(\\alpha=${aBs}, \\beta=${bBs})$ in \`${latest.ingestionId}\`, $\\mathbb{E}[T] = \\beta(1 + \\frac{1}{2}\\alpha^2) = ${meanVal}$.`,
+        };
+      }
+    }
+
+    // Wave 102a QA: Admitted Topp–Leone Midpoint CDF (`F(0.5) = (3/4)^alpha`)!
+    if (/\btopp[-\s–]*leone\s+(?:midpoint\s+)?cdf\b/i.test(prompt)) {
+      const admTl = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ToppLeoneSpec:"),
+      );
+      if (admTl) {
+        const aTl = Number(admTl.relation.slice("ToppLeoneSpec:".length));
+        const cdfVal = Number(Math.pow(0.75, aTl).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_topp_leone_midpoint_cdf_query",
+          answer:
+            `**Topp–Leone Midpoint CDF $F(0.5) = ${cdfVal}$** — for $\\operatorname{ToppLeone}(\\alpha=${aTl})$ in \`${latest.ingestionId}\`, $F(x) = (x(2-x))^\\alpha \\implies F(0.5) = (0.75)^{${aTl}} = ${cdfVal}$.`,
+        };
+      }
+    }
+
+    // Wave 103a QA: Admitted Chen Unit-Time Survival (`S(1) = exp(lambda * (1 - e))`)!
+    if (/\bchen\s+(?:unit\s+)?survival\b/i.test(prompt)) {
+      const admCh = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ChenSpec:"),
+      );
+      if (admCh) {
+        const [lStr, bStr] = admCh.relation.slice("ChenSpec:".length).split("|");
+        const lCh = Number(lStr);
+        const bCh = Number(bStr);
+        const survVal = Number(Math.exp(lCh * (1 - Math.E)).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_chen_unit_survival_query",
+          answer:
+            `**Chen Unit Survival $S(1) = ${survVal}$** — for $\\operatorname{Chen}(\\lambda=${lCh}, \\beta=${bCh})$ in \`${latest.ingestionId}\`, $S(1) = \\exp(\\lambda(1 - e^{1^\\beta})) = \\exp(${lCh}(1 - e)) = ${survVal}$.`,
         };
       }
     }

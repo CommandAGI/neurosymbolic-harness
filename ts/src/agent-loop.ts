@@ -53,7 +53,10 @@ function isSafePythonInlineExpr(expr: string): boolean {
 }
 
 function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename: string): GeneralPythonModuleSpec | null {
-  const fnM = /\b(?:function|def)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`?/i.exec(prompt);
+  const fnM =
+    /\b(?:function|def|with|implementing|defining|having|containing)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`?/i.exec(
+      prompt,
+    );
   const impM =
     /\bimports?\s+`?([a-zA-Z_][a-zA-Z0-9_,\s`]*?)`?\s+from\s+`?([a-zA-Z_][a-zA-Z0-9_]*)`?(?:\.py)?(?=\s|$|[.,;)`])/i.exec(
       prompt,
@@ -133,6 +136,28 @@ function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename
     } else if (/\bfahrenheit\s+to\s+celsius\b/.test(lo)) {
       bodyLines = [`    return (${p0} - 32.0) * 5.0 / 9.0`];
       smokeCall = `${fnName}(212.0)`;
+    } else if (
+      params.some((p) => /(?:wh|energy|capacity)/i.test(p)) &&
+      params.some((p) => /(?:watt|power|draw|load)/i.test(p)) &&
+      /\b(?:minute|min|hour|hr|second|sec|time|endurance|hover|runtime|flight)\b/i.test(lo)
+    ) {
+      const capP = params.find((p) => /(?:wh|energy|capacity)/i.test(p)) || p0;
+      const pwrP = params.find((p) => /(?:watt|power|draw|load)/i.test(p)) || p1;
+      const resP = params.find((p) => /(?:reserve|margin|buffer)/i.test(p));
+      const usableExpr = resP ? `${capP} * (1.0 - ${resP})` : `${capP}`;
+      const timeScale = /\b(?:minutes?|mins?)\b/i.test(`${fnName} ${lo}`)
+        ? " * 60.0"
+        : /\b(?:seconds?|secs?)\b/i.test(`${fnName} ${lo}`)
+          ? " * 3600.0"
+          : "";
+      bodyLines = [
+        `    if ${pwrP} <= 0:\n        return 0.0`,
+        `    return round(((${usableExpr}) / ${pwrP})${timeScale}, 6)`,
+      ];
+      desc = `endurance function \`${fnName}(${params.join(", ")})\``;
+    } else if (/\bkinetic\s+energy\b/.test(lo) && params.length >= 2) {
+      bodyLines = [`    return 0.5 * ${p0} * (${p1} ** 2)`];
+      desc = `kinetic energy function \`${fnName}\``;
     } else if (/\b(?:mean|average)\b/.test(lo)) {
       return {
         filename: explicitFilename,
@@ -321,24 +346,59 @@ function inferPrimitiveForCustomPart(partLabel: string): { shape: Parsed3DPart["
   return { shape: "box", size: [22, 12, 14], defaultColor: "#38bdf8" };
 }
 
-function extractCustomAddPartLabels(prompt: string): string[] {
-  const m =
-    /\b(?:add|attach|mount|insert|place|put|include)\s+(.+?)(?:\s+(?:to|on|onto|into|in)\s+(?:`?[a-zA-Z0-9_.-]+\.3d\.tsx`?|it|the\s+[a-z0-9_-]+|this(?:\s+scene|\s+model|\s+file)?))?[?.!]*$/i.exec(
-      prompt.trim(),
-    );
+function parsePartPlacementAndLabel(rawChunk: string): {
+  label: string;
+  count: number;
+  placement: "underneath" | "above" | "center" | "radial" | "default";
+} {
+  let s = rawChunk
+    .trim()
+    .replace(/^[`"']+|[`"']+$/g, "")
+    .replace(/\s+(?:to|on|onto|into|in)\s+`?[a-zA-Z0-9_.-]+\.3d\.tsx`?$/i, "")
+    .replace(/\s+(?:together|please|right\s+now|too|as\s+well)$/i, "")
+    .trim();
+  let placement: "underneath" | "above" | "center" | "radial" | "default" = "default";
+  if (/\s+(?:underneath|under(?:\s+it|\s+the\s+[a-z0-9_-]+)?|below(?:\s+it)?|at\s+the\s+bottom)$/i.test(s)) {
+    placement = "underneath";
+    s = s.replace(/\s+(?:underneath|under(?:\s+it|\s+the\s+[a-z0-9_-]+)?|below(?:\s+it)?|at\s+the\s+bottom)$/i, "").trim();
+  } else if (/\s+(?:on\s+top(?:\s+of\s+it)?|above(?:\s+it)?|at\s+the\s+top)$/i.test(s)) {
+    placement = "above";
+    s = s.replace(/\s+(?:on\s+top(?:\s+of\s+it)?|above(?:\s+it)?|at\s+the\s+top)$/i, "").trim();
+  }
+  const wordNums: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8 };
+  let count = 1;
+  const numM = /^(?:(\d+)|(two|three|four|five|six|eight))\s+(.+)$/i.exec(s);
+  if (numM) {
+    count = numM[1] ? Math.min(8, Math.max(1, parseInt(numM[1], 10))) : wordNums[numM[2].toLowerCase()] || 1;
+    s = numM[3].trim();
+    if (count > 1 && s.length > 4 && /s$/i.test(s) && !/ss$/i.test(s)) {
+      s = s.slice(0, -1);
+    }
+    if (count >= 3) placement = "radial";
+  } else {
+    s = s.replace(/^(?:a|an|the|some)\s+/i, "").trim();
+  }
+  if (/\bcenter\b/i.test(s) && placement === "default") placement = "center";
+  if (/\b(?:dome|turret|mast|antenna|head)\b/i.test(s) && placement === "default") placement = "above";
+  return { label: s, count, placement };
+}
+
+function extractCustomPartSpecs(prompt: string, mode: "add" | "create_with"): Array<{
+  label: string;
+  count: number;
+  placement: "underneath" | "above" | "center" | "radial" | "default";
+}> {
+  const rx =
+    mode === "add"
+      ? /\b(?:add|attach|mount|insert|place|put|include)\s+(.+?)(?:\s+(?:to|on|onto|into|in)\s+(?:`?[a-zA-Z0-9_.-]+\.3d\.tsx`?|it|the\s+[a-z0-9_-]+|this(?:\s+scene|\s+model|\s+file)?))?[?.!]*$/i
+      : /\b(?:with|containing|having|featuring)\s+(.+?)[?.!]*$/i;
+  const m = rx.exec(prompt.trim());
   if (!m || !m[1]) return [];
   return m[1]
     .replace(/\s+(?:to|on|onto|into|in)\s+`?[a-zA-Z0-9_.-]+\.3d\.tsx`?\s*$/i, "")
     .split(/\s*(?:,|\band\b|\+)\s*/i)
-    .map((chunk) =>
-      chunk
-        .trim()
-        .replace(/^(?:a|an|the|some|two|three|\d+)\s+/i, "")
-        .replace(/\s+(?:to|on|onto|into|in)\s+`?[a-zA-Z0-9_.-]+\.3d\.tsx`?$/i, "")
-        .replace(/\s+(?:together|please|right\s+now|too|as\s+well)$/i, "")
-        .trim(),
-    )
-    .filter((s) => s.length >= 2 && s.length <= 42 && !/^(?:stuff|tuff|things|it|more)$/i.test(s));
+    .map((chunk) => parsePartPlacementAndLabel(chunk))
+    .filter((x) => x.label.length >= 2 && x.label.length <= 42 && !/^(?:stuff|tuff|things|it|more)$/i.test(x.label));
 }
 
 function synthesize3dPartsFromDescription(
@@ -399,32 +459,105 @@ function synthesize3dPartsFromDescription(
       return parts;
     }
 
-    // 2. Named semantic component additions (e.g. "add a wrist servo", "add a stereo camera and tendon pulley")
+    // 2. Named semantic component additions (e.g. "add a wrist servo", "add a battery pack underneath")
     const hasExplicitRawShape = /\b(box|cube|cylinder|sphere|orb|gear|torus|ring|cone)\b/i.test(promptLo);
-    const customLabels = extractCustomAddPartLabels(prompt);
-    if (!hasExplicitRawShape && customLabels.length > 0) {
+    const customSpecs = extractCustomPartSpecs(prompt, "add");
+    if (!hasExplicitRawShape && customSpecs.length > 0) {
       let k = existingCount;
       const maxY = existingParts.reduce((m, p) => Math.max(m, p.pos[1] + p.size[1] * 0.5), 16);
-      return customLabels.slice(0, 6).map((lbl, idx) => {
-        const spec = inferPrimitiveForCustomPart(lbl);
-        const isWrist = /wrist|base|mount|flange/i.test(lbl);
-        const pos: [number, number, number] =
-          explicitPos && idx === 0
-            ? explicitPos
-            : isWrist
-              ? [idx * 14, -26, 8]
-              : [(idx - (customLabels.length - 1) / 2) * 22, Math.round(maxY + 8), 8];
-        return {
-          id: `${slugifySubject(lbl).replace(/-/g, "_")}_${++k}`,
-          name: titleCaseSubject(lbl),
-          shape: spec.shape,
-          pos,
-          size: spec.size,
-          rot: [0, 0, 0],
-          color: col === "#e2e8f0" ? spec.defaultColor : col,
-        };
+      const minY = existingParts.reduce((m, p) => Math.min(m, p.pos[1] - p.size[1] * 0.5), -4);
+      const outAdded: Parsed3DPart[] = [];
+      customSpecs.slice(0, 6).forEach((item, idx) => {
+        const spec = inferPrimitiveForCustomPart(item.label);
+        const isWristOrBottom = item.placement === "underneath" || /wrist|base|mount|flange/i.test(item.label);
+        for (let r = 0; r < item.count; r++) {
+          const angle = item.count > 1 ? (2 * Math.PI * r) / item.count + Math.PI / 4 : 0;
+          const pos: [number, number, number] =
+            explicitPos && idx === 0 && r === 0
+              ? explicitPos
+              : item.placement === "underneath"
+                ? [0, Math.round(minY - spec.size[1] * 0.5 - 3), 0]
+                : isWristOrBottom
+                  ? [idx * 14, -26, 8]
+                  : item.count > 1
+                    ? [Math.round(Math.cos(angle) * 24), 4, Math.round(Math.sin(angle) * 24)]
+                    : [(idx - (customSpecs.length - 1) / 2) * 22, Math.round(maxY + 8), 8];
+          const dispName = item.count > 1 ? `${titleCaseSubject(item.label)} ${r + 1}` : titleCaseSubject(item.label);
+          outAdded.push({
+            id: `${slugifySubject(dispName).replace(/-/g, "_")}_${++k}`,
+            name: dispName,
+            shape: spec.shape,
+            pos,
+            size: spec.size,
+            rot: [0, 0, 0],
+            color: col === "#e2e8f0" ? spec.defaultColor : col,
+          });
+        }
       });
+      return outAdded;
     }
+  }
+
+  // Custom Multi-Component Assembly when user explicitly enumerates parts ("create drone_frame.3d.tsx with a carbon center plate, 4 motor arms, and a lidar dome")
+  const explicitInitSpecs = existingCount === 0 ? extractCustomPartSpecs(prompt, "create_with") : [];
+  if (
+    (explicitInitSpecs.length >= 3 ||
+      (explicitInitSpecs.length >= 2 &&
+        !/\b(test\s+bench|workbench|lab[-\s]+bench|optical\s+table|gantry|desk|robot(?:ic)?\s*(?:hand|arm)|dexterous\s+hand|humanoid|biped|rover)\b/i.test(
+          lo,
+        ))) &&
+    !/\b(pedestal|plinth|planetary\s+gearbox|solar\s+system)\b/i.test(promptLo) &&
+    !explicitInitSpecs.every((s) => /^(?:box|cube|sphere|cylinder|gear|torus|cone)$/i.test(s.label))
+  ) {
+    let k = existingCount;
+    const built: Parsed3DPart[] = [];
+    explicitInitSpecs.slice(0, 6).forEach((item, idx) => {
+      const spec = inferPrimitiveForCustomPart(item.label);
+      const itemLo = item.label.toLowerCase();
+      const shape: Parsed3DPart["shape"] = /\b(?:plate|deck|frame|chassis|arm|pack|board)\b/.test(itemLo)
+        ? "box"
+        : spec.shape;
+      const size: [number, number, number] = /\b(?:plate|deck)\b/.test(itemLo)
+        ? [30, 5, 30]
+        : /\barm\b/.test(itemLo)
+          ? [28, 4, 5]
+          : /\bdome\b/.test(itemLo)
+            ? [14, 14, 14]
+            : spec.size;
+      const partColor =
+        col !== "#e2e8f0"
+          ? col
+          : /\bcarbon\b/.test(itemLo)
+            ? "#334155"
+            : /\barm\b/.test(itemLo)
+              ? "#475569"
+              : spec.defaultColor;
+      for (let r = 0; r < item.count; r++) {
+        const angle = item.count > 1 ? (2 * Math.PI * r) / item.count + Math.PI / 4 : 0;
+        const pos: [number, number, number] =
+          item.count > 1
+            ? [Math.round(Math.cos(angle) * 22), 2, Math.round(Math.sin(angle) * 22)]
+            : item.placement === "center" || idx === 0
+              ? [0, 0, 0]
+              : item.placement === "above"
+                ? [0, 11, 0]
+                : item.placement === "underneath"
+                  ? [0, -10, 0]
+                  : [(idx - 1) * 24, 6, 0];
+        const rot: [number, number, number] = item.count > 1 ? [0, Number((-angle).toFixed(2)), 0] : [0, 0, 0];
+        const dispName = item.count > 1 ? `${titleCaseSubject(item.label)} ${r + 1}` : titleCaseSubject(item.label);
+        built.push({
+          id: `${slugifySubject(dispName).replace(/-/g, "_")}_${++k}`,
+          name: dispName,
+          shape,
+          pos,
+          size,
+          rot,
+          color: partColor,
+        });
+      }
+    });
+    if (built.length > 0) return built;
   }
 
   // Articulated 14-Part Dexterous Robotic Hand Assembly
@@ -823,22 +956,50 @@ export async function runWorkspaceAgentTurn(params: {
     } else if (isAddSingleSlide && existingDeck) {
       const cleanedPrompt = text
         .replace(/^.*?\b(?:add|append|insert)\s+(?:a\s+|an\s+|another\s+|one\s+more\s+|new\s+)?slide\b/i, "")
-        .replace(/\s+(?:to|in|into)\s+`?[a-zA-Z0-9_.-]+\.slides\.json`?\s*[.?!]*$/i, "");
-      const slideTopic = extractTopicFromPrompt(cleanedPrompt);
+        .replace(/^\s*(?:to|in|into)\s+`?[a-zA-Z0-9_.-]+\.slides\.json`?\s*/i, "")
+        .replace(/\s+(?:to|in|into)\s+`?[a-zA-Z0-9_.-]+\.slides\.json`?\s*[.?!]*$/i, "")
+        .trim();
+      const titledM =
+        /\b(?:titled|called|named)\s+(?:`([^`]+)`|"([^"]+)"|'([^']+)'|(.+?))(?=\s+(?:covering|about|with|highlighting|comparing|showing)\b|[.?!]*$)/i.exec(
+          cleanedPrompt,
+        );
+      const coveringM = /\b(?:covering|with\s+bullets?\s*(?:on|for)?|highlighting|comparing|showing)\s+([\s\S]+?)[.?!]*$/i.exec(
+        cleanedPrompt,
+      );
+      const explicitTitle = (titledM?.[1] || titledM?.[2] || titledM?.[3] || titledM?.[4] || "").trim();
+      const coveringText = (coveringM?.[1] || "").trim();
+      const slideTopic = explicitTitle || extractTopicFromPrompt(cleanedPrompt);
       const facts = researchFn ? (researchFn(slideTopic) || []) : [];
+      const customBullets = coveringText
+        ? coveringText
+            .split(/\s*;\s*/)
+            .map((b) => b.trim())
+            .filter(Boolean)
+        : [];
+      if (customBullets.length === 1 && /\bvs\.?\b/i.test(customBullets[0])) {
+        const [lhs, rhs] = customBullets[0].split(/\s+vs\.?\s+/i);
+        customBullets.push(`Direct comparison: ${lhs.trim()} compared against ${rhs.trim()}`);
+        customBullets.push(`Immediate payback & margin expansion under ${slideTopic}`);
+      } else if (customBullets.length === 1) {
+        customBullets.push(`Operational levers & execution targets for ${slideTopic}`);
+        customBullets.push(`Success metrics & verification milestones`);
+      }
       deck = existingDeck;
       deck.slides.push({
         id: `slide-${deck.slides.length + 1}`,
         title: slideTopic,
-        subtitle: `Key takeaways & execution details for ${slideTopic}`,
-        bullets: facts.length > 0
-          ? facts.slice(0, 3).map((f) => `${f.name}: ${(f.definition.split(/(?<=[.!?])\s+/)[0] || f.definition).slice(0, 140)}`)
-          : [
-              `Primary objectives and scope for ${slideTopic.toLowerCase()}`,
-              "Concrete operational levers and timeline milestones",
-              "Success metrics and immediate next actions",
-            ],
-        notes: `Added slide covering ${slideTopic}.`,
+        subtitle: coveringText ? coveringText.slice(0, 110) : `Key takeaways & execution details for ${slideTopic}`,
+        bullets:
+          customBullets.length > 0
+            ? customBullets.slice(0, 4)
+            : facts.length > 0
+              ? facts.slice(0, 3).map((f) => `${f.name}: ${(f.definition.split(/(?<=[.!?])\s+/)[0] || f.definition).slice(0, 140)}`)
+              : [
+                  `Primary objectives and scope for ${slideTopic.toLowerCase()}`,
+                  "Concrete operational levers and timeline milestones",
+                  "Success metrics and immediate next actions",
+                ],
+        notes: `Added slide covering ${coveringText || slideTopic}.`,
       });
     } else {
       const rawTopic = extractTopicFromPrompt(text);
@@ -1608,6 +1769,45 @@ export async function runWorkspaceAgentTurn(params: {
         actionNote = `Removed the last part from \`${target}\`.`;
         steps.push({ tool: "fs_edit", args: { path: target, op: "remove_last" }, ok: true, summary: `Removed last part from ${target}`, path: target });
       }
+    } else if (
+      /\b(recolor|paint|color)\b/i.test(lo) &&
+      parsed.parts.length > 0 &&
+      /\b(add|attach|mount|insert|place)\b/i.test(lo)
+    ) {
+      // Compound co-edit: e.g. "in drone_frame.3d.tsx, color the lidar dome #00e5ff and add a battery pack underneath"
+      const addIdx = text.search(/\b(?:add|attach|mount|insert|place)\b/i);
+      const colorIdx = text.search(/\b(?:recolor|paint|color)\b/i);
+      const colorSegment = addIdx > colorIdx ? text.slice(colorIdx, addIdx) : text.slice(colorIdx);
+      const addSegment = addIdx >= 0 ? text.slice(addIdx) : text;
+      const col = extractColor(colorSegment, "#38bdf8");
+      const colorLo = colorSegment.toLowerCase();
+      const targetPartWords = parsed.parts.filter((p) =>
+        p.name
+          .toLowerCase()
+          .split(/\s+/)
+          .some((w) => w.length >= 4 && colorLo.includes(w)),
+      );
+      let updatedExisting = parsed.parts;
+      let recolorNote = "";
+      if (targetPartWords.length > 0) {
+        const hitIds = new Set(targetPartWords.map((p) => p.id));
+        updatedExisting = parsed.parts.map((p) => (hitIds.has(p.id) ? { ...p, color: col } : p));
+        recolorNote = `Recolored **${targetPartWords.map((p) => p.name).join(", ")}** to \`${col}\` and `;
+      }
+      const newParts = synthesize3dPartsFromDescription(addSegment, updatedExisting.length, contextSubject, updatedExisting);
+      const combined = [...updatedExisting, ...newParts];
+      src = insert3dTsxElements(clear3dTsxElements(src), combined);
+      workspaces.writeFile(chatId, target, src, "DICK", `Recolored & added ${newParts.length} part(s) in ${target}`);
+      touched.add(target);
+      const previewNames = newParts.slice(0, 6).map((p) => `**${p.name}**`).join(", ");
+      actionNote = `${recolorNote}added **${newParts.length} part${newParts.length === 1 ? "" : "s"}** (${previewNames}) in \`${target}\`.`;
+      steps.push({
+        tool: "fs_edit",
+        args: { path: target, recolored: targetPartWords.map((p) => p.name), color: col, added: newParts.map((p) => `${p.name}:${p.shape}`) },
+        ok: true,
+        summary: `Recolored ${targetPartWords.length} part(s) & added ${newParts.length} part(s) in ${target}`,
+        path: target,
+      });
     } else if (/\b(recolor|paint|color)\b/i.test(lo) && parsed.parts.length > 0 && !/\b(add|attach|mount|insert|place|create|build)\b/i.test(lo)) {
       const col = extractColor(text, "#38bdf8");
       const targetPartWords = parsed.parts.filter((p) =>
@@ -1702,7 +1902,10 @@ export async function runWorkspaceAgentTurn(params: {
       touched.add(target);
       steps.push({ tool: "vse_remove_clip", args: { path: target, clipId: rm.id }, ok: true, summary: `Removed "${rm.label}"`, path: target });
     } else {
-      const quoteM = /["']([^"']{2,64})["']/.exec(text);
+      const quotedClipTitles = [...text.matchAll(/[`"']([^`"'\r\n]{2,64})[`"']/g)]
+        .map((m) => m[1].trim())
+        .filter((s) => !/\.vse\.json$/i.test(s));
+      const quoteM = quotedClipTitles.length === 1 ? [quotedClipTitles[0], quotedClipTitles[0]] : null;
       const startM = /\b(?:at|from)\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(lo);
       const durM = /\b(\d+(?:\.\d+)?)[-\s]*(?:s|sec|seconds?)\b/i.exec(lo);
       const isIncrementalSingleClip =
@@ -1711,9 +1914,37 @@ export async function runWorkspaceAgentTurn(params: {
           lo,
         ) &&
         !/\b(clips|scenes)\b/i.test(lo);
-      const isMulti = !isIncrementalSingleClip && /\b(sequence|intro|3\s+scenes|scenes|storyboard|launch|reel|full)\b/i.test(lo) && !quoteM;
+      const isMulti = !isIncrementalSingleClip && /\b(sequence|intro|3\s+scenes|scenes|storyboard|launch|reel|full)\b/i.test(lo) && quotedClipTitles.length === 0;
 
-      if (isMulti) {
+      if (quotedClipTitles.length >= 2) {
+        if (/^\s*(?:create|make|build|initialize)\b/i.test(lo)) {
+          vse.clips = [];
+        }
+        const baseStart = vse.clips.reduce((acc, c) => Math.max(acc, c.startSec + c.durationSec), 0);
+        const perDur = durM ? Math.max(1, Math.min(20, Number(durM[1]))) : 4;
+        const palette = ["#38bdf8", "#fbbf24", "#4ade80", "#a855f7", "#f472b6", "#2dd4bf"];
+        const motions: Array<VseClip["motion"]> = ["orbit", "pan", "zoom", "pulse"];
+        const namedClips: VseClip[] = quotedClipTitles.map((lbl, idx) => ({
+          id: `v_${Date.now().toString(36)}_${idx + 1}`,
+          track: "video",
+          kind: idx % 2 === 0 ? "gradient" : "shape",
+          label: lbl,
+          startSec: baseStart + idx * perDur,
+          durationSec: perDur,
+          color: palette[idx % palette.length],
+          bgColor: "#101624",
+          motion: motions[idx % motions.length],
+        }));
+        vse.clips.push(...namedClips);
+        vse.durationSec = Math.max(baseStart + namedClips.length * perDur, vse.clips.reduce((a, c) => Math.max(a, c.startSec + c.durationSec), 0));
+        steps.push({
+          tool: "vse_add_clip",
+          args: { path: target, count: namedClips.length, labels: quotedClipTitles },
+          ok: true,
+          summary: `Added ${namedClips.length} named clips in ${target}`,
+          path: target,
+        });
+      } else if (isMulti) {
         const baseStart = vse.clips.reduce((acc, c) => Math.max(acc, c.startSec + c.durationSec), 0);
         const newClips: VseClip[] = [
           { id: `v_${Date.now()}_1`, track: "video", kind: "gradient", label: "Opening Mist", startSec: baseStart, durationSec: 3.5, color: "#38bdf8", bgColor: "#0c1424", motion: "orbit" },
@@ -1783,14 +2014,41 @@ export async function runWorkspaceAgentTurn(params: {
     let md = workspaces.readFile(chatId, target)?.content || "# Checklist\n\n";
     const items = parseChecklist(md);
 
-    const checkVerbM = /\b(check\s+off|mark\s+done|complete|uncheck)\b/i.exec(lo);
-    const itemNums = checkVerbM
-      ? [...lo.matchAll(/(?:items?\s*|#|\band\s+)(\d+)\b/gi)].map((m) => Number(m[1]))
-      : [];
-    const hasExplicitUserItemList = /\bwith\s+[^,\n]+,\s+[^,\n]+/i.test(text);
-    if (checkVerbM && itemNums.length > 0) {
+    const parseChecklistItemIndices = (segment: string): number[] => {
+      const ordMap: Record<string, number> = {
+        first: 1,
+        "1st": 1,
+        second: 2,
+        "2nd": 2,
+        third: 3,
+        "3rd": 3,
+        fourth: 4,
+        "4th": 4,
+        fifth: 5,
+        "5th": 5,
+      };
+      const nums = [...segment.matchAll(/(?:items?\s*|#|\band\s+)(\d+)\b/gi)].map((m) => Number(m[1]));
+      const ords = [...segment.matchAll(/\b(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th)\b/gi)].map(
+        (m) => ordMap[m[1].toLowerCase()],
+      );
+      return [...new Set([...nums, ...ords])].filter((n) => n >= 1);
+    };
+
+    // Split compound "create <checklist> ..., then check off the first item" into creation + follow-up toggle!
+    const compoundToggleM = /(?:,\s*then|\band\s+then)\s+((?:check\s+off|mark\s+done|complete|uncheck)\b[\s\S]*)$/i.exec(text);
+    const creationText = compoundToggleM ? text.slice(0, compoundToggleM.index).trim() : text;
+    const trailingToggleSeg = compoundToggleM ? compoundToggleM[1].trim() : "";
+
+    const checkVerbM = !compoundToggleM ? /\b(check\s+off|mark\s+done|complete|uncheck)\b/i.exec(lo) : null;
+    const itemNums = checkVerbM ? parseChecklistItemIndices(lo) : [];
+    const requestedCountM = /\b(?:checklist|todo\s+list|task\s+list)\s+of\s+(\d+)\s+items?\b/i.exec(creationText);
+    const requestedItemCount = requestedCountM ? Math.min(12, Math.max(1, parseInt(requestedCountM[1], 10))) : null;
+    const hasExplicitUserItemList =
+      !/\bwith\s+a\s+(?:markdown\s+)?(?:checklist|todo\s+list|task\s+list)\b/i.test(creationText) &&
+      /\bwith\s+[^,\n]+,\s+[^,\n]+/i.test(creationText);
+    if (checkVerbM && itemNums.length > 0 && items.length > 0) {
       const force = !/uncheck/i.test(checkVerbM[1]);
-      const uniqueIdxs = [...new Set(itemNums)].map((n) => n - 1).filter((idx) => Boolean(items[idx]));
+      const uniqueIdxs = itemNums.map((n) => n - 1).filter((idx) => Boolean(items[idx]));
       for (const idx of uniqueIdxs) {
         md = toggleChecklistLine(md, items[idx].lineIndex, force);
       }
@@ -1811,17 +2069,37 @@ export async function runWorkspaceAgentTurn(params: {
           path: target,
         });
       }
-    } else if (!hasExplicitUserItemList && isGoalDrivenChecklistRequest(text)) {
-      const plan = synthesizeDomainExecutionChecklist(text);
+    } else if (!hasExplicitUserItemList && (isGoalDrivenChecklistRequest(creationText) || requestedItemCount !== null)) {
+      const plan = synthesizeDomainExecutionChecklist(creationText, contextSubject);
+      const selectedItems = requestedItemCount ? plan.items.slice(0, requestedItemCount) : plan.items;
       const baseHeader = items.length === 0 ? `# ${plan.title}\n\n` : `${md.trimEnd()}\n\n## ${plan.title}\n`;
-      md = appendChecklistItems(baseHeader, plan.items);
-      workspaces.writeFile(chatId, target, md, "DICK", `Synthesized ${plan.items.length}-item roadmap in ${target}`);
+      md = appendChecklistItems(baseHeader, selectedItems);
+      if (trailingToggleSeg) {
+        const afterAddItems = parseChecklist(md);
+        const toggleForce = !/\buncheck\b/i.test(trailingToggleSeg);
+        const toggleIdxs = parseChecklistItemIndices(trailingToggleSeg)
+          .map((n) => n - 1)
+          .filter((idx) => Boolean(afterAddItems[idx]));
+        for (const idx of toggleIdxs) {
+          md = toggleChecklistLine(md, afterAddItems[idx].lineIndex, toggleForce);
+        }
+        if (toggleIdxs.length > 0) {
+          steps.push({
+            tool: "checklist_toggle",
+            args: { path: target, indices: toggleIdxs.map((i) => i + 1), checked: toggleForce },
+            ok: true,
+            summary: `${toggleForce ? "Checked" : "Unchecked"} ${toggleIdxs.map((i) => `#${i + 1}`).join(", ")}`,
+            path: target,
+          });
+        }
+      }
+      workspaces.writeFile(chatId, target, md, "DICK", `Synthesized ${selectedItems.length}-item roadmap in ${target}`);
       touched.add(target);
       steps.push({
         tool: "checklist_synthesize_roadmap",
-        args: { path: target, topic: plan.topic, count: plan.items.length },
+        args: { path: target, topic: plan.topic, count: selectedItems.length },
         ok: true,
-        summary: `Synthesized ${plan.items.length} concrete deliverables`,
+        summary: `Synthesized ${selectedItems.length} concrete deliverables`,
         path: target,
       });
       const finalItems = parseChecklist(md);
@@ -1829,7 +2107,7 @@ export async function runWorkspaceAgentTurn(params: {
         handled: true,
         answer:
           `${plan.markdownSummary} (saved in \`${target}\`):\n\n` +
-          plan.items.map((it) => `- [ ] ${it}`).join("\n") +
+          finalItems.map((it) => `- [${it.checked ? "x" : " "}] ${it.text}`).join("\n") +
           `\n\n*(${finalItems.filter((x) => x.checked).length}/${finalItems.length} complete in \`${target}\` — click any checkbox in the right surface or tell me which week/item to refine.)*`,
         steps,
         touchedFiles: [target],
@@ -1837,7 +2115,7 @@ export async function runWorkspaceAgentTurn(params: {
         traceLines,
       };
     } else {
-      let rawBody = text.trim();
+      let rawBody = creationText.trim();
       const beforeToChecklist = /^(?:add|put|append|insert)\s+(.+?)\s+to\s+(?:the\s+|my\s+)?(?:`?[a-zA-Z0-9_.-]+\.md`?|checklist|todo\s+list|task\s+list)\b.*$/i.exec(rawBody);
       if (beforeToChecklist) {
         rawBody = beforeToChecklist[1].trim();
@@ -1852,6 +2130,16 @@ export async function runWorkspaceAgentTurn(params: {
         : [];
       if (newItems.length > 0) {
         md = appendChecklistItems(md, newItems);
+        if (trailingToggleSeg) {
+          const afterAddItems = parseChecklist(md);
+          const toggleForce = !/\buncheck\b/i.test(trailingToggleSeg);
+          const toggleIdxs = parseChecklistItemIndices(trailingToggleSeg)
+            .map((n) => n - 1)
+            .filter((idx) => Boolean(afterAddItems[idx]));
+          for (const idx of toggleIdxs) {
+            md = toggleChecklistLine(md, afterAddItems[idx].lineIndex, toggleForce);
+          }
+        }
         workspaces.writeFile(chatId, target, md, "DICK", `Added ${newItems.length} item(s) to ${target}`);
         touched.add(target);
         steps.push({ tool: "checklist_add", args: { path: target, items: newItems }, ok: true, summary: `Added ${newItems.length} checklist items`, path: target });

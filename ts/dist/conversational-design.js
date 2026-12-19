@@ -164,16 +164,20 @@ export function extractSketchRequest(text) {
         /\b(?:like\s+sketch\s+it|make\s+a\s+(?:2d\s+)?(?:sketch|drawing|blueprint|diagram|schematic\s+diagram|svg))\b/i.test(lo);
     if (!isSketch)
         return { matched: false, explicitSubject: null };
-    const showingM = /\b(?:showing|with\s+blocks?|connecting)\s+([a-zA-Z0-9_,\s/-]+?)(?:[?.!]|$)/i.exec(t);
+    const showingM = /\b(?:showing|with\s+blocks?|connecting|mapping)\s+([a-zA-Z0-9_`'",\s/→=>-]+?)(?:[?.!]|$)/i.exec(t);
     const explicitBlocks = showingM
         ? showingM[1]
-            .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
-            .map((s) => s.replace(/^(?:the|a|an)\s+/i, "").trim())
-            .filter((s) => s.length >= 2 && s.length <= 36)
+            .split(/\s*(?:-->|->|<->|==>|<=>|=>|→|,\s*and\s+|,\s+|\s+and\s+)\s*/i)
+            .map((s) => s
+            .trim()
+            .replace(/^[`"']+|[`"']+$/g, "")
+            .replace(/^(?:the|a|an)\s+/i, "")
+            .trim())
+            .filter((s) => s.length >= 2 && s.length <= 42)
         : [];
     const cleanedForSubj = t
         .replace(/`?[a-zA-Z0-9_.-]+\.svg`?/gi, "")
-        .replace(/\b(?:showing|with\s+blocks?|connecting)\s+[a-zA-Z0-9_,\s/-]+?(?=[?.!]|$)/i, "")
+        .replace(/\b(?:showing|with\s+blocks?|connecting|mapping)\s+[a-zA-Z0-9_`'",\s/→=>-]+?(?=[?.!]|$)/i, "")
         .replace(/\s{2,}/g, " ")
         .trim();
     const subjM = /\b(?:draw|sketch|diagram|illustrate|blueprint|create|make)\s+(?:me\s+)?(?:a\s+|an\s+|the\s+)?(?:2d\s+)?(?:(?:system\s+)?block\s+diagram(?:\s+(?:of|for))?\s+|sketch\s+of\s+|diagram\s+of\s+|blueprint\s+of\s+|picture\s+of\s+)?(.+?)(?:\s+like\s+sketch\s+it|\s+for\s+me|[?.!]|$)/i.exec(cleanedForSubj);
@@ -919,10 +923,11 @@ export function synthesizeVectorBlueprintSvg(subject, domain, opts) {
             const link = idx < blocks.length - 1
                 ? `<line x1="${x + w}" y1="${y + 42}" x2="${nx}" y2="${ny + 42}" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowCyan)"/>`
                 : "";
+            const dispLabel = /[A-Z]/.test(b) ? b.trim() : titleCaseSubject(b);
             return `
     <rect x="${x}" y="${y}" width="${w}" height="84" rx="10" fill="#12263f" stroke="${stroke}" stroke-width="2"/>
-    <text x="${x + w / 2}" y="${y + 38}" fill="#f8fafc" font-size="12" font-weight="700" text-anchor="middle">${escXml(titleCaseSubject(b))}</text>
-    <text x="${x + w / 2}" y="${y + 58}" fill="${stroke}" font-size="9.5" text-anchor="middle">MODULE #${idx + 1} · BUS NODE</text>
+    <text x="${x + w / 2}" y="${y + 38}" fill="#f8fafc" font-size="12" font-weight="700" text-anchor="middle">${escXml(dispLabel)}</text>
+    <text x="${x + w / 2}" y="${y + 58}" fill="${stroke}" font-size="9.5" text-anchor="middle">STAGE #${idx + 1} · PIPELINE NODE</text>
     ${link}`;
         })
             .join("");

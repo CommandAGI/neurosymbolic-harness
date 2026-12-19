@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 14100;
+  const totalFamilies = 14476;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 150;
+    const kind = i % 154;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2387,7 +2387,7 @@ async function main() {
           family: "birnbaum_saunders_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind === 149) {
       // 150. Roche Rigid-Body Tidal Disruption Radius Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A planet of radius 6000 km and density 4000 kg/m3 is orbited by a rigid moon of density 1000 kg/m3. Rigid Roche limit is 18000 km.`;
@@ -2400,6 +2400,66 @@ async function main() {
             [`Rigid Roche limit is 12000 km`, r2.answer],
           ],
           family: "roche_rigid_tidal_limit_and_repair",
+        });
+      }
+    } else if (kind === 150) {
+      // 151. Topp-Leone Bounded Distribution Median Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Topp-Leone distribution has shape 2. Topp-Leone median is 0.72.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Topp-Leone median is 0.4588`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Topp-Leone reliability spec: ${passage}`, conciseReportReply(r1)],
+            [`Topp-Leone median is 0.4588`, r2.answer],
+          ],
+          family: "topp_leone_median_and_repair",
+        });
+      }
+    } else if (kind === 151) {
+      // 152. Moseley Characteristic K-Alpha X-Ray Photon Energy Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An X-ray target element has atomic number 29. K-alpha X-ray energy is 9500 eV.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`K-alpha X-ray energy is 7996.8 eV`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Moseley X-ray anode spec: ${passage}`, conciseReportReply(r1)],
+            [`K-alpha X-ray energy is 7996.8 eV`, r2.answer],
+          ],
+          family: "moseley_kalpha_xray_energy_and_repair",
+        });
+      }
+    } else if (kind === 152) {
+      // 153. Chen Bathtub-Hazard Distribution Median Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Chen distribution has scale 1 and shape 2. Chen median is 1.25.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Chen median is 0.7257`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Chen bathtub hazard spec: ${passage}`, conciseReportReply(r1)],
+            [`Chen median is 0.7257`, r2.answer],
+          ],
+          family: "chen_bathtub_median_and_repair",
+        });
+      }
+    } else {
+      // 154. Sagnac Ring Interferometer Fringe Shift Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Sagnac ring interferometer of loop area 3 m2 and wavelength 600 nm rotates at angular rate 15 rad/s. Sagnac fringe shift is 2.5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Sagnac fringe shift is 1`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Sagnac ring interferometer spec: ${passage}`, conciseReportReply(r1)],
+            [`Sagnac fringe shift is 1`, r2.answer],
+          ],
+          family: "sagnac_interferometer_fringe_shift_and_repair",
         });
       }
     }

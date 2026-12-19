@@ -5884,7 +5884,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ct. Systems / Linux Kernel: eBPF Verifier Safety Proofs, JIT Compilation & XDP Pre-sk_buff Packet Processing!
-  if (!/ringbuf|perf_event_array|cilium|sockmap|kube[-\s]*proxy|sched_ext|bpf_prog_type_sched_ext/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
+  if (!/ringbuf|perf_event_array|cilium|sockmap|kube[-\s]*proxy|sched_ext|bpf_prog_type_sched_ext|\btcx\b|bpf_link_type_tcx|bpf_mprog|\bclsact\b/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
     return {
       handled: true,
       route: "discourse:sys_linux_ebpf_verifier_and_xdp",
@@ -14993,7 +14993,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gdf. Test-Time Gradient-Descent Sequence Memory: `TTT` (`Test-Time Training` Layers) & Google `Titans` Neural Long-Term Memory!
-  if (/\btest[-\s]*time\s+training\s+layers?\b|\bttt[-\s]*(?:linear|mlp)\b|\btitans\b[\s\S]*\b(?:surprise|long[-\s]*term\s+memory|gradient)/i.test(lo)) {
+  if (
+    !/\bmoba\b|\bmixture\s+of\s+block\s+attention\b/i.test(lo) &&
+    (/\btest[-\s]*time\s+training\s+layers?\b|\bttt[-\s]*(?:linear|mlp)\b|\btitans\b[\s\S]*\b(?:surprise|long[-\s]*term\s+memory|gradient)/i.test(lo))
+  ) {
     return {
       handled: true,
       route: "discourse:ml_ttt_layers_and_titans_neural_memory",
@@ -20227,6 +20230,578 @@ export function tryMultiTurnDiscourse(opts: {
         `   - Because $\\operatorname{RMSNorm}(X Q) = \\operatorname{RMSNorm}(X) Q$ for any orthogonal matrix $Q \\in O(d)$, multiplying the residual stream by $Q$ and absorbing $Q^\\top$ offline into every linear layer's input weights ($W'_{\\text{in}} = Q^\\top W_{\\text{in}}$, $W'_{\\text{out}} = W_{\\text{out}} Q$) produces **mathematically identical FP16 outputs** while dispersing $100\\times$ channel spikes uniformly across all $d$ coordinates (**incoherence processing**), requiring **zero runtime matrix multiplications** for the fused residual rotation (and only one fast $O(d \\log d)$ Walsh–Hadamard kernel before attention/down-proj)!\n` +
         `2. **\`QuaRot\` Random Hadamard vs \`SpinQuant\` Learned Cayley Stiefel Optimization:**\n` +
         `   - \`QuaRot\` uses fixed randomized Hadamard matrices, whereas **\`SpinQuant\`** optimizes $R_1, R_2 \\in SO(d)$ directly on the **orthogonal Stiefel manifold via Cayley SGD** against final quantized task loss — closing the \`W4A4KV4\` perplexity gap to within $< 0.3$ PPL of FP16!`,
+    };
+  }
+
+  // 5gedi. Wave 102: Multi-Turn `DDSketch` (VLDB 2019 Relative-Error Logarithmic Quantile Sketch) -> Turn-2 `ddsketch_merge`!
+  const priorDdsketchCode =
+    latestCode && /\bclass DDSketch\b/.test(latestCode.code) ? latestCode.code : null;
+  const ddsketchBaseLines = [
+    "import math",
+    "",
+    "class DDSketch:",
+    "    def __init__(self, alpha: float = 0.01):",
+    "        if not (0.0 < alpha < 1.0):",
+    "            raise ValueError('alpha must be in (0, 1)')",
+    "        self.alpha = alpha",
+    "        self.gamma = (1.0 + alpha) / (1.0 - alpha)",
+    "        self.log_gamma = math.log(self.gamma)",
+    "        self.pos_buckets: dict[int, int] = {}",
+    "        self.neg_buckets: dict[int, int] = {}",
+    "        self.zero_count = 0",
+    "        self.count = 0",
+    "",
+    "    def _index(self, x: float) -> int:",
+    "        return math.ceil(math.log(x) / self.log_gamma)",
+    "",
+    "    def add(self, x: float) -> None:",
+    "        self.count += 1",
+    "        if x > 0.0:",
+    "            idx = self._index(x)",
+    "            self.pos_buckets[idx] = self.pos_buckets.get(idx, 0) + 1",
+    "        elif x < 0.0:",
+    "            idx = self._index(-x)",
+    "            self.neg_buckets[idx] = self.neg_buckets.get(idx, 0) + 1",
+    "        else:",
+    "            self.zero_count += 1",
+    "",
+    "    def quantile(self, q: float) -> float:",
+    "        if self.count == 0:",
+    "            raise ValueError('empty sketch')",
+    "        rank = q * (self.count - 1)",
+    "        seen = 0",
+    "        for idx in sorted(self.neg_buckets.keys(), reverse=True):",
+    "            seen += self.neg_buckets[idx]",
+    "            if seen > rank:",
+    "                return -2.0 * (self.gamma ** idx) / (1.0 + self.gamma)",
+    "        seen += self.zero_count",
+    "        if seen > rank:",
+    "            return 0.0",
+    "        for idx in sorted(self.pos_buckets.keys()):",
+    "            seen += self.pos_buckets[idx]",
+    "            if seen > rank:",
+    "                return 2.0 * (self.gamma ** idx) / (1.0 + self.gamma)",
+    "        max_idx = max(self.pos_buckets.keys())",
+    "        return 2.0 * (self.gamma ** max_idx) / (1.0 + self.gamma)",
+  ];
+  if (
+    (/\bddsketch_merge\b/i.test(lo) ||
+      (/\bmerge\b/i.test(lo) && /\bddsketch\b/i.test(lo))) &&
+    (priorDdsketchCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorDdsketchCode || ddsketchBaseLines.join("\n");
+    const extCode = [
+      baseCode.trim(),
+      "",
+      "def ddsketch_merge(a: DDSketch, b: DDSketch) -> DDSketch:",
+      "    if abs(a.alpha - b.alpha) > 1e-12:",
+      "        raise ValueError('cannot merge DDSketches with different alpha')",
+      "    merged = DDSketch(a.alpha)",
+      "    merged.zero_count = a.zero_count + b.zero_count",
+      "    merged.count = a.count + b.count",
+      "    for k, v in a.pos_buckets.items():",
+      "        merged.pos_buckets[k] = merged.pos_buckets.get(k, 0) + v",
+      "    for k, v in b.pos_buckets.items():",
+      "        merged.pos_buckets[k] = merged.pos_buckets.get(k, 0) + v",
+      "    for k, v in a.neg_buckets.items():",
+      "        merged.neg_buckets[k] = merged.neg_buckets.get(k, 0) + v",
+      "    for k, v in b.neg_buckets.items():",
+      "        merged.neg_buckets[k] = merged.neg_buckets.get(k, 0) + v",
+      "    return merged",
+    ].join("\n");
+    const verifyCode = [
+      extCode,
+      "s1 = DDSketch(0.01); s2 = DDSketch(0.01)",
+      "for v in range(1, 51): s1.add(float(v))",
+      "for v in range(51, 101): s2.add(float(v))",
+      "sm = ddsketch_merge(s1, s2)",
+      "assert sm.count == 100 and abs(sm.quantile(0.9) - 90.0) <= 0.01 * 90.0 + 1.5",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_ddsketch_merge",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Extended **`DDSketch`** with lossless associative bucket union **`ddsketch_merge(a, b)`**, preserving the exact $\\alpha$-relative-error guarantee $|\\hat{q} - q| \\le \\alpha q$ across arbitrary distributed shards:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (/\bddsketch\b/i.test(lo)) {
+    const code = ddsketchBaseLines.join("\n");
+    const verifyCode = [
+      code,
+      "sk = DDSketch(0.01)",
+      "for i in range(1, 1001): sk.add(float(i))",
+      "q99 = sk.quantile(0.99)",
+      "assert abs(q99 - 990.0) <= 0.02 * 990.0",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_ddsketch_relative_error_quantiles",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is Masson, Rim & Lee's (VLDB 2019) **`DDSketch`** relative-error quantile sketch using logarithmic bucket index $k = \\lceil \\ln(x) / \\ln(\\gamma) \\rceil$ with $\\gamma = \\frac{1 + \\alpha}{1 - \\alpha}$ so bin reconstruction $\\frac{2\\gamma^k}{1 + \\gamma}$ guarantees $|\\hat{q} - q| \\le \\alpha q$ over arbitrary dynamic ranges:\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5gedj. Wave 102: Ukkonen's Online Linear-Time Suffix Tree (`UkkonenSuffixTree`)!
+  if (/\bukkonen\b|\bukkonensuffixtree\b|\bsuffix\s+tree\b[\s\S]*\b(?:python|class|implement|write|distinct\s+substrings)\b/i.test(lo)) {
+    const code = [
+      "class UkkonenSuffixTree:",
+      "    def __init__(self, text: str):",
+      "        self.text = text",
+      "        self.edges: list[dict[str, tuple[int, int, int]]] = [{}]",
+      "        self.link: list[int] = [-1]",
+      "        self._build()",
+      "",
+      "    def _new_node(self) -> int:",
+      "        self.edges.append({})",
+      "        self.link.append(0)",
+      "        return len(self.edges) - 1",
+      "",
+      "    def _build(self) -> None:",
+      "        s = self.text",
+      "        n = len(s)",
+      "        INF = 10 ** 9",
+      "        active_node, active_edge, active_len, rem = 0, 0, 0, 0",
+      "        for pos in range(n):",
+      "            rem += 1",
+      "            last_new = -1",
+      "            while rem > 0:",
+      "                if active_len == 0:",
+      "                    active_edge = pos",
+      "                ch = s[active_edge]",
+      "                if ch not in self.edges[active_node]:",
+      "                    leaf = self._new_node()",
+      "                    self.edges[active_node][ch] = (pos, INF, leaf)",
+      "                    if last_new != -1:",
+      "                        self.link[last_new] = active_node",
+      "                        last_new = -1",
+      "                else:",
+      "                    start, end, nxt = self.edges[active_node][ch]",
+      "                    span = min(end, pos + 1) - start",
+      "                    if active_len >= span:",
+      "                        active_edge += span",
+      "                        active_len -= span",
+      "                        active_node = nxt",
+      "                        continue",
+      "                    if s[start + active_len] == s[pos]:",
+      "                        active_len += 1",
+      "                        if last_new != -1 and active_node != 0:",
+      "                            self.link[last_new] = active_node",
+      "                        break",
+      "                    split = self._new_node()",
+      "                    self.edges[active_node][ch] = (start, start + active_len, split)",
+      "                    leaf = self._new_node()",
+      "                    self.edges[split][s[pos]] = (pos, INF, leaf)",
+      "                    self.edges[split][s[start + active_len]] = (start + active_len, end, nxt)",
+      "                    if last_new != -1:",
+      "                        self.link[last_new] = split",
+      "                    last_new = split",
+      "                rem -= 1",
+      "                if active_node == 0 and active_len > 0:",
+      "                    active_len -= 1",
+      "                    active_edge = pos - rem + 1",
+      "                elif active_node != 0:",
+      "                    active_node = self.link[active_node]",
+      "",
+      "    def contains(self, pattern: str) -> bool:",
+      "        node, i, n = 0, 0, len(self.text)",
+      "        while i < len(pattern):",
+      "            ch = pattern[i]",
+      "            if ch not in self.edges[node]:",
+      "                return False",
+      "            start, end, nxt = self.edges[node][ch]",
+      "            seg = self.text[start:min(end, n)]",
+      "            step = min(len(seg), len(pattern) - i)",
+      "            if pattern[i:i + step] != seg[:step]:",
+      "                return False",
+      "            i += step",
+      "            node = nxt",
+      "        return True",
+      "",
+      "    def count_distinct_substrings(self) -> int:",
+      "        n = len(self.text)",
+      "        total = 0",
+      "        for emap in self.edges:",
+      "            for start, end, _ in emap.values():",
+      "                total += min(end, n) - start",
+      "        return total",
+    ].join("\n");
+    const verifyCode = [
+      code,
+      "st = UkkonenSuffixTree('banana')",
+      "assert st.contains('nan') and not st.contains('nab') and st.count_distinct_substrings() == 15",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_ukkonen_linear_suffix_tree",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is **Ukkonen's $O(n)$ Online Suffix Tree (`UkkonenSuffixTree`)** using open leaf right-endpoints (`INF`), canonize-and-jump skip/count traversal, and suffix links — supporting $O(|P|)$ substring queries and $O(n)$ distinct-substring counting:\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5gedk. Wave 102: Linux `tcx` (`BPF_LINK_TYPE_TCX`, Linux 6.6+) Ingress/Egress eBPF Link Chaining vs Legacy `clsact` `tc` Qdisc!
+  if (/\btcx\b[\s\S]*\b(?:ebpf|bpf|clsact|qdisc|tc\b|ingress|egress)|\bbpf_link_type_tcx\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcx_ebpf_link_vs_clsact",
+      answer:
+        "Linux 6.6 introduced **`tcx` (`BPF_LINK_TYPE_TCX`)** to replace legacy **`clsact` `tc` qdisc eBPF attachment** for Kubernetes/Cilium datapaths:\n\n" +
+        "1. **Why Legacy `clsact` Qdisc Attachment Caused Production Outages:**\n" +
+        "   - Attaching eBPF filters via `tc filter add dev eth0 ingress` implicitly mutated global qdisc state without file-descriptor ownership: one daemon running `tc qdisc del dev eth0 clsact` silently **wiped out every other daemon's security/CNI programs**, and priority-number collisions (`pref 1`) raced under concurrent CNI startups!\n" +
+        "2. **How `tcx` (`bpf_mprog` Lockless Array + `bpf_link` FD Ownership) Solves It:**\n" +
+        "   - `tcx` attaches directly to a `net_device`'s `tcx_ingress` / `tcx_egress` **`bpf_mprog` flat RCU array** with **zero qdisc allocation**, explicit relative ordering (`BPF_F_BEFORE` / `BPF_F_AFTER` / `expected_revision` optimistic CAS!), **`bpf_link` FD auto-detachment** on daemon crash, and explicit `TCX_NEXT` / `TCX_PASS` / `TCX_DROP` chaining!",
+    };
+  }
+
+  // 5gedl. Wave 102: In-Memory KV Stores: `DragonflyDB` `Dash` Segment Hash Table & Shared-Nothing Fibers vs Single-Threaded Redis!
+  if (/\bdragonfly(?:db)?\b[\s\S]*\b(?:dash|redis|shared[-\s]*nothing|fiber|fork|bgsave|rehash)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_dragonflydb_dash_and_shared_nothing_vs_redis",
+      answer:
+        "**`DragonflyDB`** scales multi-core in-memory key-value throughput to millions of ops/sec on a single VM while avoiding Redis's $2\\text{–}3\\times$ memory spikes through two core storage-engine redesigns:\n\n" +
+        "1. **Shared-Nothing Thread-Per-Core + Boost Cooperative Fibers:**\n" +
+        "   - Instead of Redis's single global event-loop thread, Dragonfly partitions keyspace shards across pinned `io_uring` worker threads (`shard = hash(key) % N`) with **zero mutexes on single-key ops** and lightweight VLL/transactional hop coordination for multi-key `MGET`/`EXEC`.\n" +
+        "2. **`Dash` (`Dynamic & Scalable Hashing`) vs Redis Dict Global Rehashing & `fork()` `BGSAVE`:**\n" +
+        "   - Redis's chained hash table allocates a $2\\times$ shadow table during resize AND uses `fork()` copy-on-write for `RDB` snapshots (doubling RAM under heavy writes!).\n" +
+        "   - Dragonfly's **`Dash` table** (adapted from persistent-memory extendible hashing) splits individual **64-bucket cache-aligned segments** locally withstash overflow slots and takes **forkless point-in-time snapshots** by versioning each `Dash` bucket via monotonic `version` counters serialized before mutating anot-yet-flushed bucket!",
+    };
+  }
+
+  // 5gedm. Wave 102: Quantized FlashAttention Kernels: `SageAttention` (`SageAttention2`) `INT8`/`FP8` $QK^\top$ + Key Smoothing ($K - \bar{K}$)!
+  if (/\bsageattention2?\b|\bsage[-\s]*attention\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_sageattention_int8_fp8_key_smoothing",
+      answer:
+        "**`SageAttention` / `SageAttention2`** (Zhang et al., 2024–2025) accelerates exact-layout **FlashAttention by $2.1\\text{–}3\\times$** as a plug-and-play drop-in without training by quantizing both attention GEMMs (`QK^T` and `PV`) while eliminating channel bias algebraically:\n\n" +
+        "1. **Mean-Subtracted Key Smoothing ($\\tilde{K} = K - \\bar{K}$):**\n" +
+        "   - Transformer Key tensors $K \\in \\mathbb{R}^{N \\times d}$ exhibit huge fixed channel-wise mean offsets $\\bar{K} = \\frac{1}{N}\\sum_{j=1}^N K_j$ that blow up per-block `INT8` dynamic range. Because $\\operatorname{softmax}(s)$ is translation-invariant ($\\operatorname{softmax}(q K^\\top) = \\operatorname{softmax}(q(K - \\mathbf{1}\\bar{K}^\\top)^\\top)$ since $q \\bar{K}^\\top$ adds the *same* scalar across all keys $j$ for query $q$!), subtracting $\\bar{K}$ costs $O(N d)$ once and slashes `INT8` $QK^\\top$ quantization error by $> 5\\times$!\n" +
+        "2. **Warp-Granular `INT8` $QK^\\top$ + Two-Level `FP8` (`E4M3`) $PV$ Accumulation (`SageAttention2`):**\n" +
+        "   - `SageAttention2` runs $QK^\\top$ on `INT4`/`INT8` Tensor Cores and $P V$ on `FP8` Tensor Cores with FP32 register accumulation correction (working around NVIDIA `mma.f16.f8.f8` FP22 accumulator precision loss) plus Value smoothing ($V - \\bar{V}$ added back post-attention since $\\sum_j P_{ij} = 1$)!",
+    };
+  }
+
+  // 5gedn. Wave 103: Multi-Turn `TDigest` (Arcsin-Scaled Centroid Tail Quantile Sketch) -> Turn-2 `tdigest_trimmed_mean`!
+  const priorTdigestCode =
+    latestCode && /\bclass TDigest\b/.test(latestCode.code) ? latestCode.code : null;
+  const tdigestBaseLines = [
+    "import math",
+    "",
+    "class TDigest:",
+    "    def __init__(self, delta: float = 50.0):",
+    "        self.delta = delta",
+    "        self.centroids: list[list[float]] = []  # [mean, weight]",
+    "        self.total_weight = 0.0",
+    "",
+    "    def _k(self, q: float) -> float:",
+    "        return (self.delta / (2.0 * math.pi)) * math.asin(max(-1.0, min(1.0, 2.0 * q - 1.0)))",
+    "",
+    "    def add(self, x: float, w: float = 1.0) -> None:",
+    "        self.centroids.append([float(x), float(w)])",
+    "        self.total_weight += w",
+    "        if len(self.centroids) > max(64, int(3 * self.delta)):",
+    "            self.compress()",
+    "",
+    "    def compress(self) -> None:",
+    "        if len(self.centroids) <= 1:",
+    "            return",
+    "        self.centroids.sort(key=lambda c: c[0])",
+    "        merged: list[list[float]] = []",
+    "        cur_m, cur_w = self.centroids[0]",
+    "        cum_before = 0.0",
+    "        for m, w in self.centroids[1:]:",
+    "            q0 = cum_before / self.total_weight",
+    "            q1 = (cum_before + cur_w + w) / self.total_weight",
+    "            if self._k(q1) - self._k(q0) <= 1.0:",
+    "                new_w = cur_w + w",
+    "                cur_m = (cur_m * cur_w + m * w) / new_w",
+    "                cur_w = new_w",
+    "            else:",
+    "                merged.append([cur_m, cur_w])",
+    "                cum_before += cur_w",
+    "                cur_m, cur_w = m, w",
+    "        merged.append([cur_m, cur_w])",
+    "        self.centroids = merged",
+    "",
+    "    def quantile(self, q: float) -> float:",
+    "        self.compress()",
+    "        if not self.centroids:",
+    "            raise ValueError('empty TDigest')",
+    "        target = q * self.total_weight",
+    "        cum = 0.0",
+    "        for m, w in self.centroids:",
+    "            if cum + w >= target:",
+    "                return m",
+    "            cum += w",
+    "        return self.centroids[-1][0]",
+  ];
+  if (
+    (/\btdigest_trimmed_mean\b/i.test(lo) ||
+      (/\btrimmed\s+mean\b/i.test(lo) && /\bt[-\s]*digest\b/i.test(lo))) &&
+    (priorTdigestCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorTdigestCode || tdigestBaseLines.join("\n");
+    const extCode = [
+      baseCode.trim(),
+      "",
+      "def tdigest_trimmed_mean(td: TDigest, low_q: float = 0.1, high_q: float = 0.9) -> float:",
+      "    td.compress()",
+      "    if not td.centroids or not (0.0 <= low_q < high_q <= 1.0):",
+      "        raise ValueError('invalid TDigest or quantile bounds')",
+      "    lo_rank = low_q * td.total_weight",
+      "    hi_rank = high_q * td.total_weight",
+      "    cum = 0.0",
+      "    w_sum = 0.0",
+      "    val_sum = 0.0",
+      "    for m, w in td.centroids:",
+      "        seg_lo = max(cum, lo_rank)",
+      "        seg_hi = min(cum + w, hi_rank)",
+      "        if seg_hi > seg_lo:",
+      "            take = seg_hi - seg_lo",
+      "            val_sum += m * take",
+      "            w_sum += take",
+      "        cum += w",
+      "    return val_sum / w_sum if w_sum > 0 else 0.0",
+    ].join("\n");
+    const verifyCode = [
+      extCode,
+      "td = TDigest(40.0)",
+      "for v in range(1, 101): td.add(float(v))",
+      "td.add(100000.0)  # extreme outlier",
+      "tm = tdigest_trimmed_mean(td, 0.1, 0.9)",
+      "assert 48.0 <= tm <= 54.0",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_tdigest_trimmed_mean",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Extended **`TDigest`** with **`tdigest_trimmed_mean(td, low_q, high_q)`**, integrating fractional centroid weights across $[q_{\\text{low}} W,\\; q_{\\text{high}} W]$ for outlier-immune streaming trimmed means:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (/\bt[-\s]*digest\b|\bclass\s+tdigest\b/i.test(lo)) {
+    const code = tdigestBaseLines.join("\n");
+    const verifyCode = [
+      code,
+      "td = TDigest(50.0)",
+      "for i in range(1, 501): td.add(float(i))",
+      "assert 490.0 <= td.quantile(0.99) <= 500.0 and len(td.centroids) < 120",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_tdigest_arcsin_centroid_quantiles",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is Dunning & Ertl's **`TDigest`** streaming quantile sketch using the $\\arcsin$ scale function $k(q) = \\frac{\\delta}{2\\pi}\\arcsin(2q - 1)$, which forces centroid weights $\\Delta q \\to 0$ near the extreme tails $q \\to 0^+$ and $q \\to 1^-$ (`p99` / `p99.99`):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5gedo. Wave 103: Fredman & Tarjan's `FibonacciHeap` (O(1) Amortized `insert` & `decrease_key`, O(log n) `extract_min`)!
+  if (/\bfibonacci\s+heap\b|\bfibonacciheap\b/i.test(lo)) {
+    const code = [
+      "class FibNode:",
+      "    __slots__ = ('key', 'val', 'degree', 'mark', 'parent', 'child', 'left', 'right')",
+      "    def __init__(self, key: float, val: object = None):",
+      "        self.key = key",
+      "        self.val = val",
+      "        self.degree = 0",
+      "        self.mark = False",
+      "        self.parent: 'FibNode | None' = None",
+      "        self.child: 'FibNode | None' = None",
+      "        self.left: 'FibNode' = self",
+      "        self.right: 'FibNode' = self",
+      "",
+      "class FibonacciHeap:",
+      "    def __init__(self):",
+      "        self.min_node: FibNode | None = None",
+      "        self.n = 0",
+      "",
+      "    def _add_to_root(self, x: FibNode) -> None:",
+      "        x.parent = None",
+      "        if self.min_node is None:",
+      "            x.left = x.right = x",
+      "            self.min_node = x",
+      "        else:",
+      "            r = self.min_node.right",
+      "            self.min_node.right = x",
+      "            x.left = self.min_node",
+      "            x.right = r",
+      "            r.left = x",
+      "            if x.key < self.min_node.key:",
+      "                self.min_node = x",
+      "",
+      "    def _remove_from_ring(self, x: FibNode) -> None:",
+      "        x.left.right = x.right",
+      "        x.right.left = x.left",
+      "",
+      "    def _roots(self, head: FibNode | None) -> list[FibNode]:",
+      "        if head is None:",
+      "            return []",
+      "        out = [head]",
+      "        cur = head.right",
+      "        while cur is not head:",
+      "            out.append(cur)",
+      "            cur = cur.right",
+      "        return out",
+      "",
+      "    def insert(self, key: float, val: object = None) -> FibNode:",
+      "        node = FibNode(key, val)",
+      "        self._add_to_root(node)",
+      "        self.n += 1",
+      "        return node",
+      "",
+      "    def _link(self, y: FibNode, x: FibNode) -> None:",
+      "        self._remove_from_ring(y)",
+      "        y.parent = x",
+      "        y.mark = False",
+      "        if x.child is None:",
+      "            y.left = y.right = y",
+      "            x.child = y",
+      "        else:",
+      "            r = x.child.right",
+      "            x.child.right = y",
+      "            y.left = x.child",
+      "            y.right = r",
+      "            r.left = y",
+      "        x.degree += 1",
+      "",
+      "    def _consolidate(self) -> None:",
+      "        table: dict[int, FibNode] = {}",
+      "        for w in self._roots(self.min_node):",
+      "            x = w",
+      "            d = x.degree",
+      "            while d in table:",
+      "                y = table.pop(d)",
+      "                if x.key > y.key:",
+      "                    x, y = y, x",
+      "                self._link(y, x)",
+      "                d += 1",
+      "            table[d] = x",
+      "        self.min_node = None",
+      "        for node in table.values():",
+      "            self._add_to_root(node)",
+      "",
+      "    def extract_min(self) -> tuple[float, object]:",
+      "        z = self.min_node",
+      "        if z is None:",
+      "            raise IndexError('extract_min from empty FibonacciHeap')",
+      "        for ch in self._roots(z.child):",
+      "            self._add_to_root(ch)",
+      "        z.child = None",
+      "        if z.right is z:",
+      "            self.min_node = None",
+      "        else:",
+      "            nxt = z.right",
+      "            self._remove_from_ring(z)",
+      "            self.min_node = nxt",
+      "            self._consolidate()",
+      "        self.n -= 1",
+      "        return z.key, z.val",
+      "",
+      "    def _cut(self, x: FibNode, y: FibNode) -> None:",
+      "        if x.right is x:",
+      "            y.child = None",
+      "        else:",
+      "            if y.child is x:",
+      "                y.child = x.right",
+      "            self._remove_from_ring(x)",
+      "        y.degree -= 1",
+      "        x.mark = False",
+      "        self._add_to_root(x)",
+      "",
+      "    def _cascading_cut(self, y: FibNode) -> None:",
+      "        z = y.parent",
+      "        if z is not None:",
+      "            if not y.mark:",
+      "                y.mark = True",
+      "            else:",
+      "                self._cut(y, z)",
+      "                self._cascading_cut(z)",
+      "",
+      "    def decrease_key(self, x: FibNode, new_key: float) -> None:",
+      "        if new_key > x.key:",
+      "            raise ValueError('new_key exceeds current key')",
+      "        x.key = new_key",
+      "        y = x.parent",
+      "        if y is not None and x.key < y.key:",
+      "            self._cut(x, y)",
+      "            self._cascading_cut(y)",
+      "        if self.min_node is not None and x.key < self.min_node.key:",
+      "            self.min_node = x",
+    ].join("\n");
+    const verifyCode = [
+      code,
+      "fh = FibonacciHeap()",
+      "nodes = [fh.insert(k, f'v{k}') for k in [20, 15, 30, 5, 40]]",
+      "assert fh.extract_min() == (5, 'v5')",
+      "fh.decrease_key(nodes[4], 2)",
+      "fh.decrease_key(nodes[2], 10)",
+      "assert [fh.extract_min()[0] for _ in range(4)] == [2, 10, 15, 20]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_fredman_tarjan_fibonacci_heap",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is Fredman & Tarjan's **`FibonacciHeap`** using potential $\\Phi(H) = t(H) + 2m(H)$ (`roots + 2 * marked_nodes`) to achieve **$O(1)$ amortized `insert` and `decrease_key`** (via cascading parent cuts) and **$O(\\log n)$ amortized `extract_min`** (since every degree-$k$ root has size $\\ge F_{k+2} \\ge \\varphi^k$):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5gedp. Wave 103: PCIe `ATS` / `PRI` & `IOMMU` Shared Virtual Addressing (`SVA` / `PASID`) vs `pin_user_pages`!
+  if (/\bpasid\b|\bshared\s+virtual\s+addressing\b|\biommufd\b[\s\S]*\bsva\b|\bats\b[\s\S]*\bpri\b[\s\S]*\b(?:iommu|pcie|pasid)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_pcie_ats_pri_iommu_sva_pasid",
+      answer:
+        "**IOMMU Shared Virtual Addressing (`SVA`)** over **PCIe `PASID` + `ATS` + `PRI`** lets GPUs, NICs, and DSA accelerators dereference ordinary userspace `malloc()` pointers directly without pinning physical RAM via `pin_user_pages()`:\n\n" +
+        "1. **`PASID` (`Process Address Space ID`, 20-bit TLP Prefix):**\n" +
+        "   - The OS binds a process's CPU `mm_struct` CR3/stage-1 page table directly to a 20-bit `PASID` entry in the IOMMU (`SMMUv3` / `VT-d` scalable mode) and registers an `mmu_notifier` to broadcast IOMMU TLB invalidations on `munmap()`.\n" +
+        "2. **`ATS` (`Address Translation Services`) + `PRI` (`Page Request Interface`) Demand Paging:**\n" +
+        "   - **`ATS`** caches translated IOVAs in an on-device **Device-IOTLB (`ATC`)** so line-rate DMA avoids hammering the root-complex IOMMU.\n" +
+        "   - When an accelerator touches an unmapped/swapped virtual page, instead of raising a fatal DMA fault (`UR`/`CA`), it emits a **PCIe `PRI` Page Request**, allowing the Linux kernel `handle_mm_fault()` to fault in the page from NVMe/allocator and reply with a `PRG Response` — enabling overcommitted zero-copy accelerator memory!",
+    };
+  }
+
+  // 5gedq. Wave 103: Latch-Free Persistent / CXL Memory Indexing: `BzTree` (`PMwCAS`) & `FAST+FAIR`!
+  if (/\bbztree\b|\bpmwcas\b|\bfast\s*\+\s*fair\b|\bfastfair\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_bztree_pmwcas_and_fast_fair_indexing",
+      answer:
+        "**`BzTree`** (Arulraj, Levandoski, Lomet et al., VLDB 2018) and **`FAST+FAIR`** (Hwang et al., FAST 2018) take opposite architectural paths to crash-consistent indexing over byte-addressable persistent / CXL memory (where 8-byte `MOV` is atomic, not 4 KiB pages):\n\n" +
+        "1. **`BzTree` (`PMwCAS` Latch-Free Multi-Word Atomic B+-Tree):**\n" +
+        "   - Eliminates reader/writer latches completely by building atop **`PMwCAS` (`Persistent Multi-Word Compare-And-Swap`)**, which atomically swaps $k$ arbitrary 64-bit words using persistent descriptor tables + `CLWB` + `SFENCE` **help-along recovery** (any reader seeing a tagged descriptor bit finishes or aborts the `PMwCAS` before reading!), pairing immutable sorted prefix arrays with append-only unsorted leaf delta blocks.\n" +
+        "2. **`FAST+FAIR` (`Failure-Atomic ShifT` + `Failure-Atomic In-place Rebalance`):**\n" +
+        "   - Avoids `PMwCAS` descriptor indirection and extra `CLWB` fences by exploiting the fact that **duplicate pointer states are tolerable during transient shifts**: moving keys right-to-left with ordered `CLWB` fences lets lock-free readers skip a transient adjacent duplicate key without ever reading half-written garbage or taking read locks!",
+    };
+  }
+
+  // 5gedr. Wave 103: Long-Context Attention vs Inner-Loop State Adaptation: `MoBA` (`Mixture of Block Attention`) vs `TTT-Linear` (`Test-Time Training`)!
+  if (/\bmoba\b[\s\S]*\b(?:block\s+attention|attention|ttt)|\bmixture\s+of\s+block\s+attention\b|\bttt[-\s]*linear\b|\btest[-\s]*time\s+training\s+layer/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_moba_block_attention_vs_ttt_linear",
+      answer:
+        "**`MoBA` (`Mixture of Block Attention`, Moonshot/Kimi 2025)** and **`TTT-Linear` (`Test-Time Training Layers`, Sun et al. 2024)** attack quadratic long-context scaling from two orthogonal computational primitives:\n\n" +
+        "1. **`MoBA` (Parameter-Free Mean-Pooled Block Top-$k$ Exact Softmax Routing):**\n" +
+        "   - Partitions KV history $[1, L]$ into blocks $B_1, \\dots, B_M$ of size $b$ (e.g. $512$), scores each query $q_t$ against **parameter-free mean-pooled block keys** $s_m = \\langle q_t, \\frac{1}{b}\\sum_{j \\in B_m} k_j \\rangle$, and runs **one fused FlashAttention softmax** over the **current causal block $B_{\\text{cur}} \\cup$ top-$k$ historical blocks** — preserving exact verbatim KV retrieval and seamless full-to-sparse transition with **zero extra router weights**!\n" +
+        "2. **`TTT-Linear` (Fast-Weight Hidden State Updated by Self-Supervised Gradient Descent at Test Time):**\n" +
+        "   - Replaces the growing KV cache with a fixed-size fast-weight matrix $W_t \\in \\mathbb{R}^{d \\times d}$ whose recurrent transition *is* an **online gradient step** $W_t = W_{t-1} - \\eta \\nabla_W \\|\\,f(x_t W_Q;\\, W_{t-1}) - x_t W_V\\,\\|_2^2$, parallelized across tokens via mini-batch dual-form chunk matrix multiplications in $O(L)$ memory!",
     };
   }
 

@@ -114,8 +114,9 @@ export function decomposeGuiInstruction(instruction) {
         .split(/\s*(?:,\s*then\s+|,?\s+and\s+then\s+|\s+then\s+|;\s*|(?:,\s*and\s+|,\s+|\s+and\s+)(?=(?:open|launch|start|click|tap|press|hit|type|write|save|put|enter|create|make|run|execute|navigate|go\s+to|visit|submit|rename|move|copy|delete|remove|append|read|show|cat|view|list|check|verify|tar|archive|compress|zip|untar|extract|print|display|inspect|get|apply|cd|change|search|grep|find|count)\b))/i)
         .map((c) => unmask(c)
         .trim()
-        .replace(/[.!;]+$/, "")
+        .replace(/[.!;,]+$/, "")
         .trim()
+        .replace(/^(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|desktop|unkernel(?:-(?:linux|windows|macos))?)\s*,?\s+/i, "")
         .replace(/\s+(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|desktop|unkernel(?:-(?:linux|windows|macos))?)(?:\s+[a-zA-Z0-9_-]+)?$/i, "")
         .trim())
         .filter(Boolean);
@@ -134,6 +135,7 @@ export function decomposeGuiInstruction(instruction) {
     let terminalContextActive = false;
     let activeShellCwd = null;
     let lastScriptPath = null;
+    let lastDataFilePath = null;
     const resolveWithCwd = (fp) => {
         const clean = fp.trim();
         if (!activeShellCwd || clean.startsWith("/") || clean.startsWith("~"))
@@ -405,11 +407,23 @@ export function decomposeGuiInstruction(instruction) {
             });
             continue;
         }
-        // 3c. File creation in terminal / OS: "create a file hello.txt containing 'hello world'" or "write a file telemetry/imu.jsonl with:\n..."
-        const createFileM = /^(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:named\s+|called\s+)?([^\s"':]+|["'`][^"'`]+["'`])(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s*:?\s*([\s\S]+))?$/i.exec(clause);
+        // Strip leading "on the computer, " / "in the vm, " framing on the first clause
+        const cleanClause = clause
+            .replace(/^(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|desktop|unkernel(?:-(?:linux|windows|macos))?)\s*,?\s+/i, "")
+            .trim();
+        const clauseEff = cleanClause || clause;
+        // 3c. File creation in terminal / OS: "create a file hello.txt containing 'hello world'", "create `/tmp/telemetry.csv` with `ts,rpm\n1,4200`"
+        const createFileM = /^(?:create|make|write)\s+(?:(?:a\s+)?(?:new\s+)?(?:text\s+|csv\s+|json\s+|jsonl\s+)?file\s+(?:named\s+|called\s+)?([^\s"':]+|["'`][^"'`]+["'`])|((?:\/|~\/|\.\.?\/)[^\s"':]+|[a-zA-Z0-9_.-]+\.[a-zA-Z0-9]{1,8}|["'`](?:(?:\/|~\/|\.\.?\/)[^"'`]+|[a-zA-Z0-9_./-]+\.[a-zA-Z0-9]{1,8})["'`]))(?:\s+(?:containing|with(?:\s+the)?(?:\s+text|\s+content|\s+contents)?)\s*:?\s*([\s\S]+))?$/i.exec(clauseEff);
         if (createFileM) {
-            const filePath = resolveWithCwd(stripOuterQuotes(createFileM[1].trim()));
-            const rawContent = createFileM[2] ? stripOuterQuotes(splitTrailingKeyDirective(createFileM[2]).cleanPayload) : "";
+            const rawTarget = (createFileM[1] || createFileM[2] || "").trim();
+            const filePath = resolveWithCwd(stripOuterQuotes(rawTarget));
+            let rawContent = createFileM[3] ? stripOuterQuotes(splitTrailingKeyDirective(createFileM[3]).cleanPayload) : "";
+            if (rawContent.includes("\\n") && !rawContent.includes("\n")) {
+                rawContent = rawContent.replace(/\\n/g, "\n");
+            }
+            if (/\.(?:csv|tsv|jsonl|json|txt|log)$/i.test(filePath)) {
+                lastDataFilePath = filePath;
+            }
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
                 terminalContextActive = true;
@@ -428,7 +442,7 @@ export function decomposeGuiInstruction(instruction) {
             continue;
         }
         // 3d. Colloquial OS inspection subgoals ("check the current directory", "check disk space", "check current user", "check kernel version")
-        const colloquialSysM = /^(?:check|print|show|display|inspect|get)\s+(?:the\s+)?(current\s+(?:working\s+)?directory|working\s+directory|pwd|disk\s+(?:space|usage)|current\s+user|whoami|kernel\s+version|system\s+uname|running\s+processes)$/i.exec(clause);
+        const colloquialSysM = /^(?:check|print|show|display|inspect|get)\s+(?:the\s+)?(current\s+(?:working\s+)?directory|working\s+directory|pwd|disk\s+(?:space|usage)|current\s+user|whoami|kernel\s+version|system\s+uname|running\s+processes)$/i.exec(clauseEff);
         if (colloquialSysM) {
             const targetKind = colloquialSysM[1].toLowerCase();
             const mappedCmd = /directory|pwd/.test(targetKind)
@@ -448,11 +462,19 @@ export function decomposeGuiInstruction(instruction) {
             continue;
         }
         // 3e. Natural-language Python command / one-liner reading a JSONL/CSV/JSON file on the computer
-        const runPyDataM = /^(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner|snippet|expression)(?:\s+(?:on|in|inside)\s+(?:the\s+|that\s+|this\s+)?(?:computer|vm|machine|terminal|unkernel))?\s+that\s+reads\s+([^\s"']+|["'`][^"'`]+["'`])\s+and\s+prints\s+(?:the\s+)?(max(?:imum)?|min(?:imum)?|sum|total|avg|average|mean|count)(?:\s+of)?\s+([a-zA-Z_][a-zA-Z0-9_-]*)(?:\s+values?)?$/i.exec(clause);
-        if (runPyDataM) {
-            const targetPath = resolveWithCwd(stripOuterQuotes(runPyDataM[1].trim()));
-            const aggRaw = runPyDataM[2].toLowerCase();
-            const fieldName = runPyDataM[3].trim();
+        const runPyDataExplicitM = /^(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner|snippet|expression)(?:\s+(?:on|in|inside)\s+(?:the\s+|that\s+|this\s+)?(?:computer|vm|machine|terminal|unkernel))?\s+that\s+reads\s+([^\s"']+|["'`][^"'`]+["'`])\s+and\s+prints\s+(?:the\s+)?(max(?:imum)?|min(?:imum)?|sum|total|avg|average|mean|count)(?:\s+of)?\s+`?([a-zA-Z_][a-zA-Z0-9_-]*)`?(?:\s+values?)?$/i.exec(clauseEff);
+        const runPyDataEllipticalM = !runPyDataExplicitM
+            ? /^(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner|snippet|expression)(?:\s+(?:on|in|inside)\s+(?:the\s+|that\s+|this\s+)?(?:computer|vm|machine|terminal|unkernel))?\s+(?:to\s+print|that\s+prints|printing)\s+(?:the\s+)?(max(?:imum)?|min(?:imum)?|sum|total|avg|average|mean|count)(?:\s+of)?\s+`?([a-zA-Z_][a-zA-Z0-9_-]*)`?(?:\s+values?)?(?:\s+(?:from|in)\s+([^\s"']+|["'`][^"'`]+["'`]))?$/i.exec(clauseEff)
+            : null;
+        const resolvedPyDataPath = runPyDataExplicitM
+            ? resolveWithCwd(stripOuterQuotes(runPyDataExplicitM[1].trim()))
+            : runPyDataEllipticalM && (runPyDataEllipticalM[3] || lastDataFilePath)
+                ? resolveWithCwd(stripOuterQuotes((runPyDataEllipticalM[3] || lastDataFilePath)))
+                : null;
+        if (resolvedPyDataPath && (runPyDataExplicitM || runPyDataEllipticalM)) {
+            const targetPath = resolvedPyDataPath;
+            const aggRaw = (runPyDataExplicitM ? runPyDataExplicitM[2] : runPyDataEllipticalM[1]).toLowerCase();
+            const fieldName = (runPyDataExplicitM ? runPyDataExplicitM[3] : runPyDataEllipticalM[2]).trim();
             const aggExpr = aggRaw.startsWith("max")
                 ? "max(vals)"
                 : aggRaw.startsWith("min")

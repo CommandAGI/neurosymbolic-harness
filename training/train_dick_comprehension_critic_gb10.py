@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 146
+                variant = (i // 2) % 150
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -866,7 +866,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 elif variant == 141:
                     # Valid Benini(sigma, beta) Median (sigma * exp(sqrt(ln(2) / beta)))
-                    txt = "A Benini distribution has scale 10 and quadratic shape 1. Benini median is 22.9919."
+                    txt = "A Benini distribution has scale 10 and quadratic shape 1. Benini median is 22.9918."
                     feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
                 elif variant == 142:
                     # Valid Fabry-Perot Reflectivity Finesse (pi * sqrt(R) / (1 - R))
@@ -879,6 +879,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 elif variant == 144:
                     # Valid Roche Rigid Tidal Disruption Radius (R_M * (2 * rho_M / rho_m)^(1/3))
                     txt = "A planet of radius 6000 km and density 4000 kg/m3 is orbited by a rigid moon of density 1000 kg/m3. Rigid Roche limit is 12000 km."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 145:
+                    # Valid Topp-Leone(alpha) Bounded Median (1 - sqrt(1 - 2^(-1/alpha)))
+                    txt = "A Topp-Leone distribution has shape 2. Topp-Leone median is 0.4588."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 146:
+                    # Valid Moseley Characteristic K-Alpha X-Ray Photon Energy (10.2 * (Z - 1)^2 eV)
+                    txt = "An X-ray target element has atomic number 29. K-alpha X-ray energy is 7996.8 eV."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 147:
+                    # Valid Chen(lambda, beta) Bathtub-Hazard Median ((ln(1 + ln(2)/lambda))^(1/beta))
+                    txt = "A Chen distribution has scale 1 and shape 2. Chen median is 0.7257."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 148:
+                    # Valid Sagnac Ring Interferometer Fringe Shift (4 * A * Omega / (lambda * c))
+                    txt = "A Sagnac ring interferometer of loop area 3 m2 and wavelength 600 nm rotates at angular rate 15 rad/s. Sagnac fringe shift is 1."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
@@ -976,7 +992,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 142
+                sub = (i // 8) % 146
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1293,6 +1309,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Birnbaum-Saunders distribution has shape 2 and scale 10. Birnbaum-Saunders variance is 1800."
                 elif sub == 140:
                     txt = "A planet of radius 6000 km and density 4000 kg/m3 is orbited by a rigid moon of density 1000 kg/m3. Rigid Roche limit is 18000 km."
+                elif sub == 141:
+                    txt = "A Topp-Leone distribution has shape 2. Topp-Leone median is 0.72."
+                elif sub == 142:
+                    txt = "An X-ray target element has atomic number 29. K-alpha X-ray energy is 9500 eV."
+                elif sub == 143:
+                    txt = "A Chen distribution has scale 1 and shape 2. Chen median is 1.25."
+                elif sub == 144:
+                    txt = "A Sagnac ring interferometer of loop area 3 m2 and wavelength 600 nm rotates at angular rate 15 rad/s. Sagnac fringe shift is 2.5."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
