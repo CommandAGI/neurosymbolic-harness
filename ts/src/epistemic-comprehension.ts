@@ -183,6 +183,10 @@ export interface ComprehensionProbeResult {
     | "larmor_precession_frequency_conservation"
     | "marchenko_pastur_upper_edge_reconciliation"
     | "alfven_mhd_wave_speed_conservation"
+    | "shanker_distribution_mean_reconciliation"
+    | "langmuir_plasma_frequency_conservation"
+    | "xgamma_distribution_mean_reconciliation"
+    | "debye_screening_length_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -2945,6 +2949,113 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const shankerM = !matchedAny
+        ? /^(?:a\s+|the\s+)?shanker\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+        : null;
+      if (shankerM) {
+        const th = Number(shankerM[1]);
+        if (th > 0) {
+          const expMean = (th * th + 2) / (th * (th * th + 1));
+          definedInText["shanker distribution"] = "Shanker two-component lifetime mixture distribution";
+          definedInText["shanker mean"] = "Shanker mean (theta^2 + 2) / (theta * (theta^2 + 1))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "shanker distribution",
+            relation: `ShankerSpec:${th}`,
+            object: `Shanker(theta=${th})`,
+            numericValue: expMean,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const langmuirM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?(?:ionized\s+)?plasma\s+has\s+electron\s+density\s+(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(?:m\^-3|\/m3|m-3)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (langmuirM) {
+        const ne = Number(langmuirM[1]);
+        if (ne > 0) {
+          const eCharge = 1.602176634e-19;
+          const eps0 = 8.8541878128e-12;
+          const me = 9.1093837015e-31;
+          const fPeMhz = (Math.sqrt((ne * eCharge * eCharge) / (eps0 * me)) / (2 * Math.PI)) / 1e6;
+          definedInText["ionized plasma"] = "Quasi-neutral plasma supporting Langmuir electron oscillations";
+          definedInText["langmuir plasma frequency"] = "Langmuir electron plasma oscillation frequency in MHz";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "ionized plasma",
+            relation: `LangmuirSpec:${ne}`,
+            object: `Langmuir(n_e=${ne} m^-3)`,
+            numericValue: fPeMhz,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const xgammaM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?xgamma\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+        : null;
+      if (xgammaM) {
+        const th = Number(xgammaM[1]);
+        if (th > 0) {
+          const expMean = (th + 3) / (th * (1 + th));
+          definedInText["xgamma distribution"] = "Xgamma exponential-gamma lifetime mixture distribution";
+          definedInText["xgamma mean"] = "Xgamma mean (theta + 3) / (theta * (1 + theta))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "xgamma distribution",
+            relation: `XgammaSpec:${th}`,
+            object: `Xgamma(theta=${th})`,
+            numericValue: expMean,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const debyeM = !matchedAny
+        ? /^(?:a\s+|the\s+)?thermal\s+plasma\s+has\s+electron\s+temperature\s+(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*k\s+and\s+electron\s+density\s+(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(?:m\^-3|\/m3|m-3)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (debyeM) {
+        const teK = Number(debyeM[1]);
+        const ne = Number(debyeM[2]);
+        if (teK > 0 && ne > 0) {
+          const eps0 = 8.8541878128e-12;
+          const kB = 1.380649e-23;
+          const eCharge = 1.602176634e-19;
+          const lamUm = Math.sqrt((eps0 * kB * teK) / (ne * eCharge * eCharge)) * 1e6;
+          definedInText["thermal plasma"] = "Thermal plasma with Debye electrostatic charge screening";
+          definedInText["debye length"] = "Debye electrostatic screening length in micrometers";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "thermal plasma",
+            relation: `DebyeSpec:${teK}|${ne}`,
+            object: `Debye(T_e=${teK} K, n_e=${ne} m^-3)`,
+            numericValue: lamUm,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -4009,6 +4120,7 @@ export class EpistemicComprehensionEngine {
       "benini", "fabry", "perot", "pérot", "finesse", "cavity", "birnbaum", "saunders", "fatigue", "roche", "tidal", "limit",
       "topp", "leone", "moseley", "kalpha", "alpha", "atomic", "target", "element", "xray", "chen", "bathtub", "sagnac", "interferometer", "shift",
       "wigner", "semicircle", "larmor", "gyromagnetic", "precession", "spin", "marchenko", "pastur", "aspect", "edge", "alfven", "alfvén", "magnetized", "plasma",
+      "shanker", "langmuir", "ionized", "electron", "xgamma", "debye", "screening", "thermal",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
@@ -4019,8 +4131,8 @@ export class EpistemicComprehensionEngine {
       // An entity phrase is grounded if the whole phrase OR every content token (>= 3 chars) is known in the KG/lexicon;
       // coded/numbered identifiers like "Xenolith-99" or "Protocol-K7" must be defined verbatim rather than stripped to bare stems.
       if (isKnownFn(norm) || isKnownFn(`${norm}s`) || isKnownFn(singularizeTaxon(norm))) return true;
-      if (/\b[a-z]+-(?:\d+|[a-z]\d+)\b/i.test(norm)) return false;
-      const words = norm.split(/[\s-]+/).filter((w) => w.length >= 3 && !STOP_ENTITIES.has(w));
+      if (/\b[a-z]+[-_](?:\d+|[a-z]\d+)\b/i.test(norm)) return false;
+      const words = norm.split(/[\s_-]+/).filter((w) => w.length >= 3 && !STOP_ENTITIES.has(w));
       if (words.length === 0) return true;
       return words.every(
         (w) =>
@@ -11205,6 +11317,162 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 106a (159th Family): Shanker Lifetime Distribution Mean Reconciliation (`(theta^2 + 2) / (theta * (theta^2 + 1))`)!
+    const shankerSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ShankerSpec:") && c.status === "admitted",
+    );
+    for (const sks of shankerSpecs) {
+      const th = Number(sks.relation.slice("ShankerSpec:".length));
+      const expMean = Number(sks.numericValue!.toFixed(4));
+      const skClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bshanker\s+mean\b/i.test(c.subject),
+      );
+      if (skClaim) {
+        const skOk = Math.abs(skClaim.numericValue! - expMean) <= 0.005;
+        if (!skOk) {
+          quantErrors++;
+          skClaim.status = "quarantined";
+          skClaim.quarantineReason = `Violates Shanker mean (theta^2 + 2) / (theta * (theta^2 + 1)) = ${expMean} (stated ${skClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${sks.sentenceIndex} & ${skClaim.sentenceIndex}`,
+            detail: `Shanker mean mismatch ((${th}^2 + 2)/(${th}*(${th}^2 + 1)) = ${expMean}): disagrees with stated ${skClaim.subject} (${skClaim.object}).`,
+            clarifyingQuestion: `By the **Shanker Mean Identity** ($\\mu = \\frac{\\theta^2 + 2}{\\theta(\\theta^2 + 1)}$), **${skClaim.subject} = ${expMean}**, whereas sentence ${skClaim.sentenceIndex} states **${skClaim.object}** — should **${skClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "shanker_distribution_mean_reconciliation",
+          question: `Closed-book Shanker mean: Does stated ${skClaim.subject} (${skClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${skClaim.numericValue}`,
+          passed: skOk,
+        });
+      }
+    }
+
+    // Wave 106b (160th Family): Langmuir Electron Plasma Oscillation Frequency Conservation (`f_pe = (1 / 2pi) sqrt(n_e e^2 / (eps0 m_e))` in MHz)!
+    const langmuirSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LangmuirSpec:") && c.status === "admitted",
+    );
+    for (const lgs of langmuirSpecs) {
+      const ne = Number(lgs.relation.slice("LangmuirSpec:".length));
+      const expMhz = Number(lgs.numericValue!.toFixed(2));
+      const lgClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\b(?:langmuir\s+)?plasma\s+frequency\b/i.test(c.subject),
+      );
+      if (lgClaim) {
+        const lgOk = Math.abs(lgClaim.numericValue! - expMhz) <= Math.max(0.5, 0.005 * expMhz);
+        if (!lgOk) {
+          quantErrors++;
+          lgClaim.status = "quarantined";
+          lgClaim.quarantineReason = `Violates Langmuir electron plasma frequency f_pe = ${expMhz} MHz (stated ${lgClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${lgs.sentenceIndex} & ${lgClaim.sentenceIndex}`,
+            detail: `Langmuir plasma frequency mismatch (n_e=${ne} => ${expMhz} MHz): disagrees with stated ${lgClaim.subject} (${lgClaim.object}).`,
+            clarifyingQuestion: `By **Langmuir's Electron Plasma Frequency Law** ($f_{pe} = \\frac{1}{2\\pi}\\sqrt{\\frac{n_e e^2}{\\varepsilon_0 m_e}}$), **${lgClaim.subject} = ${expMhz} MHz**, whereas sentence ${lgClaim.sentenceIndex} states **${lgClaim.object}** — should **${lgClaim.subject}** be **${expMhz} MHz**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "langmuir_plasma_frequency_conservation",
+          question: `Closed-book Langmuir plasma frequency: Does stated ${lgClaim.subject} (${lgClaim.object}) equal ${expMhz} MHz?`,
+          expected: `${expMhz} MHz`,
+          actual: `${lgClaim.object}`,
+          passed: lgOk,
+        });
+      }
+    }
+
+    // Wave 107a (161st Family): Xgamma Distribution Mean Reconciliation (`(theta + 3) / (theta * (1 + theta))`)!
+    const xgammaSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("XgammaSpec:") && c.status === "admitted",
+    );
+    for (const xgs of xgammaSpecs) {
+      const th = Number(xgs.relation.slice("XgammaSpec:".length));
+      const expMean = Number(xgs.numericValue!.toFixed(4));
+      const xgClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bxgamma\s+mean\b/i.test(c.subject),
+      );
+      if (xgClaim) {
+        const xgOk = Math.abs(xgClaim.numericValue! - expMean) <= 0.005;
+        if (!xgOk) {
+          quantErrors++;
+          xgClaim.status = "quarantined";
+          xgClaim.quarantineReason = `Violates Xgamma mean (theta + 3) / (theta * (1 + theta)) = ${expMean} (stated ${xgClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${xgs.sentenceIndex} & ${xgClaim.sentenceIndex}`,
+            detail: `Xgamma mean mismatch ((${th} + 3)/(${th}*(1 + ${th})) = ${expMean}): disagrees with stated ${xgClaim.subject} (${xgClaim.object}).`,
+            clarifyingQuestion: `By the **Xgamma Mean Identity** ($\\mu = \\frac{\\theta + 3}{\\theta(1 + \\theta)}$), **${xgClaim.subject} = ${expMean}**, whereas sentence ${xgClaim.sentenceIndex} states **${xgClaim.object}** — should **${xgClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "xgamma_distribution_mean_reconciliation",
+          question: `Closed-book Xgamma mean: Does stated ${xgClaim.subject} (${xgClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${xgClaim.numericValue}`,
+          passed: xgOk,
+        });
+      }
+    }
+
+    // Wave 107b (162nd Family): Debye Plasma Electrostatic Screening Length Conservation (`lambda_D = sqrt(eps0 kB Te / (ne e^2))` in um)!
+    const debyeSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("DebyeSpec:") && c.status === "admitted",
+    );
+    for (const dbs of debyeSpecs) {
+      const [tStr, nStr] = dbs.relation.slice("DebyeSpec:".length).split("|");
+      const expUm = Number(dbs.numericValue!.toFixed(2));
+      const dbClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bdebye\s+(?:screening\s+)?length\b/i.test(c.subject),
+      );
+      if (dbClaim) {
+        const dbOk = Math.abs(dbClaim.numericValue! - expUm) <= Math.max(0.25, 0.005 * expUm);
+        if (!dbOk) {
+          quantErrors++;
+          dbClaim.status = "quarantined";
+          dbClaim.quarantineReason = `Violates Debye electrostatic screening length lambda_D = ${expUm} um (stated ${dbClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${dbs.sentenceIndex} & ${dbClaim.sentenceIndex}`,
+            detail: `Debye length mismatch (T_e=${tStr} K, n_e=${nStr} => ${expUm} um): disagrees with stated ${dbClaim.subject} (${dbClaim.object}).`,
+            clarifyingQuestion: `By **Debye's Electrostatic Screening Law** ($\\lambda_D = \\sqrt{\\frac{\\varepsilon_0 k_B T_e}{n_e e^2}}$), **${dbClaim.subject} = ${expUm} um**, whereas sentence ${dbClaim.sentenceIndex} states **${dbClaim.object}** — should **${dbClaim.subject}** be **${expUm} um**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "debye_screening_length_conservation",
+          question: `Closed-book Debye screening length: Does stated ${dbClaim.subject} (${dbClaim.object}) equal ${expUm} um?`,
+          expected: `${expUm} um`,
+          actual: `${dbClaim.object}`,
+          passed: dbOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -12430,14 +12698,23 @@ export class EpistemicComprehensionEngine {
 
     const addedDefs: Array<{ sym: string; def: string }> = [];
     for (const sym of latest.ungroundedSymbols) {
-      const esc = sym.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const defRe = new RegExp(
-        `${esc}\\s+(?:is\\s+defined\\s+as|means|stands\\s+for|denotes|refers\\s+to|is\\s+(?:a|an|the))\\s+([^.,;\\n]+)`,
-        "i",
-      );
-      const m = defRe.exec(prompt);
-      if (m) {
-        addedDefs.push({ sym, def: m[1].trim() });
+      const headTok = sym.trim().split(/\s+/)[0];
+      const candidates = headTok && headTok !== sym && /[a-z]+[-_]\d+|[xzq]/i.test(headTok) ? [sym, headTok] : [sym];
+      for (const cand of candidates) {
+        const esc = cand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const defRe = new RegExp(
+          `${esc}\\s+(?:is\\s+defined\\s+as|means|stands\\s+for|denotes|refers\\s+to|is\\s+(?:a|an|the))\\s+([^.,;\\n]+?)(?=\\s*,?\\s+and\\s+[a-z0-9_-]+\\s+(?:is|equals|means|stands|denotes)|[.,;\\n]|$)`,
+          "i",
+        );
+        const m = defRe.exec(prompt);
+        if (m) {
+          const defVal = m[1].trim();
+          addedDefs.push({ sym, def: defVal });
+          if (cand !== sym) {
+            this.definedGlossary.set(cand.toLowerCase(), defVal);
+          }
+          break;
+        }
       }
     }
 
@@ -14870,6 +15147,41 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_marchenko_pastur_lower_edge_query",
           answer:
             `**Marchenko–Pastur Lower Spectral Edge $\\lambda_- = ${lowEdge}$** — for $\\operatorname{MP}(\\sigma^2=${sig2}, \\gamma=${gam})$ in \`${latest.ingestionId}\`, $\\lambda_- = \\sigma^2(1 - \\sqrt{\\gamma})^2 = ${lowEdge}$.`,
+        };
+      }
+    }
+
+    // Wave 106a QA: Admitted Shanker Distribution Variance (`(theta^4 + 4*theta^2 + 2) / (theta^2 * (theta^2 + 1)^2)`)!
+    if (/\bshanker\s+variance\b/i.test(prompt)) {
+      const admSk = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ShankerSpec:"),
+      );
+      if (admSk) {
+        const th = Number(admSk.relation.slice("ShankerSpec:".length));
+        const th2 = th * th;
+        const varVal = Number(((th2 * th2 + 4 * th2 + 2) / (th2 * Math.pow(th2 + 1, 2))).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_shanker_variance_query",
+          answer:
+            `**Shanker Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Shanker}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^4 + 4\\theta^2 + 2}{\\theta^2(\\theta^2 + 1)^2} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // Wave 107a QA: Admitted Xgamma Distribution Variance (`(theta^2 + 8*theta + 3) / (theta^2 * (1 + theta)^2)`)!
+    if (/\bxgamma\s+variance\b/i.test(prompt)) {
+      const admXg = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("XgammaSpec:"),
+      );
+      if (admXg) {
+        const th = Number(admXg.relation.slice("XgammaSpec:".length));
+        const varVal = Number(((th * th + 8 * th + 3) / (th * th * Math.pow(1 + th, 2))).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_xgamma_variance_query",
+          answer:
+            `**Xgamma Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Xgamma}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^2 + 8\\theta + 3}{\\theta^2(1 + \\theta)^2} = ${varVal}$.`,
         };
       }
     }

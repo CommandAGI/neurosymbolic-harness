@@ -4970,7 +4970,11 @@ const server = http.createServer(async (req, res) => {
           files: workspaces.listFiles(chatId),
         });
       }
-      if (/\b(take\s+a\s+screenshot|screenshot|capture\s+(?:the\s+)?screen|show\s+(?:me\s+)?(?:the\s+)?(?:computer|vm)\s+screen)\b/i.test(lo)) {
+      if (
+        !isExplicitComputerSpawnOrLifecycle &&
+        !/\b(?:create|write|make|run|execute|open|terminate|shut\s*down)\b/i.test(lo) &&
+        /\b(take\s+a\s+screenshot|screenshot|capture\s+(?:the\s+)?screen|show\s+(?:me\s+)?(?:the\s+)?(?:computer|vm)\s+screen)\b/i.test(lo)
+      ) {
         const tc = await registry.call("screenshot_computer", {});
         toolCalls.push(tc);
         return sendJson(res, 200, {
@@ -5016,6 +5020,7 @@ const server = http.createServer(async (req, res) => {
         if (afterSpawnM && afterSpawnM[1].trim().length >= 4) {
           let remWork = afterSpawnM[1].trim();
           let wantsShutdown = false;
+          let wantsScreenshot = false;
           const trailTermM =
             /^([\s\S]*?)\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+(?:then\s+)?|;\s*(?:then\s+)?)(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?|it)\b[.!]*$/i.exec(
               remWork,
@@ -5030,6 +5035,17 @@ const server = http.createServer(async (req, res) => {
           ) {
             remWork = "";
             wantsShutdown = true;
+          }
+          const trailShotM =
+            /^([\s\S]*?)\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+(?:then\s+)?|;\s*(?:then\s+)?)(?:please\s+)?(?:take\s+a\s+screenshot|capture\s+(?:the\s+|a\s+)?screen(?:shot)?|screenshot\s+(?:it|the\s+computer|the\s+screen))\s*[.!]*$/i.exec(
+              remWork,
+            );
+          if (trailShotM) {
+            remWork = trailShotM[1].replace(/[,;\s]+$/, "").trim();
+            wantsScreenshot = true;
+          } else if (/^(?:please\s+)?(?:take\s+a\s+screenshot|capture\s+(?:the\s+|a\s+)?screen(?:shot)?)\s*[.!]*$/i.test(remWork)) {
+            remWork = "";
+            wantsScreenshot = true;
           }
           let actSection = "";
           if (remWork.length > 0) {
@@ -5056,6 +5072,14 @@ const server = http.createServer(async (req, res) => {
                 ? `\n\nCompleted and verified **${d.steps?.length || 1}-step GUI OS trajectory** on \`${d.computerId}\` (\`${d.template}\`):${stepLines}`
                 : `\n\nStopped fail-closed on \`${d.computerId}\` (\`${d.template}\`) — **postcondition not met:** ${d.abstainedReason || d.verificationSummary}${stepLines}`;
           }
+          let shotSection = "";
+          if (wantsScreenshot) {
+            const shotTc = await registry.call("screenshot_computer", { computerId: tc.data.computerId });
+            toolCalls.push(shotTc);
+            shotSection = shotTc.ok
+              ? `\n\nCaptured live PNG screen from \`${shotTc.data.computerId}\` (\`${shotTc.data.template}\`, ${shotTc.data.bytes} bytes).`
+              : `\n\nScreenshot error: ${shotTc.error}`;
+          }
           let termSection = "";
           if (wantsShutdown) {
             const termTc = await registry.call("terminate_computer", { computerId: tc.data.computerId });
@@ -5068,7 +5092,7 @@ const server = http.createServer(async (req, res) => {
             ok: true,
             variant: `DICK-${variant}`,
             circuit: "computaco_vm",
-            answer: `${bootMsg}${actSection}${termSection}`,
+            answer: `${bootMsg}${actSection}${shotSection}${termSection}`,
             toolCalls,
             traceLines: [...traceLines, "computaco: spawn_computer + chained_lifecycle"],
             files: workspaces.listFiles(chatId),

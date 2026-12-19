@@ -10014,6 +10014,233 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 236: Live Audit #11 Regressions — Crash Log -> Conditional List-Comp Python -> Live Edge-Case Eval, Compound 3D Remove+Add, unkernel-macos Screenshot Lifecycle, Multi-Gap Epistemic Repair, Weierstrass a.e. Falsifier & Postgres vs Kafka ──
+  {
+    sessionId: "fuzz_audit11_log_condpy_3dremoveadd_unkernelmacos_multigap_weierstrass_postgres",
+    category: "audit11_multiturn_regressions",
+    turns: [
+      {
+        prompt: "what crashed in this `worker_crash.log` and how do we fix it?",
+        files: [
+          {
+            name: "worker_crash.log",
+            type: "text/plain",
+            content:
+              '2026-12-19T22:01:04Z INFO worker started\nTraceback (most recent call last):\n  File "pipeline.py", line 42, in normalize_scores\n    return [x / total for x in scores]\nZeroDivisionError: float division by zero\n',
+          },
+        ],
+        expectFile: "worker_crash.log",
+        mustMatch: /ZeroDivisionError[\s\S]*pipeline\.py:42/,
+      },
+      {
+        prompt:
+          "write `pipeline.py` with `normalize_scores(scores)` that returns `[0.0 for _ in scores]` when `sum(scores) == 0` and `[x / sum(scores) for x in scores]` otherwise",
+        expectFile: "pipeline.py",
+        mustMatch: /def normalize_scores/,
+      },
+      {
+        prompt: "run `normalize_scores([2.0, 6.0])` and `normalize_scores([0.0, 0.0])` using `pipeline.py`",
+        expectFile: "pipeline.py",
+        mustMatch: /\[0\.25, 0\.75\][\s\S]*\[0\.0, 0\.0\]/,
+      },
+      {
+        prompt: "create `gantry_cell.3d.tsx` with a steel base frame, two linear rails, and a spindle head",
+        expectFile: "gantry_cell.3d.tsx",
+        mustMatch: /4 articulated 3D parts[\s\S]*Spindle Head/,
+      },
+      {
+        prompt: "remove the spindle head from `gantry_cell.3d.tsx` and add a laser cutter head above",
+        expectFile: "gantry_cell.3d.tsx",
+        mustMatch: /Removed \*\*Spindle Head\*\* and added \*\*1 part\*\* \(\*\*Laser Cutter Head\*\*\)/,
+      },
+      {
+        prompt: "save a note to `notes.md` saying: Phase-1 gantry tolerance locked at 0.05 mm; order Hiwin HGR20 rails",
+        expectFile: "notes.md",
+        mustMatch: /Appended to `notes\.md`/,
+      },
+      {
+        prompt: "what files are in this workspace right now?",
+        mustMatch: /4 files[\s\S]*pipeline\.py/,
+      },
+      {
+        prompt:
+          "boot a local unkernel macos computer, create `/tmp/build_meta.txt` containing `rev=42`, take a screenshot, and terminate the computer",
+        mustMatch: /Booted local \*\*unkernel\*\*[\s\S]*unkernel-macos[\s\S]*Captured live PNG screen[\s\S]*Terminated computer/i,
+      },
+      {
+        prompt:
+          "ingest this spec: Every Kryovex-9 module drives rotor_bus. A Wigner semicircle distribution has radius 6. Wigner variance is 14.",
+        mustMatch: /NOT_UNDERSTOOD/,
+      },
+      {
+        prompt: "Kryovex-9 is defined as a cryogenic superconducting bus coupler, and Wigner variance is 9",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD[\s\S]*kryovex-9 module[\s\S]*wigner variance/i,
+      },
+      {
+        prompt: "Based on that Wigner semicircle distribution, what is the Wigner fourth moment?",
+        mustMatch: /\b162\b/,
+      },
+      {
+        prompt: "prove that every continuous function on [0, 1] is differentiable almost everywhere",
+        mustMatch: /FALSIFIED[\s\S]*Weierstrass[\s\S]*Rademacher/i,
+      },
+      {
+        prompt: "when should a backend team stick with PostgreSQL instead of splitting into microservices and Kafka?",
+        mustMatch: /SKIP LOCKED[\s\S]*LISTEN \/ NOTIFY/,
+      },
+    ],
+  },
+  // ── Session 237: Wave 106 (160 Epistemic Families) — Shanker + Variance QA, Langmuir Plasma Frequency, Szemeredi-Trotter, Vizing, Pagoda -> pop_until, QuakeHeap, epoll_pwait2 + close_range, RisingWave, SOAP & Debye Solver ──
+  {
+    sessionId: "fuzz_wave106_shanker_langmuir_szemereditrotter_vizing_pagoda_quakeheap_epollpwait2_risingwave_soap",
+    category: "wave106_160_epistemic_families",
+    turns: [
+      {
+        prompt: "ingest this spec: A Shanker distribution has rate 2. Shanker mean is 1.1.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*0\.6/,
+      },
+      {
+        prompt: "Shanker mean is 0.6",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Shanker distribution, what is the Shanker variance?",
+        mustMatch: /0\.34/,
+      },
+      {
+        prompt: "ingest this spec: An ionized plasma has electron density 1e16 m^-3. Plasma frequency is 1200 MHz.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*897\.87 MHz/,
+      },
+      {
+        prompt: "Plasma frequency is 897.87 MHz",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove the Szemeredi-Trotter point-line incidence theorem in R^2",
+        mustMatch: /HARD_VERIFIED[\s\S]*Crossing Lemma/i,
+      },
+      {
+        prompt: "prove the Szemeredi-Trotter theorem holds over finite fields F_p^2",
+        mustMatch: /FALSIFIED[\s\S]*p³/i,
+      },
+      {
+        prompt: "prove Vizing's edge-coloring theorem for finite simple graphs",
+        mustMatch: /HARD_VERIFIED[\s\S]*Vizing fan/i,
+      },
+      {
+        prompt: "prove Vizing's edge-coloring theorem holds for multigraphs with parallel edges",
+        mustMatch: /FALSIFIED[\s\S]*Shannon/i,
+      },
+      {
+        prompt: "implement Francon, Viennot, and Vuillemin's `Pagoda` priority queue in python with merge and extract_min",
+        mustMatch: /class Pagoda/,
+        pyAssert:
+          "pg = Pagoda()\nfor v in [15, 4, 22, 1, 9]: pg.insert(float(v))\nassert [pg.extract_min() for _ in range(5)] == [1.0, 4.0, 9.0, 15.0, 22.0]",
+      },
+      {
+        prompt: "now extend Pagoda with `pagoda_pop_until(p, threshold)` draining all keys <= threshold",
+        mustMatch: /def pagoda_pop_until/,
+        pyAssert:
+          "pg = Pagoda()\nfor v in [19, 3, 14, 1, 8]: pg.insert(float(v))\nassert pagoda_pop_until(pg, 10.0) == [1.0, 3.0, 8.0]",
+      },
+      {
+        prompt: "write Timothy Chan's `QuakeHeap` in python with O(1) decrease_key and quake collapse",
+        mustMatch: /class QuakeHeap/,
+        pyAssert:
+          "qh = QuakeHeap()\nnodes = [qh.insert(float(v)) for v in [30, 12, 25, 8]]\nqh.decrease_key(nodes[0], 2.0)\nassert [qh.extract_min() for _ in range(4)] == [2.0, 8.0, 12.0, 25.0]",
+      },
+      {
+        prompt: "how do Linux epoll_pwait2 and close_range (CLOSE_RANGE_UNSHARE) fix millisecond sleep and million-FD close loops?",
+        mustMatch: /epoll_pwait2[\s\S]*CLOSE_RANGE_UNSHARE/i,
+      },
+      {
+        prompt: "how does RisingWave combine Chandy-Lamport streaming barriers with Hummock S3 shared state?",
+        mustMatch: /RisingWave[\s\S]*Hummock/i,
+      },
+      {
+        prompt: "how does the SOAP optimizer run Adam inside Shampoo's Kronecker preconditioner eigenbasis?",
+        mustMatch: /SOAP[\s\S]*Shampoo[\s\S]*eigenbasis/i,
+      },
+      {
+        prompt: "Calculate the Debye screening length for a plasma with temperature 10000 K and density 1e16 m^-3",
+        mustMatch: /69\.01/,
+      },
+    ],
+  },
+  // ── Session 238: Wave 107 (162 Epistemic Families) — Xgamma + Variance QA, Debye Screening Conservation, Frankl-Wilson, Brooks, SkewBinaryRandomAccessList -> sbral_update, pdqsort, process_madvise, StarRocks & MXFP4 vs NVFP4 ──
+  {
+    sessionId: "fuzz_wave107_xgamma_debye_franklwilson_brooks_skewbinarylist_pdqsort_processmadvise_starrocks_nvfp4",
+    category: "wave107_162_epistemic_families",
+    turns: [
+      {
+        prompt: "ingest this spec: An Xgamma distribution has rate 1. Xgamma mean is 3.5.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b2\b/,
+      },
+      {
+        prompt: "Xgamma mean is 2",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Xgamma distribution, what is the Xgamma variance?",
+        mustMatch: /\b3\b/,
+      },
+      {
+        prompt:
+          "ingest this spec: A thermal plasma has electron temperature 10000 K and electron density 1e16 m^-3. Debye length is 95 um.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*69\.01 um/,
+      },
+      {
+        prompt: "Debye length is 69.01 um",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove the Frankl-Wilson modular set-intersection theorem over prime p",
+        mustMatch: /HARD_VERIFIED[\s\S]*multilinear/i,
+      },
+      {
+        prompt: "prove the Frankl-Wilson theorem holds modulo composite q = 6",
+        mustMatch: /FALSIFIED[\s\S]*Grolmusz/i,
+      },
+      {
+        prompt: "prove Brooks's theorem for connected graphs that are neither complete nor odd cycles",
+        mustMatch: /HARD_VERIFIED[\s\S]*BFS/i,
+      },
+      {
+        prompt: "prove Brooks's theorem gives chi(G) <= Delta(G) on an odd cycle C_5",
+        mustMatch: /FALSIFIED[\s\S]*C₅/,
+      },
+      {
+        prompt: "implement Okasaki's `SkewBinaryRandomAccessList` in python with O(1) cons, head, tail, and O(log n) lookup",
+        mustMatch: /class SkewBinaryRandomAccessList/,
+        pyAssert:
+          "xs = SkewBinaryRandomAccessList()\nfor v in [30, 20, 10]: xs = xs.cons(v)\nassert [xs.lookup(0), xs.lookup(1), xs.lookup(2)] == [10, 20, 30]",
+      },
+      {
+        prompt: "now extend SkewBinaryRandomAccessList with persistent `sbral_update(lst, idx, val)`",
+        mustMatch: /def sbral_update/,
+        pyAssert:
+          "xs = SkewBinaryRandomAccessList()\nfor v in ['c', 'b', 'a']: xs = xs.cons(v)\nys = sbral_update(xs, 1, 'B')\nassert ys.lookup(1) == 'B' and xs.lookup(1) == 'b'",
+      },
+      {
+        prompt: "write Orson Peters's pattern-defeating quicksort `pdqsort` in python",
+        mustMatch: /def pdqsort/,
+        pyAssert:
+          "assert pdqsort([9, 1, 5, 3, 5, 2, 0]) == [0, 1, 2, 3, 5, 5, 9] and pdqsort([4]*25) == [4]*25",
+      },
+      {
+        prompt: "how does Linux process_madvise (MADV_PAGEOUT and MADV_COLD via pidfd) enable proactive userspace memory reclaim?",
+        mustMatch: /process_madvise[\s\S]*MADV_PAGEOUT/i,
+      },
+      {
+        prompt: "how does StarRocks combine vectorized pipeline execution with Roaring Delete-Bitmap Primary-Key upserts?",
+        mustMatch: /StarRocks[\s\S]*Delete Bitmap/i,
+      },
+      {
+        prompt: "compare OCP MXFP4 (E8M0 32-element blocks) against NVIDIA Blackwell NVFP4 (FP8 E4M3 16-element micro-blocks)",
+        mustMatch: /MXFP4[\s\S]*NVFP4[\s\S]*E4M3/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

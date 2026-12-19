@@ -776,6 +776,30 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 106: Debye Plasma Electrostatic Screening Length (`lambda_D = sqrt(eps0 * kB * Te / (ne * e^2))`) Solver!
+    if (/\bdebye\b[\s\S]*\b(?:length|screening|plasma|radius)\b/i.test(lo) && /\d/.test(prompt)) {
+        const tM = /\b(?:temperature(?:\s+of|\s+is|\s*=)?|t_?e\s*=)\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*k\b/i.exec(prompt) ||
+            /\b(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*k\b/i.exec(prompt);
+        const nM = /\b(?:density(?:\s+of|\s+is|\s*=)?|n_?e\s*=)\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(?:m\^-3|\/m\^?3|m-3)\b/i.exec(prompt) ||
+            /\b(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(?:m\^-3|\/m\^?3|m-3)\b/i.exec(prompt);
+        if (tM && nM) {
+            const teK = Number(tM[1]);
+            const ne = Number(nM[1]);
+            if (teK > 0 && ne > 0) {
+                const eps0 = 8.8541878128e-12;
+                const kB = 1.380649e-23;
+                const eCharge = 1.602176634e-19;
+                const lamM = Math.sqrt((eps0 * kB * teK) / (ne * eCharge * eCharge));
+                const lamUm = lamM * 1e6;
+                return {
+                    handled: true,
+                    route: "general:debye_plasma_screening_length",
+                    answer: `Analyzing **Debye Electrostatic Screening** ($T_e = ${teK}\\text{ K}$, $n_e = ${ne}\\text{ m}^{-3}$):\n\n` +
+                        `• **Debye Length ($\\lambda_D = \\sqrt{\\frac{\\varepsilon_0 k_B T_e}{n_e e^2}}$):** $$\\lambda_D = \\mathbf{${lamUm.toFixed(2)}\\text{ }\\mu\\text{m}} \\quad (${lamM.toExponential(4)}\\text{ m})$$`,
+                };
+            }
+        }
+    }
     // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
     if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
         const H_PLANCK = 6.62607015e-34;

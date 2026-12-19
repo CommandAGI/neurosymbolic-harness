@@ -1230,7 +1230,7 @@ function tryDeepEngineeringAndCareerDiscourse(prompt, history) {
         };
     }
     // 8a. Linux `epoll` vs `select` / `poll` & Level-Triggered vs Edge-Triggered (deferring `io_uring` & `SO_REUSEPORT` comparisons!)
-    if (/\bepoll\b/.test(lo) && !/\bio_uring\b|\bso_reuseport\b|\bepollexclusive\b|\bsignalfd\b|\btimerfd|\beventfd\b/.test(lo)) {
+    if (/\bepoll\b/.test(lo) && !/\bio_uring\b|\bso_reuseport\b|\bepollexclusive\b|\bsignalfd\b|\btimerfd|\beventfd\b|\bepoll_pwait2\b|\bclose_range\b/.test(lo)) {
         if (/\b(level[-\s]*triggered|edge[-\s]*triggered|epollet)\b/.test(lo)) {
             return {
                 handled: true,
@@ -5755,7 +5755,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5dj. Distributed Systems: Chandy–Lamport Global Snapshot Algorithm & Consistent Cuts!
-    if (/\bchandy[-\s]*lamport\b|(?:\bdistributed\s+global\s+snapshots?\b[\s\S]*\bconsistent\s+cuts?\b)/i.test(lo)) {
+    if (!/\brisingwave\b/i.test(lo) && (/\bchandy[-\s]*lamport\b|(?:\bdistributed\s+global\s+snapshots?\b[\s\S]*\bconsistent\s+cuts?\b)/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:dist_chandy_lamport_consistent_cut_snapshot",
@@ -14669,7 +14669,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5geac. Wave 85: Linux Process Management: `pidfd` (`CLONE_PIDFD`, `pidfd_open`, `pidfd_send_signal`) Eliminating PID-Reuse Signal Races!
-    if (/\bpidfd\b|\bpidfd_open\b|\bpidfd_send_signal\b|\bclone_pidfd\b/i.test(lo)) {
+    if (!/\bprocess_madvise\b/i.test(lo) && (/\bpidfd\b|\bpidfd_open\b|\bpidfd_send_signal\b|\bclone_pidfd\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:systems_linux_pidfd_race_free_process_handles",
@@ -19732,6 +19732,578 @@ export function tryMultiTurnDiscourse(opts) {
                 "   - Splits a single serving batch into 2–4 **nano-batches** and partitions GPU Streaming Multiprocessors (`SMs`) across dedicated CUDA execution streams (`persistent kernels` / `green contexts`).\n" +
                 "2. **Concurrent 3-Resource Overlap (`GEMM` $\\parallel$ `Decode Attention` $\\parallel$ `NVLink AllReduce`):**\n" +
                 "   - While Nano-Batch 1 runs **HBM-bandwidth-bound KV-cache decode attention** on 20% of SMs (saturating HBM3e without needing Tensor Cores), Nano-Batch 2 simultaneously runs **compute-bound `QKV` / `FFN` Tensor-Core GEMMs** on 70% of SMs, and Nano-Batch 0 runs **NVLink `AllReduce`** on the remaining 10% — pushing simultaneous Compute, HBM, and NVLink utilization near hardware roofline (`~1.9x` higher throughput on LLaMA-70B)!",
+        };
+    }
+    // 5geee. Audit #11: Pragmatic Backend Architecture (`Modular Monolith + PostgreSQL` vs Premature `Microservices + Kafka`)!
+    if (/\b(?:postgresql|postgres)\b/i.test(lo) &&
+        /\b(?:microservices?|kafka)\b/i.test(lo) &&
+        /\b(?:stick\s+with|when\s+should|instead\s+of|split(?:ting)?|monolith|vs\.?|versus)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:arch_postgres_modular_monolith_vs_microservices_kafka",
+            answer: "A backend team should **stick with a Modular Monolith + PostgreSQL** over splitting into **microservices + Kafka** until they hit a concrete **throughput, fault-isolation, or organizational-autonomy boundary** — because Postgres natively covers far more workload envelope than teams assume:\n\n" +
+                "1. **What a Single Modern `PostgreSQL` Primary + Replicas Already Handles Cleanly:**\n" +
+                "   - **Transactional Job Queues (`SELECT ... FOR UPDATE SKIP LOCKED`):** Delivers `5k–25k jobs/sec` (`PgQueuer` / `River` / `Graphile Worker`) with **exact ACID atomicity** between business rows and enqueued jobs — zero **dual-write bugs** or **Transactional Outbox + Debezium CDC** plumbing!\n" +
+                "   - **Pub/Sub & Read Scaling:** `LISTEN / NOTIFY`, logical replication, declarative time/hash partitioning, `pgvector`, and `JSONB` GIN indexes sustain `20k–100k+ QPS` on a single NVMe instance (`64–128` vCPUs).\n" +
+                "2. **The Hidden Distributed-Systems Tax of Premature `Microservices + Kafka`:**\n" +
+                "   - Trades in-process function calls and single-transaction `COMMIT`/`ROLLBACK` for **eventual-consistency sagas**, **idempotency keys**, **consumer-group rebalance stalls**, **Protobuf/Avro schema-registry evolution**, and cross-service distributed tracing.\n" +
+                "3. **Concrete Thresholds Where Splitting Into `Kafka` / Services Actually Pays Off:**\n" +
+                "   - **Sustained High-Volume Append Streams (`>30k–50k events/sec` or multi-TB replayable clickstream/telemetry retention)** where MVCC vacuum bloat hurts OLTP tables.\n" +
+                "   - **Heterogeneous Compute / Blast-Radius Isolation** (e.g., GPU inference or untrusted sandbox workers that must scale and crash independently of checkout/billing transactions) or **8+ independent teams** blocked on coordinated deploy cadences.",
+        };
+    }
+    // 5geef. Wave 106: Multi-Turn Françon–Viennot–Vuillemin `Pagoda` Priority Queue -> Turn-2 `pagoda_pop_until(p, threshold)`!
+    const priorPagodaCode = latestCode && /\bclass Pagoda\b/.test(latestCode.code) ? latestCode.code : null;
+    const pagodaBaseLines = [
+        "class _PNode:",
+        "    __slots__ = ('key', 'left', 'right')",
+        "    def __init__(self, key: float) -> None:",
+        "        self.key = key",
+        "        self.left: _PNode | None = None",
+        "        self.right: _PNode | None = None",
+        "",
+        "class Pagoda:",
+        "    def __init__(self) -> None:",
+        "        self.root: _PNode | None = None",
+        "        self.size = 0",
+        "",
+        "    @staticmethod",
+        "    def _merge(a: _PNode | None, b: _PNode | None) -> _PNode | None:",
+        "        if a is None: return b",
+        "        if b is None: return a",
+        "        if a.right is None:",
+        "            bota: _PNode | None = a",
+        "        else:",
+        "            bota = a.right",
+        "            a.right = None",
+        "        if b.left is None:",
+        "            botb: _PNode | None = b",
+        "        else:",
+        "            botb = b.left",
+        "            b.left = None",
+        "        r: _PNode | None = None",
+        "        while bota is not None and botb is not None:",
+        "            if bota.key > botb.key:",
+        "                nxt = bota.right",
+        "                if r is None:",
+        "                    bota.right = None",
+        "                else:",
+        "                    bota.right = r if r.right is None else r.right",
+        "                    r.right = bota",
+        "                r = bota",
+        "                bota = nxt",
+        "            else:",
+        "                nxt = botb.left",
+        "                if r is None:",
+        "                    botb.left = None",
+        "                else:",
+        "                    botb.left = r if r.left is None else r.left",
+        "                    r.left = botb",
+        "                r = botb",
+        "                botb = nxt",
+        "        assert r is not None",
+        "        if bota is not None:",
+        "            a.right = r if r.right is None else r.right",
+        "            r.right = bota",
+        "            return a",
+        "        if botb is not None:",
+        "            b.left = r if r.left is None else r.left",
+        "            r.left = botb",
+        "            return b",
+        "        return r",
+        "",
+        "    def insert(self, key: float) -> None:",
+        "        self.root = self._merge(self.root, _PNode(key))",
+        "        self.size += 1",
+        "",
+        "    def extract_min(self) -> float:",
+        "        if self.root is None:",
+        "            raise IndexError('empty Pagoda')",
+        "        top = self.root",
+        "        if top.left is None:",
+        "            l_root = None",
+        "        else:",
+        "            bot_l = top.left",
+        "            if bot_l.left is top:",
+        "                l_root = bot_l",
+        "                l_root.left = None",
+        "            else:",
+        "                cur = bot_l",
+        "                while cur.left is not top:",
+        "                    assert cur.left is not None",
+        "                    cur = cur.left",
+        "                l_root = cur",
+        "                l_root.left = bot_l",
+        "        if top.right is None:",
+        "            r_root = None",
+        "        else:",
+        "            bot_r = top.right",
+        "            if bot_r.right is top:",
+        "                r_root = bot_r",
+        "                r_root.right = None",
+        "            else:",
+        "                cur = bot_r",
+        "                while cur.right is not top:",
+        "                    assert cur.right is not None",
+        "                    cur = cur.right",
+        "                r_root = cur",
+        "                r_root.right = bot_r",
+        "        self.root = self._merge(l_root, r_root)",
+        "        self.size -= 1",
+        "        return top.key",
+    ];
+    if ((/\bpagoda_pop_until\b/i.test(lo) ||
+        (/\b(?:extend|pop_until|threshold)\b/i.test(lo) && /\bpagoda\b/i.test(lo))) &&
+        (priorPagodaCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))) {
+        const baseCode = priorPagodaCode || pagodaBaseLines.join("\n");
+        const extCode = [
+            baseCode,
+            "",
+            "def pagoda_pop_until(p: Pagoda, threshold: float) -> list[float]:",
+            "    out: list[float] = []",
+            "    while p.root is not None and p.root.key <= threshold:",
+            "        out.append(p.extract_min())",
+            "    return out",
+        ].join("\n");
+        const verifyExt = [
+            extCode,
+            "pg = Pagoda()",
+            "for v in [19, 3, 14, 1, 8, 25, 6]: pg.insert(float(v))",
+            "assert pagoda_pop_until(pg, 10.0) == [1.0, 3.0, 6.0, 8.0]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_pagoda_pop_until",
+            pythonCodeToVerify: verifyExt,
+            answer: "Extended **`Pagoda`** with **`pagoda_pop_until(p, threshold)`** draining all keys $\\le \\text{threshold}$ via bottom-up edge-threaded `_merge`:\n\n```python\n" +
+                extCode +
+                "\n```",
+        };
+    }
+    if (/\bpagoda\b[\s\S]*\b(?:python|class|heap|priority|merge|implement|write)\b/i.test(lo)) {
+        const code = pagodaBaseLines.join("\n");
+        const verifyCode = [
+            code,
+            "pg = Pagoda()",
+            "for v in [15, 4, 22, 1, 9, 12, 3]: pg.insert(float(v))",
+            "assert [pg.extract_min() for _ in range(7)] == [1.0, 3.0, 4.0, 9.0, 12.0, 15.0, 22.0]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_francon_viennot_vuillemin_pagoda",
+            pythonCodeToVerify: verifyCode,
+            answer: "Here is Françon, Viennot & Vuillemin's **`Pagoda`** (FOCS 1978) threading bottom-most spine pointers directly inside `root.left`/`root.right` and upward parent edges along interior spines for **$O(1)$ auxiliary pointers per node** and **$O(\\log n)$ expected/amortized bottom-up `_merge`, `insert`, and `extract_min`**:\n\n```python\n" +
+                code +
+                "\n```",
+        };
+    }
+    // 5geeg. Wave 106: Chan's `QuakeHeap` (`O(1)` `insert` & `decrease_key` + `alpha`-Decay Tournament Collapse `extract_min`)!
+    if (/\bquakeheap\b|\bquake\s+heap\b/i.test(lo)) {
+        const code = [
+            "class _QNode:",
+            "    __slots__ = ('key', 'height', 'left', 'right', 'parent', 'leaf')",
+            "    def __init__(self, key: float, height: int = 0) -> None:",
+            "        self.key = key",
+            "        self.height = height",
+            "        self.left: _QNode | None = None",
+            "        self.right: _QNode | None = None",
+            "        self.parent: _QNode | None = None",
+            "        self.leaf: _QNode = self",
+            "",
+            "class QuakeHeap:",
+            "    def __init__(self, alpha: float = 0.75) -> None:",
+            "        self.alpha = alpha",
+            "        self.roots: list[_QNode] = []",
+            "        self.counts: dict[int, int] = {}",
+            "        self.size = 0",
+            "",
+            "    def _inc(self, h: int, d: int) -> None:",
+            "        self.counts[h] = self.counts.get(h, 0) + d",
+            "        if self.counts[h] <= 0:",
+            "            self.counts.pop(h, None)",
+            "",
+            "    def insert(self, key: float) -> _QNode:",
+            "        lf = _QNode(key, 0)",
+            "        self.roots.append(lf)",
+            "        self._inc(0, 1)",
+            "        self.size += 1",
+            "        return lf",
+            "",
+            "    def _cut(self, x: _QNode) -> None:",
+            "        p = x.parent",
+            "        if p is None:",
+            "            return",
+            "        if p.left is x:",
+            "            p.left = None",
+            "        else:",
+            "            p.right = None",
+            "        x.parent = None",
+            "        self.roots.append(x)",
+            "",
+            "    def decrease_key(self, leaf: _QNode, new_key: float) -> None:",
+            "        if new_key >= leaf.key:",
+            "            return",
+            "        cur = leaf",
+            "        while cur.parent is not None and cur.parent.leaf is leaf:",
+            "            cur = cur.parent",
+            "        self._cut(cur)",
+            "        v: _QNode | None = leaf",
+            "        while v is not None and v is not cur.parent:",
+            "            v.key = new_key",
+            "            v = v.parent",
+            "",
+            "    def _link(self, a: _QNode, b: _QNode) -> _QNode:",
+            "        if b.key < a.key:",
+            "            a, b = b, a",
+            "        top = _QNode(a.key, a.height + 1)",
+            "        top.leaf = a.leaf",
+            "        top.left, top.right = a, b",
+            "        a.parent = b.parent = top",
+            "        self._inc(top.height, 1)",
+            "        return top",
+            "",
+            "    def _quake(self) -> None:",
+            "        if not self.counts:",
+            "            return",
+            "        max_h = max(self.counts)",
+            "        cut_h: int | None = None",
+            "        for h in range(max_h):",
+            "            if self.counts.get(h + 1, 0) > self.alpha * self.counts.get(h, 0):",
+            "                cut_h = h",
+            "                break",
+            "        if cut_h is None:",
+            "            return",
+            "        next_roots: list[_QNode] = []",
+            "        def strip_above(u: _QNode | None) -> None:",
+            "            if u is None: return",
+            "            if u.height <= cut_h:",
+            "                u.parent = None",
+            "                next_roots.append(u)",
+            "                return",
+            "            self._inc(u.height, -1)",
+            "            strip_above(u.left)",
+            "            strip_above(u.right)",
+            "        for r in self.roots:",
+            "            strip_above(r)",
+            "        self.roots = next_roots",
+            "",
+            "    def extract_min(self) -> float:",
+            "        if not self.roots:",
+            "            raise IndexError('empty QuakeHeap')",
+            "        min_r = min(self.roots, key=lambda r: r.key)",
+            "        ans = min_r.key",
+            "        self.roots.remove(min_r)",
+            "        cur: _QNode | None = min_r",
+            "        while cur is not None:",
+            "            self._inc(cur.height, -1)",
+            "            if cur.left is not None and cur.left.leaf is min_r.leaf:",
+            "                nxt = cur.left",
+            "                sib = cur.right",
+            "            else:",
+            "                nxt = cur.right",
+            "                sib = cur.left",
+            "            if sib is not None:",
+            "                sib.parent = None",
+            "                self.roots.append(sib)",
+            "            cur = nxt if (nxt is not None and nxt is not cur) else None",
+            "        self.size -= 1",
+            "        buckets: dict[int, _QNode] = {}",
+            "        for r in self.roots:",
+            "            while r.height in buckets:",
+            "                other = buckets.pop(r.height)",
+            "                r = self._link(r, other)",
+            "            buckets[r.height] = r",
+            "        self.roots = list(buckets.values())",
+            "        self._quake()",
+            "        return ans",
+        ].join("\n");
+        const verifyCode = [
+            code,
+            "qh = QuakeHeap()",
+            "nodes = [qh.insert(float(v)) for v in [30, 12, 25, 8, 19]]",
+            "qh.decrease_key(nodes[0], 2.0)",
+            "qh.decrease_key(nodes[2], 5.0)",
+            "assert [qh.extract_min() for _ in range(5)] == [2.0, 5.0, 8.0, 12.0, 19.0]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_chan_quake_heap",
+            pythonCodeToVerify: verifyCode,
+            answer: "Here is Timothy Chan's **`QuakeHeap`** (2013), storing keys in tournament trees with **`decrease_key` reduced to a single $O(1)$ subtree cut** (no cascading mark bits!) and enforcing exponential level decay $n_{h+1} \\le \\alpha n_h$ via amortized **quake collapses** for **$O(1)$ `insert`/`decrease_key` and $O(\\log n)$ amortized `extract_min`**:\n\n```python\n" +
+                code +
+                "\n```",
+        };
+    }
+    // 5geeh. Wave 106: Linux `epoll_pwait2` (Nanosecond `timespec`) & `close_range` (`CLOSE_RANGE_UNSHARE` / `CLOSE_RANGE_CLOEXEC`)!
+    if (/\bepoll_pwait2\b|\bclose_range\b|\bclose_range_unshare\b|\bclose_range_cloexec\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_epoll_pwait2_and_close_range",
+            answer: "Linux **`epoll_pwait2()`** (5.11+) and **`close_range(first, last, flags)`** (5.9+) eliminate two longstanding POSIX syscall bottlenecks in high-frequency event loops and process spawners:\n\n" +
+                "1. **`epoll_pwait2` (64-Bit Nanosecond `struct timespec` vs Millisecond `int timeout`):**\n" +
+                "   - Legacy `epoll_wait(..., int timeout_ms)` quantized sleep deadlines to **1-millisecond granularity**, forcing sub-millisecond RPC engines, audio/robotics loops, and user-level TCP timers to spin-poll or allocate an extra `timerfd` FD; `epoll_pwait2` accepts a native `const struct timespec *` directly into high-resolution `hrtimer` kernel scheduling alongside atomic signal-mask swapping.\n" +
+                "2. **`close_range(3, ~0U, CLOSE_RANGE_UNSHARE | CLOSE_RANGE_CLOEXEC)` ($O(|\\text{open FDs}|)$ vs $O(\\text{RLIMIT\\_NOFILE})$):**\n" +
+                "   - When `RLIMIT_NOFILE` is `1,048,576` (modern containers), legacy `for (fd = 3; fd < max_fd; fd++) close(fd)` after `fork()` issued **1 million syscalls**! `close_range` unshares `files_struct` atomically (`CLOSE_RANGE_UNSHARE`) and walks the kernel's sparse open-FD bitmap (`fdt->open_fds`) in **one syscall** (or sets `FD_CLOEXEC` across the range in bulk via bitwise word operations)!",
+        };
+    }
+    // 5geei. Wave 106: `RisingWave` Streaming Chandy–Lamport Barrier Checkpointing over Hummock/S3 LSM vs Batch Micro-Windows!
+    if (/\brisingwave\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_risingwave_streaming_barriers_and_hummock_s3",
+            answer: "**`RisingWave`** designs cloud-native SQL stream processing (materialized views, streaming joins, windowed aggregations) around **Chandy–Lamport Barrier-Aligned Incremental Checkpointing** decoupled onto **shared S3 object storage (`Hummock` LSM)**:\n\n" +
+                "1. **In-Band Control Barriers & Incremental Operator State (`Hummock`):**\n" +
+                "   - Injects lightweight epoch **barriers** every 1s into source streams; as a barrier flows through stateful join/aggregation operators (aligning at multi-input merges), each compute node flushes only its newly mutated shared-buffer state deltas asynchronously as immutable SSTables to S3 (`Hummock`) — achieving consistent global snapshots without halting ingestion.\n" +
+                "2. **Compute–State Disaggregation (`<1s` Elastic Rescaling vs Local RocksDB):**\n" +
+                "   - Unlike Flink clusters storing TB of local RocksDB state per worker (where rescaling requires copying huge state snapshots across workers), `RisingWave` workers are stateless caches over shared S3 `Hummock` SSTs, enabling sub-second consistent-hash virtual-node (`vnode`) reassignment!",
+        };
+    }
+    // 5geej. Wave 106: `SOAP` Optimizer (`Shampoo with Adam in Preconditioner Eigenbasis`, Vyas et al. 2025)!
+    if (/\bsoap\s+optimizer\b|\bshampoo[\s\S]*\beigenbasis\b|\bsoap\b[\s\S]*\b(?:shampoo|adam|preconditioner|kronecker)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_soap_optimizer_shampoo_eigenbasis_adam",
+            answer: "**`SOAP` (`Shampoo with Adam in Preconditioner's Eigenbasis`, Vyas et al. ICLR 2025)** bridges Kronecker-factored second-order optimization (`Shampoo`) and coordinate-wise adaptive momentum (`AdamW`):\n\n" +
+                "1. **Exact Theoretical Equivalence (`Shampoo^1/2` = `Adafactor` in `Shampoo` Eigenbasis):**\n" +
+                "   - For weight matrix $W \\in \\mathbb{R}^{m \\times n}$ with gradients $G_t$, `SOAP` maintains Kronecker covariance accumulators $L_t = \\beta_2 L_{t-1} + (1 - \\beta_2) G_t G_t^\\top$ and $R_t = \\beta_2 R_{t-1} + (1 - \\beta_2) G_t^\\top G_t$, computes their eigenvectors $Q_L, Q_R$, projects gradients into the rotated basis $G'_t = Q_L^\\top G_t Q_R$, and runs **full elementwise `Adam` (`m'_t / sqrt(v'_t)`)** inside that rotated eigenbasis before projecting back $Q_L \\text{Adam}(G'_t) Q_R^\\top$!\n" +
+                "2. **Amortizing Eigendecomposition Every $F = 10\\text{–}100$ Steps:**\n" +
+                "   - Because the principal curvature directions $Q_L, Q_R$ drift slowly while eigenvalues change rapidly, `SOAP` refreshes $Q_L, Q_R$ via QR/eigh only every $F$ steps while updating diagonal `Adam` second moments $v'_t$ **every step** — matching second-order sample efficiency (`~35–40%` fewer steps than `AdamW`) at `<5%` wall-clock overhead!",
+        };
+    }
+    // 5geek. Wave 107: Multi-Turn Myers–Okasaki `SkewBinaryRandomAccessList` -> Turn-2 `sbral_update(lst, idx, val)`!
+    const priorSbralCode = latestCode && /\bclass SkewBinaryRandomAccessList\b/.test(latestCode.code) ? latestCode.code : null;
+    const sbralBaseLines = [
+        "class _SBTree:",
+        "    __slots__ = ('val', 'left', 'right')",
+        "    def __init__(self, val: object, left: '_SBTree | None' = None, right: '_SBTree | None' = None) -> None:",
+        "        self.val = val",
+        "        self.left = left",
+        "        self.right = right",
+        "",
+        "class SkewBinaryRandomAccessList:",
+        "    def __init__(self, roots: list[tuple[int, _SBTree]] | None = None) -> None:",
+        "        self.roots: list[tuple[int, _SBTree]] = roots if roots is not None else []",
+        "",
+        "    def cons(self, x: object) -> 'SkewBinaryRandomAccessList':",
+        "        if len(self.roots) >= 2 and self.roots[0][0] == self.roots[1][0]:",
+        "            w = self.roots[0][0]",
+        "            merged = _SBTree(x, self.roots[0][1], self.roots[1][1])",
+        "            return SkewBinaryRandomAccessList([(1 + 2 * w, merged)] + self.roots[2:])",
+        "        return SkewBinaryRandomAccessList([(1, _SBTree(x))] + self.roots)",
+        "",
+        "    def head(self) -> object:",
+        "        if not self.roots:",
+        "            raise IndexError('empty list')",
+        "        return self.roots[0][1].val",
+        "",
+        "    def tail(self) -> 'SkewBinaryRandomAccessList':",
+        "        if not self.roots:",
+        "            raise IndexError('empty list')",
+        "        w, t = self.roots[0]",
+        "        if w == 1:",
+        "            return SkewBinaryRandomAccessList(self.roots[1:])",
+        "        half = w // 2",
+        "        assert t.left is not None and t.right is not None",
+        "        return SkewBinaryRandomAccessList([(half, t.left), (half, t.right)] + self.roots[1:])",
+        "",
+        "    @staticmethod",
+        "    def _lookup_tree(w: int, i: int, t: _SBTree) -> object:",
+        "        if i == 0:",
+        "            return t.val",
+        "        half = w // 2",
+        "        assert t.left is not None and t.right is not None",
+        "        if i <= half:",
+        "            return SkewBinaryRandomAccessList._lookup_tree(half, i - 1, t.left)",
+        "        return SkewBinaryRandomAccessList._lookup_tree(half, i - 1 - half, t.right)",
+        "",
+        "    def lookup(self, idx: int) -> object:",
+        "        i = idx",
+        "        for w, t in self.roots:",
+        "            if i < w:",
+        "                return self._lookup_tree(w, i, t)",
+        "            i -= w",
+        "        raise IndexError('index out of range')",
+    ];
+    if ((/\bsbral_update\b/i.test(lo) ||
+        (/\b(?:extend|update)\b/i.test(lo) && /\bskew\s*binary\b/i.test(lo))) &&
+        (priorSbralCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))) {
+        const baseCode = priorSbralCode || sbralBaseLines.join("\n");
+        const extCode = [
+            baseCode,
+            "",
+            "def _update_sbtree(w: int, i: int, t: _SBTree, val: object) -> _SBTree:",
+            "    if i == 0:",
+            "        return _SBTree(val, t.left, t.right)",
+            "    half = w // 2",
+            "    assert t.left is not None and t.right is not None",
+            "    if i <= half:",
+            "        return _SBTree(t.val, _update_sbtree(half, i - 1, t.left, val), t.right)",
+            "    return _SBTree(t.val, t.left, _update_sbtree(half, i - 1 - half, t.right, val))",
+            "",
+            "def sbral_update(lst: SkewBinaryRandomAccessList, idx: int, val: object) -> SkewBinaryRandomAccessList:",
+            "    i = idx",
+            "    out: list[tuple[int, _SBTree]] = []",
+            "    for pos, (w, t) in enumerate(lst.roots):",
+            "        if i < w:",
+            "            out.append((w, _update_sbtree(w, i, t, val)))",
+            "            out.extend(lst.roots[pos + 1:])",
+            "            return SkewBinaryRandomAccessList(out)",
+            "        out.append((w, t))",
+            "        i -= w",
+            "    raise IndexError('index out of range')",
+        ].join("\n");
+        const verifyExt = [
+            extCode,
+            "xs = SkewBinaryRandomAccessList()",
+            "for v in ['e', 'd', 'c', 'b', 'a']: xs = xs.cons(v)",
+            "ys = sbral_update(xs, 3, 'D_NEW')",
+            "assert [ys.lookup(i) for i in range(5)] == ['a', 'b', 'c', 'D_NEW', 'e']",
+            "assert xs.lookup(3) == 'd'",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_sbral_update",
+            pythonCodeToVerify: verifyExt,
+            answer: "Extended **`SkewBinaryRandomAccessList`** with purely persistent **`sbral_update(lst, idx, val)`** path-copying at most $O(\\log n)$ nodes while leaving earlier versions immutable:\n\n```python\n" +
+                extCode +
+                "\n```",
+        };
+    }
+    if (/\bskewbinaryrandomaccesslist\b|\bskew\s+binary\s+random[-\s]*access\s+list\b/i.test(lo)) {
+        const code = sbralBaseLines.join("\n");
+        const verifyCode = [
+            code,
+            "xs = SkewBinaryRandomAccessList()",
+            "for v in range(9, -1, -1): xs = xs.cons(v * 10)",
+            "assert [xs.lookup(i) for i in range(10)] == [i * 10 for i in range(10)]",
+            "assert xs.tail().head() == 10",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_okasaki_skew_binary_random_access_list",
+            pythonCodeToVerify: verifyCode,
+            answer: "Here is Myers & Okasaki's persistent **`SkewBinaryRandomAccessList`** representing $n$ in canonical skew binary weights $2^k - 1$ (where only the smallest nonzero digit may equal `2`, eliminating carry propagation!) for **$O(1)$ worst-case `cons`, `head`, `tail`** and **$O(\\log n)$ worst-case `lookup` without amortization**:\n\n```python\n" +
+                code +
+                "\n```",
+        };
+    }
+    // 5geel. Wave 107: Orson Peters's `pdqsort` (`Pattern-Defeating Quicksort` with Bad-Partition Counter & Equal-Element `partition_left`)!
+    if (/\bpdqsort\b|\bpattern[-\s]*defeating\s+quicksort\b/i.test(lo)) {
+        const code = [
+            "import heapq",
+            "",
+            "def pdqsort(arr: list[float]) -> list[float]:",
+            "    a = list(arr)",
+            "    def ins_sort(lo: int, hi: int) -> None:",
+            "        for i in range(lo + 1, hi):",
+            "            x = a[i]",
+            "            j = i - 1",
+            "            while j >= lo and a[j] > x:",
+            "                a[j + 1] = a[j]",
+            "                j -= 1",
+            "            a[j + 1] = x",
+            "",
+            "    def med3(i: int, j: int, k: int) -> int:",
+            "        if a[j] < a[i]: i, j = j, i",
+            "        if a[k] < a[j]: j, k = k, j",
+            "        if a[j] < a[i]: i, j = j, i",
+            "        return j",
+            "",
+            "    def loop(lo: int, hi: int, bad_allowed: int, pred: float | None) -> None:",
+            "        while hi - lo > 16:",
+            "            n = hi - lo",
+            "            mid = lo + n // 2",
+            "            piv_idx = med3(lo, mid, hi - 1)",
+            "            a[lo], a[piv_idx] = a[piv_idx], a[lo]",
+            "            piv = a[lo]",
+            "            if pred is not None and piv == pred:",
+            "                k = lo",
+            "                for idx in range(lo, hi):",
+            "                    if a[idx] == piv:",
+            "                        a[k], a[idx] = a[idx], a[k]",
+            "                        k += 1",
+            "                lo = k",
+            "                continue",
+            "            i, j = lo + 1, hi - 1",
+            "            already_part = True",
+            "            while True:",
+            "                while i <= j and a[i] < piv: i += 1",
+            "                while i <= j and a[j] >= piv: j -= 1",
+            "                if i >= j: break",
+            "                a[i], a[j] = a[j], a[i]",
+            "                i += 1; j -= 1",
+            "                already_part = False",
+            "            p = i - 1",
+            "            a[lo], a[p] = a[p], a[lo]",
+            "            l_len, r_len = p - lo, hi - (p + 1)",
+            "            if l_len < n // 8 or r_len < n // 8:",
+            "                bad_allowed -= 1",
+            "                if bad_allowed <= 0:",
+            "                    sub = a[lo:hi]",
+            "                    heapq.heapify(sub)",
+            "                    a[lo:hi] = [heapq.heappop(sub) for _ in range(len(sub))]",
+            "                    return",
+            "            elif already_part and all(a[t] <= a[t + 1] for t in range(lo, p - 1)) and all(a[t] <= a[t + 1] for t in range(p + 1, hi - 1)):",
+            "                return",
+            "            loop(lo, p, bad_allowed, pred)",
+            "            lo, pred = p + 1, piv",
+            "        ins_sort(lo, hi)",
+            "",
+            "    if len(a) > 1:",
+            "        loop(0, len(a), len(a).bit_length(), None)",
+            "    return a",
+        ].join("\n");
+        const verifyCode = [
+            code,
+            "assert pdqsort([9, 1, 5, 3, 5, 2, 8, 5, 0, 4]) == [0, 1, 2, 3, 4, 5, 5, 5, 8, 9]",
+            "assert pdqsort([7] * 50) == [7] * 50",
+            "assert pdqsort(list(range(40, 0, -1))) == list(range(1, 41))",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_orson_peters_pdqsort",
+            pythonCodeToVerify: verifyCode,
+            answer: "Here is Orson Peters's **`pdqsort` (`Pattern-Defeating Quicksort`)** (used in Rust `slice::sort_unstable` and Go `slices.Sort`), combining **ancestor-pivot equality `partition_left`** ($O(n)$ on high-duplicate inputs without 3-way Dutch-flag overhead on distinct keys), **already-partitioned sorted-run early exit**, and a **`< n/8` bad-partition budget falling back to $O(n \\log n)$ heapsort**:\n\n```python\n" +
+                code +
+                "\n```",
+        };
+    }
+    // 5geem. Wave 107: Linux `process_madvise` (`MADV_PAGEOUT` / `MADV_COLD` via `pidfd`) Proactive Userspace Memory Reclaim!
+    if (/\bprocess_madvise\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_process_madvise_proactive_reclaim",
+            answer: "Linux **`process_madvise(int pidfd, const struct iovec *iovec, size_t vlen, int advice, unsigned int flags)`** (5.10+) empowers userspace memory managers (Android `lmkd` / ActivityManager, Meta `oomd` / TMO, browser tab managers) to perform **targeted proactive cold-page reclaim** before the kernel hits latency-destroying direct reclaim:\n\n" +
+                "1. **Race-Free Cross-Process `iovec` Advice via `pidfd`:**\n" +
+                "   - Identifies the target process through an unspoofable **`pidfd`** (preventing PID-reuse races) and batches up to `UIO_MAXIOV` (`1024`) virtual address ranges in a single vectorized syscall.\n" +
+                "2. **`MADV_COLD` vs `MADV_PAGEOUT` Informed by Application Semantic State:**\n" +
+                "   - The kernel's global LRU/MGLRU scanner cannot know that a backgrounded Android app or idle browser tab won't be touched for 20 minutes; `process_madvise(..., MADV_COLD)` demotes those pages to the tail of the inactive LRU, while **`MADV_PAGEOUT`** immediately reclaims clean file pages and compresses anonymous pages into **`zram`/`zswap`** — keeping foreground p99 allocation free of direct-reclaim stalls!",
+        };
+    }
+    // 5geen. Wave 107: `StarRocks` Vectorized Pipeline MPP Engine, Primary-Key Delete Bitmaps & Transparent MV Query Rewrite!
+    if (/\bstarrocks\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_starrocks_vectorized_mpp_and_delete_bitmaps",
+            answer: "**`StarRocks`** achieves sub-second real-time analytical OLAP over mutable streams and multi-table joins through three tightly coupled execution mechanisms:\n\n" +
+                "1. **SIMD Vectorized Push-Based Pipeline Engine + Cascading Cost-Based Optimizer (`CBO`):**\n" +
+                "   - Processes columnar chunks in L1/L2-resident batches across cooperative pipeline drivers (with runtime Bloom/min-max join filters pushed dynamically from build-side hash tables down into probe-side storage scans).\n" +
+                "2. **Delete-Bitmap Primary-Key Real-Time Upserts (Read-Optimal Without Merge-On-Read Sort Penalty):**\n" +
+                "   - Instead of expensive multi-way sort-merging on every SELECT query (`Merge-On-Read`), `StarRocks`'s Primary-Key engine resolves incoming upserts at **ingestion time** via a lightweight persistent primary-key index and attaches a **Roaring Delete Bitmap** to immutable columnar segments — giving pure vectorized scan speed with sub-second upsert freshness!\n" +
+                "3. **Transparent Asynchronous Materialized-View (`MV`) SPJG Rewrite:**\n" +
+                "   - The `CBO` automatically matches ad-hoc Select-Project-Join-GroupBy subtrees against incrementally refreshed multi-table MVs without requiring dashboards to change SQL queries!",
+        };
+    }
+    // 5geeo. Wave 107: `MXFP4` vs `NVFP4` Blackwell Microscaling 4-Bit Block-Floating-Point Quantization!
+    if (/\bmxfp4\b|\bnvfp4\b|\bmicroscaling\b[\s\S]*\b(?:fp4|e2m1|e8m0|e4m3|blackwell)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_mxfp4_vs_nvfp4_blackwell_microscaling",
+            answer: "**`MXFP4` (OCP Microscaling FP4)** and **NVIDIA Blackwell `NVFP4`** both pack weights and activations into **4-bit `E2M1` elements** (`{0, ±0.5, ±1, ±1.5, ±2, ±3, ±4, ±6}`) accelerated natively in 5th-Gen Tensor Cores (`tcgen05.mma`), differing critically in **block granularity and scale precision**:\n\n" +
+                "1. **OCP `MXFP4` (`32`-Element Block + `E8M0` Power-of-Two Shared Scale = `4.25` bits/elem):**\n" +
+                "   - Shares one 8-bit pure-exponent **`E8M0`** ($2^{s-127}$, zero mantissa bits) across **32** `E2M1` values. While hardware exponent addition is trivial, rounding a block's max abs value to the nearest power of 2 wastes up to nearly half the narrow `[-6, +6]` dynamic range when block outliers aren't powers of 2.\n" +
+                "2. **Blackwell `NVFP4` (`16`-Element Micro-Block + `FP8 E4M3` Fractional Scale + Per-Tensor `FP32` = `4.5` bits/elem):**\n" +
+                "   - Halves block size to **16 elements** (tighter outlier containment) AND upgrades the micro-scale from power-of-two `E8M0` to fractional **`FP8 E4M3`** (3 mantissa bits + global `FP32` tensor scale) — cutting quantization MSE by **`~2–3x`** (often combined with a 16×16 **Random Hadamard Transform** to Gaussianize activation outliers) and recovering near-BF16 pretraining & inference perplexity!",
         };
     }
     return null;

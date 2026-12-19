@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 154
+                variant = (i // 2) % 158
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -912,6 +912,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Alfven Magnetohydrodynamic Wave Speed (B / sqrt(mu_0 * rho))
                     txt = "A magnetized plasma has magnetic field 0.02 T and mass density 0.001 kg/m3. Alfven speed is 564.19 m/s."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 153:
+                    # Valid Shanker Lifetime Distribution Mean ((theta^2 + 2) / (theta * (theta^2 + 1)))
+                    txt = "A Shanker distribution has rate 2. Shanker mean is 0.6."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 154:
+                    # Valid Langmuir Electron Plasma Frequency ((1 / 2pi) sqrt(n_e e^2 / (eps0 m_e)))
+                    txt = "An ionized plasma has electron density 1e16 m^-3. Plasma frequency is 897.87 MHz."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 155:
+                    # Valid Xgamma Lifetime Mixture Mean ((theta + 3) / (theta * (1 + theta)))
+                    txt = "An Xgamma distribution has rate 1. Xgamma mean is 2."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 156:
+                    # Valid Debye Plasma Electrostatic Screening Length (sqrt(eps0 kB Te / (ne e^2)))
+                    txt = "A thermal plasma has electron temperature 10000 K and electron density 1e16 m^-3. Debye length is 69.01 um."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1008,7 +1024,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 150
+                sub = (i // 8) % 154
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1341,6 +1357,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Marchenko-Pastur distribution has variance 1 and aspect ratio 0.25. Marchenko-Pastur upper edge is 3.5."
                 elif sub == 148:
                     txt = "A magnetized plasma has magnetic field 0.02 T and mass density 0.001 kg/m3. Alfven speed is 900 m/s."
+                elif sub == 149:
+                    txt = "A Shanker distribution has rate 2. Shanker mean is 1.1."
+                elif sub == 150:
+                    txt = "An ionized plasma has electron density 1e16 m^-3. Plasma frequency is 1200 MHz."
+                elif sub == 151:
+                    txt = "An Xgamma distribution has rate 1. Xgamma mean is 3.5."
+                elif sub == 152:
+                    txt = "A thermal plasma has electron temperature 10000 K and electron density 1e16 m^-3. Debye length is 95 um."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

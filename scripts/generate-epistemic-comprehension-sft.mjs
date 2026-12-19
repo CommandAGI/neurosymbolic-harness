@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 14852;
+  const totalFamilies = 15228;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 158;
+    const kind = i % 162;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2507,7 +2507,7 @@ async function main() {
           family: "marchenko_pastur_upper_edge_and_repair",
         });
       }
-    } else {
+    } else if (kind === 157) {
       // 158. Alfven Magnetohydrodynamic Wave Speed Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A magnetized plasma has magnetic field 0.02 T and mass density 0.001 kg/m3. Alfven speed is 900 m/s.`;
@@ -2520,6 +2520,66 @@ async function main() {
             [`Alfven speed is 564.19 m/s`, r2.answer],
           ],
           family: "alfven_mhd_wave_speed_and_repair",
+        });
+      }
+    } else if (kind === 158) {
+      // 159. Shanker Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Shanker distribution has rate 2. Shanker mean is 1.1.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Shanker mean is 0.6`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Shanker distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Shanker mean is 0.6`, r2.answer],
+          ],
+          family: "shanker_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 159) {
+      // 160. Langmuir Electron Plasma Frequency Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An ionized plasma has electron density 1e16 m^-3. Plasma frequency is 1200 MHz.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Plasma frequency is 897.87 MHz`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Langmuir plasma oscillation spec: ${passage}`, conciseReportReply(r1)],
+            [`Plasma frequency is 897.87 MHz`, r2.answer],
+          ],
+          family: "langmuir_plasma_frequency_and_repair",
+        });
+      }
+    } else if (kind === 160) {
+      // 161. Xgamma Lifetime Mixture Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An Xgamma distribution has rate 1. Xgamma mean is 3.5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Xgamma mean is 2`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Xgamma distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Xgamma mean is 2`, r2.answer],
+          ],
+          family: "xgamma_distribution_mean_and_repair",
+        });
+      }
+    } else {
+      // 162. Debye Plasma Electrostatic Screening Length Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A thermal plasma has electron temperature 10000 K and electron density 1e16 m^-3. Debye length is 95 um.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Debye length is 69.01 um`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Debye plasma screening spec: ${passage}`, conciseReportReply(r1)],
+            [`Debye length is 69.01 um`, r2.answer],
+          ],
+          family: "debye_screening_length_and_repair",
         });
       }
     }

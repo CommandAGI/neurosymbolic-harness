@@ -16,7 +16,6 @@ import {
   parseChecklist,
   parseVseDocument,
   parseWorldDocument,
-  removeLast3dTsxElement,
   toggleChecklistLine,
   type Parsed3DPart,
   type VseClip,
@@ -103,6 +102,49 @@ function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename
         : "200.0";
     let smokeCall = `${fnName}(${smokeArgs})`;
     let desc = `${fnName}(${params.join(", ")})`;
+
+    const condRetM =
+      /\b(?:that\s+)?returns?\s+`?([^`;\n]+?)`?\s+(?:when|if)\s+`?([^`;\n]+?)`?\s+(?:and|else|,\s*(?:and\s+)?(?:returns?\s+)?)\s*(?:returns?\s+)?`?([^`;\n]+?)`?(?:\s+otherwise)?(?:\s*$|[.;\n])/i.exec(
+        prompt,
+      );
+    const usesSeqParam = (pName: string) =>
+      new RegExp(`\\b(?:sum|len|min|max|sorted)\\s*\\(\\s*${pName}\\b|\\bin\\s+${pName}\\b`).test(prompt);
+    const effectiveSig =
+      rawParamSpecs.length > 0
+        ? rawParamSpecs
+            .map((p) => {
+              const tAnn = usesSeqParam(p.name) ? "list[float]" : "float";
+              return p.defVal ? `${p.name}: ${tAnn} = ${p.defVal}` : `${p.name}: ${tAnn}`;
+            })
+            .join(", ")
+        : "x: float";
+    const effectiveSmokeArgs =
+      rawParamSpecs.length > 0
+        ? rawParamSpecs
+            .map((p, i) =>
+              p.defVal ?? (usesSeqParam(p.name) ? "[10.0, 20.0, 30.0]" : i === 0 ? "200.0" : i === 1 ? "120.0" : "8.5"),
+            )
+            .join(", ")
+        : "200.0";
+    smokeCall = `${fnName}(${effectiveSmokeArgs})`;
+
+    if (
+      condRetM &&
+      isSafePythonInlineExpr(condRetM[1]) &&
+      isSafePythonInlineExpr(condRetM[2]) &&
+      isSafePythonInlineExpr(condRetM[3]) &&
+      params.some((p) => new RegExp(`\\b${p}\\b`).test(`${condRetM[1]} ${condRetM[2]} ${condRetM[3]}`))
+    ) {
+      const retAnn = /^\s*\[/.test(condRetM[1].trim()) || /^\s*\[/.test(condRetM[3].trim()) ? "list[float]" : "float";
+      const code =
+        `${importHeader}def ${fnName}(${effectiveSig}) -> ${retAnn}:\n` +
+        `    if ${condRetM[2].trim()}:\n` +
+        `        return ${condRetM[1].trim()}\n` +
+        `    return ${condRetM[3].trim()}\n\n` +
+        `if __name__ == "__main__":\n` +
+        `    print(f"${smokeCall} = {${smokeCall}}")\n`;
+      return { filename: explicitFilename, code, fnName, description: desc };
+    }
 
     const retExprM = /\b(?:that\s+)?returns?\s+(.+?)(?:\s*$|[;\n]|\.\s)/i.exec(prompt);
     const cleanedRetExpr = retExprM
@@ -1883,27 +1925,55 @@ export async function runWorkspaceAgentTurn(params: {
       actionNote = `Cleared all parts in \`${target}\`.`;
       steps.push({ tool: "fs_edit", args: { path: target, op: "clear" }, ok: true, summary: `Cleared ${target}`, path: target });
     } else if (/\b(remove|delete)\b/i.test(lo) && parsed.parts.length > 0) {
-      // Check if user named a specific part ("remove the pinky", "delete the wrist servo") vs "remove last part"
-      const namedTargetM = /\b(?:remove|delete)\s+(?:the\s+)?([a-z0-9][a-z0-9\s_-]{1,32}?)(?:\s+(?:from|in)\s+.*)?[?.!]*$/i.exec(text);
+      // Support both pure removal ("remove the pinky") AND compound remove + add ("remove the spindle head from gantry_cell.3d.tsx and add a laser cutter head above")!
+      const compoundAddIdx = text.search(/\b(?:and\s+)?(?:then\s+)?(?:add|attach|mount|insert|place)\b/i);
+      const removeSegment = compoundAddIdx > 0 ? text.slice(0, compoundAddIdx) : text;
+      const addSegmentAfterRemove = compoundAddIdx > 0 ? text.slice(compoundAddIdx).replace(/^and\s+(?:then\s+)?/i, "") : "";
+      const namedTargetM = /\b(?:remove|delete)\s+(?:the\s+)?([a-z0-9][a-z0-9\s_-]{1,32}?)(?:\s+(?:from|in)\s+.*)?[?.!,\s]*$/i.exec(
+        removeSegment,
+      );
       const queryPart = namedTargetM?.[1]?.trim().toLowerCase() || "";
       const matchedNamed =
         queryPart && !/^(?:last|last\s+part|part|shape|element)$/i.test(queryPart)
           ? parsed.parts.filter((p) => p.name.toLowerCase().includes(queryPart) || p.id.toLowerCase().includes(queryPart.replace(/\s+/g, "_")))
           : [];
+      let keptParts = parsed.parts;
+      let removeDesc = "";
       if (matchedNamed.length > 0) {
         const dropIds = new Set(matchedNamed.map((p) => p.id));
-        const kept = parsed.parts.filter((p) => !dropIds.has(p.id));
-        src = insert3dTsxElements(clear3dTsxElements(src), kept);
-        workspaces.writeFile(chatId, target, src, "DICK", `Removed ${matchedNamed.length} part(s) matching "${queryPart}" from ${target}`);
-        touched.add(target);
-        actionNote = `Removed **${matchedNamed.map((p) => p.name).join(", ")}** from \`${target}\`.`;
-        steps.push({ tool: "fs_edit", args: { path: target, removed: matchedNamed.map((p) => p.name) }, ok: true, summary: `Removed ${matchedNamed.length} part(s) from ${target}`, path: target });
+        keptParts = parsed.parts.filter((p) => !dropIds.has(p.id));
+        removeDesc = `Removed **${matchedNamed.map((p) => p.name).join(", ")}**`;
       } else {
-        src = removeLast3dTsxElement(src);
-        workspaces.writeFile(chatId, target, src, "DICK", `Removed last part in ${target}`);
+        keptParts = parsed.parts.slice(0, -1);
+        removeDesc = `Removed the last part`;
+      }
+      if (addSegmentAfterRemove) {
+        const newParts = synthesize3dPartsFromDescription(addSegmentAfterRemove, keptParts.length, contextSubject, keptParts);
+        const combined = [...keptParts, ...newParts];
+        src = insert3dTsxElements(clear3dTsxElements(src), combined);
+        workspaces.writeFile(chatId, target, src, "DICK", `${removeDesc} & added ${newParts.length} part(s) in ${target}`);
         touched.add(target);
-        actionNote = `Removed the last part from \`${target}\`.`;
-        steps.push({ tool: "fs_edit", args: { path: target, op: "remove_last" }, ok: true, summary: `Removed last part from ${target}`, path: target });
+        const previewNames = newParts.slice(0, 6).map((p) => `**${p.name}**`).join(", ");
+        actionNote = `${removeDesc} and added **${newParts.length} part${newParts.length === 1 ? "" : "s"}** (${previewNames}) in \`${target}\`.`;
+        steps.push({
+          tool: "fs_edit",
+          args: { path: target, removed: matchedNamed.map((p) => p.name), added: newParts.map((p) => `${p.name}:${p.shape}`) },
+          ok: true,
+          summary: `Removed ${matchedNamed.length || 1} part(s) & added ${newParts.length} part(s) in ${target}`,
+          path: target,
+        });
+      } else {
+        src = insert3dTsxElements(clear3dTsxElements(src), keptParts);
+        workspaces.writeFile(chatId, target, src, "DICK", `${removeDesc} from ${target}`);
+        touched.add(target);
+        actionNote = `${removeDesc} from \`${target}\`.`;
+        steps.push({
+          tool: "fs_edit",
+          args: { path: target, removed: matchedNamed.map((p) => p.name) },
+          ok: true,
+          summary: `Removed ${matchedNamed.length || 1} part(s) from ${target}`,
+          path: target,
+        });
       }
     } else if (
       /\b(recolor|paint|color)\b/i.test(lo) &&
