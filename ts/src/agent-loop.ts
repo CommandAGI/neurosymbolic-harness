@@ -2059,7 +2059,7 @@ export async function runWorkspaceAgentTurn(params: {
 
   // ── 8. Incremental Python Module Edit, Live Function Evaluation & Verified Script Authoring ──
   const pyPatchM =
-    /\b(?:update|edit|modify|change|patch)\s+["'`]?([a-zA-Z0-9_.-]+\.py)["'`]?\s+(?:so(?:\s+that)?|to\s+make)\s+(?:([a-zA-Z_][a-zA-Z0-9_]*)\s+)?returns?\s+([^\s]+(?:\s*[-+*/]\s*[^\s]+)*)\s+(?:when|if)\s+([^.;\n]+?)(?:\s*$|[.;])/i.exec(
+    /\b(?:update|edit|modify|change|patch)\s+["'`]?([a-zA-Z0-9_.-]+\.py)["'`]?\s+(?:so(?:\s+that)?|to\s+make)\s+(?:["'`]?([a-zA-Z_][a-zA-Z0-9_]*)["'`]?\s+)?returns?\s+["'`]?([^"'`;\n]+?)["'`]?\s+(?:when|if)\s+["'`]?([^"'`;.\n]+?)["'`]?(?:\s*$|[.;])/i.exec(
       text
     );
   if (pyPatchM) {

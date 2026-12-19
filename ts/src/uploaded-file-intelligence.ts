@@ -166,7 +166,7 @@ function analyzeTabularCsv(file: TextFileInput, prompt: string): FileIntelligenc
   const asksTotal = /\b(total|sum|overall|combined)\b/i.test(lo);
   const asksAvg = /\b(average|mean)\b/i.test(lo);
   const asksPercentile = /\b(percentile|p50|p90|p95|p99|median|quantile|quartile)\b/i.test(lo);
-  const asksSpikesOrErrors = /\b(error|fail|spike|outlier|anomal|alert|incident|status)\b/i.test(lo);
+  const asksSpikesOrErrors = /\b(errors?|fails?|failures?|spikes?|outliers?|anomal(?:y|ies)|alerts?|incidents?|status)\b/i.test(lo);
 
   const parts: string[] = [];
   if (asksHighest) {

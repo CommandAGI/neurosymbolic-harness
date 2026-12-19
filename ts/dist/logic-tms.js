@@ -447,7 +447,11 @@ export class ProbabilisticLogicTMS {
  * and open relational questions ("what do elephants have?") into formal logic queries.
  */
 export function parsePolarOrRelationalQuery(text) {
-    const s = text.trim().replace(/[?!.]+$/, "").trim();
+    const s = text
+        .trim()
+        .replace(/[?!.]+$/, "")
+        .replace(/,\s*(?:given(?:\s+that)?|assuming(?:\s+that)?|knowing(?:\s+that)?|since|whereas)\s+[\s\S]+$/i, "")
+        .trim();
     // 1. "do/does <subj> have <obj>?" -> HasA(subj, obj)
     const hasM = /^(?:do|does)\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32}?)\s+have\s+(?:a\s+|an\s+|the\s+)?([a-z0-9\s-]{2,32})$/i.exec(s);
     if (hasM)

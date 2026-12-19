@@ -2143,6 +2143,102 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const beniniM = !matchedAny
+                ? /^(?:a\s+|the\s+)?benini\s+distribution\s+has\s+scale\s+(\d+(?:\.\d+)?)\s+and\s+quadratic\s+shape\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (beniniM) {
+                const sigBn = Number(beniniM[1]);
+                const betaBn = Number(beniniM[2]);
+                if (sigBn > 0 && betaBn > 0) {
+                    const expMed = sigBn * Math.exp(Math.sqrt(Math.LN2 / betaBn));
+                    definedInText["benini distribution"] = "Benini(sigma, beta) log-quadratic heavy-tailed severity distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "benini distribution",
+                        relation: `BeniniSpec:${sigBn}|${betaBn}`,
+                        object: `Benini(sigma=${sigBn}, beta=${betaBn})`,
+                        numericValue: expMed,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const fabryPerotM = !matchedAny
+                ? /^(?:a\s+|the\s+)?fabry[-\s–]*p[eé]rot\s+(?:optical\s+)?cavity\s+has\s+mirror\s+reflectivity\s+(\d+(?:\.\d+)?)\s*(%)?$/i.exec(sClean)
+                : null;
+            if (fabryPerotM) {
+                const rawR = Number(fabryPerotM[1]);
+                const isPct = Boolean(fabryPerotM[2]) || rawR > 1;
+                const rFrac = isPct ? rawR / 100 : rawR;
+                if (rFrac > 0 && rFrac < 1) {
+                    const expFinesse = (Math.PI * Math.sqrt(rFrac)) / (1 - rFrac);
+                    definedInText["fabry perot cavity"] = "Fabry-Pérot multiple-beam optical resonator";
+                    definedInText["fabry-perot cavity"] = "Fabry-Pérot multiple-beam optical resonator";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "fabry perot cavity",
+                        relation: `FabryPerotSpec:${rFrac}`,
+                        object: `FabryPerot(R=${rFrac})`,
+                        numericValue: expFinesse,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const birnbaumM = !matchedAny
+                ? /^(?:a\s+|the\s+)?birnbaum[-\s–]*saunders\s+(?:fatigue\s+)?distribution\s+has\s+shape\s+(\d+(?:\.\d+)?)\s+and\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (birnbaumM) {
+                const alphaBs = Number(birnbaumM[1]);
+                const betaBs = Number(birnbaumM[2]);
+                if (alphaBs > 0 && betaBs > 0) {
+                    const expVar = Math.pow(alphaBs * betaBs, 2) * (1 + 1.25 * alphaBs * alphaBs);
+                    definedInText["birnbaum saunders distribution"] = "Birnbaum-Saunders(alpha, beta) cyclic crack-growth fatigue-life distribution";
+                    definedInText["birnbaum-saunders distribution"] = "Birnbaum-Saunders(alpha, beta) cyclic crack-growth fatigue-life distribution";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "birnbaum saunders distribution",
+                        relation: `BirnbaumSaundersSpec:${alphaBs}|${betaBs}`,
+                        object: `BirnbaumSaunders(alpha=${alphaBs}, beta=${betaBs})`,
+                        numericValue: expVar,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const rocheSpecM = !matchedAny
+                ? /^(?:a\s+|the\s+)?planet\s+of\s+radius\s+(\d+(?:\.\d+)?)\s*km\s+and\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s+is\s+orbited\s+by\s+a\s+rigid\s+moon\s+of\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3$/i.exec(sClean)
+                : null;
+            if (rocheSpecM) {
+                const rPlanetKm = Number(rocheSpecM[1]);
+                const rhoPlanet = Number(rocheSpecM[2]);
+                const rhoMoon = Number(rocheSpecM[3]);
+                if (rPlanetKm > 0 && rhoPlanet > 0 && rhoMoon > 0) {
+                    const dRocheKm = rPlanetKm * Math.cbrt((2 * rhoPlanet) / rhoMoon);
+                    definedInText["roche limit"] = "Rigid-body gravitational tidal disruption radius";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "roche limit",
+                        relation: `RocheRigidSpec:${rPlanetKm}|${rhoPlanet}|${rhoMoon}`,
+                        object: `Roche(R=${rPlanetKm} km, rho_M=${rhoPlanet}, rho_m=${rhoMoon})`,
+                        numericValue: dRocheKm,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -2612,6 +2708,7 @@ export class EpistemicComprehensionEngine {
                             subject: subj,
                             relation: "EventOccurred",
                             object: verbTok || "occur",
+                            scopeCondition: sentenceScope,
                             negated: isNeg,
                             status: "admitted",
                         });
@@ -2876,6 +2973,7 @@ export class EpistemicComprehensionEngine {
                             subject: subj,
                             relation: "HasProperty",
                             object: propObj,
+                            scopeCondition: sentenceScope,
                             quantifier: isExist ? "existential" : "universal",
                             defeasible: isDefeasibleDefault,
                             exceptionOverride: isExceptionOverride,
@@ -3028,6 +3126,7 @@ export class EpistemicComprehensionEngine {
                             subject: subj,
                             relation: `Action:${verb}`,
                             object: obj,
+                            scopeCondition: sentenceScope,
                             status: "admitted",
                         });
                         matchedAny = true;
@@ -3078,6 +3177,7 @@ export class EpistemicComprehensionEngine {
             "series", "inductance", "capacitance", "resistance", "voltage", "ideal",
             "frechet", "fréchet", "burr", "orbital", "period", "exoplanet", "cone", "half", "angle", "supersonic",
             "dagum", "gompertz", "frailty", "jurin", "capillary", "rise", "midpoint", "coil",
+            "benini", "fabry", "perot", "pérot", "finesse", "cavity", "birnbaum", "saunders", "fatigue", "roche", "tidal", "limit",
         ]);
         const isKnownFn = opts.isKnownSymbol;
         const isEntityGrounded = (entityPhrase) => {
@@ -3618,7 +3718,7 @@ export class EpistemicComprehensionEngine {
             }
         }
         // Fixed-Point Propositional Event Truth Propagation (Forward Modus Ponens + Backward Modus Tollens + Constructive Dilemma / Proof by Cases)!
-        const eventFacts = claims.filter((c) => c.kind === "property_rel" && c.relation === "EventOccurred" && c.status === "admitted");
+        const eventFacts = claims.filter((c) => c.kind === "property_rel" && c.relation === "EventOccurred" && !c.scopeCondition && c.status === "admitted");
         const disjEventClaims = claims.filter((c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveEvent:") && c.status === "admitted");
         const disjFailureClaims = claims.filter((c) => c.kind === "property_rel" && c.relation === "DisjunctiveFailure" && c.status === "admitted");
         const uncondCausal = claims.filter((c) => c.kind === "causal_edge" && !c.scopeCondition && c.status === "admitted");
@@ -9205,6 +9305,147 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 100a (147th Family): Benini Log-Quadratic Distribution Median Reconciliation (`Median = sigma * exp(sqrt(ln(2) / beta))`)!
+        const beniniSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BeniniSpec:") && c.status === "admitted");
+        for (const bns of beniniSpecs) {
+            const [sStr, bStr] = bns.relation.slice("BeniniSpec:".length).split("|");
+            const sigBn = Number(sStr);
+            const betaBn = Number(bStr);
+            const expMed = Number(bns.numericValue.toFixed(4));
+            const bnClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bbenini\s+median\b/i.test(c.subject));
+            if (bnClaim) {
+                const bnOk = Math.abs(bnClaim.numericValue - expMed) <= 0.015;
+                if (!bnOk) {
+                    quantErrors++;
+                    bnClaim.status = "quarantined";
+                    bnClaim.quarantineReason = `Violates Benini(σ=${sigBn}, β=${betaBn}) median σ·exp(√(ln 2 / β)) = ${expMed} (stated ${bnClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${bns.sentenceIndex} & ${bnClaim.sentenceIndex}`,
+                        detail: `Benini median mismatch (${sigBn}·exp(√(ln 2 / ${betaBn})) = ${expMed}): disagrees with stated ${bnClaim.subject} (${bnClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{Benini}(\\sigma=${sigBn}, \\beta=${betaBn})$** ($S(x) = \\exp(-\\beta(\\ln(x/\\sigma))^2)$), $\\operatorname{Median}(X) = \\sigma \\exp(\\sqrt{\\ln 2 / \\beta}) = ${expMed}$, whereas sentence ${bnClaim.sentenceIndex} states **${bnClaim.object}** — should **${bnClaim.subject}** be **${expMed}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "benini_distribution_median_reconciliation",
+                    question: `Closed-book Benini median: Does stated ${bnClaim.subject} (${bnClaim.object}) equal ${expMed}?`,
+                    expected: `${expMed}`,
+                    actual: `${bnClaim.numericValue}`,
+                    passed: bnOk,
+                });
+            }
+        }
+        // Wave 100b (148th Family): Fabry–Pérot Optical Cavity Reflectivity Finesse Conservation (`F = pi * sqrt(R) / (1 - R)`)!
+        const fpSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("FabryPerotSpec:") && c.status === "admitted");
+        for (const fps of fpSpecs) {
+            const rFrac = Number(fps.relation.slice("FabryPerotSpec:".length));
+            const expFin = Number(fps.numericValue.toFixed(4));
+            const fpClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:cavity|fabry[-\s–]*p[eé]rot)\s+finesse\b/i.test(c.subject));
+            if (fpClaim) {
+                const fpOk = Math.abs(fpClaim.numericValue - expFin) <= 0.02;
+                if (!fpOk) {
+                    quantErrors++;
+                    fpClaim.status = "quarantined";
+                    fpClaim.quarantineReason = `Violates Fabry–Pérot reflectivity finesse F = π√R / (1 − R) = ${expFin} (stated ${fpClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${fps.sentenceIndex} & ${fpClaim.sentenceIndex}`,
+                        detail: `Fabry–Pérot finesse mismatch (π·√${rFrac} / (1 − ${rFrac}) = ${expFin}): disagrees with stated ${fpClaim.subject} (${fpClaim.object}).`,
+                        clarifyingQuestion: `By the **Fabry–Pérot Cavity Finesse Formula** ($\\mathcal{F} = \\frac{\\pi\\sqrt{R}}{1 - R}$ for $R = ${rFrac}$), **${fpClaim.subject} = ${expFin}**, whereas sentence ${fpClaim.sentenceIndex} states **${fpClaim.object}** — should **${fpClaim.subject}** be **${expFin}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "fabry_perot_finesse_conservation",
+                    question: `Closed-book Fabry-Pérot finesse: Does stated ${fpClaim.subject} (${fpClaim.object}) equal ${expFin}?`,
+                    expected: `${expFin}`,
+                    actual: `${fpClaim.numericValue}`,
+                    passed: fpOk,
+                });
+            }
+        }
+        // Wave 101a (149th Family): Birnbaum–Saunders Fatigue-Life Distribution Variance Reconciliation (`Var = (alpha * beta)^2 * (1 + 5/4 * alpha^2)`)!
+        const bsSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BirnbaumSaundersSpec:") && c.status === "admitted");
+        for (const bss of bsSpecs) {
+            const [aStr, bStr] = bss.relation.slice("BirnbaumSaundersSpec:".length).split("|");
+            const aBs = Number(aStr);
+            const bBs = Number(bStr);
+            const expVar = Number(bss.numericValue.toFixed(4));
+            const bsClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bbirnbaum[-\s–]*saunders\s+variance\b/i.test(c.subject));
+            if (bsClaim) {
+                const bsOk = Math.abs(bsClaim.numericValue - expVar) <= 0.02;
+                if (!bsOk) {
+                    quantErrors++;
+                    bsClaim.status = "quarantined";
+                    bsClaim.quarantineReason = `Violates Birnbaum-Saunders(α=${aBs}, β=${bBs}) variance (αβ)²(1 + 5α²/4) = ${expVar} (stated ${bsClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${bss.sentenceIndex} & ${bsClaim.sentenceIndex}`,
+                        detail: `Birnbaum-Saunders variance mismatch ((${aBs}·${bBs})²·(1 + 1.25·${aBs}²) = ${expVar}): disagrees with stated ${bsClaim.subject} (${bsClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{BirnbaumSaunders}(\\alpha=${aBs}, \\beta=${bBs})$**, $\\operatorname{Var}(T) = (\\alpha\\beta)^2\\!\\left(1 + \\frac{5}{4}\\alpha^2\\right) = ${expVar}$, whereas sentence ${bsClaim.sentenceIndex} states **${bsClaim.object}** — should **${bsClaim.subject}** be **${expVar}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "birnbaum_saunders_variance_reconciliation",
+                    question: `Closed-book Birnbaum-Saunders variance: Does stated ${bsClaim.subject} (${bsClaim.object}) equal ${expVar}?`,
+                    expected: `${expVar}`,
+                    actual: `${bsClaim.numericValue}`,
+                    passed: bsOk,
+                });
+            }
+        }
+        // Wave 101b (150th Milestone Family!): Roche Rigid-Body Tidal Disruption Radius Conservation (`d_R = R_M * (2 * rho_M / rho_m)^(1/3)`)!
+        const rocheSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("RocheRigidSpec:") && c.status === "admitted");
+        for (const rcs of rocheSpecs) {
+            const [rStr, rhoMStr, rhomStr] = rcs.relation.slice("RocheRigidSpec:".length).split("|");
+            const rKm = Number(rStr);
+            const rhoM = Number(rhoMStr);
+            const rhom = Number(rhomStr);
+            const expKm = Number(rcs.numericValue.toFixed(4));
+            const rcClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:rigid\s+)?roche\s+(?:tidal\s+)?(?:limit|radius)\b/i.test(c.subject));
+            if (rcClaim) {
+                const uLbl = (rcClaim.numericUnit || "km").trim();
+                const dispExp = `${expKm} ${uLbl}`;
+                const rcOk = Math.abs(rcClaim.numericValue - expKm) <= 0.1;
+                if (!rcOk) {
+                    quantErrors++;
+                    rcClaim.status = "quarantined";
+                    rcClaim.quarantineReason = `Violates Roche rigid tidal limit d_R = R_M · (2 ρ_M / ρ_m)^(1/3) = ${dispExp} (stated ${rcClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${rcs.sentenceIndex} & ${rcClaim.sentenceIndex}`,
+                        detail: `Roche rigid limit mismatch (${rKm}·(2·${rhoM}/${rhom})^(1/3) = ${dispExp}): disagrees with stated ${rcClaim.subject} (${rcClaim.object}).`,
+                        clarifyingQuestion: `By **Roche's Rigid-Satellite Tidal Limit** ($d_R = R_M\\left(2\\frac{\\rho_M}{\\rho_m}\\right)^{1/3}$), **${rcClaim.subject} = ${dispExp}**, whereas sentence ${rcClaim.sentenceIndex} states **${rcClaim.object}** — should **${rcClaim.subject}** be **${dispExp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "roche_rigid_tidal_limit_conservation",
+                    question: `Closed-book Roche rigid tidal limit: Does stated ${rcClaim.subject} (${rcClaim.object}) equal ${dispExp}?`,
+                    expected: dispExp,
+                    actual: rcClaim.object,
+                    passed: rcOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -10633,6 +10874,45 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
+        // 2b-2z. Scoped Operational Regime Follow-Up QA ("Above 80 bar, what happens to relief valve?" / "Below 50 bar, what happens to relief valve?")
+        const { scopeCondition: askedScope, coreSentence: askedCore } = extractLeadingOrTrailingRegime(prompt.trim().replace(/[?!.]+$/, ""));
+        if (askedScope) {
+            const askedCoreLo = askedCore.toLowerCase();
+            const scopedPool = [
+                ...latest.admittedClaims.filter((c) => Boolean(c.scopeCondition)),
+                ...this.reports.flatMap((r) => r.admittedClaims).filter((c) => Boolean(c.scopeCondition)),
+            ];
+            const hitScoped = scopedPool.find((c) => c.scopeCondition?.toLowerCase() === askedScope.toLowerCase() &&
+                c.subject &&
+                (askedCoreLo.includes(c.subject.toLowerCase()) ||
+                    c.subject
+                        .toLowerCase()
+                        .split(/\s+/)
+                        .filter((w) => w.length >= 3)
+                        .every((w) => askedCoreLo.includes(w))));
+            if (hitScoped) {
+                let predDesc = "";
+                if (hitScoped.relation === "EventOccurred") {
+                    predDesc = hitScoped.negated ? `does **not** ${hitScoped.object}` : `**${hitScoped.object}s**`;
+                }
+                else if (hitScoped.relation.startsWith("Action:")) {
+                    const actV = hitScoped.relation.slice("Action:".length);
+                    predDesc = `**${actV}s ${hitScoped.object}**`;
+                }
+                else if (hitScoped.kind === "causal_edge") {
+                    predDesc = `${hitScoped.polarity === -1 ? "**prevents/decreases**" : "**causes/drives**"} **${hitScoped.object}**`;
+                }
+                else {
+                    predDesc = `${hitScoped.negated ? "is **not** " : "is "}**${hitScoped.object}**`;
+                }
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_scoped_regime_query",
+                    answer: `**Under \`${hitScoped.scopeCondition}\`:** **${hitScoped.subject}** ${predDesc} ` +
+                        `*(grounded in admitted claim \`[S${hitScoped.sentenceIndex}]\` of \`${latest.ingestionId}\`: "${hitScoped.rawSentence}")*.`,
+                };
+            }
+        }
         // 2b-3. Multi-Hop Taxonomic + Action + Nominalized-Process Follow-Up QA ("Which organelle oxidizes pyruvate, and what does that end up producing?")
         const whichTaxonM = /\bwhich\s+([a-zA-Z][a-zA-Z0-9_-]*)\s+([a-zA-Z]+)\s+([a-zA-Z][a-zA-Z0-9_-]*)/i.exec(prompt);
         if (whichTaxonM) {
@@ -10968,7 +11248,7 @@ export class EpistemicComprehensionEngine {
                 (c.relation === "EventOccurred" || c.relation.startsWith("DisjunctiveEvent:") || c.relation === "DisjunctiveFailure"))
                 ? latest.admittedClaims
                 : allAdmitted;
-            const admEvents = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "EventOccurred");
+            const admEvents = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "EventOccurred" && !c.scopeCondition);
             const admDisjEvents = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveEvent:"));
             const admDisjFailures = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "DisjunctiveFailure");
             const admCausal = scopeClaims.filter((c) => c.kind === "causal_edge" && !c.scopeCondition);
@@ -12163,6 +12443,35 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_gompertz_initial_hazard_query",
                     answer: `**Gompertz Initial Hazard $h(0) = ${h0}$** — for $\\operatorname{Gompertz}(\\eta=${etaG}, b=${bG})$ in \`${latest.ingestionId}\`, $h(0) = \\eta b e^{0} = ${h0}$.`,
+                };
+            }
+        }
+        // Wave 100a QA: Admitted Benini e-Fold Survival Probability (`S(e * sigma) = exp(-beta)`)!
+        if (/\bbenini\s+(?:e[-\s]*fold\s+)?survival\b/i.test(prompt)) {
+            const admBn = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BeniniSpec:"));
+            if (admBn) {
+                const [, bStr] = admBn.relation.slice("BeniniSpec:".length).split("|");
+                const betaBn = Number(bStr);
+                const sVal = Number(Math.exp(-betaBn).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_benini_efold_survival_query",
+                    answer: `**Benini $e$-Fold Survival $S(e\\sigma) = ${sVal}$** — for $\\operatorname{Benini}(\\beta=${betaBn})$ in \`${latest.ingestionId}\`, $S(e\\sigma) = \\exp(-\\beta (\\ln e)^2) = e^{-${betaBn}} = ${sVal}$.`,
+                };
+            }
+        }
+        // Wave 101a QA: Admitted Birnbaum–Saunders Mean Fatigue Life (`E[T] = beta * (1 + 0.5 * alpha^2)`)!
+        if (/\bbirnbaum[-\s–]*saunders\s+mean\b/i.test(prompt)) {
+            const admBs = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BirnbaumSaundersSpec:"));
+            if (admBs) {
+                const [aStr, bStr] = admBs.relation.slice("BirnbaumSaundersSpec:".length).split("|");
+                const aBs = Number(aStr);
+                const bBs = Number(bStr);
+                const meanVal = Number((bBs * (1 + 0.5 * aBs * aBs)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_birnbaum_saunders_mean_query",
+                    answer: `**Birnbaum–Saunders Mean = ${meanVal}** — for $\\operatorname{BirnbaumSaunders}(\\alpha=${aBs}, \\beta=${bBs})$ in \`${latest.ingestionId}\`, $\\mathbb{E}[T] = \\beta(1 + \\frac{1}{2}\\alpha^2) = ${meanVal}$.`,
                 };
             }
         }

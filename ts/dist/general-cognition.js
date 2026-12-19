@@ -707,6 +707,32 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 100: Optics `Fabry–Pérot` Optical Cavity Reflectivity Finesse (`F = pi * sqrt(R) / (1 - R)`) & Free Spectral Range (`FSR = c / (2 * n * L)`) Solver!
+    if (/\bfabry[-\s–]*p[eé]rot\b/i.test(lo) && /\breflect(?:ivity|ance)\b/i.test(lo) && /\d/.test(prompt)) {
+        const rM = /\breflect(?:ivity|ance)(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\s*(%)?/i.exec(prompt);
+        const lenM = /\b(?:length|spacing|separation)(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt);
+        const idxM = /\brefractive\s+index(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (rM) {
+            const rawR = Number(rM[1]);
+            const rFrac = rM[2] || rawR > 1 ? rawR / 100 : rawR;
+            const nIdx = idxM ? Number(idxM[1]) : 1.0;
+            const lMeters = lenM
+                ? Number(lenM[1]) * (lenM[2].toLowerCase() === "mm" ? 1e-3 : lenM[2].toLowerCase() === "cm" ? 1e-2 : 1)
+                : 0.05;
+            if (rFrac > 0 && rFrac < 1 && nIdx > 0 && lMeters > 0) {
+                const finesse = (Math.PI * Math.sqrt(rFrac)) / (1 - rFrac);
+                const fsrGhz = 299792458 / (2 * nIdx * lMeters) / 1e9;
+                const fwhmMhz = (fsrGhz * 1000) / finesse;
+                return {
+                    handled: true,
+                    route: "general:fabry_perot_cavity_finesse_and_fsr",
+                    answer: `Analyzing the **Fabry–Pérot Optical Resonator** ($R = ${(rFrac * 100).toFixed(2)}\\%$, $L = ${lMeters}\\text{ m}$, $n = ${nIdx}$):\n\n` +
+                        `• **Reflectivity Finesse ($\\mathcal{F} = \\frac{\\pi\\sqrt{R}}{1 - R}$):** $$\\mathcal{F} = \\mathbf{${finesse.toFixed(4)}}$$\n` +
+                        `• **Free Spectral Range ($\\text{FSR} = \\frac{c}{2 n L}$):** $$\\text{FSR} = \\mathbf{${fsrGhz.toFixed(4)}\\text{ GHz}} \\quad (\\Delta\\nu_{\\text{FWHM}} = ${fwhmMhz.toFixed(3)}\\text{ MHz})$$`,
+                };
+            }
+        }
+    }
     // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
     if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
         const H_PLANCK = 6.62607015e-34;

@@ -9336,6 +9336,219 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 227: Audit #8 Regression Suite — Plural CSV Anomalies, Backtick Python AST Guard Patch + Edge-Case Eval, Full Workspace Inventory, Defeasible TMS Given-Clause, Inline Pearl do(X=0) & Scoped Regime QA ──
+  {
+    sessionId: "fuzz_audit8_csv_astpatch_inventory_tms_pearl_do_and_scoped_regime",
+    category: "audit8_multiturn_regressions",
+    turns: [
+      {
+        prompt: "which node has the highest latency_ms and are there any anomalies or errors in cluster_metrics.csv?",
+        files: [
+          {
+            name: "cluster_metrics.csv",
+            textContent:
+              "node,latency_ms,rps,status\ngpu-01,18.2,1420,ok\ngpu-02,19.5,1390,ok\ngpu-03,142.8,310,error\ngpu-04,17.9,1450,ok\ngpu-05,20.1,1375,ok",
+          },
+        ],
+        mustMatch: /gpu-03[\s\S]*142\.8[\s\S]*Anomalies \/ Error Spikes/,
+        expectFile: "cluster_metrics.csv",
+      },
+      {
+        prompt:
+          "write a python function `safe_ratio(total, count)` in `metrics_math.py` that returns `total / count` and run it",
+        mustMatch: /def safe_ratio[\s\S]*1\.6666/,
+        expectFile: "metrics_math.py",
+      },
+      {
+        prompt: "update `metrics_math.py` so `safe_ratio` returns `0.0` when `count == 0`",
+        mustMatch: /if count == 0:[\s\S]*return 0\.0/,
+        expectFile: "metrics_math.py",
+      },
+      {
+        prompt: "evaluate safe_ratio(150, 0) and safe_ratio(150, 3) against metrics_math.py",
+        mustMatch: /safe_ratio\(150, 0\) = 0\.0[\s\S]*safe_ratio\(150, 3\) = 50\.0/,
+        expectFile: "metrics_math.py",
+      },
+      {
+        prompt: "what did you just make in this workspace?",
+        mustMatch: /All files currently in this thread's workspace[\s\S]*metrics_math\.py[\s\S]*cluster_metrics\.csv/,
+      },
+      {
+        prompt: "do penguins fly, given birds normally fly but penguins are flightless birds?",
+        mustMatch: /\*\*No\*\*[\s\S]*NotCapableOf\(penguin, fly\)/,
+      },
+      {
+        prompt:
+          "in a causal model where rain and sprinkler cause slippery road and slippery road causes accident, what happens if we intervene do(sprinkler = 0) after observing a slippery road?",
+        mustMatch: /Pearl Structural Causal Analysis[\s\S]*Observed `slippery road=1`[\s\S]*do\(sprinkler=0\)/,
+      },
+      {
+        prompt: "ingest this protocol: Below 50 bar, relief valve stays closed. Above 80 bar, relief valve opens.",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Above 80 bar, what happens to relief valve?",
+        mustMatch: /Under `above 80 bar`[\s\S]*relief valve[\s\S]*opens/i,
+      },
+    ],
+  },
+  // ── Session 228: Milestone Wave 100 — Benini Median + Survival QA, Fabry–Pérot Finesse & Solver, Krasnoselskii, Steinitz, Yen -> Jaccard, NSDI 2024 SIEVE, CXL.mem Type-3, Meta CacheLib & Zero-Bubble Pipeline ──
+  {
+    sessionId: "fuzz_wave100_milestone_benini_fabryperot_krasnoselskii_steinitz_yen_sieve_cxl_cachelib_zerobubble",
+    category: "wave100_milestone_148_families",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Benini distribution has scale 10 and quadratic shape 1. Benini median is 35.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*22\.9918/,
+      },
+      {
+        prompt: "Benini median is 22.9918",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Benini distribution, what is the Benini survival?",
+        mustMatch: /0\.3679/,
+      },
+      {
+        prompt:
+          "ingest this spec: A Fabry-Perot cavity has mirror reflectivity 90%. Cavity finesse is 45.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*29\.8038/,
+      },
+      {
+        prompt: "Cavity finesse is 29.8038",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove Krasnoselskii's star-shaped visibility theorem in R^d",
+        mustMatch: /HARD_VERIFIED[\s\S]*Helly/i,
+      },
+      {
+        prompt: "prove Krasnoselskii's theorem holds when every 2 points in R^2 are pairwise visible in R^2",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "prove Steinitz's vector rearrangement lemma for zero-sum unit vectors in R^d",
+        mustMatch: /HARD_VERIFIED[\s\S]*Steinitz/,
+      },
+      {
+        prompt: "prove Steinitz's vector rearrangement lemma for arbitrary unit vectors without zero-sum",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt:
+          "write Yen's k-shortest loopless paths `yen_k_shortest_paths(n, edges, s, t, k)` algorithm in python",
+        mustMatch: /def yen_k_shortest_paths/,
+        pyAssert:
+          "g = [(0,1,1.0),(1,3,2.0),(0,2,2.0),(2,3,2.0),(1,2,0.5)]\nassert [c for c, _ in yen_k_shortest_paths(4, g, 0, 3, 3)] == [3.0, 3.5, 4.0]",
+      },
+      {
+        prompt:
+          "now extend Yen with `yen_max_edge_overlap_jaccard(paths)` to compute max pairwise edge Jaccard overlap",
+        mustMatch: /def yen_max_edge_overlap_jaccard/,
+        pyAssert:
+          "g = [(0,1,1.0),(1,3,2.0),(0,2,2.0),(2,3,2.0),(1,2,0.5)]\nassert 0.2 <= yen_max_edge_overlap_jaccard(yen_k_shortest_paths(4, g, 0, 3, 3)) <= 0.5",
+      },
+      {
+        prompt:
+          "write the NSDI 2024 SIEVE cache eviction `SieveCache` class in python with a moving eviction hand",
+        mustMatch: /class SieveCache/,
+        pyAssert:
+          "sc = SieveCache(2); sc.put('a', 1); sc.put('b', 2); assert sc.get('a') == 1; sc.put('c', 3); assert sc.get('b') is None and sc.get('a') == 1",
+      },
+      {
+        prompt: "how does CXL.mem Type-3 memory expansion expose CPU-less NUMA memory compared to PCIe DMA?",
+        mustMatch: /CXL\.mem[\s\S]*NUMA/i,
+      },
+      {
+        prompt: "how does Meta CacheLib combine DRAM with Navy BigHash small-object and BlockCache large-object flash engines?",
+        mustMatch: /CacheLib[\s\S]*BigHash/i,
+      },
+      {
+        prompt: "how does Zero-Bubble Pipeline Parallelism (ZB-H1 / ZB-H2) split backward B and W gradients to fill 1F1B bubbles?",
+        mustMatch: /Zero-Bubble[\s\S]*1F1B/i,
+      },
+      {
+        prompt: "Calculate the finesse and free spectral range of a Fabry-Perot cavity with reflectivity 90% and length 5 cm",
+        mustMatch: /29\.8038/,
+      },
+    ],
+  },
+  // ── Session 229: Wave 101 (150 Epistemic Families Milestone!) — Birnbaum–Saunders + Mean QA, Roche Rigid Limit, Besicovitch, Hopf–Rinow, Gabow SCC -> Condensation, Karp Min-Mean Cycle, RoCEv2 DCQCN, PostgreSQL BRIN & QuaRot/SpinQuant ──
+  {
+    sessionId: "fuzz_wave101_150_epistemic_families_birnbaum_roche_besicovitch_hopfrinow_gabow_karp_dcqcn_brin_quarot",
+    category: "wave101_150_epistemic_families",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Birnbaum-Saunders distribution has shape 2 and scale 10. Birnbaum-Saunders variance is 1800.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*2400/,
+      },
+      {
+        prompt: "Birnbaum-Saunders variance is 2400",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Birnbaum-Saunders distribution, what is the Birnbaum-Saunders mean?",
+        mustMatch: /\b30\b/,
+      },
+      {
+        prompt:
+          "ingest this spec: A planet of radius 6000 km and density 4000 kg/m3 is orbited by a rigid moon of density 1000 kg/m3. Rigid Roche limit is 18000 km.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*12000 km/,
+      },
+      {
+        prompt: "Rigid Roche limit is 12000 km",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove Besicovitch's covering theorem in R^d",
+        mustMatch: /HARD_VERIFIED[\s\S]*Besicovitch/,
+      },
+      {
+        prompt: "prove Besicovitch's covering theorem holds for unbounded radii",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "prove the Hopf-Rinow geodesic completeness theorem on connected Riemannian manifolds",
+        mustMatch: /HARD_VERIFIED[\s\S]*Hopf/,
+      },
+      {
+        prompt: "prove the Hopf-Rinow theorem holds on the punctured plane R^2 without {0}",
+        mustMatch: /FALSIFIED|counterexample/i,
+      },
+      {
+        prompt: "write Gabow's path-based two-stack SCC `gabow_scc(n, edges)` function in python",
+        mustMatch: /def gabow_scc/,
+        pyAssert:
+          "assert sorted(gabow_scc(4, [(0,1),(1,0),(1,2),(2,3),(3,2)])) == [[0, 1], [2, 3]]",
+      },
+      {
+        prompt: "now extend Gabow with `gabow_condensation_topo_order(n, edges)` returning topological SCCs and DAG edges",
+        mustMatch: /def gabow_condensation_topo_order/,
+        pyAssert:
+          "topo, de = gabow_condensation_topo_order(4, [(0,1),(1,0),(1,2),(2,3),(3,2)])\nassert topo == [[0, 1], [2, 3]] and de == [(0, 1)]",
+      },
+      {
+        prompt: "write Karp's minimum mean-weight cycle `karp_min_mean_cycle(n, edges)` function in python",
+        mustMatch: /def karp_min_mean_cycle/,
+        pyAssert:
+          "assert karp_min_mean_cycle(3, [(0,1,1.0),(1,2,2.0),(2,0,3.0),(2,1,-5.0)]) == -1.5",
+      },
+      {
+        prompt: "how do RoCEv2 PFC pause storms occur and how does DCQCN prevent them?",
+        mustMatch: /PFC[\s\S]*DCQCN/i,
+      },
+      {
+        prompt: "compare PostgreSQL BRIN vs GIN vs GiST index access methods",
+        mustMatch: /BRIN[\s\S]*GIN[\s\S]*GiST/i,
+      },
+      {
+        prompt: "how do QuaRot and SpinQuant use orthogonal Hadamard and Cayley rotations for W4A4KV4 INT4 quantization?",
+        mustMatch: /QuaRot[\s\S]*SpinQuant/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

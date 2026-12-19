@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 142
+                variant = (i // 2) % 146
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -864,6 +864,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Jurin Capillary Rise Height (2 * gamma * cos(theta) / (rho * g * r))
                     txt = "A capillary tube of radius 0.5 mm holds liquid with surface tension 72 mN/m, density 1000 kg/m3, and contact angle 0 deg. Capillary rise height is 29.3578 mm."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 141:
+                    # Valid Benini(sigma, beta) Median (sigma * exp(sqrt(ln(2) / beta)))
+                    txt = "A Benini distribution has scale 10 and quadratic shape 1. Benini median is 22.9919."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 142:
+                    # Valid Fabry-Perot Reflectivity Finesse (pi * sqrt(R) / (1 - R))
+                    txt = "A Fabry-Perot cavity has mirror reflectivity 90%. Cavity finesse is 29.8038."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 143:
+                    # Valid Birnbaum-Saunders Fatigue Variance ((alpha * beta)^2 * (1 + 1.25 * alpha^2))
+                    txt = "A Birnbaum-Saunders distribution has shape 2 and scale 10. Birnbaum-Saunders variance is 2400."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 144:
+                    # Valid Roche Rigid Tidal Disruption Radius (R_M * (2 * rho_M / rho_m)^(1/3))
+                    txt = "A planet of radius 6000 km and density 4000 kg/m3 is orbited by a rigid moon of density 1000 kg/m3. Rigid Roche limit is 12000 km."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -960,7 +976,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 138
+                sub = (i // 8) % 142
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1269,6 +1285,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Gompertz distribution has frailty 0.5 and rate 0.2. Gompertz median is 8."
                 elif sub == 136:
                     txt = "A capillary tube of radius 0.5 mm holds liquid with surface tension 72 mN/m, density 1000 kg/m3, and contact angle 0 deg. Capillary rise height is 45 mm."
+                elif sub == 137:
+                    txt = "A Benini distribution has scale 10 and quadratic shape 1. Benini median is 35."
+                elif sub == 138:
+                    txt = "A Fabry-Perot cavity has mirror reflectivity 90%. Cavity finesse is 45."
+                elif sub == 139:
+                    txt = "A Birnbaum-Saunders distribution has shape 2 and scale 10. Birnbaum-Saunders variance is 1800."
+                elif sub == 140:
+                    txt = "A planet of radius 6000 km and density 4000 kg/m3 is orbited by a rigid moon of density 1000 kg/m3. Rigid Roche limit is 18000 km."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

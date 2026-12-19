@@ -889,6 +889,34 @@ def load_and_update_winner_archive(
     return items
 
 
+def load_and_update_orpo_archive(
+    sz: str,
+    new_triples: list[tuple[str, str, str]],
+    max_archive: int = 1200,
+) -> list[tuple[str, str, str]]:
+    arch_path = ART_DIR / f"orpo_archive_{sz}.jsonl"
+    by_prompt: dict[str, tuple[str, str, str]] = {}
+    if arch_path.exists():
+        with arch_path.open() as fh:
+            for line in fh:
+                try:
+                    j = json.loads(line)
+                    q, aw, al = str(j["q"]), str(j["w"]), str(j["l"])
+                    by_prompt[q] = (q, aw, al)
+                except Exception:
+                    pass
+    for q, aw, al in new_triples:
+        by_prompt[q] = (q, aw, al)
+    items = list(by_prompt.values())[-max_archive:]
+    ART_DIR.mkdir(parents=True, exist_ok=True)
+    tmp_p = arch_path.with_suffix(".tmp")
+    with tmp_p.open("w", encoding="utf-8") as fh:
+        for q, aw, al in items:
+            fh.write(json.dumps({"q": q, "w": aw, "l": al}) + "\n")
+    tmp_p.replace(arch_path)
+    return items
+
+
 def compute_orpo_odds_ratio_loss(
     logits_orpo: torch.Tensor,
     targets_w: torch.Tensor,
@@ -958,7 +986,7 @@ def calibrate_energy_critic(
                 out[idx, : len(ids)] = torch.tensor(ids, dtype=torch.long, device=DEVICE)
         return out
 
-    # Multi-domain factual/KG anchor triples prevent code/math-only calibration from drifting KG factual thresholds (< 0.5)
+    # Multi-domain factual/KG anchor triples prevent code/math-only calibration from drifting KG factual thresholds (< 0.35)
     kg_anchors = [
         (
             "when did george washington die",
@@ -976,9 +1004,19 @@ def calibrate_energy_critic(
             "Black hole: A black hole is a region of space-time from which nothing, not even light, can escape.",
         ),
         (
+            "What is Compiler?",
+            "Compiler: A compiler is a computer program that translates computer code written in one programming language into another programming language.",
+            "Photosynthesis: Photosynthesis converts light energy into chemical energy in plants.",
+        ),
+        (
+            "What is Interpreter (computing)?",
+            "Interpreter (computing): In computer science, an interpreter is a computer program that performs commands written in a computer programming language.",
+            "Interpreter: An interpreter is a person who receives a non-recorded message spoken in one language and repeats it in a different language.",
+        ),
+        (
             "compare compiler and interpreter",
             "Compiler: A compiler translates source code into machine code before execution.",
-            "Photosynthesis: Photosynthesis converts light energy into chemical energy in plants.",
+            "Setting: A setting is the time, location, and atmosphere (e.g. happy, sad, fun) in writing.",
         ),
     ]
 
@@ -986,40 +1024,47 @@ def calibrate_energy_critic(
     def eval_calibrated_acc(m: DickCircuitEnergyNet) -> tuple[float, float]:
         m.eval()
         eval_set = va_p + kg_anchors
-        q_t = enc_batch([f"{x[0]} [files: none]" for x in eval_set], 96)
-        p_t = enc_batch([x[1] for x in eval_set], 128)
-        n_t = enc_batch([x[2] for x in eval_set], 128)
+        # Match dick-native-daemon.py prefix order `f"{state_summary} {query}"` and sequence lengths (88 / 112)!
+        q_t = enc_batch([f"[files: none] {x[0]}" for x in eval_set], 88)
+        p_t = enc_batch([x[1] for x in eval_set], 112)
+        n_t = enc_batch([x[2] for x in eval_set], 112)
         u = m.encode_ids(q_t)
         ep = m.pair_energy(u, m.encode_ids(p_t))
         en = m.pair_energy(u, m.encode_ids(n_t))
         # Strict absolute threshold calibration (`ep < 0.35` AND `en > 0.75` AND `ep < en`), not mere ranking!
         abs_cal = float(((ep < 0.35) & (en > 0.75) & (ep < en)).float().mean().item())
-        kg_q = enc_batch([f"{x[0]} [files: none]" for x in kg_anchors], 96)
-        kg_p = enc_batch([x[1] for x in kg_anchors], 128)
-        kg_ep = m.pair_energy(m.encode_ids(kg_q), m.encode_ids(kg_p))
-        kg_ok = float((kg_ep < 0.35).float().mean().item())
+        kg_q = enc_batch([f"[files: none] {x[0]}" for x in kg_anchors], 88)
+        kg_p = enc_batch([x[1] for x in kg_anchors], 112)
+        kg_n = enc_batch([x[2] for x in kg_anchors], 112)
+        kg_u = m.encode_ids(kg_q)
+        kg_ep = m.pair_energy(kg_u, m.encode_ids(kg_p))
+        kg_en = m.pair_energy(kg_u, m.encode_ids(kg_n))
+        kg_ok = float(((kg_ep < 0.35) & (kg_en > 1.0) & (kg_ep < kg_en)).float().mean().item())
         return abs_cal, kg_ok
 
     before_acc, before_kg = eval_calibrated_acc(enet)
-    # Freeze circuit_head so pairwise energy tuning never perturbs 10-circuit routing logits!
+    # Freeze BOTH shared encoder (`encode_ids`) AND `circuit_head` so pairwise energy tuning NEVER drifts 10-circuit routing logits!
     for name, p in enet.named_parameters():
-        p.requires_grad = "circuit_head" not in name
-    opt = torch.optim.AdamW([p for p in enet.parameters() if p.requires_grad], lr=1.5e-5, weight_decay=0.01)
+        p.requires_grad = any(k in name for k in ("bilinear", "pair_mlp", "log_temp"))
+    opt = torch.optim.AdamW([p for p in enet.parameters() if p.requires_grad], lr=2e-4, weight_decay=0.01)
     enet.train()
-    train_pool = tr_p + kg_anchors * 4
+    train_pool = tr_p + kg_anchors * 6
     bs = min(32, len(train_pool))
     for _ in range(min(steps, 80)):
         batch = [rng.choice(train_pool) for _ in range(bs)]
-        q_t = enc_batch([f"{x[0]} [files: none]" for x in batch], 96)
-        p_t = enc_batch([x[1] for x in batch], 128)
-        n_t = enc_batch([x[2] for x in batch], 128)
+        q_t = enc_batch([f"[files: none] {x[0]}" for x in batch], 88)
+        p_t = enc_batch([x[1] for x in batch], 112)
+        n_t = enc_batch([x[2] for x in batch], 112)
         opt.zero_grad(set_to_none=True)
-        u = enet.encode_ids(q_t)
-        ep = enet.pair_energy(u, enet.encode_ids(p_t))
-        en = enet.pair_energy(u, enet.encode_ids(n_t))
-        loss = F.relu(1.2 + ep - en).mean() + 0.35 * (F.relu(ep + 0.5).mean() + F.relu(0.85 - en).mean())
+        with torch.no_grad():
+            u = enet.encode_ids(q_t)
+            vp = enet.encode_ids(p_t)
+            vn = enet.encode_ids(n_t)
+        ep = enet.pair_energy(u, vp)
+        en = enet.pair_energy(u, vn)
+        loss = F.relu(1.4 + ep - en).mean() + 0.4 * (F.relu(ep + 0.45).mean() + F.relu(1.1 - en).mean())
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(enet.parameters(), 1.0)
+        torch.nn.utils.clip_grad_norm_([p for p in enet.parameters() if p.requires_grad], 1.0)
         opt.step()
 
     after_acc, after_kg = eval_calibrated_acc(enet)
@@ -1097,6 +1142,7 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
                 model, tok, mbpp_train, math_train, ep_train, failure_counts_by_sz[sz], rng
             )
             archived_winners = load_and_update_winner_archive(sz, winners)
+            archived_orpo = load_and_update_orpo_archive(sz, orpo_triples)
 
             win_x, win_y = [], []
             for qw, aw in archived_winners:
@@ -1108,7 +1154,7 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
             wy = torch.tensor(win_y, dtype=torch.int32) if win_y else None
 
             orpo_wx, orpo_wy, orpo_lx, orpo_ly = [], [], [], []
-            for qp, aw, al in orpo_triples:
+            for qp, aw, al in archived_orpo:
                 enc_w = encode_masked_pair(tok, qp, aw, seq_len=384)
                 enc_l = encode_masked_pair(tok, qp, al, seq_len=384)
                 if enc_w and enc_l:
@@ -1122,8 +1168,8 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
             oly = torch.tensor(orpo_ly, dtype=torch.int32) if orpo_ly else None
 
             # Adaptive plateau LR decay: gently anneal LR on stall streaks so fine improvements stick!
-            base_lr = 2.2e-5 if sz == "large" else 3.0e-5
-            decay_mult = max(0.35, 0.85 ** min(stall_streak[sz], 5))
+            base_lr = 2.0e-5 if sz == "large" else 2.6e-5
+            decay_mult = max(0.22, 0.85 ** min(stall_streak[sz], 6))
             lr_max = base_lr * decay_mult
             warmup_steps = max(80, steps_per_round // 6)
             opt = torch.optim.AdamW(model.parameters(), lr=lr_max, betas=(0.9, 0.95), weight_decay=0.02)
@@ -1132,10 +1178,10 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
             n_full = tr_x.size(0)
             perm = torch.randperm(n_full)
             cursor = 0
-            orpo_pairs_per_batch = min(4, len(orpo_wx)) if orpo_wx else 0
-            win_per_batch = min(max(4, batch_size // 6), len(win_x)) if win_x else 0
-            rep_per_batch = max(16, batch_size - win_per_batch - 2 * orpo_pairs_per_batch)
-            lambda_orpo = 0.15
+            orpo_pairs_per_batch = min(2, len(orpo_wx)) if orpo_wx else 0
+            win_per_batch = min(max(3, batch_size // 8), len(win_x)) if win_x else 0
+            rep_per_batch = max(18, batch_size - win_per_batch - 2 * orpo_pairs_per_batch)
+            lambda_orpo = 0.08
             mean_orpo_loss = 0.0
 
             for step in range(1, steps_per_round + 1):
@@ -1143,7 +1189,7 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
                     lr = lr_max * (step / warmup_steps)
                 else:
                     prog = (step - warmup_steps) / max(1, steps_per_round - warmup_steps)
-                    lr = (lr_max * 0.15) + 0.5 * (lr_max * 0.85) * (1.0 + math.cos(math.pi * prog))
+                    lr = (lr_max * 0.08) + 0.5 * (lr_max * 0.92) * (1.0 + math.cos(math.pi * prog))
                 for pg in opt.param_groups:
                     pg["lr"] = lr
 
@@ -1251,14 +1297,15 @@ def run_continuous_loop(sizes: list[str], steps_per_round: int, batch_size: int,
             energy_rep = calibrate_energy_critic(tok, winners, negatives) if do_energy else {"skipped": True}
             rec = {
                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                "daemonVersion": "v2.2_orpo_4domain_pareto_decontam",
+                "daemonVersion": "v2.4_prefix_aligned_pair_head_orpo_archive",
                 "round": round_idx,
                 "series": f"DICK-{sz}",
                 "lrMax": round(lr_max, 8),
                 "stallStreak": stall_streak[sz],
                 "harvestedWinners": len(winners),
                 "archiveSize": len(archived_winners),
-                "orpoPairs": len(orpo_wx),
+                "orpoPairs": len(orpo_triples),
+                "orpoArchiveSize": len(orpo_wx),
                 "meanOrpoLoss": round(mean_orpo_loss / max(1, steps_per_round), 4) if orpo_pairs_per_batch > 0 else None,
                 "harvestedNegatives": len(negatives),
                 "candidate": cand_m,

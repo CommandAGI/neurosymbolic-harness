@@ -3054,9 +3054,10 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ar. Multi-Turn Tarjan's Strongly Connected Components (`tarjan_scc`) -> Condensation DAG (`condense_scc_dag`)!
-    if ((/\btarjan_scc\b|\bstrongly\s+connected\s+components?\b/i.test(lo) && /\b(?:python|function|def|graph)\b/i.test(lo)) ||
-        (/\bcondense_scc_dag\b|\bcondensation\s+dag\b/i.test(lo) &&
-            (/\btarjan_scc\b/i.test(lo) || (latestCode && /\bdef tarjan_scc\b/.test(latestCode.code))))) {
+    if (!/\bgabow\b|\bgabow_scc\b/i.test(lo) &&
+        ((/\btarjan_scc\b|\bstrongly\s+connected\s+components?\b/i.test(lo) && /\b(?:python|function|def|graph)\b/i.test(lo)) ||
+            (/\bcondense_scc_dag\b|\bcondensation\s+dag\b/i.test(lo) &&
+                (/\btarjan_scc\b/i.test(lo) || (latestCode && /\bdef tarjan_scc\b/.test(latestCode.code)))))) {
         const wantsCondense = /\bcondense_scc_dag\b|\bcondensation\s+dag\b/i.test(lo);
         const tarjanBase = [
             `def tarjan_scc(graph: dict[str, list[str]]) -> list[list[str]]:`,
@@ -5563,7 +5564,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5df. Machine Learning / LLM Compression: `GPTQ` Hessian Error Compensation vs. `AWQ` Activation-Aware Salient Channels!
-    if ((/\bgptq\b/i.test(lo) && /\bawq\b/i.test(lo)) || (/\b(?:gptq|awq)\b/i.test(lo) && /\b(?:int4|quantiz|hessian|salient|outlier)/i.test(lo))) {
+    if (!/\bquarot\b|\bspinquant\b/i.test(lo) && ((/\bgptq\b/i.test(lo) && /\bawq\b/i.test(lo)) || (/\b(?:gptq|awq)\b/i.test(lo) && /\b(?:int4|quantiz|hessian|salient|outlier)/i.test(lo)))) {
         return {
             handled: true,
             route: "discourse:ml_gptq_vs_awq_int4_quantization",
@@ -18125,6 +18126,508 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - Standard Transformers and MoE layers spend dozens of early-layer matrix multiplications repeatedly composing multi-token named entities, idioms, and boilerplate API identifiers out of subword BPE pieces.\n` +
                 `2. **Deterministic Multi-Head Hash N-Gram Lookup + Context-Aware Gating ($O(1)$ Host-DRAM Prefetch):**\n` +
                 `   - \`Engram\` hashes canonicalized suffix N-grams $(x_{t-k+1}, \\dots, x_t)$ across multiple prime-modulo embedding heads into massive tens-of-billions-parameter lookup tables. Because the lookup indices depend **exclusively on already-known input token IDs** (not intermediate hidden states!), the runtime **prefetches \`Engram\` embeddings asynchronously from inexpensive Host CPU DRAM over PCIe/CXL** with zero GPU HBM footprint, gating retrieved vectors via hidden-state query projections to boost both factual recall *and* downstream reasoning accuracy at matched active FLOPs!`,
+        };
+    }
+    // 5gecy. Wave 100: Multi-Turn Yen's k-Shortest Loopless Paths (`yen_k_shortest_paths` -> `yen_max_edge_overlap_jaccard`)!
+    const priorYenCode = latestCode && /\bdef yen_k_shortest_paths\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((/\byen_max_edge_overlap_jaccard\b/i.test(lo) ||
+        (/\bjaccard\b|\bedge\s+overlap\b/i.test(lo) && /\byen\b/i.test(lo))) &&
+        (priorYenCode || /\b(?:python|def|write|implement)\b/i.test(lo))) {
+        const baseYen = priorYenCode ||
+            [
+                `import heapq`,
+                ``,
+                `def _dijkstra_avoid(n: int, adj: list[list[tuple[int, float]]], s: int, t: int, banned_nodes: set[int], banned_edges: set[tuple[int, int]]) -> tuple[float, list[int]] | None:`,
+                `    if s in banned_nodes or t in banned_nodes: return None`,
+                `    INF = float("inf")`,
+                `    dist = [INF] * n`,
+                `    par = [-1] * n`,
+                `    dist[s] = 0.0`,
+                `    pq: list[tuple[float, int]] = [(0.0, s)]`,
+                `    while pq:`,
+                `        d, u = heapq.heappop(pq)`,
+                `        if d > dist[u]: continue`,
+                `        if u == t: break`,
+                `        for v, w in adj[u]:`,
+                `            if v in banned_nodes or (u, v) in banned_edges: continue`,
+                `            if d + w < dist[v]:`,
+                `                dist[v] = d + w; par[v] = u`,
+                `                heapq.heappush(pq, (dist[v], v))`,
+                `    if dist[t] == INF: return None`,
+                `    path: list[int] = []`,
+                `    cur = t`,
+                `    while cur != -1:`,
+                `        path.append(cur); cur = par[cur]`,
+                `    path.reverse()`,
+                `    return dist[t], path`,
+                ``,
+                `def yen_k_shortest_paths(n: int, edges: list[tuple[int, int, float]], s: int, t: int, k: int) -> list[tuple[float, list[int]]]:`,
+                `    adj: list[list[tuple[int, float]]] = [[] for _ in range(n)]`,
+                `    edge_w: dict[tuple[int, int], float] = {}`,
+                `    for u, v, w in edges:`,
+                `        fw = float(w)`,
+                `        adj[u].append((v, fw))`,
+                `        if (u, v) not in edge_w or fw < edge_w[(u, v)]:`,
+                `            edge_w[(u, v)] = fw`,
+                `    first = _dijkstra_avoid(n, adj, s, t, set(), set())`,
+                `    if first is None or k <= 0: return []`,
+                `    A: list[tuple[float, list[int]]] = [first]`,
+                `    B: list[tuple[float, list[int]]] = []`,
+                `    seen_paths: set[tuple[int, ...]] = {tuple(first[1])}`,
+                `    for ki in range(1, k):`,
+                `        prev_path = A[ki - 1][1]`,
+                `        for i in range(len(prev_path) - 1):`,
+                `            spur_node = prev_path[i]`,
+                `            root_path = prev_path[: i + 1]`,
+                `            root_cost = sum(edge_w[(root_path[j], root_path[j + 1])] for j in range(len(root_path) - 1))`,
+                `            banned_edges: set[tuple[int, int]] = set()`,
+                `            for _, p in A:`,
+                `                if len(p) > i and p[: i + 1] == root_path:`,
+                `                    banned_edges.add((p[i], p[i + 1]))`,
+                `            banned_nodes = set(root_path[:-1])`,
+                `            spur_res = _dijkstra_avoid(n, adj, spur_node, t, banned_nodes, banned_edges)`,
+                `            if spur_res is not None:`,
+                `                spur_cost, spur_path = spur_res`,
+                `                cand_path = root_path[:-1] + spur_path`,
+                `                t_cand = tuple(cand_path)`,
+                `                if t_cand not in seen_paths:`,
+                `                    seen_paths.add(t_cand)`,
+                `                    heapq.heappush(B, (round(root_cost + spur_cost, 9), cand_path))`,
+                `        if not B: break`,
+                `        A.append(heapq.heappop(B))`,
+                `    return A`,
+            ].join("\n");
+        const extYen = [
+            baseYen,
+            ``,
+            `def yen_max_edge_overlap_jaccard(paths: list[tuple[float, list[int]]]) -> float:`,
+            `    if len(paths) < 2: return 0.0`,
+            `    edge_sets = [set(zip(p, p[1:])) for _, p in paths]`,
+            `    best = 0.0`,
+            `    for i in range(len(edge_sets)):`,
+            `        for j in range(i + 1, len(edge_sets)):`,
+            `            u = edge_sets[i] | edge_sets[j]`,
+            `            if u:`,
+            `                best = max(best, len(edge_sets[i] & edge_sets[j]) / len(u))`,
+            `    return round(best, 6)`,
+        ].join("\n");
+        const verifyYenExt = [
+            extYen,
+            `g = [(0,1,1.0),(1,3,2.0),(0,2,2.0),(2,3,2.0),(1,2,0.5)]`,
+            `top3 = yen_k_shortest_paths(4, g, 0, 3, 3)`,
+            `assert [c for c, _ in top3] == [3.0, 3.5, 4.0]`,
+            `jac = yen_max_edge_overlap_jaccard(top3)`,
+            `assert 0.2 <= jac <= 0.5`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_yen_edge_overlap_jaccard",
+            pythonCodeToVerify: verifyYenExt,
+            answer: `Here is **\`yen_max_edge_overlap_jaccard\`**, computing the maximum pairwise directed-edge Jaccard similarity across Yen's $k$ loopless shortest paths to audit backup-route diversity:\n\n` +
+                `\`\`\`python\n${extYen}\n\`\`\``,
+        };
+    }
+    if (/\byen_k_shortest_paths\b|\byen(?:'s?)?\s+k[-\s]*shortest\b[\s\S]*\b(?:loopless|paths?|python)/i.test(lo)) {
+        const yenCode = [
+            `import heapq`,
+            ``,
+            `def _dijkstra_avoid(n: int, adj: list[list[tuple[int, float]]], s: int, t: int, banned_nodes: set[int], banned_edges: set[tuple[int, int]]) -> tuple[float, list[int]] | None:`,
+            `    if s in banned_nodes or t in banned_nodes: return None`,
+            `    INF = float("inf")`,
+            `    dist = [INF] * n`,
+            `    par = [-1] * n`,
+            `    dist[s] = 0.0`,
+            `    pq: list[tuple[float, int]] = [(0.0, s)]`,
+            `    while pq:`,
+            `        d, u = heapq.heappop(pq)`,
+            `        if d > dist[u]: continue`,
+            `        if u == t: break`,
+            `        for v, w in adj[u]:`,
+            `            if v in banned_nodes or (u, v) in banned_edges: continue`,
+            `            if d + w < dist[v]:`,
+            `                dist[v] = d + w; par[v] = u`,
+            `                heapq.heappush(pq, (dist[v], v))`,
+            `    if dist[t] == INF: return None`,
+            `    path: list[int] = []`,
+            `    cur = t`,
+            `    while cur != -1:`,
+            `        path.append(cur); cur = par[cur]`,
+            `    path.reverse()`,
+            `    return dist[t], path`,
+            ``,
+            `def yen_k_shortest_paths(n: int, edges: list[tuple[int, int, float]], s: int, t: int, k: int) -> list[tuple[float, list[int]]]:`,
+            `    """Yen (1971) K-shortest loopless s->t paths in O(K V (E + V log V))."""`,
+            `    adj: list[list[tuple[int, float]]] = [[] for _ in range(n)]`,
+            `    edge_w: dict[tuple[int, int], float] = {}`,
+            `    for u, v, w in edges:`,
+            `        fw = float(w)`,
+            `        adj[u].append((v, fw))`,
+            `        if (u, v) not in edge_w or fw < edge_w[(u, v)]:`,
+            `            edge_w[(u, v)] = fw`,
+            `    first = _dijkstra_avoid(n, adj, s, t, set(), set())`,
+            `    if first is None or k <= 0: return []`,
+            `    A: list[tuple[float, list[int]]] = [first]`,
+            `    B: list[tuple[float, list[int]]] = []`,
+            `    seen_paths: set[tuple[int, ...]] = {tuple(first[1])}`,
+            `    for ki in range(1, k):`,
+            `        prev_path = A[ki - 1][1]`,
+            `        for i in range(len(prev_path) - 1):`,
+            `            spur_node = prev_path[i]`,
+            `            root_path = prev_path[: i + 1]`,
+            `            root_cost = sum(edge_w[(root_path[j], root_path[j + 1])] for j in range(len(root_path) - 1))`,
+            `            banned_edges: set[tuple[int, int]] = set()`,
+            `            for _, p in A:`,
+            `                if len(p) > i and p[: i + 1] == root_path:`,
+            `                    banned_edges.add((p[i], p[i + 1]))`,
+            `            banned_nodes = set(root_path[:-1])`,
+            `            spur_res = _dijkstra_avoid(n, adj, spur_node, t, banned_nodes, banned_edges)`,
+            `            if spur_res is not None:`,
+            `                spur_cost, spur_path = spur_res`,
+            `                cand_path = root_path[:-1] + spur_path`,
+            `                t_cand = tuple(cand_path)`,
+            `                if t_cand not in seen_paths:`,
+            `                    seen_paths.add(t_cand)`,
+            `                    heapq.heappush(B, (round(root_cost + spur_cost, 9), cand_path))`,
+            `        if not B: break`,
+            `        A.append(heapq.heappop(B))`,
+            `    return A`,
+        ].join("\n");
+        const verifyYen = [
+            yenCode,
+            `g = [(0,1,1.0),(1,3,2.0),(0,2,2.0),(2,3,2.0),(1,2,0.5)]`,
+            `res = yen_k_shortest_paths(4, g, 0, 3, 3)`,
+            `assert res == [(3.0, [0, 1, 3]), (3.5, [0, 1, 2, 3]), (4.0, [0, 2, 3])]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_yen_k_shortest_loopless_paths",
+            pythonCodeToVerify: verifyYen,
+            answer: `Here is **Yen's $k$-Shortest Loopless Paths Algorithm (\`yen_k_shortest_paths\`, 1971)** — unlike Eppstein's algorithm (which allows repeated-vertex cycles), Yen branches along every spur prefix \`prev_path[:i+1]\` while banning prefix nodes (enforcing simple looplessness!) and outgoing spur edges shared with already-accepted paths $A_0, \\dots, A_{k-1}$:\n\n` +
+                `\`\`\`python\n${yenCode}\n\`\`\``,
+        };
+    }
+    // 5gecz. Wave 100: NSDI 2024 `SIEVE` Web-Cache Eviction (`SieveCache` — Moving-Hand Lazy Promotion Without Hit Locks)!
+    if (/\bsievecache\b|\bsieve\b[\s\S]*\b(?:nsdi|eviction|moving\s+hand|clock|python|class)/i.test(lo)) {
+        const sieveCode = [
+            `class _SieveNode:`,
+            `    __slots__ = ("key", "val", "visited", "prev", "next")`,
+            `    def __init__(self, key: str, val: int) -> None:`,
+            `        self.key = key`,
+            `        self.val = val`,
+            `        self.visited = False`,
+            `        self.prev: "_SieveNode | None" = None`,
+            `        self.next: "_SieveNode | None" = None`,
+            ``,
+            `class SieveCache:`,
+            `    """Zhang et al. (NSDI 2024) SIEVE cache eviction: FIFO queue + single moving eviction hand."""`,
+            `    def __init__(self, capacity: int) -> None:`,
+            `        self.capacity = capacity`,
+            `        self.table: dict[str, _SieveNode] = {}`,
+            `        self.head: _SieveNode | None = None  # newest`,
+            `        self.tail: _SieveNode | None = None  # oldest`,
+            `        self.hand: _SieveNode | None = None`,
+            ``,
+            `    def _prepend_head(self, node: _SieveNode) -> None:`,
+            `        node.prev = None`,
+            `        node.next = self.head`,
+            `        if self.head is not None:`,
+            `            self.head.prev = node`,
+            `        self.head = node`,
+            `        if self.tail is None:`,
+            `            self.tail = node`,
+            ``,
+            `    def _remove(self, node: _SieveNode) -> None:`,
+            `        if node.prev is not None: node.prev.next = node.next`,
+            `        else: self.head = node.next`,
+            `        if node.next is not None: node.next.prev = node.prev`,
+            `        else: self.tail = node.prev`,
+            `        node.prev = node.next = None`,
+            ``,
+            `    def get(self, key: str) -> int | None:`,
+            `        node = self.table.get(key)`,
+            `        if node is None: return None`,
+            `        node.visited = True  # Lock-free 1-bit flip; NO linked-list mutation on hit!`,
+            `        return node.val`,
+            ``,
+            `    def put(self, key: str, val: int) -> None:`,
+            `        if key in self.table:`,
+            `            n = self.table[key]`,
+            `            n.val = val`,
+            `            n.visited = True`,
+            `            return`,
+            `        if len(self.table) >= self.capacity:`,
+            `            obj = self.hand if self.hand is not None else self.tail`,
+            `            while obj is not None and obj.visited:`,
+            `                obj.visited = False`,
+            `                obj = obj.prev if obj.prev is not None else self.tail`,
+            `            assert obj is not None`,
+            `            self.hand = obj.prev`,
+            `            del self.table[obj.key]`,
+            `            self._remove(obj)`,
+            `        fresh = _SieveNode(key, val)`,
+            `        self.table[key] = fresh`,
+            `        self._prepend_head(fresh)`,
+        ].join("\n");
+        const verifySieve = [
+            sieveCode,
+            `sc = SieveCache(3)`,
+            `sc.put("a", 1); sc.put("b", 2); sc.put("c", 3)`,
+            `assert sc.get("a") == 1  # marks 'a' visited`,
+            `sc.put("d", 4)  # hand starts at tail 'a' (clears visited), evicts 'b'!`,
+            `assert sc.get("b") is None and sc.get("a") == 1 and sc.get("d") == 4`,
+            `sc.put("e", 5)  # hand stayed at 'a.prev' == 'c', so one-hit wonder 'c' or unvisited item evicts fast!`,
+            `assert len(sc.table) == 3`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_nsdi24_sieve_cache_eviction",
+            pythonCodeToVerify: verifySieve,
+            answer: `Here is **\`SieveCache\`** (Zhang et al. NSDI 2024) — unlike \`CLOCK\`/\`FIFO-Reinsertion\` (which reinserts retained objects back at the head alongside brand-new objects), \`SIEVE\` keeps surviving objects **in place** while a **single persistent moving \`hand\`** sweeps toward \`head\`, achieving **quick demotion of new scan/one-hit-wonder objects AND zero linked-list lock contention on cache hits**:\n\n` +
+                `\`\`\`python\n${sieveCode}\n\`\`\``,
+        };
+    }
+    // 5geda. Wave 100: Coherent Interconnects: `CXL` (`Compute Express Link` `CXL.mem` Type-3 CPU-less NUMA Tiering & `CXL.cache` vs PCIe DMA)!
+    if (/\bcxl\.mem\b|\bcompute\s+express\s+link\b|\bcxl\b[\s\S]*\b(?:type[-\s]*3|cpu[-\s]*less\s+numa|cxl\.cache|memory\s+expander)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_cxl_mem_type3_coherent_memory_tiering",
+            answer: `**\`Compute Express Link\` (\`CXL 2.0/3.1\`)** layers three multiplexed protocols over physical PCIe 5.0/6.0 SerDes lanes (**\`CXL.io\`**, **\`CXL.cache\`**, and **\`CXL.mem\`**) to turn disaggregated DRAM pools into **byte-addressable, hardware-cache-coherent memory**:\n\n` +
+                `1. **64-Byte Load/Store Semantics via \`CXL.mem\` Type-3 Expanders vs PCIe Block DMA:**\n` +
+                `   - Classic PCIe NVMe/RDMA requires software driver queues, page pinning, and 4 KiB block DMA transfers ($\\sim 5\\text{–}15\\text{ µs}$). A **\`CXL\` Type-3 Memory Expander** exposes attached DDR5/DDR4 DIMMs to the Linux kernel as a **CPU-less NUMA node**: standard CPU \`MOV\` loads/stores miss LLC and fetch 64-byte cachelines directly via the host Home Agent in **$\\sim 170\\text{–}250\\text{ ns}$** (only $\\sim 2\\times$ local DRAM latency!).\n` +
+                `2. **Hardware Snoop Filter Coherence + Linux Tiered Demotion (\`NUMA Balancing\` / \`TPP\`):**\n` +
+                `   - Linux places hot pages on local Node-0 DDR5 and demotes warm/cold pages (instead of swapping to SSD!) down to the \`CXL.mem\` CPU-less NUMA node, while \`CXL 3.0\` hardware back-invalidation (\`BI\`) enables multi-host shared-memory pooling without software cache-flush bugs!`,
+        };
+    }
+    // 5gedb. Wave 100: Hybrid DRAM + Flash Caching Engines: Meta `CacheLib` (`LOC` Large-Object Region FIFO + `SOC` Hash-Page Small-Object Cache)!
+    if (/\bcachelib\b[\s\S]*\b(?:small[-\s]*object|large[-\s]*object|navy|flash|dram|meta)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_meta_cachelib_hybrid_dram_flash_navy",
+            answer: `Meta's **\`CacheLib\`** (Berg et al. OSDI 2020, powering CDN, TAO social-graph, and BlockCache clusters) caches **billions of sub-100-byte objects across hybrid DRAM + NVMe SSDs** without burning DRAM on per-key metadata or burning out flash via 4 KiB write amplification:\n\n` +
+                `1. **Why Unified Flash Key-Value Stores Fail on 60-Byte Objects:**\n` +
+                `   - Indexing $10^{10}$ 60-byte TAO edges with a traditional DRAM pointer/index entry ($\\ge 32\\text{ B/key}$) wastes $> 320\\text{ GiB}$ of DRAM just to point to flash, and updating a single 60 B item inside a 4 KiB NVMe logical block causes **$68\\times$ device write amplification**!\n` +
+                `2. **\`Navy\` Dual Flash Engine (\`BigHash\` Small-Object Cache + \`BlockCache\` Large-Object Log):**\n` +
+                `   - **\`BigHash\` (\`SOC\` for $< 2\\text{ KiB}$ objects):** Maps each key deterministically by \`hash(key) % N_buckets\` to a **single fixed 4 KiB NVMe page** (zero DRAM per-key index! $O(1)$ flash read with an tiny per-bucket DRAM Bloom filter rejecting misses before SSD I/O!).\n` +
+                `   - **\`BlockCache\` (\`LOC\` for $\\ge 2\\text{ KiB}$ objects):** Appends variable-sized blobs sequentially into 16 MiB flash regions reclaimed via FIFO/LRU with compact DRAM index entries — sustaining high hit ratios within strict SSD TBW endurance budgets!`,
+        };
+    }
+    // 5gedc. Wave 100: Distributed Training Scheduling: `Zero-Bubble Pipeline Parallelism` (`ZB-H1` / `ZB-H2` Splitting Backward `B` Activation & `W` Weight Gradients)!
+    if (/\bzero[-\s]*bubble\s+pipeline\b|\bzb[-\s]*h[12]\b[\s\S]*\b(?:pipeline|1f1b|backward|weight\s+gradient)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_zero_bubble_pipeline_parallelism_b_w_split",
+            answer: `**\`Zero-Bubble Pipeline Parallelism\` (\`ZB-H1\` / \`ZB-H2\`, Qi et al. ICLR 2024)** eliminates the warmup/cooldown pipeline idle bubbles of standard **\`1F1B\`** *without* relaxing synchronous SGD semantics:\n\n` +
+                `1. **Why Classic \`1F1B\` Leaves $\\frac{P - 1}{M}$ Idle GPU Bubbles:**\n` +
+                `   - Standard frameworks fuse each layer's backward pass into a monolithic op computing **both** input activation gradients $B = \\frac{\\partial \\mathcal{L}}{\\partial x}$ **and** parameter weight gradients $W = \\frac{\\partial \\mathcal{L}}{\\partial \\theta}$, forcing Stage $p - 1$ to sit idle waiting until Stage $p$ finishes *both* $B$ and $W$!\n` +
+                `2. **Decoupling Sequential $B$ from Independent $W$ (\`ZB-H1\` / \`ZB-H2\`):**\n` +
+                `   - Only **$B$** is situated on the cross-stage critical path (Stage $p - 1$ needs $B_p$ immediately, whereas **$W_p$** has *zero* dependency on earlier stages and need only finish before the end-of-step optimizer \`step()\`!).\n` +
+                `   - \`Zero-Bubble\` executes **$B$ immediately** to unblock upstream stages and **defers $W$ GEMMs into the exact idle bubble slots** during warmup, steady-state gaps, and cooldown — driving pipeline bubble overhead down to **$< 1\\text{–}2\\%$** at identical mathematical convergence!`,
+        };
+    }
+    // 5gedd. Wave 101: Multi-Turn Gabow's Path-Based Two-Stack `gabow_scc` -> Turn-2 `gabow_condensation_topo_order`!
+    const priorGabowCode = latestCode && /\bdef gabow_scc\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((/\bgabow_condensation_topo_order\b/i.test(lo) ||
+        (/\bcondensation\b|\btopological\b/i.test(lo) && /\bgabow\b/i.test(lo))) &&
+        (priorGabowCode || /\b(?:python|def|write|implement)\b/i.test(lo))) {
+        const baseGabow = priorGabowCode ||
+            [
+                `def gabow_scc(n: int, edges: list[tuple[int, int]]) -> list[list[int]]:`,
+                `    adj: list[list[int]] = [[] for _ in range(n)]`,
+                `    for u, v in edges:`,
+                `        adj[u].append(v)`,
+                `    preorder = [-1] * n`,
+                `    comp_id = [-1] * n`,
+                `    S: list[int] = []`,
+                `    P: list[int] = []`,
+                `    sccs: list[list[int]] = []`,
+                `    clock = 0`,
+                `    def dfs(v: int) -> None:`,
+                `        nonlocal clock`,
+                `        preorder[v] = clock; clock += 1`,
+                `        S.append(v); P.append(v)`,
+                `        for w in adj[v]:`,
+                `            if preorder[w] == -1:`,
+                `                dfs(w)`,
+                `            elif comp_id[w] == -1:`,
+                `                while P and preorder[P[-1]] > preorder[w]:`,
+                `                    P.pop()`,
+                `        if P and P[-1] == v:`,
+                `            P.pop()`,
+                `            cid = len(sccs)`,
+                `            comp: list[int] = []`,
+                `            while True:`,
+                `                x = S.pop()`,
+                `                comp_id[x] = cid`,
+                `                comp.append(x)`,
+                `                if x == v: break`,
+                `            sccs.append(sorted(comp))`,
+                `    for i in range(n):`,
+                `        if preorder[i] == -1:`,
+                `            dfs(i)`,
+                `    return sccs`,
+            ].join("\n");
+        const extGabow = [
+            baseGabow,
+            ``,
+            `def gabow_condensation_topo_order(n: int, edges: list[tuple[int, int]]) -> tuple[list[list[int]], list[tuple[int, int]]]:`,
+            `    sccs = gabow_scc(n, edges)`,
+            `    # Gabow emits SCCs in reverse topological order; reversing gives topological source->sink order!`,
+            `    topo_sccs = list(reversed(sccs))`,
+            `    cid_of = {}`,
+            `    for cid, comp in enumerate(topo_sccs):`,
+            `        for u in comp:`,
+            `            cid_of[u] = cid`,
+            `    dag_edges = sorted({(cid_of[u], cid_of[v]) for u, v in edges if cid_of[u] != cid_of[v]})`,
+            `    return topo_sccs, dag_edges`,
+        ].join("\n");
+        const verifyGabowExt = [
+            extGabow,
+            `g = [(0,1),(1,2),(2,0),(2,3),(3,4),(4,3),(4,5)]`,
+            `topo, de = gabow_condensation_topo_order(6, g)`,
+            `assert topo == [[0, 1, 2], [3, 4], [5]]`,
+            `assert all(u < v for u, v in de) and de == [(0, 1), (1, 2)]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_gabow_condensation_topo_order",
+            pythonCodeToVerify: verifyGabowExt,
+            answer: `Here is **\`gabow_condensation_topo_order\`**, reversing Gabow's post-order SCC emission list into a valid source-to-sink **topological order of the condensation DAG** ($u < v$ on every cross-component edge):\n\n` +
+                `\`\`\`python\n${extGabow}\n\`\`\``,
+        };
+    }
+    if (/\bgabow_scc\b|\bgabow(?:'s?)?\s+(?:path[-\s]*based\s+|two[-\s]*stack\s+)?(?:scc|strongly\s+connected)/i.test(lo)) {
+        const gabowCode = [
+            `def gabow_scc(n: int, edges: list[tuple[int, int]]) -> list[list[int]]:`,
+            `    """Gabow (2000) path-based two-stack SCC algorithm without lowlink min-propagation."""`,
+            `    adj: list[list[int]] = [[] for _ in range(n)]`,
+            `    for u, v in edges:`,
+            `        adj[u].append(v)`,
+            `    preorder = [-1] * n`,
+            `    comp_id = [-1] * n`,
+            `    S: list[int] = []`,
+            `    P: list[int] = []  # candidate SCC root boundaries`,
+            `    sccs: list[list[int]] = []`,
+            `    clock = 0`,
+            `    def dfs(v: int) -> None:`,
+            `        nonlocal clock`,
+            `        preorder[v] = clock; clock += 1`,
+            `        S.append(v); P.append(v)`,
+            `        for w in adj[v]:`,
+            `            if preorder[w] == -1:`,
+            `                dfs(w)`,
+            `            elif comp_id[w] == -1:`,
+            `                while P and preorder[P[-1]] > preorder[w]:`,
+            `                    P.pop()  # merge cycle boundaries on P`,
+            `        if P and P[-1] == v:`,
+            `            P.pop()`,
+            `            cid = len(sccs)`,
+            `            comp: list[int] = []`,
+            `            while True:`,
+            `                x = S.pop()`,
+            `                comp_id[x] = cid`,
+            `                comp.append(x)`,
+            `                if x == v: break`,
+            `            sccs.append(sorted(comp))`,
+            `    for i in range(n):`,
+            `        if preorder[i] == -1:`,
+            `            dfs(i)`,
+            `    return sccs`,
+        ].join("\n");
+        const verifyGabow = [
+            gabowCode,
+            `g = [(0,1),(1,2),(2,0),(2,3),(3,4),(4,3),(4,5)]`,
+            `out = gabow_scc(6, g)`,
+            `assert sorted(out) == [[0, 1, 2], [3, 4], [5]]`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_gabow_two_stack_scc",
+            pythonCodeToVerify: verifyGabow,
+            answer: `Here is **Gabow's Path-Based Two-Stack \`gabow_scc\` Algorithm (2000)** — instead of maintaining and updating Tarjan \`lowlink[v]\` integers on every DFS return, Gabow keeps a second stack \`P\` of candidate component roots and pops \`P\` down to \`preorder[w]\` on back/cross edges in amortized $O(1)$:\n\n` +
+                `\`\`\`python\n${gabowCode}\n\`\`\``,
+        };
+    }
+    // 5gede. Wave 101: Karp's Minimum Mean-Weight Directed Cycle (`karp_min_mean_cycle` in O(V E))!
+    if (/\bkarp_min_mean_cycle\b|\bkarp(?:'s?)?\s+minimum\s+mean(?:[-\s]*weight)?\s+cycle\b/i.test(lo)) {
+        const karpCode = [
+            `def karp_min_mean_cycle(n: int, edges: list[tuple[int, int, float]]) -> float | None:`,
+            `    """Karp (1978) exact minimum mean-weight directed cycle mu* = min_v max_{0<=k<n} (d_n(v) - d_k(v))/(n - k)."""`,
+            `    if n <= 0 or not edges: return None`,
+            `    INF = float("inf")`,
+            `    # Virtual super-source reaching all vertices at cost 0 at step k = 0:`,
+            `    dp = [[INF] * n for _ in range(n + 1)]`,
+            `    for v in range(n):`,
+            `        dp[0][v] = 0.0`,
+            `    for k in range(1, n + 1):`,
+            `        prev = dp[k - 1]`,
+            `        cur = dp[k]`,
+            `        for u, v, w in edges:`,
+            `            if prev[u] != INF and prev[u] + w < cur[v]:`,
+            `                cur[v] = prev[u] + float(w)`,
+            `    mu_star = INF`,
+            `    for v in range(n):`,
+            `        if dp[n][v] == INF:`,
+            `            continue`,
+            `        max_ratio = -INF`,
+            `        for k in range(n):`,
+            `            if dp[k][v] != INF:`,
+            `                max_ratio = max(max_ratio, (dp[n][v] - dp[k][v]) / (n - k))`,
+            `        if max_ratio != -INF:`,
+            `            mu_star = min(mu_star, max_ratio)`,
+            `    return None if mu_star == INF else round(mu_star, 8)`,
+        ].join("\n");
+        const verifyKarp = [
+            karpCode,
+            `# Cycle 0->1->2->0 mean (1+2+3)/3 = 2.0; cycle 1->2->1 mean (2+(-5))/2 = -1.5`,
+            `g = [(0, 1, 1.0), (1, 2, 2.0), (2, 0, 3.0), (2, 1, -5.0)]`,
+            `assert karp_min_mean_cycle(3, g) == -1.5`,
+            `assert karp_min_mean_cycle(3, [(0, 1, 2.0), (1, 2, 3.0)]) is None  # DAG`,
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_karp_minimum_mean_weight_cycle",
+            pythonCodeToVerify: verifyKarp,
+            answer: `Here is **Karp's Exact $O(V E)$ Minimum Mean-Weight Cycle Algorithm (\`karp_min_mean_cycle\`, 1978)**, computing $\\mu^* = \\min_{v \\in V} \\max_{0 \\le k < n} \\frac{d_n(v) - d_k(v)}{n - k}$ without binary-search approximation error (shift invariance under $w' = w - \\mu^*$ makes $\\min_v \\max_k (d'_n(v) - d'_k(v))/(n - k) = 0$!):\n\n` +
+                `\`\`\`python\n${karpCode}\n\`\`\``,
+        };
+    }
+    // 5gedf. Wave 101: AI Cluster Datacenter Networking: `RoCEv2` `PFC` Head-of-Line Pause Storms / Deadlocks & `DCQCN` ECN Rate Control!
+    if (/\bdcqcn\b|\brocev2\b[\s\S]*\b(?:pfc|pause\s+storm|ecn|congestion|deadlock)|\bpfc\b[\s\S]*\b(?:pause\s+storm|roce)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_rocev2_pfc_storms_and_dcqcn_congestion",
+            answer: `Running lossless **RDMA over Converged Ethernet (\`RoCEv2\`)** across large GPU training clusters requires coordinating **L2 \`PFC\` (\`Priority-based Flow Control\`, IEEE 802.1Qbb)** with **end-to-end \`DCQCN\` (\`Data Center Quantized Congestion Notification\`)** to avoid catastrophic fabric stalls:\n\n` +
+                `1. **Why Pure \`PFC\` Triggers Head-of-Line (\`HoL\`) Victim Spreading & Circular Deadlocks:**\n` +
+                `   - Because classic NIC RNICs fall back to expensive Go-Back-N retransmissions on packet drops, \`PFC\` pauses an upstream switch ingress queue before its shared buffer overflows.\n` +
+                `   - If downstream receiver NICs stall or hit **incast** (e.g. MoE \`All-to-All\`), \`PFC\` pause frames cascade **hop-by-hop backward through spine switches** (**\`PFC Pause Storm\`**), freezing completely innocent victim flows sharing that priority class — and any transient routing loop creates a **permanent circular buffer deadlock** (mitigated only by switch \`PFC Watchdog\` drop timers)!\n` +
+                `2. **How \`DCQCN\` Prevents \`PFC\` from Firing in Steady State:**\n` +
+                `   - Switches mark **\`ECN\` (\`CE\` bits)** via \`RED/WRED\` at a queue threshold *well below* the \`PFC\` XOFF trigger. Receiver NICs reflect throttled **\`CNP\` (\`Congestion Notification Packets\`)** directly back to sender RNIC hardware rate-limiters, multiplicatively cutting injection rate *before* switch buffers ever cross the \`PFC\` pause threshold!`,
+        };
+    }
+    // 5gedg. Wave 101: PostgreSQL Access Methods: `BRIN` (Block-Range Summaries) vs `GIN` (Inverted Posting Lists) vs `GiST`!
+    if (/\bbrin\b[\s\S]*\b(?:gin|gist|btree|b-tree|block[-\s]*range|postgres)|\bpostgres(?:ql)?\b[\s\S]*\bbrin\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgresql_brin_vs_gin_vs_gist_indexes",
+            answer: `PostgreSQL's **\`BRIN\`**, **\`GIN\`**, and **\`GiST\`** index access methods target fundamentally different data geometries and storage budgets:\n\n` +
+                `1. **\`BRIN\` (\`Block Range INdex\` — $1000\\times$ Smaller Than \`B-Tree\` on Append-Only Time-Series):**\n` +
+                `   - Instead of indexing every tuple TID, \`BRIN\` stores a tiny \`(min, max)\` (or Bloom/inclusion) summary per \`pages_per_range\` contiguous 8 KiB heap blocks (default 128 pages = \`1 MiB\`). On naturally correlated \`created_at\` / telemetry tables, a \`50 GiB\` \`B-Tree\` shrinks to a **$< 5\\text{ MiB}$ \`BRIN\`** that stays 100% L3/RAM-resident with near-zero write overhead!\n` +
+                `2. **\`GIN\` (\`Generalized Inverted Index\` — Exact Multi-Element \`JSONB\` / \`tsvector\` / Array Containment):**\n` +
+                `   - Decomposes composite values (\`jsonb @>\`, full-text lexemes) into a B-tree of element keys pointing to TID posting lists/trees, buffering bursty inserts in a fast-update pending list.\n` +
+                `3. **\`GiST\` (\`Generalized Search Tree\` — Balanced Bounding-Predicate Hierarchy for \`PostGIS\` R-Trees & Range Overlap \`&&\`):**\n` +
+                `   - Supports arbitrary lossy/exact \`consistent\`/\`penalty\`/\`picksplit\` predicates over 2D polygons, intervals, and nearest-neighbor (\`KNN <->\`) priority-queue traversals where total linear order does not exist!`,
+        };
+    }
+    // 5gedh. Wave 101: Outlier-Free `W4A4KV4` LLM Quantization: `QuaRot` & `SpinQuant` (Incoherent Orthogonal Hadamard / Cayley Rotations)!
+    if (/\bquarot\b|\bspinquant\b[\s\S]*\b(?:hadamard|cayley|rotation|outlier|w4a4|kv[-\s]*cache|int4)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_quarot_and_spinquant_orthogonal_rotation_w4a4",
+            answer: `**\`QuaRot\`** (Ashkboos et al. NeurIPS 2024) and **\`SpinQuant\`** (Liu et al. Meta 2024) unlock **end-to-end 4-bit weights, 4-bit activations, AND 4-bit KV-cache (\`W4A4KV4\`)** by **eliminating massive activation outlier channels algebraically** via orthogonal invariance ($Q^\\top Q = I$):\n\n` +
+                `1. **Computational Invariance Fusion Across \`RMSNorm\` + Residual Stream:**\n` +
+                `   - Because $\\operatorname{RMSNorm}(X Q) = \\operatorname{RMSNorm}(X) Q$ for any orthogonal matrix $Q \\in O(d)$, multiplying the residual stream by $Q$ and absorbing $Q^\\top$ offline into every linear layer's input weights ($W'_{\\text{in}} = Q^\\top W_{\\text{in}}$, $W'_{\\text{out}} = W_{\\text{out}} Q$) produces **mathematically identical FP16 outputs** while dispersing $100\\times$ channel spikes uniformly across all $d$ coordinates (**incoherence processing**), requiring **zero runtime matrix multiplications** for the fused residual rotation (and only one fast $O(d \\log d)$ Walsh–Hadamard kernel before attention/down-proj)!\n` +
+                `2. **\`QuaRot\` Random Hadamard vs \`SpinQuant\` Learned Cayley Stiefel Optimization:**\n` +
+                `   - \`QuaRot\` uses fixed randomized Hadamard matrices, whereas **\`SpinQuant\`** optimizes $R_1, R_2 \\in SO(d)$ directly on the **orthogonal Stiefel manifold via Cayley SGD** against final quantized task loss — closing the \`W4A4KV4\` perplexity gap to within $< 0.3$ PPL of FP16!`,
         };
     }
     return null;

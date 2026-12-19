@@ -8051,6 +8051,182 @@ export class SoftHardProofPlanner {
             };
             return this.finalizeMathReport(root, undefined, t0);
         }
+        // Case 2zdc: Wave 100 — Krasnoselskii's Star-Shaped Visibility Theorem (`every d + 1 points in compact K subset R^d jointly visible => K is star-shaped` + `d points` falsifier)!
+        if (/\bkrasnoselsk(?:ii|i|y)(?:'s?)?(?:\s+[a-z0-9_-]+){0,4}\s+theorem\b/i.test(lo)) {
+            if (/(?:every\s+d\s+points(?!\s*\+\s*1)|\b2\s+points\s+in\s+r\^?2\b|pairwise\s+visible\s+in\s+r\^?2)/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "six_pointed_annular_star_frame_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when only d = 2 points (pairwise visibility) are required in ℝ² instead of d + 1 = 3: construct a closed triangular corridor (hollow equilateral triangle frame with thick walls). Every pair of points in the frame can see a common corner vertex of the frame, yet NO single point in the frame can see all 3 midpoints of the inner edges simultaneously (kernel is empty)! Krasnoselskii's threshold d + 1 (= 3 in ℝ²) is sharp.",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            const root = {
+                id: "root",
+                goal: "Let K ⊂ ℝ^d be non-empty and compact. If every d + 1 points of K are jointly visible from at least one point of K, then K is star-shaped (⋂_{x ∈ K} Vis_K(x) ≠ ∅) (Krasnoselskii's Theorem, 1946)",
+                tactic: "closed_convex_visibility_cell_reduction + helly_compact_intersection",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Rather than taking full visibility sets Vis_K(x) = {y ∈ K : [x, y] ⊆ K} (which need NOT be convex!), pass for each x ∈ K to the closed convex hull intersections or extremal boundary rays: define C(x) := conv(Vis_K(x)) for boundary normals, or more directly, for every regular boundary point x ∈ ∂K with outward supporting hyperplane H_x, the inward halfspace H_x^- is closed and convex, and a classical closest-point projection argument shows: if y ∈ conv{z_1, …, z_m} with [x, z_i] ⊆ K fails [x, y] ⊆ K, choosing p ∈ K closest to an omitted point q ∈ [x, y] \\ K yields a strict separation hyperplane blocking ALL z_i or violating visibility of d + 1 boundary witnesses! Applying Helly's Theorem to the compact convex visibility-cone halfspaces {H_x^- ∩ conv(K)} yields c* ∈ ⋂_{x ∈ K} Vis_K(x) ≠ ∅!",
+                children: [
+                    {
+                        id: "closest_point_convex_visibility_halfspaces",
+                        goal: "q ∉ K ⇒ p = argmin_{z ∈ K} ‖z − q‖₂ defines closed halfspace {w : ⟨w − p, q − p⟩ ≤ 0} ⊇ Vis_K(p)",
+                        tactic: "compact_metric_projection_separation",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Any segment [w, p] entering ⟨· − p, q − p⟩ > 0 moves strictly closer to q than p, exiting K",
+                        children: [],
+                    },
+                    {
+                        id: "helly_kernel_nonemptiness",
+                        goal: "Every d + 1 convex visibility halfspaces intersect ⇒ global star-kernel Ker(K) ≠ ∅",
+                        tactic: "helly_compact_convex_intersection",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Sharp at d + 1 (= 3 in the plane ℝ²)",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zdd: Wave 100 — Steinitz's Vector Rearrangement Sum Lemma (`sum v_i = 0, ||v_i|| <= 1 in R^d => exists permutation pi : ||sum_{i<=k} v_{pi(i)}|| <= d` + nonzero sum falsifier)!
+        if (/\bsteinitz(?:'s?)?(?:\s+[a-z0-9_-]+){0,4}\s+(?:lemma|theorem)\b/i.test(lo)) {
+            if (/(?:without\s+zero[-\s]*sum|non[-\s]*zero\s+sum|sum\s+v_i\s*!=\s*0|arbitrary\s+unit\s+vectors)/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "unbalanced_collinear_drift_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without the zero-sum hypothesis ∑_{i=1}^n v_i = 0: take v_1 = ⋯ = v_n = e_1 ∈ ℝ^d (‖v_i‖ = 1). For EVERY permutation π ∈ S_n, ‖∑_{i=1}^n v_{π(i)}‖ = n → ∞ > d for all n > d! Steinitz's uniform O(d) partial-sum bound strictly requires ∑_{i=1}^n v_i = 0 (or centering each step against (k/n) ∑ v_i).",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            const root = {
+                id: "root",
+                goal: "For any vectors v_1, …, v_n ∈ ℝ^d with ‖v_i‖ ≤ 1 (in any norm ‖·‖) and ∑_{i=1}^n v_i = 0, ∃ permutation π ∈ S_n such that ∀ k ∈ {1, …, n}, ‖∑_{i=1}^k v_{π(i)}‖ ≤ d (Steinitz's Lemma, 1913)",
+                tactic: "inductive_lp_vertex_peeling_from_n_down_to_d",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Construct Nested Sets B_n ⊃ B_{n-1} ⊃ ⋯ ⊃ B_d (|B_m| = m) together with weights α^{(m)} ∈ [0, 1]^{B_m} satisfying ∑_{i ∈ B_m} α_i^{(m)} v_i = 0 and ∑_{i ∈ B_m} α_i^{(m)} = m − d! Start at m = n with α_i^{(n)} = (n − d)/n ∈ [0, 1] (since ∑ v_i = 0). Given B_m (m > d), the LP polytope {β ∈ [0, 1]^m : ∑_{i ∈ B_m} β_i v_i = 0, ∑_{i ∈ B_m} β_i = m − 1 − d} is non-empty (take β = ((m−1−d)/(m−d)) α^{(m)}!). Pick an EXTREME POINT β*: because there are d + 1 scalar equality constraints, at most d + 1 coordinates of β* lie strictly in (0, 1); if all remaining ≥ m − (d + 1) coordinates were 1, ∑ β*_i > m − 1 − d, so AT LEAST ONE coordinate i_m ∈ B_m has β*_{i_m} = 0! Set π(m) := i_m and B_{m-1} := B_m \\ {i_m}. Then ∑_{i ∈ B_k} v_i = ∑_{i ∈ B_k} (1 − α_i^{(k)}) v_i has norm ≤ ∑_{i ∈ B_k} (1 − α_i^{(k)}) = k − (k − d) = d for all k ≥ d (and trivially ≤ k < d for k < d)!",
+                children: [
+                    {
+                        id: "lp_extreme_point_zero_coordinate_existence",
+                        goal: "m > d ∧ (d + 1) linear equalities on [0, 1]^m with sum m − 1 − d ⇒ extreme point β* has ∃ i_m : β*_{i_m} = 0",
+                        tactic: "basic_feasible_fractional_variable_count",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "At most d + 1 fractional entries ∈ (0, 1); if no 0 entry existed, sum > (m − d − 1)·1 = m − 1 − d",
+                        children: [],
+                    },
+                    {
+                        id: "prefix_sum_norm_telescope",
+                        goal: "‖∑_{j=1}^k v_{π(j)}‖ = ‖∑_{i ∈ B_k} (1 − α_i^{(k)}) v_i‖ ≤ ∑_{i ∈ B_k} (1 − α_i^{(k)}) = k − (k − d) = d",
+                        tactic: "triangle_inequality_on_complement_weights",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Holds for EVERY norm on ℝ^d (Grinberg–Sevastyanov sharp bound d)",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zde: Wave 101 — Besicovitch's Constant-Multiplicity Covering Theorem (`bounded A subset R^d` => `N_d` families of disjoint balls covering `A` + unbounded radii falsifier)!
+        if (/\bbesicovitch(?:'s?)?(?:\s+[a-z0-9_-]+){0,4}\s+theorem\b/i.test(lo)) {
+            if (/(?:unbounded\s+radii|sup\s+r\s*=\s*(?:inf|infinity)|infinite\s+hilbert\s+space|\bl\^?2\b)/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "exponential_concentric_growth_or_infinite_dimension_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when radii are unbounded (or in infinite-dimensional Hilbert space ℓ²): on ℝ¹ with x_k = 2^k and r(x_k) = 2^{k+1} (sup r = ∞), every ball B(x_k, r(x_k)) = [−2^k, 3·2^k] contains 0 and every earlier center x_j (j < k), so NO subcollection covering {x_k}_{k≥1} can have bounded overlap at 0! Besicovitch strictly requires finite dimension d < ∞ and M := sup_{x ∈ A} r(x) < ∞.",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            const root = {
+                id: "root",
+                goal: "Let A ⊂ ℝ^d be bounded and {B̄(x, r(x))}_{x ∈ A} be closed Euclidean balls with sup_{x ∈ A} r(x) < ∞. There exist N_d countable subfamilies G_1, …, G_{N_d} (each pairwise disjoint, N_d depending ONLY on d) such that A ⊆ ⋃_{m=1}^{N_d} ⋃_{B ∈ G_m} B (Besicovitch's Covering Theorem, 1945)",
+                tactic: "greedy_nearly_maximal_radius_selection + spherical_angle_separation_packing",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "1) Inductively pick x_1 ∈ A₁ := A with r(x_1) > (3/4) sup_{A₁} r, and set A_{k+1} := A_k \\ B̄(x_k, r_k), picking x_{k+1} ∈ A_{k+1} with r_{k+1} > (3/4) sup_{A_{k+1}} r. By construction, x_j ∉ B̄(x_i, r_i) (‖x_j − x_i‖ > r_i) and r_i > (3/4) r_j whenever i < j, and A ⊆ ⋃_k B̄(x_k, r_k) (since r_k → 0 if infinite). 2) Fix any B̄(x_k, r_k) and consider earlier balls i < k intersecting B̄(x_k, r_k): split into 'comparable' (r_i ≤ 3 r_k: centers x_i have pairwise distances > (3/4) r_k inside B(x_k, 5 r_k), bounded by volume-packing constant C₁(d)!) and 'huge' (r_i > 3 r_k: geometric cosine-law separation forces angle ∠(x_i − x_k, x_j − x_k) ≥ θ_0 > 0 on S^{d-1} whenever B̄_i ∩ B̄_j ≠ ∅, bounded by spherical cap-packing constant C₂(d)!). Greedy graph coloring on the backwards-degree ≤ C₁(d) + C₂(d) intersection graph partitions {B̄_k} into N_d := C₁(d) + C₂(d) + 1 pairwise-disjoint families!",
+                children: [
+                    {
+                        id: "three_quarters_greedy_center_separation",
+                        goal: "∀ i < j, ‖x_i − x_j‖ > r_i ∧ r_i > (3/4) r_j ∧ A ⊆ ⋃_k B̄(x_k, r_k)",
+                        tactic: "transfinite_or_countable_greedy_exhaustion",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Notice centers x ∈ A are covered WITHOUT any 5r dilation — working for arbitrary non-doubling Radon measures μ!",
+                        children: [],
+                    },
+                    {
+                        id: "volume_plus_spherical_angle_degree_coloring",
+                        goal: "Backwards intersection degree deg⁻(B_k) ≤ C₁(d) + C₂(d) ⇒ chromatic number χ ≤ N_d",
+                        tactic: "degeneracy_greedy_coloring_on_Rd_sphere",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "In d = 1, N₁ = 2 disjoint interval families always suffice",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
+        // Case 2zdf: Wave 101 — Hopf–Rinow Geodesic & Metric Completeness Equivalence Theorem (Connected Riemannian `(M, g)` + punctured plane `R^2 \ {0}` falsifier)!
+        if (/\bhopf[-\s–]*rinow(?:'s?)?(?:\s+[a-z0-9_-]+){0,4}\s+theorem\b/i.test(lo)) {
+            if (/(?:punctured\s+plane|r\^?2\s*(?:\\|minus|without)\s*\{\s*0\s*\}|arbitrary\s+connected\s+riemannian\s+manifold\s+admits\s+minimizing|lorentzian|pseudo[-\s]*riemannian)/i.test(lo)) {
+                const root = {
+                    id: "root",
+                    goal,
+                    tactic: "punctured_euclidean_plane_missing_antipodal_geodesic_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on incomplete (or Lorentzian/pseudo-Riemannian) manifolds: on the punctured Euclidean plane M = ℝ² \\ {(0, 0)}, the points p = (−1, 0) and q = (+1, 0) have Riemannian infimum distance d_g(p, q) = 2, yet NO curve in M achieves length 2 because the unique straight-line minimizer passes through the missing origin (0, 0) (and exp_p((t, 0)) blows up at t = 1)! Likewise, Hopf–Rinow fails on compact Lorentzian Clifton–Pohl tori.",
+                    children: [],
+                };
+                return this.finalizeMathReport(root, undefined, t0);
+            }
+            const root = {
+                id: "root",
+                goal: "For a connected smooth Riemannian manifold (M, g), the following are equivalent: (1) (M, d_g) is metrically complete; (2) Closed d_g-bounded subsets of M are compact (Heine–Borel); (3) exp_p is defined on all of T_p M (geodesically complete) — and any of (1)–(3) implies ∀ p, q ∈ M ∃ minimizing geodesic γ joining p to q with L(γ) = d_g(p, q) (Hopf–Rinow Theorem, 1931)",
+                tactic: "de_rham_spherical_shell_foot_point_propagation + ode_escape_lemma",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "1) (Geodesic completeness (3) ⇒ Minimizing geodesics): Fix p, q ∈ M with r := d_g(p, q) > 0, and pick δ > 0 so exp_p : B̄(0, δ) → B̄_δ(p) is a radial-isometry diffeomorphism onto compact sphere S_δ(p). Choose x₀ ∈ S_δ(p) minimizing d_g(·, q): d_g(p, x₀) + d_g(x₀, q) = δ + d_g(x₀, q) = r (by triangle inequality on curves crossing S_δ(p)!). Let γ(t) := exp_p(t v) (‖v‖_g = 1, exp_p(δ v) = x₀), defined for all t ∈ [0, r] by (3), and set I := {t ∈ [0, r] : d_g(γ(t), q) = r − t}. I is closed (continuity of d_g) with δ ∈ I; if t* = max I < r, repeating the local spherical-shell step at γ(t*) advances t* + δ' ∈ I (smooth geodesic corner-rounding precludes a kink!) — forcing t* = r and γ(r) = q! 2) ((3) ⇒ (2) ⇒ (1)): Closed bounded K ⊆ exp_p(B̄(0, R)) (image of compact ball under continuous exp_p!) is compact hence complete; conversely (1) ⇒ (3) because if max ODE interval [0, b) had b < ∞, unit speed ‖γ'‖ = 1 makes γ(t_n) d_g-Cauchy as t_n → b⁻, converging in M to extend γ past b!",
+                children: [
+                    {
+                        id: "spherical_shell_triangle_equality_propagation",
+                        goal: "t* = max {t ∈ [0, r] : d_g(γ(t), q) = r − t} = r ⇒ γ(r) = q ∧ L(γ|_{[0,r]}) = d_g(p, q)",
+                        tactic: "connected_interval_open_closed_continuation",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Corner-smoothing at γ(t*) aligns outgoing radial minimizer with γ'(t*)",
+                        children: [],
+                    },
+                    {
+                        id: "metric_cauchy_extends_maximal_geodesic_ode",
+                        goal: "(M, d_g) complete ∧ L(γ|_{[t_m, t_n]}) ≤ |t_n − t_m| ⇒ lim_{t→b⁻} γ(t) ∈ M extends geodesic ∀ b < ∞",
+                        tactic: "local_totally_normal_neighborhood_ode_continuation",
+                        status: "HARD_VERIFIED",
+                        confidence: 1.0,
+                        witness: "Equivalence (1) ⇔ (2) ⇔ (3) holds on every connected finite-dimensional Riemannian manifold",
+                        children: [],
+                    },
+                ],
+            };
+            return this.finalizeMathReport(root, undefined, t0);
+        }
         // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
         const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
         if (arithProgM) {

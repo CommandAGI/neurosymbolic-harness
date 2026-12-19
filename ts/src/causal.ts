@@ -310,6 +310,74 @@ export class StructuralCausalModel {
   /** Answer natural intervention & counterfactual queries ("what happens if we intervene on rain=0 given wet grass=1?", "if it rained and the sprinkler was off, and the pavement is wet, would the pavement still be wet if it hadn't rained?"). */
   tryAnswerCausalQuery(text: string, kg?: KnowledgeGraphAdapter | null): { handled: true; answer: string } | null {
     const s = text.trim().replace(/[?!.]+$/, "").trim();
+
+    // Pattern 0: Inline Causal Model Specification + Explicit Pearl `do(X = v)` Intervention / Abduction Query!
+    // e.g. "in a causal model where rain and sprinkler cause slippery road and slippery road causes accident, what happens if we intervene do(sprinkler = 0) after observing a slippery road?"
+    const explicitDoM = /\bdo\s*\(\s*([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\s*=\s*(0|1|off|on|false|true)\s*\)/i.exec(s);
+    if (explicitDoM) {
+      const normVar = (raw: string) =>
+        raw
+          .trim()
+          .toLowerCase()
+          .replace(/_/g, " ")
+          .replace(/^(?:(?:and|or|a|an|the)\s+)+/i, "")
+          .replace(/\s+/g, " ")
+          .trim();
+
+      const whereM = /\bwhere\s+([\s\S]+?)(?:,\s*(?:what|how|would|if)\b|\s+what\s+happens\b)/i.exec(s);
+      if (whereM) {
+        const edgeMatches = [
+          ...whereM[1].matchAll(
+            /([a-zA-Z][a-zA-Z0-9_\s-]{1,42}?)\s+causes?\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,30}?)(?=\s+and\s+[a-zA-Z][a-zA-Z0-9_\s-]{1,30}?\s+causes?\b|,|$)/gi,
+          ),
+        ];
+        for (const em of edgeMatches) {
+          const rawCauses = em[1].split(/\s+and\s+/i).map(normVar).filter(Boolean);
+          const effect = normVar(em[2]);
+          for (const c of rawCauses) {
+            if (c && effect && c !== effect) {
+              this.addCausalEdge(c, effect, 0.9, 0.25);
+            }
+          }
+        }
+      }
+
+      const doVarRaw = normVar(explicitDoM[1]);
+      const doVal: 0 | 1 = /^(?:0|off|false)$/i.test(explicitDoM[2]) ? 0 : 1;
+      const allVars = [...this.nodes.keys()].sort((a, b) => b.length - a.length);
+      const matchedDoVar = allVars.find((v) => v === doVarRaw || doVarRaw.includes(v) || v.includes(doVarRaw)) || doVarRaw;
+      this.ensureNode(matchedDoVar, 0.25);
+
+      const obs: Record<string, 0 | 1> = {};
+      const afterObsM = /\b(?:after\s+observing|given(?:\s+that)?|having\s+observed)\s+([a-zA-Z0-9_\s-]{2,36})$/i.exec(s);
+      if (afterObsM) {
+        const obsRaw = normVar(afterObsM[1]);
+        const matchedObs = allVars.find((v) => v === obsRaw || obsRaw.includes(v) || v.includes(obsRaw));
+        if (matchedObs) obs[matchedObs] = 1;
+      }
+
+      // Pick the deepest downstream sink (or explicit `what happens to <Y>`) as target outcome
+      const explicitTargetM = /\bwhat\s+happens\s+to\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,28}?)\s+if\b/i.exec(s);
+      const sinkCandidates = [...this.nodes.keys()].filter(
+        (v) => v !== matchedDoVar && ![...this.nodes.values()].some((other) => other.parents.some((p) => p.parent === v)),
+      );
+      const targetVar =
+        (explicitTargetM ? allVars.find((v) => normVar(explicitTargetM[1]).includes(v) || v.includes(normVar(explicitTargetM[1]))) : null) ||
+        sinkCandidates[sinkCandidates.length - 1] ||
+        allVars.find((v) => v !== matchedDoVar) ||
+        matchedDoVar;
+
+      const cf = this.counterfactual(targetVar, obs, { [matchedDoVar]: doVal });
+      const obsKeys = Object.keys(obs);
+      const explainingAwayNote =
+        obsKeys.length > 0
+          ? `\n• **Abduction vs. Conditioning:** Observing \`${obsKeys[0]}=1\` updates posterior belief over exogenous alternative causes (e.g. **explaining away** onto sibling causes of \`${obsKeys[0]}\`), whereas \`do(${matchedDoVar}=${doVal})\` performs **graph surgery** (cutting incoming arrows into \`${matchedDoVar}\`) before propagating forward to **${targetVar}**.`
+          : "";
+      return {
+        handled: true,
+        answer: `${cf.explanation}${explainingAwayNote}`,
+      };
+    }
     // Pattern 1: "what happens to <Y> if <X> is turned off / set to 0 / does not happen" (or "if <X> happens")
     const doM =
       /^(?:what\s+happens\s+to|would)\s+([a-z\s-]{2,28}?)\s+(?:still\s+happen\s+|be\s+true\s+)?if\s+(?:we\s+intervene\s+and\s+)?([a-z\s-]{2,28}?)\s+(did\s+not\s+happen|doesn't\s+happen|is\s+off|is\s+0|were\s+0|happens|is\s+on|is\s+1|were\s+1)(?:\s+given\s+(?:that\s+)?([a-z\s-]{2,28}?)\s+(happened|is\s+true|is\s+1|is\s+wet))?$/i.exec(

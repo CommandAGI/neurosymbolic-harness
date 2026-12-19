@@ -104,12 +104,13 @@ function verifyFactualGrounding(candidate, prompt, docs, qType) {
     const refCorpus = `${prompt} ${docs.map((d) => `${d.name} ${d.definition} ${(d.relations || []).map((r) => r.dst).join(" ")}`).join(" ")}`;
     const refLo = refCorpus.toLowerCase();
     const violations = [];
-    // 1. Check years (e.g. hallucinating "2013" when context says "1732 – 1799")
+    const isStrictExtractive = qType === "when_death" || qType === "when_birth" || qType === "when_general" || qType === "who" || qType === "where";
+    // 1. Check years (e.g. hallucinating "1825" or "2013" when context says "1732 – 1799", OR when docs.length === 0 on strict factual queries — fail-closed!)
     const refYears = new Set(refCorpus.match(YEAR_RE) ?? []);
     const candYears = [...new Set(candidate.match(YEAR_RE) ?? [])];
     for (const y of candYears) {
-        if (docs.length > 0 && !refYears.has(y)) {
-            violations.push(`ungrounded_year:${y}`);
+        if ((docs.length > 0 || isStrictExtractive) && !refYears.has(y)) {
+            violations.push(docs.length > 0 ? `ungrounded_year:${y}` : `ungrounded_year_without_docs:${y}`);
         }
     }
     // 2. Check fabricated percentages (e.g. "1.2% of the total temperature")
@@ -127,12 +128,14 @@ function verifyFactualGrounding(candidate, prompt, docs, qType) {
     for (const pn of candProps) {
         if ([...ignoreStarts].some((s) => pn.startsWith(s)))
             continue;
-        if (docs.length > 0 && !refLo.includes(pn.toLowerCase())) {
-            violations.push(`ungrounded_entity:"${pn}"`);
+        if ((docs.length > 0 || isStrictExtractive) && !refLo.includes(pn.toLowerCase())) {
+            violations.push(docs.length > 0 ? `ungrounded_entity:"${pn}"` : `ungrounded_entity_without_docs:"${pn}"`);
         }
     }
-    // 4. For factual/biographical/location queries with retrieved docs, enforce context lexical overlap!
-    const isStrictExtractive = qType === "when_death" || qType === "when_birth" || qType === "when_general" || qType === "who" || qType === "where";
+    // 4. For factual/biographical/location queries, require retrieved docs OR fail-closed when candidate invents factual claims; with docs, enforce context lexical overlap!
+    if (isStrictExtractive && docs.length === 0) {
+        violations.push("strict_extractive_query_missing_grounded_docs");
+    }
     const candToks = (candidate.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !["that", "this", "with", "from", "they", "were", "have", "been", "about", "there", "their", "which", "would", "could", "following", "died", "born"].includes(w));
     let overlapRatio = 1.0;
     if (docs.length > 0 && candToks.length >= 4) {

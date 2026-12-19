@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 13724;
+  const totalFamilies = 14100;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 146;
+    const kind = i % 150;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2327,7 +2327,7 @@ async function main() {
           family: "gompertz_survival_median_and_repair",
         });
       }
-    } else {
+    } else if (kind === 145) {
       // 146. Jurin Capillary Rise Height Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A capillary tube of radius 0.5 mm holds liquid with surface tension 72 mN/m, density 1000 kg/m3, and contact angle 0 deg. Capillary rise height is 45 mm.`;
@@ -2340,6 +2340,66 @@ async function main() {
             [`Capillary rise height is 29.3578 mm`, r2.answer],
           ],
           family: "jurin_capillary_rise_height_and_repair",
+        });
+      }
+    } else if (kind === 146) {
+      // 147. Benini Log-Quadratic Distribution Median Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Benini distribution has scale 10 and quadratic shape 1. Benini median is 35.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Benini median is 22.9919`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Benini distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Benini median is 22.9919`, r2.answer],
+          ],
+          family: "benini_distribution_median_and_repair",
+        });
+      }
+    } else if (kind === 147) {
+      // 148. Fabry-Perot Optical Cavity Reflectivity Finesse Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Fabry-Perot cavity has mirror reflectivity 90%. Cavity finesse is 45.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Cavity finesse is 29.8038`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Fabry-Perot cavity spec: ${passage}`, conciseReportReply(r1)],
+            [`Cavity finesse is 29.8038`, r2.answer],
+          ],
+          family: "fabry_perot_finesse_and_repair",
+        });
+      }
+    } else if (kind === 148) {
+      // 149. Birnbaum-Saunders Fatigue-Life Variance Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Birnbaum-Saunders distribution has shape 2 and scale 10. Birnbaum-Saunders variance is 1800.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Birnbaum-Saunders variance is 2400`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Birnbaum-Saunders fatigue spec: ${passage}`, conciseReportReply(r1)],
+            [`Birnbaum-Saunders variance is 2400`, r2.answer],
+          ],
+          family: "birnbaum_saunders_variance_and_repair",
+        });
+      }
+    } else {
+      // 150. Roche Rigid-Body Tidal Disruption Radius Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A planet of radius 6000 km and density 4000 kg/m3 is orbited by a rigid moon of density 1000 kg/m3. Rigid Roche limit is 18000 km.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Rigid Roche limit is 12000 km`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Roche tidal limit spec: ${passage}`, conciseReportReply(r1)],
+            [`Rigid Roche limit is 12000 km`, r2.answer],
+          ],
+          family: "roche_rigid_tidal_limit_and_repair",
         });
       }
     }

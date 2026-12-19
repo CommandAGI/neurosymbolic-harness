@@ -1870,6 +1870,7 @@ function retrieveGroundedDocs(rawPrompt, activeMem = []) {
         )
         .all(`"${rp}"`, broadPattern, strictPattern, strictPattern);
       // Prepend exact role matches so biographical span extraction picks George Washington ahead of generic country docs!
+      const strictNeedle = strictPattern.replace(/%/g, "");
       for (const r of exactRoleRows.reverse()) {
         if (!seenKeys.has(r.key)) {
           seenKeys.add(r.key);
@@ -1877,7 +1878,16 @@ function retrieveGroundedDocs(rawPrompt, activeMem = []) {
             .queryTriples(r.key, undefined, undefined, 5)
             .filter((x) => x.rel !== "RelatedTo")
             .map((x) => ({ rel: x.rel, dst: x.dst }));
-          docs.unshift({ key: r.key, name: r.name, definition: String(r.definition || ""), source: r.source || "kg", relations: rels });
+          const defLead = String(r.definition || "").slice(0, 180).toLowerCase();
+          const isStrictDefiniteRole = defLead.includes(strictNeedle);
+          docs.unshift({
+            key: r.key,
+            name: r.name,
+            definition: String(r.definition || ""),
+            source: r.source || "kg",
+            relations: rels,
+            strictDefiniteRole: isStrictDefiniteRole ? rp : null,
+          });
         }
       }
     } catch {}
@@ -4726,16 +4736,18 @@ const server = http.createServer(async (req, res) => {
         }
 
         const recentArtifacts = prevTouched.length ? prevTouched : wsFiles.map((f) => f.path).slice(0, 6);
+        const allWsPaths = wsFiles.map((f) => f.path);
         const runs = subagents.listRuns(chatId);
-        traceLines.push(`repair_pushback: workspace_aware (${recentArtifacts.length} artifacts, ${runs.length} subagents)`);
+        traceLines.push(`repair_pushback: workspace_aware (${allWsPaths.length} artifacts, ${runs.length} subagents)`);
         const fileListStr = recentArtifacts.length ? recentArtifacts.map((pName) => `\`${pName}\``).join(", ") : "the previous response";
+        const fullWsListStr = allWsPaths.length ? allWsPaths.map((pName) => `\`${pName}\``).join(", ") : "no files yet";
         return sendJson(res, 200, {
           ok: true,
           variant: `DICK-${variant}`,
           circuit: "repair_pushback",
           answer:
-            /\bwhat\s+did\s+you\s+just\s+(?:make|create|write|build)\b/i.test(lo)
-              ? `In this thread's workspace I currently have: ${fileListStr}. Click any file in the right drawer to inspect or edit it, or tell me what to change or delete.`
+            /\bwhat\s+(?:files?\s+)?did\s+you\s+just\s+(?:make|create|write|build)\b/i.test(lo)
+              ? `Most recently touched: ${fileListStr}. All files currently in this thread's workspace (${allWsPaths.length}): ${fullWsListStr}. Click any file in the right drawer to inspect or edit it, or tell me what to change or delete.`
               : `Fair catch — I overreached or took the wrong angle on ${fileListStr}.\n\n` +
                 `Tell me what you actually wanted instead (for example: *"just populate \`${existingSlideFile?.path || "deck.slides.json"}\` focused on [your exact angle] and delete the extra files"*), and I'll fix this workspace right now.`,
           traceLines,
@@ -5153,23 +5165,23 @@ const server = http.createServer(async (req, res) => {
         const rev = sess.tms.assertBelief(beliefParsed.subj, beliefParsed.rel, beliefParsed.obj, { negated: beliefParsed.negated, probability: 0.98, source: "user", kg: kgAdapter });
         sess.spreading.activate([beliefParsed.subj, beliefParsed.obj], kgAdapter, 1.0);
         saveCognitiveSession(chatId, sess);
-        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "logic_tms", answer: rev.summary, traceLines: [...traceLines, "tms: belief_revision"] });
+        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "logic_tms", answer: rev.summary, traceLines: [...traceLines, "tms: belief_revision"], files: wsFiles });
       }
       const causalLearn = sess.scm.tryLearnCausalStatement(effectiveText);
       if (causalLearn) {
         saveCognitiveSession(chatId, sess);
-        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "causal_scm", answer: causalLearn.reply, traceLines: [...traceLines, "scm: learn"] });
+        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "causal_scm", answer: causalLearn.reply, traceLines: [...traceLines, "scm: learn"], files: wsFiles });
       }
       const causalAns = sess.scm.tryAnswerCausalQuery(effectiveText, kgAdapter);
       if (causalAns) {
-        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "causal_scm", answer: causalAns.answer, traceLines: [...traceLines, "scm: query"] });
+        return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "causal_scm", answer: causalAns.answer, traceLines: [...traceLines, "scm: query"], files: wsFiles });
       }
       const polarQ = parsePolarOrRelationalQuery(effectiveText);
       if (polarQ?.kind === "polar" && polarQ.obj) {
         let proof = sess.tms.prove(polarQ.subj, polarQ.rel, polarQ.obj, kgAdapter);
         if (proof.verdict === "unknown" && polarQ.altRel) proof = sess.tms.prove(polarQ.subj, polarQ.altRel, polarQ.obj, kgAdapter);
         if (proof.verdict !== "unknown") {
-          return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "logic_tms_proof", answer: proof.explanation, traceLines: [...traceLines, `tms_proof: ${proof.verdict}`] });
+          return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "logic_tms_proof", answer: proof.explanation, traceLines: [...traceLines, `tms_proof: ${proof.verdict}`], files: wsFiles });
         }
       }
 
@@ -5506,6 +5518,7 @@ const server = http.createServer(async (req, res) => {
               provenanceMode: "retrieved_knowledge",
               answer: ktc.data.answer,
               traceLines,
+              files: wsFiles,
             });
           }
         }
@@ -5529,6 +5542,7 @@ const server = http.createServer(async (req, res) => {
             provenanceMode: "retrieved_knowledge",
             answer: multiKg.answer,
             traceLines,
+            files: wsFiles,
           });
         }
       }
@@ -6060,19 +6074,43 @@ const server = http.createServer(async (req, res) => {
         }
 
         // 1. Multi-Word N-Gram + Typo-Tolerant + BM25 FTS5 Grounded KG Retrieval — FAIL-CLOSED NEURAL ENERGY BARRIER!
-        let docs = retrieveGroundedDocs(text, activeMem);
+        let docs = retrieveGroundedDocs(repairedPrompt, activeMem);
         if (docs.length > 0) {
-          const eCheck = await queryNeuralEnergy({
-            query: text,
-            stateSummary: "[files: none]",
-            candidates: docs.map((d) => `${d.name}: ${d.definition.slice(0, 300)}`),
-          });
-          if (eCheck?.ok && Array.isArray(eCheck.candidateEnergies)) {
-            docs = docs.filter(
-              (_, idx) =>
-                typeof eCheck.candidateEnergies[idx] === "number" &&
-                eCheck.candidateEnergies[idx] < 0.5
-            );
+          // Canonicalize exact multi-word proper-name spans ("george washington" -> "George Washington") for case-sensitive BPE tokenization
+          let energyQuery = repairedPrompt;
+          for (const d of docs) {
+            if (d.name && d.name.includes(" ") && /^[A-Z]/.test(d.name)) {
+              const esc = d.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              energyQuery = energyQuery.replace(new RegExp(`\\b${esc}\\b`, "ig"), d.name);
+            }
+          }
+          const perDocScores = await Promise.all(
+            docs.map(async (d) => {
+              let qForDoc = energyQuery;
+              if (d.strictDefiniteRole && d.name) {
+                const escRole = d.strictDefiniteRole.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                qForDoc = qForDoc
+                  .replace(/^(?:no[,\s]+)?(?:i\s+(?:actually\s+)?asked\s+about\s+(?:the\s+)?)?/i, "")
+                  .replace(
+                    new RegExp(`(?:america(?:'s)?\\s+|american\\s+|u\\.?s\\.?\\s+|the\\s+)?${escRole}(?:\\s+of\\s+(?:the\\s+united\\s+states|america))?`, "ig"),
+                    d.name,
+                  )
+                  .trim();
+              }
+              const rE = await queryNeuralEnergy({
+                query: qForDoc || energyQuery,
+                stateSummary: "[files: none]",
+                candidates: [`${d.name}: ${d.definition.slice(0, 300)}`],
+              });
+              return typeof rE?.candidateEnergies?.[0] === "number" ? rE.candidateEnergies[0] : null;
+            }),
+          );
+          if (perDocScores.some((s) => typeof s === "number")) {
+            docs = docs
+              .map((d, idx) => ({ d, e: perDocScores[idx] }))
+              .filter((x) => typeof x.e === "number" && x.e < 0.5)
+              .sort((a, b) => a.e - b.e)
+              .map((x) => x.d);
           } else {
             // Fail-closed when neural energy daemon is unavailable: keep ONLY exact title matches
             const qLower = text.toLowerCase();
