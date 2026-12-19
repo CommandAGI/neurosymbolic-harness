@@ -117,11 +117,17 @@ function analyzeTabularCsv(file, prompt) {
         }
     }
     const lo = prompt.toLowerCase();
-    // Prefer non-ID/non-timestamp metric columns unless explicitly asked for ts/id
-    const metricCols = colStats.filter((cs) => !/^(?:id|ts|timestamp|index|idx|seq)$/i.test(cs.name));
+    // Prefer non-ID/non-timestamp metric columns unless explicitly asked to aggregate ts/id
+    const metricCols = colStats.filter((cs) => !/^(?:id|.*_id|ts|timestamp|index|idx|seq)$/i.test(cs.name));
     const candidateCols = metricCols.length > 0 ? metricCols : colStats;
-    const matchedCol = colStats.find((cs) => lo.includes(cs.name.toLowerCase().replace(/_/g, " ")) || lo.includes(cs.name.toLowerCase())) ||
-        colStats.find((cs) => cs.name.toLowerCase().split(/[_\s]+/).some((w) => w.length >= 3 && lo.includes(w))) ||
+    const explicitAggColM = /\b(?:average|mean|sum|total|max(?:imum)?|highest|min(?:imum)?|lowest|median|p50|p90|p95|p99|std)\s+(?:of\s+)?`?([a-zA-Z0-9_]+)`?/i.exec(prompt);
+    const explicitAggCol = explicitAggColM
+        ? colStats.find((cs) => cs.name.toLowerCase() === explicitAggColM[1].toLowerCase())
+        : null;
+    const matchedCol = explicitAggCol ||
+        metricCols.find((cs) => lo.includes(cs.name.toLowerCase().replace(/_/g, " ")) || lo.includes(cs.name.toLowerCase())) ||
+        colStats.find((cs) => lo.includes(cs.name.toLowerCase().replace(/_/g, " ")) || lo.includes(cs.name.toLowerCase())) ||
+        metricCols.find((cs) => cs.name.toLowerCase().split(/[_\s]+/).some((w) => w.length >= 3 && lo.includes(w))) ||
         candidateCols[candidateCols.length - 1];
     if (!matchedCol) {
         return {
@@ -159,6 +165,25 @@ function analyzeTabularCsv(file, prompt) {
     }
     if (!asksHighest && !asksLowest) {
         parts.push(`• **Range:** max **${matchedCol.maxRow.label}** (${fmtVal(matchedCol.maxRow.val)}) · min **${matchedCol.minRow.label}** (${fmtVal(matchedCol.minRow.val)})`);
+    }
+    // Detect explicit boolean/flag columns (e.g. `fault`, `error`, `failed`, `alert`) when user asks `which run_ids faulted?`
+    const flagColIdx = headers.findIndex((h) => /^(?:faults?|errors?|failed|failures?|alerts?|anomal(?:y|ies)|flagged)$/i.test(h.trim()));
+    const idColIdx = headers.findIndex((h) => /^(?:id|.*_id|name|label|key|run|item)$/i.test(h.trim()));
+    if (flagColIdx >= 0 && /\b(?:fault(?:ed|s)?|fail(?:ed|ures?|s)?|error(?:ed|s)?|flagged|alert(?:ed|s)?|which)\b/i.test(lo)) {
+        const hitLabels = [];
+        for (let ri = 0; ri < rows.length; ri++) {
+            const r = rows[ri] || [];
+            const fv = String(r[flagColIdx] ?? "").trim();
+            if (/^(?:1|true|yes|y|fault|fail(?:ed)?|error|err|critical)$/i.test(fv) || (Number(fv) > 0 && Number.isFinite(Number(fv)))) {
+                const lbl = idColIdx >= 0 ? String(r[idColIdx] ?? ri + 1).trim() : String(ri + 1);
+                hitLabels.push(lbl);
+            }
+        }
+        const idColName = idColIdx >= 0 ? headers[idColIdx].trim() : "row";
+        const flagColName = headers[flagColIdx].trim();
+        parts.push(hitLabels.length > 0
+            ? `• **Rows where \`${flagColName}\` triggered (${hitLabels.length}):** \`${idColName}\` = **${hitLabels.join(", ")}**`
+            : `• **Rows where \`${flagColName}\` triggered:** **0**`);
     }
     // Detect error rows & statistical outlier spikes across categorical/status + numeric columns
     const statusColIdx = headers.findIndex((h) => /^(?:status|state|level|severity|outcome|result|health)$/i.test(h.trim()));

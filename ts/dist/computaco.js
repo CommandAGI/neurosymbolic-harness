@@ -499,6 +499,32 @@ export function decomposeGuiInstruction(instruction) {
             });
             continue;
         }
+        // 3e-bis. Natural-language Python expression over JSON/CSV fields on the computer (e.g. "run a python command on the computer to print `imu_hz / lidar_hz`")
+        const runPyExprOverDataM = /^(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner|snippet|expression)(?:\s+(?:on|in|inside)\s+(?:the\s+|that\s+|this\s+)?(?:computer|vm|machine|terminal|unkernel))?\s+(?:to\s+print|that\s+prints|printing)\s+`?([a-zA-Z_][a-zA-Z0-9_]*(?:\s*[+\-*/%]\s*(?:[a-zA-Z_][a-zA-Z0-9_]*|\d+(?:\.\d+)?))+|[a-zA-Z_][a-zA-Z0-9_]*)`?(?:\s+(?:from|in)\s+([^\s"']+|["'`][^"'`]+["'`]))?$/i.exec(clauseEff);
+        const exprDataPath = runPyExprOverDataM && (runPyExprOverDataM[2] || lastDataFilePath)
+            ? resolveWithCwd(stripOuterQuotes((runPyExprOverDataM[2] || lastDataFilePath)))
+            : null;
+        if (runPyExprOverDataM && exprDataPath && /\.(?:json|jsonl|csv)$/i.test(exprDataPath)) {
+            const arithExpr = runPyExprOverDataM[1].trim();
+            if (/^[a-zA-Z0-9_+\-*/%().\s]+$/.test(arithExpr) && !/__/.test(arithExpr)) {
+                const pyOneLiner = exprDataPath.toLowerCase().endsWith(".json")
+                    ? `import json; d=json.load(open(${JSON.stringify(exprDataPath)})); print(eval(${JSON.stringify(arithExpr)}, {"__builtins__": {"round": round, "min": min, "max": max, "abs": abs}}, d))`
+                    : exprDataPath.toLowerCase().endsWith(".csv")
+                        ? `import csv; rows=list(csv.DictReader(open(${JSON.stringify(exprDataPath)}))); d={k: float(rows[-1][k]) for k in rows[-1] if rows[-1][k] not in (None,'')}; print(eval(${JSON.stringify(arithExpr)}, {"__builtins__": {"round": round, "min": min, "max": max, "abs": abs}}, d))`
+                        : `import json; rows=[json.loads(l) for l in open(${JSON.stringify(exprDataPath)}) if l.strip()]; d=rows[-1]; print(eval(${JSON.stringify(arithExpr)}, {"__builtins__": {"round": round, "min": min, "max": max, "abs": abs}}, d))`;
+                const pyB64 = Buffer.from(pyOneLiner, "utf8").toString("base64");
+                if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
+                    subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
+                    terminalContextActive = true;
+                }
+                subgoals.push({
+                    kind: "shell_command",
+                    command: `python3 -c "import base64; exec(base64.b64decode('${pyB64}').decode())"`,
+                    rawClause: clause,
+                });
+                continue;
+            }
+        }
         // 4. Explicit shell execution: "run ls -la", "execute uname -a in the terminal", or anaphoric "run it"
         const runCmdM = /^(?:run|execute)\s+(?:command\s+)?([\s\S]+?)(?:\s+in\s+(?:the\s+)?terminal)?$/i.exec(clause);
         if (runCmdM) {

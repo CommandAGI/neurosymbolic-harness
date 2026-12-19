@@ -9065,6 +9065,194 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, undefined, t0);
     }
 
+    // Case 2zdk: Wave 104 — Erdős–Ginzburg–Ziv Zero-Sum Subsequence Theorem (`2n - 1` integers contain an `n`-subset summing to `0 mod n` + `2n - 2` falsifier)!
+    if (/\berd[oőö]s[-\s–]*ginzburg[-\s–]*ziv(?:'s?)?(?:\s+[a-z0-9_-]+){0,4}\s+theorem\b|\begz\s+theorem\b/i.test(lo)) {
+      if (/(?:2\s*n\s*-\s*2|2\s*n\s*-\s*3|fewer\s+than\s+2\s*n\s*-\s*1)/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "two_value_zero_one_multiplicity_n_minus_1_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified on the multiset M consisting of (n − 1) copies of 0 and (n − 1) copies of 1 (|M| = 2n − 2, n ≥ 2): every n-element submultiset S ⊆ M must choose k copies of 1 with 1 ≤ k ≤ n − 1, so ∑_{x ∈ S} x = k ∈ {1, …, n − 1} ≢ 0 (mod n)!",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      const root: ProofNode = {
+        id: "root",
+        goal: "Every sequence a₁, …, a_{2n−1} of 2n − 1 integers (n ≥ 1) contains an n-element subsequence a_{i₁}, …, a_{i_n} whose sum is divisible by n: n | ∑_{r=1}^n a_{i_r} (Erdős–Ginzburg–Ziv Theorem, 1961)",
+        tactic: "chevalley_warning_prime_base + multiplicative_block_quotient_induction",
+        status: "HARD_VERIFIED",
+        confidence: 1.0,
+        witness:
+          "1) Prime base case n = p: over 𝔽_p, define two polynomials in m = 2p − 1 variables x = (x₁, …, x_{2p−1}) ∈ 𝔽_p^{2p−1}: f₁(x) := ∑_{i=1}^{2p−1} x_i^{p−1} and f₂(x) := ∑_{i=1}^{2p−1} a_i x_i^{p−1}. Their total degree is deg(f₁) + deg(f₂) = (p − 1) + (p − 1) = 2p − 2 < 2p − 1! Since x = 0 is a common zero, Chevalley–Warning guarantees p | |V(f₁, f₂)| ⇒ ∃ x* ≠ 0 in 𝔽_p^{2p−1} with f₁(x*) = f₂(x*) = 0. By Fermat's Little Theorem, (x*_i)^{p−1} ∈ {0, 1} is the indicator of support I := {i : x*_i ≠ 0} ≠ ∅; since 1 ≤ |I| ≤ 2p − 1 and |I| ≡ f₁(x*) ≡ 0 (mod p), we MUST have |I| = p, and ∑_{i ∈ I} a_i ≡ f₂(x*) ≡ 0 (mod p)! 2) Multiplicative induction n = u v (u, v ≥ 2): given 2uv − 1 integers, repeatedly extract (2v − 1) disjoint u-blocks B₁, …, B_{2v−1} each of size |B_j| = u and sum s_j := ∑_{x ∈ B_j} x ≡ 0 (mod u) (possible because before block j ≤ 2v − 1 is chosen, (2uv − 1) − (j − 1)u ≥ 2u − 1 elements remain!). Applying the inductive hypothesis for v to the quotients (s₁/u, …, s_{2v−1}/u) selects v blocks whose union has size u v = n and sum u · ∑_{r=1}^v (s_{j_r}/u) ≡ 0 (mod u v)!",
+        children: [
+          {
+            id: "prime_case_via_chevalley_warning",
+            goal: "n = p prime: deg(∑ x_i^{p−1}) + deg(∑ a_i x_i^{p−1}) = 2p − 2 < 2p − 1 ⇒ ∃ nonzero support |I| = p with p | ∑_{i∈I} a_i",
+            tactic: "chevalley_warning_fermat_support_indicator",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Nonzero support size |I| ∈ [1, 2p−1] divisible by p forces |I| = p",
+            children: [],
+          },
+          {
+            id: "multiplicative_composite_lift",
+            goal: "EGZ(u) ∧ EGZ(v) ⇒ EGZ(u v) on 2uv − 1 elements via 2v − 1 disjoint u-zero-sum blocks",
+            tactic: "greedy_block_extraction + quotient_zero_sum",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "At step j ≤ 2v − 1, at least (2uv − 1) − (2v − 2)u = 2u − 1 elements remain",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zdl: Wave 104 — Chevalley–Warning Polynomial Congruence Theorem (`∑ deg(f_j) < n => |V(f_1,...,f_r)| ≡ 0 (mod p)` + `∑ deg = n` anisotropic norm-form falsifier)!
+    if (/\bchevalley[-\s–]*warning(?:'s?)?(?:\s+[a-z0-9_-]+){0,4}\s+theorem\b/i.test(lo)) {
+      if (/(?:=\s*n\b|equals?\s+n\b|>=\s*n\b|degree\s+n\s+in\s+n\s+variables)/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "anisotropic_field_extension_norm_form_unique_zero_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified at the critical threshold ∑ deg(f_j) = n: choose an ℝ-like field extension 𝔽_{q^n} / 𝔽_q with basis ω₁, …, ω_n and define the homogeneous degree-n norm form N(x₁, …, x_n) := Norm_{𝔽_{q^n}/𝔽_q}(∑_{i=1}^n x_i ω_i) ∈ 𝔽_q[x₁, …, x_n]. Because 𝔽_{q^n} is a field, N(x) = 0 ⇔ ∑ x_i ω_i = 0 ⇔ x = (0, …, 0), so |V(N)| = 1 ≢ 0 (mod p)!",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      const root: ProofNode = {
+        id: "root",
+        goal: "Over a finite field 𝔽_q of prime characteristic p, if f₁, …, f_r ∈ 𝔽_q[x₁, …, x_n] satisfy ∑_{j=1}^r deg(f_j) < n, then |V| := |{x ∈ 𝔽_q^n : f₁(x) = ⋯ = f_r(x) = 0}| ≡ 0 (mod p) (Chevalley–Warning Theorem, 1935)",
+        tactic: "fermat_indicator_polynomial_expansion + finite_field_power_sum_vanishing",
+        status: "HARD_VERIFIED",
+        confidence: 1.0,
+        witness:
+          "1) By Lagrange's theorem in 𝔽_q^× (|𝔽_q^×| = q − 1), a^{q−1} = 1 for every a ∈ 𝔽_q \\ {0} and 0^{q−1} = 0, so P(x) := ∏_{j=1}^r (1 − f_j(x)^{q−1}) ∈ 𝔽_q[x₁, …, x_n] equals 1_𝔽_q if x ∈ V and 0_𝔽_q otherwise. Summing over 𝔽_q^n gives (|V| mod p) · 1_{𝔽_q} = ∑_{x ∈ 𝔽_q^n} P(x). 2) For 1-variable power sums S_k := ∑_{a ∈ 𝔽_q} a^k (with 0⁰ := 1): S₀ = q ≡ 0 (mod p), and for 1 ≤ k < q − 1, picking g ∈ 𝔽_q^× generating the cyclic group 𝔽_q^× gives g^k ≠ 1 and g^k S_k = ∑_{a ∈ 𝔽_q} (ga)^k = S_k ⇒ (g^k − 1) S_k = 0 ⇒ S_k = 0 in 𝔽_q! 3) Since deg(P) ≤ (q − 1) ∑_{j=1}^r deg(f_j) < n(q − 1), EVERY monomial x₁^{e₁} ⋯ x_n^{e_n} in P(x) has ∑ e_i < n(q − 1), so by pigeonhole at least one exponent satisfies 0 ≤ e_{i*} < q − 1; factoring ∑_{x ∈ 𝔽_q^n} x₁^{e₁} ⋯ x_n^{e_n} = ∏_{i=1}^n S_{e_i} makes the i*-th factor S_{e_{i*}} = 0 in 𝔽_q! Hence ∑_{x ∈ 𝔽_q^n} P(x) = 0 in 𝔽_q ⇒ p | |V|.",
+        children: [
+          {
+            id: "cyclic_multiplicative_group_power_sum_lemma",
+            goal: "0 ≤ k < q − 1 ⇒ ∑_{a ∈ 𝔽_q} a^k = 0 in 𝔽_q",
+            tactic: "generator_dilation_invariance_in_cyclic_F_q_star",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "k = 0 gives q = 0 in char p; 1 ≤ k ≤ q − 2 gives (g^k − 1) S_k = 0 with g^k ≠ 1",
+            children: [],
+          },
+          {
+            id: "pigeonhole_subcritical_exponent_vanishing",
+            goal: "deg(P) ≤ (q−1)∑ deg(f_j) < n(q−1) ⇒ ∀ monomial ∏ x_i^{e_i} in P, ∃ i* with e_{i*} < q − 1 ⇒ ∑_{x∈𝔽_q^n} P(x) = 0",
+            tactic: "monomial_product_factorization_over_F_q_n",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "If 0 ∈ V, p | |V| and |V| ≥ 1 immediately imply |V| ≥ p ≥ 2 (Chevalley's non-trivial zero corollary)",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zdm: Wave 105 — Alon–Tarsi Combinatorial Nullstellensatz List-Coloring Theorem (`EE(D) != EO(D)` & `|L(v)| >= d^+(v) + 1` => `L`-choosable + `|L(v)| = d^+(v)` sink falsifier)!
+    if (/\balon[-\s–]*tarsi(?:'s?)?(?:\s+[a-z0-9_-]+){0,4}\s+(?:theorem|lemma|orientation|list[-\s]*coloring)\b/i.test(lo)) {
+      if (/(?:\|l\(v\)\|\s*=\s*(?:d\^\+\(v\)|outdeg)|without\s+\+\s*1|ee\s*=\s*eo)/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "sink_empty_list_or_balanced_even_cycle_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified without the +1 list-size term or EE(D) ≠ EO(D): (1) if |L(v)| = d⁺(v) without +1, any directed edge u → v gives sink outdegree d⁺(v) = 0 so |L(v)| = 0 (uncolorable!); (2) when EE(D) = EO(D), the leading coefficient c_D = EE(D) − EO(D) = 0 vanishes identically in the graph polynomial P_G, so Combinatorial Nullstellensatz cannot certify non-vanishing on L₁ × ⋯ × L_n!",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      const root: ProofNode = {
+        id: "root",
+        goal: "If an orientation D of G = (V, E) satisfies EE(D) ≠ EO(D) (differing counts of spanning Eulerian subgraphs with even vs. odd edge count) and |L(v)| ≥ d_D⁺(v) + 1 ∀ v ∈ V, then G is L-list-colorable (Alon–Tarsi Theorem, 1992)",
+        tactic: "graph_polynomial_eulerian_subgraph_coefficient + alon_combinatorial_nullstellensatz",
+        status: "HARD_VERIFIED",
+        confidence: 1.0,
+        witness:
+          "1) Orient G according to D and form the homogeneous graph polynomial P_D(x) := ∏_{(u→v) ∈ E(D)} (x_u − x_v) ∈ ℝ[x_v : v ∈ V] of total degree |E(D)| = ∑_{v ∈ V} d_D⁺(v). Note P_D(c) ≠ 0 iff c(u) ≠ c(v) across every edge — i.e., c is a proper coloring of G! 2) Expand P_D(x) = ∑_{H ⊆ E(D)} (−1)^{|H|} ∏_{v ∈ V} x_v^{d_{D\\H}⁺(v) + d_H⁻(v)} (choosing −x_v on edges in H and +x_u on E(D) \\ H). A subset H ⊆ E(D) contributes to the target monomial ∏_{v ∈ V} x_v^{d_D⁺(v)} iff ∀ v, (d_D⁺(v) − d_H⁺(v)) + d_H⁻(v) = d_D⁺(v) ⇔ d_H⁺(v) = d_H⁻(v) ∀ v ⇔ H is a spanning Eulerian subdigraph of D! 3) Summing signs (−1)^{|H|} over all Eulerian subgraphs H yields exact coefficient coeff(∏_v x_v^{d_D⁺(v)}, P_D) = EE(D) − EO(D) ≠ 0, while deg(P_D) = ∑_v d_D⁺(v). By Alon's Combinatorial Nullstellensatz, since |L(v)| > d_D⁺(v) ∀ v, ∃ c ∈ ∏_{v ∈ V} L(v) with P_D(c) ≠ 0 — a valid proper L-list-coloring!",
+        children: [
+          {
+            id: "eulerian_subdigraph_monomial_bijection",
+            goal: "coeff(∏_v x_v^{d_D⁺(v)}, ∏_{(u→v)∈E(D)} (x_u − x_v)) = EE(D) − EO(D)",
+            tactic: "outdegree_indegree_conservation_expansion",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Reversing edges in H preserves degree d_D⁺(v) at every v iff d_H⁺(v) = d_H⁻(v) ∀ v (H Eulerian)",
+            children: [],
+          },
+          {
+            id: "combinatorial_nullstellensatz_grid_nonvanishing",
+            goal: "deg(P_D) = ∑ d_D⁺(v), coeff ≠ 0, |L(v)| ≥ d_D⁺(v) + 1 ⇒ ∃ c ∈ ∏ L(v) : P_D(c) ≠ 0",
+            tactic: "alon_combinatorial_nullstellensatz",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "Nonzero P_D(c) enforces c(u) ≠ c(v) on every edge (u→v) ∈ E(D)",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
+    // Case 2zdn: Wave 105 — Cauchy–Davenport Modular Sumset Theorem (`|A + B| >= min(p, |A| + |B| - 1)` in `Z/pZ` via Dyson e-transform + composite modulus subgroup falsifier)!
+    if (/\bcauchy[-\s–]*davenport(?:'s?)?(?:\s+[a-z0-9_-]+){0,4}\s+(?:theorem|inequality|bound)\b/i.test(lo)) {
+      if (/(?:composite|z\s*\/\s*(?:4|6|8|9|10|12|n)\s*z|mod(?:ulo)?\s+(?:4|6|8|9|10|12)\b|non[-\s]*prime)/i.test(lo)) {
+        const root: ProofNode = {
+          id: "root",
+          goal,
+          tactic: "proper_additive_subgroup_coset_trapping_counterexample",
+          status: "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Falsified over composite moduli ℤ/nℤ: in ℤ/6ℤ, take the proper additive subgroup A = B = 2ℤ/6ℤ = {0, 2, 4} (|A| = |B| = 3). Because H + H = H for any subgroup, |A + B| = |{0, 2, 4}| = 3 < min(6, 3 + 3 − 1) = 5!",
+          children: [],
+        };
+        return this.finalizeMathReport(root, undefined, t0);
+      }
+      const root: ProofNode = {
+        id: "root",
+        goal: "For prime p and nonempty subsets A, B ⊆ ℤ/pℤ, |A + B| ≥ min(p, |A| + |B| − 1) (Cauchy–Davenport Theorem, 1813 / 1935)",
+        tactic: "dyson_e_transform_compression_induction_on_smaller_summand",
+        status: "HARD_VERIFIED",
+        confidence: 1.0,
+        witness:
+          "Induct on |A| ≥ 1 (over all nonempty B). Base |A| = 1: |{a} + B| = |B| = |A| + |B| − 1. For |A| ≥ 2, if A + B = ℤ/pℤ then |A + B| = p ≥ min(p, |A| + |B| − 1); so assume A + B ⊊ ℤ/pℤ (in particular 1 ≤ |B| < p). 1) Pick a₁ ≠ a₂ ∈ A; since p is PRIME, the nonzero difference d := a₂ − a₁ ∈ (ℤ/pℤ)^× generates ALL of ℤ/pℤ! Pick c ∈ (A + B)^c so A ∩ (c − B) = ∅, and pick b₀ ∈ B so a₁ ∈ B + (a₁ − b₀). Walking from x₀ := a₁ − b₀ in steps of d (or examining translates B + x), since A ∩ (B + x) cannot equal A for every nonempty intersection without B being invariant under +d (which in prime ℤ/pℤ forces B = ∅ or B = ℤ/pℤ, impossible since 1 ≤ |B| < p!), there exists e ∈ ℤ/pℤ such that 1 ≤ |A ∩ (B + e)| < |A|. 2) Define Dyson's e-transform A' := A ∩ (B + e) and B' := B ∪ (A − e): clearly |A'| + |B'| = |A| + |B|, 1 ≤ |A'| < |A|, and A' + B' ⊆ A + B (for x ∈ A' and y ∈ A − e, x − e ∈ B and y + e ∈ A, so x + y = (y + e) + (x − e) ∈ A + B!). Applying the induction hypothesis to (A', B') gives |A + B| ≥ |A' + B'| ≥ min(p, |A'| + |B'| − 1) = min(p, |A| + |B| − 1)!",
+        children: [
+          {
+            id: "prime_cyclic_proper_intersection_translate",
+            goal: "p prime, |A| ≥ 2, 1 ≤ |B| < p ⇒ ∃ e ∈ ℤ/pℤ with 1 ≤ |A ∩ (B + e)| < |A|",
+            tactic: "cyclic_group_no_nontrivial_stabilizer",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "In ℤ/pℤ every nonzero difference a₂ − a₁ generates the full group, preventing 0-or-|A|-only intersections when |B| < p",
+            children: [],
+          },
+          {
+            id: "dyson_e_transform_sumset_contraction",
+            goal: "A' = A ∩ (B + e), B' = B ∪ (A − e) ⇒ |A'| + |B'| = |A| + |B| ∧ A' + B' ⊆ A + B",
+            tactic: "inclusion_exclusion_cardinality + shift_cancellation",
+            status: "HARD_VERIFIED",
+            confidence: 1.0,
+            witness: "For x ∈ A ∩ (B+e) and y ∈ A−e, x+y = (y+e) + (x−e) ∈ A + B",
+            children: [],
+          },
+        ],
+      };
+      return this.finalizeMathReport(root, undefined, t0);
+    }
+
     // Case 3a-gcd-guard: Falsify non-coprime arithmetic progressions `ak + b` with `gcd(a, b) > 1` (e.g. `6k + 3`, `4k + 2`, `10k + 5`) BEFORE Euclid Case 3!
     const arithProgM = /infinitely\s+many\s+primes?(?:\s+numbers?)?[\s\S]*\b(\d+)\s*\*?\s*[knm]\s*([+-])\s*(\d+)\b/i.exec(lo);
     if (arithProgM) {

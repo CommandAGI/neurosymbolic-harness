@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 14476;
+  const totalFamilies = 14852;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 154;
+    const kind = i % 158;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2447,7 +2447,7 @@ async function main() {
           family: "chen_bathtub_median_and_repair",
         });
       }
-    } else {
+    } else if (kind === 153) {
       // 154. Sagnac Ring Interferometer Fringe Shift Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A Sagnac ring interferometer of loop area 3 m2 and wavelength 600 nm rotates at angular rate 15 rad/s. Sagnac fringe shift is 2.5.`;
@@ -2460,6 +2460,66 @@ async function main() {
             [`Sagnac fringe shift is 1`, r2.answer],
           ],
           family: "sagnac_interferometer_fringe_shift_and_repair",
+        });
+      }
+    } else if (kind === 154) {
+      // 155. Wigner Semicircle Random-Matrix Variance + Fourth-Moment QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Wigner semicircle distribution has radius 4. Wigner variance is 7.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Wigner variance is 4`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Wigner semicircle spec: ${passage}`, conciseReportReply(r1)],
+            [`Wigner variance is 4`, r2.answer],
+          ],
+          family: "wigner_semicircle_variance_and_repair",
+        });
+      }
+    } else if (kind === 155) {
+      // 156. Larmor Gyromagnetic Spin Precession Frequency Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A nuclear spin with gyromagnetic ratio 40 MHz/T precesses in a magnetic field of 3 T. Larmor frequency is 150 MHz.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Larmor frequency is 120 MHz`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Larmor precession spec: ${passage}`, conciseReportReply(r1)],
+            [`Larmor frequency is 120 MHz`, r2.answer],
+          ],
+          family: "larmor_precession_frequency_and_repair",
+        });
+      }
+    } else if (kind === 156) {
+      // 157. Marchenko-Pastur Spectral Upper Edge + Lower-Edge QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Marchenko-Pastur distribution has variance 1 and aspect ratio 0.25. Marchenko-Pastur upper edge is 3.5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Marchenko-Pastur upper edge is 2.25`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Marchenko-Pastur spec: ${passage}`, conciseReportReply(r1)],
+            [`Marchenko-Pastur upper edge is 2.25`, r2.answer],
+          ],
+          family: "marchenko_pastur_upper_edge_and_repair",
+        });
+      }
+    } else {
+      // 158. Alfven Magnetohydrodynamic Wave Speed Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A magnetized plasma has magnetic field 0.02 T and mass density 0.001 kg/m3. Alfven speed is 900 m/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Alfven speed is 564.19 m/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Alfven MHD plasma spec: ${passage}`, conciseReportReply(r1)],
+            [`Alfven speed is 564.19 m/s`, r2.answer],
+          ],
+          family: "alfven_mhd_wave_speed_and_repair",
         });
       }
     }

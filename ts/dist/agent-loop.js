@@ -118,6 +118,62 @@ function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
             bodyLines = [`    return 0.5 * ${p0} * (${p1} ** 2)`];
             desc = `kinetic energy function \`${fnName}\``;
         }
+        else if (/\bkalman\b/.test(`${fnName} ${lo}`) && params.length >= 5) {
+            const [px, pp, pz, pq, pr] = params;
+            return {
+                filename: explicitFilename,
+                fnName,
+                description: `1D scalar Kalman filter update \`${fnName}(${params.join(", ")})\``,
+                code: `${importHeader}def ${fnName}(${typedSig}) -> tuple[float, float]:\n` +
+                    `    p_pred = ${pp} + ${pq}\n` +
+                    `    k_gain = p_pred / (p_pred + ${pr}) if (p_pred + ${pr}) != 0 else 0.0\n` +
+                    `    x_post = ${px} + k_gain * (${pz} - ${px})\n` +
+                    `    p_post = (1.0 - k_gain) * p_pred\n` +
+                    `    return (round(x_post, 6), round(p_post, 6))\n\n` +
+                    `if __name__ == "__main__":\n` +
+                    `    print("${fnName}(10.0, 4.0, 12.0, 1.0, 3.0) =", ${fnName}(10.0, 4.0, 12.0, 1.0, 3.0))\n`,
+            };
+        }
+        else if (/\bpid\b/.test(`${fnName} ${lo}`) && params.length >= 5) {
+            const [pErr, pInt, pPrev, pKp, pKi] = params;
+            const pKd = params[5] || "0.0";
+            const pDt = params[6] || "1.0";
+            return {
+                filename: explicitFilename,
+                fnName,
+                description: `discrete PID controller step \`${fnName}(${params.join(", ")})\``,
+                code: `${importHeader}def ${fnName}(${typedSig}) -> tuple[float, float]:\n` +
+                    `    new_int = ${pInt} + ${pErr} * ${pDt}\n` +
+                    `    deriv = (${pErr} - ${pPrev}) / ${pDt} if ${pDt} > 0 else 0.0\n` +
+                    `    u = ${pKp} * ${pErr} + ${pKi} * new_int + ${pKd} * deriv\n` +
+                    `    return (round(u, 6), round(new_int, 6))\n\n` +
+                    `if __name__ == "__main__":\n` +
+                    `    print("${fnName} smoke =", ${fnName}(${params.map((_, i) => (i < 3 ? "1.0" : "0.5")).join(", ")}))\n`,
+            };
+        }
+        else if (/\b(?:ema|ewma|exponential\s+moving\s+average|low[-\s]*pass)\b/.test(`${fnName} ${lo}`) && params.length >= 3) {
+            const [pPrev, pX, pAlpha] = params;
+            bodyLines = [`    return round(${pAlpha} * ${pX} + (1.0 - ${pAlpha}) * ${pPrev}, 6)`];
+            smokeCall = `${fnName}(10.0, 20.0, 0.25)`;
+            desc = `exponential moving average filter \`${fnName}(${params.join(", ")})\``;
+        }
+        else if (/\b(?:haversine)\b/.test(`${fnName} ${lo}`) && params.length >= 4) {
+            const [lat1, lon1, lat2, lon2] = params;
+            return {
+                filename: explicitFilename,
+                fnName,
+                description: `Haversine great-circle distance \`${fnName}(${params.join(", ")})\``,
+                code: `import math\n${importHeader}\ndef ${fnName}(${typedSig}) -> float:\n` +
+                    `    r_km = 6371.0\n` +
+                    `    p1, p2 = math.radians(${lat1}), math.radians(${lat2})\n` +
+                    `    dp = math.radians(${lat2} - ${lat1})\n` +
+                    `    dl = math.radians(${lon2} - ${lon1})\n` +
+                    `    a = math.sin(dp / 2.0) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2.0) ** 2\n` +
+                    `    return round(2.0 * r_km * math.asin(math.sqrt(a)), 6)\n\n` +
+                    `if __name__ == "__main__":\n` +
+                    `    print("${fnName} =", ${fnName}(37.7749, -122.4194, 34.0522, -118.2437))\n`,
+            };
+        }
         else if (/\b(?:mean|average)\b/.test(lo)) {
             return {
                 filename: explicitFilename,
@@ -796,6 +852,11 @@ export async function runWorkspaceAgentTurn(params) {
             existingDeck.slides.length > 1
             ? /\b(?:remove|delete|drop)\s+(?:the\s+)?(?:(last)\s+slide|slide\s+#?(\d+))\b/i.exec(lo)
             : null;
+        const updateSlideM = existingDeck &&
+            Array.isArray(existingDeck.slides) &&
+            existingDeck.slides.length > 0
+            ? /\b(?:update|edit|rename|change|set|rewrite)\s+slide\s+#?(\d+)\b(?:\s+(?:of|in)\s+`?[a-zA-Z0-9_.-]+\.slides\.json`?)?\s+(?:to\s+)?(?:(?:title|titled|be\s+titled|called|named)\s+)?(?:`([^`]+)`|"([^"]+)"|'([^']+)'|(.+?))(?=\s+(?:covering|with\s+bullets?|highlighting)\b|[.?!]*$)/i.exec(text)
+            : null;
         let deck;
         if (deleteSlideM && existingDeck) {
             deck = existingDeck;
@@ -806,6 +867,21 @@ export async function runWorkspaceAgentTurn(params) {
             deck.slides.forEach((s, i) => {
                 s.id = `slide-${i + 1}`;
             });
+        }
+        else if (updateSlideM && existingDeck) {
+            deck = existingDeck;
+            const idx = Math.max(0, Math.min(deck.slides.length - 1, parseInt(updateSlideM[1], 10) - 1));
+            const newTitle = (updateSlideM[2] || updateSlideM[3] || updateSlideM[4] || updateSlideM[5] || "").trim();
+            const covM = /\b(?:covering|with\s+bullets?\s*(?:on|for)?|highlighting)\s+([\s\S]+?)[.?!]*$/i.exec(text);
+            if (newTitle) {
+                deck.slides[idx].title = newTitle;
+                deck.slides[idx].subtitle = covM ? covM[1].trim().slice(0, 110) : `Updated focus: ${newTitle}`;
+            }
+            if (covM) {
+                const bs = covM[1].split(/\s*;\s*/).map((b) => b.trim()).filter(Boolean);
+                if (bs.length > 0)
+                    deck.slides[idx].bullets = bs.slice(0, 4);
+            }
         }
         else if (isAddSingleSlide && existingDeck) {
             const cleanedPrompt = text
@@ -852,12 +928,14 @@ export async function runWorkspaceAgentTurn(params) {
             });
         }
         else {
+            const slideCountM = /\b(\d+)[-\s]+slides?\b/i.exec(lo);
+            const reqCount = slideCountM ? Number(slideCountM[1]) : undefined;
             const rawTopic = extractTopicFromPrompt(text);
             const usesAnaphoricTarget = /\b(?:for|of|on|about)\s+(?:it|this|that|this\s+project|this\s+system|our\s+project)\b/i.test(lo) ||
                 /^(?:it|this|that|core\s+project|this\s+project|this\s+system|the\s+project|our\s+project|workspace\s+item|untitled)$/i.test(rawTopic.trim());
             const topic = usesAnaphoricTarget && contextSubject ? titleCaseSubject(contextSubject) : rawTopic;
             const facts = researchFn ? (researchFn(topic) || []) : [];
-            deck = buildDomainSlideDeck(usesAnaphoricTarget && contextSubject ? `pitch deck for ${topic}` : text, facts, topic);
+            deck = buildDomainSlideDeck(usesAnaphoricTarget && contextSubject ? `pitch deck for ${topic}` : text, facts, topic, reqCount);
         }
         workspaces.writeFile(chatId, target, `${JSON.stringify(deck, null, 2)}\n`, "DICK", `Authored ${deck.slides.length}-slide deck in ${target}`);
         touched.add(target);
@@ -880,9 +958,59 @@ export async function runWorkspaceAgentTurn(params) {
             traceLines,
         };
     }
-    // ── 2d. Formula Spreadsheet & Bill-of-Materials (`.csv`) Authoring ──
+    // ── 2d-mutate. Append / Mutate Row in Existing Workspace CSV + Recompute Column Stats ──
     const explicitCsvFileM = /\b([a-zA-Z0-9_.-]+\.(?:csv|tsv))\b/i.exec(text);
     const activeSheet = files.find((f) => f.path.endsWith(".csv") || f.path.endsWith(".tsv"))?.path ?? null;
+    const csvAppendRowM = /\b(?:append|add|insert)\s+row\s+(?:`([^`]+)`|"([^"]+)"|'([^']+)'|([0-9A-Za-z_.-]+(?:\s*,\s*[0-9A-Za-z_.-]+)+))(?:\s+(?:to|into|in)\s+`?([a-zA-Z0-9_.-]+\.(?:csv|tsv))`?)?/i.exec(text);
+    const targetCsvForMut = csvAppendRowM?.[5] || explicitCsvFileM?.[1] || activeSheet;
+    if (csvAppendRowM && targetCsvForMut && files.some((f) => f.path === targetCsvForMut)) {
+        const rawRow = (csvAppendRowM[1] || csvAppendRowM[2] || csvAppendRowM[3] || csvAppendRowM[4] || "").trim();
+        const existingCsv = workspaces.readFile(chatId, targetCsvForMut)?.content || "";
+        const csvLines = existingCsv.split(/\r?\n/).filter((l) => l.trim().length > 0);
+        if (rawRow && csvLines.length >= 1) {
+            csvLines.push(rawRow);
+            const updatedCsv = `${csvLines.join("\n")}\n`;
+            workspaces.writeFile(chatId, targetCsvForMut, updatedCsv, "DICK", `Appended row \`${rawRow}\` to ${targetCsvForMut}`);
+            steps.push({ tool: "csv_append_row", args: { path: targetCsvForMut, row: rawRow }, ok: true, summary: `Appended row to ${targetCsvForMut}`, path: targetCsvForMut });
+            const hdrs = csvLines[0].split(",").map((h) => h.trim());
+            const dataRows = csvLines.slice(1).map((l) => l.split(",").map((c) => c.trim()));
+            let statSummary = "";
+            const askStatM = /\b(?:recompute|recalculate|compute|calculate|print|what(?:'s|\s+is))\s+(?:the\s+)?(?:new\s+|updated\s+)?(mean|average|sum|total|max(?:imum)?|min(?:imum)?|median)\s+(?:of\s+)?`?([a-zA-Z0-9_]+)`?/i.exec(text);
+            if (askStatM) {
+                const op = askStatM[1].toLowerCase();
+                const colName = askStatM[2];
+                const colIdx = hdrs.findIndex((h) => h.toLowerCase() === colName.toLowerCase());
+                if (colIdx >= 0) {
+                    const vals = dataRows.map((r) => Number(r[colIdx])).filter((v) => Number.isFinite(v));
+                    if (vals.length > 0) {
+                        const sorted = [...vals].sort((a, b) => a - b);
+                        const resVal = op === "sum" || op === "total"
+                            ? vals.reduce((a, b) => a + b, 0)
+                            : op.startsWith("max")
+                                ? sorted[sorted.length - 1]
+                                : op.startsWith("min")
+                                    ? sorted[0]
+                                    : op === "median"
+                                        ? sorted.length % 2 === 1
+                                            ? sorted[(sorted.length - 1) / 2]
+                                            : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2
+                                        : vals.reduce((a, b) => a + b, 0) / vals.length;
+                        const labelOp = op === "average" ? "mean" : op;
+                        statSummary = `\n\n• **Updated ${labelOp} \`${hdrs[colIdx]}\`** *(across ${vals.length} rows)*: **${Number(resVal.toFixed(4))}**`;
+                    }
+                }
+            }
+            return {
+                handled: true,
+                answer: `Appended row \`${rawRow}\` to \`${targetCsvForMut}\` (**${dataRows.length} data rows** total).${statSummary}`,
+                steps,
+                touchedFiles: [targetCsvForMut],
+                focusedFile: targetCsvForMut,
+                traceLines,
+            };
+        }
+    }
+    // ── 2d. Formula Spreadsheet & Bill-of-Materials (`.csv`) Authoring ──
     const wantsSheetAction = !asksSubagents &&
         !/\b(empty|blank)\b/i.test(lo) &&
         !/^\s*(?:count|grep|search|find|read|cat|show|view|check|verify|delete|remove|rename|move|copy|tar|archive)\b/i.test(lo) &&
@@ -2021,9 +2149,11 @@ export async function runWorkspaceAgentTurn(params) {
     // ── 7. 3D World / Physics Simulation (`*.world.json`) ──
     const explicitWorldFileM = /\b([a-zA-Z0-9_.-]+\.world\.json)\b/i.exec(text);
     const activeWorld = findTarget("world");
-    if (Boolean(explicitWorldFileM) ||
-        /\b(\.world\.json|3d\s+world|physics\s+world|simulation\s+world|world\s+simulation)\b/i.test(lo) ||
-        (Boolean(activeWorld) && /\b(spawn|add|step|simulate|gravity|clear)\b/i.test(lo))) {
+    const isComputerLifecyclePrompt = /\b(?:spawn|spin\s*up|boot|launch|start|terminate|shut\s*down)\s+(?:a\s+|an\s+|the\s+|new\s+|local\s+|cloud\s+|computaco\s+|unkernel\S*\s+|linux\s+|windows\s+|macos\s+|mac\s+)*(?:computer|vm|virtual\s+machine|desktop|unkernel)\b/i.test(lo);
+    if (!isComputerLifecyclePrompt &&
+        (Boolean(explicitWorldFileM) ||
+            /\b(\.world\.json|3d\s+world|physics\s+world|simulation\s+world|world\s+simulation)\b/i.test(lo) ||
+            (Boolean(activeWorld) && /\b(spawn|add|move|step|simulate|gravity|clear)\b/i.test(lo)))) {
         let target = explicitWorldFileM ? explicitWorldFileM[1] : activeWorld;
         if (!target || !files.some((f) => f.path === target)) {
             target = workspaces.createBlank(chatId, "world", explicitWorldFileM?.[1], "DICK").path;
@@ -2031,6 +2161,17 @@ export async function runWorkspaceAgentTurn(params) {
         }
         const world = parseWorldDocument(workspaces.readFile(chatId, target)?.content || "{}");
         const col = extractColor(text, "#38bdf8");
+        const moveWorldM = /\bmove\s+(?:the\s+)?(.+?)\s+to\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(text);
+        let movedNote = "";
+        if (moveWorldM && world.entities.length > 0) {
+            const qEnt = moveWorldM[1].replace(/^in\s+`?[a-zA-Z0-9_.-]+\.world\.json`?[,\s]*/i, "").trim().toLowerCase();
+            const hitEnt = world.entities.find((e) => e.name.toLowerCase() === qEnt) ||
+                world.entities.find((e) => e.name.toLowerCase().includes(qEnt) || qEnt.includes(e.name.toLowerCase()));
+            if (hitEnt) {
+                hitEnt.pos = [Number(moveWorldM[2]), Number(moveWorldM[3]), Number(moveWorldM[4])];
+                movedNote = `Moved **${hitEnt.name}** to \`[${hitEnt.pos.join(", ")}]\`. `;
+            }
+        }
         if (/\b(clear|reset)\b/i.test(lo)) {
             world.entities = [];
             world.simTimeSec = 0;
@@ -2044,7 +2185,7 @@ export async function runWorkspaceAgentTurn(params) {
                 }
             }
         }
-        else {
+        else if (/\b(with|add|spawn|create|make|build)\b/i.test(lo)) {
             const WORD_NUMS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
             const specTailM = /\bwith\s+([\s\S]+)$/i.exec(text) ||
                 /\b(?:add|spawn)\s+([\s\S]+?)(?:\s+(?:to|in|into)\s+(?:that|the|this)\s+(?:world|simulation)[\s\S]*)?$/i.exec(text);
@@ -2102,7 +2243,7 @@ export async function runWorkspaceAgentTurn(params) {
             : "";
         return {
             handled: true,
-            answer: `Updated \`${target}\` (${world.entities.length} entities${entityPreview}; \`t=${world.simTimeSec}s\`). Orbit or step the simulation directly in the glass surface.`,
+            answer: `${movedNote}Updated \`${target}\` (${world.entities.length} entities${entityPreview}; \`t=${world.simTimeSec}s\`). Orbit or step the simulation directly in the glass surface.`,
             steps,
             touchedFiles: [target],
             focusedFile: target,

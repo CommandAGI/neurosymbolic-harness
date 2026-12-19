@@ -116,10 +116,10 @@ export interface SpawnMissionTeamResult {
  * Cleanly extract the real domain subject from prompts like:
  *   - "spin up subagents to research about baseball and then make it" -> "Baseball"
  *   - "make a pitch deck for a baseball team" -> "Baseball Team"
- *   - "start a small robotics hardware business" -> "Small Robotics Hardware"
+ *   - "create `board_review.slides.json` as a 4-slide deck on hospital AMR safety certification" -> "Hospital AMR Safety Certification"
  */
 export declare function extractTopicFromPrompt(raw: string): string;
-export declare function buildDomainSlideDeck(rawTopic: string, facts?: ResearchedFact[], focusOverride?: string): SlideDeckDocument;
+export declare function buildDomainSlideDeck(rawTopic: string, facts?: ResearchedFact[], focusOverride?: string, slideCountOverride?: number): SlideDeckDocument;
 export declare class BackgroundSubagentOrchestrator {
     private readonly workspaces;
     private readonly stepDelayMs;

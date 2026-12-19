@@ -840,6 +840,29 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 104: Alfvén Magnetohydrodynamic (MHD) Transverse Wave Speed (`v_A = B / sqrt(mu_0 * rho)`) Solver!
+  if (/\balfv[eé]n\b[\s\S]*\b(?:speed|velocity|wave|plasma|mhd)\b/i.test(lo) && /\d/.test(prompt)) {
+    const bM = /\b(?:magnetic\s+field(?:\s+of|\s+is|\s*=)?|b\s*=)\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(t|mt|tesla)\b/i.exec(prompt) ||
+      /\b(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(t|mt|tesla)\b/i.exec(prompt);
+    const rhoM = /\b(?:density(?:\s+of|\s+is|\s*=)?|rho\s*=)\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*kg\/(?:m\^?3)\b/i.exec(prompt) ||
+      /\b(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*kg\/(?:m\^?3)\b/i.exec(prompt);
+    if (bM && rhoM) {
+      const bTesla = Number(bM[1]) * (/^mt$/i.test(bM[2]) ? 1e-3 : 1);
+      const rho = Number(rhoM[1]);
+      if (bTesla >= 0 && rho > 0) {
+        const mu0 = 4 * Math.PI * 1e-7;
+        const vA = bTesla / Math.sqrt(mu0 * rho);
+        return {
+          handled: true,
+          route: "general:alfven_mhd_wave_speed",
+          answer:
+            `Analyzing the **Magnetohydrodynamic (MHD) Alfvén Wave** ($B = ${bTesla}\\text{ T}$, $\\rho = ${rho}\\text{ kg/m}^3$, $\\mu_0 = 4\\pi\\times 10^{-7}\\text{ H/m}$):\n\n` +
+            `• **Alfvén Speed ($v_A = \\frac{B}{\\sqrt{\\mu_0 \\rho}}$):** $$v_A = \\mathbf{${vA.toFixed(2)}\\text{ m/s}} \\quad (${(vA / 1000).toFixed(4)}\\text{ km/s})$$`,
+        };
+      }
+    }
+  }
+
   // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
   if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
     const H_PLANCK = 6.62607015e-34;

@@ -96,7 +96,7 @@ export function slugifySubject(subject: string): string {
 }
 
 export function titleCaseSubject(subject: string): string {
-  const ACRONYMS = new Set(["3d", "2d", "ai", "api", "bci", "bms", "cad", "can", "cnc", "cpu", "csv", "db", "dof", "dsp", "eda", "eeg", "esc", "fpga", "gpu", "gui", "http", "i2c", "ik", "imu", "iot", "ip", "ir", "jit", "kv", "lidar", "llm", "mcu", "mpc", "os", "pcb", "pid", "pwm", "rf", "rgb", "rl", "ros", "rpc", "rtos", "sdk", "slam", "soc", "spi", "sql", "svg", "tcp", "tms", "uav", "ui", "usb", "vla", "vm", "vse", "wal"]);
+  const ACRONYMS = new Set(["3d", "2d", "agv", "ai", "amr", "api", "bci", "bms", "cad", "can", "cnc", "cpu", "csv", "db", "dof", "dsp", "eda", "eeg", "esc", "fpga", "gnss", "gps", "gpu", "gui", "http", "hvac", "i2c", "icu", "ik", "imu", "iot", "ip", "ir", "iso", "iv", "jit", "kv", "lidar", "llm", "lqr", "mcu", "mpc", "os", "pcb", "pid", "plc", "pwm", "qr", "rf", "rgb", "rl", "ros", "rpc", "rtos", "sdk", "sil", "slam", "soc", "spi", "sql", "svg", "tcp", "tms", "tof", "uav", "ui", "usb", "uv", "vio", "vla", "vm", "vse", "wal"]);
   return subject
     .trim()
     .split(/\s+/)

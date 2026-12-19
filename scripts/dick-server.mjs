@@ -4807,14 +4807,19 @@ const server = http.createServer(async (req, res) => {
             String(m?.text || m?.content || ""),
           ),
         );
+      const isExplicitComputerSpawnOrLifecycle =
+        /\b(?:spawn|spin\s*up|boot|launch|start)\s+(?:a\s+|an\s+|new\s+|local\s+|cloud\s+|computaco\s+|unkernel-(?:linux|windows|macos)\s+|unkernel\s+|agent-desktop\s+|company-2026\s+|robotics-co\s+|lantern-media\s+|linux\s+|windows\s+|macos\s+|mac\s+|browser\s+)*(?:computer|vm|virtual\s+machine|desktop|container|unkernel)\b/i.test(
+          lo,
+        ) && !/\bcreate\s+(?:a\s+|an\s+)?(?:new\s+)?(?:text\s+)?(?:file|folder|directory)\b/i.test(lo);
       const shouldDeferWorkspaceAgentToComputer =
-        hasActiveComputerInChat &&
-        !/\bin\s+this\s+workspace\b/i.test(lo) &&
-        (/\b(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
-          /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir)\b|(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner)\b|(?:tar|archive|compress)\s+\S+|(?:count|grep|search)\s+|\b(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:file|folder|directory|dir)\s+\S+|cd(?:\s+into|\s+to)?\s+\S+)/i.test(
-            lo,
-          ) ||
-          (/^list\s+(?:the\s+)?(?:files|contents|directory|folder)/i.test(lo) && wsFiles.length === 0));
+        isExplicitComputerSpawnOrLifecycle ||
+        (hasActiveComputerInChat &&
+          !/\bin\s+this\s+workspace\b/i.test(lo) &&
+          (/\b(?:on|in)\s+(?:the\s+)?(?:computer|vm|machine|unkernel|desktop|terminal)\b/i.test(lo) ||
+            /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir)\b|(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner)\b|(?:tar|archive|compress)\s+\S+|(?:count|grep|search)\s+|\b(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:file|folder|directory|dir)\s+\S+|cd(?:\s+into|\s+to)?\s+\S+)/i.test(
+              lo,
+            ) ||
+            (/^list\s+(?:the\s+)?(?:files|contents|directory|folder)/i.test(lo) && wsFiles.length === 0)));
       const wsTurn = shouldDeferWorkspaceAgentToComputer
         ? { handled: false }
         : await runWorkspaceAgentTurn({
@@ -4990,9 +4995,7 @@ const server = http.createServer(async (req, res) => {
         const explicitCloud = /\b(?:cloud|computaco|agent-desktop|company-2026|robotics-co|lantern-media|browser)\b/i.test(lo) && !/\bunkernel\b/i.test(lo);
         const ukOsM = /\b(windows|macos|mac|linux)\b/i.exec(lo);
         const normOs = ukOsM ? (ukOsM[1].toLowerCase() === "mac" ? "macos" : ukOsM[1].toLowerCase()) : "linux";
-        const wantsUk =
-          /\bunkernel\b|\blocal\s+(?:linux|windows|macos|mac)\s+(?:vm|desktop|computer)\b/i.test(lo) ||
-          (!explicitCloud && /\b(?:linux|windows|macos|mac)\b/i.test(lo));
+        const wantsUk = !explicitCloud;
         const tc = await registry.call(
           "spawn_computer",
           wantsUk
@@ -5000,15 +5003,83 @@ const server = http.createServer(async (req, res) => {
             : { template: tplM ? tplM[1].toLowerCase() : "agent-desktop" },
         );
         toolCalls.push(tc);
+        const bootMsg = tc.ok
+          ? tc.data.runtime === "unkernel"
+            ? `Booted local **unkernel** GUI OS \`${tc.data.computerId}\` (\`${tc.data.template}\`, \`${tc.data.uname}\`, layer=\`${tc.data.layerStatus}\`, boot=\`${tc.data.bootMs} ms\`, $0 cloud cost).`
+            : `Spawned ComputaCo VM \`${tc.data.computerId}\` (\`${tc.data.template}\`). Interact directly in the window above or give me multi-step OS tasks.`
+          : `Error: ${tc.error}`;
+
+        // Check if the user chained OS actions (and optional shutdown/terminate) right after the spawn clause!
+        const spawnPrefixRe =
+          /^\s*(?:please\s+)?(?:spawn|spin\s*up|boot|launch|start|connect|create)\s+(?:a\s+|an\s+|new\s+|local\s+|cloud\s+|computaco\s+|unkernel-(?:linux|windows|macos)\s+|unkernel\s+|agent-desktop\s+|company-2026\s+|robotics-co\s+|lantern-media\s+|linux\s+|windows\s+|macos\s+|mac\s+|browser\s+)*(?:computer|vm|virtual\s+machine|desktop|container|unkernel)\b\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+(?:then\s+)?|;\s*(?:then\s+)?)([\s\S]+)$/i;
+        const afterSpawnM = tc.ok ? spawnPrefixRe.exec(rawText) : null;
+        if (afterSpawnM && afterSpawnM[1].trim().length >= 4) {
+          let remWork = afterSpawnM[1].trim();
+          let wantsShutdown = false;
+          const trailTermM =
+            /^([\s\S]*?)\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+(?:then\s+)?|;\s*(?:then\s+)?)(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?|it)\b[.!]*$/i.exec(
+              remWork,
+            );
+          if (trailTermM) {
+            remWork = trailTermM[1].replace(/[,;\s]+$/, "").trim();
+            wantsShutdown = true;
+          } else if (
+            /^(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?|it)\b[.!]*$/i.test(
+              remWork,
+            )
+          ) {
+            remWork = "";
+            wantsShutdown = true;
+          }
+          let actSection = "";
+          if (remWork.length > 0) {
+            const actTc = await registry.call("act_computer", {
+              instruction: remWork,
+              computerId: tc.data.computerId,
+              variant,
+            });
+            toolCalls.push(actTc);
+            const d = actTc.data || {};
+            const stepLines =
+              Array.isArray(d.steps) && d.steps.length > 0
+                ? "\n\n" +
+                  d.steps
+                    .map((s) => {
+                      const cap = s?.capturedOutput ?? s?.subgoal?.capturedOutput;
+                      return `• ${s.note}${cap ? `\n\`\`\`text\n${String(cap).slice(0, 1200)}\n\`\`\`` : ""}`;
+                    })
+                    .join("\n")
+                : "";
+            actSection = !actTc.ok
+              ? `\n\nError: ${actTc.error}`
+              : d.verified
+                ? `\n\nCompleted and verified **${d.steps?.length || 1}-step GUI OS trajectory** on \`${d.computerId}\` (\`${d.template}\`):${stepLines}`
+                : `\n\nStopped fail-closed on \`${d.computerId}\` (\`${d.template}\`) — **postcondition not met:** ${d.abstainedReason || d.verificationSummary}${stepLines}`;
+          }
+          let termSection = "";
+          if (wantsShutdown) {
+            const termTc = await registry.call("terminate_computer", { computerId: tc.data.computerId });
+            toolCalls.push(termTc);
+            termSection = termTc.ok
+              ? `\n\nTerminated computer \`${JSON.stringify(termTc.data?.terminated)}\`.`
+              : `\n\nTerminate error: ${termTc.error}`;
+          }
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: "computaco_vm",
+            answer: `${bootMsg}${actSection}${termSection}`,
+            toolCalls,
+            traceLines: [...traceLines, "computaco: spawn_computer + chained_lifecycle"],
+            files: workspaces.listFiles(chatId),
+          });
+        }
+
         return sendJson(res, 200, {
           ok: true,
           variant: `DICK-${variant}`,
           circuit: "computaco_vm",
-          answer: tc.ok
-            ? tc.data.runtime === "unkernel"
-              ? `Booted local **unkernel** GUI OS \`${tc.data.computerId}\` (\`${tc.data.template}\`, \`${tc.data.uname}\`, layer=\`${tc.data.layerStatus}\`, boot=\`${tc.data.bootMs} ms\`, $0 cloud cost).`
-              : `Spawned ComputaCo VM \`${tc.data.computerId}\` (\`${tc.data.template}\`). Interact directly in the window above or give me multi-step OS tasks.`
-            : `Error: ${tc.error}`,
+          answer: bootMsg,
           toolCalls,
           traceLines: [...traceLines, "computaco: spawn_computer"],
           files: workspaces.listFiles(chatId),
@@ -5016,7 +5087,7 @@ const server = http.createServer(async (req, res) => {
       }
       const compoundWorkThenTerminateM =
         state.computers.length > 0
-          ? /^([\s\S]{6,}?)\s*(?:,\s*(?:and\s+)?then|\s+and\s+then|;\s*(?:then\s+)?)\s*(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?)\b[.!]*$/i.exec(
+          ? /^([\s\S]{6,}?)\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+then|;\s*(?:then\s+)?)\s*(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?)\b[.!]*$/i.exec(
               rawText,
             )
           : null;

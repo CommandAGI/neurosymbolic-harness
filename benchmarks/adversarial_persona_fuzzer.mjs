@@ -9770,6 +9770,250 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Session 233: Live Audit #10 Multi-Turn Multi-Surface, CSV Append+Recompute, Kalman Filter, 4-Slide Edit, One-Shot unkernel Lifecycle & Taxonomic Repair ──
+  {
+    sessionId: "fuzz_audit10_world_eda_csv_kalman_slides_unkernel_and_taxonomic_repair",
+    category: "audit10_multiturn_regressions",
+    turns: [
+      {
+        prompt:
+          "hey dick — if you're building an autonomous mobile robot for hospital corridors, would you pick 2D LiDAR + RGB-D or pure stereo vision, and why?",
+        mustMatch: /ISO 13482[\s\S]*2D (?:Safety|ToF) LiDAR/i,
+      },
+      {
+        prompt: "create `hospital_corridor.world.json` with a mobile robot, two hallway walls, and an IV stand obstacle",
+        expectFile: "hospital_corridor.world.json",
+        mustMatch: /4 entities[\s\S]*IV Stand Obstacle/,
+      },
+      {
+        prompt: "in `hospital_corridor.world.json`, move the IV stand obstacle to [2.5, 0, -1.2] and add a nurse cart",
+        expectFile: "hospital_corridor.world.json",
+        mustMatch: /Moved \*\*IV Stand Obstacle\*\* to `\[2\.5, 0, -1\.2\]`[\s\S]*Nurse Cart/,
+      },
+      {
+        prompt: "create `carrier_board.eda.json` with an ESP32-S3, a CAN transceiver, and a 24V buck regulator",
+        expectFile: "carrier_board.eda.json",
+        mustMatch: /3 components[\s\S]*ESP32-S3/i,
+      },
+      {
+        prompt: "add an IMU sensor `ICM-42688` to `carrier_board.eda.json` connected to SPI",
+        expectFile: "carrier_board.eda.json",
+        mustMatch: /4 components[\s\S]*5 nets/i,
+      },
+      {
+        prompt: "analyze this `motor_runs.csv` — what's the average `temp_c` and which `run_id`s faulted?",
+        files: [
+          {
+            name: "motor_runs.csv",
+            type: "text/csv",
+            content: "run_id,temp_c,current_a,fault\n1,48.2,3.1,0\n2,67.5,6.4,1\n3,51.0,3.4,0\n4,72.8,7.1,1\n",
+          },
+        ],
+        expectFile: "motor_runs.csv",
+        mustMatch: /Mean `temp_c`:\*\* \*\*59\.88\*\*[\s\S]*`run_id` = \*\*2, 4\*\*/,
+      },
+      {
+        prompt: "append row `5,53.4,3.6,0` to `motor_runs.csv` and recompute the mean `temp_c`",
+        expectFile: "motor_runs.csv",
+        mustMatch: /5 data rows[\s\S]*58\.58/,
+      },
+      {
+        prompt: "write `kalman_1d.py` with `kalman_step(x, p, z, q, r)` returning `(x_post, p_post)` for a 1D scalar Kalman filter",
+        expectFile: "kalman_1d.py",
+        mustMatch: /def kalman_step/,
+      },
+      {
+        prompt: "run `kalman_step(10.0, 4.0, 12.0, 1.0, 3.0)` using `kalman_1d.py`",
+        expectFile: "kalman_1d.py",
+        mustMatch: /\(11\.25, 1\.875\)/,
+      },
+      {
+        prompt: "create `board_review.slides.json` as a 4-slide deck on hospital AMR safety certification",
+        expectFile: "board_review.slides.json",
+        mustMatch: /Hospital AMR Safety Certification[\s\S]*\(4 slides\)/,
+      },
+      {
+        prompt: "update slide 2 of `board_review.slides.json` to title `ISO 13482 Stopping Distance Validation`",
+        expectFile: "board_review.slides.json",
+        mustMatch: /2\. \*\*ISO 13482 Stopping Distance Validation\*\*/,
+      },
+      {
+        prompt:
+          "spawn a computer, write `/tmp/sensors.json` containing `{\"lidar_hz\": 20, \"imu_hz\": 400, \"estop_ms\": 12}`, run a python command on the computer to print `imu_hz / lidar_hz`, and shut down the computer",
+        mustMatch: /Booted local \*\*unkernel\*\*[\s\S]*20\.0[\s\S]*Terminated computer/i,
+      },
+      {
+        prompt:
+          "ingest this spec: Every safety controller is deterministic. Every PLC watchdog is a safety controller. No PLC watchdog is deterministic.",
+        mustMatch: /NOT_UNDERSTOOD/,
+      },
+      {
+        prompt: "Every PLC watchdog is deterministic",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that spec, is every PLC watchdog deterministic?",
+        mustMatch: /\*\*Yes\*\*/,
+      },
+      {
+        prompt: "who invented the Kalman filter, and wait — wasn't Bucy involved too?",
+        mustMatch: /Rudolf E\. Kálmán[\s\S]*1960[\s\S]*Richard S\. Bucy[\s\S]*1961/,
+      },
+    ],
+  },
+  // ── Session 234: Wave 104 (156 Epistemic Families) — Wigner Semicircle + Fourth-Moment QA, Larmor Precession, Bollobas Set-Pairs, Chevalley-Warning, VEBTree -> Range Query, PairingHeap, openat2, Redpanda, FlashInfer & Alfven Solver ──
+  {
+    sessionId: "fuzz_wave104_wigner_larmor_bollobas_chevalleywarning_veb_pairingheap_openat2_redpanda_flashinfer",
+    category: "wave104_156_epistemic_families",
+    turns: [
+      {
+        prompt: "ingest this spec: A Wigner semicircle distribution has radius 4. Wigner variance is 7.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*\b4\b/,
+      },
+      {
+        prompt: "Wigner variance is 4",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Wigner semicircle distribution, what is the Wigner fourth moment?",
+        mustMatch: /\b32\b/,
+      },
+      {
+        prompt:
+          "ingest this spec: A nuclear spin with gyromagnetic ratio 40 MHz/T precesses in a magnetic field of 3 T. Larmor frequency is 150 MHz.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*120 MHz/,
+      },
+      {
+        prompt: "Larmor frequency is 120 MHz",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove the Erdos-Ginzburg-Ziv theorem for 2n - 1 integers",
+        mustMatch: /HARD_VERIFIED[\s\S]*Chevalley–Warning/i,
+      },
+      {
+        prompt: "prove the Erdos-Ginzburg-Ziv theorem holds for 2n - 2 integers",
+        mustMatch: /FALSIFIED[\s\S]*copies of 0/i,
+      },
+      {
+        prompt: "prove the Chevalley-Warning theorem over finite fields F_q",
+        mustMatch: /HARD_VERIFIED[\s\S]*power sums/i,
+      },
+      {
+        prompt: "prove the Chevalley-Warning theorem holds when sum deg(f_j) = n",
+        mustMatch: /FALSIFIED[\s\S]*norm form/i,
+      },
+      {
+        prompt: "implement Chazelle's `SoftHeap` in python with controlled carpooling corruption",
+        mustMatch: /class SoftHeap/,
+        pyAssert:
+          "sh = SoftHeap(0.25)\nfor v in range(12, 0, -1): sh.insert(float(v))\npairs = [sh.extract_min() for _ in range(12)]\nassert sorted(r for r, _ in pairs) == [float(v) for v in range(1, 13)] and all(r <= ck for r, ck in pairs)",
+      },
+      {
+        prompt: "now extend SoftHeap with `softheap_drain_ckeys(sh, k)` returning k `(raw, ckey)` pairs",
+        mustMatch: /def softheap_drain_ckeys/,
+        pyAssert:
+          "sh = SoftHeap(0.25)\nfor v in [18, 4, 11, 2, 29, 7]: sh.insert(float(v))\npopped = softheap_drain_ckeys(sh, 4)\nassert len(popped) == 4 and all(r <= ck for r, ck in popped)",
+      },
+      {
+        prompt: "write Munro and Suwanda's bi-parental heap `Beap` in python with insert, search, and extract_min",
+        mustMatch: /class Beap/,
+        pyAssert:
+          "bp = Beap()\nfor k in [25, 4, 17, 9, 1]: bp.insert(float(k))\nassert bp.search(17.0) and not bp.search(18.0) and [bp.extract_min() for _ in range(5)] == [1.0, 4.0, 9.0, 17.0, 25.0]",
+      },
+      {
+        prompt: "how does Linux openat2 with RESOLVE_BENEATH and RESOLVE_IN_ROOT eliminate symlink TOCTOU escapes?",
+        mustMatch: /openat2[\s\S]*RESOLVE_BENEATH/i,
+      },
+      {
+        prompt: "how does Redpanda use Seastar shard-per-core Raft and O_DIRECT tiered storage compared to Apache Kafka?",
+        mustMatch: /Redpanda[\s\S]*O_DIRECT[\s\S]*Raft/i,
+      },
+      {
+        prompt: "how does FlashInfer unify KV-cache layouts with BSR block-sparse matrices and cascade shared-prefix attention?",
+        mustMatch: /FlashInfer[\s\S]*BSR/i,
+      },
+      {
+        prompt: "Calculate the Alfven wave speed in a magnetized plasma with magnetic field 0.02 T and density 0.001 kg/m3",
+        mustMatch: /564\.19/,
+      },
+    ],
+  },
+  // ── Session 235: Wave 105 (158 Epistemic Families) — Marchenko-Pastur + Lower-Edge QA, Alfven MHD Conservation, Alon-Tarsi, Cauchy-Davenport, LeftistHeap -> pop_k, SkewHeap, sys_membarrier, Apache Hudi MOR vs COW, & NanoFlow ──
+  {
+    sessionId: "fuzz_wave105_marchenkopastur_alfven_alontarsi_cauchydavenport_leftistheap_skewheap_membarrier_hudi_nanoflow",
+    category: "wave105_158_epistemic_families",
+    turns: [
+      {
+        prompt:
+          "ingest this spec: A Marchenko-Pastur distribution has variance 1 and aspect ratio 0.25. Marchenko-Pastur upper edge is 3.5.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*2\.25/,
+      },
+      {
+        prompt: "Marchenko-Pastur upper edge is 2.25",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "Based on that Marchenko-Pastur distribution, what is the Marchenko-Pastur lower edge?",
+        mustMatch: /0\.25/,
+      },
+      {
+        prompt:
+          "ingest this spec: A magnetized plasma has magnetic field 0.02 T and mass density 0.001 kg/m3. Alfven speed is 900 m/s.",
+        mustMatch: /(?:NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD)[\s\S]*564\.19 m\/s/,
+      },
+      {
+        prompt: "Alfven speed is 564.19 m/s",
+        mustMatch: /Quarantine Resolved[\s\S]*UNDERSTOOD/,
+      },
+      {
+        prompt: "prove the Alon-Tarsi list-coloring theorem using Eulerian orientations",
+        mustMatch: /HARD_VERIFIED[\s\S]*Combinatorial Nullstellensatz/i,
+      },
+      {
+        prompt: "prove the Alon-Tarsi theorem holds when |L(v)| = d^+(v) without + 1",
+        mustMatch: /FALSIFIED[\s\S]*sink/i,
+      },
+      {
+        prompt: "prove the Cauchy-Davenport sumset theorem in Z/pZ for prime p",
+        mustMatch: /HARD_VERIFIED[\s\S]*Dyson/i,
+      },
+      {
+        prompt: "prove the Cauchy-Davenport theorem holds over composite Z/6Z",
+        mustMatch: /FALSIFIED[\s\S]*2ℤ\/6ℤ/,
+      },
+      {
+        prompt: "implement Atkinson's implicit-array `MinMaxHeap` in python with pop_min and pop_max",
+        mustMatch: /class MinMaxHeap/,
+        pyAssert:
+          "mm = MinMaxHeap()\nfor x in [15, 2, 42, 8, 31, 1, 99, 19]: mm.insert(float(x))\nassert mm.pop_min() == 1.0 and mm.pop_max() == 99.0",
+      },
+      {
+        prompt: "now extend MinMaxHeap with `minmax_drain_bounded(h, lo, hi)` pruning values outside [lo, hi]",
+        mustMatch: /def minmax_drain_bounded/,
+        pyAssert:
+          "mm = MinMaxHeap()\nfor x in [40, 3, 18, 99, 12, 7, 25, 1]: mm.insert(float(x))\nassert minmax_drain_bounded(mm, 5.0, 30.0) == [7.0, 12.0, 18.0, 25.0]",
+      },
+      {
+        prompt: "write Dutton's `WeakHeap` in python with 1-bit reverse-child tournament `extract_min`",
+        mustMatch: /class WeakHeap/,
+        pyAssert:
+          "wh = WeakHeap()\nfor x in [27, 4, 19, 1, 33, 8]: wh.insert(float(x))\nassert [wh.extract_min() for _ in range(6)] == [1.0, 4.0, 8.0, 19.0, 27.0, 33.0]",
+      },
+      {
+        prompt: "how does Linux sys_membarrier (MEMBARRIER_CMD_PRIVATE_EXPEDITED) eliminate mfence on userspace RCU read paths?",
+        mustMatch: /MEMBARRIER_CMD_PRIVATE_EXPEDITED[\s\S]*IPI/i,
+      },
+      {
+        prompt: "compare Apache Hudi Merge-On-Read (MOR) Avro delta logs against Copy-On-Write (COW) Parquet upserts",
+        mustMatch: /Hudi[\s\S]*Avro[\s\S]*Parquet/i,
+      },
+      {
+        prompt: "how does NanoFlow overlap compute-bound GEMMs, HBM-bound decode attention, and NVLink AllReduce on one GPU?",
+        mustMatch: /NanoFlow[\s\S]*nano-batches/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

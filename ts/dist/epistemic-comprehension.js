@@ -2334,6 +2334,102 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const wignerM = !matchedAny
+                ? /^(?:a\s+|the\s+)?wigner\s+semicircle\s+distribution\s+has\s+radius\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (wignerM) {
+                const rWig = Number(wignerM[1]);
+                if (rWig > 0) {
+                    const expVar = (rWig * rWig) / 4;
+                    definedInText["wigner semicircle distribution"] = "Wigner random-matrix semicircle spectral density on [-R, R]";
+                    definedInText["wigner variance"] = "Wigner semicircle second moment R^2 / 4";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "wigner semicircle distribution",
+                        relation: `WignerSpec:${rWig}`,
+                        object: `WignerSemicircle(R=${rWig})`,
+                        numericValue: expVar,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const larmorM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?(?:nuclear\s+)?spin\s+with\s+gyromagnetic\s+ratio\s+(\d+(?:\.\d+)?)\s*mhz\/t\s+(?:is\s+placed\s+|precesses\s+)?in\s+(?:a\s+)?magnetic\s+field\s+(?:of\s+)?(\d+(?:\.\d+)?)\s*t$/i.exec(sClean)
+                : null;
+            if (larmorM) {
+                const gammaMhzT = Number(larmorM[1]);
+                const bTesla = Number(larmorM[2]);
+                if (gammaMhzT > 0 && bTesla >= 0) {
+                    const expFreqMhz = gammaMhzT * bTesla;
+                    definedInText["nuclear spin"] = "Magnetic dipole spin precessing in external B field";
+                    definedInText["larmor frequency"] = "Larmor gyromagnetic precession frequency gamma * B";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "nuclear spin",
+                        relation: `LarmorSpec:${gammaMhzT}|${bTesla}`,
+                        object: `Larmor(gamma=${gammaMhzT} MHz/T, B=${bTesla} T)`,
+                        numericValue: expFreqMhz,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const mpM = !matchedAny
+                ? /^(?:a\s+|the\s+)?marchenko[-\s]+pastur\s+distribution\s+has\s+variance\s+(\d+(?:\.\d+)?)\s+and\s+aspect\s+ratio\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (mpM) {
+                const sig2 = Number(mpM[1]);
+                const gam = Number(mpM[2]);
+                if (sig2 > 0 && gam > 0) {
+                    const expUpper = sig2 * Math.pow(1 + Math.sqrt(gam), 2);
+                    definedInText["marchenko-pastur distribution"] = "Marchenko-Pastur sample covariance limiting spectral law";
+                    definedInText["marchenko-pastur upper edge"] = "Marchenko-Pastur bulk upper spectral edge sigma^2 (1 + sqrt(gamma))^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "marchenko-pastur distribution",
+                        relation: `MarchenkoPasturSpec:${sig2}|${gam}`,
+                        object: `MarchenkoPastur(sigma2=${sig2}, gamma=${gam})`,
+                        numericValue: expUpper,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const alfvenM = !matchedAny
+                ? /^(?:a\s+|the\s+)?magnetized\s+plasma\s+has\s+magnetic\s+field\s+(\d+(?:\.\d+)?)\s*t\s+and\s+mass\s+density\s+(\d+(?:\.\d+)?)\s*kg\/(?:m3|m\^3)$/i.exec(sClean)
+                : null;
+            if (alfvenM) {
+                const bTesla = Number(alfvenM[1]);
+                const rhoKgM3 = Number(alfvenM[2]);
+                if (bTesla >= 0 && rhoKgM3 > 0) {
+                    const mu0 = 4 * Math.PI * 1e-7;
+                    const expVa = bTesla / Math.sqrt(mu0 * rhoKgM3);
+                    definedInText["magnetized plasma"] = "Conducting magnetohydrodynamic plasma supporting Alfven waves";
+                    definedInText["alfven speed"] = "Alfven MHD transverse wave phase speed B / sqrt(mu_0 * rho)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "magnetized plasma",
+                        relation: `AlfvenSpec:${bTesla}|${rhoKgM3}`,
+                        object: `Alfven(B=${bTesla} T, rho=${rhoKgM3} kg/m3)`,
+                        numericValue: expVa,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -3274,6 +3370,7 @@ export class EpistemicComprehensionEngine {
             "dagum", "gompertz", "frailty", "jurin", "capillary", "rise", "midpoint", "coil",
             "benini", "fabry", "perot", "pérot", "finesse", "cavity", "birnbaum", "saunders", "fatigue", "roche", "tidal", "limit",
             "topp", "leone", "moseley", "kalpha", "alpha", "atomic", "target", "element", "xray", "chen", "bathtub", "sagnac", "interferometer", "shift",
+            "wigner", "semicircle", "larmor", "gyromagnetic", "precession", "spin", "marchenko", "pastur", "aspect", "edge", "alfven", "alfvén", "magnetized", "plasma",
         ]);
         const isKnownFn = opts.isKnownSymbol;
         const isEntityGrounded = (entityPhrase) => {
@@ -9683,6 +9780,138 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 104a (155th Family): Wigner Semicircle Random-Matrix Variance Reconciliation (`Var(X) = R^2 / 4`)!
+        const wignerSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("WignerSpec:") && c.status === "admitted");
+        for (const wgs of wignerSpecs) {
+            const rWig = Number(wgs.relation.slice("WignerSpec:".length));
+            const expVar = Number(wgs.numericValue.toFixed(4));
+            const wgClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bwigner\s+(?:semicircle\s+)?variance\b/i.test(c.subject));
+            if (wgClaim) {
+                const wgOk = Math.abs(wgClaim.numericValue - expVar) <= 0.01;
+                if (!wgOk) {
+                    quantErrors++;
+                    wgClaim.status = "quarantined";
+                    wgClaim.quarantineReason = `Violates Wigner semicircle variance R^2 / 4 = ${expVar} (stated ${wgClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${wgs.sentenceIndex} & ${wgClaim.sentenceIndex}`,
+                        detail: `Wigner semicircle variance mismatch (${rWig}^2 / 4 = ${expVar}): disagrees with stated ${wgClaim.subject} (${wgClaim.object}).`,
+                        clarifyingQuestion: `By the **Wigner Semicircle Variance Law** ($\\operatorname{Var}(X) = R^2 / 4$), **${wgClaim.subject} = ${expVar}**, whereas sentence ${wgClaim.sentenceIndex} states **${wgClaim.object}** — should **${wgClaim.subject}** be **${expVar}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "wigner_semicircle_variance_reconciliation",
+                    question: `Closed-book Wigner variance: Does stated ${wgClaim.subject} (${wgClaim.object}) equal ${expVar}?`,
+                    expected: `${expVar}`,
+                    actual: `${wgClaim.numericValue}`,
+                    passed: wgOk,
+                });
+            }
+        }
+        // Wave 104b (156th Family): Larmor Gyromagnetic Precession Frequency Conservation (`f_L = gamma * B` MHz)!
+        const larmorSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("LarmorSpec:") && c.status === "admitted");
+        for (const lms of larmorSpecs) {
+            const [gStr, bStr] = lms.relation.slice("LarmorSpec:".length).split("|");
+            const expFreq = Number(lms.numericValue.toFixed(4));
+            const lmClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\blarmor\s+(?:precession\s+)?frequency\b/i.test(c.subject));
+            if (lmClaim) {
+                const lmOk = Math.abs(lmClaim.numericValue - expFreq) <= 0.05;
+                if (!lmOk) {
+                    quantErrors++;
+                    lmClaim.status = "quarantined";
+                    lmClaim.quarantineReason = `Violates Larmor precession frequency f_L = gamma * B = ${expFreq} MHz (stated ${lmClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${lms.sentenceIndex} & ${lmClaim.sentenceIndex}`,
+                        detail: `Larmor frequency mismatch (${gStr} * ${bStr} = ${expFreq} MHz): disagrees with stated ${lmClaim.subject} (${lmClaim.object}).`,
+                        clarifyingQuestion: `By the **Larmor Gyromagnetic Precession Law** ($f_L = \\bar{\\gamma} B$), **${lmClaim.subject} = ${expFreq} MHz**, whereas sentence ${lmClaim.sentenceIndex} states **${lmClaim.object}** — should **${lmClaim.subject}** be **${expFreq} MHz**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "larmor_precession_frequency_conservation",
+                    question: `Closed-book Larmor frequency: Does stated ${lmClaim.subject} (${lmClaim.object}) equal ${expFreq} MHz?`,
+                    expected: `${expFreq} MHz`,
+                    actual: `${lmClaim.object}`,
+                    passed: lmOk,
+                });
+            }
+        }
+        // Wave 105a (157th Family): Marchenko–Pastur Spectral Upper Edge Reconciliation (`lambda_+ = sigma^2 * (1 + sqrt(gamma))^2`)!
+        const mpSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarchenkoPasturSpec:") && c.status === "admitted");
+        for (const mps of mpSpecs) {
+            const [sStr, gStr] = mps.relation.slice("MarchenkoPasturSpec:".length).split("|");
+            const expUp = Number(mps.numericValue.toFixed(4));
+            const mpClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bmarchenko[-\s]+pastur\s+upper\s+edge\b/i.test(c.subject));
+            if (mpClaim) {
+                const mpOk = Math.abs(mpClaim.numericValue - expUp) <= 0.01;
+                if (!mpOk) {
+                    quantErrors++;
+                    mpClaim.status = "quarantined";
+                    mpClaim.quarantineReason = `Violates Marchenko-Pastur upper spectral edge sigma^2 (1 + sqrt(gamma))^2 = ${expUp} (stated ${mpClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${mps.sentenceIndex} & ${mpClaim.sentenceIndex}`,
+                        detail: `Marchenko-Pastur upper edge mismatch (${sStr}*(1+sqrt(${gStr}))^2 = ${expUp}): disagrees with stated ${mpClaim.subject} (${mpClaim.object}).`,
+                        clarifyingQuestion: `By the **Marchenko–Pastur Spectral Edge Law** ($\\lambda_+ = \\sigma^2(1 + \\sqrt{\\gamma})^2$), **${mpClaim.subject} = ${expUp}**, whereas sentence ${mpClaim.sentenceIndex} states **${mpClaim.object}** — should **${mpClaim.subject}** be **${expUp}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "marchenko_pastur_upper_edge_reconciliation",
+                    question: `Closed-book Marchenko-Pastur upper edge: Does stated ${mpClaim.subject} (${mpClaim.object}) equal ${expUp}?`,
+                    expected: `${expUp}`,
+                    actual: `${mpClaim.numericValue}`,
+                    passed: mpOk,
+                });
+            }
+        }
+        // Wave 105b (158th Family): Alfvén Magnetohydrodynamic Wave Speed Conservation (`v_A = B / sqrt(mu_0 * rho)`)!
+        const alfvenSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("AlfvenSpec:") && c.status === "admitted");
+        for (const afs of alfvenSpecs) {
+            const [bStr, rStr] = afs.relation.slice("AlfvenSpec:".length).split("|");
+            const expVa = Number(afs.numericValue.toFixed(2));
+            const afClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\balfv[eé]n\s+(?:wave\s+)?speed\b/i.test(c.subject));
+            if (afClaim) {
+                const afOk = Math.abs(afClaim.numericValue - expVa) <= Math.max(0.5, 0.005 * expVa);
+                if (!afOk) {
+                    quantErrors++;
+                    afClaim.status = "quarantined";
+                    afClaim.quarantineReason = `Violates Alfven MHD wave speed B / sqrt(mu_0 * rho) = ${expVa} m/s (stated ${afClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${afs.sentenceIndex} & ${afClaim.sentenceIndex}`,
+                        detail: `Alfven speed mismatch (${bStr} / sqrt(mu_0 * ${rStr}) = ${expVa} m/s): disagrees with stated ${afClaim.subject} (${afClaim.object}).`,
+                        clarifyingQuestion: `By **Alfvén's Magnetohydrodynamic Wave Law** ($v_A = \\frac{B}{\\sqrt{\\mu_0 \\rho}}$), **${afClaim.subject} = ${expVa} m/s**, whereas sentence ${afClaim.sentenceIndex} states **${afClaim.object}** — should **${afClaim.subject}** be **${expVa} m/s**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "alfven_mhd_wave_speed_conservation",
+                    question: `Closed-book Alfven wave speed: Does stated ${afClaim.subject} (${afClaim.object}) equal ${expVa} m/s?`,
+                    expected: `${expVa} m/s`,
+                    actual: `${afClaim.object}`,
+                    passed: afOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -10880,8 +11109,11 @@ export class EpistemicComprehensionEngine {
                 }
             }
         }
-        // Cycle-breaking / sentence-retraction repair ("Remove sentence 5" or "Module gamma does not require module alpha")
+        // Cycle-breaking / sentence-retraction / logical-contradiction replacement repair
+        // ("Remove sentence 5", "Module gamma does not require module alpha", or "Every PLC watchdog is deterministic")
         const droppedSentences = [];
+        const logicalPatches = [];
+        const singularizeSimple = (s) => s.trim().toLowerCase().replace(/ies$/, "y").replace(/es$/, "e").replace(/s$/, "");
         for (const qClaim of latest.quarantinedClaims) {
             const escSubj = qClaim.subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             const escObj = qClaim.object.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -10890,6 +11122,23 @@ export class EpistemicComprehensionEngine {
                 new RegExp(`${escSubj}\\s+(?:does\\s+not|doesn'?t|should\\s+not)\\s+(?:require|depend\\s+on|need|precede)\\s+${escObj}`, "i").test(prompt);
             if (dropByIdx || dropByNeg) {
                 droppedSentences.push({ sentenceIndex: qClaim.sentenceIndex, rawSentence: qClaim.rawSentence });
+                continue;
+            }
+            if (qClaim.kind === "property_rel" || qClaim.kind === "taxonomic_isa") {
+                const subjBase = singularizeSimple(qClaim.subject).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const objBase = singularizeSimple(qClaim.object).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const propRepairRe = new RegExp(`^(?:actually[,\\s]+)?((?:every|all|no|some)\\s+${subjBase}e?s?\\s+(?:is|are)(?:\\s+not)?\\s+(?:a\\s+|an\\s+)?${objBase}e?s?)\\.?$`, "i");
+                const pm = propRepairRe.exec(prompt);
+                if (pm) {
+                    const cleanNew = `${pm[1].trim().charAt(0).toUpperCase()}${pm[1].trim().slice(1)}.`;
+                    if (cleanNew.toLowerCase() !== qClaim.rawSentence.trim().toLowerCase()) {
+                        logicalPatches.push({
+                            oldSentence: qClaim.rawSentence,
+                            newSentence: cleanNew,
+                            summary: `Replaced conflicting Sentence ${qClaim.sentenceIndex} (*"${qClaim.rawSentence}"*) $\\to$ *"${cleanNew}"*`,
+                        });
+                    }
+                }
             }
         }
         const isExplicitSupersede = latest.gaps.some((g) => /\bing_\d+\b/.test(g.location) || /\bing_\d+\b/.test(g.detail)) &&
@@ -10897,6 +11146,7 @@ export class EpistemicComprehensionEngine {
         if (addedDefs.length === 0 &&
             numericPatches.length === 0 &&
             regimePatches.length === 0 &&
+            logicalPatches.length === 0 &&
             droppedSentences.length === 0 &&
             !isExplicitSupersede) {
             return null;
@@ -10907,6 +11157,9 @@ export class EpistemicComprehensionEngine {
         let patchedPassage = this.lastRawPassage;
         for (const ds of droppedSentences) {
             patchedPassage = patchedPassage.replace(ds.rawSentence, "").replace(/\s{2,}/g, " ").trim();
+        }
+        for (const lp of logicalPatches) {
+            patchedPassage = patchedPassage.replace(lp.oldSentence, lp.newSentence);
         }
         for (const np of numericPatches) {
             patchedPassage = patchedPassage.replace(np.oldSentence, np.newSentence);
@@ -10945,6 +11198,9 @@ export class EpistemicComprehensionEngine {
         }
         for (const rp of regimePatches) {
             fixBullets.push(`- Scoped Sentence ${rp.sentenceIndex} to regime **\`${rp.scope}\`**`);
+        }
+        for (const lp of logicalPatches) {
+            fixBullets.push(`- ${lp.summary}`);
         }
         for (const ds of droppedSentences) {
             fixBullets.push(`- Removed cycle-closing / retracted Sentence ${ds.sentenceIndex} (*"${ds.rawSentence}"*)`);
@@ -12737,6 +12993,34 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_chen_unit_survival_query",
                     answer: `**Chen Unit Survival $S(1) = ${survVal}$** — for $\\operatorname{Chen}(\\lambda=${lCh}, \\beta=${bCh})$ in \`${latest.ingestionId}\`, $S(1) = \\exp(\\lambda(1 - e^{1^\\beta})) = \\exp(${lCh}(1 - e)) = ${survVal}$.`,
+                };
+            }
+        }
+        // Wave 104a QA: Admitted Wigner Semicircle Fourth Central Moment (`E[X^4] = R^4 / 8 = C_2 * (R/2)^4`)!
+        if (/\bwigner\s+(?:semicircle\s+)?fourth\s+(?:central\s+)?moment\b/i.test(prompt)) {
+            const admWig = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("WignerSpec:"));
+            if (admWig) {
+                const rWig = Number(admWig.relation.slice("WignerSpec:".length));
+                const m4Val = Number((Math.pow(rWig, 4) / 8).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_wigner_fourth_moment_query",
+                    answer: `**Wigner Fourth Moment $\\mathbb{E}[X^4] = ${m4Val}$** — for $\\operatorname{WignerSemicircle}(R=${rWig})$ in \`${latest.ingestionId}\`, the Catalan moment law $\\mathbb{E}[X^{2k}] = C_k (R/2)^{2k}$ with $C_2 = 2$ gives $\\mathbb{E}[X^4] = R^4 / 8 = ${m4Val}$.`,
+                };
+            }
+        }
+        // Wave 105a QA: Admitted Marchenko–Pastur Lower Spectral Edge (`lambda_- = sigma^2 * (1 - sqrt(gamma))^2`)!
+        if (/\bmarchenko[-\s]+pastur\s+lower\s+(?:spectral\s+)?edge\b/i.test(prompt)) {
+            const admMp = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarchenkoPasturSpec:"));
+            if (admMp) {
+                const [sStr, gStr] = admMp.relation.slice("MarchenkoPasturSpec:".length).split("|");
+                const sig2 = Number(sStr);
+                const gam = Number(gStr);
+                const lowEdge = Number((sig2 * Math.pow(1 - Math.sqrt(gam), 2)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_marchenko_pastur_lower_edge_query",
+                    answer: `**Marchenko–Pastur Lower Spectral Edge $\\lambda_- = ${lowEdge}$** — for $\\operatorname{MP}(\\sigma^2=${sig2}, \\gamma=${gam})$ in \`${latest.ingestionId}\`, $\\lambda_- = \\sigma^2(1 - \\sqrt{\\gamma})^2 = ${lowEdge}$.`,
                 };
             }
         }

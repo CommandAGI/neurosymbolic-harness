@@ -424,33 +424,44 @@ function titleCase(str: string): string {
   return str
     .split(/\s+/)
     .filter(Boolean)
-    .map((w) => (w.length <= 3 && /^(ai|b2b|b2c|eda|cad|iot|pcb|ros|sdk|api|gtm|saas|ev|mlb|nfl|nba)$/i.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
+    .map((w) =>
+      w.length <= 5 &&
+      /^(ai|amr|agv|b2b|b2c|bci|bms|can|cnc|eda|cad|iot|iso|iv|pcb|plc|ros|sdk|sil|slam|spi|tof|uav|vio|api|gtm|saas|ev|mlb|nfl|nba|lidar)$/i.test(w)
+        ? /^lidar$/i.test(w)
+          ? "LiDAR"
+          : w.toUpperCase()
+        : w[0].toUpperCase() + w.slice(1).toLowerCase(),
+    )
     .join(" ");
 }
 
 const META_SCAFFOLD_STOP = new Set([
   "spin", "up", "spawn", "launch", "run", "start", "use", "have", "ask", "tell",
   "subagent", "subagents", "agent", "agents", "background", "team", "workers",
-  "research", "investigate", "study", "explore", "look", "into", "about", "on", "for",
-  "and", "then", "make", "build", "create", "draft", "write", "put", "together",
+  "research", "investigate", "study", "explore", "look", "into", "about", "on", "for", "covering",
+  "and", "then", "make", "build", "create", "draft", "write", "put", "together", "as",
   "it", "them", "this", "that", "one", "please", "can", "you", "help", "me",
-  "pitch", "deck", "presentation", "slides", "slide", "spreadsheet", "plan",
+  "pitch", "deck", "presentation", "slides", "slide", "spreadsheet", "plan", "json",
 ]);
 
 /**
  * Cleanly extract the real domain subject from prompts like:
  *   - "spin up subagents to research about baseball and then make it" -> "Baseball"
  *   - "make a pitch deck for a baseball team" -> "Baseball Team"
- *   - "start a small robotics hardware business" -> "Small Robotics Hardware"
+ *   - "create `board_review.slides.json` as a 4-slide deck on hospital AMR safety certification" -> "Hospital AMR Safety Certification"
  */
 export function extractTopicFromPrompt(raw: string): string {
-  const clean = String(raw || "").trim();
-  const namedM = /\b(?:called|named)\s+["']?([A-Za-z0-9][A-Za-z0-9\s-]{1,32})["']?/i.exec(clean);
+  const clean = String(raw || "")
+    .replace(/`?[a-zA-Z0-9_.-]+\.(?:slides\.json|vse\.json|eda\.json|world\.json|3d\.tsx|csv|tsv|svg|md|py|json)`?/gi, " ")
+    .replace(/\b\d+[-\s]+slides?\b/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  const namedM = /\b(?:called|named)\s+["'`]?([A-Za-z0-9][A-Za-z0-9\s-]{1,42})["'`]?/i.exec(clean);
   if (namedM) return titleCase(namedM[1].trim());
 
-  // Explicit "research/about/for <topic> [and then ...]" pattern
+  // Explicit "research/about/for/on/covering <topic> [and then ...]" pattern
   const aboutM =
-    /\b(?:research(?:\s+about|\s+on|\s+into)?|investigate|about|for|around)\s+(?:(?:an|a|the|my|our)\s+)?([A-Za-z0-9][A-Za-z0-9\s'-]{1,46}?)(?=\s+(?:and\s+then|and\s+(?:make|build|create|draft|write|put)|in\s+deck|using\b|with\s+subagents)|[?.!,;]|$)/i.exec(
+    /\b(?:research(?:\s+about|\s+on|\s+into)?|investigate|about|for|on|covering|around)\s+(?:(?:an|a|the|my|our)\s+)?([A-Za-z0-9][A-Za-z0-9\s'-]{1,56}?)(?=\s+(?:and\s+then|and\s+(?:make|build|create|draft|write|put)|in\s+deck|using\b|with\s+subagents)|[?.!,;]|$)/i.exec(
       clean,
     );
   if (aboutM) {
@@ -459,7 +470,7 @@ export function extractTopicFromPrompt(raw: string): string {
       .split(/\s+/)
       .filter((w) => !META_SCAFFOLD_STOP.has(w.toLowerCase()));
     if (candWords.length > 0) {
-      return titleCase(candWords.slice(0, 5).join(" "));
+      return titleCase(candWords.slice(0, 6).join(" "));
     }
   }
 
@@ -469,20 +480,54 @@ export function extractTopicFromPrompt(raw: string): string {
     .filter((w) => w.length >= 2 && !META_SCAFFOLD_STOP.has(w.toLowerCase()) && !/^(a|an|the|my|our|to|of|in|with|business|company|startup|venture|project)$/i.test(w));
 
   if (strippedWords.length > 0) {
-    return titleCase(strippedWords.slice(0, 4).join(" "));
+    return titleCase(strippedWords.slice(0, 5).join(" "));
   }
   return "Core Project";
+}
+
+function resizeSlideDeckCount(deck: SlideDeckDocument, requestedCount?: number, topic = "Project"): SlideDeckDocument {
+  if (!requestedCount || !Number.isFinite(requestedCount)) return deck;
+  const n = Math.max(2, Math.min(12, Math.round(requestedCount)));
+  if (deck.slides.length === n) return deck;
+  if (n < deck.slides.length) {
+    const kept =
+      n === 2
+        ? [deck.slides[0], deck.slides[deck.slides.length - 1]]
+        : [deck.slides[0], ...deck.slides.slice(1, n - 1), deck.slides[deck.slides.length - 1]];
+    deck.slides = kept.map((s, i) => ({ ...s, id: `slide-${i + 1}` }));
+    return deck;
+  }
+  while (deck.slides.length < n) {
+    const k = deck.slides.length;
+    const insertIdx = Math.max(1, deck.slides.length - 1);
+    deck.slides.splice(insertIdx, 0, {
+      id: `slide-${k + 1}`,
+      title: k === 5 ? `Verification, Risk Controls & Compliance` : `Milestone Deep-Dive ${k - 3}: ${topic}`,
+      subtitle: `Concrete engineering checkpoints, test gates, and operational safeguards`,
+      bullets: [
+        `End-to-end validation protocol and measurable acceptance criteria for ${topic}`,
+        "Failure-mode isolation, fallback interlocks, and telemetry audit trail",
+        "Owner sign-off gate prior to production deployment",
+      ],
+      notes: "Detail verification gates and risk mitigation.",
+    });
+  }
+  deck.slides = deck.slides.map((s, i) => ({ ...s, id: `slide-${i + 1}` }));
+  return deck;
 }
 
 export function buildDomainSlideDeck(
   rawTopic: string,
   facts: ResearchedFact[] = [],
   focusOverride?: string,
+  slideCountOverride?: number,
 ): SlideDeckDocument {
+  const countM = /\b(\d+)[-\s]+slides?\b/i.exec(rawTopic);
+  const targetSlideCount = slideCountOverride ?? (countM ? Number(countM[1]) : undefined);
   const topic = titleCase(extractTopicFromPrompt(rawTopic));
   const lo = `${rawTopic} ${focusOverride || ""}`.toLowerCase();
   const isSports = /\b(baseball|basketball|soccer|football|hockey|tennis|club|franchise|team|league|stadium|ballpark|athletic|sports?)\b/.test(lo);
-  const isRobotics = /\b(robot|robotics|hardware|drone|actuator|gripper|pcb|sensor|embedded|manufacturing)\b/.test(lo);
+  const isRobotics = /\b(robot|robotics|amr|agv|hardware|drone|actuator|gripper|pcb|sensor|embedded|manufacturing)\b/.test(lo);
 
   const factBullets = facts
     .slice(0, 3)
@@ -493,7 +538,7 @@ export function buildDomainSlideDeck(
 
   if (isSports) {
     const focusNote = focusOverride ? ` (${titleCase(focusOverride)})` : "";
-    return {
+    return resizeSlideDeckCount({
       title: `${topic}${focusNote} — Franchise & Partnership Deck`,
       theme: "light",
       slides: [
@@ -564,11 +609,11 @@ export function buildDomainSlideDeck(
           notes: "Close with specific Founding Partner / Investor action items.",
         },
       ],
-    };
+    }, targetSlideCount, topic);
   }
 
   if (isRobotics) {
-    return {
+    return resizeSlideDeckCount({
       title: `${topic} — Pitch Deck`,
       theme: "light",
       slides: [
@@ -628,11 +673,11 @@ export function buildDomainSlideDeck(
           notes: "Close with pilot commitments and funding milestone.",
         },
       ],
-    };
+    }, targetSlideCount, topic);
   }
 
   // General / Research-Grounded Domain Deck (incorporates real KG facts directly!)
-  return {
+  return resizeSlideDeckCount({
     title: `${topic} — Presentation Deck`,
     theme: "light",
     slides: [
@@ -694,7 +739,7 @@ export function buildDomainSlideDeck(
         notes: "End with clear next decision and owner.",
       },
     ],
-  };
+  }, targetSlideCount, topic);
 }
 
 function classifyMission(mission: string, facts: ResearchedFact[] = []): MissionContext {
