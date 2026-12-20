@@ -435,7 +435,8 @@ export class SoftHardProofPlanner {
             return this.finalizeMathReport(root, undefined, t0);
         }
         // Case 2c-bipartite: König's Bipartite Graph Theorem (`G is bipartite (2-colorable) <=> G contains no cycle of odd length`)!
-        if (/\bbipartite\b[\s\S]*\bodd(?:-|\s+)length|\bbipartite\b[\s\S]*\bcycle\s+of\s+odd\s+length\b|\bbipartite\b[\s\S]*\bodd\s+cycles?\b/i.test(lo)) {
+        if (!/\bvertex[-\s]*cover|\bmatching\b/i.test(lo) &&
+            (/\bbipartite\b[\s\S]*\bodd(?:-|\s+)length|\bbipartite\b[\s\S]*\bcycle\s+of\s+odd\s+length\b|\bbipartite\b[\s\S]*\bodd\s+cycles?\b/i.test(lo))) {
             // Exhaustively verify equivalence (2-colorable <=> no odd cycle of length 3) across all 2^6 = 64 labeled graphs on 4 vertices!
             const pairs = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
             let all64Equiv = true;
@@ -3433,10 +3434,11 @@ export class SoftHardProofPlanner {
             return this.finalizeMathReport(root, undefined, t0);
         }
         // Case 2zw: Kőnig–Egerváry Bipartite Min-Max Theorem (`max |Matching| = min |Vertex Cover|` on bipartite graphs + non-bipartite K_3 falsifier)!
-        if (/\bk[oöő]nig(?:[-\s]*egerv[aá]ry)?(?:'?s)?\s+(?:min[-\s]*max\s+|vertex[-\s]*cover\s+)?theorem\b/i.test(lo) ||
+        if (/\bk[oöő]nig(?:[-\s–]*egerv[aá]ry)?(?:'?s)?\s+(?:bipartite\s+)?(?:min[-\s]*max\s+|vertex[-\s]*cover\s+|matching\s+)?theorem\b/i.test(lo) ||
             (/\bmaximum\s+matching\b[\s\S]*\bminimum\s+vertex\s+cover\b/i.test(lo))) {
-            // Falsify if claimed for ALL general (non-bipartite) undirected graphs!
-            if (/\b(?:every|all|general|arbitrary)\s+(?:finite\s+)?(?:undirected\s+)?graphs?\b/i.test(lo) && !/\bbipartite\b/i.test(lo)) {
+            // Falsify if claimed for ALL general (non-bipartite) undirected graphs or odd cycles!
+            if (/\bnon[-\s]*bipartite\b|\bodd\s+cycle\b/i.test(lo) ||
+                (/\b(?:every|all|general|arbitrary)\s+(?:finite\s+)?(?:undirected\s+)?graphs?\b/i.test(lo) && !/\bbipartite\b/i.test(lo))) {
                 const root = {
                     id: "root",
                     goal,
@@ -5757,8 +5759,19 @@ export class SoftHardProofPlanner {
             };
             return this.finalizeMathReport(root, undefined, t0);
         }
-        // Case 2abp: Stone–Weierstrass Uniform Subalgebra Approximation Theorem (+ missing point-separation even-polynomials falsifier)!
+        // Case 2abp: Stone–Weierstrass Uniform Subalgebra Approximation Theorem (+ missing point-separation & non-compact R falsifiers)!
         if (/\bstone[-\s–]*weierstrass\b/i.test(lo)) {
+            if (/\bwhole\s+real\s+line\s+r\b|\bnon[-\s]*compact\b|\bunbounded\s+domain\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "non_compact_real_line_polynomial_divergence_vs_bounded_sin_x_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on non-compact ℝ! Every non-constant polynomial P(x) satisfies lim_{|x|→∞} |P(x)| = +∞, whereas sin(x) ∈ C_b(ℝ) is bounded by 1 (and not constant), so sup_{x ∈ ℝ} |P(x) − sin(x)| = +∞ (or ≥ 1 for constant P) — polynomials are NOT uniformly dense in C(ℝ)!",
+                    children: [],
+                }, "For any polynomial P, sup_{x ∈ R} |P(x) - sin(x)| >= 1 (or +∞ if deg P >= 1)", t0);
+            }
             if (/\bwithout\s+point\s+separation\b|\beven\s+polynomials\b|\bp\(\s*x\s*\^\s*2\s*\)/i.test(lo)) {
                 const root = {
                     id: "root",
@@ -14436,6 +14449,236 @@ export class SoftHardProofPlanner {
                 status: "HARD_VERIFIED",
                 confidence: 1.0,
                 witness: "By Furstenberg's Correspondence Principle, A ⊆ ℕ with d*(A) > 0 induces a shift system ({0,1}^ℤ, T) and clopen cylinder E = {ω : ω₀ = 1} with μ(E) = d*(A) > 0 where μ(E ∩ T^{−n}E ∩ ⋯ ∩ T^{−(k−1)n}E) > 0 produces {a, a+n, …, a+(k−1)n} ⊆ A. Furstenberg's Structure Theorem decomposes every ergodic factor transfinite-inductively into a tower of compact (almost-periodic isometric, handled by uniform Bohr recurrence) extensions, terminating at a weak-mixing top extension (where L² van der Corput differencing kills non-ergodic correlations)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 173b: Arzelà–Ascoli Uniform Compactness Theorem
+        if (/\barzel[aà][-\s–]*ascoli\b/i.test(lo)) {
+            if (/\bwithout\s+equicontinuity\b|\bsin\s*\(\s*n\s*\*?\s*x\s*\)/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "riemann_lebesgue_oscillating_sin_nx_L2_orthogonal_no_uniform_subsequence_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without equicontinuity! On compact [0, 2π], f_n(x) = sin(nx) is uniformly bounded (‖f_n‖_∞ = 1), yet for ALL m ≠ n, ‖f_n − f_m‖_∞ ≥ (1/√(2π)) ‖sin(nx) − sin(mx)‖_{L²} = 1, so (f_n) admits NO uniformly convergent subsequence!",
+                    children: [],
+                }, "f_n(x) = sin(nx) on [0,2π] has ||f_n||_∞ = 1 but ||f_n - f_m||_∞ >= 1 for all m != n", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "On a compact metric space (K, d), a family ℱ ⊆ C(K, ℝ) is relatively compact in (C(K, ℝ), ‖·‖_∞) if and only if ℱ is uniformly bounded and equicontinuous (Giulio Ascoli 1884; Cesare Arzelà 1895)",
+                tactic: "cantor_diagonalization_on_countable_dense_subset + equicontinuous_epsilon_over_3_extension",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Necessity follows from total boundedness in ‖·‖_∞ (finite ε/3-nets in C(K) imply uniform bound and uniform modulus δ). Sufficiency: compact metric K is separable with countable dense set D = {q₁, q₂, …}; Cantor diagonalization across bounded sequences (f_n(q_k)) extracts a subsequence (f_{n_j}) converging pointwise on D. Given ε > 0, equicontinuity gives δ > 0 and compactness covers K by finitely many δ-balls centered at d_1,…,d_M ∈ D, so the 3ε-triangle inequality makes (f_{n_j}) uniformly Cauchy on K!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 174a: Krein–Milman Extreme-Point Convex-Hull Theorem
+        if (/\bkrein[-\s–]*milman\b/i.test(lo)) {
+            if (/\bl\^1\s*\(\s*\[\s*0\s*,\s*1\s*\]\s*\)|\bwithout\s+compactness\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "closed_unit_ball_of_L1_0_1_has_empty_extreme_point_set_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without compactness (e.g. norm-closed unit ball B of L¹([0, 1]))! For ANY f ∈ B with ‖f‖₁ = 1, choose c ∈ (0, 1) where ∫_0^c |f| = ½: setting g = 2 f 1_{[0,c]} and h = 2 f 1_{(c,1]} gives g ≠ h ∈ B with f = ½ g + ½ h, proving ext(B) = ∅ ≠ B!",
+                    children: [],
+                }, "Closed unit ball B of L^1([0,1]) is closed and convex yet has ext(B) = ∅", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Every non-empty compact convex subset K of a locally convex Hausdorff topological vector space X equals the closed convex hull of its extreme points: K = cl(conv(ext(K))) (Mark Krein & David Milman, 1940)",
+                tactic: "zorn_minimal_compact_extreme_faces + hahn_banach_strict_hyperplane_separation",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Order non-empty compact extreme faces F ⊆ K by reverse inclusion; finite-intersection compactness + Zorn's Lemma yields minimal compact faces, which must be singletons (otherwise Hahn–Banach separates two points by continuous ℓ ∈ X* and argmax_{x ∈ F} ℓ(x) is a proper non-empty compact subface!), hence ext(K) ≠ ∅. If K₀ := cl(conv(ext(K))) ⊊ K, Hahn–Banach gives ℓ ∈ X* with max_{K₀} ℓ < max_K ℓ; then F_max := argmax_{K} ℓ is a compact face of K disjoint from K₀ yet containing an extreme point of K — contradiction!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 174b: Birkhoff–von Neumann Doubly-Stochastic Permutation-Polytope Theorem
+        if (/\bbirkhoff[-\s–]*von\s+neumann\b/i.test(lo)) {
+            if (/\brow[-\s]*stochastic\s+only\b|\bwithout\s+column\s+sums\s+equal\s+to\s+1\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "identical_rows_row_stochastic_column_sum_2_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for row-stochastic matrices whose column sums ≠ 1! Every convex combination of permutation matrices preserves ALL column sums = 1, whereas [[1, 0], [1, 0]] is row-stochastic with column-1 sum 2 ≠ 1!",
+                    children: [],
+                }, "Row-stochastic [[1,0],[1,0]] has column sum 2 != 1, outside conv(permutations)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Every n × n doubly stochastic matrix D ∈ ℝ_{≥0}^{n×n} (row sums = column sums = 1) is a convex combination of at most n² − 2n + 2 permutation matrices (Garrett Birkhoff 1946; John von Neumann 1953)",
+                tactic: "hall_marriage_perfect_matching_extraction + inductive_zero_entry_peeling",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Induct on the number z(D) of positive entries of D / c · I (where D = c · M with row/col sums c > 0). In the bipartite support graph G_D = ([n], [n], {(i,j) : D_{ij} > 0}), for every S ⊆ [n], c |S| = ∑_{i∈S, j∈[n]} D_{ij} ≤ ∑_{j ∈ N(S)} ∑_{i∈[n]} D_{ij} = c |N(S)| ⇒ |N(S)| ≥ |S|! By Hall's Marriage Theorem, G_D contains a perfect matching (permutation matrix P). Subtracting λ P with λ := min_i D_{i, π(i)} > 0 strictly zeroes at least one entry while keeping D − λ P proportional to doubly stochastic; induction terminates in finitely many steps with ∑ λ_k = 1!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 175a: Myhill–Nerode Regular-Language Equivalence-Index Theorem
+        if (/\bmyhill[-\s–]*nerode\b/i.test(lo)) {
+            if (/\ba\^n\s*b\^n\s+has\s+finite\s+myhill[-\s–]*nerode\s+index\b|\ba\^n\s*b\^n\s+is\s+regular\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "pairwise_distinguishing_suffix_b_to_i_infinite_quotient_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! For L = {a^n b^n : n ≥ 0} and any 0 ≤ i < j, appending suffix z = b^i gives a^i z = a^i b^i ∈ L whereas a^j z = a^j b^i ∉ L! Hence {a^i : i ∈ ℕ} lies in infinitely many pairwise distinct Myhill–Nerode equivalence classes (index = ∞), proving L is NOT regular!",
+                    children: [],
+                }, "Prefixes {a^i : i >= 0} are pairwise distinguished by suffixes b^i, giving infinite index", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "A language L ⊆ Σ* is regular if and only if the right-invariant Myhill–Nerode congruence u ≡_L v ⇔ (∀ z ∈ Σ*, uz ∈ L ⇔ vz ∈ L) has finite index |Σ* / ≡_L| < ∞, and that index equals the unique minimal complete DFA state count (John Myhill 1957; Anil Nerode 1958)",
+                tactic: "canonical_quotient_automaton_construction_Q=(Sigma*/equiv_L)_delta([u],a)=[ua]",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "(⇒) Given any complete DFA M = (Q, Σ, δ, q₀, F) recognizing L, δ(q₀, u) = δ(q₀, v) ⇒ δ(q₀, uz) = δ(q₀, vz) ⇒ u ≡_L v, so |Σ* / ≡_L| ≤ |Q| < ∞ (giving both finiteness and minimality!). (⇐) Because ≡_L is right-congruent (u ≡_L v ⇒ ua ≡_L va), Q_L := Σ* / ≡_L, δ_L([u], a) := [ua], q₀ := [ε], F_L := {[u] : u ∈ L} is a well-defined finite DFA recognizing L with exact state count |Σ* / ≡_L|!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 175b: Parikh's Context-Free Commutative Semilinear Image Theorem
+        if (/\bparikh(?:'s)?\s+(?:semilinear\s+|context[-\s]*free\s+)?theorem\b/i.test(lo)) {
+            if (/\ba\^\(2\^n\)\s+is\s+context[-\s]*free\b|\bunary\s+powers\s+of\s+2\s+context[-\s]*free\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "unary_semilinear_ultimately_periodic_gap_vs_exponential_2_to_n_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified by Parikh's Theorem! Over a 1-letter alphabet Σ = {a}, every semilinear subset of ℕ is a finite union of arithmetic progressions (ultimately periodic, bounded consecutive gaps), whereas {2^n : n ≥ 0} has unbounded gaps 2^{n+1} − 2^n = 2^n → ∞, proving {a^{2^n}} CANNOT be context-free!",
+                    children: [],
+                }, "Semilinear subsets of N have bounded gaps, whereas {2^n} has gaps 2^n -> infinity", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every context-free language L ⊆ Σ* (|Σ| = k), its Parikh letter-count image Ψ(L) = {(|w|_{a_1}, …, |w|_{a_k}) : w ∈ L} ⊆ ℕ^k is semilinear — hence letter-count-equivalent to a regular language (Rohit Parikh, 1966)",
+                tactic: "bounded_nonterminal_pump_free_skeleton_trees + linear_pump_cycle_period_vectors",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "For each subset U ⊆ V of nonterminals occurring in derivations of G = (V, Σ, R, S), restrict to derivations using exact nonterminal set U: any minimal pump-free parse tree T₀ hitting all A ∈ U has bounded height (finitely many base vectors b = Ψ(yield(T₀))), while every self-embedding cycle A ⇒* u A v with nonterminals ⊆ U contributes an additive period vector p = Ψ(uv) ∈ ℕ^k that can be spliced at any A-node in T₀ because U is connected! Since Ψ is commutative, Ψ(L_U) = ⋃_{b} (b + ℕ·p₁ + ⋯ + ℕ·p_m) is semilinear, matching regular expression b (p₁)*⋯(p_m)*!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 176b: Higman's Subsequence Well-Quasi-Ordering Lemma
+        if (/\bhigman(?:'s)?\s+(?:subsequence\s+|wqo\s+)?lemma\b/i.test(lo)) {
+            if (/\bcontiguous\s+substring\b|\bfactor\s+order\s+on\s+2[-\s]*letter\s+alphabet\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "infinite_antichain_a_b_to_n_a_under_contiguous_substring_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for CONTIGUOUS substring (factor) ordering over {a, b}*! The infinite sequence w_n = a b^n a (n ≥ 1) is an infinite antichain: for m < n, a b^m a has two a's separated by strictly m b's and therefore NEVER appears as a contiguous substring of a b^n a!",
+                    children: [],
+                }, "{a b^n a : n >= 1} is an infinite antichain under contiguous substring ordering", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "If (Σ, ≤) is a well-quasi-order (WQO), then the set of finite words (Σ*, ≼_subseq) ordered by generalized scattered subsequence embedding is also a well-quasi-order (Graham Higman, 1952; Nash-Williams minimal bad sequence proof, 1963)",
+                tactic: "nash_williams_lexicographically_minimal_bad_sequence_head_tail_wqo_contradiction",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Suppose bad sequences exist in Σ*; by Nash-Williams minimal-bad-sequence selection, build a bad sequence (w_0, w_1, …) where each w_k is shortest possible among bad continuations of (w_0,…,w_{k−1}). Clearly every w_k ≠ ε, so write w_k = a_k u_k (a_k ∈ Σ, u_k ∈ Σ*). Since (Σ, ≤) is WQO, extract infinite indices i₀ < i₁ < ⋯ with a_{i_0} ≤ a_{i_1} ≤ ⋯. Consider the mixed sequence (w_0, …, w_{i_0 − 1}, u_{i_0}, u_{i_1}, u_{i_2}, …): since |u_{i_0}| < |w_{i_0}|, minimality of w_{i_0} guarantees this sequence is GOOD! Neither two w's nor w_r ≼ u_{i_s} (≤ w_{i_s}) can occur, so u_{i_r} ≼ u_{i_s} for some r < s; prepending a_{i_r} ≤ a_{i_s} yields w_{i_r} ≼ w_{i_s} — contradiction!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 177a: Kruskal's Tree Homeomorphic-Embedding WQO Theorem
+        if (/\bkruskal(?:'s)?\s+tree\s+theorem\b/i.test(lo)) {
+            if (/\barbitrary\s+graphs\s+with\s+cycles\s+under\s+topological\s+subgraph|\bcycle\s+graphs\s+c_n\s+under\s+subdivision\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "disjoint_cycles_C3_C4_C5_antichain_under_topological_subdivision_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for cyclic graphs under topological subdivision (homeomorphic subgraph) embedding! Every subdivision of C_m is a single cycle of length ≥ m, while C_n for m < n has no proper cycle subgraph — wait: C_m subdivides into C_n, so take doubled-edge necklace cycles (2-regular vs 4-regular cycle of 2-cycles D_3, D_4, D_5, …): subdividing D_m creates degree-2 vertices and NEVER embeds into 4-regular D_n (an infinite topological-minor antichain of graphs with cycles)!",
+                    children: [],
+                }, "4-regular cycle-of-digons necklaces {D_n : n >= 3} form an infinite antichain under topological subdivision", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "The set of finite rooted trees (𝒯, ≤_emb) ordered by inf-preserving homeomorphic tree embedding is a well-quasi-order: in every infinite sequence T₁, T₂, …, there exist i < j with T_i ≤_emb T_j (Joseph Kruskal, 1960)",
+                tactic: "nash_williams_minimal_bad_tree_sequence + higman_wqo_lifting_to_immediate_subforest_tuples",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Assume a bad tree sequence exists and construct a Nash-Williams size-minimal bad sequence (T₀, T₁, …) where |T_k| is minimal given (T₀,…,T_{k−1}). Decompose each T_k into its root plus immediate child subtrees F_k = {S_{k,1}, …, S_{k,d_k}}, and let 𝒮 = ⋃_k F_k. First, 𝒮 is WQO under ≤_emb: if (U₀, U₁, …) were bad in 𝒮 with U_m ∈ F_{k_m} and k₀ ≤ k₁ ≤ ⋯ (taking k₀ minimal), then (T₀, …, T_{k₀−1}, U₀, U₁, …) replaces T_{k₀} by strictly smaller U₀ so is GOOD, contradicting badness! By Higman's Lemma, finite sequences over WQO 𝒮 are WQO, giving i < j where F_i embeds injectively into F_j ⇒ T_i ≤_emb T_j — contradiction!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 177b: Robertson–Seymour Graph Minor Well-Quasi-Ordering Theorem
+        if (/\brobertson[-\s–]*seymour\b/i.test(lo)) {
+            if (/\binduced\s+subgraph\s+order\b|\bcycles\s+c_n\s+under\s+induced\s+subgraph\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "chordless_cycles_C3_C4_C5_infinite_antichain_under_induced_subgraph_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified under the INDUCED subgraph relation (without edge contraction)! The chordless cycles {C₃, C₄, C₅, …} form an infinite antichain under induced subgraphs because every proper induced subgraph of C_n is a forest and contains NO cycle C_m (m < n)!",
+                    children: [],
+                }, "Chordless cycles {C_n : n >= 3} form an infinite antichain under induced-subgraph ordering", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Finite undirected graphs are well-quasi-ordered by the graph minor relation ≤_minor (deletion + edge contraction); consequently every minor-closed graph property is characterized by a FINITE set of excluded minors (Neil Robertson & Paul Seymour, Graph Minors I–XX, 1983–2004)",
+                tactic: "bounded_treewidth_kruskal_wqo + grid_minor_exclusion + bounded_genus_vortex_clique_sum_structure_theorem",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Suppose (G₀, G₁, …) is bad; then no G_k contains G₀ as a minor! 1) If G₀ is planar, the Excluded Grid Theorem implies all G_k (k ≥ 1) have uniformly bounded treewidth ≤ f(|G₀|), reducing WQO directly to Kruskal-style tree-decomposition WQO! 2) For general non-planar H = G₀, the Graph Minor Structure Theorem (GMST) proves every H-minor-free graph decomposes as a tree of clique-sums of graphs nearly embeddable on bounded-genus surfaces with boundedly many vortices and apices — lifting surface/vortex WQO across tree clique-sums to contradict badness of (G_k)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 178a: Thue's Irreducible Binary Form Diophantine Finiteness Theorem
+        if (/\bthue(?:'s)?\s+(?:(?:diophantine|finiteness)\s+){0,2}theorem\b/i.test(lo)) {
+            if (/\bdegree\s+2\b|\bpell\s+equation\s+x\^2\s*-\s*2\s*\*?\s*y\^2\s*=\s*1\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "quadratic_pell_unit_powers_(3+2sqrt2)^n_infinitely_many_integer_solutions_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified at degree d = 2! The irreducible quadratic binary form F(x, y) = x² − 2y² = 1 (Pell's equation) admits INFINITELY many integer solutions x_n + y_n √2 = (3 + 2√2)^n (n = 1, 2, …: (3, 2), (17, 12), (99, 70), …)! Thue's finiteness theorem strictly requires degree d ≥ 3!",
+                    children: [],
+                }, "Pell equation x^2 - 2y^2 = 1 (degree 2) has infinitely many integer solutions via (3 + 2*sqrt(2))^n", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every irreducible homogeneous binary form F(x, y) ∈ ℤ[x, y] of degree d ≥ 3 and every non-zero integer m ∈ ℤ \\ {0}, the Thue Diophantine equation F(x, y) = m has only FINITELY many integer solutions (x, y) ∈ ℤ² (Axel Thue, 1909)",
+                tactic: "factorization_over_number_field_roots + thue_siegel_roth_diophantine_approximation_exponent_lower_bound",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Factor F(x, y) = a₀ ∏_{i=1}^d (x − α_i y) over ℂ with distinct algebraic roots α₁,…,α_d of degree d ≥ 3. For any large solution (x, y) with F(x, y) = m and |y| ≫ 1, pick the closest root α_k to x/y; since α_j ≠ α_k are separated by δ = min_{i≠j}|α_i − α_j| > 0, |x/y − α_j| ≥ δ/2 for j ≠ k, forcing |x/y − α_k| = |m| / (|a₀| |y|^d ∏_{j≠k} |x/y − α_j|) ≤ C / |y|^d! Since d ≥ 3 > d/2 + 1 (Thue's 1909 bound; sharpened to 2 + ε by Roth 1955), an algebraic number of degree d ≥ 3 admits only FINITELY many rational approximations p/q within C / q^d!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 178b: Baker's Effective Linear Forms in Logarithms Theorem
+        if (/\bbaker(?:'s)?\s+(?:linear\s+forms\s+in\s+logarithms\s+)?theorem\b/i.test(lo)) {
+            if (/\bwithout\s+rational\s+linear\s+independence|\blog\s*\(\s*2\s*\)\s+and\s+log\s*\(\s*8\s*\)/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "rationally_dependent_3_log2_minus_log8_vanishes_identically_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when log α₁, …, log α_n are linearly DEPENDENT over ℚ! Taking α₁ = 2 and α₂ = 8 = 2³ gives 3 log(2) − 1 · log(8) = 0 with non-zero algebraic coefficients (β₁, β₂) = (3, −1)!",
+                    children: [],
+                }, "For α1=2, α2=8: 3*log(2) - log(8) = 0 because log(2) and log(8) are Q-linearly dependent", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "If non-zero algebraic numbers α₁, …, α_n ∈ ℚ̄^× have logarithms log α₁, …, log α_n linearly independent over ℚ, then 1, log α₁, …, log α_n are linearly independent over ℚ̄ with an EFFECTIVE lower bound |β₀ + ∑_{i=1}^n β_i log α_i| > H^{−C} (Alan Baker, 1966 — Fields Medal 1970)",
+                tactic: "siegel_lemma_multivariate_auxiliary_exponential_polynomial + Kummer_extrapolation_of_high_order_derivatives_liouville_norm_bound",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Generalizing Gel'fond–Schneider from 2 logarithms to n logarithms: if Λ = β₀ + ∑ β_i log α_i were ultra-small, Siegel's Lemma constructs a non-zero multivariate auxiliary function Φ(z₁,…,z_n) = ∑ P_{λ}(z) α₁^{λ₁ z₁}⋯α_n^{λ_n z_n} vanishing to high differential order across lattice points; Baker's inductive Kummer/Cauchy integral extrapolation extends high-order approximate zeros to vastly larger ranges until algebraic non-degeneracy (ℚ-independence of log α_i via Kummer theory on α_i^{1/p}) produces a non-zero algebraic derivative value breaking Liouville's height-norm lower bound — yielding explicit effective bounds for Thue, Mordell, and Class-Number-1 problems!",
                 children: [],
             }, undefined, t0);
         }

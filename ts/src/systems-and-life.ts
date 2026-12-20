@@ -327,20 +327,23 @@ function trySolvePolynomialCalculus(prompt: string): GeneralCognitionResult | nu
   };
 }
 
+type SymVarName = "x" | "y" | "z" | "t";
+
 type SymNode =
   | { kind: "num"; v: number }
-  | { kind: "var" }
+  | { kind: "var"; name?: SymVarName }
   | { kind: "bin"; op: "+" | "-" | "*" | "/" | "^"; l: SymNode; r: SymNode }
-  | { kind: "fn"; name: "sin" | "cos" | "tan" | "sec" | "exp" | "ln" | "sqrt"; arg: SymNode };
+  | { kind: "fn"; name: "sin" | "cos" | "tan" | "sec" | "exp" | "ln" | "sqrt" | "sinh" | "cosh"; arg: SymNode };
 
 function parseSymExpr(input: string): SymNode | null {
-  // Normalize implicit multiplication: `4x` -> `4*x`, `2sin(x)` -> `2*sin(x)`, `)x` -> `)*x`, `)(` -> `)*(`
+  // Normalize implicit multiplication: `4x` -> `4*x`, `2sin(x)` -> `2*sin(x)`, `xy` -> `x*y`, `)x` -> `)*x`, `)(` -> `)*(`
   const s = input
     .replace(/`/g, "")
     .replace(/\*\*/g, "^")
     .replace(/\blog\s*\(/gi, "ln(")
-    .replace(/(\d)([xX(]|[a-zA-Z]{2,}\s*\()/g, "$1*$2")
-    .replace(/([xX)])(\s*[xX(]|\s*[a-zA-Z]{2,}\s*\()/g, "$1*$2")
+    .replace(/(\d)([xXyYzZtT(]|[a-zA-Z]{2,}\s*\()/g, "$1*$2")
+    .replace(/([xXyYzZtT)])(\s*[xXyYzZtT(]|\s*[a-zA-Z]{2,}\s*\()/g, "$1*$2")
+    .replace(/([xXyYzZtT])([xXyYzZtT])/g, "$1*$2")
     .replace(/\s+/g, "");
   let i = 0;
 
@@ -402,7 +405,7 @@ function parseSymExpr(input: string): SymNode | null {
       i += numM[0].length;
       return { kind: "num", v: Number(numM[0]) };
     }
-    const fnM = /^(sin|cos|tan|sec|exp|ln|sqrt)\(/i.exec(s.slice(i));
+    const fnM = /^(sinh|cosh|sin|cos|tan|sec|exp|ln|sqrt)\(/i.exec(s.slice(i));
     if (fnM) {
       const fnName = fnM[1].toLowerCase() as Extract<SymNode, { kind: "fn" }>["name"];
       i += fnM[1].length + 1;
@@ -416,9 +419,10 @@ function parseSymExpr(input: string): SymNode | null {
       const exp = parseUnary();
       return exp ? { kind: "fn", name: "exp", arg: exp } : null;
     }
-    if (s[i] === "x" || s[i] === "X") {
+    if (/^[xXyYzZtT]$/.test(s[i] || "")) {
+      const vn = s[i].toLowerCase() as SymVarName;
       i++;
-      return { kind: "var" };
+      return vn === "x" ? { kind: "var" } : { kind: "var", name: vn };
     }
     return null;
   };
@@ -427,16 +431,23 @@ function parseSymExpr(input: string): SymNode | null {
   return ast && i === s.length ? ast : null;
 }
 
-function evalSymNode(n: SymNode, x: number): number {
+function evalSymNode(n: SymNode, xOrEnv: number | Record<string, number>): number {
   if (n.kind === "num") return n.v;
-  if (n.kind === "var") return x;
+  if (n.kind === "var") {
+    const vn = n.name || "x";
+    return typeof xOrEnv === "number" ? xOrEnv : (xOrEnv[vn] ?? 0);
+  }
   if (n.kind === "fn") {
-    const a = evalSymNode(n.arg, x);
+    const a = evalSymNode(n.arg, xOrEnv);
     switch (n.name) {
       case "sin":
         return Math.sin(a);
       case "cos":
         return Math.cos(a);
+      case "sinh":
+        return Math.sinh(a);
+      case "cosh":
+        return Math.cosh(a);
       case "tan":
         return Math.tan(a);
       case "sec":
@@ -449,8 +460,8 @@ function evalSymNode(n: SymNode, x: number): number {
         return Math.sqrt(a);
     }
   }
-  const l = evalSymNode(n.l, x);
-  const r = evalSymNode(n.r, x);
+  const l = evalSymNode(n.l, xOrEnv);
+  const r = evalSymNode(n.r, xOrEnv);
   switch (n.op) {
     case "+":
       return l + r;
@@ -465,11 +476,11 @@ function evalSymNode(n: SymNode, x: number): number {
   }
 }
 
-function hasSymVar(n: SymNode): boolean {
+function hasSymVar(n: SymNode, targetVar?: SymVarName): boolean {
   if (n.kind === "num") return false;
-  if (n.kind === "var") return true;
-  if (n.kind === "fn") return hasSymVar(n.arg);
-  return hasSymVar(n.l) || hasSymVar(n.r);
+  if (n.kind === "var") return targetVar ? (n.name || "x") === targetVar : true;
+  if (n.kind === "fn") return hasSymVar(n.arg, targetVar);
+  return hasSymVar(n.l, targetVar) || hasSymVar(n.r, targetVar);
 }
 
 function simpSym(n: SymNode): SymNode {
@@ -527,12 +538,12 @@ function simpSym(n: SymNode): SymNode {
   return { kind: "bin", op: n.op, l, r };
 }
 
-function diffSym(n: SymNode): SymNode {
+function diffSym(n: SymNode, wrtVar: SymVarName = "x"): SymNode {
   if (n.kind === "num") return { kind: "num", v: 0 };
-  if (n.kind === "var") return { kind: "num", v: 1 };
+  if (n.kind === "var") return { kind: "num", v: (n.name || "x") === wrtVar ? 1 : 0 };
   if (n.kind === "fn") {
     const u = n.arg;
-    const du = diffSym(u);
+    const du = diffSym(u, wrtVar);
     let outer: SymNode;
     switch (n.name) {
       case "sin":
@@ -540,6 +551,12 @@ function diffSym(n: SymNode): SymNode {
         break;
       case "cos":
         outer = { kind: "bin", op: "*", l: { kind: "num", v: -1 }, r: { kind: "fn", name: "sin", arg: u } };
+        break;
+      case "sinh":
+        outer = { kind: "fn", name: "cosh", arg: u };
+        break;
+      case "cosh":
+        outer = { kind: "fn", name: "sinh", arg: u };
         break;
       case "tan":
         outer = { kind: "bin", op: "^", l: { kind: "fn", name: "sec", arg: u }, r: { kind: "num", v: 2 } };
@@ -568,8 +585,8 @@ function diffSym(n: SymNode): SymNode {
     return simpSym({ kind: "bin", op: "*", l: outer, r: du });
   }
   const { op, l, r } = n;
-  const dl = diffSym(l);
-  const dr = diffSym(r);
+  const dl = diffSym(l, wrtVar);
+  const dr = diffSym(r, wrtVar);
   if (op === "+" || op === "-") return simpSym({ kind: "bin", op, l: dl, r: dr });
   if (op === "*") {
     return simpSym({
@@ -593,7 +610,7 @@ function diffSym(n: SymNode): SymNode {
     });
   }
   // op === "^"
-  if (!hasSymVar(r)) {
+  if (!hasSymVar(r, wrtVar)) {
     const expMinus1 = simpSym({ kind: "bin", op: "-", l: r, r: { kind: "num", v: 1 } });
     return simpSym({
       kind: "bin",
@@ -602,7 +619,7 @@ function diffSym(n: SymNode): SymNode {
       r: dl,
     });
   }
-  // General logarithmic derivative d/dx (l^r) = l^r * (r' * ln(l) + r * l' / l)
+  // General logarithmic derivative d/d(wrt) (l^r) = l^r * (r' * ln(l) + r * l' / l)
   return simpSym({
     kind: "bin",
     op: "*",
@@ -618,7 +635,7 @@ function diffSym(n: SymNode): SymNode {
 
 function formatSymNode(n: SymNode, parentPrec = 0): string {
   if (n.kind === "num") return fmtNum(n.v);
-  if (n.kind === "var") return "x";
+  if (n.kind === "var") return n.name || "x";
   if (n.kind === "fn") return `${n.name}(${formatSymNode(n.arg, 0)})`;
   if (n.op === "*" && n.l.kind === "num" && n.l.v === -1) {
     const inner = formatSymNode(n.r, 3);
@@ -807,6 +824,292 @@ function trySolveSymbolicTaylorSeries(prompt: string): GeneralCognitionResult | 
       (Number.isFinite(exactProbe)
         ? `• **Numerical Remainder Check ($x = ${fmtNum(x0 + h, 4)}$):** $|f(${fmtNum(x0 + h, 4)}) - T_{${order}}(${fmtNum(x0 + h, 4)})| = ${remErr.toExponential(2)}$`
         : ""),
+  };
+}
+
+function trySolveMultivariatePartialDerivatives(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    !/\b(?:partial\s+derivatives?|gradient|\bnabla\b)\b|∇|(?:d|∂)\s*f?\s*\/\s*(?:d|∂)\s*[xyz]/i.test(prompt) ||
+    /\b(?:prove|theorem|descent\s+update|vanishing\s+gradient|clipping|backprop)\b/i.test(lo)
+  ) {
+    return null;
+  }
+
+  const atPtM = /\bat\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?:\s*,\s*(-?\d+(?:\.\d+)?))?\s*\)/i.exec(prompt);
+  const exprM =
+    /(?:(?:of|for)\s+(?:f\s*\([^)]*\)\s*=\s*|z\s*=\s*)?|f\s*\(\s*x\s*,\s*y(?:\s*,\s*z)?\s*\)\s*=\s*)([^\r\n?.!]+?)(?:\s+at\s*\([^)]*\))?[?.!]*$/i.exec(
+      prompt.trim(),
+    );
+  if (!exprM || !exprM[1]) return null;
+  const rawExpr = exprM[1].trim().replace(/[,.?!]+$/, "");
+  const ast = parseSymExpr(rawExpr);
+  if (!ast) return null;
+
+  const vars: SymVarName[] = (["x", "y", "z"] as SymVarName[]).filter((v) => hasSymVar(ast, v));
+  if (vars.length === 0) return null;
+  const activeVars: SymVarName[] = vars.length >= 2 ? vars : (["x", "y"] as SymVarName[]);
+
+  const probeBase: Record<string, number> = { x: 1.3, y: 0.8, z: 1.1, t: 0.6 };
+  const h = 1e-6;
+  const partials: Array<{ v: SymVarName; node: SymNode; str: string }> = [];
+  for (const v of activeVars) {
+    const pNode = simpSym(diffSym(ast, v));
+    const envP = { ...probeBase, [v]: probeBase[v] + h };
+    const envM = { ...probeBase, [v]: probeBase[v] - h };
+    const fp = evalSymNode(ast, envP);
+    const fm = evalSymNode(ast, envM);
+    const symV = evalSymNode(pNode, probeBase);
+    if (Number.isFinite(fp) && Number.isFinite(fm) && Number.isFinite(symV)) {
+      const fd = (fp - fm) / (2 * h);
+      if (Math.abs(fd - symV) > Math.max(1e-4, 1e-4 * Math.abs(symV))) {
+        return null; // Fail-closed if finite-difference check fails!
+      }
+    }
+    partials.push({ v, node: pNode, str: formatSymNode(pNode) });
+  }
+
+  let evalLine = "";
+  if (atPtM) {
+    const envAt: Record<string, number> = {
+      x: Number(atPtM[1]),
+      y: Number(atPtM[2]),
+      z: atPtM[3] !== undefined ? Number(atPtM[3]) : 0,
+    };
+    const comps = partials.map((p) => evalSymNode(p.node, envAt));
+    if (comps.every((c) => Number.isFinite(c))) {
+      const norm2 = Math.sqrt(comps.reduce((acc, c) => acc + c * c, 0));
+      const ptLabel = activeVars.map((v) => fmtNum(envAt[v] ?? 0)).join(", ");
+      evalLine = `\n• **Evaluated Gradient at $(${ptLabel})$:** $\\nabla f(${ptLabel}) =$ **\`[${comps.map((c) => fmtNum(c, 6)).join(", ")}]\`** ($\\|\\nabla f\\|_2 = ${fmtNum(norm2, 6)}$)`;
+    }
+  }
+
+  const varList = activeVars.join(", ");
+  return {
+    handled: true,
+    route: "math:partial_derivatives",
+    answer:
+      `For $f(${varList}) = ${formatSymNode(ast)}$:\n\n` +
+      partials.map((p) => `• **$\\frac{\\partial f}{\\partial ${p.v}} =$** **\`${p.str}\`**`).join("\n") +
+      `\n• **Symbolic Gradient:** $\\nabla f(${varList}) =$ **\`[${partials.map((p) => p.str).join(", ")}]\`**` +
+      evalLine,
+  };
+}
+
+function trySolveSymbolicLaplaceTransform(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\blaplace\s+transform\b|\bL\s*\{/i.test(prompt) || /\binverse\s+laplace\b|\bL\s*\^\s*\{\s*-1\s*\}/i.test(prompt)) {
+    return null;
+  }
+  if (/\b(?:prove|theorem)\b/.test(lo)) return null;
+
+  const exprM =
+    /(?:\blaplace\s+transform\s+(?:of|for)\s+(?:f\(t\)\s*=\s*)?|\bL\s*\{\s*)([^}\r\n?.!]+?)\s*\}?[?.!]*$/i.exec(
+      prompt.trim(),
+    );
+  if (!exprM || !exprM[1]) return null;
+  const rawExpr = exprM[1].trim().replace(/[,.?!]+$/, "");
+  const ast = parseSymExpr(rawExpr);
+  if (!ast) return null;
+
+  // Split top-level additive expression into signed terms (respecting parentheses)
+  const normNoSpace = rawExpr.replace(/`/g, "").replace(/\*\*/g, "^").replace(/\s+/g, "");
+  const signedTerms: Array<{ sign: 1 | -1; body: string }> = [];
+  let depth = 0;
+  let curStart = 0;
+  let curSign: 1 | -1 = 1;
+  let idx = 0;
+  if (normNoSpace[0] === "+" || normNoSpace[0] === "-") {
+    curSign = normNoSpace[0] === "-" ? -1 : 1;
+    idx = 1;
+    curStart = 1;
+  }
+  for (; idx < normNoSpace.length; idx++) {
+    const ch = normNoSpace[idx];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (depth === 0 && (ch === "+" || ch === "-") && idx > curStart && normNoSpace[idx - 1] !== "^") {
+      signedTerms.push({ sign: curSign, body: normNoSpace.slice(curStart, idx) });
+      curSign = ch === "-" ? -1 : 1;
+      curStart = idx + 1;
+    }
+  }
+  if (curStart < normNoSpace.length) {
+    signedTerms.push({ sign: curSign, body: normNoSpace.slice(curStart) });
+  }
+  if (signedTerms.length === 0) return null;
+
+  const factInt = (n: number): number => {
+    let r = 1;
+    for (let k = 2; k <= n; k++) r *= k;
+    return r;
+  };
+
+  interface CompiledLaplaceTerm {
+    str: string;
+    sign: 1 | -1;
+    abscissa: number;
+    evalS: (s: number) => number;
+  }
+
+  const compileSingleTerm = (sign: 1 | -1, body: string): CompiledLaplaceTerm | null => {
+    // Strip optional leading numeric multiplier `c*...` or `c...`
+    let coef = 1;
+    let rest = body;
+    const leadNumM = /^(\d+(?:\.\d+)?)\*(.+)$/.exec(rest) || /^(\d+(?:\.\d+)?)([tTeEsScC].*)$/.exec(rest);
+    if (leadNumM) {
+      coef = Number(leadNumM[1]);
+      rest = leadNumM[2];
+    }
+    if (/^\d+(?:\.\d+)?$/.test(rest)) {
+      const c = coef * Number(rest);
+      return { str: `${fmtNum(c)}/s`, sign, abscissa: 0, evalS: (s) => (sign * c) / s };
+    }
+    if (/^t(?:\^(\d+))?$/i.test(rest)) {
+      const tm = /^t(?:\^(\d+))?$/i.exec(rest)!;
+      const n = tm[1] ? Number(tm[1]) : 1;
+      const num = coef * factInt(n);
+      return {
+        str: `${fmtNum(num)}/s^${n + 1}`,
+        sign,
+        abscissa: 0,
+        evalS: (s) => (sign * num) / Math.pow(s, n + 1),
+      };
+    }
+    const parseShiftLabel = (a: number): string =>
+      Math.abs(a) < 1e-12 ? "s" : a > 0 ? `(s - ${fmtNum(a)})` : `(s + ${fmtNum(-a)})`;
+    const parseShiftPlain = (a: number): string =>
+      Math.abs(a) < 1e-12 ? "s" : a > 0 ? `s - ${fmtNum(a)}` : `s + ${fmtNum(-a)}`;
+
+    // exp(a*t) or e^(a*t)
+    const expOnlyM = /^(?:exp\(([+-]?\d*(?:\.\d+)?)\*?t\)|e\^\(?([+-]?\d*(?:\.\d+)?)\*?t\)?)$/i.exec(rest);
+    if (expOnlyM) {
+      const rawA = (expOnlyM[1] ?? expOnlyM[2] ?? "").trim();
+      const a = rawA === "" || rawA === "+" ? 1 : rawA === "-" ? -1 : Number(rawA);
+      if (!Number.isFinite(a)) return null;
+      return {
+        str: `${fmtNum(coef)}/(${parseShiftPlain(a)})`,
+        sign,
+        abscissa: a,
+        evalS: (s) => (sign * coef) / (s - a),
+      };
+    }
+
+    // t^n * exp(a*t)
+    const tExpM = /^t(?:\^(\d+))?\*(?:exp\(([+-]?\d*(?:\.\d+)?)\*?t\)|e\^\(?([+-]?\d*(?:\.\d+)?)\*?t\)?)$/i.exec(rest);
+    if (tExpM) {
+      const n = tExpM[1] ? Number(tExpM[1]) : 1;
+      const rawA = (tExpM[2] ?? tExpM[3] ?? "").trim();
+      const a = rawA === "" || rawA === "+" ? 1 : rawA === "-" ? -1 : Number(rawA);
+      if (!Number.isFinite(a)) return null;
+      const num = coef * factInt(n);
+      return {
+        str: `${fmtNum(num)}/${parseShiftLabel(a)}^${n + 1}`,
+        sign,
+        abscissa: a,
+        evalS: (s) => (sign * num) / Math.pow(s - a, n + 1),
+      };
+    }
+
+    // sin(w*t), cos(w*t), sinh(w*t), cosh(w*t)
+    const trigM = /^(sinh|cosh|sin|cos)\(([+-]?\d*(?:\.\d+)?)\*?t\)$/i.exec(rest);
+    if (trigM) {
+      const fn = trigM[1].toLowerCase();
+      const rawW = trigM[2].trim();
+      const w = rawW === "" || rawW === "+" ? 1 : rawW === "-" ? -1 : Number(rawW);
+      if (!Number.isFinite(w)) return null;
+      const w2 = fmtNum(w * w);
+      if (fn === "sin") {
+        const effSign: 1 | -1 = w < 0 ? (sign === 1 ? -1 : 1) : sign;
+        const num = coef * Math.abs(w);
+        return { str: `${fmtNum(num)}/(s^2 + ${w2})`, sign: effSign, abscissa: 0, evalS: (s) => (effSign * num) / (s * s + w * w) };
+      }
+      if (fn === "cos") {
+        const numStr = Math.abs(coef - 1) < 1e-12 ? "s" : `${fmtNum(coef)}*s`;
+        return { str: `${numStr}/(s^2 + ${w2})`, sign, abscissa: 0, evalS: (s) => (sign * coef * s) / (s * s + w * w) };
+      }
+      if (fn === "sinh") {
+        const effSign: 1 | -1 = w < 0 ? (sign === 1 ? -1 : 1) : sign;
+        const num = coef * Math.abs(w);
+        return { str: `${fmtNum(num)}/(s^2 - ${w2})`, sign: effSign, abscissa: Math.abs(w), evalS: (s) => (effSign * num) / (s * s - w * w) };
+      }
+      const numStr = Math.abs(coef - 1) < 1e-12 ? "s" : `${fmtNum(coef)}*s`;
+      return { str: `${numStr}/(s^2 - ${w2})`, sign, abscissa: Math.abs(w), evalS: (s) => (sign * coef * s) / (s * s - w * w) };
+    }
+
+    // exp(a*t)*sin(w*t) or exp(a*t)*cos(w*t)
+    const expTrigM = /^(?:exp\(([+-]?\d*(?:\.\d+)?)\*?t\)|e\^\(?([+-]?\d*(?:\.\d+)?)\*?t\)?)\*(sin|cos)\(([+-]?\d*(?:\.\d+)?)\*?t\)$/i.exec(
+      rest,
+    );
+    if (expTrigM) {
+      const rawA = (expTrigM[1] ?? expTrigM[2] ?? "").trim();
+      const a = rawA === "" || rawA === "+" ? 1 : rawA === "-" ? -1 : Number(rawA);
+      const fn = expTrigM[3].toLowerCase();
+      const rawW = expTrigM[4].trim();
+      const w = rawW === "" || rawW === "+" ? 1 : rawW === "-" ? -1 : Number(rawW);
+      if (!Number.isFinite(a) || !Number.isFinite(w)) return null;
+      const sh = parseShiftLabel(a);
+      const w2 = fmtNum(w * w);
+      if (fn === "sin") {
+        const effSign: 1 | -1 = w < 0 ? (sign === 1 ? -1 : 1) : sign;
+        const num = coef * Math.abs(w);
+        return {
+          str: `${fmtNum(num)}/(${sh}^2 + ${w2})`,
+          sign: effSign,
+          abscissa: a,
+          evalS: (s) => (effSign * num) / ((s - a) * (s - a) + w * w),
+        };
+      }
+      const numStr = Math.abs(coef - 1) < 1e-12 ? sh : `${fmtNum(coef)}*${sh}`;
+      return {
+        str: `${numStr}/(${sh}^2 + ${w2})`,
+        sign,
+        abscissa: a,
+        evalS: (s) => (sign * coef * (s - a)) / ((s - a) * (s - a) + w * w),
+      };
+    }
+    return null;
+  };
+
+  const compiled: CompiledLaplaceTerm[] = [];
+  for (const st of signedTerms) {
+    const ct = compileSingleTerm(st.sign, st.body);
+    if (!ct) return null;
+    compiled.push(ct);
+  }
+
+  // Independent Numerical Simpson Quadrature Verification: \int_0^T f(t) e^{-s0 t} dt
+  const maxAbscissa = Math.max(0, ...compiled.map((c) => c.abscissa));
+  const s0 = maxAbscissa + 3.5;
+  const T = 18 / 3.5 + 8; // e^{-3.5 * T} < 1e-19
+  const N = 2000;
+  const h = T / N;
+  const evalFt = (t: number) => evalSymNode(ast, { t, x: t });
+  let quadSum = evalFt(0) + evalFt(T) * Math.exp(-s0 * T);
+  for (let k = 1; k < N; k++) {
+    const tk = k * h;
+    const w = k % 2 === 1 ? 4 : 2;
+    quadSum += w * evalFt(tk) * Math.exp(-s0 * tk);
+  }
+  const quadVal = (quadSum * h) / 3;
+  const symVal = compiled.reduce((acc, c) => acc + c.evalS(s0), 0);
+  const quadErr = Math.abs(quadVal - symVal);
+  if (!Number.isFinite(quadVal) || !Number.isFinite(symVal) || quadErr > Math.max(1e-3, 1e-3 * Math.abs(symVal))) {
+    return null; // Fail-closed if numerical quadrature disagrees!
+  }
+
+  const outStr = compiled
+    .map((c, idx) => (idx === 0 ? (c.sign === -1 ? `-${c.str}` : c.str) : `${c.sign === -1 ? "-" : "+"} ${c.str}`))
+    .join(" ");
+  const roc = Math.max(...compiled.map((c) => c.abscissa));
+
+  return {
+    handled: true,
+    route: "math:laplace_transform",
+    answer:
+      `**Symbolic Laplace Transform** for $f(t) = ${formatSymNode(ast)}$:\n\n` +
+      `• **$F(s) = \\mathcal{L}\\{f(t)\\}(s) =$** **\`${outStr}\`** *(region of convergence: $\\operatorname{Re}(s) > ${fmtNum(roc)}$)*\n` +
+      `• **Quadrature Verification ($s_0 = ${fmtNum(s0)}$):** $F(${fmtNum(s0)}) = ${fmtNum(symVal, 6)}$ vs $\\int_0^\\infty f(t)e^{-${fmtNum(s0)}t}dt = ${fmtNum(quadVal, 6)}$ ($|\\Delta_{\\text{quad}}| = ${quadErr.toExponential(2)}$)`,
   };
 }
 
@@ -1337,7 +1640,11 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
     };
   }
 
-  // 2. Symbolic Univariate Polynomial / General Derivative, Integral & Taylor Series
+  // 2. Symbolic Univariate/Multivariate Derivative, Integral, Taylor Series, Partial Gradient & Laplace Transform
+  const laplaceHit = trySolveSymbolicLaplaceTransform(prompt);
+  if (laplaceHit) return laplaceHit;
+  const partialHit = trySolveMultivariatePartialDerivatives(prompt);
+  if (partialHit) return partialHit;
   const taylorHit = trySolveSymbolicTaylorSeries(prompt);
   if (taylorHit) return taylorHit;
   const calcHit = trySolvePolynomialCalculus(prompt);
@@ -1612,6 +1919,33 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
       const imPart = snapClean((Math.sqrt(3) / 2) * Math.abs(u3 - v3));
       eig3Line = `**${fmtNum(realRoot, 6)}**, **${fmtNum(rePart, 6)} + ${fmtNum(imPart, 6)}i**, **${fmtNum(rePart, 6)} - ${fmtNum(imPart, 6)}i**`;
     }
+    const computeRank3x3 = (mRows: number[][]): number => {
+      const mat = mRows.map((row) => [...row]);
+      let r = 0;
+      for (let col = 0; col < 3 && r < 3; col++) {
+        let piv = r;
+        for (let i = r + 1; i < 3; i++) {
+          if (Math.abs(mat[i][col]) > Math.abs(mat[piv][col])) piv = i;
+        }
+        if (Math.abs(mat[piv][col]) < 1e-10) continue;
+        [mat[r], mat[piv]] = [mat[piv], mat[r]];
+        const div = mat[r][col];
+        for (let j = col; j < 3; j++) mat[r][j] /= div;
+        for (let i = 0; i < 3; i++) {
+          if (i !== r && Math.abs(mat[i][col]) > 1e-12) {
+            const fac = mat[i][col];
+            for (let j = col; j < 3; j++) mat[i][j] -= fac * mat[r][j];
+          }
+        }
+        r++;
+      }
+      return r;
+    };
+    const rank3 = computeRank3x3([
+      [a, b, c],
+      [d, e, f],
+      [g, h, k],
+    ]);
     const wantsEig3 = /\b(?:eigenvalues?|spectrum|characteristic)\b/i.test(lo);
     if (Math.abs(det) < 1e-12) {
       return {
@@ -1620,6 +1954,7 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
         answer:
           `• **Trace:** $\\operatorname{tr}(A) = ${fmtNum(a)} + ${fmtNum(e)} + ${fmtNum(k)} =$ **${fmtNum(tr)}**\n` +
           `• **Determinant:** $\\det(A) = \\mathbf{0}$ (*singular $3\\times 3$ matrix — inverse does not exist*)\n` +
+          `• **Rank & Nullity:** $\\operatorname{rank}(A) =$ **${rank3}**, $\\operatorname{nullity}(A) =$ **${3 - rank3}**\n` +
           `• **Characteristic Polynomial:** $\\lambda^3 - (${fmtNum(tr)})\\lambda^2 + (${fmtNum(s2)})\\lambda - (${fmtNum(det)}) = 0$\n` +
           `• **Eigenvalues:** ${eig3Line}`,
       };
@@ -1638,6 +1973,7 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
         `For the $3\\times 3$ matrix $A$:\n\n` +
         `• **Trace:** $\\operatorname{tr}(A) = ${fmtNum(a)} + ${fmtNum(e)} + ${fmtNum(k)} =$ **${fmtNum(tr)}**\n` +
         `• **Determinant (cofactor expansion along row 1):** $\\det(A) = (${fmtNum(a)})(${fmtNum(c00)}) + (${fmtNum(b)})(${fmtNum(c01)}) + (${fmtNum(c)})(${fmtNum(c02)}) =$ **${fmtNum(det)}**\n` +
+        `• **Rank & Nullity:** $\\operatorname{rank}(A) =$ **3**, $\\operatorname{nullity}(A) =$ **0**\n` +
         `• **Characteristic Polynomial:** $p_A(\\lambda) = \\lambda^3 - (${fmtNum(tr)})\\lambda^2 + (${fmtNum(s2)})\\lambda - (${fmtNum(det)}) = 0$\n` +
         `• **Eigenvalues:** ${eig3Line} *($\\sum \\lambda_i = ${fmtNum(tr)}$, $\\prod \\lambda_i = ${fmtNum(det)}$)*\n` +
         `• **Inverse ($A^{-1} = \\frac{1}{\\det A}\\operatorname{adj}(A)$):** \`[${invFmt}]\``,

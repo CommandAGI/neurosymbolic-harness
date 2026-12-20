@@ -1619,10 +1619,23 @@ export async function runWorkspaceAgentTurn(params: {
         .split(",")
         .map((c) => c.trim().replace(/^`|`$/g, ""))
         .filter(Boolean);
-      const rawRows = explicitSchemaM[2]
+      let rawRows = explicitSchemaM[2]
         .split(/\s*;\s*|\r?\n/)
         .map((r) => r.trim().replace(/^`|`$/g, ""))
         .filter(Boolean);
+      if (rawRows.length === 1 && /\s+and\s+/i.test(rawRows[0])) {
+        const andParts = rawRows[0]
+          .split(/\s*(?:,\s*and\s+|\s+and\s+)\s*/i)
+          .map((r) => r.trim().replace(/^`|`$/g, ""))
+          .filter(Boolean);
+        if (
+          headerCols.length >= 2 &&
+          andParts.length >= 2 &&
+          andParts.every((p) => p.split(",").length === headerCols.length)
+        ) {
+          rawRows = andParts;
+        }
+      }
       const exactCsv = [headerCols.join(","), ...rawRows].join("\n") + "\n";
       workspaces.writeFile(chatId, target, exactCsv, "DICK", `Wrote CSV ${target} (${rawRows.length} rows)`);
       steps.push({

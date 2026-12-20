@@ -1920,6 +1920,93 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\bstuart\s+number\b/i.test(lo)) {
+        const sM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*s\/m\b/i.exec(prompt);
+        const bM = /\bfield\s+(\d+(?:\.\d+)?)\s*t\b/i.exec(prompt);
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const rM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const uM = /\bspeed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (sM && bM && lM && rM && uM) {
+            const nSt = Number(((Number(sM[1]) * Number(bM[1]) ** 2 * Number(lM[1])) / (Number(rM[1]) * Number(uM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:stuart_mhd_interaction_number",
+                answer: `Analyzing **MHD Magnetic Interaction Stuart Number**:\n\n• **Stuart Number ($N = \\sigma B^2 L / (\\rho U)$):** **${nSt}**`,
+            };
+        }
+    }
+    if (/\bgrashof\s+number\b/i.test(lo)) {
+        const gM = /\bgravity\s+(\d+(?:\.\d+)?)\s*m\/s\^?2\b/i.exec(prompt);
+        const bM = /\bexpansion\s+(\d+(?:\.\d+)?)\s*1\/k\b/i.exec(prompt);
+        const dtM = /\bexcess\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        const lM = /\bheight\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const nuM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s\b/i.exec(prompt);
+        if (gM && bM && dtM && lM && nuM) {
+            const gr = Number(((Number(gM[1]) * Number(bM[1]) * Number(dtM[1]) * Number(lM[1]) ** 3) / Number(nuM[1]) ** 2).toFixed(4));
+            return {
+                handled: true,
+                route: "general:grashof_buoyancy_number",
+                answer: `Analyzing **Natural-Convection Buoyancy Grashof Number**:\n\n• **Grashof Number ($\\text{Gr} = g\\beta\\Delta T L^3 / \\nu^2$):** **${gr}**`,
+            };
+        }
+    }
+    if (/\beotvos\s+number\b/i.test(lo)) {
+        const drM = /\bdifference\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const gM = /\bgravity\s+(\d+(?:\.\d+)?)\s*m\/s\^?2\b/i.exec(prompt);
+        const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const sM = /\btension\s+(\d+(?:\.\d+)?)\s*n\/m\b/i.exec(prompt);
+        if (drM && gM && dM && sM) {
+            const eo = Number(((Number(drM[1]) * Number(gM[1]) * Number(dM[1]) ** 2) / Number(sM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:eotvos_bubble_buoyancy_number",
+                answer: `Analyzing **Bubble Buoyancy-to-Capillary Eötvös Number**:\n\n• **Eötvös Number ($\\text{Eo} = \\Delta\\rho\\, g d^2 / \\sigma$):** **${eo}**`,
+            };
+        }
+    }
+    if (/\bshields\s+parameter\b/i.test(lo)) {
+        const tM = /\bstress\s+(\d+(?:\.\d+)?)\s*pa\b/i.exec(prompt);
+        const rsM = /\bgrain\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const rwM = /\bwater\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const gM = /\bgravity\s+(\d+(?:\.\d+)?)\s*m\/s\^?2\b/i.exec(prompt);
+        const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (tM && rsM && rwM && gM && dM) {
+            const sh = Number((Number(tM[1]) / ((Number(rsM[1]) - Number(rwM[1])) * Number(gM[1]) * Number(dM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:shields_sediment_parameter",
+                answer: `Analyzing **Sediment Incipient-Motion Shields Parameter**:\n\n• **Shields Parameter ($\\theta = \\tau_b / [(\\rho_s - \\rho) g d]$):** **${sh}**`,
+            };
+        }
+    }
+    if (/\bstefan\s+number\b/i.test(lo)) {
+        const cpM = /\bspecific\s+heat\s+(\d+(?:\.\d+)?)\s*kj\/\(kg\*k\)/i.exec(prompt);
+        const dtM = /\bsubcooling\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        const lfM = /\bfusion\s+(\d+(?:\.\d+)?)\s*kj\/kg\b/i.exec(prompt);
+        if (cpM && dtM && lfM) {
+            const ste = Number(((Number(cpM[1]) * Number(dtM[1])) / Number(lfM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:stefan_solidification_number",
+                answer: `Analyzing **Solidification Phase-Change Stefan Number**:\n\n• **Stefan Number ($\\text{Ste} = c_p \\Delta T / L_f$):** **${ste}**`,
+            };
+        }
+    }
+    if (/\bbagnold\s+number\b/i.test(lo)) {
+        const rpM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const lM = /\bconcentration\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const gdM = /\brate\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        if (rpM && dM && lM && gdM && muM) {
+            const ba = Number(((Number(rpM[1]) * Number(dM[1]) ** 2 * Math.sqrt(Number(lM[1])) * Number(gdM[1])) / Number(muM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:bagnold_granular_shear_number",
+                answer: `Analyzing **Granular Suspension Shear Bagnold Number**:\n\n• **Bagnold Number ($\\text{Ba} = \\rho_p d^2 \\sqrt{\\lambda}\\,\\dot{\\gamma} / \\mu$):** **${ba}**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

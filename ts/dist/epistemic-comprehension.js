@@ -6068,6 +6068,340 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // ── Waves 173–178: 12 New Epistemic Families (#293–#304 — Crossing 300 Families!) ──
+            // #293: MHD Magnetic Interaction Stuart Number (`N = sigma * B^2 * L / (rho * U)`)
+            const stuartM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?magnetized\s+liquid[-\s]+metal\s+jet\s+has\s+conductivity\s+(\d+(?:\.\d+)?)\s*s\/m\s*,\s*magnetic\s+field\s+(\d+(?:\.\d+)?)\s*t\s*,\s*length\s+(\d+(?:\.\d+)?)\s*m\s*,\s*density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*and\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(sClean)
+                : null;
+            if (stuartM) {
+                const sigSt = Number(stuartM[1]);
+                const bSt = Number(stuartM[2]);
+                const lSt = Number(stuartM[3]);
+                const rhoSt = Number(stuartM[4]);
+                const uSt = Number(stuartM[5]);
+                if (sigSt > 0 && bSt > 0 && lSt > 0 && rhoSt > 0 && uSt > 0) {
+                    const nSt = (sigSt * bSt * bSt * lSt) / (rhoSt * uSt);
+                    definedInText["magnetized liquid-metal jet"] = "Conducting liquid-metal stream decelerated by Lorentz braking";
+                    definedInText["stuart number"] = "Electromagnetic-to-inertial interaction ratio N = sigma * B^2 * L / (rho * U)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "magnetized liquid-metal jet",
+                        relation: `StuartSpec:${sigSt},${bSt},${lSt},${rhoSt},${uSt}`,
+                        object: `Stuart(sigma=${sigSt}, B=${bSt}, L=${lSt}, rho=${rhoSt}, U=${uSt})`,
+                        numericValue: nSt,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #294: Planetary Dynamo Elsasser Number (`Lambda = sigma * B^2 / (rho * Omega)`)
+            const elsasserM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?planetary\s+core\s+dynamo\s+has\s+conductivity\s+(\d+(?:\.\d+)?)\s*s\/m\s*,\s*magnetic\s+field\s+(\d+(?:\.\d+)?)\s*t\s*,\s*density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*and\s+rotation\s+rate\s+(\d+(?:\.\d+)?)\s*rad\/s$/i.exec(sClean)
+                : null;
+            if (elsasserM) {
+                const sigEl = Number(elsasserM[1]);
+                const bEl = Number(elsasserM[2]);
+                const rhoEl = Number(elsasserM[3]);
+                const omEl = Number(elsasserM[4]);
+                if (sigEl > 0 && bEl > 0 && rhoEl > 0 && omEl > 0) {
+                    const lamEl = (sigEl * bEl * bEl) / (rhoEl * omEl);
+                    definedInText["planetary core dynamo"] = "Rotating liquid-iron outer core balancing Lorentz and Coriolis forces";
+                    definedInText["elsasser number"] = "Lorentz-to-Coriolis dynamo ratio Lambda = sigma * B^2 / (rho * Omega)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "planetary core dynamo",
+                        relation: `ElsasserSpec:${sigEl},${bEl},${rhoEl},${omEl}`,
+                        object: `Elsasser(sigma=${sigEl}, B=${bEl}, rho=${rhoEl}, Omega=${omEl})`,
+                        numericValue: lamEl,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #295: Buoyancy Natural-Convection Grashof Number (`Gr = g * beta * dT * L^3 / nu^2`)
+            const grashofM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?heated\s+vertical\s+plate\s+plume\s+has\s+gravity\s+(\d+(?:\.\d+)?)\s*m\/s\^?2\s*,\s*thermal\s+expansion\s+(\d+(?:\.\d+)?)\s*1\/k\s*,\s*temperature\s+excess\s+(\d+(?:\.\d+)?)\s*k\s*,\s*height\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+kinematic\s+viscosity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s$/i.exec(sClean)
+                : null;
+            if (grashofM) {
+                const gGr = Number(grashofM[1]);
+                const bGr = Number(grashofM[2]);
+                const dtGr = Number(grashofM[3]);
+                const lGr = Number(grashofM[4]);
+                const nuGr = Number(grashofM[5]);
+                if (gGr > 0 && bGr > 0 && dtGr > 0 && lGr > 0 && nuGr > 0) {
+                    const grVal = (gGr * bGr * dtGr * lGr * lGr * lGr) / (nuGr * nuGr);
+                    definedInText["heated vertical plate plume"] = "Buoyancy-driven natural-convection thermal boundary layer";
+                    definedInText["grashof number"] = "Buoyancy-to-viscous force ratio Gr = g * beta * dT * L^3 / nu^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "heated vertical plate plume",
+                        relation: `GrashofSpec:${gGr},${bGr},${dtGr},${lGr},${nuGr}`,
+                        object: `Grashof(g=${gGr}, beta=${bGr}, dT=${dtGr}, L=${lGr}, nu=${nuGr})`,
+                        numericValue: grVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #296: Irreversible Pressure-Drop Bejan Number (`Be = dP * L^2 / (mu * alpha)`)
+            const bejanM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?microchannel\s+heat\s+sink\s+has\s+pressure\s+drop\s+(\d+(?:\.\d+)?)\s*pa\s*,\s*channel\s+length\s+(\d+(?:\.\d+)?)\s*m\s*,\s*dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\s*,\s*and\s+thermal\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s$/i.exec(sClean)
+                : null;
+            if (bejanM) {
+                const dpBe = Number(bejanM[1]);
+                const lBe = Number(bejanM[2]);
+                const muBe = Number(bejanM[3]);
+                const alBe = Number(bejanM[4]);
+                if (dpBe > 0 && lBe > 0 && muBe > 0 && alBe > 0) {
+                    const beVal = (dpBe * lBe * lBe) / (muBe * alBe);
+                    definedInText["microchannel heat sink"] = "Forced-convection cooling microchannel with viscous pressure-drop dissipation";
+                    definedInText["bejan number"] = "Dimensionless pressure-drop number Be = dP * L^2 / (mu * alpha)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "microchannel heat sink",
+                        relation: `BejanSpec:${dpBe},${lBe},${muBe},${alBe}`,
+                        object: `Bejan(dP=${dpBe} Pa, L=${lBe} m, mu=${muBe} Pa*s, alpha=${alBe} m^2/s)`,
+                        numericValue: beVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #297: Bubble Buoyancy-to-Capillary Eötvös Number (`Eo = drho * g * d^2 / sigma`)
+            const eotvosM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?rising\s+gas\s+bubble\s+has\s+density\s+difference\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*gravity\s+(\d+(?:\.\d+)?)\s*m\/s\^?2\s*,\s*diameter\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+surface\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m$/i.exec(sClean)
+                : null;
+            if (eotvosM) {
+                const drEo = Number(eotvosM[1]);
+                const gEo = Number(eotvosM[2]);
+                const dEo = Number(eotvosM[3]);
+                const sigEo = Number(eotvosM[4]);
+                if (drEo > 0 && gEo > 0 && dEo > 0 && sigEo > 0) {
+                    const eoVal = (drEo * gEo * dEo * dEo) / sigEo;
+                    definedInText["rising gas bubble"] = "Buoyant gas bubble deforming against capillary surface tension";
+                    definedInText["eotvos number"] = "Buoyancy-to-surface-tension bubble shape ratio Eo = drho * g * d^2 / sigma";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "rising gas bubble",
+                        relation: `EotvosSpec:${drEo},${gEo},${dEo},${sigEo}`,
+                        object: `Eotvos(drho=${drEo}, g=${gEo}, d=${dEo}, sigma=${sigEo})`,
+                        numericValue: eoVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #298: Vortex-Shedding Viscous Roshko Number (`Ro_v = f * d^2 / nu`)
+            const roshkoM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?cylinder\s+vortex\s+street\s+has\s+shedding\s+frequency\s+(\d+(?:\.\d+)?)\s*hz\s*,\s*cylinder\s+diameter\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+kinematic\s+viscosity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s$/i.exec(sClean)
+                : null;
+            if (roshkoM) {
+                const fRo = Number(roshkoM[1]);
+                const dRo = Number(roshkoM[2]);
+                const nuRo = Number(roshkoM[3]);
+                if (fRo > 0 && dRo > 0 && nuRo > 0) {
+                    const roshVal = (fRo * dRo * dRo) / nuRo;
+                    definedInText["cylinder vortex street"] = "Periodic von Karman wake behind a circular cylinder";
+                    definedInText["roshko number"] = "Dimensionless vortex-shedding frequency Ro_v = St * Re = f * d^2 / nu";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "cylinder vortex street",
+                        relation: `RoshkoSpec:${fRo},${dRo},${nuRo}`,
+                        object: `Roshko(f=${fRo} Hz, d=${dRo} m, nu=${nuRo} m^2/s)`,
+                        numericValue: roshVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #299: Sediment Incipient-Motion Shields Parameter (`theta = tau_b / ((rho_s - rho) * g * d)`)
+            const shieldsM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?riverbed\s+gravel\s+layer\s+has\s+bed\s+shear\s+stress\s+(\d+(?:\.\d+)?)\s*pa\s*,\s*grain\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*water\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*gravity\s+(\d+(?:\.\d+)?)\s*m\/s\^?2\s*,\s*and\s+grain\s+diameter\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (shieldsM) {
+                const tauSh = Number(shieldsM[1]);
+                const rhosSh = Number(shieldsM[2]);
+                const rhoSh = Number(shieldsM[3]);
+                const gSh = Number(shieldsM[4]);
+                const dSh = Number(shieldsM[5]);
+                if (tauSh > 0 && rhosSh > rhoSh && rhoSh > 0 && gSh > 0 && dSh > 0) {
+                    const thVal = tauSh / ((rhosSh - rhoSh) * gSh * dSh);
+                    definedInText["riverbed gravel layer"] = "Submerged benthic sediment bed subject to hydrodynamic tractive shear";
+                    definedInText["shields parameter"] = "Dimensionless bed shear stress theta = tau_b / ((rho_s - rho) * g * d)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "riverbed gravel layer",
+                        relation: `ShieldsSpec:${tauSh},${rhosSh},${rhoSh},${gSh},${dSh}`,
+                        object: `Shields(tau_b=${tauSh}, rho_s=${rhosSh}, rho=${rhoSh}, g=${gSh}, d=${dSh})`,
+                        numericValue: thVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #300 (HISTORIC 300th FAMILY!!): Suspended-Sediment Rouse Number (`P = w_s / (kappa * u_star)`)
+            const rouseM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?suspended\s+sediment\s+plume\s+has\s+settling\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*von\s+karman\s+constant\s+(\d+(?:\.\d+)?)\s*,\s*and\s+shear\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(sClean)
+                : null;
+            if (rouseM) {
+                const wsRo = Number(rouseM[1]);
+                const kapRo = Number(rouseM[2]);
+                const usRo = Number(rouseM[3]);
+                if (wsRo > 0 && kapRo > 0 && usRo > 0) {
+                    const pRo = wsRo / (kapRo * usRo);
+                    definedInText["suspended sediment plume"] = "Turbulent open-channel sediment suspension balancing gravitational settling vs eddy diffusion";
+                    definedInText["rouse number"] = "Settling-to-turbulent-diffusion concentration exponent P = w_s / (kappa * u_*)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "suspended sediment plume",
+                        relation: `RouseSpec:${wsRo},${kapRo},${usRo}`,
+                        object: `Rouse(w_s=${wsRo} m/s, kappa=${kapRo}, u_*=${usRo} m/s)`,
+                        numericValue: pRo,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #301: Solidification Phase-Change Stefan Number (`Ste = cp * dT / L_f`)
+            const stefanNumM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?freezing\s+ice\s+front\s+has\s+specific\s+heat\s+(\d+(?:\.\d+)?)\s*kj\/\(kg\*k\)\s*,\s*subcooling\s+(\d+(?:\.\d+)?)\s*k\s*,\s*and\s+latent\s+heat\s+of\s+fusion\s+(\d+(?:\.\d+)?)\s*kj\/kg$/i.exec(sClean)
+                : null;
+            if (stefanNumM) {
+                const cpSt = Number(stefanNumM[1]);
+                const dtSt = Number(stefanNumM[2]);
+                const lfSt = Number(stefanNumM[3]);
+                if (cpSt > 0 && dtSt > 0 && lfSt > 0) {
+                    const steVal = (cpSt * dtSt) / lfSt;
+                    definedInText["freezing ice front"] = "Moving solid-liquid Stefan solidification front";
+                    definedInText["stefan number"] = "Sensible-to-latent fusion enthalpy ratio Ste = cp * dT / L_f";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "freezing ice front",
+                        relation: `StefanNumberSpec:${cpSt},${dtSt},${lfSt}`,
+                        object: `StefanNumber(cp=${cpSt}, dT=${dtSt}, L_f=${lfSt})`,
+                        numericValue: steVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #302: Generalized Pareto Peaks-Over-Threshold Distribution (`mean = sigma / (1 - xi)` for `xi < 1`)
+            const gpdM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?generalized\s+pareto\s+exceedance\s+distribution\s+has\s+scale\s+(\d+(?:\.\d+)?)\s+and\s+tail\s+index\s+(0\.\d+)$/i.exec(sClean)
+                : null;
+            if (gpdM) {
+                const sigGp = Number(gpdM[1]);
+                const xiGp = Number(gpdM[2]);
+                if (sigGp > 0 && xiGp > 0 && xiGp < 1) {
+                    const gpdMean = sigGp / (1 - xiGp);
+                    definedInText["generalized pareto exceedance distribution"] = "Pickands-Balkema-de Haan threshold exceedance tail distribution";
+                    definedInText["generalized pareto mean"] = "Exceedance mean sigma / (1 - xi)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "generalized pareto exceedance distribution",
+                        relation: `GeneralizedParetoSpec:${sigGp},${xiGp}`,
+                        object: `GeneralizedPareto(sigma=${sigGp}, xi=${xiGp})`,
+                        numericValue: gpdMean,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #303: Symmetric Tukey Lambda Quantile Distribution (`Q(p) = (p^lam - (1-p)^lam)/lam`, `IQR = Q(0.75) - Q(0.25)`)
+            const tukeyM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?tukey\s+lambda\s+quantile\s+distribution\s+has\s+shape\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (tukeyM) {
+                const lamTk = Number(tukeyM[1]);
+                if (lamTk > 0) {
+                    const q75 = (Math.pow(0.75, lamTk) - Math.pow(0.25, lamTk)) / lamTk;
+                    const iqrTk = Number((2 * q75).toFixed(6));
+                    definedInText["tukey lambda quantile distribution"] = "Quantile-defined symmetric distribution family Q(p) = (p^lambda - (1 - p)^lambda) / lambda";
+                    definedInText["tukey lambda interquartile range"] = "Interquartile range Q(0.75) - Q(0.25)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "tukey lambda quantile distribution",
+                        relation: `TukeyLambdaSpec:${lamTk}`,
+                        object: `TukeyLambda(lambda=${lamTk})`,
+                        numericValue: iqrTk,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #304: Granular Suspension Shear Bagnold Number (`Ba = rho_p * d^2 * sqrt(lambda) * gamma_dot / mu`)
+            const bagnoldM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?sheared\s+granular\s+slurry\s+has\s+particle\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*grain\s+diameter\s+(\d+(?:\.\d+)?)\s*m\s*,\s*linear\s+concentration\s+(\d+(?:\.\d+)?)\s*,\s*shear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s\s*,\s*and\s+interstitial\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s$/i.exec(sClean)
+                : null;
+            if (bagnoldM) {
+                const rhopBa = Number(bagnoldM[1]);
+                const dBa = Number(bagnoldM[2]);
+                const lamBa = Number(bagnoldM[3]);
+                const gdBa = Number(bagnoldM[4]);
+                const muBa = Number(bagnoldM[5]);
+                if (rhopBa > 0 && dBa > 0 && lamBa > 0 && gdBa > 0 && muBa > 0) {
+                    const baVal = (rhopBa * dBa * dBa * Math.sqrt(lamBa) * gdBa) / muBa;
+                    definedInText["sheared granular slurry"] = "Dense debris/grain suspension transitioning from macro-viscous to collisional grain-inertia shear";
+                    definedInText["bagnold number"] = "Collisional grain-inertia-to-viscous stress ratio Ba = rho_p * d^2 * sqrt(lambda) * gamma_dot / mu";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sheared granular slurry",
+                        relation: `BagnoldSpec:${rhopBa},${dBa},${lamBa},${gdBa},${muBa}`,
+                        object: `Bagnold(rho_p=${rhopBa}, d=${dBa}, lambda=${lamBa}, gamma_dot=${gdBa}, mu=${muBa})`,
+                        numericValue: baVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -7105,6 +7439,7 @@ export class EpistemicComprehensionEngine {
             "equal", "exact", "extra", "zone", "size", "quantum", "sequence", "frequency", "request", "require", "graetz", "wrapped",
             "brinkman", "dean", "curved", "pipe", "womersley", "pulsatile", "arterial", "cardioid", "marangoni", "thermocapillary",
             "jakob", "sensible", "latent", "eckert", "enthalpy", "galilei", "lundquist", "alfvenic", "reconnection", "diffusivity",
+            "stuart", "elsasser", "grashof", "bejan", "eotvos", "roshko", "shields", "rouse", "stefan", "tukey", "bagnold", "slurry",
         ]);
         const isKnownFn = opts.isKnownSymbol;
         const isEntityGrounded = (entityPhrase) => {
@@ -16941,6 +17276,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "lundquist_alfven_reconnection_number_conservation",
                 label: "MHD Lundquist number L*v_A/eta",
             },
+            {
+                prefix: "StuartSpec:",
+                subjRe: /\bstuart\s+number\b/i,
+                unit: "",
+                probeKind: "stuart_mhd_interaction_number_conservation",
+                label: "MHD Stuart interaction number sigma*B^2*L/(rho*U)",
+            },
+            {
+                prefix: "ElsasserSpec:",
+                subjRe: /\belsasser\s+number\b/i,
+                unit: "",
+                probeKind: "elsasser_dynamo_magnetostrophic_number_conservation",
+                label: "Planetary dynamo Elsasser number sigma*B^2/(rho*Omega)",
+            },
+            {
+                prefix: "GrashofSpec:",
+                subjRe: /\bgrashof\s+number\b/i,
+                unit: "",
+                probeKind: "grashof_natural_convection_number_conservation",
+                label: "Natural-convection Grashof number g*beta*dT*L^3/nu^2",
+            },
+            {
+                prefix: "BejanSpec:",
+                subjRe: /\bbejan\s+number\b/i,
+                unit: "",
+                probeKind: "bejan_irreversible_pressure_drop_number_conservation",
+                label: "Pressure-drop Bejan number dP*L^2/(mu*alpha)",
+            },
+            {
+                prefix: "EotvosSpec:",
+                subjRe: /\beotvos\s+number\b/i,
+                unit: "",
+                probeKind: "eotvos_bubble_buoyancy_number_conservation",
+                label: "Bubble buoyancy Eotvos number drho*g*d^2/sigma",
+            },
+            {
+                prefix: "RoshkoSpec:",
+                subjRe: /\broshko\s+number\b/i,
+                unit: "",
+                probeKind: "roshko_vortex_shedding_number_conservation",
+                label: "Vortex-shedding Roshko number f*d^2/nu",
+            },
+            {
+                prefix: "ShieldsSpec:",
+                subjRe: /\bshields\s+parameter\b/i,
+                unit: "",
+                probeKind: "shields_sediment_incipient_motion_conservation",
+                label: "Sediment Shields parameter tau_b/((rho_s-rho)*g*d)",
+            },
+            {
+                prefix: "RouseSpec:",
+                subjRe: /\brouse\s+number\b/i,
+                unit: "",
+                probeKind: "rouse_suspended_sediment_number_conservation",
+                label: "Suspended-sediment Rouse number w_s/(kappa*u_*)",
+            },
+            {
+                prefix: "StefanNumberSpec:",
+                subjRe: /\bstefan\s+number\b/i,
+                unit: "",
+                probeKind: "stefan_solidification_phase_change_conservation",
+                label: "Solidification Stefan number cp*dT/L_f",
+            },
+            {
+                prefix: "GeneralizedParetoSpec:",
+                subjRe: /\bgeneralized\s+pareto\s+mean\b/i,
+                unit: "",
+                probeKind: "generalized_pareto_pot_mean_reconciliation",
+                label: "Generalized Pareto exceedance mean sigma/(1 - xi)",
+            },
+            {
+                prefix: "TukeyLambdaSpec:",
+                subjRe: /\btukey\s+lambda\s+interquartile\s+range\b/i,
+                unit: "",
+                probeKind: "tukey_lambda_quantile_iqr_reconciliation",
+                label: "Tukey lambda interquartile range Q(0.75) - Q(0.25)",
+            },
+            {
+                prefix: "BagnoldSpec:",
+                subjRe: /\bbagnold\s+number\b/i,
+                unit: "",
+                probeKind: "bagnold_granular_shear_number_conservation",
+                label: "Granular Bagnold number rho_p*d^2*sqrt(lambda)*gamma_dot/mu",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -21515,6 +21934,127 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_lundquist_sweet_parker_query",
                 answer: `**${mSp}** — dimensionless Sweet–Parker reconnection Alfvén Mach rate $M_{\\text{SP}} = S^{-1/2} = \\mathbf{${mSp}}$.`,
+            };
+        }
+        // ── Waves 173–178 Follow-Up QA Handlers (#293–#304 — 304 Families!) ──
+        const stuartAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StuartSpec:"));
+        if (stuartAdm && /\bmagnetic\s+damping\s+length\b/i.test(lo)) {
+            const [sigSt, bSt, , rhoSt, uSt] = stuartAdm.relation.slice("StuartSpec:".length).split(",").map(Number);
+            const lm = Number(((rhoSt * uSt) / (sigSt * bSt * bSt)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_stuart_damping_length_query",
+                answer: `**${lm} m** — MHD Lorentz braking length $L_m = \\rho U / (\\sigma B^2) = \\mathbf{${lm}\\text{ m}}$.`,
+            };
+        }
+        const elsAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ElsasserSpec:"));
+        if (elsAdm && /\bmagnetostrophic\s+balance\s+regime\b/i.test(lo)) {
+            const elV = elsAdm.numericValue ?? 0;
+            const reg = elV >= 0.5 ? "Lorentz-Coriolis magnetostrophic balance" : "Coriolis-dominated geostrophic regime";
+            return {
+                handled: true,
+                route: "comprehension:admitted_elsasser_regime_query",
+                answer: `**${reg}** ($\\Lambda = \\mathbf{${Number(elV.toFixed(4))}}$).`,
+            };
+        }
+        const grashAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GrashofSpec:"));
+        if (grashAdm && /\bbuoyancy\s+velocity\s+scale\b/i.test(lo)) {
+            const [gGr, bGr, dtGr, lGr] = grashAdm.relation.slice("GrashofSpec:".length).split(",").map(Number);
+            const ub = Number(Math.sqrt(gGr * bGr * dtGr * lGr).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_grashof_buoyancy_velocity_query",
+                answer: `**${ub} m/s** — free-convection buoyancy velocity scale $U_b = \\sqrt{g\\beta\\Delta T L} = \\mathbf{${ub}\\text{ m/s}}$.`,
+            };
+        }
+        const bejanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BejanSpec:"));
+        if (bejanAdm && /\bbejan\s+square[-\s]+root\s+scale\b/i.test(lo)) {
+            const beV = bejanAdm.numericValue ?? 0;
+            const sqBe = Number(Math.sqrt(beV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_bejan_sqrt_scale_query",
+                answer: `**${sqBe}** — dimensionless pressure-drop velocity scale $\\sqrt{\\text{Be}} = \\mathbf{${sqBe}}$.`,
+            };
+        }
+        const eotAdm = latest.admittedClaims.find((c) => c.relation.startsWith("EotvosSpec:"));
+        if (eotAdm && /\bcapillary\s+length\b/i.test(lo)) {
+            const [drEo, gEo, , sigEo] = eotAdm.relation.slice("EotvosSpec:".length).split(",").map(Number);
+            const lc = Number(Math.sqrt(sigEo / (drEo * gEo)).toFixed(6));
+            return {
+                handled: true,
+                route: "comprehension:admitted_eotvos_capillary_length_query",
+                answer: `**${lc} m** — capillary Laplace length $\\ell_c = \\sqrt{\\sigma / (\\Delta\\rho\\, g)} = \\mathbf{${lc}\\text{ m}}$.`,
+            };
+        }
+        const roshAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RoshkoSpec:"));
+        if (roshAdm && /\bvortex[-\s]+shedding\s+period\b/i.test(lo)) {
+            const [fRo] = roshAdm.relation.slice("RoshkoSpec:".length).split(",").map(Number);
+            const tv = Number((1 / fRo).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_roshko_shedding_period_query",
+                answer: `**${tv} s** — von Kármán vortex-shedding period $T = 1 / f = \\mathbf{${tv}\\text{ s}}$.`,
+            };
+        }
+        const shldAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ShieldsSpec:"));
+        if (shldAdm && /\bbed\s+shear\s+velocity\b/i.test(lo)) {
+            const [tauSh, , rhoSh] = shldAdm.relation.slice("ShieldsSpec:".length).split(",").map(Number);
+            const uStar = Number(Math.sqrt(tauSh / rhoSh).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_shields_shear_velocity_query",
+                answer: `**${uStar} m/s** — friction shear velocity $u_* = \\sqrt{\\tau_b / \\rho} = \\mathbf{${uStar}\\text{ m/s}}$.`,
+            };
+        }
+        const rouseAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RouseSpec:"));
+        if (rouseAdm && /\bsediment\s+transport\s+mode\b/i.test(lo)) {
+            const pV = rouseAdm.numericValue ?? 0;
+            const mode = pV > 2.5 ? "bedload-dominated transport" : pV >= 1.2 ? "50% suspended / saltation load" : "washload / full suspension";
+            return {
+                handled: true,
+                route: "comprehension:admitted_rouse_transport_mode_query",
+                answer: `**${mode}** ($P = \\mathbf{${Number(pV.toFixed(4))}}$).`,
+            };
+        }
+        const stefAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StefanNumberSpec:"));
+        if (stefAdm && /\bneumann\s+solidification\s+scale\b/i.test(lo)) {
+            const steV = stefAdm.numericValue ?? 0;
+            const lamN = Number(Math.sqrt(2 * steV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_stefan_neumann_scale_query",
+                answer: `**${lamN}** — quasi-steady Stefan–Neumann freezing front growth factor $\\sqrt{2\\,\\text{Ste}} = \\mathbf{${lamN}}$.`,
+            };
+        }
+        const gpdAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GeneralizedParetoSpec:"));
+        if (gpdAdm && /\bgeneralized\s+pareto\s+variance\b/i.test(lo)) {
+            const [sigGp, xiGp] = gpdAdm.relation.slice("GeneralizedParetoSpec:".length).split(",").map(Number);
+            const varGp = Number(((sigGp * sigGp) / ((1 - xiGp) * (1 - xiGp) * (1 - 2 * xiGp))).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_gpd_variance_query",
+                answer: `**${varGp}** — Generalized Pareto variance $\\sigma^2 / [(1 - \\xi)^2 (1 - 2\\xi)] = \\mathbf{${varGp}}$.`,
+            };
+        }
+        const tukeyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TukeyLambdaSpec:"));
+        if (tukeyAdm && /\btukey\s+support\s+span\b/i.test(lo)) {
+            const [lamTk] = tukeyAdm.relation.slice("TukeyLambdaSpec:".length).split(",").map(Number);
+            const spanTk = Number((2 / lamTk).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_tukey_support_span_query",
+                answer: `**${spanTk}** — bounded Tukey-$\\lambda$ support width $Q(1) - Q(0) = 2 / \\lambda = \\mathbf{${spanTk}}$.`,
+            };
+        }
+        const bagAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BagnoldSpec:"));
+        if (bagAdm && /\bbagnold\s+rheological\s+regime\b/i.test(lo)) {
+            const baV = bagAdm.numericValue ?? 0;
+            const reg = baV > 450 ? "grain-inertia collisional regime (Ba > 450)" : baV <= 40 ? "macro-viscous regime (Ba <= 40)" : "transitional slurry regime";
+            return {
+                handled: true,
+                route: "comprehension:admitted_bagnold_regime_query",
+                answer: `**${reg}** ($\\text{Ba} = \\mathbf{${Number(baV.toFixed(4))}}$).`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

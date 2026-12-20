@@ -136,7 +136,7 @@ export function groundAffordancesAndRoles(
   if (
     stiffMention &&
     massMention &&
-    !/\b(?:surface\s+tension|interfacial\s+tension|marangoni|thermocapillary|weber\s+number|bond\s+number|capillary|ohnesorge\s+number|droplets?|jurin|kg\/m\^?3)\b/i.test(lo)
+    !/\b(?:surface\s+tension|interfacial\s+tension|marangoni|thermocapillary|eotvos|eötvös|weber\s+number|bond\s+number|capillary|ohnesorge\s+number|droplets?|jurin|kg\/m\^?3)\b/i.test(lo)
   ) {
     signals.push("spring", "physics.mechanics");
     if (bindings.stiffness === undefined) bindings.stiffness = stiffMention.rawToken;

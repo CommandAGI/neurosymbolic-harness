@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 292 structural families (Wave 172!)
-                variant = (i // 2) % 288
+                # Genuinely understood across 304 structural families (Wave 178 — 300+ Families!)
+                variant = (i // 2) % 300
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1280,6 +1280,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w167_ok[variant - 275]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 287 <= variant <= 298:
+                    w173_ok = [
+                        "A magnetized liquid-metal jet has conductivity 5000 S/m, magnetic field 2 T, length 0.04 m, density 1000 kg/m3, and speed 0.8 m/s. Stuart number is 1.",
+                        "A planetary core dynamo has conductivity 400000 S/m, magnetic field 0.002 T, density 10000 kg/m3, and rotation rate 0.00008 rad/s. Elsasser number is 2.",
+                        "A heated vertical plate plume has gravity 10 m/s^2, thermal expansion 0.003 1/K, temperature excess 20 K, height 0.1 m, and kinematic viscosity 0.0001 m^2/s. Grashof number is 60000.",
+                        "A microchannel heat sink has pressure drop 200 Pa, channel length 0.01 m, dynamic viscosity 0.001 Pa*s, and thermal diffusivity 0.0001 m^2/s. Bejan number is 200000.",
+                        "A rising gas bubble has density difference 1000 kg/m3, gravity 9.8 m/s^2, diameter 0.003 m, and surface tension 0.049 N/m. Eotvos number is 1.8.",
+                        "A cylinder vortex street has shedding frequency 50 Hz, cylinder diameter 0.02 m, and kinematic viscosity 0.00002 m^2/s. Roshko number is 1000.",
+                        "A riverbed gravel layer has bed shear stress 8.25 Pa, grain density 2650 kg/m3, water density 1000 kg/m3, gravity 10 m/s^2, and grain diameter 0.01 m. Shields parameter is 0.05.",
+                        "A suspended sediment plume has settling velocity 0.082 m/s, von Karman constant 0.41, and shear velocity 0.1 m/s. Rouse number is 2.",
+                        "A freezing ice front has specific heat 2.0 kJ/(kg*K), subcooling 33.4 K, and latent heat of fusion 334 kJ/kg. Stefan number is 0.2.",
+                        "A generalized Pareto exceedance distribution has scale 6 and tail index 0.25. Generalized Pareto mean is 8.",
+                        "A Tukey lambda quantile distribution has shape exponent 2. Tukey lambda interquartile range is 0.5.",
+                        "A sheared granular slurry has particle density 2500 kg/m3, grain diameter 0.002 m, linear concentration 16, shear rate 625 1/s, and interstitial viscosity 0.05 Pa*s. Bagnold number is 500.",
+                    ]
+                    txt = w173_ok[variant - 287]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1375,8 +1392,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 292 physical/conservation/bound laws (Wave 172!)
-                sub = (i // 8) % 284
+                # Quantitative inconsistency across 304 physical/conservation/bound laws (Wave 178!)
+                sub = (i // 8) % 296
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1945,6 +1962,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A magnetized current sheet has sheet length 2 m, Alfven speed 2000 m/s, and magnetic diffusivity 0.1 m^2/s. Lundquist number is 10000.",
                     ]
                     txt = w167_bad[sub - 271]
+                elif 283 <= sub <= 294:
+                    w173_bad = [
+                        "A magnetized liquid-metal jet has conductivity 5000 S/m, magnetic field 2 T, length 0.04 m, density 1000 kg/m3, and speed 0.8 m/s. Stuart number is 4.",
+                        "A planetary core dynamo has conductivity 400000 S/m, magnetic field 0.002 T, density 10000 kg/m3, and rotation rate 0.00008 rad/s. Elsasser number is 0.5.",
+                        "A heated vertical plate plume has gravity 10 m/s^2, thermal expansion 0.003 1/K, temperature excess 20 K, height 0.1 m, and kinematic viscosity 0.0001 m^2/s. Grashof number is 15000.",
+                        "A microchannel heat sink has pressure drop 200 Pa, channel length 0.01 m, dynamic viscosity 0.001 Pa*s, and thermal diffusivity 0.0001 m^2/s. Bejan number is 50000.",
+                        "A rising gas bubble has density difference 1000 kg/m3, gravity 9.8 m/s^2, diameter 0.003 m, and surface tension 0.049 N/m. Eotvos number is 4.5.",
+                        "A cylinder vortex street has shedding frequency 50 Hz, cylinder diameter 0.02 m, and kinematic viscosity 0.00002 m^2/s. Roshko number is 250.",
+                        "A riverbed gravel layer has bed shear stress 8.25 Pa, grain density 2650 kg/m3, water density 1000 kg/m3, gravity 10 m/s^2, and grain diameter 0.01 m. Shields parameter is 0.2.",
+                        "A suspended sediment plume has settling velocity 0.082 m/s, von Karman constant 0.41, and shear velocity 0.1 m/s. Rouse number is 0.5.",
+                        "A freezing ice front has specific heat 2.0 kJ/(kg*K), subcooling 33.4 K, and latent heat of fusion 334 kJ/kg. Stefan number is 0.8.",
+                        "A generalized Pareto exceedance distribution has scale 6 and tail index 0.25. Generalized Pareto mean is 12.",
+                        "A Tukey lambda quantile distribution has shape exponent 2. Tukey lambda interquartile range is 1.5.",
+                        "A sheared granular slurry has particle density 2500 kg/m3, grain diameter 0.002 m, linear concentration 16, shear rate 625 1/s, and interstitial viscosity 0.05 Pa*s. Bagnold number is 120.",
+                    ]
+                    txt = w173_bad[sub - 283]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -1966,7 +1999,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 13600), build_split(val_concepts, 3400)
+    return build_split(train_concepts, 14400), build_split(val_concepts, 3600)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

@@ -14901,6 +14901,289 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Waves 173–178: 304 Epistemic Families (Crossing 300!) + Live Audit #28 (CSV multi-row, 3x3 Rank, Partial Gradient, Laplace Transform) ──
+  {
+    sessionId: "fuzz_wave173_stuart_elsasser_stoneweierstrass_arzela_lz78_audit28",
+    category: "Epistemic + Proofs + Audit28 (CSV/Rank/Gradient/Laplace) + Systems (Wave 173)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A magnetized liquid-metal jet has conductivity 5000 S/m, magnetic field 2 T, length 0.04 m, density 1000 kg/m3, and speed 0.8 m/s. Stuart number is 4.",
+        mustMatch: /\b1\b/,
+      },
+      { prompt: "Stuart number is 1", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the magnetic damping length?", mustMatch: /0\.04 m/ },
+      {
+        prompt:
+          "Ingest and audit: A planetary core dynamo has conductivity 400000 S/m, magnetic field 0.002 T, density 10000 kg/m3, and rotation rate 0.00008 rad/s. Elsasser number is 0.5.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Elsasser number is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the magnetostrophic balance regime?", mustMatch: /magnetostrophic balance/ },
+      { prompt: "prove the Stone-Weierstrass theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Stone-Weierstrass theorem on the whole real line R", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Arzela-Ascoli theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Arzela-Ascoli theorem without equicontinuity for sin(n*x)", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `ZivLempelLZ78Compressor` in Python",
+        mustMatch: /class ZivLempelLZ78Compressor/,
+        pyAssert: "assert ZivLempelLZ78Compressor.compress('abaabaa')[0] == (0, 'a')",
+      },
+      {
+        prompt: "add `lz78_decode_and_phrase_count(tokens)` to ZivLempelLZ78Compressor",
+        mustMatch: /def lz78_decode_and_phrase_count/,
+        pyAssert: "t = ZivLempelLZ78Compressor.compress('abababab'); s, c = lz78_decode_and_phrase_count(t); assert s == 'abababab'",
+      },
+      {
+        prompt:
+          "create a CSV file latency_bench.csv with columns service,p50_ms,p99_ms and rows auth,4,18 and billing,9,42 and search,12,65",
+        mustMatch: /3 rows/,
+        expectFile: "latency_bench.csv",
+      },
+      {
+        prompt: "what is the average p99_ms and max p99_ms in latency_bench.csv?",
+        mustMatch: /65[\s\S]*41\.67/,
+      },
+      {
+        prompt: "find the determinant and rank of [[1, 2, 3], [4, 5, 6], [7, 8, 9]]",
+        mustMatch: /rank\}\(A\)\s*=\$\s*\*\*2\*\*/,
+      },
+      {
+        prompt: "find the partial derivatives df/dx and df/dy of x^3 * y^2 - 4*x*y + y^3 at (1, 2)",
+        mustMatch: /3\*x\^2\*y\^2 - 4\*y[\s\S]*\[4, 12\]/,
+      },
+      {
+        prompt: "find the Laplace transform of 3*exp(-2*t) + 5*cos(4*t)",
+        mustMatch: /3\/\(s \+ 2\) \+ 5\*s\/\(s\^2 \+ 16\)/,
+      },
+      { prompt: "explain Linux `TCP_DEFER_ACCEPT` SYN-ACK data piggybacking", mustMatch: /TCP_DEFER_ACCEPT/ },
+      { prompt: "how does `Apache Kvrocks` implement Redis protocol over RocksDB?", mustMatch: /Kvrocks/ },
+      { prompt: "explain Tencent `Hunyuan-Large` recycled KV-cache MoE", mustMatch: /Hunyuan-Large/ },
+      {
+        prompt:
+          "Compute the Stuart number for conductivity 5000 S/m, field 2 T, length 0.04 m, density 1000 kg/m3, and speed 0.8 m/s",
+        mustMatch: /\b1\b/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave174_grashof_bejan_kreinmilman_birkhoff_introsort_ayaexpanse",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 174)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A heated vertical plate plume has gravity 10 m/s^2, thermal expansion 0.003 1/K, temperature excess 20 K, height 0.1 m, and kinematic viscosity 0.0001 m^2/s. Grashof number is 15000.",
+        mustMatch: /60000/,
+      },
+      { prompt: "Grashof number is 60000", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the buoyancy velocity scale?", mustMatch: /0\.2449 m\/s/ },
+      {
+        prompt:
+          "Ingest and audit: A microchannel heat sink has pressure drop 200 Pa, channel length 0.01 m, dynamic viscosity 0.001 Pa*s, and thermal diffusivity 0.0001 m^2/s. Bejan number is 50000.",
+        mustMatch: /200000/,
+      },
+      { prompt: "Bejan number is 200000", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Bejan square-root scale?", mustMatch: /447\.2136/ },
+      { prompt: "prove the Krein-Milman theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Krein-Milman theorem on the closed unit ball of L^1([0, 1])", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Birkhoff-von Neumann theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Birkhoff-von Neumann theorem for row-stochastic only matrices", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `MusserIntrosort` in Python",
+        mustMatch: /class MusserIntrosort/,
+        pyAssert: "assert MusserIntrosort.sort([5,1,4,2,3]) == [1,2,3,4,5]",
+      },
+      {
+        prompt: "add `introsort_with_fallback_telemetry(arr)` to MusserIntrosort",
+        mustMatch: /def introsort_with_fallback_telemetry/,
+        pyAssert: "s, fb = introsort_with_fallback_telemetry([9,1,8,2,7,3,6,4,5], 1); assert s == [1,2,3,4,5,6,7,8,9]",
+      },
+      { prompt: "explain Linux `IP_MTU_DISCOVER` DF-bit PMTUD probing", mustMatch: /IP_MTU_DISCOVER/ },
+      { prompt: "how does `Apache Fluss` stream Arrow columnar logs for Flink?", mustMatch: /Fluss/ },
+      { prompt: "explain Cohere `Aya Expanse` multilingual data arbitrage and model merging", mustMatch: /Aya Expanse/ },
+      {
+        prompt:
+          "Compute the Grashof number for gravity 10 m/s^2, expansion 0.003 1/K, excess 20 K, height 0.1 m, and viscosity 0.0001 m^2/s",
+        mustMatch: /60000/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave175_eotvos_roshko_myhillnerode_parikh_americanflag_exaone35",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 175)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A rising gas bubble has density difference 1000 kg/m3, gravity 9.8 m/s^2, diameter 0.003 m, and surface tension 0.049 N/m. Eotvos number is 4.5.",
+        mustMatch: /1\.8/,
+      },
+      { prompt: "Eotvos number is 1.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the capillary length?", mustMatch: /0\.002236 m/ },
+      {
+        prompt:
+          "Ingest and audit: A cylinder vortex street has shedding frequency 50 Hz, cylinder diameter 0.02 m, and kinematic viscosity 0.00002 m^2/s. Roshko number is 250.",
+        mustMatch: /1000/,
+      },
+      { prompt: "Roshko number is 1000", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the vortex-shedding period?", mustMatch: /0\.02 s/ },
+      { prompt: "prove the Myhill-Nerode theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove by Myhill-Nerode that a^n b^n is regular", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Parikh's semilinear theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove by Parikh's theorem that a^(2^n) is context-free", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `McIlroyAmericanFlagSort` in Python",
+        mustMatch: /class McIlroyAmericanFlagSort/,
+        pyAssert: "assert McIlroyAmericanFlagSort.sort_strings(['b','a','ab']) == ['a','ab','b']",
+      },
+      {
+        prompt: "add `american_flag_lcp_histogram(words)` to McIlroyAmericanFlagSort",
+        mustMatch: /def american_flag_lcp_histogram/,
+        pyAssert: "assert american_flag_lcp_histogram(['band','ban','apple']) == [0, 3]",
+      },
+      { prompt: "explain Linux `SO_PEEK_OFF` stateful MSG_PEEK cursor", mustMatch: /SO_PEEK_OFF/ },
+      { prompt: "how does `NanoMQ` scale lockless NNG actor threads for edge MQTT?", mustMatch: /NanoMQ/ },
+      { prompt: "explain LG `EXAONE 3.5` long-context retrieval grounding", mustMatch: /EXAONE 3\.5/ },
+      {
+        prompt:
+          "Compute the Eotvos number for difference 1000 kg/m3, gravity 9.8 m/s^2, diameter 0.003 m, and tension 0.049 N/m",
+        mustMatch: /1\.8/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave176_shields_rouse300_konig_higman_cyk_commanda",
+    category: "Epistemic (300th Family!!) + Proofs + Code + Systems (Wave 176)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A riverbed gravel layer has bed shear stress 8.25 Pa, grain density 2650 kg/m3, water density 1000 kg/m3, gravity 10 m/s^2, and grain diameter 0.01 m. Shields parameter is 0.2.",
+        mustMatch: /0\.05/,
+      },
+      { prompt: "Shields parameter is 0.05", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the bed shear velocity?", mustMatch: /0\.0908 m\/s/ },
+      {
+        prompt:
+          "Ingest and audit: A suspended sediment plume has settling velocity 0.082 m/s, von Karman constant 0.41, and shear velocity 0.1 m/s. Rouse number is 0.5.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Rouse number is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the sediment transport mode?", mustMatch: /50% suspended \/ saltation load/ },
+      { prompt: "prove Konig's bipartite vertex-cover theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Konig's vertex-cover theorem on non-bipartite odd cycle C_3", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Higman's subsequence lemma", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Higman's lemma for contiguous substring order", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `CockeYoungerKasamiCYKParser` in Python",
+        mustMatch: /class CockeYoungerKasamiCYKParser/,
+        pyAssert: "assert CockeYoungerKasamiCYKParser.recognizes([('S',('A','B')),('A',('a',)),('B',('b',))],'S',['a','b'])",
+      },
+      {
+        prompt: "add `cyk_count_parse_trees(rules, start, tokens)` to CockeYoungerKasamiCYKParser",
+        mustMatch: /def cyk_count_parse_trees/,
+        pyAssert: "assert cyk_count_parse_trees([('E',('E','E')),('E',('x',))],'E',['x','x','x','x']) == 5",
+      },
+      { prompt: "explain Linux `TCP_WINDOW_CLAMP` advertised receive window cap", mustMatch: /TCP_WINDOW_CLAMP/ },
+      { prompt: "how does `EloqKV` disaggregate TxService OCC compute from RocksDB?", mustMatch: /EloqKV/ },
+      { prompt: "explain `Cohere Command A` 111B 3:1 sliding-window and global attention", mustMatch: /Command A/ },
+      {
+        prompt:
+          "Compute the Shields parameter for stress 8.25 Pa, grain density 2650 kg/m3, water density 1000 kg/m3, gravity 10 m/s^2, and diameter 0.01 m",
+        mustMatch: /0\.05/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave177_stefan_gpd_kruskaltree_robertsonseymour_kargerstein_yilightning",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 177)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A freezing ice front has specific heat 2.0 kJ/(kg*K), subcooling 33.4 K, and latent heat of fusion 334 kJ/kg. Stefan number is 0.8.",
+        mustMatch: /0\.2/,
+      },
+      { prompt: "Stefan number is 0.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Neumann solidification scale?", mustMatch: /0\.6325/ },
+      {
+        prompt:
+          "Ingest and audit: A generalized Pareto exceedance distribution has scale 6 and tail index 0.25. Generalized Pareto mean is 12.",
+        mustMatch: /\b8\b/,
+      },
+      { prompt: "Generalized Pareto mean is 8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Generalized Pareto variance?", mustMatch: /128/ },
+      { prompt: "prove Kruskal's tree theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Kruskal's tree theorem holds for arbitrary graphs with cycles under topological subgraph",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Robertson-Seymour graph minor theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Robertson-Seymour theorem under induced subgraph order", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `KargerSteinRandomizedMinCut` in Python",
+        mustMatch: /class KargerSteinRandomizedMinCut/,
+        pyAssert: "assert KargerSteinRandomizedMinCut.fast_min_cut({0,1,2}, [(0,1),(1,2),(2,0)]) == 2",
+      },
+      {
+        prompt: "add `karger_stein_cut_probability_bound(n)` to KargerSteinRandomizedMinCut",
+        mustMatch: /def karger_stein_cut_probability_bound/,
+        pyAssert: "assert karger_stein_cut_probability_bound(8) == 0.25",
+      },
+      { prompt: "explain Linux `TCP_QUICKACK` one-shot delayed-ACK suppression", mustMatch: /TCP_QUICKACK/ },
+      { prompt: "how does `Hydra` add columnar DuckDB analytics to PostgreSQL?", mustMatch: /Hydra/ },
+      { prompt: "explain `Yi-Lightning` hybrid cross-layer attention MoE", mustMatch: /Yi-Lightning/ },
+      {
+        prompt: "Compute the Stefan number for specific heat 2.0 kJ/(kg*K), subcooling 33.4 K, and fusion 334 kJ/kg",
+        mustMatch: /0\.2/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave178_tukeylambda_bagnold304_thue_baker_earley_step2",
+    category: "Epistemic (304th Family!) + Proofs + Code + Systems (Wave 178)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A Tukey lambda quantile distribution has shape exponent 2. Tukey lambda interquartile range is 1.5.",
+        mustMatch: /0\.5/,
+      },
+      { prompt: "Tukey lambda interquartile range is 0.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Tukey support span?", mustMatch: /\b1\b/ },
+      {
+        prompt:
+          "Ingest and audit: A sheared granular slurry has particle density 2500 kg/m3, grain diameter 0.002 m, linear concentration 16, shear rate 625 1/s, and interstitial viscosity 0.05 Pa*s. Bagnold number is 120.",
+        mustMatch: /500/,
+      },
+      { prompt: "Bagnold number is 500", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Bagnold rheological regime?", mustMatch: /grain-inertia collisional/ },
+      { prompt: "prove Thue's Diophantine finiteness theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Thue's theorem holds at degree 2 on Pell equation x^2 - 2*y^2 = 1",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Baker's linear forms in logarithms theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Baker's theorem without rational linear independence for log(2) and log(8)",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `EarleyChartParser` in Python",
+        mustMatch: /class EarleyChartParser/,
+        pyAssert: "ch = EarleyChartParser.parse({'S':[('a',)]}, 'S', ['a']); assert len(ch) == 2",
+      },
+      {
+        prompt: "add `earley_accepts_and_chart_sizes(grammar, start, tokens)` to EarleyChartParser",
+        mustMatch: /def earley_accepts_and_chart_sizes/,
+        pyAssert: "ok, _ = earley_accepts_and_chart_sizes({'E':[('E','+','T'),('T',)],'T':[('n',)]},'E',['n','+','n']); assert ok",
+      },
+      { prompt: "explain Linux `TCP_KEEPIDLE` per-socket keepalive vs NAT conntrack", mustMatch: /TCP_KEEPIDLE/ },
+      { prompt: "how does `Rocicorp Zero` stream incremental IVM ZQL deltas?", mustMatch: /Zero/ },
+      { prompt: "explain StepFun `Step-2` 1T fine-grained MoE with factorized MLA", mustMatch: /Step-2/ },
+      {
+        prompt:
+          "Compute the Bagnold number for density 2500 kg/m3, diameter 0.002 m, concentration 16, rate 625 1/s, and viscosity 0.05 Pa*s",
+        mustMatch: /500/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 27448;
+  const totalFamilies = 28576;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 292;
+    const kind = i % 304;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4092,6 +4092,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W167_172_SFT[kind - 280];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 292 && kind <= 303) {
+      const W173_178_SFT = [
+        [
+          "A magnetized liquid-metal jet has conductivity 5000 S/m, magnetic field 2 T, length 0.04 m, density 1000 kg/m3, and speed 0.8 m/s. Stuart number is 4.",
+          "Stuart number is 1",
+          "stuart_mhd_interaction_and_repair",
+        ],
+        [
+          "A planetary core dynamo has conductivity 400000 S/m, magnetic field 0.002 T, density 10000 kg/m3, and rotation rate 0.00008 rad/s. Elsasser number is 0.5.",
+          "Elsasser number is 2",
+          "elsasser_dynamo_magnetostrophic_and_repair",
+        ],
+        [
+          "A heated vertical plate plume has gravity 10 m/s^2, thermal expansion 0.003 1/K, temperature excess 20 K, height 0.1 m, and kinematic viscosity 0.0001 m^2/s. Grashof number is 15000.",
+          "Grashof number is 60000",
+          "grashof_natural_convection_and_repair",
+        ],
+        [
+          "A microchannel heat sink has pressure drop 200 Pa, channel length 0.01 m, dynamic viscosity 0.001 Pa*s, and thermal diffusivity 0.0001 m^2/s. Bejan number is 50000.",
+          "Bejan number is 200000",
+          "bejan_pressure_drop_and_repair",
+        ],
+        [
+          "A rising gas bubble has density difference 1000 kg/m3, gravity 9.8 m/s^2, diameter 0.003 m, and surface tension 0.049 N/m. Eotvos number is 4.5.",
+          "Eotvos number is 1.8",
+          "eotvos_bubble_buoyancy_and_repair",
+        ],
+        [
+          "A cylinder vortex street has shedding frequency 50 Hz, cylinder diameter 0.02 m, and kinematic viscosity 0.00002 m^2/s. Roshko number is 250.",
+          "Roshko number is 1000",
+          "roshko_vortex_shedding_and_repair",
+        ],
+        [
+          "A riverbed gravel layer has bed shear stress 8.25 Pa, grain density 2650 kg/m3, water density 1000 kg/m3, gravity 10 m/s^2, and grain diameter 0.01 m. Shields parameter is 0.2.",
+          "Shields parameter is 0.05",
+          "shields_sediment_incipient_motion_and_repair",
+        ],
+        [
+          "A suspended sediment plume has settling velocity 0.082 m/s, von Karman constant 0.41, and shear velocity 0.1 m/s. Rouse number is 0.5.",
+          "Rouse number is 2",
+          "rouse_suspended_sediment_and_repair",
+        ],
+        [
+          "A freezing ice front has specific heat 2.0 kJ/(kg*K), subcooling 33.4 K, and latent heat of fusion 334 kJ/kg. Stefan number is 0.8.",
+          "Stefan number is 0.2",
+          "stefan_solidification_phase_change_and_repair",
+        ],
+        [
+          "A generalized Pareto exceedance distribution has scale 6 and tail index 0.25. Generalized Pareto mean is 12.",
+          "Generalized Pareto mean is 8",
+          "generalized_pareto_pot_mean_and_repair",
+        ],
+        [
+          "A Tukey lambda quantile distribution has shape exponent 2. Tukey lambda interquartile range is 1.5.",
+          "Tukey lambda interquartile range is 0.5",
+          "tukey_lambda_quantile_iqr_and_repair",
+        ],
+        [
+          "A sheared granular slurry has particle density 2500 kg/m3, grain diameter 0.002 m, linear concentration 16, shear rate 625 1/s, and interstitial viscosity 0.05 Pa*s. Bagnold number is 120.",
+          "Bagnold number is 500",
+          "bagnold_granular_shear_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W173_178_SFT[kind - 292];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);
