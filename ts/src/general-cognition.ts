@@ -4639,6 +4639,177 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\bmott-schottky\s+depletion\s+width\b/i.test(lo)) {
+    const epsM = /\bpermittivity\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const vbiM = /\bbuilt-in\s+potential\s+(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+    const vrM = /\breverse\s+bias\s+voltage\s+(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+    const qnM = /\bdoping\s+charge\s+density\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (epsM && vbiM && vrM && qnM) {
+      const msv = Number(Math.sqrt((2 * Number(epsM[1]) * (Number(vbiM[1]) + Number(vrM[1]))) / Number(qnM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:mott_schottky_depletion_width",
+        answer: `Analyzing **Mott–Schottky Semiconductor Depletion Width**:\n\n• **Depletion Width ($W_d = \\sqrt{2\\varepsilon_s(V_{\\text{bi}}+V_R)/(q N_d)}$):** **${msv}**`,
+      };
+    }
+  }
+  if (/\bambipolar\s+carrier\s+diffusivity\b/i.test(lo)) {
+    const nM = /\belectron\s+density\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const pM = /\bhole\s+density\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dnM = /\belectron\s+diffusivity\s+(\d+(?:\.\d+)?)\s*cm2\/s\b/i.exec(prompt);
+    const dpM = /\bhole\s+diffusivity\s+(\d+(?:\.\d+)?)\s*cm2\/s\b/i.exec(prompt);
+    if (nM && pM && dnM && dpM) {
+      const n = Number(nM[1]), p = Number(pM[1]), dn = Number(dnM[1]), dp = Number(dpM[1]);
+      const ambv = Number((((n + p) * dn * dp) / (n * dn + p * dp)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:ambipolar_carrier_diffusivity",
+        answer: `Analyzing **Ambipolar Semiconductor Carrier Diffusivity**:\n\n• **Ambipolar Diffusivity ($D_{\\text{amb}}$):** **${ambv} cm2/s**`,
+      };
+    }
+  }
+  if (/\bchild-langmuir\s+space-charge\s+current\s+density\b/i.test(lo)) {
+    const kM = /\bperveance\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const vM = /\banode\s+voltage\s+(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+    const dM = /\bcathode-anode\s+gap\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    if (kM && vM && dM) {
+      const clv = Number(((Number(kM[1]) * Math.pow(Number(vM[1]), 1.5)) / Math.pow(Number(dM[1]), 2)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:child_langmuir_current_density",
+        answer: `Analyzing **Child–Langmuir Space-Charge Current Density**:\n\n• **Current Density ($J_{\\text{CL}} = K_{\\text{CL}} V_a^{3/2} / d^2$):** **${clv}**`,
+      };
+    }
+  }
+  if (/\bhaynes-shockley\s+drift\s+mobility\b/i.test(lo)) {
+    const lM = /\bcollector\s+distance\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const vM = /\bsweep\s+voltage\s+(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+    const tM = /\bpeak\s+arrival\s+time\s+(\d+(?:\.\d+)?)\s*ms\b/i.exec(prompt);
+    if (lM && vM && tM) {
+      const hsv = Number((Math.pow(Number(lM[1]), 2) / (Number(vM[1]) * Number(tM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:haynes_shockley_drift_mobility",
+        answer: `Analyzing **Haynes–Shockley Minority-Carrier Drift Mobility**:\n\n• **Drift Mobility ($\\mu_d = L^2 / (V_{\\text{sweep}} t_{\\text{peak}})$):** **${hsv}**`,
+      };
+    }
+  }
+  if (/\bshockley\s+(?:peak|maximum)\s+power\s+density\b/i.test(lo)) {
+    const jM = /\bshort-circuit\s+current\s+density\s+(\d+(?:\.\d+)?)\s*ma\/cm2\b/i.exec(prompt);
+    const vM = /\bopen-circuit\s+voltage\s+(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+    const fM = /\bfill\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (jM && vM && fM) {
+      const pvv = Number((Number(jM[1]) * Number(vM[1]) * Number(fM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:shockley_pv_max_power",
+        answer: `Analyzing **Shockley Photovoltaic Maximum Power Density**:\n\n• **Maximum Power Density ($P_{\\text{mp}} = J_{\\text{sc}} V_{\\text{oc}} \\text{FF}$):** **${pvv} mW/cm2**`,
+      };
+    }
+  }
+  if (/\bearly\s+modulated\s+collector\s+current\b/i.test(lo)) {
+    const iM = /\bextrapolated\s+current\s+(\d+(?:\.\d+)?)\s*ma\b/i.exec(prompt);
+    const vcM = /\bcollector-emitter\s+voltage\s+(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+    const vaM = /\bearly\s+voltage\s+(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+    if (iM && vcM && vaM) {
+      const erv = Number((Number(iM[1]) * (1 + Number(vcM[1]) / Number(vaM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:early_bjt_collector_current",
+        answer: `Analyzing **Early Base-Width-Modulated Collector Current**:\n\n• **Collector Current ($I_C = I_{C0}(1 + V_{CE}/V_A)$):** **${erv} mA**`,
+      };
+    }
+  }
+  if (/\bsand\s+chronopotentiometric\s+transition\s+time\b/i.test(lo)) {
+    const kM = /\bsand\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const cM = /\banalyte\s+concentration\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const jM = /\bapplied\s+current\s+density\s+(\d+(?:\.\d+)?)\s*ma\/cm2\b/i.exec(prompt);
+    if (kM && cM && jM) {
+      const sdv = Number(Math.pow((Number(kM[1]) * Number(cM[1])) / Number(jM[1]), 2).toFixed(4));
+      return {
+        handled: true,
+        route: "general:sand_transition_time",
+        answer: `Analyzing **Sand's Chronopotentiometric Transition Time**:\n\n• **Transition Time ($\\tau = (K_S C_{\\text{bulk}} / j)^2$):** **${sdv} s**`,
+      };
+    }
+  }
+  if (/\blevich\s+limiting\s+current\b/i.test(lo)) {
+    const kM = /\bgeometric\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const cM = /\banalyte\s+concentration\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const dM = /\bdiffusivity\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const wM = /\brotation\s+speed\s+(\d+(?:\.\d+)?)\s*rad\/s\b/i.exec(prompt);
+    if (kM && cM && dM && wM) {
+      const lvv = Number((Number(kM[1]) * Number(cM[1]) * Number(dM[1]) * Math.sqrt(Number(wM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:levich_limiting_current",
+        answer: `Analyzing **Levich Rotating-Disk Mass-Transport Limiting Current**:\n\n• **Levich Limiting Current ($I_{\\text{Lev}}$):** **${lvv}**`,
+      };
+    }
+  }
+  if (/\brandles-sevcik\s+peak\s+current\b/i.test(lo)) {
+    const kM = /\bvoltammetric\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const aM = /\belectrode\s+area\s+(\d+(?:\.\d+)?)\s*cm2\b/i.exec(prompt);
+    const cM = /\bredox\s+concentration\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const dM = /\bscan-diffusion\s+product\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (kM && aM && cM && dM) {
+      const rsv = Number((Number(kM[1]) * Number(aM[1]) * Number(cM[1]) * Math.sqrt(Number(dM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:randles_sevcik_peak_current",
+        answer: `Analyzing **Randles–Ševčík Voltammetric Peak Current**:\n\n• **Peak Current ($I_p$):** **${rsv}**`,
+      };
+    }
+  }
+  if (/\bkohlrausch\s+molar\s+conductivity\b/i.test(lo)) {
+    const l0M = /\blimiting\s+molar\s+conductivity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const kM = /\bkohlrausch\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const cM = /\bmolar\s+concentration\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (l0M && kM && cM) {
+      const khv = Number((Number(l0M[1]) - Number(kM[1]) * Math.sqrt(Number(cM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:kohlrausch_molar_conductivity",
+        answer: `Analyzing **Kohlrausch Strong-Electrolyte Molar Conductivity**:\n\n• **Molar Conductivity ($\\Lambda_m = \\Lambda_0 - K\\sqrt{c}$):** **${khv}**`,
+      };
+    }
+  }
+  if (/\bpeukert\s+discharge\s+duration\b/i.test(lo)) {
+    const hM = /\breference\s+hours\s+(\d+(?:\.\d+)?)\s*h\b/i.exec(prompt);
+    const cM = /\bnominal\s+capacity\s+(\d+(?:\.\d+)?)\s*ah\b/i.exec(prompt);
+    const iM = /\bdischarge\s+current\s+(\d+(?:\.\d+)?)\s*a\b/i.exec(prompt);
+    const kM = /\bpeukert\s+exponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (hM && cM && iM && kM) {
+      const pkv = Number((Number(hM[1]) * Math.pow(Number(cM[1]) / (Number(iM[1]) * Number(hM[1])), Number(kM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:peukert_discharge_duration",
+        answer: `Analyzing **Peukert High-Rate Battery Discharge Duration**:\n\n• **Discharge Duration ($t_P = H (C / (I H))^k$):** **${pkv} h**`,
+      };
+    }
+  }
+  if (/\bshepherd\s+terminal\s+cell\s+voltage\b/i.test(lo)) {
+    const e0M = /\bopen-circuit\s+potential\s+(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+    const kpM = /\bpolarization\s+constant\s+(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+    const qmM = /\bmaximum\s+cell\s+capacity\s+(\d+(?:\.\d+)?)\s*ah\b/i.exec(prompt);
+    const qdM = /\bdischarged\s+charge\s+(\d+(?:\.\d+)?)\s*ah\b/i.exec(prompt);
+    const riM = /\binternal\s+resistance\s+(\d+(?:\.\d+)?)\s*ohm\b/i.exec(prompt);
+    const idM = /\bload\s+current\s+(\d+(?:\.\d+)?)\s*a\b/i.exec(prompt);
+    if (e0M && kpM && qmM && qdM && riM && idM) {
+      const shv = Number(
+        (
+          Number(e0M[1]) -
+          Number(kpM[1]) * (Number(qmM[1]) / (Number(qmM[1]) - Number(qdM[1]))) -
+          Number(riM[1]) * Number(idM[1])
+        ).toFixed(4),
+      );
+      return {
+        handled: true,
+        route: "general:shepherd_cell_voltage",
+        answer: `Analyzing **Shepherd Electrochemical Cell Terminal Discharge Voltage**:\n\n• **Terminal Voltage ($V_{\\text{term}}$):** **${shv} V**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

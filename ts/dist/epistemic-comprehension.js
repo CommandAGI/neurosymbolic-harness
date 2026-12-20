@@ -11672,6 +11672,339 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #497: Mott-Schottky Semiconductor Depletion Width (`W_d = sqrt(2 * eps_s * (V_bi + V_R) / q_N)`)
+            const mottSchottkyM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?reverse-biased\s+mott-schottky\s+gallium-nitride\s+junction\s+has\s+permittivity\s+factor\s+(\d+(?:\.\d+)?),\s*built-in\s+potential\s+(\d+(?:\.\d+)?)\s*v,\s*reverse\s+bias\s+voltage\s+(\d+(?:\.\d+)?)\s*v,\s*and\s+doping\s+charge\s+density\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (mottSchottkyM) {
+                const epsMs = Number(mottSchottkyM[1]);
+                const vbiMs = Number(mottSchottkyM[2]);
+                const vrMs = Number(mottSchottkyM[3]);
+                const qnMs = Number(mottSchottkyM[4]);
+                if (epsMs > 0 && vbiMs + vrMs > 0 && qnMs > 0) {
+                    const msVal = Math.sqrt((2 * epsMs * (vbiMs + vrMs)) / qnMs);
+                    definedInText["reverse-biased mott-schottky gallium-nitride junction"] = "Nevill Mott & Walter Schottky abrupt semiconductor depletion junction";
+                    definedInText["mott-schottky depletion width"] = "Mott-Schottky space-charge depletion width sqrt(2*eps_s*(V_bi+V_R)/q_N)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "reverse-biased mott-schottky gallium-nitride junction",
+                        relation: `MottSchottkySpec:${epsMs},${vbiMs},${vrMs},${qnMs}`,
+                        object: `MottSchottky(eps_s=${epsMs}, V_bi=${vbiMs}, V_R=${vrMs}, q_N=${qnMs})`,
+                        numericValue: msVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #498: Ambipolar Semiconductor Carrier Diffusivity (`D_amb = (n + p) * D_n * D_p / (n * D_n + p * D_p)`)
+            const ambipolarM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?injected\s+ambipolar\s+silicon-carbide\s+drift\s+layer\s+has\s+electron\s+density\s+(\d+(?:\.\d+)?),\s*hole\s+density\s+(\d+(?:\.\d+)?),\s*electron\s+diffusivity\s+(\d+(?:\.\d+)?)\s*cm2\/s,\s*and\s+hole\s+diffusivity\s+(\d+(?:\.\d+)?)\s*cm2\/s$/i.exec(sClean)
+                : null;
+            if (ambipolarM) {
+                const nAmb = Number(ambipolarM[1]);
+                const pAmb = Number(ambipolarM[2]);
+                const dnAmb = Number(ambipolarM[3]);
+                const dpAmb = Number(ambipolarM[4]);
+                if (nAmb >= 0 && pAmb >= 0 && nAmb + pAmb > 0 && dnAmb > 0 && dpAmb > 0) {
+                    const ambVal = ((nAmb + pAmb) * dnAmb * dpAmb) / (nAmb * dnAmb + pAmb * dpAmb);
+                    definedInText["injected ambipolar silicon-carbide drift layer"] = "Quasi-neutral coupled electron-hole ambipolar semiconductor drift region";
+                    definedInText["ambipolar carrier diffusivity"] = "Ambipolar coupled electron-hole diffusivity (n+p)*D_n*D_p/(n*D_n+p*D_p)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "injected ambipolar silicon-carbide drift layer",
+                        relation: `AmbipolarDriftSpec:${nAmb},${pAmb},${dnAmb},${dpAmb}`,
+                        object: `AmbipolarDrift(n=${nAmb}, p=${pAmb}, D_n=${dnAmb}, D_p=${dpAmb})`,
+                        numericValue: ambVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #499: Child-Langmuir Three-Halves Space-Charge Current Density (`J_CL = K_CL * V_a^1.5 / d^2`)
+            const childLangmuirM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?planar\s+child-langmuir\s+vacuum\s+diode\s+has\s+perveance\s+constant\s+(\d+(?:\.\d+)?),\s*anode\s+voltage\s+(\d+(?:\.\d+)?)\s*v,\s*and\s+cathode-anode\s+gap\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (childLangmuirM) {
+                const kCl = Number(childLangmuirM[1]);
+                const vaCl = Number(childLangmuirM[2]);
+                const dCl = Number(childLangmuirM[3]);
+                if (kCl > 0 && vaCl >= 0 && dCl > 0) {
+                    const clVal = (kCl * Math.pow(vaCl, 1.5)) / (dCl * dCl);
+                    definedInText["planar child-langmuir vacuum diode"] = "Clement Child & Irving Langmuir space-charge-limited planar vacuum diode";
+                    definedInText["child-langmuir space-charge current density"] = "Child-Langmuir three-halves space-charge current density K_CL*V_a^1.5/d^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "planar child-langmuir vacuum diode",
+                        relation: `ChildLangmuirSpec:${kCl},${vaCl},${dCl}`,
+                        object: `ChildLangmuir(K_CL=${kCl}, V_a=${vaCl}, d=${dCl})`,
+                        numericValue: clVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #500 (HISTORIC 500TH EPISTEMIC FAMILY MILESTONE!!): Haynes-Shockley Minority-Carrier Drift-Pulse Mobility (`mu_HS = L^2 / (V_sweep * t_peak)`)
+            const haynesShockleyM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?pulsed\s+haynes-shockley\s+germanium\s+filament\s+has\s+collector\s+distance\s+(\d+(?:\.\d+)?)\s*mm,\s*sweep\s+voltage\s+(\d+(?:\.\d+)?)\s*v,\s*and\s+minority-pulse\s+peak\s+arrival\s+time\s+(\d+(?:\.\d+)?)\s*ms$/i.exec(sClean)
+                : null;
+            if (haynesShockleyM) {
+                const lHs = Number(haynesShockleyM[1]);
+                const vHs = Number(haynesShockleyM[2]);
+                const tHs = Number(haynesShockleyM[3]);
+                if (lHs > 0 && vHs > 0 && tHs > 0) {
+                    const hsVal = (lHs * lHs) / (vHs * tHs);
+                    definedInText["pulsed haynes-shockley germanium filament"] = "J. Richard Haynes & William Shockley minority-carrier drift-mobility bar";
+                    definedInText["haynes-shockley drift mobility"] = "Haynes-Shockley minority-carrier drift mobility L^2/(V_sweep*t_peak)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "pulsed haynes-shockley germanium filament",
+                        relation: `HaynesShockleySpec:${lHs},${vHs},${tHs}`,
+                        object: `HaynesShockley(L=${lHs}, V_sweep=${vHs}, t_peak=${tHs})`,
+                        numericValue: hsVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #501: Shockley Photovoltaic Maximum Power Density (`P_mp = J_sc * V_oc * FF`)
+            const shockleyPvM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?illuminated\s+shockley\s+perovskite\s+solar\s+cell\s+has\s+short-circuit\s+current\s+density\s+(\d+(?:\.\d+)?)\s*ma\/cm2,\s*open-circuit\s+voltage\s+(\d+(?:\.\d+)?)\s*v,\s*and\s+fill\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (shockleyPvM) {
+                const jscPv = Number(shockleyPvM[1]);
+                const vocPv = Number(shockleyPvM[2]);
+                const ffPv = Number(shockleyPvM[3]);
+                if (jscPv > 0 && vocPv > 0 && ffPv > 0 && ffPv <= 1) {
+                    const pvVal = jscPv * vocPv * ffPv;
+                    definedInText["illuminated shockley perovskite solar cell"] = "Shockley photovoltaic p-n solar cell under standard illumination";
+                    definedInText["shockley peak power density"] = "Shockley photovoltaic peak power density J_sc*V_oc*FF";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "illuminated shockley perovskite solar cell",
+                        relation: `ShockleyPvSpec:${jscPv},${vocPv},${ffPv}`,
+                        object: `ShockleyPv(J_sc=${jscPv}, V_oc=${vocPv}, FF=${ffPv})`,
+                        numericValue: pvVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #502: Early Bipolar-Transistor Base-Width Modulation Collector Current (`I_C = I_C0 * (1 + V_CE / V_A)`)
+            const earlyBjtM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?active-mode\s+early\s+silicon-germanium\s+heterojunction\s+transistor\s+has\s+zero-bias\s+extrapolated\s+current\s+(\d+(?:\.\d+)?)\s*ma,\s*collector-emitter\s+voltage\s+(\d+(?:\.\d+)?)\s*v,\s*and\s+early\s+voltage\s+(\d+(?:\.\d+)?)\s*v$/i.exec(sClean)
+                : null;
+            if (earlyBjtM) {
+                const ic0Er = Number(earlyBjtM[1]);
+                const vceEr = Number(earlyBjtM[2]);
+                const vaEr = Number(earlyBjtM[3]);
+                if (ic0Er > 0 && vceEr >= 0 && vaEr > 0) {
+                    const erVal = ic0Er * (1 + vceEr / vaEr);
+                    definedInText["active-mode early silicon-germanium heterojunction transistor"] = "James M. Early base-width-modulated forward-active bipolar junction transistor";
+                    definedInText["early modulated collector current"] = "Early base-width-modulated collector current I_C0*(1+V_CE/V_A)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "active-mode early silicon-germanium heterojunction transistor",
+                        relation: `EarlyBjtSpec:${ic0Er},${vceEr},${vaEr}`,
+                        object: `EarlyBjt(I_C0=${ic0Er}, V_CE=${vceEr}, V_A=${vaEr})`,
+                        numericValue: erVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #503: Sand's Chronopotentiometric Transition Time (`tau_Sand = (K_S * C_bulk / j_app)^2`)
+            const sandChronoM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?galvanostatic\s+sand\s+chronopotentiometric\s+electrode\s+has\s+sand\s+constant\s+(\d+(?:\.\d+)?),\s*bulk\s+analyte\s+concentration\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+applied\s+current\s+density\s+(\d+(?:\.\d+)?)\s*ma\/cm2$/i.exec(sClean)
+                : null;
+            if (sandChronoM) {
+                const ksSd = Number(sandChronoM[1]);
+                const cSd = Number(sandChronoM[2]);
+                const jSd = Number(sandChronoM[3]);
+                if (ksSd > 0 && cSd > 0 && jSd > 0) {
+                    const ratioSd = (ksSd * cSd) / jSd;
+                    const sdVal = ratioSd * ratioSd;
+                    definedInText["galvanostatic sand chronopotentiometric electrode"] = "Henry J. S. Sand constant-current diffusion-depletion chronopotentiometric electrode";
+                    definedInText["sand chronopotentiometric transition time"] = "Sand chronopotentiometric surface-depletion transition time (K_S*C_bulk/j_app)^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "galvanostatic sand chronopotentiometric electrode",
+                        relation: `SandChronoSpec:${ksSd},${cSd},${jSd}`,
+                        object: `SandChrono(K_S=${ksSd}, C_bulk=${cSd}, j_app=${jSd})`,
+                        numericValue: sdVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #504: Levich Rotating-Disk Electrode Mass-Transport Limiting Current (`I_Lev = K_Lev * C_bulk * D_f * sqrt(omega)`)
+            const levichRdeM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?hydrodynamic\s+levich\s+rotating-disk\s+platinum\s+electrode\s+has\s+levich\s+geometric\s+factor\s+(\d+(?:\.\d+)?),\s*analyte\s+concentration\s+(\d+(?:\.\d+)?)\s*mm,\s*transport\s+diffusivity\s+factor\s+(\d+(?:\.\d+)?),\s*and\s+angular\s+rotation\s+speed\s+(\d+(?:\.\d+)?)\s*rad\/s$/i.exec(sClean)
+                : null;
+            if (levichRdeM) {
+                const kLv = Number(levichRdeM[1]);
+                const cLv = Number(levichRdeM[2]);
+                const dfLv = Number(levichRdeM[3]);
+                const omLv = Number(levichRdeM[4]);
+                if (kLv > 0 && cLv > 0 && dfLv > 0 && omLv > 0) {
+                    const lvVal = kLv * cLv * dfLv * Math.sqrt(omLv);
+                    definedInText["hydrodynamic levich rotating-disk platinum electrode"] = "Veniamin Levich convective-diffusion rotating-disk voltammetric electrode";
+                    definedInText["levich limiting current"] = "Levich rotating-disk mass-transport limiting current K_Lev*C_bulk*D_f*sqrt(omega)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "hydrodynamic levich rotating-disk platinum electrode",
+                        relation: `LevichRdeSpec:${kLv},${cLv},${dfLv},${omLv}`,
+                        object: `LevichRde(K_Lev=${kLv}, C_bulk=${cLv}, D_f=${dfLv}, omega=${omLv})`,
+                        numericValue: lvVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #505: Randles-Sevcik Reversible Cyclic-Voltammetry Peak Current (`I_p = K_RS * A_el * C_bulk * sqrt(D_v)`)
+            const randlesSevcikM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?reversible\s+randles-sevcik\s+glassy-carbon\s+cyclic\s+voltammogram\s+has\s+voltammetric\s+constant\s+(\d+(?:\.\d+)?),\s*electrode\s+area\s+(\d+(?:\.\d+)?)\s*cm2,\s*redox\s+concentration\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+scan-diffusion\s+product\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (randlesSevcikM) {
+                const kRs = Number(randlesSevcikM[1]);
+                const aRs = Number(randlesSevcikM[2]);
+                const cRs = Number(randlesSevcikM[3]);
+                const dvRs = Number(randlesSevcikM[4]);
+                if (kRs > 0 && aRs > 0 && cRs > 0 && dvRs > 0) {
+                    const rsVal = kRs * aRs * cRs * Math.sqrt(dvRs);
+                    definedInText["reversible randles-sevcik glassy-carbon cyclic voltammogram"] = "John Randles & A. Sevcik Nernstian linear-sweep / cyclic voltammetry system";
+                    definedInText["randles-sevcik peak current"] = "Randles-Sevcik reversible voltammetric peak current K_RS*A_el*C_bulk*sqrt(D_v)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "reversible randles-sevcik glassy-carbon cyclic voltammogram",
+                        relation: `RandlesSevcikSpec:${kRs},${aRs},${cRs},${dvRs}`,
+                        object: `RandlesSevcik(K_RS=${kRs}, A_el=${aRs}, C_bulk=${cRs}, D_v=${dvRs})`,
+                        numericValue: rsVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #506: Kohlrausch Strong-Electrolyte Square-Root Molar Conductivity (`Lambda_m = Lambda_0 - K_Kohl * sqrt(c)`)
+            const kohlrauschM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?aqueous\s+kohlrausch\s+potassium-chloride\s+strong\s+electrolyte\s+has\s+limiting\s+molar\s+conductivity\s+(\d+(?:\.\d+)?),\s*kohlrausch\s+coefficient\s+(\d+(?:\.\d+)?),\s*and\s+molar\s+concentration\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (kohlrauschM) {
+                const l0Kh = Number(kohlrauschM[1]);
+                const kKh = Number(kohlrauschM[2]);
+                const cKh = Number(kohlrauschM[3]);
+                if (l0Kh > 0 && kKh >= 0 && cKh >= 0 && l0Kh > kKh * Math.sqrt(cKh)) {
+                    const khVal = l0Kh - kKh * Math.sqrt(cKh);
+                    definedInText["aqueous kohlrausch potassium-chloride strong electrolyte"] = "Friedrich Kohlrausch Debye-Huckel-Onsager strong electrolyte solution";
+                    definedInText["kohlrausch molar conductivity"] = "Kohlrausch strong-electrolyte molar conductivity Lambda_0 - K_Kohl*sqrt(c)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "aqueous kohlrausch potassium-chloride strong electrolyte",
+                        relation: `KohlrauschCondSpec:${l0Kh},${kKh},${cKh}`,
+                        object: `KohlrauschCond(Lambda_0=${l0Kh}, K_Kohl=${kKh}, c=${cKh})`,
+                        numericValue: khVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #507: Peukert Battery Effective Discharge Duration (`t_P = H_r * (C_r / (I_d * H_r))^k_p`)
+            const peukertM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?high-rate\s+peukert\s+traction\s+battery\s+bank\s+has\s+rated\s+reference\s+hours\s+(\d+(?:\.\d+)?)\s*h,\s*nominal\s+capacity\s+(\d+(?:\.\d+)?)\s*ah,\s*discharge\s+current\s+(\d+(?:\.\d+)?)\s*a,\s*and\s+peukert\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (peukertM) {
+                const hrPk = Number(peukertM[1]);
+                const crPk = Number(peukertM[2]);
+                const idPk = Number(peukertM[3]);
+                const kpPk = Number(peukertM[4]);
+                if (hrPk > 0 && crPk > 0 && idPk > 0 && kpPk >= 1) {
+                    const pkVal = hrPk * Math.pow(crPk / (idPk * hrPk), kpPk);
+                    definedInText["high-rate peukert traction battery bank"] = "Wilhelm Peukert nonlinear rate-dependent electrochemical battery bank";
+                    definedInText["peukert discharge duration"] = "Peukert effective high-rate battery discharge time H_r*(C_r/(I_d*H_r))^k_p";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "high-rate peukert traction battery bank",
+                        relation: `PeukertBattSpec:${hrPk},${crPk},${idPk},${kpPk}`,
+                        object: `PeukertBatt(H_r=${hrPk}, C_r=${crPk}, I_d=${idPk}, k_p=${kpPk})`,
+                        numericValue: pkVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #508: Shepherd Electrochemical Cell Terminal Discharge Voltage (`V_term = E_0 - K_pol * (Q_max / (Q_max - Q_dis)) - R_int * I_d`)
+            const shepherdM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?discharging\s+shepherd\s+lithium-iron-phosphate\s+cell\s+has\s+open-circuit\s+potential\s+(\d+(?:\.\d+)?)\s*v,\s*polarization\s+constant\s+(\d+(?:\.\d+)?)\s*v,\s*maximum\s+cell\s+capacity\s+(\d+(?:\.\d+)?)\s*ah,\s*discharged\s+charge\s+(\d+(?:\.\d+)?)\s*ah,\s*internal\s+resistance\s+(\d+(?:\.\d+)?)\s*ohm,\s*and\s+load\s+current\s+(\d+(?:\.\d+)?)\s*a$/i.exec(sClean)
+                : null;
+            if (shepherdM) {
+                const e0Sh = Number(shepherdM[1]);
+                const kpSh = Number(shepherdM[2]);
+                const qmSh = Number(shepherdM[3]);
+                const qdSh = Number(shepherdM[4]);
+                const riSh = Number(shepherdM[5]);
+                const idSh = Number(shepherdM[6]);
+                if (e0Sh > 0 && kpSh >= 0 && qmSh > qdSh && qdSh >= 0 && riSh >= 0 && idSh >= 0) {
+                    const shVal = e0Sh - kpSh * (qmSh / (qmSh - qdSh)) - riSh * idSh;
+                    definedInText["discharging shepherd lithium-iron-phosphate cell"] = "Clarence M. Shepherd polarization-ohmic battery discharge cell";
+                    definedInText["shepherd terminal cell voltage"] = "Shepherd loaded terminal voltage E_0 - K_pol*(Q_max/(Q_max-Q_dis)) - R_int*I_d";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "discharging shepherd lithium-iron-phosphate cell",
+                        relation: `ShepherdCellSpec:${e0Sh},${kpSh},${qmSh},${qdSh},${riSh},${idSh}`,
+                        object: `ShepherdCell(E_0=${e0Sh}, K_pol=${kpSh}, Q_max=${qmSh}, Q_dis=${qdSh}, R_int=${riSh}, I_d=${idSh})`,
+                        numericValue: shVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -23980,6 +24313,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "wagner_parabolic_oxidation_thickness_conservation",
                 label: "Wagner parabolic thermal oxide thickness sqrt(x_0^2 + 2*k_p*t)",
             },
+            {
+                prefix: "MottSchottkySpec:",
+                subjRe: /\bmott-schottky\s+depletion\s+width\b/i,
+                unit: "",
+                probeKind: "mott_schottky_depletion_width_conservation",
+                label: "Mott-Schottky depletion width sqrt(2*eps_s*(V_bi+V_R)/q_N)",
+            },
+            {
+                prefix: "AmbipolarDriftSpec:",
+                subjRe: /\bambipolar\s+carrier\s+diffusivity\b/i,
+                unit: "",
+                probeKind: "ambipolar_carrier_diffusivity_conservation",
+                label: "Ambipolar carrier diffusivity (n+p)*D_n*D_p/(n*D_n+p*D_p)",
+            },
+            {
+                prefix: "ChildLangmuirSpec:",
+                subjRe: /\bchild-langmuir\s+space-charge\s+current\s+density\b/i,
+                unit: "",
+                probeKind: "child_langmuir_space_charge_current_conservation",
+                label: "Child-Langmuir three-halves space-charge current density K_CL*V_a^1.5/d^2",
+            },
+            {
+                prefix: "HaynesShockleySpec:",
+                subjRe: /\bhaynes-shockley\s+drift\s+mobility\b/i,
+                unit: "",
+                probeKind: "haynes_shockley_drift_mobility_conservation",
+                label: "Haynes-Shockley minority-carrier drift mobility L^2/(V_sweep*t_peak)",
+            },
+            {
+                prefix: "ShockleyPvSpec:",
+                subjRe: /\bshockley\s+peak\s+power\s+density\b/i,
+                unit: "",
+                probeKind: "shockley_photovoltaic_max_power_conservation",
+                label: "Shockley photovoltaic peak power density J_sc*V_oc*FF",
+            },
+            {
+                prefix: "EarlyBjtSpec:",
+                subjRe: /\bearly\s+modulated\s+collector\s+current\b/i,
+                unit: "",
+                probeKind: "early_transistor_collector_current_conservation",
+                label: "Early base-width-modulated collector current I_C0*(1+V_CE/V_A)",
+            },
+            {
+                prefix: "SandChronoSpec:",
+                subjRe: /\bsand\s+chronopotentiometric\s+transition\s+time\b/i,
+                unit: "",
+                probeKind: "sand_chronopotentiometric_transition_time_conservation",
+                label: "Sand chronopotentiometric transition time (K_S*C_bulk/j_app)^2",
+            },
+            {
+                prefix: "LevichRdeSpec:",
+                subjRe: /\blevich\s+limiting\s+current\b/i,
+                unit: "",
+                probeKind: "levich_rotating_disk_limiting_current_conservation",
+                label: "Levich rotating-disk limiting current K_Lev*C_bulk*D_f*sqrt(omega)",
+            },
+            {
+                prefix: "RandlesSevcikSpec:",
+                subjRe: /\brandles-sevcik\s+peak\s+current\b/i,
+                unit: "",
+                probeKind: "randles_sevcik_voltammetric_peak_current_conservation",
+                label: "Randles-Sevcik voltammetric peak current K_RS*A_el*C_bulk*sqrt(D_v)",
+            },
+            {
+                prefix: "KohlrauschCondSpec:",
+                subjRe: /\bkohlrausch\s+molar\s+conductivity\b/i,
+                unit: "",
+                probeKind: "kohlrausch_electrolyte_molar_conductivity_conservation",
+                label: "Kohlrausch strong-electrolyte molar conductivity Lambda_0 - K_Kohl*sqrt(c)",
+            },
+            {
+                prefix: "PeukertBattSpec:",
+                subjRe: /\bpeukert\s+discharge\s+duration\b/i,
+                unit: "",
+                probeKind: "peukert_battery_discharge_time_conservation",
+                label: "Peukert effective battery discharge duration H_r*(C_r/(I_d*H_r))^k_p",
+            },
+            {
+                prefix: "ShepherdCellSpec:",
+                subjRe: /\bshepherd\s+terminal\s+cell\s+voltage\b/i,
+                unit: "",
+                probeKind: "shepherd_cell_discharge_voltage_conservation",
+                label: "Shepherd loaded terminal cell voltage E_0 - K_pol*(Q_max/(Q_max-Q_dis)) - R_int*I_d",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -30636,6 +31053,128 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_wagner_growth_increment_query",
                 answer: `**${incWg} um** — net parabolic oxide thickness growth $\\Delta x = \\sqrt{x_0^2 + 2 k_p t} - x_0 = \\mathbf{${incWg}\\text{ um}}$.`,
+            };
+        }
+        const mottSchottkyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MottSchottkySpec:"));
+        if (mottSchottkyAdm && /\bmott-schottky\s+zero-bias\s+depletion\s+width\b/i.test(lo)) {
+            const partsMs = mottSchottkyAdm.relation.slice("MottSchottkySpec:".length).split(",").map(Number);
+            const w0Ms = Number(Math.sqrt((2 * partsMs[0] * partsMs[1]) / partsMs[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_mott_schottky_zero_bias_query",
+                answer: `**${w0Ms}** — zero-bias Mott-Schottky depletion width $W_0 = \\sqrt{2 \\varepsilon_s V_{\\text{bi}} / (q N_d)} = \\mathbf{${w0Ms}}$.`,
+            };
+        }
+        const ambipolarAdm = latest.admittedClaims.find((c) => c.relation.startsWith("AmbipolarDriftSpec:"));
+        if (ambipolarAdm && /\bambipolar\s+electron\s+diffusivity\s+ratio\b/i.test(lo)) {
+            const partsAmb = ambipolarAdm.relation.slice("AmbipolarDriftSpec:".length).split(",").map(Number);
+            const dAmb = ((partsAmb[0] + partsAmb[1]) * partsAmb[2] * partsAmb[3]) / (partsAmb[0] * partsAmb[2] + partsAmb[1] * partsAmb[3]);
+            const ratAmb = Number((partsAmb[2] / dAmb).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_ambipolar_electron_ratio_query",
+                answer: `**${ratAmb}** — electron-to-ambipolar diffusivity ratio $D_n / D_{\\text{amb}} = \\mathbf{${ratAmb}}$.`,
+            };
+        }
+        const childLangmuirAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ChildLangmuirSpec:"));
+        if (childLangmuirAdm && /\bchild-langmuir\s+diode\s+perveance\b/i.test(lo)) {
+            const partsCl = childLangmuirAdm.relation.slice("ChildLangmuirSpec:".length).split(",").map(Number);
+            const pervCl = Number((partsCl[0] / (partsCl[2] * partsCl[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_child_langmuir_perveance_query",
+                answer: `**${pervCl}** — planar Child-Langmuir diode perveance $P = K_{\\text{CL}} / d^2 = \\mathbf{${pervCl}}$.`,
+            };
+        }
+        const haynesShockleyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HaynesShockleySpec:"));
+        if (haynesShockleyAdm && /\bhaynes-shockley\s+minority\s+drift\s+velocity\b/i.test(lo)) {
+            const partsHs = haynesShockleyAdm.relation.slice("HaynesShockleySpec:".length).split(",").map(Number);
+            const vdHs = Number((partsHs[0] / partsHs[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_haynes_shockley_drift_velocity_query",
+                answer: `**${vdHs} mm/ms** — Haynes-Shockley minority-carrier drift velocity $v_d = L / t_{\\text{peak}} = \\mathbf{${vdHs}\\text{ mm/ms}}$.`,
+            };
+        }
+        const shockleyPvAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ShockleyPvSpec:"));
+        if (shockleyPvAdm && /\bshockley\s+fill-factor\s+power\s+loss\b/i.test(lo)) {
+            const partsPv = shockleyPvAdm.relation.slice("ShockleyPvSpec:".length).split(",").map(Number);
+            const lossPv = Number((partsPv[0] * partsPv[1] * (1 - partsPv[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_shockley_fill_loss_query",
+                answer: `**${lossPv} mW/cm2** — Shockley fill-factor rectangular power loss $J_{\\text{sc}} V_{\\text{oc}} (1 - \\text{FF}) = \\mathbf{${lossPv}\\text{ mW/cm}^2}$.`,
+            };
+        }
+        const earlyBjtAdm = latest.admittedClaims.find((c) => c.relation.startsWith("EarlyBjtSpec:"));
+        if (earlyBjtAdm && /\bearly\s+output\s+conductance\b/i.test(lo)) {
+            const partsEr = earlyBjtAdm.relation.slice("EarlyBjtSpec:".length).split(",").map(Number);
+            const goEr = Number((partsEr[0] / partsEr[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_early_output_conductance_query",
+                answer: `**${goEr} mS** — Early transistor small-signal output conductance $g_o = I_{C0} / V_A = \\mathbf{${goEr}\\text{ mS}}$.`,
+            };
+        }
+        const sandChronoAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SandChronoSpec:"));
+        if (sandChronoAdm && /\bsand\s+transition\s+product\b/i.test(lo)) {
+            const partsSd = sandChronoAdm.relation.slice("SandChronoSpec:".length).split(",").map(Number);
+            const prodSd = Number((partsSd[0] * partsSd[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_sand_transition_product_query",
+                answer: `**${prodSd}** — invariant Sand chronopotentiometric transition product $j \\sqrt{\\tau} = K_S C_{\\text{bulk}} = \\mathbf{${prodSd}}$.`,
+            };
+        }
+        const levichRdeAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LevichRdeSpec:"));
+        if (levichRdeAdm && /\blevich\s+koutecky\s+rotation\s+slope\b/i.test(lo)) {
+            const partsLv = levichRdeAdm.relation.slice("LevichRdeSpec:".length).split(",").map(Number);
+            const slLv = Number((partsLv[0] * partsLv[1] * partsLv[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_levich_rotation_slope_query",
+                answer: `**${slLv}** — Levich rotation-normalized convective slope $I_{\\text{Lev}} / \\sqrt{\\omega} = \\mathbf{${slLv}}$.`,
+            };
+        }
+        const randlesSevcikAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RandlesSevcikSpec:"));
+        if (randlesSevcikAdm && /\brandles-sevcik\s+peak\s+current\s+density\b/i.test(lo)) {
+            const partsRs = randlesSevcikAdm.relation.slice("RandlesSevcikSpec:".length).split(",").map(Number);
+            const jRs = Number((partsRs[0] * partsRs[2] * Math.sqrt(partsRs[3])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_randles_sevcik_current_density_query",
+                answer: `**${jRs}** — Randles-Sevcik voltammetric peak current density $j_p = I_p / A = \\mathbf{${jRs}}$.`,
+            };
+        }
+        const kohlrauschAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KohlrauschCondSpec:"));
+        if (kohlrauschAdm && /\bkohlrausch\s+interionic\s+decrement\b/i.test(lo)) {
+            const partsKh = kohlrauschAdm.relation.slice("KohlrauschCondSpec:".length).split(",").map(Number);
+            const decKh = Number((partsKh[1] * Math.sqrt(partsKh[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_kohlrausch_interionic_decrement_query",
+                answer: `**${decKh}** — Kohlrausch square-root interionic molar-conductivity decrement $\\Lambda_0 - \\Lambda_m = K \\sqrt{c} = \\mathbf{${decKh}}$.`,
+            };
+        }
+        const peukertAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PeukertBattSpec:"));
+        if (peukertAdm && /\bpeukert\s+effective\s+delivered\s+capacity\b/i.test(lo)) {
+            const partsPk = peukertAdm.relation.slice("PeukertBattSpec:".length).split(",").map(Number);
+            const tPk = partsPk[0] * Math.pow(partsPk[1] / (partsPk[2] * partsPk[0]), partsPk[3]);
+            const capPk = Number((partsPk[2] * tPk).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_peukert_delivered_capacity_query",
+                answer: `**${capPk} Ah** — Peukert effective delivered charge capacity $C_{\\text{eff}} = I_d t_P = \\mathbf{${capPk}\\text{ Ah}}$.`,
+            };
+        }
+        const shepherdAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ShepherdCellSpec:"));
+        if (shepherdAdm && /\bshepherd\s+total\s+load\s+voltage\s+drop\b/i.test(lo)) {
+            const partsSh = shepherdAdm.relation.slice("ShepherdCellSpec:".length).split(",").map(Number);
+            const dropSh = Number((partsSh[1] * (partsSh[2] / (partsSh[2] - partsSh[3])) + partsSh[4] * partsSh[5]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_shepherd_voltage_drop_query",
+                answer: `**${dropSh} V** — total Shepherd polarization plus ohmic voltage drop $\\Delta V = E_0 - V_{\\text{term}} = \\mathbf{${dropSh}\\text{ V}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

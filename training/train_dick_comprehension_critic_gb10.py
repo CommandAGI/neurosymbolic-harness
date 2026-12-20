@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 496 structural families (Wave 274 — 496 Families & Critic v70!!)
-                variant = (i // 2) % 492
+                # Genuinely understood across 508 structural families (Wave 280 — 500+ EPISTEMIC FAMILIES & Critic v71!!)
+                variant = (i // 2) % 504
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1569,6 +1569,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w269_ok[variant - 479]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 491 <= variant <= 502:
+                    w275_ok = [
+                        "A reverse-biased Mott-Schottky gallium-nitride junction has permittivity factor 9, built-in potential 2 V, reverse bias voltage 6 V, and doping charge density 9. Mott-Schottky depletion width is 4.",
+                        "An injected Ambipolar silicon-carbide drift layer has electron density 3, hole density 1, electron diffusivity 30 cm2/s, and hole diffusivity 10 cm2/s. Ambipolar carrier diffusivity is 12.",
+                        "A planar Child-Langmuir vacuum diode has perveance constant 9, anode voltage 4 V, and cathode-anode gap 3 mm. Child-Langmuir space-charge current density is 8.",
+                        "A pulsed Haynes-Shockley germanium filament has collector distance 6 mm, sweep voltage 12 V, and minority-pulse peak arrival time 0.5 ms. Haynes-Shockley drift mobility is 6.",
+                        "An illuminated Shockley perovskite solar cell has short-circuit current density 25 mA/cm2, open-circuit voltage 1.2 V, and fill factor 0.8. Shockley peak power density is 24.",
+                        "An active-mode Early silicon-germanium heterojunction transistor has zero-bias extrapolated current 5 mA, collector-emitter voltage 12 V, and Early voltage 40 V. Early modulated collector current is 6.5.",
+                        "A galvanostatic Sand chronopotentiometric electrode has Sand constant 8, bulk analyte concentration 3 mM, and applied current density 6 mA/cm2. Sand chronopotentiometric transition time is 16.",
+                        "A hydrodynamic Levich rotating-disk platinum electrode has Levich geometric factor 2.5, analyte concentration 4 mM, transport diffusivity factor 1.2, and angular rotation speed 25 rad/s. Levich limiting current is 60.",
+                        "A reversible Randles-Sevcik glassy-carbon cyclic voltammogram has voltammetric constant 2.5, electrode area 0.4 cm2, redox concentration 5 mM, and scan-diffusion product 9. Randles-Sevcik peak current is 15.",
+                        "An aqueous Kohlrausch potassium-chloride strong electrolyte has limiting molar conductivity 150, Kohlrausch coefficient 90, and molar concentration 0.04 M. Kohlrausch molar conductivity is 132.",
+                        "A high-rate Peukert traction battery bank has rated reference hours 20 h, nominal capacity 160 Ah, discharge current 32 A, and Peukert exponent 1.5. Peukert discharge duration is 2.5.",
+                        "A discharging Shepherd lithium-iron-phosphate cell has open-circuit potential 3.4 V, polarization constant 0.08 V, maximum cell capacity 50 Ah, discharged charge 30 Ah, internal resistance 0.02 ohm, and load current 15 A. Shepherd terminal cell voltage is 2.9.",
+                    ]
+                    txt = w275_ok[variant - 491]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1665,7 +1682,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 496 physical/conservation/bound laws (Wave 274 — 496 Families & Critic v70!!)
-                sub = (i // 8) % 488
+                sub = (i // 8) % 500
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2506,6 +2523,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A thermally-grown Wagner silicon-dioxide film has initial oxide thickness 6 um, parabolic rate constant 4 um2/h, and oxidation duration 8 h. Wagner final oxide thickness is 14.",
                     ]
                     txt = w269_bad[sub - 475]
+                elif 487 <= sub <= 498:
+                    w275_bad = [
+                        "A reverse-biased Mott-Schottky gallium-nitride junction has permittivity factor 9, built-in potential 2 V, reverse bias voltage 6 V, and doping charge density 9. Mott-Schottky depletion width is 6.5.",
+                        "An injected Ambipolar silicon-carbide drift layer has electron density 3, hole density 1, electron diffusivity 30 cm2/s, and hole diffusivity 10 cm2/s. Ambipolar carrier diffusivity is 18.",
+                        "A planar Child-Langmuir vacuum diode has perveance constant 9, anode voltage 4 V, and cathode-anode gap 3 mm. Child-Langmuir space-charge current density is 13.",
+                        "A pulsed Haynes-Shockley germanium filament has collector distance 6 mm, sweep voltage 12 V, and minority-pulse peak arrival time 0.5 ms. Haynes-Shockley drift mobility is 9.5.",
+                        "An illuminated Shockley perovskite solar cell has short-circuit current density 25 mA/cm2, open-circuit voltage 1.2 V, and fill factor 0.8. Shockley peak power density is 29.",
+                        "An active-mode Early silicon-germanium heterojunction transistor has zero-bias extrapolated current 5 mA, collector-emitter voltage 12 V, and Early voltage 40 V. Early modulated collector current is 8.4.",
+                        "A galvanostatic Sand chronopotentiometric electrode has Sand constant 8, bulk analyte concentration 3 mM, and applied current density 6 mA/cm2. Sand chronopotentiometric transition time is 25.",
+                        "A hydrodynamic Levich rotating-disk platinum electrode has Levich geometric factor 2.5, analyte concentration 4 mM, transport diffusivity factor 1.2, and angular rotation speed 25 rad/s. Levich limiting current is 82.",
+                        "A reversible Randles-Sevcik glassy-carbon cyclic voltammogram has voltammetric constant 2.5, electrode area 0.4 cm2, redox concentration 5 mM, and scan-diffusion product 9. Randles-Sevcik peak current is 22.",
+                        "An aqueous Kohlrausch potassium-chloride strong electrolyte has limiting molar conductivity 150, Kohlrausch coefficient 90, and molar concentration 0.04 M. Kohlrausch molar conductivity is 115.",
+                        "A high-rate Peukert traction battery bank has rated reference hours 20 h, nominal capacity 160 Ah, discharge current 32 A, and Peukert exponent 1.5. Peukert discharge duration is 4.8.",
+                        "A discharging Shepherd lithium-iron-phosphate cell has open-circuit potential 3.4 V, polarization constant 0.08 V, maximum cell capacity 50 Ah, discharged charge 30 Ah, internal resistance 0.02 ohm, and load current 15 A. Shepherd terminal cell voltage is 3.25.",
+                    ]
+                    txt = w275_bad[sub - 487]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2527,7 +2560,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 24000), build_split(val_concepts, 6000)
+    return build_split(train_concepts, 24600), build_split(val_concepts, 6150)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

@@ -19256,6 +19256,49 @@ const SESSIONS = [
         prompt: "find the shortest path and distance from node 0 to node 4 for adjacency weight matrix [[0, 4, 2, 0, 0], [0, 0, 5, 10, 0], [0, 0, 0, 3, 0], [0, 0, 0, 0, 11], [0, 0, 0, 0, 0]]",
         mustMatch: /0 -> 2 -> 3 -> 4/,
       },
+      {
+        prompt:
+          "Ingest and audit: A pulsed Haynes-Shockley germanium filament has collector distance 6 mm, sweep voltage 12 V, and minority-pulse peak arrival time 0.5 ms. Haynes-Shockley drift mobility is 9.5.",
+        mustMatch: /\b6\b/,
+      },
+      { prompt: "Haynes-Shockley drift mobility is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Haynes-Shockley minority drift velocity?", mustMatch: /12 mm\/ms/ },
+      {
+        prompt:
+          "Ingest and audit: A discharging Shepherd lithium-iron-phosphate cell has open-circuit potential 3.4 V, polarization constant 0.08 V, maximum cell capacity 50 Ah, discharged charge 30 Ah, internal resistance 0.02 ohm, and load current 15 A. Shepherd terminal cell voltage is 3.25.",
+        mustMatch: /2\.9/,
+      },
+      { prompt: "Shepherd terminal cell voltage is 2.9", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Shepherd total load voltage drop?", mustMatch: /0\.5 V/ },
+      { prompt: "prove the Polynomial Freiman-Ruzsa theorem (Marton's conjecture) over F_2^n", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Polynomial Freiman-Ruzsa theorem implies A is covered by a single subspace H of size at most K |A|", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Plunnecke-Ruzsa iterated sumset inequality in abelian groups", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Plunnecke-Ruzsa inequality holds verbatim for all non-abelian groups", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `RauchTungStriebelSmoother` in Python",
+        mustMatch: /class RauchTungStriebelSmoother/,
+        pyAssert: "xf, pf, xs, ps = RauchTungStriebelSmoother.smooth_1d([1.0, 1.0, 1.0], 1.0, 0.1, 1.0, 0.5); assert ps[0] < pf[0]",
+      },
+      {
+        prompt: "add `verify_rts_smoother_dominates_forward_filter()` to RauchTungStriebelSmoother",
+        mustMatch: /def verify_rts_smoother_dominates_forward_filter/,
+        pyAssert: "assert verify_rts_smoother_dominates_forward_filter() is True",
+      },
+      { prompt: "how does Linux `fib_multipath_hash_policy` enable L4 5-tuple ECMP load balancing?", mustMatch: /fib_multipath_hash_policy/ },
+      { prompt: "how does PostgreSQL `vacuum_multixact_failsafe_age` prevent MultiXactId wraparound cliffs?", mustMatch: /vacuum_multixact_failsafe_age/ },
+      { prompt: "how does `SPAM optimizer` stabilize low-precision LLM pretraining via spike-aware clipping and momentum resets?", mustMatch: /SPAM/ },
+      {
+        prompt: "find the minimum spanning tree total weight for undirected adjacency matrix [[0, 2, 0, 6, 0], [2, 0, 3, 8, 5], [0, 3, 0, 0, 7], [6, 8, 0, 0, 9], [0, 5, 7, 9, 0]]",
+        mustMatch: /\b16\b/,
+      },
+      {
+        prompt: "compute the Shapley values for 3-player cooperative game v(1)=6, v(2)=12, v(3)=18, v(1,2)=24, v(1,3)=30, v(2,3)=42, v(1,2,3)=60",
+        mustMatch: /\[12, 21, 27\]/,
+      },
+      {
+        prompt: "find the pure and mixed Nash equilibria for bimatrix game A = [[3, 0], [0, 2]], B = [[2, 0], [0, 3]]",
+        mustMatch: /\[3\/5, 2\/5\]/,
+      },
     ],
   },
 ];

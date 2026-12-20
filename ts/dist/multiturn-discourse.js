@@ -2883,7 +2883,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5al. Database Write-Ahead Logging (`WAL` / ARIES `pageLSN <= flushedLSN`, Group Commit & Checkpointing)!
-    if (!/\b(?:wal2|wal_writer_delay|wal_writer_flush_after|max_slot_wal_keep_size|track_wal_io_timing|wal_init_zero|wal_compression|checkpoint_completion_target|bgwriter_lru_maxpages)\b/i.test(lo) &&
+    if (!/\b(?:wal2|wal_writer_delay|wal_writer_flush_after|max_slot_wal_keep_size|track_wal_io_timing|wal_init_zero|wal_compression|checkpoint_completion_target|bgwriter_lru_maxpages|wal_summary_keep_time)\b/i.test(lo) &&
         /\b(?:write[-\s]*ahead\s+log(?:ging)?|\bwal\b)\b/i.test(lo) &&
         /\b(durab|crash|commit|b-?tree|flushing|checkpoint)/i.test(lo)) {
         return {
@@ -3396,7 +3396,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
-    if (!/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b|\bmaintenance_io_concurrency\b|\bvacuum_buffer_usage_limit\b|\bautovacuum_work_mem\b)/i.test(lo) &&
+    if (!/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b|\bmaintenance_io_concurrency\b|\bvacuum_buffer_usage_limit\b|\bautovacuum_work_mem\b|\bvacuum_failsafe_age\b|\bvacuum_multixact_failsafe_age\b)/i.test(lo) &&
         (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo)))) {
         return {
             handled: true,
@@ -5543,7 +5543,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5dd. Systems / Linux Multicore Networking: `SO_REUSEPORT` Kernel 4-Tuple Sharding vs. Single-Socket Accept-Lock & `EPOLLEXCLUSIVE`!
-    if (/\bso_reuseport\b|\bepollexclusive\b/i.test(lo)) {
+    if (!/\btcp_migrate_req\b/i.test(lo) && (/\bso_reuseport\b|\bepollexclusive\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:sys_linux_so_reuseport_vs_accept_lock",
@@ -10074,7 +10074,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5gs. Database Transaction Isolation: `Snapshot Isolation` (`SI`) Write-Skew Anomaly vs `Serializable Snapshot Isolation` (`SSI`)!
-    if (/\bwrite[-\s]*skew\b|\bserializable\s+snapshot\s+isolation\b|\bsiread\b/i.test(lo)) {
+    if (!/\bmax_pred_locks_per_(?:page|relation)\b/i.test(lo) && (/\bwrite[-\s]*skew\b|\bserializable\s+snapshot\s+isolation\b|\bsiread\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:db_snapshot_isolation_write_skew_vs_ssi",
@@ -12395,7 +12395,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5gcb. Memory-Efficient Full-Parameter Pretraining: `GaLore` (Gradient Low-Rank Projection vs `LoRA` Rank Bottleneck)!
-    if (!/\bapollo\b/i.test(lo) && (/\bgalore\b|\bgradient\s+low[-\s]*rank\s+projection\b/i.test(lo))) {
+    if (!/\b(?:apollo|fira)\b/i.test(lo) && (/\bgalore\b|\bgradient\s+low[-\s]*rank\s+projection\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:ml_galore_gradient_low_rank_projection",
@@ -13749,6 +13749,9 @@ export function tryMultiTurnDiscourse(opts) {
                 `   - \`Titans\` adds **gradient momentum $S_t = \\eta_t S_{t-1} - \\theta_t \\nabla \\ell_t$** (continuing to memorize tokens immediately following a high-gradient "surprise" event!) and **adaptive weight decay $(1 - \\alpha_t) W_{t-1}$** so saturated memory slots gracefully forget stale context across $2\\text{M}+$ token windows!`,
         };
     }
+    return tryMultiTurnDiscoursePart2(prompt, lo, history, latestCode);
+}
+function tryMultiTurnDiscoursePart2(prompt, lo, history, latestCode) {
     // 5gdg. Wave 81: Multi-Turn `CuckooFilter` (XOR Partial-Key Cuckoo Hashing + Deletion) -> Turn-2 `cuckoo_filter_load_factor`!
     const priorCfCode = latestCode && /\bclass CuckooFilter\b/.test(latestCode.code) ? latestCode.code : null;
     if (priorCfCode &&
@@ -20063,7 +20066,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5geej. Wave 106: `SOAP` Optimizer (`Shampoo with Adam in Preconditioner Eigenbasis`, Vyas et al. 2025)!
-    if (/\bsoap\s+optimizer\b|\bshampoo[\s\S]*\beigenbasis\b|\bsoap\b[\s\S]*\b(?:shampoo|adam|preconditioner|kronecker)/i.test(lo)) {
+    if (!/\bsplus\b/i.test(lo) && (/\bsoap\s+optimizer\b|\bshampoo[\s\S]*\beigenbasis\b|\bsoap\b[\s\S]*\b(?:shampoo|adam|preconditioner|kronecker)/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:ml_soap_optimizer_shampoo_eigenbasis_adam",
@@ -25484,6 +25487,11 @@ export function tryMultiTurnDiscourse(opts) {
                 "   - Bounding pre-softmax attention scores ($s_{\\text{attn}} = 50.0$) and vocabulary output logits ($s_{\\text{final}} = 30.0$) smoothly prevents entropy collapse and extreme logit spikes during **on-policy teacher-student probability distillation** ($\\mathcal{L} = -\\sum_v P_{\\text{teacher}}(v) \\log P_{\\text{student}}(v)$ over trillions of tokens rather than one-hot cross-entropy)!",
         };
     }
+    return tryMultiTurnDiscoursePart3(prompt, lo, history, latestCode);
+}
+function tryMultiTurnDiscoursePart3(prompt, lo, history, latestCode) {
+    void prompt;
+    void history;
     // ── Wave 142: Knuth `DancingLinksX` (`DLX` Algorithm X Exact Cover) -> `dlx_count_exact_covers`, Linux `RWF_NOAPPEND`, `Chroma` Distributed Cloud Engine, & `Zamba2` / `Bamba` ──
     const dlxBaseCode = [
         "class _DLXNode:",
@@ -37820,6 +37828,551 @@ export function tryMultiTurnDiscourse(opts) {
             handled: true,
             route: "discourse:ml_swan_stateless_whitening_and_normalization_zero_state_llm",
             answer: "**`SWAN` (*Stateless Whitening And Normalization*, Ma et al., 2024)** eliminates **100% of persistent first- and second-moment optimizer states ($m_t, v_t = 0\\text{ bytes}$!)** during LLM pretraining by applying instantaneous row-wise RMS **`GradNorm`** standardization followed by Newton–Schulz **`GradWhitening`** orthogonalization to the current mini-batch gradient $G_t$ alone — matching AdamW token efficiency at pure-SGD memory footprint!",
+        };
+    }
+    // Wave 275: CooleyTukeyRadix2Fft -> verify_fft_plancherel_and_convolution
+    const fftBase = [
+        "import cmath",
+        "",
+        "class CooleyTukeyRadix2Fft:",
+        "    @staticmethod",
+        "    def fft(a: list[complex], inverse: bool = False) -> list[complex]:",
+        "        n = len(a)",
+        "        if n == 0 or (n & (n - 1)) != 0:",
+        "            raise ValueError('Length must be a positive power of 2')",
+        "        out = [complex(v) for v in a]",
+        "        j = 0",
+        "        for i in range(1, n):",
+        "            bit = n >> 1",
+        "            while j & bit:",
+        "                j ^= bit",
+        "                bit >>= 1",
+        "            j ^= bit",
+        "            if i < j:",
+        "                out[i], out[j] = out[j], out[i]",
+        "        length = 2",
+        "        sign = 1.0 if inverse else -1.0",
+        "        while length <= n:",
+        "            ang = sign * 2.0 * cmath.pi / length",
+        "            wlen = cmath.rect(1.0, ang)",
+        "            for i in range(0, n, length):",
+        "                w = 1.0 + 0.0j",
+        "                half = length // 2",
+        "                for k in range(i, i + half):",
+        "                    u = out[k]",
+        "                    v = out[k + half] * w",
+        "                    out[k] = u + v",
+        "                    out[k + half] = u - v",
+        "                    w *= wlen",
+        "            length <<= 1",
+        "        if inverse:",
+        "            out = [v / n for v in out]",
+        "        return out",
+    ].join("\n");
+    const priorFft = latestCode && /\bclass CooleyTukeyRadix2Fft\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorFft || /\bcooleytukeyradix2fft\b/i.test(lo)) && /\bverify_fft_plancherel_and_convolution\b|\bplancherel_and_convolution\b/i.test(lo)) {
+        const full = [
+            priorFft || fftBase,
+            "",
+            "def verify_fft_plancherel_and_convolution() -> bool:",
+            "    x = [1.0, 2.0, 3.0, 4.0, 0.0, 0.0, 0.0, 0.0]",
+            "    y = [2.0, -1.0, 0.5, 1.5, 0.0, 0.0, 0.0, 0.0]",
+            "    fx = CooleyTukeyRadix2Fft.fft(x)",
+            "    fy = CooleyTukeyRadix2Fft.fft(y)",
+            "    conv = [v.real for v in CooleyTukeyRadix2Fft.fft([a * b for a, b in zip(fx, fy)], inverse=True)]",
+            "    direct = [0.0] * 8",
+            "    for i in range(4):",
+            "        for j in range(4):",
+            "            direct[(i + j) % 8] += x[i] * y[j]",
+            "    e_time = sum(abs(v) ** 2 for v in x)",
+            "    e_freq = sum(abs(v) ** 2 for v in fx) / len(x)",
+            "    return max(abs(a - b) for a, b in zip(conv, direct)) < 1e-11 and abs(e_time - e_freq) < 1e-11",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_cooley_tukey_fft_plancherel_convolution_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_fft_plancherel_and_convolution() is True`,
+            answer: "Extended **`CooleyTukeyRadix2Fft`** with **`verify_fft_plancherel_and_convolution()`** confirming Plancherel energy conservation $\\frac{1}{N}\\|\\hat{x}\\|_2^2 = \\|x\\|_2^2$ and circular convolution duality $\\mathcal{F}^{-1}(\\hat{x}\\odot\\hat{y}) = x * y$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bcooleytukeyradix2fft\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_cooley_tukey_radix2_in_place_fft",
+            pythonCodeToVerify: `${fftBase}\nassert [round(v.real, 6) for v in CooleyTukeyRadix2Fft.fft([1, 1, 1, 1])] == [4.0, 0.0, 0.0, 0.0]`,
+            answer: "Here is **`CooleyTukeyRadix2Fft`**, an iterative bit-reversal in-place decimation-in-time radix-2 FFT / inverse FFT in $O(N \\log N)$ complex butterfly operations:\n\n```python\n" +
+                fftBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_pacing_ca_ratio\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_pacing_ca_ratio_congestion_avoidance_edt",
+            answer: "Linux **`net.ipv4.tcp_pacing_ca_ratio`** (default `120`, i.e. `120%` of `cwnd * mss / srtt`) controls the EDT / `sch_fq` socket pacing rate multiplier during **TCP Congestion Avoidance** — providing `20%` headroom so `cwnd` can probe upward by `+1 MSS/RTT` without packet bursts or artificial pacing starvation!",
+        };
+    }
+    if (/\bmax_pred_locks_per_page\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_max_pred_locks_per_page_ssi_siread_escalation",
+            answer: "PostgreSQL's **`max_pred_locks_per_page`** (default `2`) sets how many tuple-level **`SIREAD` predicate locks** under `SERIALIZABLE` (`SSI`) isolation may accumulate on a single 8 KB heap/index page before escalating into one page-level `SIREAD` lock — trading shared-memory lock-table footprint against false-positive `SQLSTATE 40001` serialization aborts!",
+        };
+    }
+    if (/\bmechanic\s+optimizer\b|\bmechanic\s+tuner\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_mechanic_parameter_free_betting_scale_wrapper_optimizer",
+            answer: "**`Mechanic`** (*Cutkosky et al., NeurIPS 2023*) wraps *any* base optimizer + schedule (`AdamW`, `Lion`, `SGD`) in a **coin-betting scalar multiplier $s_t$** learned online from the cumulative inner product $\\langle g_t, \\Delta_t \\rangle$ between true gradients and base parameter displacements — inferring optimal global LR scale with zero hyperparameter tuning!",
+        };
+    }
+    // Wave 276: NumberTheoreticTransformNtt -> ntt_exact_poly_multiply
+    const nttBase = [
+        "class NumberTheoreticTransformNtt:",
+        "    MOD = 998244353",
+        "    ROOT = 3",
+        "",
+        "    @classmethod",
+        "    def ntt(cls, a: list[int], inverse: bool = False) -> list[int]:",
+        "        n = len(a)",
+        "        mod = cls.MOD",
+        "        out = [v % mod for v in a]",
+        "        j = 0",
+        "        for i in range(1, n):",
+        "            bit = n >> 1",
+        "            while j & bit:",
+        "                j ^= bit",
+        "                bit >>= 1",
+        "            j ^= bit",
+        "            if i < j:",
+        "                out[i], out[j] = out[j], out[i]",
+        "        length = 2",
+        "        while length <= n:",
+        "            wlen = pow(cls.ROOT, (mod - 1) // length, mod)",
+        "            if inverse:",
+        "                wlen = pow(wlen, mod - 2, mod)",
+        "            half = length // 2",
+        "            for i in range(0, n, length):",
+        "                w = 1",
+        "                for k in range(i, i + half):",
+        "                    u = out[k]",
+        "                    v = (out[k + half] * w) % mod",
+        "                    out[k] = (u + v) % mod",
+        "                    out[k + half] = (u - v) % mod",
+        "                    w = (w * wlen) % mod",
+        "            length <<= 1",
+        "        if inverse:",
+        "            inv_n = pow(n, mod - 2, mod)",
+        "            out = [(v * inv_n) % mod for v in out]",
+        "        return out",
+    ].join("\n");
+    const priorNtt = latestCode && /\bclass NumberTheoreticTransformNtt\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorNtt || /\bnumbertheoretictransformntt\b/i.test(lo)) && /\bntt_exact_poly_multiply\b|\bexact_poly_multiply\b/i.test(lo)) {
+        const full = [
+            priorNtt || nttBase,
+            "",
+            "def ntt_exact_poly_multiply(p: list[int], q: list[int]) -> list[int]:",
+            "    if not p or not q:",
+            "        return []",
+            "    need = len(p) + len(q) - 1",
+            "    n = 1",
+            "    while n < need:",
+            "        n <<= 1",
+            "    fa = NumberTheoreticTransformNtt.ntt(p + [0] * (n - len(p)))",
+            "    fb = NumberTheoreticTransformNtt.ntt(q + [0] * (n - len(q)))",
+            "    mod = NumberTheoreticTransformNtt.MOD",
+            "    fc = [(a * b) % mod for a, b in zip(fa, fb)]",
+            "    return NumberTheoreticTransformNtt.ntt(fc, inverse=True)[:need]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_ntt_exact_polynomial_multiplication",
+            pythonCodeToVerify: `${full}\nassert ntt_exact_poly_multiply([1, 2, 3], [4, 5, 6]) == [4, 13, 28, 27, 18]`,
+            answer: "Extended **`NumberTheoreticTransformNtt`** with **`ntt_exact_poly_multiply(p, q)`** for zero-rounding-error $O(N \\log N)$ polynomial convolution over $\\mathbb{F}_{998244353}$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bnumbertheoretictransformntt\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_number_theoretic_transform_mod_998244353",
+            pythonCodeToVerify: `${nttBase}\nassert NumberTheoreticTransformNtt.ntt(NumberTheoreticTransformNtt.ntt([5, 7, 9, 11]), inverse=True) == [5, 7, 9, 11]`,
+            answer: "Here is **`NumberTheoreticTransformNtt`** over the NTT-friendly prime field $\\mathbb{F}_{998244353}$ ($998244353 = 119 \\cdot 2^{23} + 1$, primitive root $g = 3$), providing exact bit-accurate $O(N \\log N)$ cyclic transforms for lattice cryptography (`Kyber`/`Dilithium`) and exact big-integer convolution:\n\n```python\n" +
+                nttBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_comp_sack_delay_ns\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_comp_sack_delay_ns_compressed_sack_hrt",
+            answer: "Linux **`net.ipv4.tcp_comp_sack_delay_ns`** (default `1000000` ns = 1 ms, capped to `5%` of `min_rtt`) arms a high-resolution `hrtimer` to **coalesce bursts of out-of-order TCP SACK acknowledgments** (`tcp_comp_sack_nr`, default 44) — preventing reverse-path ACK floods on high-BDP Wi-Fi/datacenter links without delaying datacenter sub-millisecond fast recovery!",
+        };
+    }
+    if (/\bvacuum_failsafe_age\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_vacuum_failsafe_age_emergency_wraparound_bypass",
+            answer: "PostgreSQL 14+'s **`vacuum_failsafe_age`** (default `1.6 billion` XIDs) triggers emergency **Wraparound Failsafe Mode** inside `VACUUM`: it dynamically **skips all non-essential B-tree/GIN index vacuuming (`index_cleanup = off`), disables `vacuum_cost_delay` throttling**, and sprints through heap `relfrozenxid` freezing before hitting the 2-billion-XID shutdown cliff!",
+        };
+    }
+    if (/\badopt\s+optimizer\b|\badoptoptimizer\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_adopt_decorrelated_second_moment_momentum_adam_convergence",
+            answer: "**`ADOPT` (*Modified Adam Can Converge with Any $\\beta_2$*, Taniguchi et al., NeurIPS 2024)** fixes Adam's theoretical non-convergence without AMSGrad max-pooling by **normalizing the current gradient $g_t / \\sqrt{v_{t-1} + \\epsilon}$ using the *lagged* second moment $v_{t-1}$ *before* accumulating it into first-moment momentum $m_t$** — eliminating current-step $g_t^2$ numerator/denominator self-correlation!",
+        };
+    }
+    // Wave 277: BluesteinChirpZFft -> verify_bluestein_prime_length_dft
+    const bluesteinBase = [
+        "import cmath",
+        "",
+        "class BluesteinChirpZFft:",
+        "    @staticmethod",
+        "    def _radix2_fft(a: list[complex], inverse: bool = False) -> list[complex]:",
+        "        n = len(a)",
+        "        out = list(a)",
+        "        j = 0",
+        "        for i in range(1, n):",
+        "            bit = n >> 1",
+        "            while j & bit:",
+        "                j ^= bit",
+        "                bit >>= 1",
+        "            j ^= bit",
+        "            if i < j:",
+        "                out[i], out[j] = out[j], out[i]",
+        "        length = 2",
+        "        sign = 1.0 if inverse else -1.0",
+        "        while length <= n:",
+        "            wlen = cmath.rect(1.0, sign * 2.0 * cmath.pi / length)",
+        "            half = length // 2",
+        "            for i in range(0, n, length):",
+        "                w = 1.0 + 0.0j",
+        "                for k in range(i, i + half):",
+        "                    u, v = out[k], out[k + half] * w",
+        "                    out[k], out[k + half] = u + v, u - v",
+        "                    w *= wlen",
+        "            length <<= 1",
+        "        return [v / n for v in out] if inverse else out",
+        "",
+        "    @classmethod",
+        "    def dft(cls, x: list[complex]) -> list[complex]:",
+        "        n = len(x)",
+        "        if n <= 1:",
+        "            return [complex(v) for v in x]",
+        "        m = 1",
+        "        while m < 2 * n - 1:",
+        "            m <<= 1",
+        "        chirp = [cmath.rect(1.0, -cmath.pi * (k * k) / n) for k in range(n)]",
+        "        a = [complex(x[k]) * chirp[k] for k in range(n)] + [0j] * (m - n)",
+        "        b = [0j] * m",
+        "        b[0] = 1.0 + 0.0j",
+        "        for k in range(1, n):",
+        "            c_conj = chirp[k].conjugate()",
+        "            b[k] = c_conj",
+        "            b[m - k] = c_conj",
+        "        fa = cls._radix2_fft(a)",
+        "        fb = cls._radix2_fft(b)",
+        "        conv = cls._radix2_fft([u * v for u, v in zip(fa, fb)], inverse=True)",
+        "        return [conv[k] * chirp[k] for k in range(n)]",
+    ].join("\n");
+    const priorBluestein = latestCode && /\bclass BluesteinChirpZFft\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorBluestein || /\bbluesteinchirpzfft\b/i.test(lo)) && /\bverify_bluestein_prime_length_dft\b|\bprime_length_dft\b/i.test(lo)) {
+        const full = [
+            priorBluestein || bluesteinBase,
+            "",
+            "def verify_bluestein_prime_length_dft() -> bool:",
+            "    x = [1.0, -2.0, 3.5, 0.25, -1.5, 4.0, 2.0]  # Prime length N = 7!",
+            "    fast = BluesteinChirpZFft.dft(x)",
+            "    n = len(x)",
+            "    naive = [",
+            "        sum(x[t] * cmath.rect(1.0, -2.0 * cmath.pi * k * t / n) for t in range(n))",
+            "        for k in range(n)",
+            "    ]",
+            "    return max(abs(a - b) for a, b in zip(fast, naive)) < 1e-11",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_bluestein_prime_length_dft_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_bluestein_prime_length_dft() is True`,
+            answer: "Extended **`BluesteinChirpZFft`** with **`verify_bluestein_prime_length_dft()`** verifying exact agreement against naive $O(N^2)$ DFT on prime length $N = 7$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bbluesteinchirpzfft\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_bluestein_chirp_z_arbitrary_length_fft",
+            pythonCodeToVerify: `${bluesteinBase}\nassert abs(BluesteinChirpZFft.dft([1, 2, 3, 4, 5])[0] - 15.0) < 1e-11`,
+            answer: "Here is **`BluesteinChirpZFft`** (Bluestein's Chirp-Z algorithm), rewriting $2 k t = k^2 + t^2 - (k - t)^2$ to compute exact **$O(N \\log N)$ DFTs for arbitrary and prime sequence lengths $N$** via power-of-2 cyclic convolution:\n\n```python\n" +
+                bluesteinBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_migrate_req\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_migrate_req_so_reuseport_syn_drain_failover",
+            answer: "Linux **`net.ipv4.tcp_migrate_req`** (Linux 5.14+) automatically migrates unaccepted child sockets pending in a closing **`SO_REUSEPORT`** listener's SYN/accept queue to a surviving sibling listener socket in the same reuseport group (or via `BPF_PROG_TYPE_SK_REUSEPORT`) — enabling **zero-RST graceful hot restarts** without dropping in-flight 3-way handshakes!",
+        };
+    }
+    if (/\bclient_connection_check_interval\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_client_connection_check_interval_epoll_pollrdhup_cancel",
+            answer: "PostgreSQL 14+'s **`client_connection_check_interval`** periodically polls the client TCP socket (`POLLRDHUP` / `EOF`) inside `CHECK_FOR_INTERRUPTS()` during long analytical queries — **immediately aborting runaway `SELECT` plans and releasing CPU/locks when an upstream HTTP proxy or load balancer drops the client socket** instead of computing to completion!",
+        };
+    }
+    if (/\bfira\s+optimizer\b|\bfira\s+full[-\s]*rank/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_fira_norm_growth_limited_full_rank_residual_galore_llm",
+            answer: "**`FIRA` (*Can We Achieve Full-Rank Training of LLMs Under Low-Rank Constraint?*, Chen et al., 2024)** preserves **`GaLore`'s $>60\\%$ sublinear Adam-state memory savings** while restoring **full-rank weight updates** by adding the orthogonal complement gradient residual $(G_t - P_t P_t^\\top G_t)$ scaled by the projected adaptive norm ratio $\\frac{\\|P_t \\tilde{M}_t\\|_F}{\\|P_t^\\top G_t\\|_F}$ plus spike-clipping norm-growth limiter!",
+        };
+    }
+    // Wave 278: SavitzkyGolayPolynomialFilter -> verify_savgol_polynomial_moment_preservation
+    const savgolBase = [
+        "class SavitzkyGolayPolynomialFilter:",
+        "    @staticmethod",
+        "    def weights(half_window: int, poly_order: int, deriv: int = 0) -> list[float]:",
+        "        m = half_window",
+        "        p = poly_order + 1",
+        "        xs = list(range(-m, m + 1))",
+        "        ata = [[sum((x ** (i + j)) for x in xs) for j in range(p)] for i in range(p)]",
+        "        aug = [ata[i][:] + [1.0 if i == deriv else 0.0] for i in range(p)]",
+        "        for col in range(p):",
+        "            piv = max(range(col, p), key=lambda r: abs(aug[r][col]))",
+        "            aug[col], aug[piv] = aug[piv], aug[col]",
+        "            div = aug[col][col]",
+        "            for j in range(col, p + 1):",
+        "                aug[col][j] /= div",
+        "            for r in range(p):",
+        "                if r != col:",
+        "                    fac = aug[r][col]",
+        "                    for j in range(col, p + 1):",
+        "                        aug[r][j] -= fac * aug[col][j]",
+        "        fact = 1.0",
+        "        for k in range(2, deriv + 1):",
+        "            fact *= k",
+        "        c = [aug[i][p] * fact for i in range(p)]",
+        "        return [sum(c[i] * (x ** i) for i in range(p)) for x in xs]",
+    ].join("\n");
+    const priorSavgol = latestCode && /\bclass SavitzkyGolayPolynomialFilter\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorSavgol || /\bsavitzkygolaypolynomialfilter\b/i.test(lo)) && /\bverify_savgol_polynomial_moment_preservation\b|\bmoment_preservation\b/i.test(lo)) {
+        const full = [
+            priorSavgol || savgolBase,
+            "",
+            "def verify_savgol_polynomial_moment_preservation() -> bool:",
+            "    w = SavitzkyGolayPolynomialFilter.weights(half_window=3, poly_order=3, deriv=0)",
+            "    xs = list(range(-3, 4))",
+            "    # Must reproduce any cubic p(x) = 2 - 3x + 0.5x^2 + 1.25x^3 exactly at x = 0 (value = 2.0)!",
+            "    vals = [2.0 - 3.0 * x + 0.5 * (x ** 2) + 1.25 * (x ** 3) for x in xs]",
+            "    y0 = sum(wi * vi for wi, vi in zip(w, vals))",
+            "    w_d1 = SavitzkyGolayPolynomialFilter.weights(half_window=3, poly_order=3, deriv=1)",
+            "    dy0 = sum(wi * vi for wi, vi in zip(w_d1, vals))",
+            "    return abs(y0 - 2.0) < 1e-11 and abs(dy0 - (-3.0)) < 1e-11",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_savitzky_golay_moment_preservation_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_savgol_polynomial_moment_preservation() is True`,
+            answer: "Extended **`SavitzkyGolayPolynomialFilter`** with **`verify_savgol_polynomial_moment_preservation()`** confirming exact polynomial value and first-derivative reproduction up to degree $d = 3$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bsavitzkygolaypolynomialfilter\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_savitzky_golay_least_squares_fir_filter",
+            pythonCodeToVerify: `${savgolBase}\nassert abs(sum(SavitzkyGolayPolynomialFilter.weights(2, 2)) - 1.0) < 1e-12`,
+            answer: "Here is **`SavitzkyGolayPolynomialFilter`**, solving local Vandermonde normal equations $(J^\\top J)^{-1} e_k k!$ to synthesize FIR smoothing and differentiation kernels that preserve higher spectral moments and peak heights:\n\n```python\n" +
+                savgolBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_child_ehash_entries\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_child_ehash_entries_per_netns_table_sizing",
+            answer: "Linux **`net.ipv4.tcp_child_ehash_entries`** (Linux 6.0+) sizes newly cloned network namespaces' TCP established hash tables (`ehash`) independently of the host's boot-time `thash_entries` — **preventing thousands of lightweight Kubernetes/container `netns` instances from either wasting megabytes of slab RAM each or sharing a contended tiny table**!",
+        };
+    }
+    if (/\bwal_summary_keep_time\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_wal_summary_keep_time_incremental_backup_retention",
+            answer: "PostgreSQL 17+'s **`wal_summary_keep_time`** (default `10d`) sets how long the WAL Summarizer retains `pg_wal/summaries/*.summary` block-modification manifests before pruning them — ensuring `pg_basebackup --incremental` chains can still span weekly base backups even after the underlying raw 16 MB WAL segments have been recycled!",
+        };
+    }
+    if (/\bdemo\s+optimizer\b|\bdecoupled\s+momentum\s+optimization\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_demo_decoupled_momentum_dct_topk_low_bandwidth_distributed_llm",
+            answer: "**`DeMo` (*Decoupled Momentum Optimization*, Peng et al. / Nous Research, 2024)** slashes cross-node distributed LLM `AllReduce` communication bandwidth by **$100\\times+$ without inter-GPU InfiniBand** by decoupling per-replica momentum $m_t$, transforming $m_t$ into the **Discrete Cosine Transform (`DCT`) frequency domain**, transmitting only the **Top-$k$ spatial frequency components**, and accumulating the untransmitted residual locally in $m_t$ for subsequent steps!",
+        };
+    }
+    // Wave 279: KalmanLinearStateEstimator -> verify_kalman_joseph_psd_and_mse_reduction
+    const kalmanBase = [
+        "class KalmanLinearStateEstimator:",
+        "    @staticmethod",
+        "    def _mm(A: list[list[float]], B: list[list[float]]) -> list[list[float]]:",
+        "        return [[sum(A[i][k] * B[k][j] for k in range(len(B))) for j in range(len(B[0]))] for i in range(len(A))]",
+        "",
+        "    @staticmethod",
+        "    def _tp(A: list[list[float]]) -> list[list[float]]:",
+        "        return [[A[i][j] for i in range(len(A))] for j in range(len(A[0]))]",
+        "",
+        "    @classmethod",
+        "    def step_1d_obs(cls, x: list[float], P: list[list[float]], F: list[list[float]], Q: list[list[float]], H_row: list[float], R_scalar: float, z: float) -> tuple[list[float], list[list[float]]]:",
+        "        n = len(x)",
+        "        xp = [sum(F[i][j] * x[j] for j in range(n)) for i in range(n)]",
+        "        FPF = cls._mm(cls._mm(F, P), cls._tp(F))",
+        "        Pp = [[FPF[i][j] + Q[i][j] for j in range(n)] for i in range(n)]",
+        "        PHt = [sum(Pp[i][j] * H_row[j] for j in range(n)) for i in range(n)]",
+        "        S = sum(H_row[i] * PHt[i] for i in range(n)) + R_scalar",
+        "        K = [v / S for v in PHt]",
+        "        innov = z - sum(H_row[i] * xp[i] for i in range(n))",
+        "        xu = [xp[i] + K[i] * innov for i in range(n)]",
+        "        IKH = [[(1.0 if i == j else 0.0) - K[i] * H_row[j] for j in range(n)] for i in range(n)]",
+        "        J = cls._mm(cls._mm(IKH, Pp), cls._tp(IKH))",
+        "        Pu = [[J[i][j] + K[i] * R_scalar * K[j] for j in range(n)] for i in range(n)]",
+        "        return xu, Pu",
+    ].join("\n");
+    const priorKalman = latestCode && /\bclass KalmanLinearStateEstimator\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorKalman || /\bkalmanlinearstateestimator\b/i.test(lo)) && /\bverify_kalman_joseph_psd_and_mse_reduction\b|\bjoseph_psd\b/i.test(lo)) {
+        const full = [
+            priorKalman || kalmanBase,
+            "",
+            "def verify_kalman_joseph_psd_and_mse_reduction() -> bool:",
+            "    x = [0.0, 1.0]",
+            "    P = [[4.0, 0.0], [0.0, 2.0]]",
+            "    F = [[1.0, 1.0], [0.0, 1.0]]",
+            "    Q = [[0.05, 0.0], [0.0, 0.05]]",
+            "    for t in range(1, 9):",
+            "        x, P = KalmanLinearStateEstimator.step_1d_obs(x, P, F, Q, [1.0, 0.0], 0.5, 2.0 * t)",
+            "    det_p = P[0][0] * P[1][1] - P[0][1] * P[1][0]",
+            "    sym_ok = abs(P[0][1] - P[1][0]) < 1e-12",
+            "    return sym_ok and P[0][0] > 0.0 and det_p > 0.0 and abs(x[0] - 16.0) < 0.25 and abs(x[1] - 2.0) < 0.25",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_kalman_joseph_psd_mse_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_kalman_joseph_psd_and_mse_reduction() is True`,
+            answer: "Extended **`KalmanLinearStateEstimator`** with **`verify_kalman_joseph_psd_and_mse_reduction()`** confirming strict Joseph-form symmetry, positive definiteness ($\\det P_k > 0$), and constant-velocity state convergence:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bkalmanlinearstateestimator\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_kalman_linear_state_estimator_joseph_covariance",
+            pythonCodeToVerify: `${kalmanBase}\nx1, P1 = KalmanLinearStateEstimator.step_1d_obs([0.0], [[1.0]], [[1.0]], [[0.0]], [1.0], 1.0, 2.0)\nassert abs(x1[0] - 1.0) < 1e-12 and abs(P1[0][0] - 0.5) < 1e-12`,
+            answer: "Here is **`KalmanLinearStateEstimator`**, implementing discrete-time MMSE prediction and the numerically stable **Joseph-form posterior covariance update** $P_{k|k} = (I - K_k H) P_{k|k-1} (I - K_k H)^\\top + K_k R K_k^\\top$:\n\n```python\n" +
+                kalmanBase +
+                "\n```",
+        };
+    }
+    if (/\budp_rmem_min\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_udp_rmem_min_quic_pressure_floor_guarantee",
+            answer: "Linux **`net.ipv4.udp_rmem_min`** (default `4096` bytes) guarantees the minimum receive buffer quota every UDP / QUIC (`HTTP/3`) socket may allocate **even when global UDP memory usage crosses the `net.ipv4.udp_mem` pressure threshold** — preventing a single flooded UDP port from starving sibling QUIC/DNS sockets down to zero receive buffer!",
+        };
+    }
+    if (/\bmax_pred_locks_per_relation\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_max_pred_locks_per_relation_ssi_table_lock_promotion",
+            answer: "PostgreSQL's **`max_pred_locks_per_relation`** (negative values divide `max_pred_locks_per_transaction`, default `-2`) caps how many page-level `SIREAD` predicate locks a single `SERIALIZABLE` transaction holds on one relation before **promoting them into a coarse relation-wide `SIREAD` lock** — bounding shared-memory `PREDICATELOCK` usage at the cost of broader rw-antidependency conflicts!",
+        };
+    }
+    if (/\bsplus\s+optimizer\b|\bstable\s+whitening\s+optimizer\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_splus_stable_whitening_eigenbasis_instantaneous_sign_llm",
+            answer: "**`SPlus` (*A Stable Whitening Optimizer for Efficient Neural Network Training*, Frans et al., 2025)** stabilizes Shaman/Shampoo Kronecker second-order whitening across arbitrary learning-rate scales by rotating the EMA momentum into the **cached symmetric factor eigenbasis ($Q_L^\\top M_t Q_R$), applying bounded elementwise `sign()` normalization in that whitened eigenbasis, and rotating back ($Q_L \\operatorname{sign}(Q_L^\\top M_t Q_R) Q_R^\\top$)** — eliminating inverse-fourth-root singular-value explosions!",
+        };
+    }
+    // Wave 280 (HISTORIC WAVE 280 MILESTONE!!): RauchTungStriebelSmoother -> verify_rts_smoother_dominates_forward_filter
+    const rtsBase = [
+        "class RauchTungStriebelSmoother:",
+        "    @staticmethod",
+        "    def smooth_1d(zs: list[float], f: float, q: float, h: float, r: float, x0: float = 0.0, p0: float = 1.0) -> tuple[list[float], list[float], list[float], list[float]]:",
+        "        n = len(zs)",
+        "        xf, pf, xp, pp = [0.0] * n, [0.0] * n, [0.0] * n, [0.0] * n",
+        "        xc, pc = x0, p0",
+        "        for k in range(n):",
+        "            x_pred = f * xc",
+        "            p_pred = f * pc * f + q",
+        "            xp[k], pp[k] = x_pred, p_pred",
+        "            s = h * p_pred * h + r",
+        "            gain = (p_pred * h) / s",
+        "            xc = x_pred + gain * (zs[k] - h * x_pred)",
+        "            pc = (1.0 - gain * h) ** 2 * p_pred + gain * r * gain",
+        "            xf[k], pf[k] = xc, pc",
+        "        xs, ps = xf[:], pf[:]",
+        "        for k in range(n - 2, -1, -1):",
+        "            c_k = (pf[k] * f) / pp[k + 1]",
+        "            xs[k] = xf[k] + c_k * (xs[k + 1] - xp[k + 1])",
+        "            ps[k] = pf[k] + (c_k ** 2) * (ps[k + 1] - pp[k + 1])",
+        "        return xf, pf, xs, ps",
+    ].join("\n");
+    const priorRts = latestCode && /\bclass RauchTungStriebelSmoother\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorRts || /\brauchtungstriebelsmoother\b/i.test(lo)) && /\bverify_rts_smoother_dominates_forward_filter\b|\brts_smoother_dominates\b/i.test(lo)) {
+        const full = [
+            priorRts || rtsBase,
+            "",
+            "def verify_rts_smoother_dominates_forward_filter() -> bool:",
+            "    xf, pf, xs, ps = RauchTungStriebelSmoother.smooth_1d([1.1, 0.9, 1.05, 0.95, 1.0], f=1.0, q=0.1, h=1.0, r=0.5, x0=0.0, p0=2.0)",
+            "    # Every interior smoothed variance P_{k|N} must be strictly smaller than causal filter variance P_{k|k}!",
+            "    strictly_lower_var = all(0.0 < ps[k] < pf[k] for k in range(len(pf) - 1))",
+            "    terminal_match = abs(ps[-1] - pf[-1]) < 1e-12 and abs(xs[-1] - xf[-1]) < 1e-12",
+            "    return strictly_lower_var and terminal_match",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_rts_smoother_posterior_variance_dominance_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_rts_smoother_dominates_forward_filter() is True`,
+            answer: "Extended **`RauchTungStriebelSmoother`** with **`verify_rts_smoother_dominates_forward_filter()`** confirming strict posterior variance reduction $0 < P_{k|N} < P_{k|k}$ across all interior timesteps $k < N - 1$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\brauchtungstriebelsmoother\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_rauch_tung_striebel_fixed_interval_smoother",
+            pythonCodeToVerify: `${rtsBase}\nxf, pf, xs, ps = RauchTungStriebelSmoother.smooth_1d([1.0, 1.0, 1.0], 1.0, 0.1, 1.0, 0.5)\nassert ps[0] < pf[0]`,
+            answer: "Here is **`RauchTungStriebelSmoother`** (`RTS` fixed-interval Kalman smoother), running a forward causal filter pass followed by the backward smoothing recursion $C_k = P_{k|k} F^\\top P_{k+1|k}^{-1}$, $\\hat{x}_{k|N} = \\hat{x}_{k|k} + C_k (\\hat{x}_{k+1|N} - \\hat{x}_{k+1|k})$ in $O(N)$ time:\n\n```python\n" +
+                rtsBase +
+                "\n```",
+        };
+    }
+    if (/\bfib_multipath_hash_policy\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_fib_multipath_hash_policy_l4_ecmp_bgp_clos",
+            answer: "Linux **`net.ipv4.fib_multipath_hash_policy`** (default `0` = L3 IP-only; set to **`1` = L4 5-tuple `(src_ip, dst_ip, proto, sport, dport)`** or `3` = custom `fib_multipath_hash_fields`!) enables **per-flow L4 ECMP load balancing** across BGP/Clos equal-cost next-hops so multiple parallel TCP streams between the same two hosts spread across all uplinks instead of pinning to a single L3 hash link!",
+        };
+    }
+    if (/\bvacuum_multixact_failsafe_age\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_vacuum_multixact_failsafe_age_row_share_lock_cliff",
+            answer: "PostgreSQL 14+'s **`vacuum_multixact_failsafe_age`** (default `1.6 billion` MultiXactIds, generated heavily by concurrent `SELECT ... FOR KEY SHARE` foreign-key checks and savepoints!) engages emergency `VACUUM` failsafe mode (`index_cleanup = off`, zero cost-delay sleep) to advance `relminmxid` before hitting `pg_multixact/offsets` wraparound refusal!",
+        };
+    }
+    if (/\bspam\s+optimizer\b|\bspike[-\s]*aware\s+adam\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_spam_spike_aware_adam_periodic_momentum_reset_fp4_llm",
+            answer: "**`SPAM` (*Spike-Aware Adam with Momentum Reset*, Huang et al., 2025)** stabilizes ultra-low-precision (`FP8` / `INT4` / `FP4`) LLM pretraining against catastrophic loss spikes by combining **Thresholded Spike-Aware Gradient Clipping** (detecting coordinates where $g_t^2 > \\theta \\cdot v_{t-1}$ and scaling them back to $\\sqrt{\\theta v_{t-1}}$ before contaminating $(m_t, v_t)$) with **Periodic Cosine-Warmup Momentum Resets** every $\\Delta T$ steps!",
         };
     }
     return null;

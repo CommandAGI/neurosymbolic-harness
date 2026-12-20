@@ -7203,6 +7203,282 @@ function trySolveShortestPathGraph(prompt) {
             `• **Bellman Optimality Certificate:** $d(v) \\le d(u) + w(u, v)$ verified across all $${edges.length}$ directed edges ($|\\sum w - d(${oneBased ? t + 1 : t})| = 0$)`,
     };
 }
+function trySolveMinimumSpanningTree(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !/\b(?:minimum\s+spanning\s+tree|\bmst\b|kruskal(?:'s)?|prim(?:'s)?)\b/i.test(lo)) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const W = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const n = W.length;
+    if (n < 2 || n > 16 || W.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    const edges = [];
+    for (let u = 0; u < n; u++) {
+        for (let v = u + 1; v < n; v++) {
+            const wuv = W[u][v];
+            const wvu = W[v][u];
+            if (wuv !== 0 || wvu !== 0) {
+                const w = wuv !== 0 && wvu !== 0 ? Math.min(wuv, wvu) : wuv !== 0 ? wuv : wvu;
+                edges.push({ u, v, w });
+            }
+        }
+    }
+    edges.sort((a, b) => a.w - b.w || a.u - b.u || a.v - b.v);
+    // Kruskal's DSU Minimum Spanning Tree
+    const parent = Array.from({ length: n }, (_, i) => i);
+    const find = (x) => {
+        let r = x;
+        while (parent[r] !== r)
+            r = parent[r];
+        let c = x;
+        while (c !== r) {
+            const nxt = parent[c];
+            parent[c] = r;
+            c = nxt;
+        }
+        return r;
+    };
+    const mstEdges = [];
+    const inMst = new Set();
+    for (const e of edges) {
+        const ru = find(e.u);
+        const rv = find(e.v);
+        if (ru !== rv) {
+            parent[ru] = rv;
+            mstEdges.push(e);
+            inMst.add(`${e.u},${e.v}`);
+            if (mstEdges.length === n - 1)
+                break;
+        }
+    }
+    if (mstEdges.length !== n - 1) {
+        return {
+            handled: true,
+            route: "math:mst_disconnected_graph",
+            answer: `**Disconnected Graph** — only $${mstEdges.length} < ${n - 1}$ forest edges exist across $${n}$ vertices, so no spanning tree exists.`,
+        };
+    }
+    // Fail-closed Tarjan Red-Blue Fundamental-Cycle Optimality Verification:
+    // Build tree adjacency and verify EVERY non-tree chord (u, v) satisfies w(u, v) >= max_{e in path_T(u, v)} w(e)
+    const adj = Array.from({ length: n }, () => []);
+    for (const e of mstEdges) {
+        adj[e.u].push({ to: e.v, w: e.w });
+        adj[e.v].push({ to: e.u, w: e.w });
+    }
+    for (const chord of edges) {
+        if (inMst.has(`${chord.u},${chord.v}`))
+            continue;
+        const maxOnPath = new Array(n).fill(-Infinity);
+        const visited = new Array(n).fill(false);
+        visited[chord.u] = true;
+        maxOnPath[chord.u] = -Infinity;
+        const q = [chord.u];
+        while (q.length > 0) {
+            const cur = q.shift();
+            if (cur === chord.v)
+                break;
+            for (const nb of adj[cur]) {
+                if (!visited[nb.to]) {
+                    visited[nb.to] = true;
+                    maxOnPath[nb.to] = Math.max(maxOnPath[cur], nb.w);
+                    q.push(nb.to);
+                }
+            }
+        }
+        if (!visited[chord.v] || chord.w < maxOnPath[chord.v] - 1e-11)
+            return null;
+    }
+    const totalWeight = mstEdges.reduce((acc, e) => acc + e.w, 0);
+    const edgeListFmt = mstEdges.map((e) => `$(${e.u}, ${e.v}: ${formatNumOrRational(e.w)})$`).join(", ");
+    return {
+        handled: true,
+        route: "math:minimum_spanning_tree",
+        answer: `**Kruskal / Prim Minimum Spanning Tree** ($${n}$ vertices, $${mstEdges.length}$ tree edges):\n\n` +
+            `• **Minimum Spanning Tree Total Weight:** **${formatNumOrRational(totalWeight)}**\n` +
+            `• **Selected MST Edges:** ${edgeListFmt}\n` +
+            `• **Tarjan Cycle-Optimality Certificate:** verified $w(e) \\ge \\max_{e' \\in P_T(e)} w(e')$ across all $${edges.length - mstEdges.length}$ non-tree fundamental cycles`,
+    };
+}
+function trySolveCooperativeShapleyValue(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) || !/\bshapley\s+values?\b/i.test(lo))
+        return null;
+    // Parse coalition assignments like `v({1}) = 6`, `v({1, 2}) = 24`, `v({1,2,3}) = 60` or `v(1,2) = 24`
+    const coalRe = /\bv\s*\(\s*\{?\s*([a-zA-Z0-9,\s]+?)\s*\}?\s*\)\s*=\s*(-?\d+(?:\.\d+)?)/g;
+    const rawMatches = [...prompt.matchAll(coalRe)];
+    if (rawMatches.length < 2)
+        return null;
+    const playerSet = new Set();
+    const parsedCoals = [];
+    for (const m of rawMatches) {
+        const rawInside = m[1].trim();
+        if (/^(?:empty|emptyset|∅|0)$/i.test(rawInside) && rawMatches.some((x) => /[1-9a-z]/i.test(x[1]))) {
+            parsedCoals.push({ members: [], val: Number(m[2]) });
+            continue;
+        }
+        const toks = rawInside.includes(",")
+            ? rawInside.split(",").map((t) => t.trim()).filter(Boolean)
+            : rawInside.split(/\s+/).filter(Boolean);
+        if (toks.length === 0)
+            continue;
+        for (const tk of toks)
+            playerSet.add(tk);
+        parsedCoals.push({ members: toks, val: Number(m[2]) });
+    }
+    const players = [...playerSet].sort((a, b) => {
+        const na = Number(a);
+        const nb = Number(b);
+        return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : a.localeCompare(b);
+    });
+    const n = players.length;
+    if (n < 2 || n > 8)
+        return null;
+    const idxOf = new Map(players.map((p, i) => [p, i]));
+    const vMask = new Array(1 << n).fill(0);
+    for (const c of parsedCoals) {
+        let mask = 0;
+        for (const mb of c.members) {
+            const idx = idxOf.get(mb);
+            if (idx !== undefined)
+                mask |= 1 << idx;
+        }
+        vMask[mask] = c.val;
+    }
+    const fact = new Array(n + 1).fill(1);
+    for (let k = 2; k <= n; k++)
+        fact[k] = fact[k - 1] * k;
+    const popcount = (x) => {
+        let c = 0;
+        let t = x;
+        while (t) {
+            c += t & 1;
+            t >>= 1;
+        }
+        return c;
+    };
+    const phi = new Array(n).fill(0);
+    const fullMask = (1 << n) - 1;
+    for (let i = 0; i < n; i++) {
+        const bit = 1 << i;
+        let acc = 0;
+        for (let sMask = 0; sMask <= fullMask; sMask++) {
+            if (sMask & bit)
+                continue;
+            const sSize = popcount(sMask);
+            const weight = (fact[sSize] * fact[n - sSize - 1]) / fact[n];
+            acc += weight * (vMask[sMask | bit] - vMask[sMask]);
+        }
+        phi[i] = acc;
+    }
+    // Fail-closed Efficiency Axiom check: sum_i phi_i === v(N) - v(emptyset)
+    const grandGain = vMask[fullMask] - vMask[0];
+    const effErr = Math.abs(phi.reduce((a, b) => a + b, 0) - grandGain);
+    if (effErr > 1e-8)
+        return null;
+    // Check Core Membership: for every non-empty proper coalition S, sum_{i in S} phi_i >= v(S) - v(emptyset)
+    let inCore = true;
+    for (let sMask = 1; sMask < fullMask; sMask++) {
+        let coalPay = 0;
+        for (let i = 0; i < n; i++)
+            if (sMask & (1 << i))
+                coalPay += phi[i];
+        if (coalPay + 1e-9 < vMask[sMask] - vMask[0]) {
+            inCore = false;
+            break;
+        }
+    }
+    const vecDisp = `[${phi.map(formatNumOrRational).join(", ")}]`;
+    const perPlayer = players.map((pl, i) => `$\\phi_{${pl}} = \\mathbf{${formatNumOrRational(phi[i])}}$`).join(", ");
+    return {
+        handled: true,
+        route: "math:shapley_value",
+        answer: `**Cooperative Game Exact Shapley Value Allocation** ($${n}$ players):\n\n` +
+            `• **Shapley Value Vector ($\\phi$):** **\`${vecDisp}\`** (${perPlayer})\n` +
+            `• **Core Stability Check:** **${inCore ? "In the Core ($\\sum_{i \\in S} \\phi_i \\ge v(S)$ for all $2^n - 2$ coalitions)" : "Outside the Core (at least one coalition has blocking incentive)"}**\n` +
+            `• **Shapley Efficiency Verification:** $\\sum_{i=1}^{${n}} \\phi_i = ${formatNumOrRational(grandGain)} = v(N)$ ($|\\text{err}| = ${effErr.toExponential(2)}$)`,
+    };
+}
+function trySolveBimatrixNashEquilibrium(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        /\bzero[-\s]+sum\b/i.test(lo) ||
+        !(/\bbimatrix\s+game\b/i.test(lo) || (/\bnash\s+equilibri(?:um|a)\b/i.test(lo) && /\brow\b/i.test(lo) && /\bcolumn\b/i.test(lo)))) {
+        return null;
+    }
+    const allMats = [
+        ...prompt.matchAll(/\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/g),
+    ].map((mm) => [...mm[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim()))));
+    if (allMats.length < 2)
+        return null;
+    const [A, B] = allMats;
+    const m = A.length;
+    const n = A[0]?.length ?? 0;
+    if (m < 2 ||
+        n < 2 ||
+        m > 6 ||
+        n > 6 ||
+        A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))) ||
+        B.length !== m ||
+        B.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v)))) {
+        return null;
+    }
+    // 1. Enumerate all Pure-Strategy Nash Equilibria (i*, j*)
+    const colRowMax = Array.from({ length: n }, (_, j) => Math.max(...A.map((r) => r[j])));
+    const rowColMax = Array.from({ length: m }, (_, i) => Math.max(...B[i]));
+    const pureEqs = [];
+    for (let i = 0; i < m; i++) {
+        for (let j = 0; j < n; j++) {
+            if (A[i][j] >= colRowMax[j] - 1e-11 && B[i][j] >= rowColMax[i] - 1e-11) {
+                pureEqs.push(`$(${i + 1}, ${j + 1})$ with payoffs $(${formatNumOrRational(A[i][j])}, ${formatNumOrRational(B[i][j])})$`);
+            }
+        }
+    }
+    // 2. Full-support Mixed Nash Equilibrium when m === n (indifference linear systems)
+    let mixedLine = "• **Full-Support Interior Mixed Nash Equilibrium:** *none*";
+    let maxRegret = 0;
+    if (m === n && m <= 4) {
+        // Column player indifference under p: (p^T B)_j = (p^T B)_0 for j = 1..n-1, sum_i p_i = 1
+        const Kp = Array.from({ length: m }, (_, row) => row === m - 1 ? new Array(m).fill(1) : Array.from({ length: m }, (__, i) => B[i][row + 1] - B[i][0]));
+        const rhsP = Array.from({ length: m }, (_, row) => (row === m - 1 ? 1 : 0));
+        // Row player indifference under q: (A q)_i = (A q)_0 for i = 1..m-1, sum_j q_j = 1
+        const Kq = Array.from({ length: n }, (_, row) => row === n - 1 ? new Array(n).fill(1) : Array.from({ length: n }, (__, j) => A[row + 1][j] - A[0][j]));
+        const rhsQ = Array.from({ length: n }, (_, row) => (row === n - 1 ? 1 : 0));
+        const pSol = solveDenseLinearSystem(Kp, rhsP);
+        const qSol = solveDenseLinearSystem(Kq, rhsQ);
+        if (pSol &&
+            qSol &&
+            pSol.every((v) => v > 1e-9 && v < 1 - 1e-9) &&
+            qSol.every((v) => v > 1e-9 && v < 1 - 1e-9)) {
+            const rowAq = Array.from({ length: m }, (_, i) => qSol.reduce((acc, qj, j) => acc + A[i][j] * qj, 0));
+            const colBtP = Array.from({ length: n }, (_, j) => pSol.reduce((acc, pi, i) => acc + pi * B[i][j], 0));
+            const vA = pSol.reduce((acc, pi, i) => acc + pi * rowAq[i], 0);
+            const vB = qSol.reduce((acc, qj, j) => acc + qj * colBtP[j], 0);
+            const regRow = Math.max(...rowAq) - vA;
+            const regCol = Math.max(...colBtP) - vB;
+            maxRegret = Math.max(Math.abs(regRow), Math.abs(regCol));
+            if (maxRegret > 1e-7)
+                return null; // Fail-closed no-unilateral-deviation check!
+            const pDisp = `[${pSol.map(formatNumOrRational).join(", ")}]`;
+            const qDisp = `[${qSol.map(formatNumOrRational).join(", ")}]`;
+            mixedLine =
+                `• **Interior Mixed Nash Equilibrium:** **$p^* =$ \`${pDisp}\`**, **$q^* =$ \`${qDisp}\`** with expected payoffs **$(v_A^*, v_B^*) = (${formatNumOrRational(vA)}, ${formatNumOrRational(vB)})$**`;
+        }
+    }
+    if (pureEqs.length === 0 && mixedLine.includes("*none*"))
+        return null;
+    return {
+        handled: true,
+        route: "math:bimatrix_nash_equilibrium",
+        answer: `**General-Sum Bimatrix Game Nash Equilibria** ($${m}\\times ${n}$ payoff pair $(A, B)$):\n\n` +
+            `• **Pure-Strategy Nash Equilibria (${pureEqs.length}):** ${pureEqs.length > 0 ? pureEqs.join("; ") : "*none*"}\n` +
+            `${mixedLine}\n` +
+            `• **No-Regret Best-Response Verification:** $\\max(\\text{regret}_A, \\text{regret}_B) = ${maxRegret.toExponential(2)}$`,
+    };
+}
 function trySolveOverdeterminedLeastSquares(prompt) {
     const lo = prompt.toLowerCase();
     if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
@@ -7965,6 +8241,12 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const gameHit = trySolveZeroSumMatrixGame(prompt);
     if (gameHit)
         return gameHit;
+    const bimatrixHit = trySolveBimatrixNashEquilibrium(prompt);
+    if (bimatrixHit)
+        return bimatrixHit;
+    const shapleyHit = trySolveCooperativeShapleyValue(prompt);
+    if (shapleyHit)
+        return shapleyHit;
     const careHit = trySolveContinuousAlgebraicRiccati(prompt);
     if (careHit)
         return careHit;
@@ -7980,6 +8262,9 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const spHit = trySolveShortestPathGraph(prompt);
     if (spHit)
         return spHit;
+    const mstHit = trySolveMinimumSpanningTree(prompt);
+    if (mstHit)
+        return mstHit;
     const interpHit = trySolvePolynomialInterpolation(prompt);
     if (interpHit)
         return interpHit;

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 46624;
+  const totalFamilies = 47752;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 496;
+    const kind = i % 508;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5384,6 +5384,83 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W269_274_SFT[kind - 484];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 496 && kind <= 507) {
+      // 497-508. Waves 275-280 (500+ EPISTEMIC FAMILIES & WAVE 280 MILESTONE!!): Semiconductors, Vacuum/Quantum Emission, Electrochemistry & Battery Physics
+      const W275_280_SFT = [
+        [
+          "A reverse-biased Mott-Schottky gallium-nitride junction has permittivity factor 9, built-in potential 2 V, reverse bias voltage 6 V, and doping charge density 9. Mott-Schottky depletion width is 6.5.",
+          "Mott-Schottky depletion width is 4",
+          "mott_schottky_depletion_and_repair",
+        ],
+        [
+          "An injected Ambipolar silicon-carbide drift layer has electron density 3, hole density 1, electron diffusivity 30 cm2/s, and hole diffusivity 10 cm2/s. Ambipolar carrier diffusivity is 18.",
+          "Ambipolar carrier diffusivity is 12",
+          "ambipolar_carrier_diffusivity_and_repair",
+        ],
+        [
+          "A planar Child-Langmuir vacuum diode has perveance constant 9, anode voltage 4 V, and cathode-anode gap 3 mm. Child-Langmuir space-charge current density is 13.",
+          "Child-Langmuir space-charge current density is 8",
+          "child_langmuir_current_and_repair",
+        ],
+        [
+          "A pulsed Haynes-Shockley germanium filament has collector distance 6 mm, sweep voltage 12 V, and minority-pulse peak arrival time 0.5 ms. Haynes-Shockley drift mobility is 9.5.",
+          "Haynes-Shockley drift mobility is 6",
+          "haynes_shockley_mobility_and_repair",
+        ],
+        [
+          "An illuminated Shockley perovskite solar cell has short-circuit current density 25 mA/cm2, open-circuit voltage 1.2 V, and fill factor 0.8. Shockley peak power density is 29.",
+          "Shockley peak power density is 24",
+          "shockley_pv_max_power_and_repair",
+        ],
+        [
+          "An active-mode Early silicon-germanium heterojunction transistor has zero-bias extrapolated current 5 mA, collector-emitter voltage 12 V, and Early voltage 40 V. Early modulated collector current is 8.4.",
+          "Early modulated collector current is 6.5",
+          "early_bjt_current_and_repair",
+        ],
+        [
+          "A galvanostatic Sand chronopotentiometric electrode has Sand constant 8, bulk analyte concentration 3 mM, and applied current density 6 mA/cm2. Sand chronopotentiometric transition time is 25.",
+          "Sand chronopotentiometric transition time is 16",
+          "sand_transition_time_and_repair",
+        ],
+        [
+          "A hydrodynamic Levich rotating-disk platinum electrode has Levich geometric factor 2.5, analyte concentration 4 mM, transport diffusivity factor 1.2, and angular rotation speed 25 rad/s. Levich limiting current is 82.",
+          "Levich limiting current is 60",
+          "levich_limiting_current_and_repair",
+        ],
+        [
+          "A reversible Randles-Sevcik glassy-carbon cyclic voltammogram has voltammetric constant 2.5, electrode area 0.4 cm2, redox concentration 5 mM, and scan-diffusion product 9. Randles-Sevcik peak current is 22.",
+          "Randles-Sevcik peak current is 15",
+          "randles_sevcik_peak_current_and_repair",
+        ],
+        [
+          "An aqueous Kohlrausch potassium-chloride strong electrolyte has limiting molar conductivity 150, Kohlrausch coefficient 90, and molar concentration 0.04 M. Kohlrausch molar conductivity is 115.",
+          "Kohlrausch molar conductivity is 132",
+          "kohlrausch_molar_conductivity_and_repair",
+        ],
+        [
+          "A high-rate Peukert traction battery bank has rated reference hours 20 h, nominal capacity 160 Ah, discharge current 32 A, and Peukert exponent 1.5. Peukert discharge duration is 4.8.",
+          "Peukert discharge duration is 2.5",
+          "peukert_discharge_duration_and_repair",
+        ],
+        [
+          "A discharging Shepherd lithium-iron-phosphate cell has open-circuit potential 3.4 V, polarization constant 0.08 V, maximum cell capacity 50 Ah, discharged charge 30 Ah, internal resistance 0.02 ohm, and load current 15 A. Shepherd terminal cell voltage is 3.25.",
+          "Shepherd terminal cell voltage is 2.9",
+          "shepherd_cell_voltage_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W275_280_SFT[kind - 496];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

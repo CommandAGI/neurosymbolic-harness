@@ -3448,7 +3448,8 @@ export async function runWorkspaceAgentTurn(params: {
       !/\bwith\s+a\s+(?:markdown\s+)?(?:checklist|todo\s+list|task\s+list)\b/i.test(creationText) &&
       (/\bwith\s+[^,\n]+,\s+[^,\n]+/i.test(creationText) ||
         /\bwith\s+[^;\n]+;\s+[^;\n]+/i.test(creationText) ||
-        /\b(?:with\s+)?items?\s*:\s*\S+/i.test(creationText));
+        /\b(?:with\s+)?items?\s*:\s*\S+/i.test(creationText) ||
+        /\bwith\s+items?\s+\S+/i.test(creationText));
     if (checkVerbM && itemNums.length > 0 && items.length > 0) {
       const force = !/uncheck/i.test(checkVerbM[1]);
       const uniqueIdxs = itemNums.map((n) => n - 1).filter((idx) => Boolean(items[idx]));
