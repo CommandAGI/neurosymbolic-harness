@@ -854,6 +854,81 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Audit #13: Resistive Voltage Divider Calculator (`V_out = V_in * R_bottom / (R_top + R_bottom)`, series current & power)!
+    if (/\bvoltage\s+divider\b/i.test(lo) && /\d/.test(prompt)) {
+        const vinM = /\b(?:v_?in|input\s+voltage|supply(?:\s+voltage)?)\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*(mv|v|volts?)\b/i.exec(prompt) ||
+            /\b(\d+(?:\.\d+)?)\s*(mv|v|volts?)\b/i.exec(prompt);
+        const rMatches = [...prompt.matchAll(/\b(r_?(?:top|1|upper|high)|r_?(?:bottom|bot|2|lower|low))?\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*(mohms?|mΩ|kohms?|kΩ|ohms?|Ω)\b/gi)];
+        if (vinM && rMatches.length >= 2) {
+            const vinRaw = Number(vinM[1]);
+            const vinV = /^m/i.test(vinM[2]) ? vinRaw * 1e-3 : vinRaw;
+            const toOhms = (v, u) => (/^m/i.test(u) ? v * 1e6 : /^k/i.test(u) ? v * 1e3 : v);
+            let rTop = toOhms(Number(rMatches[0][2]), rMatches[0][3]);
+            let rBot = toOhms(Number(rMatches[1][2]), rMatches[1][3]);
+            for (const rm of rMatches) {
+                const tag = (rm[1] || "").toLowerCase();
+                if (/top|1|upper|high/.test(tag))
+                    rTop = toOhms(Number(rm[2]), rm[3]);
+                else if (/bot|2|lower|low/.test(tag))
+                    rBot = toOhms(Number(rm[2]), rm[3]);
+            }
+            if (rTop > 0 && rBot > 0) {
+                const vOut = (vinV * rBot) / (rTop + rBot);
+                const iMa = (vinV / (rTop + rBot)) * 1e3;
+                const pMw = vinV * iMa;
+                return {
+                    handled: true,
+                    route: "general:resistive_voltage_divider",
+                    answer: `Analyzing **Resistive Voltage Divider** ($V_{\\text{in}} = ${vinV}\\text{ V}$, $R_{\\text{top}} = ${rTop}\\text{ }\\Omega$, $R_{\\text{bottom}} = ${rBot}\\text{ }\\Omega$):\n\n` +
+                        `• **Output Voltage ($V_{\\text{out}} = V_{\\text{in}} \\frac{R_{\\text{bottom}}}{R_{\\text{top}} + R_{\\text{bottom}}}$):** $$V_{\\text{out}} = ${vinV} \\times \\frac{${rBot}}{${rTop + rBot}} = \\mathbf{${Number(vOut.toFixed(4))}\\text{ V}}$$\n` +
+                        `• **Unloaded Series Current & Power:** $I = ${Number(iMa.toFixed(4))}\\text{ mA}$, $P = ${Number(pMw.toFixed(4))}\\text{ mW}$`,
+                };
+            }
+        }
+    }
+    // Wave 110: AC Josephson Junction Frequency–Voltage (`f_J = (2e / h) * V = 483.5978484 GHz/mV`) Solver!
+    if (/\bjosephson\b[\s\S]*\b(?:frequency|junction|voltage|mv|ghz)\b/i.test(lo) && /\d/.test(prompt)) {
+        const vM = /\b(\d+(?:\.\d+)?)\s*(uv|µv|mv|v)\b/i.exec(prompt);
+        if (vM) {
+            const rawV = Number(vM[1]);
+            const u = vM[2].toLowerCase();
+            const vMv = u === "v" ? rawV * 1e3 : u === "mv" ? rawV : rawV * 1e-3;
+            if (vMv > 0) {
+                const fGhz = 483.597848416984 * vMv;
+                return {
+                    handled: true,
+                    route: "general:josephson_junction_frequency",
+                    answer: `Analyzing **AC Josephson Tunnel Junction** ($V = ${rawV}\\text{ ${vM[2]}} = ${vMv}\\text{ mV}$, exact SI constant $K_J = \\frac{2e}{h} = 483.59785\\text{ GHz/mV}$):\n\n` +
+                        `• **Supercurrent Oscillation Frequency ($f_J = \\frac{2e}{h} V$):** $$f_J = \\mathbf{${fGhz.toFixed(2)}\\text{ GHz}}$$`,
+                };
+            }
+        }
+    }
+    // Wave 111: Cherenkov Radiation Cone Half-Angle (`theta_C = arccos(1 / (n * beta))`) Solver!
+    if (/\bcherenkov\b/i.test(lo) && /\d/.test(prompt)) {
+        const betaM = /\bbeta(?:\s+of|\s+is|\s*=)?\s*(0?\.\d+|1(?:\.0+)?)\b/i.exec(prompt) || /\b(0\.\d+)\s*c\b/i.exec(prompt);
+        const nM = /\brefractive\s+index(?:\s+n)?(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt) || /\bn\s*=\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (betaM && nM) {
+            const beta = Number(betaM[1]);
+            const nIdx = Number(nM[1]);
+            if (beta > 0 && beta <= 1 && nIdx > 1) {
+                if (nIdx * beta < 1) {
+                    return {
+                        handled: true,
+                        route: "general:cherenkov_subthreshold",
+                        answer: `**No Cherenkov radiation emitted:** $n\\beta = ${(nIdx * beta).toFixed(4)} < 1$ (particle speed $v = ${beta}c$ is below medium phase velocity $c/n = ${(1 / nIdx).toFixed(4)}c$).`,
+                    };
+                }
+                const thetaDeg = (Math.acos(1 / (nIdx * beta)) * 180) / Math.PI;
+                return {
+                    handled: true,
+                    route: "general:cherenkov_cone_angle",
+                    answer: `Analyzing **Frank–Tamm Cherenkov Wavefront** ($\\beta = v/c = ${beta}$, refractive index $n = ${nIdx}$, $n\\beta = ${(nIdx * beta).toFixed(4)} \\ge 1$):\n\n` +
+                        `• **Cherenkov Cone Half-Angle ($\\theta_C = \\arccos\\!\\left(\\frac{1}{n\\beta}\\right)$):** $$\\theta_C = \\mathbf{${thetaDeg.toFixed(2)}^\\circ}$$`,
+                };
+            }
+        }
+    }
     // Audit #12: Parametric LLM / Neural Model VRAM Footprint & Roofline Memory-Bandwidth Sizing Calculator!
     if (/\b(?:vram|memory\s+bandwidth|hbm|ram)\b/i.test(lo) &&
         /\b\d+(?:\.\d+)?\s*(?:b|m|t|billion|million)\b[\s\S]*\b(?:param(?:eter)?s?|model|llm)\b|\b(?:param(?:eter)?s?|model|llm)\b[\s\S]*\b\d+(?:\.\d+)?\s*(?:b|m|t|billion|million)\b/i.test(lo)) {

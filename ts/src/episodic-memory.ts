@@ -321,19 +321,36 @@ export function resolveEpisodicMemory(
   // 2z. Singular Person Pronoun Coreference ("when was he born?", "when did she die?", "who was he?")
   if (/\b(?:he|she|him|her)\b/i.test(lo) && /^(?:when|where|who|how\s+old|what\s+did)\b/i.test(lo)) {
     let personName: string | null = null;
-    const PERSON_BOLD_RE = /\*\*([A-Z][a-zA-Z.-]+(?:\s+(?:van|von|de|da|del|la|le|[A-Z]\.|[A-Z][a-zA-Z.-]+)){1,3})\*\*/;
-    for (let i = priorAssistantTurns.length - 1; i >= 0; i--) {
-      const bm = PERSON_BOLD_RE.exec(priorAssistantTurns[i].text);
-      if (bm && !/\b(?:Mean|Total|Range|Rows|Step|Phase|Quarantine|Soft|Hard|Yes|No)\b/.test(bm[1])) {
-        personName = bm[1].trim();
-        break;
+    const PERSON_BOLD_RE = /\*\*([A-Z][a-zA-Z.-]+(?:,?\s+(?:van|von|de|da|del|la|le|of|[A-Z]\.|[A-Z][a-zA-Z.-]+)){1,5})\*\*/;
+    const BIO_CUE_RE = /\b(?:born|died|was\s+an?|is\s+an?|created|invented|made|developed|founded|wrote|discovered|\d{4})\b/i;
+    // Check the immediately preceding assistant turn first (if biographical/creator), then the immediately preceding user "who is/was X" question!
+    if (lastAssistantTurn && BIO_CUE_RE.test(lastAssistantTurn.text)) {
+      const bm = PERSON_BOLD_RE.exec(lastAssistantTurn.text);
+      if (bm && !/\b(?:Mean|Total|Range|Rows|Step|Phase|Quarantine|Soft|Hard|Yes|No|Driver|Sensor|Diagram)\b/.test(bm[1])) {
+        // If user just asked "who is/was <ShortName>" where <ShortName> is the KG key (e.g. "Ada Lovelace" vs "Augusta Ada King, Countess of Lovelace"), prefer the user's KG name when bold contains a comma title!
+        const whoUserM = lastUserTurn ? /^\s*who\s+(?:is|was)\s+([A-Z][a-zA-Z.\s'-]{2,48}?)[?.!]*$/i.exec(lastUserTurn.text) : null;
+        personName = bm[1].includes(",") && whoUserM ? whoUserM[1].trim() : bm[1].trim();
+      }
+    }
+    if (!personName && lastUserTurn) {
+      const whoUserM = /^\s*who\s+(?:is|was)\s+([A-Z][a-zA-Z.\s'-]{2,48}?)[?.!]*$/i.exec(lastUserTurn.text);
+      if (whoUserM) personName = whoUserM[1].trim();
+    }
+    if (!personName) {
+      for (let i = priorAssistantTurns.length - 1; i >= Math.max(0, priorAssistantTurns.length - 3); i--) {
+        if (!BIO_CUE_RE.test(priorAssistantTurns[i].text)) continue;
+        const bm = PERSON_BOLD_RE.exec(priorAssistantTurns[i].text);
+        if (bm && !/\b(?:Mean|Total|Range|Rows|Step|Phase|Quarantine|Soft|Hard|Yes|No|Driver|Sensor|Diagram)\b/.test(bm[1])) {
+          personName = bm[1].split(",")[0].trim();
+          break;
+        }
       }
     }
     if (!personName) {
       const PERSON_PLAIN_RE = /\b([A-Z][a-z]+(?:\s+(?:van|von|de|da|[A-Z]\.|[A-Z][a-z]+)){1,2})\b/;
-      for (let i = priorUserTurns.length - 1; i >= 0; i--) {
+      for (let i = priorUserTurns.length - 1; i >= Math.max(0, priorUserTurns.length - 2); i--) {
         const pm = PERSON_PLAIN_RE.exec(priorUserTurns[i].text);
-        if (pm && !/^(?:What|When|Where|Who|Why|How|Based|Every)\b/.test(pm[1])) {
+        if (pm && !/^(?:What|When|Where|Who|Why|How|Based|Every|Mark|Check|Create|Add)\b/.test(pm[1])) {
           personName = pm[1].trim();
           break;
         }

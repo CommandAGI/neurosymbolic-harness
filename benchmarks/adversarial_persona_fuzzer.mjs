@@ -10451,6 +10451,221 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "audit13_live_regressions_eda_checklist_svg_math_divider",
+    category: "live_audit13_regressions",
+    turns: [
+      {
+        prompt: "create a schematic sensor_front_end.eda.json with an ESP32 MCU, a 10k pullup resistor R1, and an I2C temperature sensor",
+        expectFile: "sensor_front_end.eda.json",
+        mustMatch: /3 components/i,
+      },
+      {
+        prompt: "in sensor_front_end.eda.json add a 100nF decoupling capacitor C1 and remove R1",
+        expectFile: "sensor_front_end.eda.json",
+        mustMatch: /Removed \*\*R1[\s\S]*added \*\*C1/i,
+      },
+      {
+        prompt: "create a checklist preflight.md with items: Calibrate IMU, Test CAN bus, Verify E-stop",
+        expectFile: "preflight.md",
+        mustMatch: /0\/3 complete/,
+      },
+      {
+        prompt: "mark Calibrate IMU as done in preflight.md and add Check battery cell balance",
+        expectFile: "preflight.md",
+        mustMatch: /1\/4 complete/,
+      },
+      {
+        prompt: "create an svg diagram block_diagram.svg with a blue rectangle labeled MCU and a green circle labeled Lidar",
+        expectFile: "block_diagram.svg",
+        mustMatch: /MCU[\s\S]*Lidar/,
+      },
+      {
+        prompt: "add an orange rectangle labeled Motor Driver to block_diagram.svg",
+        expectFile: "block_diagram.svg",
+        mustMatch: /Motor Driver/,
+      },
+      {
+        prompt: "who is Ada Lovelace?",
+        mustMatch: /Ada[\s\S]*Lovelace[\s\S]*10 December 1815/i,
+      },
+      {
+        prompt: "when did she die?",
+        mustMatch: /27 November 1852/i,
+      },
+      {
+        prompt: "If x + y = 14 and x - y = 4, what is x * y?",
+        mustMatch: /\*\*x \* y = 45\*\*/,
+      },
+      {
+        prompt: "Prove or disprove: every continuous bijection from [0, 1) onto the unit circle S^1 is a homeomorphism.",
+        mustMatch: /FALSIFIED[\s\S]*cos\(2πt\)/i,
+      },
+      {
+        prompt: "Prove or disprove: every connected bipartite graph with equal part sizes |L| = |R| >= 2 has a perfect matching.",
+        mustMatch: /FALSIFIED[\s\S]*star-claw bipartite counterexample/i,
+      },
+      {
+        prompt: "Ingest this text: Maximum bus current is 12 A. The servo bus operates at 14500 mA.",
+        mustMatch: /NOT_UNDERSTOOD[\s\S]*14500 mA/,
+      },
+      {
+        prompt: "The servo bus operates at 8500 mA.",
+        mustMatch: /UNDERSTOOD|reconciled/i,
+      },
+      {
+        prompt: "What is the voltage divider output Vout when Vin = 12 V, R_top = 30 kohm, and R_bottom = 10 kohm?",
+        mustMatch: /3\\text\{ V\}|\*\*3 V\*\*/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave110_sujatha_josephson_gordan_landau_zipper",
+    category: "epistemic_math_systems_wave110",
+    turns: [
+      {
+        prompt: "Ingest and audit this Sujatha distribution spec: A Sujatha distribution has rate 2. Sujatha mean is 1.4.",
+        mustMatch: /0\.875/,
+      },
+      {
+        prompt: "Sujatha mean is 0.875",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Sujatha distribution, what is the Sujatha variance?",
+        mustMatch: /0\.6094/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Josephson junction spec: A superconducting Josephson junction is biased at 0.5 mV. Josephson frequency is 310 GHz.",
+        mustMatch: /241\.8 GHz/,
+      },
+      {
+        prompt: "Josephson frequency is 241.8 GHz",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Gordan's theorem of the alternative for homogeneous linear systems",
+        mustMatch: /HARD_VERIFIED[\s\S]*Δ_\{n−1\}/,
+      },
+      {
+        prompt: "prove Gordan's theorem holds with non-strict inequality A^T y >= 0 and y != 0",
+        mustMatch: /FALSIFIED[\s\S]*\[\[1, 0\], \[0, 0\]\]/,
+      },
+      {
+        prompt: "prove Landau's theorem characterizing tournament score sequences",
+        mustMatch: /HARD_VERIFIED[\s\S]*64 4-vertex tournaments/i,
+      },
+      {
+        prompt: "prove by Landau's theorem that (0, 0, 3, 3) is a valid tournament score sequence",
+        mustMatch: /FALSIFIED[\s\S]*s₁ \+ s₂ ≥ C\(2, 2\) = 1/,
+      },
+      {
+        prompt: "implement Gerard Huet's functional `TreeZipper` in python with down, right, up, and replace_val",
+        mustMatch: /class TreeZipper/,
+        pyAssert:
+          "r = RoseNode(1, (RoseNode(2), RoseNode(3)))\nassert TreeZipper(r).down(1).replace_val(99).to_root().to_tuple() == (1, ((2, ()), (99, ())))",
+      },
+      {
+        prompt: "now extend TreeZipper with `zipper_preorder_map(z, fn)` transforming only the focused subtree",
+        mustMatch: /def zipper_preorder_map/,
+        pyAssert:
+          "r = RoseNode(1, (RoseNode(2, (RoseNode(3),)), RoseNode(4)))\nassert zipper_preorder_map(TreeZipper(r).down(0), lambda x: x + 10).to_root().to_tuple() == (1, ((12, ((13, ()),)), (4, ())))",
+      },
+      {
+        prompt: "how does Linux sys_uretprobe in Linux 6.11 replace int3 breakpoint traps on function return?",
+        mustMatch: /uretprobe[\s\S]*SYSCALL/i,
+      },
+      {
+        prompt: "how does GreptimeDB unify metrics and logs using Mito2 object-storage SSTs and Apache Puffin indexes?",
+        mustMatch: /Mito2[\s\S]*Puffin/i,
+      },
+      {
+        prompt: "how does EAGLE-3 eliminate the feature-regression bottleneck using Training-Time Test and multi-layer fusion?",
+        mustMatch: /EAGLE-3[\s\S]*Training-Time Test/i,
+      },
+      {
+        prompt: "Calculate the AC Josephson oscillation frequency of a superconducting junction biased at 0.5 mV",
+        mustMatch: /241\.80\\text\{ GHz\}/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave111_milestone170_aradhana_cherenkov_friendship_hooklength_hollowheap",
+    category: "epistemic_math_systems_wave111",
+    turns: [
+      {
+        prompt: "Ingest and audit this Aradhana distribution spec: An Aradhana distribution has rate 2. Aradhana mean is 1.45.",
+        mustMatch: /0\.9/,
+      },
+      {
+        prompt: "Aradhana mean is 0.9",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Aradhana distribution, what is the Aradhana variance?",
+        mustMatch: /0\.59/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Cherenkov radiation spec: A relativistic particle with beta 1.0 travels through a dielectric of refractive index 2.0. Cherenkov cone angle is 42 deg.",
+        mustMatch: /60 deg/,
+      },
+      {
+        prompt: "Cherenkov cone angle is 60 deg",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt:
+          "prove the Erdos-Renyi-Sos friendship theorem for finite graphs where every pair has a unique common neighbor",
+        mustMatch: /HARD_VERIFIED[\s\S]*A² = J \+ \(k − 1\)I/,
+      },
+      {
+        prompt: "prove the friendship theorem holds for countably infinite graphs",
+        mustMatch: /FALSIFIED[\s\S]*NO universal vertex/i,
+      },
+      {
+        prompt: "prove the Frame-Robinson-Thrall hook-length formula for Standard Young Tableaux",
+        mustMatch: /HARD_VERIFIED[\s\S]*Greene–Nijenhuis–Wilf/,
+      },
+      {
+        prompt:
+          "prove the hook-length formula n! / prod h(i,j) counts semistandard Young tableaux with repeated entries",
+        mustMatch: /FALSIFIED[\s\S]*Hook-Content Formula/,
+      },
+      {
+        prompt:
+          "implement Hansen, Kaplan, Tarjan, and Zwick's `HollowHeap` in python with O(1) decrease_key and extract_min",
+        mustMatch: /class HollowHeap/,
+        pyAssert:
+          "h = HollowHeap()\nit1, it2 = h.insert(10.0), h.insert(20.0)\nh.decrease_key(it2, 3.0)\nassert h.extract_min() == 3.0 and h.extract_min() == 10.0",
+      },
+      {
+        prompt: "now extend HollowHeap with `hollow_drain_sorted(hh)` draining all keys in ascending order",
+        mustMatch: /def hollow_drain_sorted/,
+        pyAssert:
+          "h = HollowHeap()\nits = [h.insert(v) for v in [9.0, 4.0, 12.0]]\nh.decrease_key(its[2], 1.0)\nassert hollow_drain_sorted(h) == [1.0, 4.0, 9.0]",
+      },
+      {
+        prompt:
+          "Calculate the Cherenkov radiation cone angle for a particle with beta = 1.0 in a medium with refractive index 2.0",
+        mustMatch: /60\.00\^\\circ/,
+      },
+      {
+        prompt: "how does Linux fchmodat2 close the AT_SYMLINK_NOFOLLOW POSIX symlink race without needing /proc?",
+        mustMatch: /fchmodat2[\s\S]*AT_SYMLINK_NOFOLLOW/i,
+      },
+      {
+        prompt: "how does SpacetimeDB execute deterministic Wasm reducers and push incremental SQL subscription deltas?",
+        mustMatch: /SpacetimeDB[\s\S]*Reducers/i,
+      },
+      {
+        prompt:
+          "how does MuonClip (QK-Clip in Kimi K2) prevent attention-logit explosion during trillion-parameter Muon training?",
+        mustMatch: /MuonClip[\s\S]*QK-Clip/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

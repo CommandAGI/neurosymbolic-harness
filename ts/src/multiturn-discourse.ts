@@ -5888,7 +5888,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ct. Systems / Linux Kernel: eBPF Verifier Safety Proofs, JIT Compilation & XDP Pre-sk_buff Packet Processing!
-  if (!/ringbuf|perf_event_array|cilium|sockmap|kube[-\s]*proxy|sched_ext|bpf_prog_type_sched_ext|\btcx\b|bpf_link_type_tcx|bpf_mprog|\bclsact\b/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
+  if (!/ringbuf|perf_event_array|cilium|sockmap|kube[-\s]*proxy|sched_ext|bpf_prog_type_sched_ext|\btcx\b|bpf_link_type_tcx|bpf_mprog|\bclsact\b|\b(?:sys_)?uretprobe\b/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
     return {
       handled: true,
       route: "discourse:sys_linux_ebpf_verifier_and_xdp",
@@ -11353,7 +11353,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gy. LLM Pre-Training Optimizer: `Muon` (`MomentUm Orthogonalized by Newton-Schulz`) + `AdamW` vs Pure `AdamW`!
-  if (/\bmuon\b[\s\S]*\b(?:newton[-\s]*schulz|optimizer|adamw|orthogonal)/i.test(lo) || /\bnewton[-\s]*schulz\b[\s\S]*\b(?:muon|momentum\s+orthogonal)/i.test(lo)) {
+  if (!/\bmuonclip\b|\bqk[-\s]*clip\b/i.test(lo) && (/\bmuon\b[\s\S]*\b(?:newton[-\s]*schulz|optimizer|adamw|orthogonal)/i.test(lo) || /\bnewton[-\s]*schulz\b[\s\S]*\b(?:muon|momentum\s+orthogonal)/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_muon_newton_schulz_orthogonal_optimizer",
@@ -11531,7 +11531,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gad. Feature-Level & Tree Speculative Decoding: `EAGLE-2` Dynamic Draft Trees & `Medusa` Parallel Heads!
-  if (/\beagle(?:[-\s]*2)?\b[\s\S]*\b(?:medusa|speculative|draft)/i.test(lo) || /\bmedusa\b[\s\S]*\bspeculative\b/i.test(lo)) {
+  if (!/\beagle[-\s]*3\b/i.test(lo) && (/\beagle(?:[-\s]*2)?\b[\s\S]*\b(?:medusa|speculative|draft)/i.test(lo) || /\bmedusa\b[\s\S]*\bspeculative\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_eagle2_and_medusa_tree_speculative_decoding",
@@ -22345,6 +22345,348 @@ export function tryMultiTurnDiscourse(opts: {
         "1. **Upper-Bound Truncation & Lower-Bound `\"Wait\"` Continuation Forcing:**\n" +
         "   - **Cap budget ($T_{\\max}$):** When the thinking trace hits $T_{\\max}$ tokens, decode forcibly appends the end-of-thinking delimiter (`</think>\\nFinal Answer:`) so the model immediately commits to its best current conclusion (`100%` budget control).\n" +
         "   - **Extend budget ($T_{\\min}$):** Whenever the model attempts to emit `</think>` prematurely before reaching $T_{\\min}$, decoding **suppresses the stop token and injects `\"Wait\"`** — prompting self-verification, arithmetic double-checking, and backtracking that monotonically lifts AIME/MATH500 accuracy up to ~2–4× native trace length before sequential self-correction saturates!",
+    };
+  }
+
+  // 5geex. Wave 110: Multi-Turn Gérard Huet Functional Tree `Zipper` -> Turn-2 `zipper_preorder_map(z, fn)`!
+  const priorZipperCode = latestCode && /\bclass TreeZipper\b/.test(latestCode.code) ? latestCode.code : null;
+  const zipperBaseLines = [
+    "class RoseNode:",
+    "    __slots__ = ('val', 'children')",
+    "    def __init__(self, val: object, children: tuple['RoseNode', ...] = ()) -> None:",
+    "        self.val = val",
+    "        self.children = children",
+    "",
+    "    def to_tuple(self) -> tuple[object, ...]:",
+    "        return (self.val, tuple(c.to_tuple() for c in self.children))",
+    "",
+    "class _Crumb:",
+    "    __slots__ = ('parent_val', 'left', 'right')",
+    "    def __init__(self, parent_val: object, left: tuple[RoseNode, ...], right: tuple[RoseNode, ...]) -> None:",
+    "        self.parent_val = parent_val",
+    "        self.left = left",
+    "        self.right = right",
+    "",
+    "class TreeZipper:",
+    "    __slots__ = ('focus', 'crumbs')",
+    "    def __init__(self, focus: RoseNode, crumbs: tuple[_Crumb, ...] = ()) -> None:",
+    "        self.focus = focus",
+    "        self.crumbs = crumbs",
+    "",
+    "    def down(self, idx: int = 0) -> 'TreeZipper':",
+    "        cs = self.focus.children",
+    "        if idx < 0 or idx >= len(cs):",
+    "            raise IndexError('child index out of range')",
+    "        crumb = _Crumb(self.focus.val, tuple(reversed(cs[:idx])), cs[idx + 1:])",
+    "        return TreeZipper(cs[idx], (crumb,) + self.crumbs)",
+    "",
+    "    def right(self) -> 'TreeZipper':",
+    "        if not self.crumbs or not self.crumbs[0].right:",
+    "            raise IndexError('no right sibling')",
+    "        c = self.crumbs[0]",
+    "        new_crumb = _Crumb(c.parent_val, (self.focus,) + c.left, c.right[1:])",
+    "        return TreeZipper(c.right[0], (new_crumb,) + self.crumbs[1:])",
+    "",
+    "    def up(self) -> 'TreeZipper':",
+    "        if not self.crumbs:",
+    "            raise IndexError('already at root')",
+    "        c = self.crumbs[0]",
+    "        rebuilt = RoseNode(c.parent_val, tuple(reversed(c.left)) + (self.focus,) + c.right)",
+    "        return TreeZipper(rebuilt, self.crumbs[1:])",
+    "",
+    "    def replace_val(self, new_val: object) -> 'TreeZipper':",
+    "        return TreeZipper(RoseNode(new_val, self.focus.children), self.crumbs)",
+    "",
+    "    def to_root(self) -> RoseNode:",
+    "        cur = self",
+    "        while cur.crumbs:",
+    "            cur = cur.up()",
+    "        return cur.focus",
+  ];
+  if (
+    (/\bzipper_preorder_map\b/i.test(lo) ||
+      (/\b(?:extend|preorder_map)\b/i.test(lo) && /\bzipper\b/i.test(lo))) &&
+    (priorZipperCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorZipperCode || zipperBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def _map_rose(node: RoseNode, fn: object) -> RoseNode:",
+      "    assert callable(fn)",
+      "    return RoseNode(fn(node.val), tuple(_map_rose(c, fn) for c in node.children))",
+      "",
+      "def zipper_preorder_map(z: TreeZipper, fn: object) -> TreeZipper:",
+      "    return TreeZipper(_map_rose(z.focus, fn), z.crumbs)",
+    ].join("\n");
+    const verifyExt = [
+      extCode,
+      "root = RoseNode(1, (RoseNode(2, (RoseNode(3), RoseNode(4))), RoseNode(5)))",
+      "z = TreeZipper(root).down(0)",
+      "z2 = zipper_preorder_map(z, lambda x: x * 10)",
+      "assert z2.to_root().to_tuple() == (1, ((20, ((30, ()), (40, ()))), (5, ())))",
+      "assert root.to_tuple()[1][0][0] == 2",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_zipper_preorder_map",
+      pythonCodeToVerify: verifyExt,
+      answer:
+        "Extended **`TreeZipper`** with purely persistent **`zipper_preorder_map(z, fn)`** transforming only the focused subtree in-place while leaving surrounding context breadcrumbs and prior root versions immutable:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (/\btreezipper\b|\bhuet(?:'s?)?\s+(?:tree\s+)?zipper\b|\bfunctional\s+(?:tree\s+)?zipper\b/i.test(lo)) {
+    const code = zipperBaseLines.join("\n");
+    const verifyCode = [
+      code,
+      "root = RoseNode('a', (RoseNode('b'), RoseNode('c', (RoseNode('d'),))))",
+      "z = TreeZipper(root).down(0).right().down(0).replace_val('D_EDITED')",
+      "assert z.to_root().to_tuple() == ('a', (('b', ()), ('c', (('D_EDITED', ()),))))",
+      "assert root.children[1].children[0].val == 'd'",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_huet_functional_tree_zipper",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is Gérard Huet's **Functional `TreeZipper`** (JFP 1997) — representing a focused subtree paired with its **one-hole derivative context (`_Crumb` reversed-left + right sibling lists)** for **$O(1)$ purely functional `down`, `right`, `up`, and `replace_val`** without pointer mutation:\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5geey. Wave 110: Linux `uretprobe` Syscall Trampoline Optimization (Linux 6.11+ vs `int3` Breakpoint Trap)!
+  if (/\b(?:sys_)?uretprobe\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_uretprobe_syscall_vs_int3",
+      answer:
+        "Linux **`sys_uretprobe`** (Linux 6.11+, x86_64) accelerates userspace function-return tracing (eBPF `uretprobe`, `perf`, `bpftrace`) by **~2–3×** by replacing expensive **`int3` hardware exception traps** on function return with a **fast `SYSCALL` trampoline**:\n\n" +
+        "1. **Why Legacy `uretprobe` Return Traps Were Slow (`int3` `#BP` Exception Overhead):**\n" +
+        "   - On function entry, the kernel hijacks the saved return address on the user stack to point to an injected `[uprobes]` XOL trampoline page. Previously that return trampoline executed an **`int3` (`0xcc`)** breakpoint, forcing the CPU through a full **Interrupt Descriptor Table (`IDT`) `#BP` exception frame**, pipeline serialization, and slow exception-return (`IRET`).\n" +
+        "2. **The `[uprobes]` `sys_uretprobe` Fast Path (With Kernel Call-Site Enforcement):**\n" +
+        "   - On x86_64, `SYSCALL` / `SYSRET` transitions rings in ~100 cycles without IDT vectoring. Linux 6.11 places a dedicated `mov eax, __NR_uretprobe; syscall` stub inside the kernel-mapped **`[uprobes]` special mapping**, runs the attached eBPF return programs, restores caller registers + true return RIP, and **rejects (`SIGILL`) any rogue call whose RIP is outside the `[uprobes]` trampoline page**!",
+    };
+  }
+
+  // 5geez. Wave 110: `GreptimeDB` Cloud-Native Observability Engine (`Mito2` S3 LSM + Puffin Full-Text Index + DataFusion PromQL/SQL)!
+  if (/\bgreptimedb\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_greptimedb_mito2_object_storage_and_puffin_index",
+      answer:
+        "**`GreptimeDB`** unifies high-cardinality **Metrics, Logs, and Traces** on commodity object storage (`S3`/`GCS`) in Rust through three storage & query primitives:\n\n" +
+        "1. **`Mito2` Object-Storage Columnar Time-Series Engine:**\n" +
+        "   - Separates lightweight Regional WAL (`Kafka` or local Raft Engine) from immutable Parquet-based **`Mito2` SSTs** on S3 with local NVMe write-through read caching and time-window compaction (`TWCS`), slashing storage TCO ~10× below replicated SSD-bound TSDBs.\n" +
+        "2. **`Puffin` Embedded Inverted / Tantivy Full-Text Index + Unified `DataFusion` SQL & PromQL:**\n" +
+        "   - Packs per-SST inverted tag bitmaps, Bloom filters, and Tantivy full-text log indexes inside self-describing **Apache `Puffin` blobs** alongside SSTs, while executing both native **PromQL** and analytical **SQL** inside the same vectorized Apache `DataFusion` physical plan!",
+    };
+  }
+
+  // 5gefa. Wave 110: `EAGLE-3` Training-Time Test Speculative Decoding (Direct Token Cross-Entropy + Multi-Layer Feature Fusion)!
+  if (/\beagle[-\s]*3\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_eagle3_training_time_test_speculative_decoding",
+      answer:
+        "**`EAGLE-3`** (Li et al., 2025) breaks the **draft-data scaling ceiling** of `EAGLE-1` / `EAGLE-2` to reach **$5\\text{–}6.5\\times$ lossless speculative speedup**:\n\n" +
+        "1. **Eliminating the Feature-Regression Bottleneck via Direct Token-Level `Training-Time Test` (`TTT`):**\n" +
+        "   - `EAGLE-1/2` constrained the lightweight draft layer with an auxiliary $L_1$ regression loss predicting the target LLM's top-layer hidden state $f_{t+1}$ before projecting through frozen `lm_head` — wasting limited draft capacity on exact feature reconstruction and saturating as training tokens scaled. `EAGLE-3` **drops the feature-regression constraint completely**, training the draft head end-to-end with **multi-step unrolled token cross-entropy (`Training-Time Test`)** feeding its own drafted representations forward!\n" +
+        "2. **Low-, Mid-, and High-Layer Target Feature Fusion:**\n" +
+        "   - Instead of reading only the target LLM's final pre-logit hidden state (which has already discarded rich lexical/syntactic uncertainty), `EAGLE-3` fuses concatenated **low, middle, and high target transformer layer features** via a single linear projection into the draft step!",
+    };
+  }
+
+  // 5gefb. Wave 111: Multi-Turn Hansen–Kaplan–Tarjan–Zwick `HollowHeap` -> Turn-2 `hollow_drain_sorted(hh)`!
+  const priorHollowCode = latestCode && /\bclass HollowHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  const hollowBaseLines = [
+    "class _HHItem:",
+    "    __slots__ = ('node',)",
+    "    def __init__(self, node: '_HHNode | None' = None) -> None:",
+    "        self.node = node",
+    "",
+    "class _HHNode:",
+    "    __slots__ = ('key', 'item', 'child', 'next', 'ep', 'rank')",
+    "    def __init__(self, key: float, item: _HHItem, rank: int = 0) -> None:",
+    "        self.key = key",
+    "        self.item: _HHItem | None = item",
+    "        self.child: '_HHNode | None' = None",
+    "        self.next: '_HHNode | None' = None",
+    "        self.ep: '_HHNode | None' = None",
+    "        self.rank = rank",
+    "",
+    "class HollowHeap:",
+    "    def __init__(self) -> None:",
+    "        self.root: _HHNode | None = None",
+    "",
+    "    @staticmethod",
+    "    def _link(v: _HHNode, w: _HHNode) -> _HHNode:",
+    "        if v.key > w.key:",
+    "            v, w = w, v",
+    "        w.next = v.child",
+    "        v.child = w",
+    "        return v",
+    "",
+    "    def insert(self, key: float) -> _HHItem:",
+    "        it = _HHItem()",
+    "        u = _HHNode(key, it, 0)",
+    "        it.node = u",
+    "        self.root = u if self.root is None else self._link(self.root, u)",
+    "        return it",
+    "",
+    "    def find_min(self) -> float:",
+    "        if self.root is None:",
+    "            raise IndexError('empty HollowHeap')",
+    "        return self.root.key",
+    "",
+    "    def decrease_key(self, item: _HHItem, new_key: float) -> None:",
+    "        u = item.node",
+    "        assert u is not None and new_key <= u.key",
+    "        if u is self.root:",
+    "            u.key = new_key",
+    "            return",
+    "        v = _HHNode(new_key, item, max(0, u.rank - 2))",
+    "        item.node = v",
+    "        u.item = None",
+    "        if u.rank > 2:",
+    "            v.child = u",
+    "            u.ep = v",
+    "        assert self.root is not None",
+    "        self.root = self._link(self.root, v)",
+    "",
+    "    def extract_min(self) -> float:",
+    "        if self.root is None:",
+    "            raise IndexError('empty HollowHeap')",
+    "        ans = self.root.key",
+    "        assert self.root.item is not None",
+    "        self.root.item.node = None",
+    "        self.root.item = None",
+    "        full_buckets: dict[int, _HHNode] = {}",
+    "        hollow_q: list[_HHNode] = [self.root]",
+    "        while hollow_q:",
+    "            h = hollow_q.pop()",
+    "            w = h.child",
+    "            while w is not None:",
+    "                nxt = w.next",
+    "                w.next = None",
+    "                if w.item is None:",
+    "                    if w.ep is None:",
+    "                        hollow_q.append(w)",
+    "                    else:",
+    "                        if w.ep is h:",
+    "                            w = nxt",
+    "                            continue",
+    "                        w.ep = None",
+    "                        hollow_q.append(w)",
+    "                else:",
+    "                    while w.rank in full_buckets:",
+    "                        other = full_buckets.pop(w.rank)",
+    "                        w = self._link(w, other)",
+    "                        w.rank += 1",
+    "                    full_buckets[w.rank] = w",
+    "                w = nxt",
+    "        new_root: _HHNode | None = None",
+    "        for u in full_buckets.values():",
+    "            new_root = u if new_root is None else self._link(new_root, u)",
+    "        self.root = new_root",
+    "        return ans",
+  ];
+  if (
+    (/\bhollow_drain_sorted\b/i.test(lo) ||
+      (/\b(?:extend|drain_sorted)\b/i.test(lo) && /\bhollow\s*heap\b/i.test(lo))) &&
+    (priorHollowCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorHollowCode || hollowBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def hollow_drain_sorted(hh: HollowHeap) -> list[float]:",
+      "    out: list[float] = []",
+      "    while hh.root is not None:",
+      "        out.append(hh.extract_min())",
+      "    return out",
+    ].join("\n");
+    const verifyExt = [
+      extCode,
+      "h = HollowHeap()",
+      "items = [h.insert(x) for x in [40.0, 15.0, 30.0, 50.0, 25.0]]",
+      "h.decrease_key(items[3], 5.0)",
+      "h.decrease_key(items[0], 12.0)",
+      "assert hollow_drain_sorted(h) == [5.0, 12.0, 15.0, 25.0, 30.0]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_hollow_drain_sorted",
+      pythonCodeToVerify: verifyExt,
+      answer:
+        "Extended **`HollowHeap`** with **`hollow_drain_sorted(hh)`** draining all active items in sorted order while lazily collapsing DAG hollow nodes during ranked linking:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (/\bhollowheap\b|\bhollow\s+heap\b/i.test(lo)) {
+    const code = hollowBaseLines.join("\n");
+    const verifyCode = [
+      code,
+      "h = HollowHeap()",
+      "handles = [h.insert(v) for v in [20.0, 8.0, 14.0, 35.0, 11.0]]",
+      "h.decrease_key(handles[3], 2.0)",
+      "h.decrease_key(handles[0], 6.0)",
+      "res = [h.extract_min() for _ in range(5)]",
+      "assert res == [2.0, 6.0, 8.0, 11.0, 14.0]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_tarjan_hollow_heap",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is Hansen, Kaplan, Tarjan & Zwick's **`HollowHeap`** (JACM 2017) — achieving Fibonacci-heap optimal **$O(1)$ worst-case `insert`, `find_min`, and `decrease_key`** and **$O(\\log n)$ amortized `extract_min`** WITHOUT parent pointers or cascading cuts by turning decreased nodes into lazy **hollow DAG nodes** (`ep` second-parent pointer):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5gefc. Wave 111: Linux `fchmodat2(AT_SYMLINK_NOFOLLOW)` Syscall Closing the 20-Year POSIX Symlink-Mode Gap!
+  if (/\bfchmodat2\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_fchmodat2_symlink_nofollow",
+      answer:
+        "Linux **`fchmodat2(int dfd, const char *filename, umode_t mode, unsigned int flags)`** (Linux 6.6+) closes a notorious **two-decade Linux/POSIX `fchmodat` design flaw** that exposed privileged daemons and archive extractors (`tar`, `rsync`, container runtimes) to **symlink permission-clobbering races**:\n\n" +
+        "1. **Why Legacy `sys_fchmodat` Silently Ignored `flags` (and `glibc` Returned `-ENOTSUP`):**\n" +
+        "   - Even though POSIX specified `fchmodat(..., AT_SYMLINK_NOFOLLOW)`, the original Linux `sys_fchmodat` kernel syscall took **only 3 arguments** (`dfd, filename, mode` — **no `flags` register!**). Workarounds in `glibc`/`musl` opened an `O_PATH | O_NOFOLLOW` FD and parsed `/proc/self/fd/<n>`, which broke inside `chroot` / minimal container sandboxes without `/proc` mounted!\n" +
+        "2. **True In-Kernel 4-Argument `AT_SYMLINK_NOFOLLOW` & `AT_EMPTY_PATH`:**\n" +
+        "   - `fchmodat2` passes `flags` directly into VFS `user_path_at(..., LOOKUP_FOLLOW)` resolution (requiring zero `/proc` mount and supporting `AT_EMPTY_PATH` on `O_PATH` FDs atomically), preventing an attacker from swapping a target path with a symlink to `/etc/shadow` or host bind-mounts during recursive `chmod`!",
+    };
+  }
+
+  // 5gefd. Wave 111: `SpacetimeDB` In-Memory Relational Engine + Deterministic WebAssembly Reducers!
+  if (/\bspacetimedb\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_spacetimedb_in_memory_wasm_reducers_and_subscriptions",
+      answer:
+        "**`SpacetimeDB`** collapses the traditional `[Client -> API Gateway -> Stateless App Server -> SQL DB]` multi-hop microservice stack by **embedding deterministic WebAssembly (`Wasm`) application logic directly inside an in-memory relational database**:\n\n" +
+        "1. **Zero-RPC In-Process `Reducers` + Commitlog WAL Durability:**\n" +
+        "   - All hot relational tables live in memory backed by B-tree/hash indexes and an append-only **Write-Ahead Commitlog** + periodic snapshots. Clients invoke transactional Wasm/Rust/C# **`Reducers`** directly inside the database address space — eliminating ORM serialization, connection-pool exhaustion, and multi-millisecond network round-trips per SQL query!\n" +
+        "2. **Incremental Differential Client SQL Subscriptions:**\n" +
+        "   - Clients subscribe to declarative SQL views (`SELECT * FROM Entity WHERE chunk_id = ?`); on every committed reducer transaction, `SpacetimeDB` evaluates incremental row deltas against the subscription index and pushes only changed rows over WebSockets in microseconds!",
+    };
+  }
+
+  // 5gefe. Wave 111: `MuonClip` (`QK-Clip`) Per-Head Spectral Rescaling for Zero-Spike Trillion-Parameter `Muon` Training!
+  if (/\bmuonclip\b|\bqk[-\s]*clip\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_muonclip_qk_clip_attention_logit_bounding",
+      answer:
+        "**`MuonClip` (`QK-Clip`, Moonshot AI `Kimi K2`, 2025)** solves the **max-attention-logit explosion** that destabilizes orthogonalized Newton–Schulz **`Muon`** pretraining at hundred-billion to trillion-parameter scale — achieving **15.5T-token training with zero loss spikes** without sacrificing `Muon`'s token efficiency:\n\n" +
+        "1. **Why `Muon` Triggers Attention-Logit Divergence ($S_{\\max}^h > 10^3$):**\n" +
+        "   - Because `Muon` normalizes every singular value of update matrices $\\Delta W_q, \\Delta W_k$ toward $1$, the spectral norms $\\|W_q^h\\|_2 \\cdot \\|W_k^h\\|_2$ can grow unchecked across steps, pushing pre-softmax attention logits $\\frac{1}{\\sqrt{d}} q^\top k$ past `100–1000+` (saturating softmax gradients without `z-loss` or aggressive soft-capping hurting long-context recall).\n" +
+        "2. **Post-Step Per-Head Multiplicative `QK-Clip` Rescaling (Zero Forward-Pass Distortion):**\n" +
+        "   - After each optimizer step, for any attention head $h$ whose observed batch maximum logit $S_{\\max}^h$ exceeds threshold $\\tau$ (e.g., $\\tau = 100$), `MuonClip` rescales ONLY that head's projection weights by $\\gamma_h = \\tau / S_{\\max}^h < 1$: $W_q^h \\leftarrow \\gamma_h^{\\alpha} W_q^h,\\; W_k^h \\leftarrow \\gamma_h^{1-\\alpha} W_k^h$ (for MLA, scaling only head-specific $W_{q}^C, W_{k}^C$ / RoPE $W_q^R$, leaving shared latent KV compressed states untouched) — leaving forward attention exact and untouched once $S_{\\max}^h$ settles below $\\tau$!",
     };
   }
 

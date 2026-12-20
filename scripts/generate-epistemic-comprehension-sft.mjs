@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 15604;
+  const totalFamilies = 15980;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 166;
+    const kind = i % 170;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2627,7 +2627,7 @@ async function main() {
           family: "ishita_distribution_mean_and_repair",
         });
       }
-    } else {
+    } else if (kind === 165) {
       // 166. Poynting Electromagnetic Plane-Wave Radiation Pressure Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A laser beam with irradiance 300 MW/m^2 strikes a mirror with reflectance 0.8. Poynting radiation pressure is 3.4 Pa.`;
@@ -2640,6 +2640,66 @@ async function main() {
             [`Poynting radiation pressure is 1.8 Pa`, r2.answer],
           ],
           family: "poynting_radiation_pressure_and_repair",
+        });
+      }
+    } else if (kind === 166) {
+      // 167. Sujatha Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Sujatha distribution has rate 2. Sujatha mean is 1.4.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Sujatha mean is 0.875`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Sujatha distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Sujatha mean is 0.875`, r2.answer],
+          ],
+          family: "sujatha_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 167) {
+      // 168. AC Josephson Junction Frequency-Voltage Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A superconducting Josephson junction is biased at 0.5 mV. Josephson frequency is 310 GHz.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Josephson frequency is 241.8 GHz`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Josephson junction spec: ${passage}`, conciseReportReply(r1)],
+            [`Josephson frequency is 241.8 GHz`, r2.answer],
+          ],
+          family: "josephson_junction_frequency_and_repair",
+        });
+      }
+    } else if (kind === 168) {
+      // 169. Aradhana Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An Aradhana distribution has rate 2. Aradhana mean is 1.45.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Aradhana mean is 0.9`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Aradhana distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Aradhana mean is 0.9`, r2.answer],
+          ],
+          family: "aradhana_distribution_mean_and_repair",
+        });
+      }
+    } else {
+      // 170. Cherenkov Radiation Cone Angle Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A relativistic particle with beta 1.0 travels through a dielectric of refractive index 2.0. Cherenkov cone angle is 42 deg.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Cherenkov cone angle is 60 deg`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Cherenkov radiation spec: ${passage}`, conciseReportReply(r1)],
+            [`Cherenkov cone angle is 60 deg`, r2.answer],
+          ],
+          family: "cherenkov_cone_angle_and_repair",
         });
       }
     }

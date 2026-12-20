@@ -2629,6 +2629,100 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            const sujathaM = !matchedAny
+                ? /^(?:a\s+|the\s+)?sujatha\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (sujathaM) {
+                const th = Number(sujathaM[1]);
+                if (th > 0) {
+                    const expMean = (th * th + 2 * th + 6) / (th * (th * th + th + 2));
+                    definedInText["sujatha distribution"] = "Sujatha three-component lifetime mixture distribution (Shanker 2016)";
+                    definedInText["sujatha mean"] = "Sujatha mean (theta^2 + 2*theta + 6) / (theta * (theta^2 + theta + 2))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sujatha distribution",
+                        relation: `SujathaSpec:${th}`,
+                        object: `Sujatha(theta=${th})`,
+                        numericValue: expMean,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const josephsonM = !matchedAny
+                ? /^(?:a\s+|the\s+)?(?:superconducting\s+)?josephson\s+junction\s+is\s+biased\s+at\s+(\d+(?:\.\d+)?)\s*mv$/i.exec(sClean)
+                : null;
+            if (josephsonM) {
+                const vMv = Number(josephsonM[1]);
+                if (vMv > 0) {
+                    // Exact 2019 SI Josephson constant K_J = 2e / h = 483.597848416984 GHz / mV
+                    const fGhz = 483.597848416984 * vMv;
+                    definedInText["josephson junction"] = "Superconducting tunnel junction governed by the AC Josephson effect";
+                    definedInText["josephson frequency"] = "AC Josephson supercurrent oscillation frequency f_J = (2e/h) V in GHz";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "josephson junction",
+                        relation: `JosephsonSpec:${vMv}`,
+                        object: `Josephson(V=${vMv} mV)`,
+                        numericValue: fGhz,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const aradhanaM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?aradhana\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (aradhanaM) {
+                const th = Number(aradhanaM[1]);
+                if (th > 0) {
+                    const expMean = (th * th + 4 * th + 6) / (th * (th * th + 2 * th + 2));
+                    definedInText["aradhana distribution"] = "Aradhana three-component lifetime mixture distribution (Shanker 2016)";
+                    definedInText["aradhana mean"] = "Aradhana mean (theta^2 + 4*theta + 6) / (theta * (theta^2 + 2*theta + 2))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "aradhana distribution",
+                        relation: `AradhanaSpec:${th}`,
+                        object: `Aradhana(theta=${th})`,
+                        numericValue: expMean,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const cherenkovM = !matchedAny
+                ? /^(?:a\s+|the\s+)?relativistic\s+particle\s+with\s+beta\s+(\d+(?:\.\d+)?)\s+travels\s+through\s+a\s+(?:dielectric|medium)\s+of\s+refractive\s+index\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (cherenkovM) {
+                const beta = Number(cherenkovM[1]);
+                const nIdx = Number(cherenkovM[2]);
+                if (beta > 0 && beta <= 1 && nIdx > 1 && nIdx * beta >= 1) {
+                    const thetaDeg = (Math.acos(1 / (nIdx * beta)) * 180) / Math.PI;
+                    definedInText["relativistic particle"] = "Superluminal-in-medium charged particle emitting Cherenkov shockwave radiation";
+                    definedInText["cherenkov cone angle"] = "Cherenkov wavefront half-angle arccos(1 / (n * beta)) in degrees";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "relativistic particle",
+                        relation: `CherenkovSpec:${beta}|${nIdx}`,
+                        object: `Cherenkov(beta=${beta}, n=${nIdx})`,
+                        numericValue: thetaDeg,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -3572,6 +3666,7 @@ export class EpistemicComprehensionEngine {
             "wigner", "semicircle", "larmor", "gyromagnetic", "precession", "spin", "marchenko", "pastur", "aspect", "edge", "alfven", "alfvén", "magnetized", "plasma",
             "shanker", "langmuir", "ionized", "electron", "xgamma", "debye", "screening", "thermal",
             "akasha", "biot", "savart", "circular", "loop", "ishita", "poynting", "irradiance", "reflectance", "radiation",
+            "sujatha", "josephson", "superconducting", "junction", "biased", "aradhana", "cherenkov", "relativistic", "dielectric",
         ]);
         const isKnownFn = opts.isKnownSymbol;
         const isEntityGrounded = (entityPhrase) => {
@@ -4716,6 +4811,25 @@ export class EpistemicComprehensionEngine {
                         if (toCanonicalUnit(candB.numericValue || 0, candB.numericUnit).family === targetFamily) {
                             b = candB;
                             break;
+                        }
+                    }
+                }
+                if (!b && c.numericUnit) {
+                    const cFam = toCanonicalUnit(c.numericValue, c.numericUnit).family;
+                    if (cFam !== "dimensionless") {
+                        const GENERIC_DIM_WORDS = new Set(["current", "voltage", "power", "pressure", "temperature", "speed", "rate", "load", "level", "limit", "value", "total"]);
+                        const cTokens = c.subject.split(/[\s_-]+/).filter((w) => w.length >= 3 && !GENERIC_DIM_WORDS.has(w));
+                        for (const candB of boundsByMetric.values()) {
+                            if (!candB.numericUnit)
+                                continue;
+                            const bFam = toCanonicalUnit(candB.numericValue || 0, candB.numericUnit).family;
+                            if (bFam === cFam) {
+                                const bTokens = candB.subject.split(/[\s_-]+/).filter((w) => w.length >= 3 && !GENERIC_DIM_WORDS.has(w));
+                                if (cTokens.some((t) => bTokens.includes(t))) {
+                                    b = candB;
+                                    break;
+                                }
+                            }
                         }
                     }
                 }
@@ -10377,6 +10491,138 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 110a (167th Family): Sujatha Lifetime Distribution Mean Reconciliation (`(theta^2 + 2*theta + 6) / (theta * (theta^2 + theta + 2))`)!
+        const sujathaSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("SujathaSpec:") && c.status === "admitted");
+        for (const sjs of sujathaSpecs) {
+            const thStr = sjs.relation.slice("SujathaSpec:".length);
+            const expMean = Number(sjs.numericValue.toFixed(4));
+            const sjClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bsujatha\s+mean\b/i.test(c.subject));
+            if (sjClaim) {
+                const sjOk = Math.abs(sjClaim.numericValue - expMean) <= Math.max(0.005, 0.005 * expMean);
+                if (!sjOk) {
+                    quantErrors++;
+                    sjClaim.status = "quarantined";
+                    sjClaim.quarantineReason = `Violates Sujatha distribution mean E[X] = ${expMean} (stated ${sjClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${sjs.sentenceIndex} & ${sjClaim.sentenceIndex}`,
+                        detail: `Sujatha mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${sjClaim.subject} (${sjClaim.object}).`,
+                        clarifyingQuestion: `For a **Sujatha($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^2 + 2\\theta + 6}{\\theta(\\theta^2 + \\theta + 2)}$), **${sjClaim.subject} = ${expMean}**, whereas sentence ${sjClaim.sentenceIndex} states **${sjClaim.object}** — should **${sjClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "sujatha_distribution_mean_reconciliation",
+                    question: `Closed-book Sujatha distribution mean: Does stated ${sjClaim.subject} (${sjClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${sjClaim.object}`,
+                    passed: sjOk,
+                });
+            }
+        }
+        // Wave 110b (168th Family): AC Josephson Junction Frequency-Voltage Conservation (`f_J = (2e/h) V = 483.59785 * V_mV` in GHz)!
+        const josephsonSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("JosephsonSpec:") && c.status === "admitted");
+        for (const jss of josephsonSpecs) {
+            const vStr = jss.relation.slice("JosephsonSpec:".length);
+            const expGhz = Number(jss.numericValue.toFixed(2));
+            const jsClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bjosephson\s+frequency\b/i.test(c.subject));
+            if (jsClaim) {
+                const jsOk = Math.abs(jsClaim.numericValue - expGhz) <= Math.max(0.2, 0.005 * expGhz);
+                if (!jsOk) {
+                    quantErrors++;
+                    jsClaim.status = "quarantined";
+                    jsClaim.quarantineReason = `Violates AC Josephson frequency f_J = ${expGhz} GHz (stated ${jsClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${jss.sentenceIndex} & ${jsClaim.sentenceIndex}`,
+                        detail: `Josephson frequency mismatch (V=${vStr} mV => ${expGhz} GHz): disagrees with stated ${jsClaim.subject} (${jsClaim.object}).`,
+                        clarifyingQuestion: `By the **AC Josephson Effect** ($f_J = \\frac{2e}{h} V = K_J V$), **${jsClaim.subject} = ${expGhz} GHz**, whereas sentence ${jsClaim.sentenceIndex} states **${jsClaim.object}** — should **${jsClaim.subject}** be **${expGhz} GHz**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "josephson_junction_frequency_conservation",
+                    question: `Closed-book AC Josephson frequency: Does stated ${jsClaim.subject} (${jsClaim.object}) equal ${expGhz} GHz?`,
+                    expected: `${expGhz} GHz`,
+                    actual: `${jsClaim.object}`,
+                    passed: jsOk,
+                });
+            }
+        }
+        // Wave 111a (169th Family): Aradhana Lifetime Distribution Mean Reconciliation (`(theta^2 + 4*theta + 6) / (theta * (theta^2 + 2*theta + 2))`)!
+        const aradhanaSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("AradhanaSpec:") && c.status === "admitted");
+        for (const ars of aradhanaSpecs) {
+            const thStr = ars.relation.slice("AradhanaSpec:".length);
+            const expMean = Number(ars.numericValue.toFixed(4));
+            const arClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\baradhana\s+mean\b/i.test(c.subject));
+            if (arClaim) {
+                const arOk = Math.abs(arClaim.numericValue - expMean) <= Math.max(0.005, 0.005 * expMean);
+                if (!arOk) {
+                    quantErrors++;
+                    arClaim.status = "quarantined";
+                    arClaim.quarantineReason = `Violates Aradhana distribution mean E[X] = ${expMean} (stated ${arClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ars.sentenceIndex} & ${arClaim.sentenceIndex}`,
+                        detail: `Aradhana mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${arClaim.subject} (${arClaim.object}).`,
+                        clarifyingQuestion: `For an **Aradhana($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^2 + 4\\theta + 6}{\\theta(\\theta^2 + 2\\theta + 2)}$), **${arClaim.subject} = ${expMean}**, whereas sentence ${arClaim.sentenceIndex} states **${arClaim.object}** — should **${arClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "aradhana_distribution_mean_reconciliation",
+                    question: `Closed-book Aradhana distribution mean: Does stated ${arClaim.subject} (${arClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${arClaim.object}`,
+                    passed: arOk,
+                });
+            }
+        }
+        // Wave 111b (170th Milestone Family!): Cherenkov Radiation Cone Half-Angle Conservation (`theta_C = arccos(1 / (n * beta))` in deg)!
+        const cherenkovSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("CherenkovSpec:") && c.status === "admitted");
+        for (const cks of cherenkovSpecs) {
+            const [bStr, nStr] = cks.relation.slice("CherenkovSpec:".length).split("|");
+            const expDeg = Number(cks.numericValue.toFixed(2));
+            const ckClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bcherenkov\s+cone\s+angle\b/i.test(c.subject));
+            if (ckClaim) {
+                const ckOk = Math.abs(ckClaim.numericValue - expDeg) <= Math.max(0.15, 0.005 * expDeg);
+                if (!ckOk) {
+                    quantErrors++;
+                    ckClaim.status = "quarantined";
+                    ckClaim.quarantineReason = `Violates Cherenkov radiation cone angle theta_C = ${expDeg} deg (stated ${ckClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${cks.sentenceIndex} & ${ckClaim.sentenceIndex}`,
+                        detail: `Cherenkov cone angle mismatch (beta=${bStr}, n=${nStr} => ${expDeg} deg): disagrees with stated ${ckClaim.subject} (${ckClaim.object}).`,
+                        clarifyingQuestion: `By **Frank–Tamm Cherenkov Phase-Matching** ($\\theta_C = \\arccos\\!\\left(\\frac{1}{n\\beta}\\right)$), **${ckClaim.subject} = ${expDeg} deg**, whereas sentence ${ckClaim.sentenceIndex} states **${ckClaim.object}** — should **${ckClaim.subject}** be **${expDeg} deg**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "cherenkov_cone_angle_conservation",
+                    question: `Closed-book Cherenkov cone angle: Does stated ${ckClaim.subject} (${ckClaim.object}) equal ${expDeg} deg?`,
+                    expected: `${expDeg} deg`,
+                    actual: `${ckClaim.object}`,
+                    passed: ckOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -13552,6 +13798,34 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_ishita_variance_query",
                     answer: `**Ishita Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Ishita}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^6 + 16\\theta^3 + 12}{\\theta^2(\\theta^3 + 2)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 110a QA: Admitted Sujatha Distribution Variance (`(theta^4 + 4*theta^3 + 18*theta^2 + 12*theta + 12) / (theta^2 * (theta^2 + theta + 2)^2)`)!
+        if (/\bsujatha\s+variance\b/i.test(prompt)) {
+            const admSj = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("SujathaSpec:"));
+            if (admSj) {
+                const th = Number(admSj.relation.slice("SujathaSpec:".length));
+                const th2 = th * th;
+                const varVal = Number(((th2 * th2 + 4 * th2 * th + 18 * th2 + 12 * th + 12) / (th2 * Math.pow(th2 + th + 2, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_sujatha_variance_query",
+                    answer: `**Sujatha Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Sujatha}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^4 + 4\\theta^3 + 18\\theta^2 + 12\\theta + 12}{\\theta^2(\\theta^2 + \\theta + 2)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 111a QA: Admitted Aradhana Distribution Variance (`(theta^4 + 8*theta^3 + 24*theta^2 + 24*theta + 12) / (theta^2 * (theta^2 + 2*theta + 2)^2)`)!
+        if (/\baradhana\s+variance\b/i.test(prompt)) {
+            const admAr = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("AradhanaSpec:"));
+            if (admAr) {
+                const th = Number(admAr.relation.slice("AradhanaSpec:".length));
+                const th2 = th * th;
+                const varVal = Number(((th2 * th2 + 8 * th2 * th + 24 * th2 + 24 * th + 12) / (th2 * Math.pow(th2 + 2 * th + 2, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_aradhana_variance_query",
+                    answer: `**Aradhana Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Aradhana}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^4 + 8\\theta^3 + 24\\theta^2 + 24\\theta + 12}{\\theta^2(\\theta^2 + 2\\theta + 2)^2} = ${varVal}$.`,
                 };
             }
         }

@@ -748,8 +748,11 @@ export async function runWorkspaceAgentTurn(params) {
     ];
     const findTarget = (kind, explicitExt) => {
         const mentioned = files.find((f) => lo.includes(f.path.toLowerCase()) || lo.includes(f.name.toLowerCase()));
-        if (mentioned && (!explicitExt || explicitExt.test(mentioned.path)))
-            return mentioned.path;
+        if (mentioned) {
+            if (mentioned.surfaceKind === kind && (!explicitExt || explicitExt.test(mentioned.path)))
+                return mentioned.path;
+            return null;
+        }
         if (activeFile) {
             const af = files.find((f) => f.path === activeFile);
             if (af && af.surfaceKind === kind)
@@ -1138,8 +1141,11 @@ export async function runWorkspaceAgentTurn(params) {
         (/\b(?:prove|disprove|theorem|lemma|ingest|audit|calculate|compute|time\s+constant|cutoff\s+frequency|in\s+python|python\s+(?:class|function))\b/i.test(lo) ||
             /^\s*(?:what\s+is|how\s+does|why\s+does|explain|compare)\b/i.test(lo));
     const mentionsEdaPart = /\b(mcu|microcontroller|stm32|esp32|rp2040|resistor|capacitor|sensor|transducer|driver|transceiver|rs[-\s]?485|can[-\s]?bus|regulator|buck|ldo|tvs|diode|surge|mosfet|op[-\s]?amp|adc|eeprom|crystal|usb[-\s]?c|connector|board|circuit|schematic)\b/i.test(lo);
+    const namesExplicitNonEdaFile = !explicitEdaFileM &&
+        /\b[a-zA-Z0-9_.-]+\.(?:svg|3d\.tsx|vse\.json|world\.json|slides\.json|md|py|csv|html)\b/i.test(text);
     if (!asksSubagents &&
         !isNonEdaTheoremOrCodeQuery &&
+        !namesExplicitNonEdaFile &&
         (Boolean(explicitEdaFileM) ||
             /\b(\.eda\.json|schematic|pcb\s+layout|circuit\s+board)\b/i.test(lo) ||
             (Boolean(activeEda) && /\b(add|place|wire|connect|attach|include|remove|delete|drop|lay\s*out)\b/i.test(lo) && mentionsEdaPart))) {
@@ -1517,20 +1523,107 @@ export async function runWorkspaceAgentTurn(params) {
             }
             return nets;
         };
-        const isIncrementalRemove = Boolean(existingDoc) &&
+        const hasRemoveVerb = Boolean(existingDoc) &&
             /\b(remove|delete|drop)\b/i.test(lo) &&
             !/\b(create|new\s+schematic)\b/i.test(lo);
-        const isIncrementalAdd = Boolean(existingDoc) &&
-            !isIncrementalRemove &&
+        const hasAddVerb = Boolean(existingDoc) &&
             /\b(add|append|insert|include|wire|attach|place)\b/i.test(lo) &&
             !/\b(create|build|make|start)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:circuit|schematic|board)\b/i.test(lo);
-        if (existingDoc && isIncrementalRemove && matchedCatalog.length > 0) {
+        if (existingDoc && hasRemoveVerb && hasAddVerb) {
+            const subClauses = text
+                .replace(/^\s*(?:in|on|for)\s+`?[a-zA-Z0-9_.-]+\.eda\.json`?[,\s]*/i, "")
+                .split(/\s*(?:,\s*and\s+|\s+and\s+|;\s*)\s*/i)
+                .map((s) => s.trim())
+                .filter(Boolean);
+            const removedNames = [];
+            const addedLabels = [];
+            for (const sc of subClauses) {
+                if (/^(?:please\s+)?(?:remove|delete|drop)\b/i.test(sc)) {
+                    const rmArg = sc
+                        .replace(/^(?:please\s+)?(?:remove|delete|drop)\s+(?:the\s+)?/i, "")
+                        .replace(/\s+(?:from|in)\s+.*$/i, "")
+                        .replace(/[.!]+$/, "")
+                        .trim();
+                    const rmDesM = /^([A-Za-z]{1,3}\d+)$/.exec(rmArg);
+                    const rmSpec = !rmDesM ? buildCustomEdaSpec(rmArg) : null;
+                    existingDoc.components = existingDoc.components.filter((c) => {
+                        const hit = rmDesM
+                            ? c.designator.toLowerCase() === rmDesM[1].toLowerCase() || c.id.toLowerCase() === rmDesM[1].toLowerCase()
+                            : c.label.toLowerCase().includes(rmArg.toLowerCase()) ||
+                                (rmSpec ? c.label.toLowerCase().includes(rmSpec.label.toLowerCase()) : false);
+                        if (hit)
+                            removedNames.push(`${c.designator} (${c.label})`);
+                        return !hit;
+                    });
+                }
+                else if (/^(?:please\s+)?(?:add|append|insert|include|wire|attach|place)\b/i.test(sc)) {
+                    const addArg = sc
+                        .replace(/^(?:please\s+)?(?:add|append|insert|include|wire|attach|place)\s+/i, "")
+                        .replace(/\s+(?:to|in|into|on)\s+[a-zA-Z0-9_.-]+\.eda\.json.*$/i, "")
+                        .replace(/[.!]+$/, "")
+                        .trim();
+                    const explicitDesM = /\b([CRLSUJQ]\d+)\b/i.exec(addArg);
+                    const spec = buildCustomEdaSpec(addArg);
+                    if (spec) {
+                        const usedIds = new Set(existingDoc.components.map((c) => c.id));
+                        const usedDes = new Set(existingDoc.components.map((c) => c.designator));
+                        let des = explicitDesM && !usedDes.has(explicitDesM[1].toUpperCase()) ? explicitDesM[1].toUpperCase() : "";
+                        if (!des) {
+                            let num = 1;
+                            while (usedDes.has(`${spec.prefix}${num}`) || usedIds.has(`${spec.prefix.toLowerCase()}${num}`))
+                                num++;
+                            des = `${spec.prefix}${num}`;
+                        }
+                        const cid = des.toLowerCase();
+                        const idx = existingDoc.components.length;
+                        existingDoc.components.push({
+                            id: cid,
+                            designator: des,
+                            kind: spec.kind,
+                            label: spec.label,
+                            value: spec.value,
+                            x: 42 + (idx % 3) * 190,
+                            y: 96 + Math.floor(idx / 3) * 132,
+                            width: spec.w,
+                            height: spec.h,
+                            pins: spec.pins,
+                        });
+                        addedLabels.push(`${des} (${spec.label})`);
+                    }
+                }
+            }
+            existingDoc.nets = rebuildEdaNets(existingDoc.components);
+            workspaces.writeFile(chatId, target, `${JSON.stringify(existingDoc, null, 2)}\n`, "DICK", `Updated ${target}`);
+            steps.push({
+                tool: "eda_coedit",
+                args: { path: target, op: "compound_add_remove", added: addedLabels, removed: removedNames },
+                ok: true,
+                summary: `Added ${addedLabels.length}, removed ${removedNames.length} in ${target}`,
+                path: target,
+            });
+            return {
+                handled: true,
+                answer: `${removedNames.length ? `Removed **${removedNames.join(", ")}**` : ""}` +
+                    `${removedNames.length && addedLabels.length ? " and a" : addedLabels.length ? "A" : ""}dded **${addedLabels.join(", ")}** in **${existingDoc.name}** (\`${target}\`: **${existingDoc.components.length} components**, **${existingDoc.nets.length} nets**).`,
+                steps,
+                touchedFiles: [target],
+                focusedFile: target,
+                traceLines,
+            };
+        }
+        const isIncrementalRemove = hasRemoveVerb && !hasAddVerb;
+        const isIncrementalAdd = hasAddVerb && !hasRemoveVerb;
+        if (existingDoc && isIncrementalRemove) {
+            const rmDesTokens = new Set([...text.matchAll(/\b([CRLSUJQ]\d+)\b/gi)].map((m) => m[1].toLowerCase()));
             const removeLabels = new Set(matchedCatalog.map((m) => m.label.toLowerCase()));
             const removedNames = [];
             const kept = existingDoc.components.filter((c) => {
                 const cLo = c.label.toLowerCase();
-                const hit = removeLabels.has(cLo) ||
-                    matchedCatalog.some((m) => "re" in m && m.re instanceof RegExp ? m.re.test(c.label) : cLo.includes(m.label.toLowerCase()));
+                const desHit = rmDesTokens.has(c.designator.toLowerCase()) || rmDesTokens.has(c.id.toLowerCase());
+                const hit = desHit ||
+                    (rmDesTokens.size === 0 &&
+                        (removeLabels.has(cLo) ||
+                            matchedCatalog.some((m) => "re" in m && m.re instanceof RegExp ? m.re.test(c.label) : cLo.includes(m.label.toLowerCase()))));
                 if (hit)
                     removedNames.push(`${c.designator} (${c.label})`);
                 return !hit;
@@ -1999,12 +2092,116 @@ export async function runWorkspaceAgentTurn(params) {
             traceLines,
         };
     }
+    // ── 2d. 2D Vector Diagram (`.svg`) Shape Authoring & Incremental Co-Editing ──
+    const explicitSvgFileM = /\b([a-zA-Z0-9_.-]+\.svg)\b/i.exec(text);
+    const activeSvg = explicitSvgFileM ? explicitSvgFileM[1] : activeFile && activeFile.endsWith(".svg") ? activeFile : null;
+    if (!asksSubagents &&
+        Boolean(activeSvg) &&
+        (files.some((f) => f.path === activeSvg) ||
+            /\b(rectangle|rect|circle|ellipse|box|labeled|labelled)\b/i.test(lo)) &&
+        /\b(create|make|draw|add|insert|append|remove|delete)\b/i.test(lo)) {
+        const targetSvg = activeSvg;
+        const COLOR_MAP = {
+            blue: "#38bdf8",
+            green: "#4ade80",
+            orange: "#fb923c",
+            red: "#f87171",
+            purple: "#c084fc",
+            yellow: "#facc15",
+            amber: "#fbbf24",
+            cyan: "#22d3ee",
+            teal: "#2dd4bf",
+            pink: "#f472b6",
+            gray: "#94a3b8",
+            grey: "#94a3b8",
+        };
+        const existingSvgRaw = files.some((f) => f.path === targetSvg) ? workspaces.readFile(chatId, targetSvg)?.content || "" : "";
+        if (existingSvgRaw && /\b(remove|delete)\b/i.test(lo) && !/\b(add|insert|append)\b/i.test(lo)) {
+            const rmLblM = /\b(?:remove|delete)\s+(?:the\s+)?(.+?)(?:\s+from\s+[a-zA-Z0-9_.-]+\.svg)?[.!]*$/i.exec(text);
+            const qLbl = (rmLblM?.[1] || "").replace(/^["'`]|["'`]$/g, "").trim().toLowerCase();
+            const updated = existingSvgRaw.replace(/<g\b[^>]*>[\s\S]*?<\/g>\s*/gi, (gBlock) => qLbl && gBlock.toLowerCase().includes(qLbl) ? "" : gBlock);
+            workspaces.writeFile(chatId, targetSvg, updated, "DICK", `Removed "${qLbl}" from ${targetSvg}`);
+            steps.push({ tool: "svg_coedit", args: { path: targetSvg, op: "remove", label: qLbl }, ok: true, summary: `Updated ${targetSvg}`, path: targetSvg });
+            return {
+                handled: true,
+                answer: `Removed **${rmLblM?.[1] || "shape"}** from \`${targetSvg}\`.`,
+                steps,
+                touchedFiles: [targetSvg],
+                focusedFile: targetSvg,
+                traceLines,
+            };
+        }
+        const shapeSpecs = [];
+        const clauseSrc = /\bwith\s+([\s\S]+)$/i.exec(text)?.[1] || text;
+        for (const part of clauseSrc.split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)) {
+            const sm = /\b(?:(blue|green|orange|red|purple|yellow|amber|cyan|teal|pink|gray|grey)\s+)?(rectangle|rect|box|circle|ellipse|node)(?:\s+(?:labeled|labelled|named|titled)\s+["'`]?([^"'`,.;!\n]+?)["'`]?)?(?:\s+(?:to|in|into)\s+[a-zA-Z0-9_.-]+\.svg)?[.!]*$/i.exec(part.trim());
+            if (sm) {
+                const colWord = (sm[1] || "blue").toLowerCase();
+                const kindWord = sm[2].toLowerCase();
+                const lbl = (sm[3] || kindWord).replace(/\s+(?:to|in|into)\s+[a-zA-Z0-9_.-]+\.svg.*$/i, "").trim();
+                shapeSpecs.push({
+                    shape: /circle|ellipse/.test(kindWord) ? "circle" : "rect",
+                    color: COLOR_MAP[colWord] || "#38bdf8",
+                    label: lbl,
+                });
+            }
+        }
+        if (shapeSpecs.length > 0) {
+            const existingNodeCount = (existingSvgRaw.match(/data-svg-node=/g) || []).length + (existingSvgRaw.match(/<rect\b/g) || []).length;
+            const startIdx = /^\s*(?:create|make|draw)\b/i.test(lo) ? 0 : existingNodeCount;
+            const groups = shapeSpecs
+                .map((sp, idx) => {
+                const slot = startIdx + idx;
+                const x = 40 + (slot % 3) * 220;
+                const y = 60 + Math.floor(slot / 3) * 120;
+                const escLbl = sp.label.replace(/[<>&"]/g, "");
+                if (sp.shape === "circle") {
+                    return (`  <g data-svg-node="${escLbl}">\n` +
+                        `    <circle cx="${x + 75}" cy="${y + 42}" r="42" fill="${sp.color}" fill-opacity="0.18" stroke="${sp.color}" stroke-width="2.5" />\n` +
+                        `    <text x="${x + 75}" y="${y + 47}" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="14" font-weight="600">${escLbl}</text>\n` +
+                        `  </g>`);
+                }
+                return (`  <g data-svg-node="${escLbl}">\n` +
+                    `    <rect x="${x}" y="${y}" width="160" height="84" rx="12" fill="${sp.color}" fill-opacity="0.18" stroke="${sp.color}" stroke-width="2.5" />\n` +
+                    `    <text x="${x + 80}" y="${y + 47}" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="14" font-weight="600">${escLbl}</text>\n` +
+                    `  </g>`);
+            })
+                .join("\n");
+            let nextSvg = "";
+            if (existingSvgRaw && !/^\s*(?:create|make|draw)\b/i.test(lo) && /<\/svg>/i.test(existingSvgRaw)) {
+                nextSvg = existingSvgRaw.replace(/<\/svg>\s*$/i, `${groups}\n</svg>\n`);
+            }
+            else {
+                nextSvg =
+                    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="720" height="360" style="background:#0f172a;border-radius:12px">\n` +
+                        `${groups}\n` +
+                        `</svg>\n`;
+            }
+            workspaces.writeFile(chatId, targetSvg, nextSvg, "DICK", `Updated SVG shapes in ${targetSvg}`);
+            steps.push({
+                tool: "svg_coedit",
+                args: { path: targetSvg, added: shapeSpecs.map((s) => `${s.shape}:${s.label}`) },
+                ok: true,
+                summary: `Wrote ${shapeSpecs.length} SVG shape(s) to ${targetSvg}`,
+                path: targetSvg,
+            });
+            return {
+                handled: true,
+                answer: `Updated vector diagram \`${targetSvg}\` with ${shapeSpecs.map((s) => `**${s.label}** (*${s.shape}*)`).join(", ")}.`,
+                steps,
+                touchedFiles: [targetSvg],
+                focusedFile: targetSvg,
+                traceLines,
+            };
+        }
+    }
     // ── 5. Interactive Checklist (`checklist.md` or explicit `<name>.md`) ──
-    const explicitChecklistMdM = /\b(?:checklist|todo\s+list|task\s+list|check\s+off|uncheck|mark\s+done)\b[\s\S]*?\b([a-zA-Z0-9_.-]+\.md)\b/i.exec(text) ||
-        /\b([a-zA-Z0-9_.-]+\.md)\b[\s\S]*?\b(?:checklist|check\s+off|uncheck|mark\s+done)\b/i.exec(text);
+    const explicitChecklistMdM = /\b(?:checklist|todo\s+list|task\s+list|check\s+off|uncheck|mark\b[\s\S]{1,80}?\b(?:done|complete|completed|checked))\b[\s\S]*?\b([a-zA-Z0-9_.-]+\.md)\b/i.exec(text) ||
+        /\b([a-zA-Z0-9_.-]+\.md)\b[\s\S]*?\b(?:checklist|check\s+off|uncheck|mark\b[\s\S]{1,80}?\b(?:done|complete|completed|checked))\b/i.exec(text);
     const activeChecklist = (explicitChecklistMdM ? explicitChecklistMdM[1] : null) || findTarget("checklist");
     const wantsChecklist = /\b(checklist|todo\s+list|task\s+list)\b/i.test(lo) ||
-        (Boolean(activeChecklist) && /\b(check\s+off|uncheck|mark\s+done|complete\s+item|add\s+(?:task|item|to\s+checklist))\b/i.test(lo));
+        (Boolean(activeChecklist) &&
+            /\b(check\s+off|uncheck|mark\b[\s\S]{1,80}?\b(?:done|complete|completed|checked)|complete\s+item|add\s+(?:task|item|to\s+checklist))\b/i.test(lo));
     if (wantsChecklist) {
         let target = activeChecklist;
         if (!target || !files.some((f) => f.path === target)) {
@@ -2035,8 +2232,22 @@ export async function runWorkspaceAgentTurn(params) {
         const compoundToggleM = /(?:,\s*then|\band\s+then)\s+((?:check\s+off|mark\s+done|complete|uncheck)\b[\s\S]*)$/i.exec(text);
         const creationText = compoundToggleM ? text.slice(0, compoundToggleM.index).trim() : text;
         const trailingToggleSeg = compoundToggleM ? compoundToggleM[1].trim() : "";
-        const checkVerbM = !compoundToggleM ? /\b(check\s+off|mark\s+done|complete|uncheck)\b/i.exec(lo) : null;
-        const itemNums = checkVerbM ? parseChecklistItemIndices(lo) : [];
+        const checkVerbM = !compoundToggleM
+            ? /\b(check\s+off|mark\s+done|mark\s+.+?\s+(?:as\s+)?(?:done|complete|completed|checked)|complete|uncheck)\b/i.exec(lo)
+            : null;
+        const namedToggleM = /\b(?:mark|check\s+off|uncheck)\s+`?([^`,.;!\n]+?)`?(?:\s+as\s+(?:done|complete|completed|checked)|\s+(?:done|complete))(?:\s+in\s+`?[a-zA-Z0-9_.-]+\.md`?)?/i.exec(text) ||
+            /\b(?:check\s+off|uncheck)\s+`?([^`,.;!\n]+?)`?(?:\s+in\s+`?[a-zA-Z0-9_.-]+\.md`?)?(?:\s+and\s+add\b|$)/i.exec(text);
+        const namedQuery = namedToggleM?.[1]?.trim().toLowerCase() || "";
+        const namedIdxs = namedQuery && items.length > 0 && !/^(?:first|second|third|fourth|fifth|\d+|item\s*\d+)$/i.test(namedQuery)
+            ? items
+                .map((it, idx) => ({ it, idx }))
+                .filter(({ it }) => it.text.toLowerCase().includes(namedQuery))
+                .map(({ idx }) => idx + 1)
+            : [];
+        const itemNums = checkVerbM ? [...new Set([...parseChecklistItemIndices(lo), ...namedIdxs])] : [];
+        const compoundAddAfterCheckM = checkVerbM && items.length > 0
+            ? /\band\s+(?:also\s+)?(?:add|append|insert|include)\s+([^.;!\n]+?)(?:\s+to\s+`?[a-zA-Z0-9_.-]+\.md`?)?[.!]*$/i.exec(text)
+            : null;
         const requestedCountM = /\b(?:checklist|todo\s+list|task\s+list)\s+of\s+(\d+)\s+items?\b/i.exec(creationText);
         const requestedItemCount = requestedCountM ? Math.min(12, Math.max(1, parseInt(requestedCountM[1], 10))) : null;
         const hasExplicitUserItemList = !/\bwith\s+a\s+(?:markdown\s+)?(?:checklist|todo\s+list|task\s+list)\b/i.test(creationText) &&
@@ -2046,6 +2257,13 @@ export async function runWorkspaceAgentTurn(params) {
             const uniqueIdxs = itemNums.map((n) => n - 1).filter((idx) => Boolean(items[idx]));
             for (const idx of uniqueIdxs) {
                 md = toggleChecklistLine(md, items[idx].lineIndex, force);
+            }
+            if (compoundAddAfterCheckM) {
+                const extraItem = compoundAddAfterCheckM[1].replace(/^["'`]|["'`]$/g, "").trim();
+                if (extraItem.length >= 2) {
+                    md = appendChecklistItems(md, [extraItem]);
+                    steps.push({ tool: "checklist_add", args: { path: target, items: [extraItem] }, ok: true, summary: `Added "${extraItem}"`, path: target });
+                }
             }
             if (uniqueIdxs.length > 0) {
                 workspaces.writeFile(chatId, target, md, "DICK", `${force ? "Checked" : "Unchecked"} ${uniqueIdxs.map((i) => `#${i + 1}`).join(", ")}`);

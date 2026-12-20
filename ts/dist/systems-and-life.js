@@ -45,9 +45,56 @@ function parseLinearSide(side, v1, v2) {
         return null;
     return { a, b, constTerm };
 }
+function evalSafeTwoVarExpr(rawExpr, v1, val1, v2, val2) {
+    let expr = rawExpr
+        .trim()
+        .replace(/=\s*\?+$/, "")
+        .replace(/[?.!]+$/, "")
+        .replace(/−/g, "-")
+        .replace(/×/g, "*")
+        .replace(/÷/g, "/")
+        .replace(/\^/g, "**")
+        .trim();
+    if (!expr || expr.length > 80 || !/^[0-9a-zA-Z_+\-*/().\s]+$/.test(expr))
+        return null;
+    // Insert explicit multiplication for `2x`, `xy` when variables are single letters
+    const vRe = new RegExp(`^[0-9${v1}${v2}${v1.toUpperCase()}${v2.toUpperCase()}+\\-*/().\\s]+$`);
+    if (!vRe.test(expr))
+        return null;
+    expr = expr
+        .replace(new RegExp(`(\\d)\\s*(?=[${v1}${v2}${v1.toUpperCase()}${v2.toUpperCase()}(])`, "g"), "$1*")
+        .replace(new RegExp(`([${v1}${v2}${v1.toUpperCase()}${v2.toUpperCase()}])\\s*(?=[${v1}${v2}${v1.toUpperCase()}${v2.toUpperCase()}(])`, "g"), "$1*");
+    const sub = expr
+        .replace(new RegExp(`\\b${v1}\\b`, "gi"), `(${val1})`)
+        .replace(new RegExp(`\\b${v2}\\b`, "gi"), `(${val2})`);
+    if (/[a-zA-Z_]/.test(sub))
+        return null;
+    try {
+        const out = Number(Function(`"use strict"; return (${sub});`)());
+        return Number.isFinite(out) ? out : null;
+    }
+    catch {
+        return null;
+    }
+}
 function trySolve2x2LinearSystem(prompt) {
-    // Match two equations containing `=`
-    const cleaned = prompt
+    // Support optional leading "If / Given / Suppose" and optional trailing ", what is <expr>?" or "<expr>=?"
+    let work = prompt.trim();
+    let targetExpr = null;
+    const askTailM = /(?:,\s*|\s+then\s+|\s+and\s+)(?:then\s+)?(?:what\s+is|find|compute|calculate|evaluate)\s+([^=?.!]+)[?.!]*$/i.exec(work);
+    if (askTailM) {
+        targetExpr = askTailM[1].trim();
+        work = work.slice(0, askTailM.index).trim();
+    }
+    else {
+        const eqQMarkM = /(?:,\s*|;\s*|\s+and\s+)([^=,;]+?)\s*=\s*\?\s*$/i.exec(work);
+        if (eqQMarkM) {
+            targetExpr = eqQMarkM[1].trim();
+            work = work.slice(0, eqQMarkM.index).trim();
+        }
+    }
+    const cleaned = work
+        .replace(/^(?:please\s+)?(?:if|given(?:\s+that)?|suppose(?:\s+that)?|when|let)\s+/i, "")
         .replace(/^(?:please\s+)?(?:solve|find)\s+(?:the\s+)?(?:system\s+of\s+(?:linear\s+)?equations?|for\s+[a-z]\s+and\s+[a-z])\s*[:,-]?\s*/i, "")
         .replace(/[?.!]+$/g, "")
         .trim();
@@ -92,10 +139,12 @@ function trySolve2x2LinearSystem(prompt) {
     const val2 = (eqs[0].a * eqs[1].c - eqs[1].a * eqs[0].c) / det;
     const check1 = eqs[0].a * val1 + eqs[0].b * val2;
     const check2 = eqs[1].a * val1 + eqs[1].b * val2;
+    const evalOut = targetExpr ? evalSafeTwoVarExpr(targetExpr, v1, val1, v2, val2) : null;
+    const targetHeader = targetExpr && evalOut !== null ? `**${targetExpr} = ${fmtNum(evalOut)}** *(from **${v1} = ${fmtNum(val1)}**, **${v2} = ${fmtNum(val2)}**)*\n\n` : `**Solution:** **${v1} = ${fmtNum(val1)}**, **${v2} = ${fmtNum(val2)}**\n\n`;
     return {
         handled: true,
         route: "math:linear_system_2x2",
-        answer: `**Solution:** **${v1} = ${fmtNum(val1)}**, **${v2} = ${fmtNum(val2)}**\n\n` +
+        answer: targetHeader +
             `• Cramer / Gaussian determinant: $\\Delta = (${fmtNum(eqs[0].a)})(${fmtNum(eqs[1].b)}) - (${fmtNum(eqs[1].a)})(${fmtNum(eqs[0].b)}) = ${fmtNum(det)}$\n` +
             `• Residual check 1: \`${fmtNum(eqs[0].a)}(${fmtNum(val1)}) + (${fmtNum(eqs[0].b)})(${fmtNum(val2)}) = ${fmtNum(check1)}\`\n` +
             `• Residual check 2: \`${fmtNum(eqs[1].a)}(${fmtNum(val1)}) + (${fmtNum(eqs[1].b)})(${fmtNum(val2)}) = ${fmtNum(check2)}\``,

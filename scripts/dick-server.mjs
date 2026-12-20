@@ -5849,6 +5849,8 @@ const server = http.createServer(async (req, res) => {
               { temp: 0.56, promptText: conciseMbppPrompt },
               { temp: 0.65, promptText: conciseMbppPrompt },
               { temp: 0.75, promptText: strippedBasePrompt },
+              { temp: 0.85, promptText: conciseMbppPrompt },
+              { temp: 0.95, promptText: strippedBasePrompt },
             ]
           : [];
         for (const { temp, promptText: rolloutPrompt } of rolloutSchedule) {

@@ -389,8 +389,14 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
         clause,
       );
     if (writeToFileM && !/\b(?:field|box|input|bar|window)\b/i.test(writeToFileM[2])) {
-      const content = stripOuterQuotes(splitTrailingKeyDirective(writeToFileM[1]).cleanPayload);
+      let content = stripOuterQuotes(splitTrailingKeyDirective(writeToFileM[1]).cleanPayload);
+      if (content.includes("\\n") && !content.includes("\n")) {
+        content = content.replace(/\\n/g, "\n").replace(/\n+$/, "");
+      }
       const filePath = resolveWithCwd(stripOuterQuotes(writeToFileM[2].trim()));
+      if (/\.(?:csv|tsv|jsonl|json|txt|log)$/i.test(filePath)) {
+        lastDataFilePath = filePath;
+      }
       if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
         subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
         terminalContextActive = true;

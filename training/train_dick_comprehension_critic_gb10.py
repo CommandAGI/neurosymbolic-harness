@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 162
+                variant = (i // 2) % 166
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -944,6 +944,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Poynting Electromagnetic Plane-Wave Radiation Pressure ((1 + R) * I / c)
                     txt = "A laser beam with irradiance 300 MW/m^2 strikes a mirror with reflectance 0.8. Poynting radiation pressure is 1.8 Pa."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 161:
+                    # Valid Sujatha Lifetime Distribution Mean ((theta^2 + 2*theta + 6) / (theta * (theta^2 + theta + 2)))
+                    txt = "A Sujatha distribution has rate 2. Sujatha mean is 0.875."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 162:
+                    # Valid AC Josephson Junction Frequency ((2e / h) * V)
+                    txt = "A superconducting Josephson junction is biased at 0.5 mV. Josephson frequency is 241.8 GHz."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 163:
+                    # Valid Aradhana Lifetime Distribution Mean ((theta^2 + 4*theta + 6) / (theta * (theta^2 + 2*theta + 2)))
+                    txt = "An Aradhana distribution has rate 2. Aradhana mean is 0.9."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 164:
+                    # Valid Cherenkov Radiation Cone Half-Angle (arccos(1 / (n * beta)))
+                    txt = "A relativistic particle with beta 1.0 travels through a dielectric of refractive index 2.0. Cherenkov cone angle is 60 deg."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1040,7 +1056,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 158
+                sub = (i // 8) % 162
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1389,6 +1405,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "An Ishita distribution has rate 2. Ishita mean is 1.35."
                 elif sub == 156:
                     txt = "A laser beam with irradiance 300 MW/m^2 strikes a mirror with reflectance 0.8. Poynting radiation pressure is 3.4 Pa."
+                elif sub == 157:
+                    txt = "A Sujatha distribution has rate 2. Sujatha mean is 1.4."
+                elif sub == 158:
+                    txt = "A superconducting Josephson junction is biased at 0.5 mV. Josephson frequency is 310 GHz."
+                elif sub == 159:
+                    txt = "An Aradhana distribution has rate 2. Aradhana mean is 1.45."
+                elif sub == 160:
+                    txt = "A relativistic particle with beta 1.0 travels through a dielectric of refractive index 2.0. Cherenkov cone angle is 42 deg."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
