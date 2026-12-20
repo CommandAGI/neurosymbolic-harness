@@ -951,10 +951,24 @@ export async function runWorkspaceAgentTurn(params) {
             Array.isArray(existingDeck.slides) &&
             existingDeck.slides.some((s) => s.title && s.title.trim().length > 0) &&
             /\b(?:add|append|insert)\s+(?:a\s+|an\s+|another\s+|one\s+more\s+|new\s+)?slide\b/i.test(lo);
+        const ORD_TO_IDX = {
+            first: 0,
+            "1st": 0,
+            second: 1,
+            "2nd": 1,
+            third: 2,
+            "3rd": 2,
+            fourth: 3,
+            "4th": 3,
+            fifth: 4,
+            "5th": 4,
+            sixth: 5,
+            "6th": 5,
+        };
         const deleteSlideM = existingDeck &&
             Array.isArray(existingDeck.slides) &&
             existingDeck.slides.length > 1
-            ? /\b(?:remove|delete|drop)\s+(?:the\s+)?(?:(last)\s+slide|slide\s+#?(\d+))\b/i.exec(lo)
+            ? /\b(?:remove|delete|drop)\s+(?:the\s+)?(?:(last|first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|6th)\s+slide|slide\s+#?(\d+)|slide\s+(?:titled|called|named)\s+(?:`([^`]+)`|"([^"]+)"|'([^']+)'|([^.?!]+?))(?=\s+from\s+|\s*$|[.?!]))/i.exec(text)
             : null;
         const updateSlideM = existingDeck &&
             Array.isArray(existingDeck.slides) &&
@@ -964,9 +978,22 @@ export async function runWorkspaceAgentTurn(params) {
         let deck;
         if (deleteSlideM && existingDeck) {
             deck = existingDeck;
-            const idx = deleteSlideM[1]
-                ? deck.slides.length - 1
-                : Math.max(0, Math.min(deck.slides.length - 1, parseInt(deleteSlideM[2], 10) - 1));
+            const ordTok = (deleteSlideM[1] || "").toLowerCase();
+            const titleNeedle = (deleteSlideM[3] || deleteSlideM[4] || deleteSlideM[5] || deleteSlideM[6] || "").trim().toLowerCase();
+            let idx = 0;
+            if (ordTok === "last") {
+                idx = deck.slides.length - 1;
+            }
+            else if (ordTok && ORD_TO_IDX[ordTok] !== undefined) {
+                idx = Math.min(deck.slides.length - 1, ORD_TO_IDX[ordTok]);
+            }
+            else if (deleteSlideM[2]) {
+                idx = Math.max(0, Math.min(deck.slides.length - 1, parseInt(deleteSlideM[2], 10) - 1));
+            }
+            else if (titleNeedle) {
+                const foundIdx = deck.slides.findIndex((s) => (s.title || "").toLowerCase().includes(titleNeedle));
+                idx = foundIdx >= 0 ? foundIdx : deck.slides.length - 1;
+            }
             deck.slides.splice(idx, 1);
             deck.slides.forEach((s, i) => {
                 s.id = `slide-${i + 1}`;

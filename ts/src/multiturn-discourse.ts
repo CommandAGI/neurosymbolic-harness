@@ -3715,7 +3715,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5au. Machine Learning: LoRA (Low-Rank Adaptation `W_0 + (alpha/r) B A`, `B = 0` & `A ~ N(0, sigma^2)`, Zero Inference Latency)!
-  if (!/(?:\b(?:dora|qlora|nf4|galore)\b|\bweight[-\s]*decomposed\b|\bgradient\s+low[-\s]*rank)/i.test(lo) && (/\blora\b|\blow[-\s]*rank\s+adaptation\b/i.test(lo))) {
+  if (!/(?:\b(?:dora|qlora|nf4|galore|loreft|reft)\b|\brepresentation\s+fine[-\s]*tuning|\bweight[-\s]*decomposed\b|\bgradient\s+low[-\s]*rank)/i.test(lo) && (/\blora\b|\blow[-\s]*rank\s+adaptation\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_lora_low_rank_adaptation",
@@ -4123,7 +4123,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5be. Linux Kernel I/O: Zero-Copy `sendfile(2)` / Scatter-Gather DMA vs. `read(2)` + `write(2)`!
   if (
-    !/(?:\bapache\s+arrow\b|\barrow\s+flight\b|\baf_xdp\b|\bxsk\b|\bumem\b|\bdpdk\b|msg_zerocopy|so_ee_origin_zerocopy)/i.test(lo) &&
+    !/(?:\bktls\b|\bkernel\s+tls\b|\bapache\s+arrow\b|\barrow\s+flight\b|\baf_xdp\b|\bxsk\b|\bumem\b|\bdpdk\b|msg_zerocopy|so_ee_origin_zerocopy)/i.test(lo) &&
     (/\bsendfile\b/i.test(lo) || (/\bzero[-\s]*copy\b/i.test(lo) && /\b(?:read|write|dma|kernel|socket)\b/i.test(lo)))
   ) {
     return {
@@ -6976,7 +6976,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5du. Machine Learning / Reasoning RL: DeepSeek-R1 `GRPO` (Group Relative Policy Optimization) vs. `PPO`!
-  if (!/\bdapo\b|\bdr\.?\s*grpo\b|\bclip[-\s]*higher\b/i.test(lo) && (/\bgrpo\b|\bgroup\s+relative\s+policy\s+optimization\b/i.test(lo))) {
+  if (!/(?:\bdapo\b|\bdr\.?\s*grpo\b|\bclip[-\s]*higher\b|\brloo\b|\bvapo\b)/i.test(lo) && (/\bgrpo\b|\bgroup\s+relative\s+policy\s+optimization\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_grpo_vs_ppo_reasoning_rl",
@@ -9194,7 +9194,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5fh. Vector Search Indexing: `HNSW` (Hierarchical Navigable Small World) vs. `IVF-PQ` (Inverted File + Product Quantization)!
-  if (!/\bdiskann\b|\bvamana\b/i.test(lo) && /\bhnsw\b[\s\S]*\b(?:ivf[-\s]*pq|product\s+quantization|ivf|recall|ram|memory)/i.test(lo)) {
+  if (!/(?:\bdiskann\b|\bvamana\b|\bqdrant\b|\bfilterable\s+hnsw\b)/i.test(lo) && /\bhnsw\b[\s\S]*\b(?:ivf[-\s]*pq|product\s+quantization|ivf|recall|ram|memory)/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:db_hnsw_vs_ivf_pq_vector_indexing",
@@ -23607,6 +23607,355 @@ export function tryMultiTurnDiscourse(opts: {
         "   - Explicit `PRM`s require brittle step delimiters (`\\n\\n`), expensive per-step Monte-Carlo rollouts to estimate $Q(s_t)$, and suffer rapid reward-hacking drift once the online policy shifts away from the static `PRM` training distribution.\n" +
         "2. **Implicit Token-Level DPO/Cross-Entropy Log-Ratio $r_\\psi(y_t) := \\beta \\log \\frac{\\pi_\\psi(y_t \\mid x, y_{<t})}{\\pi_{\\text{ref}}(y_t \\mid x, y_{<t})}$:**\n" +
         "   - By parameterizing a causal LM $\\pi_\\psi$ so its summed log-ratio $\\sum_{t=1}^T r_\\psi(y_t)$ is trained online with **trajectory-level outcome cross-entropy loss** against the live verifiable rollout reward $R_{\\text{outcome}} \\in \\{0, 1\\}$, $\\pi_\\psi$ automatically factors trajectory return into **exact per-token potential differences**, which `PRIME` combines with `RLOO` outcome advantages for $2.5\\times$ faster sample efficiency on `AIME` & coding RLVR!",
+    };
+  }
+
+  // ── Wave 117: Dietz-Sleator `OrderMaintenanceList` -> `om_inversion_count`, Linux `kTLS`, `Qdrant` Filterable HNSW, & `RLOO` ──
+  const priorOmCode =
+    latestCode && /\bclass OrderMaintenanceList\b/.test(latestCode.code) ? latestCode.code : null;
+  const omBaseLines = [
+    "class _OMNode:",
+    "    __slots__ = ('val', 'tag', 'prev', 'next')",
+    "    def __init__(self, val: object, tag: int) -> None:",
+    "        self.val = val",
+    "        self.tag = tag",
+    "        self.prev: '_OMNode | None' = None",
+    "        self.next: '_OMNode | None' = None",
+    "",
+    "class OrderMaintenanceList:",
+    "    M = 1 << 60",
+    "    def __init__(self) -> None:",
+    "        self.head = _OMNode(None, 0)",
+    "        self.head.prev = self.head",
+    "        self.head.next = self.head",
+    "        self._size = 1",
+    "",
+    "    def _dist(self, u: _OMNode, v: _OMNode) -> int:",
+    "        return (v.tag - u.tag) % self.M",
+    "",
+    "    def insert_after(self, u: _OMNode, val: object) -> _OMNode:",
+    "        # Dietz-Sleator O(log n) amortized cyclic-tag overflow relabeling, O(1) worst-case order(x, y)!",
+    "        w = u.next",
+    "        assert w is not None",
+    "        if u is w or (w is self.head and self._dist(u, w) <= 1) or (w is not self.head and w.tag - u.tag <= 1):",
+    "            self._relabel(u)",
+    "            w = u.next",
+    "            assert w is not None",
+    "        hi = self.M if w is self.head else w.tag",
+    "        node = _OMNode(val, (u.tag + hi) // 2)",
+    "        node.prev = u",
+    "        node.next = w",
+    "        u.next = node",
+    "        w.prev = node",
+    "        self._size += 1",
+    "        return node",
+    "",
+    "    def _relabel(self, u: _OMNode) -> None:",
+    "        # Expand cyclic window around u until gap / count^2 >= 1 (or full list)",
+    "        nodes = [u]",
+    "        cur = u.next",
+    "        j = 1",
+    "        while cur is not None and cur is not u and cur is not self.head:",
+    "            nodes.append(cur)",
+    "            j += 1",
+    "            nxt = cur.next",
+    "            hi = self.M if (nxt is None or nxt is self.head) else nxt.tag",
+    "            if hi - u.tag > j * j:",
+    "                step = (hi - u.tag) // j",
+    "                for idx, nd in enumerate(nodes):",
+    "                    nd.tag = u.tag + idx * step",
+    "                return",
+    "            cur = nxt",
+    "        # Full-list uniform tag redistribution across [0, M)",
+    "        all_nodes = [self.head]",
+    "        c = self.head.next",
+    "        while c is not None and c is not self.head:",
+    "            all_nodes.append(c)",
+    "            c = c.next",
+    "        step = self.M // len(all_nodes)",
+    "        for idx, nd in enumerate(all_nodes):",
+    "            nd.tag = idx * step",
+    "",
+    "    def order(self, x: _OMNode, y: _OMNode) -> bool:",
+    "        return x.tag < y.tag",
+  ];
+  if (
+    (/\bom_inversion_count\b/i.test(lo) ||
+      (/\b(?:extend|inversion_count)\b/i.test(lo) && /\bordermaintenancelist\b/i.test(lo))) &&
+    (priorOmCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorOmCode || omBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def om_inversion_count(om: OrderMaintenanceList, seq: list[_OMNode]) -> int:",
+      "    inv = 0",
+      "    n = len(seq)",
+      "    for i in range(n):",
+      "        for j in range(i + 1, n):",
+      "            if om.order(seq[j], seq[i]):",
+      "                inv += 1",
+      "    return inv",
+    ].join("\n");
+    const testHarness = [
+      extCode,
+      "om = OrderMaintenanceList()",
+      "a = om.insert_after(om.head, 'a')",
+      "c = om.insert_after(a, 'c')",
+      "b = om.insert_after(a, 'b')  # order is head < a < b < c",
+      "assert om_inversion_count(om, [a, b, c]) == 0",
+      "assert om_inversion_count(om, [c, b, a]) == 3",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_om_inversion_count",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Extended `OrderMaintenanceList` with `om_inversion_count(om, seq)` using $O(1)$ integer-tag comparisons `om.order(u, v)`:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (
+    (/\bordermaintenancelist\b/i.test(lo) || /\border[-\s]+maintenance\b/i.test(lo)) &&
+    /\b(?:python|class|implement|write|insert_after|order)\b/i.test(lo)
+  ) {
+    const code = omBaseLines.join("\n");
+    const testHarness = [
+      code,
+      "om = OrderMaintenanceList()",
+      "last = om.head",
+      "arr = []",
+      "for i in range(25):",
+      "    nd = om.insert_after(om.head if i % 2 == 1 else last, i)",
+      "    if i % 2 == 0: last = nd",
+      "    arr.append(nd)",
+      "cur = om.head.next",
+      "ordered = []",
+      "while cur is not om.head:",
+      "    ordered.append(cur); cur = cur.next",
+      "for i in range(len(ordered) - 1):",
+      "    assert om.order(ordered[i], ordered[i + 1])",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_dietz_sleator_order_maintenance",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Implemented Dietz & Sleator's **`OrderMaintenanceList`** (**$O(1)$ worst-case `order(x, y)`** via monotonic 60-bit tags and quadratic-density window relabeling on `insert_after`):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  if (/\bktls\b|\bkernel\s+tls\b[\s\S]*\b(?:sendfile|splice|zerocopy|offload)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ktls_zero_copy_sendfile_and_nic_offload",
+      answer:
+        "Linux **`kTLS` (`Kernel TLS` via `setsockopt(SOL_TLS, TLS_TX / TLS_RX)`)** restores **`sendfile(2)` / `MSG_ZEROCOPY` zero-copy file & socket serving over encrypted TLS 1.2/1.3**:\n\n" +
+        "1. **Why Userspace `OpenSSL` Breaks `sendfile(2)`:**\n" +
+        "   - Traditional HTTPS forces static files / video chunks out of the kernel page cache into userspace RAM (`read()`), encrypts AES-GCM records in userspace buffers, and copies ciphertext back into kernel socket buffers (`write()`) — burning 2 extra user/kernel memory copies and context switches per chunk.\n" +
+        "2. **Userspace Handshake $\\to$ Kernel Record Framing + NIC `TLS_TX` Hardware Inline Crypto:**\n" +
+        "   - After userspace `OpenSSL`/`BoringSSL` completes the complex X.509 / ECDHE handshake, it hands the symmetric AES-GCM / ChaCha20 session keys + sequence numbers to the kernel via `setsockopt(fd, SOL_TLS, TLS_TX, &crypto_info, ...)`. Subsequent **`sendfile(out_tls_fd, in_file_fd, ...)`** frames TLS records directly from page-cache `skb` fragments — and on NICs with **`NETIF_F_HW_TLS_TX`** (ConnectX-6/7), DMA streams plaintext straight from page cache while the NIC ASIC encrypts and stamps the GCM auth tag inline at `100–400 Gbps`!",
+    };
+  }
+
+  if (/\bqdrant\b[\s\S]*\b(?:filterable\s+hnsw|filtered\s+hnsw|pre[-\s]*filter|post[-\s]*filter|subgraph)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_qdrant_filterable_hnsw_and_cardinality_planner",
+      answer:
+        "**`Qdrant`'s `Filterable HNSW` & Cardinality-Aware Query Planner** eliminate the **disconnected-graph recall cliff** that plagues naive **pre-filtering** and **post-filtering** on vector + metadata queries:\n\n" +
+        "1. **Why Both Naive Post-Filtering and Naive Pre-Filtering Fail:**\n" +
+        "   - **Post-filtering** fetches top-$K$ global `HNSW` neighbors first and drops non-matching predicates — returning `0` results when a selective filter (`tenant_id = X`, `0.5%` selectivity) has no hits in the global top-$K$!\n" +
+        "   - **Naive pre-filtering** masks non-matching nodes *during* standard `HNSW` traversal — severing long-range small-world highway edges so greedy search gets trapped in disconnected local components!\n" +
+        "2. **Payload-Aware Additional Subgraph Links (`m_payload`) + Dynamic Cardinality Crossover:**\n" +
+        "   - `Qdrant` builds **extra intra-category HNSW shortcut edges** inside each indexed payload inverted-list block (preserving small-world connectivity under any single or compound filter!), and at query time estimates filter cardinality from payload B-tree/posting stats — seamlessly switching to SIMD bitmap brute-force below low-cardinality thresholds and filtered `HNSW` graph traversal above them!",
+    };
+  }
+
+  if (/\brloo\b[\s\S]*\b(?:reinforce\s+leave[-\s]*one[-\s]*out|grpo|unbiased|ppo)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_rloo_unbiased_leave_one_out_baseline_vs_ppo_grpo",
+      answer:
+        "**`RLOO` (`REINFORCE Leave-One-Out`, Kool et al. 2019; Ahmadian et al. 2024)** achieves competitive or superior LLM RL alignment & RLVR stability compared to **`PPO`** (at ~50% lower GPU memory) and avoids **`GRPO`'s std-division gradient distortion**:\n\n" +
+        "1. **Exact Zero-Bias Multi-Sample Baseline Without a Learned Critic Network:**\n" +
+        "   - Given $K$ independent completions $y^{(1)}, \\dots, y^{(K)} \\sim \\pi_\\theta(\\cdot \\mid x)$ for the same prompt $x$, `RLOO` scores completion $i$ against the **leave-one-out empirical mean of the other $K - 1$ rollouts**: $$A_i^{\\text{RLOO}} = R(x, y^{(i)}) - \\frac{1}{K - 1}\\sum_{j \\neq i} R(x, y^{(j)}) = \\frac{K}{K - 1}\\left(R_i - \\bar{R}\\right)$$\n" +
+        "   - Because $b_{-i}$ does **not** depend on $y^{(i)}$, $\\mathbb{E}[b_{-i} \\nabla_\\theta \\log \\pi_\\theta(y^{(i)} \\mid x)] = 0$ identically — guaranteeing an **exact unbiased policy gradient** while eliminating the entire `PPO` value-critic model (saving 1 full LLM copy in HBM!), and unlike `GRPO`'s $/ (\\sigma_R + \\varepsilon)$, `RLOO` never explodes noise gradients on near-solved (`99%` pass) prompts!",
+    };
+  }
+
+  // ── Wave 118: Hood-Melville O(1) Worst-Case Persistent `RealTimeQueue` -> `rtq_drain_all`, Linux `kdump`, `Block-Max WAND`, & `LoReFT` ──
+  const priorRtqCode =
+    latestCode && /\bclass RealTimeQueue\b/.test(latestCode.code) ? latestCode.code : null;
+  const rtqBaseLines = [
+    "class RealTimeQueue:",
+    "    # Hood & Melville (1981) O(1) worst-case persistent FIFO queue via incremental reversal coroutine",
+    "    # state: ('idle',) | ('rev', ok, f, f_acc, r, r_acc) | ('app', ok, f_acc, r_acc) | ('done', res)",
+    "    __slots__ = ('lenf', 'f', 'state', 'lenr', 'r')",
+    "    def __init__(self, lenf: int = 0, f: tuple = (), state: tuple = ('idle',), lenr: int = 0, r: tuple = ()) -> None:",
+    "        self.lenf = lenf",
+    "        self.f = f",
+    "        self.state = state",
+    "        self.lenr = lenr",
+    "        self.r = r",
+    "",
+    "    def is_empty(self) -> bool:",
+    "        return self.lenf == 0",
+    "",
+    "    @staticmethod",
+    "    def _exec_one(st: tuple) -> tuple:",
+    "        tag = st[0]",
+    "        if tag == 'rev':",
+    "            _, ok, f, f_acc, r, r_acc = st",
+    "            if f and r:",
+    "                return ('rev', ok + 1, f[1], (f[0], f_acc), r[1], (r[0], r_acc))",
+    "            if not f and r:",
+    "                return ('app', ok, f_acc, (r[0], r_acc))",
+    "        elif tag == 'app':",
+    "            _, ok, f_acc, r_acc = st",
+    "            if ok == 0:",
+    "                return ('done', r_acc)",
+    "            return ('app', ok - 1, f_acc[1], (f_acc[0], r_acc))",
+    "        return st",
+    "",
+    "    @staticmethod",
+    "    def _invalidate(st: tuple) -> tuple:",
+    "        tag = st[0]",
+    "        if tag == 'rev':",
+    "            _, ok, f, f_acc, r, r_acc = st",
+    "            return ('rev', ok - 1, f, f_acc, r, r_acc)",
+    "        if tag == 'app':",
+    "            _, ok, f_acc, r_acc = st",
+    "            if ok == 0:",
+    "                return ('done', r_acc[1])",
+    "            return ('app', ok - 1, f_acc, r_acc)",
+    "        return st",
+    "",
+    "    @classmethod",
+    "    def _exec2(cls, lenf: int, f: tuple, st: tuple, lenr: int, r: tuple) -> 'RealTimeQueue':",
+    "        st2 = cls._exec_one(cls._exec_one(st))",
+    "        if st2[0] == 'done':",
+    "            return RealTimeQueue(lenf, st2[1], ('idle',), lenr, r)",
+    "        return RealTimeQueue(lenf, f, st2, lenr, r)",
+    "",
+    "    @classmethod",
+    "    def _check(cls, lenf: int, f: tuple, st: tuple, lenr: int, r: tuple) -> 'RealTimeQueue':",
+    "        if lenr <= lenf:",
+    "            return cls._exec2(lenf, f, st, lenr, r)",
+    "        new_st = ('rev', 0, f, (), r, ())",
+    "        return cls._exec2(lenf + lenr, f, new_st, 0, ())",
+    "",
+    "    def snoc(self, x: object) -> 'RealTimeQueue':",
+    "        return self._check(self.lenf, self.f, self.state, self.lenr + 1, (x, self.r))",
+    "",
+    "    def head(self) -> object:",
+    "        if not self.f: raise IndexError('empty RealTimeQueue')",
+    "        return self.f[0]",
+    "",
+    "    def tail(self) -> 'RealTimeQueue':",
+    "        if not self.f: raise IndexError('empty RealTimeQueue')",
+    "        return self._check(self.lenf - 1, self.f[1], self._invalidate(self.state), self.lenr, self.r)",
+  ];
+  if (
+    (/\brtq_drain_all\b/i.test(lo) ||
+      (/\b(?:extend|drain_all)\b/i.test(lo) && /\brealtimequeue\b/i.test(lo))) &&
+    (priorRtqCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorRtqCode || rtqBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def rtq_drain_all(q: RealTimeQueue) -> list[object]:",
+      "    out: list[object] = []",
+      "    cur = q",
+      "    while not cur.is_empty():",
+      "        out.append(cur.head())",
+      "        cur = cur.tail()",
+      "    return out",
+    ].join("\n");
+    const testHarness = [
+      extCode,
+      "q = RealTimeQueue()",
+      "for i in range(12): q = q.snoc(i)",
+      "branch_a = q.snoc(99)",
+      "branch_b = q.tail().snoc(100)",
+      "assert rtq_drain_all(branch_a) == list(range(12)) + [99]",
+      "assert rtq_drain_all(branch_b) == list(range(1, 12)) + [100]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_rtq_drain_all",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Extended Hood & Melville's persistent `RealTimeQueue` with `rtq_drain_all(q)` (preserving $O(1)$ worst-case branching persistence across forked queue versions):\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (
+    (/\brealtimequeue\b/i.test(lo) || /\bhood[-\s]+melville\b/i.test(lo)) &&
+    /\b(?:python|class|implement|write|snoc|head|tail)\b/i.test(lo)
+  ) {
+    const code = rtqBaseLines.join("\n");
+    const testHarness = [
+      code,
+      "q = RealTimeQueue()",
+      "for i in range(20): q = q.snoc(i)",
+      "out = []",
+      "while not q.is_empty():",
+      "    out.append(q.head()); q = q.tail()",
+      "assert out == list(range(20))",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_hood_melville_realtime_queue",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Implemented Hood & Melville's **`RealTimeQueue`** (1981 purely functional persistent queue achieving **$O(1)$ worst-case `snoc`, `head`, and `tail`** across forked branches via a 2-step incremental reversal state machine):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  if (/\bkdump\b|\bcrashkernel\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_kdump_kexec_crashkernel_vmcore",
+      answer:
+        "Linux **`kdump` (`kexec_file_load(KEXEC_ON_CRASH)` + `crashkernel=` Reserved Physical Memory)** captures deterministic post-mortem **`/proc/vmcore`** kernel crash dumps when the primary kernel itself is too corrupted to touch filesystems or disk drivers:\n\n" +
+        "1. **Why Writing a Dump From the Panicking Kernel Corrupts Data:**\n" +
+        "   - During an `oops`, spinlock deadlock, or slab corruption, page tables, NVMe block queues, and filesystem journals inside the dying kernel cannot be trusted — attempting disk writes risks corrupting persistent storage.\n" +
+        "2. **Pre-Reserved `crashkernel=` Carve-Out + Warm `kexec` Into Isolated Capture Kernel:**\n" +
+        "   - At boot, the primary kernel reserves a physically contiguous, untouched DRAM region (e.g., `crashkernel=512M`) and pre-stages a fresh **capture kernel + `initramfs`** into it via `kexec_file_load(KEXEC_FILE_ON_CRASH)`.\n" +
+        "   - On `panic()`, the CPU bypasses firmware/BIOS POST completely (so DRAM contents are NOT wiped!), resets PCIe/IOMMU DMA Masters inside the `512 MiB` sandbox, and exposes the frozen old kernel's entire physical RAM read-only as an ELF core image **`/proc/vmcore`**, which `makedumpfile` filters (skipping zero/page-cache/free pages via `VMCOREINFO`) and streams safely to local disk or SSH/NFS!",
+    };
+  }
+
+  if (/\bblock[-\s]*max\s+wand\b|\bbmw\b[\s\S]*\b(?:bm25|wand|inverted\s+index)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_block_max_wand_dynamic_bm25_pruning",
+      answer:
+        "**`Block-Max WAND` (`BMW`, Ding & Suel 2011, powering Lucene / Tantivy / Vespa `BM25`)** accelerates top-$k$ lexical retrieval by **$5\\text{–}20\\times$** with **100% exact top-$k$ score equivalence** by dynamically skipping entire posting blocks that cannot beat the current $k$-th heap threshold $\\theta$:\n\n" +
+        "1. **Why Classic `WAND` (`Weak AND`) Over-Evaluates Skewed Posting Lists:**\n" +
+        "   - Broder's `WAND` stores only **one global maximum term impact $U_t$** per term across the entire posting list; a single short document with huge `TF/dl` inflates $U_t$ globally, preventing `WAND` from skipping millions of mediocre documents!\n" +
+        "2. **128-Doc Block Impact Upper Bounds $U_{t, b}$ & Non-Decoding Skip:**\n" +
+        "   - `Block-Max WAND` partitions each SIMD-packed posting list into fixed **128-doc blocks** and stores each block's tight local maximum BM25 score $U_{t, b}$. Whenever the pivot candidate document's summed block upper bounds $\\sum_{t} U_{t, b(t)} \\le \\theta$, `BMW` **advances past the shallowest block boundary without even decompressing its `doc_id` / `tf` deltas**!",
+    };
+  }
+
+  if (/\bloreft\b|\brepresentation\s+fine[-\s]*tuning\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_loreft_low_rank_subspace_representation_finetuning",
+      answer:
+        "**`LoReFT` (`Low-Rank Linear Subspace Representation Fine-Tuning`, Wu et al. / Stanford NLP 2024)** outperforms **`LoRA`** on commonsense, arithmetic, and instruction tuning using **$10\\text{–}50\\times$ fewer trainable parameters (`0.003%–0.03%` of base weights)** by intervening directly on **hidden representations $h \\in \\mathbb{R}^d$ rather than weight matrices**:\n\n" +
+        "1. **Distributed Interchange Intervention in an Orthonormal Rank-$r$ Subspace:**\n" +
+        "   - Motivated by causal mechanistic interpretability (`DAS`), `LoReFT` freezes **100% of model weights** and learns an orthonormal projection matrix $R \\in \\mathbb{R}^{r \\times d}$ ($R R^T = I_r$, $r \\ll d$) plus linear edit parameters $(W, b)$ at selected layers/positions: $$\\Phi_{\\text{LoReFT}}(h) = h + R^T\\bigl(W h + b - R h\\bigr)$$\n" +
+        "   - Geometrically, $(h - R^T R h)$ preserves the orthogonal $(d - r)$-dimensional complement untouched while replacing the $r$-dimensional causal concept subspace $R h$ with learned target coordinates $W h + b$ — avoiding `LoRA`'s $O((d_{\\text{in}} + d_{\\text{out}}) r)$ per-projection overhead across `Q/K/V/O/Gate/Up/Down`!",
     };
   }
 

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 16920;
+  const totalFamilies = 17296;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 180;
+    const kind = i % 184;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2837,7 +2837,7 @@ async function main() {
           family: "shambhu_distribution_mean_and_repair",
         });
       }
-    } else {
+    } else if (kind === 179) {
       // 180. de Broglie Matter Wavelength Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A free electron travels at speed 1000 km/s. Electron de Broglie wavelength is 1.25 nm.`;
@@ -2850,6 +2850,66 @@ async function main() {
             [`Electron de Broglie wavelength is 0.7274 nm`, r2.answer],
           ],
           family: "de_broglie_matter_wavelength_and_repair",
+        });
+      }
+    } else if (kind === 180) {
+      // 181. Garima Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Garima distribution has rate 2. Garima mean is 1.1.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Garima mean is 0.625`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Garima distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Garima mean is 0.625`, r2.answer],
+          ],
+          family: "garima_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 181) {
+      // 182. Electromagnetic Skin Depth Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A conductor of conductivity 58 MS/m carries an AC signal at 10 kHz. Electromagnetic skin depth is 1.25 mm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Electromagnetic skin depth is 0.6609 mm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this skin depth spec: ${passage}`, conciseReportReply(r1)],
+            [`Electromagnetic skin depth is 0.6609 mm`, r2.answer],
+          ],
+          family: "skin_depth_electromagnetic_and_repair",
+        });
+      }
+    } else if (kind === 182) {
+      // 183. Rama Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Rama distribution has rate 1. Rama mean is 5.2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Rama mean is 3.5714`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Rama distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Rama mean is 3.5714`, r2.answer],
+          ],
+          family: "rama_distribution_mean_and_repair",
+        });
+      }
+    } else {
+      // 184. Acoustic Impedance Reflection Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An ultrasound wave crosses from tissue impedance 1.5 MRayl into bone impedance 6.0 MRayl. Acoustic intensity reflectance is 52%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Acoustic intensity reflectance is 36%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this ultrasound acoustic interface spec: ${passage}`, conciseReportReply(r1)],
+            [`Acoustic intensity reflectance is 36%`, r2.answer],
+          ],
+          family: "acoustic_impedance_reflection_and_repair",
         });
       }
     }

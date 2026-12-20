@@ -1026,6 +1026,89 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 117: Good-Conductor Electromagnetic Skin Depth (`delta = 1 / sqrt(pi * f * mu_0 * sigma)`) Solver!
+    if (/\bskin\s+depth\b/i.test(lo) && /\d/.test(prompt)) {
+        const sigM = /\b(\d+(?:\.\d+)?)\s*ms\/m\b/i.exec(prompt);
+        const fM = /\b(\d+(?:\.\d+)?)\s*(ghz|mhz|khz|hz)\b/i.exec(prompt);
+        if (sigM && fM) {
+            const sigMsm = Number(sigM[1]);
+            const fRaw = Number(fM[1]);
+            const fU = fM[2].toLowerCase();
+            const fHz = fU === "ghz" ? fRaw * 1e9 : fU === "mhz" ? fRaw * 1e6 : fU === "khz" ? fRaw * 1e3 : fRaw;
+            if (sigMsm > 0 && fHz > 0) {
+                const deltaM = 1 / Math.sqrt(Math.PI * fHz * (4 * Math.PI * 1e-7) * (sigMsm * 1e6));
+                const deltaMm = deltaM * 1e3;
+                const deltaUm = deltaM * 1e6;
+                return {
+                    handled: true,
+                    route: "general:electromagnetic_skin_depth",
+                    answer: `Analyzing **Electromagnetic Conductor Skin Depth** ($\\sigma = ${sigMsm}\\text{ MS/m}$, $f = ${fRaw}\\text{ ${fM[2]}}$):\n\n` +
+                        `• **Skin Depth ($\\delta = \\frac{1}{\\sqrt{\\pi f \\mu_0 \\sigma}}$):** $$\\delta = \\mathbf{${Number(deltaMm.toFixed(4))}\\text{ mm}} \\quad (${Number(deltaUm.toFixed(2))}\\text{ }\\mu\\text{m})$$`,
+                };
+            }
+        }
+    }
+    // Wave 118: Acoustic Impedance Normal-Incidence Intensity Reflection (`R_I = ((Z2 - Z1)/(Z2 + Z1))^2`) Solver!
+    if (/\bacoustic\b[\s\S]*\b(?:impedance|reflectance|reflection)\b|\bmrayl\b/i.test(lo) && /\d/.test(prompt)) {
+        const zMatches = [...prompt.matchAll(/\b(\d+(?:\.\d+)?)\s*mrayls?\b/gi)];
+        if (zMatches.length >= 2) {
+            const z1 = Number(zMatches[0][1]);
+            const z2 = Number(zMatches[1][1]);
+            if (z1 > 0 && z2 > 0) {
+                const rPct = Math.pow((z2 - z1) / (z2 + z1), 2) * 100;
+                const tPct = 100 - rPct;
+                return {
+                    handled: true,
+                    route: "general:acoustic_impedance_reflection",
+                    answer: `Analyzing **Normal-Incidence Acoustic Interface** ($Z_1 = ${z1}\\text{ MRayl}$, $Z_2 = ${z2}\\text{ MRayl}$):\n\n` +
+                        `• **Intensity Reflectance ($R_I = \\left(\\frac{Z_2 - Z_1}{Z_2 + Z_1}\\right)^2$):** $$R_I = \\mathbf{${Number(rPct.toFixed(2))}\\%}$$` +
+                        `\n• **Transmitted Intensity ($T_I = 1 - R_I$):** **${Number(tPct.toFixed(2))}%**`,
+                };
+            }
+        }
+    }
+    // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
+    if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
+        /\bwavelength\b/i.test(lo) &&
+        /\b(\d+(?:\.\d+)?)\s*(thz|ghz|mhz|khz|hz)\b/i.test(prompt)) {
+        const fM = /\b(\d+(?:\.\d+)?)\s*(thz|ghz|mhz|khz|hz)\b/i.exec(prompt);
+        const fRaw = Number(fM[1]);
+        const fU = fM[2].toLowerCase();
+        const fHz = fU === "thz"
+            ? fRaw * 1e12
+            : fU === "ghz"
+                ? fRaw * 1e9
+                : fU === "mhz"
+                    ? fRaw * 1e6
+                    : fU === "khz"
+                        ? fRaw * 1e3
+                        : fRaw;
+        const isAcoustic = /\b(?:sound|acoustic|audio|ultrasonic)\b/i.test(lo);
+        const vCustomM = /\bspeed\s+(?:of\s+)?(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const vProp = vCustomM ? Number(vCustomM[1]) : isAcoustic ? 343.0 : 299792458.0;
+        if (fHz > 0 && vProp > 0) {
+            const lamM = vProp / fHz;
+            const lamCm = lamM * 100;
+            const lamMm = lamM * 1000;
+            const lamNm = lamM * 1e9;
+            const primaryStr = /\bin\s+cm\b/i.test(lo) || (lamCm >= 0.5 && lamCm < 100)
+                ? `${Number(lamCm.toFixed(2))} cm (${Number(lamM.toFixed(4))} m)`
+                : /\bin\s+mm\b/i.test(lo) || (lamMm >= 0.1 && lamCm < 0.5)
+                    ? `${Number(lamMm.toFixed(3))} mm`
+                    : lamM < 1e-5
+                        ? `${Number(lamNm.toFixed(2))} nm`
+                        : `${Number(lamM.toFixed(4))} m (${Number(lamCm.toFixed(2))} cm)`;
+            return {
+                handled: true,
+                route: "general:wave_dispersion_wavelength",
+                answer: `Analyzing **${isAcoustic ? "Acoustic" : "Free-Space Electromagnetic"} Wavelength** ($f = ${fRaw}\\text{ ${fM[2]}}$, $v = ${vProp}\\text{ m/s}$):\n\n` +
+                    `• **Wavelength ($\\lambda = \\frac{v}{f}$):** **${primaryStr}**` +
+                    (!isAcoustic && lamCm >= 0.5 && lamCm <= 500
+                        ? `\n• **Antenna Element Lengths:** Half-wave dipole $\\lambda/2 =$ **${Number((lamCm / 2).toFixed(2))} cm** · Quarter-wave monopole $\\lambda/4 =$ **${Number((lamCm / 4).toFixed(2))} cm**`
+                        : ""),
+            };
+        }
+    }
     // Audit #12: Parametric LLM / Neural Model VRAM Footprint & Roofline Memory-Bandwidth Sizing Calculator!
     if (/\b(?:vram|memory\s+bandwidth|hbm|ram)\b/i.test(lo) &&
         /\b\d+(?:\.\d+)?\s*(?:b|m|t|billion|million)\b[\s\S]*\b(?:param(?:eter)?s?|model|llm)\b|\b(?:param(?:eter)?s?|model|llm)\b[\s\S]*\b\d+(?:\.\d+)?\s*(?:b|m|t|billion|million)\b/i.test(lo)) {

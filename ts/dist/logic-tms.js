@@ -561,4 +561,94 @@ export function parseBeliefAssertion(text) {
     }
     return null;
 }
+/**
+ * Parse multi-sentence / conditional inline syllogisms & defeasible-logic puzzles in a single turn:
+ *   e.g. "Normally birds fly, but penguins are birds that do not fly. If Opus is a penguin, does Opus fly?"
+ */
+export function parseInlineLogicPremisesAndQuery(text) {
+    const trimmed = text.trim();
+    if (!trimmed.endsWith("?"))
+        return null;
+    const sents = trimmed
+        .split(/(?<=[.!])\s+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    if (sents.length < 1)
+        return null;
+    const lastSent = sents[sents.length - 1];
+    let condPremiseStr = null;
+    let questionStr = lastSent;
+    const ifSplitM = /^if\s+([^,?]{3,64}),\s*(.+\?)$/i.exec(lastSent);
+    if (ifSplitM) {
+        condPremiseStr = ifSplitM[1].trim();
+        questionStr = ifSplitM[2].trim();
+    }
+    else if (sents.length === 1) {
+        return null;
+    }
+    const query = parsePolarOrRelationalQuery(questionStr);
+    if (!query || query.kind !== "polar" || !query.obj)
+        return null;
+    const rawClauses = [];
+    for (const ps of sents.slice(0, -1)) {
+        for (const cl of ps.replace(/[.!]+$/, "").split(/\s*,\s*(?:but|and|while|whereas)\s+|\s+but\s+/i)) {
+            if (cl.trim())
+                rawClauses.push(cl.trim());
+        }
+    }
+    if (condPremiseStr)
+        rawClauses.push(condPremiseStr);
+    const premises = [];
+    for (const cl of rawClauses) {
+        const relThatM = /^(?:all\s+|every\s+)?([A-Za-z][A-Za-z0-9_-]{1,28})\s+(?:is|are)\s+(?:a\s+|an\s+)?([A-Za-z][A-Za-z0-9_-]{1,28})\s+(?:that|which)\s+(do\s+not|don't|cannot|can't|can)?\s*([a-z][a-z\s-]{1,24})$/i.exec(cl);
+        if (relThatM) {
+            const sub = singularize(relThatM[1]);
+            const sup = singularize(relThatM[2]);
+            const negMod = (relThatM[3] || "").toLowerCase();
+            const verb = relThatM[4].trim().toLowerCase();
+            premises.push({ subj: sub, rel: "IsA", obj: sup, negated: false, probability: 0.99 });
+            premises.push({
+                subj: sub,
+                rel: "CapableOf",
+                obj: verb,
+                negated: negMod.includes("not") || negMod.includes("n't"),
+                probability: 0.98,
+            });
+            continue;
+        }
+        const defVerbM = /^(?:(normally|typically|usually|by\s+default|most),?\s+|(?:all|every)\s+)?([A-Za-z][A-Za-z0-9_-]{2,28})\s+(?:(do\s+not|does\s+not|don't|doesn't|cannot|can't|can)\s+)?([a-z][a-z-]{1,20})$/i.exec(cl);
+        if (defVerbM &&
+            !/^(?:is|are|was|were|has|have)$/.test(defVerbM[4].toLowerCase()) &&
+            !NON_TAXONOMIC_SUBJECTS.has(defVerbM[2].toLowerCase())) {
+            const isDefeasible = Boolean(defVerbM[1]);
+            const negTok = (defVerbM[3] || "").toLowerCase();
+            premises.push({
+                subj: singularize(defVerbM[2]),
+                rel: "CapableOf",
+                obj: defVerbM[4].toLowerCase(),
+                negated: negTok.includes("not") || negTok.includes("n't"),
+                probability: isDefeasible ? 0.9 : 0.98,
+            });
+            continue;
+        }
+        const singIsaM = /^([A-Za-z][A-Za-z0-9_-]{1,28})\s+is\s+(not\s+)?(?:a\s+|an\s+)?([A-Za-z][A-Za-z0-9\s-]{1,28})$/i.exec(cl);
+        if (singIsaM && !NON_TAXONOMIC_SUBJECTS.has(singIsaM[1].toLowerCase())) {
+            premises.push({
+                subj: singularize(singIsaM[1]),
+                rel: "IsA",
+                obj: singularize(singIsaM[3]),
+                negated: Boolean(singIsaM[2]),
+                probability: 0.99,
+            });
+            continue;
+        }
+        const std = parseBeliefAssertion(cl);
+        if (std) {
+            premises.push({ ...std, probability: 0.98 });
+        }
+    }
+    if (premises.length === 0)
+        return null;
+    return { premises, query };
+}
 //# sourceMappingURL=logic-tms.js.map

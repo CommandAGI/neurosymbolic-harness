@@ -63,6 +63,7 @@ import {
   inferDesignDialogueFrame,
   liftSceneElementsToUxNodes,
   parseBeliefAssertion,
+  parseInlineLogicPremisesAndQuery,
   parseNaturalQuestion,
   parsePolarOrRelationalQuery,
   resolveEpisodicMemory,
@@ -5396,6 +5397,32 @@ const server = http.createServer(async (req, res) => {
       const causalAns = sess.scm.tryAnswerCausalQuery(effectiveText, kgAdapter);
       if (causalAns) {
         return sendJson(res, 200, { ok: true, variant: `DICK-${variant}`, circuit: "causal_scm", answer: causalAns.answer, traceLines: [...traceLines, "scm: query"], files: wsFiles });
+      }
+      const inlineTms = parseInlineLogicPremisesAndQuery(effectiveText);
+      if (inlineTms && inlineTms.query.kind === "polar" && inlineTms.query.obj) {
+        for (const pm of inlineTms.premises) {
+          sess.tms.assertBelief(pm.subj, pm.rel, pm.obj, {
+            negated: pm.negated,
+            probability: pm.probability,
+            source: "user",
+            kg: kgAdapter,
+          });
+        }
+        saveCognitiveSession(chatId, sess);
+        let proof = sess.tms.prove(inlineTms.query.subj, inlineTms.query.rel, inlineTms.query.obj, kgAdapter);
+        if (proof.verdict === "unknown" && inlineTms.query.altRel) {
+          proof = sess.tms.prove(inlineTms.query.subj, inlineTms.query.altRel, inlineTms.query.obj, kgAdapter);
+        }
+        if (proof.verdict !== "unknown") {
+          return sendJson(res, 200, {
+            ok: true,
+            variant: `DICK-${variant}`,
+            circuit: "logic_tms_proof",
+            answer: proof.explanation,
+            traceLines: [...traceLines, `tms_inline_proof(${inlineTms.premises.length} premises): ${proof.verdict}`],
+            files: wsFiles,
+          });
+        }
       }
       const polarQ = parsePolarOrRelationalQuery(effectiveText);
       if (polarQ?.kind === "polar" && polarQ.obj) {

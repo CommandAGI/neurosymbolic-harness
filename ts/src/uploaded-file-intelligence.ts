@@ -455,6 +455,65 @@ function analyzeReferenceProseOrJson(file: TextFileInput, prompt: string): FileI
     } catch {}
   }
 
+  // Structured Config Inspector for `.yaml` / `.yml` / `.toml` / `.env` / `.ini`
+  if (/\.(?:ya?ml|toml|env|ini|conf|cfg)$/i.test(file.path)) {
+    const entries: Array<{ keyPath: string; leafKey: string; val: string }> = [];
+    const stack: Array<{ indent: number; key: string }> = [];
+    let currentSection = "";
+    for (const rawLn of file.content.split(/\r?\n/)) {
+      const stripped = rawLn.replace(/\s+#.*$/, "");
+      if (!stripped.trim() || /^\s*[#;]/.test(stripped)) continue;
+      const secM = /^\s*\[([a-zA-Z0-9_.-]+)\]\s*$/.exec(stripped);
+      if (secM) {
+        currentSection = secM[1].trim();
+        stack.length = 0;
+        continue;
+      }
+      const indent = (stripped.match(/^ */) || [""])[0].length;
+      while (stack.length > 0 && stack[stack.length - 1].indent >= indent) {
+        stack.pop();
+      }
+      const yamlSecM = /^\s*([a-zA-Z0-9_.-]+)\s*:\s*$/.exec(stripped);
+      if (yamlSecM) {
+        stack.push({ indent, key: yamlSecM[1].trim() });
+        continue;
+      }
+      const kvM = /^\s*([a-zA-Z0-9_.-]+)\s*[:=]\s*(.+?)\s*$/.exec(stripped);
+      if (kvM) {
+        const leafKey = kvM[1].trim();
+        const val = kvM[2].trim().replace(/^["']|["']$/g, "");
+        const prefix = currentSection
+          ? currentSection
+          : stack.length > 0
+            ? stack.map((s) => s.key).join(".")
+            : "";
+        entries.push({
+          keyPath: prefix ? `${prefix}.${leafKey}` : leafKey,
+          leafKey,
+          val,
+        });
+      }
+    }
+    if (entries.length > 0) {
+      const pLo = prompt.toLowerCase();
+      const matchedEntries = entries.filter(
+        (e) =>
+          pLo.includes(e.keyPath.toLowerCase()) ||
+          pLo.includes(e.leafKey.toLowerCase()) ||
+          pLo.includes(e.leafKey.toLowerCase().replace(/_/g, " ")),
+      );
+      const shown = matchedEntries.length > 0 ? matchedEntries : entries.slice(0, 12);
+      return {
+        handled: true,
+        route: "file_intel:yaml_config_inspect",
+        targetFile: file.path,
+        answer:
+          `Grounded configuration values from \`${file.path}\` (${entries.length} keys):\n\n` +
+          shown.map((e) => `• **\`${e.keyPath}\`:** **\`${e.val}\`**`).join("\n"),
+      };
+    }
+  }
+
   // Extractive Grounded Passage QA over `.md` / `.txt` / source docs
   const units = file.content
     .split(/(?<=[.!?])\s+|\r?\n+/)

@@ -116,4 +116,19 @@ export declare function parseBeliefAssertion(text: string): {
     obj: string;
     negated: boolean;
 } | null;
+export interface InlineLogicPremiseAndQuery {
+    premises: Array<{
+        subj: string;
+        rel: string;
+        obj: string;
+        negated: boolean;
+        probability: number;
+    }>;
+    query: NonNullable<ReturnType<typeof parsePolarOrRelationalQuery>>;
+}
+/**
+ * Parse multi-sentence / conditional inline syllogisms & defeasible-logic puzzles in a single turn:
+ *   e.g. "Normally birds fly, but penguins are birds that do not fly. If Opus is a penguin, does Opus fly?"
+ */
+export declare function parseInlineLogicPremisesAndQuery(text: string): InlineLogicPremiseAndQuery | null;
 //# sourceMappingURL=logic-tms.d.ts.map

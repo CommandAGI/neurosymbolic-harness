@@ -203,6 +203,7 @@ export {
 export {
   ProbabilisticLogicTMS,
   parseBeliefAssertion,
+  parseInlineLogicPremisesAndQuery,
   parsePolarOrRelationalQuery,
   type Belief,
   type BeliefJustification,

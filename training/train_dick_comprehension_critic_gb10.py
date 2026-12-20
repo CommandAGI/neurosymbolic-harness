@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 180 structural families (Milestone Wave 116!)
-                variant = (i // 2) % 176
+                # Genuinely understood across 184 structural families (Wave 118!)
+                variant = (i // 2) % 180
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1000,6 +1000,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Electron de Broglie Matter Wavelength (h / (m_e * v))
                     txt = "A free electron travels at speed 1000 km/s. Electron de Broglie wavelength is 0.7274 nm."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 175:
+                    # Valid Garima Distribution Mean (rate 2 => 5 / 8 = 0.625)
+                    txt = "A Garima distribution has rate 2. Garima mean is 0.625."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 176:
+                    # Valid Electromagnetic Skin Depth (1 / sqrt(pi * f * mu_0 * sigma))
+                    txt = "A conductor of conductivity 58 MS/m carries an AC signal at 10 kHz. Electromagnetic skin depth is 0.6609 mm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 177:
+                    # Valid Rama Distribution Mean (rate 1 => 25 / 7 = 3.5714)
+                    txt = "A Rama distribution has rate 1. Rama mean is 3.5714."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 178:
+                    # Valid Acoustic Impedance Normal-Incidence Reflection (((Z2 - Z1)/(Z2 + Z1))^2)
+                    txt = "An ultrasound wave crosses from tissue impedance 1.5 MRayl into bone impedance 6.0 MRayl. Acoustic intensity reflectance is 36%."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1096,7 +1112,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 172
+                sub = (i // 8) % 176
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1473,6 +1489,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Shambhu distribution has rate 1. Shambhu mean is 7.1."
                 elif sub == 170:
                     txt = "A free electron travels at speed 1000 km/s. Electron de Broglie wavelength is 1.25 nm."
+                elif sub == 171:
+                    txt = "A Garima distribution has rate 2. Garima mean is 1.1."
+                elif sub == 172:
+                    txt = "A conductor of conductivity 58 MS/m carries an AC signal at 10 kHz. Electromagnetic skin depth is 1.25 mm."
+                elif sub == 173:
+                    txt = "A Rama distribution has rate 1. Rama mean is 5.2."
+                elif sub == 174:
+                    txt = "An ultrasound wave crosses from tissue impedance 1.5 MRayl into bone impedance 6.0 MRayl. Acoustic intensity reflectance is 52%."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

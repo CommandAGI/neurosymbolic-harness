@@ -3003,6 +3003,109 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // Wave 117a (#181): Shanker (2016) Garima Distribution ("A Garima distribution has rate 2")
+            const garimaM = !matchedAny
+                ? /^(?:a\s+|the\s+)?garima\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (garimaM) {
+                const th = Number(garimaM[1]);
+                if (th > 0) {
+                    const meanVal = (th + 3) / (th * (th + 2));
+                    definedInText["garima distribution"] = "Shanker behavioral-science lifetime distribution";
+                    definedInText["garima mean"] = "Expected value (theta + 3) / (theta * (theta + 2))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "garima distribution",
+                        relation: `GarimaSpec:${th}`,
+                        object: `Garima(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 117b (#182): Good-Conductor Electromagnetic Skin Depth ("A conductor of conductivity 58 MS/m carries an AC signal at 10 kHz")
+            const skinDepthM = !matchedAny
+                ? /^(?:a\s+|the\s+)?conductor\s+of\s+conductivity\s+(\d+(?:\.\d+)?)\s*ms\/m\s+carries\s+an?\s+ac\s+signal\s+at\s+(\d+(?:\.\d+)?)\s*(hz|khz|mhz|ghz)$/i.exec(sClean)
+                : null;
+            if (skinDepthM) {
+                const sigMsm = Number(skinDepthM[1]);
+                const fRaw = Number(skinDepthM[2]);
+                const fU = skinDepthM[3].toLowerCase();
+                const fHz = fU === "ghz" ? fRaw * 1e9 : fU === "mhz" ? fRaw * 1e6 : fU === "khz" ? fRaw * 1e3 : fRaw;
+                if (sigMsm > 0 && fHz > 0) {
+                    const sigSm = sigMsm * 1e6;
+                    const mu0 = 4 * Math.PI * 1e-7;
+                    const deltaMm = (1 / Math.sqrt(Math.PI * fHz * mu0 * sigSm)) * 1e3; // in mm
+                    definedInText["conductor"] = "Non-magnetic ohmic conductor with permeability mu_0";
+                    definedInText["electromagnetic skin depth"] = "AC current skin depth delta = 1 / sqrt(pi * f * mu_0 * sigma) in mm";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "conductor",
+                        relation: `SkinDepthSpec:${sigMsm}MS/m,${fRaw}${skinDepthM[3]}`,
+                        object: `SkinDepth(sigma=${sigMsm} MS/m, f=${fRaw} ${skinDepthM[3]})`,
+                        numericValue: deltaMm,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 118a (#183): Shanker (2017) Rama Distribution ("A Rama distribution has rate 1")
+            const ramaM = !matchedAny
+                ? /^(?:a\s+|the\s+)?rama\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (ramaM) {
+                const th = Number(ramaM[1]);
+                if (th > 0) {
+                    const th3 = th * th * th;
+                    const meanVal = (th3 + 24) / (th * (th3 + 6));
+                    definedInText["rama distribution"] = "Shanker two-component (1 + x^3) lifetime distribution";
+                    definedInText["rama mean"] = "Expected value (theta^3 + 24) / (theta * (theta^3 + 6))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "rama distribution",
+                        relation: `RamaSpec:${th}`,
+                        object: `Rama(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 118b (#184): Acoustic Impedance Normal-Incidence Reflection ("An ultrasound wave crosses from tissue impedance 1.5 MRayl into bone impedance 6.0 MRayl")
+            const acousticImpM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?ultrasound\s+wave\s+crosses\s+from\s+[a-z]+\s+impedance\s+(\d+(?:\.\d+)?)\s*mrayl\s+into\s+[a-z]+\s+impedance\s+(\d+(?:\.\d+)?)\s*mrayl$/i.exec(sClean)
+                : null;
+            if (acousticImpM) {
+                const z1 = Number(acousticImpM[1]);
+                const z2 = Number(acousticImpM[2]);
+                if (z1 > 0 && z2 > 0) {
+                    const reflPct = Math.pow((z2 - z1) / (z2 + z1), 2) * 100;
+                    definedInText["ultrasound wave"] = "Normal-incidence longitudinal acoustic wave across a planar medium interface";
+                    definedInText["acoustic intensity reflectance"] = "Normal-incidence intensity reflection coefficient ((Z2 - Z1) / (Z2 + Z1))^2 in %";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "ultrasound wave",
+                        relation: `AcousticImpSpec:${z1},${z2}`,
+                        object: `AcousticInterface(Z1=${z1} MRayl, Z2=${z2} MRayl)`,
+                        numericValue: reflPct,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -11238,6 +11341,141 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 117a (181st Family): Garima Distribution Mean Reconciliation!
+        const garimaSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("GarimaSpec:") && c.status === "admitted");
+        for (const gms of garimaSpecs) {
+            const thStr = gms.relation.slice("GarimaSpec:".length);
+            const expMean = Number(gms.numericValue.toFixed(4));
+            const gmClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bgarima\s+mean\b/i.test(c.subject));
+            if (gmClaim) {
+                const gmOk = Math.abs(gmClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!gmOk) {
+                    quantErrors++;
+                    gmClaim.status = "quarantined";
+                    gmClaim.quarantineReason = `Violates Garima distribution mean E[X] = ${expMean} (stated ${gmClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${gms.sentenceIndex} & ${gmClaim.sentenceIndex}`,
+                        detail: `Garima mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${gmClaim.subject} (${gmClaim.object}).`,
+                        clarifyingQuestion: `For a **Garima($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta + 3}{\\theta(\\theta + 2)}$), **${gmClaim.subject} = ${expMean}**, whereas sentence ${gmClaim.sentenceIndex} states **${gmClaim.object}** — should **${gmClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "garima_distribution_mean_reconciliation",
+                    question: `Closed-book Garima distribution mean: Does stated ${gmClaim.subject} (${gmClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${gmClaim.object}`,
+                    passed: gmOk,
+                });
+            }
+        }
+        // Wave 117b (182nd Family): Good-Conductor Electromagnetic Skin Depth Conservation (`delta = 1 / sqrt(pi * f * mu_0 * sigma)` in mm)!
+        const skinDepthSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("SkinDepthSpec:") && c.status === "admitted");
+        for (const sds of skinDepthSpecs) {
+            const specStr = sds.relation.slice("SkinDepthSpec:".length);
+            const expMm = Number(sds.numericValue.toFixed(4));
+            const sdClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:electromagnetic\s+)?skin\s+depth\b/i.test(c.subject));
+            if (sdClaim) {
+                const statedMm = String(sdClaim.numericUnit || "").trim().toLowerCase() === "cm"
+                    ? sdClaim.numericValue * 10
+                    : sdClaim.numericValue;
+                const sdOk = Math.abs(statedMm - expMm) <= Math.max(0.002, 0.005 * expMm);
+                if (!sdOk) {
+                    quantErrors++;
+                    sdClaim.status = "quarantined";
+                    sdClaim.quarantineReason = `Violates electromagnetic skin depth delta = ${expMm} mm (stated ${sdClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${sds.sentenceIndex} & ${sdClaim.sentenceIndex}`,
+                        detail: `Skin depth mismatch (${specStr} => ${expMm} mm): disagrees with stated ${sdClaim.subject} (${sdClaim.object}).`,
+                        clarifyingQuestion: `By **Ohmic Skin-Depth Attenuation** ($\\delta = \\frac{1}{\\sqrt{\\pi f \\mu_0 \\sigma}}$), **${sdClaim.subject} = ${expMm} mm**, whereas sentence ${sdClaim.sentenceIndex} states **${sdClaim.object}** — should **${sdClaim.subject}** be **${expMm} mm**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "skin_depth_electromagnetic_conservation",
+                    question: `Closed-book electromagnetic skin depth: Does stated ${sdClaim.subject} (${sdClaim.object}) equal ${expMm} mm?`,
+                    expected: `${expMm} mm`,
+                    actual: `${sdClaim.object}`,
+                    passed: sdOk,
+                });
+            }
+        }
+        // Wave 118a (183rd Family): Rama Distribution Mean Reconciliation!
+        const ramaSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("RamaSpec:") && c.status === "admitted");
+        for (const rms of ramaSpecs) {
+            const thStr = rms.relation.slice("RamaSpec:".length);
+            const expMean = Number(rms.numericValue.toFixed(4));
+            const rmClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\brama\s+mean\b/i.test(c.subject));
+            if (rmClaim) {
+                const rmOk = Math.abs(rmClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!rmOk) {
+                    quantErrors++;
+                    rmClaim.status = "quarantined";
+                    rmClaim.quarantineReason = `Violates Rama distribution mean E[X] = ${expMean} (stated ${rmClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${rms.sentenceIndex} & ${rmClaim.sentenceIndex}`,
+                        detail: `Rama mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${rmClaim.subject} (${rmClaim.object}).`,
+                        clarifyingQuestion: `For a **Rama($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^3 + 24}{\\theta(\\theta^3 + 6)}$), **${rmClaim.subject} = ${expMean}**, whereas sentence ${rmClaim.sentenceIndex} states **${rmClaim.object}** — should **${rmClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "rama_distribution_mean_reconciliation",
+                    question: `Closed-book Rama distribution mean: Does stated ${rmClaim.subject} (${rmClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${rmClaim.object}`,
+                    passed: rmOk,
+                });
+            }
+        }
+        // Wave 118b (184th Family): Acoustic Impedance Normal-Incidence Reflection Conservation (`R_I = ((Z2 - Z1) / (Z2 + Z1))^2 * 100%`)!
+        const acousticImpSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("AcousticImpSpec:") && c.status === "admitted");
+        for (const ais of acousticImpSpecs) {
+            const specStr = ais.relation.slice("AcousticImpSpec:".length);
+            const expPct = Number(ais.numericValue.toFixed(2));
+            const aiClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bacoustic\s+intensity\s+reflectance\b/i.test(c.subject));
+            if (aiClaim) {
+                const aiOk = Math.abs(aiClaim.numericValue - expPct) <= Math.max(0.1, 0.005 * expPct);
+                if (!aiOk) {
+                    quantErrors++;
+                    aiClaim.status = "quarantined";
+                    aiClaim.quarantineReason = `Violates normal-incidence acoustic intensity reflectance R_I = ${expPct}% (stated ${aiClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ais.sentenceIndex} & ${aiClaim.sentenceIndex}`,
+                        detail: `Acoustic reflectance mismatch (${specStr} => ${expPct}%): disagrees with stated ${aiClaim.subject} (${aiClaim.object}).`,
+                        clarifyingQuestion: `By **Rayleigh Acoustic Impedance Reflection** ($R_I = \\left(\\frac{Z_2 - Z_1}{Z_2 + Z_1}\\right)^2$), **${aiClaim.subject} = ${expPct}%**, whereas sentence ${aiClaim.sentenceIndex} states **${aiClaim.object}** — should **${aiClaim.subject}** be **${expPct}%**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "acoustic_impedance_reflection_conservation",
+                    question: `Closed-book acoustic intensity reflectance: Does stated ${aiClaim.subject} (${aiClaim.object}) equal ${expPct}%?`,
+                    expected: `${expPct}%`,
+                    actual: `${aiClaim.object}`,
+                    passed: aiOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -12412,13 +12650,20 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
-                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|accounts\\s+for|makes\\s+up|represents|takes|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
+                    const inlineSubClauseRe = new RegExp(`(${escSubj}\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|makes\\s+up|represents|takes)\\s+)\\$?-?\\d+(?:\\.\\d+)?\\s*%`, "i");
+                    const isMultiClause = qClaim.numericUnit === "%" &&
+                        /[,;]|(?:\s+and\s+)/i.test(qClaim.rawSentence) &&
+                        inlineSubClauseRe.test(qClaim.rawSentence);
+                    const patchedSent = isMultiClause
+                        ? qClaim.rawSentence.replace(inlineSubClauseRe, `$1${newValStr}`)
+                        : `The ${qClaim.subject} operates at ${newValStr}.`;
                     numericPatches.push({
                         oldSentence: qClaim.rawSentence,
-                        newSentence: `The ${qClaim.subject} operates at ${newValStr}.`,
+                        newSentence: patchedSent,
                         metric: qClaim.subject,
                         newValStr,
                     });
@@ -14544,6 +14789,34 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_shambhu_variance_query",
                     answer: `**Shambhu Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Shambhu}(\\theta=${th})$ in \`${latest.ingestionId}\`, $E[X^2] - (E[X])^2 = ${ex2.toFixed(4)} - ${mu.toFixed(4)}^2 = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 117a QA: Admitted Garima Distribution Variance (`(theta^2 + 6*theta + 7) / (theta^2 * (theta + 2)^2)`)!
+        if (/\bgarima\s+variance\b/i.test(prompt)) {
+            const admGm = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("GarimaSpec:"));
+            if (admGm) {
+                const th = Number(admGm.relation.slice("GarimaSpec:".length));
+                const varVal = Number(((th * th + 6 * th + 7) / (th * th * Math.pow(th + 2, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_garima_variance_query",
+                    answer: `**Garima Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Garima}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^2 + 6\\theta + 7}{\\theta^2(\\theta + 2)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 118a QA: Admitted Rama Distribution Variance (`(theta^6 + 84*theta^3 + 144) / (theta^2 * (theta^3 + 6)^2)`)!
+        if (/\brama\s+variance\b/i.test(prompt)) {
+            const admRm = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("RamaSpec:"));
+            if (admRm) {
+                const th = Number(admRm.relation.slice("RamaSpec:".length));
+                const th2 = th * th;
+                const th3 = th2 * th;
+                const varVal = Number(((th3 * th3 + 84 * th3 + 144) / (th2 * Math.pow(th3 + 6, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_rama_variance_query",
+                    answer: `**Rama Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Rama}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^6 + 84\\theta^3 + 144}{\\theta^2(\\theta^3 + 6)^2} = ${varVal}$.`,
                 };
             }
         }

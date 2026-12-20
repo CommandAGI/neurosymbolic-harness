@@ -11164,6 +11164,225 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "audit16_slides_remove_matrix_eig_comb_perm_fleming_defeasible_pct_ivt_yaml_rf",
+    category: "live_audit16_regressions",
+    turns: [
+      {
+        prompt: "create a slide deck roadmap.slides.json with 4 slides about edge AI inference",
+        mustMatch: /4 slides[\s\S]*roadmap\.slides\.json/i,
+      },
+      {
+        prompt: "remove the second slide from roadmap.slides.json",
+        mustMatch: /3 slides[\s\S]*roadmap\.slides\.json/i,
+      },
+      {
+        prompt: "create rover_chassis.3d.tsx with a carbon frame, four wheels, and a lidar tower",
+        mustMatch: /6 articulated 3D parts[\s\S]*LIDAR Tower/i,
+      },
+      {
+        prompt: "remove the lidar tower from rover_chassis.3d.tsx and add a stereo camera",
+        mustMatch: /Removed \*\*LIDAR Tower\*\*[\s\S]*Stereo Camera/i,
+      },
+      {
+        prompt: "What are the determinant, trace, and eigenvalues of [[4, 1], [2, 3]]?",
+        mustMatch: /\*\*7\*\*[\s\S]*\*\*10\*\*[\s\S]*\*\*5\*\*, \*\*2\*\*/,
+      },
+      {
+        prompt: "How many ways can you choose 3 items from 10, and how many permutations of 3 from 10 are there?",
+        mustMatch: /120[\s\S]*720/,
+      },
+      {
+        prompt: "who discovered penicillin?",
+        mustMatch: /Alexander Fleming/i,
+      },
+      {
+        prompt: "when was he born?",
+        mustMatch: /Alexander Fleming[\s\S]*6 August 1881/,
+      },
+      {
+        prompt: "Normally birds fly, but penguins are birds that do not fly. If Opus is a penguin, does Opus fly?",
+        mustMatch: /\*\*No\*\*[\s\S]*opus/i,
+      },
+      {
+        prompt:
+          "Ingest this budget breakdown: Compute accounts for 55%, storage accounts for 30%, and networking accounts for 25%.",
+        mustMatch: /NOT_UNDERSTOOD|110\.0%/,
+      },
+      {
+        prompt: "Networking accounts for 15%.",
+        mustMatch: /UNDERSTOOD[\s\S]*15%/,
+      },
+      {
+        prompt:
+          "Prove or disprove: every function f: [0, 1] -> R with f(0) = -1 and f(1) = 1 has some c in [0, 1] such that f(c) = 0.",
+        mustMatch: /FALSIFIED[\s\S]*Step function/i,
+      },
+      {
+        prompt: "prove the Intermediate Value Theorem for a continuous function on [a, b]",
+        mustMatch: /HARD_VERIFIED[\s\S]*Bolzano/,
+      },
+      {
+        prompt: "What port and database pool_size are configured in this YAML?",
+        files: [
+          {
+            name: "service.yaml",
+            type: "text/yaml",
+            content: "server:\n  host: 0.0.0.0\n  port: 8443\ndatabase:\n  engine: postgres\n  pool_size: 32\n  ssl: true\n",
+          },
+        ],
+        mustMatch: /server\.port[\s\S]*8443[\s\S]*database\.pool_size[\s\S]*32/,
+      },
+      {
+        prompt: "What is the free-space wavelength in cm of a 2.4 GHz electromagnetic wave?",
+        mustMatch: /12\.49 cm/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave117_garima_skindepth_pascal_miquel_omlist_ktls_qdrant_rloo",
+    category: "epistemic_math_systems_wave117",
+    turns: [
+      {
+        prompt: "Ingest and audit this Garima distribution spec: A Garima distribution has rate 2. Garima mean is 1.1.",
+        mustMatch: /0\.625/,
+      },
+      {
+        prompt: "Garima mean is 0.625",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Garima distribution, what is the Garima variance?",
+        mustMatch: /0\.3594/,
+      },
+      {
+        prompt:
+          "Ingest and audit this skin depth spec: A conductor of conductivity 58 MS/m carries an AC signal at 10 kHz. Electromagnetic skin depth is 1.25 mm.",
+        mustMatch: /0\.6609 mm/,
+      },
+      {
+        prompt: "Electromagnetic skin depth is 0.6609 mm",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Pascal's mystic hexagram theorem for six points on a conic",
+        mustMatch: /HARD_VERIFIED[\s\S]*Bézout/,
+      },
+      {
+        prompt: "prove Pascal's hexagon theorem holds on the quartic oval x^4 + y^4 = 1",
+        mustMatch: /FALSIFIED[\s\S]*Braikenridge/i,
+      },
+      {
+        prompt: "prove Miquel's triangle pivot theorem on the concurrency of three corner circles",
+        mustMatch: /HARD_VERIFIED[\s\S]*Miquel point/,
+      },
+      {
+        prompt: "prove Miquel's theorem shows arbitrary points on a quadrilateral concur across all four corner circles",
+        mustMatch: /FALSIFIED[\s\S]*four corner circles/i,
+      },
+      {
+        prompt: "implement Dietz and Sleator's `OrderMaintenanceList` in python with `insert_after` and O(1) `order(x, y)`",
+        mustMatch: /class OrderMaintenanceList/,
+        pyAssert:
+          "om = OrderMaintenanceList()\na = om.insert_after(om.head, 1)\nb = om.insert_after(a, 2)\nassert om.order(a, b) and not om.order(b, a)",
+      },
+      {
+        prompt: "now extend OrderMaintenanceList with `om_inversion_count(om, seq)`",
+        mustMatch: /def om_inversion_count/,
+        pyAssert:
+          "om = OrderMaintenanceList()\na = om.insert_after(om.head, 1)\nb = om.insert_after(a, 2)\nassert om_inversion_count(om, [b, a]) == 1",
+      },
+      {
+        prompt: "Calculate the electromagnetic skin depth in copper (58 MS/m) at 10 kHz",
+        mustMatch: /0\.6609\\text\{ mm\}/,
+      },
+      {
+        prompt: "how does Linux kTLS enable zero-copy sendfile and NIC hardware TLS offload?",
+        mustMatch: /SOL_TLS[\s\S]*NETIF_F_HW_TLS_TX/,
+      },
+      {
+        prompt: "how does Qdrant's Filterable HNSW avoid the pre-filter and post-filter recall cliff?",
+        mustMatch: /Qdrant[\s\S]*m_payload/,
+      },
+      {
+        prompt:
+          "why does RLOO (REINFORCE Leave-One-Out) give an unbiased baseline without PPO's value critic or GRPO's std bias?",
+        mustMatch: /RLOO[\s\S]*K - 1/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave118_rama_acoustic_darboux_ninepoint_dominator_kdump_bmw_loreft",
+    category: "epistemic_math_systems_wave118",
+    turns: [
+      {
+        prompt: "Ingest and audit this Rama distribution spec: A Rama distribution has rate 1. Rama mean is 5.2.",
+        mustMatch: /3\.5714/,
+      },
+      {
+        prompt: "Rama mean is 3.5714",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Rama distribution, what is the Rama variance?",
+        mustMatch: /4\.6735/,
+      },
+      {
+        prompt:
+          "Ingest and audit this ultrasound acoustic interface spec: An ultrasound wave crosses from tissue impedance 1.5 MRayl into bone impedance 6.0 MRayl. Acoustic intensity reflectance is 52%.",
+        mustMatch: /36%/,
+      },
+      {
+        prompt: "Acoustic intensity reflectance is 36%",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Darboux's theorem that every derivative satisfies the intermediate value property",
+        mustMatch: /HARD_VERIFIED[\s\S]*Fermat/,
+      },
+      {
+        prompt: "prove Darboux's theorem implies every derivative is continuous",
+        mustMatch: /FALSIFIED[\s\S]*sin\(1\/x\)/,
+      },
+      {
+        prompt: "prove the Nine-Point Circle theorem for side midpoints, altitude feet, and Euler midpoints",
+        mustMatch: /HARD_VERIFIED[\s\S]*R\/2/,
+      },
+      {
+        prompt: "prove the Nine-Point Circle has radius equal to R of the circumcircle",
+        mustMatch: /FALSIFIED[\s\S]*R \/ 2/,
+      },
+      {
+        prompt:
+          "implement Hood and Melville's O(1) worst-case persistent `RealTimeQueue` in python with `snoc`, `head`, and `tail`",
+        mustMatch: /class RealTimeQueue/,
+        pyAssert:
+          "q = RealTimeQueue()\nfor i in range(6): q = q.snoc(i)\nassert q.head() == 0 and q.tail().head() == 1",
+      },
+      {
+        prompt: "now extend RealTimeQueue with `rtq_drain_all(q)` returning all elements in FIFO order",
+        mustMatch: /def rtq_drain_all/,
+        pyAssert:
+          "q = RealTimeQueue()\nfor i in [4, 7, 9]: q = q.snoc(i)\nassert rtq_drain_all(q) == [4, 7, 9]",
+      },
+      {
+        prompt: "Calculate the acoustic intensity reflection coefficient between tissue (1.5 MRayl) and bone (6.0 MRayl)",
+        mustMatch: /36\\%/,
+      },
+      {
+        prompt: "how does Linux kdump use crashkernel reserved RAM and kexec to capture /proc/vmcore safely after a panic?",
+        mustMatch: /crashkernel[\s\S]*vmcore/,
+      },
+      {
+        prompt: "how does Block-Max WAND accelerate exact top-k BM25 inverted-index search over classic WAND?",
+        mustMatch: /Block-Max WAND[\s\S]*128-doc/,
+      },
+      {
+        prompt: "how does LoReFT (Low-Rank Linear Subspace Representation Fine-Tuning) beat LoRA with 10-50x fewer parameters?",
+        mustMatch: /LoReFT[\s\S]*R\^T/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

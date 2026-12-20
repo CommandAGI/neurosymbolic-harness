@@ -824,6 +824,7 @@ export function trySymbolicMathAndPuzzles(prompt) {
     }
     // 2e. Combinatorics C(n, k) & Permutations P(n, k)
     const combM = /\b(?:choose|select|pick)\s+(\d+)\s+[a-z0-9\s-]{0,36}?\bfrom\s+(\d+)\b|\b(\d+)\s+choose\s+(\d+)\b|\bc\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/i.exec(prompt);
+    const alsoPermM = /\bpermutations?\s+of\s+(\d+)\s+(?:items?\s+)?(?:from|out\s+of)\s+(\d+)\b|\b(\d+)[-\s]*(?:letter|digit|item|element|character)?\s*permutations?\b[\s\S]*?\bfrom\s+(\d+)\b|\bp\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)|\b(\d+)\s*P\s*(\d+)\b/.exec(prompt);
     if (combM) {
         const k = Number(combM[1] || combM[4] || combM[6]);
         const n = Number(combM[2] || combM[3] || combM[5]);
@@ -833,11 +834,23 @@ export function trySymbolicMathAndPuzzles(prompt) {
             for (let i = 1; i <= kk; i++)
                 c = (c * (n - kk + i)) / i;
             const rounded = Math.round(c);
+            let permLine = "";
+            if (alsoPermM || /\bpermutations?\b/i.test(prompt)) {
+                const kp = alsoPermM ? Number(alsoPermM[1] || alsoPermM[3] || alsoPermM[6] || alsoPermM[8]) : k;
+                const np = alsoPermM ? Number(alsoPermM[2] || alsoPermM[4] || alsoPermM[5] || alsoPermM[7]) : n;
+                if (Number.isInteger(np) && Number.isInteger(kp) && kp >= 0 && kp <= np && kp <= 20) {
+                    let pVal = 1;
+                    for (let i = 0; i < kp; i++)
+                        pVal *= np - i;
+                    permLine = `\n\n• **Permutations $P(${np}, ${kp})$:** **${pVal.toLocaleString("en-US")}** ($\\frac{${np}!}{(${np} - ${kp})!} = ${pVal.toLocaleString("en-US")}$)`;
+                }
+            }
             return {
                 handled: true,
                 route: "math:combinatorics_n_choose_k",
                 answer: `**${rounded.toLocaleString("en-US")} ways**.\n\n` +
-                    `$$\\binom{${n}}{${k}} = \\frac{${n}!}{${k}!(${n} - ${k})!} = ${rounded.toLocaleString("en-US")}$$`,
+                    `$$\\binom{${n}}{${k}} = \\frac{${n}!}{${k}!(${n} - ${k})!} = ${rounded.toLocaleString("en-US")}$$` +
+                    permLine,
             };
         }
     }
@@ -859,17 +872,34 @@ export function trySymbolicMathAndPuzzles(prompt) {
     }
     // 2f. 2x2 Matrix Determinant & Inverse ("what is the determinant and inverse of [[4, 7], [2, 6]]?")
     const mat2M = /\[\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*,\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*\]/.exec(prompt);
-    if (mat2M && /\b(?:determinant|det\b|inverse|invert)\b/i.test(lo)) {
+    if (mat2M && /\b(?:determinant|det\b|inverse|invert|trace|eigenvalues?)\b/i.test(lo)) {
         const a = Number(mat2M[1]);
         const b = Number(mat2M[2]);
         const c = Number(mat2M[3]);
         const d = Number(mat2M[4]);
+        const tr = a + d;
         const det = a * d - b * c;
+        const disc = tr * tr - 4 * det;
+        let eigStr;
+        if (disc >= -1e-12) {
+            const rootD = Math.sqrt(Math.max(0, disc));
+            const l1 = (tr + rootD) / 2;
+            const l2 = (tr - rootD) / 2;
+            eigStr = `**${fmtNum(l1, 6)}**, **${fmtNum(l2, 6)}**`;
+        }
+        else {
+            const re = fmtNum(tr / 2, 6);
+            const im = fmtNum(Math.sqrt(-disc) / 2, 6);
+            eigStr = `**${re} + ${im}i**, **${re} - ${im}i**`;
+        }
         if (Math.abs(det) < 1e-12) {
             return {
                 handled: true,
                 route: "math:matrix_2x2_singular",
-                answer: `• **Determinant:** $\\det(A) = (${fmtNum(a)})(${fmtNum(d)}) - (${fmtNum(b)})(${fmtNum(c)}) = \\mathbf{0}$\n• **Inverse:** **Does not exist** ($A$ is singular because $\\det(A) = 0$).`,
+                answer: `• **Trace:** $\\operatorname{tr}(A) = ${fmtNum(a)} + ${fmtNum(d)} =$ **${fmtNum(tr)}**\n` +
+                    `• **Determinant:** $\\det(A) = (${fmtNum(a)})(${fmtNum(d)}) - (${fmtNum(b)})(${fmtNum(c)}) = \\mathbf{0}$\n` +
+                    `• **Eigenvalues:** ${eigStr}\n` +
+                    `• **Inverse:** **Does not exist** ($A$ is singular because $\\det(A) = 0$).`,
             };
         }
         const i00 = fmtNum(d / det, 6);
@@ -880,7 +910,9 @@ export function trySymbolicMathAndPuzzles(prompt) {
             handled: true,
             route: "math:matrix_2x2_det_inverse",
             answer: `For $A = \\begin{bmatrix} ${fmtNum(a)} & ${fmtNum(b)} \\\\ ${fmtNum(c)} & ${fmtNum(d)} \\end{bmatrix}$:\n\n` +
+                `• **Trace:** $\\operatorname{tr}(A) = a + d = ${fmtNum(a)} + ${fmtNum(d)} =$ **${fmtNum(tr)}**\n` +
                 `• **Determinant:** $\\det(A) = ad - bc = (${fmtNum(a)})(${fmtNum(d)}) - (${fmtNum(b)})(${fmtNum(c)}) =$ **${fmtNum(det)}**\n` +
+                `• **Eigenvalues ($\\lambda^2 - ${fmtNum(tr)}\\lambda + ${fmtNum(det)} = 0$):** ${eigStr}\n` +
                 `• **Inverse:** $A^{-1} = \\frac{1}{${fmtNum(det)}} \\begin{bmatrix} ${fmtNum(d)} & ${fmtNum(-b)} \\\\ ${fmtNum(-c)} & ${fmtNum(a)} \\end{bmatrix} =$ \`[[${i00}, ${i01}], [${i10}, ${i11}]]\``,
         };
     }
