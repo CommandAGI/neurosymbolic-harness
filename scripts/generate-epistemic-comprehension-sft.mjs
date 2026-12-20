@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 15980;
+  const totalFamilies = 16356;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 170;
+    const kind = i % 174;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2687,7 +2687,7 @@ async function main() {
           family: "aradhana_distribution_mean_and_repair",
         });
       }
-    } else {
+    } else if (kind === 169) {
       // 170. Cherenkov Radiation Cone Angle Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A relativistic particle with beta 1.0 travels through a dielectric of refractive index 2.0. Cherenkov cone angle is 42 deg.`;
@@ -2700,6 +2700,66 @@ async function main() {
             [`Cherenkov cone angle is 60 deg`, r2.answer],
           ],
           family: "cherenkov_cone_angle_and_repair",
+        });
+      }
+    } else if (kind === 170) {
+      // 171. Pranav Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Pranav distribution has rate 2. Pranav mean is 1.55.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Pranav mean is 0.9091`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Pranav distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Pranav mean is 0.9091`, r2.answer],
+          ],
+          family: "pranav_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 171) {
+      // 172. Von Klitzing Quantum Hall Plateau Resistance Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A quantum Hall device operates at Landau filling factor 2. Hall plateau resistance is 15000 ohm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Hall plateau resistance is 12906.4 ohm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Quantum Hall device spec: ${passage}`, conciseReportReply(r1)],
+            [`Hall plateau resistance is 12906.4 ohm`, r2.answer],
+          ],
+          family: "von_klitzing_hall_resistance_and_repair",
+        });
+      }
+    } else if (kind === 172) {
+      // 173. Rani Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Rani distribution has rate 1. Rani mean is 6.5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Rani mean is 4.84`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Rani distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Rani mean is 4.84`, r2.answer],
+          ],
+          family: "rani_distribution_mean_and_repair",
+        });
+      }
+    } else {
+      // 174. Electron Cyclotron Gyration Frequency Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A non-relativistic electron gyrates in a magnetic field of 2.5 T. Electron cyclotron frequency is 92 GHz.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Electron cyclotron frequency is 69.98 GHz`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this electron cyclotron spec: ${passage}`, conciseReportReply(r1)],
+            [`Electron cyclotron frequency is 69.98 GHz`, r2.answer],
+          ],
+          family: "cyclotron_gyration_frequency_and_repair",
         });
       }
     }

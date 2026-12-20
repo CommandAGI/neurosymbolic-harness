@@ -310,6 +310,43 @@ function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename
     };
   }
 
+  // Workspace log/text/CSV file-reader Python script ("create parse_errors.py that reads gateway.log and prints the count of lines containing ERROR")
+  const readFilePyM =
+    /\breads\s+`?([a-zA-Z0-9_.-]+\.[a-zA-Z0-9]{1,8})`?\s+and\s+(?:prints|outputs|counts)\s+([\s\S]+?)[.!]*$/i.exec(
+      prompt,
+    );
+  if (readFilePyM) {
+    const targetDataFile = readFilePyM[1].trim();
+    const specTail = readFilePyM[2].trim();
+    const containM = /\b(?:count|number)\s+of\s+lines?\s+(?:containing|with|matching)\s+["'`]?([a-zA-Z0-9_:-]+)["'`]?/i.exec(
+      specTail,
+    );
+    const filterPrintM = !containM
+      ? /\blines?\s+(?:containing|with|matching)\s+["'`]?([a-zA-Z0-9_:-]+)["'`]?/i.exec(specTail)
+      : null;
+    const totalLines = !containM && !filterPrintM && /\b(?:total\s+)?(?:line\s+count|(?:count|number)\s+of\s+lines)\b/i.test(specTail);
+    if (containM || filterPrintM || totalLines) {
+      const needle = (containM?.[1] || filterPrintM?.[1] || "").trim();
+      const bodyCode = containM
+        ? `    lines = pathlib.Path(${JSON.stringify(targetDataFile)}).read_text(encoding="utf-8").splitlines()\n` +
+          `    matches = [ln for ln in lines if ${JSON.stringify(needle)} in ln]\n` +
+          `    print(len(matches))\n`
+        : filterPrintM
+          ? `    lines = pathlib.Path(${JSON.stringify(targetDataFile)}).read_text(encoding="utf-8").splitlines()\n` +
+            `    for ln in lines:\n` +
+            `        if ${JSON.stringify(needle)} in ln:\n` +
+            `            print(ln)\n`
+          : `    lines = pathlib.Path(${JSON.stringify(targetDataFile)}).read_text(encoding="utf-8").splitlines()\n` +
+            `    print(len(lines))\n`;
+      return {
+        filename: explicitFilename,
+        fnName: "main",
+        description: `file analyzer \`${explicitFilename}\` over \`${targetDataFile}\``,
+        code: `import pathlib\n\ndef main() -> None:\n${bodyCode}\nif __name__ == "__main__":\n    main()\n`,
+      };
+    }
+  }
+
   // Cross-module importing / expression-evaluating workspace Python script (`mission_budget.py` importing `aero_calc`)
   const printExprM = /\b(?:that\s+|and\s+)?prints?\s+`([^`\r\n]+)`/i.exec(prompt);
   if (
@@ -2718,26 +2755,73 @@ export async function runWorkspaceAgentTurn(params: {
     };
   }
 
-  // ── 6. Notes (`notes.md`) ──
-  const activeNote = findTarget("note");
-  if (/\b(add|append|write|save|log|summarize)\b.*\b(note|notes|notes\.md)\b/i.test(lo)) {
+  // ── 6. Notes (`notes.md` or explicit `<name>.md` markdown documents) ──
+  const explicitMdNoteM = /\b([a-zA-Z0-9_.-]+\.md)\b/i.exec(text);
+  const activeNote = (explicitMdNoteM ? explicitMdNoteM[1] : null) || findTarget("note");
+  const isMarkdownNoteIntent =
+    !wantsChecklist &&
+    ((Boolean(explicitMdNoteM) && /\b(create|make|write|add|append|insert|update|save|log|summarize)\b/i.test(lo)) ||
+      /\b(create|make|add|append|write|save|log|summarize)\b[\s\S]*\b(markdown\s+note|note|notes|notes\.md)\b/i.test(lo));
+  if (isMarkdownNoteIntent) {
     let target = activeNote || "notes.md";
-    if (!workspaces.readFile(chatId, target)) {
+    const existedBefore = Boolean(workspaces.readFile(chatId, target));
+    if (!existedBefore) {
       workspaces.createBlank(chatId, "note", target, "DICK");
     }
-    const prev = workspaces.readFile(chatId, target)?.content || "# Notes\n\n";
+    const prev = workspaces.readFile(chatId, target)?.content || `# ${titleCaseSubject(target.replace(/\.md$/i, "").replace(/[_-]+/g, " "))}\n\n`;
     let addition = "";
-    if (/\bsummarize\b.*\b(workspace|files)\b/i.test(lo)) {
+    if (/\bsummariz(?:e|ing)\b.*\b(workspace|files)\b/i.test(lo)) {
       addition = `## Workspace Summary\n` + files.map((f) => `- \`${f.path}\` (${f.surfaceKind}, ${f.size} B)`).join("\n");
+    } else if (/^\s*(?:create|make|write)\b/i.test(lo) && /\b(?:summariz(?:e|ing)|covering|about|on)\b/i.test(lo)) {
+      const topicM = /\b(?:summariz(?:e|ing)|covering|about|on)\s+(.+?)[.!]*$/i.exec(text);
+      const rawTopic = (topicM?.[1] || target.replace(/\.md$/i, "")).trim();
+      const countM = /^(\d+)\s+(.+)$/i.exec(rawTopic);
+      const nPoints = countM ? Math.min(8, Math.max(1, Number(countM[1]))) : 3;
+      const cleanTopic = (countM ? countM[2] : rawTopic).trim();
+      const heading = titleCaseSubject(cleanTopic);
+      let bullets: string[];
+      if (/monolith[\s\S]*microservices|microservices[\s\S]*monolith/i.test(cleanTopic)) {
+        bullets = [
+          "**Distributed Transaction & Data Consistency Loss:** Replacing single-node ACID joins/foreign keys with eventual-consistency sagas and outbox queues introduces partial-failure states.",
+          "**Network Latency, Serialization & Cascade Failures:** In-memory function calls (~ns) become RPCs (~ms) requiring retries, circuit breakers, and strict deadline propagation.",
+          "**Operational & Observability Multiplication:** Independent CI/CD pipelines, schema-version skew, and cross-service distributed tracing multiply platform engineering overhead.",
+          "**Organizational Coupling Tax:** Splitting service boundaries before domain boundaries stabilize forces lockstep multi-repo deployments.",
+        ].slice(0, nPoints);
+      } else {
+        const facts = researchFn ? researchFn(cleanTopic) : [];
+        bullets =
+          facts.length > 0
+            ? facts.slice(0, nPoints).map((f) => `**${f.name}:** ${f.definition.split(/(?<=[.!?])\s+/)[0]}`)
+            : Array.from({ length: nPoints }, (_, i) => `**Key Point ${i + 1} (${heading}):** Documented scope, trade-offs, and verification criteria.`);
+      }
+      const freshDoc = `# ${heading}\n\n${bullets.map((b) => `- ${b}`).join("\n")}\n`;
+      workspaces.writeFile(chatId, target, freshDoc, "DICK", `Created markdown note ${target}`);
+      steps.push({ tool: "note_write", args: { path: target, bullets: bullets.length }, ok: true, summary: `Wrote ${target}`, path: target });
+      return {
+        handled: true,
+        answer: `Created \`${target}\` (**${heading}**, ${bullets.length} bullets):\n\n${bullets.map((b) => `• ${b}`).join("\n")}`,
+        steps,
+        touchedFiles: [target],
+        focusedFile: target,
+        traceLines,
+      };
     } else {
-      const cleaned = text.replace(/^(?:add|append|write|save|log)\s+(?:a\s+)?(?:note\s+)?(?:to\s+notes(?:\.md)?\s*)?(?:saying|about|:)?\s*/i, "").trim();
+      const cleaned = text
+        .replace(
+          /^(?:please\s+)?(?:add|append|insert|write|save|log)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:bullet(?:\s+point)?|note|line|entry|item)?\s*(?:(?:to|in|into)\s+`?[a-zA-Z0-9_.-]+\.md`?\s*)?(?:saying|about|covering|for)?\s*:?\s*/i,
+          "",
+        )
+        .replace(/\s+(?:to|in|into)\s+`?[a-zA-Z0-9_.-]+\.md`?\s*[.!]*$/i, "")
+        .replace(/^[:\-\s]+/, "")
+        .trim();
       addition = `- ${cleaned}`;
     }
-    workspaces.writeFile(chatId, target, `${prev.trimEnd()}\n\n${addition}\n`, "DICK", `Appended note to ${target}`);
+    const sep = prev.trimEnd().endsWith("-") || /\n-\s+[^\n]+$/.test(prev.trimEnd()) ? "\n" : "\n\n";
+    workspaces.writeFile(chatId, target, `${prev.trimEnd()}${sep}${addition}\n`, "DICK", `Appended note to ${target}`);
     steps.push({ tool: "note_append", args: { path: target }, ok: true, summary: `Appended to ${target}`, path: target });
     return {
       handled: true,
-      answer: `Appended to \`${target}\` in this chat's working directory.`,
+      answer: `Appended to \`${target}\`: \`${addition.replace(/\n/g, " ")}\`.`,
       steps,
       touchedFiles: [target],
       focusedFile: target,

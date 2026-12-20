@@ -10666,6 +10666,221 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "audit14_live_regressions_notes_nxn_quad_logpy_www_minmax",
+    category: "live_audit14_regressions",
+    turns: [
+      {
+        prompt: "create a markdown note architecture_notes.md summarizing 3 risks of migrating from monolith to microservices",
+        expectFile: "architecture_notes.md",
+        mustMatch: /3 bullets/i,
+      },
+      {
+        prompt: "append a bullet to architecture_notes.md about distributed trace context propagation across gRPC boundaries",
+        expectFile: "architecture_notes.md",
+        mustMatch: /gRPC boundaries/,
+      },
+      {
+        prompt: "If x + y + z = 12, 2x - y + z = 9, and x + 2y - z = 3, what is x * y * z?",
+        mustMatch: /\*\*x \* y \* z = 54\*\*/,
+      },
+      {
+        prompt: "What are the roots and vertex of f(x) = x^2 - 7x + 10?",
+        mustMatch: /x = 2\*\* and \*\*x = 5[\s\S]*\(3\.5, -2\.25\)/,
+      },
+      {
+        prompt: "How many ERROR and WARN lines are in gateway.log, and what are the error events?",
+        files: [
+          {
+            name: "gateway.log",
+            textContent:
+              "2026-12-20T00:01:02Z INFO boot ok\n2026-12-20T00:01:05Z ERROR upstream_timeout\n2026-12-20T00:01:09Z ERROR db_pool_exhausted\n",
+          },
+        ],
+        mustMatch: /db_pool_exhausted/,
+      },
+      {
+        prompt: "create parse_errors.py that reads gateway.log and prints the count of lines containing ERROR",
+        expectFile: "parse_errors.py",
+        mustMatch: /\b2\b/,
+      },
+      {
+        prompt: "who invented the World Wide Web?",
+        mustMatch: /Tim Berners-Lee[\s\S]*World Wide Web/i,
+      },
+      {
+        prompt: "when was he born?",
+        mustMatch: /Tim Berners-Lee[\s\S]*8 June 1955/i,
+      },
+      {
+        prompt: "Prove or disprove: for all 2x2 real matrices A and B, exp(A + B) = exp(A) exp(B).",
+        mustMatch: /FALSIFIED[\s\S]*\[\[2, 1\], \[1, 1\]\]/,
+      },
+      {
+        prompt:
+          "Prove or disprove: if lim_{n->infinity} a_n = 0 with a_n > 0, then the alternating series sum_{n=1}^infinity (-1)^n a_n always converges.",
+        mustMatch: /FALSIFIED[\s\S]*1\/k²/,
+      },
+      {
+        prompt: "Ingest this text: Minimum chamber pressure is 8 bar. Maximum chamber pressure is 500 kPa.",
+        mustMatch: /NOT_UNDERSTOOD/,
+      },
+      {
+        prompt: "Maximum chamber pressure is 12 bar.",
+        mustMatch: /UNDERSTOOD|reconciled/i,
+      },
+      {
+        prompt: "What exact stock price will Apple close at on November 14, 2029?",
+        allowAbstain: true,
+      },
+    ],
+  },
+  {
+    sessionId: "wave112_pranav_klitzing_motzkin_stiemke_deap",
+    category: "epistemic_math_systems_wave112",
+    turns: [
+      {
+        prompt: "Ingest and audit this Pranav distribution spec: A Pranav distribution has rate 2. Pranav mean is 1.55.",
+        mustMatch: /0\.9091/,
+      },
+      {
+        prompt: "Pranav mean is 0.9091",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Pranav distribution, what is the Pranav variance?",
+        mustMatch: /0\.9008/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Quantum Hall device spec: A quantum Hall device operates at Landau filling factor 2. Hall plateau resistance is 15000 ohm.",
+        mustMatch: /12906\.4 ohm/,
+      },
+      {
+        prompt: "Hall plateau resistance is 12906.4 ohm",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Motzkin's transposition theorem of the alternative",
+        mustMatch: /HARD_VERIFIED[\s\S]*1_pᵀ y = η > 0/,
+      },
+      {
+        prompt: "prove Motzkin's transposition theorem holds with y = 0 allowed as long as (y, z) != 0",
+        mustMatch: /FALSIFIED[\s\S]*NON-ZERO/i,
+      },
+      {
+        prompt: "prove Stiemke's theorem of the alternative for strictly positive kernel vectors",
+        mustMatch: /HARD_VERIFIED[\s\S]*x\* := ∑/,
+      },
+      {
+        prompt: "prove Stiemke's theorem holds when weakened to x >= 0 and x != 0",
+        mustMatch: /FALSIFIED[\s\S]*A = \[1, 0\]/,
+      },
+      {
+        prompt: "implement Svante Carlsson's implicit double-ended heap `Deap` in python with insert, pop_min, and pop_max",
+        mustMatch: /class Deap/,
+        pyAssert:
+          "d = Deap()\nfor v in [10.0, 2.0, 25.0, 6.0]: d.insert(v)\nassert d.pop_min() == 2.0 and d.pop_max() == 25.0",
+      },
+      {
+        prompt: "now extend Deap with `deap_drain_extremes(dp)` pairing (pop_min(), pop_max()) until empty",
+        mustMatch: /def deap_drain_extremes/,
+        pyAssert:
+          "d = Deap()\nfor v in [9.0, 1.0, 14.0, 5.0]: d.insert(v)\nassert deap_drain_extremes(d) == [(1.0, 14.0), (5.0, 9.0)]",
+      },
+      {
+        prompt:
+          "how does Linux cachefiles on-demand mode with EROFS and CACHEFILES_IOC_READ_COMPLETE beat FUSE lazy container pulling?",
+        mustMatch: /CACHEFILES_IOC_READ_COMPLETE[\s\S]*EROFS/,
+      },
+      {
+        prompt: "how does Databend combine OpenDAL immutable Fuse micro-blocks with Hilbert space-filling clustering?",
+        mustMatch: /OpenDAL[\s\S]*Hilbert/i,
+      },
+      {
+        prompt: "how does Dr.GRPO eliminate response-length bias and std-normalization difficulty bias in RLVR?",
+        mustMatch: /Dr\.GRPO[\s\S]*length/i,
+      },
+      {
+        prompt: "Calculate the von Klitzing Quantum Hall plateau resistance for filling factor nu = 2",
+        mustMatch: /12906\.40\\text\{ \}\\Omega/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave113_rani_cyclotron_ceva_desargues_smmh_pebs_surrealdb_cartridges",
+    category: "epistemic_math_systems_wave113",
+    turns: [
+      {
+        prompt: "Ingest and audit this Rani distribution spec: A Rani distribution has rate 1. Rani mean is 6.5.",
+        mustMatch: /4\.84/,
+      },
+      {
+        prompt: "Rani mean is 4.84",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Rani distribution, what is the Rani variance?",
+        mustMatch: /5\.4544/,
+      },
+      {
+        prompt:
+          "Ingest and audit this electron cyclotron spec: A non-relativistic electron gyrates in a magnetic field of 2.5 T. Electron cyclotron frequency is 92 GHz.",
+        mustMatch: /69\.98 GHz/,
+      },
+      {
+        prompt: "Electron cyclotron frequency is 69.98 GHz",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Ceva's theorem for concurrent triangle cevians via signed ratios",
+        mustMatch: /HARD_VERIFIED[\s\S]*1\.000000/,
+      },
+      {
+        prompt: "prove Ceva's theorem iff holds for unsigned absolute value ratios |BD/DC|*|CE/EA|*|AF/FB| = 1",
+        mustMatch: /FALSIFIED[\s\S]*Menelaus/i,
+      },
+      {
+        prompt: "prove Desargues's theorem for perspective triangles in projective 3-space",
+        mustMatch: /HARD_VERIFIED[\s\S]*p \+ q \+ r = 0/,
+      },
+      {
+        prompt: "prove Desargues's theorem holds in every 2D projective plane from incidence axioms alone",
+        mustMatch: /FALSIFIED[\s\S]*Moulton Plane/i,
+      },
+      {
+        prompt:
+          "implement Arvind and Rangan's `SymmetricMinMaxHeap` (`SMMH`) in python with insert, find_min, find_max, and pop_min",
+        mustMatch: /class SymmetricMinMaxHeap/,
+        pyAssert:
+          "h = SymmetricMinMaxHeap()\nfor v in [12.0, 2.0, 30.0, 7.0]: h.insert(v)\nassert h.find_min() == 2.0 and h.find_max() == 30.0 and h.pop_min() == 2.0",
+      },
+      {
+        prompt: "now extend SymmetricMinMaxHeap with `smmh_drain_sorted(h)` extracting all elements in ascending order",
+        mustMatch: /def smmh_drain_sorted/,
+        pyAssert:
+          "h = SymmetricMinMaxHeap()\nfor v in [8.0, 3.0, 15.0, 1.0]: h.insert(v)\nassert smmh_drain_sorted(h) == [1.0, 3.0, 8.0, 15.0]",
+      },
+      {
+        prompt: "Calculate the electron cyclotron frequency for an electron in a magnetic field of 2.5 T",
+        mustMatch: /69\.98\\text\{ GHz\}/,
+      },
+      {
+        prompt:
+          "how do Intel PEBS and Last Branch Record (LBR) eliminate instruction skid and DWARF stack unwinding overhead in Linux perf?",
+        mustMatch: /PEBS[\s\S]*LBR/,
+      },
+      {
+        prompt:
+          "how does SurrealDB execute multi-hop graph traversals via direct record links and ordered KV prefixes without join tables?",
+        mustMatch: /SurrealDB[\s\S]*RELATE/,
+      },
+      {
+        prompt: "how do Cartridges compress million-token corpora into a trainable prefix KV-cache via offline Self-Study?",
+        mustMatch: /Cartridges[\s\S]*Self-Study/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

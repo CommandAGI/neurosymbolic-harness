@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 166
+                variant = (i // 2) % 170
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -960,6 +960,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Cherenkov Radiation Cone Half-Angle (arccos(1 / (n * beta)))
                     txt = "A relativistic particle with beta 1.0 travels through a dielectric of refractive index 2.0. Cherenkov cone angle is 60 deg."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 165:
+                    # Valid Pranav Lifetime Distribution Mean ((theta^4 + 24) / (theta * (theta^4 + 6)))
+                    txt = "A Pranav distribution has rate 2. Pranav mean is 0.9091."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 166:
+                    # Valid Von Klitzing Quantum Hall Plateau Resistance (25812.8075 / nu)
+                    txt = "A quantum Hall device operates at Landau filling factor 2. Hall plateau resistance is 12906.4 ohm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 167:
+                    # Valid Rani Lifetime Distribution Mean ((theta^5 + 120) / (theta * (theta^5 + 24)))
+                    txt = "A Rani distribution has rate 1. Rani mean is 4.84."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 168:
+                    # Valid Electron Cyclotron Gyration Frequency (e * B / (2 * pi * m_e))
+                    txt = "A non-relativistic electron gyrates in a magnetic field of 2.5 T. Electron cyclotron frequency is 69.98 GHz."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1056,7 +1072,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 162
+                sub = (i // 8) % 166
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1413,6 +1429,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "An Aradhana distribution has rate 2. Aradhana mean is 1.45."
                 elif sub == 160:
                     txt = "A relativistic particle with beta 1.0 travels through a dielectric of refractive index 2.0. Cherenkov cone angle is 42 deg."
+                elif sub == 161:
+                    txt = "A Pranav distribution has rate 2. Pranav mean is 1.55."
+                elif sub == 162:
+                    txt = "A quantum Hall device operates at Landau filling factor 2. Hall plateau resistance is 15000 ohm."
+                elif sub == 163:
+                    txt = "A Rani distribution has rate 1. Rani mean is 6.5."
+                elif sub == 164:
+                    txt = "A non-relativistic electron gyrates in a magnetic field of 2.5 T. Electron cyclotron frequency is 92 GHz."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

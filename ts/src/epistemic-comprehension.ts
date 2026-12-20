@@ -195,6 +195,10 @@ export interface ComprehensionProbeResult {
     | "josephson_junction_frequency_conservation"
     | "aradhana_distribution_mean_reconciliation"
     | "cherenkov_cone_angle_conservation"
+    | "pranav_distribution_mean_reconciliation"
+    | "von_klitzing_hall_resistance_conservation"
+    | "rani_distribution_mean_reconciliation"
+    | "cyclotron_gyration_frequency_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -3274,6 +3278,110 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const pranavM = !matchedAny
+        ? /^(?:a\s+|the\s+)?pranav\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+        : null;
+      if (pranavM) {
+        const th = Number(pranavM[1]);
+        if (th > 0) {
+          const th4 = Math.pow(th, 4);
+          const expMean = (th4 + 24) / (th * (th4 + 6));
+          definedInText["pranav distribution"] = "Pranav two-component lifetime mixture distribution (Shukla 2018)";
+          definedInText["pranav mean"] = "Pranav mean (theta^4 + 24) / (theta * (theta^4 + 6))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "pranav distribution",
+            relation: `PranavSpec:${th}`,
+            object: `Pranav(theta=${th})`,
+            numericValue: expMean,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const klitzingM = !matchedAny
+        ? /^(?:a\s+|the\s+)?quantum\s+hall\s+device\s+operates\s+at\s+(?:landau\s+)?filling\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (klitzingM) {
+        const nu = Number(klitzingM[1]);
+        if (nu > 0) {
+          // Exact 2019 SI von Klitzing constant R_K = h / e^2 = 25812.8074593045 ohm
+          const rOhm = 25812.8074593045 / nu;
+          definedInText["quantum hall device"] = "2D electron gas exhibiting integer/fractional Quantum Hall plateaus";
+          definedInText["hall plateau resistance"] = "Von Klitzing quantized Hall resistance R_K / nu in ohms";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "quantum hall device",
+            relation: `KlitzingSpec:${nu}`,
+            object: `QuantumHall(nu=${nu})`,
+            numericValue: rOhm,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const raniM = !matchedAny
+        ? /^(?:a\s+|the\s+)?rani\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+        : null;
+      if (raniM) {
+        const th = Number(raniM[1]);
+        if (th > 0) {
+          const th5 = Math.pow(th, 5);
+          const expMean = (th5 + 120) / (th * (th5 + 24));
+          definedInText["rani distribution"] = "Rani two-component lifetime mixture distribution (Shanker 2017)";
+          definedInText["rani mean"] = "Rani mean (theta^5 + 120) / (theta * (theta^5 + 24))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "rani distribution",
+            relation: `RaniSpec:${th}`,
+            object: `Rani(theta=${th})`,
+            numericValue: expMean,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const cyclotronM = !matchedAny
+        ? /^(?:a\s+|the\s+)?(?:non[-\s]*relativistic\s+)?electron\s+gyrates\s+in\s+a\s+magnetic\s+field\s+of\s+(\d+(?:\.\d+)?)\s*t$/i.exec(
+            sClean,
+          )
+        : null;
+      if (cyclotronM) {
+        const bT = Number(cyclotronM[1]);
+        if (bT > 0) {
+          // Exact SI e / (2 * pi * m_e) = 27.992489872 GHz / T
+          const fGhz = 27.992489872 * bT;
+          definedInText["non-relativistic electron"] = "Free electron undergoing Lorentz cyclotron gyration";
+          definedInText["electron cyclotron frequency"] = "Electron cyclotron frequency f_c = e B / (2 pi m_e) in GHz";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "non-relativistic electron",
+            relation: `CyclotronSpec:${bT}`,
+            object: `ElectronCyclotron(B=${bT} T)`,
+            numericValue: fGhz,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -4341,6 +4449,7 @@ export class EpistemicComprehensionEngine {
       "shanker", "langmuir", "ionized", "electron", "xgamma", "debye", "screening", "thermal",
       "akasha", "biot", "savart", "circular", "loop", "ishita", "poynting", "irradiance", "reflectance", "radiation",
       "sujatha", "josephson", "superconducting", "junction", "biased", "aradhana", "cherenkov", "relativistic", "dielectric",
+      "pranav", "klitzing", "landau", "filling", "plateau", "rani", "cyclotron", "gyrates",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
@@ -12023,6 +12132,162 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 112a (171st Family): Pranav Lifetime Distribution Mean Reconciliation (`(theta^4 + 24) / (theta * (theta^4 + 6))`)!
+    const pranavSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("PranavSpec:") && c.status === "admitted",
+    );
+    for (const prs of pranavSpecs) {
+      const thStr = prs.relation.slice("PranavSpec:".length);
+      const expMean = Number(prs.numericValue!.toFixed(4));
+      const prClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bpranav\s+mean\b/i.test(c.subject),
+      );
+      if (prClaim) {
+        const prOk = Math.abs(prClaim.numericValue! - expMean) <= Math.max(0.005, 0.005 * expMean);
+        if (!prOk) {
+          quantErrors++;
+          prClaim.status = "quarantined";
+          prClaim.quarantineReason = `Violates Pranav distribution mean E[X] = ${expMean} (stated ${prClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${prs.sentenceIndex} & ${prClaim.sentenceIndex}`,
+            detail: `Pranav mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${prClaim.subject} (${prClaim.object}).`,
+            clarifyingQuestion: `For a **Pranav($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^4 + 24}{\\theta(\\theta^4 + 6)}$), **${prClaim.subject} = ${expMean}**, whereas sentence ${prClaim.sentenceIndex} states **${prClaim.object}** — should **${prClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "pranav_distribution_mean_reconciliation",
+          question: `Closed-book Pranav distribution mean: Does stated ${prClaim.subject} (${prClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${prClaim.object}`,
+          passed: prOk,
+        });
+      }
+    }
+
+    // Wave 112b (172nd Family): Von Klitzing Quantum Hall Plateau Resistance Conservation (`R_H = R_K / nu = 25812.8075 / nu` in ohm)!
+    const klitzingSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("KlitzingSpec:") && c.status === "admitted",
+    );
+    for (const kls of klitzingSpecs) {
+      const nuStr = kls.relation.slice("KlitzingSpec:".length);
+      const expOhm = Number(kls.numericValue!.toFixed(1));
+      const klClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bhall\s+plateau\s+resistance\b/i.test(c.subject),
+      );
+      if (klClaim) {
+        const klOk = Math.abs(klClaim.numericValue! - expOhm) <= Math.max(2.0, 0.002 * expOhm);
+        if (!klOk) {
+          quantErrors++;
+          klClaim.status = "quarantined";
+          klClaim.quarantineReason = `Violates von Klitzing quantized Hall resistance R_H = ${expOhm} ohm (stated ${klClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${kls.sentenceIndex} & ${klClaim.sentenceIndex}`,
+            detail: `Quantum Hall resistance mismatch (nu=${nuStr} => ${expOhm} ohm): disagrees with stated ${klClaim.subject} (${klClaim.object}).`,
+            clarifyingQuestion: `By **von Klitzing's Integer Quantum Hall Quantization** ($R_H = \\frac{h}{\\nu e^2} = \\frac{R_K}{\\nu}$), **${klClaim.subject} = ${expOhm} ohm**, whereas sentence ${klClaim.sentenceIndex} states **${klClaim.object}** — should **${klClaim.subject}** be **${expOhm} ohm**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "von_klitzing_hall_resistance_conservation",
+          question: `Closed-book von Klitzing Hall resistance: Does stated ${klClaim.subject} (${klClaim.object}) equal ${expOhm} ohm?`,
+          expected: `${expOhm} ohm`,
+          actual: `${klClaim.object}`,
+          passed: klOk,
+        });
+      }
+    }
+
+    // Wave 113a (173rd Family): Rani Lifetime Distribution Mean Reconciliation (`(theta^5 + 120) / (theta * (theta^5 + 24))`)!
+    const raniSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("RaniSpec:") && c.status === "admitted",
+    );
+    for (const rns of raniSpecs) {
+      const thStr = rns.relation.slice("RaniSpec:".length);
+      const expMean = Number(rns.numericValue!.toFixed(4));
+      const rnClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\brani\s+mean\b/i.test(c.subject),
+      );
+      if (rnClaim) {
+        const rnOk = Math.abs(rnClaim.numericValue! - expMean) <= Math.max(0.005, 0.005 * expMean);
+        if (!rnOk) {
+          quantErrors++;
+          rnClaim.status = "quarantined";
+          rnClaim.quarantineReason = `Violates Rani distribution mean E[X] = ${expMean} (stated ${rnClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${rns.sentenceIndex} & ${rnClaim.sentenceIndex}`,
+            detail: `Rani mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${rnClaim.subject} (${rnClaim.object}).`,
+            clarifyingQuestion: `For a **Rani($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^5 + 120}{\\theta(\\theta^5 + 24)}$), **${rnClaim.subject} = ${expMean}**, whereas sentence ${rnClaim.sentenceIndex} states **${rnClaim.object}** — should **${rnClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "rani_distribution_mean_reconciliation",
+          question: `Closed-book Rani distribution mean: Does stated ${rnClaim.subject} (${rnClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${rnClaim.object}`,
+          passed: rnOk,
+        });
+      }
+    }
+
+    // Wave 113b (174th Family): Electron Cyclotron Gyration Frequency Conservation (`f_c = e B / (2 * pi * m_e)` in GHz)!
+    const cyclotronSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("CyclotronSpec:") && c.status === "admitted",
+    );
+    for (const cys of cyclotronSpecs) {
+      const bStr = cys.relation.slice("CyclotronSpec:".length);
+      const expGhz = Number(cys.numericValue!.toFixed(2));
+      const cyClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\b(?:electron\s+)?cyclotron\s+frequency\b/i.test(c.subject),
+      );
+      if (cyClaim) {
+        const cyOk = Math.abs(cyClaim.numericValue! - expGhz) <= Math.max(0.1, 0.005 * expGhz);
+        if (!cyOk) {
+          quantErrors++;
+          cyClaim.status = "quarantined";
+          cyClaim.quarantineReason = `Violates electron cyclotron frequency f_c = ${expGhz} GHz (stated ${cyClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${cys.sentenceIndex} & ${cyClaim.sentenceIndex}`,
+            detail: `Electron cyclotron frequency mismatch (B=${bStr} T => ${expGhz} GHz): disagrees with stated ${cyClaim.subject} (${cyClaim.object}).`,
+            clarifyingQuestion: `By **Lorentz Cyclotron Resonance** ($f_c = \\frac{e B}{2\\pi m_e}$), **${cyClaim.subject} = ${expGhz} GHz**, whereas sentence ${cyClaim.sentenceIndex} states **${cyClaim.object}** — should **${cyClaim.subject}** be **${expGhz} GHz**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "cyclotron_gyration_frequency_conservation",
+          question: `Closed-book electron cyclotron frequency: Does stated ${cyClaim.subject} (${cyClaim.object}) equal ${expGhz} GHz?`,
+          expected: `${expGhz} GHz`,
+          actual: `${cyClaim.object}`,
+          passed: cyOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -13320,6 +13585,24 @@ export class EpistemicComprehensionEngine {
             oldSentence: qClaim.rawSentence,
             newSentence: `The ${qClaim.subject} operates at ${newValStr}.`,
             metric: qClaim.subject,
+            newValStr,
+          });
+        }
+      } else if (qClaim.kind === "quantitative_bound") {
+        const escSubj = qClaim.subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const boundWord = qClaim.boundKind === "min" ? "(?:minimum|min|at\\s+least)" : "(?:maximum|max|at\\s+most)";
+        const boundPrefix = qClaim.boundKind === "min" ? "Minimum" : "Maximum";
+        const boundRe = new RegExp(
+          `(?:${boundWord}\\s+)?${escSubj}\\s+(?:is|equals|should\\s+be|was\\s+actually)\\s+(-?\\d+(?:\\.\\d+)?\\s*[a-zA-Z0-9°µ/%*^()-]+)`,
+          "i",
+        );
+        const bm = boundRe.exec(prompt);
+        if (bm) {
+          const newValStr = bm[1].trim().replace(/[.!]+$/, "");
+          numericPatches.push({
+            oldSentence: qClaim.rawSentence,
+            newSentence: `${boundPrefix} ${qClaim.subject} is ${newValStr}.`,
+            metric: `${boundPrefix.toLowerCase()} ${qClaim.subject}`,
             newValStr,
           });
         }
@@ -15810,6 +16093,44 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_aradhana_variance_query",
           answer:
             `**Aradhana Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Aradhana}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^4 + 8\\theta^3 + 24\\theta^2 + 24\\theta + 12}{\\theta^2(\\theta^2 + 2\\theta + 2)^2} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // Wave 112a QA: Admitted Pranav Distribution Variance (`(theta^8 + 84*theta^4 + 144) / (theta^2 * (theta^4 + 6)^2)`)!
+    if (/\bpranav\s+variance\b/i.test(prompt)) {
+      const admPr = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("PranavSpec:"),
+      );
+      if (admPr) {
+        const th = Number(admPr.relation.slice("PranavSpec:".length));
+        const th2 = th * th;
+        const th4 = th2 * th2;
+        const varVal = Number(((th4 * th4 + 84 * th4 + 144) / (th2 * Math.pow(th4 + 6, 2))).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_pranav_variance_query",
+          answer:
+            `**Pranav Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Pranav}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^8 + 84\\theta^4 + 144}{\\theta^2(\\theta^4 + 6)^2} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // Wave 113a QA: Admitted Rani Distribution Variance (`(theta^10 + 528*theta^5 + 2880) / (theta^2 * (theta^5 + 24)^2)`)!
+    if (/\brani\s+variance\b/i.test(prompt)) {
+      const admRn = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("RaniSpec:"),
+      );
+      if (admRn) {
+        const th = Number(admRn.relation.slice("RaniSpec:".length));
+        const th2 = th * th;
+        const th5 = Math.pow(th, 5);
+        const varVal = Number(((th5 * th5 + 528 * th5 + 2880) / (th2 * Math.pow(th5 + 24, 2))).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_rani_variance_query",
+          answer:
+            `**Rani Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Rani}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^{10} + 528\\theta^5 + 2880}{\\theta^2(\\theta^5 + 24)^2} = ${varVal}$.`,
         };
       }
     }

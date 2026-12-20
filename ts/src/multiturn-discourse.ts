@@ -6976,7 +6976,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5du. Machine Learning / Reasoning RL: DeepSeek-R1 `GRPO` (Group Relative Policy Optimization) vs. `PPO`!
-  if (!/\bdapo\b|\bclip[-\s]*higher\b/i.test(lo) && (/\bgrpo\b|\bgroup\s+relative\s+policy\s+optimization\b/i.test(lo))) {
+  if (!/\bdapo\b|\bdr\.?\s*grpo\b|\bclip[-\s]*higher\b/i.test(lo) && (/\bgrpo\b|\bgroup\s+relative\s+policy\s+optimization\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_grpo_vs_ppo_reasoning_rl",
@@ -22687,6 +22687,375 @@ export function tryMultiTurnDiscourse(opts: {
         "   - Because `Muon` normalizes every singular value of update matrices $\\Delta W_q, \\Delta W_k$ toward $1$, the spectral norms $\\|W_q^h\\|_2 \\cdot \\|W_k^h\\|_2$ can grow unchecked across steps, pushing pre-softmax attention logits $\\frac{1}{\\sqrt{d}} q^\top k$ past `100–1000+` (saturating softmax gradients without `z-loss` or aggressive soft-capping hurting long-context recall).\n" +
         "2. **Post-Step Per-Head Multiplicative `QK-Clip` Rescaling (Zero Forward-Pass Distortion):**\n" +
         "   - After each optimizer step, for any attention head $h$ whose observed batch maximum logit $S_{\\max}^h$ exceeds threshold $\\tau$ (e.g., $\\tau = 100$), `MuonClip` rescales ONLY that head's projection weights by $\\gamma_h = \\tau / S_{\\max}^h < 1$: $W_q^h \\leftarrow \\gamma_h^{\\alpha} W_q^h,\\; W_k^h \\leftarrow \\gamma_h^{1-\\alpha} W_k^h$ (for MLA, scaling only head-specific $W_{q}^C, W_{k}^C$ / RoPE $W_q^R$, leaving shared latent KV compressed states untouched) — leaving forward attention exact and untouched once $S_{\\max}^h$ settles below $\\tau$!",
+    };
+  }
+
+  // 5geff. Wave 112: Multi-Turn Svante Carlsson `Deap` (Implicit Double-Ended Heap) -> Turn-2 `deap_drain_extremes(dp)`!
+  const priorDeapCode = latestCode && /\bclass Deap\b/.test(latestCode.code) ? latestCode.code : null;
+  const deapBaseLines = [
+    "class Deap:",
+    "    def __init__(self) -> None:",
+    "        # 1-based array where index 1 is empty; left subtree (2) is min-heap, right subtree (3) is max-heap",
+    "        self.a: list[float] = [0.0, 0.0]",
+    "",
+    "    def __len__(self) -> int:",
+    "        return len(self.a) - 2",
+    "",
+    "    @staticmethod",
+    "    def _half_bit(i: int) -> int:",
+    "        return 1 << (i.bit_length() - 2)",
+    "",
+    "    def _in_max_half(self, i: int) -> bool:",
+    "        return bool(i & self._half_bit(i))",
+    "",
+    "    def _partner(self, i: int) -> int:",
+    "        hb = self._half_bit(i)",
+    "        if i & hb:",
+    "            return i - hb",
+    "        p = i + hb",
+    "        return p // 2 if p >= len(self.a) else p",
+    "",
+    "    def _sift_up_min(self, i: int) -> None:",
+    "        while i > 2 and self.a[i] < self.a[i // 2]:",
+    "            self.a[i], self.a[i // 2] = self.a[i // 2], self.a[i]",
+    "            i //= 2",
+    "",
+    "    def _sift_up_max(self, i: int) -> None:",
+    "        while i > 3 and self.a[i] > self.a[i // 2]:",
+    "            self.a[i], self.a[i // 2] = self.a[i // 2], self.a[i]",
+    "            i //= 2",
+    "",
+    "    def insert(self, x: float) -> None:",
+    "        self.a.append(x)",
+    "        i = len(self.a) - 1",
+    "        if i == 2:",
+    "            return",
+    "        j = self._partner(i)",
+    "        if self._in_max_half(i):",
+    "            if self.a[i] < self.a[j]:",
+    "                self.a[i], self.a[j] = self.a[j], self.a[i]",
+    "                self._sift_up_min(j)",
+    "            else:",
+    "                self._sift_up_max(i)",
+    "        else:",
+    "            if self.a[i] > self.a[j]:",
+    "                self.a[i], self.a[j] = self.a[j], self.a[i]",
+    "                self._sift_up_max(j)",
+    "            else:",
+    "                self._sift_up_min(i)",
+    "",
+    "    def find_min(self) -> float:",
+    "        if len(self) == 0: raise IndexError('empty Deap')",
+    "        return self.a[2]",
+    "",
+    "    def find_max(self) -> float:",
+    "        if len(self) == 0: raise IndexError('empty Deap')",
+    "        return self.a[2] if len(self) == 1 else self.a[3]",
+    "",
+    "    def pop_min(self) -> float:",
+    "        n = len(self)",
+    "        if n == 0: raise IndexError('empty Deap')",
+    "        ans = self.a[2]",
+    "        last = self.a.pop()",
+    "        if n == 1: return ans",
+    "        if n == 2:",
+    "            self.a[2] = last",
+    "            return ans",
+    "        i = 2",
+    "        size = len(self.a) - 1",
+    "        while 2 * i <= size:",
+    "            c = 2 * i",
+    "            if c + 1 <= size and self.a[c + 1] < self.a[c]: c += 1",
+    "            self.a[i] = self.a[c]",
+    "            i = c",
+    "        self.a[i] = last",
+    "        j = self._partner(i)",
+    "        if self.a[i] > self.a[j]:",
+    "            self.a[i], self.a[j] = self.a[j], self.a[i]",
+    "            self._sift_up_max(j)",
+    "        else:",
+    "            self._sift_up_min(i)",
+    "        return ans",
+    "",
+    "    def pop_max(self) -> float:",
+    "        n = len(self)",
+    "        if n == 0: raise IndexError('empty Deap')",
+    "        if n == 1: return self.a.pop()",
+    "        ans = self.a[3]",
+    "        last = self.a.pop()",
+    "        if n == 2: return ans",
+    "        i = 3",
+    "        size = len(self.a) - 1",
+    "        while 2 * i <= size:",
+    "            c = 2 * i",
+    "            if c + 1 <= size and self.a[c + 1] > self.a[c]: c += 1",
+    "            self.a[i] = self.a[c]",
+    "            i = c",
+    "        self.a[i] = last",
+    "        j = self._partner(i)",
+    "        if 2 * j <= size:",
+    "            jc = 2 * j",
+    "            if jc + 1 <= size and self.a[jc + 1] > self.a[jc]: jc += 1",
+    "            if self.a[jc] > self.a[j]: j = jc",
+    "        if self.a[i] < self.a[j]:",
+    "            self.a[i], self.a[j] = self.a[j], self.a[i]",
+    "            self._sift_up_min(j)",
+    "        else:",
+    "            self._sift_up_max(i)",
+    "        return ans",
+  ];
+  if (
+    (/\bdeap_drain_extremes\b/i.test(lo) ||
+      (/\b(?:extend|drain_extremes)\b/i.test(lo) && /\bdeap\b/i.test(lo))) &&
+    (priorDeapCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorDeapCode || deapBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def deap_drain_extremes(dp: Deap) -> list[tuple[float, float]]:",
+      "    pairs: list[tuple[float, float]] = []",
+      "    while len(dp) >= 2:",
+      "        pairs.append((dp.pop_min(), dp.pop_max()))",
+      "    if len(dp) == 1:",
+      "        x = dp.pop_min()",
+      "        pairs.append((x, x))",
+      "    return pairs",
+    ].join("\n");
+    const verifyExt = [
+      extCode,
+      "d = Deap()",
+      "for x in [18.0, 3.0, 29.0, 7.0, 12.0, 1.0, 24.0]: d.insert(x)",
+      "assert deap_drain_extremes(d) == [(1.0, 29.0), (3.0, 24.0), (7.0, 18.0), (12.0, 12.0)]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_deap_drain_extremes",
+      pythonCodeToVerify: verifyExt,
+      answer:
+        "Extended **`Deap`** with **`deap_drain_extremes(dp)`** pairing `(pop_min(), pop_max())` in $O(\\log n)$ per pair across the implicit min/max partner subtrees:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (/\bdeap\b[\s\S]*\b(?:python|class|heap|priority|double[-\s]*ended|carlsson|implement|write)\b/i.test(lo)) {
+    const code = deapBaseLines.join("\n");
+    const verifyCode = [
+      code,
+      "d = Deap()",
+      "vals = [15.0, 4.0, 27.0, 9.0, 2.0, 31.0, 11.0, 19.0, 6.0]",
+      "for v in vals: d.insert(v)",
+      "assert d.find_min() == 2.0 and d.find_max() == 31.0",
+      "assert d.pop_min() == 2.0 and d.pop_max() == 31.0",
+      "assert d.pop_min() == 4.0 and d.pop_max() == 27.0",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_carlsson_deap",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is Svante Carlsson's **`Deap`** (IPL 1987) — an implicit array **Double-Ended Heap** leaving root slot `1` empty so index `2` roots a standard **min-heap**, index `3` roots a standard **max-heap**, and every left node $i$ is dominated by its bitwise partner $j = i + 2^{\\lfloor \\log_2 i \\rfloor - 1}$ in the max-half:\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5gefg. Wave 112: Linux `cachefiles` + `fscache` On-Demand EROFS Container Image Backing (`CACHEFILES_IOC_READ_COMPLETE`)!
+  if (/\bcachefiles\b|\bcachefiles_ioc_read_complete\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_cachefiles_ondemand_erofs_containers",
+      answer:
+        "Linux **`cachefiles` On-Demand Read Mode (`CONFIG_CACHEFILES_ONDEMAND` + `fscache` + `EROFS`, Linux 5.19+)** powers sub-100ms lazy container startup (Nydus / Dragonfly / containerd) without `FUSE` double-copy overhead:\n\n" +
+        "1. **Why Kernel `EROFS + cachefiles` Beats Userspace `FUSE` Lazy Pulling:**\n" +
+        "   - Typical containers read only **~5–8%** of their multi-GB OCI image bytes at startup. Userspace `FUSE` lazy filesystems trap every cold *and* warm cached `read()`/`mmap()` page fault across the kernel–userspace FUSE pipe, whereas **`EROFS` over `fscache`** serves **100% of already-cached chunks directly in-kernel at native NVMe speed**!\n" +
+        "2. **The `/dev/cachefiles` Miss Upcall & `CACHEFILES_IOC_READ_COMPLETE`:**\n" +
+        "   - Only when `EROFS` faults on an uncached blob range does `cachefiles` enqueue a `CACHEFILES_OP_READ` message on `/dev/cachefiles`; the userspace daemon fetches that single compressed chunk over HTTP range request into the backing cache file and issues `ioctl(fd, CACHEFILES_IOC_READ_COMPLETE, msg_id)` to wake the blocked page-faulting thread!",
+    };
+  }
+
+  // 5gefh. Wave 112: `Databend` Cloud-Native Rust Elastic Warehouse (`OpenDAL` + Fuse Immutable Micro-Blocks + Hilbert Clustering)!
+  if (/\bdatabend\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_databend_opendal_fuse_microblocks_and_clustering",
+      answer:
+        "**`Databend`** implements a stateless, Snowflake-style elastic cloud data warehouse in **Rust** around three decoupled storage & execution layers:\n\n" +
+        "1. **`Fuse` Immutable Columnar Micro-Blocks + Snapshot JSON Metadata (Zero Local Disk Dependency):**\n" +
+        "   - Commits immutable Parquet/Arrow-aligned **Micro-Blocks** (`~100 MB` uncompressed) and hierarchical **Segment $\\to$ Snapshot** JSON manifests with per-column min/max/Bloom statistics directly to object storage via Apache **`OpenDAL`**, enabling lock-free time-travel queries and multi-cluster stateless compute scaling.\n" +
+        "2. **Linear / Hilbert Space-Filling `CLUSTER BY` Re-Clustering & Push-Based Morsel Execution:**\n" +
+        "   - Multi-dimensional `CLUSTER BY (tenant_id, ts)` background compaction orders micro-blocks along **Linear or Hilbert space-filling curves** so multi-predicate queries prune >98% of S3 blocks before streaming surviving columns through an async morsel-driven SIMD pipeline!",
+    };
+  }
+
+  // 5gefi. Wave 112: `Dr.GRPO` (`GRPO Done Right`: Unbiased RLVR Without Length & Std-Normalization Pathology)!
+  if (/\bdr\.?\s*grpo\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_dr_grpo_unbiased_length_and_std_normalization",
+      answer:
+        "**`Dr.GRPO` (`Understanding R1-Zero-Like Training: A Critical Perspective`, Liu et al. / Sea AI Lab 2025)** diagnoses and removes **two mathematical biases inside standard `GRPO`** that artificially inflate chain-of-thought token length on wrong answers:\n\n" +
+        "1. **Response-Level Length Bias ($\\frac{1}{|o_i|}$ Per-Token Averaging):**\n" +
+        "   - Standard `GRPO` divides each rollout's token-summed surrogate loss by its own length $|o_i|$. For **positive** advantages ($\\hat{A}_i > 0$), shorter correct answers receive larger per-token updates (good), **BUT for negative advantages ($\\hat{A}_i < 0$), longer wrong rollouts get diluted by $\\frac{1}{|o_i|}$** — actively training the policy to pad failed reasoning traces with thousands of rambling tokens to shrink penalty gradients!\n" +
+        "2. **Question-Level Difficulty Bias ($\\frac{1}{\\operatorname{std}(r_1, \\dots, r_G)}$):**\n" +
+        "   - Dividing by group reward std overweights trivial (`95%` pass) or near-impossible (`5%` pass) prompts where $\\operatorname{std}(r) \\to 0$. **`Dr.GRPO`** replaces $|o_i|$ with a **constant global token normalization $L_{\\max}$** and drops `/ std(R)` — recovering an unbiased Monte-Carlo policy gradient that reaches higher MATH/AIME accuracy with **~30–45% shorter inference traces**!",
+    };
+  }
+
+  // 5gefj. Wave 113: Multi-Turn Arvind–Rangan `SymmetricMinMaxHeap` (`SMMH`) -> Turn-2 `smmh_drain_sorted(h)`!
+  const priorSmmhCode = latestCode && /\bclass SymmetricMinMaxHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  const smmhBaseLines = [
+    "class SymmetricMinMaxHeap:",
+    "    def __init__(self) -> None:",
+    "        # 1-based array with dummy root at index 1; index 2 = global min, index 3 = global max",
+    "        self.a: list[float] = [0.0, 0.0]",
+    "",
+    "    def __len__(self) -> int:",
+    "        return len(self.a) - 2",
+    "",
+    "    def _fix_up(self, i: int) -> None:",
+    "        if i % 2 == 1 and self.a[i] < self.a[i - 1]:",
+    "            self.a[i], self.a[i - 1] = self.a[i - 1], self.a[i]",
+    "            i -= 1",
+    "        while i >= 4:",
+    "            gp = i // 4",
+    "            gmin, gmax = 2 * gp, 2 * gp + 1",
+    "            if self.a[i] < self.a[gmin]:",
+    "                self.a[i], self.a[gmin] = self.a[gmin], self.a[i]",
+    "                i = gmin",
+    "            elif self.a[i] > self.a[gmax]:",
+    "                self.a[i], self.a[gmax] = self.a[gmax], self.a[i]",
+    "                i = gmax",
+    "            else:",
+    "                break",
+    "",
+    "    def insert(self, x: float) -> None:",
+    "        self.a.append(x)",
+    "        self._fix_up(len(self.a) - 1)",
+    "",
+    "    def find_min(self) -> float:",
+    "        if len(self) == 0: raise IndexError('empty SMMH')",
+    "        return self.a[2]",
+    "",
+    "    def find_max(self) -> float:",
+    "        if len(self) == 0: raise IndexError('empty SMMH')",
+    "        return self.a[2] if len(self) == 1 else self.a[3]",
+    "",
+    "    def pop_min(self) -> float:",
+    "        n = len(self)",
+    "        if n == 0: raise IndexError('empty SMMH')",
+    "        ans = self.a[2]",
+    "        last = self.a.pop()",
+    "        if n == 1: return ans",
+    "        self.a[2] = last",
+    "        i = 2",
+    "        last_idx = len(self.a) - 1",
+    "        while True:",
+    "            if i + 1 <= last_idx and self.a[i] > self.a[i + 1]:",
+    "                self.a[i], self.a[i + 1] = self.a[i + 1], self.a[i]",
+    "            c1 = 2 * i",
+    "            c2 = 2 * (i + 1)",
+    "            cands = [c for c in (c1, c2) if c <= last_idx]",
+    "            if not cands: break",
+    "            smallest = min(cands, key=lambda idx: self.a[idx])",
+    "            if self.a[smallest] < self.a[i]:",
+    "                self.a[i], self.a[smallest] = self.a[smallest], self.a[i]",
+    "                i = smallest",
+    "            else:",
+    "                break",
+    "        return ans",
+  ];
+  if (
+    (/\bsmmh_drain_sorted\b/i.test(lo) ||
+      (/\b(?:extend|drain_sorted)\b/i.test(lo) && /\b(?:smmh|symmetric\s*min[-\s]*max\s*heap)\b/i.test(lo))) &&
+    (priorSmmhCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorSmmhCode || smmhBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def smmh_drain_sorted(h: SymmetricMinMaxHeap) -> list[float]:",
+      "    out: list[float] = []",
+      "    while len(h) > 0:",
+      "        out.append(h.pop_min())",
+      "    return out",
+    ].join("\n");
+    const verifyExt = [
+      extCode,
+      "h = SymmetricMinMaxHeap()",
+      "for v in [17.0, 4.0, 29.0, 1.0, 23.0, 9.0, 12.0]: h.insert(v)",
+      "assert h.find_max() == 29.0",
+      "assert smmh_drain_sorted(h) == [1.0, 4.0, 9.0, 12.0, 17.0, 23.0, 29.0]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_smmh_drain_sorted",
+      pythonCodeToVerify: verifyExt,
+      answer:
+        "Extended **`SymmetricMinMaxHeap`** with **`smmh_drain_sorted(h)`** maintaining the three SMMH sibling/nephew invariants ($A[2i] \\le A[2i+1]$, left-child of parent $\\le$ descendants, right-child of parent $\\ge$ descendants) in $O(\\log n)$ per extraction:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (/\bsymmetricminmaxheap\b|\bsymmetric\s+min[-\s]*max\s+heap\b|\bsmmh\b/i.test(lo)) {
+    const code = smmhBaseLines.join("\n");
+    const verifyCode = [
+      code,
+      "h = SymmetricMinMaxHeap()",
+      "for v in [22.0, 5.0, 41.0, 3.0, 18.0, 35.0, 11.0]: h.insert(v)",
+      "assert h.find_min() == 3.0 and h.find_max() == 41.0",
+      "assert [h.pop_min() for _ in range(7)] == [3.0, 5.0, 11.0, 18.0, 22.0, 35.0, 41.0]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_arvind_rangan_smmh",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is Arvind & Rangan's **`SymmetricMinMaxHeap` (`SMMH`, 1999)** — an implicit array double-ended priority queue eliminating Deap bitwise-partner arithmetic via three local sibling invariants (`a[2k] <= a[2k+1]`, `gmin = 2*(i//4)` bounds all grandchildren below, `gmax = 2*(i//4)+1` bounds all grandchildren above):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5gefk. Wave 113: Linux `perf_event` Hardware `PEBS` & `LBR` (`Last Branch Record`) Zero-Overhead Profiling vs DWARF Unwinding!
+  if (/\bpebs\b|\blast\s+branch\s+record\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_perf_pebs_and_lbr_hardware_profiling",
+      answer:
+        "Linux **`perf_event_open` with Intel `PEBS` (`Precise Event-Based Sampling` / AMD `IBS`) and `LBR` (`Last Branch Record`)** eliminates **instruction-skid attribution bias** and **kilobyte-per-sample DWARF stack-copy overhead** in production CPU & AutoFDO profilers (`Google AutoFDO`, `BOLT`):\n\n" +
+        "1. **`PEBS` Hardware Ring-Buffer Direct Store (Eliminating Out-of-Order Instruction Skid):**\n" +
+        "   - Ordinary PMU counter overflow interrupts suffer **50–200+ cycle out-of-order retirement skid**, blaming a fast instruction *after* the true LLC cache miss! `PEBS` arms the CPU microcode to write the **exact retiring RIP, architectural registers, and linear load/store data address** directly into a pinned CPU-local `DS` memory buffer with **zero PMI interrupt per sample** until the buffer fills!\n" +
+        "2. **`LBR` (`PERF_SAMPLE_BRANCH_STACK`) Hardware Call-Stack & Taken-Branch Capture:**\n" +
+        "   - Instead of copying `8–64 KiB` of user stack per sample for slow offline DWARF `.eh_frame` unwinding (or requiring `-fno-omit-frame-pointer`), hardware `LBR` MSRs continuously record the last **32 taken `(from_ip, to_ip, cycles, mispred)` pairs** in silicon (including `LBR` Call-Stack mode popping on `RET`), feeding exact hot edge weights directly into **`BOLT` / `AutoFDO` basic-block layout**!",
+    };
+  }
+
+  // 5gefl. Wave 113: `SurrealDB` Multi-Model Document-Graph-Relational Engine (`RECORD` Direct Pointers + MVCC)!
+  if (/\bsurrealdb\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_surrealdb_direct_record_graph_links_and_mvcc",
+      answer:
+        "**`SurrealDB`** unifies **Relational Tables, Nested JSON Documents, and Bidirectional Graph Edges** inside one transactional Rust engine (`SurrealKV` / `RocksDB` / `TiKV`) without join-table index amplification:\n\n" +
+        "1. **First-Class `record<Table>` IDs & `RELATE` Direct Key-Prefix Graph Adjacency:**\n" +
+        "   - Instead of foreign-key B-tree secondary lookups on every hop, `SurrealDB` embeds globally addressable **`table:id` Record Links** and materializes `RELATE user:a->bought->item:b` edges under deterministic forward (`in -> edge -> out`) and reverse (`out -> edge -> in`) ordered KV prefixes — executing multi-hop `->bought->item<-bought<-user` traversals as sequential KV range scans!\n" +
+        "2. **Row-Level Document Permissions, Computed Live Queries & `SurrealKV` Versioned Radix Trie:**\n" +
+        "   - Evaluates row-level security predicates and real-time `LIVE SELECT` WebSocket diffs directly inside the MVCC transaction coordinator, while `SurrealKV` provides native time-travel versioned radix-tree storage in Rust!",
+    };
+  }
+
+  // 5gefm. Wave 113: `Cartridges` Self-Study Test-Time KV-Cache Compression (26x Throughput Over Raw Long-Context Prompting)!
+  if (/\bcartridges\b[\s\S]*\b(?:kv[-\s]*cache|self[-\s]*study|long[-\s]*context|compression|prefix)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_cartridges_self_study_kv_cache_compression",
+      answer:
+        "**`Cartridges` (`Self-Study` KV-Cache Compression, Eyuboglu et al. / Hazy Research 2025)** compresses static hundred-thousand to million-token repositories or legal/medical corpora into a **tiny trainable prefix KV-cache (`Cartridge`)** — cutting serving memory by **~38×** and boosting throughput **~26×** with **zero model-weight modifications**:\n\n" +
+        "1. **Why Naively Truncating or Dropping Raw KV-Cache Fails Global Synthesis:**\n" +
+        "   - Causal attention builds a token's KV vectors seeing *only earlier tokens*, and heuristic KV eviction (`H2O`, `SnapKV`) loses cross-document compositional links before the user's runtime query is even known.\n" +
+        "2. **Offline `Self-Study` Synthetic Distillation Into Trainable Prefix KV Tensors:**\n" +
+        "   - `Cartridges` freezes the base LLM weights completely, allocates a compact $M \\ll N$ trainable `(K_prefix, V_prefix)` tensor (e.g., `2K` virtual KV slots representing a `128K`-token corpus), generates diverse multi-hop Q&A / structuring tasks over the full corpus (`Self-Study`), and **optimizes `(K_prefix, V_prefix)` by gradient descent to match the full-context teacher's next-token logits** — producing composable, hot-swappable `.cartridge` files!",
     };
   }
 

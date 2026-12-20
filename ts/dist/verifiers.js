@@ -62,8 +62,14 @@ export function extractBioFacts(docs) {
         }
         const ml = BIO_LIVING_SPAN_RE.exec(trimmed);
         if (ml) {
+            const rawBioName = ml[1].trim();
+            const cleanName = /[",]|\b(?:OM|KBE|FRS|CBE|OBE|MBE|DBE|KCB|KG|CH)\b/.test(rawBioName) &&
+                d.name &&
+                /^[A-Z][a-zA-Z.\s'-]{2,48}$/.test(d.name.trim())
+                ? d.name.trim()
+                : rawBioName;
             out.push({
-                name: ml[1].trim(),
+                name: cleanName,
                 born: ml[2].trim(),
                 died: "",
                 roleSentence: ml[3].trim(),

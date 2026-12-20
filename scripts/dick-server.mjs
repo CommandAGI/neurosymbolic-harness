@@ -1873,6 +1873,65 @@ function retrieveGroundedDocs(rawPrompt, activeMem = []) {
     if (docs.length >= 3) break;
   }
 
+  // 1b. Reverse Creator / Inventor / Founder / Author FTS5 lookup (e.g. "who invented the World Wide Web?" -> Tim Berners-Lee when primary entry lacks creator attribution or is a redirect stub!)
+  const hasCreatorBearingDoc = docs.some(
+    (d) =>
+      !/redirects here/i.test(String(d.definition || "")) &&
+      /\b(?:created\s+by|invented\s+by|developed\s+by|designed\s+by|founded\s+by|written\s+by|discovered\s+by|built\s+by|creator\s+of|inventor\s+of|founder\s+of)\b/i.test(
+        String(d.definition || ""),
+      ),
+  );
+  const whoCreatorTargetM =
+    !hasCreatorBearingDoc &&
+    /^\s*who\s+(?:created|invented|made|developed|designed|founded|wrote|discovered|built)\s+(?:the\s+)?([a-z0-9][a-z0-9\s'-]{2,56}?)[?.!]*$/i.exec(
+      repaired,
+    );
+  if (whoCreatorTargetM) {
+    const targetPhrase = whoCreatorTargetM[1]
+      .replace(/\s+(?:programming\s+language|operating\s+system|company|book|novel|theory)\s*$/i, "")
+      .trim()
+      .toLowerCase();
+    if (targetPhrase.length >= 3) {
+      try {
+        const ftsPhrase = `"${targetPhrase.replace(/"/g, "")}"`;
+        const creatorRows = kgDb
+          .prepare(
+            `SELECT c.key, c.name, c.definition, c.source
+             FROM concepts_fts f JOIN concepts c ON c.key = f.key
+             WHERE concepts_fts MATCH ?
+               AND (
+                 lower(c.definition) LIKE '%inventor of%'
+                 OR lower(c.definition) LIKE '%invented%'
+                 OR lower(c.definition) LIKE '%creator of%'
+                 OR lower(c.definition) LIKE '%created%'
+                 OR lower(c.definition) LIKE '%founder of%'
+                 OR lower(c.definition) LIKE '%founded%'
+                 OR lower(c.definition) LIKE '%wrote%'
+                 OR lower(c.definition) LIKE '%discovered%'
+               )
+               AND lower(c.definition) NOT LIKE '%redirects here%'
+             ORDER BY
+               CASE WHEN lower(c.definition) LIKE '%(born %' OR lower(c.definition) LIKE '%–%' THEN 0 ELSE 1 END,
+               c.popularity DESC
+             LIMIT 3`,
+          )
+          .all(ftsPhrase);
+        for (const r of creatorRows.reverse()) {
+          if (!seenKeys.has(r.key)) {
+            seenKeys.add(r.key);
+            docs.unshift({
+              key: r.key,
+              name: r.name,
+              definition: String(r.definition || ""),
+              source: r.source || "kg",
+              relations: [],
+            });
+          }
+        }
+      } catch {}
+    }
+  }
+
   // 2. Role/descriptive phrase lookup via FTS5 + exact definition match (e.g. "first president" -> George Washington!)
   const rolePhraseM = /\b((?:first|second|third|fourth|fifth|1st|2nd|3rd)\s+(?:president|prime\s+minister|king|queen|emperor|person|woman|man)|president\s+of\s+the\s+united\s+states)\b/i.exec(
     repaired,

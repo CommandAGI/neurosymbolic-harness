@@ -1028,6 +1028,43 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 112: Von Klitzing Quantum Hall Plateau Resistance (`R_H = R_K / nu = 25812.807459 / nu` ohm) Solver!
+  if (/\b(?:klitzing|quantum\s+hall)\b[\s\S]*\b(?:resistance|plateau|filling\s+factor|nu)\b/i.test(lo) && /\d/.test(prompt)) {
+    const nuM = /\b(?:filling\s+factor|nu|ν)\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (nuM) {
+      const nu = Number(nuM[1]);
+      if (nu > 0) {
+        const rOhm = 25812.8074593045 / nu;
+        return {
+          handled: true,
+          route: "general:von_klitzing_quantum_hall_resistance",
+          answer:
+            `Analyzing **Quantum Hall Plateau Quantization** (Landau filling factor $\\nu = ${nu}$, exact SI von Klitzing constant $R_K = \\frac{h}{e^2} = 25{,}812.8075\\text{ }\\Omega$):\n\n` +
+            `• **Hall Plateau Resistance ($R_H = \\frac{R_K}{\\nu}$):** $$R_H = \\mathbf{${rOhm.toFixed(2)}\\text{ }\\Omega}$$`,
+        };
+      }
+    }
+  }
+
+  // Wave 113: Electron Cyclotron Gyration Frequency (`f_c = e B / (2 * pi * m_e) = 27.99249 GHz/T * B`) Solver!
+  if (/\bcyclotron\b[\s\S]*\b(?:frequency|electron|magnetic\s+field)\b/i.test(lo) && /\d/.test(prompt)) {
+    const bM = /\b(\d+(?:\.\d+)?)\s*(mt|t|teslas?)\b/i.exec(prompt);
+    if (bM) {
+      const rawB = Number(bM[1]);
+      const bT = /^mt$/i.test(bM[2]) ? rawB * 1e-3 : rawB;
+      if (bT > 0) {
+        const fGhz = 27.992489872 * bT;
+        return {
+          handled: true,
+          route: "general:electron_cyclotron_frequency",
+          answer:
+            `Analyzing **Electron Cyclotron Resonance** ($B = ${rawB}\\text{ ${bM[2]}} = ${bT}\\text{ T}$):\n\n` +
+            `• **Cyclotron Gyration Frequency ($f_c = \\frac{e B}{2\\pi m_e}$):** $$f_c = \\mathbf{${fGhz.toFixed(2)}\\text{ GHz}}$$`,
+        };
+      }
+    }
+  }
+
   // Audit #12: Parametric LLM / Neural Model VRAM Footprint & Roofline Memory-Bandwidth Sizing Calculator!
   if (
     /\b(?:vram|memory\s+bandwidth|hbm|ram)\b/i.test(lo) &&

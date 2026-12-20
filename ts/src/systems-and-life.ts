@@ -16,21 +16,13 @@ function fmtNum(n: number, maxDec = 4): string {
 
 // ─── 1. Symbolic Linear Systems, Univariate Polynomial Calculus & CRT Puzzles ─
 
-interface LinearEq2 {
-  a: number;
-  b: number;
-  c: number;
-  raw: string;
-}
-
-function parseLinearSide(side: string, v1: string, v2: string): { a: number; b: number; constTerm: number } | null {
+function parseLinearSideN(side: string, vars: string[]): { coeffs: number[]; constTerm: number } | null {
   const s = side.replace(/\s+/g, "").replace(/−/g, "-");
   if (!s) return null;
   const normalized = /^[+-]/.test(s) ? s : `+${s}`;
   const tokenRx = /([+-])(\d*(?:\.\d+)?)\*?([a-zA-Z])?/g;
   let idx = 0;
-  let a = 0;
-  let b = 0;
+  const coeffs = new Array<number>(vars.length).fill(0);
   let constTerm = 0;
   let m: RegExpExecArray | null;
   while ((m = tokenRx.exec(normalized)) !== null) {
@@ -44,16 +36,19 @@ function parseLinearSide(side: string, v1: string, v2: string): { a: number; b: 
     const mag = numStr === "" ? 1 : Number(numStr);
     if (!Number.isFinite(mag)) return null;
     const val = sign * mag;
-    if (!variable) constTerm += val;
-    else if (variable === v1) a += val;
-    else if (variable === v2) b += val;
-    else return null;
+    if (!variable) {
+      constTerm += val;
+    } else {
+      const vIdx = vars.indexOf(variable);
+      if (vIdx < 0) return null;
+      coeffs[vIdx] += val;
+    }
   }
   if (idx !== normalized.length) return null;
-  return { a, b, constTerm };
+  return { coeffs, constTerm };
 }
 
-function evalSafeTwoVarExpr(rawExpr: string, v1: string, val1: number, v2: string, val2: number): number | null {
+function evalSafeMultiVarExpr(rawExpr: string, vars: string[], vals: number[]): number | null {
   let expr = rawExpr
     .trim()
     .replace(/=\s*\?+$/, "")
@@ -63,19 +58,17 @@ function evalSafeTwoVarExpr(rawExpr: string, v1: string, val1: number, v2: strin
     .replace(/÷/g, "/")
     .replace(/\^/g, "**")
     .trim();
-  if (!expr || expr.length > 80 || !/^[0-9a-zA-Z_+\-*/().\s]+$/.test(expr)) return null;
-  // Insert explicit multiplication for `2x`, `xy` when variables are single letters
-  const vRe = new RegExp(`^[0-9${v1}${v2}${v1.toUpperCase()}${v2.toUpperCase()}+\\-*/().\\s]+$`);
+  if (!expr || expr.length > 96 || !/^[0-9a-zA-Z_+\-*/().\s]+$/.test(expr)) return null;
+  const varChars = vars.map((v) => `${v}${v.toUpperCase()}`).join("");
+  const vRe = new RegExp(`^[0-9${varChars}+\\-*/().\\s]+$`);
   if (!vRe.test(expr)) return null;
   expr = expr
-    .replace(new RegExp(`(\\d)\\s*(?=[${v1}${v2}${v1.toUpperCase()}${v2.toUpperCase()}(])`, "g"), "$1*")
-    .replace(
-      new RegExp(`([${v1}${v2}${v1.toUpperCase()}${v2.toUpperCase()}])\\s*(?=[${v1}${v2}${v1.toUpperCase()}${v2.toUpperCase()}(])`, "g"),
-      "$1*",
-    );
-  const sub = expr
-    .replace(new RegExp(`\\b${v1}\\b`, "gi"), `(${val1})`)
-    .replace(new RegExp(`\\b${v2}\\b`, "gi"), `(${val2})`);
+    .replace(new RegExp(`(\\d)\\s*(?=[${varChars}(])`, "g"), "$1*")
+    .replace(new RegExp(`([${varChars}])\\s*(?=[${varChars}(])`, "g"), "$1*");
+  let sub = expr;
+  for (let i = 0; i < vars.length; i++) {
+    sub = sub.replace(new RegExp(`\\b${vars[i]}\\b`, "gi"), `(${vals[i]})`);
+  }
   if (/[a-zA-Z_]/.test(sub)) return null;
   try {
     const out = Number(Function(`"use strict"; return (${sub});`)());
@@ -85,8 +78,48 @@ function evalSafeTwoVarExpr(rawExpr: string, v1: string, val1: number, v2: strin
   }
 }
 
+function solveGaussianElimination(A: number[][], b: number[]): { kind: "unique"; x: number[]; det: number } | { kind: "inconsistent" | "underdetermined" } {
+  const n = A.length;
+  const M = A.map((row, i) => [...row, b[i]]);
+  let detSign = 1;
+  let detProd = 1;
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col + 1; r < n; r++) {
+      if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+    }
+    if (Math.abs(M[piv][col]) < 1e-12) {
+      // Check consistency after eliminating remaining rows
+      for (let r = col; r < n; r++) {
+        const allZero = M[r].slice(0, n).every((v) => Math.abs(v) < 1e-11);
+        if (allZero && Math.abs(M[r][n]) > 1e-10) return { kind: "inconsistent" };
+      }
+      return { kind: "underdetermined" };
+    }
+    if (piv !== col) {
+      [M[col], M[piv]] = [M[piv], M[col]];
+      detSign = -detSign;
+    }
+    const pivVal = M[col][col];
+    detProd *= pivVal;
+    for (let r = col + 1; r < n; r++) {
+      const factor = M[r][col] / pivVal;
+      for (let c = col; c <= n; c++) {
+        M[r][c] -= factor * M[col][c];
+      }
+    }
+  }
+  const x = new Array<number>(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let sum = M[i][n];
+    for (let j = i + 1; j < n; j++) sum -= M[i][j] * x[j];
+    x[i] = sum / M[i][i];
+  }
+  return { kind: "unique", x, det: detSign * detProd };
+}
+
 function trySolve2x2LinearSystem(prompt: string): GeneralCognitionResult | null {
-  // Support optional leading "If / Given / Suppose" and optional trailing ", what is <expr>?" or "<expr>=?"
+  // General N x N linear system solver (2 <= N <= 5) with optional leading "If/Given" and trailing ", what is <expr>?"
   let work = prompt.trim();
   let targetExpr: string | null = null;
   const askTailM =
@@ -105,62 +138,65 @@ function trySolve2x2LinearSystem(prompt: string): GeneralCognitionResult | null 
   }
   const cleaned = work
     .replace(/^(?:please\s+)?(?:if|given(?:\s+that)?|suppose(?:\s+that)?|when|let)\s+/i, "")
-    .replace(/^(?:please\s+)?(?:solve|find)\s+(?:the\s+)?(?:system\s+of\s+(?:linear\s+)?equations?|for\s+[a-z]\s+and\s+[a-z])\s*[:,-]?\s*/i, "")
+    .replace(/^(?:please\s+)?(?:solve|find)\s+(?:the\s+)?(?:system\s+of\s+(?:linear\s+)?equations?|for\s+[a-z,\s]+)\s*[:,-]?\s*/i, "")
     .replace(/[?.!]+$/g, "")
     .trim();
-  if ((cleaned.match(/=/g) || []).length !== 2) return null;
-  const parts = cleaned.split(/\s*(?:,|\band\b|;|\n)\s*/i).filter((p) => p.includes("="));
-  if (parts.length !== 2) return null;
+  const eqCount = (cleaned.match(/=/g) || []).length;
+  if (eqCount < 2 || eqCount > 5) return null;
+  const parts = cleaned
+    .split(/\s*(?:,\s*and\s+|,|\band\b|;|\n)\s*/i)
+    .map((p) => p.trim())
+    .filter((p) => p.includes("="));
+  if (parts.length !== eqCount) return null;
 
-  const vars = [...new Set((parts.join(" ").match(/[a-zA-Z]/g) || []).map((c) => c.toLowerCase()))];
-  if (vars.length !== 2) return null;
-  vars.sort();
-  const [v1, v2] = vars;
+  const vars = [...new Set((parts.join(" ").match(/[a-zA-Z]/g) || []).map((c) => c.toLowerCase()))].sort();
+  if (vars.length !== eqCount) return null;
 
-  const eqs: LinearEq2[] = [];
+  const A: number[][] = [];
+  const bVec: number[] = [];
+  const raws: string[] = [];
   for (const p of parts) {
-    const [lhsRaw, rhsRaw] = p.split("=");
-    if (!lhsRaw || !rhsRaw) return null;
-    const lhs = parseLinearSide(lhsRaw, v1, v2);
-    const rhs = parseLinearSide(rhsRaw, v1, v2);
+    const eqParts = p.split("=");
+    if (eqParts.length !== 2 || !eqParts[0] || !eqParts[1]) return null;
+    const lhs = parseLinearSideN(eqParts[0], vars);
+    const rhs = parseLinearSideN(eqParts[1], vars);
     if (!lhs || !rhs) return null;
-    eqs.push({
-      a: lhs.a - rhs.a,
-      b: lhs.b - rhs.b,
-      c: rhs.constTerm - lhs.constTerm,
-      raw: p.trim(),
-    });
+    A.push(lhs.coeffs.map((c, i) => c - rhs.coeffs[i]));
+    bVec.push(rhs.constTerm - lhs.constTerm);
+    raws.push(p);
   }
 
-  const det = eqs[0].a * eqs[1].b - eqs[1].a * eqs[0].b;
-  if (Math.abs(det) < 1e-12) {
-    const detX = eqs[0].c * eqs[1].b - eqs[1].c * eqs[0].b;
+  const solved = solveGaussianElimination(A, bVec);
+  const routeName = vars.length === 2 ? "math:linear_system_2x2" : "math:linear_system_nxn";
+  if (solved.kind !== "unique") {
     return {
       handled: true,
-      route: "math:linear_system_2x2",
+      route: routeName,
       answer:
-        Math.abs(detX) < 1e-12
-          ? `The system (\`${eqs[0].raw}\`, \`${eqs[1].raw}\`) has **infinitely many solutions** (dependent lines, determinant $\\Delta = 0$).`
-          : `The system (\`${eqs[0].raw}\`, \`${eqs[1].raw}\`) has **no solution** (parallel inconsistent lines, determinant $\\Delta = 0$).`,
+        solved.kind === "underdetermined"
+          ? `The system (${raws.map((r) => `\`${r}\``).join(", ")}) has **infinitely many solutions** (rank-deficient, determinant $\\Delta = 0$).`
+          : `The system (${raws.map((r) => `\`${r}\``).join(", ")}) has **no solution** (inconsistent linear equations, determinant $\\Delta = 0$).`,
     };
   }
 
-  const val1 = (eqs[0].c * eqs[1].b - eqs[1].c * eqs[0].b) / det;
-  const val2 = (eqs[0].a * eqs[1].c - eqs[1].a * eqs[0].c) / det;
-  const check1 = eqs[0].a * val1 + eqs[0].b * val2;
-  const check2 = eqs[1].a * val1 + eqs[1].b * val2;
-  const evalOut = targetExpr ? evalSafeTwoVarExpr(targetExpr, v1, val1, v2, val2) : null;
+  const solPairs = vars.map((v, i) => `**${v} = ${fmtNum(solved.x[i])}**`).join(", ");
+  const evalOut = targetExpr ? evalSafeMultiVarExpr(targetExpr, vars, solved.x) : null;
   const targetHeader =
-    targetExpr && evalOut !== null ? `**${targetExpr} = ${fmtNum(evalOut)}** *(from **${v1} = ${fmtNum(val1)}**, **${v2} = ${fmtNum(val2)}**)*\n\n` : `**Solution:** **${v1} = ${fmtNum(val1)}**, **${v2} = ${fmtNum(val2)}**\n\n`;
+    targetExpr && evalOut !== null
+      ? `**${targetExpr} = ${fmtNum(evalOut)}** *(from ${solPairs})*\n\n`
+      : `**Solution:** ${solPairs}\n\n`;
+  const residuals = A.map((row, i) => {
+    const lhsVal = row.reduce((acc, c, j) => acc + c * solved.x[j], 0);
+    return `• Residual check ${i + 1} (\`${raws[i]}\`): \`LHS - RHS = ${fmtNum(lhsVal - bVec[i])}\``;
+  });
 
   return {
     handled: true,
-    route: "math:linear_system_2x2",
+    route: routeName,
     answer:
       targetHeader +
-      `• Cramer / Gaussian determinant: $\\Delta = (${fmtNum(eqs[0].a)})(${fmtNum(eqs[1].b)}) - (${fmtNum(eqs[1].a)})(${fmtNum(eqs[0].b)}) = ${fmtNum(det)}$\n` +
-      `• Residual check 1: \`${fmtNum(eqs[0].a)}(${fmtNum(val1)}) + (${fmtNum(eqs[0].b)})(${fmtNum(val2)}) = ${fmtNum(check1)}\`\n` +
-      `• Residual check 2: \`${fmtNum(eqs[1].a)}(${fmtNum(val1)}) + (${fmtNum(eqs[1].b)})(${fmtNum(val2)}) = ${fmtNum(check2)}\``,
+      `• Gaussian determinant: $\\Delta = ${fmtNum(solved.det)}$\n` +
+      residuals.join("\n"),
   };
 }
 
@@ -429,13 +465,20 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   const sysHit = trySolve2x2LinearSystem(prompt);
   if (sysHit) return sysHit;
 
-  // 1b. Univariate Quadratic Equation Solver ("solve x^2 - 5x + 6 = 0", "roots of 2x^2 + 3x - 2 = 0")
+  // 1b. Univariate Quadratic Equation & Parabola Vertex Solver ("solve x^2 - 5x + 6 = 0", "what are the roots and vertex of f(x) = x^2 - 7x + 10?")
   const quadClean = prompt
-    .replace(/^(?:please\s+)?(?:solve|find\s+(?:the\s+)?(?:roots|solutions|zeros)\s+of)\s*(?:for\s+x\s*[:,-]?\s*)?/i, "")
+    .replace(
+      /^(?:please\s+)?(?:what\s+(?:are|is)\s+(?:the\s+)?|solve|find\s+(?:the\s+)?|compute\s+(?:the\s+)?)(?:(?:roots?|solutions?|zeros?|vertex|minimum|maximum|extrema)(?:\s+(?:and|&)\s+(?:the\s+)?(?:roots?|solutions?|zeros?|vertex|minimum|maximum))?\s+(?:of|for)\s+)?(?:for\s+x\s*[:,-]?\s*)?(?:(?:f|g|p|q)\s*\(\s*x\s*\)\s*=\s*|y\s*=\s*)?/i,
+      "",
+    )
     .replace(/[?.!]+$/g, "")
     .trim();
-  if (/x\^2|x²|x\*\*2/i.test(quadClean) && (quadClean.match(/=/g) || []).length <= 1) {
-    const [lhsQ, rhsQ = "0"] = quadClean.replace(/x²/gi, "x^2").split("=");
+  if (
+    !/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|prove|disprove)\b/i.test(lo) &&
+    /x\^2|x²|x\*\*2/i.test(quadClean) &&
+    (quadClean.match(/=/g) || []).length <= 1
+  ) {
+    const [lhsQ, rhsQ = "0"] = quadClean.replace(/x²/gi, "x^2").replace(/x\*\*2/gi, "x^2").split("=");
     const pL = parseUnivariatePolynomial(lhsQ, "x");
     const pR = parseUnivariatePolynomial(rhsQ, "x");
     if (pL && pR) {
@@ -448,12 +491,14 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
         const c = coeffAt(pL, 0) - coeffAt(pR, 0);
         if (Math.abs(a) > 1e-12) {
           const disc = b * b - 4 * a * c;
+          const vx = -b / (2 * a);
+          const vy = a * vx * vx + b * vx + c;
+          const vertexLine = `\n• **Vertex (${a > 0 ? "global minimum" : "global maximum"}):** **(${fmtNum(vx)}, ${fmtNum(vy)})**`;
           if (Math.abs(disc) < 1e-12) {
-            const r = -b / (2 * a);
             return {
               handled: true,
               route: "math:quadratic_equation",
-              answer: `**Repeated real root:** **x = ${fmtNum(r)}** *(discriminant $\\Delta = b^2 - 4ac = 0$)*`,
+              answer: `**Repeated real root:** **x = ${fmtNum(vx)}** *(discriminant $\\Delta = b^2 - 4ac = 0$)*${vertexLine}`,
             };
           }
           if (disc > 0) {
@@ -466,17 +511,18 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
               route: "math:quadratic_equation",
               answer:
                 `**Roots:** **x = ${fmtNum(loR)}** and **x = ${fmtNum(hiR)}**\n\n` +
+                `• **Vertex (${a > 0 ? "minimum" : "maximum"}):** **(${fmtNum(vx)}, ${fmtNum(vy)})**\n` +
                 `• Discriminant: $\\Delta = (${fmtNum(b)})^2 - 4(${fmtNum(a)})(${fmtNum(c)}) = ${fmtNum(disc)}$\n` +
                 `• Quadratic formula: $x = \\frac{-b \\pm \\sqrt{\\Delta}}{2a}$`,
             };
           }
-          const realPart = -b / (2 * a);
+          const realPart = vx;
           const imagPart = Math.abs(Math.sqrt(-disc) / (2 * a));
           return {
             handled: true,
             route: "math:quadratic_equation",
             answer:
-              `**Complex conjugate roots:** **x = ${fmtNum(realPart)} ± ${fmtNum(imagPart)}i** *(discriminant $\\Delta = ${fmtNum(disc)} < 0$)*`,
+              `**Complex conjugate roots:** **x = ${fmtNum(realPart)} ± ${fmtNum(imagPart)}i** *(discriminant $\\Delta = ${fmtNum(disc)} < 0$)*${vertexLine}`,
           };
         }
       }
