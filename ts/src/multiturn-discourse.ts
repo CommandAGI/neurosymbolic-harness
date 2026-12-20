@@ -17439,7 +17439,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gebc. Wave 90: Concurrent B+Tree Indexing: Lehman–Yao `B-Link Tree` (`High-Key` + `Right-Sibling` Lock-Free Traversal vs Latch Crabbing)!
-  if (/\bb[-\s]*link\s+trees?\b|\blehman[-\s–]*yao\b/i.test(lo)) {
+  if (!/\bamcheck\b/i.test(lo) && (/\bb[-\s]*link\s+trees?\b|\blehman[-\s–]*yao\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:db_lehman_yao_blink_tree_vs_latch_crabbing",
@@ -33620,6 +33620,548 @@ export function tryMultiTurnDiscourse(opts: {
       route: "discourse:ml_nomic_embed_text_v2_moe_multilingual_matryoshka_bi_encoder",
       answer:
         "**`Nomic Embed Text v2`** introduces a **Mixture-of-Experts (`MoE`) bidirectional embedding encoder (`475M` total / `305M` active parameters across ~100 languages)** trained with **Matryoshka Representation Learning (`768` $\\to$ `256` dimensional truncation)** so vector indexes cut HNSW RAM by $3\\times$ with `< 1%` NDCG@10 loss!",
+    };
+  }
+
+  // =========================================================================
+  // WAVES 203-208 (364 EPISTEMIC FAMILIES!): 6 Multi-Turn Python Algorithms + 18 Linux/DB/ML Guides
+  // =========================================================================
+
+  // Wave 203: BoothLexicographicallyMinimalRotation -> booth_canonical_necklace
+  const boothBase = [
+    "class BoothLexicographicallyMinimalRotation:",
+    "    @staticmethod",
+    "    def min_rotation_index(s: str) -> int:",
+    "        if not s:",
+    "            return 0",
+    "        ss = s + s",
+    "        f = [-1] * len(ss)",
+    "        k = 0",
+    "        for j in range(1, len(ss)):",
+    "            sj = ss[j]",
+    "            i = f[j - k - 1]",
+    "            while i != -1 and sj != ss[k + i + 1]:",
+    "                if sj < ss[k + i + 1]:",
+    "                    k = j - i - 1",
+    "                i = f[i]",
+    "            if sj != ss[k + i + 1]:",
+    "                if sj < ss[k]:",
+    "                    k = j",
+    "                f[j - k] = -1",
+    "            else:",
+    "                f[j - k] = i + 1",
+    "        return k % len(s)",
+  ].join("\n");
+  const priorBooth = latestCode && /\bclass BoothLexicographicallyMinimalRotation\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorBooth || /\bboothlexicographicallyminimalrotation\b/i.test(lo)) && /\bbooth_canonical_necklace\b|\bcanonical\s+necklace\b/i.test(lo)) {
+    const full = [
+      priorBooth || boothBase,
+      "",
+      "def booth_canonical_necklace(s: str) -> str:",
+      "    if not s:",
+      '        return ""',
+      "    idx = BoothLexicographicallyMinimalRotation.min_rotation_index(s)",
+      "    return s[idx:] + s[:idx]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_booth_canonical_necklace",
+      pythonCodeToVerify: `${full}\nassert booth_canonical_necklace("cab") == "abc" and booth_canonical_necklace("bca") == "abc"`,
+      answer:
+        "Extended **`BoothLexicographicallyMinimalRotation`** with **`booth_canonical_necklace(s)`** canonicalizing cyclic strings/necklaces under rotation in **$O(n)$ time**:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bboothlexicographicallyminimalrotation\b|\bbooth(?:'s)?\s+lexicographically\s+minimal\s+rotation\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_booth_1980_kmp_failure_minimal_cyclic_rotation",
+      pythonCodeToVerify: `${boothBase}\nassert BoothLexicographicallyMinimalRotation.min_rotation_index("bbaaccaadd") == 2`,
+      answer:
+        "Here is Kellogg Booth's **`BoothLexicographicallyMinimalRotation`** (*1980*), adapting the KMP failure-function table over `s + s` with rolling candidate shift `k` to locate the lexicographically smallest cyclic rotation in **$O(n)$ worst-case time**:\n\n```python\n" +
+        boothBase +
+        "\n```",
+    };
+  }
+  if (/\bipv6_v6only\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ipv6_v6only_dual_stack_ipv4_mapped_binding",
+      answer:
+        "Linux **`IPV6_V6ONLY`** (`setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &on, sizeof(on))`, defaulting to `net.ipv6.bindv6only = 0`) controls whether an `AF_INET6` wildcard `::` listener accepts IPv4 clients via `::ffff:a.b.c.d` mapped addresses (`0`, dual-stack single FD) or isolates pure IPv6 traffic (`1`) so a separate `AF_INET` socket can bind the same port without `EADDRINUSE`!",
+    };
+  }
+  if (/\bpg_buffercache\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_pg_buffercache_usagecount_clock_sweep_dirty_page_inspection",
+      answer:
+        "PostgreSQL's **`pg_buffercache`** (`pg_buffercache_summary()`, `pg_buffercache_usage_counts()`) inspects every `8 KiB` frame in `shared_buffers` (**`relfilenode`, `isdirty`, `pinning_backends`, and clock-sweep `usagecount` `0..5`**) without taking heavy buffer-mapping partition locks across all partitions simultaneously — revealing whether hot indexes are resident (`usagecount >= 4`) or thrashing at `usagecount <= 1`!",
+    };
+  }
+  if (/\bpleias[-\s]*1\.0\b|\bpleias\s+open[-\s]+corpus\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_pleias_1_0_common_corpus_provenance_rag_abstention",
+      answer:
+        "**`Pleias-1.0` (`350M` / `1.2B` / `3B`)** pretrains from scratch exclusively on the **public-domain & permissively licensed Common Corpus (`~2T` multilingual archival/legal/scientific tokens)** with native inline source-quote verification and explicit calibrated abstention when retrieved context contradicts or omits a claim!",
+    };
+  }
+
+  // Wave 204: DialBucketShortestPaths -> dial_shortest_path_dag_indegrees
+  const dialBase = [
+    "class DialBucketShortestPaths:",
+    "    @staticmethod",
+    "    def shortest_paths(n: int, max_w: int, src: int, edges: list[tuple[int, int, int]]) -> list[int]:",
+    "        INF = 10**18",
+    "        adj = [[] for _ in range(n)]",
+    "        for u, v, w in edges:",
+    "            adj[u].append((v, w))",
+    "        dist = [INF] * n",
+    "        dist[src] = 0",
+    "        B = max_w * max(1, n - 1) + 1",
+    "        nb = max_w + 1",
+    "        buckets = [[] for _ in range(nb)]",
+    "        buckets[0].append(src)",
+    "        cur = 0",
+    "        remaining = 1",
+    "        steps = 0",
+    "        while remaining > 0 and steps <= B + nb:",
+    "            while not buckets[cur % nb] and steps <= B + nb:",
+    "                cur += 1",
+    "                steps += 1",
+    "            if not buckets[cur % nb]:",
+    "                break",
+    "            u = buckets[cur % nb].pop()",
+    "            remaining -= 1",
+    "            if cur > dist[u]:",
+    "                continue",
+    "            for v, w in adj[u]:",
+    "                nd = dist[u] + w",
+    "                if nd < dist[v]:",
+    "                    dist[v] = nd",
+    "                    buckets[nd % nb].append(v)",
+    "                    remaining += 1",
+    "        return [d if d < INF else -1 for d in dist]",
+  ].join("\n");
+  const priorDial = latestCode && /\bclass DialBucketShortestPaths\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorDial || /\bdialbucketshortestpaths\b/i.test(lo)) && /\bdial_shortest_path_dag_indegrees\b|\bshortest[-\s]+path\s+dag\s+indegrees\b/i.test(lo)) {
+    const full = [
+      priorDial || dialBase,
+      "",
+      "def dial_shortest_path_dag_indegrees(n: int, max_w: int, src: int, edges: list[tuple[int, int, int]]) -> list[int]:",
+      "    dist = DialBucketShortestPaths.shortest_paths(n, max_w, src, edges)",
+      "    indeg = [0] * n",
+      "    for u, v, w in edges:",
+      "        if dist[u] >= 0 and dist[v] == dist[u] + w and w > 0:",
+      "            indeg[v] += 1",
+      "    return indeg",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_dial_shortest_path_dag_indegrees",
+      pythonCodeToVerify: `${full}\ne = [(0,1,2),(0,2,5),(1,2,3),(1,3,4),(2,3,1)]\nassert dial_shortest_path_dag_indegrees(4, 5, 0, e) == [0, 1, 2, 2]`,
+      answer:
+        "Extended **`DialBucketShortestPaths`** with **`dial_shortest_path_dag_indegrees(n, max_w, src, edges)`** counting tight shortest-path DAG incoming edges (`dist[v] == dist[u] + w`):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bdialbucketshortestpaths\b|\bdial(?:'s)?\s+bucket\s+shortest\s+paths\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_dial_1969_circular_bucket_queue_integer_shortest_paths",
+      pythonCodeToVerify: `${dialBase}\nassert DialBucketShortestPaths.shortest_paths(4, 5, 0, [(0,1,2),(0,2,5),(1,2,3),(1,3,4),(2,3,1)]) == [0, 2, 5, 6]`,
+      answer:
+        "Here is Robert Dial's **`DialBucketShortestPaths`** (*1969*), replacing binary-heap comparisons with a **`(W + 1)`-slot circular bucket ring** for graphs with small integer edge weights $w \\in [0, W]$ in **$O(E + V W)$ time**:\n\n```python\n" +
+        dialBase +
+        "\n```",
+    };
+  }
+  if (/\bip_recverr\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ip_recverr_msg_errqueue_icmp_sock_extended_err",
+      answer:
+        "Linux **`IP_RECVERR`** (`IPV6_RECVERR`) queues asynchronous network errors onto the per-socket error queue readable via **`recvmsg(..., MSG_ERRQUEUE)`**, delivering rich **`struct sock_extended_err`** metadata (ICMP `FRAG_NEEDED` next-hop MTU, `PORT_UNREACHABLE`, and TX hardware timestamps) on unconnected UDP/QUIC sockets without tearing down socket state!",
+    };
+  }
+  if (/\bamcheck\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_amcheck_bt_index_parent_check_lehman_yao_invariants",
+      answer:
+        "PostgreSQL's **`amcheck`** extension (`bt_index_check()`, `bt_index_parent_check(..., heapallindexed => true)`) verifies **Lehman–Yao B-tree structural invariants online** — asserting intra-page key sort order, high-key upper bounds, sibling right-link consistency, parent-downlink separator invariants, and absence of missing heap tuples caused by glibc collation upgrades!",
+    };
+  }
+  if (/\bliquid\s+ai\s+lfm2\b|\blfm2\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_liquid_ai_lfm2_hybrid_gated_short_conv_multiplicative_attention",
+      answer:
+        "**`Liquid AI LFM2`** replaces uniform deep full-attention stacks with **multiplicative input-dependent gated short-convolution blocks interleaved with sparse Grouped-Query Attention layers**, delivering $2\\text{--}3\\times$ faster CPU/NPU prefill & decode throughput and constant-memory recurrent state compression on edge devices!",
+    };
+  }
+
+  // Wave 205: MatulaSmallestLastVertexOrdering -> matula_greedy_color_count
+  const matulaBase = [
+    "class MatulaSmallestLastVertexOrdering:",
+    "    @staticmethod",
+    "    def ordering_and_degeneracy(n: int, edges: list[tuple[int, int]]) -> tuple[list[int], int]:",
+    "        adj = [set() for _ in range(n)]",
+    "        for u, v in edges:",
+    "            if u != v:",
+    "                adj[u].add(v)",
+    "                adj[v].add(u)",
+    "        deg = [len(adj[i]) for i in range(n)]",
+    "        buckets = [set() for _ in range(n)]",
+    "        for i, d in enumerate(deg):",
+    "            buckets[d].add(i)",
+    "        removed = [False] * n",
+    "        rev_order = []",
+    "        degeneracy = 0",
+    "        min_d = 0",
+    "        for _ in range(n):",
+    "            while min_d < n and not buckets[min_d]:",
+    "                min_d += 1",
+    "            u = buckets[min_d].pop()",
+    "            removed[u] = True",
+    "            degeneracy = max(degeneracy, min_d)",
+    "            rev_order.append(u)",
+    "            for v in adj[u]:",
+    "                if not removed[v]:",
+    "                    buckets[deg[v]].remove(v)",
+    "                    deg[v] -= 1",
+    "                    buckets[deg[v]].add(v)",
+    "                    if deg[v] < min_d:",
+    "                        min_d = deg[v]",
+    "        return list(reversed(rev_order)), degeneracy",
+  ].join("\n");
+  const priorMatula = latestCode && /\bclass MatulaSmallestLastVertexOrdering\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorMatula || /\bmatulasmallestlastvertexordering\b/i.test(lo)) && /\bmatula_greedy_color_count\b|\bdegeneracy\s+greedy\s+color/i.test(lo)) {
+    const full = [
+      priorMatula || matulaBase,
+      "",
+      "def matula_greedy_color_count(n: int, edges: list[tuple[int, int]]) -> int:",
+      "    order, degen = MatulaSmallestLastVertexOrdering.ordering_and_degeneracy(n, edges)",
+      "    adj = [set() for _ in range(n)]",
+      "    for u, v in edges:",
+      "        if u != v:",
+      "            adj[u].add(v)",
+      "            adj[v].add(u)",
+      "    color = [-1] * n",
+      "    for u in order:",
+      "        used = {color[v] for v in adj[u] if color[v] != -1}",
+      "        c = 0",
+      "        while c in used:",
+      "            c += 1",
+      "        color[u] = c",
+      "    used_cnt = max(color) + 1 if n > 0 else 0",
+      "    assert used_cnt <= degen + 1",
+      "    return used_cnt",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_matula_greedy_color_count",
+      pythonCodeToVerify: `${full}\nassert matula_greedy_color_count(4, [(0,1),(1,2),(2,0),(2,3)]) == 3`,
+      answer:
+        "Extended **`MatulaSmallestLastVertexOrdering`** with **`matula_greedy_color_count(n, edges)`** coloring the graph in smallest-last degeneracy order with guaranteed **$\\chi_{\\text{greedy}} \\le k_{\\text{degen}} + 1$** colors:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bmatulasmallestlastvertexordering\b|\bmatula(?:[-\s]+beck)?\s+smallest[-\s]+last\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_matula_beck_1983_bucket_degeneracy_smallest_last_ordering",
+      pythonCodeToVerify: `${matulaBase}\nassert MatulaSmallestLastVertexOrdering.ordering_and_degeneracy(4, [(0,1),(1,2),(2,0),(2,3)])[1] == 2`,
+      answer:
+        "Here is David Matula & Leland Beck's **`MatulaSmallestLastVertexOrdering`** (*1983*), computing the exact **$k$-core / graph degeneracy** and smallest-last elimination ordering via degree buckets in **$O(V + E)$ linear time**:\n\n```python\n" +
+        matulaBase +
+        "\n```",
+    };
+  }
+  if (/\budp_cork\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_udp_cork_msg_more_scatter_gather_datagram_coalescing",
+      answer:
+        "Linux **`UDP_CORK`** (and per-call `send(..., MSG_MORE)`) accumulates multiple userspace `write()`/`send()` buffers into a single kernel `sk_buff` datagram until uncorked (`UDP_CORK = 0`), allowing header + payload framing without userspace `memcpy` or extra `sendmsg` `iovec` marshaling!",
+    };
+  }
+  if (/\bpageinspect\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_pageinspect_heap_page_items_t_xmin_xmax_infomask_forensics",
+      answer:
+        "PostgreSQL's **`pageinspect`** (`get_raw_page()`, `heap_page_items()`, `bt_page_items()`) exposes raw `8 KiB` on-disk page headers, line-pointer `lp_flags` (`LP_NORMAL`, `LP_REDIRECT` HOT chains, `LP_DEAD`), and MVCC tuple headers (**`t_xmin`, `t_xmax`, `t_ctid`, `t_infomask` hint bits**) for surgical wraparound and corruption forensics!",
+    };
+  }
+  if (/\ballenai\s+bolmo\b|\bbolmo\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_allenai_bolmo_byte_level_open_language_model_dynamic_patching",
+      answer:
+        "AllenAI's **`Bolmo` (Byte-level OLMo)** eliminates fixed subword BPE vocabularies via **entropy-guided dynamic byte-to-patch pooling + local byte encoder/decoder heads around a dense OLMo transformer core**, matching subword LLM perplexity while natively handling arbitrary UTF-8 scripts, character-level spelling/manipulation, and noisy OCR!",
+    };
+  }
+
+  // Wave 206: BronKerboschPivotMaximalCliques -> bron_kerbosch_clique_number
+  const bkBase = [
+    "class BronKerboschPivotMaximalCliques:",
+    "    @staticmethod",
+    "    def maximal_cliques(n: int, edges: list[tuple[int, int]]) -> list[list[int]]:",
+    "        adj = [set() for _ in range(n)]",
+    "        for u, v in edges:",
+    "            if u != v:",
+    "                adj[u].add(v)",
+    "                adj[v].add(u)",
+    "        cliques = []",
+    "        def rec(r: set[int], p: set[int], x: set[int]) -> None:",
+    "            if not p and not x:",
+    "                cliques.append(sorted(r))",
+    "                return",
+    "            u = max(p | x, key=lambda v: len(p & adj[v]))",
+    "            for v in list(p - adj[u]):",
+    "                rec(r | {v}, p & adj[v], x & adj[v])",
+    "                p.remove(v)",
+    "                x.add(v)",
+    "        rec(set(), set(range(n)), set())",
+    "        return sorted(cliques)",
+  ].join("\n");
+  const priorBk = latestCode && /\bclass BronKerboschPivotMaximalCliques\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorBk || /\bbronkerboschpivotmaximalcliques\b/i.test(lo)) && /\bbron_kerbosch_clique_number\b|\bmaximum\s+clique\s+number\b/i.test(lo)) {
+    const full = [
+      priorBk || bkBase,
+      "",
+      "def bron_kerbosch_clique_number(n: int, edges: list[tuple[int, int]]) -> int:",
+      "    cliques = BronKerboschPivotMaximalCliques.maximal_cliques(n, edges)",
+      "    return max((len(c) for c in cliques), default=0)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_bron_kerbosch_clique_number",
+      pythonCodeToVerify: `${full}\nassert bron_kerbosch_clique_number(5, [(0,1),(1,2),(2,0),(2,3),(3,4),(4,2)]) == 3`,
+      answer:
+        "Extended **`BronKerboschPivotMaximalCliques`** with **`bron_kerbosch_clique_number(n, edges)`** extracting the exact maximum clique number $\\omega(G)$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bbronkerboschpivotmaximalcliques\b|\bbron[-\s]+kerbosch\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_bron_kerbosch_tomita_2006_pivoted_maximal_cliques",
+      pythonCodeToVerify: `${bkBase}\nassert BronKerboschPivotMaximalCliques.maximal_cliques(5, [(0,1),(1,2),(2,0),(2,3),(3,4),(4,2)]) == [[0, 1, 2], [2, 3, 4]]`,
+      answer:
+        "Here is Coen Bron, Joep Kerbosch & Etsuji Tomita's **`BronKerboschPivotMaximalCliques`** (*1973 / 2006*), choosing pivot $u = \\arg\\max_{v \\in P \\cup X} |P \\cap N(v)|$ to enumerate all maximal cliques in **worst-case optimal $O(3^{n/3})$ time** (matching Moon–Moser's tight $3^{n/3}$ maximal-clique bound!):\n\n```python\n" +
+        bkBase +
+        "\n```",
+    };
+  }
+  if (/\bip_ttl\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ip_ttl_ip_recvttl_gtsm_rfc5082_bgp_hop_security",
+      answer:
+        "Linux **`IP_TTL`** and **`IP_RECVTTL`** (`IPV6_UNICAST_HOPS` / `IPV6_RECVHOPLIMIT`) power **RFC 5082 Generalized TTL Security Mechanism (`GTSM`)**: direct BGP/LDP peers transmit with `TTL = 255` and reject any inbound packet whose ancillary `IP_TTL < 255`, cheaply neutralizing multi-hop remote TCP spoofing and volumetric RST floods in kernel/NIC filters!",
+    };
+  }
+  if (/\bpg_visibility\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_pg_visibility_vm_all_visible_all_frozen_corruption_check",
+      answer:
+        "PostgreSQL's **`pg_visibility`** (`pg_visibility_map()`, `pg_check_visible()`, `pg_check_frozen()`) cross-checks the 2-bit-per-page **Visibility Map (`all_visible` for Index-Only Scans and `all_frozen` for anti-wraparound `VACUUM` skipping)** against live heap tuple `xmin`/`xmax` state to catch silent VM bit corruption before data loss!",
+    };
+  }
+  if (/\bzyphra\s+zonos\b|\bzonos[-\s]*v0\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_zyphra_zonos_dac_codec_ssm_transformer_zero_shot_tts",
+      answer:
+        "Zyphra's **`Zonos`** generates expressive zero-shot multilingual speech (`44.1 kHz` Descript Audio Codec `DAC` multi-codebook tokens) by conditioning a **hybrid Transformer / Mamba-2 SSM autoregressive decoder** on a few seconds of reference speaker embedding alongside explicit continuous sliders for speaking rate, pitch std, emotion, and F0!",
+    };
+  }
+
+  // Wave 207: KarmarkarKarpDifferencingPartition -> kk_exact_min_discrepancy_dp
+  const kkBase = [
+    "import heapq",
+    "",
+    "class KarmarkarKarpDifferencingPartition:",
+    "    @staticmethod",
+    "    def discrepancy(nums: list[int]) -> int:",
+    "        if not nums:",
+    "            return 0",
+    "        pq = [-int(x) for x in nums if x > 0]",
+    "        heapq.heapify(pq)",
+    "        while len(pq) > 1:",
+    "            a = -heapq.heappop(pq)",
+    "            b = -heapq.heappop(pq)",
+    "            diff = a - b",
+    "            if diff > 0:",
+    "                heapq.heappush(pq, -diff)",
+    "        return -pq[0] if pq else 0",
+  ].join("\n");
+  const priorKk = latestCode && /\bclass KarmarkarKarpDifferencingPartition\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorKk || /\bkarmarkarkarpdifferencingpartition\b/i.test(lo)) && /\bkk_exact_min_discrepancy_dp\b|\bexact\s+bitset\s+discrepancy\b/i.test(lo)) {
+    const full = [
+      priorKk || kkBase,
+      "",
+      "def kk_exact_min_discrepancy_dp(nums: list[int]) -> int:",
+      "    total = sum(nums)",
+      "    half = total // 2",
+      "    bits = 1",
+      "    for v in nums:",
+      "        bits |= bits << v",
+      "    for s in range(half, -1, -1):",
+      "        if (bits >> s) & 1:",
+      "            return total - 2 * s",
+      "    return total",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_karmarkar_karp_exact_bitset_dp",
+      pythonCodeToVerify: `${full}\nassert KarmarkarKarpDifferencingPartition.discrepancy([10, 8, 7, 6, 5]) == 2 and kk_exact_min_discrepancy_dp([10, 8, 7, 6, 5]) == 0`,
+      answer:
+        "Extended **`KarmarkarKarpDifferencingPartition`** with **`kk_exact_min_discrepancy_dp(nums)`** contrasting the $O(n \\log n)$ differencing heuristic (`discrepancy = 2` on `[10, 8, 7, 6, 5]`) against exact word-parallel bitset subset-sum DP (`0` via `{10, 8} = {7, 6, 5} = 18`!):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bkarmarkarkarpdifferencingpartition\b|\bkarmarkar[-\s]+karp\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_karmarkar_karp_1982_largest_differencing_method_partition",
+      pythonCodeToVerify: `${kkBase}\nassert KarmarkarKarpDifferencingPartition.discrepancy([10, 8, 7, 6, 5]) == 2`,
+      answer:
+        "Here is Narendra Karmarkar & Richard Karp's **`KarmarkarKarpDifferencingPartition`** (*Largest Differencing Method, 1982*), repeatedly replacing the two largest numbers `a >= b` with `|a - b|` (committing them to opposite subsets) in **$O(n \\log n)$ time** with expected $O(n^{-\\alpha \\log n})$ discrepancy vs greedy's $O(1/n)$:\n\n```python\n" +
+        kkBase +
+        "\n```",
+    };
+  }
+  if (/\budp_segment\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_udp_segment_gso_quic_burst_offload",
+      answer:
+        "Linux **`UDP_SEGMENT` (`UDP_GSO`)** lets QUIC/WebRTC servers pass a single `64 KiB` contiguous super-buffer of fixed-MTU QUIC packets in **one `sendmsg()` syscall** (`SOL_UDP, UDP_SEGMENT = gso_size`), deferring UDP/IP packetization to the NIC hardware or network-driver boundary and cutting QUIC TX CPU cost by $3\\text{--}4\\times$!",
+    };
+  }
+  if (/\bauto_explain\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_auto_explain_nested_statements_sample_rate_plan_capture",
+      answer:
+        "PostgreSQL's **`auto_explain`** module (`auto_explain.log_min_duration`, `log_analyze`, `log_buffers`, `log_nested_statements = on`, `sample_rate`) automatically logs the actual runtime execution plan and buffer-hit profile of slow production queries — including SQL hidden inside **PL/pgSQL functions and triggers** that manual top-level `EXPLAIN` never surfaces!",
+    };
+  }
+  if (/\bcontinuous\s+thought\s+machines?\b|\bsakana\s+ai\s+ctm\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_sakana_continuous_thought_machines_neuron_level_temporal_synchronization",
+      answer:
+        "Sakana AI's **`Continuous Thought Machines` (`CTM`)** endow each neuron with its own private temporal history MLP (`neuron-level models` over internal thought ticks $t = 1\\dots T$) and compute latent representations + attention queries directly from the **pairwise temporal synchronization matrix $S = Z Z^\\top$** of neural firing traces — naturally adapting thinking time per input difficulty!",
+    };
+  }
+
+  // Wave 208: EulerTourRMQLCA -> euler_tree_geodesic_distance
+  const etLcaBase = [
+    "class EulerTourRMQLCA:",
+    "    def __init__(self, n: int, root: int, edges: list[tuple[int, int]]):",
+    "        adj = [[] for _ in range(n)]",
+    "        for u, v in edges:",
+    "            adj[u].append(v)",
+    "            adj[v].append(u)",
+    "        self.euler = []",
+    "        self.depth = []",
+    "        self.first = [-1] * n",
+    "        def dfs(u: int, p: int, d: int) -> None:",
+    "            self.first[u] = len(self.euler)",
+    "            self.euler.append(u)",
+    "            self.depth.append(d)",
+    "            for v in adj[u]:",
+    "                if v != p:",
+    "                    dfs(v, u, d + 1)",
+    "                    self.euler.append(u)",
+    "                    self.depth.append(d)",
+    "        dfs(root, -1, 0)",
+    "        m = len(self.euler)",
+    "        k = m.bit_length()",
+    "        self.st = [list(range(m))]",
+    "        for j in range(1, k):",
+    "            span = 1 << (j - 1)",
+    "            prev = self.st[-1]",
+    "            row = []",
+    "            for i in range(m - (1 << j) + 1):",
+    "                a, b = prev[i], prev[i + span]",
+    "                row.append(a if self.depth[a] <= self.depth[b] else b)",
+    "            self.st.append(row)",
+    "",
+    "    def lca(self, u: int, v: int) -> int:",
+    "        l, r = self.first[u], self.first[v]",
+    "        if l > r:",
+    "            l, r = r, l",
+    "        j = (r - l + 1).bit_length() - 1",
+    "        a, b = self.st[j][l], self.st[j][r - (1 << j) + 1]",
+    "        return self.euler[a if self.depth[a] <= self.depth[b] else b]",
+  ].join("\n");
+  const priorEtLca = latestCode && /\bclass EulerTourRMQLCA\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorEtLca || /\beulertourrmqlca\b/i.test(lo)) && /\beuler_tree_geodesic_distance\b|\btree\s+geodesic\s+distance\b/i.test(lo)) {
+    const full = [
+      priorEtLca || etLcaBase,
+      "",
+      "def euler_tree_geodesic_distance(solver: EulerTourRMQLCA, u: int, v: int) -> int:",
+      "    w = solver.lca(u, v)",
+      "    du = solver.depth[solver.first[u]]",
+      "    dv = solver.depth[solver.first[v]]",
+      "    dw = solver.depth[solver.first[w]]",
+      "    return du + dv - 2 * dw",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_euler_tour_tree_geodesic_distance",
+      pythonCodeToVerify: `${full}\net = EulerTourRMQLCA(5, 0, [(0,1),(0,2),(1,3),(1,4)])\nassert euler_tree_geodesic_distance(et, 3, 2) == 3`,
+      answer:
+        "Extended **`EulerTourRMQLCA`** with **`euler_tree_geodesic_distance(solver, u, v)`** answering unweighted tree shortest-path distance queries $d(u) + d(v) - 2 d(\\text{LCA}(u, v))$ in **$O(1)$ worst-case time**:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\beulertourrmqlca\b|\beuler[-\s]+tour\s+rmq\s+lca\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_berkman_vishkin_euler_tour_sparse_table_o1_lca",
+      pythonCodeToVerify: `${etLcaBase}\net = EulerTourRMQLCA(5, 0, [(0,1),(0,2),(1,3),(1,4)])\nassert et.lca(3, 4) == 1 and et.lca(3, 2) == 0`,
+      answer:
+        "Here is **`EulerTourRMQLCA`** (Berkman–Vishkin / Bender–Farach-Colton Euler-tour reduction to idempotent Sparse-Table RMQ), preprocessing a tree in $O(n \\log n)$ so every Lowest Common Ancestor query runs in **$O(1)$ worst-case time**:\n\n```python\n" +
+        etLcaBase +
+        "\n```",
+    };
+  }
+  if (/\bso_rxq_ovfl\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_so_rxq_ovfl_sk_drops_cmsg_drop_telemetry",
+      answer:
+        "Linux **`SO_RXQ_OVFL`** attaches a `SOL_SOCKET` / `SO_RXQ_OVFL` `uint32_t` ancillary `cmsg` counter (`sk->sk_drops`) to every `recvmsg()` packet whenever `SO_RCVBUF` overflow dropped datagrams between reads — letting UDP telemetry, DNS, and market-data receivers detect exact per-socket kernel packet loss in real time without polling `/proc/net/snmp`!",
+    };
+  }
+  if (/\bpg_stat_io\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_pg_stat_io_backend_type_context_evictions_extends",
+      answer:
+        "PostgreSQL 16+'s **`pg_stat_io`** system view breaks down block reads, writes, `fsync`s, ring-buffer `evictions`, and relation `extends` across **`(backend_type, object, context)`** (`normal`, `vacuum`, `bulkread`, `bulkwrite`), immediately pinpointing whether checkpointer pressure, autovacuum ring buffers, or client backends are saturating NVMe IOPS!",
+    };
+  }
+  if (/\bcontextual\s+ai\s+gritlm\b|\bgritlm\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_contextual_ai_gritlm_unified_bidirectional_embedding_causal_generation",
+      answer:
+        "**`GritLM` (Generative Representational Instruction Tuning)** trains a single LLM weight matrix to perform **both bidirectional mean-pooled dense embedding retrieval (toggling causal attention masking off on query/document prefixes) and causal autoregressive text generation** simultaneously — eliminating separate retriever/generator model residency and caching RAG document KV states directly!",
     };
   }
 

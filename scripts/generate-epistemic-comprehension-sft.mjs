@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 33088;
+  const totalFamilies = 34216;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 352;
+    const kind = i % 364;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4472,6 +4472,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W197_202_SFT[kind - 340];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 352 && kind <= 363) {
+      const W203_208_SFT = [
+        [
+          "A radiantly heated ceramic tile has boundary heat flux 6000 W/m2, tile thickness 0.05 m, thermal conductivity 2 W/(m*K), and reference temperature span 30 K. Kirpichev heat-flux number is 1.5.",
+          "Kirpichev heat-flux number is 5",
+          "kirpichev_boundary_heat_flux_and_repair",
+        ],
+        [
+          "A convective spray-drying airstream has dry-bulb temperature 400 K and wet-bulb temperature 320 K. Gukhman evaporation number is 0.5.",
+          "Gukhman evaporation number is 0.2",
+          "gukhman_adiabatic_evaporation_and_repair",
+        ],
+        [
+          "A leaky-dielectric Taylor drop has permittivity 0.000000001 F/m, electric field 10000 V/m, drop radius 0.004 m, dynamic viscosity 0.001 Pa*s, and electroconvective speed 0.08 m/s. Saville number is 1.5.",
+          "Saville number is 5",
+          "saville_ehd_stress_and_repair",
+        ],
+        [
+          "A polymeric Cross dispersion has infinite-shear viscosity 0.2 Pa*s, zero-shear viscosity 2.2 Pa*s, Cross time constant 0.5 s, shear rate 4 1/s, and Cross exponent 2. Cross apparent viscosity is 1.5.",
+          "Cross apparent viscosity is 0.6",
+          "cross_shear_thinning_viscosity_and_repair",
+        ],
+        [
+          "A lubricating Sisko grease has infinite-shear viscosity 0.4 Pa*s, Sisko consistency 3.2, shear rate 4 1/s, and Sisko index 0.5. Sisko apparent viscosity is 0.9.",
+          "Sisko apparent viscosity is 2",
+          "sisko_high_shear_viscosity_and_repair",
+        ],
+        [
+          "An entangled Carreau polymer melt has infinite-shear viscosity 0.2 Pa*s, zero-shear viscosity 2.7 Pa*s, Carreau relaxation time 0.25 s, shear rate 3 1/s, and Carreau slope index 0. Carreau apparent viscosity is 0.9.",
+          "Carreau apparent viscosity is 2.2",
+          "carreau_shear_thinning_viscosity_and_repair",
+        ],
+        [
+          "A recirculating cooling-tower basin has measured water pH 8.4 and calcite saturation pH 7.6. Langelier saturation index is 0.2.",
+          "Langelier saturation index is 0.8",
+          "langelier_carbonate_saturation_and_repair",
+        ],
+        [
+          "A municipal boiler feedwater line has calcite saturation pH 7.5 and measured bulk pH 8.2. Ryznar stability index is 5.1.",
+          "Ryznar stability index is 6.8",
+          "ryznar_water_stability_and_repair",
+        ],
+        [
+          "A continuous chemostat bioreactor has maximum growth rate 0.9 1/h, substrate concentration 6 g/L, and Monod saturation constant 3 g/L. Monod specific growth rate is 0.25.",
+          "Monod specific growth rate is 0.6",
+          "monod_chemostat_growth_and_repair",
+        ],
+        [
+          "A phenol-degrading Haldane bioreactor has maximum growth rate 1.2 1/h, substrate concentration 4 g/L, saturation constant 2 g/L, and Haldane inhibition constant 8 g/L. Haldane growth rate is 0.2.",
+          "Haldane growth rate is 0.6",
+          "haldane_inhibited_growth_and_repair",
+        ],
+        [
+          "A Lineweaver-Burk enzyme assay has double-reciprocal slope 0.5, reciprocal intercept 0.25, and substrate molarity 2 mM. Lineweaver-Burk reaction velocity is 0.8.",
+          "Lineweaver-Burk reaction velocity is 2",
+          "lineweaver_burk_velocity_and_repair",
+        ],
+        [
+          "A nanopore Nernst-Planck channel has ion diffusivity 2, concentration gradient 5, reduced field factor 0.5, and local ion molarity 6 mM. Nernst-Planck ionic flux is 7.",
+          "Nernst-Planck ionic flux is 16",
+          "nernst_planck_ionic_flux_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W203_208_SFT[kind - 352];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

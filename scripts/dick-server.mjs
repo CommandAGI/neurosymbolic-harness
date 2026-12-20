@@ -5326,7 +5326,9 @@ const server = http.createServer(async (req, res) => {
           files: workspaces.listFiles(chatId),
         });
       }
-      const explicitTargetCidM = /\bon\s+(?:computer|vm|machine)\s+([a-zA-Z0-9_-]+)\b/i.exec(rawText);
+      const explicitTargetCidM =
+        /\b(?:on|in|inside)\s+(?:(?:computer|vm|virtual\s+machine|machine)\s+)?((?:uk|cw|vm)_[a-zA-Z0-9_-]+)\b/i.exec(rawText) ||
+        /\bon\s+(?:computer|vm|machine)\s+([a-zA-Z0-9_-]+)\b/i.exec(rawText);
       const chatHasComputerContext =
         Array.isArray(history) &&
         history.some((m) =>
@@ -5347,7 +5349,8 @@ const server = http.createServer(async (req, res) => {
       const isComputerActionPrompt =
         state.computers.length > 0 &&
         !isComputerSciencePhrase &&
-        (isNaturalFollowUpOsOp ||
+        (Boolean(explicitTargetCidM) ||
+          isNaturalFollowUpOsOp ||
           (!(/\b(program|code|function|script|slide|deck)\b/i.test(lo) && !/\b(terminal|computer|vm|desktop)\b/i.test(lo)) &&
             ((chatHasComputerContext && /^(click|open|launch|press|hit|tap|type|enter|navigate\s+to|go\s+to|visit)\b/i.test(lo)) ||
               /^(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop|terminal)\b/i.test(lo) ||

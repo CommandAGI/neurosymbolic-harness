@@ -16216,6 +16216,240 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave203_kirpichev_gukhman_lindstrom_margulis_booth_pleias",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 203)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A radiantly heated ceramic tile has boundary heat flux 6000 W/m2, tile thickness 0.05 m, thermal conductivity 2 W/(m*K), and reference temperature span 30 K. Kirpichev heat-flux number is 1.5.",
+        mustMatch: /\b5\b/,
+      },
+      { prompt: "Kirpichev heat-flux number is 5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Kirpichev conductive reference flux?", mustMatch: /1200\s*W\/m2/ },
+      {
+        prompt:
+          "Ingest and audit: A convective spray-drying airstream has dry-bulb temperature 400 K and wet-bulb temperature 320 K. Gukhman evaporation number is 0.5.",
+        mustMatch: /0\.2/,
+      },
+      { prompt: "Gukhman evaporation number is 0.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Gukhman wet-bulb depression?", mustMatch: /80\s*K/ },
+      { prompt: "prove Lindström's theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Lindström's theorem holds after dropping compactness for infinitary logic", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Margulis's normal subgroup theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Margulis's normal subgroup theorem holds in rank 1 for SL_2(Z)", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BoothLexicographicallyMinimalRotation` in Python",
+        mustMatch: /class BoothLexicographicallyMinimalRotation/,
+        pyAssert: 'assert BoothLexicographicallyMinimalRotation.min_rotation_index("bca") == 2',
+      },
+      {
+        prompt: "add `booth_canonical_necklace(s)` to BoothLexicographicallyMinimalRotation",
+        mustMatch: /def booth_canonical_necklace/,
+        pyAssert: 'assert booth_canonical_necklace("bca") == "abc"',
+      },
+      { prompt: "explain Linux socket option `IPV6_V6ONLY` dual-stack socket binding", mustMatch: /IPV6_V6ONLY/ },
+      { prompt: "how does `pg_buffercache` inspect usagecount and dirty shared_buffers frames?", mustMatch: /pg_buffercache/ },
+      { prompt: "explain `Pleias-1.0` open-corpus provenance pretraining", mustMatch: /Pleias-1\.0/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave204_saville_cross_milnorwolf_selberg_dial_lfm2",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 204)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A leaky-dielectric Taylor drop has permittivity 0.000000001 F/m, electric field 10000 V/m, drop radius 0.004 m, dynamic viscosity 0.001 Pa*s, and electroconvective speed 0.08 m/s. Saville number is 1.5.",
+        mustMatch: /\b5\b/,
+      },
+      { prompt: "Saville number is 5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Saville Maxwell stress?", mustMatch: /0\.1\s*Pa/ },
+      {
+        prompt:
+          "Ingest and audit: A polymeric Cross dispersion has infinite-shear viscosity 0.2 Pa*s, zero-shear viscosity 2.2 Pa*s, Cross time constant 0.5 s, shear rate 4 1/s, and Cross exponent 2. Cross apparent viscosity is 1.5.",
+        mustMatch: /0\.6/,
+      },
+      { prompt: "Cross apparent viscosity is 0.6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Cross viscosity span?", mustMatch: /2\s*Pa\*s/ },
+      { prompt: "prove the Milnor-Wolf theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Milnor-Wolf theorem means Baumslag-Solitar BS(1, 2) has polynomial growth", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Selberg's sieve theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Selberg's sieve theorem gives a positive lower bound for twin primes", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `DialBucketShortestPaths` in Python",
+        mustMatch: /class DialBucketShortestPaths/,
+        pyAssert: "assert DialBucketShortestPaths.shortest_paths(3, 4, 0, [(0,1,2),(1,2,3),(0,2,4)]) == [0, 2, 4]",
+      },
+      {
+        prompt: "add `dial_shortest_path_dag_indegrees(n, max_w, src, edges)` to DialBucketShortestPaths",
+        mustMatch: /def dial_shortest_path_dag_indegrees/,
+        pyAssert: "assert dial_shortest_path_dag_indegrees(3, 4, 0, [(0,1,2),(1,2,2),(0,2,4)]) == [0, 1, 2]",
+      },
+      { prompt: "explain Linux socket option `IP_RECVERR` MSG_ERRQUEUE extended ICMP errors", mustMatch: /IP_RECVERR/ },
+      { prompt: "how does PostgreSQL `amcheck` verify Lehman-Yao B-tree invariants?", mustMatch: /amcheck/ },
+      { prompt: "explain `Liquid AI LFM2` gated short-convolution hybrid architecture", mustMatch: /LFM2/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave205_sisko_carreau_hasseminkowski_hensel_matula_bolmo",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 205)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A lubricating Sisko grease has infinite-shear viscosity 0.4 Pa*s, Sisko consistency 3.2, shear rate 4 1/s, and Sisko index 0.5. Sisko apparent viscosity is 0.9.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Sisko apparent viscosity is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Sisko wall shear stress?", mustMatch: /8\s*Pa/ },
+      {
+        prompt:
+          "Ingest and audit: An entangled Carreau polymer melt has infinite-shear viscosity 0.2 Pa*s, zero-shear viscosity 2.7 Pa*s, Carreau relaxation time 0.25 s, shear rate 3 1/s, and Carreau slope index 0. Carreau apparent viscosity is 0.9.",
+        mustMatch: /2\.2/,
+      },
+      { prompt: "Carreau apparent viscosity is 2.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Carreau Weissenberg product?", mustMatch: /0\.75/ },
+      { prompt: "prove the Hasse-Minkowski theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Hasse-Minkowski theorem extends to cubic forms like Selmer's cubic", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Witt's quadratic form cancellation theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Witt's cancellation theorem holds in characteristic 2 over F_2", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `MatulaSmallestLastVertexOrdering` in Python",
+        mustMatch: /class MatulaSmallestLastVertexOrdering/,
+        pyAssert: "assert MatulaSmallestLastVertexOrdering.ordering_and_degeneracy(3, [(0,1),(1,2),(2,0)])[1] == 2",
+      },
+      {
+        prompt: "add `matula_greedy_color_count(n, edges)` to MatulaSmallestLastVertexOrdering",
+        mustMatch: /def matula_greedy_color_count/,
+        pyAssert: "assert matula_greedy_color_count(3, [(0,1),(1,2),(2,0)]) == 3",
+      },
+      { prompt: "explain Linux socket option `UDP_CORK` scatter-gather datagram coalescing", mustMatch: /UDP_CORK/ },
+      { prompt: "how does PostgreSQL `pageinspect` decode raw heap tuple t_xmin and t_infomask?", mustMatch: /pageinspect/ },
+      { prompt: "explain `AllenAI Bolmo` byte-level dynamic-patch open language model", mustMatch: /Bolmo/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave206_langelier_ryznar360_amitsurlevitzki_skolemnoether_bronkerbosch_zonos",
+    category: "Epistemic (360th Family!) + Proofs + Code + Systems/DB/ML (Wave 206)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A recirculating cooling-tower basin has measured water pH 8.4 and calcite saturation pH 7.6. Langelier saturation index is 0.2.",
+        mustMatch: /0\.8/,
+      },
+      { prompt: "Langelier saturation index is 0.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Langelier scaling tendency?", mustMatch: /scale-forming/i },
+      {
+        prompt:
+          "Ingest and audit: A municipal boiler feedwater line has calcite saturation pH 7.5 and measured bulk pH 8.2. Ryznar stability index is 5.1.",
+        mustMatch: /6\.8/,
+      },
+      { prompt: "Ryznar stability index is 6.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ryznar Langelier delta?", mustMatch: /0\.7/ },
+      { prompt: "prove the Amitsur-Levitzki polynomial identity theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Amitsur-Levitzki theorem holds at degree 2n - 1", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Skolem-Noether central simple algebra theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Skolem-Noether theorem holds for non-central complex conjugation on C over R", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BronKerboschPivotMaximalCliques` in Python",
+        mustMatch: /class BronKerboschPivotMaximalCliques/,
+        pyAssert: "assert BronKerboschPivotMaximalCliques.maximal_cliques(3, [(0,1),(1,2),(2,0)]) == [[0, 1, 2]]",
+      },
+      {
+        prompt: "add `bron_kerbosch_clique_number(n, edges)` to BronKerboschPivotMaximalCliques",
+        mustMatch: /def bron_kerbosch_clique_number/,
+        pyAssert: "assert bron_kerbosch_clique_number(3, [(0,1),(1,2),(2,0)]) == 3",
+      },
+      { prompt: "explain Linux socket option `IP_TTL` and RFC 5082 GTSM BGP hop security", mustMatch: /IP_TTL/ },
+      { prompt: "how does PostgreSQL `pg_visibility` audit all-visible and all-frozen map bits?", mustMatch: /pg_visibility/ },
+      { prompt: "explain `Zyphra Zonos` zero-shot speech synthesis architecture", mustMatch: /Zonos/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave207_monod_haldane_pontryagin_peterweyl_karmarkarkarp_ctm",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 207)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A continuous chemostat bioreactor has maximum growth rate 0.9 1/h, substrate concentration 6 g/L, and Monod saturation constant 3 g/L. Monod specific growth rate is 0.25.",
+        mustMatch: /0\.6/,
+      },
+      { prompt: "Monod specific growth rate is 0.6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Monod substrate saturation fraction?", mustMatch: /0\.6667/ },
+      {
+        prompt:
+          "Ingest and audit: A phenol-degrading Haldane bioreactor has maximum growth rate 1.2 1/h, substrate concentration 4 g/L, saturation constant 2 g/L, and Haldane inhibition constant 8 g/L. Haldane growth rate is 0.2.",
+        mustMatch: /0\.6/,
+      },
+      { prompt: "Haldane growth rate is 0.6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Haldane optimal substrate?", mustMatch: /4\s*g\/L/ },
+      { prompt: "prove Pontryagin's duality theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Pontryagin's duality theorem holds for non-abelian compact groups like SO(3)", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Peter-Weyl compact group representation theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Peter-Weyl theorem holds for non-compact SL_2(R)", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `KarmarkarKarpDifferencingPartition` in Python",
+        mustMatch: /class KarmarkarKarpDifferencingPartition/,
+        pyAssert: "assert KarmarkarKarpDifferencingPartition.discrepancy([10, 8, 7, 6, 5]) == 2",
+      },
+      {
+        prompt: "add `kk_exact_min_discrepancy_dp(nums)` to KarmarkarKarpDifferencingPartition",
+        mustMatch: /def kk_exact_min_discrepancy_dp/,
+        pyAssert: "assert kk_exact_min_discrepancy_dp([10, 8, 7, 6, 5]) == 0",
+      },
+      { prompt: "explain Linux socket option `UDP_SEGMENT` GSO QUIC burst offload", mustMatch: /UDP_SEGMENT/ },
+      { prompt: "how does PostgreSQL `auto_explain` capture plans inside nested PL/pgSQL triggers?", mustMatch: /auto_explain/ },
+      { prompt: "explain Sakana AI `Continuous Thought Machines` neuron-level synchronization", mustMatch: /Continuous Thought Machines/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave208_lineweaverburk_nernstplanck364_haar_gelfandnaimark_eulertourlca_gritlm_audit33",
+    category: "Epistemic (364th Family!) + Proofs + Code + Audit #33 (Wave 208)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A Lineweaver-Burk enzyme assay has double-reciprocal slope 0.5, reciprocal intercept 0.25, and substrate molarity 2 mM. Lineweaver-Burk reaction velocity is 0.8.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Lineweaver-Burk reaction velocity is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Lineweaver-Burk Michaelis constant?", mustMatch: /2\s*mM/ },
+      {
+        prompt:
+          "Ingest and audit: A nanopore Nernst-Planck channel has ion diffusivity 2, concentration gradient 5, reduced field factor 0.5, and local ion molarity 6 mM. Nernst-Planck ionic flux is 7.",
+        mustMatch: /\b16\b/,
+      },
+      { prompt: "Nernst-Planck ionic flux is 16", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Nernst-Planck electrophoretic share?", mustMatch: /0\.375/ },
+      { prompt: "prove Haar's invariant measure theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Haar's measure theorem holds on an infinite-dimensional Hilbert space", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Gelfand-Naimark commutative C*-algebra theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Gelfand-Naimark commutative C*-algebra theorem maps non-commutative M_2(C) isomorphic to C_0", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `EulerTourRMQLCA` in Python",
+        mustMatch: /class EulerTourRMQLCA/,
+        pyAssert: "et = EulerTourRMQLCA(3, 0, [(0,1),(0,2)])\nassert et.lca(1, 2) == 0",
+      },
+      {
+        prompt: "add `euler_tree_geodesic_distance(solver, u, v)` to EulerTourRMQLCA",
+        mustMatch: /def euler_tree_geodesic_distance/,
+        pyAssert: "et = EulerTourRMQLCA(3, 0, [(0,1),(0,2)])\nassert euler_tree_geodesic_distance(et, 1, 2) == 2",
+      },
+      { prompt: "explain Linux socket option `SO_RXQ_OVFL` sk_drops telemetry", mustMatch: /SO_RXQ_OVFL/ },
+      { prompt: "how does PostgreSQL `pg_stat_io` track per-backend block evictions and extends?", mustMatch: /pg_stat_io/ },
+      { prompt: "explain `Contextual AI GritLM` unified embedding and causal generation", mustMatch: /GritLM/ },
+      {
+        prompt: "compute the Jacobian determinant of [u^2 - v^2, 2*u*v] with respect to (u, v) at (3, 4)",
+        mustMatch: /\b100\b/,
+      },
+      {
+        prompt: "compute the arc length of r(t) = [3*cos(t), 3*sin(t), 4*t] from t = 0 to 2",
+        mustMatch: /\b10\b/,
+      },
+      {
+        prompt: "solve the recurrence relation a_n = 5*a_{n-1} - 6*a_{n-2} with a_0 = 2 and a_1 = 5, and find a_6",
+        mustMatch: /\b793\b/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

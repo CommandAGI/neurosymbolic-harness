@@ -2054,6 +2054,383 @@ function trySolveVectorLineIntegral(prompt: string): GeneralCognitionResult | nu
   };
 }
 
+function trySolveJacobianDeterminant(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\bjacobian\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
+
+  const brkM = /\[\s*([^\]]+?)\s*\]/.exec(prompt);
+  if (!brkM) return null;
+  const rawComps = brkM[1].split(",").map((s) => s.trim());
+  if (rawComps.length !== 2 && rawComps.length !== 3) return null;
+  const dim = rawComps.length;
+
+  const wrtM = /\b(?:with\s+respect\s+to|w\.?r\.?t\.?|in\s+variables?)\s*\(\s*([a-zA-Z]\w*(?:\s*,\s*[a-zA-Z]\w*){1,2})\s*\)/i.exec(
+    prompt,
+  );
+  const varNames = wrtM
+    ? wrtM[1].split(",").map((s) => s.trim())
+    : dim === 2
+      ? ["x", "y"]
+      : ["x", "y", "z"];
+  if (varNames.length !== dim) return null;
+
+  const canonVars: Array<"x" | "y" | "z"> = dim === 2 ? ["x", "y"] : ["x", "y", "z"];
+  const mapToCanon = (expr: string): string => {
+    let out = expr;
+    varNames.forEach((vn, idx) => {
+      out = out.replace(new RegExp(`\\b${vn}\\b`, "g"), `__JVAR${idx}__`);
+    });
+    canonVars.forEach((cv, idx) => {
+      out = out.replace(new RegExp(`__JVAR${idx}__`, "g"), cv);
+    });
+    return out;
+  };
+  const mapFromCanon = (expr: string): string => {
+    let out = expr;
+    canonVars.forEach((cv, idx) => {
+      out = out.replace(new RegExp(`\\b${cv}\\b`, "g"), `__JOUT${idx}__`);
+    });
+    varNames.forEach((vn, idx) => {
+      out = out.replace(new RegExp(`__JOUT${idx}__`, "g"), vn);
+    });
+    return out;
+  };
+
+  const fAsts = rawComps.map((c) => parseSymExpr(mapToCanon(c)));
+  if (fAsts.some((a) => !a)) return null;
+
+  const J: SymNode[][] = fAsts.map((fa) => canonVars.map((cv) => simpSym(diffSym(fa!, cv))));
+  let detAst: SymNode;
+  if (dim === 2) {
+    detAst = simpSym({
+      kind: "bin",
+      op: "-",
+      l: simpSym({ kind: "bin", op: "*", l: J[0][0], r: J[1][1] }),
+      r: simpSym({ kind: "bin", op: "*", l: J[0][1], r: J[1][0] }),
+    });
+  } else {
+    const minor0 = simpSym({
+      kind: "bin",
+      op: "-",
+      l: simpSym({ kind: "bin", op: "*", l: J[1][1], r: J[2][2] }),
+      r: simpSym({ kind: "bin", op: "*", l: J[1][2], r: J[2][1] }),
+    });
+    const minor1 = simpSym({
+      kind: "bin",
+      op: "-",
+      l: simpSym({ kind: "bin", op: "*", l: J[1][0], r: J[2][2] }),
+      r: simpSym({ kind: "bin", op: "*", l: J[1][2], r: J[2][0] }),
+    });
+    const minor2 = simpSym({
+      kind: "bin",
+      op: "-",
+      l: simpSym({ kind: "bin", op: "*", l: J[1][0], r: J[2][1] }),
+      r: simpSym({ kind: "bin", op: "*", l: J[1][1], r: J[2][0] }),
+    });
+    detAst = simpSym({
+      kind: "bin",
+      op: "+",
+      l: simpSym({
+        kind: "bin",
+        op: "-",
+        l: simpSym({ kind: "bin", op: "*", l: J[0][0], r: minor0 }),
+        r: simpSym({ kind: "bin", op: "*", l: J[0][1], r: minor1 }),
+      }),
+      r: simpSym({ kind: "bin", op: "*", l: J[0][2], r: minor2 }),
+    });
+  }
+
+  const ptM =
+    dim === 2
+      ? /\bat\s*(?:point\s*)?\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/i.exec(prompt)
+      : /\bat\s*(?:point\s*)?\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/i.exec(prompt);
+  const testEnv = ptM
+    ? { x: Number(ptM[1]), y: Number(ptM[2]), z: dim === 3 ? Number(ptM[3]) : 0 }
+    : { x: 1.3, y: 0.7, z: 1.1 };
+
+  const symDetVal = evalSymNode(detAst, testEnv);
+  if (!Number.isFinite(symDetVal)) return null;
+
+  // Independent central finite-difference Jacobian determinant check
+  const h = 1e-6;
+  const numJ: number[][] = Array.from({ length: dim }, () => Array(dim).fill(0));
+  for (let j = 0; j < dim; j++) {
+    const cv = canonVars[j];
+    const envP = { ...testEnv, [cv]: testEnv[cv] + h };
+    const envM = { ...testEnv, [cv]: testEnv[cv] - h };
+    for (let i = 0; i < dim; i++) {
+      numJ[i][j] = (evalSymNode(fAsts[i]!, envP) - evalSymNode(fAsts[i]!, envM)) / (2 * h);
+    }
+  }
+  const numDet =
+    dim === 2
+      ? numJ[0][0] * numJ[1][1] - numJ[0][1] * numJ[1][0]
+      : numJ[0][0] * (numJ[1][1] * numJ[2][2] - numJ[1][2] * numJ[2][1]) -
+        numJ[0][1] * (numJ[1][0] * numJ[2][2] - numJ[1][2] * numJ[2][0]) +
+        numJ[0][2] * (numJ[1][0] * numJ[2][1] - numJ[1][1] * numJ[2][0]);
+  const fdErr = Math.abs(numDet - symDetVal);
+  if (!Number.isFinite(numDet) || fdErr > Math.max(1e-4, 1e-4 * Math.abs(symDetVal))) return null;
+
+  const jFmt = J.map((row) => `[${row.map((cell) => mapFromCanon(formatSymNode(cell))).join(", ")}]`).join(", ");
+  const detExprFmt = mapFromCanon(formatSymNode(detAst));
+  const ptLine = ptM
+    ? `\n• **Evaluated at $(${ptM.slice(1, dim + 1).join(", ")})$:** $\\det J =$ **${fmtNum(symDetVal, 6)}**`
+    : "";
+  return {
+    handled: true,
+    route: "math:jacobian_determinant",
+    answer:
+      `**Symbolic Jacobian Matrix & Determinant** with respect to $(${varNames.join(", ")})$:\n\n` +
+      `• **Jacobian Matrix $J =$** \`[${jFmt}]\`\n` +
+      `• **Symbolic Determinant $\\det(J) =$** **\`${detExprFmt}\`**${ptLine}\n` +
+      `• **Finite-Difference Verification ($h = 10^{-6}$):** $|\\Delta| = ${fdErr.toExponential(2)}$`,
+  };
+}
+
+function trySolveCurveArcLength(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\barc\s+length\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
+
+  const rangeM =
+    /\b(?:for\s+)?([tx])\s+(?:from|in)\s+(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)|\bfrom\s+([tx])\s*=\s*(-?\d+(?:\.\d+)?)\s+to\s+(?:[tx]\s*=\s*)?(-?\d+(?:\.\d+)?)|\b(-?\d+(?:\.\d+)?)\s*(?:<=|≤)\s*([tx])\s*(?:<=|≤)\s*(-?\d+(?:\.\d+)?)|([tx])\s*(?:in|∈)\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(
+      prompt,
+    );
+  if (!rangeM) return null;
+  const ivar = (rangeM[1] || rangeM[4] || rangeM[9] || rangeM[11] || "t").toLowerCase() as "t" | "x";
+  const a = Number(rangeM[2] ?? rangeM[5] ?? rangeM[8] ?? rangeM[12]);
+  const b = Number(rangeM[3] ?? rangeM[6] ?? rangeM[10] ?? rangeM[13]);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return null;
+
+  const brks = [...prompt.matchAll(/\[\s*([^\]]+?)\s*\]|<\s*([^>]+?)\s*>/g)]
+    .map((m) => (m[1] || m[2]).trim())
+    .filter((s) => !(new RegExp(`${ivar}\\s*(?:in|∈)\\s*\\[\\s*${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\]`, "i").test(prompt)));
+
+  let derivAsts: SymNode[] = [];
+  let speedSqAst: SymNode;
+  let curveLabel = "";
+  if (brks.length >= 1) {
+    const comps = brks[0].split(",").map((s) => s.trim());
+    if (comps.length !== 2 && comps.length !== 3) return null;
+    const asts = comps.map(parseSymExpr);
+    if (asts.some((n) => !n)) return null;
+    derivAsts = asts.map((n) => simpSym(diffSym(n!, ivar)));
+    speedSqAst = derivAsts.reduce<SymNode>(
+      (acc, d) => simpSym({ kind: "bin", op: "+", l: acc, r: simpSym({ kind: "bin", op: "*", l: d, r: d }) }),
+      { kind: "num", v: 0 },
+    );
+    curveLabel = `\\mathbf{r}(${ivar}) = [${asts.map((n) => formatSymNode(n!)).join(", ")}]`;
+  } else {
+    const eqM = /\b(?:y|f\s*\(\s*x\s*\))\s*=\s*([^,;]+?)(?=\s+(?:for|from|over|on|where)\b|[?.!]*$)/i.exec(prompt);
+    if (!eqM) return null;
+    const yAst = parseSymExpr(eqM[1].trim());
+    if (!yAst) return null;
+    const dy = simpSym(diffSym(yAst, ivar));
+    derivAsts = [{ kind: "num", v: 1 }, dy];
+    speedSqAst = simpSym({
+      kind: "bin",
+      op: "+",
+      l: { kind: "num", v: 1 },
+      r: simpSym({ kind: "bin", op: "*", l: dy, r: dy }),
+    });
+    curveLabel = `y = ${formatSymNode(yAst)}`;
+  }
+
+  const simpsonArc = (panels: number): number => {
+    const h = (b - a) / panels;
+    let sum = 0;
+    for (let k = 0; k <= panels; k++) {
+      const tv = a + k * h;
+      const w = k === 0 || k === panels ? 1 : k % 2 === 1 ? 4 : 2;
+      const sq = evalSymNode(speedSqAst, { [ivar]: tv });
+      if (!Number.isFinite(sq) || sq < -1e-12) return NaN;
+      sum += w * Math.sqrt(Math.max(0, sq));
+    }
+    return (sum * h) / 3;
+  };
+
+  const s1000 = simpsonArc(1000);
+  const s2000 = simpsonArc(2000);
+  if (!Number.isFinite(s1000) || !Number.isFinite(s2000)) return null;
+  const richErr = Math.abs(s2000 - s1000);
+  if (richErr > Math.max(1e-5, 1e-5 * Math.abs(s2000))) return null;
+
+  const finalLen = Math.abs(s2000 - Math.round(s2000)) < 1e-8 ? Math.round(s2000) : s2000;
+  const rat = approxRationalDisplay(finalLen);
+  const velFmt = `[${derivAsts.map((d) => formatSymNode(d)).join(", ")}]`;
+  return {
+    handled: true,
+    route: "math:curve_arc_length",
+    answer:
+      `**Curve Arc Length** $L = \\int_{${fmtNum(a)}}^{${fmtNum(b)}} \\|\\mathbf{r}'(${ivar})\\|\\,d${ivar}$ for $${curveLabel}$:\n\n` +
+      `• **Tangent Velocity:** \`${velFmt}\`\n` +
+      `• **Arc Length on $[${fmtNum(a)}, ${fmtNum(b)}]$:** **${fmtNum(finalLen, 6)}**${rat ? ` (**\`${rat}\`**)` : ""}\n` +
+      `• **Simpson Richardson Convergence ($N = 1000 \\to 2000$):** $|\\Delta| = ${richErr.toExponential(2)}$`,
+  };
+}
+
+function trySolveLinearRecurrence2nd(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\brecurrence\b/i.test(lo) && !/\b[a-zA-Z]_?\{?n\}?\s*=\s*[^=]*[a-zA-Z]_?\{?n\s*-\s*1\}?/i.test(prompt)) {
+    return null;
+  }
+  if (/\b(?:prove|theorem)\b/i.test(lo)) return null;
+
+  // Normalize a_{n-1}, a(n-1), a_n, a(n) -> a[n-1], a[n]
+  const seqVarM = /\b([a-zA-Z])\s*(?:_\s*\{?\s*n\s*\}?|\(\s*n\s*\))\s*=/i.exec(prompt);
+  if (!seqVarM) return null;
+  const sv = seqVarM[1];
+  const esc = sv.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  const eqM = new RegExp(
+    `\\b${esc}\\s*(?:_\\s*\\{?\\s*n\\s*\\}?|\\(\\s*n\\s*\\))\\s*=\\s*([^,;]+?)(?=\\s+(?:with|where|given|and\\s+${esc})\\b|,|;|$)`,
+    "i",
+  ).exec(prompt);
+  if (!eqM) return null;
+
+  let rhs = eqM[1].trim().replace(/\s+/g, "");
+  let c1 = 0;
+  let c2 = 0;
+  const re1 = new RegExp(`([+-]?\\d*(?:\\.\\d+)?)\\*?${esc}(?:_\\{?n-1\\}?|\\(n-1\\))`, "i");
+  const m1 = re1.exec(rhs);
+  if (m1) {
+    const s = m1[1];
+    c1 = s === "" || s === "+" ? 1 : s === "-" ? -1 : Number(s);
+    rhs = rhs.replace(m1[0], "");
+  }
+  const re2 = new RegExp(`([+-]?\\d*(?:\\.\\d+)?)\\*?${esc}(?:_\\{?n-2\\}?|\\(n-2\\))`, "i");
+  const m2 = re2.exec(rhs);
+  if (m2) {
+    const s = m2[1];
+    c2 = s === "" || s === "+" ? 1 : s === "-" ? -1 : Number(s);
+    rhs = rhs.replace(m2[0], "");
+  }
+  if ((Math.abs(c1) < 1e-12 && Math.abs(c2) < 1e-12) || Math.abs(c2) < 1e-12) return null;
+  let dConst = 0;
+  if (rhs.length > 0) {
+    if (!/^[+-]?\d+(?:\.\d+)?$/.test(rhs)) return null;
+    dConst = Number(rhs);
+  }
+
+  const ic0M = new RegExp(`\\b${esc}\\s*(?:_\\s*\\{?\\s*0\\s*\\}?|\\(\\s*0\\s*\\))\\s*=\\s*(-?\\d+(?:\\.\\d+)?)`, "i").exec(prompt);
+  const ic1M = new RegExp(`\\b${esc}\\s*(?:_\\s*\\{?\\s*1\\s*\\}?|\\(\\s*1\\s*\\))\\s*=\\s*(-?\\d+(?:\\.\\d+)?)`, "i").exec(prompt);
+  if (!ic0M || !ic1M) return null;
+  const a0 = Number(ic0M[1]);
+  const a1 = Number(ic1M[1]);
+
+  // Target query index e.g. "find a_6" or "evaluate a(10)"
+  const queryMatches = [
+    ...prompt.matchAll(new RegExp(`\\b${esc}\\s*(?:_\\s*\\{?\\s*(\\d+)\\s*\\}?|\\(\\s*(\\d+)\\s*\\))(?!\\s*=)`, "gi")),
+  ];
+  const targetK = queryMatches.length > 0 ? Number(queryMatches[queryMatches.length - 1][1] ?? queryMatches[queryMatches.length - 1][2]) : null;
+  if (targetK !== null && (!Number.isInteger(targetK) || targetK < 0 || targetK > 60)) return null;
+
+  // Particular solution for constant forcing dConst:
+  // If 1 - c1 - c2 != 0 => a_p = d / (1 - c1 - c2)
+  // Else if c1 + 2*c2 != 0 (single root at r=1) => a_p = (d / (2 - c1)) * n (since p(n)=B n => B n - c1 B(n-1) - c2 B(n-2) = B(c1 + 2 c2) = d, and c1+c2=1 => c1+2c2 = 2 - c1)
+  let evalPart = (_n: number) => 0;
+  let partPieces: string[] = [];
+  if (Math.abs(dConst) > 1e-12) {
+    const denom0 = 1 - c1 - c2;
+    if (Math.abs(denom0) > 1e-12) {
+      const ap = dConst / denom0;
+      evalPart = () => ap;
+      partPieces = [`${fmtNum(ap, 6)}`];
+    } else if (Math.abs(2 - c1) > 1e-12) {
+      const bp = dConst / (2 - c1);
+      evalPart = (n: number) => bp * n;
+      partPieces = [Math.abs(bp - 1) < 1e-9 ? "n" : Math.abs(bp + 1) < 1e-9 ? "-n" : `${fmtNum(bp, 6)}*n`];
+    } else {
+      const cp = dConst / 2;
+      evalPart = (n: number) => cp * n * n;
+      partPieces = [`${fmtNum(cp, 6)}*n^2`];
+    }
+  }
+
+  const h0 = a0 - evalPart(0);
+  const h1 = a1 - evalPart(1);
+  const disc = c1 * c1 + 4 * c2; // r^2 - c1*r - c2 = 0
+
+  let evalHom: (n: number) => number;
+  const homPieces: string[] = [];
+  let rootDesc = "";
+
+  const fmtPowTerm = (coef: number, base: number): string => {
+    if (Math.abs(coef) < 1e-10) return "";
+    const baseStr = base < 0 ? `(${fmtNum(base, 6)})^n` : Math.abs(base - 1) < 1e-9 ? "1" : `${fmtNum(base, 6)}^n`;
+    if (baseStr === "1") return fmtNum(coef, 6);
+    if (Math.abs(coef - 1) < 1e-9) return baseStr;
+    if (Math.abs(coef + 1) < 1e-9) return `-${baseStr}`;
+    return `${fmtNum(coef, 6)}*${baseStr}`;
+  };
+
+  if (disc > 1e-10) {
+    const sq = Math.sqrt(disc);
+    const r1 = (c1 - sq) / 2;
+    const r2 = (c1 + sq) / 2;
+    // alpha + beta = h0, alpha*r1 + beta*r2 = h1
+    const beta = (h1 - h0 * r1) / (r2 - r1);
+    const alpha = h0 - beta;
+    evalHom = (n: number) => alpha * Math.pow(r1, n) + beta * Math.pow(r2, n);
+    const t1 = fmtPowTerm(alpha, r1);
+    const t2 = fmtPowTerm(beta, r2);
+    if (t1) homPieces.push(t1);
+    if (t2) homPieces.push(t2);
+    rootDesc = `distinct real roots $r_1 = ${fmtNum(r1, 6)},\\; r_2 = ${fmtNum(r2, 6)}$`;
+  } else if (Math.abs(disc) <= 1e-10) {
+    const r0 = c1 / 2;
+    if (Math.abs(r0) < 1e-12) return null;
+    const alpha = h0;
+    const beta = h1 / r0 - h0;
+    evalHom = (n: number) => (alpha + beta * n) * Math.pow(r0, n);
+    const baseStr = r0 < 0 ? `(${fmtNum(r0, 6)})^n` : `${fmtNum(r0, 6)}^n`;
+    homPieces.push(`(${fmtNum(alpha, 6)} ${beta >= 0 ? "+" : "-"} ${fmtNum(Math.abs(beta), 6)}*n)*${baseStr}`);
+    rootDesc = `repeated root $r_0 = ${fmtNum(r0, 6)}$`;
+  } else {
+    const rho = Math.sqrt(-c2);
+    const theta = Math.atan2(Math.sqrt(-disc) / 2, c1 / 2);
+    const alpha = h0;
+    const beta = (h1 / rho - alpha * Math.cos(theta)) / Math.sin(theta);
+    evalHom = (n: number) => Math.pow(rho, n) * (alpha * Math.cos(n * theta) + beta * Math.sin(n * theta));
+    homPieces.push(
+      `${fmtNum(rho, 6)}^n*(${fmtNum(alpha, 6)}*cos(${fmtNum(theta, 6)}*n) ${beta >= 0 ? "+" : "-"} ${fmtNum(Math.abs(beta), 6)}*sin(${fmtNum(theta, 6)}*n))`,
+    );
+    rootDesc = `complex conjugate roots $\\rho = ${fmtNum(rho, 6)},\\; \\theta = ${fmtNum(theta, 6)}$`;
+  }
+
+  const evalTotal = (n: number) => evalHom(n) + evalPart(n);
+
+  // Independent direct step-by-step recurrence simulation verification!
+  const maxCheckN = Math.max(8, targetK ?? 8);
+  const sim: number[] = [a0, a1];
+  for (let n = 2; n <= maxCheckN; n++) {
+    sim.push(c1 * sim[n - 1] + c2 * sim[n - 2] + dConst);
+  }
+  let maxErr = 0;
+  for (let n = 0; n <= maxCheckN; n++) {
+    const err = Math.abs(evalTotal(n) - sim[n]);
+    if (!Number.isFinite(err)) return null;
+    if (err > maxErr) maxErr = err;
+  }
+  if (maxErr > Math.max(1e-6, 1e-7 * Math.abs(sim[maxCheckN]))) return null;
+
+  const allPieces = [...homPieces, ...partPieces].filter(Boolean);
+  const joined =
+    allPieces.length === 0
+      ? "0"
+      : allPieces.reduce((acc, p, idx) => (idx === 0 ? p : p.startsWith("-") ? `${acc} - ${p.slice(1)}` : `${acc} + ${p}`), "");
+
+  const targetLine =
+    targetK !== null ? `\n• **Evaluated at $n = ${targetK}$:** $${sv}_{${targetK}} =$ **${fmtNum(sim[targetK], 6)}**` : "";
+  return {
+    handled: true,
+    route: "math:linear_recurrence_2nd",
+    answer:
+      `**Exact Closed-Form Linear Recurrence Solution:** $${sv}_n =$ **\`${joined}\`**\n\n` +
+      `• **Characteristic polynomial:** $r^2 ${c1 >= 0 ? "-" : "+"} ${fmtNum(Math.abs(c1))}r ${c2 >= 0 ? "-" : "+"} ${fmtNum(Math.abs(c2))} = 0$ (${rootDesc})${targetLine}\n` +
+      `• **Direct Sequence Simulation Check ($n = 0 \\dots ${maxCheckN}$):** max $|\\Delta| = ${maxErr.toExponential(2)}$`,
+  };
+}
+
 function trySolveDiscreteConvolutionAndDft(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
   const vecMatches = [...prompt.matchAll(/\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*)\s*\]/g)];
@@ -2373,7 +2750,7 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
     .replace(/[?.!]+$/g, "")
     .trim();
   if (
-    !/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|prove|disprove)\b/i.test(lo) &&
+    !/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|jacobian|arc\s+length|recurrence|prove|disprove)\b/i.test(lo) &&
     /x\^[23]|x²|x³|x\*\*[23]/i.test(quadClean) &&
     (quadClean.match(/=/g) || []).length <= 1
   ) {
@@ -2740,6 +3117,12 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (dirDerivHit) return dirDerivHit;
   const lineIntHit = trySolveVectorLineIntegral(prompt);
   if (lineIntHit) return lineIntHit;
+  const jacHit = trySolveJacobianDeterminant(prompt);
+  if (jacHit) return jacHit;
+  const arcLenHit = trySolveCurveArcLength(prompt);
+  if (arcLenHit) return arcLenHit;
+  const recHit = trySolveLinearRecurrence2nd(prompt);
+  if (recHit) return recHit;
   const dblIntHit = trySolveDoubleIntegral2D(prompt);
   if (dblIntHit) return dblIntHit;
   const critHit = trySolveCriticalPoints2D(prompt);

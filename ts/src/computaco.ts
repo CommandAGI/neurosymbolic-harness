@@ -178,6 +178,7 @@ export function decomposeGuiInstruction(instruction: string): GuiSubgoal[] {
   const original = String(instruction || "").trim();
   const startsInTerminal = /^(?:in|inside|on)\s+(?:(?:the|that|this|my|our)\s+)?terminal\s*[,:]?\s+/i.test(original);
   const trimmed = original
+    .replace(/^(?:on|in|inside)\s+(?:(?:computer|vm|virtual\s+machine|machine)\s+)?(?:uk|cw|vm)_[a-zA-Z0-9_-]+\s*[,:]?\s*/i, "")
     .replace(/^on\s+(?:computer|vm|machine)\s+[a-zA-Z0-9_-]+\s*,\s*/i, "")
     .replace(
       /^(?:in|inside|on)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|desktop|unkernel(?:-(?:linux|windows|macos))?|terminal)(?:\s+[a-zA-Z0-9_-]+)?\s*[,:]\s*/i,

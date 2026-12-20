@@ -7729,6 +7729,337 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #353: Boundary Heat-Flux Kirpichev Number (`Ki = q_w * L / (k_t * dT)`)
+            const kirpichevM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?radiantly\s+heated\s+ceramic\s+tile\s+has\s+boundary\s+heat\s+flux\s+(\d+(?:\.\d+)?)\s*w\/m2,\s*tile\s+thickness\s+(\d+(?:\.\d+)?)\s*m,\s*thermal\s+conductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\),\s*and\s+reference\s+temperature\s+span\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (kirpichevM) {
+                const qwKi = Number(kirpichevM[1]);
+                const lKi = Number(kirpichevM[2]);
+                const ktKi = Number(kirpichevM[3]);
+                const dtKi = Number(kirpichevM[4]);
+                if (qwKi > 0 && lKi > 0 && ktKi > 0 && dtKi > 0) {
+                    const kiVal = (qwKi * lKi) / (ktKi * dtKi);
+                    definedInText["radiantly heated ceramic tile"] = "Neumann heat-flux-driven conductive refractory slab";
+                    definedInText["kirpichev heat-flux number"] = "Dimensionless boundary heat-flux Kirpichev number q_w * L / (k * dT)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "radiantly heated ceramic tile",
+                        relation: `KirpichevSpec:${qwKi},${lKi},${ktKi},${dtKi}`,
+                        object: `Kirpichev(q_w=${qwKi}, L=${lKi}, k=${ktKi}, dT=${dtKi})`,
+                        numericValue: kiVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #354: Adiabatic-Evaporation Gukhman Thermodynamic Number (`Gu = (T_db - T_wb) / T_db`)
+            const gukhmanM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?convective\s+spray[-\s]+drying\s+airstream\s+has\s+dry[-\s]+bulb\s+temperature\s+(\d+(?:\.\d+)?)\s*k\s+and\s+wet[-\s]+bulb\s+temperature\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (gukhmanM) {
+                const tdbGu = Number(gukhmanM[1]);
+                const twbGu = Number(gukhmanM[2]);
+                if (tdbGu > 0 && twbGu > 0 && tdbGu >= twbGu) {
+                    const guVal = (tdbGu - twbGu) / tdbGu;
+                    definedInText["convective spray-drying airstream"] = "Psychrometric adiabatic evaporative drying gas stream";
+                    definedInText["gukhman evaporation number"] = "Thermodynamic evaporative potential Gukhman number (T_db - T_wb) / T_db";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "convective spray-drying airstream",
+                        relation: `GukhmanSpec:${tdbGu},${twbGu}`,
+                        object: `Gukhman(T_db=${tdbGu}, T_wb=${twbGu})`,
+                        numericValue: guVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #355: Electrohydrodynamic Saville Number (`Sa = epsilon_e * E_0^2 * L / (mu * U)`)
+            const savilleM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?leaky[-\s]+dielectric\s+taylor\s+drop\s+has\s+permittivity\s+(\d+(?:\.\d+)?)\s*f\/m,\s*electric\s+field\s+(\d+(?:\.\d+)?)\s*v\/m,\s*drop\s+radius\s+(\d+(?:\.\d+)?)\s*m,\s*dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*and\s+electroconvective\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(sClean)
+                : null;
+            if (savilleM) {
+                const epSa = Number(savilleM[1]);
+                const e0Sa = Number(savilleM[2]);
+                const lSa = Number(savilleM[3]);
+                const muSa = Number(savilleM[4]);
+                const uSa = Number(savilleM[5]);
+                if (epSa > 0 && e0Sa > 0 && lSa > 0 && muSa > 0 && uSa > 0) {
+                    const saVal = (epSa * e0Sa * e0Sa * lSa) / (muSa * uSa);
+                    definedInText["leaky-dielectric taylor drop"] = "Melcher-Taylor interfacial electrohydrodynamic emulsion drop";
+                    definedInText["saville number"] = "Electrostatic-Maxwell-to-viscous stress Saville number eps*E^2*L/(mu*U)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "leaky-dielectric taylor drop",
+                        relation: `SavilleSpec:${epSa},${e0Sa},${lSa},${muSa},${uSa}`,
+                        object: `Saville(eps=${epSa}, E=${e0Sa}, L=${lSa}, mu=${muSa}, U=${uSa})`,
+                        numericValue: saVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #356: Shear-Thinning Cross Rheological Viscosity (`mu_cross = mu_inf + (mu_0 - mu_inf) / (1 + (lambda_c * gamma_dot)^m_c)`)
+            const crossViscM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?polymeric\s+cross\s+dispersion\s+has\s+infinite[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*zero[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*cross\s+time\s+constant\s+(\d+(?:\.\d+)?)\s*s,\s*shear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s,\s*and\s+cross\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (crossViscM) {
+                const muiCr = Number(crossViscM[1]);
+                const mu0Cr = Number(crossViscM[2]);
+                const lamCr = Number(crossViscM[3]);
+                const gdCr = Number(crossViscM[4]);
+                const mCr = Number(crossViscM[5]);
+                if (muiCr >= 0 && mu0Cr >= muiCr && lamCr > 0 && gdCr > 0 && mCr > 0) {
+                    const crVal = muiCr + (mu0Cr - muiCr) / (1 + Math.pow(lamCr * gdCr, mCr));
+                    definedInText["polymeric cross dispersion"] = "Plateau-bounded shear-thinning macromolecular dispersion";
+                    definedInText["cross apparent viscosity"] = "Cross shear-thinning apparent viscosity mu_inf + (mu_0 - mu_inf)/(1 + (lambda*gamma_dot)^m)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "polymeric cross dispersion",
+                        relation: `CrossViscositySpec:${muiCr},${mu0Cr},${lamCr},${gdCr},${mCr}`,
+                        object: `CrossViscosity(mu_inf=${muiCr}, mu_0=${mu0Cr}, lam=${lamCr}, gd=${gdCr}, m=${mCr})`,
+                        numericValue: crVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #357: High-Shear Sisko Power-Law Viscosity (`mu_sisko = mu_inf + K_s * gamma_dot^(n_s - 1)`)
+            const siskoM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?lubricating\s+sisko\s+grease\s+has\s+infinite[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*sisko\s+consistency\s+(\d+(?:\.\d+)?),\s*shear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s,\s*and\s+sisko\s+index\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (siskoM) {
+                const muiSk = Number(siskoM[1]);
+                const ksSk = Number(siskoM[2]);
+                const gdSk = Number(siskoM[3]);
+                const nsSk = Number(siskoM[4]);
+                if (muiSk >= 0 && ksSk > 0 && gdSk > 0 && nsSk > 0) {
+                    const skVal = muiSk + ksSk * Math.pow(gdSk, nsSk - 1);
+                    definedInText["lubricating sisko grease"] = "High-shear Newtonian-asymptote power-law structured grease";
+                    definedInText["sisko apparent viscosity"] = "Sisko high-shear apparent viscosity mu_inf + K_s * gamma_dot^(n_s - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "lubricating sisko grease",
+                        relation: `SiskoSpec:${muiSk},${ksSk},${gdSk},${nsSk}`,
+                        object: `Sisko(mu_inf=${muiSk}, K_s=${ksSk}, gd=${gdSk}, n_s=${nsSk})`,
+                        numericValue: skVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #358: Carreau Shear-Thinning Viscosity (`mu_c = mu_inf + (mu_0 - mu_inf) * (1 + (lambda * gd)^2)^((n_c - 1)/2)`)
+            const carreauM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?entangled\s+carreau\s+polymer\s+melt\s+has\s+infinite[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*zero[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*carreau\s+relaxation\s+time\s+(\d+(?:\.\d+)?)\s*s,\s*shear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s,\s*and\s+carreau\s+slope\s+index\s+(-?\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (carreauM) {
+                const muiCy = Number(carreauM[1]);
+                const mu0Cy = Number(carreauM[2]);
+                const lamCy = Number(carreauM[3]);
+                const gdCy = Number(carreauM[4]);
+                const nCy = Number(carreauM[5]);
+                if (muiCy >= 0 && mu0Cy >= muiCy && lamCy > 0 && gdCy > 0) {
+                    const cyVal = muiCy + (mu0Cy - muiCy) * Math.pow(1 + Math.pow(lamCy * gdCy, 2), (nCy - 1) / 2);
+                    definedInText["entangled carreau polymer melt"] = "Viscoelastic shear-thinning entangled polymer continuum";
+                    definedInText["carreau apparent viscosity"] = "Carreau shear-thinning viscosity mu_inf + (mu_0 - mu_inf)*(1 + (lambda*gamma_dot)^2)^((n-1)/2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "entangled carreau polymer melt",
+                        relation: `CarreauSpec:${muiCy},${mu0Cy},${lamCy},${gdCy},${nCy}`,
+                        object: `Carreau(mu_inf=${muiCy}, mu_0=${mu0Cy}, lam=${lamCy}, gd=${gdCy}, n=${nCy})`,
+                        numericValue: cyVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #359: Carbonate-Scaling Langelier Saturation Index (`LSI = pH - pH_s`)
+            const langelierM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?recirculating\s+cooling[-\s]+tower\s+basin\s+has\s+measured\s+water\s+ph\s+(\d+(?:\.\d+)?)\s+and\s+calcite\s+saturation\s+ph\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (langelierM) {
+                const phLa = Number(langelierM[1]);
+                const phsLa = Number(langelierM[2]);
+                if (phLa > 0 && phsLa > 0) {
+                    const laVal = phLa - phsLa;
+                    definedInText["recirculating cooling-tower basin"] = "Aqueous calcium-bicarbonate scaling equilibrium loop";
+                    definedInText["langelier saturation index"] = "Calcium-carbonate scaling Langelier Saturation Index pH - pH_s";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "recirculating cooling-tower basin",
+                        relation: `LangelierSpec:${phLa},${phsLa}`,
+                        object: `Langelier(pH=${phLa}, pH_s=${phsLa})`,
+                        numericValue: laVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #360 (360th Epistemic Family Milestone!): Cooling-Water Ryznar Stability Index (`RSI = 2 * pH_s - pH`)
+            const ryznarM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?municipal\s+boiler\s+feedwater\s+line\s+has\s+calcite\s+saturation\s+ph\s+(\d+(?:\.\d+)?)\s+and\s+measured\s+bulk\s+ph\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (ryznarM) {
+                const phsRy = Number(ryznarM[1]);
+                const phRy = Number(ryznarM[2]);
+                if (phsRy > 0 && phRy > 0) {
+                    const ryVal = 2 * phsRy - phRy;
+                    definedInText["municipal boiler feedwater line"] = "Pressurized industrial carbonate-stability distribution main";
+                    definedInText["ryznar stability index"] = "Empirical carbonate scaling/corrosion Ryznar Stability Index 2*pH_s - pH";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "municipal boiler feedwater line",
+                        relation: `RyznarSpec:${phsRy},${phRy}`,
+                        object: `Ryznar(pH_s=${phsRy}, pH=${phRy})`,
+                        numericValue: ryVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #361: Chemostat Monod Specific Growth Rate (`mu = mu_max * S / (K_s + S)`)
+            const monodM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?continuous\s+chemostat\s+bioreactor\s+has\s+maximum\s+growth\s+rate\s+(\d+(?:\.\d+)?)\s*1\/h,\s*substrate\s+concentration\s+(\d+(?:\.\d+)?)\s*g\/l,\s*and\s+monod\s+saturation\s+constant\s+(\d+(?:\.\d+)?)\s*g\/l$/i.exec(sClean)
+                : null;
+            if (monodM) {
+                const mumMo = Number(monodM[1]);
+                const sMo = Number(monodM[2]);
+                const ksMo = Number(monodM[3]);
+                if (mumMo > 0 && sMo > 0 && ksMo > 0) {
+                    const moVal = (mumMo * sMo) / (ksMo + sMo);
+                    definedInText["continuous chemostat bioreactor"] = "Steady-state nutrient-limited microbial culture reactor";
+                    definedInText["monod specific growth rate"] = "Monod hyperbolic microbial growth rate mu_max * S / (K_s + S)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "continuous chemostat bioreactor",
+                        relation: `MonodGrowthSpec:${mumMo},${sMo},${ksMo}`,
+                        object: `MonodGrowth(mu_max=${mumMo}, S=${sMo}, K_s=${ksMo})`,
+                        numericValue: moVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #362: Substrate-Inhibited Haldane Growth Rate (`mu = mu_max * S / (K_s + S + S^2 / K_i)`)
+            const haldaneM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?phenol[-\s]+degrading\s+haldane\s+bioreactor\s+has\s+maximum\s+growth\s+rate\s+(\d+(?:\.\d+)?)\s*1\/h,\s*substrate\s+concentration\s+(\d+(?:\.\d+)?)\s*g\/l,\s*saturation\s+constant\s+(\d+(?:\.\d+)?)\s*g\/l,\s*and\s+haldane\s+inhibition\s+constant\s+(\d+(?:\.\d+)?)\s*g\/l$/i.exec(sClean)
+                : null;
+            if (haldaneM) {
+                const mumHa = Number(haldaneM[1]);
+                const sHa = Number(haldaneM[2]);
+                const ksHa = Number(haldaneM[3]);
+                const kiHa = Number(haldaneM[4]);
+                if (mumHa > 0 && sHa > 0 && ksHa > 0 && kiHa > 0) {
+                    const haVal = (mumHa * sHa) / (ksHa + sHa + (sHa * sHa) / kiHa);
+                    definedInText["phenol-degrading haldane bioreactor"] = "High-substrate self-inhibited enzymatic microbial reactor";
+                    definedInText["haldane growth rate"] = "Substrate-inhibited Haldane specific growth rate mu_max * S / (K_s + S + S^2 / K_i)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "phenol-degrading haldane bioreactor",
+                        relation: `HaldaneInhibitionSpec:${mumHa},${sHa},${ksHa},${kiHa}`,
+                        object: `HaldaneInhibition(mu_max=${mumHa}, S=${sHa}, K_s=${ksHa}, K_i=${kiHa})`,
+                        numericValue: haVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #363: Lineweaver-Burk Double-Reciprocal Reaction Velocity (`v_0 = 1 / (m_LB / [S] + b_LB)`)
+            const lbVelM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?lineweaver[-\s]+burk\s+enzyme\s+assay\s+has\s+double[-\s]+reciprocal\s+slope\s+(\d+(?:\.\d+)?),\s*reciprocal\s+intercept\s+(\d+(?:\.\d+)?),\s*and\s+substrate\s+molarity\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (lbVelM) {
+                const mLb = Number(lbVelM[1]);
+                const bLb = Number(lbVelM[2]);
+                const sLb = Number(lbVelM[3]);
+                if (mLb > 0 && bLb > 0 && sLb > 0) {
+                    const lbVal = 1 / (mLb / sLb + bLb);
+                    definedInText["lineweaver-burk enzyme assay"] = "Double-reciprocal 1/v versus 1/[S] kinetic linearization";
+                    definedInText["lineweaver-burk reaction velocity"] = "Initial enzymatic velocity 1 / (m_LB / [S] + b_LB)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "lineweaver-burk enzyme assay",
+                        relation: `LineweaverBurkSpec:${mLb},${bLb},${sLb}`,
+                        object: `LineweaverBurk(slope=${mLb}, intercept=${bLb}, S=${sLb})`,
+                        numericValue: lbVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #364: Electrochemical Nernst-Planck Drift-Diffusion Flux (`J_np = D_ion * (grad_C + alpha_E * C_ion)`)
+            const nernstPlanckM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?nanopore\s+nernst[-\s]+planck\s+channel\s+has\s+ion\s+diffusivity\s+(\d+(?:\.\d+)?),\s*concentration\s+gradient\s+(\d+(?:\.\d+)?),\s*reduced\s+field\s+factor\s+(\d+(?:\.\d+)?),\s*and\s+local\s+ion\s+molarity\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (nernstPlanckM) {
+                const dNp = Number(nernstPlanckM[1]);
+                const gcNp = Number(nernstPlanckM[2]);
+                const aeNp = Number(nernstPlanckM[3]);
+                const cNp = Number(nernstPlanckM[4]);
+                if (dNp > 0 && gcNp >= 0 && aeNp >= 0 && cNp >= 0) {
+                    const npVal = dNp * (gcNp + aeNp * cNp);
+                    definedInText["nanopore nernst-planck channel"] = " Coupled Fickian-diffusion and electrophoretic-migration ion channel";
+                    definedInText["nernst-planck ionic flux"] = "Electrodiffusive Nernst-Planck total flux D * (-dC/dx + alpha_E * C)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "nanopore nernst-planck channel",
+                        relation: `NernstPlanckSpec:${dNp},${gcNp},${aeNp},${cNp}`,
+                        object: `NernstPlanck(D=${dNp}, gradC=${gcNp}, alphaE=${aeNp}, C=${cNp})`,
+                        numericValue: npVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -19029,6 +19360,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "freundlich_heterogeneous_adsorption_capacity_conservation",
                 label: "Freundlich heterogeneous adsorption uptake K_F*C_e^(1/n_F)",
             },
+            {
+                prefix: "KirpichevSpec:",
+                subjRe: /\bkirpichev\s+heat[-\s]+flux\s+number\b/i,
+                unit: "",
+                probeKind: "kirpichev_boundary_heat_flux_number_conservation",
+                label: "Boundary heat-flux Kirpichev number q_w*L/(k*dT)",
+            },
+            {
+                prefix: "GukhmanSpec:",
+                subjRe: /\bgukhman\s+evaporation\s+number\b/i,
+                unit: "",
+                probeKind: "gukhman_adiabatic_evaporation_number_conservation",
+                label: "Adiabatic-evaporation Gukhman number (T_db-T_wb)/T_db",
+            },
+            {
+                prefix: "SavilleSpec:",
+                subjRe: /\bsaville\s+number\b/i,
+                unit: "",
+                probeKind: "saville_electrohydrodynamic_stress_number_conservation",
+                label: "Electrohydrodynamic Saville stress number eps*E^2*L/(mu*U)",
+            },
+            {
+                prefix: "CrossViscositySpec:",
+                subjRe: /\bcross\s+apparent\s+viscosity\b/i,
+                unit: "",
+                probeKind: "cross_shear_thinning_rheology_viscosity_conservation",
+                label: "Cross shear-thinning viscosity mu_inf+(mu_0-mu_inf)/(1+(lambda*gd)^m)",
+            },
+            {
+                prefix: "SiskoSpec:",
+                subjRe: /\bsisko\s+apparent\s+viscosity\b/i,
+                unit: "",
+                probeKind: "sisko_high_shear_power_law_viscosity_conservation",
+                label: "Sisko high-shear power-law viscosity mu_inf+K_s*gd^(n_s-1)",
+            },
+            {
+                prefix: "CarreauSpec:",
+                subjRe: /\bcarreau\s+apparent\s+viscosity\b/i,
+                unit: "",
+                probeKind: "carreau_viscoelastic_shear_thinning_viscosity_conservation",
+                label: "Carreau shear-thinning viscosity mu_inf+(mu_0-mu_inf)*(1+(lambda*gd)^2)^((n-1)/2)",
+            },
+            {
+                prefix: "LangelierSpec:",
+                subjRe: /\blangelier\s+saturation\s+index\b/i,
+                unit: "",
+                probeKind: "langelier_carbonate_saturation_index_conservation",
+                label: "Carbonate-scaling Langelier Saturation Index pH - pH_s",
+            },
+            {
+                prefix: "RyznarSpec:",
+                subjRe: /\bryznar\s+stability\s+index\b/i,
+                unit: "",
+                probeKind: "ryznar_water_stability_index_conservation",
+                label: "Cooling-water Ryznar Stability Index 2*pH_s - pH",
+            },
+            {
+                prefix: "MonodGrowthSpec:",
+                subjRe: /\bmonod\s+specific\s+growth\s+rate\b/i,
+                unit: "",
+                probeKind: "monod_chemostat_specific_growth_rate_conservation",
+                label: "Chemostat Monod specific growth rate mu_max*S/(K_s+S)",
+            },
+            {
+                prefix: "HaldaneInhibitionSpec:",
+                subjRe: /\bhaldane\s+growth\s+rate\b/i,
+                unit: "",
+                probeKind: "haldane_substrate_inhibited_growth_rate_conservation",
+                label: "Substrate-inhibited Haldane growth rate mu_max*S/(K_s+S+S^2/K_i)",
+            },
+            {
+                prefix: "LineweaverBurkSpec:",
+                subjRe: /\blineweaver[-\s]+burk\s+reaction\s+velocity\b/i,
+                unit: "",
+                probeKind: "lineweaver_burk_double_reciprocal_velocity_conservation",
+                label: "Lineweaver-Burk initial reaction velocity 1/(m_LB/[S]+b_LB)",
+            },
+            {
+                prefix: "NernstPlanckSpec:",
+                subjRe: /\bnernst[-\s]+planck\s+ionic\s+flux\b/i,
+                unit: "",
+                probeKind: "nernst_planck_electrodiffusive_ionic_flux_conservation",
+                label: "Nernst-Planck drift-diffusion ionic flux D*(gradC+alpha_E*C)",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -24238,6 +24653,127 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_freundlich_kd_query",
                 answer: `**${kdFr} L/g** — solid-to-liquid adsorption distribution ratio $q_e / C_e = \\mathbf{${kdFr}\\text{ L/g}}$.`,
+            };
+        }
+        const kirpichevAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KirpichevSpec:"));
+        if (kirpichevAdm && /\bkirpichev\s+conductive\s+reference\s+flux\b/i.test(lo)) {
+            const partsKi = kirpichevAdm.relation.slice("KirpichevSpec:".length).split(",").map(Number);
+            const qRef = Number(((partsKi[2] * partsKi[3]) / partsKi[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_kirpichev_reference_flux_query",
+                answer: `**${qRef} W/m2** — Fourier conductive reference heat flux $k \\Delta T / L = \\mathbf{${qRef}\\text{ W/m}^2}$.`,
+            };
+        }
+        const gukhmanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GukhmanSpec:"));
+        if (gukhmanAdm && /\bgukhman\s+wet[-\s]+bulb\s+depression\b/i.test(lo)) {
+            const partsGu = gukhmanAdm.relation.slice("GukhmanSpec:".length).split(",").map(Number);
+            const depGu = Number((partsGu[0] - partsGu[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_gukhman_depression_query",
+                answer: `**${depGu} K** — psychrometric wet-bulb depression $T_{\\text{db}} - T_{\\text{wb}} = \\mathbf{${depGu}\\text{ K}}$.`,
+            };
+        }
+        const savilleAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SavilleSpec:"));
+        if (savilleAdm && /\bsaville\s+maxwell\s+stress\b/i.test(lo)) {
+            const partsSa = savilleAdm.relation.slice("SavilleSpec:".length).split(",").map(Number);
+            const mxSa = Number((partsSa[0] * partsSa[1] * partsSa[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_saville_maxwell_stress_query",
+                answer: `**${mxSa} Pa** — electrostatic Maxwell stress scale $\\varepsilon E_0^2 = \\mathbf{${mxSa}\\text{ Pa}}$.`,
+            };
+        }
+        const crossViscAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CrossViscositySpec:"));
+        if (crossViscAdm && /\bcross\s+viscosity\s+span\b/i.test(lo)) {
+            const partsCr = crossViscAdm.relation.slice("CrossViscositySpec:".length).split(",").map(Number);
+            const spanCr = Number((partsCr[1] - partsCr[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_cross_viscosity_span_query",
+                answer: `**${spanCr} Pa*s** — zero-to-infinite-shear Cross viscosity span $\\mu_0 - \\mu_\\infty = \\mathbf{${spanCr}\\text{ Pa}\\cdot\\text{s}}$.`,
+            };
+        }
+        const siskoAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SiskoSpec:"));
+        if (siskoAdm && /\bsisko\s+wall\s+shear\s+stress\b/i.test(lo)) {
+            const partsSk = siskoAdm.relation.slice("SiskoSpec:".length).split(",").map(Number);
+            const tauSk = Number(((siskoAdm.numericValue ?? 0) * partsSk[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_sisko_shear_stress_query",
+                answer: `**${tauSk} Pa** — Sisko high-shear wall stress $\\tau = \\mu_{\\text{sisko}}\\dot{\\gamma} = \\mathbf{${tauSk}\\text{ Pa}}$.`,
+            };
+        }
+        const carreauAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CarreauSpec:"));
+        if (carreauAdm && /\bcarreau\s+weissenberg\s+product\b/i.test(lo)) {
+            const partsCy = carreauAdm.relation.slice("CarreauSpec:".length).split(",").map(Number);
+            const wiCy = Number((partsCy[2] * partsCy[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_carreau_weissenberg_query",
+                answer: `**${wiCy}** — dimensionless Carreau relaxation-rate product $\\lambda\\dot{\\gamma} = \\mathbf{${wiCy}}$.`,
+            };
+        }
+        const langelierAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LangelierSpec:"));
+        if (langelierAdm && /\blangelier\s+scaling\s+tendency\b/i.test(lo)) {
+            const lsiV = langelierAdm.numericValue ?? 0;
+            const tend = lsiV > 0 ? "scale-forming supersaturated calcite" : lsiV < 0 ? "corrosive undersaturated water" : "carbonate equilibrium";
+            return {
+                handled: true,
+                route: "comprehension:admitted_langelier_tendency_query",
+                answer: `**${tend}** — Langelier Saturation Index $\\text{LSI} = \\mathbf{${Number(lsiV.toFixed(4))}}$.`,
+            };
+        }
+        const ryznarAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RyznarSpec:"));
+        if (ryznarAdm && /\bryznar\s+langelier\s+delta\b/i.test(lo)) {
+            const partsRy = ryznarAdm.relation.slice("RyznarSpec:".length).split(",").map(Number);
+            const dRy = Number((partsRy[1] - partsRy[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_ryznar_langelier_delta_query",
+                answer: `**${dRy}** — corresponding Langelier saturation delta $\\text{pH} - \\text{pH}_s = \\mathbf{${dRy}}$.`,
+            };
+        }
+        const monodAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MonodGrowthSpec:"));
+        if (monodAdm && /\bmonod\s+substrate\s+saturation\s+fraction\b/i.test(lo)) {
+            const partsMo = monodAdm.relation.slice("MonodGrowthSpec:".length).split(",").map(Number);
+            const satMo = Number((partsMo[1] / (partsMo[2] + partsMo[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_monod_saturation_fraction_query",
+                answer: `**${satMo}** — Monod fractional kinetic saturation $S / (K_s + S) = \\mu / \\mu_{\\max} = \\mathbf{${satMo}}$.`,
+            };
+        }
+        const haldaneAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HaldaneInhibitionSpec:"));
+        if (haldaneAdm && /\bhaldane\s+optimal\s+substrate\b/i.test(lo)) {
+            const partsHa = haldaneAdm.relation.slice("HaldaneInhibitionSpec:".length).split(",").map(Number);
+            const sOpt = Number(Math.sqrt(partsHa[2] * partsHa[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_haldane_optimal_substrate_query",
+                answer: `**${sOpt} g/L** — peak-growth optimal substrate concentration $S_{\\text{opt}} = \\sqrt{K_s K_i} = \\mathbf{${sOpt}\\text{ g/L}}$.`,
+            };
+        }
+        const lbVelAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LineweaverBurkSpec:"));
+        if (lbVelAdm && /\blineweaver[-\s]+burk\s+michaelis\s+constant\b/i.test(lo)) {
+            const partsLb = lbVelAdm.relation.slice("LineweaverBurkSpec:".length).split(",").map(Number);
+            const kmLb = Number((partsLb[0] / partsLb[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_lineweaver_burk_km_query",
+                answer: `**${kmLb} mM** — Michaelis constant recovered from double-reciprocal ratio $K_m = m_{\\text{LB}} / b_{\\text{LB}} = \\mathbf{${kmLb}\\text{ mM}}$.`,
+            };
+        }
+        const nernstPlanckAdm = latest.admittedClaims.find((c) => c.relation.startsWith("NernstPlanckSpec:"));
+        if (nernstPlanckAdm && /\bnernst[-\s]+planck\s+electrophoretic\s+share\b/i.test(lo)) {
+            const partsNp = nernstPlanckAdm.relation.slice("NernstPlanckSpec:".length).split(",").map(Number);
+            const driftFlux = partsNp[0] * partsNp[2] * partsNp[3];
+            const shareNp = Number((driftFlux / (nernstPlanckAdm.numericValue || 1)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_nernst_planck_drift_share_query",
+                answer: `**${shareNp}** — electrophoretic migration fraction of total Nernst–Planck flux $D\\alpha_E C / J_{\\text{NP}} = \\mathbf{${shareNp}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

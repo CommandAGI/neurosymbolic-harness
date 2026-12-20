@@ -2474,6 +2474,170 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\bkirpichev\s+heat[-\s]+flux\s+number\b/i.test(lo)) {
+        const qM = /\bflux\s+(\d+(?:\.\d+)?)\s*w\/m2\b/i.exec(prompt);
+        const lM = /\bthickness\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const kM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)/i.exec(prompt);
+        const dtM = /\bspan\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        if (qM && lM && kM && dtM) {
+            const ki = Number(((Number(qM[1]) * Number(lM[1])) / (Number(kM[1]) * Number(dtM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:kirpichev_heat_flux_number",
+                answer: `Analyzing **Boundary Heat-Flux Kirpichev Number**:\n\n• **Kirpichev Number ($\\text{Ki} = q_w L / (k \\Delta T)$):** **${ki}**`,
+            };
+        }
+    }
+    if (/\bgukhman\s+evaporation\s+number\b/i.test(lo)) {
+        const dbM = /\bdry[-\s]+bulb\s+temperature\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        const wbM = /\bwet[-\s]+bulb\s+temperature\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        if (dbM && wbM) {
+            const gu = Number(((Number(dbM[1]) - Number(wbM[1])) / Number(dbM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:gukhman_evaporation_number",
+                answer: `Analyzing **Adiabatic-Evaporation Gukhman Number**:\n\n• **Gukhman Number ($\\text{Gu} = (T_{\\text{db}} - T_{\\text{wb}}) / T_{\\text{db}}$):** **${gu}**`,
+            };
+        }
+    }
+    if (/\bsaville\s+number\b/i.test(lo)) {
+        const epM = /\bpermittivity\s+(\d+(?:\.\d+)?)\s*f\/m\b/i.exec(prompt);
+        const eM = /\bfield\s+(\d+(?:\.\d+)?)\s*v\/m\b/i.exec(prompt);
+        const lM = /\bradius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        const uM = /\bspeed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (epM && eM && lM && muM && uM) {
+            const sa = Number(((Number(epM[1]) * Number(eM[1]) ** 2 * Number(lM[1])) / (Number(muM[1]) * Number(uM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:saville_ehd_number",
+                answer: `Analyzing **Electrohydrodynamic Saville Number**:\n\n• **Saville Number ($\\text{Sa} = \\varepsilon E_0^2 L / (\\mu U)$):** **${sa}**`,
+            };
+        }
+    }
+    if (/\bcross\s+apparent\s+viscosity\b/i.test(lo)) {
+        const muiM = /\binfinite[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        const mu0M = /\bzero[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        const lamM = /\bconstant\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        const gdM = /\bshear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        const mM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (muiM && mu0M && lamM && gdM && mM) {
+            const cr = Number((Number(muiM[1]) + (Number(mu0M[1]) - Number(muiM[1])) / (1 + Math.pow(Number(lamM[1]) * Number(gdM[1]), Number(mM[1])))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:cross_apparent_viscosity",
+                answer: `Analyzing **Cross Shear-Thinning Apparent Viscosity**:\n\n• **Apparent Viscosity ($\\mu_{\\text{cross}}$):** **${cr} Pa·s**`,
+            };
+        }
+    }
+    if (/\bsisko\s+apparent\s+viscosity\b/i.test(lo)) {
+        const muiM = /\binfinite[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        const kM = /\bconsistency\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const gdM = /\bshear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        const nM = /\bindex\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (muiM && kM && gdM && nM) {
+            const sk = Number((Number(muiM[1]) + Number(kM[1]) * Math.pow(Number(gdM[1]), Number(nM[1]) - 1)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:sisko_apparent_viscosity",
+                answer: `Analyzing **Sisko High-Shear Apparent Viscosity**:\n\n• **Apparent Viscosity ($\\mu_{\\text{sisko}} = \\mu_\\infty + K_s \\dot{\\gamma}^{n_s-1}$):** **${sk} Pa·s**`,
+            };
+        }
+    }
+    if (/\bcarreau\s+apparent\s+viscosity\b/i.test(lo)) {
+        const muiM = /\binfinite[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        const mu0M = /\bzero[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        const lamM = /\btime\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        const gdM = /\bshear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        const nM = /\bindex\s+(-?\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (muiM && mu0M && lamM && gdM && nM) {
+            const cy = Number((Number(muiM[1]) + (Number(mu0M[1]) - Number(muiM[1])) * Math.pow(1 + (Number(lamM[1]) * Number(gdM[1])) ** 2, (Number(nM[1]) - 1) / 2)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:carreau_apparent_viscosity",
+                answer: `Analyzing **Carreau Shear-Thinning Apparent Viscosity**:\n\n• **Apparent Viscosity ($\\mu_{\\text{carreau}}$):** **${cy} Pa·s**`,
+            };
+        }
+    }
+    if (/\blangelier\s+saturation\s+index\b/i.test(lo)) {
+        const phM = /\bwater\s+ph\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const phsM = /\bsaturation\s+ph\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (phM && phsM) {
+            const lsi = Number((Number(phM[1]) - Number(phsM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:langelier_saturation_index",
+                answer: `Analyzing **Langelier Carbonate Saturation Index**:\n\n• **Langelier Saturation Index ($\\text{LSI} = \\text{pH} - \\text{pH}_s$):** **${lsi}**`,
+            };
+        }
+    }
+    if (/\bryznar\s+stability\s+index\b/i.test(lo)) {
+        const phsM = /\bsaturation\s+ph\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const phM = /\bbulk\s+ph\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (phsM && phM) {
+            const rsi = Number((2 * Number(phsM[1]) - Number(phM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:ryznar_stability_index",
+                answer: `Analyzing **Ryznar Water Stability Index**:\n\n• **Ryznar Stability Index ($\\text{RSI} = 2\\,\\text{pH}_s - \\text{pH}$):** **${rsi}**`,
+            };
+        }
+    }
+    if (/\bmonod\s+specific\s+growth\s+rate\b/i.test(lo)) {
+        const mM = /\bgrowth\s+rate\s+(\d+(?:\.\d+)?)\s*1\/h\b/i.exec(prompt);
+        const sM = /\bconcentration\s+(\d+(?:\.\d+)?)\s*g\/l\b/i.exec(prompt);
+        const kM = /\bconstant\s+(\d+(?:\.\d+)?)\s*g\/l\b/i.exec(prompt);
+        if (mM && sM && kM) {
+            const mo = Number(((Number(mM[1]) * Number(sM[1])) / (Number(kM[1]) + Number(sM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:monod_growth_rate",
+                answer: `Analyzing **Chemostat Monod Specific Growth Rate**:\n\n• **Monod Growth Rate ($\\mu = \\mu_{\\max} S / (K_s + S)$):** **${mo} 1/h**`,
+            };
+        }
+    }
+    if (/\bhaldane\s+growth\s+rate\b/i.test(lo)) {
+        const mM = /\bgrowth\s+rate\s+(\d+(?:\.\d+)?)\s*1\/h\b/i.exec(prompt);
+        const sM = /\bconcentration\s+(\d+(?:\.\d+)?)\s*g\/l\b/i.exec(prompt);
+        const ksM = /\bsaturation\s+constant\s+(\d+(?:\.\d+)?)\s*g\/l\b/i.exec(prompt);
+        const kiM = /\binhibition\s+constant\s+(\d+(?:\.\d+)?)\s*g\/l\b/i.exec(prompt);
+        if (mM && sM && ksM && kiM) {
+            const sv = Number(sM[1]);
+            const ha = Number(((Number(mM[1]) * sv) / (Number(ksM[1]) + sv + (sv * sv) / Number(kiM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:haldane_growth_rate",
+                answer: `Analyzing **Substrate-Inhibited Haldane Growth Rate**:\n\n• **Haldane Growth Rate ($\\mu = \\mu_{\\max} S / (K_s + S + S^2 / K_i)$):** **${ha} 1/h**`,
+            };
+        }
+    }
+    if (/\blineweaver[-\s]+burk\s+reaction\s+velocity\b/i.test(lo)) {
+        const mM = /\bslope\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const bM = /\bintercept\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const sM = /\bmolarity\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        if (mM && bM && sM) {
+            const lb = Number((1 / (Number(mM[1]) / Number(sM[1]) + Number(bM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:lineweaver_burk_velocity",
+                answer: `Analyzing **Lineweaver–Burk Initial Reaction Velocity**:\n\n• **Initial Velocity ($v_0 = 1 / (m_{\\text{LB}} / [S] + b_{\\text{LB}})$):** **${lb} mM/min**`,
+            };
+        }
+    }
+    if (/\bnernst[-\s]+planck\s+ionic\s+flux\b/i.test(lo)) {
+        const dM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const gM = /\bgradient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const aM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const cM = /\bmolarity\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        if (dM && gM && aM && cM) {
+            const np = Number((Number(dM[1]) * (Number(gM[1]) + Number(aM[1]) * Number(cM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:nernst_planck_ionic_flux",
+                answer: `Analyzing **Nernst–Planck Drift-Diffusion Ionic Flux**:\n\n• **Total Ionic Flux ($J_{\\text{NP}} = D (-\\nabla C + \\alpha_E C)$):** **${np}**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&
