@@ -1561,6 +1561,281 @@ function trySolveVectorDivergenceAndCurl(prompt) {
             bullets.join("\n"),
     };
 }
+function substSymVar(n, targetVar, replacement) {
+    if (n.kind === "num")
+        return n;
+    if (n.kind === "var")
+        return (n.name || "x") === targetVar ? replacement : n;
+    if (n.kind === "fn")
+        return simpSym({ kind: "fn", name: n.name, arg: substSymVar(n.arg, targetVar, replacement) });
+    return simpSym({
+        kind: "bin",
+        op: n.op,
+        l: substSymVar(n.l, targetVar, replacement),
+        r: substSymVar(n.r, targetVar, replacement),
+    });
+}
+function integrateSymVar(n, wrtVar) {
+    const s = simpSym(n);
+    const vNode = { kind: "var", name: wrtVar };
+    if (!hasSymVar(s, wrtVar)) {
+        return simpSym({ kind: "bin", op: "*", l: s, r: vNode });
+    }
+    if (s.kind === "var") {
+        return simpSym({
+            kind: "bin",
+            op: "/",
+            l: { kind: "bin", op: "^", l: vNode, r: { kind: "num", v: 2 } },
+            r: { kind: "num", v: 2 },
+        });
+    }
+    if (s.kind === "bin") {
+        if (s.op === "+" || s.op === "-") {
+            const il = integrateSymVar(s.l, wrtVar);
+            const ir = integrateSymVar(s.r, wrtVar);
+            return il && ir ? simpSym({ kind: "bin", op: s.op, l: il, r: ir }) : null;
+        }
+        if (s.op === "*") {
+            if (!hasSymVar(s.l, wrtVar)) {
+                const ir = integrateSymVar(s.r, wrtVar);
+                return ir ? simpSym({ kind: "bin", op: "*", l: s.l, r: ir }) : null;
+            }
+            if (!hasSymVar(s.r, wrtVar)) {
+                const il = integrateSymVar(s.l, wrtVar);
+                return il ? simpSym({ kind: "bin", op: "*", l: s.r, r: il }) : null;
+            }
+            // Handle v * v^k -> v^(k+1)
+            if (s.l.kind === "var" && (s.l.name || "x") === wrtVar && s.r.kind === "var" && (s.r.name || "x") === wrtVar) {
+                return integrateSymVar({ kind: "bin", op: "^", l: vNode, r: { kind: "num", v: 2 } }, wrtVar);
+            }
+        }
+        if (s.op === "/" && !hasSymVar(s.r, wrtVar)) {
+            const il = integrateSymVar(s.l, wrtVar);
+            return il ? simpSym({ kind: "bin", op: "/", l: il, r: s.r }) : null;
+        }
+        if (s.op === "^" && s.l.kind === "var" && (s.l.name || "x") === wrtVar && s.r.kind === "num") {
+            if (Math.abs(s.r.v + 1) < 1e-12)
+                return { kind: "fn", name: "ln", arg: vNode };
+            const np1 = s.r.v + 1;
+            return simpSym({
+                kind: "bin",
+                op: "/",
+                l: { kind: "bin", op: "^", l: vNode, r: { kind: "num", v: np1 } },
+                r: { kind: "num", v: np1 },
+            });
+        }
+    }
+    if (s.kind === "fn") {
+        // Linear inner argument a * v + b where a is independent of v
+        const dv = simpSym(diffSym(s.arg, wrtVar));
+        if (!hasSymVar(dv, wrtVar) && !(dv.kind === "num" && dv.v === 0)) {
+            if (s.name === "exp")
+                return simpSym({ kind: "bin", op: "/", l: s, r: dv });
+            if (s.name === "cos")
+                return simpSym({ kind: "bin", op: "/", l: { kind: "fn", name: "sin", arg: s.arg }, r: dv });
+            if (s.name === "sin") {
+                return simpSym({
+                    kind: "bin",
+                    op: "/",
+                    l: { kind: "bin", op: "*", l: { kind: "num", v: -1 }, r: { kind: "fn", name: "cos", arg: s.arg } },
+                    r: dv,
+                });
+            }
+        }
+    }
+    return null;
+}
+function trySolveConservativeScalarPotential(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\b(?:conservative|scalar\s+potential|potential\s+function)\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) {
+        return null;
+    }
+    const vec3M = /\[\s*([^\],]+?)\s*,\s*([^\],]+?)\s*,\s*([^\]]+?)\s*\]/.exec(prompt) ||
+        /<\s*([^>,]+?)\s*,\s*([^>,]+?)\s*,\s*([^>]+?)\s*>/.exec(prompt);
+    const vec2M = !vec3M
+        ? /\[\s*([^\],]+?)\s*,\s*([^\]]+?)\s*\]/.exec(prompt) || /<\s*([^>,]+?)\s*,\s*([^>]+?)\s*>/.exec(prompt)
+        : null;
+    if (!vec3M && !vec2M)
+        return null;
+    const pAst = parseSymExpr((vec3M ? vec3M[1] : vec2M[1]).trim());
+    const qAst = parseSymExpr((vec3M ? vec3M[2] : vec2M[2]).trim());
+    const rAst = vec3M ? parseSymExpr(vec3M[3].trim()) : { kind: "num", v: 0 };
+    if (!pAst || !qAst || !rAst)
+        return null;
+    const curlX = simpSym({ kind: "bin", op: "-", l: diffSym(rAst, "y"), r: diffSym(qAst, "z") });
+    const curlY = simpSym({ kind: "bin", op: "-", l: diffSym(pAst, "z"), r: diffSym(rAst, "x") });
+    const curlZ = simpSym({ kind: "bin", op: "-", l: diffSym(qAst, "x"), r: diffSym(pAst, "y") });
+    const testPts = [
+        { x: 1.1, y: 0.7, z: -0.9 },
+        { x: -1.4, y: 2.3, z: 0.8 },
+        { x: 0.5, y: -1.7, z: 1.6 },
+    ];
+    let maxCurl = 0;
+    for (const pt of testPts) {
+        const cx = evalSymNode(curlX, pt);
+        const cy = evalSymNode(curlY, pt);
+        const cz = evalSymNode(curlZ, pt);
+        if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(cz))
+            return null;
+        maxCurl = Math.max(maxCurl, Math.hypot(cx, cy, cz));
+    }
+    if (maxCurl > 1e-8) {
+        return {
+            handled: true,
+            route: "math:conservative_scalar_potential",
+            answer: `**Not Conservative:** $\\nabla \\times \\mathbf{F} = [${formatSymNode(curlX)},\\; ${formatSymNode(curlY)},\\; ${formatSymNode(curlZ)}] \\neq \\mathbf{0}$, so no scalar potential $\\phi$ with $\\nabla \\phi = \\mathbf{F}$ exists.`,
+        };
+    }
+    // Construct exact scalar potential along (0,0,0) -> (x,0,0) -> (x,y,0) -> (x,y,z)
+    const zero = { kind: "num", v: 0 };
+    const pOnAxis = substSymVar(substSymVar(pAst, "y", zero), "z", zero);
+    const qOnPlane = substSymVar(qAst, "z", zero);
+    const intP = integrateSymVar(pOnAxis, "x");
+    const intQ = integrateSymVar(qOnPlane, "y");
+    const intR = integrateSymVar(rAst, "z");
+    if (!intP || !intQ || !intR)
+        return null;
+    const seg1 = simpSym({ kind: "bin", op: "-", l: intP, r: substSymVar(intP, "x", zero) });
+    const seg2 = simpSym({ kind: "bin", op: "-", l: intQ, r: substSymVar(intQ, "y", zero) });
+    const seg3 = simpSym({ kind: "bin", op: "-", l: intR, r: substSymVar(intR, "z", zero) });
+    const phiAst = simpSym({ kind: "bin", op: "+", l: simpSym({ kind: "bin", op: "+", l: seg1, r: seg2 }), r: seg3 });
+    // Independently verify \nabla \phi == F across all test points!
+    const phiX = simpSym(diffSym(phiAst, "x"));
+    const phiY = simpSym(diffSym(phiAst, "y"));
+    const phiZ = simpSym(diffSym(phiAst, "z"));
+    let maxGradErr = 0;
+    for (const pt of testPts) {
+        const ex = Math.abs(evalSymNode(phiX, pt) - evalSymNode(pAst, pt));
+        const ey = Math.abs(evalSymNode(phiY, pt) - evalSymNode(qAst, pt));
+        const ez = Math.abs(evalSymNode(phiZ, pt) - evalSymNode(rAst, pt));
+        if (!Number.isFinite(ex) || !Number.isFinite(ey) || !Number.isFinite(ez))
+            return null;
+        maxGradErr = Math.max(maxGradErr, ex, ey, ez);
+    }
+    if (maxGradErr > 1e-7)
+        return null; // Fail-closed gradient verification!
+    const phiStr = formatSymNode(phiAst);
+    return {
+        handled: true,
+        route: "math:conservative_scalar_potential",
+        answer: `**Yes — $\\mathbf{F}$ is Conservative** ($\\nabla \\times \\mathbf{F} = [0, 0, 0]$ on $\\mathbb{R}^${vec3M ? "3" : "2"}$):\n\n` +
+            `• **Scalar Potential $\\phi(${vec3M ? "x, y, z" : "x, y"}) =$** **\`${phiStr} + C\`**\n` +
+            `• **Gradient Verification ($\\nabla \\phi = \\mathbf{F}$):** $[${formatSymNode(phiX)},\\; ${formatSymNode(phiY)}${vec3M ? `,\\; ${formatSymNode(phiZ)}` : ""}]$ ($\\max|\\nabla \\phi - \\mathbf{F}| = ${maxGradErr.toExponential(2)}$)`,
+    };
+}
+function trySolveDoubleIntegral2D(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\bdouble\s+integral\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
+        return null;
+    const m = /\bdouble\s+integral\s+of\s+([^\r\n]+?)\s+(?:over|for|where|on)\s+([xy])\s+from\s+(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)\s*(?:,\s*|\s+and\s+)\s*([xy])\s+from\s+(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)/i.exec(prompt);
+    const rectM = !m
+        ? /\bdouble\s+integral\s+of\s+([^\r\n]+?)\s+(?:over|on)\s+\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*(?:x|×|\*)\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(prompt)
+        : null;
+    if (!m && !rectM)
+        return null;
+    const exprRaw = (m ? m[1] : rectM[1]).trim();
+    const ast = parseSymExpr(exprRaw);
+    if (!ast)
+        return null;
+    let ax;
+    let bx;
+    let ay;
+    let by;
+    if (m) {
+        const v1 = m[2].toLowerCase();
+        const v2 = m[5].toLowerCase();
+        if (v1 === v2)
+            return null;
+        if (v1 === "x") {
+            ax = Number(m[3]);
+            bx = Number(m[4]);
+            ay = Number(m[6]);
+            by = Number(m[7]);
+        }
+        else {
+            ay = Number(m[3]);
+            by = Number(m[4]);
+            ax = Number(m[6]);
+            bx = Number(m[7]);
+        }
+    }
+    else {
+        ax = Number(rectM[2]);
+        bx = Number(rectM[3]);
+        ay = Number(rectM[4]);
+        by = Number(rectM[5]);
+    }
+    if (![ax, bx, ay, by].every(Number.isFinite))
+        return null;
+    // 2D Tensor-Product Simpson Quadrature (60 x 60 panels)
+    const NX = 60;
+    const NY = 60;
+    const hx = (bx - ax) / NX;
+    const hy = (by - ay) / NY;
+    let quad = 0;
+    for (let i = 0; i <= NX; i++) {
+        const wx = i === 0 || i === NX ? 1 : i % 2 === 1 ? 4 : 2;
+        const xv = ax + i * hx;
+        let row = 0;
+        for (let j = 0; j <= NY; j++) {
+            const wy = j === 0 || j === NY ? 1 : j % 2 === 1 ? 4 : 2;
+            const yv = ay + j * hy;
+            const fv = evalSymNode(ast, { x: xv, y: yv });
+            if (!Number.isFinite(fv))
+                return null;
+            row += wy * fv;
+        }
+        quad += wx * row;
+    }
+    const simpsonVal = (quad * hx * hy) / 9;
+    // Analytic symbolic antiderivative cross-check if elementary in x and y
+    const intX = integrateSymVar(ast, "x");
+    let exactVal = simpsonVal;
+    let methodNote = "2D tensor-product Simpson quadrature ($60\\times 60$ grid)";
+    if (intX) {
+        const defX = simpSym({
+            kind: "bin",
+            op: "-",
+            l: substSymVar(intX, "x", { kind: "num", v: bx }),
+            r: substSymVar(intX, "x", { kind: "num", v: ax }),
+        });
+        const intXY = integrateSymVar(defX, "y");
+        if (intXY) {
+            const symRes = evalSymNode(intXY, { x: 0, y: by }) - evalSymNode(intXY, { x: 0, y: ay });
+            if (Number.isFinite(symRes)) {
+                if (Math.abs(symRes - simpsonVal) > Math.max(1e-4, 1e-4 * Math.abs(symRes)))
+                    return null; // Fail-closed!
+                exactVal = Math.abs(symRes - Math.round(symRes)) < 1e-9 ? Math.round(symRes) : symRes;
+                methodNote = `exact iterated Fubini antiderivative verified against $60\\times 60$ 2D Simpson quadrature ($|\\Delta| = ${Math.abs(symRes - simpsonVal).toExponential(2)}$)`;
+            }
+        }
+    }
+    else {
+        // Compare 60x60 against 30x30 Richardson convergence for non-elementary integrands
+        const NX2 = 30;
+        const hx2 = (bx - ax) / NX2;
+        const hy2 = (by - ay) / NX2;
+        let q2 = 0;
+        for (let i = 0; i <= NX2; i++) {
+            const wx = i === 0 || i === NX2 ? 1 : i % 2 === 1 ? 4 : 2;
+            let row = 0;
+            for (let j = 0; j <= NX2; j++) {
+                const wy = j === 0 || j === NX2 ? 1 : j % 2 === 1 ? 4 : 2;
+                row += wy * evalSymNode(ast, { x: ax + i * hx2, y: ay + j * hy2 });
+            }
+            q2 += wx * row;
+        }
+        const coarse = (q2 * hx2 * hy2) / 9;
+        if (Math.abs(simpsonVal - coarse) > Math.max(1e-4, 1e-3 * Math.abs(simpsonVal)))
+            return null;
+    }
+    return {
+        handled: true,
+        route: "math:double_integral_2d",
+        answer: `**2D Definite Double Integral** $\\int_{${fmtNum(ay)}}^{${fmtNum(by)}} \\int_{${fmtNum(ax)}}^{${fmtNum(bx)}} \\left(${formatSymNode(ast)}\\right)\\,dx\\,dy$:\n\n` +
+            `• **Value:** **${fmtNum(exactVal, 6)}** *(${methodNote})*`,
+    };
+}
 function trySolveDiscreteConvolutionAndDft(prompt) {
     const lo = prompt.toLowerCase();
     const vecMatches = [...prompt.matchAll(/\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*)\s*\]/g)];
@@ -2191,9 +2466,15 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const lagrangeHit = trySolveLagrangeConstrainedOptimization(prompt);
     if (lagrangeHit)
         return lagrangeHit;
+    const potHit = trySolveConservativeScalarPotential(prompt);
+    if (potHit)
+        return potHit;
     const vecCalcHit = trySolveVectorDivergenceAndCurl(prompt);
     if (vecCalcHit)
         return vecCalcHit;
+    const dblIntHit = trySolveDoubleIntegral2D(prompt);
+    if (dblIntHit)
+        return dblIntHit;
     const critHit = trySolveCriticalPoints2D(prompt);
     if (critHit)
         return critHit;
@@ -2678,13 +2959,18 @@ export function trySymbolicMathAndPuzzles(prompt) {
         }
     }
     // 2f6. First-Order Linear Constant-Coefficient ODE IVP Solver ("solve the initial value problem dy/dx + 2y = 6 with y(0) = 1, and find y(1)")
-    if (/\b(?:dy\s*\/\s*d[xt]|y'\s*[+-])\b/i.test(prompt) &&
+    if (/(?:\bdy\s*\/\s*d[xt]|\by')\s*[+-]/i.test(prompt) &&
         !/y''|d\^2y/i.test(prompt) &&
         /\by\s*\(\s*-?\d+(?:\.\d+)?\s*\)\s*=\s*-?\d+(?:\.\d+)?/.test(prompt)) {
         const ode1M = /(?:d\s*y\s*\/\s*d\s*([xt])|y')\s*([+-])\s*(\d*(?:\.\d+)?)\s*\*?\s*y\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
         const icM = /\by\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
         if (ode1M && icM) {
-            const ivar = (ode1M[1] || "x").toLowerCase();
+            const ivar = (ode1M[1] ||
+                (/\bd\s*x\b|\by\s*\(\s*x\s*\)/i.test(prompt)
+                    ? "x"
+                    : /\bd\s*t\b|\by\s*\(\s*t\s*\)|\binitial\s+value\s+problem\b|\bivp\b/i.test(prompt)
+                        ? "t"
+                        : "x")).toLowerCase();
             const sgn = ode1M[2] === "-" ? -1 : 1;
             const magA = ode1M[3] === "" ? 1 : Number(ode1M[3]);
             const aCoef = sgn * magA;
@@ -2707,10 +2993,16 @@ export function trySymbolicMathAndPuzzles(prompt) {
             const coeffExp = y0 - yEq;
             const evalY = (xv) => yEq + coeffExp * Math.exp(-aCoef * (xv - x0));
             const shiftStr = Math.abs(x0) < 1e-12 ? ivar : `(${ivar} - ${fmtNum(x0)})`;
-            const expRateStr = aCoef === 1 ? `-${shiftStr}` : aCoef === -1 ? `${shiftStr}` : `${fmtNum(-aCoef)}${shiftStr}`;
-            const closedForm = Math.abs(yEq) < 1e-12
-                ? `$y(${ivar}) = ${fmtNum(coeffExp, 6)} e^{${expRateStr}}$`
-                : `$y(${ivar}) = ${fmtNum(yEq, 6)} ${coeffExp >= 0 ? "+" : "-"} ${fmtNum(Math.abs(coeffExp), 6)} e^{${expRateStr}}$`;
+            const expArgAscii = aCoef === 1 ? `-${shiftStr}` : aCoef === -1 ? shiftStr : `${fmtNum(-aCoef, 6)}*${shiftStr}`;
+            const expMagAscii = Math.abs(Math.abs(coeffExp) - 1) < 1e-9 ? `exp(${expArgAscii})` : `${fmtNum(Math.abs(coeffExp), 6)}*exp(${expArgAscii})`;
+            const asciiClosed = Math.abs(coeffExp) < 1e-9
+                ? fmtNum(yEq, 6)
+                : Math.abs(yEq) < 1e-12
+                    ? coeffExp < 0
+                        ? `-${expMagAscii}`
+                        : expMagAscii
+                    : `${fmtNum(yEq, 6)} ${coeffExp >= 0 ? "+" : "-"} ${expMagAscii}`;
+            const closedForm = `$y(${ivar}) =$ **\`${asciiClosed}\`**`;
             const evalVal = evalX !== null ? evalY(evalX) : null;
             // Verify ODE residual at x0 + 0.5
             const testX = x0 + 0.5;

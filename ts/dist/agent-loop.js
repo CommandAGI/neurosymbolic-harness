@@ -1167,14 +1167,43 @@ export async function runWorkspaceAgentTurn(params) {
             deck = existingDeck;
         }
         else {
+            const explicitTitledListM = /\bslides?\s+(?:titled|called|named)\s+([^.?!]+?)[.?!]*$/i.exec(text);
+            const explicitTitles = explicitTitledListM
+                ? explicitTitledListM[1]
+                    .split(/\s*(?:,\s*and\s+|,\s*|\s+and\s+)\s*/i)
+                    .map((s) => s.replace(/^["'`]+|["'`]+$/g, "").trim())
+                    .filter((s) => s.length > 0 && !/\.slides\.json$/i.test(s))
+                : [];
             const slideCountM = /\b(\d+)[-\s]+slides?\b/i.exec(lo);
             const reqCount = slideCountM ? Number(slideCountM[1]) : undefined;
-            const rawTopic = extractTopicFromPrompt(text);
-            const usesAnaphoricTarget = /\b(?:for|of|on|about)\s+(?:it|this|that|this\s+project|this\s+system|our\s+project)\b/i.test(lo) ||
-                /^(?:it|this|that|core\s+project|this\s+project|this\s+system|the\s+project|our\s+project|workspace\s+item|untitled)$/i.test(rawTopic.trim());
-            const topic = usesAnaphoricTarget && contextSubject ? titleCaseSubject(contextSubject) : rawTopic;
-            const facts = researchFn ? (researchFn(topic) || []) : [];
-            deck = buildDomainSlideDeck(usesAnaphoricTarget && contextSubject ? `pitch deck for ${topic}` : text, facts, topic, reqCount);
+            if (explicitTitles.length >= 2) {
+                const stemTitle = titleCaseSubject(target.replace(/\.slides\.json$/i, "").replace(/[-_]+/g, " "));
+                const baseDeck = buildDomainSlideDeck(`pitch deck for ${stemTitle}`, [], stemTitle, explicitTitles.length);
+                deck = {
+                    ...baseDeck,
+                    title: `${stemTitle} — Presentation Deck`,
+                    slides: explicitTitles.map((st, idx) => ({
+                        id: `slide-${idx + 1}`,
+                        layout: idx === 0 ? "cover" : "bullets",
+                        title: st,
+                        subtitle: `${stemTitle} · Section ${idx + 1}`,
+                        bullets: [
+                            `Core thesis and concrete scope for ${st}`,
+                            `Key architectural decisions and measurable targets`,
+                            `Verification criteria and operational next steps`,
+                        ],
+                        notes: `Speaker notes for ${st}.`,
+                    })),
+                };
+            }
+            else {
+                const rawTopic = extractTopicFromPrompt(text);
+                const usesAnaphoricTarget = /\b(?:for|of|on|about)\s+(?:it|this|that|this\s+project|this\s+system|our\s+project)\b/i.test(lo) ||
+                    /^(?:it|this|that|core\s+project|this\s+project|this\s+system|the\s+project|our\s+project|workspace\s+item|untitled)$/i.test(rawTopic.trim());
+                const topic = usesAnaphoricTarget && contextSubject ? titleCaseSubject(contextSubject) : rawTopic;
+                const facts = researchFn ? (researchFn(topic) || []) : [];
+                deck = buildDomainSlideDeck(usesAnaphoricTarget && contextSubject ? `pitch deck for ${topic}` : text, facts, topic, reqCount);
+            }
         }
         workspaces.writeFile(chatId, target, `${JSON.stringify(deck, null, 2)}\n`, "DICK", `Authored ${deck.slides.length}-slide deck in ${target}`);
         touched.add(target);

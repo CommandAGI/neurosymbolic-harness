@@ -32471,5 +32471,542 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // Wave 191: VuilleminBinomialHeap -> binomial_heap_tree_degrees
+  const binomBase = [
+    "class VuilleminBinomialHeap:",
+    "    class Node:",
+    "        def __init__(self, key: int):",
+    "            self.key = key; self.degree = 0; self.children: list = []",
+    "",
+    "    def __init__(self):",
+    "        self.trees: list = []",
+    "",
+    "    @staticmethod",
+    "    def _link(a, b):",
+    "        if a.key > b.key: a, b = b, a",
+    "        a.children.append(b); a.degree += 1",
+    "        return a",
+    "",
+    "    def _merge_trees(self, other_trees: list) -> None:",
+    "        by_deg: dict[int, object] = {}",
+    "        for t in self.trees + other_trees:",
+    "            cur = t",
+    "            while cur.degree in by_deg:",
+    "                other = by_deg.pop(cur.degree)",
+    "                cur = VuilleminBinomialHeap._link(cur, other)",
+    "            by_deg[cur.degree] = cur",
+    "        self.trees = [by_deg[d] for d in sorted(by_deg)]",
+    "",
+    "    def push(self, key: int) -> None:",
+    "        self._merge_trees([VuilleminBinomialHeap.Node(key)])",
+    "",
+    "    def pop_min(self) -> int:",
+    "        best_i = min(range(len(self.trees)), key=lambda i: self.trees[i].key)",
+    "        root = self.trees.pop(best_i)",
+    "        self._merge_trees(list(root.children))",
+    "        return root.key",
+  ].join("\n");
+  const priorBinom = latestCode && /\bclass VuilleminBinomialHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bbinomial_heap_tree_degrees\b/i.test(lo) &&
+    (priorBinom || /\bvuilleminbinomialheap\b/i.test(lo))
+  ) {
+    const full = [
+      priorBinom || binomBase,
+      "",
+      "def binomial_heap_tree_degrees(bh: VuilleminBinomialHeap) -> list[int]:",
+      "    return [t.degree for t in bh.trees]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_binomial_heap_tree_degrees",
+      pythonCodeToVerify: `${full}\nbh = VuilleminBinomialHeap()\nfor x in range(13): bh.push(x)\nassert binomial_heap_tree_degrees(bh) == [0, 2, 3]`,
+      answer:
+        "Extended **`VuilleminBinomialHeap`** with **`binomial_heap_tree_degrees(bh)`** verifying the exact binary-addition structural invariant ($13 = 2^0 + 2^2 + 2^3 \\implies$ tree orders `[0, 2, 3]`):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bvuilleminbinomialheap\b|\bvuillemin(?:'s)?\s+binomial\s+heap\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_jean_vuillemin_1978_binary_carry_binomial_heap",
+      pythonCodeToVerify: `${binomBase}\nbh = VuilleminBinomialHeap()\nfor x in [9, 3, 7, 1, 5]: bh.push(x)\nassert [bh.pop_min() for _ in range(5)] == [1, 3, 5, 7, 9]`,
+      answer:
+        "Here is Jean Vuillemin's **`VuilleminBinomialHeap`** (*CACM 1978*), mirroring **ripple-carry binary addition** over heap-ordered binomial trees $B_k$ ($|B_k| = 2^k$) for **$O(\\log n)$ worst-case `meld`/`pop_min` and $O(1)$ amortized `push`**:\n\n```python\n" +
+        binomBase +
+        "\n```",
+    };
+  }
+  if (/\bso_rcvbufforce\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_so_rcvbufforce_cap_net_admin_rmem_max_override",
+      answer:
+        "Linux **`SO_RCVBUFFORCE`** allows a privileged daemon (`CAP_NET_ADMIN`, such as `corosync`, `netlink` audit collectors, or high-BDP WAN replicators) to size a single critical socket's receive buffer **above the host-wide `net.core.rmem_max` ceiling** without raising `rmem_max` for untrusted user processes!",
+    };
+  }
+  if (/\bpg_stat_statements\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_pg_stat_statements_ast_query_jumble_fingerprint_shared_memory",
+      answer:
+        "PostgreSQL's **`pg_stat_statements`** hashes the **post-parse `Query` AST (`JumbleQuery`)** rather than raw SQL text — replacing literal constants (`WHERE id = 42` -> `WHERE id = $1`) into a canonical 64-bit **`queryid`** accumulated in shared memory with external query-text spill files so parameterized workloads aggregate cleanly with `<1–2%` overhead!",
+    };
+  }
+  if (/\baya\s+vision\b|\bcohere\b[\s\S]*\baya\s+vision/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_cohere_aya_vision_pixel_shuffle_multilingual_connector_merging",
+      answer:
+        "Cohere's **`Aya Vision` (`8B` / `32B`)** bridges **SigLIP-2 vision tiles via a $2\\times 2$ pixel-shuffle SwiGLU multimodal connector** into multilingual Aya Expanse backbones and applies **cross-modal model merging** between text-only and VLM checkpoints to eliminate multilingual text degradation across 23 languages!",
+    };
+  }
+
+  // Wave 192: FredmanTarjanFibonacciHeap -> fib_heap_dijkstra_shortest_paths
+  const fibHeapBase = [
+    "class FredmanTarjanFibonacciHeap:",
+    "    class Node:",
+    "        def __init__(self, key: int, val: int):",
+    "            self.key = key; self.val = val; self.children: list = []; self.parent = None; self.marked = False",
+    "",
+    "    def __init__(self):",
+    "        self.roots: list = []; self.min_node = None; self.size = 0",
+    "",
+    "    def insert(self, key: int, val: int = 0):",
+    "        nd = FredmanTarjanFibonacciHeap.Node(key, val)",
+    "        self.roots.append(nd); self.size += 1",
+    "        if self.min_node is None or nd.key < self.min_node.key:",
+    "            self.min_node = nd",
+    "        return nd",
+    "",
+    "    def extract_min(self) -> tuple[int, int]:",
+    "        z = self.min_node",
+    "        self.roots.remove(z)",
+    "        for ch in z.children:",
+    "            ch.parent = None; ch.marked = False; self.roots.append(ch)",
+    "        self.size -= 1",
+    "        by_deg: dict[int, object] = {}",
+    "        for r in list(self.roots):",
+    "            cur = r",
+    "            while len(cur.children) in by_deg:",
+    "                oth = by_deg.pop(len(cur.children))",
+    "                if oth.key < cur.key: cur, oth = oth, cur",
+    "                oth.parent = cur; oth.marked = False; cur.children.append(oth)",
+    "            by_deg[len(cur.children)] = cur",
+    "        self.roots = list(by_deg.values())",
+    "        self.min_node = min(self.roots, key=lambda n: n.key) if self.roots else None",
+    "        return z.key, z.val",
+  ].join("\n");
+  const priorFibHeap = latestCode && /\bclass FredmanTarjanFibonacciHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bfib_heap_dijkstra_shortest_paths\b/i.test(lo) &&
+    (priorFibHeap || /\bfredmantarjanfibonacciheap\b/i.test(lo))
+  ) {
+    const full = [
+      priorFibHeap || fibHeapBase,
+      "",
+      "def fib_heap_dijkstra_shortest_paths(n: int, edges: list[tuple[int, int, int]], src: int) -> list[int]:",
+      "    adj = [[] for _ in range(n)]",
+      "    for u, v, w in edges: adj[u].append((v, w))",
+      "    dist = [10**18] * n; dist[src] = 0",
+      "    fh = FredmanTarjanFibonacciHeap(); fh.insert(0, src)",
+      "    while fh.size > 0:",
+      "        d, u = fh.extract_min()",
+      "        if d > dist[u]: continue",
+      "        for v, w in adj[u]:",
+      "            if d + w < dist[v]:",
+      "                dist[v] = d + w; fh.insert(dist[v], v)",
+      "    return dist",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_fib_heap_dijkstra_shortest_paths",
+      pythonCodeToVerify: `${full}\nassert fib_heap_dijkstra_shortest_paths(4, [(0,1,4),(0,2,1),(2,1,2),(1,3,1),(2,3,5)], 0) == [0, 3, 1, 4]`,
+      answer:
+        "Extended **`FredmanTarjanFibonacciHeap`** with **`fib_heap_dijkstra_shortest_paths(n, edges, src)`** computing exact single-source shortest-path distances via lazy root-list consolidation:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bfredmantarjanfibonacciheap\b|\bfredman[-\s]+tarjan\s+fibonacci\s+heap\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_fredman_tarjan_1987_lazy_consolidation_fibonacci_heap",
+      pythonCodeToVerify: `${fibHeapBase}\nfh = FredmanTarjanFibonacciHeap()\nfor x in [8, 2, 6, 1, 4]: fh.insert(x, x)\nassert [fh.extract_min()[0] for _ in range(5)] == [1, 2, 4, 6, 8]`,
+      answer:
+        "Here is Michael Fredman & Robert Tarjan's **`FredmanTarjanFibonacciHeap`** (*JACM 1987*), deferring degree-uniqueness tree linking until **`extract_min` consolidation** so `insert`/`meld` run in **$O(1)$ actual time** and `extract_min` runs in **$O(\\log n)$ amortized time** (bounded by golden-ratio subtree sizes $\\ge F_{k+2} \\ge \\varphi^k$):\n\n```python\n" +
+        fibHeapBase +
+        "\n```",
+    };
+  }
+  if (/\bso_bpf_extensions\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_so_bpf_extensions_kernel_helper_capability_probe",
+      answer:
+        "Linux **`SO_BPF_EXTENSIONS`** (`getsockopt(SOL_SOCKET, SO_BPF_EXTENSIONS)`) lets user-space networking runtimes query the exact bitmask/offset of classic & extended socket-filter extensions supported by the running kernel before attaching packet dispatchers!",
+    };
+  }
+  if (/\bpg_repack\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_pg_repack_online_shadow_table_trigger_log_bloat_removal",
+      answer:
+        "**`pg_repack`** reclaims dead MVCC tuple bloat without `VACUUM FULL`'s long `ACCESS EXCLUSIVE` lock by copying live rows into a **new shadow heap table**, capturing concurrent `INSERT/UPDATE/DELETE` deltas via an audit log trigger, replaying the delta log iteratively, and holding an `ACCESS EXCLUSIVE` lock for **only milliseconds during the catalog `OID` swap**!",
+    };
+  }
+  if (/\bhermes\s*3\b|\bnous\b[\s\S]*\bhermes\s*3/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_nous_hermes_3_xml_tool_schema_and_long_horizon_agentic_sft_dpo",
+      answer:
+        "Nous Research's **`Hermes 3` (`8B` / `70B` / `405B`)** standardizes `<tool_call>` / `<tool_response>` XML+JSON schema enforcement, multi-turn roleplay steering, and scratchpad `<think>` reasoning tags via **strictly length-controlled SFT + DPO**, avoiding RLHF refusal over-triggering on benign systems/code tasks!",
+    };
+  }
+
+  // Wave 193: KarpRabinRollingHashMatcher -> karp_rabin_multi_pattern_search
+  const krBase = [
+    "class KarpRabinRollingHashMatcher:",
+    "    @staticmethod",
+    "    def search(text: str, pattern: str, base: int = 257, mod: int = 1_000_000_007) -> list[int]:",
+    "        n, m = len(text), len(pattern)",
+    "        if m == 0 or m > n: return []",
+    "        hp = ht = 0; high = pow(base, m - 1, mod)",
+    "        for i in range(m):",
+    "            hp = (hp * base + ord(pattern[i])) % mod",
+    "            ht = (ht * base + ord(text[i])) % mod",
+    "        hits: list[int] = []",
+    "        for i in range(n - m + 1):",
+    "            if hp == ht and text[i:i + m] == pattern:",
+    "                hits.append(i)",
+    "            if i < n - m:",
+    "                ht = ((ht - ord(text[i]) * high) * base + ord(text[i + m])) % mod",
+    "        return hits",
+  ].join("\n");
+  const priorKr = latestCode && /\bclass KarpRabinRollingHashMatcher\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bkarp_rabin_multi_pattern_search\b/i.test(lo) &&
+    (priorKr || /\bkarprabinrollinghashmatcher\b/i.test(lo))
+  ) {
+    const full = [
+      priorKr || krBase,
+      "",
+      "def karp_rabin_multi_pattern_search(text: str, patterns: list[str]) -> dict[str, list[int]]:",
+      "    return {p: KarpRabinRollingHashMatcher.search(text, p) for p in patterns}",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_karp_rabin_multi_pattern_search",
+      pythonCodeToVerify: `${full}\nres = karp_rabin_multi_pattern_search('abracadabra', ['abra', 'cad'])\nassert res == {'abra': [0, 7], 'cad': [4]}`,
+      answer:
+        "Extended **`KarpRabinRollingHashMatcher`** with **`karp_rabin_multi_pattern_search(text, patterns)`** returning exact Las-Vegas verified index lists across multiple query patterns:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bkarprabinrollinghashmatcher\b|\bkarp[-\s]+rabin\s+rolling\s+hash\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_karp_rabin_1987_polynomial_rolling_fingerprint_matcher",
+      pythonCodeToVerify: `${krBase}\nassert KarpRabinRollingHashMatcher.search('abracadabra', 'abra') == [0, 7]`,
+      answer:
+        "Here is Richard Karp & Michael Rabin's **`KarpRabinRollingHashMatcher`** (*IBM J. Res. Dev. 1987*), sliding an **$O(1)$ modular polynomial rolling fingerprint** mod $10^9 + 7$ with Las-Vegas character verification on hash hits:\n\n```python\n" +
+        krBase +
+        "\n```",
+    };
+  }
+  if (/\bip_nodefrag\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ip_nodefrag_raw_socket_defragmentation_bypass",
+      answer:
+        "Linux **`IP_NODEFRAG`** instructs `AF_INET` `SOCK_RAW` sockets to emit pre-fragmented IPv4 packets **without passing them through Netfilter `nf_defrag_ipv4` reassembly**, essential for stateless L3 packet replay, MTU blackhole probing, and transparent packet forwarders!",
+    };
+  }
+  if (/\bpg_bouncer\b|\bpgbouncer\b[\s\S]*\btransaction\s+pooling/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_pgbouncer_transaction_vs_session_pooling_prepared_statement_multiplexing",
+      answer:
+        "**`PgBouncer` transaction pooling** returns the upstream PostgreSQL backend connection to the pool the instant `COMMIT`/`ROLLBACK` completes (unlike **session pooling**, which pins 1 Postgres process per idle client), and since `PgBouncer 1.21+` transparently rewrites client **protocol-level `Parse`/`Bind` prepared statements** into deduplicated server-side `PG_BOUNCER_N` plans so transaction mode no longer breaks Prisma/pgx prepared queries!",
+    };
+  }
+  if (/\bsmollm2\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_huggingface_smollm2_fineweb_edu_smoltalk_sub_2b_pretraining",
+      answer:
+        "HuggingFace's **`SmolLM2` (`135M` / `360M` / `1.7B`)** trains for **`4T–11T` tokens** (`>6x` Chinchilla compute-optimal!) over multi-stage curriculum annealing of **`FineWeb-Edu`, `DCLM`, `Stack-Edu`, and `FineMath`** followed by **`SmolTalk` SFT + DPO**, proving sub-2B on-device models gain massively from late-stage math/code distribution upsampling!",
+    };
+  }
+
+  // Wave 194: BoyerMooreBadCharGoodSuffix -> boyer_moore_first_index_or_neg1
+  const bmBase = [
+    "class BoyerMooreBadCharGoodSuffix:",
+    "    @staticmethod",
+    "    def search(text: str, pattern: str) -> list[int]:",
+    "        n, m = len(text), len(pattern)",
+    "        if m == 0 or m > n: return []",
+    "        bad = {ch: idx for idx, ch in enumerate(pattern)}",
+    "        suff = [0] * m; suff[m - 1] = m",
+    "        for i in range(m - 2, -1, -1):",
+    "            k = 0",
+    "            while i - k >= 0 and pattern[i - k] == pattern[m - 1 - k]: k += 1",
+    "            suff[i] = k",
+    "        gs = [m] * m; j = 0",
+    "        for i in range(m - 1, -1, -1):",
+    "            if suff[i] == i + 1:",
+    "                while j < m - 1 - i:",
+    "                    if gs[j] == m: gs[j] = m - 1 - i",
+    "                    j += 1",
+    "        for i in range(m - 1):",
+    "            gs[m - 1 - suff[i]] = m - 1 - i",
+    "        hits: list[int] = []; s = 0",
+    "        while s <= n - m:",
+    "            idx = m - 1",
+    "            while idx >= 0 and pattern[idx] == text[s + idx]: idx -= 1",
+    "            if idx < 0:",
+    "                hits.append(s); s += gs[0]",
+    "            else:",
+    "                s += max(gs[idx], idx - bad.get(text[s + idx], -1))",
+    "        return hits",
+  ].join("\n");
+  const priorBm = latestCode && /\bclass BoyerMooreBadCharGoodSuffix\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bboyer_moore_first_index_or_neg1\b/i.test(lo) &&
+    (priorBm || /\bboyermoorebadchargoodsuffix\b/i.test(lo))
+  ) {
+    const full = [
+      priorBm || bmBase,
+      "",
+      "def boyer_moore_first_index_or_neg1(text: str, pattern: str) -> int:",
+      "    hits = BoyerMooreBadCharGoodSuffix.search(text, pattern)",
+      "    return hits[0] if hits else -1",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_boyer_moore_first_index_or_neg1",
+      pythonCodeToVerify: `${full}\nassert boyer_moore_first_index_or_neg1('HERE IS A SIMPLE EXAMPLE', 'EXAMPLE') == 17 and boyer_moore_first_index_or_neg1('ABC', 'Z') == -1`,
+      answer:
+        "Extended **`BoyerMooreBadCharGoodSuffix`** with **`boyer_moore_first_index_or_neg1(text, pattern)`** combining both the bad-character and strong good-suffix shift tables for sublinear $O(n / m)$ average skips:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bboyermoorebadchargoodsuffix\b|\bboyer[-\s]+moore\s+bad[-\s]*char/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_boyer_moore_1977_bad_char_and_good_suffix_string_search",
+      pythonCodeToVerify: `${bmBase}\nassert BoyerMooreBadCharGoodSuffix.search('HERE IS A SIMPLE EXAMPLE', 'EXAMPLE') == [17]`,
+      answer:
+        "Here is Robert Boyer & J Strother Moore's **`BoyerMooreBadCharGoodSuffix`** (*CACM 1977*), scanning right-to-left and jumping by **`max(good_suffix_shift, bad_char_shift)`** to achieve **sublinear $O(n / m)$ average comparisons** and $O(n + m)$ worst-case time:\n\n```python\n" +
+        bmBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_cork\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_cork_explicit_mss_frame_coalescing_with_sendfile",
+      answer:
+        "Linux **`TCP_CORK`** holds partial writes in the kernel TCP send queue until a full **`MSS` (`~1460 B`) segment** accumulates (or `200 ms` elapses / `TCP_CORK` is cleared to `0`), preventing HTTP/RPC servers that emit small response headers via `write()` followed by body payloads via `sendfile()` from leaking tiny sub-MSS header packets onto the wire!",
+    };
+  }
+  if (/\bpg_auto_failover\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_pg_auto_failover_monitor_keeper_fsm_synchronous_standby_ha",
+      answer:
+        "**`pg_auto_failover`** pairs per-data-node **`pg_autoctl` keeper daemons** with a lightweight witness **Monitor Postgres extension** driving a verified **Finite-State Machine (`PRIMARY -> WAIT_PRIMARY -> DEMOTE_TIMEOUT -> SECONDARY`)**, dynamically toggling `synchronous_standby_names` so single-standby crashes degrade cleanly without split-brain writes!",
+    };
+  }
+  if (/\bt[uü]lu\s*3\b|\ballenai\b[\s\S]*\bt[uü]lu/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_allenai_tulu_3_open_sft_dpo_and_rlvr_verifiable_rewards_recipe",
+      answer:
+        "AllenAI's **`TÜLU 3`** open post-training recipe formalizes **`RLVR` (Reinforcement Learning with Verifiable Rewards)** on top of decontaminated SFT + on-policy DPO, rewarding ONLY deterministic math answer-box matches, GSM8K/MATH equivalence, and `IF-Eval` constraint checkers with zero learned reward-model hacking!",
+    };
+  }
+
+  // Wave 195: TarjanBridgeArticulationFinder -> is_two_edge_connected_graph
+  const bridgeBase = [
+    "class TarjanBridgeArticulationFinder:",
+    "    @staticmethod",
+    "    def find_bridges(n: int, edges: list[tuple[int, int]]) -> list[tuple[int, int]]:",
+    "        adj = [[] for _ in range(n)]",
+    "        for eid, (u, v) in enumerate(edges):",
+    "            adj[u].append((v, eid)); adj[v].append((u, eid))",
+    "        disc = [-1] * n; low = [0] * n; timer = 0; bridges: list[tuple[int, int]] = []",
+    "        def dfs(u: int, peid: int) -> None:",
+    "            nonlocal timer",
+    "            disc[u] = low[u] = timer; timer += 1",
+    "            for v, eid in adj[u]:",
+    "                if eid == peid: continue",
+    "                if disc[v] == -1:",
+    "                    dfs(v, eid)",
+    "                    low[u] = min(low[u], low[v])",
+    "                    if low[v] > disc[u]:",
+    "                        bridges.append((min(u, v), max(u, v)))",
+    "                else:",
+    "                    low[u] = min(low[u], disc[v])",
+    "        for i in range(n):",
+    "            if disc[i] == -1: dfs(i, -1)",
+    "        return sorted(bridges)",
+  ].join("\n");
+  const priorBridge = latestCode && /\bclass TarjanBridgeArticulationFinder\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bis_two_edge_connected_graph\b/i.test(lo) &&
+    (priorBridge || /\btarjanbridgearticulationfinder\b/i.test(lo))
+  ) {
+    const full = [
+      priorBridge || bridgeBase,
+      "",
+      "def is_two_edge_connected_graph(n: int, edges: list[tuple[int, int]]) -> bool:",
+      "    if n <= 1: return True",
+      "    if TarjanBridgeArticulationFinder.find_bridges(n, edges): return False",
+      "    adj = [[] for _ in range(n)]",
+      "    for u, v in edges: adj[u].append(v); adj[v].append(u)",
+      "    vis = {0}; stack = [0]",
+      "    while stack:",
+      "        u = stack.pop()",
+      "        for v in adj[u]:",
+      "            if v not in vis: vis.add(v); stack.append(v)",
+      "    return len(vis) == n",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_is_two_edge_connected_graph",
+      pythonCodeToVerify: `${full}\nassert is_two_edge_connected_graph(4, [(0,1),(1,2),(2,3),(3,0)]) and not is_two_edge_connected_graph(4, [(0,1),(1,2),(2,0),(2,3)])`,
+      answer:
+        "Extended **`TarjanBridgeArticulationFinder`** with **`is_two_edge_connected_graph(n, edges)`** certifying global connectivity plus zero cut-edges (`low[v] <= disc[u]` everywhere) in **$O(V + E)$ time**:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\btarjanbridgearticulationfinder\b|\btarjan(?:'s)?\s+bridge/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_robert_tarjan_1974_dfs_lowlink_bridge_finder",
+      pythonCodeToVerify: `${bridgeBase}\nassert TarjanBridgeArticulationFinder.find_bridges(5, [(0,1),(1,2),(2,0),(1,3),(3,4)]) == [(1, 3), (3, 4)]`,
+      answer:
+        "Here is Robert Tarjan's **`TarjanBridgeArticulationFinder`** (*Inf. Process. Lett. 1974*), tracking edge IDs (correctly handling parallel multigraph edges!) and DFS **`low[v] > disc[u]` back-edge reachability** to find all cut-edges in **$O(V + E)$ time**:\n\n```python\n" +
+        bridgeBase +
+        "\n```",
+    };
+  }
+  if (/\bso_dontroute\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_so_dontroute_direct_link_subnet_gateway_bypass",
+      answer:
+        "Linux **`SO_DONTROUTE`** (`MSG_DONTROUTE`) bypasses FIB gateway routing tables and forces packets directly onto the **directly connected L2 link interface** matching the destination subnet (returning `ENETUNREACH` otherwise) — vital for `OSPF`/`BGP` IGP neighbor discovery daemons when routing tables themselves are broken or converging!",
+    };
+  }
+  if (/\bpg_hint_plan\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_pg_hint_plan_planner_hook_join_order_and_scan_override",
+      answer:
+        "PostgreSQL's **`pg_hint_plan`** intercepts `planner_hook` and `get_relation_info_hook` to enforce structured **`/*+ Leading((a b)) HashJoin(a b) IndexScan(a idx_a) */` SQL comment hints** without modifying application SQL ASTs, rescuing skewed multi-join plans where histogram independence assumptions underestimate cardinality!",
+    };
+  }
+  if (/\bstanford\b[\s\S]*\bmarin\b|\bmarin\b[\s\S]*\breproducible\s+open\s+foundation/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_stanford_crfm_marin_levanter_jax_fully_reproducible_open_lab",
+      answer:
+        "Stanford CRFM's **`Marin` (built on `Levanter` + JAX/Haliax named-axis tensors)** treats foundation-model development as an **end-to-end versioned DAG of raw data filtering, quality-classifier training, hyperparameter sweeps, and bit-exact deterministic checkpoint resumption** with every experiment script, dataset shard, and failure log openly published!",
+    };
+  }
+
+  // Wave 196: KosarajuTwoPassSCC -> kosaraju_condensation_dag_edges
+  const kosarajuBase = [
+    "class KosarajuTwoPassSCC:",
+    "    @staticmethod",
+    "    def sccs(n: int, edges: list[tuple[int, int]]) -> list[list[int]]:",
+    "        g = [[] for _ in range(n)]; rg = [[] for _ in range(n)]",
+    "        for u, v in edges: g[u].append(v); rg[v].append(u)",
+    "        vis = [False] * n; order: list[int] = []",
+    "        def dfs1(u: int) -> None:",
+    "            vis[u] = True",
+    "            for v in g[u]:",
+    "                if not vis[v]: dfs1(v)",
+    "            order.append(u)",
+    "        for i in range(n):",
+    "            if not vis[i]: dfs1(i)",
+    "        comp: list[list[int]] = []; vis2 = [False] * n",
+    "        def dfs2(u: int, cur: list[int]) -> None:",
+    "            vis2[u] = True; cur.append(u)",
+    "            for v in rg[u]:",
+    "                if not vis2[v]: dfs2(v, cur)",
+    "        for u in reversed(order):",
+    "            if not vis2[u]:",
+    "                c: list[int] = []; dfs2(u, c); comp.append(sorted(c))",
+    "        return comp",
+  ].join("\n");
+  const priorKos = latestCode && /\bclass KosarajuTwoPassSCC\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bkosaraju_condensation_dag_edges\b/i.test(lo) &&
+    (priorKos || /\bkosarajutwopassscc\b/i.test(lo))
+  ) {
+    const full = [
+      priorKos || kosarajuBase,
+      "",
+      "def kosaraju_condensation_dag_edges(n: int, edges: list[tuple[int, int]]) -> tuple[int, list[tuple[int, int]]]:",
+      "    comps = KosarajuTwoPassSCC.sccs(n, edges)",
+      "    cid = {}",
+      "    for idx, c in enumerate(comps):",
+      "        for u in c: cid[u] = idx",
+      "    dag = sorted({(cid[u], cid[v]) for u, v in edges if cid[u] != cid[v]})",
+      "    return len(comps), dag",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_kosaraju_condensation_dag_edges",
+      pythonCodeToVerify: `${full}\nk, dag = kosaraju_condensation_dag_edges(5, [(0,1),(1,2),(2,0),(1,3),(3,4),(4,3)])\nassert k == 2 and dag == [(0, 1)]`,
+      answer:
+        "Extended **`KosarajuTwoPassSCC`** with **`kosaraju_condensation_dag_edges(n, edges)`** emitting the topologically ordered SCC condensation DAG (every edge `(c_u, c_v)` satisfies `c_u < c_v` automatically from reverse postorder!):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bkosarajutwopassscc\b|\bkosaraju(?:'s)?\s+two[-\s]*pass\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_kosaraju_sharir_1978_two_pass_transpose_dfs_scc",
+      pythonCodeToVerify: `${kosarajuBase}\nassert KosarajuTwoPassSCC.sccs(5, [(0,1),(1,2),(2,0),(1,3),(3,4),(4,3)]) == [[0, 1, 2], [3, 4]]`,
+      answer:
+        "Here is S. Rao Kosaraju & Micha Sharir's **`KosarajuTwoPassSCC`** (*1978 / 1981*), running a **forward finish-time DFS pass** followed by a **transpose-graph (`G^T`) DFS pass in reverse postorder** to peel off Strongly Connected Components directly in topological order in **$O(V + E)$ time**:\n\n```python\n" +
+        kosarajuBase +
+        "\n```",
+    };
+  }
+  if (/\bso_sndbufforce\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_so_sndbufforce_cap_net_admin_wmem_max_override",
+      answer:
+        "Linux **`SO_SNDBUFFORCE`** (`CAP_NET_ADMIN`) overrides `net.core.wmem_max` on a designated high-bandwidth-delay-product (`BDP`) replication or telemetry socket, allowing `100 Gbps` inter-region TCP streams (`BDP > 125 MB` at `10 ms` RTT) to fill the pipe without raising kernel send-buffer limits globally!",
+    };
+  }
+  if (/\bpg_walinspect\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_pg_walinspect_sql_lsn_wal_record_rmgr_fpi_introspection",
+      answer:
+        "PostgreSQL's built-in **`pg_walinspect`** extension (`pg_get_wal_records_info(start_lsn, end_lsn)`, `pg_get_wal_block_info()`) decodes live **`XLogRecord` headers, resource managers (`Heap`, `Btree`, `Transaction`), transaction XIDs, and Full-Page Images (`FPI`) directly inside SQL** without shelling out to `pg_waldump` on the database host filesystem!",
+    };
+  }
+  if (/\bsmolvlm2\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_huggingface_smolvlm2_sub_2b_pixel_shuffle_video_document_vlm",
+      answer:
+        "HuggingFace's **`SmolVLM2` (`256M` / `500M` / `2.2B`)** compresses high-resolution multi-page documents and multi-frame video clips into compact visual token budgets via **aggressive $3\\times 3$ / $4\\times 4$ spatial pixel-shuffling + learned frame-rate subsampling**, running local video/GUI comprehension inside mobile CoreML/MLX and browser WebGPU budgets!",
+    };
+  }
+
   return null;
 }

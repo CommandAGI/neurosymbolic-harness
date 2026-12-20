@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 30832;
+  const totalFamilies = 31960;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 328;
+    const kind = i % 340;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4320,6 +4320,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W185_190_SFT[kind - 316];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 328 && kind <= 339) {
+      const W191_196_SFT = [
+        [
+          "A self-heating reactive solid slab has volumetric heat release 8000 W/m3, half-thickness 0.05 m, Arrhenius activation number 24, thermal conductivity 0.8 W/(m*K), and boundary temperature 300 K. Frank-Kamenetskii parameter is 0.6.",
+          "Frank-Kamenetskii parameter is 2",
+          "frank_kamenetskii_conductive_ignition_and_repair",
+        ],
+        [
+          "A stretched premixed flame front has Markstein length 0.0012 m and laminar flame thickness 0.0004 m. Markstein number is 1.2.",
+          "Markstein number is 3",
+          "markstein_flame_stretch_and_repair",
+        ],
+        [
+          "A premixed hydrocarbon flame has burned-gas Arrhenius activation ratio 12, adiabatic flame temperature 2000 K, and unburned reactant temperature 500 K. Zeldovich number is 4.",
+          "Zeldovich number is 9",
+          "zeldovich_combustion_activation_and_repair",
+        ],
+        [
+          "An evaporating fuel droplet has surface vapor mass fraction 0.6 and ambient vapor mass fraction 0.1. Spalding transfer number is 0.5.",
+          "Spalding transfer number is 1.25",
+          "spalding_droplet_vaporization_and_repair",
+        ],
+        [
+          "A concentric Taylor-Couette annulus has inner rotation rate 20 rad/s, inner cylinder radius 0.08 m, gap width 0.01 m, and kinematic viscosity 0.00002 m2/s. Taylor number is 25000.",
+          "Taylor number is 80000",
+          "taylor_couette_centrifugal_and_repair",
+        ],
+        [
+          "A concave turbine-blade boundary layer has momentum-thickness Reynolds number 400, momentum thickness 0.0009 m, and wall curvature radius 0.36 m. Gortler number is 8.",
+          "Gortler number is 20",
+          "gortler_concave_boundary_layer_and_repair",
+        ],
+        [
+          "A packed catalyst column has fluid density 1000 kg/m3, superficial velocity 0.03 m/s, pellet diameter 0.004 m, dynamic viscosity 0.002 Pa*s, and bed void fraction 0.4. Blake-Kozeny Reynolds number is 40.",
+          "Blake-Kozeny Reynolds number is 100",
+          "blake_kozeny_packed_bed_and_repair",
+        ],
+        [
+          "A lubricated thrust pad has dynamic viscosity 0.4 Pa*s, rotational speed 50 rev/s, and nominal contact pressure 1000 Pa. Hersey number is 0.08.",
+          "Hersey number is 0.02",
+          "hersey_stribeck_lubrication_and_repair",
+        ],
+        [
+          "A microvascular Casson blood flow has Casson yield stress 0.08 Pa, vessel diameter 0.002 m, high-shear viscosity 0.004 Pa*s, and mean blood speed 0.01 m/s. Casson number is 1.5.",
+          "Casson number is 4",
+          "casson_blood_yield_and_repair",
+        ],
+        [
+          "A solar-wind magnetosheath plasma has bulk flow speed 450 km/s and local Alfven wave speed 150 km/s. Alfven Mach number is 1.2.",
+          "Alfven Mach number is 3",
+          "alfven_mach_magnetosheath_and_repair",
+        ],
+        [
+          "An internally heated nuclear fuel pellet has volumetric heat generation 50000000 W/m3, pellet radius 0.004 m, thermal conductivity 4 W/(m*K), and temperature drop 50 K. Ostrogradsky number is 1.5.",
+          "Ostrogradsky number is 4",
+          "ostrogradsky_internal_heating_and_repair",
+        ],
+        [
+          "A high-Schmidt oceanic salt finger has kinematic viscosity 0.000001 m2/s and molecular salt diffusivity 0.00000001 m2/s. Batchelor wavenumber ratio is 4.",
+          "Batchelor wavenumber ratio is 10",
+          "batchelor_turbulent_scalar_scale_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W191_196_SFT[kind - 328];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

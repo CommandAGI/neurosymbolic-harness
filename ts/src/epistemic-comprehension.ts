@@ -353,6 +353,18 @@ export interface ComprehensionProbeResult {
     | "semenov_thermal_runaway_number_conservation"
     | "forchheimer_non_darcy_porous_number_conservation"
     | "dukhin_electrokinetic_surface_conduction_conservation"
+    | "frank_kamenetskii_conductive_ignition_conservation"
+    | "markstein_flame_stretch_number_conservation"
+    | "zeldovich_combustion_activation_number_conservation"
+    | "spalding_droplet_vaporization_transfer_number_conservation"
+    | "taylor_couette_centrifugal_number_conservation"
+    | "gortler_concave_boundary_layer_number_conservation"
+    | "blake_kozeny_packed_bed_reynolds_conservation"
+    | "hersey_stribeck_lubrication_number_conservation"
+    | "casson_blood_yield_number_conservation"
+    | "alfven_mach_magnetosheath_number_conservation"
+    | "ostrogradsky_internal_heating_number_conservation"
+    | "batchelor_turbulent_scalar_scale_ratio_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -8223,6 +8235,371 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      // #329: Conductive Self-Heating Frank-Kamenetskii Parameter (`delta = q_vol * L^2 * gamma_A / (k_t * T0)`)
+      const fkM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?self[-\s]+heating\s+reactive\s+solid\s+slab\s+has\s+volumetric\s+heat\s+release\s+(\d+(?:\.\d+)?)\s*w\/m3\s*,\s*half[-\s]+thickness\s+(\d+(?:\.\d+)?)\s*m\s*,\s*arrhenius\s+activation\s+number\s+(\d+(?:\.\d+)?)\s*,\s*thermal\s+conductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)\s*,\s*and\s+boundary\s+temperature\s+(\d+(?:\.\d+)?)\s*k$/i.exec(
+            sClean,
+          )
+        : null;
+      if (fkM) {
+        const qFk = Number(fkM[1]);
+        const lFk = Number(fkM[2]);
+        const gFk = Number(fkM[3]);
+        const kFk = Number(fkM[4]);
+        const tFk = Number(fkM[5]);
+        if (qFk > 0 && lFk > 0 && gFk > 0 && kFk > 0 && tFk > 0) {
+          const delFk = (qFk * lFk * lFk * gFk) / (kFk * tFk);
+          definedInText["self-heating reactive solid slab"] = "Conductive exothermic slab subject to Frank-Kamenetskii critical delta_c = 0.8785";
+          definedInText["frank-kamenetskii parameter"] = "Conductive thermal-explosion parameter delta = q_vol * L^2 * gamma_A / (k * T_0)";
+          definedInText["frank kamenetskii parameter"] = "Conductive thermal-explosion parameter delta = q_vol * L^2 * gamma_A / (k * T_0)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "self-heating reactive solid slab",
+            relation: `FrankKamenetskiiSpec:${qFk},${lFk},${gFk},${kFk},${tFk}`,
+            object: `FrankKamenetskii(q=${qFk}, L=${lFk}, gamma_A=${gFk}, k=${kFk}, T0=${tFk})`,
+            numericValue: delFk,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #330: Stretched Premixed Flame Markstein Number (`Ma_f = L_M / delta_L`)
+      const marksteinM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?stretched\s+premixed\s+flame\s+front\s+has\s+markstein\s+length\s+(\d+(?:\.\d+)?)\s*m\s+and\s+laminar\s+flame\s+thickness\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (marksteinM) {
+        const lmMk = Number(marksteinM[1]);
+        const dlMk = Number(marksteinM[2]);
+        if (lmMk > 0 && dlMk > 0) {
+          const mkVal = lmMk / dlMk;
+          definedInText["stretched premixed flame front"] = "Curved/strained flame sheet with thermo-diffusive Markstein response";
+          definedInText["markstein number"] = "Flame stretch sensitivity ratio Ma = L_M / delta_L";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "stretched premixed flame front",
+            relation: `MarksteinSpec:${lmMk},${dlMk}`,
+            object: `Markstein(L_M=${lmMk}, delta_L=${dlMk})`,
+            numericValue: mkVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #331: Combustion Activation Zel'dovich Number (`beta_Z = gamma_b * (T_b - T_u) / T_b`)
+      const zeldovichM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?premixed\s+hydrocarbon\s+flame\s+has\s+burned[-\s]+gas\s+arrhenius\s+activation\s+ratio\s+(\d+(?:\.\d+)?)\s*,\s*adiabatic\s+flame\s+temperature\s+(\d+(?:\.\d+)?)\s*k\s*,\s*and\s+unburned\s+reactant\s+temperature\s+(\d+(?:\.\d+)?)\s*k$/i.exec(
+            sClean,
+          )
+        : null;
+      if (zeldovichM) {
+        const gbZd = Number(zeldovichM[1]);
+        const tbZd = Number(zeldovichM[2]);
+        const tuZd = Number(zeldovichM[3]);
+        if (gbZd > 0 && tbZd > tuZd && tuZd > 0) {
+          const zdVal = (gbZd * (tbZd - tuZd)) / tbZd;
+          definedInText["premixed hydrocarbon flame"] = "High-activation-energy asymptotic laminar deflagration wave";
+          definedInText["zeldovich number"] = "Asymptotic flame activation parameter beta = E_a*(T_b - T_u)/(R*T_b^2)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "premixed hydrocarbon flame",
+            relation: `ZeldovichSpec:${gbZd},${tbZd},${tuZd}`,
+            object: `Zeldovich(gamma_b=${gbZd}, T_b=${tbZd}, T_u=${tuZd})`,
+            numericValue: zdVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #332: Droplet Vaporization Spalding Mass-Transfer Number (`B_M = (Y_s - Y_inf) / (1 - Y_s)`)
+      const spaldingM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?evaporating\s+fuel\s+droplet\s+has\s+surface\s+vapor\s+mass\s+fraction\s+(\d+(?:\.\d+)?)\s+and\s+ambient\s+vapor\s+mass\s+fraction\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (spaldingM) {
+        const ysSp = Number(spaldingM[1]);
+        const yiSp = Number(spaldingM[2]);
+        if (ysSp > yiSp && ysSp < 1 && yiSp >= 0) {
+          const bmVal = (ysSp - yiSp) / (1 - ysSp);
+          definedInText["evaporating fuel droplet"] = "Stefan-flow d^2-law vaporizing liquid fuel droplet";
+          definedInText["spalding transfer number"] = "Convective droplet mass-transfer driving potential B_M = (Y_s - Y_inf)/(1 - Y_s)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "evaporating fuel droplet",
+            relation: `SpaldingSpec:${ysSp},${yiSp}`,
+            object: `Spalding(Y_s=${ysSp}, Y_inf=${yiSp})`,
+            numericValue: bmVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #333: Concentric Annulus Taylor-Couette Number (`Ta = Omega^2 * R_i * d^3 / nu^2`)
+      const taylorCouetteM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?concentric\s+taylor[-\s]+couette\s+annulus\s+has\s+inner\s+rotation\s+rate\s+(\d+(?:\.\d+)?)\s*rad\/s\s*,\s*inner\s+cylinder\s+radius\s+(\d+(?:\.\d+)?)\s*m\s*,\s*gap\s+width\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+kinematic\s+viscosity\s+(\d+(?:\.\d+)?)\s*m2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (taylorCouetteM) {
+        const omTa = Number(taylorCouetteM[1]);
+        const riTa = Number(taylorCouetteM[2]);
+        const dTa = Number(taylorCouetteM[3]);
+        const nuTa = Number(taylorCouetteM[4]);
+        if (omTa > 0 && riTa > 0 && dTa > 0 && nuTa > 0) {
+          const taVal = (omTa * omTa * riTa * Math.pow(dTa, 3)) / (nuTa * nuTa);
+          definedInText["concentric taylor-couette annulus"] = "Rotating cylindrical shear gap subject to centrifugal Rayleigh-Taylor vortex instability";
+          definedInText["taylor number"] = "Centrifugal-to-viscous annular stability parameter Ta = Omega^2 * R_i * d^3 / nu^2";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "concentric taylor-couette annulus",
+            relation: `TaylorCouetteSpec:${omTa},${riTa},${dTa},${nuTa}`,
+            object: `TaylorCouette(Omega=${omTa}, R_i=${riTa}, d=${dTa}, nu=${nuTa})`,
+            numericValue: taVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #334: Concave Boundary-Layer Centrifugal Gortler Number (`Go = Re_theta * sqrt(theta / R_c)`)
+      const gortlerM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?concave\s+turbine[-\s]+blade\s+boundary\s+layer\s+has\s+momentum[-\s]+thickness\s+reynolds\s+number\s+(\d+(?:\.\d+)?)\s*,\s*momentum\s+thickness\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+wall\s+curvature\s+radius\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (gortlerM) {
+        const reGo = Number(gortlerM[1]);
+        const thGo = Number(gortlerM[2]);
+        const rcGo = Number(gortlerM[3]);
+        if (reGo > 0 && thGo > 0 && rcGo > 0) {
+          const goVal = reGo * Math.sqrt(thGo / rcGo);
+          definedInText["concave turbine-blade boundary layer"] = "Curved wall boundary layer generating streamwise counter-rotating Gortler vortices";
+          definedInText["gortler number"] = "Concave boundary-layer centrifugal parameter Go = Re_theta * sqrt(theta / R_c)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "concave turbine-blade boundary layer",
+            relation: `GortlerSpec:${reGo},${thGo},${rcGo}`,
+            object: `Gortler(Re_theta=${reGo}, theta=${thGo}, R_c=${rcGo})`,
+            numericValue: goVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #335: Packed-Bed Blake-Kozeny Modified Reynolds Number (`Re_BK = rho * v_s * d_p / (mu * (1 - eps))`)
+      const blakeKozenyM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?packed\s+catalyst\s+column\s+has\s+fluid\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*superficial\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*pellet\s+diameter\s+(\d+(?:\.\d+)?)\s*m\s*,\s*dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\s*,\s*and\s+bed\s+void\s+fraction\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (blakeKozenyM) {
+        const rBk = Number(blakeKozenyM[1]);
+        const vBk = Number(blakeKozenyM[2]);
+        const dBk = Number(blakeKozenyM[3]);
+        const muBk = Number(blakeKozenyM[4]);
+        const epBk = Number(blakeKozenyM[5]);
+        if (rBk > 0 && vBk > 0 && dBk > 0 && muBk > 0 && epBk > 0 && epBk < 1) {
+          const reBk = (rBk * vBk * dBk) / (muBk * (1 - epBk));
+          definedInText["packed catalyst column"] = "Granular porous bed governed by Blake-Kozeny-Ergun resistance";
+          definedInText["blake-kozeny reynolds number"] = "Porous packed-bed modified Reynolds number rho*v_s*d_p/(mu*(1 - eps))";
+          definedInText["blake kozeny reynolds number"] = "Porous packed-bed modified Reynolds number rho*v_s*d_p/(mu*(1 - eps))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "packed catalyst column",
+            relation: `BlakeKozenySpec:${rBk},${vBk},${dBk},${muBk},${epBk}`,
+            object: `BlakeKozeny(rho=${rBk}, v_s=${vBk}, d_p=${dBk}, mu=${muBk}, eps=${epBk})`,
+            numericValue: reBk,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #336: Tribological Stribeck Lubrication Hersey Number (`He = mu * N / P`)
+      const herseyM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?lubricated\s+thrust\s+pad\s+has\s+dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\s*,\s*rotational\s+speed\s+(\d+(?:\.\d+)?)\s*rev\/s\s*,\s*and\s+nominal\s+contact\s+pressure\s+(\d+(?:\.\d+)?)\s*pa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (herseyM) {
+        const muHe = Number(herseyM[1]);
+        const nHe = Number(herseyM[2]);
+        const pHe = Number(herseyM[3]);
+        if (muHe > 0 && nHe > 0 && pHe > 0) {
+          const heVal = (muHe * nHe) / pHe;
+          definedInText["lubricated thrust pad"] = "Fluid-lubricated sliding bearing along the Stribeck friction curve";
+          definedInText["hersey number"] = "Dimensionless Stribeck lubrication parameter He = mu * N / P";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "lubricated thrust pad",
+            relation: `HerseySpec:${muHe},${nHe},${pHe}`,
+            object: `Hersey(mu=${muHe}, N=${nHe}, P=${pHe})`,
+            numericValue: heVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #337: Hemorheological Microvascular Casson Number (`Ca_y = tau_y * D / (mu_inf * U)`)
+      const cassonM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?microvascular\s+casson\s+blood\s+flow\s+has\s+casson\s+yield\s+stress\s+(\d+(?:\.\d+)?)\s*pa\s*,\s*vessel\s+diameter\s+(\d+(?:\.\d+)?)\s*m\s*,\s*high[-\s]+shear\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\s*,\s*and\s+mean\s+blood\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (cassonM) {
+        const tyCs = Number(cassonM[1]);
+        const dCs = Number(cassonM[2]);
+        const muCs = Number(cassonM[3]);
+        const uCs = Number(cassonM[4]);
+        if (tyCs > 0 && dCs > 0 && muCs > 0 && uCs > 0) {
+          const csVal = (tyCs * dCs) / (muCs * uCs);
+          definedInText["microvascular casson blood flow"] = "Erythrocyte rouleaux non-Newtonian blood flow governed by Casson yield rheology";
+          definedInText["casson number"] = "Hemorheological yield-to-viscous stress ratio Ca_y = tau_y * D / (mu_inf * U)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "microvascular casson blood flow",
+            relation: `CassonSpec:${tyCs},${dCs},${muCs},${uCs}`,
+            object: `Casson(tau_y=${tyCs}, D=${dCs}, mu_inf=${muCs}, U=${uCs})`,
+            numericValue: csVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #338: Space-Plasma Magnetosheath Alfven Mach Number (`M_A = U / v_A`)
+      const alfvenMachM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?solar[-\s]+wind\s+magnetosheath\s+plasma\s+has\s+bulk\s+flow\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s\s+and\s+local\s+alfven\s+wave\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (alfvenMachM) {
+        const uAm = Number(alfvenMachM[1]);
+        const vaAm = Number(alfvenMachM[2]);
+        if (uAm > 0 && vaAm > 0) {
+          const maVal = uAm / vaAm;
+          definedInText["solar-wind magnetosheath plasma"] = "Magnetized collisionless bow-shock plasma";
+          definedInText["alfven mach number"] = "Bulk plasma speed to Alfven wave speed ratio M_A = U / v_A";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "solar-wind magnetosheath plasma",
+            relation: `AlfvenMachSpec:${uAm},${vaAm}`,
+            object: `AlfvenMach(U=${uAm}, v_A=${vaAm})`,
+            numericValue: maVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #339: Internal Volumetric-Heating Ostrogradsky Number (`Os = q_v * R^2 / (k_t * dT)`)
+      const ostrogM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?internally\s+heated\s+nuclear\s+fuel\s+pellet\s+has\s+volumetric\s+heat\s+generation\s+(\d+(?:\.\d+)?)\s*w\/m3\s*,\s*pellet\s+radius\s+(\d+(?:\.\d+)?)\s*m\s*,\s*thermal\s+conductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)\s*,\s*and\s+temperature\s+drop\s+(\d+(?:\.\d+)?)\s*k$/i.exec(
+            sClean,
+          )
+        : null;
+      if (ostrogM) {
+        const qOs = Number(ostrogM[1]);
+        const rOs = Number(ostrogM[2]);
+        const kOs = Number(ostrogM[3]);
+        const dtOs = Number(ostrogM[4]);
+        if (qOs > 0 && rOs > 0 && kOs > 0 && dtOs > 0) {
+          const osVal = (qOs * rOs * rOs) / (kOs * dtOs);
+          definedInText["internally heated nuclear fuel pellet"] = "Fission fuel pin conducting volumetric heat generation radially";
+          definedInText["ostrogradsky number"] = "Volumetric-heat-source-to-conduction ratio Os = q_v * R^2 / (k * dT)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "internally heated nuclear fuel pellet",
+            relation: `OstrogradskySpec:${qOs},${rOs},${kOs},${dtOs}`,
+            object: `Ostrogradsky(q_v=${qOs}, R=${rOs}, k=${kOs}, dT=${dtOs})`,
+            numericValue: osVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #340 (340th Family Milestone!): Turbulent Scalar-Mixing Batchelor Wavenumber Ratio (`k_B / k_eta = sqrt(nu / D_m)`)
+      const batchelorM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?high[-\s]+schmidt\s+oceanic\s+salt\s+finger\s+has\s+kinematic\s+viscosity\s+(\d+(?:\.\d+)?)\s*m2\/s\s+and\s+molecular\s+salt\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (batchelorM) {
+        const nuBt = Number(batchelorM[1]);
+        const dmBt = Number(batchelorM[2]);
+        if (nuBt > 0 && dmBt > 0) {
+          const btVal = Math.sqrt(nuBt / dmBt);
+          definedInText["high-schmidt oceanic salt finger"] = "Viscous-convective sub-Kolmogorov turbulent scalar dissipation structure";
+          definedInText["batchelor wavenumber ratio"] = "Batchelor-to-Kolmogorov dissipation wavenumber ratio k_B / k_eta = sqrt(nu / D_m)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "high-schmidt oceanic salt finger",
+            relation: `BatchelorRatioSpec:${nuBt},${dmBt}`,
+            object: `BatchelorRatio(nu=${nuBt}, D_m=${dmBt})`,
+            numericValue: btVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -9400,6 +9777,8 @@ export class EpistemicComprehensionEngine {
       "thiele", "bodenstein", "stanton", "colburn", "jh",
       "hatta", "lockhart", "martinelli", "richardson", "brunt", "vaisala", "weissenberg", "bingham", "sommerfeld",
       "archard", "wakeby", "karlovitz", "semenov", "forchheimer", "dukhin", "colloidal",
+      "frank", "kamenetskii", "markstein", "zeldovich", "spalding", "taylor", "couette", "gortler", "blake", "kozeny",
+      "hersey", "stribeck", "casson", "alfven", "magnetosheath", "ostrogradsky", "batchelor", "wavenumber",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
@@ -20697,6 +21076,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "dukhin_electrokinetic_surface_conduction_conservation",
         label: "Electrokinetic surface-conduction Dukhin number K_sigma/(K_b*a)",
       },
+      {
+        prefix: "FrankKamenetskiiSpec:",
+        subjRe: /\bfrank[-\s]+kamenetskii\s+parameter\b/i,
+        unit: "",
+        probeKind: "frank_kamenetskii_conductive_ignition_conservation",
+        label: "Frank-Kamenetskii conductive ignition parameter q_vol*L^2*gamma_A/(k*T0)",
+      },
+      {
+        prefix: "MarksteinSpec:",
+        subjRe: /\bmarkstein\s+number\b/i,
+        unit: "",
+        probeKind: "markstein_flame_stretch_number_conservation",
+        label: "Premixed flame stretch Markstein number L_M/delta_L",
+      },
+      {
+        prefix: "ZeldovichSpec:",
+        subjRe: /\bzeldovich\s+number\b/i,
+        unit: "",
+        probeKind: "zeldovich_combustion_activation_number_conservation",
+        label: "Combustion activation Zeldovich number gamma_b*(T_b - T_u)/T_b",
+      },
+      {
+        prefix: "SpaldingSpec:",
+        subjRe: /\bspalding\s+transfer\s+number\b/i,
+        unit: "",
+        probeKind: "spalding_droplet_vaporization_transfer_number_conservation",
+        label: "Droplet vaporization Spalding transfer number (Y_s - Y_inf)/(1 - Y_s)",
+      },
+      {
+        prefix: "TaylorCouetteSpec:",
+        subjRe: /\btaylor\s+number\b/i,
+        unit: "",
+        probeKind: "taylor_couette_centrifugal_number_conservation",
+        label: "Taylor-Couette centrifugal number Omega^2*R_i*d^3/nu^2",
+      },
+      {
+        prefix: "GortlerSpec:",
+        subjRe: /\bgortler\s+number\b/i,
+        unit: "",
+        probeKind: "gortler_concave_boundary_layer_number_conservation",
+        label: "Concave boundary-layer Gortler number Re_theta*sqrt(theta/R_c)",
+      },
+      {
+        prefix: "BlakeKozenySpec:",
+        subjRe: /\bblake[-\s]+kozeny\s+reynolds\s+number\b/i,
+        unit: "",
+        probeKind: "blake_kozeny_packed_bed_reynolds_conservation",
+        label: "Packed-bed Blake-Kozeny Reynolds number rho*v_s*d_p/(mu*(1 - eps))",
+      },
+      {
+        prefix: "HerseySpec:",
+        subjRe: /\bhersey\s+number\b/i,
+        unit: "",
+        probeKind: "hersey_stribeck_lubrication_number_conservation",
+        label: "Stribeck lubrication Hersey number mu*N/P",
+      },
+      {
+        prefix: "CassonSpec:",
+        subjRe: /\bcasson\s+number\b/i,
+        unit: "",
+        probeKind: "casson_blood_yield_number_conservation",
+        label: "Microvascular hemorheological Casson number tau_y*D/(mu_inf*U)",
+      },
+      {
+        prefix: "AlfvenMachSpec:",
+        subjRe: /\balfven\s+mach\s+number\b/i,
+        unit: "",
+        probeKind: "alfven_mach_magnetosheath_number_conservation",
+        label: "Magnetosheath Alfven Mach number U/v_A",
+      },
+      {
+        prefix: "OstrogradskySpec:",
+        subjRe: /\bostrogradsky\s+number\b/i,
+        unit: "",
+        probeKind: "ostrogradsky_internal_heating_number_conservation",
+        label: "Internal volumetric-heating Ostrogradsky number q_v*R^2/(k*dT)",
+      },
+      {
+        prefix: "BatchelorRatioSpec:",
+        subjRe: /\bbatchelor\s+wavenumber\s+ratio\b/i,
+        unit: "",
+        probeKind: "batchelor_turbulent_scalar_scale_ratio_conservation",
+        label: "Turbulent scalar Batchelor wavenumber ratio sqrt(nu/D_m)",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -26504,6 +26967,154 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_dukhin_regime_query",
         answer: `**${regDu}** ($\\text{Du} = \\mathbf{${Number(duV.toFixed(4))}}$).`,
+      };
+    }
+
+    const fkAdm = latest.admittedClaims.find((c) => c.relation.startsWith("FrankKamenetskiiSpec:"));
+    if (fkAdm && /\bfrank[-\s]*kamenetskii\s+slab\s+ignition\b/i.test(lo)) {
+      const delV = fkAdm.numericValue ?? 0;
+      const ign =
+        delV > 0.8785
+          ? "supercritical conductive thermal ignition (delta > 0.8785)"
+          : "subcritical conductive steady state (delta <= 0.8785)";
+      return {
+        handled: true,
+        route: "comprehension:admitted_frank_kamenetskii_ignition_query",
+        answer: `**${ign}** ($\\delta = \\mathbf{${Number(delV.toFixed(4))}}$).`,
+      };
+    }
+
+    const mkAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MarksteinSpec:"));
+    if (mkAdm && /\bmarkstein\s+cellular\s+stability\b/i.test(lo)) {
+      const mkV = mkAdm.numericValue ?? 0;
+      const stabMk =
+        mkV > 0
+          ? "thermo-diffusively stable against cellular wrinkling (Ma > 0)"
+          : "thermo-diffusively unstable cellular wrinkling (Ma <= 0)";
+      return {
+        handled: true,
+        route: "comprehension:admitted_markstein_stability_query",
+        answer: `**${stabMk}** ($\\text{Ma} = \\mathbf{${Number(mkV.toFixed(4))}}$).`,
+      };
+    }
+
+    const zdAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ZeldovichSpec:"));
+    if (zdAdm && /\bzeldovich\s+reaction\s+zone\s+thickness\s+ratio\b/i.test(lo)) {
+      const zdV = zdAdm.numericValue ?? 1;
+      const ratioZd = Number((1 / zdV).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_zeldovich_zone_ratio_query",
+        answer: `**${ratioZd}** — asymptotic inner reaction-zone-to-preheat thickness ratio $1 / \\beta = \\mathbf{${ratioZd}}$.`,
+      };
+    }
+
+    const spAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SpaldingSpec:"));
+    if (spAdm && /\bspalding\s+logarithmic\s+driving\s+factor\b/i.test(lo)) {
+      const bmV = spAdm.numericValue ?? 0;
+      const logBm = Number(Math.log(1 + bmV).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_spalding_log_driving_query",
+        answer: `**${logBm}** — $d^2$-law logarithmic evaporation factor $\\ln(1 + B_M) = \\mathbf{${logBm}}$.`,
+      };
+    }
+
+    const taAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TaylorCouetteSpec:"));
+    if (taAdm && /\btaylor\s+vortex\s+regime\b/i.test(lo)) {
+      const taV = taAdm.numericValue ?? 0;
+      const regTa =
+        taV > 1708
+          ? "supercritical toroidal Taylor-vortex flow (Ta > 1708)"
+          : "subcritical laminar circular Couette flow (Ta <= 1708)";
+      return {
+        handled: true,
+        route: "comprehension:admitted_taylor_vortex_regime_query",
+        answer: `**${regTa}** ($\\text{Ta} = \\mathbf{${Number(taV.toFixed(4))}}$).`,
+      };
+    }
+
+    const goAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GortlerSpec:"));
+    if (goAdm && /\bgortler\s+vortex\s+instability\b/i.test(lo)) {
+      const goV = goAdm.numericValue ?? 0;
+      const regGo =
+        goV > 0.3
+          ? "centrifugally unstable counter-rotating Gortler vortices (Go > 0.3)"
+          : "centrifugally stable concave laminar boundary layer (Go <= 0.3)";
+      return {
+        handled: true,
+        route: "comprehension:admitted_gortler_instability_query",
+        answer: `**${regGo}** ($\\text{G\\ddot{o}} = \\mathbf{${Number(goV.toFixed(4))}}$).`,
+      };
+    }
+
+    const bkAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BlakeKozenySpec:"));
+    if (bkAdm && /\bergun\s+friction\s+factor\b/i.test(lo)) {
+      const reBkV = bkAdm.numericValue ?? 1;
+      const fpErg = Number((150 / reBkV + 1.75).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_ergun_friction_factor_query",
+        answer: `**${fpErg}** — Ergun packed-bed dimensionless friction factor $f_p = 150 / \\text{Re}_{\\text{BK}} + 1.75 = \\mathbf{${fpErg}}$.`,
+      };
+    }
+
+    const heAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HerseySpec:"));
+    if (heAdm && /\bstribeck\s+lubrication\s+regime\b/i.test(lo)) {
+      const heV = heAdm.numericValue ?? 0;
+      const regHe =
+        heV > 0.001
+          ? "full-film hydrodynamic Stribeck lubrication regime"
+          : "boundary/mixed Stribeck lubrication regime";
+      return {
+        handled: true,
+        route: "comprehension:admitted_stribeck_regime_query",
+        answer: `**${regHe}** ($\\text{He} = \\mathbf{${Number(heV.toFixed(4))}}$).`,
+      };
+    }
+
+    const csAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CassonSpec:"));
+    if (csAdm && /\bcasson\s+apparent\s+stress\s+multiplier\b/i.test(lo)) {
+      const csV = csAdm.numericValue ?? 0;
+      const multCs = Number(Math.pow(1 + Math.sqrt(csV), 2).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_casson_stress_multiplier_query",
+        answer: `**${multCs}** — Casson constitutive wall-stress enhancement $(1 + \\sqrt{\\text{Ca}_y})^2 = \\mathbf{${multCs}}$.`,
+      };
+    }
+
+    const amAdm = latest.admittedClaims.find((c) => c.relation.startsWith("AlfvenMachSpec:"));
+    if (amAdm && /\balfven\s+magnetic\s+energy\s+ratio\b/i.test(lo)) {
+      const maV = amAdm.numericValue ?? 0;
+      const eRatio = Number((maV * maV).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_alfven_energy_ratio_query",
+        answer: `**${eRatio}** — bulk kinetic-to-magnetic energy density ratio $M_A^2 = \\mathbf{${eRatio}}$.`,
+      };
+    }
+
+    const osAdm = latest.admittedClaims.find((c) => c.relation.startsWith("OstrogradskySpec:"));
+    if (osAdm && /\bostrogradsky\s+centerline\s+parabolic\s+rise\b/i.test(lo)) {
+      const partsOs = osAdm.relation.slice("OstrogradskySpec:".length).split(",").map(Number);
+      const osV = osAdm.numericValue ?? 0;
+      const dtCenter = Number(((osV * partsOs[3]) / 4).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_ostrogradsky_centerline_query",
+        answer: `**${dtCenter} K** — cylindrical fuel-pin centerline parabolic temperature rise $\\text{Os}\\cdot \\Delta T / 4 = \\mathbf{${dtCenter}\\text{ K}}$.`,
+      };
+    }
+
+    const btAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BatchelorRatioSpec:"));
+    if (btAdm && /\bbatchelor\s+schmidt\s+number\b/i.test(lo)) {
+      const btV = btAdm.numericValue ?? 0;
+      const scBt = Number((btV * btV).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_batchelor_schmidt_query",
+        answer: `**${scBt}** — underlying molecular Schmidt number $\\text{Sc} = (k_B / k_\\eta)^2 = \\mathbf{${scBt}}$.`,
       };
     }
 

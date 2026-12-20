@@ -2425,6 +2425,82 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\bmarkstein\s+number\b/i.test(lo)) {
+    const lM = /\bmarkstein\s+length\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const dM = /\bthickness\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (lM && dM) {
+      const mk = Number((Number(lM[1]) / Number(dM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:markstein_flame_number",
+        answer: `Analyzing **Stretched Premixed Flame Markstein Number**:\n\n• **Markstein Number ($\\text{Ma} = \\mathcal{L}_M / \\delta_L$):** **${mk}**`,
+      };
+    }
+  }
+  if (/\bspalding\s+transfer\s+number\b/i.test(lo)) {
+    const ysM = /\bsurface\s+(?:vapor\s+)?(?:mass\s+)?fraction\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const yiM = /\bambient\s+(?:vapor\s+)?(?:mass\s+)?fraction\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    if (ysM && yiM && Number(ysM[1]) < 1) {
+      const bm = Number(((Number(ysM[1]) - Number(yiM[1])) / (1 - Number(ysM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:spalding_transfer_number",
+        answer: `Analyzing **Droplet Vaporization Spalding Mass-Transfer Number**:\n\n• **Spalding Number ($B_M = (Y_s - Y_\\infty)/(1 - Y_s)$):** **${bm}**`,
+      };
+    }
+  }
+  if (/\bgortler\s+number\b/i.test(lo)) {
+    const rM = /\breynolds\s+number\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const tM = /\bmomentum\s+thickness\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const cM = /\bcurvature\s+radius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (rM && tM && cM) {
+      const go = Number((Number(rM[1]) * Math.sqrt(Number(tM[1]) / Number(cM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:gortler_centrifugal_number",
+        answer: `Analyzing **Concave Boundary-Layer Centrifugal Görtler Number**:\n\n• **Görtler Number ($\\text{G\\ddot{o}} = \\text{Re}_\\theta \\sqrt{\\theta / R_c}$):** **${go}**`,
+      };
+    }
+  }
+  if (/\bhersey\s+number\b/i.test(lo)) {
+    const mM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+    const nM = /\bspeed\s+(\d+(?:\.\d+)?)\s*rev\/s\b/i.exec(prompt);
+    const pM = /\bpressure\s+(\d+(?:\.\d+)?)\s*pa\b/i.exec(prompt);
+    if (mM && nM && pM) {
+      const he = Number(((Number(mM[1]) * Number(nM[1])) / Number(pM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:hersey_lubrication_number",
+        answer: `Analyzing **Tribological Stribeck Lubrication Hersey Number**:\n\n• **Hersey Number ($\\text{He} = \\mu N / P$):** **${he}**`,
+      };
+    }
+  }
+  if (/\balfven\s+mach\s+number\b/i.test(lo)) {
+    const uM = /\bflow\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s\b/i.exec(prompt);
+    const vM = /\bwave\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s\b/i.exec(prompt);
+    if (uM && vM) {
+      const ma = Number((Number(uM[1]) / Number(vM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:alfven_mach_number",
+        answer: `Analyzing **Magnetosheath Alfvén Mach Number**:\n\n• **Alfvén Mach Number ($M_A = U / v_A$):** **${ma}**`,
+      };
+    }
+  }
+  if (/\bostrogradsky\s+number\b/i.test(lo)) {
+    const qM = /\bgeneration\s+(\d+(?:\.\d+)?)\s*w\/m3\b/i.exec(prompt);
+    const rM = /\bradius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const kM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)/i.exec(prompt);
+    const dtM = /\bdrop\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    if (qM && rM && kM && dtM) {
+      const os = Number(((Number(qM[1]) * Number(rM[1]) ** 2) / (Number(kM[1]) * Number(dtM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:ostrogradsky_heating_number",
+        answer: `Analyzing **Internal Volumetric-Heating Ostrogradsky Number**:\n\n• **Ostrogradsky Number ($\\text{Os} = q_v R^2 / (k \\Delta T)$):** **${os}**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

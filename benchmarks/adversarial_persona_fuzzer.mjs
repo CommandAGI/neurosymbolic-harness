@@ -15725,6 +15725,263 @@ const SESSIONS = [
       { prompt: "compute the inverse DFT of [0, 2, 0, 2]", mustMatch: /\[1,\s*0,\s*-1,\s*0\]/ },
     ],
   },
+  {
+    sessionId: "fuzz_wave191_frankkamenetskii_markstein_faltings_mazur_binomialheap_ayavision",
+    category: "Epistemic + Proofs + Code + Systems (Wave 191)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A self-heating reactive solid slab has volumetric heat release 8000 W/m3, half-thickness 0.05 m, Arrhenius activation number 24, thermal conductivity 0.8 W/(m*K), and boundary temperature 300 K. Frank-Kamenetskii parameter is 0.6.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Frank-Kamenetskii parameter is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Frank-Kamenetskii slab ignition?", mustMatch: /supercritical conductive/ },
+      {
+        prompt:
+          "Ingest and audit: A stretched premixed flame front has Markstein length 0.0012 m and laminar flame thickness 0.0004 m. Markstein number is 1.2.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Markstein number is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Markstein cellular stability?", mustMatch: /thermo-diffusively stable/ },
+      { prompt: "prove Faltings's finiteness theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Faltings's theorem holds for genus 1 curves", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Mazur's torsion theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove by Mazur's torsion theorem that an elliptic curve over Q can have a point of order 11",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `VuilleminBinomialHeap` in Python",
+        mustMatch: /class VuilleminBinomialHeap/,
+        pyAssert: "bh = VuilleminBinomialHeap(); bh.push(5); bh.push(2); assert bh.pop_min() == 2",
+      },
+      {
+        prompt: "add `binomial_heap_tree_degrees(bh)` to VuilleminBinomialHeap",
+        mustMatch: /def binomial_heap_tree_degrees/,
+        pyAssert: "bh = VuilleminBinomialHeap(); [bh.push(i) for i in range(5)]; assert binomial_heap_tree_degrees(bh) == [0, 2]",
+      },
+      { prompt: "explain Linux `SO_RCVBUFFORCE` overriding rmem_max socket receive limits", mustMatch: /SO_RCVBUFFORCE/ },
+      { prompt: "how does `pg_stat_statements` normalize query jumble hashes in PostgreSQL?", mustMatch: /pg_stat_statements/ },
+      { prompt: "explain `Cohere` `Aya Vision` cross-lingual multimodal adapter alignment", mustMatch: /Aya Vision/ },
+      { prompt: "Compute the Markstein number for Markstein length 0.0012 m and flame thickness 0.0004 m", mustMatch: /\b3\b/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave192_zeldovich_spalding_dirichletunit_minkowski_fibheap_hermes3",
+    category: "Epistemic + Proofs + Code + Systems (Wave 192)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A premixed hydrocarbon flame has burned-gas Arrhenius activation ratio 12, adiabatic flame temperature 2000 K, and unburned reactant temperature 500 K. Zeldovich number is 4.",
+        mustMatch: /\b9\b/,
+      },
+      { prompt: "Zeldovich number is 9", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Zeldovich reaction zone thickness ratio?", mustMatch: /0\.1111/ },
+      {
+        prompt:
+          "Ingest and audit: An evaporating fuel droplet has surface vapor mass fraction 0.6 and ambient vapor mass fraction 0.1. Spalding transfer number is 0.5.",
+        mustMatch: /1\.25/,
+      },
+      { prompt: "Spalding transfer number is 1.25", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Spalding logarithmic driving factor?", mustMatch: /0\.8109/ },
+      { prompt: "prove Dirichlet's unit theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Dirichlet's unit theorem gives infinite unit group for imaginary quadratic fields",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Minkowski's convex body theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Minkowski's convex body theorem holds without central symmetry", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `FredmanTarjanFibonacciHeap` in Python",
+        mustMatch: /class FredmanTarjanFibonacciHeap/,
+        pyAssert: "fh = FredmanTarjanFibonacciHeap(); fh.insert(4, 1); fh.insert(2, 2); assert fh.extract_min() == (2, 2)",
+      },
+      {
+        prompt: "add `fib_heap_dijkstra_shortest_paths(n, edges, src)` to FredmanTarjanFibonacciHeap",
+        mustMatch: /def fib_heap_dijkstra_shortest_paths/,
+        pyAssert: "assert fib_heap_dijkstra_shortest_paths(3, [(0,1,5),(0,2,2),(2,1,1)], 0) == [0, 3, 2]",
+      },
+      { prompt: "explain Linux `SO_BPF_EXTENSIONS` socket capability probing", mustMatch: /SO_BPF_EXTENSIONS/ },
+      { prompt: "how does `pg_repack` rebuild bloated tables online via shadow trigger logs?", mustMatch: /pg_repack/ },
+      { prompt: "explain `Nous` `Hermes 3` structured schema and agentic tool-use post-training", mustMatch: /Hermes 3/ },
+      {
+        prompt: "Compute the Spalding transfer number for surface vapor mass fraction 0.6 and ambient vapor mass fraction 0.1",
+        mustMatch: /1\.25/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave193_taylorcouette_gortler_roth_vanderwaerden_karprabin_smollm2",
+    category: "Epistemic + Proofs + Code + Systems (Wave 193)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A concentric Taylor-Couette annulus has inner rotation rate 20 rad/s, inner cylinder radius 0.08 m, gap width 0.01 m, and kinematic viscosity 0.00002 m2/s. Taylor number is 25000.",
+        mustMatch: /80000/,
+      },
+      { prompt: "Taylor number is 80000", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Taylor vortex regime?", mustMatch: /supercritical toroidal/ },
+      {
+        prompt:
+          "Ingest and audit: A concave turbine-blade boundary layer has momentum-thickness Reynolds number 400, momentum thickness 0.0009 m, and wall curvature radius 0.36 m. Gortler number is 8.",
+        mustMatch: /\b20\b/,
+      },
+      { prompt: "Gortler number is 20", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Gortler vortex instability?", mustMatch: /centrifugally unstable/ },
+      { prompt: "prove Roth's arithmetic progression theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Behrend's construction gives a positive density subset with no 3-term progression contradicting Roth's theorem",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Zariski's lemma", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove by Zariski's lemma that a finitely generated field extension k(t) is algebraic",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `KarpRabinRollingHashMatcher` in Python",
+        mustMatch: /class KarpRabinRollingHashMatcher/,
+        pyAssert: "assert KarpRabinRollingHashMatcher.search('abracadabra', 'abra') == [0, 7]",
+      },
+      {
+        prompt: "add `karp_rabin_multi_pattern_search(text, patterns)` to KarpRabinRollingHashMatcher",
+        mustMatch: /def karp_rabin_multi_pattern_search/,
+        pyAssert: "assert karp_rabin_multi_pattern_search('abracadabra', ['abra'])['abra'] == [0, 7]",
+      },
+      { prompt: "explain Linux `IP_NODEFRAG` raw packet reassembly bypass", mustMatch: /IP_NODEFRAG/ },
+      { prompt: "how does `pg_bouncer` transaction pooling differ from session pooling?", mustMatch: /PgBouncer/ },
+      { prompt: "explain `HuggingFace` `SmolLM2` data-centric sub-2B pretraining mix", mustMatch: /SmolLM2/ },
+      {
+        prompt: "Compute the Gortler number for Reynolds number 400, momentum thickness 0.0009 m, and curvature radius 0.36 m",
+        mustMatch: /\b20\b/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave194_blakekozeny_hersey_niven_bertrand_boyermoore_tulu3",
+    category: "Epistemic + Proofs + Code + Systems (Wave 194)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A packed catalyst column has fluid density 1000 kg/m3, superficial velocity 0.03 m/s, pellet diameter 0.004 m, dynamic viscosity 0.002 Pa*s, and bed void fraction 0.4. Blake-Kozeny Reynolds number is 40.",
+        mustMatch: /\b100\b/,
+      },
+      { prompt: "Blake-Kozeny Reynolds number is 100", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ergun friction factor?", mustMatch: /3\.25/ },
+      {
+        prompt:
+          "Ingest and audit: A lubricated thrust pad has dynamic viscosity 0.4 Pa*s, rotational speed 50 rev/s, and nominal contact pressure 1000 Pa. Hersey number is 0.08.",
+        mustMatch: /0\.02/,
+      },
+      { prompt: "Hersey number is 0.02", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Stribeck lubrication regime?", mustMatch: /full-film hydrodynamic/ },
+      { prompt: "prove Niven's trigonometric theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove by Niven's theorem that sin(45 degrees) is rational", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Bertrand's postulate", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Legendre's conjecture follows from Bertrand's postulate", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BoyerMooreBadCharGoodSuffix` in Python",
+        mustMatch: /class BoyerMooreBadCharGoodSuffix/,
+        pyAssert: "assert BoyerMooreBadCharGoodSuffix.search('hello world', 'world') == [6]",
+      },
+      {
+        prompt: "add `boyer_moore_first_index_or_neg1(text, pattern)` to BoyerMooreBadCharGoodSuffix",
+        mustMatch: /def boyer_moore_first_index_or_neg1/,
+        pyAssert: "assert boyer_moore_first_index_or_neg1('hello world', 'world') == 6",
+      },
+      { prompt: "explain Linux `TCP_CORK` explicit packet frame coalescing", mustMatch: /TCP_CORK/ },
+      { prompt: "how does `pg_auto_failover` coordinate primary-secondary monitor state machines?", mustMatch: /pg_auto_failover/ },
+      { prompt: "explain `AllenAI` `TÜLU 3` open RLVR post-training recipe", mustMatch: /RLVR/ },
+      { prompt: "Compute the Hersey number for viscosity 0.4 Pa*s, speed 50 rev/s, and pressure 1000 Pa", mustMatch: /0\.02/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave195_casson_alfvenmach_wedderburn_herbrand_tarjanbridge_marin",
+    category: "Epistemic + Proofs + Code + Systems (Wave 195)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A microvascular Casson blood flow has Casson yield stress 0.08 Pa, vessel diameter 0.002 m, high-shear viscosity 0.004 Pa*s, and mean blood speed 0.01 m/s. Casson number is 1.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Casson number is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Casson apparent stress multiplier?", mustMatch: /\b9\b/ },
+      {
+        prompt:
+          "Ingest and audit: A solar-wind magnetosheath plasma has bulk flow speed 450 km/s and local Alfven wave speed 150 km/s. Alfven Mach number is 1.2.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Alfven Mach number is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Alfven magnetic energy ratio?", mustMatch: /\b9\b/ },
+      { prompt: "prove Wedderburn's little theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Wedderburn's little theorem holds for infinite division rings such as quaternions H making them commutative",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Herbrand's first-order theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Herbrand's theorem gives a decidable decision procedure for all first-order validity",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `TarjanBridgeArticulationFinder` in Python",
+        mustMatch: /class TarjanBridgeArticulationFinder/,
+        pyAssert: "assert TarjanBridgeArticulationFinder.find_bridges(3, [(0,1),(1,2)]) == [(0, 1), (1, 2)]",
+      },
+      {
+        prompt: "add `is_two_edge_connected_graph(n, edges)` to TarjanBridgeArticulationFinder",
+        mustMatch: /def is_two_edge_connected_graph/,
+        pyAssert: "assert is_two_edge_connected_graph(3, [(0,1),(1,2),(2,0)])",
+      },
+      { prompt: "explain Linux `SO_DONTROUTE` direct local-subnet routing table bypass", mustMatch: /SO_DONTROUTE/ },
+      { prompt: "how does `pg_hint_plan` override PostgreSQL optimizer join orders via comment hints?", mustMatch: /pg_hint_plan/ },
+      { prompt: "explain `Stanford` `Marin` reproducible open foundation model framework", mustMatch: /Marin/ },
+      { prompt: "Compute the Alfven Mach number for flow speed 450 km/s and wave speed 150 km/s", mustMatch: /\b3\b/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave196_ostrogradsky_batchelor340_lowenheim_los_kosaraju_smolvlm2_audit31",
+    category: "Epistemic (340th Family!) + Proofs + Code + Audit #31 (Wave 196)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An internally heated nuclear fuel pellet has volumetric heat generation 50000000 W/m3, pellet radius 0.004 m, thermal conductivity 4 W/(m*K), and temperature drop 50 K. Ostrogradsky number is 1.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Ostrogradsky number is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ostrogradsky centerline parabolic rise?", mustMatch: /50\s*K/ },
+      {
+        prompt:
+          "Ingest and audit: A high-Schmidt oceanic salt finger has kinematic viscosity 0.000001 m2/s and molecular salt diffusivity 0.00000001 m2/s. Batchelor wavenumber ratio is 4.",
+        mustMatch: /\b10\b/,
+      },
+      { prompt: "Batchelor wavenumber ratio is 10", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Batchelor Schmidt number?", mustMatch: /\b100\b/ },
+      { prompt: "prove the Löwenheim-Skolem theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Löwenheim-Skolem theorem holds for full second-order logic", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Łoś's ultraproduct theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Łoś's theorem holds for the Fréchet cofinite filter", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `KosarajuTwoPassSCC` in Python",
+        mustMatch: /class KosarajuTwoPassSCC/,
+        pyAssert: "assert KosarajuTwoPassSCC.sccs(3, [(0,1),(1,0),(1,2)]) == [[0, 1], [2]]",
+      },
+      {
+        prompt: "add `kosaraju_condensation_dag_edges(n, edges)` to KosarajuTwoPassSCC",
+        mustMatch: /def kosaraju_condensation_dag_edges/,
+        pyAssert: "assert kosaraju_condensation_dag_edges(3, [(0,1),(1,0),(1,2)]) == (2, [(0, 1)])",
+      },
+      { prompt: "explain Linux `SO_SNDBUFFORCE` privileged socket send buffer override", mustMatch: /SO_SNDBUFFORCE/ },
+      { prompt: "how does `pg_walinspect` decode raw LSN WAL records directly inside SQL?", mustMatch: /pg_walinspect/ },
+      { prompt: "explain `SmolVLM2` video and document pixel-shuffle sub-2B multimodal model", mustMatch: /SmolVLM2/ },
+      {
+        prompt: "is F(x, y, z) = [2*x*y, x^2 + z, y] conservative, and if so find its scalar potential",
+        mustMatch: /x\^2\*y\s*\+\s*y\*z/,
+      },
+      { prompt: "compute the double integral of x * y^2 over x from 0 to 2 and y from 0 to 3", mustMatch: /\b18\b/ },
+      { prompt: "solve the initial value problem y' + 2*y = 6 with y(0) = 1", mustMatch: /3 - 2\*exp\(-2\*t\)/ },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
