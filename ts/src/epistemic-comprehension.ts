@@ -225,6 +225,14 @@ export interface ComprehensionProbeResult {
     | "beer_lambert_absorbance_conservation"
     | "suja_distribution_mean_reconciliation"
     | "hall_effect_voltage_conservation"
+    | "komal_distribution_mean_reconciliation"
+    | "langmuir_adsorption_coverage_conservation"
+    | "bilal_distribution_mean_reconciliation"
+    | "raoult_vapor_pressure_conservation"
+    | "exponentiated_exponential_mean_reconciliation"
+    | "vant_hoff_osmotic_pressure_conservation"
+    | "graham_effusion_ratio_conservation"
+    | "seebeck_thermoelectric_voltage_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -4160,6 +4168,230 @@ export class EpistemicComprehensionEngine {
             relation: `HallSensorSpec:${rhCm3},${tMm},${iMa},${bTesla}`,
             object: `HallSensor(R_H=${rhCm3} cm^3/C, t=${tMm} mm, I=${iMa} mA, B=${bTesla} T)`,
             numericValue: vhMv,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 127a (#201): Shanker (2023) Komal(theta) Distribution ("A Komal distribution has rate 1")
+      const komalM = !matchedAny
+        ? /^(?:a\s+|the\s+)?komal\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+        : null;
+      if (komalM) {
+        const th = Number(komalM[1]);
+        if (th > 0) {
+          const meanVal = (th * th + th + 2) / (th * (th * th + th + 1));
+          definedInText["komal distribution"] = "Komal (1 + theta + x) lifetime mixture distribution (Shanker 2023)";
+          definedInText["komal mean"] = "Expected value (theta^2 + theta + 2) / (theta * (theta^2 + theta + 1))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "komal distribution",
+            relation: `KomalSpec:${th}`,
+            object: `Komal(theta=${th})`,
+            numericValue: meanVal,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 127b (#202): Langmuir Adsorption Isotherm Surface Coverage ("A catalyst surface with Langmuir adsorption constant 0.75 bar^-1 is exposed to gas partial pressure 4 bar")
+      const langIsoM = !matchedAny
+        ? /^(?:a\s+|the\s+)?catalyst\s+surface\s+with\s+langmuir\s+adsorption\s+constant\s+(\d+(?:\.\d+)?)\s*bar\^-1\s+is\s+exposed\s+to\s+gas\s+partial\s+pressure\s+(\d+(?:\.\d+)?)\s*bar$/i.exec(
+            sClean,
+          )
+        : null;
+      if (langIsoM) {
+        const ka = Number(langIsoM[1]);
+        const pBar = Number(langIsoM[2]);
+        if (ka > 0 && pBar >= 0) {
+          const covPct = (100 * ka * pBar) / (1 + ka * pBar);
+          definedInText["catalyst surface"] = "Monolayer catalytic surface obeying Langmuir adsorption equilibrium";
+          definedInText["fractional surface coverage"] = "Langmuir isotherm coverage theta = 100 * K_a * P / (1 + K_a * P) in %";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "catalyst surface",
+            relation: `LangmuirIsoSpec:${ka},${pBar}`,
+            object: `LangmuirIsotherm(K_a=${ka} bar^-1, P=${pBar} bar)`,
+            numericValue: covPct,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 128a (#203): Abd-Elrahman (2013) Bilal(theta) Distribution ("A Bilal distribution has rate 1")
+      const bilalM = !matchedAny
+        ? /^(?:a\s+|the\s+)?bilal\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+        : null;
+      if (bilalM) {
+        const th = Number(bilalM[1]);
+        if (th > 0) {
+          const meanVal = 5 / (6 * th);
+          definedInText["bilal distribution"] = "Bilal median-of-3-exponential lifetime distribution (Abd-Elrahman 2013)";
+          definedInText["bilal mean"] = "Expected value 5 / (6 * theta)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "bilal distribution",
+            relation: `BilalSpec:${th}`,
+            object: `Bilal(theta=${th})`,
+            numericValue: meanVal,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 128b (#204): Raoult's Ideal Binary Solution Vapor Pressure ("An ideal binary solution has component A mole fraction 0.4 with pure vapor pressures 100 kPa and 50 kPa")
+      const raoultM = !matchedAny
+        ? /^(?:an?\s+|the\s+)?ideal\s+binary\s+solution\s+has\s+component\s+a\s+mole\s+fraction\s+(\d+(?:\.\d+)?)\s+with\s+pure\s+vapor\s+pressures\s+(\d+(?:\.\d+)?)\s*kpa\s+and\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (raoultM) {
+        const xA = Number(raoultM[1]);
+        const pA = Number(raoultM[2]);
+        const pB = Number(raoultM[3]);
+        if (xA >= 0 && xA <= 1 && pA >= 0 && pB >= 0) {
+          const pTot = xA * pA + (1 - xA) * pB;
+          definedInText["ideal binary solution"] = "Two-component volatile liquid mixture obeying Raoult's law";
+          definedInText["total solution vapor pressure"] = "Raoult total vapor pressure P = x_A * P_A* + (1 - x_A) * P_B* in kPa";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "ideal binary solution",
+            relation: `RaoultSpec:${xA},${pA},${pB}`,
+            object: `Raoult(x_A=${xA}, P_A*=${pA} kPa, P_B*=${pB} kPa)`,
+            numericValue: pTot,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 129a (#205): Gupta & Kundu (1999) Exponentiated-Exponential(alpha, theta) ("An exponentiated-exponential distribution with shape 2 has rate 1")
+      const expExpM = !matchedAny
+        ? /^(?:an?\s+|the\s+)?exponentiated[-\s]+exponential\s+distribution\s+with\s+shape\s+(\d+)\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (expExpM) {
+        const alphaInt = Number(expExpM[1]);
+        const th = Number(expExpM[2]);
+        if (alphaInt >= 1 && alphaInt <= 50 && th > 0) {
+          let hSum = 0;
+          for (let k = 1; k <= alphaInt; k++) hSum += 1 / k;
+          const meanVal = hSum / th;
+          definedInText["exponentiated-exponential distribution"] = "Gupta-Kundu parallel-system max-of-alpha exponentials distribution";
+          definedInText["exponentiated-exponential mean"] = "Expected value H_alpha / theta";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "exponentiated-exponential distribution",
+            relation: `ExpExpSpec:${alphaInt},${th}`,
+            object: `ExpExp(alpha=${alphaInt}, theta=${th})`,
+            numericValue: meanVal,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 129b (#206): van 't Hoff Dilute Electrolyte Osmotic Pressure ("An electrolyte solution with van t Hoff factor 2 and concentration 0.15 mol/L is held at 300 K")
+      const vantHoffM = !matchedAny
+        ? /^(?:an?\s+|the\s+)?electrolyte\s+solution\s+with\s+van\s*'?t\s+hoff\s+factor\s+(\d+(?:\.\d+)?)\s+and\s+concentration\s+(\d+(?:\.\d+)?)\s*mol\/l\s+is\s+held\s+at\s+(\d+(?:\.\d+)?)\s*k$/i.exec(
+            sClean,
+          )
+        : null;
+      if (vantHoffM) {
+        const iFac = Number(vantHoffM[1]);
+        const concM = Number(vantHoffM[2]);
+        const tempK = Number(vantHoffM[3]);
+        if (iFac > 0 && concM >= 0 && tempK > 0) {
+          const piKpa = iFac * concM * 8.3145 * tempK;
+          definedInText["electrolyte solution"] = "Semipermeable-membrane solution obeying van 't Hoff osmotic equilibrium";
+          definedInText["osmotic pressure"] = "van 't Hoff osmotic pressure Pi = i * M * R * T in kPa";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "electrolyte solution",
+            relation: `VantHoffSpec:${iFac},${concM},${tempK}`,
+            object: `VantHoff(i=${iFac}, M=${concM} mol/L, T=${tempK} K)`,
+            numericValue: piKpa,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 130a (#207): Graham's Gas Effusion Rate Ratio ("Gas A of molar mass 4 g/mol and Gas B of molar mass 64 g/mol effuse through a pinhole at identical temperature")
+      const grahamM = !matchedAny
+        ? /^gas\s+a\s+of\s+molar\s+mass\s+(\d+(?:\.\d+)?)\s*g\/mol\s+and\s+gas\s+b\s+of\s+molar\s+mass\s+(\d+(?:\.\d+)?)\s*g\/mol\s+effuse\s+through\s+a\s+pinhole(?:\s+at\s+identical\s+temperature)?$/i.exec(
+            sClean,
+          )
+        : null;
+      if (grahamM) {
+        const m1 = Number(grahamM[1]);
+        const m2 = Number(grahamM[2]);
+        if (m1 > 0 && m2 > 0) {
+          const ratioVal = Math.sqrt(m2 / m1);
+          definedInText["gas a"] = "Knudsen pinhole effusing ideal gas species A";
+          definedInText["gas b"] = "Knudsen pinhole effusing ideal gas species B";
+          definedInText["effusion rate ratio"] = "Graham effusion rate ratio r_A / r_B = sqrt(M_B / M_A)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "gas a",
+            relation: `GrahamSpec:${m1},${m2}`,
+            object: `GrahamEffusion(M_A=${m1} g/mol, M_B=${m2} g/mol)`,
+            numericValue: ratioVal,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 130b (#208): Seebeck Thermoelectric Open-Circuit Voltage ("A thermoelectric couple with Seebeck coefficient 40 uV/K spans hot junction 550 K and cold junction 300 K")
+      const seebeckM = !matchedAny
+        ? /^(?:a\s+|the\s+)?thermoelectric\s+couple\s+with\s+seebeck\s+coefficient\s+(\d+(?:\.\d+)?)\s*uv\/k\s+spans\s+hot\s+junction\s+(\d+(?:\.\d+)?)\s*k\s+and\s+cold\s+junction\s+(\d+(?:\.\d+)?)\s*k$/i.exec(
+            sClean,
+          )
+        : null;
+      if (seebeckM) {
+        const sUvk = Number(seebeckM[1]);
+        const tHot = Number(seebeckM[2]);
+        const tCold = Number(seebeckM[3]);
+        if (sUvk > 0 && tHot >= tCold) {
+          const vMv = (sUvk * (tHot - tCold)) / 1000;
+          definedInText["thermoelectric couple"] = "Bimetallic/semiconductor Seebeck junction generating open-circuit EMF";
+          definedInText["thermoelectric open-circuit voltage"] = "Seebeck voltage V_oc = S * (T_hot - T_cold) in mV";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "thermoelectric couple",
+            relation: `SeebeckSpec:${sUvk},${tHot},${tCold}`,
+            object: `Seebeck(S=${sUvk} uV/K, T_hot=${tHot} K, T_cold=${tCold} K)`,
+            numericValue: vMv,
             status: "admitted",
           });
           matchedAny = true;
@@ -14128,6 +14360,318 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 127a (#201): Komal (2023) Distribution Mean Reconciliation (`E[X] = (theta^2 + theta + 2) / (theta * (theta^2 + theta + 1))`)!
+    const komalSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("KomalSpec:") && c.status === "admitted",
+    );
+    for (const kms of komalSpecs) {
+      const thStr = kms.relation.slice("KomalSpec:".length);
+      const expMean = Number(kms.numericValue!.toFixed(4));
+      const kmClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bkomal\s+mean\b/i.test(c.subject),
+      );
+      if (kmClaim) {
+        const kmOk = Math.abs(kmClaim.numericValue! - expMean) <= Math.max(0.002, 0.005 * expMean);
+        if (!kmOk) {
+          quantErrors++;
+          kmClaim.status = "quarantined";
+          kmClaim.quarantineReason = `Violates Komal distribution mean E[X] = ${expMean} (stated ${kmClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${kms.sentenceIndex} & ${kmClaim.sentenceIndex}`,
+            detail: `Komal mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${kmClaim.subject} (${kmClaim.object}).`,
+            clarifyingQuestion: `For a **Komal($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^2 + \\theta + 2}{\\theta(\\theta^2 + \\theta + 1)}$), **${kmClaim.subject} = ${expMean}**, whereas sentence ${kmClaim.sentenceIndex} states **${kmClaim.object}** — should **${kmClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "komal_distribution_mean_reconciliation",
+          question: `Closed-book Komal distribution mean: Does stated ${kmClaim.subject} (${kmClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${kmClaim.object}`,
+          passed: kmOk,
+        });
+      }
+    }
+
+    // Wave 127b (#202): Langmuir Adsorption Isotherm Surface Coverage Conservation (`theta = 100 * K_a * P / (1 + K_a * P)` %)!
+    const langIsoSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("LangmuirIsoSpec:") && c.status === "admitted",
+    );
+    for (const lis of langIsoSpecs) {
+      const pStr = lis.relation.slice("LangmuirIsoSpec:".length);
+      const expPct = Number(lis.numericValue!.toFixed(4));
+      const liClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bfractional\s+surface\s+coverage\b/i.test(c.subject),
+      );
+      if (liClaim) {
+        const liOk = Math.abs(liClaim.numericValue! - expPct) <= Math.max(0.05, 0.005 * expPct);
+        if (!liOk) {
+          quantErrors++;
+          liClaim.status = "quarantined";
+          liClaim.quarantineReason = `Violates Langmuir isotherm coverage theta = ${expPct}% (stated ${liClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${lis.sentenceIndex} & ${liClaim.sentenceIndex}`,
+            detail: `Langmuir adsorption coverage mismatch (${pStr} => ${expPct}%): disagrees with stated ${liClaim.subject} (${liClaim.object}).`,
+            clarifyingQuestion: `By the **Langmuir Adsorption Isotherm** ($\\theta = \\frac{K_a P}{1 + K_a P}$), **${liClaim.subject} = ${expPct}%**, whereas sentence ${liClaim.sentenceIndex} states **${liClaim.object}** — should **${liClaim.subject}** be **${expPct}%**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "langmuir_adsorption_coverage_conservation",
+          question: `Closed-book Langmuir surface coverage: Does stated ${liClaim.subject} (${liClaim.object}) equal ${expPct}%?`,
+          expected: `${expPct}%`,
+          actual: `${liClaim.object}`,
+          passed: liOk,
+        });
+      }
+    }
+
+    // Wave 128a (#203): Bilal (2013) Distribution Mean Reconciliation (`E[X] = 5 / (6 * theta)`)!
+    const bilalSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("BilalSpec:") && c.status === "admitted",
+    );
+    for (const bls of bilalSpecs) {
+      const thStr = bls.relation.slice("BilalSpec:".length);
+      const expMean = Number(bls.numericValue!.toFixed(4));
+      const blClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bbilal\s+mean\b/i.test(c.subject),
+      );
+      if (blClaim) {
+        const blOk = Math.abs(blClaim.numericValue! - expMean) <= Math.max(0.002, 0.005 * expMean);
+        if (!blOk) {
+          quantErrors++;
+          blClaim.status = "quarantined";
+          blClaim.quarantineReason = `Violates Bilal distribution mean E[X] = ${expMean} (stated ${blClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${bls.sentenceIndex} & ${blClaim.sentenceIndex}`,
+            detail: `Bilal mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${blClaim.subject} (${blClaim.object}).`,
+            clarifyingQuestion: `For a **Bilal($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{5}{6\\theta}$), **${blClaim.subject} = ${expMean}**, whereas sentence ${blClaim.sentenceIndex} states **${blClaim.object}** — should **${blClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "bilal_distribution_mean_reconciliation",
+          question: `Closed-book Bilal distribution mean: Does stated ${blClaim.subject} (${blClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${blClaim.object}`,
+          passed: blOk,
+        });
+      }
+    }
+
+    // Wave 128b (#204): Raoult's Ideal Binary Solution Vapor Pressure Conservation (`P = x_A * P_A* + (1 - x_A) * P_B*` in kPa)!
+    const raoultSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("RaoultSpec:") && c.status === "admitted",
+    );
+    for (const rls of raoultSpecs) {
+      const pStr = rls.relation.slice("RaoultSpec:".length);
+      const expKpa = Number(rls.numericValue!.toFixed(4));
+      const rlClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\btotal\s+solution\s+vapor\s+pressure\b/i.test(c.subject),
+      );
+      if (rlClaim) {
+        const rlOk = Math.abs(rlClaim.numericValue! - expKpa) <= Math.max(0.05, 0.005 * expKpa);
+        if (!rlOk) {
+          quantErrors++;
+          rlClaim.status = "quarantined";
+          rlClaim.quarantineReason = `Violates Raoult solution vapor pressure P = ${expKpa} kPa (stated ${rlClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${rls.sentenceIndex} & ${rlClaim.sentenceIndex}`,
+            detail: `Raoult vapor pressure mismatch (${pStr} => ${expKpa} kPa): disagrees with stated ${rlClaim.subject} (${rlClaim.object}).`,
+            clarifyingQuestion: `By **Raoult's Ideal Solution Law** ($P = x_A P_A^* + (1 - x_A) P_B^*$), **${rlClaim.subject} = ${expKpa} kPa**, whereas sentence ${rlClaim.sentenceIndex} states **${rlClaim.object}** — should **${rlClaim.subject}** be **${expKpa} kPa**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "raoult_vapor_pressure_conservation",
+          question: `Closed-book Raoult vapor pressure: Does stated ${rlClaim.subject} (${rlClaim.object}) equal ${expKpa} kPa?`,
+          expected: `${expKpa} kPa`,
+          actual: `${rlClaim.object}`,
+          passed: rlOk,
+        });
+      }
+    }
+
+    // Wave 129a (#205): Gupta–Kundu Exponentiated-Exponential Distribution Mean Reconciliation (`E[X] = H_alpha / theta`)!
+    const expExpSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ExpExpSpec:") && c.status === "admitted",
+    );
+    for (const ees of expExpSpecs) {
+      const pStr = ees.relation.slice("ExpExpSpec:".length);
+      const expMean = Number(ees.numericValue!.toFixed(4));
+      const eeClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bexponentiated[-\s]+exponential\s+mean\b/i.test(c.subject),
+      );
+      if (eeClaim) {
+        const eeOk = Math.abs(eeClaim.numericValue! - expMean) <= Math.max(0.002, 0.005 * expMean);
+        if (!eeOk) {
+          quantErrors++;
+          eeClaim.status = "quarantined";
+          eeClaim.quarantineReason = `Violates Exponentiated-Exponential mean E[X] = ${expMean} (stated ${eeClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${ees.sentenceIndex} & ${eeClaim.sentenceIndex}`,
+            detail: `Exponentiated-Exponential mean mismatch (${pStr} => ${expMean}): disagrees with stated ${eeClaim.subject} (${eeClaim.object}).`,
+            clarifyingQuestion: `For an **Exponentiated–Exponential(${pStr}) Distribution** ($E[X] = H_\\alpha / \\theta$), **${eeClaim.subject} = ${expMean}**, whereas sentence ${eeClaim.sentenceIndex} states **${eeClaim.object}** — should **${eeClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "exponentiated_exponential_mean_reconciliation",
+          question: `Closed-book Exponentiated-Exponential mean: Does stated ${eeClaim.subject} (${eeClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${eeClaim.object}`,
+          passed: eeOk,
+        });
+      }
+    }
+
+    // Wave 129b (#206): van 't Hoff Osmotic Pressure Conservation (`Pi = i * M * R * T` in kPa)!
+    const vantHoffSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("VantHoffSpec:") && c.status === "admitted",
+    );
+    for (const vhs of vantHoffSpecs) {
+      const pStr = vhs.relation.slice("VantHoffSpec:".length);
+      const expKpa = Number(vhs.numericValue!.toFixed(4));
+      const vhClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bosmotic\s+pressure\b/i.test(c.subject),
+      );
+      if (vhClaim) {
+        const vhOk = Math.abs(vhClaim.numericValue! - expKpa) <= Math.max(0.1, 0.005 * expKpa);
+        if (!vhOk) {
+          quantErrors++;
+          vhClaim.status = "quarantined";
+          vhClaim.quarantineReason = `Violates van 't Hoff osmotic pressure Pi = ${expKpa} kPa (stated ${vhClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${vhs.sentenceIndex} & ${vhClaim.sentenceIndex}`,
+            detail: `van 't Hoff osmotic pressure mismatch (${pStr} => ${expKpa} kPa): disagrees with stated ${vhClaim.subject} (${vhClaim.object}).`,
+            clarifyingQuestion: `By the **van 't Hoff Osmotic Pressure Law** ($\\Pi = i M R T$), **${vhClaim.subject} = ${expKpa} kPa**, whereas sentence ${vhClaim.sentenceIndex} states **${vhClaim.object}** — should **${vhClaim.subject}** be **${expKpa} kPa**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "vant_hoff_osmotic_pressure_conservation",
+          question: `Closed-book van 't Hoff osmotic pressure: Does stated ${vhClaim.subject} (${vhClaim.object}) equal ${expKpa} kPa?`,
+          expected: `${expKpa} kPa`,
+          actual: `${vhClaim.object}`,
+          passed: vhOk,
+        });
+      }
+    }
+
+    // Wave 130a (#207): Graham's Gas Effusion Rate Ratio Conservation (`r_A / r_B = sqrt(M_B / M_A)`)!
+    const grahamSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("GrahamSpec:") && c.status === "admitted",
+    );
+    for (const grs of grahamSpecs) {
+      const pStr = grs.relation.slice("GrahamSpec:".length);
+      const expRatio = Number(grs.numericValue!.toFixed(4));
+      const grClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\beffusion\s+rate\s+ratio\b/i.test(c.subject),
+      );
+      if (grClaim) {
+        const grOk = Math.abs(grClaim.numericValue! - expRatio) <= Math.max(0.01, 0.005 * expRatio);
+        if (!grOk) {
+          quantErrors++;
+          grClaim.status = "quarantined";
+          grClaim.quarantineReason = `Violates Graham effusion rate ratio r_A/r_B = ${expRatio} (stated ${grClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${grs.sentenceIndex} & ${grClaim.sentenceIndex}`,
+            detail: `Graham effusion ratio mismatch (${pStr} => ${expRatio}): disagrees with stated ${grClaim.subject} (${grClaim.object}).`,
+            clarifyingQuestion: `By **Graham's Law of Effusion** ($r_A / r_B = \\sqrt{M_B / M_A}$), **${grClaim.subject} = ${expRatio}**, whereas sentence ${grClaim.sentenceIndex} states **${grClaim.object}** — should **${grClaim.subject}** be **${expRatio}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "graham_effusion_ratio_conservation",
+          question: `Closed-book Graham effusion rate ratio: Does stated ${grClaim.subject} (${grClaim.object}) equal ${expRatio}?`,
+          expected: `${expRatio}`,
+          actual: `${grClaim.object}`,
+          passed: grOk,
+        });
+      }
+    }
+
+    // Wave 130b (#208): Seebeck Thermoelectric Open-Circuit Voltage Conservation (`V_oc = S * (T_hot - T_cold)` in mV)!
+    const seebeckSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("SeebeckSpec:") && c.status === "admitted",
+    );
+    for (const sbs of seebeckSpecs) {
+      const pStr = sbs.relation.slice("SeebeckSpec:".length);
+      const expMv = Number(sbs.numericValue!.toFixed(4));
+      const sbClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bthermoelectric\s+open[-\s]+circuit\s+voltage\b/i.test(c.subject),
+      );
+      if (sbClaim) {
+        const sbOk = Math.abs(sbClaim.numericValue! - expMv) <= Math.max(0.05, 0.005 * expMv);
+        if (!sbOk) {
+          quantErrors++;
+          sbClaim.status = "quarantined";
+          sbClaim.quarantineReason = `Violates Seebeck thermoelectric open-circuit voltage V_oc = ${expMv} mV (stated ${sbClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${sbs.sentenceIndex} & ${sbClaim.sentenceIndex}`,
+            detail: `Seebeck voltage mismatch (${pStr} => ${expMv} mV): disagrees with stated ${sbClaim.subject} (${sbClaim.object}).`,
+            clarifyingQuestion: `By the **Seebeck Thermoelectric Law** ($V_{\\text{oc}} = S(T_{\\text{hot}} - T_{\\text{cold}})$), **${sbClaim.subject} = ${expMv} mV**, whereas sentence ${sbClaim.sentenceIndex} states **${sbClaim.object}** — should **${sbClaim.subject}** be **${expMv} mV**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "seebeck_thermoelectric_voltage_conservation",
+          question: `Closed-book Seebeck open-circuit voltage: Does stated ${sbClaim.subject} (${sbClaim.object}) equal ${expMv} mV?`,
+          expected: `${expMv} mV`,
+          actual: `${sbClaim.object}`,
+          passed: sbOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -18292,6 +18836,79 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_suja_variance_query",
           answer:
             `**Suja Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Suja}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^8 + 528\\theta^4 + 2880}{\\theta^2(\\theta^4 + 24)^2} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // Wave 127a QA: Admitted Komal Distribution Variance!
+    if (/\bkomal\s+variance\b/i.test(prompt)) {
+      const admKm = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("KomalSpec:"),
+      );
+      if (admKm) {
+        const th = Number(admKm.relation.slice("KomalSpec:".length));
+        const num = Math.pow(th, 4) + 2 * Math.pow(th, 3) + 5 * th * th + 4 * th + 2;
+        const varVal = Number((num / (th * th * Math.pow(th * th + th + 1, 2))).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_komal_variance_query",
+          answer:
+            `**Komal Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Komal}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^4 + 2\\theta^3 + 5\\theta^2 + 4\\theta + 2}{\\theta^2(\\theta^2 + \\theta + 1)^2} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // Wave 128a QA: Admitted Bilal Distribution Variance!
+    if (/\bbilal\s+variance\b/i.test(prompt)) {
+      const admBl = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("BilalSpec:"),
+      );
+      if (admBl) {
+        const th = Number(admBl.relation.slice("BilalSpec:".length));
+        const varVal = Number((13 / (36 * th * th)).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_bilal_variance_query",
+          answer:
+            `**Bilal Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Bilal}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{13}{36\\theta^2} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // Wave 129a QA: Admitted Exponentiated-Exponential Variance!
+    if (/\bexponentiated[-\s]+exponential\s+variance\b/i.test(prompt)) {
+      const admEe = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("ExpExpSpec:"),
+      );
+      if (admEe) {
+        const [aStr, thStr] = admEe.relation.slice("ExpExpSpec:".length).split(",");
+        const alphaInt = Number(aStr);
+        const th = Number(thStr);
+        let h2Sum = 0;
+        for (let k = 1; k <= alphaInt; k++) h2Sum += 1 / (k * k);
+        const varVal = Number((h2Sum / (th * th)).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_exp_exp_variance_query",
+          answer:
+            `**Exponentiated–Exponential Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{ExpExp}(\\alpha=${alphaInt}, \\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{1}{\\theta^2}\\sum_{k=1}^{\\alpha}\\frac{1}{k^2} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // Wave 130a QA: Admitted Graham Effusion Time Ratio (`t_A / t_B = r_B / r_A = sqrt(M_A / M_B)`)!
+    if (/\beffusion\s+time\s+ratio\b/i.test(prompt)) {
+      const admGr = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("GrahamSpec:"),
+      );
+      if (admGr) {
+        const [m1Str, m2Str] = admGr.relation.slice("GrahamSpec:".length).split(",");
+        const tRatio = Number(Math.sqrt(Number(m1Str) / Number(m2Str)).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_graham_time_ratio_query",
+          answer:
+            `**Graham Effusion Time Ratio $t_A / t_B = ${tRatio}$** — for $M_A = ${m1Str}\\text{ g/mol}$ and $M_B = ${m2Str}\\text{ g/mol}$ in \`${latest.ingestionId}\`, equal-molar effusion time scales inversely with rate ($t_A / t_B = \\sqrt{M_A / M_B} = ${tRatio}$).`,
         };
       }
     }

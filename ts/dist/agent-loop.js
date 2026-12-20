@@ -1911,7 +1911,7 @@ export async function runWorkspaceAgentTurn(params) {
     const isPureNoteCommand = /^(?:add|append|write|save|log|summarize)\s+(?:a\s+)?(?:note|notes|summary)\b/i.test(lo) ||
         /\bsummarize\b.*\b(workspace|files)\b/i.test(lo);
     const asksOtherArtifactFormat = isPureNoteCommand ||
-        /\b(\.slides\.json|\.vse\.json|\.eda\.json|\.world\.json|\.py\b|\.csv\b|vse|video|timeline|clips?|schematic|pcb|circuit\s+board|3d\s+world|physics\s+world|simulation\s+world|checklist|pitch\s*deck|slide\s*deck|python\s+script|sketch|2d\s+blueprint|\.svg\b)\b/i.test(lo);
+        /\b(\.slides\.json|\.vse\.json|\.eda\.json|\.world\.json|\.py\b|\.csv\b|\.ya?ml\b|\.toml\b|\.env\b|\.ini\b|vse|video|timeline|clips?|schematic|pcb|circuit\s+board|3d\s+world|physics\s+world|simulation\s+world|checklist|pitch\s*deck|slide\s*deck|python\s+script|sketch|2d\s+blueprint|\.svg\b)\b/i.test(lo);
     const isCollaborativeDesignKickoffOrPivot = /\b(?:let'?s|lets|switch\s+to|pivot\s+to|help\s+me)\s+(?:design(?:ing)?|architect(?:ing)?|engineer(?:ing)?)\b/i.test(lo) &&
         !/\b(\.3d\.tsx|3d\b|scene\b|cad\b)\b/i.test(lo);
     const isNon3dIntellectualOrCodeQuery = !/\b(\.3d\.tsx|3d\s+(?:file|scene|model|design|assembly|workspace|cad|object|part|version|view)|in\s+3d|make\s+it\s+3d)\b/i.test(lo) &&
@@ -1922,7 +1922,7 @@ export async function runWorkspaceAgentTurn(params) {
         !isNon3dIntellectualOrCodeQuery &&
         (/\b(\.3d\.tsx|3d\s+(?:file|scene|model|design|assembly|workspace|cad|object|part|version|view)|in\s+3d|make\s+it\s+3d|gearbox|planetary\s+gear|pedestal|solar\s+system|robot(?:ic)?\s*(?:arm|hand)|dexterous\s+hand|manipulator|gripper|rover)\b/i.test(lo) ||
             (is3dCurrentlyFocused &&
-                /(?<!non[-\s])\b(add|attach|mount|place|put|insert|build|create|recolor|paint|color|clear|empty|remove|delete|scale|populate)\b/i.test(lo)));
+                /(?<!non[-\s])\b(add|attach|mount|place|put|insert|build|create|recolor|paint|color|clear|empty|remove|delete|scale|resize|move|reposition|translate|rename|populate)\b/i.test(lo)));
     if (wants3dAction) {
         const explicit3dFileName = /\b([a-zA-Z0-9][a-zA-Z0-9._-]*\.3d\.tsx)\b/i.exec(text)?.[1];
         let target = explicit3dFileName
@@ -2055,6 +2055,91 @@ export async function runWorkspaceAgentTurn(params) {
             workspaces.writeFile(chatId, target, src, "DICK", `Recolored parts in ${target} to ${col}`);
             touched.add(target);
             steps.push({ tool: "fs_edit", args: { path: target, color: col }, ok: true, summary: `Recolored ${target} -> ${col}`, path: target });
+        }
+        else if (parsed.parts.length > 0 &&
+            /\b(move|reposition|translate|scale|resize|rename)\b/i.test(lo) &&
+            !/\b(add|attach|mount|insert|create|build)\b/i.test(lo)) {
+            const moveVecM = /\b(?:move|reposition|translate)\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)\s+to\s+(?:\[|\()\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*(?:\]|\))/i.exec(text);
+            const scaleFactorM = !moveVecM
+                ? /\b(?:scale|resize)\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)\s+by\s+(\d+(?:\.\d+)?)x?\b/i.exec(text)
+                : null;
+            const scaleVecM = !moveVecM && !scaleFactorM
+                ? /\b(?:scale|resize)\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)\s+to\s+(?:\[|\()\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*(?:\]|\))/i.exec(text)
+                : null;
+            const renamePartM = !moveVecM && !scaleFactorM && !scaleVecM
+                ? /\brename\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)\s+to\s+`?"?'?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)`?"?'?(?:\s+in\s+[a-zA-Z0-9_.-]+\.3d\.tsx)?[.!]*$/i.exec(text)
+                : null;
+            const findMatchingParts = (qRaw) => {
+                const q = qRaw.trim().toLowerCase();
+                const exact = parsed.parts.filter((p) => p.name.toLowerCase() === q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q.replace(/\s+/g, "_")));
+                if (exact.length > 0)
+                    return exact;
+                return parsed.parts.filter((p) => p.name
+                    .toLowerCase()
+                    .split(/\s+/)
+                    .some((w) => w.length >= 3 && q.includes(w)));
+            };
+            if (moveVecM) {
+                const hits = findMatchingParts(moveVecM[1]);
+                const newPos = [Number(moveVecM[2]), Number(moveVecM[3]), Number(moveVecM[4])];
+                const hitIds = new Set((hits.length > 0 ? hits : [parsed.parts[parsed.parts.length - 1]]).map((p) => p.id));
+                const updated = parsed.parts.map((p) => (hitIds.has(p.id) ? { ...p, pos: newPos } : p));
+                src = insert3dTsxElements(clear3dTsxElements(src), updated);
+                const movedNames = updated.filter((p) => hitIds.has(p.id)).map((p) => p.name);
+                workspaces.writeFile(chatId, target, src, "DICK", `Moved ${movedNames.join(", ")} to [${newPos.join(", ")}] in ${target}`);
+                touched.add(target);
+                actionNote = `Moved **${movedNames.join(", ")}** to \`[${newPos.join(", ")}]\` in \`${target}\`.`;
+                steps.push({ tool: "fs_edit", args: { path: target, moved: movedNames, pos: newPos }, ok: true, summary: `Moved ${movedNames.join(", ")}`, path: target });
+            }
+            else if (scaleFactorM || scaleVecM) {
+                const qName = (scaleFactorM ? scaleFactorM[1] : scaleVecM[1]);
+                const hits = findMatchingParts(qName);
+                const hitIds = new Set((hits.length > 0 ? hits : [parsed.parts[parsed.parts.length - 1]]).map((p) => p.id));
+                const updated = parsed.parts.map((p) => {
+                    if (!hitIds.has(p.id))
+                        return p;
+                    if (scaleFactorM) {
+                        const k = Number(scaleFactorM[2]);
+                        const nextSize = [
+                            Number((p.size[0] * k).toFixed(3)),
+                            Number((p.size[1] * k).toFixed(3)),
+                            Number((p.size[2] * k).toFixed(3)),
+                        ];
+                        return { ...p, size: nextSize };
+                    }
+                    const explicitSize = [
+                        Number(scaleVecM[2]),
+                        Number(scaleVecM[3]),
+                        Number(scaleVecM[4]),
+                    ];
+                    return { ...p, size: explicitSize };
+                });
+                src = insert3dTsxElements(clear3dTsxElements(src), updated);
+                const scaledNames = updated.filter((p) => hitIds.has(p.id)).map((p) => p.name);
+                workspaces.writeFile(chatId, target, src, "DICK", `Resized ${scaledNames.join(", ")} in ${target}`);
+                touched.add(target);
+                actionNote = `Resized **${scaledNames.join(", ")}** in \`${target}\`.`;
+                steps.push({ tool: "fs_edit", args: { path: target, resized: scaledNames }, ok: true, summary: `Resized ${scaledNames.join(", ")}`, path: target });
+            }
+            else if (renamePartM) {
+                const hits = findMatchingParts(renamePartM[1]);
+                const newName = renamePartM[2].trim();
+                const hitId = (hits[0] || parsed.parts[parsed.parts.length - 1]).id;
+                const oldName = parsed.parts.find((p) => p.id === hitId)?.name || hitId;
+                const updated = parsed.parts.map((p) => (p.id === hitId ? { ...p, name: newName } : p));
+                src = insert3dTsxElements(clear3dTsxElements(src), updated);
+                workspaces.writeFile(chatId, target, src, "DICK", `Renamed ${oldName} -> ${newName} in ${target}`);
+                touched.add(target);
+                actionNote = `Renamed **${oldName}** to **${newName}** in \`${target}\`.`;
+                steps.push({ tool: "fs_edit", args: { path: target, renamed: [oldName, newName] }, ok: true, summary: `Renamed ${oldName} -> ${newName}`, path: target });
+            }
+            else {
+                const newParts = synthesize3dPartsFromDescription(text, parsed.parts.length, contextSubject, parsed.parts);
+                src = insert3dTsxElements(src, newParts);
+                workspaces.writeFile(chatId, target, src, "DICK", `Added ${newParts.length} part(s) to ${target}`);
+                touched.add(target);
+                actionNote = `Added **${newParts.length} part${newParts.length === 1 ? "" : "s"}** to \`${target}\`.`;
+            }
         }
         else {
             const newParts = synthesize3dPartsFromDescription(text, parsed.parts.length, contextSubject, parsed.parts);
@@ -2628,6 +2713,84 @@ export async function runWorkspaceAgentTurn(params) {
             steps,
             touchedFiles: [],
             focusedFile: activeFile || files[files.length - 1]?.path,
+            traceLines,
+        };
+    }
+    // ── 5c. Structured Config Files (`.yaml`, `.yml`, `.toml`, `.env`, `.ini`) Authoring & In-Place Key Updates ──
+    const explicitCfgFileM = /\b([a-zA-Z0-9_.-]+\.(?:ya?ml|toml|env|ini)|\.env)\b/i.exec(text);
+    if (explicitCfgFileM &&
+        /\b(create|make|write|generate|set|update|change|modify|add)\b/i.test(lo)) {
+        const cfgPath = explicitCfgFileM[1];
+        const isEnv = /\.env$/i.test(cfgPath);
+        const isToml = /\.toml$/i.test(cfgPath);
+        const existingCfg = workspaces.readFile(chatId, cfgPath)?.content ?? null;
+        const kvMap = new Map();
+        if (existingCfg) {
+            for (const rawLine of existingCfg.split(/\r?\n/)) {
+                const ln = rawLine.trim();
+                if (!ln || ln.startsWith("#"))
+                    continue;
+                const m = isEnv || isToml
+                    ? /^([a-zA-Z0-9_.-]+)\s*=\s*(.+)$/.exec(ln)
+                    : /^([a-zA-Z0-9_.-]+)\s*:\s*(.+)$/.exec(ln);
+                if (m)
+                    kvMap.set(m[1].trim(), m[2].trim().replace(/^["']|["']$/g, ""));
+            }
+        }
+        // Parse single update "set/update/change <key> to <val> in <file>" OR creation "with k1: v1 and k2: v2" / "k1=v1, k2=v2"
+        const updSingleM = /\b(?:set|update|change|modify)\s+`?([a-zA-Z_][a-zA-Z0-9_.-]*)`?\s+(?:to|=)\s+`?([^\s,;]+)`?/i.exec(text);
+        if (updSingleM) {
+            kvMap.set(updSingleM[1].trim(), updSingleM[2].trim().replace(/[.!]+$/, ""));
+        }
+        const withTailM = /\bwith\s+([\s\S]+?)(?:\s+in\s+[a-zA-Z0-9_.-]+)?[.!]*$/i.exec(text);
+        if (withTailM) {
+            const pairs = withTailM[1].split(/\s*(?:,\s*and\s+|,\s+|;\s*|\s+and\s+)\s*/i);
+            for (const pair of pairs) {
+                const pm = /^`?([a-zA-Z_][a-zA-Z0-9_.-]*)`?\s*(?:=|:|\s+set\s+to\s+|\s+is\s+)\s*`?([^`,;\r\n]+)`?$/i.exec(pair.trim());
+                if (pm) {
+                    kvMap.set(pm[1].trim(), pm[2].trim().replace(/[.!]+$/, ""));
+                }
+            }
+        }
+        if (kvMap.size === 0) {
+            kvMap.set("host", "0.0.0.0");
+            kvMap.set("port", "8080");
+        }
+        const formatScalar = (v) => {
+            if (/^(?:true|false|-?\d+(?:\.\d+)?)$/i.test(v))
+                return v;
+            return isToml ? JSON.stringify(v) : v;
+        };
+        const outLines = [];
+        for (const [k, v] of kvMap.entries()) {
+            if (isEnv)
+                outLines.push(`${k.toUpperCase().replace(/[.-]/g, "_")}=${v}`);
+            else if (isToml)
+                outLines.push(`${k} = ${formatScalar(v)}`);
+            else
+                outLines.push(`${k}: ${formatScalar(v)}`);
+        }
+        const finalCfg = `${outLines.join("\n")}\n`;
+        workspaces.writeFile(chatId, cfgPath, finalCfg, "DICK", `${existingCfg ? "Updated" : "Created"} ${cfgPath}`);
+        touched.add(cfgPath);
+        steps.push({
+            tool: "config_write",
+            args: { path: cfgPath, keys: [...kvMap.keys()] },
+            ok: true,
+            summary: `${existingCfg ? "Updated" : "Created"} ${cfgPath} (${kvMap.size} keys)`,
+            path: cfgPath,
+        });
+        return {
+            handled: true,
+            answer: `${existingCfg ? "Updated" : "Created"} \`${cfgPath}\` with **${kvMap.size} configuration key${kvMap.size === 1 ? "" : "s"}**:\n\n` +
+                "```" +
+                (isToml ? "toml" : isEnv ? "ini" : "yaml") +
+                "\n" +
+                finalCfg.trimEnd() +
+                "\n```",
+            steps,
+            touchedFiles: [cfgPath],
+            focusedFile: cfgPath,
             traceLines,
         };
     }

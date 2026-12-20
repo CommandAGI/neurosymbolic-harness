@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 200 structural families (Milestone Wave 126!)
-                variant = (i // 2) % 196
+                # Genuinely understood across 208 structural families (Wave 130!)
+                variant = (i // 2) % 204
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1080,6 +1080,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Hall Effect Transverse Voltage (1e-3 * 400 * 25 * 0.8 / 0.2 = 40 mV)
                     txt = "A semiconductor Hall sensor with Hall coefficient 400 cm^3/C and thickness 0.2 mm carries current 25 mA in magnetic field 0.8 T. Hall transverse voltage is 40 mV."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 195:
+                    txt = "A Komal distribution has rate 1. Komal mean is 1.3333."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 196:
+                    txt = "A catalyst surface with Langmuir adsorption constant 0.75 bar^-1 is exposed to gas partial pressure 4 bar. Fractional surface coverage is 75%."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 197:
+                    txt = "A Bilal distribution has rate 1. Bilal mean is 0.8333."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 198:
+                    txt = "An ideal binary solution has component A mole fraction 0.4 with pure vapor pressures 100 kPa and 50 kPa. Total solution vapor pressure is 70 kPa."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 199:
+                    txt = "An exponentiated-exponential distribution with shape 2 has rate 1. Exponentiated-exponential mean is 1.5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 200:
+                    txt = "An electrolyte solution with van t Hoff factor 2 and concentration 0.15 mol/L is held at 300 K. Osmotic pressure is 748.305 kPa."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 201:
+                    txt = "Gas A of molar mass 4 g/mol and Gas B of molar mass 64 g/mol effuse through a pinhole at identical temperature. Effusion rate ratio is 4."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 202:
+                    txt = "A thermoelectric couple with Seebeck coefficient 40 uV/K spans hot junction 550 K and cold junction 300 K. Thermoelectric open-circuit voltage is 10 mV."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1175,8 +1199,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 200 physical/conservation/bound laws (Milestone Wave 126!)
-                sub = (i // 8) % 192
+                # Quantitative inconsistency across 208 physical/conservation/bound laws (Wave 130!)
+                sub = (i // 8) % 200
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1593,6 +1617,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Suja distribution has rate 2. Suja mean is 2.4."
                 elif sub == 190:
                     txt = "A semiconductor Hall sensor with Hall coefficient 400 cm^3/C and thickness 0.2 mm carries current 25 mA in magnetic field 0.8 T. Hall transverse voltage is 65 mV."
+                elif sub == 191:
+                    txt = "A Komal distribution has rate 1. Komal mean is 2.1."
+                elif sub == 192:
+                    txt = "A catalyst surface with Langmuir adsorption constant 0.75 bar^-1 is exposed to gas partial pressure 4 bar. Fractional surface coverage is 52%."
+                elif sub == 193:
+                    txt = "A Bilal distribution has rate 1. Bilal mean is 1.4."
+                elif sub == 194:
+                    txt = "An ideal binary solution has component A mole fraction 0.4 with pure vapor pressures 100 kPa and 50 kPa. Total solution vapor pressure is 85 kPa."
+                elif sub == 195:
+                    txt = "An exponentiated-exponential distribution with shape 2 has rate 1. Exponentiated-exponential mean is 2.3."
+                elif sub == 196:
+                    txt = "An electrolyte solution with van t Hoff factor 2 and concentration 0.15 mol/L is held at 300 K. Osmotic pressure is 520 kPa."
+                elif sub == 197:
+                    txt = "Gas A of molar mass 4 g/mol and Gas B of molar mass 64 g/mol effuse through a pinhole at identical temperature. Effusion rate ratio is 8."
+                elif sub == 198:
+                    txt = "A thermoelectric couple with Seebeck coefficient 40 uV/K spans hot junction 550 K and cold junction 300 K. Thermoelectric open-circuit voltage is 18 mV."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

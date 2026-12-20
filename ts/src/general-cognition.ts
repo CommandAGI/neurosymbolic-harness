@@ -1353,6 +1353,81 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 127: Langmuir Adsorption Isotherm Surface Coverage (`theta = 100 * K_a * P / (1 + K_a * P)`) Solver!
+  if (/\blangmuir\b[\s\S]*\b(?:adsorption|surface\s+coverage|isotherm)\b/i.test(lo) && /\d/.test(prompt)) {
+    const kaM = /\b(\d+(?:\.\d+)?)\s*bar\^-1\b/i.exec(prompt);
+    const pM = /\bpressure\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*bar\b/i.exec(prompt);
+    if (kaM && pM) {
+      const ka = Number(kaM[1]);
+      const pBar = Number(pM[1]);
+      const covPct = (100 * ka * pBar) / (1 + ka * pBar);
+      return {
+        handled: true,
+        route: "general:langmuir_adsorption_coverage",
+        answer:
+          `Analyzing **Langmuir Monolayer Adsorption Isotherm** ($K_a = ${ka}\\text{ bar}^{-1}$, $P = ${pBar}\\text{ bar}$):\n\n` +
+          `• **Fractional Surface Coverage ($\\theta = \\frac{K_a P}{1 + K_a P}$):** $$\\theta = \\mathbf{${Number(covPct.toFixed(4))}\\%}$$`,
+      };
+    }
+  }
+
+  // Wave 128: Raoult's Ideal Binary Solution Vapor Pressure (`P = x_A * P_A* + (1 - x_A) * P_B*`) Solver!
+  if (/\braoult(?:'?s)?\b[\s\S]*\b(?:vapor\s+pressure|mole\s+fraction)\b/i.test(lo) && /\d/.test(prompt)) {
+    const xM = /\bmole\s+fraction\s*(?:=|is|of)?\s*(0?\.\d+|1(?:\.0+)?|0)\b/i.exec(prompt);
+    const pMatches = [...prompt.matchAll(/\b(\d+(?:\.\d+)?)\s*kpa\b/gi)].map((m) => Number(m[1]));
+    if (xM && pMatches.length >= 2) {
+      const xA = Number(xM[1]);
+      const [pA, pB] = [pMatches[0], pMatches[1]];
+      const pTot = xA * pA + (1 - xA) * pB;
+      return {
+        handled: true,
+        route: "general:raoult_vapor_pressure",
+        answer:
+          `Analyzing **Raoult's Ideal Binary Solution** ($x_A = ${xA}$, $P_A^* = ${pA}\\text{ kPa}$, $P_B^* = ${pB}\\text{ kPa}$):\n\n` +
+          `• **Total Vapor Pressure ($P = x_A P_A^* + (1 - x_A) P_B^*$):** $$P = \\mathbf{${Number(pTot.toFixed(4))}\\text{ kPa}}$$`,
+      };
+    }
+  }
+
+  // Wave 129: van 't Hoff Osmotic Pressure (`Pi = i * M * R * T`) Solver!
+  if (/\b(?:van\s*'?t\s+hoff|osmotic\s+pressure)\b/i.test(lo) && /\bmol\/l\b/i.test(prompt)) {
+    const iM = /\bfactor\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const cM = /\b(\d+(?:\.\d+)?)\s*mol\/l\b/i.exec(prompt);
+    const tM = /\b(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    if (cM && tM) {
+      const iFac = iM ? Number(iM[1]) : 1;
+      const concM = Number(cM[1]);
+      const tempK = Number(tM[1]);
+      const piKpa = iFac * concM * 8.3145 * tempK;
+      return {
+        handled: true,
+        route: "general:vant_hoff_osmotic_pressure",
+        answer:
+          `Analyzing **van 't Hoff Osmotic Equilibrium** ($i = ${iFac}$, $M = ${concM}\\text{ mol/L}$, $T = ${tempK}\\text{ K}$):\n\n` +
+          `• **Osmotic Pressure ($\\Pi = i M R T$):** $$\\Pi = \\mathbf{${Number(piKpa.toFixed(4))}\\text{ kPa}}$$`,
+      };
+    }
+  }
+
+  // Wave 130: Seebeck Thermoelectric Open-Circuit Voltage (`V_oc = S * (T_hot - T_cold)`) Solver!
+  if (/\bseebeck\b[\s\S]*\b(?:uv\/k|thermoelectric|junction)\b/i.test(lo) && /\d/.test(prompt)) {
+    const sM = /\b(\d+(?:\.\d+)?)\s*uv\/k\b/i.exec(prompt);
+    const tMatches = [...prompt.matchAll(/\b(\d+(?:\.\d+)?)\s*k\b/gi)].map((m) => Number(m[1]));
+    if (sM && tMatches.length >= 2) {
+      const sUvk = Number(sM[1]);
+      const tHot = Math.max(tMatches[0], tMatches[1]);
+      const tCold = Math.min(tMatches[0], tMatches[1]);
+      const vMv = (sUvk * (tHot - tCold)) / 1000;
+      return {
+        handled: true,
+        route: "general:seebeck_thermoelectric_emf",
+        answer:
+          `Analyzing **Seebeck Thermoelectric Couple** ($S = ${sUvk}\\text{ }\\mu\\text{V/K}$, $T_{\\text{hot}} = ${tHot}\\text{ K}$, $T_{\\text{cold}} = ${tCold}\\text{ K}$):\n\n` +
+          `• **Open-Circuit Voltage ($V_{\\text{oc}} = S(T_{\\text{hot}} - T_{\\text{cold}})$):** $$V_{\\text{oc}} = \\mathbf{${Number(vMv.toFixed(4))}\\text{ mV}}$$`,
+      };
+    }
+  }
+
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (
     !/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&

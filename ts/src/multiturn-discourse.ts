@@ -5888,7 +5888,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ct. Systems / Linux Kernel: eBPF Verifier Safety Proofs, JIT Compilation & XDP Pre-sk_buff Packet Processing!
-  if (!/ringbuf|perf_event_array|cilium|sockmap|kube[-\s]*proxy|sched_ext|bpf_prog_type_sched_ext|\btcx\b|bpf_link_type_tcx|bpf_mprog|\bclsact\b|\b(?:sys_)?uretprobe\b/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
+  if (!/ringbuf|perf_event_array|cilium|sockmap|kube[-\s]*proxy|sched_ext|bpf_prog_type_sched_ext|\btcx\b|bpf_tcx|bpf_link_type_tcx|bpf_mprog|\bclsact\b|\b(?:sys_)?uretprobe\b|bpf[\s_]+token|bpf_token_create/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
     return {
       handled: true,
       route: "discourse:sys_linux_ebpf_verifier_and_xdp",
@@ -12717,7 +12717,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gbf. SSD-Native Billion-Scale Vector Search: `DiskANN` (`Vamana` Long-Range alpha-RNG Graph + In-RAM PQ + Single-Round SSD Beam Search)!
-  if (/\bdiskann\b|\bvamana\b[\s\S]*\b(?:ssd|nvme|hnsw|vector)/i.test(lo)) {
+  if (!/(?:\bpgvectorscale\b|\bstreamingdiskann\b)/i.test(lo) && (/\bdiskann\b|\bvamana\b[\s\S]*\b(?:ssd|nvme|hnsw|vector)/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:db_diskann_vamana_ssd_vector_search",
@@ -25240,6 +25240,633 @@ export function tryMultiTurnDiscourse(opts: {
         "   - Dense attention accounts for 30–45% of active FLOPs in standard MoE LLMs. `SMoA` routes each token to top-$k$ query/output attention experts while sharing compact $K, V$ projections across experts — slashing active attention parameters and keeping inference KV-cache size as small as GQA!\n" +
         "2. **Dropless Block-Sparse Training Under `$100K` Compute Budget:**\n" +
         "   - Pairing `SMoA` + `SMoE` (`2.2B` active of `8B` total parameters) with capacity-factor-free dropless routing + auxiliary load-balance & z-loss matched `LLaMA2-7B` on under `$100K` of public H100 training compute!",
+    };
+  }
+
+  // ── Wave 127: Multi-Turn Nievergelt–Reingold `WeightBalancedTree` -> `wbt_split_count_range` + Linux `KFENCE`, `Vitess` & `AQLM` ──
+  const priorWbtCode = latestCode && /\bclass WeightBalancedTree\b/.test(latestCode.code) ? latestCode.code : null;
+  const wbtBaseCode = [
+    "class _WBTNode:",
+    "    __slots__ = ('key', 'left', 'right', 'weight')",
+    "    def __init__(self, key: int) -> None:",
+    "        self.key = key",
+    "        self.left: _WBTNode | None = None",
+    "        self.right: _WBTNode | None = None",
+    "        self.weight = 2",
+    "",
+    "class WeightBalancedTree:",
+    "    \"\"\"Nievergelt-Reingold / Adams BB[alpha] Weight-Balanced BST (weight = size + 1).\"\"\"",
+    "    DELTA = 3",
+    "    GAMMA = 2",
+    "",
+    "    def __init__(self) -> None:",
+    "        self.root: _WBTNode | None = None",
+    "",
+    "    @staticmethod",
+    "    def _wt(n: _WBTNode | None) -> int:",
+    "        return 1 if n is None else n.weight",
+    "",
+    "    @classmethod",
+    "    def _pull(cls, n: _WBTNode) -> _WBTNode:",
+    "        n.weight = cls._wt(n.left) + cls._wt(n.right)",
+    "        return n",
+    "",
+    "    @classmethod",
+    "    def _rot_l(cls, x: _WBTNode) -> _WBTNode:",
+    "        y = x.right",
+    "        assert y is not None",
+    "        x.right = y.left",
+    "        cls._pull(x)",
+    "        y.left = x",
+    "        return cls._pull(y)",
+    "",
+    "    @classmethod",
+    "    def _rot_r(cls, y: _WBTNode) -> _WBTNode:",
+    "        x = y.left",
+    "        assert x is not None",
+    "        y.left = x.right",
+    "        cls._pull(y)",
+    "        x.right = y",
+    "        return cls._pull(x)",
+    "",
+    "    @classmethod",
+    "    def _balance(cls, n: _WBTNode) -> _WBTNode:",
+    "        cls._pull(n)",
+    "        wl, wr = cls._wt(n.left), cls._wt(n.right)",
+    "        if wr > cls.DELTA * wl:",
+    "            rc = n.right",
+    "            assert rc is not None",
+    "            if cls._wt(rc.left) >= cls.GAMMA * cls._wt(rc.right):",
+    "                n.right = cls._rot_r(rc)",
+    "            return cls._rot_l(n)",
+    "        if wl > cls.DELTA * wr:",
+    "            lc = n.left",
+    "            assert lc is not None",
+    "            if cls._wt(lc.right) >= cls.GAMMA * cls._wt(lc.left):",
+    "                n.left = cls._rot_l(lc)",
+    "            return cls._rot_r(n)",
+    "        return n",
+    "",
+    "    def _ins(self, n: _WBTNode | None, key: int) -> _WBTNode:",
+    "        if n is None:",
+    "            return _WBTNode(key)",
+    "        if key < n.key:",
+    "            n.left = self._ins(n.left, key)",
+    "        elif key > n.key:",
+    "            n.right = self._ins(n.right, key)",
+    "        return self._balance(n)",
+    "",
+    "    def insert(self, key: int) -> None:",
+    "        self.root = self._ins(self.root, key)",
+    "",
+    "    def size(self) -> int:",
+    "        return self._wt(self.root) - 1",
+  ].join("\n");
+
+  if (/\bwbt_split_count_range\b/i.test(lo) && (priorWbtCode || /\bweightbalancedtree\b/i.test(lo))) {
+    const base = priorWbtCode || wbtBaseCode;
+    const ext = [
+      "def wbt_split_count_range(tree: WeightBalancedTree, lo_key: int, hi_key: int) -> int:",
+      "    def _count_leq(n: _WBTNode | None, bound: int) -> int:",
+      "        cur = n",
+      "        total = 0",
+      "        while cur is not None:",
+      "            if bound < cur.key:",
+      "                cur = cur.left",
+      "            else:",
+      "                total += (WeightBalancedTree._wt(cur.left) - 1) + 1",
+      "                cur = cur.right",
+      "        return total",
+      "    if lo_key > hi_key:",
+      "        return 0",
+      "    return _count_leq(tree.root, hi_key) - _count_leq(tree.root, lo_key - 1)",
+    ].join("\n");
+    const full = `${base}\n\n${ext}`;
+    const verify = [
+      full,
+      "wbt = WeightBalancedTree()",
+      "for k in [5, 10, 15, 20, 25, 30, 35]:",
+      "    wbt.insert(k)",
+      "assert wbt_split_count_range(wbt, 10, 28) == 4",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_wbt_split_count_range",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`WeightBalancedTree`** with $O(\\log n)$ **`wbt_split_count_range(tree, lo_key, hi_key)`** exploiting `BB[alpha]` node weights (`size + 1`) directly along two root-to-leaf rank searches:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+
+  if (/\bweightbalancedtree\b|\bweight[-\s]*balanced\s+tree\b[\s\S]*\b(?:python|nievergelt|adams|delta|gamma)/i.test(lo)) {
+    const verify = [
+      wbtBaseCode,
+      "wbt = WeightBalancedTree()",
+      "for i in range(1, 32):",
+      "    wbt.insert(i)",
+      "assert wbt.size() == 31 and wbt.root is not None and 8 <= WeightBalancedTree._wt(wbt.root.left) <= 24",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_nievergelt_reingold_weight_balanced_tree",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Nievergelt & Reingold's **`WeightBalancedTree`** (with Hirai & Yamamoto's certified integer $(\\Delta, \\Gamma) = (3, 2)$ parameters), maintaining bounded subtree-weight ratios so rank/order-statistic and functional set-join operations run in $O(\\log n)$ worst-case time:\n\n```python\n" +
+        wbtBaseCode +
+        "\n```",
+    };
+  }
+
+  if (/\bkfence\b|\bconfig_kfence\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_kfence_sampling_guard_page_heap_detector",
+      answer:
+        "Linux **`KFENCE` (`Kernel Electric-Fence`, `CONFIG_KFENCE`, Linux 5.12+)** catches **use-after-free (`UAF`), out-of-bounds (`OOB`), and double-free kernel heap bugs in live production fleets** with **near-zero (`< 0.1%`) CPU and RAM overhead** (unlike `KASAN`'s 2x CPU / 1/8th shadow-memory tax):\n\n" +
+        "1. **Timer-Gated Static-Branch Sampling (`kfence_sample_interval`):**\n" +
+        "   - `SLAB`/`SLUB` fast-path allocations bypass `KFENCE` via a patched NOP `static_key`; every $N$ milliseconds (e.g. `100 ms`), a timer flips the static key for **one single allocation** and immediately resets it back to a NOP.\n" +
+        "2. **Dedicated Guard-Paged 2 MiB Object Pool:**\n" +
+        "   - The sampled `kmalloc` object is placed flush against the left or right boundary of a 4 KiB page flanked on **both sides by unmapped `PAGE_NONE` hardware MMU guard pages** (with redzone canary bytes filling the unused side); any OOB read/write or post-`kfree` UAF triggers an **instant deterministic MMU page fault** with full allocation + free stack traces!",
+    };
+  }
+
+  if (/\bvitess\b[\s\S]*\b(?:vtgate|vindex|vreplication|vtablet|mysql|reshard)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_vitess_vtgate_vindexes_and_vreplication_resharding",
+      answer:
+        "**`Vitess`** horizontally scales MySQL across thousands of shards while preserving SQL semantics and zero-downtime resharding via **`VTGate` Vindexes** and **`VReplication` binlog stream materialization**:\n\n" +
+        "1. **Pluggable `Vindexes` (`VSchema` Primary + Lookup Vindexes) in `VTGate`:**\n" +
+        "   - Stateless `VTGate` proxies parse SQL ASTs and map `WHERE` predicates through `Vindexes` (consistent-hash `hash`/`xxhash` primary vindexes map `user_id` $\\to$ `KeyspaceID` range in $O(1)$, while transactional **Lookup Vindexes** map secondary columns like `email` $\\to$ `KeyspaceID` without full-fleet scatter-gather!).\n" +
+        "2. **Zero-Downtime Online Resharding via `VReplication`:**\n" +
+        "   - Splitting shard `80-` into `80-c0` and `c0-` copies consistent GTID table snapshots + streams filtered MySQL row-based `binlog` events keyed by `KeyspaceID`, runs `VDiff` row-level checksum verification, and atomically flips `VTGate` routing in milliseconds!",
+    };
+  }
+
+  if (/\baqlm\b|\badditive\s+quantization\s+of\s+language\s+models\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_aqlm_multi_codebook_additive_vector_quantization",
+      answer:
+        "**`AQLM` (`Additive Quantization of Language Models`, Egiazarian et al. / ICML 2024)** breaks scalar `INT2`/`NF2` weight quantization collapse by representing each $g$-dimensional weight group (e.g. $g = 8$) as the **sum of $M$ learned vector-codebook entries**:\n\n" +
+        "1. **Multi-Codebook Vector Sum $\\hat{w} = \\sum_{m=1}^M C_m[b_m]$:**\n" +
+        "   - Scalar 2-bit quantization rounds each weight independently onto 4 collinear grid points, destroying cross-weight correlations. With $M = 2$ codebooks of $2^8 = 256$ vectors in $\\mathbb{R}^8$ ($16$ bits per $8$ weights = **2.0 bits/weight**!), `AQLM` represents $256^2 = 65{,}536$ non-axis-aligned 8D lattice centroids — fitting Tiny/16-KB L1-cache LUTs!\n" +
+        "2. **Beam-Search Discrete Code Assignment + End-to-End Blockwise Fine-Tuning:**\n" +
+        "   - Layerwise ` ||WX - \\hat{W}X||_2^2 ` alternates beam-search index optimization over MRF pairwise potentials with differentiable SGD updates to codebook vectors $C_m$ and RMSNorm scales!",
+    };
+  }
+
+  // ── Wave 128: Multi-Turn Herlihy–Shavit–Tzafrir `HopscotchHashTable` -> `hopscotch_load_and_probe_stats` + Linux `BPF Token`, `TimescaleDB` & `QuIP#` ──
+  const priorHopCode = latestCode && /\bclass HopscotchHashTable\b/.test(latestCode.code) ? latestCode.code : null;
+  const hopBaseCode = [
+    "class HopscotchHashTable:",
+    "    \"\"\"Herlihy-Shavit-Tzafrir (2008) open-addressed table bounding lookup within H-slot bitmap neighborhood.\"\"\"",
+    "    def __init__(self, capacity: int = 32, h_window: int = 8) -> None:",
+    "        self.cap = capacity",
+    "        self.H = h_window",
+    "        self.keys: list[int | None] = [None] * capacity",
+    "        self.vals: list[int | None] = [None] * capacity",
+    "        self.hop_info: list[int] = [0] * capacity",
+    "        self.count = 0",
+    "",
+    "    def _bucket(self, key: int) -> int:",
+    "        return ((key * 2654435761) & 0xFFFFFFFF) % self.cap",
+    "",
+    "    def get(self, key: int) -> int | None:",
+    "        b = self._bucket(key)",
+    "        mask = self.hop_info[b]",
+    "        for off in range(self.H):",
+    "            if (mask >> off) & 1:",
+    "                idx = (b + off) % self.cap",
+    "                if self.keys[idx] == key:",
+    "                    return self.vals[idx]",
+    "        return None",
+    "",
+    "    def put(self, key: int, val: int) -> bool:",
+    "        b = self._bucket(key)",
+    "        mask = self.hop_info[b]",
+    "        for off in range(self.H):",
+    "            if (mask >> off) & 1:",
+    "                idx = (b + off) % self.cap",
+    "                if self.keys[idx] == key:",
+    "                    self.vals[idx] = val",
+    "                    return True",
+    "        free_dist = -1",
+    "        for d in range(self.cap):",
+    "            if self.keys[(b + d) % self.cap] is None:",
+    "                free_dist = d",
+    "                break",
+    "        if free_dist < 0:",
+    "            return False",
+    "        while free_dist >= self.H:",
+    "            moved = False",
+    "            for back in range(self.H - 1, 0, -1):",
+    "                cand_b = (b + free_dist - back) % self.cap",
+    "                cmask = self.hop_info[cand_b]",
+    "                for off in range(back):",
+    "                    if (cmask >> off) & 1:",
+    "                        from_idx = (cand_b + off) % self.cap",
+    "                        to_idx = (b + free_dist) % self.cap",
+    "                        self.keys[to_idx] = self.keys[from_idx]",
+    "                        self.vals[to_idx] = self.vals[from_idx]",
+    "                        self.keys[from_idx] = None",
+    "                        self.vals[from_idx] = None",
+    "                        self.hop_info[cand_b] = (cmask & ~(1 << off)) | (1 << back)",
+    "                        free_dist = free_dist - back + off",
+    "                        moved = True",
+    "                        break",
+    "                if moved:",
+    "                    break",
+    "            if not moved:",
+    "                return False",
+    "        slot = (b + free_dist) % self.cap",
+    "        self.keys[slot] = key",
+    "        self.vals[slot] = val",
+    "        self.hop_info[b] |= (1 << free_dist)",
+    "        self.count += 1",
+    "        return True",
+  ].join("\n");
+
+  if (/\bhopscotch_load_and_probe_stats\b/i.test(lo) && (priorHopCode || /\bhopscotchhashtable\b/i.test(lo))) {
+    const base = priorHopCode || hopBaseCode;
+    const ext = [
+      "def hopscotch_load_and_probe_stats(ht: HopscotchHashTable) -> tuple[float, int]:",
+      "    \"\"\"Return (load_factor, max_displacement_offset) verified < H across all occupied slots.\"\"\"",
+      "    max_off = 0",
+      "    for b in range(ht.cap):",
+      "        mask = ht.hop_info[b]",
+      "        for off in range(ht.H):",
+      "            if (mask >> off) & 1 and off > max_off:",
+      "                max_off = off",
+      "    return (round(ht.count / ht.cap, 4), max_off)",
+    ].join("\n");
+    const full = `${base}\n\n${ext}`;
+    const verify = [
+      full,
+      "ht = HopscotchHashTable(32, 8)",
+      "for i in range(16):",
+      "    assert ht.put(i * 9 + (i % 5), i * 10)",
+      "lf, max_off = hopscotch_load_and_probe_stats(ht)",
+      "assert lf == 0.5 and max_off < 8 and ht.get(0) == 0",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_hopscotch_load_and_probe_stats",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`HopscotchHashTable`** with **`hopscotch_load_and_probe_stats(ht)`**, confirming that even under deliberate hash collisions every occupied item remains strictly within `< H` cache-line slots of its home bucket:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+
+  if (/\bhopscotchhashtable\b|\bhopscotch\s+hash(?:ing|\s+table)?\b[\s\S]*\b(?:python|herlihy|bitmap|neighborhood)/i.test(lo)) {
+    const verify = [
+      hopBaseCode,
+      "ht = HopscotchHashTable(32, 8)",
+      "for k in range(18):",
+      "    assert ht.put(k * 17, k + 100)",
+      "assert all(ht.get(k * 17) == k + 100 for k in range(18))",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_herlihy_hopscotch_hash_table",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Herlihy, Shavit & Tzafrir's **`HopscotchHashTable`** (*DISC 2008*), enforcing a hard **$H$-slot bitmap neighborhood invariant** (`hop_info[b]`) via backward empty-slot hop displacements so every `get(key)` probes **at most the set bits of one $H$-bit mask inside a single CPU cache line**:\n\n```python\n" +
+        hopBaseCode +
+        "\n```",
+    };
+  }
+
+  if (/\bbpf[\s_]+token\b|\bbpf_token_create\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_bpf_token_delegated_userns_ebpf",
+      answer:
+        "Linux **`BPF Token` (`BPF_TOKEN_CREATE`, Andrii Nakryiko, Linux 6.9+)** safely delegates bounded eBPF capabilities (`CAP_BPF`, `CAP_PERFMON`, `CAP_NET_ADMIN`) to **unprivileged containers (`user_namespace`)** without opening global unprivileged `bpf()` attack surfaces:\n\n" +
+        "1. **Why Blanket `kernel.unprivileged_bpf_disabled=0` Was Too Dangerous:**\n" +
+        "   - Global unprivileged eBPF exposed Spectre/verifier gadgets to arbitrary processes, yet requiring root `init_user_ns` `CAP_BPF` broke systemd/Kubernetes system containers running their own observability/networking agents.\n" +
+        "2. **`bpffs` Mount-Option Delegation (`delegate_cmds`, `delegate_maps`, `delegate_progs`, `delegate_attachs`):**\n" +
+        "   - A privileged container runtime mounts a dedicated `bpffs` instance inside a `userns` with explicit bitmask allowlists of permitted program/map/attach types; unprivileged processes inside that `userns` call `bpf(BPF_TOKEN_CREATE, { bpffs_fd })` and pass `prog_token_fd` to `BPF_PROG_LOAD`, verified against the owning `user_namespace`!",
+    };
+  }
+
+  if (/\btimescaledb\b[\s\S]*\b(?:hypertable|hypercore|chunk|columnar|continuous\s+aggregate)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_timescaledb_hypertable_chunks_and_hypercore_compression",
+      answer:
+        "**`TimescaleDB`** turns PostgreSQL into a high-ingest time-series & real-time analytics engine without abandoning ACID SQL joins via **2D `Hypertable` chunks**, **`Hypercore` hybrid row-columnar compression**, and **watermark-tracked `Continuous Aggregates`**:\n\n" +
+        "1. **Right-Sized `Hypertable` Time Chunks (In-RAM B-Tree Index Locality):**\n" +
+        "   - Appending billions of rows into one monolithic Postgres table overflows DRAM with B-tree index pages, causing random-I/O write cliffs. `Hypertables` automatically partition time into recent **chunks** sized so active chunk indexes fit **100% in shared_buffers** while planner chunk exclusion prunes historical ranges.\n" +
+        "2. **`Hypercore` Row-to-Columnar Segment Compression (`90–95%` Storage Reduction):**\n" +
+        "   - Aged chunks convert in-place inside standard Postgres toast/table storage into `segmentby` + `orderby` **columnar arrays** compressed with **Gorilla XOR float, Delta-of-Delta timestamp, Dictionary, and RLE** codecs — while still supporting direct `INSERT`/`UPDATE` via mutable staging buffers!",
+    };
+  }
+
+  if (/\bquip#\b|\bquip[\s_-]*sharp\b|\be8p\b[\s\S]*\b(?:hadamard|incoherence|lattice)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_quip_sharp_hadamard_incoherence_and_e8_lattice_quantization",
+      answer:
+        "**`QuIP#` (Tseng et al., Cornell / ICML 2024)** achieves near-FP16 LLM quality at **2 bits per weight** by pairing **$O(n \\log n)$ Randomized Hadamard Incoherence Processing** with **$E_8$ Gosset Lattice (`E8P`) 8D vector codebooks**:\n\n" +
+        "1. **Randomized Hadamard Transform (`RHT`) Weight & Hessian Incoherence:**\n" +
+        "   - Conjugating weight matrices $\\tilde{W} = U W V^T$ with fast Walsh–Hadamard matrices $H \\cdot \\text{diag}(\\pm 1)$ spreads concentrated activation/weight outliers **provably into sub-Gaussian $\\mathcal{N}(0, \\sigma^2)$ coordinates** at $O(d \\log d)$ runtime cost.\n" +
+        "2. **`E8P` ($E_8$ Lattice Packing — Optimal Kissing/Packing Density in $\\mathbb{R}^8$):**\n" +
+        "   - Because Viazovska's theorem proves the **$E_8$ lattice** achieves the mathematically optimal sphere packing in 8 dimensions, `E8P` encodes 8 weights in 16 bits (2 bits/weight) by exploiting $E_8$ sign/parity symmetries so the entire $65{,}536$-point codebook reconstructs from a **256-entry L1-resident lookup table** with zero HBM table spills!",
+    };
+  }
+
+  // ── Wave 129: Multi-Turn Almeida `ScalableBloomFilter` -> `sbf_estimated_union_cardinality` + Linux `BPF tcx`, `Citus` & `SpQR` ──
+  const priorSbfCode = latestCode && /\bclass ScalableBloomFilter\b/.test(latestCode.code) ? latestCode.code : null;
+  const sbfBaseCode = [
+    "import math",
+    "",
+    "class _BloomSlice:",
+    "    __slots__ = ('m', 'k', 'cap', 'inserted', 'bits_set', 'words')",
+    "    def __init__(self, cap: int, fp_prob: float) -> None:",
+    "        self.cap = max(8, cap)",
+    "        m_raw = int(math.ceil(-self.cap * math.log(fp_prob) / (math.log(2) ** 2)))",
+    "        self.m = max(64, ((m_raw + 63) // 64) * 64)",
+    "        self.k = max(1, int(round((self.m / self.cap) * math.log(2))))",
+    "        self.inserted = 0",
+    "        self.bits_set = 0",
+    "        self.words = [0] * (self.m // 64)",
+    "",
+    "    def _hashes(self, item: str):",
+    "        h1 = 2166136261",
+    "        h2 = 16777619",
+    "        for ch in item:",
+    "            c = ord(ch)",
+    "            h1 = ((h1 ^ c) * 16777619) & 0xFFFFFFFF",
+    "            h2 = ((h2 + c) * 2654435761) & 0xFFFFFFFF",
+    "        h2 |= 1",
+    "        for i in range(self.k):",
+    "            yield (h1 + i * h2) % self.m",
+    "",
+    "    def contains(self, item: str) -> bool:",
+    "        for pos in self._hashes(item):",
+    "            if not ((self.words[pos >> 6] >> (pos & 63)) & 1):",
+    "                return False",
+    "        return True",
+    "",
+    "    def add(self, item: str) -> None:",
+    "        for pos in self._hashes(item):",
+    "            w_i, b_i = pos >> 6, pos & 63",
+    "            if not ((self.words[w_i] >> b_i) & 1):",
+    "                self.words[w_i] |= (1 << b_i)",
+    "                self.bits_set += 1",
+    "        self.inserted += 1",
+    "",
+    "class ScalableBloomFilter:",
+    "    \"\"\"Almeida et al. (2007) dynamic Bloom filter tightening slice error p_i = p0 * (1 - r) * r^i.\"\"\"",
+    "    def __init__(self, initial_cap: int = 32, target_fp: float = 0.01, growth: int = 2, tighten: float = 0.5) -> None:",
+    "        self.initial_cap = initial_cap",
+    "        self.p0 = target_fp * (1.0 - tighten)",
+    "        self.growth = growth",
+    "        self.tighten = tighten",
+    "        self.slices: list[_BloomSlice] = [_BloomSlice(initial_cap, self.p0)]",
+    "",
+    "    def contains(self, item: str) -> bool:",
+    "        return any(s.contains(item) for s in self.slices)",
+    "",
+    "    def add(self, item: str) -> bool:",
+    "        if self.contains(item):",
+    "            return False",
+    "        cur = self.slices[-1]",
+    "        if cur.inserted >= cur.cap:",
+    "            idx = len(self.slices)",
+    "            cur = _BloomSlice(self.initial_cap * (self.growth ** idx), self.p0 * (self.tighten ** idx))",
+    "            self.slices.append(cur)",
+    "        cur.add(item)",
+    "        return True",
+  ].join("\n");
+
+  if (/\bsbf_estimated_union_cardinality\b/i.test(lo) && (priorSbfCode || /\bscalablebloomfilter\b/i.test(lo))) {
+    const base = priorSbfCode || sbfBaseCode;
+    const ext = [
+      "def sbf_estimated_union_cardinality(sbf: ScalableBloomFilter) -> float:",
+      "    \"\"\"Swamidass-Baldi maximum-likelihood distinct count across disjoint ScalableBloomFilter slices.\"\"\"",
+      "    est = 0.0",
+      "    for sl in sbf.slices:",
+      "        if sl.bits_set == 0:",
+      "            continue",
+      "        frac_zero = max(1.0 / sl.m, 1.0 - (sl.bits_set / sl.m))",
+      "        est += -(sl.m / sl.k) * math.log(frac_zero)",
+      "    return round(est, 2)",
+    ].join("\n");
+    const full = `${base}\n\n${ext}`;
+    const verify = [
+      full,
+      "sbf = ScalableBloomFilter(initial_cap=16, target_fp=0.01)",
+      "for i in range(45):",
+      "    sbf.add(f'key_{i}')",
+      "est = sbf_estimated_union_cardinality(sbf)",
+      "assert len(sbf.slices) >= 2 and 38.0 <= est <= 52.0",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_sbf_estimated_union_cardinality",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`ScalableBloomFilter`** with **`sbf_estimated_union_cardinality(sbf)`** summing Swamidass–Baldi occupancy estimators $-\\frac{m_i}{k_i}\\ln(1 - X_i/m_i)$ across all disjoint tightened slices:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+
+  if (/\bscalablebloomfilter\b|\bscalable\s+bloom\s+filter\b[\s\S]*\b(?:python|almeida|tighten|slice)/i.test(lo)) {
+    const verify = [
+      sbfBaseCode,
+      "sbf = ScalableBloomFilter(initial_cap=16, target_fp=0.01)",
+      "for i in range(40):",
+      "    sbf.add(f'item_{i}')",
+      "assert len(sbf.slices) >= 2 and sbf.contains('item_39') and not sbf.contains('never_seen_xyz')",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_almeida_scalable_bloom_filter",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Almeida et al.'s **`ScalableBloomFilter`** (*IPL 2007*), appending geometrically larger bit-slices with tightened per-slice error $p_i = P(1 - r)r^i$ ($0 < r < 1$) so the infinite union false-positive rate converges strictly below $1 - \\prod_{i=0}^\\infty (1 - p_i) \\le \\sum_{i=0}^\\infty p_i = P$ without knowing stream cardinality up front:\n\n```python\n" +
+        sbfBaseCode +
+        "\n```",
+    };
+  }
+
+  if (/\bbpf_tcx\b|\btcx\b[\s\S]*\b(?:clsact|tc\b|ingress|egress|bpf_mprog|bpf_link)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_bpf_tcx_deterministic_link_chain",
+      answer:
+        "Linux **`tcx` (`BPF_TCX_INGRESS` / `BPF_TCX_EGRESS`, Daniel Borkmann, Linux 6.6+)** replaces legacy Netlink **`tc clsact` qdisc filters** as the fast-path multi-program eBPF packet attachment mechanism for Cilium/Katran:\n\n" +
+        "1. **Why Legacy `tc clsact` Caused Multi-Agent Collisions & RTNL Contention:**\n" +
+        "   - Multiple daemons attaching `cls_bpf` filters over Netlink silently overwrote each other's `prio`/`handle` slots, left orphaned filters if a daemon crashed, and held the global `rtnl_lock` during updates.\n" +
+        "2. **`bpf_mprog` Lockless Array + FD-Scoped `bpf_link` Ordering (`TCX_NEXT` / `TCX_PASS`):**\n" +
+        "   - `tcx` stores an RCU-swapped flat function-pointer array (`bpf_mprog`) executed in **< 5 ns with zero qdisc spinlocks**, enforces explicit relative ordering (`BPF_F_BEFORE` / `BPF_F_AFTER`), and ties lifecycles to **`bpf_link` FDs** for crash-safe cleanup!",
+    };
+  }
+
+  if (/\bcitus\b[\s\S]*\b(?:co[-\s]*located|shards?|distributed\s+postgres|pushdown|reference\s+table)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_citus_colocated_hash_shards_and_distributed_postgres",
+      answer:
+        "**`Citus`** scales **PostgreSQL** horizontally into a distributed HTAP / multi-tenant SaaS database purely via Postgres extension hooks (`CustomScan` planner/executor APIs, zero fork!) through **co-located hash shards** and **Replicated Reference Tables**:\n\n" +
+        "1. **Co-Located Multi-Table Tenant Sharding (`distribute_by: tenant_id`):**\n" +
+        "   - Partitioning `tenants`, `orders`, and `line_items` into identical hash-slot ranges on `tenant_id` ensures every shard group for tenant $T$ lives on the **exact same worker node** — letting `Citus` push complex multi-table `JOIN`s, foreign keys, CTEs, and ACID transactions down into **single-round-trip local Postgres execution** with zero cross-network shuffle!\n" +
+        "2. **Reference Tables + Broadcast/Repartition Execution:**\n" +
+        "   - Small dimension tables (`countries`, `plans`) replicate synchronously across all workers via 2PC so every co-located shard joins against them locally!",
+    };
+  }
+
+  if (/\bspqr\b[\s\S]*\b(?:outlier|bi[-\s]*level|quantization|unstructured\s+sparse)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_spqr_sparse_outlier_isolation_and_bilevel_quantization",
+      answer:
+        "**`SpQR` (`Sparse-Quantized Representation`, Dettmers et al. / ICLR 2024)** achieves **< 1% perplexity loss at ~3.4–3.9 effective bits/weight** by isolating the **~0.5–1% sensitive unstructured weight outliers** that break both `GPTQ` and `AWQ`:\n\n" +
+        "1. **Hessian-Sensitivity Leave-One-Out Outlier Detection ($s_{ij} = w_{ij}^2 / [H^{-1}]_{jj}^2$):**\n" +
+        "   - `AWQ` scales whole input *columns*, yet sensitive weights also occur as isolated unstructured row/individual spikes (`attention sink` projection entries). `SpQR` extracts the top $<1\\%$ highest Hessian-error weights into a compact **CSR 16-bit sparse residual matrix** while quantizing the remaining 99%+ well-behaved weights into ultra-tight $8$–$16$-weight groups.\n" +
+        "2. **Bi-Level Quantization of Group Scales & Zero-Points:**\n" +
+        "   - Tiny group size $g = 16$ would inflate FP16 scale metadata overhead, so `SpQR` **quantizes the group scales and zero-points themselves to 3 bits** — fusing dense 3-bit GEMV + CSR FP16 sparse MV at faster-than-FP16 memory-bound decode throughput!",
+    };
+  }
+
+  // ── Wave 130 (#208 Epistemic Families!): Multi-Turn Jacobson `RankSelectBitVector` -> `rsbv_ones_in_range` + Linux `PSI`, `pgvectorscale` & `HQQ` ──
+  const priorRsbvCode = latestCode && /\bclass RankSelectBitVector\b/.test(latestCode.code) ? latestCode.code : null;
+  const rsbvBaseCode = [
+    "class RankSelectBitVector:",
+    "    \"\"\"Jacobson (1989) 64-bit word-packed succinct bitvector with O(1) rank1 and O(log N) select1.\"\"\"",
+    "    def __init__(self, bits: list[int]) -> None:",
+    "        self.n = len(bits)",
+    "        num_words = (self.n + 63) // 64",
+    "        self.words = [0] * num_words",
+    "        for i, b in enumerate(bits):",
+    "            if b:",
+    "                self.words[i >> 6] |= (1 << (i & 63))",
+    "        self.prefix = [0] * (num_words + 1)",
+    "        for w_i in range(num_words):",
+    "            self.prefix[w_i + 1] = self.prefix[w_i] + self.words[w_i].bit_count()",
+    "",
+    "    def rank1(self, pos: int) -> int:",
+    "        \"\"\"Count of 1-bits strictly in bits[0 : pos].\"\"\"",
+    "        if pos <= 0:",
+    "            return 0",
+    "        if pos >= self.n:",
+    "            return self.prefix[-1]",
+    "        w_i, b_i = pos >> 6, pos & 63",
+    "        mask = (1 << b_i) - 1",
+    "        return self.prefix[w_i] + (self.words[w_i] & mask).bit_count()",
+    "",
+    "    def select1(self, k: int) -> int:",
+    "        \"\"\"0-indexed position of the k-th 1-bit (0-indexed k), or -1 if absent.\"\"\"",
+    "        if k < 0 or k >= self.prefix[-1]:",
+    "            return -1",
+    "        lo_w, hi_w = 0, len(self.words) - 1",
+    "        while lo_w < hi_w:",
+    "            mid = (lo_w + hi_w) // 2",
+    "            if self.prefix[mid + 1] <= k:",
+    "                lo_w = mid + 1",
+    "            else:",
+    "                hi_w = mid",
+    "        rem = k - self.prefix[lo_w]",
+    "        w = self.words[lo_w]",
+    "        for b_i in range(64):",
+    "            if (w >> b_i) & 1:",
+    "                if rem == 0:",
+    "                    return (lo_w << 6) + b_i",
+    "                rem -= 1",
+    "        return -1",
+  ].join("\n");
+
+  if (/\brsbv_ones_in_range\b/i.test(lo) && (priorRsbvCode || /\brankselectbitvector\b/i.test(lo))) {
+    const base = priorRsbvCode || rsbvBaseCode;
+    const ext = [
+      "def rsbv_ones_in_range(bv: RankSelectBitVector, l: int, r: int) -> tuple[int, int]:",
+      "    \"\"\"Return (count_of_ones_in_[l, r), index_of_first_one_at_or_after_l) in O(1) + O(log W).\"\"\"",
+      "    if r <= l:",
+      "        return (0, -1)",
+      "    base_r = bv.rank1(l)",
+      "    cnt = bv.rank1(r) - base_r",
+      "    first_idx = bv.select1(base_r) if cnt > 0 else -1",
+      "    return (cnt, first_idx)",
+    ].join("\n");
+    const full = `${base}\n\n${ext}`;
+    const verify = [
+      full,
+      "bv = RankSelectBitVector([1 if i % 7 == 0 else 0 for i in range(200)])",
+      "assert rsbv_ones_in_range(bv, 10, 30) == (3, 14)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_rsbv_ones_in_range",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`RankSelectBitVector`** with **`rsbv_ones_in_range(bv, l, r)`**, composing `rank1(r) - rank1(l)` and `select1(rank1(l))` for $O(1)$ range counting + successor lookup:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+
+  if (/\brankselectbitvector\b|\brank[-\s]*select\s+bit\s*vector\b[\s\S]*\b(?:python|jacobson|rank1|select1|popcount)/i.test(lo)) {
+    const verify = [
+      rsbvBaseCode,
+      "bits = [1 if (i * i) % 5 == 1 else 0 for i in range(150)]",
+      "bv = RankSelectBitVector(bits)",
+      "ones = [i for i, b in enumerate(bits) if b]",
+      "assert bv.rank1(80) == sum(bits[:80]) and bv.select1(5) == ones[5]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_jacobson_rank_select_bit_vector",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Jacobson's **`RankSelectBitVector`** (*FOCS 1989*), packing $N$ bits into 64-bit words alongside a cumulative hardware-popcount prefix directory so **`rank1(pos)` runs in strictly $O(1)$ bitmask + popcount operations** and **`select1(k)` locates the $k$-th set bit via binary search + bit scan**:\n\n```python\n" +
+        rsbvBaseCode +
+        "\n```",
+    };
+  }
+
+  if (/\b(?:config_)?random_kmalloc_caches\b|\bkmalloc_caches\b[\s\S]*\b(?:random|slub|spray|feng[-\s]*shui)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_random_kmalloc_caches_slub_hardening",
+      answer:
+        "Linux **`CONFIG_RANDOM_KMALLOC_CACHES` (Ruigi Gong / Kees Cook, Linux 6.6+)** defeats **kernel heap feng-shui and cross-cache use-after-free (`UAF`) exploit spraying** at `< 0.5%` performance cost by partitioning general `kmalloc` slabs into **16 randomized per-callsite caches**:\n\n" +
+        "1. **Why Shared `kmalloc-128` / `kmalloc-256` Caches Enabled Deterministic UAF Exploits:**\n" +
+        "   - Previously every subsystem calling `kmalloc(128, GFP_KERNEL)` shared one global `kmalloc-128` SLUB freelist, letting unprivileged user syscalls (`msg_msg`, `sk_buff`, `pipe_buffer`) reliably reclaim the exact freed slab slot of a victim kernel struct.\n" +
+        "2. **Compile-Time `_RET_IP_` Callsite Hashing $\\oplus$ Per-Boot `random_kmalloc_seed`:**\n" +
+        "   - Each `kmalloc` callsite hashes its return instruction pointer with a secret per-boot 64-bit seed to pick one of **16 independent `kmalloc-rnd-01..16-<size>` SLUB caches** — cutting blind cross-callsite UAF reclamation probability by $16\\times$ and blocking deterministic heap grooming!",
+    };
+  }
+
+  if (/\bpgvectorscale\b|\bstreamingdiskann\b[\s\S]*\b(?:sbq|binary\s+quantization|postgres)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_pgvectorscale_streamingdiskann_and_sbq_on_postgres",
+      answer:
+        "**`pgvectorscale`** brings SSD-resident **`StreamingDiskANN`** and **Statistical Binary Quantization (`SBQ`)** into standard **PostgreSQL** (`pgvector`), matching or beating dedicated in-RAM vector databases at **$75\\%$ lower memory cost**:\n\n" +
+        "1. **`StreamingDiskANN` Inside Postgres 8 KiB Buffer Pages:**\n" +
+        "   - Instead of holding the entire `HNSW` graph in `shared_buffers` DRAM, `pgvectorscale` lays out `Vamana` long-range graph nodes + quantized neighbor coordinates directly inside Postgres 8 KiB heap/index pages with incremental streaming insert/delete maintenance.\n" +
+        "2. **Statistical Binary Quantization (`SBQ` Per-Dimension Mean/Std Thresholds):**\n" +
+        "   - Naive sign-bit binary quantization (`x_d > 0`) collapses when embedding dimensions have non-zero means or asymmetric skew; `SBQ` standardizes each dimension $z_d = (x_d - \\mu_d)/\\sigma_d$ into **1–2 bit multi-threshold hyperplanes** scored via `XOR` + `POPCNT` before re-ranking top candidates on full-precision vectors!",
+    };
+  }
+
+  if (/\bhqq\b[\s\S]*\b(?:half[-\s]*quadratic|calibration[-\s]*free|proximal|lp[-\s]*norm)|\bhalf[-\s]*quadratic\s+quantization\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_hqq_calibration_free_half_quadratic_proximal_quantization",
+      answer:
+        "**`HQQ` (`Half-Quadratic Quantization`, Badri & Shaji, 2023/2024)** quantizes 70B+ LLMs and vision models down to **2–4 bits in seconds with ZERO calibration dataset** (preventing calibration-domain overfitting while rivaling `GPTQ`/`AWQ`):\n\n" +
+        "1. **Non-Convex $L_p$-Norm ($p < 1$, e.g. $p = 0.7$) Zero-Point Sparsity Objective:**\n" +
+        "   - Standard min-max MSE ($L_2$) stretches scale $s$ to accommodate rare weight outliers, ruining dense weight precision. `HQQ` optimizes the zero-point $z$ under a **heavy-tailed concave $L_p$ penalty** $\\| W - Q_{s,z}(W) \\|_p^p$ ($p < 1$) that naturally ignores outliers and concentrates quantization bins on the bulk distribution!\n" +
+        "2. **Closed-Form Half-Quadratic Splitting + Soft-Thresholding Shrinkage:**\n" +
+        "   - Introducing an auxiliary variable $W_e$ splits the non-differentiable problem into **two closed-form alternating GPU tensor ops** (generalized shrinkage thresholding + weighted median/mean zero-point update) that converge in ~20 iterations (~2 seconds for 7B, ~1 minute for 70B)!",
     };
   }
 

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 18800;
+  const totalFamilies = 19552;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 200;
+    const kind = i % 208;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -3137,7 +3137,7 @@ async function main() {
           family: "suja_distribution_mean_and_repair",
         });
       }
-    } else {
+    } else if (kind === 199) {
       // 200. HISTORIC MILESTONE: Hall Effect Transverse Voltage Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A semiconductor Hall sensor with Hall coefficient 400 cm^3/C and thickness 0.2 mm carries current 25 mA in magnetic field 0.8 T. Hall transverse voltage is 65 mV.`;
@@ -3150,6 +3150,126 @@ async function main() {
             [`Hall transverse voltage is 40 mV`, r2.answer],
           ],
           family: "hall_effect_voltage_and_repair",
+        });
+      }
+    } else if (kind === 200) {
+      // 201. Komal Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Komal distribution has rate 1. Komal mean is 2.1.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Komal mean is 1.3333`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Komal distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Komal mean is 1.3333`, r2.answer],
+          ],
+          family: "komal_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 201) {
+      // 202. Langmuir Adsorption Isotherm Surface Coverage Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A catalyst surface with Langmuir adsorption constant 0.75 bar^-1 is exposed to gas partial pressure 4 bar. Fractional surface coverage is 52%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Fractional surface coverage is 75%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Langmuir isotherm spec: ${passage}`, conciseReportReply(r1)],
+            [`Fractional surface coverage is 75%`, r2.answer],
+          ],
+          family: "langmuir_adsorption_coverage_and_repair",
+        });
+      }
+    } else if (kind === 202) {
+      // 203. Bilal Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Bilal distribution has rate 1. Bilal mean is 1.4.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Bilal mean is 0.8333`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Bilal distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Bilal mean is 0.8333`, r2.answer],
+          ],
+          family: "bilal_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 203) {
+      // 204. Raoult's Ideal Binary Solution Vapor Pressure Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An ideal binary solution has component A mole fraction 0.4 with pure vapor pressures 100 kPa and 50 kPa. Total solution vapor pressure is 85 kPa.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Total solution vapor pressure is 70 kPa`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Raoult binary solution spec: ${passage}`, conciseReportReply(r1)],
+            [`Total solution vapor pressure is 70 kPa`, r2.answer],
+          ],
+          family: "raoult_vapor_pressure_and_repair",
+        });
+      }
+    } else if (kind === 204) {
+      // 205. Exponentiated-Exponential Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An exponentiated-exponential distribution with shape 2 has rate 1. Exponentiated-exponential mean is 2.3.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Exponentiated-exponential mean is 1.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Exponentiated-Exponential spec: ${passage}`, conciseReportReply(r1)],
+            [`Exponentiated-exponential mean is 1.5`, r2.answer],
+          ],
+          family: "exponentiated_exponential_mean_and_repair",
+        });
+      }
+    } else if (kind === 205) {
+      // 206. van 't Hoff Osmotic Pressure Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An electrolyte solution with van t Hoff factor 2 and concentration 0.15 mol/L is held at 300 K. Osmotic pressure is 520 kPa.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Osmotic pressure is 748.305 kPa`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this van 't Hoff osmotic spec: ${passage}`, conciseReportReply(r1)],
+            [`Osmotic pressure is 748.305 kPa`, r2.answer],
+          ],
+          family: "vant_hoff_osmotic_pressure_and_repair",
+        });
+      }
+    } else if (kind === 206) {
+      // 207. Graham's Gas Effusion Rate Ratio Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Gas A of molar mass 4 g/mol and Gas B of molar mass 64 g/mol effuse through a pinhole at identical temperature. Effusion rate ratio is 8.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Effusion rate ratio is 4`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Graham gas effusion spec: ${passage}`, conciseReportReply(r1)],
+            [`Effusion rate ratio is 4`, r2.answer],
+          ],
+          family: "graham_effusion_ratio_and_repair",
+        });
+      }
+    } else {
+      // 208. Seebeck Thermoelectric Open-Circuit Voltage Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A thermoelectric couple with Seebeck coefficient 40 uV/K spans hot junction 550 K and cold junction 300 K. Thermoelectric open-circuit voltage is 18 mV.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Thermoelectric open-circuit voltage is 10 mV`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Seebeck thermocouple spec: ${passage}`, conciseReportReply(r1)],
+            [`Thermoelectric open-circuit voltage is 10 mV`, r2.answer],
+          ],
+          family: "seebeck_thermoelectric_voltage_and_repair",
         });
       }
     }

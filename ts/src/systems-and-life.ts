@@ -1003,6 +1003,91 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
     };
   }
 
+  // 2f2. 3x3 Matrix Determinant, Trace & Adjugate Inverse ("Find the determinant of the 3x3 matrix [[2, -1, 3], [0, 4, 5], [1, -2, 0]]")
+  const mat3M =
+    /\[\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*,\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*,\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*\]/.exec(
+      prompt,
+    );
+  if (mat3M && /\b(?:determinant|det\b|inverse|invert|trace|adjugate|cofactor)\b/i.test(lo)) {
+    const m = mat3M.slice(1, 10).map(Number);
+    const [a, b, c, d, e, f, g, h, k] = m;
+    const c00 = e * k - f * h;
+    const c01 = -(d * k - f * g);
+    const c02 = d * h - e * g;
+    const c10 = -(b * k - c * h);
+    const c11 = a * k - c * g;
+    const c12 = -(a * h - b * g);
+    const c20 = b * f - c * e;
+    const c21 = -(a * f - c * d);
+    const c22 = a * e - b * d;
+    const det = a * c00 + b * c01 + c * c02;
+    const tr = a + e + k;
+    if (Math.abs(det) < 1e-12) {
+      return {
+        handled: true,
+        route: "math:matrix_3x3_singular",
+        answer:
+          `• **Trace:** $\\operatorname{tr}(A) = ${fmtNum(a)} + ${fmtNum(e)} + ${fmtNum(k)} =$ **${fmtNum(tr)}**\n` +
+          `• **Determinant:** $\\det(A) = \\mathbf{0}$ (*singular $3\\times 3$ matrix — inverse does not exist*).`,
+      };
+    }
+    // Adjugate is transpose of cofactor matrix
+    const inv = [
+      [c00 / det, c10 / det, c20 / det],
+      [c01 / det, c11 / det, c21 / det],
+      [c02 / det, c12 / det, c22 / det],
+    ];
+    const invFmt = inv.map((row) => `[${row.map((v) => fmtNum(v, 6)).join(", ")}]`).join(", ");
+    return {
+      handled: true,
+      route: "math:matrix_3x3_det_inverse",
+      answer:
+        `For the $3\\times 3$ matrix $A$:\n\n` +
+        `• **Trace:** $\\operatorname{tr}(A) = ${fmtNum(a)} + ${fmtNum(e)} + ${fmtNum(k)} =$ **${fmtNum(tr)}**\n` +
+        `• **Determinant (cofactor expansion along row 1):** $\\det(A) = (${fmtNum(a)})(${fmtNum(c00)}) + (${fmtNum(b)})(${fmtNum(c01)}) + (${fmtNum(c)})(${fmtNum(c02)}) =$ **${fmtNum(det)}**\n` +
+        `• **Inverse ($A^{-1} = \\frac{1}{\\det A}\\operatorname{adj}(A)$):** \`[${invFmt}]\``,
+    };
+  }
+
+  // 2f3. Extended Euclidean Modular Multiplicative Inverse ("Find the modular inverse of 17 mod 43", "modular inverse of 6 mod 15")
+  const modInvM =
+    /\bmodular\s+(?:multiplicative\s+)?inverse\s+of\s+(-?\d+)\s*(?:mod|modulo|\(mod)\s*(\d+)\)?/i.exec(prompt) ||
+    /\b(-?\d+)\s*\^\s*\{\s*-1\s*\}\s*(?:mod|modulo|\\bmod)\s*(\d+)\b/i.exec(prompt);
+  if (modInvM) {
+    const rawA = Number(modInvM[1]);
+    const modM = Number(modInvM[2]);
+    if (Number.isInteger(rawA) && Number.isInteger(modM) && modM > 1) {
+      const aNorm = ((rawA % modM) + modM) % modM;
+      let oldR = aNorm, r = modM;
+      let oldS = 1, s = 0;
+      let oldT = 0, t = 1;
+      while (r !== 0) {
+        const q = Math.trunc(oldR / r);
+        [oldR, r] = [r, oldR - q * r];
+        [oldS, s] = [s, oldS - q * s];
+        [oldT, t] = [t, oldT - q * t];
+      }
+      if (oldR !== 1) {
+        return {
+          handled: true,
+          route: "math:modular_inverse_nonexistent",
+          answer:
+            `**Does not exist** — $\\gcd(${rawA}, ${modM}) = \\mathbf{${oldR}} \\neq 1$, so $${rawA}$ is not a unit in $\\mathbb{Z}/${modM}\\mathbb{Z}$.`,
+        };
+      }
+      const inv = ((oldS % modM) + modM) % modM;
+      const checkProd = (aNorm * inv) % modM;
+      return {
+        handled: true,
+        route: "math:modular_inverse",
+        answer:
+          `**Modular Inverse:** $${rawA}^{-1} \\equiv$ **${inv}** $\\pmod{${modM}}$\n\n` +
+          `• **Extended Euclidean Bézout identity:** $(${oldS}) \\cdot ${aNorm} + (${oldT}) \\cdot ${modM} = 1$\n` +
+          `• **Verification:** $${aNorm} \\times ${inv} = ${aNorm * inv} \\equiv ${checkProd} \\pmod{${modM}}$`,
+      };
+    }
+  }
+
   // 2g. Vector Dot Product, 3D Cross Product & Cosine Similarity ("[3, 4, 0] and [4, 3, 0]", "u = (2, -3, 1) and v = (4, 1, -2)")
   if (/\b(?:dot\s+product|cross\s+product|cosine\s+similarity)\b/i.test(lo)) {
     const vecMatches = [

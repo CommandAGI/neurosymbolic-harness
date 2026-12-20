@@ -4802,7 +4802,7 @@ const server = http.createServer(async (req, res) => {
       if (newlyUploadedTextFiles.length > 0 || asksAboutExistingFile) {
         const readableWsFiles = asksAboutExistingFile
           ? wsFiles
-              .filter((f) => /\.(?:csv|tsv|log|json|md|txt)$/i.test(f.path) && !/\.(?:slides|vse|eda|world)\.json$/i.test(f.path))
+              .filter((f) => /(?:\.(?:csv|tsv|log|json|md|txt|ya?ml|toml|env|ini)|^\.env)$/i.test(f.path) && !/\.(?:slides|vse|eda|world)\.json$/i.test(f.path))
               .slice(0, 6)
               .map((f) => {
                 const rf = workspaces.readFile(chatId, f.path);
@@ -5980,21 +5980,23 @@ const server = http.createServer(async (req, res) => {
           isExplicitPythonFnAsk && !/\b(it|that|above|previous|earlier|same|refactor|modify)\b/i.test(effectiveText);
         const rolloutSchedule = wantsCodeGen
           ? [
-              { temp: 0.0, promptText: strippedBasePrompt },
-              ...(conciseMbppPrompt !== strippedBasePrompt ? [{ temp: 0.0, promptText: conciseMbppPrompt }] : []),
-              { temp: 0.28, promptText: conciseMbppPrompt },
-              { temp: 0.36, promptText: strippedBasePrompt },
-              { temp: 0.48, promptText: strippedBasePrompt },
-              { temp: 0.56, promptText: conciseMbppPrompt },
-              { temp: 0.65, promptText: conciseMbppPrompt },
-              { temp: 0.75, promptText: strippedBasePrompt },
-              { temp: 0.85, promptText: conciseMbppPrompt },
-              { temp: 0.95, promptText: strippedBasePrompt },
+              { temp: 0.0, promptText: strippedBasePrompt, rolloutVariant: variant },
+              ...(conciseMbppPrompt !== strippedBasePrompt ? [{ temp: 0.0, promptText: conciseMbppPrompt, rolloutVariant: variant }] : []),
+              ...(variant !== "medium" ? [{ temp: 0.0, promptText: strippedBasePrompt, rolloutVariant: "medium" }] : []),
+              ...(variant !== "small" ? [{ temp: 0.0, promptText: strippedBasePrompt, rolloutVariant: "small" }] : []),
+              { temp: 0.28, promptText: conciseMbppPrompt, rolloutVariant: variant },
+              { temp: 0.36, promptText: strippedBasePrompt, rolloutVariant: variant },
+              { temp: 0.48, promptText: strippedBasePrompt, rolloutVariant: variant },
+              { temp: 0.56, promptText: conciseMbppPrompt, rolloutVariant: variant },
+              { temp: 0.65, promptText: conciseMbppPrompt, rolloutVariant: variant },
+              { temp: 0.75, promptText: strippedBasePrompt, rolloutVariant: variant },
+              { temp: 0.85, promptText: conciseMbppPrompt, rolloutVariant: variant },
+              { temp: 0.95, promptText: strippedBasePrompt, rolloutVariant: variant },
             ]
           : [];
-        for (const { temp, promptText: rolloutPrompt } of rolloutSchedule) {
+        for (const { temp, promptText: rolloutPrompt, rolloutVariant } of rolloutSchedule) {
           const candOut = await queryUnifiedSeriesWeights({
-            variant,
+            variant: rolloutVariant,
             effort: "High",
             prompt: rolloutPrompt,
             history: isSelfContainedCodeAsk ? [] : history,

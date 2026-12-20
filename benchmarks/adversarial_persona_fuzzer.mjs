@@ -12105,6 +12105,380 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "live_audit19_3dmove_yaml_slides_det3_modinv_banach_incomplete",
+    category: "live_audit19_regressions",
+    turns: [
+      {
+        prompt: "create rover_chassis.3d.tsx with a base plate and a lidar mast",
+        expectFile: "rover_chassis.3d.tsx",
+        mustMatch: /2 total parts/,
+      },
+      {
+        prompt: "move the lidar mast to [0, 1.5, 0] in rover_chassis.3d.tsx",
+        expectFile: "rover_chassis.3d.tsx",
+        mustMatch: /\[0, 1\.5, 0\][\s\S]*2 total parts/,
+      },
+      {
+        prompt: "create roadmap.slides.json with 3 slides about Autonomous Robotics",
+        expectFile: "roadmap.slides.json",
+        mustMatch: /roadmap\.slides\.json/,
+      },
+      {
+        prompt: "rename slide 2 to Field Deployment Plan in roadmap.slides.json",
+        expectFile: "roadmap.slides.json",
+        mustMatch: /Field Deployment Plan/,
+      },
+      {
+        prompt: "create app_config.yaml with host: 0.0.0.0 and port: 8080",
+        expectFile: "app_config.yaml",
+        mustMatch: /port: 8080/,
+      },
+      {
+        prompt: "update port to 9090 in app_config.yaml",
+        expectFile: "app_config.yaml",
+        mustMatch: /port: 9090/,
+      },
+      {
+        prompt: "what is port in app_config.yaml?",
+        mustMatch: /9090/,
+      },
+      {
+        prompt: "who discovered penicillin?",
+        mustMatch: /Alexander Fleming/,
+      },
+      {
+        prompt: "when was he born?",
+        mustMatch: /6 August 1881/,
+      },
+      {
+        prompt: "what country is Zurich in?",
+        mustMatch: /\*\*Switzerland\*\*/,
+      },
+      {
+        prompt: "Find the determinant of the 3x3 matrix [[2, -1, 3], [0, 4, 5], [1, -2, 0]]",
+        mustMatch: /\*\*3\*\*/,
+      },
+      {
+        prompt: "Evaluate the limit as x -> 3 of (x^2 - 9) / (x - 3)",
+        mustMatch: /\*\*6\*\*/,
+      },
+      {
+        prompt: "Find the modular inverse of 17 mod 43",
+        mustMatch: /\*\*38\*\*/,
+      },
+      {
+        prompt:
+          "Ingest this benchmark comparison: Engine_Alpha is faster than Engine_Beta. Engine_Beta is faster than Engine_Gamma. Engine_Gamma is faster than Engine_Alpha.",
+        mustMatch: /NOT_UNDERSTOOD/,
+      },
+      {
+        prompt: "Remove sentence 3.",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Is Engine_Alpha faster than Engine_Gamma?",
+        mustMatch: /\*\*Yes\*\*/,
+      },
+      {
+        prompt: "Prove or disprove: every strict contraction f: (0, 1] -> (0, 1] has a fixed point in (0, 1].",
+        mustMatch: /FALSIFIED[\s\S]*x \/ 2/,
+      },
+      {
+        prompt: "prove Banach's contraction fixed-point theorem on a complete metric space",
+        mustMatch: /HARD_VERIFIED/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave127_komal_langmuiriso_apollonius_eulerquad_wbt_kfence_vitess_aqlm",
+    category: "epistemic_math_systems_wave127",
+    turns: [
+      {
+        prompt: "Ingest and audit this Komal distribution spec: A Komal distribution has rate 1. Komal mean is 2.1.",
+        mustMatch: /1\.3333/,
+      },
+      {
+        prompt: "Komal mean is 1.3333",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Komal distribution, what is the Komal variance?",
+        mustMatch: /1\.5556/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Langmuir isotherm spec: A catalyst surface with Langmuir adsorption constant 0.75 bar^-1 is exposed to gas partial pressure 4 bar. Fractional surface coverage is 52%.",
+        mustMatch: /75%/,
+      },
+      {
+        prompt: "Fractional surface coverage is 75%",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Apollonius's triangle median theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*394/,
+      },
+      {
+        prompt: "prove Apollonius's theorem holds when D trisects BC at BD = BC/3",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Euler's quadrilateral diagonal-midpoint theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Euler's quadrilateral identity holds without 4|MN|^2 for every convex quadrilateral",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Nievergelt and Reingold's `WeightBalancedTree` in python with (DELTA, GAMMA) = (3, 2)",
+        mustMatch: /class WeightBalancedTree/,
+        pyAssert:
+          "wbt = WeightBalancedTree()\nfor i in range(1, 20): wbt.insert(i)\nassert wbt.size() == 19",
+      },
+      {
+        prompt: "now extend WeightBalancedTree with `wbt_split_count_range(tree, lo_key, hi_key)`",
+        mustMatch: /def wbt_split_count_range/,
+        pyAssert:
+          "wbt = WeightBalancedTree()\nfor k in [5, 10, 15, 20, 25]: wbt.insert(k)\nassert wbt_split_count_range(wbt, 10, 22) == 3",
+      },
+      {
+        prompt: "Using Langmuir adsorption isotherm, calculate surface coverage for 0.75 bar^-1 at gas pressure 4 bar",
+        mustMatch: /75\\%/,
+      },
+      {
+        prompt: "how does Linux CONFIG_KFENCE detect use-after-free and out-of-bounds bugs in production with near-zero overhead?",
+        mustMatch: /KFENCE[\s\S]*PAGE_NONE/,
+      },
+      {
+        prompt: "how does Vitess use VTGate Vindexes and VReplication for online MySQL resharding?",
+        mustMatch: /Vitess[\s\S]*VReplication/,
+      },
+      {
+        prompt: "how does AQLM Additive Quantization of Language Models represent 2-bit weights via multi-codebook vector sums?",
+        mustMatch: /AQLM[\s\S]*codebook/i,
+      },
+    ],
+  },
+  {
+    sessionId: "wave128_bilal_raoult_haruki_japanese_hopscotch_bpftoken_timescale_quipsharp",
+    category: "epistemic_math_systems_wave128",
+    turns: [
+      {
+        prompt: "Ingest and audit this Bilal distribution spec: A Bilal distribution has rate 1. Bilal mean is 1.4.",
+        mustMatch: /0\.8333/,
+      },
+      {
+        prompt: "Bilal mean is 0.8333",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Bilal distribution, what is the Bilal variance?",
+        mustMatch: /0\.3611/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Raoult binary solution spec: An ideal binary solution has component A mole fraction 0.4 with pure vapor pressures 100 kPa and 50 kPa. Total solution vapor pressure is 85 kPa.",
+        mustMatch: /70 kPa/,
+      },
+      {
+        prompt: "Total solution vapor pressure is 70 kPa",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Haruki's three-circle lemma AE * BF / EF is constant",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Haruki's lemma implies AE * BF is constant without dividing by EF",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the Japanese theorem for triangulations of a cyclic polygon",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the Japanese theorem holds for every non-cyclic rhombus",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Herlihy's `HopscotchHashTable` in python with H-slot bitmap neighborhoods",
+        mustMatch: /class HopscotchHashTable/,
+        pyAssert:
+          "ht = HopscotchHashTable(32, 8)\nfor k in range(12): assert ht.put(k * 7, k)\nassert ht.get(21) == 3",
+      },
+      {
+        prompt: "now extend HopscotchHashTable with `hopscotch_load_and_probe_stats(ht)`",
+        mustMatch: /def hopscotch_load_and_probe_stats/,
+        pyAssert:
+          "ht = HopscotchHashTable(32, 8)\nfor k in range(8): assert ht.put(k * 5, k)\nlf, moff = hopscotch_load_and_probe_stats(ht)\nassert lf == 0.25 and moff < 8",
+      },
+      {
+        prompt: "Using Raoult's law, calculate vapor pressure for mole fraction 0.4 with pure vapor pressures 100 kPa and 50 kPa",
+        mustMatch: /70(?:\.0+)?\\text\{ kPa\}/,
+      },
+      {
+        prompt: "how does Linux BPF_TOKEN_CREATE safely delegate eBPF loading to unprivileged user namespaces via bpffs?",
+        mustMatch: /BPF_TOKEN_CREATE[\s\S]*bpffs/,
+      },
+      {
+        prompt: "how does TimescaleDB combine Hypertable chunks with Hypercore hybrid row-columnar compression?",
+        mustMatch: /TimescaleDB[\s\S]*Hypercore/,
+      },
+      {
+        prompt: "how does QuIP# combine Randomized Hadamard incoherence with E8P lattice codebooks for 2-bit LLMs?",
+        mustMatch: /QuIP#[\s\S]*E8P/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave129_expexp_vanthoff_lagrange4sq_csb_scalablebloom_bpftcx_citus_spqr",
+    category: "epistemic_math_systems_wave129",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this Exponentiated-Exponential spec: An exponentiated-exponential distribution with shape 2 has rate 1. Exponentiated-exponential mean is 2.3.",
+        mustMatch: /1\.5/,
+      },
+      {
+        prompt: "Exponentiated-exponential mean is 1.5",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that distribution, what is the exponentiated-exponential variance?",
+        mustMatch: /1\.25/,
+      },
+      {
+        prompt:
+          "Ingest and audit this van 't Hoff osmotic spec: An electrolyte solution with van t Hoff factor 2 and concentration 0.15 mol/L is held at 300 K. Osmotic pressure is 520 kPa.",
+        mustMatch: /748\.305 kPa/,
+      },
+      {
+        prompt: "Osmotic pressure is 748.305 kPa",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Lagrange's four-square theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove every positive integer is a sum of three integer squares",
+        mustMatch: /FALSIFIED[\s\S]*7/,
+      },
+      {
+        prompt: "prove the Cantor-Schroeder-Bernstein theorem for injections A -> B and B -> A",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the Cantor-Schroeder-Bernstein theorem holds for arbitrary functions without injectivity",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Almeida's `ScalableBloomFilter` in python with tightened slice false-positive probabilities",
+        mustMatch: /class ScalableBloomFilter/,
+        pyAssert:
+          "sbf = ScalableBloomFilter(initial_cap=16, target_fp=0.01)\nfor i in range(30): sbf.add(f'k_{i}')\nassert sbf.contains('k_29') and not sbf.contains('absent_key')",
+      },
+      {
+        prompt: "now extend ScalableBloomFilter with `sbf_estimated_union_cardinality(sbf)`",
+        mustMatch: /def sbf_estimated_union_cardinality/,
+        pyAssert:
+          "sbf = ScalableBloomFilter(initial_cap=16, target_fp=0.01)\nfor i in range(35): sbf.add(f'k_{i}')\nassert 25.0 <= sbf_estimated_union_cardinality(sbf) <= 45.0",
+      },
+      {
+        prompt:
+          "Using van 't Hoff osmotic pressure law, calculate osmotic pressure for factor 2, concentration 0.15 mol/L, at 300 K",
+        mustMatch: /748\.305\\text\{ kPa\}/,
+      },
+      {
+        prompt: "how does Linux BPF_TCX replace legacy tc clsact qdisc filters with lockless bpf_mprog chains?",
+        mustMatch: /tcx[\s\S]*bpf_mprog/,
+      },
+      {
+        prompt: "how does Citus execute single-round-trip distributed PostgreSQL joins across co-located hash shards?",
+        mustMatch: /Citus[\s\S]*tenant_id/,
+      },
+      {
+        prompt: "how does SpQR isolate unstructured sparse weight outliers alongside bi-level 3-bit quantization?",
+        mustMatch: /SpQR[\s\S]*CSR/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave130_graham_seebeck_radicalaxis_britishflag_rankselect_kmalloc_pgvectorscale_hqq",
+    category: "epistemic_math_systems_wave130",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this Graham gas effusion spec: Gas A of molar mass 4 g/mol and Gas B of molar mass 64 g/mol effuse through a pinhole at identical temperature. Effusion rate ratio is 8.",
+        mustMatch: /\b4\b/,
+      },
+      {
+        prompt: "Effusion rate ratio is 4",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on those gases, what is the effusion time ratio?",
+        mustMatch: /0\.25/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Seebeck thermocouple spec: A thermoelectric couple with Seebeck coefficient 40 uV/K spans hot junction 550 K and cold junction 300 K. Thermoelectric open-circuit voltage is 18 mV.",
+        mustMatch: /10 mV/,
+      },
+      {
+        prompt: "Thermoelectric open-circuit voltage is 10 mV",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove the radical axis concurrency theorem for three circles",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove every three non-concentric circles have a finite radical center",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the British Flag theorem PA^2 + PC^2 = PB^2 + PD^2 for any rectangle",
+        mustMatch: /HARD_VERIFIED[\s\S]*65/,
+      },
+      {
+        prompt: "prove the British Flag theorem holds for every non-rectangular rhombus",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Jacobson's `RankSelectBitVector` in python with `rank1`, `select1`, and popcount prefix blocks",
+        mustMatch: /class RankSelectBitVector/,
+        pyAssert:
+          "bv = RankSelectBitVector([1, 0, 1, 1, 0, 0, 1])\nassert bv.rank1(4) == 3 and bv.select1(2) == 3",
+      },
+      {
+        prompt: "now extend RankSelectBitVector with `rsbv_ones_in_range(bv, l, r)`",
+        mustMatch: /def rsbv_ones_in_range/,
+        pyAssert:
+          "bv = RankSelectBitVector([1 if i % 5 == 0 else 0 for i in range(100)])\nassert rsbv_ones_in_range(bv, 7, 22) == (3, 10)",
+      },
+      {
+        prompt:
+          "Calculate Seebeck thermoelectric voltage for Seebeck coefficient 40 uV/K between hot junction 550 K and cold junction 300 K",
+        mustMatch: /10\\text\{ mV\}/,
+      },
+      {
+        prompt: "how does Linux CONFIG_RANDOM_KMALLOC_CACHES defeat kernel heap feng-shui UAF spraying across SLUB caches?",
+        mustMatch: /CONFIG_RANDOM_KMALLOC_CACHES[\s\S]*16/,
+      },
+      {
+        prompt: "how does pgvectorscale combine StreamingDiskANN with Statistical Binary Quantization (SBQ) on Postgres?",
+        mustMatch: /pgvectorscale[\s\S]*SBQ/,
+      },
+      {
+        prompt:
+          "how does HQQ Half-Quadratic Quantization optimize LLM zero-points in seconds with calibration-free Lp proximal splitting?",
+        mustMatch: /HQQ[\s\S]*Half-Quadratic/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
