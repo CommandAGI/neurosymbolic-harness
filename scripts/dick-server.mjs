@@ -4790,11 +4790,11 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      // ── Path A2: Universal Grounded Uploaded-File & Workspace-Document Analytics (`.csv`, `.tsv`, `.log`, `.json`, `.md`, `.txt`) ──
+      // ── Path A2: Universal Grounded Uploaded-File & Workspace-Document Analytics (`.csv`, `.tsv`, `.log`, `.json`, `.3d.tsx`, `.svg`, `.md`, `.txt`) ──
       const asksAboutExistingFile =
         newlyUploadedTextFiles.length === 0 &&
         wsFiles.length > 0 &&
-        !/\b(make|create|build|write|edit|update|set|change|modify|recolor|rename|relabel|move|scale|resize|add|append|insert|delete|remove|drop|run|execute|mark|check\s+off|uncheck)\b/i.test(lo) &&
+        !/\b(make|create|build|write|edit|update|set|change|modify|recolor|rename|relabel|move|reposition|translate|scale|resize|rotate|orient|tilt|swap|reorder|replace|flip|add|append|insert|delete|remove|drop|clear|reset|run|execute|mark|check\s+off|uncheck)\b/i.test(lo) &&
         (wsFiles.some((f) => lo.includes(f.path.toLowerCase())) ||
           /\b(in\s+the\s+(?:csv|spreadsheet|table|dataset|log|uploaded\s+file|attached\s+file|document)|according\s+to\s+the\s+(?:doc|document|file)|stack\s*trace|crash\s+log)\b/i.test(
             lo
@@ -4804,8 +4804,8 @@ const server = http.createServer(async (req, res) => {
           ? wsFiles
               .filter(
                 (f) =>
-                  /(?:\.(?:csv|tsv|log|json|md|txt|ya?ml|toml|env|ini)|^\.env)$/i.test(f.path) &&
-                  (!/\.(?:slides|vse|eda|world)\.json$/i.test(f.path) || lo.includes(f.path.toLowerCase())),
+                  /(?:\.(?:csv|tsv|log|json|md|txt|ya?ml|toml|env|ini|3d\.tsx|svg)|^\.env)$/i.test(f.path) &&
+                  (!/(?:\.(?:slides|vse|eda|world)\.json|\.(?:3d\.tsx|svg))$/i.test(f.path) || lo.includes(f.path.toLowerCase())),
               )
               .slice(0, 6)
               .map((f) => {

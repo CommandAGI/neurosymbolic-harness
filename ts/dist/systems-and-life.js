@@ -1154,6 +1154,349 @@ export function trySymbolicMathAndPuzzles(prompt) {
             };
         }
     }
+    // 2f7. Second-Order Linear Constant-Coefficient Homogeneous ODE IVP Solver ("solve y'' - 5y' + 6y = 0 with y(0) = 2, y'(0) = 5, and find y(1)")
+    if (/(?:y''|d\^2\s*y\s*\/\s*d\s*[xt]\^2)/i.test(prompt) &&
+        /\by\s*\(\s*-?\d+(?:\.\d+)?\s*\)\s*=\s*-?\d+(?:\.\d+)?/.test(prompt) &&
+        /\by'\s*\(\s*-?\d+(?:\.\d+)?\s*\)\s*=\s*-?\d+(?:\.\d+)?/.test(prompt)) {
+        const parseOptCoef = (raw, signStr) => {
+            const sgn = signStr === "-" ? -1 : 1;
+            const clean = (raw || "").trim();
+            if (!clean || clean === "+")
+                return sgn * 1;
+            if (clean === "-")
+                return -1;
+            return sgn * Number(clean);
+        };
+        const ode2M = /([+-]?\s*\d*(?:\.\d+)?)\s*\*?\s*(?:y''|d\^2\s*y\s*\/\s*d\s*([xt])\^2)(?:\s*([+-])\s*(\d*(?:\.\d+)?)\s*\*?\s*(?:y'|d\s*y\s*\/\s*d\s*[xt]))?(?:\s*([+-])\s*(\d*(?:\.\d+)?)\s*\*?\s*y)?\s*=\s*0\b/i.exec(prompt);
+        const icY = /\b(?<!')y\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        const icYp = /\by'\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        if (ode2M && icY && icYp) {
+            const ivar = (ode2M[2] || (/\bd\s*t\b|\by\s*\(\s*t\s*\)/i.test(prompt) ? "t" : "x")).toLowerCase();
+            const aRaw = ode2M[1].replace(/\s+/g, "");
+            const aC = aRaw === "" || aRaw === "+" ? 1 : aRaw === "-" ? -1 : Number(aRaw);
+            const bC = ode2M[3] ? parseOptCoef(ode2M[4], ode2M[3]) : 0;
+            const cC = ode2M[5] ? parseOptCoef(ode2M[6], ode2M[5]) : 0;
+            const x0 = Number(icY[1]);
+            const y0 = Number(icY[2]);
+            const yp0 = Number(icYp[2]);
+            if (Number.isFinite(aC) && Math.abs(aC) > 1e-12 && Math.abs(Number(icYp[1]) - x0) < 1e-9) {
+                const p = bC / aC;
+                const q = cC / aC;
+                const disc = p * p - 4 * q;
+                const allYCalls = [...prompt.matchAll(/\b(?<!')y\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)(?!\s*=)/gi)];
+                const evalX = allYCalls.length > 0 ? Number(allYCalls[allYCalls.length - 1][1]) : null;
+                const shiftStr = Math.abs(x0) < 1e-12 ? ivar : `(${ivar} - ${fmtNum(x0)})`;
+                let evalY;
+                let evalDY;
+                let evalD2Y;
+                let closedForm = "";
+                let rootSummary = "";
+                if (disc > 1e-10) {
+                    const sq = Math.sqrt(disc);
+                    const r1 = (-p + sq) / 2;
+                    const r2 = (-p - sq) / 2;
+                    const c2 = (yp0 - r1 * y0) / (r2 - r1);
+                    const c1 = y0 - c2;
+                    evalY = (xv) => c1 * Math.exp(r1 * (xv - x0)) + c2 * Math.exp(r2 * (xv - x0));
+                    evalDY = (xv) => c1 * r1 * Math.exp(r1 * (xv - x0)) + c2 * r2 * Math.exp(r2 * (xv - x0));
+                    evalD2Y = (xv) => c1 * r1 * r1 * Math.exp(r1 * (xv - x0)) + c2 * r2 * r2 * Math.exp(r2 * (xv - x0));
+                    closedForm = `$y(${ivar}) = ${fmtNum(c1, 6)} e^{${fmtNum(r1, 6)}${shiftStr}} ${c2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(c2), 6)} e^{${fmtNum(r2, 6)}${shiftStr}}$`;
+                    rootSummary = `distinct real roots $r_1 = ${fmtNum(r1, 6)},\\; r_2 = ${fmtNum(r2, 6)}$ ($\\Delta = ${fmtNum(disc, 6)} > 0$)`;
+                }
+                else if (Math.abs(disc) <= 1e-10) {
+                    const r = -p / 2;
+                    const c1 = y0;
+                    const c2 = yp0 - r * y0;
+                    evalY = (xv) => {
+                        const u = xv - x0;
+                        return (c1 + c2 * u) * Math.exp(r * u);
+                    };
+                    evalDY = (xv) => {
+                        const u = xv - x0;
+                        return (c2 + r * (c1 + c2 * u)) * Math.exp(r * u);
+                    };
+                    evalD2Y = (xv) => {
+                        const u = xv - x0;
+                        return (2 * r * c2 + r * r * (c1 + c2 * u)) * Math.exp(r * u);
+                    };
+                    closedForm = `$y(${ivar}) = \\left(${fmtNum(c1, 6)} ${c2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(c2), 6)}${shiftStr}\\right) e^{${fmtNum(r, 6)}${shiftStr}}$`;
+                    rootSummary = `repeated real root $r_1 = r_2 = ${fmtNum(r, 6)}$ ($\\Delta = 0$)`;
+                }
+                else {
+                    const alpha = -p / 2;
+                    const beta = Math.sqrt(-disc) / 2;
+                    const c1 = y0;
+                    const c2 = (yp0 - alpha * y0) / beta;
+                    evalY = (xv) => {
+                        const u = xv - x0;
+                        return Math.exp(alpha * u) * (c1 * Math.cos(beta * u) + c2 * Math.sin(beta * u));
+                    };
+                    evalDY = (xv) => {
+                        const u = xv - x0;
+                        const eu = Math.exp(alpha * u);
+                        const f = c1 * Math.cos(beta * u) + c2 * Math.sin(beta * u);
+                        const fp = -c1 * beta * Math.sin(beta * u) + c2 * beta * Math.cos(beta * u);
+                        return eu * (alpha * f + fp);
+                    };
+                    evalD2Y = (xv) => {
+                        const u = xv - x0;
+                        const eu = Math.exp(alpha * u);
+                        const f = c1 * Math.cos(beta * u) + c2 * Math.sin(beta * u);
+                        const fp = -c1 * beta * Math.sin(beta * u) + c2 * beta * Math.cos(beta * u);
+                        const fpp = -beta * beta * f;
+                        return eu * (alpha * alpha * f + 2 * alpha * fp + fpp);
+                    };
+                    closedForm = `$y(${ivar}) = e^{${fmtNum(alpha, 6)}${shiftStr}}\\left(${fmtNum(c1, 6)}\\cos(${fmtNum(beta, 6)}${shiftStr}) ${c2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(c2), 6)}\\sin(${fmtNum(beta, 6)}${shiftStr})\\right)$`;
+                    rootSummary = `complex conjugate roots $r = ${fmtNum(alpha, 6)} \\pm ${fmtNum(beta, 6)}i$ ($\\Delta = ${fmtNum(disc, 6)} < 0$)`;
+                }
+                const evalVal = evalX !== null ? evalY(evalX) : null;
+                const tCheck = x0 + 0.37;
+                const odeRes = Math.abs(aC * evalD2Y(tCheck) + bC * evalDY(tCheck) + cC * evalY(tCheck));
+                return {
+                    handled: true,
+                    route: "math:ode_ivp_linear_2nd",
+                    answer: `**Exact 2nd-Order ODE IVP Solution:** ${closedForm}\n\n` +
+                        `• **Characteristic polynomial:** $${fmtNum(aC)}r^2 ${bC >= 0 ? "+" : "-"} ${fmtNum(Math.abs(bC))}r ${cC >= 0 ? "+" : "-"} ${fmtNum(Math.abs(cC))} = 0$ (${rootSummary})\n` +
+                        (evalVal !== null
+                            ? `• **Evaluated at $${ivar} = ${fmtNum(evalX)}$:** $y(${fmtNum(evalX)}) =$ **${fmtNum(evalVal, 6)}**\n`
+                            : "") +
+                        `• **Verification:** $y(${fmtNum(x0)}) = ${fmtNum(evalY(x0), 6)}$, $y'(${fmtNum(x0)}) = ${fmtNum(evalDY(x0), 6)}$, ODE residual $= ${odeRes.toExponential(2)}$`,
+                };
+            }
+        }
+    }
+    // 2f8. 2x2 & 3x3 Linear System of Equations Solver ("solve the linear system 2x + 3y - z = 7, x - y + 2z = 3, 3x + y + z = 10")
+    if (!/\bmod(?:ulo)?\b|≡|\\equiv|y'|dy\/d/i.test(prompt) &&
+        !/[\^²³]/.test(prompt) &&
+        (prompt.match(/=/g) || []).length >= 2) {
+        const eqCandidates = prompt
+            .replace(/^.*?(?:system(?:\s+of\s+(?:linear\s+)?equations)?|equations?|solve)\s*:?\s*/i, "")
+            .split(/\s*(?:,|;|\band\b|\r?\n)\s*/i)
+            .map((s) => s.replace(/[?.!]+$/, "").trim())
+            .filter((s) => /^[+-]?\s*(?:\d*(?:\.\d+)?\s*\*?\s*[xyz]\b[\s+\-*/0-9.xyz]*)=\s*[+-]?\s*\d+(?:\.\d+)?$/i.test(s));
+        if (eqCandidates.length === 2 || eqCandidates.length === 3) {
+            const varOrder = eqCandidates.some((e) => /z/i.test(e)) ? ["x", "y", "z"] : ["x", "y"];
+            if (varOrder.length === eqCandidates.length) {
+                const A = [];
+                const bVec = [];
+                let okParse = true;
+                for (const eq of eqCandidates) {
+                    const [lhsRaw, rhsRaw] = eq.split("=");
+                    const rhsVal = Number((rhsRaw || "").replace(/\s+/g, ""));
+                    if (!Number.isFinite(rhsVal)) {
+                        okParse = false;
+                        break;
+                    }
+                    const row = [0, 0, 0].slice(0, varOrder.length);
+                    const lhsNorm = lhsRaw.replace(/\s+/g, "").replace(/^\+/, "");
+                    const termMatches = [...lhsNorm.matchAll(/([+-]?\d*(?:\.\d+)?)\*?([xyz])/gi)];
+                    const reconstructed = termMatches.map((m) => m[0]).join("");
+                    if (termMatches.length === 0 || reconstructed.length !== lhsNorm.length) {
+                        okParse = false;
+                        break;
+                    }
+                    for (const tm of termMatches) {
+                        const cStr = tm[1];
+                        const coef = cStr === "" || cStr === "+" ? 1 : cStr === "-" ? -1 : Number(cStr);
+                        const vIdx = varOrder.indexOf(tm[2].toLowerCase());
+                        if (vIdx < 0 || !Number.isFinite(coef)) {
+                            okParse = false;
+                            break;
+                        }
+                        row[vIdx] += coef;
+                    }
+                    if (!okParse)
+                        break;
+                    A.push(row);
+                    bVec.push(rhsVal);
+                }
+                if (okParse && A.length === varOrder.length) {
+                    const n = varOrder.length;
+                    const M = A.map((r, i) => [...r, bVec[i]]);
+                    let singular = false;
+                    for (let col = 0; col < n; col++) {
+                        let piv = col;
+                        for (let r = col + 1; r < n; r++) {
+                            if (Math.abs(M[r][col]) > Math.abs(M[piv][col]))
+                                piv = r;
+                        }
+                        if (Math.abs(M[piv][col]) < 1e-11) {
+                            singular = true;
+                            break;
+                        }
+                        [M[col], M[piv]] = [M[piv], M[col]];
+                        const div = M[col][col];
+                        for (let j = col; j <= n; j++)
+                            M[col][j] /= div;
+                        for (let r = 0; r < n; r++) {
+                            if (r !== col) {
+                                const f = M[r][col];
+                                for (let j = col; j <= n; j++)
+                                    M[r][j] -= f * M[col][j];
+                            }
+                        }
+                    }
+                    if (singular) {
+                        const inconsistent = M.some((r) => r.slice(0, n).every((v) => Math.abs(v) < 1e-10) && Math.abs(r[n]) > 1e-9);
+                        return {
+                            handled: true,
+                            route: "math:linear_system_singular",
+                            answer: inconsistent
+                                ? `**Inconsistent linear system (no solution)** — Gaussian elimination yields a contradictory row $0 = c \\neq 0$ ($\\det(A) = 0$).`
+                                : `**Underdetermined / singular linear system (infinitely many solutions)** — $\\det(A) = 0$ with consistent right-hand side.`,
+                        };
+                    }
+                    const sol = M.map((r) => (Math.abs(r[n] - Math.round(r[n])) < 1e-9 ? Math.round(r[n]) : r[n]));
+                    const maxRes = Math.max(...A.map((row, i) => Math.abs(row.reduce((acc, c, j) => acc + c * sol[j], 0) - bVec[i])));
+                    const pairSummary = varOrder.map((v, i) => `**${v} = ${fmtNum(sol[i], 6)}**`).join(", ");
+                    return {
+                        handled: true,
+                        route: "math:linear_system_solve",
+                        answer: `**Linear System Solution ($${n}\\times ${n}$):** ${pairSummary}\n\n` +
+                            `• **Max equation residual:** $\\|A\\mathbf{x} - \\mathbf{b}\\|_\\infty = ${maxRes.toExponential(2)}$`,
+                    };
+                }
+            }
+        }
+    }
+    // 2f9. Complex Number Arithmetic ("compute (3 + 4i) * (2 - 5i)", "evaluate (3 + 4i) / (1 - 2i)", "modulus and argument of 3 + 4i")
+    const parseComplexParen = (reRaw, sgn, imRaw) => {
+        const re = Number(reRaw.replace(/\s+/g, ""));
+        const imClean = imRaw.replace(/\s+/g, "");
+        const imMag = imClean === "" ? 1 : Number(imClean);
+        return [re, (sgn === "-" ? -1 : 1) * imMag];
+    };
+    const fmtComplex = (re, im) => {
+        const r = Math.abs(re) < 1e-12 ? 0 : re;
+        const m = Math.abs(im) < 1e-12 ? 0 : im;
+        if (m === 0)
+            return fmtNum(r, 6);
+        if (r === 0)
+            return `${m === 1 ? "" : m === -1 ? "-" : fmtNum(m, 6)}i`;
+        const absM = Math.abs(m);
+        const mStr = absM === 1 ? "i" : `${fmtNum(absM, 6)}i`;
+        return `${fmtNum(r, 6)} ${m >= 0 ? "+" : "-"} ${mStr}`;
+    };
+    const complexBinM = /\(\s*([+-]?\s*\d+(?:\.\d+)?)\s*([+-])\s*(\d*(?:\.\d+)?)\s*i\s*\)\s*([+\-*/])\s*\(\s*([+-]?\s*\d+(?:\.\d+)?)\s*([+-])\s*(\d*(?:\.\d+)?)\s*i\s*\)/i.exec(prompt);
+    if (complexBinM) {
+        const [a, b] = parseComplexParen(complexBinM[1], complexBinM[2], complexBinM[3]);
+        const op = complexBinM[4];
+        const [c, d] = parseComplexParen(complexBinM[5], complexBinM[6], complexBinM[7]);
+        if (op === "/" && c * c + d * d < 1e-15) {
+            return { handled: true, route: "math:complex_div_zero", answer: `**Undefined** — division by complex zero $0 + 0i$.` };
+        }
+        let outRe = 0;
+        let outIm = 0;
+        if (op === "+") {
+            outRe = a + c;
+            outIm = b + d;
+        }
+        else if (op === "-") {
+            outRe = a - c;
+            outIm = b - d;
+        }
+        else if (op === "*") {
+            outRe = a * c - b * d;
+            outIm = a * d + b * c;
+        }
+        else {
+            const den = c * c + d * d;
+            outRe = (a * c + b * d) / den;
+            outIm = (b * c - a * d) / den;
+        }
+        const mod = Math.hypot(outRe, outIm);
+        const argRad = Math.atan2(outIm, outRe);
+        return {
+            handled: true,
+            route: "math:complex_arithmetic",
+            answer: `**${fmtComplex(outRe, outIm)}**\n\n` +
+                `• $(${fmtComplex(a, b)}) ${op} (${fmtComplex(c, d)}) =$ **${fmtComplex(outRe, outIm)}**\n` +
+                `• **Polar form:** $|z| = ${fmtNum(mod, 6)}$, $\\arg(z) = ${fmtNum(argRad, 6)}\\text{ rad}$ (${fmtNum((argRad * 180) / Math.PI, 2)}°)`,
+        };
+    }
+    const complexPowM = /\(\s*([+-]?\s*\d+(?:\.\d+)?)\s*([+-])\s*(\d*(?:\.\d+)?)\s*i\s*\)\s*(?:\^|\*\*)\s*(-?\d{1,4})\b/i.exec(prompt);
+    if (complexPowM) {
+        const [a, b] = parseComplexParen(complexPowM[1], complexPowM[2], complexPowM[3]);
+        const expN = Number(complexPowM[4]);
+        const r = Math.hypot(a, b);
+        const theta = Math.atan2(b, a);
+        if (r > 0 || expN > 0) {
+            const rN = Math.pow(r, expN);
+            const outRe = rN * Math.cos(expN * theta);
+            const outIm = rN * Math.sin(expN * theta);
+            const snap = (v) => (Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v);
+            return {
+                handled: true,
+                route: "math:complex_de_moivre",
+                answer: `**${fmtComplex(snap(outRe), snap(outIm))}** *(by De Moivre's theorem: $|z|^{${expN}} e^{i(${expN}\\theta)}$)*`,
+            };
+        }
+    }
+    // 2f10. Exact Binomial(n, p) PMF & Tail CDF Calculator ("X ~ Binomial(10, 0.3), what is P(X >= 4)?", "10 fair coin flips, probability of at least 7 heads")
+    if (/\bbinomial\s*\(\s*\d+\s*,\s*0?\.\d+\s*\)/i.test(prompt) ||
+        (/\bbinomial\b/i.test(lo) && /\bn\s*=\s*\d+\b/i.test(lo) && /\bp\s*=\s*(?:0?\.\d+|\d+\/\d+)\b/i.test(lo))) {
+        const binSpecM = /\bbinomial\s*\(\s*(\d{1,4})\s*,\s*(0?\.\d+|1(?:\.0+)?)\s*\)/i.exec(prompt) ||
+            /\bn\s*=\s*(\d{1,4})\b[\s\S]*?\bp\s*=\s*(0?\.\d+|1(?:\.0+)?)/i.exec(prompt);
+        const ineqM = /\bp\s*\(\s*[a-z]\s*(>=|<=|>|<|=|==|≥|≤)\s*(\d{1,4})\s*\)/i.exec(prompt) ||
+            /\b(at\s+least|at\s+most|exactly|more\s+than|fewer\s+than|less\s+than)\s+(\d{1,4})\b/i.exec(lo);
+        if (binSpecM && ineqM) {
+            const nB = Number(binSpecM[1]);
+            const pB = Number(binSpecM[2]);
+            const opRaw = ineqM[1].toLowerCase().replace(/\s+/g, " ");
+            const kB = Number(ineqM[2]);
+            if (nB >= 1 && nB <= 1000 && pB >= 0 && pB <= 1 && kB >= 0 && kB <= nB) {
+                const logFact = (m) => {
+                    let s = 0;
+                    for (let i = 2; i <= m; i++)
+                        s += Math.log(i);
+                    return s;
+                };
+                const lfN = logFact(nB);
+                const pmfAt = (k) => {
+                    if (pB === 0)
+                        return k === 0 ? 1 : 0;
+                    if (pB === 1)
+                        return k === nB ? 1 : 0;
+                    return Math.exp(lfN - logFact(k) - logFact(nB - k) + k * Math.log(pB) + (nB - k) * Math.log(1 - pB));
+                };
+                let prob = 0;
+                let opDisp = "=";
+                if (opRaw === "=" || opRaw === "==" || opRaw === "exactly") {
+                    prob = pmfAt(kB);
+                    opDisp = "=";
+                }
+                else if (opRaw === ">=" || opRaw === "≥" || opRaw === "at least") {
+                    for (let k = kB; k <= nB; k++)
+                        prob += pmfAt(k);
+                    opDisp = "\\ge";
+                }
+                else if (opRaw === "<=" || opRaw === "≤" || opRaw === "at most") {
+                    for (let k = 0; k <= kB; k++)
+                        prob += pmfAt(k);
+                    opDisp = "\\le";
+                }
+                else if (opRaw === ">" || opRaw === "more than") {
+                    for (let k = kB + 1; k <= nB; k++)
+                        prob += pmfAt(k);
+                    opDisp = ">";
+                }
+                else {
+                    for (let k = 0; k < kB; k++)
+                        prob += pmfAt(k);
+                    opDisp = "<";
+                }
+                prob = Math.min(1, Math.max(0, prob));
+                return {
+                    handled: true,
+                    route: "math:binomial_distribution_exact",
+                    answer: `For $X \\sim \\operatorname{Binomial}(n = ${nB},\\; p = ${pB})$:\n\n` +
+                        `• **$P(X ${opDisp} ${kB}) =$ ${fmtNum(prob, 6)}** (**${fmtNum(prob * 100, 4)}%**)\n` +
+                        `• **Point mass $P(X = ${kB})$:** ${fmtNum(pmfAt(kB), 6)}\n` +
+                        `• **Moments:** $\\mathbb{E}[X] = np = ${fmtNum(nB * pB, 4)}$, $\\operatorname{Var}(X) = np(1-p) = ${fmtNum(nB * pB * (1 - pB), 4)}$`,
+                };
+            }
+        }
+    }
     // 2f3. Extended Euclidean Modular Multiplicative Inverse ("Find the modular inverse of 17 mod 43", "modular inverse of 6 mod 15")
     const modInvM = /\bmodular\s+(?:multiplicative\s+)?inverse\s+of\s+(-?\d+)\s*(?:mod|modulo|\(mod)\s*(\d+)\)?/i.exec(prompt) ||
         /\b(-?\d+)\s*\^\s*\{\s*-1\s*\}\s*(?:mod|modulo|\\bmod)\s*(\d+)\b/i.exec(prompt);

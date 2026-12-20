@@ -1402,6 +1402,88 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    // Wave 137: Carnot Reversible Heat Engine Thermal Efficiency (`eta = 1 - T_C / T_H`) Solver!
+    if (/\bcarnot\b/i.test(lo) && /\bhot\s+reservoir\b/i.test(lo) && /\bcold\s+reservoir\b/i.test(lo)) {
+        const thM = /\bhot\s+reservoir(?:\s+of|\s+at|\s+temperature)?\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        const tcM = /\bcold\s+reservoir(?:\s+of|\s+at|\s+temperature)?\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        if (thM && tcM) {
+            const th = Number(thM[1]);
+            const tc = Number(tcM[1]);
+            if (th > tc && tc > 0) {
+                const etaPct = Number((100 * (1 - tc / th)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "general:carnot_thermal_efficiency",
+                    answer: `Analyzing **Carnot Reversible Heat Engine** ($T_H = ${th}\\text{ K}$, $T_C = ${tc}\\text{ K}$):\n\n` +
+                        `• **Maximum Carnot Thermal Efficiency ($\\eta = 1 - T_C / T_H$):** **${etaPct}%** $$\\eta = \\mathbf{${etaPct}\\%}$$`,
+                };
+            }
+        }
+    }
+    // Wave 138: Torricelli Inviscid Orifice Efflux Velocity (`v = sqrt(2 * g * h)`) Solver!
+    if (/\btorricelli\b|\borifice\b[\s\S]*\befflux\s+velocity\b/i.test(lo)) {
+        const hM = /\bdepth\s+(?:of\s+)?(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const gM = /\bgravity\s+(?:of\s+)?(\d+(?:\.\d+)?)\s*m\/s\^?2\b/i.exec(prompt);
+        if (hM) {
+            const h = Number(hM[1]);
+            const g = gM ? Number(gM[1]) : 9.81;
+            const v = Number(Math.sqrt(2 * g * h).toFixed(4));
+            return {
+                handled: true,
+                route: "general:torricelli_efflux_velocity",
+                answer: `Analyzing **Torricelli Orifice Discharge** ($h = ${h}\\text{ m}$, $g = ${g}\\text{ m/s}^2$):\n\n` +
+                    `• **Efflux Jet Velocity ($v = \\sqrt{2 g h}$):** $$v = \\mathbf{${v}\\text{ m/s}}$$`,
+            };
+        }
+    }
+    // Wave 139: Brewster Polarization Angle (`theta_B = atan(n2 / n1)`) Solver!
+    if (/\bbrewster(?:'s)?\s+(?:polarization\s+)?angle\b/i.test(lo)) {
+        const idxMatches = [...prompt.matchAll(/\b(?:refractive\s+index|n_?[12]\s*=)\s*(\d+(?:\.\d+)?)/gi)];
+        if (idxMatches.length >= 2) {
+            const n1 = Number(idxMatches[0][1]);
+            const n2 = Number(idxMatches[1][1]);
+            if (n1 > 0 && n2 > 0) {
+                const thB = Number(((Math.atan(n2 / n1) * 180) / Math.PI).toFixed(4));
+                return {
+                    handled: true,
+                    route: "general:brewster_polarization_angle",
+                    answer: `Analyzing **Brewster's Dielectric Reflection Law** ($n_1 = ${n1}$, $n_2 = ${n2}$):\n\n` +
+                        `• **Brewster Polarization Angle ($\\theta_B = \\arctan(n_2 / n_1)$):** $$\\theta_B = \\mathbf{${thB}^\\circ}$$`,
+                };
+            }
+        }
+    }
+    // Wave 140: Malus's Linear-Polarizer Transmitted Intensity (`I = I0 * cos^2(theta)`) Solver!
+    if (/\bmalus(?:'s)?\s+law\b|\banalyzer\b[\s\S]*\btransmitted\s+intensity\b/i.test(lo)) {
+        const iM = /\b(\d+(?:\.\d+)?)\s*w\/m\^?2\b/i.exec(prompt);
+        const aM = /\b(\d+(?:\.\d+)?)\s*(?:deg|degrees?|°)\b/i.exec(prompt);
+        if (iM && aM) {
+            const i0 = Number(iM[1]);
+            const th = Number(aM[1]);
+            const c = Math.cos((th * Math.PI) / 180);
+            const iOut = Number((i0 * c * c).toFixed(4));
+            return {
+                handled: true,
+                route: "general:malus_polarizer_intensity",
+                answer: `Analyzing **Malus's Linear-Polarizer Law** ($I_0 = ${i0}\\text{ W/m}^2$, $\\theta = ${th}^\\circ$):\n\n` +
+                    `• **Transmitted Intensity ($I = I_0 \\cos^2\\theta$):** **${iOut} W/m^2** $$I = \\mathbf{${iOut}\\text{ W/m}^2}$$`,
+            };
+        }
+    }
+    // Wave 141: Compton X-Ray Scattering Wavelength Shift (`delta_lambda = 2.42631 * (1 - cos(theta))`) Solver!
+    if (/\bcompton\b[\s\S]*\b(?:wavelength\s+shift|scattering)\b/i.test(lo)) {
+        const aM = /\b(?:angle(?:\s+of)?\s+)?(\d+(?:\.\d+)?)\s*(?:deg|degrees?|°)\b/i.exec(prompt);
+        if (aM) {
+            const th = Number(aM[1]);
+            const dLam = Number((2.42631023867 * (1 - Math.cos((th * Math.PI) / 180))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:compton_wavelength_shift",
+                answer: `Analyzing **Compton Relativistic Electron Scattering** ($\\theta = ${th}^\\circ$, $\\lambda_C = 2.4263\\text{ pm}$):\n\n` +
+                    `• **Compton Wavelength Shift ($\\Delta\\lambda = \\lambda_C(1 - \\cos\\theta)$):** $$\\Delta\\lambda = \\mathbf{${dLam}\\text{ pm}}$$`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&
@@ -3476,8 +3558,60 @@ export function tryPragmaticAndTradeoffReasoning(rawPrompt) {
                 `• **Compounding runway loss:** Even a 5° error in problem definition, left uncorrected for 4–6 months of heads-down building, burns prime runway on the wrong product.`,
         };
     }
-    // 3. Prioritization under overload ("how to prioritize features when everything feels urgent")
-    if (/\bprioritiz(?:e|ing)\b[\s\S]*?\b(?:urgent|features?|tasks?|everything|roadmap|backlog)\b/i.test(lo)) {
+    // 3. Prioritization & concrete task-list triage ("how to prioritize features when everything feels urgent" OR "help me prioritize: X, Y, and Z before Friday")
+    if (/\bprioritiz(?:e|ing)\b[\s\S]*?\b(?:urgent|features?|tasks?|everything|roadmap|backlog|left|still\s+have|before)\b/i.test(lo) ||
+        /\b(?:help\s+me\s+(?:prioritize|triage)|what\s+order\s+should\s+(?:i|we)\s+(?:tackle|fix|ship|do))\b/i.test(lo)) {
+        const listSpanM = /(?:still\s+have|between|tackle|prioritize\s*:\s*(?:we\s+still\s+have\s+)?|triage\s*:\s*(?:we\s+still\s+have\s+)?)([^.?!]+?)(?:\s+left\b|\s+before\s+[A-Za-z0-9_-]+|[.?!]|$)/i.exec(unwrapped);
+        const deadlineM = /\bbefore\s+([A-Za-z0-9][A-Za-z0-9 _-]{1,24}?)(?:[.?!]|$)/i.exec(unwrapped);
+        const rawItems = listSpanM
+            ? listSpanM[1]
+                .split(/\s*,\s*(?:and\s+)?|\s+and\s+/i)
+                .map((s) => s.replace(/^(?:we\s+still\s+have|i\s+still\s+have|have)\s+/i, "").trim())
+                .filter((s) => s.length >= 3 && s.length <= 80)
+            : [];
+        if (rawItems.length >= 2) {
+            const scoreItem = (item) => {
+                if (/\b(thermal|overheat|throttl|fire|safety|crash|corrupt|data\s+loss|security|auth|payment|billing|oom|deadlock|motor|power|voltage)\b/i.test(item)) {
+                    return {
+                        score: 300,
+                        tier: "P0 — Existential / Hardware / Safety Blocker",
+                        why: "Can physically halt the demo or cause irreversible failure under load; fix and burn-in test first.",
+                    };
+                }
+                if (/\b(flaky|reconnect|websocket|timeout|drop|disconnect|latency|race|sync|api|bug|error|broken|fail)\b/i.test(item)) {
+                    return {
+                        score: 200,
+                        tier: "P1 — Core Live-Demo Reliability",
+                        why: "Directly breaks interactive reliability during a live session; stabilize immediately after P0.",
+                    };
+                }
+                if (/\b(animation|landing\s+page|css|theme|color|icon|font|copy|polish|dark\s+mode|hover|transition|cosmetic)\b/i.test(item)) {
+                    return {
+                        score: 50,
+                        tier: "P2 — Deferrable Cosmetic Polish",
+                        why: "Zero impact on whether the core system works; timebox strictly to remaining slack or cut completely.",
+                    };
+                }
+                return {
+                    score: 120,
+                    tier: "P1.5 — Functional Scope",
+                    why: "Deliver once hard failure modes and live connectivity are locked.",
+                };
+            };
+            const ranked = rawItems
+                .map((item) => ({ item, ...scoreItem(item) }))
+                .sort((a, b) => b.score - a.score);
+            const deadlineNote = deadlineM ? ` before **${deadlineM[1].trim()}**` : "";
+            return {
+                handled: true,
+                route: "general:prioritization_protocol",
+                answer: `Triage order${deadlineNote} (ranked by **failure blast-radius $\\to$ live reliability $\\to$ cosmetic polish**, enforcing \`WIP = 1\`):\n\n` +
+                    ranked
+                        .map((r, i) => `${i + 1}. **${r.item}** (*${r.tier}*) — ${r.why}`)
+                        .join("\n") +
+                    `\n\nLock item **#1** end-to-end before touching **#${ranked.length}**; if time runs tight${deadlineNote}, cut P2 polish rather than shipping a thermally unstable or disconnecting demo.`,
+            };
+        }
         return {
             handled: true,
             route: "general:prioritization_protocol",

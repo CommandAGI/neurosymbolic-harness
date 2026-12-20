@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 20680;
+  const totalFamilies = 21808;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 220;
+    const kind = i % 232;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -3437,7 +3437,7 @@ async function main() {
           family: "wiedemann_franz_conductivity_and_repair",
         });
       }
-    } else {
+    } else if (kind === 219) {
       // 220. Fisher Logarithmic Series Distribution Mean Reconciliation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A logarithmic series distribution has parameter 0.5. Logarithmic series mean is 2.2.`;
@@ -3450,6 +3450,186 @@ async function main() {
             [`Logarithmic series mean is 1.4427`, r2.answer],
           ],
           family: "logarithmic_series_mean_and_repair",
+        });
+      }
+    } else if (kind === 220) {
+      // 221. Carnot Heat Engine Thermal Efficiency Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Carnot heat engine operates between hot reservoir 600 K and cold reservoir 300 K. Carnot thermal efficiency is 68%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Carnot thermal efficiency is 50%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Carnot heat engine spec: ${passage}`, conciseReportReply(r1)],
+            [`Carnot thermal efficiency is 50%`, r2.answer],
+          ],
+          family: "carnot_efficiency_and_repair",
+        });
+      }
+    } else if (kind === 221) {
+      // 222. Half-Normal Distribution Mean Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A half-normal distribution has scale 5. Half-normal mean is 5.2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Half-normal mean is 3.9894`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Half-Normal spec: ${passage}`, conciseReportReply(r1)],
+            [`Half-normal mean is 3.9894`, r2.answer],
+          ],
+          family: "half_normal_mean_and_repair",
+        });
+      }
+    } else if (kind === 222) {
+      // 223. Torricelli Inviscid Orifice Efflux Velocity Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An open reservoir tank discharges through an orifice at depth 5 m. Efflux velocity is 14.2 m/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Efflux velocity is 9.9045 m/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Torricelli orifice spec: ${passage}`, conciseReportReply(r1)],
+            [`Efflux velocity is 9.9045 m/s`, r2.answer],
+          ],
+          family: "torricelli_efflux_and_repair",
+        });
+      }
+    } else if (kind === 223) {
+      // 224. Borel Branching Total-Progeny Distribution Mean Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Borel distribution has branching parameter 0.6. Borel mean is 4.1.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Borel mean is 2.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Borel branching spec: ${passage}`, conciseReportReply(r1)],
+            [`Borel mean is 2.5`, r2.answer],
+          ],
+          family: "borel_branching_mean_and_repair",
+        });
+      }
+    } else if (kind === 224) {
+      // 225. Brewster Polarization Angle Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Unpolarized light travels from medium of refractive index 1.0 into dielectric of refractive index 1.5. Brewster angle is 45 deg.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Brewster angle is 56.3099 deg`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Brewster angle spec: ${passage}`, conciseReportReply(r1)],
+            [`Brewster angle is 56.3099 deg`, r2.answer],
+          ],
+          family: "brewster_polarization_angle_and_repair",
+        });
+      }
+    } else if (kind === 225) {
+      // 226. Skellam Poisson-Difference Variance Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Skellam distribution has first rate 7 and second rate 3. Skellam variance is 4.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Skellam variance is 10`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Skellam difference spec: ${passage}`, conciseReportReply(r1)],
+            [`Skellam variance is 10`, r2.answer],
+          ],
+          family: "skellam_variance_and_repair",
+        });
+      }
+    } else if (kind === 226) {
+      // 227. Malus Linear-Polarizer Transmitted Intensity Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Linearly polarized light of incident intensity 800 W/m^2 passes through an analyzer rotated by 60 deg. Transmitted intensity is 400 W/m^2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Transmitted intensity is 200 W/m^2`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Malus polarizer spec: ${passage}`, conciseReportReply(r1)],
+            [`Transmitted intensity is 200 W/m^2`, r2.answer],
+          ],
+          family: "malus_polarizer_intensity_and_repair",
+        });
+      }
+    } else if (kind === 227) {
+      // 228. Benford First-Digit Logarithmic Law Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Benford first-digit distribution in base 10 evaluates leading digit 1. Benford probability is 11.111%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Benford probability is 30.103%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Benford first-digit spec: ${passage}`, conciseReportReply(r1)],
+            [`Benford probability is 30.103%`, r2.answer],
+          ],
+          family: "benford_first_digit_and_repair",
+        });
+      }
+    } else if (kind === 228) {
+      // 229. Compton X-Ray Photon Scattering Shift Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An X-ray photon undergoes Compton scattering off a free electron at angle 90 deg. Compton wavelength shift is 4.8526 pm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Compton wavelength shift is 2.4263 pm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Compton scattering spec: ${passage}`, conciseReportReply(r1)],
+            [`Compton wavelength shift is 2.4263 pm`, r2.answer],
+          ],
+          family: "compton_scattering_shift_and_repair",
+        });
+      }
+    } else if (kind === 229) {
+      // 230. Chi(k) Euclidean Norm Distribution Mean Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A chi distribution has 2 degrees of freedom. Chi mean is 2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Chi mean is 1.2533`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Chi distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Chi mean is 1.2533`, r2.answer],
+          ],
+          family: "chi_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 230) {
+      // 231. Ideal Otto Cycle Thermal Efficiency Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An ideal Otto cycle engine has compression ratio 8 and adiabatic index 1.4. Otto thermal efficiency is 72%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Otto thermal efficiency is 56.4725%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Otto cycle spec: ${passage}`, conciseReportReply(r1)],
+            [`Otto thermal efficiency is 56.4725%`, r2.answer],
+          ],
+          family: "otto_cycle_efficiency_and_repair",
+        });
+      }
+    } else {
+      // 232. Ideal Brayton Gas-Turbine Cycle Thermal Efficiency Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An ideal Brayton gas-turbine cycle operates at pressure ratio 8 with adiabatic index 1.4. Brayton thermal efficiency is 62%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Brayton thermal efficiency is 44.7955%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Brayton cycle spec: ${passage}`, conciseReportReply(r1)],
+            [`Brayton thermal efficiency is 44.7955%`, r2.answer],
+          ],
+          family: "brayton_cycle_efficiency_and_repair",
         });
       }
     }

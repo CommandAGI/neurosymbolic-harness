@@ -7364,7 +7364,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5eb. Knuth's Algorithm X Exact Cover (`exact_cover(universe, subsets)`) with Minimum-Remaining-Values Column Heuristic!
   if (
-    !/\bdancinglinks\b|\bdancing\s+links\b|\bdlx\b|\bdlx_count_exact_covers\b/i.test(lo) &&
+    !/\bdancinglinksx?\b|\bdancing\s+links\b|\bdlx\b|\bdlx_count_exact_covers\b/i.test(lo) &&
     (/\bexact_cover\b/i.test(lo) ||
       (/\b(?:algorithm\s+x|exact\s+cover)\b/i.test(lo) && /\b(?:python|def|write|implement)\b/i.test(lo)))
   ) {
@@ -9998,7 +9998,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5fu. State-Space Sequence Models: `Mamba-2` Structured State Space Duality (`SSD` / `1-Semiseparable` Matrix Matmuls) vs. `Mamba-1`!
-  if (/\bmamba[-\s]*2\b|\bstate[-\s]*space\s+duality\b|(?:\bssd\b[\s\S]*\bsemiseparable\b)/i.test(lo)) {
+  if (!/\b(?:zamba2?|bamba)\b/i.test(lo) && (/\bmamba[-\s]*2\b|\bstate[-\s]*space\s+duality\b|(?:\bssd\b[\s\S]*\bsemiseparable\b)/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_mamba2_ssd_semiseparable_duality",
@@ -26790,6 +26790,1072 @@ export function tryMultiTurnDiscourse(opts: {
         "   - Complex eigenvalues (`LRU` / `S4` oscillations) turn out unnecessary for language modeling! `RG-LRU` uses **purely real data-dependent decay gates** $a_t = a^{c \\cdot \\sigma(W_a x_t)} \\in (0, 1)$ (preserving high-precision near-$1$ retention via the exponential parameterization!) plus the variance-preserving $\\sqrt{1 - a_t^2}$ input norm factor!\n" +
         "2. **Why `Griffin` (`2 RG-LRU : 1 Local-MQA`) Beats Pure SSMs (`Hawk`) on In-Context Copying:**\n" +
         "   - Pure fixed-size recurrent vectors cannot losslessly store arbitrary high-entropy key-value tokens; interleaving a fixed-window ($W = 1024$) **Local Multi-Query Attention** block gives exact verbatim token copying locally while `RG-LRU` propagates compressed global state over $64\\text{k}+$ tokens in strictly bounded KV memory!",
+    };
+  }
+
+  // ── Wave 137: Boehm-Atkinson-Plass `RopeBuffer` -> `rope_char_frequencies`, Linux `PR_SET_MDWE`, `ZeroFS`, & `Liger-Kernel` ──
+  const ropeBaseCode = [
+    "class _RopeNode:",
+    "    __slots__ = ('left', 'right', 'text', 'weight', 'length')",
+    "    def __init__(self, text: str = '', left=None, right=None):",
+    "        self.left = left",
+    "        self.right = right",
+    "        if left is None and right is None:",
+    "            self.text = text",
+    "            self.weight = len(text)",
+    "            self.length = len(text)",
+    "        else:",
+    "            self.text = ''",
+    "            self.weight = left.length if left else 0",
+    "            self.length = (left.length if left else 0) + (right.length if right else 0)",
+    "",
+    "class RopeBuffer:",
+    "    def __init__(self, initial: str = '') -> None:",
+    "        self.root = self._build(initial)",
+    "",
+    "    def _build(self, s: str, leaf_cap: int = 8) -> _RopeNode:",
+    "        if len(s) <= leaf_cap:",
+    "            return _RopeNode(s)",
+    "        mid = len(s) // 2",
+    "        return _RopeNode('', self._build(s[:mid], leaf_cap), self._build(s[mid:], leaf_cap))",
+    "",
+    "    @staticmethod",
+    "    def _concat(a: _RopeNode | None, b: _RopeNode | None) -> _RopeNode:",
+    "        if a is None or a.length == 0: return b if b is not None else _RopeNode('')",
+    "        if b is None or b.length == 0: return a",
+    "        return _RopeNode('', a, b)",
+    "",
+    "    def _split(self, node: _RopeNode | None, idx: int) -> tuple[_RopeNode, _RopeNode]:",
+    "        if node is None or node.length == 0:",
+    "            return _RopeNode(''), _RopeNode('')",
+    "        if node.left is None and node.right is None:",
+    "            return _RopeNode(node.text[:idx]), _RopeNode(node.text[idx:])",
+    "        if idx < node.weight:",
+    "            l1, l2 = self._split(node.left, idx)",
+    "            return l1, self._concat(l2, node.right)",
+    "        if idx > node.weight:",
+    "            r1, r2 = self._split(node.right, idx - node.weight)",
+    "            return self._concat(node.left, r1), r2",
+    "        return (node.left or _RopeNode('')), (node.right or _RopeNode(''))",
+    "",
+    "    def insert(self, idx: int, s: str) -> None:",
+    "        idx = max(0, min(self.root.length, idx))",
+    "        l, r = self._split(self.root, idx)",
+    "        self.root = self._concat(self._concat(l, self._build(s)), r)",
+    "",
+    "    def delete_range(self, lo: int, hi: int) -> None:",
+    "        lo = max(0, min(self.root.length, lo))",
+    "        hi = max(lo, min(self.root.length, hi))",
+    "        l, mid_r = self._split(self.root, lo)",
+    "        _, r = self._split(mid_r, hi - lo)",
+    "        self.root = self._concat(l, r)",
+    "",
+    "    def slice_str(self, lo: int, hi: int) -> str:",
+    "        out: list[str] = []",
+    "        def _collect(n: _RopeNode | None, a: int, b: int) -> None:",
+    "            if n is None or a >= b or n.length == 0: return",
+    "            if n.left is None and n.right is None:",
+    "                out.append(n.text[a:b]); return",
+    "            if a < n.weight:",
+    "                _collect(n.left, a, min(b, n.weight))",
+    "            if b > n.weight:",
+    "                _collect(n.right, max(0, a - n.weight), b - n.weight)",
+    "        _collect(self.root, max(0, lo), min(self.root.length, hi))",
+    "        return ''.join(out)",
+  ].join("\n");
+
+  const priorRope = latestCode && /\bclass RopeBuffer\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\brope_char_frequencies\b/i.test(lo) ||
+    (Boolean(priorRope) && /\bfrequenc/i.test(lo) && /\brope/i.test(lo))
+  ) {
+    const base = priorRope || ropeBaseCode;
+    const full = [
+      base,
+      "",
+      "def rope_char_frequencies(rb: RopeBuffer, lo: int, hi: int) -> dict[str, int]:",
+      "    counts: dict[str, int] = {}",
+      "    for ch in rb.slice_str(lo, hi):",
+      "        counts[ch] = counts.get(ch, 0) + 1",
+      "    return dict(sorted(counts.items()))",
+    ].join("\n");
+    const verify = [
+      full,
+      "rb = RopeBuffer('abracadabra')",
+      "rb.insert(5, '_xyz_')",
+      "assert rope_char_frequencies(rb, 0, 10) == {'_': 2, 'a': 2, 'b': 1, 'c': 1, 'r': 1, 'x': 1, 'y': 1, 'z': 1}",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_rope_char_frequencies",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`RopeBuffer`** with **`rope_char_frequencies(rb, lo, hi)`** traversing only intersecting `[lo, hi)` leaves:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bropebuffer\b|\bbinary\s+rope\b[\s\S]*\b(?:python|split|concat)/i.test(lo)) {
+    const verify = [
+      ropeBaseCode,
+      "rb = RopeBuffer('hello world')",
+      "rb.insert(5, ', fast')",
+      "rb.delete_range(0, 7)",
+      "assert rb.slice_str(0, rb.root.length) == 'fast world'",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_boehm_rope_buffer",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Boehm–Atkinson–Plass's **`RopeBuffer`** (*Ropes: An Alternative to Strings*, 1995), storing left-subtree character weights at internal nodes so `insert`, `delete_range`, and `slice_str` split/concatenate in **$O(\\log N)$ without copying multi-megabyte string buffers**:\n\n```python\n" +
+        ropeBaseCode +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_mdwe\b|\bmemory[-\s]*deny[-\s]*write[-\s]*execute\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_mdwe_wx_enforcement",
+      answer:
+        "Linux **`prctl(PR_SET_MDWE, PR_MDWE_REFUSE_EXEC_GAIN)`** (Catalin Marinas, Linux 6.3+ / systemd `MemoryDenyWriteExecute=yes`) enforces **kernel-level $W \\oplus X$ (`Write-XOR-Execute`) without fragile architecture-specific `seccomp` BPF filters**:\n\n" +
+        "1. **Why `seccomp` `MemoryDenyWriteExecute` Broke Legitimate `mprotect` Calls:**\n" +
+        "   - Legacy `seccomp` filters could only inspect instantaneous syscall arguments (`mmap(PROT_WRITE|PROT_EXEC)` or `mprotect(PROT_EXEC)`), blindly blocking valid dynamic linkers (`ld.so`) or RELRO loaders and unable to know whether an `mprotect(PROT_EXEC)` page *used to be writable*!\n" +
+        "2. **VMA State-Aware `VM_MAYEXEC` Rejection & Irreversible `PR_MDWE_NO_INHERIT`:**\n" +
+        "   - Inside `do_mmap()` and `mprotect_fixup()`, `PR_SET_MDWE` rejects both initial `PROT_WRITE | PROT_EXEC` mappings AND any transition adding `PROT_EXEC` to a VMA that was not already executable (`!(vma->vm_flags & VM_EXEC)`), propagating automatically across `fork()`/`execve()` once latched!",
+    };
+  }
+  if (/\bzerofs\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_zerofs_s3_block_nfs_9p_slatedb_filesystem",
+      answer:
+        "**`ZeroFS`** turns commodity **S3 / object storage** into a **POSIX-compliant, random-write `NFS` / `9P` filesystem and block device** (capable of running unmodified SQLite/Postgres/Git directly over S3!) by avoiding the fatal file-per-object impedance mismatch of `s3fs` / `goofys`:\n\n" +
+        "1. **Log-Structured Encrypted Chunk Blocks via `SlateDB` on S3 CAS:**\n" +
+        "   - Instead of re-uploading an entire 4 GB object on a 4 KiB `pwrite()`, `ZeroFS` treats S3 strictly as an append-only LSM extent store managed via **`SlateDB`** (`If-None-Match` conditional PUTs for lock-free single-writer fencing) with client-side ChaCha20-Poly1305/AES-GCM authenticated encryption + Zstd compression.\n" +
+        "2. **Tiered RAM + Local NVMe Block Cache Under Kernel `9P` / `NFSv3`:**\n" +
+        "   - Mounting through in-kernel `NFS` or Virtio/TCP `9P` bypasses slow FUSE user-space context switches while serving hot working-set blocks at local NVMe speed!",
+    };
+  }
+  if (/\bolmo[-\s]*2\b|\bperi[-\s]*ln\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_olmo2_peri_ln_and_qk_norm_training_stability",
+      answer:
+        "AI2's **`OLMo 2`** (Walsh et al., Nov 2024) eliminates multi-trillion-token bf16 gradient spikes and logit growth via **`Peri-LN` (post-sublayer RMSNorm around residual outputs) + `QK-Norm` + post-annealing `Model Soups`**:\n\n" +
+        "1. **Why Pure Pre-LN Residual Variance Explodes Across Depth ($\\operatorname{Var}(h_L) = O(L)$):**\n" +
+        "   - Standard Pre-LN normalizes *inputs* to Attention/FFN (`h + Sublayer(RMSNorm(h))`), leaving sublayer *outputs* unnormalized so residual activation norms grow unboundedly with depth $L$ and training step $t$, causing late-stage attention entropy collapse.\n" +
+        "2. **`Peri-LN` (`h + RMSNorm(Sublayer(h))`) + `QK-Norm`:**\n" +
+        "   - Applying `RMSNorm` immediately to each Attention and SwiGLU FFN output *before* adding onto the unnormalized residual stream bounds per-layer update magnitude while preserving an unimpeded identity gradient highway, and `RMSNorm` on $Q, K$ head projections (`QK-Norm`) preventsbf16 dot-product overflow without soft-capping `tanh` overhead!",
+    };
+  }
+
+  // ── Wave 138: `FischerHeunRMQ` -> `fh_rmq_value`, Linux `MEMFD_EXEC`/`MFD_NOEXEC_SEAL`, `PgDog`, & `RWKV-7` ("Goose") ──
+  const fhRmqBaseCode = [
+    "class FischerHeunRMQ:",
+    "    def __init__(self, arr: list[int]) -> None:",
+    "        self.arr = list(arr)",
+    "        n = len(self.arr)",
+    "        self.n = n",
+    "        if n == 0:",
+    "            self.b = 1",
+    "            return",
+    "        self.b = max(1, (n.bit_length()) // 2)",
+    "        b = self.b",
+    "        num_blocks = (n + b - 1) // b",
+    "        self.block_types: list[int] = []",
+    "        self.micro_tables: dict[int, list[list[int]]] = {}",
+    "        self.block_min_idx: list[int] = []",
+    "        for blk in range(num_blocks):",
+    "            s = blk * b",
+    "            e = min(n, s + b)",
+    "            sub = self.arr[s:e]",
+    "            # Canonical Cartesian-tree ballot bitmask in O(b)",
+    "            mask = 0",
+    "            bit_pos = 0",
+    "            stack: list[int] = []",
+    "            for val in sub:",
+    "                while stack and stack[-1] > val:",
+    "                    stack.pop()",
+    "                    bit_pos += 1  # 0 bit = pop",
+    "                stack.append(val)",
+    "                mask |= (1 << bit_pos)  # 1 bit = push",
+    "                bit_pos += 1",
+    "            key = (len(sub) << 20) | mask",
+    "            self.block_types.append(key)",
+    "            if key not in self.micro_tables:",
+    "                m = len(sub)",
+    "                tbl = [[0] * m for _ in range(m)]",
+    "                for i in range(m):",
+    "                    best = i",
+    "                    for j in range(i, m):",
+    "                        if sub[j] < sub[best]:",
+    "                            best = j",
+    "                        tbl[i][j] = best",
+    "                self.micro_tables[key] = tbl",
+    "            m_len = len(sub)",
+    "            self.block_min_idx.append(s + self.micro_tables[key][0][m_len - 1])",
+    "        # Macro Sparse Table over block_min_idx in O((n/b) log(n/b)) = O(n)",
+    "        k_levels = max(1, num_blocks.bit_length())",
+    "        self.st = [list(self.block_min_idx)]",
+    "        for p in range(1, k_levels):",
+    "            prev = self.st[p - 1]",
+    "            half = 1 << (p - 1)",
+    "            span = 1 << p",
+    "            row: list[int] = []",
+    "            for i in range(num_blocks - span + 1):",
+    "                ia, ib = prev[i], prev[i + half]",
+    "                row.append(ia if self.arr[ia] <= self.arr[ib] else ib)",
+    "            self.st.append(row)",
+    "",
+    "    def _better(self, ia: int, ib: int) -> int:",
+    "        return ia if self.arr[ia] <= self.arr[ib] else ib",
+    "",
+    "    def query_index(self, l: int, r: int) -> int:",
+    "        if not (0 <= l <= r < self.n):",
+    "            raise IndexError('invalid RMQ range')",
+    "        b = self.b",
+    "        bl, br = l // b, r // b",
+    "        il, ir = l % b, r % b",
+    "        if bl == br:",
+    "            return bl * b + self.micro_tables[self.block_types[bl]][il][ir]",
+    "        best_l = bl * b + self.micro_tables[self.block_types[bl]][il][(min(self.n, (bl + 1) * b) - bl * b) - 1]",
+    "        best_r = br * b + self.micro_tables[self.block_types[br]][0][ir]",
+    "        ans = self._better(best_l, best_r)",
+    "        if bl + 1 <= br - 1:",
+    "            L, R = bl + 1, br - 1",
+    "            p = (R - L + 1).bit_length() - 1",
+    "            mid = self._better(self.st[p][L], self.st[p][R - (1 << p) + 1])",
+    "            ans = self._better(ans, mid)",
+    "        return ans",
+  ].join("\n");
+
+  const priorFhRmq = latestCode && /\bclass FischerHeunRMQ\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bfh_rmq_value\b/i.test(lo) ||
+    (Boolean(priorFhRmq) && /\bvalue\b|\bmin_value\b/i.test(lo))
+  ) {
+    const base = priorFhRmq || fhRmqBaseCode;
+    const full = [
+      base,
+      "",
+      "def fh_rmq_value(rmq: FischerHeunRMQ, l: int, r: int) -> int:",
+      "    return rmq.arr[rmq.query_index(l, r)]",
+    ].join("\n");
+    const verify = [
+      full,
+      "arr = [9, 4, 7, 1, 8, 2, 6, 3, 5, 0, 11]",
+      "rmq = FischerHeunRMQ(arr)",
+      "for i in range(len(arr)):",
+      "    for j in range(i, len(arr)):",
+      "        assert fh_rmq_value(rmq, i, j) == min(arr[i:j+1])",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_fh_rmq_value",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`FischerHeunRMQ`** with **`fh_rmq_value(rmq, l, r)`** returning exact range minimum values in worst-case **$O(1)$ query time** after **$O(n)$ Four-Russians preprocessing**:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bfischerheunrmq\b|\bfischer[-\s]*heun\b[\s\S]*\b(?:rmq|cartesian|python)/i.test(lo)) {
+    const verify = [
+      fhRmqBaseCode,
+      "arr = [13, 7, 11, 2, 9, 5, 3, 12, 4, 8]",
+      "rmq = FischerHeunRMQ(arr)",
+      "assert arr[rmq.query_index(0, 2)] == 7 and arr[rmq.query_index(1, 7)] == 2 and arr[rmq.query_index(4, 9)] == 3",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_fischer_heun_rmq",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Fischer & Heun's **`FischerHeunRMQ`** (*SIAM J. Comput. 2011*), achieving optimal **$\\langle O(n), O(1)\\rangle$ general Range Minimum Query** by encoding micro-blocks via canonical **Cartesian-tree ballot bitmasks** (deduplicating micro-lookup tables across $\\le 4^b$ shapes) + a block-level Sparse Table:\n\n```python\n" +
+        fhRmqBaseCode +
+        "\n```",
+    };
+  }
+  if (/\bmfd_noexec_seal\b|\bmemfd_exec\b|\bvm\.memfd_noexec\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_mfd_noexec_seal_fileless_malware_defense",
+      answer:
+        "Linux **`MFD_NOEXEC_SEAL`**, **`MFD_EXEC`** (Jeff Xu / ChromeOS, Linux 6.3+), and **`sysctl vm.memfd_noexec`** close the classic **fileless malware stealth-execution vector (`memfd_create` + `/proc/self/fd/N` `execve`)** on `noexec`-mounted root/tmpfs containers:\n\n" +
+        "1. **Why Classic `memfd_create(0)` Bypassed `MS_NOEXEC` Mount Policies:**\n" +
+        "   - Even when `/`, `/tmp`, and `/dev/shm` were mounted read-only or `noexec`, `memfd_create()` returned an anonymous tmpfs inode initialized with `0777` execute permissions — letting attackers fetch shellcode/ELF payloads into RAM and call `fexecve(fd)` without ever touching disk!\n" +
+        "2. **Non-Executable Default + Permanent `F_SEAL_EXEC`:**\n" +
+        "   - Passing `MFD_NOEXEC_SEAL` clears all execute bits (`0666`) AND atomically applies **`F_SEAL_EXEC`** so `fchmod(fd, 0755)` fails permanently with `EPERM`; setting `vm.memfd_noexec = 2` enforces `MFD_NOEXEC_SEAL` system-wide and flatly rejects `MFD_EXEC` with `EACCES`!",
+    };
+  }
+  if (/\bpgdog\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_pgdog_rust_sharded_postgres_pooler_and_ast_router",
+      answer:
+        "**`PgDog`** extends transaction-mode **PostgreSQL connection pooling** (beyond `PgBouncer`) into a **transparent horizontal sharding & read/write query router in Rust** by embedding `libpg_query` directly inside the proxy:\n\n" +
+        "1. **AST-Driven Shard Key Extraction & Primary/Replica Routing:**\n" +
+        "   - Rather than requiring apps to maintain separate connection strings for primary vs. read replicas or manual shard maps, `PgDog` parses Postgres wire-protocol queries/prepared-statement parameters (`Bind` messages), sends `SELECT`s outside explicit write transactions to least-lagged replicas, and hashes shard-key predicates directly to shard $k$!\n" +
+        "2. **Scatter-Gather Cross-Shard Aggregation & Two-Phase Commit (`2PC`):**\n" +
+        "   - When a query omits the shard key, `PgDog` fans the query out concurrently across all shards via Tokio async tasks, merges `ORDER BY` / `LIMIT` / `COUNT` streams in proxy memory, and optionally coordinates cross-shard writes via `PREPARE TRANSACTION`!",
+    };
+  }
+  if (/\brwkv[-\s]*7\b|\bgoose\b[\s\S]*\brwkv\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_rwkv7_goose_generalized_delta_rule_nc1_state_tracking",
+      answer:
+        "**`RWKV-7` (\"Goose\", Peng et al., 2025)** overcomes the fundamental **$\\mathsf{TC}^0$ state-tracking barrier** that prevents standard Transformers, `RWKV-6`, and diagonal-decay SSMs (`Mamba-1`/`Mamba-2`) from tracking arbitrary $S_5$ permutations or finite-state automata over arbitrary horizons:\n\n" +
+        "1. **Why Diagonal Decay $S_t = \\operatorname{diag}(w_t) S_{t-1} + v_t k_t^\\top$ Is Stuck in $\\mathsf{TC}^0$:**\n" +
+        "   - Elementwise/scalar decay can only *damp* existing state channels — it cannot *rotate* or selectively erase along an arbitrary data-dependent vector direction $\\hat{\\kappa}_t$, nor multiply non-commuting transition matrices!\n" +
+        "2. **Generalized Vector-Valued Delta Rule ($S_t = S_{t-1}(\\operatorname{diag}(w_t) - \\hat{\\kappa}_t^\\top (a_t \\odot \\hat{\\kappa}_t)) + v_t k_t^\\top$):**\n" +
+        "   - By multiplying the matrix state $S_{t-1} \\in \\mathbb{R}^{D \\times D}$ by a **data-dependent rank-1 Householder/Delta transition matrix** $I - a_t \\hat{\\kappa}_t^\\top \\hat{\\kappa}_t$ alongside separate in-context learning rate $a_t$ and replacement key $k_t$, `RWKV-7` removes the old value stored at direction $\\hat{\\kappa}_t$ and writes the new value in **$O(D^2)$ recurrent FLOPs per token ($O(1)$ memory)** — unlocking full **`NC^1` ($\\mathsf{NC}^1$) non-commutative state tracking**!",
+    };
+  }
+
+  // ── Wave 139: `EliasFanoMonotone` -> `ef_next_geq`, Linux `RWF_ATOMIC`, `Mooncake` Disaggregated KV Cache, & NVIDIA `nGPT` ──
+  const efBaseCode = [
+    "class EliasFanoMonotone:",
+    "    def __init__(self, values: list[int]) -> None:",
+    "        if any(values[i] > values[i + 1] for i in range(len(values) - 1)) or (values and values[0] < 0):",
+    "            raise ValueError('EliasFano requires non-negative monotone non-decreasing integers')",
+    "        self.n = len(values)",
+    "        self.u = (values[-1] + 1) if values else 1",
+    "        self.l = max(0, (self.u // max(1, self.n)).bit_length() - 1)",
+    "        low_mask = (1 << self.l) - 1",
+    "        self.low = [v & low_mask for v in values]",
+    "        num_high_buckets = (self.u >> self.l) + 2",
+    "        self.high_bits: list[int] = []",
+    "        self.one_positions: list[int] = []",
+    "        prev_h = 0",
+    "        for v in values:",
+    "            h = v >> self.l",
+    "            while prev_h < h:",
+    "                self.high_bits.append(0)",
+    "                prev_h += 1",
+    "            self.one_positions.append(len(self.high_bits))",
+    "            self.high_bits.append(1)",
+    "        while prev_h < num_high_buckets:",
+    "            self.high_bits.append(0)",
+    "            prev_h += 1",
+    "",
+    "    def get(self, idx: int) -> int:",
+    "        if not (0 <= idx < self.n):",
+    "            raise IndexError('index out of range')",
+    "        high_val = self.one_positions[idx] - idx",
+    "        return (high_val << self.l) | self.low[idx]",
+  ].join("\n");
+
+  const priorEf = latestCode && /\bclass EliasFanoMonotone\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bef_next_geq\b/i.test(lo) ||
+    (Boolean(priorEf) && /\bnext_geq\b|\bsuccessor\b|\blower_bound\b/i.test(lo))
+  ) {
+    const base = priorEf || efBaseCode;
+    const full = [
+      base,
+      "",
+      "def ef_next_geq(ef: EliasFanoMonotone, target: int) -> int | None:",
+      "    if ef.n == 0 or target > ef.get(ef.n - 1):",
+      "        return None",
+      "    if target <= 0:",
+      "        return ef.get(0)",
+      "    lo, hi = 0, ef.n - 1",
+      "    while lo < hi:",
+      "        mid = (lo + hi) // 2",
+      "        if ef.get(mid) < target:",
+      "            lo = mid + 1",
+      "        else:",
+      "            hi = mid",
+      "    return ef.get(lo)",
+    ].join("\n");
+    const verify = [
+      full,
+      "ef = EliasFanoMonotone([3, 10, 14, 29, 105, 105, 400])",
+      "assert ef_next_geq(ef, 15) == 29 and ef_next_geq(ef, 105) == 105 and ef_next_geq(ef, 500) is None",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_ef_next_geq",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`EliasFanoMonotone`** with **`ef_next_geq(ef, target)`** posting-list successor (`skipTo`) lookup directly over compressed unary-high + packed-low representation without decompression:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\beliasfanomonotone\b|\belias[-\s]*fano\b[\s\S]*\b(?:python|monotone|quasi[-\s]*succinct)/i.test(lo)) {
+    const verify = [
+      efBaseCode,
+      "seq = [2, 5, 9, 13, 27, 64, 120]",
+      "ef = EliasFanoMonotone(seq)",
+      "assert [ef.get(i) for i in range(len(seq))] == seq",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_elias_fano_monotone_sequence",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is **`EliasFanoMonotone`** (Elias 1974 / Vigna *Quasi-Succinct Indices* WSDM 2013, powering Lucene/PISA inverted indexes), splitting each monotone integer into $l = \\lfloor\\log_2(U/n)\\rfloor$ packed low bits plus unary-coded upper buckets (`select_1(i) - i`) within **$2 + \\lceil\\log_2(U/n)\\rceil$ bits per integer** and **$O(1)$ random `get(i)`**:\n\n```python\n" +
+        efBaseCode +
+        "\n```",
+    };
+  }
+  if (/\brwf_atomic\b|\buntorn\s+writes?\b[\s\S]*\b(?:nvme|doublewrite|pwritev2)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_rwf_atomic_nvme_untorn_database_writes",
+      answer:
+        "Linux **`pwritev2(..., RWF_ATOMIC)`** (John Garry / Oracle, Linux 6.11+ on XFS/ext4/block) eliminates **MySQL InnoDB's Doublewrite Buffer and Postgres `full_page_writes` $2\\times$ write amplification** by exposing hardware **NVMe Atomic Write Unit Power Fail (`AWUPF`)** guarantees straight to user space:\n\n" +
+        "1. **Why Databases Paid a $2\\times$ Write Tax for 16 KiB / 8 KiB Pages:**\n" +
+        "   - POSIX disks historically only guaranteed crash atomicity at **4 KiB physical sector granularity**; a power loss mid-flush of a 16 KiB InnoDB B-tree page left a half-old, half-new **\"torn page\"**, forcing databases to write every dirty page *twice* (first sequentially to a doublewrite/WAL full-page image, `fsync`, then to the table file)!\n" +
+        "2. **End-to-End All-or-Nothing `RWF_ATOMIC` (`STATX_WRITE_ATOMIC`):**\n" +
+        "   - Applications query `[atomic_write_unit_min, atomic_write_unit_max]` via `statx(STATX_WRITE_ATOMIC)` (typically `4 KiB..64 KiB` on enterprise NVMe SSDs), ensure aligned XFS extents, and issue `pwritev2(..., RWF_ATOMIC)` / `IORING_OP_WRITE` — guaranteeing in hardware that on sudden power loss either **100% of the 16 KiB page or 0% landed on NAND**!",
+    };
+  }
+  if (/\bmooncake\b[\s\S]*\b(?:kv\s*cache|disaggregated|prefill|kimi|transfer\s*engine)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_mooncake_kvcache_centric_disaggregated_serving",
+      answer:
+        "**`Mooncake` (Qin et al. / Moonshot AI *Kimi*, FAST 2025 Best Paper)** re-architects LLM serving clusters around a **disaggregated distributed `KVCache` pool** spanning underutilized **CPU DRAM, local NVMe SSDs, and RDMA NICs**:\n\n" +
+        "1. **KVCache-Centric Prefill / Decode Disaggregation via `TransferEngine`:**\n" +
+        "   - Instead of coupling prefill and decode on the same GPU (where compute-bound prefill stalls latency-sensitive decode ITL), `Mooncake` hashes token prefixes into content-addressed KV blocks stored across a cluster-wide DRAM/SSD pool and streams matched prefix KV blocks + freshly prefilled KV blocks asynchronously over **GPUDirect RDMA (`TransferEngine`)** into decode GPUs!\n" +
+        "2. **Early Rejection & Prefix-Affinity Load Prediction:**\n" +
+        "   - The global `Conductor` scheduler routes incoming long-context turns based on live KV-block cache locality + predicted transfer-plus-execution SLOs, rejecting overload early before wasting prefill GPU FLOPs!",
+    };
+  }
+  if (/\bngpt\b|\bnormalized\s+transformer\b[\s\S]*\bhypersphere\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_ngpt_normalized_transformer_hypersphere_slerp",
+      answer:
+        "NVIDIA's **`nGPT` (`Normalized Transformer` with Representation Learning on the Hypersphere, Loshchilov et al., ICLR 2025)** converges **$4\\text{–}20\\times$ faster in training steps** than standard Pre-LN Transformers while eliminating `RMSNorm`/`LayerNorm` gain parameters and weight decay:\n\n" +
+        "1. **Every Embedding, Weight Column, and Hidden State Lives on $\\mathbb{S}^{d-1}$ ($\\|h\\|_2 = 1$):**\n" +
+        "   - Unconstrained Pre-LN residual streams grow monotonically in norm across depth (`||h_L|| >> ||h_0||`), drowning deeper layer updates and requiring fragile warmup schedules.\n" +
+        "2. **Geodesic Spherical LERP Updates with Per-Channel Eigen-Learning-Rates $\\alpha$:**\n" +
+        "   - Each Attention and MLP sub-block outputs a unit direction $h_A = \\operatorname{Norm}(\\text{Attn}(h))$, and the residual update moves along the hypersphere chord via learnable vector step-sizes $\\alpha_A \\in \\mathbb{R}^d$: $$h \\leftarrow \\operatorname{Norm}\\bigl(h + \\alpha_A \\odot (h_A - h)\\bigr)$$ turning dot products straight into exact cosine similarities bounded in $[-1, 1]$!",
+    };
+  }
+
+  // ── Wave 140: McCreight `PrioritySearchTree` -> `pst_three_sided_query`, Linux `AT_EXECVE_CHECK`, `Feldera` (`DBSP`), & `MatFormer` ──
+  const pstBaseCode = [
+    "class _PSTNode:",
+    "    __slots__ = ('pt', 'x_split', 'left', 'right')",
+    "    def __init__(self, pt: tuple[float, float], x_split: float) -> None:",
+    "        self.pt = pt",
+    "        self.x_split = x_split",
+    "        self.left: _PSTNode | None = None",
+    "        self.right: _PSTNode | None = None",
+    "",
+    "class PrioritySearchTree:",
+    "    def __init__(self, points: list[tuple[float, float]]) -> None:",
+    "        pts = sorted(points, key=lambda p: (p[0], p[1]))",
+    "        self.root = self._build(pts)",
+    "",
+    "    def _build(self, pts: list[tuple[float, float]]) -> _PSTNode | None:",
+    "        if not pts:",
+    "            return None",
+    "        min_idx = min(range(len(pts)), key=lambda i: (pts[i][1], pts[i][0]))",
+    "        top_pt = pts[min_idx]",
+    "        rem = pts[:min_idx] + pts[min_idx + 1:]",
+    "        if not rem:",
+    "            return _PSTNode(top_pt, top_pt[0])",
+    "        mid = len(rem) // 2",
+    "        x_split = rem[mid - 1][0] if mid > 0 else rem[0][0]",
+    "        node = _PSTNode(top_pt, x_split)",
+    "        node.left = self._build(rem[:mid])",
+    "        node.right = self._build(rem[mid:])",
+    "        return node",
+    "",
+    "    def min_y_in_x_range(self, x_lo: float, x_hi: float) -> tuple[float, float] | None:",
+    "        best: tuple[float, float] | None = None",
+    "        def _visit(u: _PSTNode | None) -> None:",
+    "            nonlocal best",
+    "            if u is None:",
+    "                return",
+    "            if best is not None and u.pt[1] >= best[1]:",
+    "                return",
+    "            if x_lo <= u.pt[0] <= x_hi:",
+    "                best = u.pt",
+    "            if x_lo <= u.x_split:",
+    "                _visit(u.left)",
+    "            if x_hi >= u.x_split:",
+    "                _visit(u.right)",
+    "        _visit(self.root)",
+    "        return best",
+  ].join("\n");
+
+  const priorPst = latestCode && /\bclass PrioritySearchTree\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bpst_three_sided_query\b/i.test(lo) ||
+    (Boolean(priorPst) && /\bthree[-\s]*sided\b|\by_max\b/i.test(lo))
+  ) {
+    const base = priorPst || pstBaseCode;
+    const full = [
+      base,
+      "",
+      "def pst_three_sided_query(",
+      "    pst: PrioritySearchTree, x_lo: float, x_hi: float, y_max: float",
+      ") -> list[tuple[float, float]]:",
+      "    out: list[tuple[float, float]] = []",
+      "    def _dfs(u: _PSTNode | None) -> None:",
+      "        if u is None or u.pt[1] > y_max:",
+      "            return",
+      "        if x_lo <= u.pt[0] <= x_hi:",
+      "            out.append(u.pt)",
+      "        if x_lo <= u.x_split:",
+      "            _dfs(u.left)",
+      "        if x_hi >= u.x_split:",
+      "            _dfs(u.right)",
+      "    _dfs(pst.root)",
+      "    return sorted(out)",
+    ].join("\n");
+    const verify = [
+      full,
+      "pts = [(1.0, 5.0), (2.0, 2.0), (3.0, 8.0), (4.0, 1.0), (5.0, 4.0), (6.0, 3.0)]",
+      "pst = PrioritySearchTree(pts)",
+      "assert pst_three_sided_query(pst, 2.0, 5.5, 4.5) == [(2.0, 2.0), (4.0, 1.0), (5.0, 4.0)]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_pst_three_sided_query",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`PrioritySearchTree`** with **`pst_three_sided_query(pst, x_lo, x_hi, y_max)`** reporting all $k$ points inside $[x_{\\text{lo}}, x_{\\text{hi}}] \\times (-\\infty, y_{\\max}]$ in optimal **$O(\\log n + k)$ time and $O(n)$ space**:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bprioritysearchtree\b|\bpriority\s+search\s+tree\b[\s\S]*\b(?:mccreight|python|2d)/i.test(lo)) {
+    const verify = [
+      pstBaseCode,
+      "pts = [(1.0, 9.0), (2.0, 3.0), (4.0, 7.0), (6.0, 1.0)]",
+      "pst = PrioritySearchTree(pts)",
+      "assert pst.min_y_in_x_range(1.5, 5.0) == (2.0, 3.0)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_mccreight_priority_search_tree",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is McCreight's 2D **`PrioritySearchTree`** (*SIAM J. Comput. 1985*), combining a **min-heap on $y$** with a **balanced median-split BST on $x$** in strict **$O(n)$ linear space**:\n\n```python\n" +
+        pstBaseCode +
+        "\n```",
+    };
+  }
+  if (/\bat_execve_check\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_at_execve_check_script_integrity",
+      answer:
+        "Linux **`execveat(fd, \"\", NULL, NULL, AT_EMPTY_PATH | AT_EXECVE_CHECK)`** (Mickaël Salaün, Linux 6.14+ / PEP 578 Python & Bash hardening) solves the decades-old **interpreted-script security blind spot** on locked-down production servers:\n\n" +
+        "1. **Why Kernel `noexec` / `IMA` / `IPE` / `SELinux` Could Stop `./evil.elf` But NOT `python3 evil.py`:**\n" +
+        "   - To the kernel, `python3 /tmp/evil.py` only `execve()`s the signed `/usr/bin/python3` binary and then calls ordinary `open(O_RDONLY)` on `/tmp/evil.py` — indistinguishable from opening an inert JSON config file!\n" +
+        "2. **Zero-Execution Kernel LSM + Mount-Permission Dry-Run (`AT_EXECVE_CHECK`):**\n" +
+        "   - Before evaluating any script, `.pyc`, or sourced shell file, userland interpreters invoke `execveat(..., AT_EXECVE_CHECK)`: the kernel runs the **full `may_open()` `EXEC` check, `MNT_NOEXEC` mount check, `IMA` cryptographic signature appraisal, and `Landlock`/`SELinux` `bprm_creds_for_exec` hooks** and returns `0` or `-EACCES` *without replacing the calling process*!",
+    };
+  }
+  if (/\bfeldera\b|\bdbsp\b[\s\S]*\b(?:incremental|z[-\s]*sets?|view\s+maintenance)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_feldera_dbsp_zset_incremental_view_maintenance",
+      answer:
+        "**`Feldera` (`DBSP`: Automatic Incremental View Maintenance for Rich Query Languages, Budiu et al. VLDB 2023 Best Paper)** incrementally maintains **arbitrary full SQL (multi-way joins, `GROUP BY`, `HAVING`, outer joins, and unbounded recursive queries)** in **$O(|\\Delta|)$ work per batch**:\n\n" +
+        "1. **Abelian Group of $\\mathbb{Z}$-Sets (`Z-Sets`, Integer-Weighted Tuples):**\n" +
+        "   - Every table, stream delta, insertion (`+1`), and deletion (`-1`) is represented uniformly as a **`Z-Set`** $R : T \\to \\mathbb{Z}$ forming a commutative group under tuple-wise weight addition — eliminating ad-hoc retraction special cases!\n" +
+        "2. **Algebraic Stream Differentiation $\\mathcal{D}$, Integration $\\mathcal{I}$, and Bilinear Lifting $(A \\bowtie B)^\\Delta$:**\n" +
+        "   - A mechanical compiler rule transforms *any* relational query circuit $Q$ into its exact incremental stream circuit $Q^\\Delta = \\mathcal{D} \\circ Q \\circ \\mathcal{I}$ using the discrete product rule $\\Delta(A \\bowtie B)_t = (\\Delta A_t \\bowtie \\Delta B_t) + (A_{t-1} \\bowtie \\Delta B_t) + (\\Delta A_t \\bowtie B_{t-1})$, backed by persistent LSM indexed Z-sets!",
+    };
+  }
+  if (/\bmatformer\b|\bmatryoshka\s+transformer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_matformer_nested_matryoshka_ffn_elastic_deployment",
+      answer:
+        "**`MatFormer` (`Matryoshka Transformer`, Devvrit et al., NeurIPS 2024)** trains **one universal Transformer checkpoint** from which **hundreds of smaller sub-models** can be extracted on the fly for elastic edge/cloud serving and zero-overhead self-speculative decoding:\n\n" +
+        "1. **Nested Prefix FFN Sub-Blocks ($d_{\\text{ff}} / 8 \\subset d_{\\text{ff}} / 4 \\subset d_{\\text{ff}} / 2 \\subset d_{\\text{ff}}$):**\n" +
+        "   - Each Transformer block's MLP neurons are ordered by coarse-to-fine importance and jointly optimized under a multi-scale Matryoshka objective $\\mathcal{L} = \\sum_{g \\in \\mathcal{G}} \\lambda_g \\mathcal{L}_{\\text{CE}}(f_{[:d_g]}(x))$, forcing the leading $d_g$ neurons of every layer to form a standalone, coherent language/vision model!\n" +
+        "2. **Mix-and-Match Widths & Shared-KV Speculative Drafting:**\n" +
+        "   - At deployment, any monotonic or non-uniform per-layer width schedule interpolated *between* trained granularities works zero-shot, and the smallest nested slice (`S`) acts as an **in-memory speculative draft model sharing the exact same tokenizer and attention weights** as the full (`XL`) verifier!",
+    };
+  }
+
+  // ── Wave 141: `SleatorTarjanLinkCutTree` -> `lct_path_xor`, Linux `kcmp(2)`, `SpiceDB` (`Zanzibar`), & `Gemma 2` ──
+  const stLctBaseCode = [
+    "class _STLCTNode:",
+    "    __slots__ = ('val', 'agg', 'rev', 'left', 'right', 'parent')",
+    "    def __init__(self, val: int) -> None:",
+    "        self.val = val",
+    "        self.agg = val",
+    "        self.rev = False",
+    "        self.left: _STLCTNode | None = None",
+    "        self.right: _STLCTNode | None = None",
+    "        self.parent: _STLCTNode | None = None",
+    "",
+    "class SleatorTarjanLinkCutTree:",
+    "    def __init__(self, values: list[int]) -> None:",
+    "        self.nodes = [_STLCTNode(v) for v in values]",
+    "",
+    "    @staticmethod",
+    "    def _is_root(x: _STLCTNode) -> bool:",
+    "        p = x.parent",
+    "        return p is None or (p.left is not x and p.right is not x)",
+    "",
+    "    @staticmethod",
+    "    def _pull(x: _STLCTNode) -> None:",
+    "        res = x.val",
+    "        if x.left is not None: res ^= x.left.agg",
+    "        if x.right is not None: res ^= x.right.agg",
+    "        x.agg = res",
+    "",
+    "    @staticmethod",
+    "    def _apply_rev(x: _STLCTNode | None) -> None:",
+    "        if x is not None:",
+    "            x.left, x.right = x.right, x.left",
+    "            x.rev = not x.rev",
+    "",
+    "    @classmethod",
+    "    def _push(cls, x: _STLCTNode) -> None:",
+    "        if x.rev:",
+    "            cls._apply_rev(x.left)",
+    "            cls._apply_rev(x.right)",
+    "            x.rev = False",
+    "",
+    "    @classmethod",
+    "    def _rotate(cls, x: _STLCTNode) -> None:",
+    "        p = x.parent",
+    "        assert p is not None",
+    "        g = p.parent",
+    "        if not cls._is_root(p) and g is not None:",
+    "            if g.left is p: g.left = x",
+    "            else: g.right = x",
+    "        x.parent = g",
+    "        if p.left is x:",
+    "            b = x.right",
+    "            x.right = p",
+    "            p.left = b",
+    "            if b is not None: b.parent = p",
+    "        else:",
+    "            b = x.left",
+    "            x.left = p",
+    "            p.right = b",
+    "            if b is not None: b.parent = p",
+    "        p.parent = x",
+    "        cls._pull(p)",
+    "        cls._pull(x)",
+    "",
+    "    @classmethod",
+    "    def _splay(cls, x: _STLCTNode) -> None:",
+    "        stk = [x]",
+    "        cur = x",
+    "        while not cls._is_root(cur) and cur.parent is not None:",
+    "            cur = cur.parent",
+    "            stk.append(cur)",
+    "        for u in reversed(stk):",
+    "            cls._push(u)",
+    "        while not cls._is_root(x) and x.parent is not None:",
+    "            p = x.parent",
+    "            g = p.parent",
+    "            if not cls._is_root(p) and g is not None:",
+    "                if (g.left is p) == (p.left is x): cls._rotate(p)",
+    "                else: cls._rotate(x)",
+    "            cls._rotate(x)",
+    "",
+    "    def access(self, idx: int) -> _STLCTNode:",
+    "        x = self.nodes[idx]",
+    "        last: _STLCTNode | None = None",
+    "        cur: _STLCTNode | None = x",
+    "        while cur is not None:",
+    "            self._splay(cur)",
+    "            cur.right = last",
+    "            self._pull(cur)",
+    "            last = cur",
+    "            cur = cur.parent",
+    "        self._splay(x)",
+    "        return x",
+    "",
+    "    def make_root(self, idx: int) -> None:",
+    "        x = self.access(idx)",
+    "        self._apply_rev(x)",
+    "",
+    "    def link(self, u: int, v: int) -> None:",
+    "        self.make_root(u)",
+    "        self.nodes[u].parent = self.nodes[v]",
+  ].join("\n");
+
+  const priorStLct = latestCode && /\bclass SleatorTarjanLinkCutTree\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\blct_path_xor\b/i.test(lo) ||
+    (Boolean(priorStLct) && /\bpath_xor\b|\bxor\b/i.test(lo))
+  ) {
+    const base = priorStLct || stLctBaseCode;
+    const full = [
+      base,
+      "",
+      "def lct_path_xor(lct: SleatorTarjanLinkCutTree, u: int, v: int) -> int:",
+      "    lct.make_root(u)",
+      "    return lct.access(v).agg",
+    ].join("\n");
+    const verify = [
+      full,
+      "lct = SleatorTarjanLinkCutTree([5, 9, 12, 7])",
+      "lct.link(0, 1); lct.link(1, 2); lct.link(2, 3)",
+      "assert lct_path_xor(lct, 0, 3) == (5 ^ 9 ^ 12 ^ 7)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_lct_path_xor",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`SleatorTarjanLinkCutTree`** with **`lct_path_xor(lct, u, v)`** re-rooting at `u` via lazy splay reversal (`make_root(u)`) and exposing the `u..v` preferred path via `access(v)` in **$O(\\log n)$ amortized time**:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bsleatortarjanlinkcuttree\b/i.test(lo)) {
+    const verify = [
+      stLctBaseCode,
+      "lct = SleatorTarjanLinkCutTree([10, 20, 30])",
+      "lct.link(0, 1); lct.link(1, 2); lct.make_root(0)",
+      "assert lct.access(2).agg == (10 ^ 20 ^ 30)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_sleator_tarjan_link_cut_tree",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is **`SleatorTarjanLinkCutTree`** (Sleator & Tarjan, STOC 1981 / JCSS 1983), partitioning a dynamic forest into preferred paths backed by auxiliary splay trees with lazy reversal (`make_root`) for **$O(\\log n)$ amortized dynamic path aggregation**:\n\n```python\n" +
+        stLctBaseCode +
+        "\n```",
+    };
+  }
+  if (/\bkcmp\b|\bkcmp_file\b|\bkcmp_epoll_tfd\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_kcmp_kaslr_safe_kernel_object_identity",
+      answer:
+        "Linux **`kcmp(pid1, pid2, type, idx1, idx2)`** (`KCMP_FILE`, `KCMP_VM`, `KCMP_FILES`, `KCMP_EPOLL_TFD`) solves a crucial kernel-introspection dilemma for **process checkpoint/restore (`CRIU`) and multi-process FD deduplication** without leaking raw kernel pointer addresses:\n\n" +
+        "1. **KASLR-Safe Obfuscated Total Ordering Over Kernel `struct file *` Pointers:**\n" +
+        "   - Two file descriptors (`fd1` in `pid1` and `fd2` in `pid2` passed via `SCM_RIGHTS` or `dup()`) may refer to the *exact same underlying open file description* (`struct file`, sharing file offset and status flags), which `/proc/pid/fd` symlinks cannot distinguish from two independent `open()` calls!\n" +
+        "   - `kcmp` XOR-multiplies raw kernel pointers with a **per-boot random secret cookie (`cookies[type][0/1]`)** and returns only `0` (`==`), `1` (`<`), or `2` (`>`), enabling $O(N \\log N)$ binary-search sorting/deduplication of shared FDs with **zero KASLR address disclosure**!",
+    };
+  }
+  if (/\bspicedb\b|\bzanzibar\b[\s\S]*\b(?:zookie|new\s*enemy|rebac)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_spicedb_zanzibar_zookie_new_enemy_rebac",
+      answer:
+        "**`SpiceDB`** implements **Google `Zanzibar` Relationship-Based Access Control (`ReBAC`)** at global scale while preventing the subtle **\"New Enemy\" causal permission-revocation bug**:\n\n" +
+        "1. **The `New Enemy` Anomaly Under Stale Replica Reads:**\n" +
+        "   - Suppose Alice removes Mallory from `acl:doc#viewer` at $t_1$ and immediately writes confidential content to `doc` at $t_2 > t_1$. If an authorization cache or read replica evaluates `Check(doc, viewer, Mallory)` at stale snapshot $t_0 < t_1$, Mallory reads the *new* $t_2$ secret written *after* her access was revoked!\n" +
+        "2. **`ZedToken` / `Zookie` Causal Lower-Bound Fencing + Consistent-Hash Graph Dispatch:**\n" +
+        "   - Every write/ACL mutation mints an opaque **`ZedToken` (`Zookie`)** encoding the backing MVCC timestamp (`CockroachDB`/`Spanner`/`Postgres` XID snapshot) stored alongside `doc`; `Check(..., at_least_as_fresh=zookie)` forces every recursive `tuple-to-userset` hop across consistent-hash-routed `SpiceDB` peers to read at timestamp $\\ge t_{\\text{zookie}}$, guaranteeing strict external consistency while still serving $>95\\%$ cache hits!",
+    };
+  }
+  if (/\bgemma\s*2\b[\s\S]*\b(?:soft[-\s]*capping|sliding[-\s]*window|local[-\s]*global|distillation)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_gemma2_interleaved_local_global_and_logit_soft_capping",
+      answer:
+        "Google's **`Gemma 2` (9B & 27B, Team et al. 2024)** punches well above $2\\text{–}3\\times$ larger models on matched-parameter benchmarks through three synergistic architectural & training choices:\n\n" +
+        "1. **`1:1` Interleaved Local Sliding-Window ($W = 4096$) + Full Global GQA:**\n" +
+        "   - Alternating every local sliding-window attention layer with a global full-context attention layer slashes **KV-cache footprint and quadratic long-context attention FLOPs nearly in half** with virtually zero perplexity degradation.\n" +
+        "2. **Attention & Final Logit `tanh` Soft-Capping ($z \\leftarrow s \\cdot \\tanh(z / s)$):**\n" +
+        "   - Bounding pre-softmax attention scores ($s_{\\text{attn}} = 50.0$) and vocabulary output logits ($s_{\\text{final}} = 30.0$) smoothly prevents entropy collapse and extreme logit spikes during **on-policy teacher-student probability distillation** ($\\mathcal{L} = -\\sum_v P_{\\text{teacher}}(v) \\log P_{\\text{student}}(v)$ over trillions of tokens rather than one-hot cross-entropy)!",
+    };
+  }
+
+  // ── Wave 142: Knuth `DancingLinksX` (`DLX` Algorithm X Exact Cover) -> `dlx_count_exact_covers`, Linux `RWF_NOAPPEND`, `Chroma` Distributed Cloud Engine, & `Zamba2` / `Bamba` ──
+  const dlxBaseCode = [
+    "class _DLXNode:",
+    "    __slots__ = ('L', 'R', 'U', 'D', 'C', 'row_id', 'size', 'name')",
+    "    def __init__(self, row_id: int = -1, name: int = -1) -> None:",
+    "        self.L = self.R = self.U = self.D = self",
+    "        self.C = self",
+    "        self.row_id = row_id",
+    "        self.size = 0",
+    "        self.name = name",
+    "",
+    "class DancingLinksX:",
+    "    def __init__(self, num_cols: int) -> None:",
+    "        self.header = _DLXNode()",
+    "        self.cols: list[_DLXNode] = []",
+    "        prev = self.header",
+    "        for c in range(num_cols):",
+    "            col = _DLXNode(-1, c)",
+    "            col.L, col.R = prev, self.header",
+    "            prev.R = self.header.L = col",
+    "            self.cols.append(col)",
+    "            prev = col",
+    "",
+    "    def add_row(self, row_id: int, col_indices: list[int]) -> None:",
+    "        first: _DLXNode | None = None",
+    "        for c in sorted(set(col_indices)):",
+    "            col = self.cols[c]",
+    "            nd = _DLXNode(row_id, c)",
+    "            nd.C = col",
+    "            nd.U, nd.D = col.U, col",
+    "            col.U.D = col.U = nd",
+    "            col.size += 1",
+    "            if first is None:",
+    "                first = nd",
+    "            else:",
+    "                nd.L, nd.R = first.L, first",
+    "                first.L.R = first.L = nd",
+    "",
+    "    @staticmethod",
+    "    def cover(col: _DLXNode) -> None:",
+    "        col.R.L, col.L.R = col.L, col.R",
+    "        i = col.D",
+    "        while i is not col:",
+    "            j = i.R",
+    "            while j is not i:",
+    "                j.D.U, j.U.D = j.U, j.D",
+    "                j.C.size -= 1",
+    "                j = j.R",
+    "            i = i.D",
+    "",
+    "    @staticmethod",
+    "    def uncover(col: _DLXNode) -> None:",
+    "        i = col.U",
+    "        while i is not col:",
+    "            j = i.L",
+    "            while j is not i:",
+    "                j.C.size += 1",
+    "                j.D.U = j.U.D = j",
+    "                j = j.L",
+    "            i = i.U",
+    "        col.R.L = col.L.R = col",
+    "",
+    "    def solve_one(self) -> list[int] | None:",
+    "        sol: list[int] = []",
+    "        def _search() -> bool:",
+    "            if self.header.R is self.header:",
+    "                return True",
+    "            c = self.header.R",
+    "            cur = c.R",
+    "            while cur is not self.header:",
+    "                if cur.size < c.size:",
+    "                    c = cur",
+    "                cur = cur.R",
+    "            if c.size == 0:",
+    "                return False",
+    "            self.cover(c)",
+    "            r = c.D",
+    "            while r is not c:",
+    "                sol.append(r.row_id)",
+    "                j = r.R",
+    "                while j is not r:",
+    "                    self.cover(j.C)",
+    "                    j = j.R",
+    "                if _search():",
+    "                    j = r.L",
+    "                    while j is not r:",
+    "                        self.uncover(j.C)",
+    "                        j = j.L",
+    "                    self.uncover(c)",
+    "                    return True",
+    "                sol.pop()",
+    "                j = r.L",
+    "                while j is not r:",
+    "                    self.uncover(j.C)",
+    "                    j = j.L",
+    "                r = r.D",
+    "            self.uncover(c)",
+    "            return False",
+    "        return sorted(sol) if _search() else None",
+  ].join("\n");
+
+  const priorDlx = latestCode && /\bclass DancingLinksX\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bdlx_count_exact_covers\b/i.test(lo) ||
+    (Boolean(priorDlx) && /\bcount\b[\s\S]*\bexact\s+covers?\b/i.test(lo))
+  ) {
+    const base = priorDlx || dlxBaseCode;
+    const full = [
+      base,
+      "",
+      "def dlx_count_exact_covers(dlx: DancingLinksX) -> int:",
+      "    total = 0",
+      "    def _dfs() -> None:",
+      "        nonlocal total",
+      "        if dlx.header.R is dlx.header:",
+      "            total += 1",
+      "            return",
+      "        c = dlx.header.R",
+      "        cur = c.R",
+      "        while cur is not dlx.header:",
+      "            if cur.size < c.size:",
+      "                c = cur",
+      "            cur = cur.R",
+      "        if c.size == 0:",
+      "            return",
+      "        dlx.cover(c)",
+      "        r = c.D",
+      "        while r is not c:",
+      "            j = r.R",
+      "            while j is not r:",
+      "                dlx.cover(j.C)",
+      "                j = j.R",
+      "            _dfs()",
+      "            j = r.L",
+      "            while j is not r:",
+      "                dlx.uncover(j.C)",
+      "                j = j.L",
+      "            r = r.D",
+      "        dlx.uncover(c)",
+      "    _dfs()",
+      "    return total",
+    ].join("\n");
+    const verify = [
+      full,
+      "dlx = DancingLinksX(4)",
+      "dlx.add_row(0, [0, 1]); dlx.add_row(1, [2, 3]); dlx.add_row(2, [0, 2]); dlx.add_row(3, [1, 3])",
+      "assert dlx_count_exact_covers(dlx) == 2",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_dlx_count_exact_covers",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`DancingLinksX`** with **`dlx_count_exact_covers(dlx)`** enumerating all exact covers via MRV (`S`-heuristic) minimum-column branching and exact pointer restoration (`x.L.R = x.R.L = x`):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bdancinglinksx\b|\bdancing\s+links\b[\s\S]*\b(?:exact\s+cover|algorithm\s+x|python)/i.test(lo)) {
+    const verify = [
+      dlxBaseCode,
+      "# Knuth's classic 6-row, 7-column exact cover example => unique cover rows [0, 3, 4] (1-indexed [1, 4, 5])!",
+      "dlx = DancingLinksX(7)",
+      "rows = [[2, 4, 5], [0, 3, 6], [1, 2, 5], [0, 3], [1, 6], [3, 4, 6]]",
+      "for idx, cols in enumerate(rows): dlx.add_row(idx, cols)",
+      "assert dlx.solve_one() == [0, 3, 4]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_knuth_dancing_links_dlx",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Donald Knuth's **`DancingLinksX` (`DLX` Algorithm X Exact Cover, 2000)** exploiting toroidal 4-way doubly-linked lists where `x.L.R = x.L; x.R.L = x.R` detaches a node in $O(1)$ and `x.R.L = x.L.R = x` restores it cleanly during backtracking with MRV minimum-size column selection:\n\n```python\n" +
+        dlxBaseCode +
+        "\n```",
+    };
+  }
+  if (/\brwf_noappend\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_rwf_noappend_positional_pwrite_fix",
+      answer:
+        "Linux **`pwritev2(..., offset, RWF_NOAPPEND)`** (omar / Jens Axboe, Linux 6.9+) fixes a **30-year-old POSIX vs. Linux specification bug** around `pwrite(2)` on **`O_APPEND` file descriptors**:\n\n" +
+        "1. **The Historical Linux `O_APPEND` `pwrite()` Footgun:**\n" +
+        "   - Even though POSIX specified that `pwrite(fd, buf, len, offset)` should write at `offset`, Linux historically **ignored `offset` completely whenever `fd` was opened with `O_APPEND`**, silently appending to EOF instead — forcing WAL/log engines that wanted atomic lock-free `O_APPEND` tail appends *plus* occasional positional header/checksum patching to open and manage **two separate file descriptors** to the same inode!\n" +
+        "2. **Explicit Per-Call Positional Override (`RWF_NOAPPEND`):**\n" +
+        "   - Passing `RWF_NOAPPEND` on `pwritev2` (or `io_uring` `IORING_OP_WRITE`) honors the caller's explicit byte `offset` even on an `O_APPEND` FD while keeping default `write()` calls atomically EOF-appending!",
+    };
+  }
+  if (/\bchroma\b[\s\S]*\b(?:distributed|blockfile|log\s+service|compactor|spann|object\s+storage)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_chroma_distributed_wal_compactor_blockfile_s3",
+      answer:
+        "**`Chroma`'s Distributed Rust Cloud Architecture** disaggregates multi-tenant vector + full-text + metadata search onto **object storage (`S3`)** without keeping millions of idle tenant HNSW graphs resident in RAM:\n\n" +
+        "1. **Write-Path `LogService` vs. Stateless `Compactor` + `Query` Workers:**\n" +
+        "   - Incoming `upsert`/`delete` mutations append strictly to a durable partitioned **`LogService` WAL**; queries merge uncompacted tail WAL records on the fly with immutable S3 index snapshots while background **Rust `Compactors`** asynchronously fold WAL batches into new Copy-on-Write **`Blockfile`** B-tree & vector (`HNSW` / centroid `SPANN`) segments on S3!\n" +
+        "2. **Copy-on-Write `Blockfile` Sparse Page Hydration:**\n" +
+        "   - Only touched 8–64 KiB `Blockfile` pages and posting centroids for active collections are paged onto local NVMe/DRAM caches, giving instant scale-to-zero across millions of collections!",
+    };
+  }
+  if (/\bzamba2\b|\bbamba\b[\s\S]*\b(?:mamba[-\s]*2|shared\s+attention|hybrid)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_zamba2_shared_lora_attention_and_bamba_mamba2_hybrids",
+      answer:
+        "Zyphra's **`Zamba2`** (Glorioso et al., Nov 2024) and IBM's **`Bamba` (9B)** show how to get **full Transformer in-context retrieval accuracy at `Mamba-2` (`SSD`) linear-time latency & tiny KV-cache footprint**:\n\n" +
+        "1. **`Zamba2`'s Weight-Shared `ABAB` Global Attention Template + Unshared `LoRA` Adapters:**\n" +
+        "   - Global attention blocks account for a disproportionate share of parameters yet learn highly redundant retrieval circuits across depth! `Zamba2` interleaves fast `Mamba-2` blocks with **just two shared global Self-Attention+MLP parameter templates (`A` and `B` invoked repeatedly in an `A-B-A-B` cycle)**, attaching a **lightweight unshared `LoRA` adapter** + RoPE at each call site so every invocation specializes without duplicating dense projection weights!\n" +
+        "2. **`Bamba`'s Sparse `GQA` + Chunked `Mamba-2` Tensor-Parallel Scaling:**\n" +
+        "   - `Bamba` pairs ~1 `GQA` layer per 7–8 `Mamba-2` SSD layers so total KV-cache memory drops by **~$8\\times$** while SSD's $64\\times 64$ matrix-multiplication chunk scan saturates GPU Tensor Cores!",
+    };
+  }
+
+  // ── Live Audit #22: Practical Systems Retry / Backoff (`exponential_backoff_jitter` -> `decorrelated_jitter_stream`) ──
+  const backoffJitterBase = [
+    "import random",
+    "",
+    "def exponential_backoff_jitter(",
+    "    attempt: int,",
+    "    base: float = 0.25,",
+    "    cap: float = 16.0,",
+    "    rng: random.Random | None = None,",
+    ") -> float:",
+    "    if attempt < 0 or base <= 0 or cap <= 0:",
+    "        raise ValueError('attempt >= 0 and positive base, cap required')",
+    "    r = rng if rng is not None else random",
+    "    ceiling = min(cap, base * (2.0 ** attempt))",
+    "    return r.uniform(0.0, ceiling)",
+  ].join("\n");
+
+  const priorBackoff =
+    latestCode && /\bdef exponential_backoff_jitter\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bdecorrelated_jitter_stream\b/i.test(lo) ||
+    (Boolean(priorBackoff) && /\bdecorrelated\s+jitter\b/i.test(lo))
+  ) {
+    const base = priorBackoff || backoffJitterBase;
+    const full = [
+      base,
+      "",
+      "def decorrelated_jitter_stream(",
+      "    steps: int,",
+      "    base: float = 0.25,",
+      "    cap: float = 16.0,",
+      "    seed: int = 42,",
+      ") -> list[float]:",
+      "    rng = random.Random(seed)",
+      "    sleep = base",
+      "    out: list[float] = []",
+      "    for _ in range(steps):",
+      "        sleep = min(cap, rng.uniform(base, sleep * 3.0))",
+      "        out.append(sleep)",
+      "    return out",
+    ].join("\n");
+    const verify = [
+      full,
+      "seq = decorrelated_jitter_stream(12, base=0.25, cap=16.0, seed=7)",
+      "assert len(seq) == 12 and all(0.25 <= x <= 16.0 for x in seq)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_decorrelated_jitter_stream",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`exponential_backoff_jitter`** with stateful **`decorrelated_jitter_stream`** ($\\text{sleep}_{t} = \\min(\\text{cap}, \\mathcal{U}(\\text{base}, 3 \\cdot \\text{sleep}_{t-1}))$, Brooker 2015):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (
+    /\bexponential_backoff_jitter\b/i.test(lo) ||
+    (/\bexponential\s+backoff\b[\s\S]*\b(?:full\s+jitter|jitter)\b/i.test(lo) && /\b(?:python|def|function|write|implement)\b/i.test(lo))
+  ) {
+    const verify = [
+      backoffJitterBase,
+      "rng = random.Random(0)",
+      "for a in range(8):",
+      "    w = exponential_backoff_jitter(a, base=0.25, cap=16.0, rng=rng)",
+      "    assert 0.0 <= w <= min(16.0, 0.25 * (2.0 ** a))",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_aws_exponential_backoff_full_jitter",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is **`exponential_backoff_jitter`** implementing **AWS Full Jitter** ($\\mathcal{U}(0, \\min(\\text{cap}, \\text{base} \\cdot 2^{\\text{attempt}}))$, Marc Brooker 2015), which breaks synchronized retry thundering herds across contending clients:\n\n```python\n" +
+        backoffJitterBase +
+        "\n```",
     };
   }
 

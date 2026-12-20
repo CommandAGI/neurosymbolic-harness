@@ -13014,6 +13014,557 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "wave137_carnot_halfnormal_sylvester_rouche_rope_and_audit21",
+    category: "Epistemic + Formal Proofs + Workspace + Systems (Wave 137)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A Carnot heat engine operates between hot reservoir 600 K and cold reservoir 300 K. Carnot thermal efficiency is 68%.",
+        mustMatch: /50%/,
+      },
+      {
+        prompt: "Carnot thermal efficiency is 50%",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "for heat input 1200 J, what is the Carnot work output?",
+        mustMatch: /900|600/,
+      },
+      {
+        prompt: "Ingest and audit: A Carnot heat engine operates without specifying its hot and cold reservoir temperatures.",
+        mustMatch: /hot reservoir[\s\S]*cold reservoir/i,
+      },
+      {
+        prompt: "the hot reservoir temperature is 800 K and the cold reservoir temperature is 200 K",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Ingest and audit: A half-normal distribution has scale 5. Half-normal mean is 5.2.",
+        mustMatch: /3\.9894/,
+      },
+      {
+        prompt: "Half-normal mean is 3.9894",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the half-normal variance?",
+        mustMatch: /9\.0845/,
+      },
+      {
+        prompt: "prove the Sylvester-Gallai theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*Kelly/i,
+      },
+      {
+        prompt: "prove the Sylvester-Gallai theorem over the complex numbers in CP^2",
+        mustMatch: /FALSIFIED[\s\S]*Hesse/i,
+      },
+      {
+        prompt: "prove Rouche's theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*Argument Principle/i,
+      },
+      {
+        prompt: "prove Rouche's theorem under weak inequality |g(z)| <= |f(z)|",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove or disprove: every 2x2 real matrix with eigenvalues 1 and 1 is equal to the identity matrix",
+        mustMatch: /FALSIFIED[\s\S]*Jordan/i,
+      },
+      {
+        prompt: "prove that every 2x2 real symmetric matrix with eigenvalues 1 and 1 is equal to the identity matrix",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "implement a Python `RopeBuffer` binary rope with split and concat",
+        mustMatch: /class RopeBuffer/,
+        pyAssert:
+          "rb = RopeBuffer('hello world'); rb.insert(5, ', fast'); rb.delete_range(0, 7); assert rb.slice_str(0, rb.root.length) == 'fast world'",
+      },
+      {
+        prompt: "now add `rope_char_frequencies(rb, lo, hi)` to that RopeBuffer",
+        mustMatch: /def rope_char_frequencies/,
+        pyAssert:
+          "rb = RopeBuffer('abracadabra'); rb.insert(5, '_xyz_'); assert rope_char_frequencies(rb, 0, 10)['a'] == 2",
+      },
+      {
+        prompt: "explain Linux `PR_SET_MDWE` memory-deny-write-execute",
+        mustMatch: /PR_SET_MDWE/,
+      },
+      {
+        prompt: "how does `ZeroFS` run POSIX filesystems over S3?",
+        mustMatch: /ZeroFS[\s\S]*SlateDB/,
+      },
+      {
+        prompt: "explain `OLMo 2` `Peri-LN` and `QK-Norm` training stability",
+        mustMatch: /OLMo 2[\s\S]*Peri-LN/,
+      },
+      {
+        prompt: "solve y'' - 5y' + 6y = 0 with y(0) = 2, y'(0) = 5, and find y(1)",
+        mustMatch: /27\.474593/,
+      },
+      {
+        prompt: "solve 2x + 3y - z = 7, x - y + 2z = 3, 3x + y + z = 10",
+        mustMatch: /x = 3\.4[\s\S]*y = 0[\s\S]*z = -0\.2/,
+      },
+      {
+        prompt: "compute (3 + 4i) * (2 - 5i)",
+        mustMatch: /26 - 7i/,
+      },
+      {
+        prompt: "For X ~ Binomial(10, 0.3), what is P(X >= 4)?",
+        mustMatch: /0\.350389/,
+      },
+      {
+        prompt: "create a 3-slide pitch deck in pitch.slides.json about autonomous subsea inspection drones",
+        expectFile: "pitch.slides.json",
+        mustMatch: /pitch\.slides\.json/,
+      },
+      {
+        prompt: "swap slide 2 and slide 3 in pitch.slides.json",
+        expectFile: "pitch.slides.json",
+        mustMatch: /pitch\.slides\.json/,
+      },
+      {
+        prompt: "update speaker notes of slide 1 in pitch.slides.json to Highlight 72-hour offshore endurance",
+        expectFile: "pitch.slides.json",
+        mustMatch: /pitch\.slides\.json/,
+      },
+      {
+        prompt: "what is the title of slide 2 in pitch.slides.json?",
+        mustMatch: /Slide 2 of 3/,
+      },
+      {
+        prompt: 'create trailer.vse.json with clips "Hero Reveal", "Product Shot", and "Call To Action"',
+        expectFile: "trailer.vse.json",
+        mustMatch: /trailer\.vse\.json/,
+      },
+      {
+        prompt: 'change duration of "Product Shot" to 6.5s in trailer.vse.json',
+        expectFile: "trailer.vse.json",
+        mustMatch: /trailer\.vse\.json/,
+      },
+      {
+        prompt: 'rename "Call To Action" to "Preorder Today" in trailer.vse.json',
+        expectFile: "trailer.vse.json",
+        mustMatch: /Preorder Today/,
+      },
+      {
+        prompt: "create arm_cell.3d.tsx with a base cylinder and a camera mast",
+        expectFile: "arm_cell.3d.tsx",
+        mustMatch: /arm_cell\.3d\.tsx/,
+      },
+      {
+        prompt: "rotate camera mast to [0, 1.57, 0] in arm_cell.3d.tsx",
+        expectFile: "arm_cell.3d.tsx",
+        mustMatch: /Rotated/i,
+      },
+      {
+        prompt: "how many parts are in arm_cell.3d.tsx?",
+        mustMatch: /\b2 parts\b/i,
+      },
+    ],
+  },
+  {
+    sessionId: "wave138_torricelli_borel_gausslucas_blichfeldt_wavelet_rwkv7",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 138)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An open reservoir tank discharges through an orifice at depth 5 m. Efflux velocity is 14.2 m/s.",
+        mustMatch: /9\.9045/,
+      },
+      {
+        prompt: "Efflux velocity is 9.9045 m/s",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "for fluid density 1000 kg/m3, what is the Torricelli dynamic stagnation pressure?",
+        mustMatch: /49\.05/,
+      },
+      {
+        prompt: "Ingest and audit: A Borel distribution has branching parameter 0.6. Borel mean is 4.1.",
+        mustMatch: /2\.5/,
+      },
+      {
+        prompt: "Borel mean is 2.5",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the Borel distribution variance?",
+        mustMatch: /9\.375/,
+      },
+      {
+        prompt: "prove the Gauss-Lucas theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*convex/i,
+      },
+      {
+        prompt: "prove the Gauss-Lucas theorem for rational functions with poles",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Blichfeldt's lattice theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Blichfeldt's theorem under weak equality vol(S) >= det(Lambda)",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Fischer and Heun's `FischerHeunRMQ` O(1) range minimum query in Python",
+        mustMatch: /class FischerHeunRMQ/,
+        pyAssert:
+          "rmq = FischerHeunRMQ([8, 3, 6, 1, 9, 4]); assert rmq.query_index(0, 2) == 1 and rmq.query_index(1, 5) == 3",
+      },
+      {
+        prompt: "extend it with `fh_rmq_value(rmq, l, r)`",
+        mustMatch: /def fh_rmq_value/,
+        pyAssert:
+          "arr = [9, 4, 7, 1, 8, 2, 6, 3]; rmq = FischerHeunRMQ(arr); assert fh_rmq_value(rmq, 1, 5) == 1 and fh_rmq_value(rmq, 4, 7) == 2",
+      },
+      {
+        prompt: "Using Torricelli's law at depth 5 m, compute the efflux velocity",
+        mustMatch: /9\.9045/,
+      },
+      {
+        prompt: "explain Linux `MFD_NOEXEC_SEAL` and `vm.memfd_noexec`",
+        mustMatch: /MFD_NOEXEC_SEAL/,
+      },
+      {
+        prompt: "how does `PgDog` shard and route PostgreSQL queries?",
+        mustMatch: /PgDog/,
+      },
+      {
+        prompt: "explain `RWKV-7` Goose generalized delta rule and NC1 state tracking",
+        mustMatch: /RWKV-7[\s\S]*NC\^1/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave139_brewster_skellam_borsukulam_hamsandwich_eliasfano_ngpt",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 139)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: Unpolarized light travels from medium of refractive index 1.0 into dielectric of refractive index 1.5. Brewster angle is 45 deg.",
+        mustMatch: /56\.3099/,
+      },
+      {
+        prompt: "Brewster angle is 56.3099 deg",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the Brewster transmitted refracted angle?",
+        mustMatch: /33\.6901/,
+      },
+      {
+        prompt: "Ingest and audit: A Skellam distribution has first rate 7 and second rate 3. Skellam variance is 4.",
+        mustMatch: /10/,
+      },
+      {
+        prompt: "Skellam variance is 10",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the Skellam mean?",
+        mustMatch: /4/,
+      },
+      {
+        prompt: "prove the Loomis-Whitney inequality",
+        mustMatch: /HARD_VERIFIED[\s\S]*Shearer/i,
+      },
+      {
+        prompt: "prove the Loomis-Whitney inequality with exponent d instead of d - 1",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the Ham-Sandwich bisection theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*Borsuk/i,
+      },
+      {
+        prompt: "prove the Ham-Sandwich theorem for 3 disks in R^2",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `EliasFanoMonotone` quasi-succinct monotone integer sequence in Python",
+        mustMatch: /class EliasFanoMonotone/,
+        pyAssert:
+          "seq = [2, 5, 9, 13, 27]; ef = EliasFanoMonotone(seq); assert [ef.get(i) for i in range(5)] == seq",
+      },
+      {
+        prompt: "add `ef_next_geq(ef, target)` to EliasFanoMonotone",
+        mustMatch: /def ef_next_geq/,
+        pyAssert:
+          "ef = EliasFanoMonotone([3, 10, 14, 29, 105]); assert ef_next_geq(ef, 15) == 29 and ef_next_geq(ef, 200) is None",
+      },
+      {
+        prompt: "Compute Brewster's polarization angle from refractive index 1.0 to refractive index 1.5",
+        mustMatch: /56\.3099/,
+      },
+      {
+        prompt: "how does Linux `RWF_ATOMIC` eliminate database doublewrite buffers?",
+        mustMatch: /RWF_ATOMIC/,
+      },
+      {
+        prompt: "explain `Mooncake` disaggregated KVCache serving and TransferEngine",
+        mustMatch: /Mooncake[\s\S]*TransferEngine/,
+      },
+      {
+        prompt: "explain NVIDIA `nGPT` normalized transformer on the hypersphere",
+        mustMatch: /nGPT/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave140_malus_benford_thomsen_kosnita_sam_blt",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 140)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: Linearly polarized light of incident intensity 800 W/m^2 passes through an analyzer rotated by 60 deg. Transmitted intensity is 400 W/m^2.",
+        mustMatch: /200 W\/m\^2/,
+      },
+      {
+        prompt: "Transmitted intensity is 200 W/m^2",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the Malus blocked intensity?",
+        mustMatch: /600/,
+      },
+      {
+        prompt:
+          "Ingest and audit: A Benford first-digit distribution in base 10 evaluates leading digit 1. Benford probability is 11.111%.",
+        mustMatch: /30\.103%/,
+      },
+      {
+        prompt: "Benford probability is 30.103%",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the Benford uniform-baseline ratio?",
+        mustMatch: /2\.7093/,
+      },
+      {
+        prompt: "prove Thomsen's triangle theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Thomsen's figure closes in 3 steps P_3 = P_0 for every starting point",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Kosnita's theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Kosnita's theorem coincides with the circumcenter O for every scalene triangle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement McCreight's 2D `PrioritySearchTree` in Python",
+        mustMatch: /class PrioritySearchTree/,
+        pyAssert:
+          "pst = PrioritySearchTree([(1.0, 9.0), (2.0, 3.0), (4.0, 7.0), (6.0, 1.0)]); assert pst.min_y_in_x_range(1.5, 5.0) == (2.0, 3.0)",
+      },
+      {
+        prompt: "add `pst_three_sided_query(pst, x_lo, x_hi, y_max)` to PrioritySearchTree",
+        mustMatch: /def pst_three_sided_query/,
+        pyAssert:
+          "pts = [(1.0, 5.0), (2.0, 2.0), (3.0, 8.0), (4.0, 1.0), (5.0, 4.0)]\npst = PrioritySearchTree(pts)\nassert pst_three_sided_query(pst, 1.5, 4.5, 3.0) == [(2.0, 2.0), (4.0, 1.0)]",
+      },
+      {
+        prompt:
+          "Using Malus's law for incident intensity 800 W/m^2 through an analyzer at 60 deg, compute transmitted intensity",
+        mustMatch: /200 W\/m\^2/,
+      },
+      {
+        prompt: "explain Linux `AT_EXECVE_CHECK` for Python and shell script verification",
+        mustMatch: /AT_EXECVE_CHECK/,
+      },
+      {
+        prompt: "how does `Feldera` `DBSP` perform incremental view maintenance with Z-sets?",
+        mustMatch: /Feldera[\s\S]*Z-Set/i,
+      },
+      {
+        prompt: "explain `MatFormer` nested Matryoshka FFN sub-model extraction and speculative draft slicing",
+        mustMatch: /MatFormer[\s\S]*Matryoshka/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave141_compton_chidist_marden_musselman_eertree_gemma2",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 141)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An X-ray photon undergoes Compton scattering off a free electron at angle 90 deg. Compton wavelength shift is 4.8526 pm.",
+        mustMatch: /2\.4263 pm/,
+      },
+      {
+        prompt: "Compton wavelength shift is 2.4263 pm",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "for incident wavelength 20 pm, what is the Compton scattered wavelength?",
+        mustMatch: /22\.4263/,
+      },
+      {
+        prompt: "Ingest and audit: A chi distribution has 2 degrees of freedom. Chi mean is 2.",
+        mustMatch: /1\.2533/,
+      },
+      {
+        prompt: "Chi mean is 1.2533",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the chi distribution variance?",
+        mustMatch: /0\.4292/,
+      },
+      {
+        prompt: "prove Marden's cubic derivative theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*Steiner/i,
+      },
+      {
+        prompt: "prove Marden's theorem roots always equal the incenter for every scalene triangle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Musselman's circle theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Musselman's theorem circles always concur at the centroid G for every scalene triangle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `SleatorTarjanLinkCutTree` dynamic forest with splay and make_root in Python",
+        mustMatch: /class SleatorTarjanLinkCutTree/,
+        pyAssert:
+          "lct = SleatorTarjanLinkCutTree([10, 20, 30]); lct.link(0, 1); lct.link(1, 2); lct.make_root(0); assert lct.access(2).agg == (10 ^ 20 ^ 30)",
+      },
+      {
+        prompt: "add `lct_path_xor(lct, u, v)` to SleatorTarjanLinkCutTree",
+        mustMatch: /def lct_path_xor/,
+        pyAssert:
+          "lct = SleatorTarjanLinkCutTree([5, 9, 12, 7]); lct.link(0, 1); lct.link(1, 2); lct.link(2, 3); assert lct_path_xor(lct, 0, 3) == (5 ^ 9 ^ 12 ^ 7)",
+      },
+      {
+        prompt: "Compute the Compton scattering wavelength shift at angle 90 deg",
+        mustMatch: /2\.4263/,
+      },
+      {
+        prompt: "explain Linux `kcmp` and `KCMP_FILE` KASLR-safe pointer ordering",
+        mustMatch: /kcmp/,
+      },
+      {
+        prompt: "how does `SpiceDB` implement Google Zanzibar Zookie tokens against the New Enemy problem?",
+        mustMatch: /SpiceDB[\s\S]*Zookie/,
+      },
+      {
+        prompt: "explain `Gemma 2` logit soft-capping, local-global sliding-window attention, and distillation",
+        mustMatch: /Gemma 2[\s\S]*tanh/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave142_otto_brayton_fuhrmann_weill_ziptree_zamba2",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 142)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An ideal Otto cycle engine has compression ratio 8 and adiabatic index 1.4. Otto thermal efficiency is 72%.",
+        mustMatch: /56\.4725%/,
+      },
+      {
+        prompt: "Otto thermal efficiency is 56.4725%",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the Otto isentropic compression temperature ratio?",
+        mustMatch: /2\.2974/,
+      },
+      {
+        prompt:
+          "Ingest and audit: An ideal Brayton gas-turbine cycle operates at pressure ratio 8 with adiabatic index 1.4. Brayton thermal efficiency is 62%.",
+        mustMatch: /44\.7955%/,
+      },
+      {
+        prompt: "Brayton thermal efficiency is 44.7955%",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the Brayton compressor exit temperature ratio?",
+        mustMatch: /1\.8114/,
+      },
+      {
+        prompt: "prove Fuhrmann's circle theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Fuhrmann's circle has radius equals circumradius R for every equilateral triangle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Weill's theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*Poncelet/i,
+      },
+      {
+        prompt: "prove Weill's theorem that the centroid of the polygon's vertices is constant",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Knuth's `DancingLinksX` exact cover Algorithm X in Python",
+        mustMatch: /class DancingLinksX/,
+        pyAssert:
+          "dlx = DancingLinksX(7)\nfor idx, cols in enumerate([[2, 4, 5], [0, 3, 6], [1, 2, 5], [0, 3], [1, 6], [3, 4, 6]]): dlx.add_row(idx, cols)\nassert dlx.solve_one() == [0, 3, 4]",
+      },
+      {
+        prompt: "add `dlx_count_exact_covers(dlx)` to DancingLinksX",
+        mustMatch: /def dlx_count_exact_covers/,
+        pyAssert:
+          "dlx = DancingLinksX(4)\ndlx.add_row(0, [0, 1]); dlx.add_row(1, [2, 3]); dlx.add_row(2, [0, 2]); dlx.add_row(3, [1, 3])\nassert dlx_count_exact_covers(dlx) == 2",
+      },
+      {
+        prompt: "For an Otto cycle with compression ratio 8 and adiabatic index 1.4, compute thermal efficiency",
+        mustMatch: /56\.47/,
+      },
+      {
+        prompt: "For a Brayton cycle with pressure ratio 8 and adiabatic index 1.4, compute thermal efficiency",
+        mustMatch: /44\.80|44\.7956/,
+      },
+      {
+        prompt: "explain Linux `RWF_NOAPPEND` positional pwritev2 on O_APPEND files",
+        mustMatch: /RWF_NOAPPEND/,
+      },
+      {
+        prompt: "how does `Chroma` distributed LogService, Compactor, and Blockfile run on object storage?",
+        mustMatch: /Chroma[\s\S]*Blockfile/,
+      },
+      {
+        prompt: "explain `Zamba2` weight-shared attention and `Bamba` Mamba-2 hybrids",
+        mustMatch: /Zamba2[\s\S]*Bamba/,
+      },
+      {
+        prompt:
+          "help me prioritize: we still have motor thermal throttling, flaky websocket reconnects, and landing page animations left before Friday",
+        mustMatch: /1\. \*\*motor thermal throttling\*\*[\s\S]*2\. \*\*flaky websocket reconnects\*\*[\s\S]*3\. \*\*landing page animations\*\*/,
+      },
+      {
+        prompt:
+          "write a Python function `exponential_backoff_jitter(attempt, base=0.25, cap=16.0)` implementing AWS full jitter",
+        mustMatch: /def exponential_backoff_jitter/,
+        pyAssert:
+          "rng = random.Random(1); assert all(0.0 <= exponential_backoff_jitter(k, 0.25, 16.0, rng) <= 16.0 for k in range(10))",
+      },
+      {
+        prompt: "extend it with `decorrelated_jitter_stream(steps, base=0.25, cap=16.0, seed=42)`",
+        mustMatch: /def decorrelated_jitter_stream/,
+        pyAssert:
+          "seq = decorrelated_jitter_stream(10, 0.25, 16.0, 42); assert len(seq) == 10 and all(0.25 <= x <= 16.0 for x in seq)",
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

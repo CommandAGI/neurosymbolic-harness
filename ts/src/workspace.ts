@@ -186,7 +186,9 @@ export function parse3dTsx(source: string): { assemblyName: string; parts: Parse
 }
 
 export function format3dPartJsx(p: Parsed3DPart): string {
-  return `    <${p.shape} id=${JSON.stringify(p.id)} name=${JSON.stringify(p.name)} position={[${p.pos.join(", ")}]} size={[${p.size.join(", ")}]} color=${JSON.stringify(p.color)} />`;
+  const hasRot = Array.isArray(p.rot) && p.rot.some((v) => Math.abs(v) > 1e-9);
+  const rotAttr = hasRot ? ` rotation={[${p.rot.join(", ")}]}` : "";
+  return `    <${p.shape} id=${JSON.stringify(p.id)} name=${JSON.stringify(p.name)} position={[${p.pos.join(", ")}]} size={[${p.size.join(", ")}]}${rotAttr} color=${JSON.stringify(p.color)} />`;
 }
 
 export function insert3dTsxElements(source: string, parts: Parsed3DPart[]): string {

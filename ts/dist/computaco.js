@@ -148,7 +148,12 @@ export function decomposeGuiInstruction(instruction) {
         subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });
         terminalContextActive = true;
     }
-    for (const clause of rawClauses) {
+    for (const rawClauseItem of rawClauses) {
+        const strippedComputerLoc = rawClauseItem
+            .replace(/^(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|desktop|unkernel(?:-(?:linux|windows|macos))?)\s*,?\s+/i, "")
+            .replace(/\s+(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|desktop|unkernel(?:-(?:linux|windows|macos))?)(?=\s+(?:containing|with|and|to|that|printing|from|in)\b|[.?!]*$)/gi, "")
+            .trim();
+        const clause = strippedComputerLoc || rawClauseItem;
         // 0. Change working directory across compound shell steps: "cd into telemetry", "change directory to projects/src"
         const cdDirM = /^(?:cd(?:\s+into|\s+to)?|change\s+(?:the\s+)?(?:working\s+)?directory\s+(?:to|into))\s+([^\s"']+|["'][^"']+["'])$/i.exec(clause);
         if (cdDirM) {
@@ -467,10 +472,10 @@ export function decomposeGuiInstruction(instruction) {
             subgoals.push({ kind: "shell_command", command: mappedCmd, rawClause: clause });
             continue;
         }
-        // 3e. Natural-language Python command / one-liner reading a JSONL/CSV/JSON file on the computer
-        const runPyDataExplicitM = /^(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner|snippet|expression)(?:\s+(?:on|in|inside)\s+(?:the\s+|that\s+|this\s+)?(?:computer|vm|machine|terminal|unkernel))?\s+that\s+reads\s+([^\s"']+|["'`][^"'`]+["'`])\s+and\s+prints\s+(?:the\s+)?(max(?:imum)?|min(?:imum)?|sum|total|avg|average|mean|count)(?:\s+of)?\s+`?([a-zA-Z_][a-zA-Z0-9_-]*)`?(?:\s+values?)?$/i.exec(clauseEff);
+        // 3e. Natural-language Python command / one-liner reading a JSONL/CSV/JSON/TXT file on the computer
+        const runPyDataExplicitM = /^(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner|snippet|expression)(?:\s+(?:on|in|inside)\s+(?:the\s+|that\s+|this\s+)?(?:computer|vm|machine|terminal|unkernel))?\s+that\s+reads\s+([^\s"']+|["'`][^"'`]+["'`])\s+and\s+prints\s+(?:the\s+)?(max(?:imum)?|min(?:imum)?|sum|total|avg|average|mean|count)(?:\s+of(?:\s+the)?)?(?:\s+`?([a-zA-Z_][a-zA-Z0-9_-]*)`?)?(?:\s+(?:values?|numbers?|items?))?$/i.exec(clauseEff);
         const runPyDataEllipticalM = !runPyDataExplicitM
-            ? /^(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner|snippet|expression)(?:\s+(?:on|in|inside)\s+(?:the\s+|that\s+|this\s+)?(?:computer|vm|machine|terminal|unkernel))?\s+(?:to\s+print|that\s+prints|printing)\s+(?:the\s+)?(max(?:imum)?|min(?:imum)?|sum|total|avg|average|mean|count)(?:\s+of)?\s+`?([a-zA-Z_][a-zA-Z0-9_-]*)`?(?:\s+values?)?(?:\s+(?:from|in)\s+([^\s"']+|["'`][^"'`]+["'`]))?$/i.exec(clauseEff)
+            ? /^(?:run|execute)\s+(?:a\s+)?python3?\s+(?:command|one[-\s]*liner|snippet|expression)(?:\s+(?:on|in|inside)\s+(?:the\s+|that\s+|this\s+)?(?:computer|vm|machine|terminal|unkernel))?\s+(?:to\s+print|that\s+prints|printing)\s+(?:the\s+)?(max(?:imum)?|min(?:imum)?|sum|total|avg|average|mean|count)(?:\s+of(?:\s+the)?)?(?:\s+`?([a-zA-Z_][a-zA-Z0-9_-]*)`?)?(?:\s+(?:values?|numbers?|items?))?(?:\s+(?:from|in)\s+([^\s"']+|["'`][^"'`]+["'`]))?$/i.exec(clauseEff)
             : null;
         const resolvedPyDataPath = runPyDataExplicitM
             ? resolveWithCwd(stripOuterQuotes(runPyDataExplicitM[1].trim()))
@@ -480,19 +485,24 @@ export function decomposeGuiInstruction(instruction) {
         if (resolvedPyDataPath && (runPyDataExplicitM || runPyDataEllipticalM)) {
             const targetPath = resolvedPyDataPath;
             const aggRaw = (runPyDataExplicitM ? runPyDataExplicitM[2] : runPyDataEllipticalM[1]).toLowerCase();
-            const fieldName = (runPyDataExplicitM ? runPyDataExplicitM[3] : runPyDataEllipticalM[2]).trim();
+            const fieldName = ((runPyDataExplicitM ? runPyDataExplicitM[3] : runPyDataEllipticalM[2]) || "").trim();
+            const isPlainNumberStream = !fieldName ||
+                /^(?:numbers?|values?|floats?|ints?|integers?|items?|elements?)$/i.test(fieldName) ||
+                /\.(?:txt|dat)$/i.test(targetPath);
             const aggExpr = aggRaw.startsWith("max")
                 ? "max(vals)"
                 : aggRaw.startsWith("min")
                     ? "min(vals)"
                     : aggRaw === "sum" || aggRaw === "total"
-                        ? "round(sum(vals), 6)"
+                        ? "(int(round(sum(vals))) if all(float(v).is_integer() for v in vals) else round(sum(vals), 6))"
                         : aggRaw === "count"
                             ? "len(vals)"
                             : "round(sum(vals)/len(vals), 6)";
-            const pyOneLiner = targetPath.toLowerCase().endsWith(".csv")
-                ? `import csv; rows=list(csv.DictReader(open(${JSON.stringify(targetPath)}))); vals=[float(r[${JSON.stringify(fieldName)}]) for r in rows if r.get(${JSON.stringify(fieldName)}) not in (None,'')]; print(${aggExpr})`
-                : `import json; rows=[json.loads(l) for l in open(${JSON.stringify(targetPath)}) if l.strip()]; vals=[float(r[${JSON.stringify(fieldName)}]) for r in rows if ${JSON.stringify(fieldName)} in r]; print(${aggExpr})`;
+            const pyOneLiner = isPlainNumberStream
+                ? `import re; vals=[float(x) for x in re.findall(r'-?\\d+(?:\\.\\d+)?', open(${JSON.stringify(targetPath)}).read())]; print(${aggExpr})`
+                : targetPath.toLowerCase().endsWith(".csv")
+                    ? `import csv; rows=list(csv.DictReader(open(${JSON.stringify(targetPath)}))); vals=[float(r[${JSON.stringify(fieldName)}]) for r in rows if r.get(${JSON.stringify(fieldName)}) not in (None,'')]; print(${aggExpr})`
+                    : `import json; rows=[json.loads(l) for l in open(${JSON.stringify(targetPath)}) if l.strip()]; vals=[float(r[${JSON.stringify(fieldName)}]) for r in rows if ${JSON.stringify(fieldName)} in r]; print(${aggExpr})`;
             const pyB64 = Buffer.from(pyOneLiner, "utf8").toString("base64");
             if (!terminalContextActive && !subgoals.some((g) => g.kind === "open_app" && g.canonicalApp === "terminal")) {
                 subgoals.push({ kind: "open_app", app: "terminal", canonicalApp: "terminal", rawClause: "open terminal" });

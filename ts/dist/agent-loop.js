@@ -965,6 +965,59 @@ export async function runWorkspaceAgentTurn(params) {
             sixth: 5,
             "6th": 5,
         };
+        const isPureSlidesReadQ = Boolean(existingDeck && Array.isArray(existingDeck.slides) && existingDeck.slides.length > 0) &&
+            /^\s*(?:what|which|how\s+many|count|list|show|inspect|read|summarize)\b/i.test(lo) &&
+            !/\b(?:make|create|build|draft|write|generate|populate|edit|update|change|set|add|append|insert|remove|delete|drop|rewrite|swap|reorder|exchange|switch)\b/i.test(lo);
+        if (isPureSlidesReadQ && existingDeck) {
+            const slideNumQM = /\bslide\s+#?(\d+)\b/i.exec(text);
+            const slideOrdQM = /\b(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|6th|last)\s+slide\b/i.exec(lo);
+            let qIdx = null;
+            if (slideNumQM) {
+                qIdx = Math.max(0, Math.min(existingDeck.slides.length - 1, parseInt(slideNumQM[1], 10) - 1));
+            }
+            else if (slideOrdQM) {
+                const tok = slideOrdQM[1].toLowerCase();
+                qIdx = tok === "last" ? existingDeck.slides.length - 1 : Math.min(existingDeck.slides.length - 1, ORD_TO_IDX[tok] ?? 0);
+            }
+            if (qIdx !== null && existingDeck.slides[qIdx]) {
+                const s = existingDeck.slides[qIdx];
+                return {
+                    handled: true,
+                    answer: `**Slide ${qIdx + 1} of ${existingDeck.slides.length}** in \`${target}\` (*${existingDeck.title}*):\n\n` +
+                        `• **Title:** **${s.title}**\n` +
+                        `• **Subtitle:** ${s.subtitle}\n` +
+                        `• **Bullets:** ${(s.bullets || []).join(" · ") || "(none)"}\n` +
+                        `• **Speaker Notes:** ${s.notes || "(none)"}`,
+                    steps,
+                    touchedFiles: [],
+                    focusedFile: target,
+                    traceLines,
+                };
+            }
+            return {
+                handled: true,
+                answer: `**${existingDeck.title}** (\`${target}\`, **${existingDeck.slides.length} slides**):\n\n` +
+                    existingDeck.slides.map((s, i) => `${i + 1}. **${s.title}** — *${s.subtitle}*`).join("\n"),
+                steps,
+                touchedFiles: [],
+                focusedFile: target,
+                traceLines,
+            };
+        }
+        const resolveSlideIdx = (numStr, ordStr, total) => {
+            if (numStr)
+                return Math.max(0, Math.min(total - 1, parseInt(numStr, 10) - 1));
+            const tok = (ordStr || "").toLowerCase();
+            if (tok === "last")
+                return Math.max(0, total - 1);
+            return Math.min(total - 1, ORD_TO_IDX[tok] ?? 0);
+        };
+        const swapSlideM = existingDeck && Array.isArray(existingDeck.slides) && existingDeck.slides.length >= 2
+            ? /\b(?:swap|reorder|exchange|switch)\s+(?:the\s+)?(?:slide\s+#?(\d+)|(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|6th|last)\s+slide)\s+(?:and|with)\s+(?:the\s+)?(?:slide\s+#?(\d+)|(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|6th|last)\s+slide)\b/i.exec(text)
+            : null;
+        const updateSlideFieldM = existingDeck && Array.isArray(existingDeck.slides) && existingDeck.slides.length > 0
+            ? /\b(?:update|edit|change|set|rewrite)\s+(?:the\s+)?(speaker\s+notes?|notes?|subtitle|bullets?|title)\s+(?:of|for|on|in)\s+(?:the\s+)?(?:slide\s+#?(\d+)|(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|6th|last)\s+slide)(?:\s+(?:of|in)\s+`?[a-zA-Z0-9_.-]+\.slides\.json`?)?\s+(?:to|=|:)\s*(?:`([^`]+)`|"([^"]+)"|'([^']+)'|([\s\S]+?))(?:\s+(?:in|of)\s+`?[a-zA-Z0-9_.-]+\.slides\.json`?)?[.?!]*$/i.exec(text)
+            : null;
         const deleteSlideM = existingDeck &&
             Array.isArray(existingDeck.slides) &&
             existingDeck.slides.length > 1
@@ -972,11 +1025,53 @@ export async function runWorkspaceAgentTurn(params) {
             : null;
         const updateSlideM = existingDeck &&
             Array.isArray(existingDeck.slides) &&
-            existingDeck.slides.length > 0
+            existingDeck.slides.length > 0 &&
+            !updateSlideFieldM
             ? /\b(?:update|edit|rename|change|set|rewrite)\s+slide\s+#?(\d+)\b(?:\s+(?:of|in)\s+`?[a-zA-Z0-9_.-]+\.slides\.json`?)?\s+(?:to\s+)?(?:(?:title|titled|be\s+titled|called|named)\s+)?(?:`([^`]+)`|"([^"]+)"|'([^']+)'|(.+?))(?=\s+(?:covering|with\s+bullets?|highlighting)\b|[.?!]*$)/i.exec(text)
             : null;
         let deck;
-        if (deleteSlideM && existingDeck) {
+        let slideActionNote = "";
+        if (swapSlideM && existingDeck) {
+            deck = existingDeck;
+            const idxA = resolveSlideIdx(swapSlideM[1], swapSlideM[2], deck.slides.length);
+            const idxB = resolveSlideIdx(swapSlideM[3], swapSlideM[4], deck.slides.length);
+            const tmp = deck.slides[idxA];
+            deck.slides[idxA] = deck.slides[idxB];
+            deck.slides[idxB] = tmp;
+            deck.slides.forEach((s, i) => {
+                s.id = `slide-${i + 1}`;
+            });
+            slideActionNote = `Swapped **Slide ${idxA + 1}** and **Slide ${idxB + 1}** in \`${target}\` (${deck.slides.length} slides):`;
+        }
+        else if (updateSlideFieldM && existingDeck) {
+            deck = existingDeck;
+            const fieldKind = updateSlideFieldM[1].toLowerCase();
+            const idx = resolveSlideIdx(updateSlideFieldM[2], updateSlideFieldM[3], deck.slides.length);
+            const newVal = (updateSlideFieldM[4] ||
+                updateSlideFieldM[5] ||
+                updateSlideFieldM[6] ||
+                updateSlideFieldM[7] ||
+                "").trim();
+            if (fieldKind.includes("note")) {
+                deck.slides[idx].notes = newVal;
+            }
+            else if (fieldKind === "subtitle") {
+                deck.slides[idx].subtitle = newVal;
+            }
+            else if (fieldKind.startsWith("bullet")) {
+                const bs = newVal
+                    .split(/\s*;\s*|\s*,\s*(?=[A-Z0-9])/)
+                    .map((b) => b.trim())
+                    .filter(Boolean);
+                if (bs.length > 0)
+                    deck.slides[idx].bullets = bs;
+            }
+            else {
+                deck.slides[idx].title = newVal;
+            }
+            slideActionNote = `Updated **${fieldKind}** on **Slide ${idx + 1}** (*${deck.slides[idx].title}*) in \`${target}\` to \`${newVal.slice(0, 120)}\`:`;
+        }
+        else if (deleteSlideM && existingDeck) {
             deck = existingDeck;
             const ordTok = (deleteSlideM[1] || "").toLowerCase();
             const titleNeedle = (deleteSlideM[3] || deleteSlideM[4] || deleteSlideM[5] || deleteSlideM[6] || "").trim().toLowerCase();
@@ -1058,6 +1153,12 @@ export async function runWorkspaceAgentTurn(params) {
                 notes: `Added slide covering ${coveringText || slideTopic}.`,
             });
         }
+        else if (existingDeck &&
+            Array.isArray(existingDeck.slides) &&
+            existingDeck.slides.length > 0 &&
+            !/\b(?:make|create|build|draft|generate|rebuild|replace|overwrite)\b[\s\S]*\b(?:deck|presentation|slides?|\.slides\.json)\b/i.test(lo)) {
+            deck = existingDeck;
+        }
         else {
             const slideCountM = /\b(\d+)[-\s]+slides?\b/i.exec(lo);
             const reqCount = slideCountM ? Number(slideCountM[1]) : undefined;
@@ -1078,9 +1179,11 @@ export async function runWorkspaceAgentTurn(params) {
             path: target,
         });
         const outline = deck.slides.map((s, i) => `${i + 1}. **${s.title}** — *${s.subtitle}*`).join("\n");
+        const slideHeadline = slideActionNote ||
+            `Built **${deck.title}** (${deck.slides.length} slides) in \`${target}\` and opened it in the right glass surface:`;
         return {
             handled: true,
-            answer: `Built **${deck.title}** (${deck.slides.length} slides) in \`${target}\` and opened it in the right glass surface:\n\n` +
+            answer: `${slideHeadline}\n\n` +
                 `${outline}\n\n` +
                 `Click through the slides on the right to edit any title, bullet, or speaker note directly — or tell me what angle you'd like adjusted.`,
             steps,
@@ -2064,6 +2167,21 @@ export async function runWorkspaceAgentTurn(params) {
         const asmTitle = contextSubject ? titleCaseSubject(contextSubject) : "Scene";
         let src = existing?.content || `export default () => (\n  <assembly name=${JSON.stringify(asmTitle)}>\n  </assembly>\n);\n`;
         const parsed = parse3dTsx(src);
+        if (parsed.parts.length > 0 &&
+            /^\s*(?:what|which|how\s+many|count|list|show|inspect|describe)\b/i.test(lo) &&
+            !/\b(make|create|build|add|attach|mount|insert|place|remove|delete|clear|empty|reset|recolor|paint|color|move|reposition|translate|scale|resize|rename|rotate|orient|tilt)\b/i.test(lo)) {
+            return {
+                handled: true,
+                answer: `**3D Assembly \`${target}\`** contains **${parsed.parts.length} parts**:\n\n` +
+                    parsed.parts
+                        .map((p, i) => `${i + 1}. **${p.name}** (\`${p.shape}\`): pos \`[${p.pos.join(", ")}]\`, size \`[${p.size.join(", ")}]\`, rot \`[${p.rot.join(", ")}]\`, color \`${p.color}\``)
+                        .join("\n"),
+                steps,
+                touchedFiles: [],
+                focusedFile: target,
+                traceLines,
+            };
+        }
         let actionNote = "";
         if (/(?<!non[-\s])\b(clear|empty|reset)\b/i.test(lo) && parsed.parts.length > 0 && !hasCompoundPopulateClause) {
             src = clear3dTsxElements(src);
@@ -2180,16 +2298,19 @@ export async function runWorkspaceAgentTurn(params) {
             steps.push({ tool: "fs_edit", args: { path: target, color: col }, ok: true, summary: `Recolored ${target} -> ${col}`, path: target });
         }
         else if (parsed.parts.length > 0 &&
-            /\b(move|reposition|translate|scale|resize|rename)\b/i.test(lo) &&
+            /\b(move|reposition|translate|scale|resize|rename|rotate|orient|tilt)\b/i.test(lo) &&
             !/\b(add|attach|mount|insert|create|build)\b/i.test(lo)) {
             const moveVecM = /\b(?:move|reposition|translate)\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)\s+to\s+(?:\[|\()\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*(?:\]|\))/i.exec(text);
-            const scaleFactorM = !moveVecM
+            const rotateVecM = !moveVecM
+                ? /\b(?:rotate|orient|tilt)\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)\s+(?:to|by)\s+(?:\[|\()\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*(?:\]|\))/i.exec(text)
+                : null;
+            const scaleFactorM = !moveVecM && !rotateVecM
                 ? /\b(?:scale|resize)\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)\s+by\s+(\d+(?:\.\d+)?)x?\b/i.exec(text)
                 : null;
-            const scaleVecM = !moveVecM && !scaleFactorM
+            const scaleVecM = !moveVecM && !rotateVecM && !scaleFactorM
                 ? /\b(?:scale|resize)\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)\s+to\s+(?:\[|\()\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*(?:\]|\))/i.exec(text)
                 : null;
-            const renamePartM = !moveVecM && !scaleFactorM && !scaleVecM
+            const renamePartM = !moveVecM && !rotateVecM && !scaleFactorM && !scaleVecM
                 ? /\brename\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)\s+to\s+`?"?'?([a-zA-Z0-9][a-zA-Z0-9\s_-]{1,36}?)`?"?'?(?:\s+in\s+[a-zA-Z0-9_.-]+\.3d\.tsx)?[.!]*$/i.exec(text)
                 : null;
             const findMatchingParts = (qRaw) => {
@@ -2213,6 +2334,18 @@ export async function runWorkspaceAgentTurn(params) {
                 touched.add(target);
                 actionNote = `Moved **${movedNames.join(", ")}** to \`[${newPos.join(", ")}]\` in \`${target}\`.`;
                 steps.push({ tool: "fs_edit", args: { path: target, moved: movedNames, pos: newPos }, ok: true, summary: `Moved ${movedNames.join(", ")}`, path: target });
+            }
+            else if (rotateVecM) {
+                const hits = findMatchingParts(rotateVecM[1]);
+                const newRot = [Number(rotateVecM[2]), Number(rotateVecM[3]), Number(rotateVecM[4])];
+                const hitIds = new Set((hits.length > 0 ? hits : [parsed.parts[parsed.parts.length - 1]]).map((p) => p.id));
+                const updated = parsed.parts.map((p) => (hitIds.has(p.id) ? { ...p, rot: newRot } : p));
+                src = insert3dTsxElements(clear3dTsxElements(src), updated);
+                const rotNames = updated.filter((p) => hitIds.has(p.id)).map((p) => p.name);
+                workspaces.writeFile(chatId, target, src, "DICK", `Rotated ${rotNames.join(", ")} to [${newRot.join(", ")}] in ${target}`);
+                touched.add(target);
+                actionNote = `Rotated **${rotNames.join(", ")}** to \`[${newRot.join(", ")}]\` in \`${target}\`.`;
+                steps.push({ tool: "fs_edit", args: { path: target, rotated: rotNames, rot: newRot }, ok: true, summary: `Rotated ${rotNames.join(", ")}`, path: target });
             }
             else if (scaleFactorM || scaleVecM) {
                 const qName = (scaleFactorM ? scaleFactorM[1] : scaleVecM[1]);
@@ -2318,12 +2451,79 @@ export async function runWorkspaceAgentTurn(params) {
         }
         const vse = parseVseDocument(workspaces.readFile(chatId, target)?.content || "{}");
         const col = extractColor(text, "#38bdf8");
+        if (vse.clips.length > 0 &&
+            /^\s*(?:what|which|how\s+many|how\s+long|count|list|show|inspect)\b/i.test(lo) &&
+            !/\b(make|create|build|add|insert|append|remove|delete|clear|empty|reset|change|set|update|resize|rename|relabel)\b/i.test(lo)) {
+            return {
+                handled: true,
+                answer: `**Video Sequence \`${target}\`** (**${vse.clips.length} clips**, total duration **${vse.durationSec}s**):\n\n` +
+                    vse.clips.map((c, i) => `${i + 1}. **${c.label}** (\`${c.track}\`): \`${c.startSec}s .. ${Number((c.startSec + c.durationSec).toFixed(2))}s\` (**${c.durationSec}s**)`).join("\n"),
+                steps,
+                touchedFiles: [],
+                focusedFile: target,
+                traceLines,
+            };
+        }
+        const vseDurM = vse.clips.length > 0
+            ? /\b(?:change|set|update|resize|adjust)\s+(?:the\s+)?(?:duration|length)\s+of\s+(?:clip\s+)?(?:`([^`]+)`|"([^"]+)"|'([^']+)'|([a-zA-Z0-9][a-zA-Z0-9 _-]{1,42}?))\s+to\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)?\b/i.exec(text) ||
+                /\b(?:change|set|update|resize|adjust)\s+(?:clip\s+)?(?:`([^`]+)`|"([^"]+)"|'([^']+)'|([a-zA-Z0-9][a-zA-Z0-9 _-]{1,42}?))\s+(?:duration|length)\s+to\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)?\b/i.exec(text)
+            : null;
+        const vseRenameM = vse.clips.length > 0 && !vseDurM
+            ? /\b(?:rename|relabel)\s+(?:clip\s+)?(?:`([^`]+)`|"([^"]+)"|'([^']+)'|([a-zA-Z0-9][a-zA-Z0-9 _-]{1,42}?))\s+to\s+(?:`([^`]+)`|"([^"]+)"|'([^']+)'|([a-zA-Z0-9][a-zA-Z0-9 _-]{1,42}?))(?:\s+(?:in|inside|of)\s+`?[a-zA-Z0-9_.-]+\.vse\.json`?)?[.?!]*$/i.exec(text)
+            : null;
         if (/\b(clear|empty|reset)\b/i.test(lo)) {
             vse.clips = [];
             vse.durationSec = 10;
             workspaces.writeFile(chatId, target, JSON.stringify(vse, null, 2) + "\n", "DICK", `Cleared VSE ${target}`);
             touched.add(target);
             steps.push({ tool: "vse_clear", args: { path: target }, ok: true, summary: `Cleared all clips in ${target}`, path: target });
+        }
+        else if (vseDurM) {
+            const clipNeedle = (vseDurM[1] || vseDurM[2] || vseDurM[3] || vseDurM[4] || "").trim().toLowerCase();
+            const newDur = Math.max(0.25, Number(vseDurM[5]));
+            let hitIdx = vse.clips.findIndex((c) => c.label.toLowerCase() === clipNeedle || c.label.toLowerCase().includes(clipNeedle));
+            const numClipM = /^#?(\d+)$/.exec(clipNeedle);
+            if (hitIdx < 0 && numClipM) {
+                hitIdx = Math.max(0, Math.min(vse.clips.length - 1, parseInt(numClipM[1], 10) - 1));
+            }
+            if (hitIdx < 0)
+                hitIdx = vse.clips.length - 1;
+            vse.clips[hitIdx].durationSec = newDur;
+            let cursorSec = 0;
+            for (const c of vse.clips) {
+                if (c.track === "video") {
+                    c.startSec = cursorSec;
+                    cursorSec = Number((cursorSec + c.durationSec).toFixed(2));
+                }
+            }
+            vse.durationSec = Math.max(0, vse.clips.reduce((acc, c) => Math.max(acc, Number((c.startSec + c.durationSec).toFixed(2))), 0));
+            workspaces.writeFile(chatId, target, JSON.stringify(vse, null, 2) + "\n", "DICK", `Updated duration of "${vse.clips[hitIdx].label}" to ${newDur}s`);
+            touched.add(target);
+            steps.push({
+                tool: "vse_resize_clip",
+                args: { path: target, clipId: vse.clips[hitIdx].id, label: vse.clips[hitIdx].label, durationSec: newDur },
+                ok: true,
+                summary: `Updated "${vse.clips[hitIdx].label}" duration -> ${newDur}s`,
+                path: target,
+            });
+        }
+        else if (vseRenameM) {
+            const oldNeedle = (vseRenameM[1] || vseRenameM[2] || vseRenameM[3] || vseRenameM[4] || "").trim().toLowerCase();
+            const newLabel = (vseRenameM[5] || vseRenameM[6] || vseRenameM[7] || vseRenameM[8] || "").trim();
+            let hitIdx = vse.clips.findIndex((c) => c.label.toLowerCase() === oldNeedle || c.label.toLowerCase().includes(oldNeedle));
+            if (hitIdx < 0)
+                hitIdx = vse.clips.length - 1;
+            const prevLabel = vse.clips[hitIdx].label;
+            vse.clips[hitIdx].label = newLabel;
+            workspaces.writeFile(chatId, target, JSON.stringify(vse, null, 2) + "\n", "DICK", `Renamed clip "${prevLabel}" to "${newLabel}"`);
+            touched.add(target);
+            steps.push({
+                tool: "vse_rename_clip",
+                args: { path: target, clipId: vse.clips[hitIdx].id, from: prevLabel, to: newLabel },
+                ok: true,
+                summary: `Renamed "${prevLabel}" -> "${newLabel}"`,
+                path: target,
+            });
         }
         else if (/\b(remove|delete)\b.*\b(first|second|third|fourth|1st|2nd|3rd|4th|last|clip)\b/i.test(lo) && vse.clips.length > 0) {
             const ordMap = { first: 0, "1st": 0, second: 1, "2nd": 1, third: 2, "3rd": 2, fourth: 3, "4th": 3 };
@@ -2455,9 +2655,10 @@ export async function runWorkspaceAgentTurn(params) {
             workspaces.writeFile(chatId, target, JSON.stringify(vse, null, 2) + "\n", "DICK", `Updated VSE timeline ${target}`);
             touched.add(target);
         }
+        const vseLastStep = steps[steps.length - 1]?.summary;
         return {
             handled: true,
-            answer: `Updated VSE timeline \`${target}\` (${vse.clips.length} clip${vse.clips.length === 1 ? "" : "s"}, ${vse.durationSec}s total). Scrub or press **Play** (with Web Audio + WebM export) directly in the glass surface.`,
+            answer: `Updated VSE timeline \`${target}\` (${vse.clips.length} clip${vse.clips.length === 1 ? "" : "s"}, ${vse.durationSec}s total)${vseLastStep ? ` — **${vseLastStep}**` : ""}. Scrub or press **Play** (with Web Audio + WebM export) directly in the glass surface.`,
             steps,
             touchedFiles: [...touched],
             focusedFile: target,

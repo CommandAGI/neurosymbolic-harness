@@ -382,6 +382,98 @@ function analyzeReferenceProseOrJson(file: TextFileInput, prompt: string): FileI
         };
       }
       if (parsed && typeof parsed === "object") {
+        // Specialized grounded inspectors for `.slides.json`, `.vse.json`, `.world.json`, and `.eda.json`
+        const pLoJson = file.path.toLowerCase();
+        const promptLo = prompt.toLowerCase();
+        if (pLoJson.endsWith(".slides.json") && Array.isArray((parsed as Record<string, unknown>).slides)) {
+          const slides = (parsed as { title?: string; slides: Array<{ id?: string; title?: string; subtitle?: string; bullets?: string[]; notes?: string }> }).slides;
+          const ordIdxMap: Record<string, number> = { first: 0, "1st": 0, second: 1, "2nd": 1, third: 2, "3rd": 2, fourth: 3, "4th": 3, fifth: 4, "5th": 4, sixth: 5, "6th": 5 };
+          const slideNumM = /\bslide\s+#?(\d+)\b/i.exec(prompt);
+          const slideOrdM = /\b(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|6th|last)\s+slide\b/i.exec(promptLo);
+          let targetIdx: number | null = null;
+          if (slideNumM) {
+            targetIdx = Math.max(0, Math.min(slides.length - 1, parseInt(slideNumM[1], 10) - 1));
+          } else if (slideOrdM) {
+            const tok = slideOrdM[1].toLowerCase();
+            targetIdx = tok === "last" ? Math.max(0, slides.length - 1) : Math.min(slides.length - 1, ordIdxMap[tok] ?? 0);
+          }
+          if (targetIdx !== null && slides[targetIdx]) {
+            const s = slides[targetIdx];
+            const bulletsStr = Array.isArray(s.bullets) && s.bullets.length > 0 ? s.bullets.map((b) => `  - ${b}`).join("\n") : "  - (none)";
+            return {
+              handled: true,
+              route: "file_intel:json_inspect",
+              targetFile: file.path,
+              answer:
+                `**Slide ${targetIdx + 1} of ${slides.length}** in \`${file.path}\` (*${(parsed as { title?: string }).title || "Deck"}*):\n\n` +
+                `• **Title:** **${s.title || "(untitled)"}**\n` +
+                `• **Subtitle:** ${s.subtitle || "(none)"}\n` +
+                `• **Bullets:**\n${bulletsStr}\n` +
+                `• **Speaker Notes:** ${s.notes || "(none)"}`,
+            };
+          }
+          return {
+            handled: true,
+            route: "file_intel:json_inspect",
+            targetFile: file.path,
+            answer:
+              `**${(parsed as { title?: string }).title || file.path}** (\`${file.path}\`, **${slides.length} slides**):\n\n` +
+              slides.map((s, idx) => `${idx + 1}. **${s.title || "(untitled)"}** — *${s.subtitle || ""}*${s.notes ? ` *(notes: ${s.notes})*` : ""}`).join("\n"),
+          };
+        }
+        if (pLoJson.endsWith(".vse.json") && Array.isArray((parsed as Record<string, unknown>).clips)) {
+          const vseDoc = parsed as { durationSec?: number; fps?: number; clips: Array<{ label?: string; track?: string; startSec?: number; durationSec?: number; color?: string }> };
+          return {
+            handled: true,
+            route: "file_intel:json_inspect",
+            targetFile: file.path,
+            answer:
+              `**Video Sequence \`${file.path}\`** (**${vseDoc.clips.length} clips**, total duration **${vseDoc.durationSec ?? 0}s**${vseDoc.fps ? ` @ ${vseDoc.fps} fps` : ""}):\n\n` +
+              vseDoc.clips
+                .map(
+                  (c, idx) =>
+                    `${idx + 1}. **${c.label || `Clip ${idx + 1}`}** (\`${c.track || "video"}\`): \`${c.startSec ?? 0}s .. ${Number(((c.startSec ?? 0) + (c.durationSec ?? 0)).toFixed(2))}s\` (**${c.durationSec ?? 0}s**)`,
+                )
+                .join("\n"),
+          };
+        }
+        if (pLoJson.endsWith(".world.json") && Array.isArray((parsed as Record<string, unknown>).entities)) {
+          const wDoc = parsed as {
+            name?: string;
+            gravity?: number | number[];
+            timeStep?: number;
+            entities: Array<{ id?: string; name?: string; shape?: string; mass?: number; pos?: number[]; vel?: number[]; color?: string }>;
+          };
+          const gravDisp = Array.isArray(wDoc.gravity) ? `[${wDoc.gravity.join(", ")}]` : String(wDoc.gravity ?? -9.81);
+          return {
+            handled: true,
+            route: "file_intel:json_inspect",
+            targetFile: file.path,
+            answer:
+              `**Simulation World \`${file.path}\`** (*${wDoc.name || "World"}*, **${wDoc.entities.length} entities**, **gravity = \`${gravDisp}\`**${wDoc.timeStep ? `, dt = \`${wDoc.timeStep}s\`` : ""}):\n\n` +
+              wDoc.entities
+                .map(
+                  (e, idx) =>
+                    `${idx + 1}. **${e.name || e.id || `Entity ${idx + 1}`}** (\`${e.shape || "box"}\`): mass = **${e.mass ?? 0}**, pos = \`[${(e.pos || [0, 0, 0]).join(", ")}]\`${e.vel ? `, vel = \`[${e.vel.join(", ")}]\`` : ""}${e.color ? `, color = \`${e.color}\`` : ""}`,
+                )
+                .join("\n"),
+          };
+        }
+        if (pLoJson.endsWith(".eda.json") && Array.isArray((parsed as Record<string, unknown>).components)) {
+          const eDoc = parsed as {
+            name?: string;
+            components: Array<{ designator?: string; label?: string; value?: string; kind?: string }>;
+            nets?: Array<{ name?: string; nodes?: unknown[] }>;
+          };
+          return {
+            handled: true,
+            route: "file_intel:json_inspect",
+            targetFile: file.path,
+            answer:
+              `**Schematic \`${file.path}\`** (*${eDoc.name || "Circuit"}*, **${eDoc.components.length} components**, **${(eDoc.nets || []).length} nets**):\n\n` +
+              eDoc.components.map((c) => `• **${c.designator || "?"}:** ${c.label || c.kind || "Component"}${c.value ? ` (**\`${c.value}\`**)` : ""}`).join("\n"),
+          };
+        }
         const keys = Object.keys(parsed);
         const fileBaseLo = (file.path.split("/").pop() || file.path).toLowerCase();
         const fileStemLo = fileBaseLo.replace(/\.(?:slides|vse|eda|world|sim)\.json$/, "").replace(/\.[^.]+$/, "");
@@ -453,6 +545,58 @@ function analyzeReferenceProseOrJson(file: TextFileInput, prompt: string): FileI
         };
       }
     } catch {}
+  }
+
+  // Structured 3D Assembly Inspector for `.3d.tsx`
+  if (/\.3d\.tsx$/i.test(file.path)) {
+    const asmM = /<assembly\b[^>]*\bname=["']([^"']+)["']/i.exec(file.content);
+    const partTags = [...file.content.matchAll(/<(box|cylinder|sphere|torus|cone|gear|robot|externalPart)\b([^>]*)\/?>/gi)];
+    const parts = partTags.map((m, idx) => {
+      const shape = m[1].toLowerCase();
+      const attrs = m[2] || "";
+      const name = /\bname\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1] || `${shape}_${idx + 1}`;
+      const color = /\bcolor\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1] || "";
+      const pos = /\b(?:position|pos)\s*=\s*\{\s*\[([^\]]+)\]\s*\}/i.exec(attrs)?.[1]?.trim() || "0, 0, 0";
+      const size = /\bsize\s*=\s*\{\s*\[([^\]]+)\]\s*\}/i.exec(attrs)?.[1]?.trim() || "1, 1, 1";
+      const rot = /\b(?:rotation|rot)\s*=\s*\{\s*\[([^\]]+)\]\s*\}/i.exec(attrs)?.[1]?.trim() || "0, 0, 0";
+      return { shape, name, color, pos, size, rot };
+    });
+    return {
+      handled: true,
+      route: "file_intel:3d_tsx_inspect",
+      targetFile: file.path,
+      answer:
+        `**3D Assembly \`${file.path}\`** (*${asmM?.[1] || "Scene"}*) contains **${parts.length} parts**:\n\n` +
+        (parts.length > 0
+          ? parts
+              .map(
+                (p, i) =>
+                  `${i + 1}. **${p.name}** (\`${p.shape}\`): pos \`[${p.pos}]\`, size \`[${p.size}]\`, rot \`[${p.rot}]\`${p.color ? `, color \`${p.color}\`` : ""}`,
+              )
+              .join("\n")
+          : "• *(empty scene — 0 parts)*"),
+    };
+  }
+
+  // Structured SVG Diagram Inspector for `.svg`
+  if (/\.svg$/i.test(file.path)) {
+    const shapes = [...file.content.matchAll(/<(rect|circle|ellipse|polygon)\b([^>]*)\/?>/gi)];
+    const texts = [...file.content.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/gi)]
+      .map((m) => m[1].replace(/<[^>]+>/g, "").trim())
+      .filter(Boolean);
+    const edges = [...file.content.matchAll(/<(line|path|polyline)\b/gi)].length;
+    const fills = shapes
+      .map((m) => /\b(?:fill|stroke)=["']([^"']+)["']/i.exec(m[2] || "")?.[1])
+      .filter((c): c is string => Boolean(c && c !== "none"));
+    return {
+      handled: true,
+      route: "file_intel:svg_inspect",
+      targetFile: file.path,
+      answer:
+        `**SVG Diagram \`${file.path}\`** (**${shapes.length} geometric shapes**, **${texts.length} text labels**, **${edges} connectors/paths**):\n\n` +
+        (texts.length > 0 ? `• **Labels:** ${texts.slice(0, 12).map((t) => `**${t}**`).join(", ")}\n` : "") +
+        (fills.length > 0 ? `• **Colors:** ${[...new Set(fills)].slice(0, 10).map((c) => `\`${c}\``).join(", ")}` : ""),
+    };
   }
 
   // Structured Config Inspector for `.yaml` / `.yml` / `.toml` / `.env` / `.ini`
@@ -600,7 +744,7 @@ export function analyzeWorkspaceOrUploadedFiles(params: {
   // Never intercept workspace edit/mutation/execution commands when no new file was uploaded in this turn!
   if (
     newlyUploadedFiles.length === 0 &&
-    (/^\s*(?:check\s+off|uncheck|toggle|mark\b|complete|add|append|insert|write|create|build|make|edit|update|modify|change|set|patch|delete|remove|drop|clear|reset|run|execute|evaluate|test|call)\b/i.test(
+    (/^\s*(?:check\s+off|uncheck|toggle|mark\b|complete|add|append|insert|write|create|build|make|edit|update|modify|change|set|patch|recolor|rename|relabel|move|reposition|translate|scale|resize|rotate|orient|tilt|swap|reorder|replace|flip|delete|remove|drop|clear|reset|run|execute|evaluate|test|call)\b/i.test(
       lo,
     ) ||
       /\b(?:check\s+off|uncheck|mark\s+done|mark\s+[\s\S]{1,80}?\b(?:as\s+)?(?:done|complete|completed|checked|unchecked))\b/i.test(

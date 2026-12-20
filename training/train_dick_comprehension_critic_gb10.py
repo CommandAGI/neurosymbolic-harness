@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 220 structural families (Wave 136!)
-                variant = (i // 2) % 216
+                # Genuinely understood across 232 structural families (Wave 142!)
+                variant = (i // 2) % 228
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1140,6 +1140,42 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 elif variant == 214:
                     txt = "A logarithmic series distribution has parameter 0.5. Logarithmic series mean is 1.4427."
                     feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 215:
+                    txt = "A Carnot heat engine operates between hot reservoir 600 K and cold reservoir 300 K. Carnot thermal efficiency is 50%."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 216:
+                    txt = "A half-normal distribution has scale 5. Half-normal mean is 3.9894."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 217:
+                    txt = "An open reservoir tank discharges through an orifice at depth 5 m. Efflux velocity is 9.9045 m/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 218:
+                    txt = "A Borel distribution has branching parameter 0.6. Borel mean is 2.5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 219:
+                    txt = "Unpolarized light travels from medium of refractive index 1.0 into dielectric of refractive index 1.5. Brewster angle is 56.3099 deg."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 220:
+                    txt = "A Skellam distribution has first rate 7 and second rate 3. Skellam variance is 10."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 221:
+                    txt = "Linearly polarized light of incident intensity 800 W/m^2 passes through an analyzer rotated by 60 deg. Transmitted intensity is 200 W/m^2."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 222:
+                    txt = "A Benford first-digit distribution in base 10 evaluates leading digit 1. Benford probability is 30.103%."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 223:
+                    txt = "An X-ray photon undergoes Compton scattering off a free electron at angle 90 deg. Compton wavelength shift is 2.4263 pm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 224:
+                    txt = "A chi distribution has 2 degrees of freedom. Chi mean is 1.2533."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 225:
+                    txt = "An ideal Otto cycle engine has compression ratio 8 and adiabatic index 1.4. Otto thermal efficiency is 56.4725%."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 226:
+                    txt = "An ideal Brayton gas-turbine cycle operates at pressure ratio 8 with adiabatic index 1.4. Brayton thermal efficiency is 44.7955%."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1235,8 +1271,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 220 physical/conservation/bound laws (Wave 136!)
-                sub = (i // 8) % 212
+                # Quantitative inconsistency across 232 physical/conservation/bound laws (Wave 142!)
+                sub = (i // 8) % 224
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1693,6 +1729,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A metallic conductor with electrical conductivity 50 MS/m operates at temperature 300 K. Electronic thermal conductivity is 240 W/(m*K)."
                 elif sub == 210:
                     txt = "A logarithmic series distribution has parameter 0.5. Logarithmic series mean is 2.2."
+                elif sub == 211:
+                    txt = "A Carnot heat engine operates between hot reservoir 600 K and cold reservoir 300 K. Carnot thermal efficiency is 68%."
+                elif sub == 212:
+                    txt = "A half-normal distribution has scale 5. Half-normal mean is 5.2."
+                elif sub == 213:
+                    txt = "An open reservoir tank discharges through an orifice at depth 5 m. Efflux velocity is 14.2 m/s."
+                elif sub == 214:
+                    txt = "A Borel distribution has branching parameter 0.6. Borel mean is 4.1."
+                elif sub == 215:
+                    txt = "Unpolarized light travels from medium of refractive index 1.0 into dielectric of refractive index 1.5. Brewster angle is 45 deg."
+                elif sub == 216:
+                    txt = "A Skellam distribution has first rate 7 and second rate 3. Skellam variance is 4."
+                elif sub == 217:
+                    txt = "Linearly polarized light of incident intensity 800 W/m^2 passes through an analyzer rotated by 60 deg. Transmitted intensity is 400 W/m^2."
+                elif sub == 218:
+                    txt = "A Benford first-digit distribution in base 10 evaluates leading digit 1. Benford probability is 11.111%."
+                elif sub == 219:
+                    txt = "An X-ray photon undergoes Compton scattering off a free electron at angle 90 deg. Compton wavelength shift is 4.8526 pm."
+                elif sub == 220:
+                    txt = "A chi distribution has 2 degrees of freedom. Chi mean is 2."
+                elif sub == 221:
+                    txt = "An ideal Otto cycle engine has compression ratio 8 and adiabatic index 1.4. Otto thermal efficiency is 72%."
+                elif sub == 222:
+                    txt = "An ideal Brayton gas-turbine cycle operates at pressure ratio 8 with adiabatic index 1.4. Brayton thermal efficiency is 62%."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
