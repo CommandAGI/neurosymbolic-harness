@@ -1337,6 +1337,230 @@ function trySolveCriticalPoints2D(prompt) {
             lines.join("\n"),
     };
 }
+function solve3x3Linear(A, b) {
+    const M = [
+        [A[0][0], A[0][1], A[0][2], b[0]],
+        [A[1][0], A[1][1], A[1][2], b[1]],
+        [A[2][0], A[2][1], A[2][2], b[2]],
+    ];
+    for (let col = 0; col < 3; col++) {
+        let piv = col;
+        for (let r = col + 1; r < 3; r++) {
+            if (Math.abs(M[r][col]) > Math.abs(M[piv][col]))
+                piv = r;
+        }
+        if (!Number.isFinite(M[piv][col]) || Math.abs(M[piv][col]) < 1e-12)
+            return null;
+        if (piv !== col)
+            [M[col], M[piv]] = [M[piv], M[col]];
+        for (let r = col + 1; r < 3; r++) {
+            const f = M[r][col] / M[col][col];
+            for (let c = col; c < 4; c++)
+                M[r][c] -= f * M[col][c];
+        }
+    }
+    const x2 = M[2][3] / M[2][2];
+    const x1 = (M[1][3] - M[1][2] * x2) / M[1][1];
+    const x0 = (M[0][3] - M[0][1] * x1 - M[0][2] * x2) / M[0][0];
+    if (!Number.isFinite(x0) || !Number.isFinite(x1) || !Number.isFinite(x2))
+        return null;
+    return [x0, x1, x2];
+}
+function trySolveLagrangeConstrainedOptimization(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\b(?:maximize|minimize|extrema|maximum|minimum)\b/i.test(lo))
+        return null;
+    if (!/\b(?:subject\s+to|s\.t\.|given\s+that|under\s+(?:the\s+)?constraint)\b/i.test(lo))
+        return null;
+    if (/\b(?:prove|theorem)\b/i.test(lo))
+        return null;
+    const m = /(?:maximize|minimize|find\s+(?:the\s+)?(?:constrained\s+)?(?:maximum|minimum|extrema)\s+of)\s+(?:f\s*\(\s*x\s*,\s*y\s*\)\s*=\s*)?([^\r\n]+?)\s+(?:subject\s+to|s\.t\.|given\s+that|under\s+(?:the\s+)?constraint)\s+(?:g\s*\(\s*x\s*,\s*y\s*\)\s*=\s*)?([^\r\n?.!]+?)[?.!]*$/i.exec(prompt.trim());
+    if (!m)
+        return null;
+    const objRaw = m[1].trim().replace(/[;,]+$/, "");
+    const conParts = m[2].trim().replace(/[?.!;]+$/, "").split("=");
+    if (conParts.length !== 2)
+        return null;
+    const fAst = parseSymExpr(objRaw);
+    const gL = parseSymExpr(conParts[0].trim());
+    const gR = parseSymExpr(conParts[1].trim());
+    if (!fAst || !gL || !gR)
+        return null;
+    const gAst = simpSym({ kind: "bin", op: "-", l: gL, r: gR });
+    const fx = simpSym(diffSym(fAst, "x"));
+    const fy = simpSym(diffSym(fAst, "y"));
+    const fxx = simpSym(diffSym(fx, "x"));
+    const fxy = simpSym(diffSym(fx, "y"));
+    const fyy = simpSym(diffSym(fy, "y"));
+    const gx = simpSym(diffSym(gAst, "x"));
+    const gy = simpSym(diffSym(gAst, "y"));
+    const gxx = simpSym(diffSym(gx, "x"));
+    const gxy = simpSym(diffSym(gx, "y"));
+    const gyy = simpSym(diffSym(gy, "y"));
+    const seeds = [
+        [1, 1, 1],
+        [2, 3, 1],
+        [3, 2, -1],
+        [-2, 3, 1],
+        [3, -2, 1],
+        [-2, -3, -1],
+        [5, 5, 2],
+        [0.5, 2.5, 0.5],
+        [-4, 1, -2],
+    ];
+    const solutions = [];
+    for (const [sx, sy, sl] of seeds) {
+        let cx = sx;
+        let cy = sy;
+        let cl = sl;
+        let converged = false;
+        for (let it = 0; it < 40; it++) {
+            const env = { x: cx, y: cy };
+            const r0 = evalSymNode(fx, env) - cl * evalSymNode(gx, env);
+            const r1 = evalSymNode(fy, env) - cl * evalSymNode(gy, env);
+            const r2 = evalSymNode(gAst, env);
+            if (!Number.isFinite(r0) || !Number.isFinite(r1) || !Number.isFinite(r2))
+                break;
+            if (Math.hypot(r0, r1, r2) < 1e-10) {
+                converged = true;
+                break;
+            }
+            const gxv = evalSymNode(gx, env);
+            const gyv = evalSymNode(gy, env);
+            const lxx = evalSymNode(fxx, env) - cl * evalSymNode(gxx, env);
+            const lxy = evalSymNode(fxy, env) - cl * evalSymNode(gxy, env);
+            const lyy = evalSymNode(fyy, env) - cl * evalSymNode(gyy, env);
+            const step = solve3x3Linear([
+                [lxx, lxy, -gxv],
+                [lxy, lyy, -gyv],
+                [gxv, gyv, 0],
+            ], [r0, r1, r2]);
+            if (!step)
+                break;
+            cx -= step[0];
+            cy -= step[1];
+            cl -= step[2];
+            if (Math.hypot(cx, cy, cl) > 1e6)
+                break;
+        }
+        if (converged) {
+            const snap = (v) => (Math.abs(v - Math.round(v)) < 1e-7 ? Math.round(v) : Number(v.toFixed(6)));
+            const xS = snap(cx);
+            const yS = snap(cy);
+            const lS = snap(cl);
+            if (!solutions.some((p) => Math.hypot(p.x - xS, p.y - yS) < 1e-4)) {
+                const env = { x: xS, y: yS };
+                const gRes = Math.abs(evalSymNode(gAst, env));
+                if (gRes > 1e-6)
+                    continue;
+                const gxv = evalSymNode(gx, env);
+                const gyv = evalSymNode(gy, env);
+                const lxx = evalSymNode(fxx, env) - lS * evalSymNode(gxx, env);
+                const lxy = evalSymNode(fxy, env) - lS * evalSymNode(gxy, env);
+                const lyy = evalSymNode(fyy, env) - lS * evalSymNode(gyy, env);
+                // Bordered Hessian det([[0, gx, gy], [gx, Lxx, Lxy], [gy, Lxy, Lyy]]) = -(gx^2*Lyy - 2*gx*gy*Lxy + gy^2*Lxx)
+                const detBarH = -(gxv * gxv * lyy - 2 * gxv * gyv * lxy + gyv * gyv * lxx);
+                const kind = detBarH > 1e-8
+                    ? "strict constrained maximum"
+                    : detBarH < -1e-8
+                        ? "strict constrained minimum"
+                        : "constrained stationary point";
+                solutions.push({ x: xS, y: yS, lam: lS, fVal: evalSymNode(fAst, env), detBarH, kind });
+            }
+        }
+    }
+    if (solutions.length === 0)
+        return null;
+    const wantMax = /\bmaximize|\bmaximum\b/i.test(lo) && !/\bminimize|\bminimum\b/i.test(lo);
+    const wantMin = /\bminimize|\bminimum\b/i.test(lo) && !/\bmaximize|\bmaximum\b/i.test(lo);
+    const filtered = wantMax
+        ? solutions.filter((s) => s.detBarH >= -1e-8).sort((a, b) => b.fVal - a.fVal)
+        : wantMin
+            ? solutions.filter((s) => s.detBarH <= 1e-8).sort((a, b) => a.fVal - b.fVal)
+            : solutions.sort((a, b) => b.fVal - a.fVal);
+    if (filtered.length === 0)
+        return null;
+    const best = filtered[0];
+    const lines = filtered.map((s) => `• **$(x^*, y^*) = (${fmtNum(s.x, 6)}, ${fmtNum(s.y, 6)})$** ($\\lambda^* = ${fmtNum(s.lam, 6)}$): **$f(x^*, y^*) = ${fmtNum(s.fVal, 6)}$** — **${s.kind}** *(bordered Hessian $\\det \\bar{H} = ${fmtNum(s.detBarH, 6)}$)*`);
+    return {
+        handled: true,
+        route: "math:lagrange_constrained_opt",
+        answer: `**Lagrange-Multiplier Constrained Optimization** for $f(x, y) = ${formatSymNode(fAst)}$ subject to $${formatSymNode(gL)} = ${formatSymNode(gR)}$:\n\n` +
+            lines.join("\n") +
+            `\n• **Optimal Value:** **${fmtNum(best.fVal, 6)}** at **$(${fmtNum(best.x, 6)}, ${fmtNum(best.y, 6)})$** *(KKT residual $< 10^{-10}$)*`,
+    };
+}
+function trySolveVectorDivergenceAndCurl(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\b(?:divergence|curl)\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
+        return null;
+    const vecM = /(?:f\s*\(\s*x\s*,\s*y\s*,\s*z\s*\)\s*=\s*|field\s+|of\s+)\[\s*([^\],]+?)\s*,\s*([^\],]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(prompt) ||
+        /(?:f\s*\(\s*x\s*,\s*y\s*,\s*z\s*\)\s*=\s*|field\s+|of\s+)<\s*([^>,]+?)\s*,\s*([^>,]+?)\s*,\s*([^>]+?)\s*>/i.exec(prompt);
+    if (!vecM)
+        return null;
+    const pAst = parseSymExpr(vecM[1].trim());
+    const qAst = parseSymExpr(vecM[2].trim());
+    const rAst = parseSymExpr(vecM[3].trim());
+    if (!pAst || !qAst || !rAst)
+        return null;
+    const px = simpSym(diffSym(pAst, "x"));
+    const py = simpSym(diffSym(pAst, "y"));
+    const pz = simpSym(diffSym(pAst, "z"));
+    const qx = simpSym(diffSym(qAst, "x"));
+    const qy = simpSym(diffSym(qAst, "y"));
+    const qz = simpSym(diffSym(qAst, "z"));
+    const rx = simpSym(diffSym(rAst, "x"));
+    const ry = simpSym(diffSym(rAst, "y"));
+    const rz = simpSym(diffSym(rAst, "z"));
+    const divAst = simpSym({ kind: "bin", op: "+", l: simpSym({ kind: "bin", op: "+", l: px, r: qy }), r: rz });
+    const curlX = simpSym({ kind: "bin", op: "-", l: ry, r: qz });
+    const curlY = simpSym({ kind: "bin", op: "-", l: pz, r: rx });
+    const curlZ = simpSym({ kind: "bin", op: "-", l: qx, r: py });
+    const ptM = /\bat\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/i.exec(prompt);
+    const probe = ptM ? { x: Number(ptM[1]), y: Number(ptM[2]), z: Number(ptM[3]) } : { x: 1.3, y: -0.7, z: 2.1 };
+    // Independent 3D Central Finite-Difference Verification
+    const h = 1e-6;
+    const numPx = (evalSymNode(pAst, { ...probe, x: probe.x + h }) - evalSymNode(pAst, { ...probe, x: probe.x - h })) / (2 * h);
+    const numPy = (evalSymNode(pAst, { ...probe, y: probe.y + h }) - evalSymNode(pAst, { ...probe, y: probe.y - h })) / (2 * h);
+    const numPz = (evalSymNode(pAst, { ...probe, z: probe.z + h }) - evalSymNode(pAst, { ...probe, z: probe.z - h })) / (2 * h);
+    const numQx = (evalSymNode(qAst, { ...probe, x: probe.x + h }) - evalSymNode(qAst, { ...probe, x: probe.x - h })) / (2 * h);
+    const numQy = (evalSymNode(qAst, { ...probe, y: probe.y + h }) - evalSymNode(qAst, { ...probe, y: probe.y - h })) / (2 * h);
+    const numQz = (evalSymNode(qAst, { ...probe, z: probe.z + h }) - evalSymNode(qAst, { ...probe, z: probe.z - h })) / (2 * h);
+    const numRx = (evalSymNode(rAst, { ...probe, x: probe.x + h }) - evalSymNode(rAst, { ...probe, x: probe.x - h })) / (2 * h);
+    const numRy = (evalSymNode(rAst, { ...probe, y: probe.y + h }) - evalSymNode(rAst, { ...probe, y: probe.y - h })) / (2 * h);
+    const numRz = (evalSymNode(rAst, { ...probe, z: probe.z + h }) - evalSymNode(rAst, { ...probe, z: probe.z - h })) / (2 * h);
+    const symDiv = evalSymNode(divAst, probe);
+    const symCx = evalSymNode(curlX, probe);
+    const symCy = evalSymNode(curlY, probe);
+    const symCz = evalSymNode(curlZ, probe);
+    const numDiv = numPx + numQy + numRz;
+    const numCx = numRy - numQz;
+    const numCy = numPz - numRx;
+    const numCz = numQx - numPy;
+    const maxErr = Math.max(Math.abs(symDiv - numDiv), Math.abs(symCx - numCx), Math.abs(symCy - numCy), Math.abs(symCz - numCz));
+    if (!Number.isFinite(maxErr) || maxErr > 1e-4)
+        return null; // Fail-closed finite-difference check!
+    const wantDiv = /\bdivergence\b/i.test(lo);
+    const wantCurl = /\bcurl\b/i.test(lo);
+    const bullets = [];
+    if (wantDiv || !wantCurl) {
+        bullets.push(`• **Divergence $\\nabla \\cdot \\mathbf{F} =$** **\`${formatSymNode(divAst)}\`**` +
+            (ptM ? ` $\\implies (\\nabla \\cdot \\mathbf{F})(${probe.x}, ${probe.y}, ${probe.z}) =$ **${fmtNum(symDiv, 6)}**` : ""));
+    }
+    if (wantCurl || !wantDiv) {
+        bullets.push(`• **Curl $\\nabla \\times \\mathbf{F} =$** **\`[${formatSymNode(curlX)}, ${formatSymNode(curlY)}, ${formatSymNode(curlZ)}]\`**` +
+            (ptM
+                ? ` $\\implies (\\nabla \\times \\mathbf{F})(${probe.x}, ${probe.y}, ${probe.z}) =$ **\`[${fmtNum(symCx, 6)}, ${fmtNum(symCy, 6)}, ${fmtNum(symCz, 6)}]\`**`
+                : ""));
+    }
+    bullets.push(`• **3D Finite-Difference Verification ($h = 10^{-6}$):** $\\max|\\Delta| = ${maxErr.toExponential(2)}$`);
+    return {
+        handled: true,
+        route: "math:vector_div_curl",
+        answer: `**3D Vector Calculus** for $\\mathbf{F}(x, y, z) = [${formatSymNode(pAst)},\\; ${formatSymNode(qAst)},\\; ${formatSymNode(rAst)}]$:\n\n` +
+            bullets.join("\n"),
+    };
+}
 function trySolveDiscreteConvolutionAndDft(prompt) {
     const lo = prompt.toLowerCase();
     const vecMatches = [...prompt.matchAll(/\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*)\s*\]/g)];
@@ -1403,6 +1627,81 @@ function trySolveDiscreteConvolutionAndDft(prompt) {
                     `• **$X =$** **\`${binsFmt}\`**\n` +
                     `• **Parseval Energy Check:** $\\sum_{n=0}^{${N - 1}} |x[n]|^2 = ${fmtNum(timeEnergy, 6)} = \\frac{1}{${N}}\\sum_{k=0}^{${N - 1}} |X[k]|^2 = ${fmtNum(freqEnergy, 6)}$`,
             };
+        }
+    }
+    // 3. Exact N-Point Inverse Discrete Fourier Transform (IDFT) with Forward-DFT Roundtrip Verification
+    if (/\b(?:idft|inverse\s+dft|inverse\s+discrete\s+fourier(?:\s+transform)?)\b/i.test(lo) && !/\b(?:prove|theorem)\b/.test(lo)) {
+        const rawBrk = /\[\s*([^\]]+?)\s*\]/.exec(prompt);
+        if (rawBrk) {
+            const parseCpx = (tok) => {
+                const s = tok.trim().replace(/\s+/g, "");
+                if (/^[+-]?\d+(?:\.\d+)?$/.test(s))
+                    return { re: Number(s), im: 0 };
+                if (/^[+-]?\d*(?:\.\d+)?[ij]$/i.test(s)) {
+                    const core = s.slice(0, -1);
+                    const v = core === "" || core === "+" ? 1 : core === "-" ? -1 : Number(core);
+                    return Number.isFinite(v) ? { re: 0, im: v } : null;
+                }
+                const mC = /^([+-]?\d+(?:\.\d+)?)([+-]\d*(?:\.\d+)?)[ij]$/i.exec(s);
+                if (mC) {
+                    const imS = mC[2];
+                    const imV = imS === "+" ? 1 : imS === "-" ? -1 : Number(imS);
+                    return { re: Number(mC[1]), im: imV };
+                }
+                return null;
+            };
+            const X = rawBrk[1].split(",").map(parseCpx);
+            if (X.length >= 1 && X.length <= 64 && X.every((v) => v !== null)) {
+                const N = X.length;
+                const reOut = [];
+                const imOut = [];
+                for (let n = 0; n < N; n++) {
+                    let sr = 0;
+                    let si = 0;
+                    for (let k = 0; k < N; k++) {
+                        const ang = (2 * Math.PI * k * n) / N;
+                        const ca = Math.cos(ang);
+                        const sa = Math.sin(ang);
+                        sr += X[k].re * ca - X[k].im * sa;
+                        si += X[k].re * sa + X[k].im * ca;
+                    }
+                    sr /= N;
+                    si /= N;
+                    reOut.push(Math.abs(sr) < 1e-10 ? 0 : sr);
+                    imOut.push(Math.abs(si) < 1e-10 ? 0 : si);
+                }
+                // Forward-DFT roundtrip check
+                let maxErr = 0;
+                for (let k = 0; k < N; k++) {
+                    let fr = 0;
+                    let fi = 0;
+                    for (let n = 0; n < N; n++) {
+                        const ang = (-2 * Math.PI * k * n) / N;
+                        const ca = Math.cos(ang);
+                        const sa = Math.sin(ang);
+                        fr += reOut[n] * ca - imOut[n] * sa;
+                        fi += reOut[n] * sa + imOut[n] * ca;
+                    }
+                    maxErr = Math.max(maxErr, Math.hypot(fr - X[k].re, fi - X[k].im));
+                }
+                if (maxErr > 1e-7)
+                    return null; // Fail-closed roundtrip verification!
+                const fmtSample = (r, im) => {
+                    if (Math.abs(im) < 1e-9)
+                        return fmtNum(r, 6);
+                    if (Math.abs(r) < 1e-9)
+                        return `${fmtNum(im, 6)}i`;
+                    return `${fmtNum(r, 6)} ${im < 0 ? "-" : "+"} ${fmtNum(Math.abs(im), 6)}i`;
+                };
+                const outFmt = `[${reOut.map((r, n) => fmtSample(r, imOut[n])).join(", ")}]`;
+                return {
+                    handled: true,
+                    route: "math:idft_reconstruction",
+                    answer: `**${N}-Point Inverse Discrete Fourier Transform** $x[n] = \\frac{1}{${N}}\\sum_{k=0}^{${N - 1}} X[k] e^{+i 2\\pi k n / ${N}}$:\n\n` +
+                        `• **$x =$** **\`${outFmt}\`**\n` +
+                        `• **Forward-DFT Roundtrip Check:** $\\max_k |\\text{DFT}(x)[k] - X[k]| = ${maxErr.toExponential(2)}$`,
+                };
+            }
         }
     }
     return null;
@@ -1889,6 +2188,12 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const laplaceHit = trySolveSymbolicLaplaceTransform(prompt);
     if (laplaceHit)
         return laplaceHit;
+    const lagrangeHit = trySolveLagrangeConstrainedOptimization(prompt);
+    if (lagrangeHit)
+        return lagrangeHit;
+    const vecCalcHit = trySolveVectorDivergenceAndCurl(prompt);
+    if (vecCalcHit)
+        return vecCalcHit;
     const critHit = trySolveCriticalPoints2D(prompt);
     if (critHit)
         return critHit;
@@ -2441,7 +2746,12 @@ export function trySymbolicMathAndPuzzles(prompt) {
         const icY = /\b(?<!')y\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
         const icYp = /\by'\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
         if (ode2M && icY && icYp) {
-            const ivar = (ode2M[2] || (/\bd\s*t\b|\by\s*\(\s*t\s*\)/i.test(prompt) ? "t" : "x")).toLowerCase();
+            const ivar = (ode2M[2] ||
+                (/\bd\s*x\b|\by\s*\(\s*x\s*\)/i.test(prompt)
+                    ? "x"
+                    : /\bd\s*t\b|\by\s*\(\s*t\s*\)|\binitial\s+value\s+problem\b|\bivp\b/i.test(prompt)
+                        ? "t"
+                        : "x")).toLowerCase();
             const aRaw = ode2M[1].replace(/\s+/g, "");
             const aC = aRaw === "" || aRaw === "+" ? 1 : aRaw === "-" ? -1 : Number(aRaw);
             const bC = ode2M[3] ? parseOptCoef(ode2M[4], ode2M[3]) : 0;
@@ -2456,6 +2766,7 @@ export function trySymbolicMathAndPuzzles(prompt) {
                 const allYCalls = [...prompt.matchAll(/\b(?<!')y\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)(?!\s*=)/gi)];
                 const evalX = allYCalls.length > 0 ? Number(allYCalls[allYCalls.length - 1][1]) : null;
                 const shiftStr = Math.abs(x0) < 1e-12 ? ivar : `(${ivar} - ${fmtNum(x0)})`;
+                const fmtRateArg = (rate) => Math.abs(rate - 1) < 1e-9 ? shiftStr : Math.abs(rate + 1) < 1e-9 ? `-${shiftStr}` : `${fmtNum(rate, 6)}*${shiftStr}`;
                 let evalY;
                 let evalDY;
                 let evalD2Y;
@@ -2470,7 +2781,18 @@ export function trySymbolicMathAndPuzzles(prompt) {
                     evalY = (xv) => c1 * Math.exp(r1 * (xv - x0)) + c2 * Math.exp(r2 * (xv - x0));
                     evalDY = (xv) => c1 * r1 * Math.exp(r1 * (xv - x0)) + c2 * r2 * Math.exp(r2 * (xv - x0));
                     evalD2Y = (xv) => c1 * r1 * r1 * Math.exp(r1 * (xv - x0)) + c2 * r2 * r2 * Math.exp(r2 * (xv - x0));
-                    closedForm = `$y(${ivar}) = ${fmtNum(c1, 6)} e^{${fmtNum(r1, 6)}${shiftStr}} ${c2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(c2), 6)} e^{${fmtNum(r2, 6)}${shiftStr}}$`;
+                    const tParts = [];
+                    if (Math.abs(c1) > 1e-9) {
+                        const e1 = Math.abs(r1) < 1e-9 ? "1" : `exp(${fmtRateArg(r1)})`;
+                        tParts.push(e1 === "1" ? fmtNum(c1, 6) : Math.abs(c1 - 1) < 1e-9 ? e1 : Math.abs(c1 + 1) < 1e-9 ? `-${e1}` : `${fmtNum(c1, 6)}*${e1}`);
+                    }
+                    if (Math.abs(c2) > 1e-9) {
+                        const e2 = Math.abs(r2) < 1e-9 ? "1" : `exp(${fmtRateArg(r2)})`;
+                        const mag = e2 === "1" ? fmtNum(Math.abs(c2), 6) : Math.abs(Math.abs(c2) - 1) < 1e-9 ? e2 : `${fmtNum(Math.abs(c2), 6)}*${e2}`;
+                        tParts.push(tParts.length === 0 ? (c2 < 0 ? `-${mag}` : mag) : `${c2 < 0 ? "- " : "+ "}${mag}`);
+                    }
+                    const asciiExpr = tParts.join(" ") || "0";
+                    closedForm = `$y(${ivar}) =$ **\`${asciiExpr}\`**`;
                     rootSummary = `distinct real roots $r_1 = ${fmtNum(r1, 6)},\\; r_2 = ${fmtNum(r2, 6)}$ ($\\Delta = ${fmtNum(disc, 6)} > 0$)`;
                 }
                 else if (Math.abs(disc) <= 1e-10) {
@@ -2489,7 +2811,8 @@ export function trySymbolicMathAndPuzzles(prompt) {
                         const u = xv - x0;
                         return (2 * r * c2 + r * r * (c1 + c2 * u)) * Math.exp(r * u);
                     };
-                    closedForm = `$y(${ivar}) = \\left(${fmtNum(c1, 6)} ${c2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(c2), 6)}${shiftStr}\\right) e^{${fmtNum(r, 6)}${shiftStr}}$`;
+                    const asciiRep = `(${fmtNum(c1, 6)} ${c2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(c2), 6)}*${shiftStr})*exp(${fmtRateArg(r)})`;
+                    closedForm = `$y(${ivar}) =$ **\`${asciiRep}\`**`;
                     rootSummary = `repeated real root $r_1 = r_2 = ${fmtNum(r, 6)}$ ($\\Delta = 0$)`;
                 }
                 else {
@@ -2516,7 +2839,18 @@ export function trySymbolicMathAndPuzzles(prompt) {
                         const fpp = -beta * beta * f;
                         return eu * (alpha * alpha * f + 2 * alpha * fp + fpp);
                     };
-                    closedForm = `$y(${ivar}) = e^{${fmtNum(alpha, 6)}${shiftStr}}\\left(${fmtNum(c1, 6)}\\cos(${fmtNum(beta, 6)}${shiftStr}) ${c2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(c2), 6)}\\sin(${fmtNum(beta, 6)}${shiftStr})\\right)$`;
+                    const bArg = fmtRateArg(beta);
+                    const oscParts = [];
+                    if (Math.abs(c1) > 1e-9) {
+                        oscParts.push(Math.abs(c1 - 1) < 1e-9 ? `cos(${bArg})` : Math.abs(c1 + 1) < 1e-9 ? `-cos(${bArg})` : `${fmtNum(c1, 6)}*cos(${bArg})`);
+                    }
+                    if (Math.abs(c2) > 1e-9) {
+                        const sm = Math.abs(Math.abs(c2) - 1) < 1e-9 ? `sin(${bArg})` : `${fmtNum(Math.abs(c2), 6)}*sin(${bArg})`;
+                        oscParts.push(oscParts.length === 0 ? (c2 < 0 ? `-${sm}` : sm) : `${c2 < 0 ? "- " : "+ "}${sm}`);
+                    }
+                    const oscCore = oscParts.join(" ") || "0";
+                    const asciiOsc = Math.abs(alpha) < 1e-9 ? oscCore : `exp(${fmtRateArg(alpha)})*(${oscCore})`;
+                    closedForm = `$y(${ivar}) =$ **\`${asciiOsc}\`**`;
                     rootSummary = `complex conjugate roots $r = ${fmtNum(alpha, 6)} \\pm ${fmtNum(beta, 6)}i$ ($\\Delta = ${fmtNum(disc, 6)} < 0$)`;
                 }
                 const evalVal = evalX !== null ? evalY(evalX) : null;

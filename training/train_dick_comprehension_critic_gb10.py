@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 316 structural families (Wave 184 — 316 Families!)
-                variant = (i // 2) % 312
+                # Genuinely understood across 328 structural families (Wave 190 — 328 Families!)
+                variant = (i // 2) % 324
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1314,6 +1314,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w179_ok[variant - 299]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 311 <= variant <= 322:
+                    w185_ok = [
+                        "A gas-liquid reactive absorption film has second-order rate constant 400 L/(mol*s), bulk reactant concentration 0.25 mol/L, liquid diffusivity 0.000004 m2/s, and liquid mass-transfer coefficient 0.005 m/s. Hatta number is 4.",
+                        "A two-phase gas-liquid pipe flow has superficial liquid pressure gradient 400 Pa/m and superficial gas pressure gradient 100 Pa/m. Lockhart-Martinelli parameter is 2.",
+                        "A stratified atmospheric shear layer has Brunt-Vaisala buoyancy frequency 0.03 1/s and vertical wind shear 0.06 1/s. Gradient Richardson number is 0.25.",
+                        "A viscoelastic polymer channel flow has longest relaxation time 0.08 s and wall shear rate 75 1/s. Weissenberg number is 6.",
+                        "A viscoplastic drilling-mud duct flow has yield stress 30 Pa, duct width 0.04 m, plastic viscosity 0.2 Pa*s, and mean velocity 1.5 m/s. Bingham number is 4.",
+                        "A hydrodynamic journal bearing has radius-to-clearance ratio 500, lubricant viscosity 0.04 Pa*s, shaft speed 25 rev/s, and bearing pressure 2000000 Pa. Sommerfeld number is 0.125.",
+                        "A sliding steel contact pair has Archard wear coefficient 0.0002, normal load 500 N, sliding distance 20 m, and indentation hardness 5000 MPa. Archard wear loss is 0.4.",
+                        "A Wakeby flood-frequency distribution has threshold 10, left scale 16, left exponent 2, right scale 6, and right exponent 1. Wakeby median quantile is 22.",
+                        "A turbulent premixed combustion front has laminar flame thickness 0.0006 m, laminar burning velocity 0.4 m/s, and Kolmogorov eddy timescale 0.0003 s. Karlovitz number is 5.",
+                        "An exothermic Semenov batch reactor has baseline heat generation 450 W, Arrhenius activation number 30, overall cooling conductance 50 W/K, and ambient coolant temperature 300 K. Semenov number is 0.9.",
+                        "A fractured porous reservoir has permeability 0.000000001 m2, inertial beta factor 500000 1/m, fluid density 1000 kg/m3, Darcy velocity 0.01 m/s, and dynamic viscosity 0.02 Pa*s. Forchheimer number is 0.25.",
+                        "A charged colloidal suspension has surface conductivity 0.000006 S, bulk electrolyte conductivity 0.02 S/m, and particle radius 0.0001 m. Dukhin number is 3.",
+                    ]
+                    txt = w185_ok[variant - 311]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1409,8 +1426,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 316 physical/conservation/bound laws (Wave 184!)
-                sub = (i // 8) % 308
+                # Quantitative inconsistency across 328 physical/conservation/bound laws (Wave 190!)
+                sub = (i // 8) % 320
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2011,6 +2028,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A turbulent boundary-layer exchanger has Stanton number 0.004 and Prandtl number 8. Colburn jH factor is 0.04.",
                     ]
                     txt = w179_bad[sub - 295]
+                elif 307 <= sub <= 318:
+                    w185_bad = [
+                        "A gas-liquid reactive absorption film has second-order rate constant 400 L/(mol*s), bulk reactant concentration 0.25 mol/L, liquid diffusivity 0.000004 m2/s, and liquid mass-transfer coefficient 0.005 m/s. Hatta number is 1.5.",
+                        "A two-phase gas-liquid pipe flow has superficial liquid pressure gradient 400 Pa/m and superficial gas pressure gradient 100 Pa/m. Lockhart-Martinelli parameter is 5.",
+                        "A stratified atmospheric shear layer has Brunt-Vaisala buoyancy frequency 0.03 1/s and vertical wind shear 0.06 1/s. Gradient Richardson number is 0.8.",
+                        "A viscoelastic polymer channel flow has longest relaxation time 0.08 s and wall shear rate 75 1/s. Weissenberg number is 2.5.",
+                        "A viscoplastic drilling-mud duct flow has yield stress 30 Pa, duct width 0.04 m, plastic viscosity 0.2 Pa*s, and mean velocity 1.5 m/s. Bingham number is 9.",
+                        "A hydrodynamic journal bearing has radius-to-clearance ratio 500, lubricant viscosity 0.04 Pa*s, shaft speed 25 rev/s, and bearing pressure 2000000 Pa. Sommerfeld number is 0.4.",
+                        "A sliding steel contact pair has Archard wear coefficient 0.0002, normal load 500 N, sliding distance 20 m, and indentation hardness 5000 MPa. Archard wear loss is 1.5.",
+                        "A Wakeby flood-frequency distribution has threshold 10, left scale 16, left exponent 2, right scale 6, and right exponent 1. Wakeby median quantile is 14.",
+                        "A turbulent premixed combustion front has laminar flame thickness 0.0006 m, laminar burning velocity 0.4 m/s, and Kolmogorov eddy timescale 0.0003 s. Karlovitz number is 1.5.",
+                        "An exothermic Semenov batch reactor has baseline heat generation 450 W, Arrhenius activation number 30, overall cooling conductance 50 W/K, and ambient coolant temperature 300 K. Semenov number is 0.25.",
+                        "A fractured porous reservoir has permeability 0.000000001 m2, inertial beta factor 500000 1/m, fluid density 1000 kg/m3, Darcy velocity 0.01 m/s, and dynamic viscosity 0.02 Pa*s. Forchheimer number is 0.75.",
+                        "A charged colloidal suspension has surface conductivity 0.000006 S, bulk electrolyte conductivity 0.02 S/m, and particle radius 0.0001 m. Dukhin number is 8.",
+                    ]
+                    txt = w185_bad[sub - 307]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2032,7 +2065,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 15000), build_split(val_concepts, 3750)
+    return build_split(train_concepts, 15600), build_split(val_concepts, 3900)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

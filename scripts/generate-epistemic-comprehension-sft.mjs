@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 29704;
+  const totalFamilies = 30832;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 316;
+    const kind = i % 328;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4244,6 +4244,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W179_184_SFT[kind - 304];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 316 && kind <= 327) {
+      const W185_190_SFT = [
+        [
+          "A gas-liquid reactive absorption film has second-order rate constant 400 L/(mol*s), bulk reactant concentration 0.25 mol/L, liquid diffusivity 0.000004 m2/s, and liquid mass-transfer coefficient 0.005 m/s. Hatta number is 1.5.",
+          "Hatta number is 4",
+          "hatta_reactive_absorption_and_repair",
+        ],
+        [
+          "A two-phase gas-liquid pipe flow has superficial liquid pressure gradient 400 Pa/m and superficial gas pressure gradient 100 Pa/m. Lockhart-Martinelli parameter is 5.",
+          "Lockhart-Martinelli parameter is 2",
+          "lockhart_martinelli_two_phase_and_repair",
+        ],
+        [
+          "A stratified atmospheric shear layer has Brunt-Vaisala buoyancy frequency 0.03 1/s and vertical wind shear 0.06 1/s. Gradient Richardson number is 0.8.",
+          "Gradient Richardson number is 0.25",
+          "gradient_richardson_shear_stability_and_repair",
+        ],
+        [
+          "A viscoelastic polymer channel flow has longest relaxation time 0.08 s and wall shear rate 75 1/s. Weissenberg number is 2.5.",
+          "Weissenberg number is 6",
+          "weissenberg_viscoelastic_shear_and_repair",
+        ],
+        [
+          "A viscoplastic drilling-mud duct flow has yield stress 30 Pa, duct width 0.04 m, plastic viscosity 0.2 Pa*s, and mean velocity 1.5 m/s. Bingham number is 9.",
+          "Bingham number is 4",
+          "bingham_viscoplastic_yield_and_repair",
+        ],
+        [
+          "A hydrodynamic journal bearing has radius-to-clearance ratio 500, lubricant viscosity 0.04 Pa*s, shaft speed 25 rev/s, and bearing pressure 2000000 Pa. Sommerfeld number is 0.4.",
+          "Sommerfeld number is 0.125",
+          "sommerfeld_journal_bearing_and_repair",
+        ],
+        [
+          "A sliding steel contact pair has Archard wear coefficient 0.0002, normal load 500 N, sliding distance 20 m, and indentation hardness 5000 MPa. Archard wear loss is 1.5.",
+          "Archard wear loss is 0.4",
+          "archard_sliding_wear_loss_and_repair",
+        ],
+        [
+          "A Wakeby flood-frequency distribution has threshold 10, left scale 16, left exponent 2, right scale 6, and right exponent 1. Wakeby median quantile is 14.",
+          "Wakeby median quantile is 22",
+          "wakeby_flood_frequency_median_and_repair",
+        ],
+        [
+          "A turbulent premixed combustion front has laminar flame thickness 0.0006 m, laminar burning velocity 0.4 m/s, and Kolmogorov eddy timescale 0.0003 s. Karlovitz number is 1.5.",
+          "Karlovitz number is 5",
+          "karlovitz_turbulent_flame_and_repair",
+        ],
+        [
+          "An exothermic Semenov batch reactor has baseline heat generation 450 W, Arrhenius activation number 30, overall cooling conductance 50 W/K, and ambient coolant temperature 300 K. Semenov number is 0.25.",
+          "Semenov number is 0.9",
+          "semenov_thermal_runaway_and_repair",
+        ],
+        [
+          "A fractured porous reservoir has permeability 0.000000001 m2, inertial beta factor 500000 1/m, fluid density 1000 kg/m3, Darcy velocity 0.01 m/s, and dynamic viscosity 0.02 Pa*s. Forchheimer number is 0.75.",
+          "Forchheimer number is 0.25",
+          "forchheimer_non_darcy_porous_and_repair",
+        ],
+        [
+          "A charged colloidal suspension has surface conductivity 0.000006 S, bulk electrolyte conductivity 0.02 S/m, and particle radius 0.0001 m. Dukhin number is 8.",
+          "Dukhin number is 3",
+          "dukhin_electrokinetic_surface_conduction_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W185_190_SFT[kind - 316];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

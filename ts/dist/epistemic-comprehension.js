@@ -6736,6 +6736,341 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #317: Gas-Liquid Reactive Absorption Hatta Number (`Ha = sqrt(k2 * C_B * D_A) / k_L`)
+            const hattaM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?gas[-\s]+liquid\s+reactive\s+absorption\s+film\s+has\s+second[-\s]+order\s+rate\s+constant\s+(\d+(?:\.\d+)?)\s*l\/\(mol\*s\)\s*,\s*bulk\s+reactant\s+concentration\s+(\d+(?:\.\d+)?)\s*mol\/l\s*,\s*liquid\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s\s*,\s*and\s+liquid\s+mass[-\s]+transfer\s+coefficient\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(sClean)
+                : null;
+            if (hattaM) {
+                const k2Ha = Number(hattaM[1]);
+                const cbHa = Number(hattaM[2]);
+                const daHa = Number(hattaM[3]);
+                const klHa = Number(hattaM[4]);
+                if (k2Ha > 0 && cbHa > 0 && daHa > 0 && klHa > 0) {
+                    const haVal = Math.sqrt(k2Ha * cbHa * daHa) / klHa;
+                    definedInText["gas-liquid reactive absorption film"] = "Interfacial liquid film with simultaneous chemical reaction and mass transfer";
+                    definedInText["gas liquid reactive absorption film"] = "Interfacial liquid film with simultaneous chemical reaction and mass transfer";
+                    definedInText["hatta number"] = "Film reaction-to-mass-transfer rate ratio Ha = sqrt(k_2 * C_B * D_A) / k_L";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "gas-liquid reactive absorption film",
+                        relation: `HattaSpec:${k2Ha},${cbHa},${daHa},${klHa}`,
+                        object: `Hatta(k2=${k2Ha}, C_B=${cbHa}, D_A=${daHa}, k_L=${klHa})`,
+                        numericValue: haVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #318: Two-Phase Pipe Flow Lockhart-Martinelli Parameter (`X = sqrt((dP/dz)_L / (dP/dz)_G)`)
+            const lockhartM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?two[-\s]+phase\s+gas[-\s]+liquid\s+pipe\s+flow\s+has\s+superficial\s+liquid\s+pressure\s+gradient\s+(\d+(?:\.\d+)?)\s*pa\/m\s+and\s+superficial\s+gas\s+pressure\s+gradient\s+(\d+(?:\.\d+)?)\s*pa\/m$/i.exec(sClean)
+                : null;
+            if (lockhartM) {
+                const dpL = Number(lockhartM[1]);
+                const dpG = Number(lockhartM[2]);
+                if (dpL > 0 && dpG > 0) {
+                    const xLm = Math.sqrt(dpL / dpG);
+                    definedInText["two-phase gas-liquid pipe flow"] = "Separated/annular two-phase conduit flow";
+                    definedInText["lockhart-martinelli parameter"] = "Superficial liquid-to-gas frictional pressure drop root ratio X = sqrt((dP/dz)_L / (dP/dz)_G)";
+                    definedInText["lockhart martinelli parameter"] = "Superficial liquid-to-gas frictional pressure drop root ratio X = sqrt((dP/dz)_L / (dP/dz)_G)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "two-phase gas-liquid pipe flow",
+                        relation: `LockhartMartinelliSpec:${dpL},${dpG}`,
+                        object: `LockhartMartinelli(dP_L=${dpL}, dP_G=${dpG})`,
+                        numericValue: xLm,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #319: Stratified Shear-Flow Gradient Richardson Number (`Ri = N^2 / S^2`)
+            const richardsonM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?stratified\s+atmospheric\s+shear\s+layer\s+has\s+brunt[-\s]+vaisala\s+buoyancy\s+frequency\s+(\d+(?:\.\d+)?)\s*1\/s\s+and\s+vertical\s+wind\s+shear\s+(\d+(?:\.\d+)?)\s*1\/s$/i.exec(sClean)
+                : null;
+            if (richardsonM) {
+                const nRi = Number(richardsonM[1]);
+                const sRi = Number(richardsonM[2]);
+                if (nRi >= 0 && sRi > 0) {
+                    const riVal = (nRi * nRi) / (sRi * sRi);
+                    definedInText["stratified atmospheric shear layer"] = "Density-stratified geophysical shear layer subject to Miles-Howard stability";
+                    definedInText["gradient richardson number"] = "Buoyancy-stabilization-to-shear-production ratio Ri = N^2 / (du/dz)^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "stratified atmospheric shear layer",
+                        relation: `RichardsonSpec:${nRi},${sRi}`,
+                        object: `Richardson(N=${nRi}, S=${sRi})`,
+                        numericValue: riVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #320: Viscoelastic Polymer Shear Weissenberg Number (`Wi = lambda * gamma_dot`)
+            const weissM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?viscoelastic\s+polymer\s+channel\s+flow\s+has\s+longest\s+relaxation\s+time\s+(\d+(?:\.\d+)?)\s*s\s+and\s+wall\s+shear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s$/i.exec(sClean)
+                : null;
+            if (weissM) {
+                const lamWi = Number(weissM[1]);
+                const gdWi = Number(weissM[2]);
+                if (lamWi > 0 && gdWi > 0) {
+                    const wiVal = lamWi * gdWi;
+                    definedInText["viscoelastic polymer channel flow"] = "Non-Newtonian polymeric shear flow with elastic normal stresses";
+                    definedInText["weissenberg number"] = "Elastic-to-viscous shear deformation ratio Wi = lambda * gamma_dot";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "viscoelastic polymer channel flow",
+                        relation: `WeissenbergSpec:${lamWi},${gdWi}`,
+                        object: `Weissenberg(lambda=${lamWi}, gamma_dot=${gdWi})`,
+                        numericValue: wiVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #321: Viscoplastic Yield-Stress Bingham Number (`Bn = tau_y * L / (mu_p * U)`)
+            const binghamM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?viscoplastic\s+drilling[-\s]+mud\s+duct\s+flow\s+has\s+yield\s+stress\s+(\d+(?:\.\d+)?)\s*pa\s*,\s*duct\s+width\s+(\d+(?:\.\d+)?)\s*m\s*,\s*plastic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\s*,\s*and\s+mean\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(sClean)
+                : null;
+            if (binghamM) {
+                const tyBn = Number(binghamM[1]);
+                const lBn = Number(binghamM[2]);
+                const muBn = Number(binghamM[3]);
+                const uBn = Number(binghamM[4]);
+                if (tyBn > 0 && lBn > 0 && muBn > 0 && uBn > 0) {
+                    const bnVal = (tyBn * lBn) / (muBn * uBn);
+                    definedInText["viscoplastic drilling-mud duct flow"] = "Bingham yield-stress fluid with central unyielded plug core";
+                    definedInText["viscoplastic drilling mud duct flow"] = "Bingham yield-stress fluid with central unyielded plug core";
+                    definedInText["bingham number"] = "Yield-stress-to-plastic-viscous-stress ratio Bn = tau_y * L / (mu_p * U)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "viscoplastic drilling-mud duct flow",
+                        relation: `BinghamSpec:${tyBn},${lBn},${muBn},${uBn}`,
+                        object: `Bingham(tau_y=${tyBn}, L=${lBn}, mu_p=${muBn}, U=${uBn})`,
+                        numericValue: bnVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #322: Hydrodynamic Journal-Bearing Sommerfeld Number (`S = (r/c)^2 * mu * N / P`)
+            const sommerfeldM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?hydrodynamic\s+journal\s+bearing\s+has\s+radius[-\s]+to[-\s]+clearance\s+ratio\s+(\d+(?:\.\d+)?)\s*,\s*lubricant\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\s*,\s*shaft\s+speed\s+(\d+(?:\.\d+)?)\s*rev\/s\s*,\s*and\s+bearing\s+pressure\s+(\d+(?:\.\d+)?)\s*pa$/i.exec(sClean)
+                : null;
+            if (sommerfeldM) {
+                const rcSm = Number(sommerfeldM[1]);
+                const muSm = Number(sommerfeldM[2]);
+                const nSm = Number(sommerfeldM[3]);
+                const pSm = Number(sommerfeldM[4]);
+                if (rcSm > 0 && muSm > 0 && nSm > 0 && pSm > 0) {
+                    const smVal = (rcSm * rcSm * muSm * nSm) / pSm;
+                    definedInText["hydrodynamic journal bearing"] = "Fluid-film lubricated rotating shaft bearing governed by Reynolds lubrication equation";
+                    definedInText["sommerfeld number"] = "Lubrication eccentricity parameter S = (r/c)^2 * mu * N / P";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "hydrodynamic journal bearing",
+                        relation: `SommerfeldSpec:${rcSm},${muSm},${nSm},${pSm}`,
+                        object: `Sommerfeld(r_c=${rcSm}, mu=${muSm}, N=${nSm}, P=${pSm})`,
+                        numericValue: smVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #323: Tribological Sliding Archard Wear Loss (`V_mm3 = K * F_N * (1000 * L_m) / H_MPa`)
+            const archardM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?sliding\s+steel\s+contact\s+pair\s+has\s+archard\s+wear\s+coefficient\s+(\d+(?:\.\d+)?)\s*,\s*normal\s+load\s+(\d+(?:\.\d+)?)\s*n\s*,\s*sliding\s+distance\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+indentation\s+hardness\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(sClean)
+                : null;
+            if (archardM) {
+                const kAr = Number(archardM[1]);
+                const fnAr = Number(archardM[2]);
+                const lsAr = Number(archardM[3]);
+                const hAr = Number(archardM[4]);
+                if (kAr > 0 && fnAr > 0 && lsAr > 0 && hAr > 0) {
+                    // 1 MPa = 1 N/mm^2, sliding distance in mm = 1000 * L_m => V in mm^3
+                    const volMm3 = (kAr * fnAr * (1000 * lsAr)) / hAr;
+                    definedInText["sliding steel contact pair"] = "Asperity-contact tribological wear interface";
+                    definedInText["archard wear loss"] = "Volumetric wear loss in mm^3 V = K * F_N * L_mm / H_MPa";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sliding steel contact pair",
+                        relation: `ArchardSpec:${kAr},${fnAr},${lsAr},${hAr}`,
+                        object: `Archard(K=${kAr}, F_N=${fnAr}, L_m=${lsAr}, H_MPa=${hAr})`,
+                        numericValue: volMm3,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #324: Wakeby Five-Parameter Flood-Frequency Distribution (`Q(0.5) = xi + (alpha/beta)*(1 - 0.5^beta) - (gamma/delta)*(1 - 0.5^-delta)`)
+            const wakebyM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?wakeby\s+flood[-\s]+frequency\s+distribution\s+has\s+threshold\s+(-?\d+(?:\.\d+)?)\s*,\s*left\s+scale\s+(\d+(?:\.\d+)?)\s*,\s*left\s+exponent\s+(\d+(?:\.\d+)?)\s*,\s*right\s+scale\s+(\d+(?:\.\d+)?)\s*,\s*and\s+right\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (wakebyM) {
+                const xiWk = Number(wakebyM[1]);
+                const alWk = Number(wakebyM[2]);
+                const beWk = Number(wakebyM[3]);
+                const gaWk = Number(wakebyM[4]);
+                const deWk = Number(wakebyM[5]);
+                if (beWk > 0 && deWk > 0) {
+                    const medWk = xiWk + (alWk / beWk) * (1 - Math.pow(0.5, beWk)) - (gaWk / deWk) * (1 - Math.pow(0.5, -deWk));
+                    definedInText["wakeby flood-frequency distribution"] = "Houghton five-parameter hydrological quantile law";
+                    definedInText["wakeby flood frequency distribution"] = "Houghton five-parameter hydrological quantile law";
+                    definedInText["wakeby median quantile"] = "Median flood quantile Q(0.5)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "wakeby flood-frequency distribution",
+                        relation: `WakebySpec:${xiWk},${alWk},${beWk},${gaWk},${deWk}`,
+                        object: `Wakeby(xi=${xiWk}, alpha=${alWk}, beta=${beWk}, gamma=${gaWk}, delta=${deWk})`,
+                        numericValue: medWk,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #325: Turbulent Premixed Flame Karlovitz Number (`Ka = (delta_L / S_L) / tau_eta`)
+            const karlovitzM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?turbulent\s+premixed\s+combustion\s+front\s+has\s+laminar\s+flame\s+thickness\s+(\d+(?:\.\d+)?)\s*m\s*,\s*laminar\s+burning\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*and\s+kolmogorov\s+eddy\s+timescale\s+(\d+(?:\.\d+)?)\s*s$/i.exec(sClean)
+                : null;
+            if (karlovitzM) {
+                const dlKa = Number(karlovitzM[1]);
+                const slKa = Number(karlovitzM[2]);
+                const teKa = Number(karlovitzM[3]);
+                if (dlKa > 0 && slKa > 0 && teKa > 0) {
+                    const kaVal = dlKa / slKa / teKa;
+                    definedInText["turbulent premixed combustion front"] = "Premixed flame front interacting with Kolmogorov dissipative eddies";
+                    definedInText["karlovitz number"] = "Chemical-flame-timescale-to-Kolmogorov-eddy-timescale ratio Ka = (delta_L / S_L) / tau_eta";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "turbulent premixed combustion front",
+                        relation: `KarlovitzSpec:${dlKa},${slKa},${teKa}`,
+                        object: `Karlovitz(delta_L=${dlKa}, S_L=${slKa}, tau_eta=${teKa})`,
+                        numericValue: kaVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #326: Exothermic Thermal-Runaway Semenov Number (`psi = Q_gen * gamma_A / (U_A * T0)`)
+            const semenovM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?exothermic\s+semenov\s+batch\s+reactor\s+has\s+baseline\s+heat\s+generation\s+(\d+(?:\.\d+)?)\s*w\s*,\s*arrhenius\s+activation\s+number\s+(\d+(?:\.\d+)?)\s*,\s*overall\s+cooling\s+conductance\s+(\d+(?:\.\d+)?)\s*w\/k\s*,\s*and\s+ambient\s+coolant\s+temperature\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (semenovM) {
+                const qSe = Number(semenovM[1]);
+                const gaSe = Number(semenovM[2]);
+                const uaSe = Number(semenovM[3]);
+                const t0Se = Number(semenovM[4]);
+                if (qSe > 0 && gaSe > 0 && uaSe > 0 && t0Se > 0) {
+                    const psiSe = (qSe * gaSe) / (uaSe * t0Se);
+                    definedInText["exothermic semenov batch reactor"] = "Well-stirred exothermic vessel subject to Semenov 1/e thermal explosion limit";
+                    definedInText["semenov number"] = "Arrhenius heat-release-slope-to-Newtonian-cooling ratio psi = Q_gen * gamma_A / (UA * T_0)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "exothermic semenov batch reactor",
+                        relation: `SemenovSpec:${qSe},${gaSe},${uaSe},${t0Se}`,
+                        object: `Semenov(Q_gen=${qSe}, gamma_A=${gaSe}, UA=${uaSe}, T0=${t0Se})`,
+                        numericValue: psiSe,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #327: Porous-Media Non-Darcy Forchheimer Number (`Fo = K * beta_F * rho * v / mu`)
+            const forchM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?fractured\s+porous\s+reservoir\s+has\s+permeability\s+(\d+(?:\.\d+)?)\s*m2\s*,\s*inertial\s+beta\s+factor\s+(\d+(?:\.\d+)?)\s*1\/m\s*,\s*fluid\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*darcy\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*and\s+dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s$/i.exec(sClean)
+                : null;
+            if (forchM) {
+                const kFo = Number(forchM[1]);
+                const bFo = Number(forchM[2]);
+                const rFo = Number(forchM[3]);
+                const vFo = Number(forchM[4]);
+                const muFo = Number(forchM[5]);
+                if (kFo > 0 && bFo > 0 && rFo > 0 && vFo > 0 && muFo > 0) {
+                    const foVal = (kFo * bFo * rFo * vFo) / muFo;
+                    definedInText["fractured porous reservoir"] = "High-velocity porous medium transitioning from linear Darcy to quadratic Forchheimer drag";
+                    definedInText["forchheimer number"] = "Inertial-to-viscous porous pressure-gradient ratio Fo = K * beta * rho * v / mu";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "fractured porous reservoir",
+                        relation: `ForchheimerSpec:${kFo},${bFo},${rFo},${vFo},${muFo}`,
+                        object: `Forchheimer(K=${kFo}, beta=${bFo}, rho=${rFo}, v=${vFo}, mu=${muFo})`,
+                        numericValue: foVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #328: Electrokinetic Surface-Conduction Dukhin Number (`Du = K_sigma / (K_b * a)`)
+            const dukhinM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?charged\s+colloidal\s+suspension\s+has\s+surface\s+conductivity\s+(\d+(?:\.\d+)?)\s*s\s*,\s*bulk\s+electrolyte\s+conductivity\s+(\d+(?:\.\d+)?)\s*s\/m\s*,\s*and\s+particle\s+radius\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (dukhinM) {
+                const ksDu = Number(dukhinM[1]);
+                const kbDu = Number(dukhinM[2]);
+                const aDu = Number(dukhinM[3]);
+                if (ksDu > 0 && kbDu > 0 && aDu > 0) {
+                    const duVal = ksDu / (kbDu * aDu);
+                    definedInText["charged colloidal suspension"] = "Electrokinetic double-layer dispersion governed by surface vs bulk ionic conduction";
+                    definedInText["dukhin number"] = "Electric-double-layer surface-to-bulk conduction ratio Du = K_sigma / (K_b * a)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "charged colloidal suspension",
+                        relation: `DukhinSpec:${ksDu},${kbDu},${aDu}`,
+                        object: `Dukhin(K_sigma=${ksDu}, K_b=${kbDu}, a=${aDu})`,
+                        numericValue: duVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -7776,6 +8111,8 @@ export class EpistemicComprehensionEngine {
             "stuart", "elsasser", "grashof", "bejan", "eotvos", "roshko", "shields", "rouse", "stefan", "tukey", "bagnold", "slurry",
             "morton", "rician", "azzalini", "skew", "boussinesq", "ursell", "hoyt", "iribarren", "shoaling", "keulegan", "carpenter",
             "thiele", "bodenstein", "stanton", "colburn", "jh",
+            "hatta", "lockhart", "martinelli", "richardson", "brunt", "vaisala", "weissenberg", "bingham", "sommerfeld",
+            "archard", "wakeby", "karlovitz", "semenov", "forchheimer", "dukhin", "colloidal",
         ]);
         const isKnownFn = opts.isKnownSymbol;
         const isEntityGrounded = (entityPhrase) => {
@@ -17780,6 +18117,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "colburn_heat_transfer_jh_factor_conservation",
                 label: "Chilton-Colburn heat-transfer factor j_H = St*Pr^(2/3)",
             },
+            {
+                prefix: "HattaSpec:",
+                subjRe: /\bhatta\s+number\b/i,
+                unit: "",
+                probeKind: "hatta_reactive_absorption_number_conservation",
+                label: "Reactive absorption Hatta number sqrt(k2*C_B*D_A)/k_L",
+            },
+            {
+                prefix: "LockhartMartinelliSpec:",
+                subjRe: /\blockhart[-\s]+martinelli\s+parameter\b/i,
+                unit: "",
+                probeKind: "lockhart_martinelli_two_phase_parameter_conservation",
+                label: "Two-phase Lockhart-Martinelli parameter sqrt((dP/dz)_L/(dP/dz)_G)",
+            },
+            {
+                prefix: "RichardsonSpec:",
+                subjRe: /\bgradient\s+richardson\s+number\b/i,
+                unit: "",
+                probeKind: "gradient_richardson_shear_stability_number_conservation",
+                label: "Stratified shear Gradient Richardson number N^2/S^2",
+            },
+            {
+                prefix: "WeissenbergSpec:",
+                subjRe: /\bweissenberg\s+number\b/i,
+                unit: "",
+                probeKind: "weissenberg_viscoelastic_shear_number_conservation",
+                label: "Viscoelastic Weissenberg number lambda*gamma_dot",
+            },
+            {
+                prefix: "BinghamSpec:",
+                subjRe: /\bbingham\s+number\b/i,
+                unit: "",
+                probeKind: "bingham_viscoplastic_yield_number_conservation",
+                label: "Viscoplastic Bingham number tau_y*L/(mu_p*U)",
+            },
+            {
+                prefix: "SommerfeldSpec:",
+                subjRe: /\bsommerfeld\s+number\b/i,
+                unit: "",
+                probeKind: "sommerfeld_journal_bearing_number_conservation",
+                label: "Journal-bearing Sommerfeld number (r/c)^2*mu*N/P",
+            },
+            {
+                prefix: "ArchardSpec:",
+                subjRe: /\barchard\s+wear\s+loss\b/i,
+                unit: "",
+                probeKind: "archard_sliding_wear_loss_reconciliation",
+                label: "Tribological Archard volumetric wear loss K*F_N*L_mm/H_MPa",
+            },
+            {
+                prefix: "WakebySpec:",
+                subjRe: /\bwakeby\s+median\s+quantile\b/i,
+                unit: "",
+                probeKind: "wakeby_flood_frequency_median_reconciliation",
+                label: "Wakeby five-parameter median flood quantile Q(0.5)",
+            },
+            {
+                prefix: "KarlovitzSpec:",
+                subjRe: /\bkarlovitz\s+number\b/i,
+                unit: "",
+                probeKind: "karlovitz_turbulent_flame_number_conservation",
+                label: "Turbulent premixed flame Karlovitz number (delta_L/S_L)/tau_eta",
+            },
+            {
+                prefix: "SemenovSpec:",
+                subjRe: /\bsemenov\s+number\b/i,
+                unit: "",
+                probeKind: "semenov_thermal_runaway_number_conservation",
+                label: "Exothermic thermal-runaway Semenov number Q_gen*gamma_A/(UA*T0)",
+            },
+            {
+                prefix: "ForchheimerSpec:",
+                subjRe: /\bforchheimer\s+number\b/i,
+                unit: "",
+                probeKind: "forchheimer_non_darcy_porous_number_conservation",
+                label: "Non-Darcy porous Forchheimer number K*beta*rho*v/mu",
+            },
+            {
+                prefix: "DukhinSpec:",
+                subjRe: /\bdukhin\s+number\b/i,
+                unit: "",
+                probeKind: "dukhin_electrokinetic_surface_conduction_conservation",
+                label: "Electrokinetic surface-conduction Dukhin number K_sigma/(K_b*a)",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -22607,6 +23028,137 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_colburn_skin_friction_query",
                 answer: `**${cfCb}** — Chilton-Colburn momentum/heat analogy skin-friction coefficient $C_f = 2\\,j_H = \\mathbf{${cfCb}}$.`,
+            };
+        }
+        const hattaAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HattaSpec:"));
+        if (hattaAdm && /\bhatta\s+enhancement\s+factor\b/i.test(lo)) {
+            const haV = hattaAdm.numericValue ?? 0;
+            const enhHa = Number((haV / Math.tanh(haV)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hatta_enhancement_query",
+                answer: `**${enhHa}** — pseudo-first-order reactive mass-transfer enhancement factor $E = \\text{Ha} / \\tanh(\\text{Ha}) = \\mathbf{${enhHa}}$.`,
+            };
+        }
+        const lmAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LockhartMartinelliSpec:"));
+        if (lmAdm && /\bchisholm\s+two[-\s]*phase\s+multiplier\b/i.test(lo)) {
+            const xV = lmAdm.numericValue ?? 1;
+            const phi2 = Number((1 + 20 / xV + 1 / (xV * xV)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_lockhart_chisholm_multiplier_query",
+                answer: `**${phi2}** — Chisholm turbulent-turbulent liquid two-phase multiplier $\\Phi_L^2 = 1 + 20/X + 1/X^2 = \\mathbf{${phi2}}$.`,
+            };
+        }
+        const riAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RichardsonSpec:"));
+        if (riAdm && /\brichardson\s+kelvin[-\s]*helmholtz\s+stability\b/i.test(lo)) {
+            const riV = riAdm.numericValue ?? 0;
+            const stab = riV >= 0.25
+                ? "linearly Miles-Howard shear-stable (Ri >= 0.25)"
+                : "potentially Kelvin-Helmholtz shear-unstable (Ri < 0.25)";
+            return {
+                handled: true,
+                route: "comprehension:admitted_richardson_stability_query",
+                answer: `**${stab}** ($\\text{Ri} = \\mathbf{${Number(riV.toFixed(4))}}$).`,
+            };
+        }
+        const wiAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WeissenbergSpec:"));
+        if (wiAdm && /\bweissenberg\s+first\s+normal\s+stress\s+ratio\b/i.test(lo)) {
+            const wiV = wiAdm.numericValue ?? 0;
+            const n1Ratio = Number((2 * wiV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_weissenberg_normal_stress_query",
+                answer: `**${n1Ratio}** — Upper-Convected Maxwell first normal-to-shear stress ratio $N_1 / \\tau_{xy} = 2\\,\\text{Wi} = \\mathbf{${n1Ratio}}$.`,
+            };
+        }
+        const bnAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BinghamSpec:"));
+        if (bnAdm && /\bbingham\s+viscous\s+shear\s+stress\b/i.test(lo)) {
+            const [, lBn, muBn, uBn] = bnAdm.relation.slice("BinghamSpec:".length).split(",").map(Number);
+            const tauVisc = Number(((muBn * uBn) / lBn).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_bingham_viscous_stress_query",
+                answer: `**${tauVisc} Pa** — characteristic plastic-viscous shear stress $\\mu_p U / L = \\mathbf{${tauVisc}\\text{ Pa}}$.`,
+            };
+        }
+        const smAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SommerfeldSpec:"));
+        if (smAdm && /\bsommerfeld\s+petroff\s+friction\b/i.test(lo)) {
+            const [rcSm] = smAdm.relation.slice("SommerfeldSpec:".length).split(",").map(Number);
+            const smV = smAdm.numericValue ?? 0;
+            const fPet = Number(((2 * Math.PI * Math.PI * smV) / rcSm).toFixed(6));
+            return {
+                handled: true,
+                route: "comprehension:admitted_sommerfeld_petroff_query",
+                answer: `**${fPet}** — Petroff concentric journal-bearing friction coefficient $f = 2\\pi^2 S / (r/c) = \\mathbf{${fPet}}$.`,
+            };
+        }
+        const arAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ArchardSpec:"));
+        if (arAdm && /\barchard\s+linear\s+wear\s+rate\b/i.test(lo)) {
+            const partsAr = arAdm.relation.slice("ArchardSpec:".length).split(",").map(Number);
+            const rateAr = Number(((arAdm.numericValue ?? 0) / partsAr[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_archard_wear_rate_query",
+                answer: `**${rateAr} mm3/m** — volumetric wear rate per meter slid $V / L = \\mathbf{${rateAr}\\text{ mm}^3/\\text{m}}$.`,
+            };
+        }
+        const wkAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WakebySpec:"));
+        if (wkAdm && /\bwakeby\s+lower\s+bound\b/i.test(lo)) {
+            const [xiWk] = wkAdm.relation.slice("WakebySpec:".length).split(",").map(Number);
+            return {
+                handled: true,
+                route: "comprehension:admitted_wakeby_lower_bound_query",
+                answer: `**${xiWk}** — Wakeby minimum flood quantile threshold $Q(0) = \\xi = \\mathbf{${xiWk}}$.`,
+            };
+        }
+        const kaAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KarlovitzSpec:"));
+        if (kaAdm && /\bkarlovitz\s+borghi\s+flame\s+regime\b/i.test(lo)) {
+            const kaV = kaAdm.numericValue ?? 0;
+            const regKa = kaV < 1
+                ? "wrinkled/corrugated flamelets regime (Ka < 1)"
+                : kaV < 100
+                    ? "thin reaction zones regime (1 <= Ka < 100)"
+                    : "broken/distributed reaction zones regime (Ka >= 100)";
+            return {
+                handled: true,
+                route: "comprehension:admitted_karlovitz_borghi_regime_query",
+                answer: `**${regKa}** ($\\text{Ka} = \\mathbf{${Number(kaV.toFixed(4))}}$).`,
+            };
+        }
+        const seAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SemenovSpec:"));
+        if (seAdm && /\bsemenov\s+runaway\s+stability\b/i.test(lo)) {
+            const psiV = seAdm.numericValue ?? 0;
+            const crit = Number((1 / Math.E).toFixed(4));
+            const runStab = psiV > 1 / Math.E
+                ? `supercritical thermal-explosion runaway (psi > 1/e = ${crit})`
+                : `subcritical thermally stable steady state (psi <= 1/e = ${crit})`;
+            return {
+                handled: true,
+                route: "comprehension:admitted_semenov_runaway_query",
+                answer: `**${runStab}** ($\\psi = \\mathbf{${Number(psiV.toFixed(4))}}$).`,
+            };
+        }
+        const foAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ForchheimerSpec:"));
+        if (foAdm && /\bforchheimer\s+inertial\s+pressure\s+share\b/i.test(lo)) {
+            const foV = foAdm.numericValue ?? 0;
+            const shareFo = Number((foV / (1 + foV)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_forchheimer_inertial_share_query",
+                answer: `**${shareFo}** — non-Darcy inertial share of total pressure gradient $\\text{Fo} / (1 + \\text{Fo}) = \\mathbf{${shareFo}}$.`,
+            };
+        }
+        const duAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DukhinSpec:"));
+        if (duAdm && /\bdukhin\s+concentration\s+polarization\s+regime\b/i.test(lo)) {
+            const duV = duAdm.numericValue ?? 0;
+            const regDu = duV > 1
+                ? "surface-conduction dominated concentration-polarization regime (Du > 1)"
+                : "bulk-conduction Helmholtz-Smoluchowski regime (Du <= 1)";
+            return {
+                handled: true,
+                route: "comprehension:admitted_dukhin_regime_query",
+                answer: `**${regDu}** ($\\text{Du} = \\mathbf{${Number(duV.toFixed(4))}}$).`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

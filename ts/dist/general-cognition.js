@@ -2116,6 +2116,113 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\bhatta\s+number\b/i.test(lo)) {
+        const kM = /\bconstant\s+(\d+(?:\.\d+)?)\s*l\/\(mol\*s\)/i.exec(prompt);
+        const cM = /\bconcentration\s+(\d+(?:\.\d+)?)\s*mol\/l\b/i.exec(prompt);
+        const dM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+        const klM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (kM && cM && dM && klM) {
+            const ha = Number((Math.sqrt(Number(kM[1]) * Number(cM[1]) * Number(dM[1])) / Number(klM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:hatta_reactive_absorption_number",
+                answer: `Analyzing **Gas-Liquid Reactive Absorption Hatta Number**:\n\n• **Hatta Number ($\\text{Ha} = \\sqrt{k_2 C_B D_A} / k_L$):** **${ha}**`,
+            };
+        }
+    }
+    if (/\bgradient\s+richardson\s+number\b/i.test(lo)) {
+        const nM = /\bfrequency\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        const sM = /\bshear\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        if (nM && sM) {
+            const ri = Number(((Number(nM[1]) ** 2) / (Number(sM[1]) ** 2)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:gradient_richardson_number",
+                answer: `Analyzing **Stratified Shear Gradient Richardson Number**:\n\n• **Gradient Richardson Number ($\\text{Ri} = N^2 / S^2$):** **${ri}**`,
+            };
+        }
+    }
+    if (/\bweissenberg\s+number\b/i.test(lo)) {
+        const lM = /\brelaxation\s+time\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        const gM = /\bshear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        if (lM && gM) {
+            const wi = Number((Number(lM[1]) * Number(gM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:weissenberg_viscoelastic_number",
+                answer: `Analyzing **Viscoelastic Polymer Weissenberg Number**:\n\n• **Weissenberg Number ($\\text{Wi} = \\lambda \\dot{\\gamma}$):** **${wi}**`,
+            };
+        }
+    }
+    if (/\bbingham\s+number\b/i.test(lo)) {
+        const tM = /\byield\s+stress\s+(\d+(?:\.\d+)?)\s*pa\b/i.exec(prompt);
+        const lM = /\bwidth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const mM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (tM && lM && mM && uM) {
+            const bn = Number(((Number(tM[1]) * Number(lM[1])) / (Number(mM[1]) * Number(uM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:bingham_viscoplastic_number",
+                answer: `Analyzing **Viscoplastic Yield-Stress Bingham Number**:\n\n• **Bingham Number ($\\text{Bn} = \\tau_y L / (\\mu_p U)$):** **${bn}**`,
+            };
+        }
+    }
+    if (/\bsommerfeld\s+number\b/i.test(lo)) {
+        const rcM = /\bratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const mM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        const nM = /\bspeed\s+(\d+(?:\.\d+)?)\s*rev\/s\b/i.exec(prompt);
+        const pM = /\bpressure\s+(\d+(?:\.\d+)?)\s*pa\b/i.exec(prompt);
+        if (rcM && mM && nM && pM) {
+            const sm = Number(((Number(rcM[1]) ** 2 * Number(mM[1]) * Number(nM[1])) / Number(pM[1])).toFixed(6));
+            return {
+                handled: true,
+                route: "general:sommerfeld_bearing_number",
+                answer: `Analyzing **Hydrodynamic Journal-Bearing Sommerfeld Number**:\n\n• **Sommerfeld Number ($S = (r/c)^2 \\mu N / P$):** **${sm}**`,
+            };
+        }
+    }
+    if (/\bkarlovitz\s+number\b/i.test(lo)) {
+        const dM = /\bthickness\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const sM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const tM = /\btimescale\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        if (dM && sM && tM) {
+            const ka = Number((Number(dM[1]) / Number(sM[1]) / Number(tM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:karlovitz_flame_number",
+                answer: `Analyzing **Turbulent Premixed Flame Karlovitz Number**:\n\n• **Karlovitz Number ($\\text{Ka} = (\\delta_L / S_L) / \\tau_\\eta$):** **${ka}**`,
+            };
+        }
+    }
+    if (/\bforchheimer\s+number\b/i.test(lo)) {
+        const kM = /\bpermeability\s+(\d+(?:\.\d+)?)\s*m2\b/i.exec(prompt);
+        const bM = /\bbeta\s+factor\s+(\d+(?:\.\d+)?)\s*1\/m\b/i.exec(prompt);
+        const rM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const vM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const mM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        if (kM && bM && rM && vM && mM) {
+            const fo = Number(((Number(kM[1]) * Number(bM[1]) * Number(rM[1]) * Number(vM[1])) / Number(mM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:forchheimer_porous_number",
+                answer: `Analyzing **Non-Darcy Porous Forchheimer Number**:\n\n• **Forchheimer Number ($\\text{Fo} = K \\beta \\rho v / \\mu$):** **${fo}**`,
+            };
+        }
+    }
+    if (/\bdukhin\s+number\b/i.test(lo)) {
+        const ksM = /\bsurface\s+conductivity\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        const kbM = /\bbulk\s+(?:electrolyte\s+)?conductivity\s+(\d+(?:\.\d+)?)\s*s\/m\b/i.exec(prompt);
+        const aM = /\bradius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (ksM && kbM && aM) {
+            const du = Number((Number(ksM[1]) / (Number(kbM[1]) * Number(aM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:dukhin_electrokinetic_number",
+                answer: `Analyzing **Electrokinetic Surface-Conduction Dukhin Number**:\n\n• **Dukhin Number ($\\text{Du} = K^\\sigma / (K^b a)$):** **${du}**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

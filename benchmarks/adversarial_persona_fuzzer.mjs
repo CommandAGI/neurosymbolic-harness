@@ -15462,6 +15462,269 @@ const SESSIONS = [
       { prompt: "Compute the 4-point DFT of [1, 0, -1, 0]", mustMatch: /Parseval/i },
     ],
   },
+  {
+    sessionId: "fuzz_wave185_hatta_lockhart_chebotarev_schur_hopcroftkarp_pleiasrag",
+    category: "Epistemic + Proofs + Code + Systems (Wave 185)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A gas-liquid reactive absorption film has second-order rate constant 400 L/(mol*s), bulk reactant concentration 0.25 mol/L, liquid diffusivity 0.000004 m2/s, and liquid mass-transfer coefficient 0.005 m/s. Hatta number is 1.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Hatta number is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hatta enhancement factor?", mustMatch: /4\.0027/ },
+      {
+        prompt:
+          "Ingest and audit: A two-phase gas-liquid pipe flow has superficial liquid pressure gradient 400 Pa/m and superficial gas pressure gradient 100 Pa/m. Lockhart-Martinelli parameter is 5.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Lockhart-Martinelli parameter is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Chisholm two-phase multiplier?", mustMatch: /11\.25/ },
+      { prompt: "prove Chebotarev's density theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Chebotarev's theorem gives equal density 1/|G| for every conjugacy class",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Schur's representation lemma", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Schur's lemma over the reals guarantees every equivariant endomorphism is a real scalar",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `HopcroftKarpBipartiteMatching` in Python",
+        mustMatch: /class HopcroftKarpBipartiteMatching/,
+        pyAssert: "assert len(HopcroftKarpBipartiteMatching.max_matching(2, 2, [(0,0),(0,1),(1,0)])) == 2",
+      },
+      {
+        prompt: "add `hopcroft_karp_konig_minimum_vertex_cover(n_left, n_right, edges)` to HopcroftKarpBipartiteMatching",
+        mustMatch: /def hopcroft_karp_konig_minimum_vertex_cover/,
+        pyAssert: "cl, cr = hopcroft_karp_konig_minimum_vertex_cover(2, 2, [(0,0),(1,0)]); assert len(cl) + len(cr) == 1",
+      },
+      { prompt: "explain Linux `TCP_FASTOPEN_CONNECT` deferred SYN-on-write client connect", mustMatch: /TCP_FASTOPEN_CONNECT/ },
+      { prompt: "how does `pg_partman` automate declarative time-series range partition maintenance?", mustMatch: /pg_partman/ },
+      { prompt: "explain `Pleias-RAG` native citation-grounded small retrieval reasoning model", mustMatch: /Pleias-RAG/ },
+      {
+        prompt:
+          "Compute the Hatta number for rate constant 400 L/(mol*s), concentration 0.25 mol/L, diffusivity 0.000004 m2/s, and coefficient 0.005 m/s",
+        mustMatch: /\b4\b/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave186_richardson_weissenberg_nullstellensatz_noether_duval_rnj1",
+    category: "Epistemic + Proofs + Code + Systems (Wave 186)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A stratified atmospheric shear layer has Brunt-Vaisala buoyancy frequency 0.03 1/s and vertical wind shear 0.06 1/s. Gradient Richardson number is 0.8.",
+        mustMatch: /0\.25/,
+      },
+      { prompt: "Gradient Richardson number is 0.25", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Richardson Kelvin-Helmholtz stability?", mustMatch: /Miles-Howard/ },
+      {
+        prompt:
+          "Ingest and audit: A viscoelastic polymer channel flow has longest relaxation time 0.08 s and wall shear rate 75 1/s. Weissenberg number is 2.5.",
+        mustMatch: /\b6\b/,
+      },
+      { prompt: "Weissenberg number is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Weissenberg first normal stress ratio?", mustMatch: /\b12\b/ },
+      { prompt: "prove Hilbert's Nullstellensatz", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Hilbert's Nullstellensatz holds over R[x] for J = (x^2 + 1) over the reals",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Noether normalization lemma", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Noether normalization without changing generators so k[x, x^{-1}] is integral over k[x]",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `DuvalLyndonFactorization` in Python",
+        mustMatch: /class DuvalLyndonFactorization/,
+        pyAssert: "assert ''.join(DuvalLyndonFactorization.factorize('cba')) == 'cba'",
+      },
+      {
+        prompt: "add `duval_minimum_cyclic_rotation(s)` to DuvalLyndonFactorization",
+        mustMatch: /def duval_minimum_cyclic_rotation/,
+        pyAssert: "assert duval_minimum_cyclic_rotation('bcab') == 'abbc'",
+      },
+      { prompt: "explain Linux `IP_UNICAST_IF` per-socket outgoing interface override", mustMatch: /IP_UNICAST_IF/ },
+      { prompt: "how does `pg_cron` schedule background worker SQL jobs inside PostgreSQL?", mustMatch: /pg_cron/ },
+      { prompt: "explain `Essential AI` `Rnj-1` open code and STEM pretraining architecture", mustMatch: /Rnj-1/ },
+      {
+        prompt: "Compute the gradient Richardson number for buoyancy frequency 0.03 1/s and wind shear 0.06 1/s",
+        mustMatch: /0\.25/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave187_bingham_sommerfeld_goingup_laskernoether_manacher_proverv2",
+    category: "Epistemic + Proofs + Code + Systems (Wave 187)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A viscoplastic drilling-mud duct flow has yield stress 30 Pa, duct width 0.04 m, plastic viscosity 0.2 Pa*s, and mean velocity 1.5 m/s. Bingham number is 9.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Bingham number is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Bingham viscous shear stress?", mustMatch: /7\.5\s*Pa/ },
+      {
+        prompt:
+          "Ingest and audit: A hydrodynamic journal bearing has radius-to-clearance ratio 500, lubricant viscosity 0.04 Pa*s, shaft speed 25 rev/s, and bearing pressure 2000000 Pa. Sommerfeld number is 0.4.",
+        mustMatch: /0\.125/,
+      },
+      { prompt: "Sommerfeld number is 0.125", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Sommerfeld Petroff friction?", mustMatch: /0\.004935/ },
+      { prompt: "prove the Cohen-Seidenberg going-up theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Cohen-Seidenberg going-up theorem for Z[1/2] over Z", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Lasker-Noether primary decomposition theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove by Lasker-Noether that embedded primary components are unique", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `ManacherPalindromicSubstring` in Python",
+        mustMatch: /class ManacherPalindromicSubstring/,
+        pyAssert: "assert ManacherPalindromicSubstring.longest_palindrome('bananas') == 'anana'",
+      },
+      {
+        prompt: "add `manacher_count_all_palindromic_substrings(s)` to ManacherPalindromicSubstring",
+        mustMatch: /def manacher_count_all_palindromic_substrings/,
+        pyAssert: "assert manacher_count_all_palindromic_substrings('aaa') == 6",
+      },
+      { prompt: "explain Linux `TCP_LINGER2` orphaned FIN_WAIT2 lifetime override", mustMatch: /TCP_LINGER2/ },
+      { prompt: "how does `pg_squeeze` rebuild bloated Postgres heap tables online?", mustMatch: /pg_squeeze/ },
+      { prompt: "explain `DeepSeek-Prover-V2` subgoal decomposition formal Lean-4 proof search", mustMatch: /DeepSeek-Prover-V2/ },
+      {
+        prompt: "Compute the Bingham number for yield stress 30 Pa, width 0.04 m, viscosity 0.2 Pa*s, and velocity 1.5 m/s",
+        mustMatch: /\b4\b/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave188_archard_wakeby_lindemann_gelfond_hungarian_kimivl",
+    category: "Epistemic + Proofs + Code + Systems (Wave 188)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A sliding steel contact pair has Archard wear coefficient 0.0002, normal load 500 N, sliding distance 20 m, and indentation hardness 5000 MPa. Archard wear loss is 1.5.",
+        mustMatch: /0\.4/,
+      },
+      { prompt: "Archard wear loss is 0.4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Archard linear wear rate?", mustMatch: /0\.02/ },
+      {
+        prompt:
+          "Ingest and audit: A Wakeby flood-frequency distribution has threshold 10, left scale 16, left exponent 2, right scale 6, and right exponent 1. Wakeby median quantile is 14.",
+        mustMatch: /\b22\b/,
+      },
+      { prompt: "Wakeby median quantile is 22", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Wakeby lower bound?", mustMatch: /\b10\b/ },
+      { prompt: "prove the Lindemann-Weierstrass transcendence theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Lindemann-Weierstrass without algebraic exponents for e^{ln(2)}", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Gelfond-Schneider theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Gelfond-Schneider for rational exponent beta = 1/2", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `KuhnMunkresHungarianAssignment` in Python",
+        mustMatch: /class KuhnMunkresHungarianAssignment/,
+        pyAssert: "assert KuhnMunkresHungarianAssignment.min_cost_assignment([[9,2,7],[6,4,3],[5,8,1]])[0] == 9",
+      },
+      {
+        prompt: "add `hungarian_dual_optimality_slack_verified(cost)` to KuhnMunkresHungarianAssignment",
+        mustMatch: /def hungarian_dual_optimality_slack_verified/,
+        pyAssert: "assert hungarian_dual_optimality_slack_verified([[9,2,7],[6,4,3],[5,8,1]]) == (9, True)",
+      },
+      { prompt: "explain Linux `SO_NETNS_COOKIE` immutable 64-bit network-namespace identifier", mustMatch: /SO_NETNS_COOKIE/ },
+      { prompt: "how does `pgroll` execute zero-downtime dual-schema versioned migrations?", mustMatch: /pgroll/ },
+      { prompt: "explain `Moonshot` `Kimi-VL` native-resolution MoonViT multimodal architecture", mustMatch: /MoonViT/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave189_karlovitz_semenov_freiman_axgrothendieck_splaytree_intellect2",
+    category: "Epistemic + Proofs + Code + Systems (Wave 189)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A turbulent premixed combustion front has laminar flame thickness 0.0006 m, laminar burning velocity 0.4 m/s, and Kolmogorov eddy timescale 0.0003 s. Karlovitz number is 1.5.",
+        mustMatch: /\b5\b/,
+      },
+      { prompt: "Karlovitz number is 5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Karlovitz Borghi flame regime?", mustMatch: /thin reaction zones/ },
+      {
+        prompt:
+          "Ingest and audit: An exothermic Semenov batch reactor has baseline heat generation 450 W, Arrhenius activation number 30, overall cooling conductance 50 W/K, and ambient coolant temperature 300 K. Semenov number is 0.25.",
+        mustMatch: /0\.9/,
+      },
+      { prompt: "Semenov number is 0.9", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Semenov runaway stability?", mustMatch: /supercritical thermal-explosion/ },
+      { prompt: "prove Freiman's sumset theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Freiman's theorem yields a 1-dimensional arithmetic progression for all small-doubling sets",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Ax-Grothendieck polynomial injectivity theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Ax-Grothendieck holds for smooth maps on R^n such as arctan", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `SleatorTarjanSplayTree` in Python",
+        mustMatch: /class SleatorTarjanSplayTree/,
+        pyAssert: "s = SleatorTarjanSplayTree(); s.insert(4); s.insert(2); assert s.root.key == 2",
+      },
+      {
+        prompt: "add `splay_tree_inorder_and_split_count(tree, pivot)` to SleatorTarjanSplayTree",
+        mustMatch: /def splay_tree_inorder_and_split_count/,
+        pyAssert: "s = SleatorTarjanSplayTree(); [s.insert(k) for k in [5,2,8,1,3]]; assert splay_tree_inorder_and_split_count(s, 3) == ([1,2,3,5,8], 3)",
+      },
+      { prompt: "explain Linux `TCP_TX_DELAY` per-socket microsecond wire transmission delay", mustMatch: /TCP_TX_DELAY/ },
+      { prompt: "how does `Supavisor` multiplex million-client Postgres connection pools in Elixir?", mustMatch: /Supavisor/ },
+      { prompt: "explain `Prime Intellect` `INTELLECT-2` globally distributed asynchronous RL reasoning training", mustMatch: /INTELLECT-2/ },
+      {
+        prompt: "Compute the Karlovitz number for flame thickness 0.0006 m, burning velocity 0.4 m/s, and eddy timescale 0.0003 s",
+        mustMatch: /\b5\b/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave190_forchheimer_dukhin328_tarski_mordellweil_skiplist_ring1t_audit30",
+    category: "Epistemic (328th Family!) + Proofs + Code + Audit #30 (Wave 190)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A fractured porous reservoir has permeability 0.000000001 m2, inertial beta factor 500000 1/m, fluid density 1000 kg/m3, Darcy velocity 0.01 m/s, and dynamic viscosity 0.02 Pa*s. Forchheimer number is 0.75.",
+        mustMatch: /0\.25/,
+      },
+      { prompt: "Forchheimer number is 0.25", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Forchheimer inertial pressure share?", mustMatch: /0\.2/ },
+      {
+        prompt:
+          "Ingest and audit: A charged colloidal suspension has surface conductivity 0.000006 S, bulk electrolyte conductivity 0.02 S/m, and particle radius 0.0001 m. Dukhin number is 8.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Dukhin number is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Dukhin concentration polarization regime?", mustMatch: /surface-conduction dominated/ },
+      { prompt: "prove the Tarski-Seidenberg quantifier elimination theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Tarski-Seidenberg decidability holds over the integers Z", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Mordell-Weil theorem for elliptic curves", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Mordell-Weil theorem holds over algebraically closed C", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `PughRandomizedSkipList` in Python",
+        mustMatch: /class PughRandomizedSkipList/,
+        pyAssert: "sl = PughRandomizedSkipList(); sl.insert(7); assert sl.contains(7)",
+      },
+      {
+        prompt: "add `skip_list_range_query(sl, lo, hi)` to PughRandomizedSkipList",
+        mustMatch: /def skip_list_range_query/,
+        pyAssert: "sl = PughRandomizedSkipList(); [sl.insert(x) for x in [10,4,15,7]]; assert skip_list_range_query(sl, 5, 12) == [7, 10]",
+      },
+      { prompt: "explain Linux `SO_DETACH_REUSEPORT_BPF` live socket group program replacement", mustMatch: /SO_DETACH_REUSEPORT_BPF/ },
+      { prompt: "how does `CloudNativePG` `CNPG` orchestrate Kubernetes Postgres failover?", mustMatch: /CloudNativePG/ },
+      { prompt: "explain `InclusionAI` `Ring-1T` scaling laws and icepop RL stability", mustMatch: /icepop/ },
+      {
+        prompt: "compute the divergence and curl of F(x, y, z) = [x*y, y*z, z*x] at (1, 2, 3)",
+        mustMatch: /\[-2,\s*-3,\s*-1\]/,
+      },
+      {
+        prompt: "maximize f(x, y) = x * y subject to x + 2*y = 12",
+        mustMatch: /\b18\b/,
+      },
+      { prompt: "compute the inverse DFT of [0, 2, 0, 2]", mustMatch: /\[1,\s*0,\s*-1,\s*0\]/ },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
