@@ -357,6 +357,7 @@ export function resolveEpisodicMemory(
       }
     }
     if (personName) {
+      personName = personName.replace(/[.!,;:]+$/, "").trim();
       const rewritten = text.replace(/\b(?:he|she|him|her)\b/i, personName);
       return {
         resolvedPrompt: rewritten,

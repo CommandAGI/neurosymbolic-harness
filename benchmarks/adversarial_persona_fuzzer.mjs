@@ -10881,6 +10881,289 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "audit15_world_csv_calculus_shakespeare_cryostat_groupby_heine_cantor",
+    category: "live_audit15_regressions",
+    turns: [
+      {
+        prompt: "create a slide deck pitch.slides.json with 4 slides about autonomous warehouse robotics",
+        mustMatch: /4 slides[\s\S]*pitch\.slides\.json/i,
+      },
+      {
+        prompt: "add a slide titled Unit Economics & Payback Period to pitch.slides.json",
+        mustMatch: /5 slides[\s\S]*pitch\.slides\.json/i,
+      },
+      {
+        prompt:
+          "create a world simulation warehouse_floor.world.json with a mobile_amr, a pallet_rack, and a charging_dock",
+        mustMatch: /3 entities[\s\S]*Mobile_amr[\s\S]*Pallet_rack[\s\S]*Charging_dock/i,
+      },
+      {
+        prompt: "remove pallet_rack from warehouse_floor.world.json and add a conveyor_belt",
+        mustMatch: /Removed \*\*Pallet_rack\*\*[\s\S]*3 entities[\s\S]*Conveyor_belt/i,
+      },
+      {
+        prompt: "create telemetry.csv with columns sensor,temp_c and rows imu,42.5; lidar,51.0; motor,64.5",
+        mustMatch: /telemetry\.csv[\s\S]*3 rows × 2 columns/i,
+      },
+      {
+        prompt: "create avg_temp.py that reads telemetry.csv and prints the average temp_c rounded to 2 decimal places",
+        mustMatch: /avg_temp\.py[\s\S]*52\.67/,
+      },
+      {
+        prompt: "What is the derivative and definite integral from 0 to 2 of 3*x^2 + 4*x + 1?",
+        mustMatch: /6x \+ 4[\s\S]*\*\*18\*\*/,
+      },
+      {
+        prompt: "who wrote Hamlet?",
+        mustMatch: /William Shakespeare[\s\S]*Hamlet/i,
+      },
+      {
+        prompt: "when did he die?",
+        mustMatch: /William Shakespeare[\s\S]*23 April 1616/,
+      },
+      {
+        prompt: "Ingest this cryostat spec: Minimum cold-plate temperature is 20 K. Maximum cold-plate temperature is -260 C.",
+        mustMatch: /NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD|exceeds maximum bound/i,
+      },
+      {
+        prompt: "Maximum cold-plate temperature is 80 K.",
+        mustMatch: /UNDERSTOOD[\s\S]*80 K/,
+      },
+      {
+        prompt: "What is the mean latency_ms by region in this CSV?",
+        files: [
+          {
+            name: "edge_metrics.csv",
+            type: "text/csv",
+            content: "region,host,latency_ms\nus-west,n1,12\nus-west,n2,18\neu-central,n3,28\neu-central,n4,36\n",
+          },
+        ],
+        mustMatch: /us-west[\s\S]*mean \*\*15\*\*[\s\S]*eu-central[\s\S]*mean \*\*32\*\*/,
+      },
+      {
+        prompt: "Prove or disprove: every continuous function f: (0, 1) -> R is uniformly continuous.",
+        mustMatch: /FALSIFIED[\s\S]*1\/x/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave114_amarendra_lorentz_menelaus_pappus_fc_statmount_lancedb_tmrope",
+    category: "epistemic_math_systems_wave114",
+    turns: [
+      {
+        prompt: "Ingest and audit this Amarendra distribution spec: An Amarendra distribution has rate 1. Amarendra mean is 4.9.",
+        mustMatch: /3\.3/,
+      },
+      {
+        prompt: "Amarendra mean is 3.3",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Amarendra distribution, what is the Amarendra variance?",
+        mustMatch: /4\.31/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Lorentz force spec: A particle of charge 2 uC moves at 500 m/s through a magnetic field of 0.4 T at angle 30 deg. Lorentz magnetic force is 0.9 mN.",
+        mustMatch: /0\.2 mN/,
+      },
+      {
+        prompt: "Lorentz magnetic force is 0.2 mN",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Menelaus's theorem for collinear transversal points on a triangle",
+        mustMatch: /HARD_VERIFIED[\s\S]*-1\.000000/,
+      },
+      {
+        prompt: "prove Menelaus's theorem gives signed product +1 for collinear points",
+        mustMatch: /FALSIFIED[\s\S]*Pasch/i,
+      },
+      {
+        prompt: "prove Pappus's hexagon theorem in a projective plane over a commutative field",
+        mustMatch: /HARD_VERIFIED[\s\S]*commutativity/i,
+      },
+      {
+        prompt: "prove Pappus's hexagon theorem holds over every non-commutative division ring",
+        mustMatch: /FALSIFIED[\s\S]*quaternion/i,
+      },
+      {
+        prompt: "implement Chazelle and Guibas's `FractionalCascadingCatalog` in python with `lower_bounds(x)`",
+        mustMatch: /class FractionalCascadingCatalog/,
+        pyAssert:
+          "cat = FractionalCascadingCatalog([[1.0, 3.0, 7.0], [2.0, 5.0, 9.0]])\nassert cat.lower_bounds(2.5) == [1, 1]",
+      },
+      {
+        prompt: "now extend FractionalCascadingCatalog with `fc_range_counts(cat, lo_val, hi_val)`",
+        mustMatch: /def fc_range_counts/,
+        pyAssert:
+          "cat = FractionalCascadingCatalog([[1.0, 3.0, 7.0], [2.0, 5.0, 9.0]])\nassert fc_range_counts(cat, 2.0, 6.0) == [1, 2]",
+      },
+      {
+        prompt: "Calculate the Lorentz magnetic force on a charge of 2 uC moving at 500 m/s in a 0.4 T field at 30 deg",
+        mustMatch: /0\.2\\text\{ mN\}/,
+      },
+      {
+        prompt: "how do Linux 6.8 statmount and listmount eliminate /proc/self/mountinfo parsing bottlenecks?",
+        mustMatch: /statmount[\s\S]*mnt_id_unique/,
+      },
+      {
+        prompt: "why does LanceDB achieve fast random-access row takes and disk IVF-PQ compared to Parquet?",
+        mustMatch: /LanceDB[\s\S]*IVF-PQ/,
+      },
+      {
+        prompt:
+          "how do Qwen2.5-Omni Thinker-Talker and TMRoPE synchronize streaming video, audio, and text without logit interference?",
+        mustMatch: /Thinker[\s\S]*TMRoPE/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave115_devya_faraday_simson_ville_sbh_rfs_turbopuffer_vapo",
+    category: "epistemic_math_systems_wave115",
+    turns: [
+      {
+        prompt: "Ingest and audit this Devya distribution spec: A Devya distribution has rate 1. Devya mean is 6.2.",
+        mustMatch: /4\.5/,
+      },
+      {
+        prompt: "Devya mean is 4.5",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Devya distribution, what is the Devya variance?",
+        mustMatch: /5\.3971/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Faraday coil spec: A pickup coil of 200 turns experiences a magnetic flux change of 15 mWb in 50 ms. Induced coil EMF is 85 V.",
+        mustMatch: /60 V/,
+      },
+      {
+        prompt: "Induced coil EMF is 60 V",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove the Wallace-Simson line theorem for pedal feet of a circumcircle point",
+        mustMatch: /HARD_VERIFIED[\s\S]*concyclic/i,
+      },
+      {
+        prompt: "prove Simson's line theorem makes pedal feet collinear for every interior point",
+        mustMatch: /FALSIFIED[\s\S]*Pedal Triangle Area/i,
+      },
+      {
+        prompt: "prove Ville's maximal inequality for non-negative supermartingales",
+        mustMatch: /HARD_VERIFIED[\s\S]*Optional Stopping/i,
+      },
+      {
+        prompt: "prove Ville's maximal inequality holds for every non-negative submartingale",
+        mustMatch: /FALSIFIED[\s\S]*SUBmartingale/,
+      },
+      {
+        prompt: "implement Brodal and Okasaki's `SkewBinomialHeap` in python with O(1) insert, find_min, and pop_min",
+        mustMatch: /class SkewBinomialHeap/,
+        pyAssert:
+          "h = SkewBinomialHeap()\nfor v in [7.0, 2.0, 9.0, 4.0]: h.insert(v)\nassert h.find_min() == 2.0 and h.pop_min() == 2.0",
+      },
+      {
+        prompt: "now extend SkewBinomialHeap with `skew_binomial_drain_sorted(h)`",
+        mustMatch: /def skew_binomial_drain_sorted/,
+        pyAssert:
+          "h = SkewBinomialHeap()\nfor v in [7.0, 2.0, 9.0, 4.0]: h.insert(v)\nassert skew_binomial_drain_sorted(h) == [2.0, 4.0, 7.0, 9.0]",
+      },
+      {
+        prompt: "Using Faraday's law, calculate the induced coil EMF for 200 turns with flux change 15 mWb in 50 ms",
+        mustMatch: /60\\text\{ V\}/,
+      },
+      {
+        prompt: "how do Linux Receive Flow Steering (RFS) and Accelerated RFS eliminate cross-core cache bouncing?",
+        mustMatch: /ndo_rx_flow_steer[\s\S]*rps_sock_flow_table/,
+      },
+      {
+        prompt: "how does Turbopuffer execute fast vector search directly over object storage and NVMe caches?",
+        mustMatch: /Turbopuffer[\s\S]*NVMe/,
+      },
+      {
+        prompt: "how does VAPO stabilize actor-critic PPO on long-CoT RLVR via value pretraining and length-adaptive GAE?",
+        mustMatch: /VAPO[\s\S]*GAE/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave116_shambhu_debroglie_monge_brianchon_rpheap_hvo_milvus_prime",
+    category: "epistemic_math_systems_wave116",
+    turns: [
+      {
+        prompt: "Ingest and audit this Shambhu distribution spec: A Shambhu distribution has rate 1. Shambhu mean is 7.1.",
+        mustMatch: /5\.6688/,
+      },
+      {
+        prompt: "Shambhu mean is 5.6688",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Shambhu distribution, what is the Shambhu variance?",
+        mustMatch: /6\.254/,
+      },
+      {
+        prompt:
+          "Ingest and audit this de Broglie electron spec: A free electron travels at speed 1000 km/s. Electron de Broglie wavelength is 1.25 nm.",
+        mustMatch: /0\.7274 nm/,
+      },
+      {
+        prompt: "Electron de Broglie wavelength is 0.7274 nm",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Monge's theorem on collinearity of external centers of similitude of three circles",
+        mustMatch: /HARD_VERIFIED[\s\S]*Monge axis/,
+      },
+      {
+        prompt: "prove Monge's similitude theorem holds in the affine Euclidean plane for equal radii r1 = r2",
+        mustMatch: /FALSIFIED[\s\S]*parallel/,
+      },
+      {
+        prompt: "prove Brianchon's theorem for a hexagon circumscribed about a conic",
+        mustMatch: /HARD_VERIFIED[\s\S]*Pascal/,
+      },
+      {
+        prompt: "prove Brianchon's theorem makes main diagonals concurrent for every convex hexagon",
+        mustMatch: /FALSIFIED[\s\S]*dual conic/,
+      },
+      {
+        prompt:
+          "implement Haeupler, Sen and Tarjan's `RankPairingHeap` in python with insert, decrease_key, and pop_min",
+        mustMatch: /class RankPairingHeap/,
+        pyAssert:
+          "h = RankPairingHeap()\nn1 = h.insert(8.0); n2 = h.insert(14.0)\nh.decrease_key(n2, 3.0)\nassert h.pop_min() == 3.0",
+      },
+      {
+        prompt: "now extend RankPairingHeap with `rp_drain_sorted(h)`",
+        mustMatch: /def rp_drain_sorted/,
+        pyAssert:
+          "h = RankPairingHeap()\nfor v in [9.0, 2.0, 6.0]: h.insert(v)\nassert rp_drain_sorted(h) == [2.0, 6.0, 9.0]",
+      },
+      {
+        prompt: "Calculate the de Broglie wavelength of an electron moving at 1000 km/s",
+        mustMatch: /0\.7274\\text\{ nm\}/,
+      },
+      {
+        prompt:
+          "how does Linux HugeTLB Vmemmap Optimization (HVO / hugetlb_free_vmemmap) reclaim struct page metadata RAM?",
+        mustMatch: /HVO[\s\S]*vmemmap/,
+      },
+      {
+        prompt: "how does Milvus separate real-time Growing Segments from immutable Sealed Segments over a log broker?",
+        mustMatch: /Growing Segments[\s\S]*Sealed Segment/,
+      },
+      {
+        prompt:
+          "how does PRIME compute token-level implicit process rewards from binary outcome verifiers without step labels?",
+        mustMatch: /PRIME[\s\S]*RLOO/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

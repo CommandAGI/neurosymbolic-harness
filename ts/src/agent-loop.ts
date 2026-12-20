@@ -310,14 +310,51 @@ function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename
     };
   }
 
-  // Workspace log/text/CSV file-reader Python script ("create parse_errors.py that reads gateway.log and prints the count of lines containing ERROR")
+  // Workspace log/text/CSV file-reader Python script ("create parse_errors.py that reads gateway.log and prints the count of lines containing ERROR" or "create avg_temp.py that reads telemetry.csv and prints the average temp_c rounded to 2 decimal places")
   const readFilePyM =
-    /\breads\s+`?([a-zA-Z0-9_.-]+\.[a-zA-Z0-9]{1,8})`?\s+and\s+(?:prints|outputs|counts)\s+([\s\S]+?)[.!]*$/i.exec(
+    /\breads\s+`?([a-zA-Z0-9_.-]+\.[a-zA-Z0-9]{1,8})`?\s+and\s+(?:prints|outputs|counts|computes)\s+([\s\S]+?)[.!]*$/i.exec(
       prompt,
     );
   if (readFilePyM) {
     const targetDataFile = readFilePyM[1].trim();
     const specTail = readFilePyM[2].trim();
+    if (/\.csv$/i.test(targetDataFile)) {
+      const csvAggM =
+        /\b(average|mean|sum|total|min(?:imum)?|max(?:imum)?|count)\s+(?:of\s+)?`?([a-zA-Z_][a-zA-Z0-9_]*)`?(?:\s+rounded\s+to\s+(\d+)\s+decimal\s+places?)?/i.exec(
+          specTail,
+        );
+      if (csvAggM) {
+        const op = csvAggM[1].toLowerCase();
+        const colName = csvAggM[2].trim();
+        const roundDigits = csvAggM[3] !== undefined ? Number(csvAggM[3]) : null;
+        const aggExpr =
+          op === "average" || op === "mean"
+            ? "(sum(vals) / len(vals) if vals else 0.0)"
+            : op === "sum" || op === "total"
+              ? "sum(vals)"
+              : op.startsWith("min")
+                ? "min(vals)"
+                : op.startsWith("max")
+                  ? "max(vals)"
+                  : "len(vals)";
+        const outExpr = roundDigits !== null ? `round(${aggExpr}, ${roundDigits})` : aggExpr;
+        const code =
+          `import csv\n\n` +
+          `def main() -> None:\n` +
+          `    with open(${JSON.stringify(targetDataFile)}, newline="", encoding="utf-8") as fh:\n` +
+          `        rows = list(csv.DictReader(fh))\n` +
+          `    vals = [float(r[${JSON.stringify(colName)}]) for r in rows if r.get(${JSON.stringify(colName)}) not in (None, "")]\n` +
+          `    print(${outExpr})\n\n` +
+          `if __name__ == "__main__":\n` +
+          `    main()\n`;
+        return {
+          filename: explicitFilename,
+          fnName: "main",
+          description: `CSV aggregator \`${explicitFilename}\` over \`${targetDataFile}\` (\`${op}(${colName})\`)`,
+          code,
+        };
+      }
+    }
     const containM = /\b(?:count|number)\s+of\s+lines?\s+(?:containing|with|matching)\s+["'`]?([a-zA-Z0-9_:-]+)["'`]?/i.exec(
       specTail,
     );
@@ -1268,14 +1305,49 @@ export async function runWorkspaceAgentTurn(params: {
   }
 
   // ── 2d. Formula Spreadsheet & Bill-of-Materials (`.csv`) Authoring ──
+  const createsOtherCodeOrDocFirst =
+    /\b(?:create|make|write|build)\s+(?:a\s+|an\s+)?(?:python\s+script\s+)?`?[a-zA-Z0-9_.-]+\.(?:py|js|mjs|ts|sh|md|svg|html|json|tsx)`?\b/i.test(
+      lo,
+    );
   const wantsSheetAction =
     !asksSubagents &&
+    !createsOtherCodeOrDocFirst &&
     !/\b(empty|blank)\b/i.test(lo) &&
     !/^\s*(?:count|grep|search|find|read|cat|show|view|check|verify|delete|remove|rename|move|copy|tar|archive)\b/i.test(lo) &&
     /\b(make|create|build|draft|write|generate|export|populate)\b/i.test(lo) &&
     (Boolean(explicitCsvFileM) || /\b(bom\b|bill\s+of\s+materials|spreadsheet|\.csv\b|budget\s+sheet|cost\s+table)\b/i.test(lo));
 
   if (wantsSheetAction) {
+    const explicitSchemaM =
+      /\bcolumns?\s+`?([a-zA-Z0-9_,\s-]+?)`?\s+and\s+rows?\s+([\s\S]+?)[.!]*$/i.exec(text);
+    if (explicitSchemaM) {
+      const target = explicitCsvFileM ? explicitCsvFileM[1] : activeSheet || "data.csv";
+      const headerCols = explicitSchemaM[1]
+        .split(",")
+        .map((c) => c.trim().replace(/^`|`$/g, ""))
+        .filter(Boolean);
+      const rawRows = explicitSchemaM[2]
+        .split(/\s*;\s*|\r?\n/)
+        .map((r) => r.trim().replace(/^`|`$/g, ""))
+        .filter(Boolean);
+      const exactCsv = [headerCols.join(","), ...rawRows].join("\n") + "\n";
+      workspaces.writeFile(chatId, target, exactCsv, "DICK", `Wrote CSV ${target} (${rawRows.length} rows)`);
+      steps.push({
+        tool: "sheet_author",
+        args: { path: target, columns: headerCols, rows: rawRows.length },
+        ok: true,
+        summary: `Wrote ${target} (${rawRows.length} rows × ${headerCols.length} cols)`,
+        path: target,
+      });
+      return {
+        handled: true,
+        answer: `Created \`${target}\` (**${rawRows.length} rows × ${headerCols.length} columns**: ${headerCols.map((h) => `\`${h}\``).join(", ")}) and opened it in the right glass surface.`,
+        steps,
+        touchedFiles: [target],
+        focusedFile: target,
+        traceLines,
+      };
+    }
     const subj =
       (explicitCsvFileM ? explicitCsvFileM[1].replace(/[-_]?(?:bom|sheet|model)?\.(?:csv|tsv)$/i, "").replace(/[-_]+/g, " ") : "") ||
       contextSubject ||
@@ -2864,6 +2936,29 @@ export async function runWorkspaceAgentTurn(params: {
         movedNote = `Moved **${hitEnt.name}** to \`[${hitEnt.pos.join(", ")}]\`. `;
       }
     }
+    let removedWorldNote = "";
+    const removeWorldM =
+      /\b(?:remove|delete|drop)\s+(?:the\s+|a\s+|an\s+)?([a-zA-Z0-9_\s-]+?)(?:\s+from\s+`?[a-zA-Z0-9_.-]+\.world\.json`?)?(?=\s+and\s+(?:add|spawn)\b|[.!]*$)/i.exec(
+        text,
+      );
+    if (removeWorldM && world.entities.length > 0) {
+      const normKey = (s: string) => s.trim().toLowerCase().replace(/[\s_-]+/g, "_");
+      const targetRem = normKey(
+        removeWorldM[1].replace(/\b(?:from|in)\s+`?[a-zA-Z0-9_.-]+\.world\.json`?.*$/i, ""),
+      );
+      if (targetRem.length >= 2) {
+        const removedNames: string[] = [];
+        world.entities = world.entities.filter((e) => {
+          const ek = normKey(e.name);
+          const hit = ek === targetRem || ek.includes(targetRem) || targetRem.includes(ek);
+          if (hit) removedNames.push(e.name);
+          return !hit;
+        });
+        if (removedNames.length > 0) {
+          removedWorldNote = `Removed **${removedNames.join(", ")}**. `;
+        }
+      }
+    }
     if (/\b(clear|reset)\b/i.test(lo)) {
       world.entities = [];
       world.simTimeSec = 0;
@@ -2883,9 +2978,11 @@ export async function runWorkspaceAgentTurn(params: {
       const rawClauses = specTailM
         ? specTailM[1]
             .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
-            .map((s) => s.replace(/[.!]+$/, "").trim())
-            .filter((s) => s.length >= 2)
-        : [text];
+            .map((s) => s.replace(/\s*(?:,\s*)?and\s+(?:remove|delete|drop)\s+[\s\S]*$/i, "").replace(/[.!]+$/, "").trim())
+            .filter((s) => s.length >= 2 && !/^(?:remove|delete|drop)\b/i.test(s))
+        : removeWorldM
+          ? []
+          : [text];
       for (const rawClause of rawClauses) {
         const cntM = /^(?:(a|an|one|two|three|four|five|six|\d+)\s+)?([\s\S]+)$/i.exec(rawClause);
         const rawCntTok = (cntM?.[1] || "1").toLowerCase();
@@ -2936,7 +3033,7 @@ export async function runWorkspaceAgentTurn(params: {
         : "";
     return {
       handled: true,
-      answer: `${movedNote}Updated \`${target}\` (${world.entities.length} entities${entityPreview}; \`t=${world.simTimeSec}s\`). Orbit or step the simulation directly in the glass surface.`,
+      answer: `${movedNote}${removedWorldNote}Updated \`${target}\` (${world.entities.length} entities${entityPreview}; \`t=${world.simTimeSec}s\`). Orbit or step the simulation directly in the glass surface.`,
       steps,
       touchedFiles: [target],
       focusedFile: target,

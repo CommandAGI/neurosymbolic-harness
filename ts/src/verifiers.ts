@@ -94,9 +94,10 @@ export type QuestionType =
 const MONTH_RE = /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
 const YEAR_RE = /\b(1[0-9]{3}|20[0-2][0-9])\b/g;
 const PCT_RE = /\b\d+(?:\.\d+)?%/g;
-const DATE_PAT = "(?:[A-Z][a-z]+\\s+\\d{1,2},\\s+\\d{4}|\\d{1,2}\\s+[A-Z][a-z]+\\s+\\d{4}(?:/\\d{2})?|\\d{4})";
+const FULL_DATE_PAT = "(?:[A-Z][a-z]+\\s+\\d{1,2},\\s+\\d{4}|\\d{1,2}\\s+[A-Z][a-z]+\\s+\\d{4}(?:/\\d{2})?)";
+const DATE_PAT = `(?:${FULL_DATE_PAT}|\\d{4})`;
 const BIO_SPAN_RE = new RegExp(
-  `^([^(]{2,64}?)\\s*(?:\\([^)]{2,36}\\)\\s*)?\\((${DATE_PAT})\\s*[–—\\-]\\s*(${DATE_PAT})\\),?\\s*(?:was|is)\\s+([^.]{8,220}\\.)`,
+  `^([^(]{2,64}?)\\s*(?:\\([^)]{2,36}\\)\\s*)?\\(\\s*(${DATE_PAT})(?:\\s*[–—\\-]\\s*(${DATE_PAT})|\\s*(${FULL_DATE_PAT}))\\s*\\),?\\s*(?:was|is)\\s+([^.]{8,220}\\.)`,
 );
 const BIO_LIVING_SPAN_RE = new RegExp(
   `^([^(]{2,64}?)\\s*\\([^)]*?\\bborn\\s+(${DATE_PAT})[^)]*\\),?\\s*(?:is|was)\\s+([^.]{8,220}\\.)`,
@@ -138,8 +139,8 @@ export function extractBioFacts(docs: GroundedDoc[]): ExtractedBioFact[] {
       out.push({
         name: m[1].trim(),
         born: m[2].trim(),
-        died: m[3].trim(),
-        roleSentence: m[4].trim(),
+        died: (m[3] || m[4] || "").trim(),
+        roleSentence: m[5].trim(),
         fullDefinition: d.definition,
       });
       continue;
@@ -208,20 +209,28 @@ export function buildGroundedFactHypothesis(prompt: string, docs: GroundedDoc[])
       meta: { entity: b.name },
     };
   }
-  if (qType === "who" && /\bwho\s+(?:created|invented|made|developed|designed|founded|wrote|discovered|built)\b/i.test(prompt)) {
+  if (
+    qType === "who" &&
+    /\bwho\s+(?:created|invented|made|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\b/i.test(
+      prompt,
+    )
+  ) {
     const PERSON_PAT = "([A-Z][a-zA-Z.-]+(?:\\s+(?:van|von|de|da|del|la|le|[A-Z]\\.|[A-Z][a-zA-Z.-]+)){1,3})";
     const activeCreatorRe = new RegExp(
-      `(?:named\\s+)?${PERSON_PAT}\\s+(?:made|created|invented|developed|designed|founded|wrote|discovered|built)\\b`,
+      `(?:named\\s+)?${PERSON_PAT}\\s+(?:made|created|invented|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\\b`,
     );
     const passiveCreatorRe = new RegExp(
-      `\\b(?:made|created|invented|developed|designed|founded|written|discovered|built)\\s+(?:in\\s+\\d{4}\\s+)?by\\s+(?:[a-z]+\\s+){0,3}${PERSON_PAT}`,
+      `\\b(?:made|created|invented|developed|designed|founded|written|authored|painted|composed|directed|discovered|built)\\s+(?:in\\s+\\d{4}\\s+)?by\\s+(?:[a-z]+\\s+){0,3}${PERSON_PAT}`,
+    );
+    const workByCreatorRe = new RegExp(
+      `\\b(?:play|tragedy|comedy|drama|novel|novella|book|poem|epic|story|opera|symphony|concerto|sonata|painting|fresco|sculpture|film|movie|song|album|treatise|manifesto|algorithm|protocol|kernel|language|library|framework|architecture|theory)\\s+by\\s+${PERSON_PAT}`,
     );
     for (const d of docs) {
       const sents = d.definition.split(/(?<=[.!?])\s+/);
       for (const sent of sents) {
-        const ma = activeCreatorRe.exec(sent) || passiveCreatorRe.exec(sent);
+        const ma = activeCreatorRe.exec(sent) || passiveCreatorRe.exec(sent) || workByCreatorRe.exec(sent);
         if (ma && ma[1]) {
-          const person = ma[1].trim();
+          const person = ma[1].trim().replace(/[.!,;:]+$/, "");
           if (!/^(?:The|This|That|These|United|North|South|East|West|American|British|Dutch|German|French)\b/.test(person)) {
             return {
               source: "kg_grounded_biographical_span",

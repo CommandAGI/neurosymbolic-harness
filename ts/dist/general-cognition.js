@@ -962,6 +962,70 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 114: Lorentz Magnetic Force (`F = |q| v B sin(theta)`) Solver!
+    if (/\blorentz\b[\s\S]*\b(?:magnetic\s+force|force)\b/i.test(lo) && /\d/.test(prompt)) {
+        const qM = /\b(\d+(?:\.\d+)?)\s*(uc|µc|mc|nc|c)\b/i.exec(prompt);
+        const vM = /\b(\d+(?:\.\d+)?)\s*(km\/s|m\/s)\b/i.exec(prompt);
+        const bM = /\b(\d+(?:\.\d+)?)\s*(mt|t|teslas?)\b/i.exec(prompt);
+        const angM = /\b(\d+(?:\.\d+)?)\s*(?:deg|degrees|°)\b/i.exec(prompt);
+        if (qM && vM && bM) {
+            const qU = qM[2].toLowerCase();
+            const qC = qU === "nc"
+                ? Number(qM[1]) * 1e-9
+                : qU === "uc" || qU === "µc"
+                    ? Number(qM[1]) * 1e-6
+                    : qU === "mc"
+                        ? Number(qM[1]) * 1e-3
+                        : Number(qM[1]);
+            const vMs = vM[2].toLowerCase() === "km/s" ? Number(vM[1]) * 1e3 : Number(vM[1]);
+            const bT = /^mt$/i.test(bM[2]) ? Number(bM[1]) * 1e-3 : Number(bM[1]);
+            const angDeg = angM ? Number(angM[1]) : 90;
+            const fN = Math.abs(qC) * vMs * bT * Math.sin((angDeg * Math.PI) / 180);
+            const fMn = fN * 1e3;
+            return {
+                handled: true,
+                route: "general:lorentz_magnetic_force",
+                answer: `Analyzing **Lorentz Magnetic Force** ($|q| = ${qM[1]}\\text{ ${qM[2]}}$, $v = ${vM[1]}\\text{ ${vM[2]}}$, $B = ${bM[1]}\\text{ ${bM[2]}}$, $\\theta = ${angDeg}^\\circ$):\n\n` +
+                    `• **Lorentz Force Magnitude ($F = |q|\\,v\\,B\\,\\sin\\theta$):** $$F = \\mathbf{${Number(fMn.toFixed(4))}\\text{ mN}} \\quad (${fN.toExponential(4)}\\text{ N})$$`,
+            };
+        }
+    }
+    // Wave 115: Faraday Electromagnetic Induction EMF (`|E| = N * dPhi_B / dt`) Solver!
+    if (/\bfaraday\b[\s\S]*\b(?:emf|induced|flux)\b|\binduced\s+(?:coil\s+)?emf\b/i.test(lo) && /\d/.test(prompt)) {
+        const nM = /\b(\d+(?:\.\d+)?)\s*turns?\b/i.exec(prompt);
+        const phiM = /\b(\d+(?:\.\d+)?)\s*(mwb|wb|webers?)\b/i.exec(prompt);
+        const dtM = /\b(\d+(?:\.\d+)?)\s*(ms|s|seconds?)\b/i.exec(prompt);
+        if (nM && phiM && dtM) {
+            const nTurns = Number(nM[1]);
+            const dPhiWb = /^mwb$/i.test(phiM[2]) ? Number(phiM[1]) * 1e-3 : Number(phiM[1]);
+            const dtS = /^ms$/i.test(dtM[2]) ? Number(dtM[1]) * 1e-3 : Number(dtM[1]);
+            if (nTurns > 0 && dPhiWb > 0 && dtS > 0) {
+                const emfV = (nTurns * dPhiWb) / dtS;
+                return {
+                    handled: true,
+                    route: "general:faraday_electromagnetic_induction_emf",
+                    answer: `Analyzing **Faraday Electromagnetic Induction** ($N = ${nTurns}\\text{ turns}$, $\\Delta\\Phi_B = ${phiM[1]}\\text{ ${phiM[2]}}$, $\\Delta t = ${dtM[1]}\\text{ ${dtM[2]}}$):\n\n` +
+                        `• **Induced Electromotive Force ($|\\mathcal{E}| = N\\frac{\\Delta\\Phi_B}{\\Delta t}$):** $$|\\mathcal{E}| = \\mathbf{${Number(emfV.toFixed(2))}\\text{ V}}$$`,
+                };
+            }
+        }
+    }
+    // Wave 116: de Broglie Electron Matter Wavelength (`lambda = h / (m_e * v)`) Solver!
+    if (/\bde\s+broglie\b[\s\S]*\b(?:wavelength|electron)\b/i.test(lo) && /\d/.test(prompt)) {
+        const vM = /\b(\d+(?:\.\d+)?)\s*(km\/s|m\/s)\b/i.exec(prompt);
+        if (vM) {
+            const vKms = vM[2].toLowerCase() === "m/s" ? Number(vM[1]) * 1e-3 : Number(vM[1]);
+            if (vKms > 0) {
+                const lambdaNm = 727.3895097 / vKms;
+                return {
+                    handled: true,
+                    route: "general:de_broglie_matter_wavelength",
+                    answer: `Analyzing **Electron de Broglie Matter Wavelength** ($v = ${vM[1]}\\text{ ${vM[2]}}$):\n\n` +
+                        `• **Matter Wavelength ($\\lambda = \\frac{h}{m_e v}$):** $$\\lambda = \\mathbf{${Number(lambdaNm.toFixed(4))}\\text{ nm}} \\quad (${Number((lambdaNm * 1e3).toFixed(2))}\\text{ pm})$$`,
+                };
+            }
+        }
+    }
     // Audit #12: Parametric LLM / Neural Model VRAM Footprint & Roofline Memory-Bandwidth Sizing Calculator!
     if (/\b(?:vram|memory\s+bandwidth|hbm|ram)\b/i.test(lo) &&
         /\b\d+(?:\.\d+)?\s*(?:b|m|t|billion|million)\b[\s\S]*\b(?:param(?:eter)?s?|model|llm)\b|\b(?:param(?:eter)?s?|model|llm)\b[\s\S]*\b\d+(?:\.\d+)?\s*(?:b|m|t|billion|million)\b/i.test(lo)) {

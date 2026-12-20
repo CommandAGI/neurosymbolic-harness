@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 170
+                # Genuinely understood across 180 structural families (Milestone Wave 116!)
+                variant = (i // 2) % 176
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -976,6 +976,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Electron Cyclotron Gyration Frequency (e * B / (2 * pi * m_e))
                     txt = "A non-relativistic electron gyrates in a magnetic field of 2.5 T. Electron cyclotron frequency is 69.98 GHz."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 169:
+                    # Valid Amarendra Distribution Mean (rate 1 => 33 / 10 = 3.3)
+                    txt = "An Amarendra distribution has rate 1. Amarendra mean is 3.3."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 170:
+                    # Valid Lorentz Magnetic Force (|q| v B sin(theta))
+                    txt = "A particle of charge 2 uC moves at 500 m/s through a magnetic field of 0.4 T at angle 30 deg. Lorentz magnetic force is 0.2 mN."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 171:
+                    # Valid Devya Distribution Mean (rate 1 => 153 / 34 = 4.5)
+                    txt = "A Devya distribution has rate 1. Devya mean is 4.5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 172:
+                    # Valid Faraday Electromagnetic Induction EMF (N * dPhi / dt)
+                    txt = "A pickup coil of 200 turns experiences a magnetic flux change of 15 mWb in 50 ms. Induced coil EMF is 60 V."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 173:
+                    # Valid Shambhu Distribution Mean (rate 1 => 873 / 154 = 5.6688)
+                    txt = "A Shambhu distribution has rate 1. Shambhu mean is 5.6688."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 174:
+                    # Valid Electron de Broglie Matter Wavelength (h / (m_e * v))
+                    txt = "A free electron travels at speed 1000 km/s. Electron de Broglie wavelength is 0.7274 nm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1072,7 +1096,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 166
+                sub = (i // 8) % 172
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1437,6 +1461,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Rani distribution has rate 1. Rani mean is 6.5."
                 elif sub == 164:
                     txt = "A non-relativistic electron gyrates in a magnetic field of 2.5 T. Electron cyclotron frequency is 92 GHz."
+                elif sub == 165:
+                    txt = "An Amarendra distribution has rate 1. Amarendra mean is 4.9."
+                elif sub == 166:
+                    txt = "A particle of charge 2 uC moves at 500 m/s through a magnetic field of 0.4 T at angle 30 deg. Lorentz magnetic force is 0.9 mN."
+                elif sub == 167:
+                    txt = "A Devya distribution has rate 1. Devya mean is 6.2."
+                elif sub == 168:
+                    txt = "A pickup coil of 200 turns experiences a magnetic flux change of 15 mWb in 50 ms. Induced coil EMF is 85 V."
+                elif sub == 169:
+                    txt = "A Shambhu distribution has rate 1. Shambhu mean is 7.1."
+                elif sub == 170:
+                    txt = "A free electron travels at speed 1000 km/s. Electron de Broglie wavelength is 1.25 nm."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

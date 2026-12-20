@@ -271,7 +271,12 @@ function trySolvePolynomialCalculus(prompt) {
     const wantsInteg = /\b(integral|integrate|antiderivative)\b/.test(lo);
     if (!wantsDeriv && !wantsInteg)
         return null;
-    const exprM = /\b(?:of|differentiate|integrate)\s+(?:f\(x\)\s*=\s*|y\s*=\s*)?([0-9xX^+\-*\s.]+?)[?.!]*$/i.exec(prompt.trim());
+    const boundsM = /\b(?:from|between)\s+(?:x\s*=\s*)?(-?\d+(?:\.\d+)?)\s+(?:to|and)\s+(?:x\s*=\s*)?(-?\d+(?:\.\d+)?)\b/i.exec(prompt) ||
+        /\bon\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(prompt);
+    if (!wantsDeriv && boundsM && /\bdefinite\s+integral\s+of\b/i.test(prompt)) {
+        return null; // Handled by dedicated `math:definite_integral` below
+    }
+    const exprM = /\b(?:of|differentiate|integrate)\s+(?:f\(x\)\s*=\s*|y\s*=\s*)?([0-9xX^+\-*\s.]+?)(?:\s+(?:from|between|on)\s+[\s\S]+?)?[?.!]*$/i.exec(prompt.trim());
     if (!exprM || !exprM[1])
         return null;
     const rawExpr = exprM[1].trim();
@@ -287,6 +292,15 @@ function trySolvePolynomialCalculus(prompt) {
     }
     if (wantsInteg) {
         lines.push(`• **Indefinite Integral:** $\\int \\left(${formatPolynomial(terms)}\\right) dx =$ \`${formatIntegral(terms)}\``);
+        if (boundsM) {
+            const a = Number(boundsM[1]);
+            const b = Number(boundsM[2]);
+            const evalAntideriv = (x) => terms.reduce((acc, t) => acc + (t.coeff / (t.power + 1)) * Math.pow(x, t.power + 1), 0);
+            if (terms.every((t) => t.power !== -1) && Number.isFinite(a) && Number.isFinite(b)) {
+                const defVal = Number((evalAntideriv(b) - evalAntideriv(a)).toFixed(6));
+                lines.push(`• **Definite Integral:** $\\int_{${fmtNum(a)}}^{${fmtNum(b)}} \\left(${formatPolynomial(terms)}\\right) dx =$ **${fmtNum(defVal)}**`);
+            }
+        }
     }
     return {
         handled: true,

@@ -343,6 +343,22 @@ export function toCanonicalUnit(value, rawUnit) {
         canonicalUnit: entry.base,
     };
 }
+function toComparableBoundUnit(value, rawUnit) {
+    const uTrim = String(rawUnit || "").trim();
+    if (uTrim === "mK")
+        return { family: "temperature_abs", canonicalValue: value * 1e-3, canonicalUnit: "K" };
+    if (/^(?:°?f|fahrenheit)$/i.test(uTrim) && uTrim !== "F" && uTrim !== "f") {
+        return { family: "temperature_abs", canonicalValue: ((value - 32) * 5) / 9 + 273.15, canonicalUnit: "K" };
+    }
+    const base = toCanonicalUnit(value, rawUnit);
+    if (base.family === "temp_k") {
+        return { family: "temperature_abs", canonicalValue: base.canonicalValue, canonicalUnit: "K" };
+    }
+    if (base.family === "temp_c") {
+        return { family: "temperature_abs", canonicalValue: base.canonicalValue + 273.15, canonicalUnit: "K" };
+    }
+    return base;
+}
 function extractLeadingOrTrailingRegime(rawSentence) {
     const core = rawSentence.trim();
     // Leading physical/operational regime qualifiers (explicitly excluding academic subject headers like "In biology," or "In physics,")
@@ -2819,6 +2835,174 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // Wave 114a (#175): Shanker (2016) Amarendra Distribution ("An Amarendra distribution has rate 1")
+            const amarendraM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?amarendra\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (amarendraM) {
+                const th = Number(amarendraM[1]);
+                if (th > 0) {
+                    const th2 = th * th;
+                    const th3 = th2 * th;
+                    const meanVal = (th3 + 2 * th2 + 6 * th + 24) / (th * (th3 + th2 + 2 * th + 6));
+                    definedInText["amarendra distribution"] = "Shanker 4-component Gamma-mixture lifetime distribution";
+                    definedInText["amarendra mean"] = "Expected value (theta^3 + 2*theta^2 + 6*theta + 24) / (theta*(theta^3 + theta^2 + 2*theta + 6))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "amarendra distribution",
+                        relation: `AmarendraSpec:${th}`,
+                        object: `Amarendra(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 114b (#176): Lorentz Magnetic Force ("A particle of charge 2 uC moves at 500 m/s through a magnetic field of 0.4 T at angle 30 deg")
+            const lorentzM = !matchedAny
+                ? /^(?:a\s+|the\s+)?particle\s+of\s+charge\s+(\d+(?:\.\d+)?)\s*(uc|µc|mc|c)\s+moves\s+at\s+(\d+(?:\.\d+)?)\s*(m\/s|km\/s)\s+through\s+a\s+magnetic\s+field\s+of\s+(\d+(?:\.\d+)?)\s*(t|mt)\s+at\s+angle\s+(\d+(?:\.\d+)?)\s*deg$/i.exec(sClean)
+                : null;
+            if (lorentzM) {
+                const qRaw = Number(lorentzM[1]);
+                const qU = lorentzM[2].toLowerCase();
+                const qC = qU === "uc" || qU === "µc" ? qRaw * 1e-6 : qU === "mc" ? qRaw * 1e-3 : qRaw;
+                const vRaw = Number(lorentzM[3]);
+                const vMs = lorentzM[4].toLowerCase() === "km/s" ? vRaw * 1e3 : vRaw;
+                const bRaw = Number(lorentzM[5]);
+                const bT = lorentzM[6].toLowerCase() === "mt" ? bRaw * 1e-3 : bRaw;
+                const angDeg = Number(lorentzM[7]);
+                if (qC > 0 && vMs > 0 && bT > 0 && angDeg > 0 && angDeg < 180) {
+                    const forceMn = qC * vMs * bT * Math.sin((angDeg * Math.PI) / 180) * 1e3; // in mN
+                    definedInText["particle"] = "Charged particle moving through uniform magnetic field B";
+                    definedInText["lorentz magnetic force"] = "Lorentz magnetic force magnitude F = |q| v B sin(theta) in mN";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "particle",
+                        relation: `LorentzSpec:${qRaw}${lorentzM[2]},${vRaw}${lorentzM[4]},${bRaw}${lorentzM[6]},${angDeg}deg`,
+                        object: `LorentzForce(q=${qRaw} ${lorentzM[2]}, v=${vRaw} ${lorentzM[4]}, B=${bRaw} ${lorentzM[6]}, theta=${angDeg} deg)`,
+                        numericValue: forceMn,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 115a (#177): Shanker (2016) Devya Distribution ("A Devya distribution has rate 1")
+            const devyaM = !matchedAny
+                ? /^(?:a\s+|the\s+)?devya\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (devyaM) {
+                const th = Number(devyaM[1]);
+                if (th > 0) {
+                    const th2 = th * th;
+                    const th3 = th2 * th;
+                    const th4 = th2 * th2;
+                    const meanVal = (th4 + 2 * th3 + 6 * th2 + 24 * th + 120) / (th * (th4 + th3 + 2 * th2 + 6 * th + 24));
+                    definedInText["devya distribution"] = "Shanker 5-component Gamma-mixture lifetime distribution";
+                    definedInText["devya mean"] = "Expected value (theta^4 + 2*theta^3 + 6*theta^2 + 24*theta + 120) / (theta*(theta^4 + theta^3 + 2*theta^2 + 6*theta + 24))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "devya distribution",
+                        relation: `DevyaSpec:${th}`,
+                        object: `Devya(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 115b (#178): Faraday Electromagnetic Induction EMF ("A pickup coil of 200 turns experiences a magnetic flux change of 15 mWb in 50 ms")
+            const faradayM = !matchedAny
+                ? /^(?:a\s+|the\s+)?pickup\s+coil\s+of\s+(\d+(?:\.\d+)?)\s*turns?\s+experiences\s+a\s+magnetic\s+flux\s+change\s+of\s+(\d+(?:\.\d+)?)\s*(mwb|wb)\s+in\s+(\d+(?:\.\d+)?)\s*(ms|s)$/i.exec(sClean)
+                : null;
+            if (faradayM) {
+                const nTurns = Number(faradayM[1]);
+                const fluxRaw = Number(faradayM[2]);
+                const fluxWb = faradayM[3].toLowerCase() === "mwb" ? fluxRaw * 1e-3 : fluxRaw;
+                const dtRaw = Number(faradayM[4]);
+                const dtS = faradayM[5].toLowerCase() === "ms" ? dtRaw * 1e-3 : dtRaw;
+                if (nTurns > 0 && fluxWb > 0 && dtS > 0) {
+                    const emfV = (nTurns * fluxWb) / dtS;
+                    definedInText["pickup coil"] = "Multi-turn inductive pickup coil linking time-varying magnetic flux";
+                    definedInText["induced coil emf"] = "Faraday induced electromotive force |E| = N * dPhi_B / dt in V";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "pickup coil",
+                        relation: `FaradaySpec:${nTurns},${fluxRaw}${faradayM[3]},${dtRaw}${faradayM[5]}`,
+                        object: `FaradayCoil(N=${nTurns}, dPhi=${fluxRaw} ${faradayM[3]}, dt=${dtRaw} ${faradayM[5]})`,
+                        numericValue: emfV,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 116a (#179): Shanker (2016) Shambhu Distribution ("A Shambhu distribution has rate 1")
+            const shambhuM = !matchedAny
+                ? /^(?:a\s+|the\s+)?shambhu\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (shambhuM) {
+                const th = Number(shambhuM[1]);
+                if (th > 0) {
+                    const th2 = th * th;
+                    const th3 = th2 * th;
+                    const th4 = th2 * th2;
+                    const th5 = th4 * th;
+                    const meanVal = (th5 + 2 * th4 + 6 * th3 + 24 * th2 + 120 * th + 720) /
+                        (th * (th5 + th4 + 2 * th3 + 6 * th2 + 24 * th + 120));
+                    definedInText["shambhu distribution"] = "Shanker 6-component Gamma-mixture lifetime distribution";
+                    definedInText["shambhu mean"] =
+                        "Expected value (theta^5 + 2*theta^4 + 6*theta^3 + 24*theta^2 + 120*theta + 720) / (theta*(theta^5 + theta^4 + 2*theta^3 + 6*theta^2 + 24*theta + 120))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "shambhu distribution",
+                        relation: `ShambhuSpec:${th}`,
+                        object: `Shambhu(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 116b (#180): de Broglie Matter Wavelength ("A free electron travels at speed 1000 km/s")
+            const debroglieM = !matchedAny
+                ? /^(?:a\s+|the\s+)?free\s+electron\s+travels\s+at\s+speed\s+(\d+(?:\.\d+)?)\s*(km\/s|m\/s)$/i.exec(sClean)
+                : null;
+            if (debroglieM) {
+                const vRaw = Number(debroglieM[1]);
+                const vKms = debroglieM[2].toLowerCase() === "m/s" ? vRaw * 1e-3 : vRaw;
+                if (vKms > 0) {
+                    // Exact CODATA h / m_e = 7.273895097e-4 m^2/s = 727.3895097 nm * (km/s)
+                    const lambdaNm = 727.3895097 / vKms;
+                    definedInText["free electron"] = "Non-relativistic free electron wavepacket with momentum p = m_e v";
+                    definedInText["electron de broglie wavelength"] = "de Broglie matter wavelength lambda = h / (m_e v) in nm";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "free electron",
+                        relation: `DeBroglieSpec:${vRaw}${debroglieM[2]}`,
+                        object: `DeBroglieElectron(v=${vRaw} ${debroglieM[2]})`,
+                        numericValue: lambdaNm,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -4874,13 +5058,13 @@ export class EpistemicComprehensionEngine {
                     minBoundsByMetric.set(c.subject, c);
             }
         }
-        // Check empty feasible interval (`MinBound > MaxBound` on the same metric!)
+        // Check empty feasible interval (`MinBound > MaxBound` on the same metric, including cross-scale temperature K vs °C!)
         for (const [metric, minB] of minBoundsByMetric.entries()) {
             const maxB = boundsByMetric.get(metric);
             if (maxB && typeof minB.numericValue === "number" && typeof maxB.numericValue === "number") {
-                const cMin = toCanonicalUnit(minB.numericValue, minB.numericUnit);
-                const cMax = toCanonicalUnit(maxB.numericValue, maxB.numericUnit);
-                if (cMin.family === cMax.family && cMin.canonicalValue > cMax.canonicalValue * (1 + 1e-9)) {
+                const cMin = toComparableBoundUnit(minB.numericValue, minB.numericUnit);
+                const cMax = toComparableBoundUnit(maxB.numericValue, maxB.numericUnit);
+                if (cMin.family === cMax.family && cMin.canonicalValue > cMax.canonicalValue + 1e-9 * Math.max(1, Math.abs(cMax.canonicalValue))) {
                     quantErrors++;
                     maxB.status = "quarantined";
                     maxB.quarantineReason = `Empty feasible interval: MaxBound ${maxB.object} < MinBound ${minB.object}`;
@@ -4912,14 +5096,14 @@ export class EpistemicComprehensionEngine {
                     }
                 }
                 if (!b && c.numericUnit) {
-                    const cFam = toCanonicalUnit(c.numericValue, c.numericUnit).family;
+                    const cFam = toComparableBoundUnit(c.numericValue, c.numericUnit).family;
                     if (cFam !== "dimensionless") {
                         const GENERIC_DIM_WORDS = new Set(["current", "voltage", "power", "pressure", "temperature", "speed", "rate", "load", "level", "limit", "value", "total"]);
                         const cTokens = c.subject.split(/[\s_-]+/).filter((w) => w.length >= 3 && !GENERIC_DIM_WORDS.has(w));
                         for (const candB of boundsByMetric.values()) {
                             if (!candB.numericUnit)
                                 continue;
-                            const bFam = toCanonicalUnit(candB.numericValue || 0, candB.numericUnit).family;
+                            const bFam = toComparableBoundUnit(candB.numericValue || 0, candB.numericUnit).family;
                             if (bFam === cFam) {
                                 const bTokens = candB.subject.split(/[\s_-]+/).filter((w) => w.length >= 3 && !GENERIC_DIM_WORDS.has(w));
                                 if (cTokens.some((t) => bTokens.includes(t))) {
@@ -4935,8 +5119,8 @@ export class EpistemicComprehensionEngine {
                     const locHeader = b.sourceIngestionId
                         ? `${b.sourceIngestionId} S${b.sentenceIndex} vs. Sentence ${c.sentenceIndex}`
                         : `Sentences ${b.sentenceIndex} & ${c.sentenceIndex}`;
-                    const canonVal = toCanonicalUnit(c.numericValue, c.numericUnit);
-                    const canonBound = toCanonicalUnit(b.numericValue, b.numericUnit);
+                    const canonVal = toComparableBoundUnit(c.numericValue, c.numericUnit);
+                    const canonBound = toComparableBoundUnit(b.numericValue, b.numericUnit);
                     const bothHaveUnits = Boolean(c.numericUnit) && Boolean(b.numericUnit);
                     if (bothHaveUnits && canonVal.family !== canonBound.family) {
                         quantErrors++;
@@ -4977,8 +5161,8 @@ export class EpistemicComprehensionEngine {
                     const locHeader = minB.sourceIngestionId
                         ? `${minB.sourceIngestionId} S${minB.sentenceIndex} vs. Sentence ${c.sentenceIndex}`
                         : `Sentences ${minB.sentenceIndex} & ${c.sentenceIndex}`;
-                    const canonVal = toCanonicalUnit(c.numericValue, c.numericUnit);
-                    const canonMin = toCanonicalUnit(minB.numericValue, minB.numericUnit);
+                    const canonVal = toComparableBoundUnit(c.numericValue, c.numericUnit);
+                    const canonMin = toComparableBoundUnit(minB.numericValue, minB.numericUnit);
                     const bothHaveUnits = Boolean(c.numericUnit) && Boolean(minB.numericUnit);
                     if (bothHaveUnits && canonVal.family !== canonMin.family) {
                         quantErrors++;
@@ -10852,6 +11036,208 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 114a (175th Family): Amarendra Distribution Mean Reconciliation!
+        const amarendraSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("AmarendraSpec:") && c.status === "admitted");
+        for (const ams of amarendraSpecs) {
+            const thStr = ams.relation.slice("AmarendraSpec:".length);
+            const expMean = Number(ams.numericValue.toFixed(4));
+            const amClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bamarendra\s+mean\b/i.test(c.subject));
+            if (amClaim) {
+                const amOk = Math.abs(amClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!amOk) {
+                    quantErrors++;
+                    amClaim.status = "quarantined";
+                    amClaim.quarantineReason = `Violates Amarendra distribution mean E[X] = ${expMean} (stated ${amClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ams.sentenceIndex} & ${amClaim.sentenceIndex}`,
+                        detail: `Amarendra mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${amClaim.subject} (${amClaim.object}).`,
+                        clarifyingQuestion: `For an **Amarendra($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^3 + 2\\theta^2 + 6\\theta + 24}{\\theta(\\theta^3 + \\theta^2 + 2\\theta + 6)}$), **${amClaim.subject} = ${expMean}**, whereas sentence ${amClaim.sentenceIndex} states **${amClaim.object}** — should **${amClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "amarendra_distribution_mean_reconciliation",
+                    question: `Closed-book Amarendra distribution mean: Does stated ${amClaim.subject} (${amClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${amClaim.object}`,
+                    passed: amOk,
+                });
+            }
+        }
+        // Wave 114b (176th Family): Lorentz Magnetic Force Conservation (`F = |q| v B sin(theta)` in mN)!
+        const lorentzSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("LorentzSpec:") && c.status === "admitted");
+        for (const lzs of lorentzSpecs) {
+            const specStr = lzs.relation.slice("LorentzSpec:".length);
+            const expMn = Number(lzs.numericValue.toFixed(4));
+            const lzClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\blorentz\s+magnetic\s+force\b/i.test(c.subject));
+            if (lzClaim) {
+                const statedMn = String(lzClaim.numericUnit || "").trim() === "N" ? lzClaim.numericValue * 1e3 : lzClaim.numericValue;
+                const lzOk = Math.abs(statedMn - expMn) <= Math.max(0.002, 0.005 * expMn);
+                if (!lzOk) {
+                    quantErrors++;
+                    lzClaim.status = "quarantined";
+                    lzClaim.quarantineReason = `Violates Lorentz magnetic force F = ${expMn} mN (stated ${lzClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${lzs.sentenceIndex} & ${lzClaim.sentenceIndex}`,
+                        detail: `Lorentz magnetic force mismatch (${specStr} => ${expMn} mN): disagrees with stated ${lzClaim.subject} (${lzClaim.object}).`,
+                        clarifyingQuestion: `By **Lorentz Magnetic Force** ($F = |q| v B \\sin\\theta$), **${lzClaim.subject} = ${expMn} mN**, whereas sentence ${lzClaim.sentenceIndex} states **${lzClaim.object}** — should **${lzClaim.subject}** be **${expMn} mN**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "lorentz_magnetic_force_conservation",
+                    question: `Closed-book Lorentz magnetic force: Does stated ${lzClaim.subject} (${lzClaim.object}) equal ${expMn} mN?`,
+                    expected: `${expMn} mN`,
+                    actual: `${lzClaim.object}`,
+                    passed: lzOk,
+                });
+            }
+        }
+        // Wave 115a (177th Family): Devya Distribution Mean Reconciliation!
+        const devyaSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DevyaSpec:") && c.status === "admitted");
+        for (const dvs of devyaSpecs) {
+            const thStr = dvs.relation.slice("DevyaSpec:".length);
+            const expMean = Number(dvs.numericValue.toFixed(4));
+            const dvClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bdevya\s+mean\b/i.test(c.subject));
+            if (dvClaim) {
+                const dvOk = Math.abs(dvClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!dvOk) {
+                    quantErrors++;
+                    dvClaim.status = "quarantined";
+                    dvClaim.quarantineReason = `Violates Devya distribution mean E[X] = ${expMean} (stated ${dvClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${dvs.sentenceIndex} & ${dvClaim.sentenceIndex}`,
+                        detail: `Devya mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${dvClaim.subject} (${dvClaim.object}).`,
+                        clarifyingQuestion: `For a **Devya($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^4 + 2\\theta^3 + 6\\theta^2 + 24\\theta + 120}{\\theta(\\theta^4 + \\theta^3 + 2\\theta^2 + 6\\theta + 24)}$), **${dvClaim.subject} = ${expMean}**, whereas sentence ${dvClaim.sentenceIndex} states **${dvClaim.object}** — should **${dvClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "devya_distribution_mean_reconciliation",
+                    question: `Closed-book Devya distribution mean: Does stated ${dvClaim.subject} (${dvClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${dvClaim.object}`,
+                    passed: dvOk,
+                });
+            }
+        }
+        // Wave 115b (178th Family): Faraday Electromagnetic Induction EMF Conservation (`|E| = N * dPhi_B / dt` in V)!
+        const faradaySpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("FaradaySpec:") && c.status === "admitted");
+        for (const fds of faradaySpecs) {
+            const specStr = fds.relation.slice("FaradaySpec:".length);
+            const expV = Number(fds.numericValue.toFixed(2));
+            const fdClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\binduced\s+coil\s+emf\b/i.test(c.subject));
+            if (fdClaim) {
+                const fdOk = Math.abs(fdClaim.numericValue - expV) <= Math.max(0.05, 0.005 * expV);
+                if (!fdOk) {
+                    quantErrors++;
+                    fdClaim.status = "quarantined";
+                    fdClaim.quarantineReason = `Violates Faraday electromagnetic induction |E| = ${expV} V (stated ${fdClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${fds.sentenceIndex} & ${fdClaim.sentenceIndex}`,
+                        detail: `Faraday induced EMF mismatch (${specStr} => ${expV} V): disagrees with stated ${fdClaim.subject} (${fdClaim.object}).`,
+                        clarifyingQuestion: `By **Faraday's Law of Induction** ($|\\mathcal{E}| = N \\frac{\\Delta\\Phi_B}{\\Delta t}$), **${fdClaim.subject} = ${expV} V**, whereas sentence ${fdClaim.sentenceIndex} states **${fdClaim.object}** — should **${fdClaim.subject}** be **${expV} V**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "faraday_induction_emf_conservation",
+                    question: `Closed-book Faraday induced EMF: Does stated ${fdClaim.subject} (${fdClaim.object}) equal ${expV} V?`,
+                    expected: `${expV} V`,
+                    actual: `${fdClaim.object}`,
+                    passed: fdOk,
+                });
+            }
+        }
+        // Wave 116a (179th Family): Shambhu Distribution Mean Reconciliation!
+        const shambhuSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ShambhuSpec:") && c.status === "admitted");
+        for (const shs of shambhuSpecs) {
+            const thStr = shs.relation.slice("ShambhuSpec:".length);
+            const expMean = Number(shs.numericValue.toFixed(4));
+            const shClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bshambhu\s+mean\b/i.test(c.subject));
+            if (shClaim) {
+                const shOk = Math.abs(shClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!shOk) {
+                    quantErrors++;
+                    shClaim.status = "quarantined";
+                    shClaim.quarantineReason = `Violates Shambhu distribution mean E[X] = ${expMean} (stated ${shClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${shs.sentenceIndex} & ${shClaim.sentenceIndex}`,
+                        detail: `Shambhu mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${shClaim.subject} (${shClaim.object}).`,
+                        clarifyingQuestion: `For a **Shambhu($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^5 + 2\\theta^4 + 6\\theta^3 + 24\\theta^2 + 120\\theta + 720}{\\theta(\\theta^5 + \\theta^4 + 2\\theta^3 + 6\\theta^2 + 24\\theta + 120)}$), **${shClaim.subject} = ${expMean}**, whereas sentence ${shClaim.sentenceIndex} states **${shClaim.object}** — should **${shClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "shambhu_distribution_mean_reconciliation",
+                    question: `Closed-book Shambhu distribution mean: Does stated ${shClaim.subject} (${shClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${shClaim.object}`,
+                    passed: shOk,
+                });
+            }
+        }
+        // Wave 116b (180th Family Milestone!): de Broglie Matter Wavelength Conservation (`lambda = h / (m_e * v)` in nm)!
+        const debroglieSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DeBroglieSpec:") && c.status === "admitted");
+        for (const dbs of debroglieSpecs) {
+            const specStr = dbs.relation.slice("DeBroglieSpec:".length);
+            const expNm = Number(dbs.numericValue.toFixed(4));
+            const dbClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:electron\s+)?de\s+broglie\s+wavelength\b/i.test(c.subject));
+            if (dbClaim) {
+                const statedNm = String(dbClaim.numericUnit || "").trim().toLowerCase() === "pm"
+                    ? dbClaim.numericValue * 1e-3
+                    : dbClaim.numericValue;
+                const dbOk = Math.abs(statedNm - expNm) <= Math.max(0.002, 0.005 * expNm);
+                if (!dbOk) {
+                    quantErrors++;
+                    dbClaim.status = "quarantined";
+                    dbClaim.quarantineReason = `Violates electron de Broglie wavelength lambda = ${expNm} nm (stated ${dbClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${dbs.sentenceIndex} & ${dbClaim.sentenceIndex}`,
+                        detail: `de Broglie wavelength mismatch (${specStr} => ${expNm} nm): disagrees with stated ${dbClaim.subject} (${dbClaim.object}).`,
+                        clarifyingQuestion: `By **de Broglie Matter-Wave Duality** ($\\lambda = \\frac{h}{m_e v}$), **${dbClaim.subject} = ${expNm} nm**, whereas sentence ${dbClaim.sentenceIndex} states **${dbClaim.object}** — should **${dbClaim.subject}** be **${expNm} nm**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "de_broglie_matter_wavelength_conservation",
+                    question: `Closed-book de Broglie wavelength: Does stated ${dbClaim.subject} (${dbClaim.object}) equal ${expNm} nm?`,
+                    expected: `${expNm} nm`,
+                    actual: `${dbClaim.object}`,
+                    passed: dbOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -14101,6 +14487,63 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_rani_variance_query",
                     answer: `**Rani Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Rani}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^{10} + 528\\theta^5 + 2880}{\\theta^2(\\theta^5 + 24)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 114a QA: Admitted Amarendra Distribution Variance (`E[X^2] - (E[X])^2`)!
+        if (/\bamarendra\s+variance\b/i.test(prompt)) {
+            const admAm = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("AmarendraSpec:"));
+            if (admAm) {
+                const th = Number(admAm.relation.slice("AmarendraSpec:".length));
+                const th2 = th * th;
+                const th3 = th2 * th;
+                const denom = th3 + th2 + 2 * th + 6;
+                const mu = (th3 + 2 * th2 + 6 * th + 24) / (th * denom);
+                const ex2 = (2 * th3 + 6 * th2 + 24 * th + 120) / (th2 * denom);
+                const varVal = Number((ex2 - mu * mu).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_amarendra_variance_query",
+                    answer: `**Amarendra Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Amarendra}(\\theta=${th})$ in \`${latest.ingestionId}\`, $E[X^2] - (E[X])^2 = ${ex2.toFixed(4)} - ${mu.toFixed(4)}^2 = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 115a QA: Admitted Devya Distribution Variance (`E[X^2] - (E[X])^2`)!
+        if (/\bdevya\s+variance\b/i.test(prompt)) {
+            const admDv = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DevyaSpec:"));
+            if (admDv) {
+                const th = Number(admDv.relation.slice("DevyaSpec:".length));
+                const th2 = th * th;
+                const th3 = th2 * th;
+                const th4 = th2 * th2;
+                const denom = th4 + th3 + 2 * th2 + 6 * th + 24;
+                const mu = (th4 + 2 * th3 + 6 * th2 + 24 * th + 120) / (th * denom);
+                const ex2 = (2 * th4 + 6 * th3 + 24 * th2 + 120 * th + 720) / (th2 * denom);
+                const varVal = Number((ex2 - mu * mu).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_devya_variance_query",
+                    answer: `**Devya Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Devya}(\\theta=${th})$ in \`${latest.ingestionId}\`, $E[X^2] - (E[X])^2 = ${ex2.toFixed(4)} - ${mu.toFixed(4)}^2 = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 116a QA: Admitted Shambhu Distribution Variance (`E[X^2] - (E[X])^2`)!
+        if (/\bshambhu\s+variance\b/i.test(prompt)) {
+            const admSh = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ShambhuSpec:"));
+            if (admSh) {
+                const th = Number(admSh.relation.slice("ShambhuSpec:".length));
+                const th2 = th * th;
+                const th3 = th2 * th;
+                const th4 = th2 * th2;
+                const th5 = th4 * th;
+                const denom = th5 + th4 + 2 * th3 + 6 * th2 + 24 * th + 120;
+                const mu = (th5 + 2 * th4 + 6 * th3 + 24 * th2 + 120 * th + 720) / (th * denom);
+                const ex2 = (2 * th5 + 6 * th4 + 24 * th3 + 120 * th2 + 720 * th + 5040) / (th2 * denom);
+                const varVal = Number((ex2 - mu * mu).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_shambhu_variance_query",
+                    answer: `**Shambhu Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Shambhu}(\\theta=${th})$ in \`${latest.ingestionId}\`, $E[X^2] - (E[X])^2 = ${ex2.toFixed(4)} - ${mu.toFixed(4)}^2 = ${varVal}$.`,
                 };
             }
         }

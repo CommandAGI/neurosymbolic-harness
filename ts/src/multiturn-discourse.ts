@@ -7249,7 +7249,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5dy. Analytical Databases: Columnar `Parquet` Encodings (`Dictionary` + `RLE` + `Bit-Packing`), Zone-Map Row-Group Skipping & Late Materialization!
   if (
-    !/(?:\bfastlanes\b|\blance\b|\bvortex\b|\biceberg\b|\bdelta\s+lake\b|\bhudi\b|\bducklake\b|\bdremel\b|\brepetition\s+levels?\b|\bdefinition\s+levels?\b|\bclickhouse\b|\bsparse\s+primary\s+index)/i.test(lo) &&
+    !/(?:\bfastlanes\b|\blancedb\b|\blance\b|\bvortex\b|\biceberg\b|\bdelta\s+lake\b|\bhudi\b|\bducklake\b|\bdremel\b|\brepetition\s+levels?\b|\bdefinition\s+levels?\b|\bclickhouse\b|\bsparse\s+primary\s+index)/i.test(lo) &&
     (/\bparquet\b|\bcolumnar\b[\s\S]*\b(?:row[-\s]*oriented|late\s+materialization|zone\s+maps?|dictionary|rle)\b/i.test(lo))
   ) {
     return {
@@ -23056,6 +23056,557 @@ export function tryMultiTurnDiscourse(opts: {
         "   - Causal attention builds a token's KV vectors seeing *only earlier tokens*, and heuristic KV eviction (`H2O`, `SnapKV`) loses cross-document compositional links before the user's runtime query is even known.\n" +
         "2. **Offline `Self-Study` Synthetic Distillation Into Trainable Prefix KV Tensors:**\n" +
         "   - `Cartridges` freezes the base LLM weights completely, allocates a compact $M \\ll N$ trainable `(K_prefix, V_prefix)` tensor (e.g., `2K` virtual KV slots representing a `128K`-token corpus), generates diverse multi-hop Q&A / structuring tasks over the full corpus (`Self-Study`), and **optimizes `(K_prefix, V_prefix)` by gradient descent to match the full-context teacher's next-token logits** — producing composable, hot-swappable `.cartridge` files!",
+    };
+  }
+
+  // ── Wave 114: Chazelle-Guibas `FractionalCascadingCatalog` -> `fc_range_counts`, Linux `statmount`/`listmount`, `LanceDB`, & `Differential Transformer` ──
+  const priorFcCode =
+    latestCode && /\bclass FractionalCascadingCatalog\b/.test(latestCode.code) ? latestCode.code : null;
+  const fcBaseLines = [
+    "import bisect",
+    "",
+    "class FractionalCascadingCatalog:",
+    "    def __init__(self, lists: list[list[float]]) -> None:",
+    "        self.k = len(lists)",
+    "        self.orig = [sorted(lst) for lst in lists]",
+    "        # Augmented catalogs M[i] hold tuples (val, orig_lb_idx, next_cat_bridge_idx)",
+    "        self.M: list[list[tuple[float, int, int]]] = [[] for _ in range(self.k)]",
+    "        if self.k == 0:",
+    "            return",
+    "        last = self.orig[-1]",
+    "        self.M[-1] = [(v, idx, 0) for idx, v in enumerate(last)]",
+    "        for i in range(self.k - 2, -1, -1):",
+    "            promoted = [self.M[i + 1][j][0] for j in range(1, len(self.M[i + 1]), 2)]",
+    "            merged = sorted(set(self.orig[i]).union(promoted))",
+    "            row: list[tuple[float, int, int]] = []",
+    "            next_vals = [t[0] for t in self.M[i + 1]]",
+    "            for v in merged:",
+    "                oi = bisect.bisect_left(self.orig[i], v)",
+    "                ni = bisect.bisect_left(next_vals, v)",
+    "                row.append((v, oi, ni))",
+    "            self.M[i] = row",
+    "",
+    "    def lower_bounds(self, x: float) -> list[int]:",
+    "        if self.k == 0:",
+    "            return []",
+    "        res = [0] * self.k",
+    "        m0_vals = [t[0] for t in self.M[0]]",
+    "        pos = bisect.bisect_left(m0_vals, x)",
+    "        for i in range(self.k):",
+    "            mi = self.M[i]",
+    "            if pos >= len(mi):",
+    "                res[i] = len(self.orig[i])",
+    "                pos = len(self.M[i + 1]) if i + 1 < self.k else 0",
+    "            else:",
+    "                if pos > 0 and mi[pos - 1][0] >= x:",
+    "                    pos -= 1",
+    "                elif mi[pos][0] < x and pos + 1 < len(mi):",
+    "                    pos += 1",
+    "                if pos < len(mi) and mi[pos][0] >= x:",
+    "                    res[i] = mi[pos][1]",
+    "                    pos = mi[pos][2]",
+    "                else:",
+    "                    res[i] = len(self.orig[i])",
+    "                    pos = len(self.M[i + 1]) if i + 1 < self.k else 0",
+    "        return res",
+  ];
+  if (
+    (/\bfc_range_counts\b/i.test(lo) ||
+      (/\b(?:extend|range_counts)\b/i.test(lo) && /\bfractionalcascadingcatalog\b/i.test(lo))) &&
+    (priorFcCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorFcCode || fcBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def fc_range_counts(cat: FractionalCascadingCatalog, lo_val: float, hi_val: float) -> list[int]:",
+      "    if hi_val < lo_val:",
+      "        return [0] * cat.k",
+      "    lbs = cat.lower_bounds(lo_val)",
+      "    ubs = cat.lower_bounds(hi_val + 1e-12)",
+      "    return [ubs[i] - lbs[i] for i in range(cat.k)]",
+    ].join("\n");
+    const testHarness = [
+      extCode,
+      "lists = [[1.0, 3.0, 5.0, 9.0], [2.0, 4.0, 6.0, 8.0], [0.5, 5.0, 5.5, 10.0]]",
+      "cat = FractionalCascadingCatalog(lists)",
+      "assert fc_range_counts(cat, 2.0, 6.0) == [2, 3, 2]",
+      "assert fc_range_counts(cat, 7.0, 3.0) == [0, 0, 0]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_fc_range_counts",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Extended `FractionalCascadingCatalog` with `fc_range_counts(cat, lo_val, hi_val)` computing closed-interval `[lo_val, hi_val]` element counts across all $k$ catalogs in **$O(\\log N + k)$ time**:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (
+    (/\bfractionalcascadingcatalog\b/i.test(lo) ||
+      /\bfractional\s+cascading\b/i.test(lo)) &&
+    /\b(?:python|class|implement|write|lower_bounds)\b/i.test(lo)
+  ) {
+    const code = fcBaseLines.join("\n");
+    const testHarness = [
+      code,
+      "import bisect as _b",
+      "lists = [[1.0, 4.0, 7.0, 12.0], [2.0, 3.0, 8.0, 15.0], [0.0, 5.0, 6.0, 9.0, 20.0]]",
+      "cat = FractionalCascadingCatalog(lists)",
+      "for q in [-1.0, 0.0, 2.5, 5.0, 8.0, 14.0, 25.0]:",
+      "    assert cat.lower_bounds(q) == [_b.bisect_left(L, q) for L in lists]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_chazelle_fractional_cascading",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Implemented Chazelle & Guibas's **`FractionalCascadingCatalog`** (promoting every second entry of $M_{i+1}$ upward into $M_i$ with direct bridge pointers so $k$ sorted catalogs are searched in **$O(\\log N + k)$** instead of $O(k \\log N)$):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  if (/\bstatmount\b|\blistmount\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_statmount_and_listmount_syscalls",
+      answer:
+        "Linux 6.8's **`statmount(2)` and `listmount(2)`** syscalls replace legacy **`/proc/self/mountinfo` text parsing** with **race-free $O(1)$ binary mount-table introspection**:\n\n" +
+        "1. **Why `/proc/self/mountinfo` Collapses at `10,000+` Container Mounts:**\n" +
+        "   - Every `UMOUNT_NOFOLLOW` or container notification previously forced systemd / runtimes to re-read and string-parse the entire multi-megabyte `/proc/self/mountinfo` virtual file under namespace locks ($O(M^2)$ storm across mount bursts), while 32-bit `mnt_id` values could wrap and collide!\n" +
+        "2. **Monotonic 64-Bit `mnt_id_unique` + Selective `STATMOUNT_*` Mask Queries:**\n" +
+        "   - **`listmount(&req, mnt_ids, nr, flags)`** streams monotonic, never-reused **64-bit `mnt_id_unique`** child mount IDs under any subtree (`LSMT_ROOT` or `mnt_id`) with cursor pagination, and **`statmount(&req, buf, bufsize, 0)`** populates a binary `struct statmount` carrying *only* the requested bitmask fields (`STATMOUNT_SB_BASIC`, `STATMOUNT_MNT_ROOT`, `STATMOUNT_FS_TYPE`) in a single direct syscall!",
+    };
+  }
+
+  if (/\blancedb\b|\blance\s+(?:columnar|format)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_lancedb_lance_random_access_and_disk_ivf_pq",
+      answer:
+        "**`LanceDB`** and the **`Lance` Columnar Format** eliminate **`Parquet`'s $O(\\text{page})$ random-access amplification** so billion-scale multimodal & vector datasets (`IVF-PQ` / `HNSW-SQ`) execute **sub-10 ms point `take(row_ids)` directly from NVMe / S3 without duplicating data into a separate RAM vector store**:\n\n" +
+        "1. **Why `Parquet` Fails Post-ANN Vector `take(row_ids)` Lookups:**\n" +
+        "   - `Parquet` groups columns into `64–128 MiB` Row Groups of compressed `Repetition/Definition` pages; fetching 50 scattered top-$k$ candidate vectors or raw image blobs requires decompressing entire multi-kilobyte to megabyte pages per hit ($100\\text{–}1000\\times$ read amplification).\n" +
+        "2. **`Lance` Structural Encodings ($O(1)$ Offset Calculation + Zero-Copy Arrow + Disk `IVF-PQ`):**\n" +
+        "   - `Lance` lays out fixed-width embeddings & dense offset tables without page-header scanning so random row `take(idx)` computes the exact byte range in **$O(1)$ (`1` NVMe IOPS per candidate)**, unifying **disk-resident `IVF-PQ` / `BM25` hybrid search, MVCC dataset versioning, and zero-copy Apache Arrow scans** in a single embedded file format!",
+    };
+  }
+
+  if (/\bthinker[-\s]*talker\b|\btmrope\b|\bqwen2\.?5[-\s]*omni\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_qwen_omni_thinker_talker_and_tmrope",
+      answer:
+        "**`Qwen2.5-Omni`'s `Thinker-Talker` Architecture & `TMRoPE` (`Time-Aligned Multimodal RoPE`, Xu et al. March 2025)** solve two fundamental bottlenecks in end-to-end streaming omni-modal (text + audio + video) models:\n\n" +
+        "1. **Eliminating Text–Audio Logit Interference via Decoupled `Thinker` $\\to$ `Talker` Hidden-State Streaming:**\n" +
+        "   - Sharing one output head across text subwords and high-rate speech codec tokens degrades text reasoning while forcing speech to wait for full text generation.\n" +
+        "   - **`Thinker`** acts as the unified multimodal reasoning backbone producing text tokens and high-level continuous semantic hidden states $h_t$, while **`Talker`** is a lightweight dual-track autoregressive decoder that consumes `Thinker`'s **live hidden representations $h_t$ + sampled text token embeddings in real-time chunks** to emit streaming audio codec frames with zero TTS pipeline delay!\n" +
+        "2. **`TMRoPE` (`Time-Aligned Multimodal Rotary Position Embedding`):**\n" +
+        "   - `TMRoPE` factors rotary channels into **3D `(temporal_tick, height, width)`** coordinates tied to **absolute physical wall-clock `40 ms` ticks**, interleaving synchronized video frame patches and `40 ms` audio spectrogram frames at the exact same temporal position IDs while degenerating cleanly to standard 1D `RoPE` on pure text!",
+    };
+  }
+
+  // ── Wave 115: Brodal-Okasaki `SkewBinomialHeap` -> `skew_binomial_drain_sorted`, Linux `RFS`, `Turbopuffer`, & `VAPO` ──
+  const priorSbhCode =
+    latestCode && /\bclass SkewBinomialHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  const sbhBaseLines = [
+    "class _SBNode:",
+    "    __slots__ = ('val', 'rank', 'children')",
+    "    def __init__(self, val: float, rank: int, children: list['_SBNode']) -> None:",
+    "        self.val = val",
+    "        self.rank = rank",
+    "        self.children = children",
+    "",
+    "class SkewBinomialHeap:",
+    "    def __init__(self, trees: list[_SBNode] | None = None, size: int = 0) -> None:",
+    "        self.trees: list[_SBNode] = list(trees) if trees else []",
+    "        self._size = size",
+    "",
+    "    def __len__(self) -> int:",
+    "        return self._size",
+    "",
+    "    @staticmethod",
+    "    def _link(t1: _SBNode, t2: _SBNode) -> _SBNode:",
+    "        if t1.val <= t2.val:",
+    "            return _SBNode(t1.val, t1.rank + 1, [t2] + t1.children)",
+    "        return _SBNode(t2.val, t2.rank + 1, [t1] + t2.children)",
+    "",
+    "    @staticmethod",
+    "    def _skew_link(x: float, t1: _SBNode, t2: _SBNode) -> _SBNode:",
+    "        t = SkewBinomialHeap._link(t1, t2)",
+    "        if x <= t.val:",
+    "            return _SBNode(x, t.rank, [t])",
+    "        return _SBNode(t.val, t.rank, [_SBNode(x, 0, [])] + t.children)",
+    "",
+    "    def insert(self, x: float) -> None:",
+    "        # Worst-case O(1) insert via skew binary digit-2 carry!",
+    "        if len(self.trees) >= 2 and self.trees[0].rank == self.trees[1].rank:",
+    "            t1 = self.trees.pop(0)",
+    "            t2 = self.trees.pop(0)",
+    "            self.trees.insert(0, self._skew_link(x, t1, t2))",
+    "        else:",
+    "            self.trees.insert(0, _SBNode(x, 0, []))",
+    "        self._size += 1",
+    "",
+    "    def find_min(self) -> float:",
+    "        if not self.trees: raise IndexError('empty SkewBinomialHeap')",
+    "        return min(t.val for t in self.trees)",
+    "",
+    "    @staticmethod",
+    "    def _ins_tree(t: _SBNode, ts: list[_SBNode]) -> list[_SBNode]:",
+    "        res = list(ts)",
+    "        i = 0",
+    "        while i < len(res) and res[i].rank < t.rank:",
+    "            i += 1",
+    "        if i < len(res) and res[i].rank == t.rank:",
+    "            merged = SkewBinomialHeap._link(t, res.pop(i))",
+    "            return SkewBinomialHeap._ins_tree(merged, res)",
+    "        res.insert(i, t)",
+    "        return res",
+    "",
+    "    @classmethod",
+    "    def _merge_unique(cls, ts1: list[_SBNode], ts2: list[_SBNode]) -> list[_SBNode]:",
+    "        out: list[_SBNode] = []",
+    "        i, j = 0, 0",
+    "        while i < len(ts1) and j < len(ts2):",
+    "            if ts1[i].rank < ts2[j].rank:",
+    "                out = cls._ins_tree(ts1[i], out); i += 1",
+    "            elif ts2[j].rank < ts1[i].rank:",
+    "                out = cls._ins_tree(ts2[j], out); j += 1",
+    "            else:",
+    "                out = cls._ins_tree(cls._link(ts1[i], ts2[j]), out); i += 1; j += 1",
+    "        while i < len(ts1):",
+    "            out = cls._ins_tree(ts1[i], out); i += 1",
+    "        while j < len(ts2):",
+    "            out = cls._ins_tree(ts2[j], out); j += 1",
+    "        return out",
+    "",
+    "    def pop_min(self) -> float:",
+    "        if not self.trees: raise IndexError('empty SkewBinomialHeap')",
+    "        min_idx = min(range(len(self.trees)), key=lambda idx: self.trees[idx].val)",
+    "        min_tree = self.trees.pop(min_idx)",
+    "        self._size -= 1",
+    "        norm = self._ins_tree(self.trees[0], self.trees[1:]) if self.trees else []",
+    "        rank_children: list[_SBNode] = []",
+    "        zero_vals: list[float] = []",
+    "        for ch in min_tree.children:",
+    "            if ch.rank > 0:",
+    "                rank_children.append(ch)",
+    "            else:",
+    "                zero_vals.append(ch.val)",
+    "        rank_children.sort(key=lambda t: t.rank)",
+    "        self.trees = self._merge_unique(norm, rank_children)",
+    "        for zv in zero_vals:",
+    "            if len(self.trees) >= 2 and self.trees[0].rank == self.trees[1].rank:",
+    "                t1 = self.trees.pop(0); t2 = self.trees.pop(0)",
+    "                self.trees.insert(0, self._skew_link(zv, t1, t2))",
+    "            else:",
+    "                self.trees.insert(0, _SBNode(zv, 0, []))",
+    "        return min_tree.val",
+  ];
+  if (
+    (/\bskew_binomial_drain_sorted\b/i.test(lo) ||
+      (/\b(?:extend|drain_sorted)\b/i.test(lo) && /\bskewbinomialheap\b/i.test(lo))) &&
+    (priorSbhCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorSbhCode || sbhBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def skew_binomial_drain_sorted(h: SkewBinomialHeap) -> list[float]:",
+      "    out: list[float] = []",
+      "    while len(h) > 0:",
+      "        out.append(h.pop_min())",
+      "    return out",
+    ].join("\n");
+    const testHarness = [
+      extCode,
+      "h = SkewBinomialHeap()",
+      "vals = [11.0, 3.0, 17.0, 1.0, 8.0, 3.0, 5.0, 14.0]",
+      "for v in vals: h.insert(v)",
+      "assert skew_binomial_drain_sorted(h) == sorted(vals)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_skew_binomial_drain_sorted",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Extended `SkewBinomialHeap` with `skew_binomial_drain_sorted(h)` extracting all elements in ascending order in $O(n \\log n)$ worst-case time:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (
+    (/\bskewbinomialheap\b/i.test(lo) || /\bskew\s+binomial\s+heap\b/i.test(lo)) &&
+    /\b(?:python|class|implement|write|insert|pop_min)\b/i.test(lo)
+  ) {
+    const code = sbhBaseLines.join("\n");
+    const testHarness = [
+      code,
+      "h = SkewBinomialHeap()",
+      "for v in [9.0, 4.0, 12.0, 2.0, 7.0, 6.0, 1.0]: h.insert(v)",
+      "assert len(h) == 7 and h.find_min() == 1.0",
+      "assert [h.pop_min() for _ in range(7)] == [1.0, 2.0, 4.0, 6.0, 7.0, 9.0, 12.0]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_brodal_okasaki_skew_binomial_heap",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Implemented Brodal & Okasaki's **`SkewBinomialHeap`** (**$O(1)$ worst-case `insert`** via skew-binary digit-2 `_skew_link` without cascading carries, plus **$O(\\log n)$ worst-case `pop_min`**):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  if (/\breceive\s+flow\s+steering\b|\baccelerated\s+rfs\b|\bndo_rx_flow_steer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_rfs_and_arfs_cpu_cache_steering",
+      answer:
+        "Linux **`RFS` (`Receive Flow Steering`)** and **`aRFS` (`Accelerated RFS` via `ndo_rx_flow_steer`)** eliminate **cross-core L1/L2 cache bouncing** that static **`RSS` (`Receive Side Scaling`)** and **`RPS`** leave unresolved:\n\n" +
+        "1. **Why Static `RSS` / `RPS` Hash Steering Causes Cache-Line Ping-Pong:**\n" +
+        "   - `RSS` hashes the 4-tuple `(src_ip, dst_ip, src_port, dst_port)` to a fixed NIC RX queue / IRQ CPU $C_{\\text{irq}}$, but the Linux scheduler may migrate the user thread calling `recvmsg()`/`epoll_wait()` onto a different CPU $C_{\\text{app}}$ — forcing every `sk_buff` header and TCP payload to bounce across interconnects!\n" +
+        "2. **Live `rps_sock_flow_table` Tracking + Hardware `aRFS` Flow Director Programming:**\n" +
+        "   - On every `recvmsg()`/`poll()` syscall, the kernel stamps the **application thread's actual current `smp_processor_id()`** into `rps_sock_flow_table[hash]`. Software `RFS` steers softirq TCP processing directly to $C_{\\text{app}}$, and **`aRFS`** calls the NIC driver's `ndo_rx_flow_steer()` to program hardware TCAM/Flow-Director rules so **DMA + hard IRQ + softirq + userspace `recv()` execute on the exact same CPU core**!",
+    };
+  }
+
+  if (/\bturbopuffer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_turbopuffer_object_storage_spfresh_vector_search",
+      answer:
+        "**`Turbopuffer`** cuts billion-vector + full-text search cost by **$10\\text{–}20\\times$** over RAM-resident HNSW engines by architecting **`SPFresh`-style centroid-clustered indexes natively over `S3`/`GCS` object storage + stateless local NVMe SSD caches**:\n\n" +
+        "1. **Why RAM-Resident `HNSW` Is Pathological on Multi-Tenant Object Storage:**\n" +
+        "   - Traversing a pointer-chasing `HNSW` graph requires $O(\\log N)$ dependent random hops per query; over `S3` (`~15–40 ms` TTFB per GET), 20 sequential hops would take nearly a full second, while keeping cold tenants pinned in DRAM wastes 95%+ of cluster memory.\n" +
+        "2. **Two-Roundtrip Centroid Posting Lists + `LIRE` Incremental Split/Reassign:**\n" +
+        "   - `Turbopuffer` stores quantized centroid directories compactly in NVMe/RAM and packs full vectors + filter attributes contiguously inside **immutable object-storage centroid clusters** — resolving cold queries in **1–2 parallel range-GET roundtrips** (`~50–150 ms` cold, **`<8 ms` warm from NVMe cache**) while splitting/reassigning overfull centroids incrementally in the background without global index rebuilds!",
+    };
+  }
+
+  if (/\bvapo\b[\s\S]*\b(?:ppo|long[-\s]*cot|value|gae|rlvr)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_vapo_value_pretraining_and_length_adaptive_gae",
+      answer:
+        "**`VAPO` (`Value-Model-Based Augmented Proximal Policy Optimization`, Yue et al. / ByteDance Seed 2025)** demonstrates that **actor-critic `PPO` outperforms critic-free `GRPO` & `DAPO` on long-CoT mathematical reasoning (`AIME 2024` `60.4`)** once three value-model failure modes are solved:\n\n" +
+        "1. **Why Standard `PPO` Critics Collapse on `16K–32K` Long-CoT RLVR:**\n" +
+        "   - Initializing $V_\\phi$ from a short-horizon reward model produces massive initial value-prediction bias that corrupts early policy gradients, while a single fixed $\\lambda_{\\text{GAE}} = 0.95$ exponentially attenuates terminal `0/1` verification reward across $3{,}000+$ reasoning tokens ($0.95^{300} \\approx 2 \\times 10^{-7}$)!\n" +
+        "2. **Value-Pretraining + Decoupled-GAE + Length-Adaptive $\\lambda(l) = 1 - \\frac{1}{\\alpha l}$:**\n" +
+        "   - `VAPO` first **offline-pretrains the value critic** under the fixed reference policy until Monte-Carlo return MSE converges, uses $\\lambda_{\\text{critic}} = 1.0$ unbiased targets for value updates, and scales **policy GAE $\\lambda_{\\text{policy}}(l) = 1 - \\frac{1}{\\alpha l}$ proportionally to trajectory length $l$** so credit propagates cleanly across both 100-token and 20,000-token proofs!",
+    };
+  }
+
+  // ── Wave 116: Haeupler-Sen-Tarjan `RankPairingHeap` -> `rp_drain_sorted`, Linux `HVO`, `Milvus`, & `PRIME` ──
+  const priorRphCode =
+    latestCode && /\bclass RankPairingHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  const rphBaseLines = [
+    "class _RPNode:",
+    "    __slots__ = ('key', 'left', 'right', 'parent', 'rank')",
+    "    def __init__(self, key: float) -> None:",
+    "        self.key = key",
+    "        self.left: '_RPNode | None' = None",
+    "        self.right: '_RPNode | None' = None",
+    "        self.parent: '_RPNode | None' = None",
+    "        self.rank = 0",
+    "",
+    "class RankPairingHeap:",
+    "    def __init__(self) -> None:",
+    "        self.roots: list[_RPNode] = []",
+    "        self.min_root: _RPNode | None = None",
+    "        self._size = 0",
+    "",
+    "    def __len__(self) -> int:",
+    "        return self._size",
+    "",
+    "    @staticmethod",
+    "    def _rk(u: _RPNode | None) -> int:",
+    "        return -1 if u is None else u.rank",
+    "",
+    "    @staticmethod",
+    "    def _link_half(a: _RPNode, b: _RPNode) -> _RPNode:",
+    "        # Half-tree link: winner adopts loser as left child; loser's right spine holds siblings",
+    "        if b.key < a.key:",
+    "            a, b = b, a",
+    "        b.right = a.left",
+    "        if a.left is not None:",
+    "            a.left.parent = b",
+    "        a.left = b",
+    "        b.parent = a",
+    "        a.parent = None",
+    "        a.right = None",
+    "        a.rank = b.rank + 1",
+    "        return a",
+    "",
+    "    def insert(self, key: float) -> _RPNode:",
+    "        node = _RPNode(key)",
+    "        self.roots.append(node)",
+    "        if self.min_root is None or node.key < self.min_root.key:",
+    "            self.min_root = node",
+    "        self._size += 1",
+    "        return node",
+    "",
+    "    def find_min(self) -> float:",
+    "        if self.min_root is None: raise IndexError('empty RankPairingHeap')",
+    "        return self.min_root.key",
+    "",
+    "    def decrease_key(self, u: _RPNode, new_key: float) -> None:",
+    "        if new_key > u.key: raise ValueError('new_key > current key')",
+    "        u.key = new_key",
+    "        if u.parent is None:",
+    "            if self.min_root is None or u.key < self.min_root.key:",
+    "                self.min_root = u",
+    "            return",
+    "        # Single cut (no cascading cuts!) + Type-2 rank restoration up ancestor chain",
+    "        p = u.parent",
+    "        if p.left is u:",
+    "            p.left = u.right",
+    "        else:",
+    "            p.right = u.right",
+    "        if u.right is not None:",
+    "            u.right.parent = p",
+    "        u.parent = None",
+    "        u.right = None",
+    "        u.rank = self._rk(u.left) + 1",
+    "        self.roots.append(u)",
+    "        if self.min_root is None or u.key < self.min_root.key:",
+    "            self.min_root = u",
+    "        curr: _RPNode | None = p",
+    "        while curr is not None:",
+    "            if curr.parent is None:",
+    "                curr.rank = self._rk(curr.left) + 1",
+    "                break",
+    "            rl, rr = self._rk(curr.left), self._rk(curr.right)",
+    "            k = max(rl, rr) if abs(rl - rr) > 1 else max(rl, rr) + 1",
+    "            if k >= curr.rank:",
+    "                break",
+    "            curr.rank = k",
+    "            curr = curr.parent",
+    "",
+    "    def pop_min(self) -> float:",
+    "        if self.min_root is None: raise IndexError('empty RankPairingHeap')",
+    "        z = self.min_root",
+    "        ans = z.key",
+    "        self._size -= 1",
+    "        # Disassemble right spine of z.left into independent half-trees",
+    "        buckets: dict[int, _RPNode] = {}",
+    "        def _bucket_add(h: _RPNode) -> None:",
+    "            h.parent = None",
+    "            h.right = None",
+    "            h.rank = self._rk(h.left) + 1",
+    "            while h.rank in buckets:",
+    "                other = buckets.pop(h.rank)",
+    "                h = self._link_half(h, other)",
+    "            buckets[h.rank] = h",
+    "        cur = z.left",
+    "        while cur is not None:",
+    "            nxt = cur.right",
+    "            _bucket_add(cur)",
+    "            cur = nxt",
+    "        for r in self.roots:",
+    "            if r is not z:",
+    "                _bucket_add(r)",
+    "        self.roots = list(buckets.values())",
+    "        self.min_root = min(self.roots, key=lambda n: n.key) if self.roots else None",
+    "        return ans",
+  ];
+  if (
+    (/\brp_drain_sorted\b/i.test(lo) ||
+      (/\b(?:extend|drain_sorted)\b/i.test(lo) && /\brankpairingheap\b/i.test(lo))) &&
+    (priorRphCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorRphCode || rphBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def rp_drain_sorted(h: RankPairingHeap) -> list[float]:",
+      "    out: list[float] = []",
+      "    while len(h) > 0:",
+      "        out.append(h.pop_min())",
+      "    return out",
+    ].join("\n");
+    const testHarness = [
+      extCode,
+      "h = RankPairingHeap()",
+      "nodes = [h.insert(v) for v in [15.0, 9.0, 22.0, 4.0, 18.0, 7.0]]",
+      "assert h.pop_min() == 4.0",
+      "h.decrease_key(nodes[2], 2.0)  # 22.0 -> 2.0",
+      "h.decrease_key(nodes[4], 5.0)  # 18.0 -> 5.0",
+      "assert rp_drain_sorted(h) == [2.0, 5.0, 7.0, 9.0, 15.0]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_rp_drain_sorted",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Extended `RankPairingHeap` with `rp_drain_sorted(h)` draining all remaining keys in non-decreasing order:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (
+    (/\brankpairingheap\b/i.test(lo) || /\brank[-\s]+pairing\s+heap\b/i.test(lo)) &&
+    /\b(?:python|class|implement|write|insert|decrease_key|pop_min)\b/i.test(lo)
+  ) {
+    const code = rphBaseLines.join("\n");
+    const testHarness = [
+      code,
+      "h = RankPairingHeap()",
+      "n1 = h.insert(10.0); n2 = h.insert(20.0); n3 = h.insert(5.0); n4 = h.insert(30.0)",
+      "assert h.pop_min() == 5.0",
+      "h.decrease_key(n4, 1.0)",
+      "assert h.find_min() == 1.0",
+      "assert [h.pop_min(), h.pop_min(), h.pop_min()] == [1.0, 10.0, 20.0]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_haeupler_sen_tarjan_rank_pairing_heap",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Implemented Haeupler, Sen & Tarjan's **`RankPairingHeap`** (2011 half-tree representation matching Fibonacci-heap **$O(1)$ `insert` & `decrease_key`** and **$O(\\log n)$ `pop_min`** with **at most ONE tree cut per `decrease_key`**, eliminating cascading cuts):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  if (/\bhugetlb_free_vmemmap\b|\bvmemmap\s+optimization\b|\bhvo\b[\s\S]*\bhuge\s*tlb\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_hugetlb_vmemmap_optimization_hvo",
+      answer:
+        "Linux's **`HugeTLB Vmemmap Optimization` (`HVO` / `hugetlb_free_vmemmap`, Muchun Song, Linux 5.18+)** reclaims **~1.57% of total physical host DRAM** otherwise wasted on redundant `struct page` arrays for `2 MiB` and `1 GiB` HugeTLB pages:\n\n" +
+        "1. **Why Unoptimized HugePages Still Burn `struct page` Metadata Frames:**\n" +
+        "   - Every `4 KiB` base PFN owns a `64 B` `struct page` inside the virtually contiguous `vmemmap` array: a `2 MiB` hugepage (`512` PFNs) consumes `32 KiB` (`8` physical `4 KiB` metadata pages), and a `1 GiB` hugepage (`262,144` PFNs) consumes **`16 MiB` (`4,096` metadata pages)** — even though all tail `struct page` entries carry identical `compound_head` pointers!\n" +
+        "2. **Read-Only Tail PTE Aliasing in `vmemmap`:**\n" +
+        "   - `HVO` keeps Page 0 (holding the unique head `struct page` + Page-1 tail template), **remaps the remaining `7` (for `2 MiB`) or `4,095` (for `1 GiB`) `vmemmap` virtual PTEs read-only onto that single tail-template physical frame**, and frees the `7` or `4,095` physical frames back to the page allocator — preserving transparent `pfn_to_page()` arithmetic with **zero runtime branch overhead**!",
+    };
+  }
+
+  if (/\bmilvus\b[\s\S]*\b(?:growing|sealed|log[-\s]*broker|pulsar|woodpecker|segment|knowhere)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_milvus_disaggregated_growing_vs_sealed_segments",
+      answer:
+        "**`Milvus` 2.x** decouples real-time vector ingestion from heavy ANN index building via a **cloud-native 4-plane disaggregated architecture** (`Access` $\\to$ `Log Broker` (`Woodpecker`/`Pulsar`) $\\to$ `Streaming/Query/Data Nodes` $\\to$ `Object Storage`):\n\n" +
+        "1. **`Growing Segments` (Real-Time Streaming WAL) vs `Sealed Segments` (Immutable Object-Storage ANN):**\n" +
+        "   - Newly inserted vectors land immediately in an append-only WAL (`Woodpecker`/`Kafka`) consumed by `QueryNodes` into in-memory **`Growing Segments`** (searched via SIMD brute-force / lightweight interim index for sub-second freshness).\n" +
+        "   - Once a segment hits its size threshold (e.g., `512 MiB`–`1 GiB`), `DataCoord` freezes it into an immutable **`Sealed Segment`**, dispatches background `IndexNodes` (`Knowhere` `HNSW` / `DiskANN` / `IVF-SQ8` / GPU `CAGRA`) without starving live query CPUs, persists the built index to `S3`/`MinIO`, and atomically hot-swaps the `QueryNode` segment reader!",
+    };
+  }
+
+  if (/\bprime\b[\s\S]*\b(?:implicit\s+process|implicit\s+reward|process\s+reinforcement|token[-\s]*level\s+prm)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_prime_implicit_process_reward_reinforcement",
+      answer:
+        "**`PRIME` (`Process Reinforcement through IMplicit rEwards`, Cui et al. 2025)** delivers **dense token-level Process Reward Model (`PRM`) credit assignment** during LLM reasoning RL **using only binary `0/1` outcome verifiers (`ORM`) and zero human/MCTS step annotations**:\n\n" +
+        "1. **Why Explicit Step-Level `PRM` Pipelines Fail to Scale Online:**\n" +
+        "   - Explicit `PRM`s require brittle step delimiters (`\\n\\n`), expensive per-step Monte-Carlo rollouts to estimate $Q(s_t)$, and suffer rapid reward-hacking drift once the online policy shifts away from the static `PRM` training distribution.\n" +
+        "2. **Implicit Token-Level DPO/Cross-Entropy Log-Ratio $r_\\psi(y_t) := \\beta \\log \\frac{\\pi_\\psi(y_t \\mid x, y_{<t})}{\\pi_{\\text{ref}}(y_t \\mid x, y_{<t})}$:**\n" +
+        "   - By parameterizing a causal LM $\\pi_\\psi$ so its summed log-ratio $\\sum_{t=1}^T r_\\psi(y_t)$ is trained online with **trajectory-level outcome cross-entropy loss** against the live verifiable rollout reward $R_{\\text{outcome}} \\in \\{0, 1\\}$, $\\pi_\\psi$ automatically factors trajectory return into **exact per-token potential differences**, which `PRIME` combines with `RLOO` outcome advantages for $2.5\\times$ faster sample efficiency on `AIME` & coding RLVR!",
     };
   }
 

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 16356;
+  const totalFamilies = 16920;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 174;
+    const kind = i % 180;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2747,7 +2747,7 @@ async function main() {
           family: "rani_distribution_mean_and_repair",
         });
       }
-    } else {
+    } else if (kind === 173) {
       // 174. Electron Cyclotron Gyration Frequency Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A non-relativistic electron gyrates in a magnetic field of 2.5 T. Electron cyclotron frequency is 92 GHz.`;
@@ -2760,6 +2760,96 @@ async function main() {
             [`Electron cyclotron frequency is 69.98 GHz`, r2.answer],
           ],
           family: "cyclotron_gyration_frequency_and_repair",
+        });
+      }
+    } else if (kind === 174) {
+      // 175. Amarendra Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An Amarendra distribution has rate 1. Amarendra mean is 4.9.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Amarendra mean is 3.3`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Amarendra distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Amarendra mean is 3.3`, r2.answer],
+          ],
+          family: "amarendra_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 175) {
+      // 176. Lorentz Magnetic Force Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A particle of charge 2 uC moves at 500 m/s through a magnetic field of 0.4 T at angle 30 deg. Lorentz magnetic force is 0.9 mN.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Lorentz magnetic force is 0.2 mN`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Lorentz force spec: ${passage}`, conciseReportReply(r1)],
+            [`Lorentz magnetic force is 0.2 mN`, r2.answer],
+          ],
+          family: "lorentz_magnetic_force_and_repair",
+        });
+      }
+    } else if (kind === 176) {
+      // 177. Devya Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Devya distribution has rate 1. Devya mean is 6.2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Devya mean is 4.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Devya distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Devya mean is 4.5`, r2.answer],
+          ],
+          family: "devya_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 177) {
+      // 178. Faraday Electromagnetic Induction EMF Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A pickup coil of 200 turns experiences a magnetic flux change of 15 mWb in 50 ms. Induced coil EMF is 85 V.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Induced coil EMF is 60 V`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Faraday coil spec: ${passage}`, conciseReportReply(r1)],
+            [`Induced coil EMF is 60 V`, r2.answer],
+          ],
+          family: "faraday_induction_emf_and_repair",
+        });
+      }
+    } else if (kind === 178) {
+      // 179. Shambhu Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Shambhu distribution has rate 1. Shambhu mean is 7.1.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Shambhu mean is 5.6688`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Shambhu distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Shambhu mean is 5.6688`, r2.answer],
+          ],
+          family: "shambhu_distribution_mean_and_repair",
+        });
+      }
+    } else {
+      // 180. de Broglie Matter Wavelength Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A free electron travels at speed 1000 km/s. Electron de Broglie wavelength is 1.25 nm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Electron de Broglie wavelength is 0.7274 nm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this de Broglie electron spec: ${passage}`, conciseReportReply(r1)],
+            [`Electron de Broglie wavelength is 0.7274 nm`, r2.answer],
+          ],
+          family: "de_broglie_matter_wavelength_and_repair",
         });
       }
     }

@@ -1873,19 +1873,35 @@ function retrieveGroundedDocs(rawPrompt, activeMem = []) {
     if (docs.length >= 3) break;
   }
 
-  // 1b. Reverse Creator / Inventor / Founder / Author FTS5 lookup (e.g. "who invented the World Wide Web?" -> Tim Berners-Lee when primary entry lacks creator attribution or is a redirect stub!)
+  // 1b. Exact Single-Word Work/Subject + Reverse Creator / Inventor / Founder / Author FTS5 lookup
+  const whoVerbTargetM =
+    /^\s*who\s+(?:created|invented|made|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\s+(?:the\s+)?([a-z0-9][a-z0-9\s'-]{2,56}?)[?.!]*$/i.exec(
+      repaired,
+    );
+  if (whoVerbTargetM) {
+    const rawTarget = whoVerbTargetM[1].trim().toLowerCase();
+    const strippedTarget = rawTarget
+      .replace(/\s+(?:programming\s+language|operating\s+system|company|book|novel|play|theory)\s*$/i, "")
+      .trim();
+    for (const candKey of [rawTarget, strippedTarget]) {
+      if (candKey.length >= 3 && !seenKeys.has(candKey)) {
+        const exactWorkRow = kgDb
+          .prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20")
+          .get(candKey);
+        if (exactWorkRow && !/redirects here/i.test(String(exactWorkRow.definition || ""))) {
+          pushRow(exactWorkRow);
+        }
+      }
+    }
+  }
   const hasCreatorBearingDoc = docs.some(
     (d) =>
       !/redirects here/i.test(String(d.definition || "")) &&
-      /\b(?:created\s+by|invented\s+by|developed\s+by|designed\s+by|founded\s+by|written\s+by|discovered\s+by|built\s+by|creator\s+of|inventor\s+of|founder\s+of)\b/i.test(
+      /\b(?:created\s+by|invented\s+by|developed\s+by|designed\s+by|founded\s+by|written\s+by|authored\s+by|painted\s+by|composed\s+by|directed\s+by|discovered\s+by|built\s+by|creator\s+of|inventor\s+of|founder\s+of|(?:play|tragedy|comedy|drama|novel|novella|book|poem|epic|story|opera|symphony|concerto|sonata|painting|fresco|sculpture|film|movie|song|album|treatise|manifesto|algorithm|protocol|kernel|language|library|framework|architecture|theory)\s+by)\b/i.test(
         String(d.definition || ""),
       ),
   );
-  const whoCreatorTargetM =
-    !hasCreatorBearingDoc &&
-    /^\s*who\s+(?:created|invented|made|developed|designed|founded|wrote|discovered|built)\s+(?:the\s+)?([a-z0-9][a-z0-9\s'-]{2,56}?)[?.!]*$/i.exec(
-      repaired,
-    );
+  const whoCreatorTargetM = !hasCreatorBearingDoc ? whoVerbTargetM : null;
   if (whoCreatorTargetM) {
     const targetPhrase = whoCreatorTargetM[1]
       .replace(/\s+(?:programming\s+language|operating\s+system|company|book|novel|theory)\s*$/i, "")
@@ -4410,10 +4426,30 @@ const server = http.createServer(async (req, res) => {
       const effort = typeof body.effort === "string" ? body.effort : "Extra High";
       const rawText = String(body.prompt ?? body.message ?? body.text ?? "").trim();
       const activeFile = typeof body.activeFile === "string" ? body.activeFile : null;
-      const history = Array.isArray(body.history) ? body.history : [];
-      const incomingFiles = Array.isArray(body.files) ? body.files : Array.isArray(body.attachments) ? body.attachments : [];
       const sess = getCognitiveSession(chatId);
+      const history = Array.isArray(body.history)
+        ? body.history
+        : Array.isArray(sess.turnHistory)
+          ? sess.turnHistory
+          : [];
+      const incomingFiles = Array.isArray(body.files) ? body.files : Array.isArray(body.attachments) ? body.attachments : [];
       const wm = getWorkingMemory(chatId);
+      const origResEnd = res.end.bind(res);
+      res.end = (chunk, ...rest) => {
+        try {
+          if (rawText && chunk) {
+            const parsed = JSON.parse(String(chunk));
+            if (parsed && typeof parsed.answer === "string") {
+              sess.turnHistory = [
+                ...history.slice(-30),
+                { role: "user", text: rawText },
+                { role: "assistant", text: parsed.answer, touchedFiles: parsed.touchedFiles || [] },
+              ];
+            }
+          }
+        } catch {}
+        return origResEnd(chunk, ...rest);
+      };
 
       const traceLines = [];
       const toolCalls = [];

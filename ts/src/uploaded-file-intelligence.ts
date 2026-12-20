@@ -201,6 +201,34 @@ function analyzeTabularCsv(file: TextFileInput, prompt: string): FileIntelligenc
     );
   }
 
+  // Group-by categorical breakdown ("mean latency_ms by region", "sum of cost per department", "grouped by tier")
+  const groupByM = /\b(?:by|per|grouped\s+by|broken\s+down\s+by)\s+`?([a-zA-Z0-9_]+)`?/i.exec(prompt);
+  if (groupByM) {
+    const reqGroupName = groupByM[1].toLowerCase();
+    const groupColIdx = headers.findIndex(
+      (h, idx) => idx !== matchedCol.idx && h.trim().toLowerCase() === reqGroupName,
+    );
+    if (groupColIdx >= 0) {
+      const buckets = new Map<string, number[]>();
+      for (const item of matchedCol.values) {
+        const r = rows[item.rowIdx] || [];
+        const gKey = String(r[groupColIdx] ?? "(empty)").trim() || "(empty)";
+        const arr = buckets.get(gKey) || [];
+        arr.push(item.val);
+        buckets.set(gKey, arr);
+      }
+      if (buckets.size >= 1 && buckets.size <= 24) {
+        const groupHeader = headers[groupColIdx].trim();
+        const groupSummaries = [...buckets.entries()].map(([gKey, vals]) => {
+          const gSum = vals.reduce((a, b) => a + b, 0);
+          const gMean = gSum / vals.length;
+          return `**${gKey}** = mean **${fmtVal(gMean)}** (sum ${fmtVal(gSum)}, n=${vals.length})`;
+        });
+        parts.unshift(`• **By \`${groupHeader}\` (\`${matchedCol.name}\`):** ${groupSummaries.join(" · ")}`);
+      }
+    }
+  }
+
   // Detect explicit boolean/flag columns (e.g. `fault`, `error`, `failed`, `alert`) when user asks `which run_ids faulted?`
   const flagColIdx = headers.findIndex((h) => /^(?:faults?|errors?|failed|failures?|alerts?|anomal(?:y|ies)|flagged)$/i.test(h.trim()));
   const idColIdx = headers.findIndex((h) => /^(?:id|.*_id|name|label|key|run|item)$/i.test(h.trim()));
