@@ -1105,17 +1105,50 @@ export function trySymbolicMathAndPuzzles(prompt) {
         };
     }
     // 2p. Number Theory: GCD/LCM, Modular Exponentiation (BigInt), Base Conversions & Parity-Divisibility Constraints
+    const modPowEarlyM = /\b(\d{1,12})\s*(?:\^|\*\*)\s*(\d{1,12})\s*(?:mod|modulo|%)\s*(\d{1,12})\b/i.exec(prompt);
+    const evalModPow = (m) => {
+        let base = BigInt(m[1]);
+        let exp = BigInt(m[2]);
+        const mod = BigInt(m[3]);
+        if (mod <= 0n)
+            return null;
+        let res = 1n % mod;
+        base = base % mod;
+        while (exp > 0n) {
+            if (exp & 1n)
+                res = (res * base) % mod;
+            exp >>= 1n;
+            base = (base * base) % mod;
+        }
+        return res.toString();
+    };
     if (/\b(?:gcd|greatest\s+common\s+divisor|lcm|least\s+common\s+multiple)\b/i.test(lo)) {
-        const ints = [...prompt.matchAll(/\b(\d{1,12})\b/g)].map((m) => Number(m[1])).filter((n) => n > 0);
+        const gcdCallM = /\bgcd\s*\(\s*([\d,\s]+)\s*\)/i.exec(prompt);
+        const lcmCallM = /\blcm\s*\(\s*([\d,\s]+)\s*\)/i.exec(prompt);
+        const parseTuple = (s) => s
+            .split(",")
+            .map((x) => Number(x.trim()))
+            .filter((n) => Number.isFinite(n) && n > 0);
+        const promptWithoutModPow = modPowEarlyM ? prompt.replace(modPowEarlyM[0], " ") : prompt;
+        const gcdInts = gcdCallM
+            ? parseTuple(gcdCallM[1])
+            : [...promptWithoutModPow.matchAll(/\b(\d{1,12})\b/g)].map((m) => Number(m[1])).filter((n) => n > 0);
+        const lcmInts = lcmCallM ? parseTuple(lcmCallM[1]) : gcdInts;
+        const ints = gcdInts.length >= 2 ? gcdInts : lcmInts;
         if (ints.length >= 2) {
             const gcd2 = (a, b) => (b === 0 ? a : gcd2(b, a % b));
             const lcm2 = (a, b) => (a / gcd2(a, b)) * b;
-            const g = ints.reduce((acc, x) => gcd2(acc, x));
-            const l = ints.reduce((acc, x) => lcm2(acc, x));
+            const g = (gcdInts.length >= 2 ? gcdInts : ints).reduce((acc, x) => gcd2(acc, x));
+            const l = (lcmInts.length >= 2 ? lcmInts : ints).reduce((acc, x) => lcm2(acc, x));
+            const modRes = modPowEarlyM ? evalModPow(modPowEarlyM) : null;
+            const modPrefix = modPowEarlyM && modRes !== null
+                ? `• **Modular Exponentiation:** $${modPowEarlyM[1]}^{${modPowEarlyM[2]}} \\equiv$ **${modRes}** $\\pmod{${modPowEarlyM[3]}}$\n`
+                : "";
             return {
                 handled: true,
                 route: "math:gcd_lcm",
                 answer: `For \`(${ints.join(", ")})\`:\n\n` +
+                    modPrefix +
                     `• **GCD:** **${g.toLocaleString("en-US")}**\n` +
                     `• **LCM:** **${l.toLocaleString("en-US")}**`,
             };

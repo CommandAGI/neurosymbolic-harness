@@ -2502,28 +2502,54 @@ export async function runWorkspaceAgentTurn(params: {
       gray: "#94a3b8",
       grey: "#94a3b8",
     };
-    const existingSvgRaw = files.some((f) => f.path === targetSvg) ? workspaces.readFile(chatId, targetSvg)?.content || "" : "";
-    if (existingSvgRaw && /\b(remove|delete)\b/i.test(lo) && !/\b(add|insert|append)\b/i.test(lo)) {
-      const rmLblM = /\b(?:remove|delete)\s+(?:the\s+)?(.+?)(?:\s+from\s+[a-zA-Z0-9_.-]+\.svg)?[.!]*$/i.exec(text);
-      const qLbl = (rmLblM?.[1] || "").replace(/^["'`]|["'`]$/g, "").trim().toLowerCase();
-      const updated = existingSvgRaw.replace(/<g\b[^>]*>[\s\S]*?<\/g>\s*/gi, (gBlock) =>
-        qLbl && gBlock.toLowerCase().includes(qLbl) ? "" : gBlock,
-      );
-      workspaces.writeFile(chatId, targetSvg, updated, "DICK", `Removed "${qLbl}" from ${targetSvg}`);
-      steps.push({ tool: "svg_coedit", args: { path: targetSvg, op: "remove", label: qLbl }, ok: true, summary: `Updated ${targetSvg}`, path: targetSvg });
-      return {
-        handled: true,
-        answer: `Removed **${rmLblM?.[1] || "shape"}** from \`${targetSvg}\`.`,
-        steps,
-        touchedFiles: [targetSvg],
-        focusedFile: targetSvg,
-        traceLines,
-      };
+    let workingSvgRaw = files.some((f) => f.path === targetSvg) ? workspaces.readFile(chatId, targetSvg)?.content || "" : "";
+    let removedSvgLabel = "";
+    if (workingSvgRaw && /\b(remove|delete|drop)\b/i.test(lo)) {
+      const rmLblM =
+        /\b(?:remove|delete|drop)\s+(?:the\s+|a\s+|an\s+)?(.+?)(?:\s+from\s+`?[a-zA-Z0-9_.-]+\.svg`?)?(?=\s+and\s+(?:add|insert|append)\b|[.!]*$)/i.exec(
+          text,
+        );
+      const rawRm = (rmLblM?.[1] || "").replace(/^["'`]|["'`]$/g, "").trim();
+      const qLbl = rawRm.toLowerCase();
+      if (qLbl) {
+        const rmColorWord = Object.keys(COLOR_MAP).find((cw) => new RegExp(`\\b${cw}\\b`, "i").test(qLbl));
+        const rmColorHex = rmColorWord ? COLOR_MAP[rmColorWord].toLowerCase() : null;
+        const rmShapeTag = /\b(?:circle|ellipse)\b/i.test(qLbl)
+          ? "<circle"
+          : /\b(?:rectangle|rect|box)\b/i.test(qLbl)
+            ? "<rect"
+            : null;
+        workingSvgRaw = workingSvgRaw.replace(/<g\b[^>]*>[\s\S]*?<\/g>\s*/gi, (gBlock) => {
+          const gLo = gBlock.toLowerCase();
+          const byLabel = gLo.includes(qLbl);
+          const byColorAndShape =
+            Boolean(rmColorHex && rmShapeTag) && gLo.includes(rmColorHex!) && gLo.includes(rmShapeTag!);
+          const byShapeOnly = !rmColorHex && Boolean(rmShapeTag) && gLo.includes(rmShapeTag!);
+          if (byLabel || byColorAndShape || byShapeOnly) {
+            removedSvgLabel = rawRm;
+            return "";
+          }
+          return gBlock;
+        });
+      }
+      if (!/\b(add|insert|append)\b/i.test(lo)) {
+        workspaces.writeFile(chatId, targetSvg, workingSvgRaw, "DICK", `Removed "${qLbl}" from ${targetSvg}`);
+        steps.push({ tool: "svg_coedit", args: { path: targetSvg, op: "remove", label: qLbl }, ok: true, summary: `Updated ${targetSvg}`, path: targetSvg });
+        return {
+          handled: true,
+          answer: `Removed **${rawRm || "shape"}** from \`${targetSvg}\`.`,
+          steps,
+          touchedFiles: [targetSvg],
+          focusedFile: targetSvg,
+          traceLines,
+        };
+      }
     }
 
     const shapeSpecs: Array<{ shape: "rect" | "circle"; color: string; label: string }> = [];
     const clauseSrc = /\bwith\s+([\s\S]+)$/i.exec(text)?.[1] || text;
     for (const part of clauseSrc.split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)) {
+      if (/^\s*(?:remove|delete|drop)\b/i.test(part)) continue;
       const sm =
         /\b(?:(blue|green|orange|red|purple|yellow|amber|cyan|teal|pink|gray|grey)\s+)?(rectangle|rect|box|circle|ellipse|node)(?:\s+(?:labeled|labelled|named|titled)\s+["'`]?([^"'`,.;!\n]+?)["'`]?)?(?:\s+(?:to|in|into)\s+[a-zA-Z0-9_.-]+\.svg)?[.!]*$/i.exec(
           part.trim(),
@@ -2531,7 +2557,7 @@ export async function runWorkspaceAgentTurn(params: {
       if (sm) {
         const colWord = (sm[1] || "blue").toLowerCase();
         const kindWord = sm[2].toLowerCase();
-        const lbl = (sm[3] || kindWord).replace(/\s+(?:to|in|into)\s+[a-zA-Z0-9_.-]+\.svg.*$/i, "").trim();
+        const lbl = (sm[3] || `${colWord} ${kindWord}`).replace(/\s+(?:to|in|into)\s+[a-zA-Z0-9_.-]+\.svg.*$/i, "").trim();
         shapeSpecs.push({
           shape: /circle|ellipse/.test(kindWord) ? "circle" : "rect",
           color: COLOR_MAP[colWord] || "#38bdf8",
@@ -2540,7 +2566,7 @@ export async function runWorkspaceAgentTurn(params: {
       }
     }
     if (shapeSpecs.length > 0) {
-      const existingNodeCount = (existingSvgRaw.match(/data-svg-node=/g) || []).length + (existingSvgRaw.match(/<rect\b/g) || []).length;
+      const existingNodeCount = (workingSvgRaw.match(/data-svg-node=/g) || []).length;
       const startIdx = /^\s*(?:create|make|draw)\b/i.test(lo) ? 0 : existingNodeCount;
       const groups = shapeSpecs
         .map((sp, idx) => {
@@ -2565,8 +2591,8 @@ export async function runWorkspaceAgentTurn(params: {
         })
         .join("\n");
       let nextSvg = "";
-      if (existingSvgRaw && !/^\s*(?:create|make|draw)\b/i.test(lo) && /<\/svg>/i.test(existingSvgRaw)) {
-        nextSvg = existingSvgRaw.replace(/<\/svg>\s*$/i, `${groups}\n</svg>\n`);
+      if (workingSvgRaw && !/^\s*(?:create|make|draw)\b/i.test(lo) && /<\/svg>/i.test(workingSvgRaw)) {
+        nextSvg = workingSvgRaw.replace(/<\/svg>\s*$/i, `${groups}\n</svg>\n`);
       } else {
         nextSvg =
           `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="720" height="360" style="background:#0f172a;border-radius:12px">\n` +
@@ -2576,14 +2602,16 @@ export async function runWorkspaceAgentTurn(params: {
       workspaces.writeFile(chatId, targetSvg, nextSvg, "DICK", `Updated SVG shapes in ${targetSvg}`);
       steps.push({
         tool: "svg_coedit",
-        args: { path: targetSvg, added: shapeSpecs.map((s) => `${s.shape}:${s.label}`) },
+        args: { path: targetSvg, removed: removedSvgLabel || undefined, added: shapeSpecs.map((s) => `${s.shape}:${s.label}`) },
         ok: true,
         summary: `Wrote ${shapeSpecs.length} SVG shape(s) to ${targetSvg}`,
         path: targetSvg,
       });
+      const rmPrefix = removedSvgLabel ? `Removed **${removedSvgLabel}** and added ` : `Updated vector diagram \`${targetSvg}\` with `;
+      const tailSuffix = removedSvgLabel ? ` in \`${targetSvg}\`.` : `.`;
       return {
         handled: true,
-        answer: `Updated vector diagram \`${targetSvg}\` with ${shapeSpecs.map((s) => `**${s.label}** (*${s.shape}*)`).join(", ")}.`,
+        answer: `${rmPrefix}${shapeSpecs.map((s) => `**${s.label}** (*${s.shape}*)`).join(", ")}${tailSuffix}`,
         steps,
         touchedFiles: [targetSvg],
         focusedFile: targetSvg,

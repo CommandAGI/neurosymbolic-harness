@@ -256,26 +256,42 @@ export function groundAffordancesAndRoles(prompt, baseBindings) {
     // Guard: never match metric distance unit "180 km" (kilometers) as Michaelis constant K_m,
     // and do NOT hijack purely qualitative/conceptual comparison questions (e.g. "how do competitive vs non-competitive inhibition affect V_max and K_m?") with default simulation numbers!
     if (/\b(michaelis[\s-]*menten|vmax|k_m\b|km\s*(?:=|:)|enzyme\s+kinetics|competitive\s+inhibit|noncompetitive\s+inhibit)\b/i.test(lo)) {
-        const vmM = /\bv_?max\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
-        const kmM = /\bk_?m\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
-        const sM = /(?:\[s\]_?0?|substrate(?:\s+concentration)?)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
-        const iM = /(?:\[i\]|inhibitor(?:\s+concentration)?)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
-        const kiM = /\bk_?i\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const vmM = /\bv_?max\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)(?:\s*(umol\/s|μmol\/s|mmol\/s|nmol\/s|uM\/s|μM\/s|mM\/s|nM\/s|M\/s))?/i.exec(prompt);
+        const kmM = /\bk_?m\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)(?:\s*(mM|uM|μM|nM|M)\b)?/i.exec(prompt);
+        const sM = /(?:\[s\]_?0?|substrate(?:\s+concentration)?)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)(?:\s*(mM|uM|μM|nM|M)\b)?/i.exec(prompt);
+        const iM = /(?:\[i\]|inhibitor(?:\s+concentration)?)\s*(?:=|:|is|at|of)?\s*(\d+(?:\.\d+)?)(?:\s*(mM|uM|μM|nM|M)\b)?/i.exec(prompt);
+        const kiM = /\bk_?i\s*(?:=|:|is|of)?\s*(\d+(?:\.\d+)?)(?:\s*(mM|uM|μM|nM|M)\b)?/i.exec(prompt);
+        const concScaleToUM = (u) => {
+            if (!u)
+                return 1;
+            if (u === "M")
+                return 1e6;
+            if (u === "mM")
+                return 1e3;
+            if (u === "nM")
+                return 1e-3;
+            return 1;
+        };
         const hasNumericKineticInput = Boolean(vmM || kmM || sM || iM || kiM);
         const asksNumericSim = /\b(?:simulate|calculate|compute|integrate|rk4|trajectory|velocity\s+at|rate\s+at)\b/i.test(lo);
         if (hasNumericKineticInput || asksNumericSim) {
             signals.push("biology.kinetics");
             bindings.kinetics_mode = "michaelis_menten";
+            const baseConcUnit = kmM?.[2] ?? sM?.[2] ?? iM?.[2] ?? kiM?.[2] ?? "uM";
+            const baseScale = concScaleToUM(baseConcUnit);
+            bindings.conc_unit = baseConcUnit;
+            if (vmM?.[2])
+                bindings.rate_unit = vmM[2];
             if (vmM)
                 bindings.vmax = Number(vmM[1]);
             if (kmM)
-                bindings.km = Number(kmM[1]);
+                bindings.km = (Number(kmM[1]) * concScaleToUM(kmM[2])) / baseScale;
             if (sM)
-                bindings.substrate_s = Number(sM[1]);
+                bindings.substrate_s = (Number(sM[1]) * concScaleToUM(sM[2])) / baseScale;
             if (iM)
-                bindings.inhibitor_i = Number(iM[1]);
+                bindings.inhibitor_i = (Number(iM[1]) * concScaleToUM(iM[2])) / baseScale;
             if (kiM)
-                bindings.ki = Number(kiM[1]);
+                bindings.ki = (Number(kiM[1]) * concScaleToUM(kiM[2])) / baseScale;
             if (/\bnon[\s-]*competitive\b/i.test(lo))
                 bindings.inhibition_type = "noncompetitive";
             else if (/\bcompetitive\b/i.test(lo))

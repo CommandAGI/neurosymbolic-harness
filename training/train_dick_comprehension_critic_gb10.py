@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 184 structural families (Wave 118!)
-                variant = (i // 2) % 180
+                # Genuinely understood across 190 structural families (Milestone Wave 121!)
+                variant = (i // 2) % 186
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1016,6 +1016,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Acoustic Impedance Normal-Incidence Reflection (((Z2 - Z1)/(Z2 + Z1))^2)
                     txt = "An ultrasound wave crosses from tissue impedance 1.5 MRayl into bone impedance 6.0 MRayl. Acoustic intensity reflectance is 36%."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 179:
+                    # Valid Janardan Distribution Mean (rate 1, scale 1 => 1.5)
+                    txt = "A Janardan distribution has rate 1 and scale 1. Janardan mean is 1.5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 180:
+                    # Valid Nernst Membrane Equilibrium Potential (61.54 * log10(15 / 150) = -61.54 mV)
+                    txt = "A monovalent potassium ion has extracellular concentration 15 mM and intracellular concentration 150 mM at 37 C. Nernst equilibrium potential is -61.54 mV."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 181:
+                    # Valid Shukla Distribution Mean (rate 2, mixing weight 3 => 0.8)
+                    txt = "A Shukla distribution has rate 2 and mixing weight 3. Shukla mean is 0.8."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 182:
+                    # Valid Michaelis-Menten Enzyme Reaction Velocity (120 * 12 / (4 + 12) = 90 umol/s)
+                    txt = "An enzyme with Vmax 120 umol/s and Km 4 mM reacts at substrate concentration 12 mM. Enzyme reaction rate is 90 umol/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 183:
+                    # Valid Chris-Jerry Distribution Mean (rate 2 => 8 / 8 = 1)
+                    txt = "A Chris-Jerry distribution has rate 2. Chris-Jerry mean is 1."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 184:
+                    # Valid MOSFET Square-Law Saturation Drain Current (0.5 * 4 * (3 - 1)^2 = 8 mA)
+                    txt = "An NMOS transistor with transconductance parameter 4 mA/V^2 and threshold voltage 1 V is biased at gate-source voltage 3 V. Drain saturation current is 8 mA."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1112,7 +1136,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 176
+                sub = (i // 8) % 182
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1497,6 +1521,18 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Rama distribution has rate 1. Rama mean is 5.2."
                 elif sub == 174:
                     txt = "An ultrasound wave crosses from tissue impedance 1.5 MRayl into bone impedance 6.0 MRayl. Acoustic intensity reflectance is 52%."
+                elif sub == 175:
+                    txt = "A Janardan distribution has rate 1 and scale 1. Janardan mean is 2.4."
+                elif sub == 176:
+                    txt = "A monovalent potassium ion has extracellular concentration 15 mM and intracellular concentration 150 mM at 37 C. Nernst equilibrium potential is -42 mV."
+                elif sub == 177:
+                    txt = "A Shukla distribution has rate 2 and mixing weight 3. Shukla mean is 1.4."
+                elif sub == 178:
+                    txt = "An enzyme with Vmax 120 umol/s and Km 4 mM reacts at substrate concentration 12 mM. Enzyme reaction rate is 65 umol/s."
+                elif sub == 179:
+                    txt = "A Chris-Jerry distribution has rate 2. Chris-Jerry mean is 1.8."
+                elif sub == 180:
+                    txt = "An NMOS transistor with transconductance parameter 4 mA/V^2 and threshold voltage 1 V is biased at gate-source voltage 3 V. Drain saturation current is 14 mA."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

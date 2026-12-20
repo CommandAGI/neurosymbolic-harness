@@ -1898,7 +1898,7 @@ function retrieveGroundedDocs(rawPrompt, activeMem = []) {
   const hasCreatorBearingDoc = docs.some(
     (d) =>
       !/redirects here/i.test(String(d.definition || "")) &&
-      /\b(?:created\s+by|invented\s+by|developed\s+by|designed\s+by|founded\s+by|written\s+by|authored\s+by|painted\s+by|composed\s+by|directed\s+by|discovered\s+by|built\s+by|creator\s+of|inventor\s+of|founder\s+of|(?:play|tragedy|comedy|drama|novel|novella|book|poem|epic|story|opera|symphony|concerto|sonata|painting|fresco|sculpture|film|movie|song|album|treatise|manifesto|algorithm|protocol|kernel|language|library|framework|architecture|theory)\s+by)\b/i.test(
+      /\b(?:(?:created|invented|developed|designed|founded|written|authored|painted|composed|directed|discovered|built)\s+(?:(?:in|around|circa|first|originally)\s+[a-zA-Z0-9\s-]{1,28}?\s+)?by|creator\s+of|inventor\s+of|founder\s+of|(?:play|tragedy|comedy|drama|novel|novella|book|poem|epic|story|opera|symphony|concerto|sonata|painting|fresco|sculpture|film|movie|song|album|treatise|manifesto|algorithm|protocol|kernel|language|library|framework|architecture|theory)\s+by)\b/i.test(
         String(d.definition || ""),
       ),
   );
@@ -5712,7 +5712,7 @@ const server = http.createServer(async (req, res) => {
 
         // Grounded Biographical / Creator / Birth / Death Span Extraction directly from local KG before general query_knowledge!
         if (
-          /\b(?:when\s+(?:was|did)\s+.+\s+(?:born|die)|date\s+of\s+(?:birth|death)|^who\s+(?:is|was|created|invented|made|developed|designed|founded|wrote|discovered|built)\b)/i.test(
+          /\b(?:when\s+(?:was|did)\s+.+\s+(?:born|die)|date\s+of\s+(?:birth|death)|^who\s+(?:is|was|created|invented|made|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\b)/i.test(
             effectiveText.trim(),
           )
         ) {

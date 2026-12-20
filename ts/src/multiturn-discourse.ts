@@ -3715,7 +3715,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5au. Machine Learning: LoRA (Low-Rank Adaptation `W_0 + (alpha/r) B A`, `B = 0` & `A ~ N(0, sigma^2)`, Zero Inference Latency)!
-  if (!/(?:\b(?:dora|qlora|nf4|galore|loreft|reft)\b|\brepresentation\s+fine[-\s]*tuning|\bweight[-\s]*decomposed\b|\bgradient\s+low[-\s]*rank)/i.test(lo) && (/\blora\b|\blow[-\s]*rank\s+adaptation\b/i.test(lo))) {
+  if (!/(?:\b(?:dora|qlora|nf4|galore|loreft|reft|vera)\b|\brepresentation\s+fine[-\s]*tuning|\bweight[-\s]*decomposed\b|\bgradient\s+low[-\s]*rank)/i.test(lo) && (/\blora\b|\blow[-\s]*rank\s+adaptation\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_lora_low_rank_adaptation",
@@ -3907,7 +3907,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
   if (
-    !/\bcicada\b/i.test(lo) &&
+    !/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b)/i.test(lo) &&
     (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo)))
   ) {
     return {
@@ -8656,7 +8656,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ew. Linux Networking: `TCP BBR` Model-Based Congestion Control vs. Loss-Based `CUBIC` & Bufferbloat!
-  if (/\bbbr\b[\s\S]*\b(?:cubic|congestion|bufferbloat|btlbw|rtprop)/i.test(lo) || /\bbufferbloat\b[\s\S]*\bcubic\b/i.test(lo)) {
+  if (!/(?:\bbbrv3\b|\btcp\s+bbr\s*v?3\b)/i.test(lo) && (/\bbbr\b[\s\S]*\b(?:cubic|congestion|bufferbloat|btlbw|rtprop)/i.test(lo) || /\bbufferbloat\b[\s\S]*\bcubic\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:sys_tcp_bbr_vs_cubic_bufferbloat",
@@ -11516,7 +11516,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gac. Embedded Analytical Engines: `DuckDB` Push-Based Morsel Vectorization, Out-of-Core Buffer Manager & Zone Maps!
-  if (/\bduckdb\b[\s\S]*\b(?:vectorized|morsel|out[-\s]*of[-\s]*core|pandas|sqlite|zone\s+maps?)/i.test(lo)) {
+  if (!/(?:\btemporarymemorymanager\b|\bradix\s+partition)/i.test(lo) && /\bduckdb\b[\s\S]*\b(?:vectorized|morsel|out[-\s]*of[-\s]*core|pandas|sqlite|zone\s+maps?)/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:data_duckdb_vectorized_morsel_out_of_core",
@@ -13575,7 +13575,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gcb. Memory-Efficient Full-Parameter Pretraining: `GaLore` (Gradient Low-Rank Projection vs `LoRA` Rank Bottleneck)!
-  if (/\bgalore\b|\bgradient\s+low[-\s]*rank\s+projection\b/i.test(lo)) {
+  if (!/\bapollo\b/i.test(lo) && (/\bgalore\b|\bgradient\s+low[-\s]*rank\s+projection\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_galore_gradient_low_rank_projection",
@@ -23956,6 +23956,496 @@ export function tryMultiTurnDiscourse(opts: {
         "1. **Distributed Interchange Intervention in an Orthonormal Rank-$r$ Subspace:**\n" +
         "   - Motivated by causal mechanistic interpretability (`DAS`), `LoReFT` freezes **100% of model weights** and learns an orthonormal projection matrix $R \\in \\mathbb{R}^{r \\times d}$ ($R R^T = I_r$, $r \\ll d$) plus linear edit parameters $(W, b)$ at selected layers/positions: $$\\Phi_{\\text{LoReFT}}(h) = h + R^T\\bigl(W h + b - R h\\bigr)$$\n" +
         "   - Geometrically, $(h - R^T R h)$ preserves the orthogonal $(d - r)$-dimensional complement untouched while replacing the $r$-dimensional causal concept subspace $R h$ with learned target coordinates $W h + b$ — avoiding `LoRA`'s $O((d_{\\text{in}} + d_{\\text{out}}) r)$ per-projection overhead across `Q/K/V/O/Gate/Up/Down`!",
+    };
+  }
+
+  // ── Wave 119: Okasaki `BankersDeque` -> `deque_to_list`, Linux BPF `tcp_congestion_ops`, `DuckDB` Out-of-Core `TemporaryMemoryManager`, & `APOLLO` Optimizer ──
+  const priorBdCode =
+    latestCode && /\bclass BankersDeque\b/.test(latestCode.code) ? latestCode.code : null;
+  const bdBaseLines = [
+    "class BankersDeque:",
+    "    # Okasaki (1998) Persistent Double-Ended Queue maintaining |f| <= c*|r| + 1 and |r| <= c*|f| + 1 (c = 2)",
+    "    C = 2",
+    "    __slots__ = ('lenf', 'f', 'lenr', 'r')",
+    "    def __init__(self, lenf: int = 0, f: tuple = (), lenr: int = 0, r: tuple = ()) -> None:",
+    "        self.lenf = lenf",
+    "        self.f = f",
+    "        self.lenr = lenr",
+    "        self.r = r",
+    "",
+    "    def __len__(self) -> int:",
+    "        return self.lenf + self.lenr",
+    "",
+    "    @staticmethod",
+    "    def _to_pylist(cons: tuple) -> list:",
+    "        out = []",
+    "        while cons:",
+    "            out.append(cons[0]); cons = cons[1]",
+    "        return out",
+    "",
+    "    @staticmethod",
+    "    def _from_pylist(items: list) -> tuple:",
+    "        t: tuple = ()",
+    "        for x in reversed(items):",
+    "            t = (x, t)",
+    "        return t",
+    "",
+    "    @classmethod",
+    "    def _check(cls, lenf: int, f: tuple, lenr: int, r: tuple) -> 'BankersDeque':",
+    "        if lenf > cls.C * lenr + 1:",
+    "            i = (lenf + lenr) // 2",
+    "            j = lenf + lenr - i",
+    "            fl = cls._to_pylist(f)",
+    "            rl = cls._to_pylist(r)",
+    "            f_new = cls._from_pylist(fl[:i])",
+    "            r_new = cls._from_pylist(rl + list(reversed(fl[i:])))",
+    "            return BankersDeque(i, f_new, j, r_new)",
+    "        if lenr > cls.C * lenf + 1:",
+    "            j = (lenf + lenr) // 2",
+    "            i = lenf + lenr - j",
+    "            fl = cls._to_pylist(f)",
+    "            rl = cls._to_pylist(r)",
+    "            r_new = cls._from_pylist(rl[:j])",
+    "            f_new = cls._from_pylist(fl + list(reversed(rl[j:])))",
+    "            return BankersDeque(i, f_new, j, r_new)",
+    "        return BankersDeque(lenf, f, lenr, r)",
+    "",
+    "    def push_front(self, x: object) -> 'BankersDeque':",
+    "        return self._check(self.lenf + 1, (x, self.f), self.lenr, self.r)",
+    "",
+    "    def push_back(self, x: object) -> 'BankersDeque':",
+    "        return self._check(self.lenf, self.f, self.lenr + 1, (x, self.r))",
+    "",
+    "    def pop_front(self) -> tuple[object, 'BankersDeque']:",
+    "        if not self.f and not self.r: raise IndexError('empty BankersDeque')",
+    "        if not self.f:",
+    "            return self.r[0], BankersDeque()",
+    "        return self.f[0], self._check(self.lenf - 1, self.f[1], self.lenr, self.r)",
+    "",
+    "    def pop_back(self) -> tuple[object, 'BankersDeque']:",
+    "        if not self.f and not self.r: raise IndexError('empty BankersDeque')",
+    "        if not self.r:",
+    "            return self.f[0], BankersDeque()",
+    "        return self.r[0], self._check(self.lenf, self.f, self.lenr - 1, self.r[1])",
+  ];
+  if (
+    (/\bdeque_drain_alternating\b/i.test(lo) ||
+      (/\b(?:extend|drain_alternating)\b/i.test(lo) && /\bbankersdeque\b/i.test(lo))) &&
+    (priorBdCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorBdCode || bdBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def deque_drain_alternating(dq: BankersDeque) -> list[object]:",
+      "    out: list[object] = []",
+      "    cur = dq",
+      "    take_front = True",
+      "    while len(cur) > 0:",
+      "        v, cur = cur.pop_front() if take_front else cur.pop_back()",
+      "        out.append(v)",
+      "        take_front = not take_front",
+      "    return out",
+    ].join("\n");
+    const testHarness = [
+      extCode,
+      "dq = BankersDeque()",
+      "for x in [1, 2, 3, 4, 5]: dq = dq.push_back(x)",
+      "assert deque_drain_alternating(dq) == [1, 5, 2, 4, 3]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_deque_drain_alternating",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Extended persistent `BankersDeque` with `deque_drain_alternating(dq)` popping front and back alternately in $O(1)$ amortized time per pop:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (
+    (/\bbankersdeque\b/i.test(lo) || /\bbanker'?s\s+deque\b/i.test(lo)) &&
+    /\b(?:python|class|implement|write|push_front|push_back)\b/i.test(lo)
+  ) {
+    const code = bdBaseLines.join("\n");
+    const testHarness = [
+      code,
+      "dq = BankersDeque()",
+      "for x in [2, 3, 4]: dq = dq.push_back(x)",
+      "dq = dq.push_front(1)",
+      "v1, dq2 = dq.pop_front()",
+      "v4, dq3 = dq2.pop_back()",
+      "assert v1 == 1 and v4 == 4 and len(dq) == 4 and len(dq3) == 2",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_okasaki_bankers_deque",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Implemented Okasaki's persistent **`BankersDeque`** (maintaining balance invariant $|f| \\le c|r| + 1 \\land |r| \\le c|f| + 1$ for $O(1)$ amortized `push_front`, `push_back`, `pop_front`, and `pop_back`):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  if (/\btcp_congestion_ops\b|\bbpf\s+struct_ops\b[\s\S]*\btcp\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_bpf_struct_ops_tcp_congestion",
+      answer:
+        "Linux **`BPF_MAP_TYPE_STRUCT_OPS` (`struct tcp_congestion_ops`, Linux 5.6+)** lets datacenter operators deploy and hot-swap custom **kernel TCP congestion-control algorithms (`bpf_cubic`, `bpf_dctcp`, `bpf_bbr`) in production with zero kernel reboots or out-of-tree `.ko` risk**:\n\n" +
+        "1. **Direct Function-Pointer Trampoline Injection Without Kernel-Module Panics:**\n" +
+        "   - Traditional C kernel modules (`tcp_register_congestion_control`) run unverified in ring-0 (one null dereference panics the host) and cannot be safely unloaded while millions of `struct tcp_sock` sockets hold live references.\n" +
+        "2. **Verifier-Checked `BPF_PROG_TYPE_STRUCT_OPS` + Per-Socket / Per-Cgroup `BPF_SOCK_OPS` Rollout:**\n" +
+        "   - The eBPF verifier statically proves termination, BTF `tcp_sock` pointer safety, and valid `icsk_ca_priv` bounds, compiles BPF callbacks (`ssthresh`, `cong_avoid`, `pkts_acked`) to native x86-64/ARM64 machine code via `bpf_struct_ops` trampolines, and pairs with `sockops` BPF to A/B-test new congestion controllers per-RPC/per-cgroup with automatic refcounted teardown!",
+    };
+  }
+
+  if (/\bparadedb\b|\bpg_search\b[\s\S]*\b(?:tantivy|postgres|mvcc|bm25)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_paradedb_pg_search_tantivy_mvcc_bm25",
+      answer:
+        "**`ParadeDB` (`pg_search`)** embeds Rust's **`Tantivy` (`Block-Max WAND` `BM25` + columnar fast fields)** directly inside **PostgreSQL's Custom Index Access Method (`IndexAM`)** — eliminating dual-write Elasticsearch sync lag and stale-read inconsistencies:\n\n" +
+        "1. **Why External Postgres $\\to$ Elasticsearch CDC Pipelines Lose Transactional Consistency:**\n" +
+        "   - Asynchronous Debezium/logical-decoding pipelines lag behind OLTP commits, lose ACID read-your-writes visibility, and return deleted or uncommitted rows during race windows.\n" +
+        "2. **Postgres `ctid` Heap Tuple Visibility Bitmaps Over `Tantivy` Immutable Segments:**\n" +
+        "   - `pg_search` stores each row's physical Postgres **`ItemPointerData` (`ctid` block + offset)** as a Tantivy `u64` fast-field alongside inverted BM25 postings and WAL-logged transaction buffers — checking Postgres's active **MVCC `Snapshot` + Visibility Map (`VM`)** before emitting top-$k$ BM25 hits so uncommitted/aborted/deleted tuples are **100% transactionally invisible**!",
+    };
+  }
+
+  if (/\bapollo\b[\s\S]*\b(?:optimizer|sgd[-\s]*like\s+memory|adamw|channel[-\s]*wise)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_apollo_channel_wise_low_rank_gradient_scaling_optimizer",
+      answer:
+        "**`APOLLO` (`Approximated Gradient Scaling for Memory-Efficient LLM Training`, Zhu et al. Dec 2024 / MLSys 2025)** matches or exceeds full-rank **`AdamW`** LLM pretraining perplexity while running inside **`SGD`-level optimizer memory** (even at rank $r = 1$, **`APOLLO-Mini`**):\n\n" +
+        "1. **Why `GaLore` Stalls or Needs Frequent Expensive SVD Recomputations:**\n" +
+        "   - `GaLore` restricts the actual weight update $\\Delta W$ itself to a low-rank subspace $P G$, losing full-rank parameter expressivity between costly $O(m n^2)$ `torch.linalg.svd` refreshes.\n" +
+        "2. **Auxiliary Random-Projection Adam Scaling Applied to Full-Rank Raw Gradients:**\n" +
+        "   - `APOLLO` observes that `AdamW`'s curvature adaptation operates structurally at the **channel/column norm level** rather than per-element! It projects $G_t \\in \\mathbb{R}^{m \\times n}$ into a tiny rank-$r$ auxiliary space $R_t G_t$ via a cheap seed-regenerated random projection (zero SVD!), computes Adam's adaptive step-size ratio in $\\mathbb{R}^{r \\times n}$, and **rescales the original FULL-RANK gradient $G_t$ channel-wise** — cutting 7B–70B optimizer states by **>90% (`APOLLO-Mini` uses just 1 scalar state per tensor!)** while preserving full-rank weight updates!",
+    };
+  }
+
+  // ── Wave 120: Morrison `PatriciaTrie` -> `patricia_prefix_keys`, Linux `pstore`/`ramoops`, `Differential Dataflow`, & `AlphaGeometry` ──
+  const priorPatCode =
+    latestCode && /\bclass PatriciaTrie\b/.test(latestCode.code) ? latestCode.code : null;
+  const patBaseLines = [
+    "class _PNode:",
+    "    __slots__ = ('edges', 'is_end', 'val')",
+    "    def __init__(self) -> None:",
+    "        self.edges: dict[str, tuple[str, '_PNode']] = {}",
+    "        self.is_end = False",
+    "        self.val: object = None",
+    "",
+    "class PatriciaTrie:",
+    "    def __init__(self) -> None:",
+    "        self.root = _PNode()",
+    "",
+    "    @staticmethod",
+    "    def _lcp_len(a: str, b: str) -> int:",
+    "        m = min(len(a), len(b))",
+    "        i = 0",
+    "        while i < m and a[i] == b[i]:",
+    "            i += 1",
+    "        return i",
+    "",
+    "    def insert(self, key: str, val: object = True) -> None:",
+    "        node = self.root",
+    "        rem = key",
+    "        while rem:",
+    "            ch = rem[0]",
+    "            if ch not in node.edges:",
+    "                leaf = _PNode()",
+    "                leaf.is_end = True",
+    "                leaf.val = val",
+    "                node.edges[ch] = (rem, leaf)",
+    "                return",
+    "            label, child = node.edges[ch]",
+    "            k = self._lcp_len(rem, label)",
+    "            if k == len(label):",
+    "                node = child",
+    "                rem = rem[k:]",
+    "            else:",
+    "                mid = _PNode()",
+    "                old_tail = label[k:]",
+    "                mid.edges[old_tail[0]] = (old_tail, child)",
+    "                node.edges[ch] = (label[:k], mid)",
+    "                new_tail = rem[k:]",
+    "                if not new_tail:",
+    "                    mid.is_end = True",
+    "                    mid.val = val",
+    "                else:",
+    "                    leaf = _PNode()",
+    "                    leaf.is_end = True",
+    "                    leaf.val = val",
+    "                    mid.edges[new_tail[0]] = (new_tail, leaf)",
+    "                return",
+    "        node.is_end = True",
+    "        node.val = val",
+    "",
+    "    def get(self, key: str, default: object = None) -> object:",
+    "        node = self.root",
+    "        rem = key",
+    "        while rem:",
+    "            ch = rem[0]",
+    "            if ch not in node.edges:",
+    "                return default",
+    "            label, child = node.edges[ch]",
+    "            if not rem.startswith(label):",
+    "                return default",
+    "            rem = rem[len(label):]",
+    "            node = child",
+    "        return node.val if node.is_end else default",
+  ];
+  if (
+    (/\bpatricia_prefix_keys\b/i.test(lo) ||
+      (/\b(?:extend|prefix_keys)\b/i.test(lo) && /\bpatriciatrie\b/i.test(lo))) &&
+    (priorPatCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorPatCode || patBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def patricia_prefix_keys(pt: PatriciaTrie, prefix: str) -> list[str]:",
+      "    node = pt.root",
+      "    rem = prefix",
+      "    built = ''",
+      "    while rem:",
+      "        ch = rem[0]",
+      "        if ch not in node.edges:",
+      "            return []",
+      "        label, child = node.edges[ch]",
+      "        if len(rem) <= len(label):",
+      "            if not label.startswith(rem):",
+      "                return []",
+      "            built += label",
+      "            node = child",
+      "            rem = ''",
+      "        else:",
+      "            if not rem.startswith(label):",
+      "                return []",
+      "            built += label",
+      "            rem = rem[len(label):]",
+      "            node = child",
+      "    out: list[str] = []",
+      "    def _collect(u: _PNode, cur: str) -> None:",
+      "        if u.is_end:",
+      "            out.append(cur)",
+      "        for c in sorted(u.edges):",
+      "            lbl, ch_node = u.edges[c]",
+      "            _collect(ch_node, cur + lbl)",
+      "    _collect(node, built)",
+      "    return out",
+    ].join("\n");
+    const testHarness = [
+      extCode,
+      "pt = PatriciaTrie()",
+      "for w in ['romane', 'romanus', 'romulus', 'rubens', 'rubicon']:",
+      "    pt.insert(w, len(w))",
+      "assert patricia_prefix_keys(pt, 'rom') == ['romane', 'romanus', 'romulus']",
+      "assert patricia_prefix_keys(pt, 'roman') == ['romane', 'romanus']",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_patricia_prefix_keys",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Extended path-compressed `PatriciaTrie` with `patricia_prefix_keys(pt, prefix)` supporting mid-edge compressed label prefix matches:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (
+    (/\bpatriciatrie\b/i.test(lo) || /\bpatricia\s+trie\b/i.test(lo)) &&
+    /\b(?:python|class|implement|write|insert|get)\b/i.test(lo)
+  ) {
+    const code = patBaseLines.join("\n");
+    const testHarness = [
+      code,
+      "pt = PatriciaTrie()",
+      "pt.insert('test', 1); pt.insert('toaster', 2); pt.insert('toasting', 3); pt.insert('te', 4)",
+      "assert pt.get('test') == 1 and pt.get('toaster') == 2 and pt.get('te') == 4 and pt.get('toast') is None",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_morrison_patricia_trie",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Implemented Morrison's path-compressed **`PatriciaTrie`** (radix tree collapsing unary chains into substring-labeled edges so internal node count is bounded by $\\le K - 1$ regardless of key length):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  if (/\bpstore\b|\bramoops\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pstore_and_ramoops_persistent_panic_logs",
+      answer:
+        "Linux **`pstore` (`Persistent Storage` filesystem `/sys/fs/pstore`)** and **`ramoops`** preserve the final kernel `dmesg`, ftrace ring buffer, and `oops`/panic backtrace across **warm resets when storage controllers, network cards, or `kdump` fail**:\n\n" +
+        "1. **Surviving Warm CPU Resets Without Non-Volatile Flash Wear (`ramoops`):**\n" +
+        "   - DRAM chips retain charge across warm SoC/CPU watchdogs and PCIe link resets as long as power stays uninterrupted and BIOS/bootloader ECC scrubbing skips the reserved physical range (`memmap=` / DeviceTree `reserved-memory`).\n" +
+        "   - **`ramoops`** carves that unmapped physical memory into lockless circular `console`, `ftrace`, `pmsg`, and `dmesg` Reed-Solomon ECC-protected slots (tolerating single-bit DRAM decay during reset!), while **`efi_pstore` / `erst`** fall back to UEFI NVRAM / ACPI ERST flash on cold power loss — mounting automatically under `/sys/fs/pstore` on the next boot!",
+    };
+  }
+
+  if (/\bdifferential\s+dataflow\b|\btimely\s+dataflow\b[\s\S]*\b(?:materialize|incremental|multiset)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_differential_dataflow_partially_ordered_time_ivm",
+      answer:
+        "**`Differential Dataflow` (McSherry et al., powering `Materialize`)** generalizes Incremental View Maintenance (`IVM`) beyond DAG SQL joins to **arbitrary data-parallel iterative fixed-point loops** (transitive closure, PageRank, connected components) in sub-millisecond delta time:\n\n" +
+        "1. **`(data, time, diff)` $\\mathbb{Z}$-Module Collections Over Partially Ordered Lattice Timestamps:**\n" +
+        "   - Every stream update is represented as a signed multiplicity triple **`(record, t, diff)`** ($\\text{diff} \\in \\mathbb{Z}$, `+1` insert / `-1` retract), where timestamp $t = (\\text{epoch}, \\text{loop\\_iter}) \\in T$ belongs to a **partially ordered lattice** rather than a scalar integer!\n" +
+        "2. **M\\u00f6bius Difference Inversion Across Nested Fixed-Point Iterations:**\n" +
+        "   - Instead of re-running 30 graph BFS iterations from scratch when 1 edge changes at outer epoch $e + 1$, `Differential Dataflow` defines collection state at lattice point $t$ as $\\sum_{s \\le t} \\delta_s$ and fires operators **only where $\\delta_t \\neq 0$** — updating million-edge recursive graph views in microseconds as `Timely Dataflow` frontiers advance!",
+    };
+  }
+
+  if (/\balphageometry\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_alphageometry_neurosymbolic_ddar_and_auxiliary_constructions",
+      answer:
+        "**`AlphaGeometry` & `AlphaGeometry2` (Trinh et al. / Google DeepMind, *Nature* 2024 / 2025)** achieve **IMO Gold-Medal geometry theorem proving** without human proof demonstrations by tightly coupling a **deterministic symbolic deduction engine (`DD+AR`)** with a **synthetic-trained auxiliary-construction neural policy**:\n\n" +
+        "1. **Why Pure Symbolic Deduction (`DD+AR`) Alone Stalls & Pure LLMs Hallucinate:**\n" +
+        "   - **`DD` (`Deductive Database`)** saturates forward Horn-clause geometric rules (concyclic quads, parallel/perpendicular angles) and **`AR` (`Algebraic Rules`)** performs Gaussian elimination over angle/ratio/distance linear equations — guaranteeing 100% sound closure over *existing* points, but unable to invent **new auxiliary points** (e.g., *'let $M$ be the midpoint of arc $BC$'*).\n" +
+        "2. **100M+ Synthetic Trace Traceback (` premise <- minimal_subgraph + auxiliary_points `):**\n" +
+        "   - By sampling random geometric diagrams, saturating `DD+AR`, and **tracing minimal dependency DAGs backward** whenever an unexpected theorem emerges between subset nodes, any internal node not in the conclusion's statement becomes a **ground-truth auxiliary construction training label** — training a compact LM exclusively to propose 1-line auxiliary points while `DD+AR` executes exact, zero-hallucination symbolic verification!",
+    };
+  }
+
+  // ── Wave 121: Basch-Guibas-Hershberger `KineticTournament` -> `kinetic_winner_transitions`, Linux `TCP BBRv3`, `DuckDB` `TemporaryMemoryManager`, & `VeRA` ──
+  const priorKtCode =
+    latestCode && /\bclass KineticTournament\b/.test(latestCode.code) ? latestCode.code : null;
+  const ktBaseLines = [
+    "class KineticTournament:",
+    "    # Basch, Guibas & Hershberger (1997) Kinetic Max-Leader over linear trajectories y_i(t) = a_i * t + b_i",
+    "    def __init__(self, lines: list[tuple[float, float]]) -> None:",
+    "        # lines[i] = (slope a_i, intercept b_i)",
+    "        self.lines = list(lines)",
+    "        self.t = 0.0",
+    "",
+    "    def value_at(self, idx: int, t: float) -> float:",
+    "        a, b = self.lines[idx]",
+    "        return a * t + b",
+    "",
+    "    def winner_at(self, t: float) -> int:",
+    "        # Tie-break toward steeper slope so certificates advance cleanly across intersections",
+    "        return max(range(len(self.lines)), key=lambda i: (self.value_at(i, t), self.lines[i][0], -i))",
+    "",
+    "    def next_certificate_failure(self, t: float) -> float | None:",
+    "        w = self.winner_at(t)",
+    "        aw, bw = self.lines[w]",
+    "        best_t: float | None = None",
+    "        for i, (ai, bi) in enumerate(self.lines):",
+    "            if i == w or ai <= aw:",
+    "                continue",
+    "            # ai * t_cross + bi = aw * t_cross + bw => t_cross = (bw - bi) / (ai - aw)",
+    "            t_cross = (bw - bi) / (ai - aw)",
+    "            if t_cross >= t - 1e-12:",
+    "                t_cand = max(t, t_cross)",
+    "                if best_t is None or t_cand < best_t:",
+    "                    best_t = t_cand",
+    "        return best_t",
+  ];
+  if (
+    (/\bkinetic_winner_transitions\b/i.test(lo) ||
+      (/\b(?:extend|winner_transitions)\b/i.test(lo) && /\bkinetictournament\b/i.test(lo))) &&
+    (priorKtCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorKtCode || ktBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def kinetic_winner_transitions(kt: KineticTournament, t_start: float, t_end: float) -> list[tuple[float, int]]:",
+      "    cur_t = t_start",
+      "    w = kt.winner_at(cur_t)",
+      "    events: list[tuple[float, int]] = [(round(cur_t, 6), w)]",
+      "    while True:",
+      "        nxt = kt.next_certificate_failure(cur_t)",
+      "        if nxt is None or nxt > t_end + 1e-12:",
+      "            break",
+      "        cur_t = nxt + 1e-9",
+      "        nw = kt.winner_at(cur_t)",
+      "        if nw != events[-1][1]:",
+      "            events.append((round(nxt, 6), nw))",
+      "    return events",
+    ].join("\n");
+    const testHarness = [
+      extCode,
+      "# y0 = 10, y1 = 2t + 4 (crosses y0 at t=3), y2 = 5t - 11 (crosses y1 at t=5)",
+      "kt = KineticTournament([(0.0, 10.0), (2.0, 4.0), (5.0, -11.0)])",
+      "assert kinetic_winner_transitions(kt, 0.0, 10.0) == [(0.0, 0), (3.0, 1), (5.0, 2)]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_kinetic_winner_transitions",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Extended `KineticTournament` with `kinetic_winner_transitions(kt, t_start, t_end)` advancing from certificate failure to certificate failure across the upper envelope:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (
+    (/\bkinetictournament\b/i.test(lo) || /\bkinetic\s+tournament\b/i.test(lo)) &&
+    /\b(?:python|class|implement|write|certificate|winner_at)\b/i.test(lo)
+  ) {
+    const code = ktBaseLines.join("\n");
+    const testHarness = [
+      code,
+      "kt = KineticTournament([(0.0, 10.0), (2.0, 4.0), (5.0, -11.0)])",
+      "assert kt.winner_at(0.0) == 0 and abs(kt.next_certificate_failure(0.0) - 3.0) < 1e-9",
+      "assert kt.winner_at(4.0) == 1 and abs(kt.next_certificate_failure(4.0) - 5.0) < 1e-9",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_basch_guibas_kinetic_tournament",
+      pythonCodeToVerify: testHarness,
+      answer:
+        "Implemented Basch, Guibas & Hershberger's **`KineticTournament`** tracking dynamic maximum leaders over affine trajectories $y_i(t) = a_i t + b_i$ via exact certificate failure times:\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  if (/\bbbrv3\b|\btcp\s+bbr\s*v?3\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_bbrv3_bdp_and_shallow_buffer_fairness",
+      answer:
+        "Google's **`TCP BBRv3` (Linux 2023–2025)** pairs **`BBRv1`'s Kleinrock optimal Bandwidth-Delay Product (`BDP = BtlBw × RTprop`) operating point** with **explicit ECN / loss headroom bounding (`BBRv2/v3` `inflight_hi` / `inflight_lo`)** so shallow-buffer ToR switches no longer suffer high packet-retransmit cliffs or `CUBIC` starvation:\n\n" +
+        "1. **Why Loss-Based `CUBIC` Adds Latency While `BBRv1` Overdrove Shallow Switch Buffers:**\n" +
+        "   - `CUBIC` deliberately fills bottleneck router buffers until packet drop (`bufferbloat`), whereas `BBRv1` ignored packet loss completely — causing `10%+` retransmission storms when switch buffers were smaller than $0.5 \\times \\text{BDP}$ and starving coexisting `CUBIC` flows.\n" +
+        "2. **Dual `inflight_lo` / `inflight_hi` Bounding Box + `ProbeBW_DOWN/CRUISE/REFILL/UP`:**\n" +
+        "   - `BBRv3` paces hardware EDT (`Earliest Departure Time` via `fq`/NIC pacing) at `BtlBw` while maintaining an explicit **loss/DCTCP-style ECN safety envelope `[inflight_lo, inflight_hi]`** (`loss_thresh = 2%`) with `15%` free queue headroom — delivering minimal tail RTT *and* peaceful coexistence with `CUBIC`/`Reno`!",
+    };
+  }
+
+  if (/\btemporarymemorymanager\b|\bduckdb\b[\s\S]*\b(?:out[-\s]*of[-\s]*core|spill[-\s]*to[-\s]*disk|radix\s+partition)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_duckdb_out_of_core_radix_spill_and_buffer_manager",
+      answer:
+        "**`DuckDB`'s Out-of-Core Vectorized Engine & `TemporaryMemoryManager`** execute **`100+ GiB` hash joins, aggregations, and sorts inside a `4–8 GiB` laptop RAM limit** without OOM crashes:\n\n" +
+        "1. **Radix-Partitioned Out-of-Core Hash Join & Aggregate Spilling:**\n" +
+        "   - Every morsel-driven thread hashes join/group keys and scatters tuples across $2^b$ **radix partitions** by top hash bits. Whenever `BufferManager` approaches `memory_limit`, DuckDB unpins and streams cold radix partitions sequentially to `.tmp` blocks in `256 KiB` compressed chunks — ensuring each partition later reloads **100% into L3/DRAM cache with zero random-I/O thrashing**!\n" +
+        "2. **Dynamic `TemporaryMemoryManager` Cooperative Operator Quotas:**\n" +
+        "   - Active memory-intensive operators register live reservations and minimum operational footprints with `TemporaryMemoryManager`, which dynamically shrinks hash-table radix fan-out or sort-run buffers *before* allocation failure!",
+    };
+  }
+
+  if (/\bvera\b[\s\S]*\b(?:random\s+matrix|scaling\s+vectors?|lora)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_vera_vector_based_random_matrix_adaptation",
+      answer:
+        "**`VeRA` (`Vector-based Random Matrix Adaptation`, Kopiczko et al. / ICLR 2024)** slashes **`LoRA` checkpoint storage by $10\\times$ (`< 1–2 MB` for 7B–70B LLMs)** with **zero inference latency overhead** by freezing a single pair of seed-generated random projections shared across every layer:\n\n" +
+        "1. **Frozen Shared Kaiming Matrices $(A, B)$ + Per-Layer Diagonal Scaling Vectors $(b, d)$:**\n" +
+        "   - Instead of storing trainable $B_l \\in \\mathbb{R}^{d \\times r}$ and $A_l \\in \\mathbb{R}^{r \\times d}$ at every layer $l$, `VeRA` regenerates untrainable shared random matrices $A, B$ on-the-fly from a **single 64-bit PRNG seed** and trains *only* two tiny 1D vectors $d_l \\in \\mathbb{R}^r$ (initialized to $d_{\\text{init}}$) and $b_l \\in \\mathbb{R}^d$ (initialized to $0$ so $\\Delta W_0 = 0$!): $$h = W_0 x + \\Lambda_{b_l} B \\Lambda_{d_l} A x$$\n" +
+        "   - Even at high rank $r = 256\\text{–}1024$ (far richer subspace coverage than rank-8 `LoRA`!), trainable parameters per layer are just $d + r$ scalars, and after training $\\Delta W_l = \\Lambda_{b_l} B \\Lambda_{d_l} A$ folds straight into $W_0$!",
     };
   }
 

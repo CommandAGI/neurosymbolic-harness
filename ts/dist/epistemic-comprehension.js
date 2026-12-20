@@ -3106,6 +3106,159 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // Wave 119a (#185): Shanker et al. (2013) Janardan(theta, alpha) Distribution ("A Janardan distribution has rate 1 and scale 1")
+            const janardanM = !matchedAny
+                ? /^(?:a\s+|the\s+)?janardan\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)\s+and\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (janardanM) {
+                const th = Number(janardanM[1]);
+                const al = Number(janardanM[2]);
+                if (th > 0 && al > 0) {
+                    const al2 = al * al;
+                    const meanVal = (al * (th + 2 * al2)) / (th * (th + al2));
+                    definedInText["janardan distribution"] = "Shanker two-parameter Gamma-mixture lifetime distribution";
+                    definedInText["janardan mean"] = "Expected value alpha * (theta + 2*alpha^2) / (theta * (theta + alpha^2))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "janardan distribution",
+                        relation: `JanardanSpec:${th},${al}`,
+                        object: `Janardan(theta=${th}, alpha=${al})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 119b (#186): Nernst Membrane Equilibrium Potential at 37 C ("A monovalent potassium ion has extracellular concentration 15 mM and intracellular concentration 150 mM at 37 C")
+            const nernstM = !matchedAny
+                ? /^(?:a\s+|the\s+)?monovalent\s+[a-z]+\s+ion\s+has\s+extracellular\s+concentration\s+(\d+(?:\.\d+)?)\s*mm\s+and\s+intracellular\s+concentration\s+(\d+(?:\.\d+)?)\s*mm\s+at\s+37\s*c$/i.exec(sClean)
+                : null;
+            if (nernstM) {
+                const cOut = Number(nernstM[1]);
+                const cIn = Number(nernstM[2]);
+                if (cOut > 0 && cIn > 0) {
+                    // Exact RT/F * ln(10) at T = 310.15 K (37 C): (8.314462618 * 310.15 / 96485.33212) * 2.302585093 * 1000 = 61.5378 mV
+                    const eMv = 61.54 * Math.log10(cOut / cIn);
+                    definedInText["monovalent ion"] = "Valence z = +1 physiological cation across a selectively permeable membrane";
+                    definedInText["nernst equilibrium potential"] = "Nernst reversal potential E = (RT / zF) ln([C]_out / [C]_in) in mV at 37 C";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "monovalent ion",
+                        relation: `NernstSpec:${cOut},${cIn}`,
+                        object: `NernstIon(C_out=${cOut} mM, C_in=${cIn} mM, T=37 C)`,
+                        numericValue: eMv,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 120a (#187): Shukla & Shanker (2019) Shukla(theta, alpha) Distribution ("A Shukla distribution has rate 2 and mixing weight 3")
+            const shuklaM = !matchedAny
+                ? /^(?:a\s+|the\s+)?shukla\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)\s+and\s+mixing\s+weight\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (shuklaM) {
+                const th = Number(shuklaM[1]);
+                const al = Number(shuklaM[2]);
+                if (th > 0 && al >= 0) {
+                    const meanVal = (th + 2 * al) / (th * (th + al));
+                    definedInText["shukla distribution"] = "Shukla two-parameter exponential-gamma lifetime mixture distribution";
+                    definedInText["shukla mean"] = "Expected value (theta + 2*alpha) / (theta * (theta + alpha))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "shukla distribution",
+                        relation: `ShuklaSpec:${th},${al}`,
+                        object: `Shukla(theta=${th}, alpha=${al})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 120b (#188): Michaelis-Menten Enzyme Reaction Velocity ("An enzyme with Vmax 120 umol/s and Km 4 mM reacts at substrate concentration 12 mM")
+            const mmKinM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?enzyme\s+with\s+vmax\s+(\d+(?:\.\d+)?)\s*umol\/s\s+and\s+km\s+(\d+(?:\.\d+)?)\s*mm\s+reacts\s+at\s+substrate\s+concentration\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (mmKinM) {
+                const vmax = Number(mmKinM[1]);
+                const km = Number(mmKinM[2]);
+                const subC = Number(mmKinM[3]);
+                if (vmax > 0 && km > 0 && subC >= 0) {
+                    const vRate = (vmax * subC) / (km + subC);
+                    definedInText["enzyme"] = "Michaelis-Menten saturable catalytic enzyme";
+                    definedInText["enzyme reaction rate"] = "Michaelis-Menten initial catalytic velocity v = Vmax * [S] / (Km + [S]) in umol/s";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "enzyme",
+                        relation: `MichaelisSpec:${vmax},${km},${subC}`,
+                        object: `MichaelisMenten(Vmax=${vmax} umol/s, Km=${km} mM, [S]=${subC} mM)`,
+                        numericValue: vRate,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 121a (#189): Onyekwere & Obulezi (2022) Chris-Jerry(theta) Distribution ("A Chris-Jerry distribution has rate 2")
+            const chrisJerryM = !matchedAny
+                ? /^(?:a\s+|the\s+)?chris[-\s]+jerry\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (chrisJerryM) {
+                const th = Number(chrisJerryM[1]);
+                if (th > 0) {
+                    const meanVal = (th + 6) / (th * (th + 2));
+                    definedInText["chris-jerry distribution"] = "Chris-Jerry (1 + theta * x^2) two-component lifetime mixture distribution";
+                    definedInText["chris-jerry mean"] = "Expected value (theta + 6) / (theta * (theta + 2))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "chris-jerry distribution",
+                        relation: `ChrisJerrySpec:${th}`,
+                        object: `ChrisJerry(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 121b (#190 Milestone!): MOSFET Square-Law Saturation Drain Current ("An NMOS transistor with transconductance parameter 4 mA/V^2 and threshold voltage 1 V is biased at gate-source voltage 3 V")
+            const mosfetM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?nmos\s+transistor\s+with\s+transconductance\s+parameter\s+(\d+(?:\.\d+)?)\s*ma\/v\^?2\s+and\s+threshold\s+voltage\s+(\d+(?:\.\d+)?)\s*v\s+is\s+biased\s+at\s+gate[-\s]+source\s+voltage\s+(\d+(?:\.\d+)?)\s*v$/i.exec(sClean)
+                : null;
+            if (mosfetM) {
+                const kn = Number(mosfetM[1]);
+                const vth = Number(mosfetM[2]);
+                const vgs = Number(mosfetM[3]);
+                if (kn > 0 && vgs > vth) {
+                    const idMa = 0.5 * kn * Math.pow(vgs - vth, 2);
+                    definedInText["nmos transistor"] = "Enhancement-mode n-channel MOSFET biased in saturation (V_DS >= V_GS - V_th)";
+                    definedInText["drain saturation current"] = "MOSFET square-law saturation drain current I_D = 0.5 * k_n * (V_GS - V_th)^2 in mA";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "nmos transistor",
+                        relation: `MosfetSpec:${kn},${vth},${vgs}`,
+                        object: `NMOS(kn=${kn} mA/V^2, Vth=${vth} V, Vgs=${vgs} V)`,
+                        numericValue: idMa,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -11476,6 +11629,204 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 119a (185th Family): Janardan Distribution Mean Reconciliation!
+        const janardanSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("JanardanSpec:") && c.status === "admitted");
+        for (const jns of janardanSpecs) {
+            const pStr = jns.relation.slice("JanardanSpec:".length);
+            const expMean = Number(jns.numericValue.toFixed(4));
+            const jnClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bjanardan\s+mean\b/i.test(c.subject));
+            if (jnClaim) {
+                const jnOk = Math.abs(jnClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!jnOk) {
+                    quantErrors++;
+                    jnClaim.status = "quarantined";
+                    jnClaim.quarantineReason = `Violates Janardan distribution mean E[X] = ${expMean} (stated ${jnClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${jns.sentenceIndex} & ${jnClaim.sentenceIndex}`,
+                        detail: `Janardan mean mismatch (${pStr} => ${expMean}): disagrees with stated ${jnClaim.subject} (${jnClaim.object}).`,
+                        clarifyingQuestion: `For a **Janardan(${pStr}) Distribution** ($E[X] = \\frac{\\alpha(\\theta + 2\\alpha^2)}{\\theta(\\theta + \\alpha^2)}$), **${jnClaim.subject} = ${expMean}**, whereas sentence ${jnClaim.sentenceIndex} states **${jnClaim.object}** — should **${jnClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "janardan_distribution_mean_reconciliation",
+                    question: `Closed-book Janardan distribution mean: Does stated ${jnClaim.subject} (${jnClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${jnClaim.object}`,
+                    passed: jnOk,
+                });
+            }
+        }
+        // Wave 119b (186th Family): Nernst Membrane Equilibrium Potential Conservation (`E = 61.54 * log10(C_out / C_in)` mV at 37 C)!
+        const nernstSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("NernstSpec:") && c.status === "admitted");
+        for (const nrs of nernstSpecs) {
+            const pStr = nrs.relation.slice("NernstSpec:".length);
+            const expMv = Number(nrs.numericValue.toFixed(2));
+            const nrClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bnernst\s+equilibrium\s+potential\b/i.test(c.subject));
+            if (nrClaim) {
+                const nrOk = Math.abs(nrClaim.numericValue - expMv) <= Math.max(0.15, 0.005 * Math.abs(expMv));
+                if (!nrOk) {
+                    quantErrors++;
+                    nrClaim.status = "quarantined";
+                    nrClaim.quarantineReason = `Violates Nernst equilibrium potential E = ${expMv} mV (stated ${nrClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${nrs.sentenceIndex} & ${nrClaim.sentenceIndex}`,
+                        detail: `Nernst potential mismatch (${pStr} => ${expMv} mV): disagrees with stated ${nrClaim.subject} (${nrClaim.object}).`,
+                        clarifyingQuestion: `By the **Nernst Equation at 37 °C** ($E = \\frac{RT}{zF}\\ln\\frac{[C]_{\\text{out}}}{[C]_{\\text{in}}} \\approx 61.54 \\log_{10}\\frac{[C]_{\\text{out}}}{[C]_{\\text{in}}}$), **${nrClaim.subject} = ${expMv} mV**, whereas sentence ${nrClaim.sentenceIndex} states **${nrClaim.object}** — should **${nrClaim.subject}** be **${expMv} mV**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "nernst_membrane_potential_conservation",
+                    question: `Closed-book Nernst equilibrium potential: Does stated ${nrClaim.subject} (${nrClaim.object}) equal ${expMv} mV?`,
+                    expected: `${expMv} mV`,
+                    actual: `${nrClaim.object}`,
+                    passed: nrOk,
+                });
+            }
+        }
+        // Wave 120a (187th Family): Shukla Distribution Mean Reconciliation!
+        const shuklaSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ShuklaSpec:") && c.status === "admitted");
+        for (const sks of shuklaSpecs) {
+            const pStr = sks.relation.slice("ShuklaSpec:".length);
+            const expMean = Number(sks.numericValue.toFixed(4));
+            const skClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bshukla\s+mean\b/i.test(c.subject));
+            if (skClaim) {
+                const skOk = Math.abs(skClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!skOk) {
+                    quantErrors++;
+                    skClaim.status = "quarantined";
+                    skClaim.quarantineReason = `Violates Shukla distribution mean E[X] = ${expMean} (stated ${skClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${sks.sentenceIndex} & ${skClaim.sentenceIndex}`,
+                        detail: `Shukla mean mismatch (${pStr} => ${expMean}): disagrees with stated ${skClaim.subject} (${skClaim.object}).`,
+                        clarifyingQuestion: `For a **Shukla(${pStr}) Distribution** ($E[X] = \\frac{\\theta + 2\\alpha}{\\theta(\\theta + \\alpha)}$), **${skClaim.subject} = ${expMean}**, whereas sentence ${skClaim.sentenceIndex} states **${skClaim.object}** — should **${skClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "shukla_distribution_mean_reconciliation",
+                    question: `Closed-book Shukla distribution mean: Does stated ${skClaim.subject} (${skClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${skClaim.object}`,
+                    passed: skOk,
+                });
+            }
+        }
+        // Wave 120b (188th Family): Michaelis-Menten Enzyme Reaction Velocity Conservation (`v = Vmax * [S] / (Km + [S])` in umol/s)!
+        const mmSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MichaelisSpec:") && c.status === "admitted");
+        for (const mms of mmSpecs) {
+            const pStr = mms.relation.slice("MichaelisSpec:".length);
+            const expRate = Number(mms.numericValue.toFixed(2));
+            const mmClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\benzyme\s+reaction\s+rate\b/i.test(c.subject));
+            if (mmClaim) {
+                const mmOk = Math.abs(mmClaim.numericValue - expRate) <= Math.max(0.1, 0.005 * expRate);
+                if (!mmOk) {
+                    quantErrors++;
+                    mmClaim.status = "quarantined";
+                    mmClaim.quarantineReason = `Violates Michaelis-Menten velocity v = ${expRate} umol/s (stated ${mmClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${mms.sentenceIndex} & ${mmClaim.sentenceIndex}`,
+                        detail: `Michaelis-Menten velocity mismatch (${pStr} => ${expRate} umol/s): disagrees with stated ${mmClaim.subject} (${mmClaim.object}).`,
+                        clarifyingQuestion: `By **Michaelis–Menten Enzyme Kinetics** ($v = \\frac{V_{\\max}[S]}{K_m + [S]}$), **${mmClaim.subject} = ${expRate} umol/s**, whereas sentence ${mmClaim.sentenceIndex} states **${mmClaim.object}** — should **${mmClaim.subject}** be **${expRate} umol/s**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "michaelis_menten_velocity_conservation",
+                    question: `Closed-book Michaelis-Menten velocity: Does stated ${mmClaim.subject} (${mmClaim.object}) equal ${expRate} umol/s?`,
+                    expected: `${expRate} umol/s`,
+                    actual: `${mmClaim.object}`,
+                    passed: mmOk,
+                });
+            }
+        }
+        // Wave 121a (189th Family): Chris-Jerry Distribution Mean Reconciliation!
+        const cjSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ChrisJerrySpec:") && c.status === "admitted");
+        for (const cjs of cjSpecs) {
+            const thStr = cjs.relation.slice("ChrisJerrySpec:".length);
+            const expMean = Number(cjs.numericValue.toFixed(4));
+            const cjClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bchris[-\s]+jerry\s+mean\b/i.test(c.subject));
+            if (cjClaim) {
+                const cjOk = Math.abs(cjClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!cjOk) {
+                    quantErrors++;
+                    cjClaim.status = "quarantined";
+                    cjClaim.quarantineReason = `Violates Chris-Jerry distribution mean E[X] = ${expMean} (stated ${cjClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${cjs.sentenceIndex} & ${cjClaim.sentenceIndex}`,
+                        detail: `Chris-Jerry mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${cjClaim.subject} (${cjClaim.object}).`,
+                        clarifyingQuestion: `For a **Chris–Jerry($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta + 6}{\\theta(\\theta + 2)}$), **${cjClaim.subject} = ${expMean}**, whereas sentence ${cjClaim.sentenceIndex} states **${cjClaim.object}** — should **${cjClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "chris_jerry_distribution_mean_reconciliation",
+                    question: `Closed-book Chris-Jerry distribution mean: Does stated ${cjClaim.subject} (${cjClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${cjClaim.object}`,
+                    passed: cjOk,
+                });
+            }
+        }
+        // Wave 121b (190th Family Milestone!): MOSFET Square-Law Saturation Drain Current Conservation (`I_D = 0.5 * k_n * (V_GS - V_th)^2` in mA)!
+        const mosfetSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MosfetSpec:") && c.status === "admitted");
+        for (const mfs of mosfetSpecs) {
+            const pStr = mfs.relation.slice("MosfetSpec:".length);
+            const expMa = Number(mfs.numericValue.toFixed(4));
+            const mfClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bdrain\s+saturation\s+current\b/i.test(c.subject));
+            if (mfClaim) {
+                const mfOk = Math.abs(mfClaim.numericValue - expMa) <= Math.max(0.02, 0.005 * expMa);
+                if (!mfOk) {
+                    quantErrors++;
+                    mfClaim.status = "quarantined";
+                    mfClaim.quarantineReason = `Violates MOSFET square-law saturation drain current I_D = ${expMa} mA (stated ${mfClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${mfs.sentenceIndex} & ${mfClaim.sentenceIndex}`,
+                        detail: `MOSFET drain current mismatch (${pStr} => ${expMa} mA): disagrees with stated ${mfClaim.subject} (${mfClaim.object}).`,
+                        clarifyingQuestion: `By **Shichman–Hodges MOSFET Saturation Law** ($I_D = \\tfrac{1}{2} k_n (V_{GS} - V_{th})^2$), **${mfClaim.subject} = ${expMa} mA**, whereas sentence ${mfClaim.sentenceIndex} states **${mfClaim.object}** — should **${mfClaim.subject}** be **${expMa} mA**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "mosfet_saturation_current_conservation",
+                    question: `Closed-book MOSFET saturation drain current: Does stated ${mfClaim.subject} (${mfClaim.object}) equal ${expMa} mA?`,
+                    expected: `${expMa} mA`,
+                    actual: `${mfClaim.object}`,
+                    passed: mfOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -12871,13 +13222,20 @@ export class EpistemicComprehensionEngine {
             }
         }
         // 2b. Causal / counterfactual follow-up over admitted SCM variables ("based on that text, what happens to C if A happens / if B is blocked?")
-        const scmVars = this.admittedScm.getVariables().filter((v) => !["rain", "sprinkler", "wet grass", "slippery ground"].includes(v));
+        const admittedCausalSet = new Set(latest.admittedClaims
+            .filter((c) => c.kind === "causal_edge")
+            .flatMap((c) => [c.subject, c.object]));
+        const DEFAULT_TOY_VARS = new Set(["rain", "sprinkler", "wet grass", "slippery ground"]);
+        const scmVars = this.admittedScm
+            .getVariables()
+            .filter((v) => admittedCausalSet.has(v) || !DEFAULT_TOY_VARS.has(v));
         if (scmVars.length >= 2 && /\b(what\s+happens|if|suppose|when|blocked|prevented|clamped|intervene)\b/i.test(lo)) {
             const mentioned = scmVars.filter((v) => lo.includes(v));
             if (mentioned.length >= 1) {
                 const intervention = {};
                 for (const v of mentioned) {
-                    const nearNeg = new RegExp(`${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+(?:is\\s+)?(?:not|off|closed|blocked|prevented|disabled|0)|(?:block|prevent|disable|clamp\\s+off)\\s+${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(lo);
+                    const escV = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                    const nearNeg = new RegExp(`${escV}\\s*(?:=\\s*(?:0|false)|(?:is\\s+|to\\s+|at\\s+|stays\\s+|remains\\s+)?(?:not|false|off|closed|blocked|prevented|disabled|inactive|zero|0)\\b)|(?:block|prevent|disable|clamp\\s+off|suppress)\\s+(?:the\\s+)?${escV}|(?:keep|set|hold|force|clamp)\\s+(?:the\\s+)?${escV}\\s+(?:to\\s+|at\\s+)?(?:false|off|closed|inactive|zero|0)\\b`, "i").test(lo);
                     if (/\b(?:if|when|suppose|given)\b[\s\S]*/i.test(lo)) {
                         const afterIfM = /\b(?:if|when|suppose|given)\s+([\s\S]+?)(?=\bthen\b|,\s*what\s+happens|[?!.]*$)/i.exec(lo);
                         const condPart = afterIfM ? afterIfM[1] : lo.split(/\bwhat\s+happens|\bthen\b|\bdoes\b/)[0] || lo;
@@ -14817,6 +15175,46 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_rama_variance_query",
                     answer: `**Rama Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Rama}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^6 + 84\\theta^3 + 144}{\\theta^2(\\theta^3 + 6)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 119a QA: Admitted Janardan Distribution Variance!
+        if (/\bjanardan\s+variance\b/i.test(prompt)) {
+            const admJn = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("JanardanSpec:"));
+            if (admJn) {
+                const [th, al] = admJn.relation.slice("JanardanSpec:".length).split(",").map(Number);
+                const al2 = al * al;
+                const varVal = Number(((al2 * (th * th + 4 * th * al2 + 2 * al2 * al2)) / (th * th * Math.pow(th + al2, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_janardan_variance_query",
+                    answer: `**Janardan Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Janardan}(\\theta=${th}, \\alpha=${al})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\alpha^2(\\theta^2 + 4\\theta\\alpha^2 + 2\\alpha^4)}{\\theta^2(\\theta + \\alpha^2)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 120a QA: Admitted Shukla Distribution Variance!
+        if (/\bshukla\s+variance\b/i.test(prompt)) {
+            const admSk = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ShuklaSpec:"));
+            if (admSk) {
+                const [th, al] = admSk.relation.slice("ShuklaSpec:".length).split(",").map(Number);
+                const varVal = Number(((th * th + 4 * th * al + 2 * al * al) / (th * th * Math.pow(th + al, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_shukla_variance_query",
+                    answer: `**Shukla Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Shukla}(\\theta=${th}, \\alpha=${al})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^2 + 4\\theta\\alpha + 2\\alpha^2}{\\theta^2(\\theta + \\alpha)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 121a QA: Admitted Chris-Jerry Distribution Variance!
+        if (/\bchris[-\s]+jerry\s+variance\b/i.test(prompt)) {
+            const admCj = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ChrisJerrySpec:"));
+            if (admCj) {
+                const th = Number(admCj.relation.slice("ChrisJerrySpec:".length));
+                const varVal = Number(((th * th + 16 * th + 12) / (th * th * Math.pow(th + 2, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_chris_jerry_variance_query",
+                    answer: `**Chris–Jerry Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Chris\\text{-}Jerry}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^2 + 16\\theta + 12}{\\theta^2(\\theta + 2)^2} = ${varVal}$.`,
                 };
             }
         }

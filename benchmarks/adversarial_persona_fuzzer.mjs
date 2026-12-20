@@ -11383,6 +11383,288 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "audit17_svg_remove_add_csv_append_modpow_gcd_mona_lisa_mediator_block_dag_rolle",
+    category: "live_audit17_regressions",
+    turns: [
+      {
+        prompt: "create block_diagram.svg with a blue rectangle and a green circle",
+        mustMatch: /block_diagram\.svg[\s\S]*blue rectangle[\s\S]*green circle/i,
+      },
+      {
+        prompt: "remove the green circle from block_diagram.svg and add an orange circle",
+        mustMatch: /Removed \*\*green circle\*\*[\s\S]*orange circle[\s\S]*block_diagram\.svg/i,
+      },
+      {
+        prompt: "create runs.csv with columns run_id,score and rows r1,88; r2,92",
+        mustMatch: /runs\.csv[\s\S]*2 rows × 2 columns/i,
+      },
+      {
+        prompt: "append row r3,97 to runs.csv",
+        mustMatch: /r3,97[\s\S]*runs\.csv/i,
+      },
+      {
+        prompt: "what is the mean score in runs.csv?",
+        mustMatch: /92\.33/,
+      },
+      {
+        prompt: "What is 7^250 mod 13, and what are gcd(252, 198) and lcm(252, 198)?",
+        mustMatch: /\*\*4\*\*[\s\S]*\*\*18\*\*[\s\S]*\*\*2,772\*\*/,
+      },
+      {
+        prompt: "who painted the Mona Lisa?",
+        mustMatch: /Leonardo da Vinci[\s\S]*Mona Lisa/i,
+      },
+      {
+        prompt: "when did he die?",
+        mustMatch: /2 May 1519/,
+      },
+      {
+        prompt: "Ingest this causal graph: Rain causes wet_pavement. Wet_pavement causes wheel_slip.",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "If rain happens but we intervene to keep wet_pavement false, what happens to wheel_slip?",
+        mustMatch: /do\(rain = 1\)[\s\S]*do\(wet_pavement = 0\)[\s\S]*3\.0%/,
+      },
+      {
+        prompt:
+          "Ingest this build DAG: Service_alpha requires service_beta. Service_beta requires service_gamma. Service_gamma requires service_alpha.",
+        mustMatch: /NOT_UNDERSTOOD|circular/i,
+      },
+      {
+        prompt: "Remove sentence 3.",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt:
+          "Prove or disprove: every continuous function f: [-1, 1] -> R with f(-1) = f(1) has some c in (-1, 1) where f'(c) = 0.",
+        mustMatch: /FALSIFIED[\s\S]*\|x\|/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave119_janardan_nernst_sylvester_morley_bankersdeque_structops_paradedb_apollo",
+    category: "epistemic_math_systems_wave119",
+    turns: [
+      {
+        prompt: "Ingest and audit this Janardan distribution spec: A Janardan distribution has rate 1 and scale 1. Janardan mean is 2.4.",
+        mustMatch: /1\.5/,
+      },
+      {
+        prompt: "Janardan mean is 1.5",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Janardan distribution, what is the Janardan variance?",
+        mustMatch: /1\.75/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Nernst ion spec: A monovalent potassium ion has extracellular concentration 15 mM and intracellular concentration 150 mM at 37 C. Nernst equilibrium potential is -42 mV.",
+        mustMatch: /-61\.54 mV/,
+      },
+      {
+        prompt: "Nernst equilibrium potential is -61.54 mV",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove the Sylvester-Gallai theorem on ordinary two-point lines in R^2",
+        mustMatch: /HARD_VERIFIED[\s\S]*Kelly/,
+      },
+      {
+        prompt: "prove the Sylvester-Gallai theorem holds in the complex projective plane CP^2",
+        mustMatch: /FALSIFIED[\s\S]*Hesse/,
+      },
+      {
+        prompt: "prove Morley's miracle theorem on adjacent angle trisectors of a triangle",
+        mustMatch: /HARD_VERIFIED[\s\S]*8 R sin/,
+      },
+      {
+        prompt: "prove Morley's theorem produces an equilateral triangle for angle quadrisectors",
+        mustMatch: /FALSIFIED[\s\S]*quadrisectors/i,
+      },
+      {
+        prompt:
+          "implement Okasaki's persistent `BankersDeque` in python with `push_front`, `push_back`, `pop_front`, and `pop_back`",
+        mustMatch: /class BankersDeque/,
+        pyAssert:
+          "dq = BankersDeque()\ndq = dq.push_back(10).push_front(5)\nv, dq2 = dq.pop_front()\nassert v == 5 and len(dq2) == 1",
+      },
+      {
+        prompt: "now extend BankersDeque with `deque_drain_alternating(dq)`",
+        mustMatch: /def deque_drain_alternating/,
+        pyAssert:
+          "dq = BankersDeque()\nfor x in [1, 2, 3, 4]: dq = dq.push_back(x)\nassert deque_drain_alternating(dq) == [1, 4, 2, 3]",
+      },
+      {
+        prompt:
+          "Calculate the Nernst potential at 37 C for extracellular concentration 15 mM and intracellular concentration 150 mM",
+        mustMatch: /-61\.54\\text\{ mV\}/,
+      },
+      {
+        prompt: "how does Linux BPF struct_ops tcp_congestion_ops allow hot-swapping kernel TCP congestion control safely?",
+        mustMatch: /BPF_MAP_TYPE_STRUCT_OPS[\s\S]*tcp_congestion_ops/,
+      },
+      {
+        prompt: "how does ParadeDB pg_search enforce PostgreSQL MVCC visibility over embedded Tantivy BM25 segments?",
+        mustMatch: /ParadeDB[\s\S]*ctid/,
+      },
+      {
+        prompt:
+          "how does the APOLLO optimizer achieve AdamW pretraining quality in SGD-like memory via channel-wise scaling?",
+        mustMatch: /APOLLO[\s\S]*full-rank/i,
+      },
+    ],
+  },
+  {
+    sessionId: "wave120_shukla_michaelis_barbier_mordell_patricia_pstore_diffdataflow_alphageo",
+    category: "epistemic_math_systems_wave120",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit this Shukla distribution spec: A Shukla distribution has rate 2 and mixing weight 3. Shukla mean is 1.4.",
+        mustMatch: /0\.8/,
+      },
+      {
+        prompt: "Shukla mean is 0.8",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Shukla distribution, what is the Shukla variance?",
+        mustMatch: /0\.46/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Michaelis-Menten enzyme spec: An enzyme with Vmax 120 umol/s and Km 4 mM reacts at substrate concentration 12 mM. Enzyme reaction rate is 65 umol/s.",
+        mustMatch: /90 umol\/s/,
+      },
+      {
+        prompt: "Enzyme reaction rate is 90 umol/s",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Barbier's theorem that every curve of constant width w has perimeter pi * w",
+        mustMatch: /HARD_VERIFIED[\s\S]*Cauchy/,
+      },
+      {
+        prompt: "prove Barbier's theorem guarantees every curve of constant width w has equal area",
+        mustMatch: /FALSIFIED[\s\S]*Reuleaux/,
+      },
+      {
+        prompt: "prove the Erdos-Mordell inequality PA + PB + PC >= 2(d_a + d_b + d_c)",
+        mustMatch: /HARD_VERIFIED[\s\S]*AM–GM/,
+      },
+      {
+        prompt: "prove the Erdos-Mordell inequality holds with factor 3 instead of 2",
+        mustMatch: /FALSIFIED[\s\S]*equilateral/,
+      },
+      {
+        prompt: "implement Morrison's path-compressed `PatriciaTrie` in python with `insert` and `get`",
+        mustMatch: /class PatriciaTrie/,
+        pyAssert:
+          "pt = PatriciaTrie()\npt.insert('alpha', 1); pt.insert('alpine', 2)\nassert pt.get('alpha') == 1 and pt.get('alp') is None",
+      },
+      {
+        prompt: "now extend PatriciaTrie with `patricia_prefix_keys(pt, prefix)`",
+        mustMatch: /def patricia_prefix_keys/,
+        pyAssert:
+          "pt = PatriciaTrie()\nfor w in ['alpha', 'alpine', 'beta']: pt.insert(w, 1)\nassert patricia_prefix_keys(pt, 'alp') == ['alpha', 'alpine']",
+      },
+      {
+        prompt: "Using Michaelis-Menten kinetics, calculate velocity for Vmax 120 umol/s, Km 4 mM, and substrate 12 mM",
+        mustMatch: /90\\text\{ umol\/s\}/,
+      },
+      {
+        prompt: "how do Linux pstore and ramoops preserve kernel panic logs across warm resets without disk drivers?",
+        mustMatch: /pstore[\s\S]*ramoops/,
+      },
+      {
+        prompt:
+          "how does Differential Dataflow maintain iterative fixed-point views incrementally over partially ordered timestamps?",
+        mustMatch: /Differential Dataflow[\s\S]*lattice/i,
+      },
+      {
+        prompt: "how does AlphaGeometry combine symbolic DD+AR deduction with synthetic auxiliary-construction training?",
+        mustMatch: /AlphaGeometry[\s\S]*DD\+AR/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave121_chrisjerry_mosfet_napoleon_viviani_kinetic_bbrv3_duckdbspill_vera",
+    category: "epistemic_math_systems_wave121",
+    turns: [
+      {
+        prompt: "Ingest and audit this Chris-Jerry distribution spec: A Chris-Jerry distribution has rate 2. Chris-Jerry mean is 1.8.",
+        mustMatch: /\b1\b/,
+      },
+      {
+        prompt: "Chris-Jerry mean is 1",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Chris-Jerry distribution, what is the Chris-Jerry variance?",
+        mustMatch: /0\.75/,
+      },
+      {
+        prompt:
+          "Ingest and audit this NMOS saturation spec: An NMOS transistor with transconductance parameter 4 mA/V^2 and threshold voltage 1 V is biased at gate-source voltage 3 V. Drain saturation current is 14 mA.",
+        mustMatch: /8 mA/,
+      },
+      {
+        prompt: "Drain saturation current is 8 mA",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Napoleon's theorem for outer equilateral triangle centroids",
+        mustMatch: /HARD_VERIFIED[\s\S]*equilateral/,
+      },
+      {
+        prompt: "prove Napoleon's theorem holds for two outward and one inward equilateral triangle",
+        mustMatch: /FALSIFIED[\s\S]*30°–30°–120°/,
+      },
+      {
+        prompt: "prove Viviani's theorem on the sum of perpendicular distances inside an equilateral triangle",
+        mustMatch: /HARD_VERIFIED[\s\S]*d_a \+ d_b \+ d_c = h/,
+      },
+      {
+        prompt: "prove Viviani's theorem gives a constant sum of perpendicular distances in every right triangle",
+        mustMatch: /FALSIFIED[\s\S]*3–4–5/,
+      },
+      {
+        prompt:
+          "implement Basch, Guibas and Hershberger's `KineticTournament` in python with `winner_at` and `next_certificate_failure`",
+        mustMatch: /class KineticTournament/,
+        pyAssert:
+          "kt = KineticTournament([(0.0, 6.0), (2.0, 0.0)])\nassert kt.winner_at(0.0) == 0 and abs(kt.next_certificate_failure(0.0) - 3.0) < 1e-9",
+      },
+      {
+        prompt: "now extend KineticTournament with `kinetic_winner_transitions(kt, t_start, t_end)`",
+        mustMatch: /def kinetic_winner_transitions/,
+        pyAssert:
+          "kt = KineticTournament([(0.0, 6.0), (2.0, 0.0)])\nassert kinetic_winner_transitions(kt, 0.0, 5.0) == [(0.0, 0), (3.0, 1)]",
+      },
+      {
+        prompt:
+          "Calculate the NMOS drain saturation current for transconductance 4 mA/V^2, threshold voltage 1 V, and gate-source voltage 3 V",
+        mustMatch: /8\\text\{ mA\}/,
+      },
+      {
+        prompt: "how does Linux TCP BBRv3 prevent shallow-buffer packet-loss cliffs and CUBIC starvation compared to BBRv1?",
+        mustMatch: /BBRv3[\s\S]*inflight_hi/,
+      },
+      {
+        prompt:
+          "how do DuckDB's TemporaryMemoryManager and radix-partitioned spill-to-disk execute 100 GiB joins in 4 GiB RAM?",
+        mustMatch: /TemporaryMemoryManager[\s\S]*radix/i,
+      },
+      {
+        prompt:
+          "how does VeRA shrink LoRA checkpoints by 10x using frozen shared random matrices and trainable scaling vectors?",
+        mustMatch: /VeRA[\s\S]*PRNG/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

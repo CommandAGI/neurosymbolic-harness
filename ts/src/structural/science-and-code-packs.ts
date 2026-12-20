@@ -650,12 +650,22 @@ export function createChemistryAndBiologyPack(): KnowledgePack {
       }
 
       // Michaelis-Menten Enzyme Kinetics (+ optional competitive or noncompetitive inhibitor)
-      const vmax = Number(ctx.inputs.vmax ?? 120);   // uM/s
-      const km = Number(ctx.inputs.km ?? 25);        // uM
-      const s0 = Number(ctx.inputs.substrate_s ?? 50); // uM
+      const vmax = Number(ctx.inputs.vmax ?? 120);
+      const km = Number(ctx.inputs.km ?? 25);
+      const s0 = Number(ctx.inputs.substrate_s ?? 50);
       const inhI = Number(ctx.inputs.inhibitor_i ?? 0);
       const ki = Number(ctx.inputs.ki ?? 10);
       const inhType = String(ctx.inputs.inhibition_type ?? "none"); // none | competitive | noncompetitive
+      const rawRateUnit = String(ctx.inputs.rate_unit ?? "uM/s");
+      const rawConcUnit = String(ctx.inputs.conc_unit ?? "uM");
+      const texRateUnit =
+        rawRateUnit === "uM/s" || rawRateUnit === "μM/s"
+          ? "\\mu\\text{M/s}"
+          : `\\text{ ${rawRateUnit}}`;
+      const texConcUnit =
+        rawConcUnit === "uM" || rawConcUnit === "μM"
+          ? "\\mu\\text{M}"
+          : `\\text{ ${rawConcUnit}}`;
 
       if (vmax <= 0 || km <= 0 || s0 < 0) {
         return {
@@ -697,8 +707,12 @@ export function createChemistryAndBiologyPack(): KnowledgePack {
 
       const inhNote =
         inhType !== "none" && inhI > 0
-          ? `\n- **Inhibition Regime (\`${inhType}\`, $[I]=${inhI}\\,\\mu\\text{M}, K_i=${ki}\\,\\mu\\text{M}$):** $V_{\\max}^{\\text{app}} = ${effVmax.toFixed(2)}\\,\\mu\\text{M/s}$, $K_m^{\\text{app}} = ${effKm.toFixed(2)}\\,\\mu\\text{M}$`
+          ? `\n- **Inhibition Regime (\`${inhType}\`, $[I]=${inhI}\\,${texConcUnit}, K_i=${ki}\\,${texConcUnit}$):** $V_{\\max}^{\\text{app}} = ${effVmax.toFixed(2)}\\,${texRateUnit}$, $K_m^{\\text{app}} = ${effKm.toFixed(2)}\\,${texConcUnit}$`
           : "";
+      const v0Display =
+        Math.abs(v0 - Math.round(v0)) < 1e-9 && rawRateUnit !== "uM/s" && rawRateUnit !== "μM/s"
+          ? `$${Math.round(v0)}${texRateUnit}$`
+          : `${v0.toFixed(3)} $${texRateUnit}$`;
 
       ctx.beliefGraph.setActiveTaskFrame({
         frameId: `frame-mm-${ctx.beliefGraph.turnIndex}`,
@@ -715,6 +729,8 @@ export function createChemistryAndBiologyPack(): KnowledgePack {
           inhibitor_i: { name: "inhibitor_i", value: inhI, provenance: "user_explicit", confidence: 1.0 },
           ki: { name: "ki", value: ki, provenance: "user_explicit", confidence: 1.0 },
           inhibition_type: { name: "inhibition_type", value: inhType, provenance: "user_explicit", confidence: 1.0 },
+          rate_unit: { name: "rate_unit", value: rawRateUnit, provenance: "user_explicit", confidence: 1.0 },
+          conc_unit: { name: "conc_unit", value: rawConcUnit, provenance: "user_explicit", confidence: 1.0 },
           __last_primary_output: { name: "__last_primary_output", value: v0, provenance: "user_explicit", confidence: 1.0 },
         },
         missingRequiredSlots: [],
@@ -734,9 +750,9 @@ export function createChemistryAndBiologyPack(): KnowledgePack {
           primary_metric: Number(v0.toFixed(5)),
         },
         summary:
-          `**Michaelis–Menten Enzyme Kinetics ($V_{\\max} = ${vmax}\\,\\mu\\text{M/s}$, $K_m = ${km}\\,\\mu\\text{M}$, $[S]_0 = ${s0}\\,\\mu\\text{M}$):**\n\n` +
-          `- **Initial Reaction Velocity ($v_0$):** **${v0.toFixed(3)} $\\mu\\text{M/s}$** (**${(fracSat * 100).toFixed(1)}%** of uninhibited $V_{\\max}$)${inhNote}\n` +
-          `- **RK4 Depletion Trajectory ($t = 1.0\\,\\text{s}$):** $[S](1\\text{s}) = ${S.toFixed(3)}\\,\\mu\\text{M}$, $[P](1\\text{s}) = ${P.toFixed(3)}\\,\\mu\\text{M}$ (mass conservation $|[S]+[P]-[S]_0|/[S]_0 = ${maxDrift.toExponential(2)}$)`,
+          `**Michaelis–Menten Enzyme Kinetics ($V_{\\max} = ${vmax}\\,${texRateUnit}$, $K_m = ${km}\\,${texConcUnit}$, $[S]_0 = ${s0}\\,${texConcUnit}$):**\n\n` +
+          `- **Initial Reaction Velocity ($v_0$):** **${v0Display}** (**${(fracSat * 100).toFixed(1)}%** of uninhibited $V_{\\max}$)${inhNote}\n` +
+          `- **RK4 Depletion Trajectory ($t = 1.0\\,\\text{s}$):** $[S](1\\text{s}) = ${S.toFixed(3)}\\,${texConcUnit}$, $[P](1\\text{s}) = ${P.toFixed(3)}\\,${texConcUnit}$ (mass conservation $|[S]+[P]-[S]_0|/[S]_0 = ${maxDrift.toExponential(2)}$)`,
         epistemic_kind: "conditional_model",
         provenance_mode: "executable_reasoning",
         confidence: 0.99,

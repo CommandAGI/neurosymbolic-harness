@@ -1067,6 +1067,66 @@ export function trySolveWordProblem(prompt) {
             }
         }
     }
+    // Wave 119: Nernst Membrane Equilibrium Potential (`E = (61.54 / z) * log10([C]_out / [C]_in)` at 37 C) Solver!
+    if (/\bnernst\b[\s\S]*\b(?:potential|concentration|mm)\b/i.test(lo) && /\d/.test(prompt)) {
+        const outM = /\bextracellular(?:\s+concentration)?\s+(?:of\s+|is\s+)?(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const inM = /\bintracellular(?:\s+concentration)?\s+(?:of\s+|is\s+)?(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const zM = /\bz\s*=\s*([+-]?\d+)\b/i.exec(prompt);
+        if (outM && inM) {
+            const cOut = Number(outM[1]);
+            const cIn = Number(inM[1]);
+            const z = zM ? Number(zM[1]) : /\bdivalent|calcium|ca2\+/i.test(lo) ? 2 : /\bchloride|cl-/i.test(lo) ? -1 : 1;
+            if (cOut > 0 && cIn > 0 && z !== 0) {
+                const eMv = (61.54 / z) * Math.log10(cOut / cIn);
+                return {
+                    handled: true,
+                    route: "general:nernst_membrane_potential",
+                    answer: `Analyzing **Nernst Membrane Equilibrium Potential** ($[C]_{\\text{out}} = ${cOut}\\text{ mM}$, $[C]_{\\text{in}} = ${cIn}\\text{ mM}$, $z = ${z}$, $T = 37^\\circ\\text{C}$):\n\n` +
+                        `• **Reversal Potential ($E = \\frac{61.54\\text{ mV}}{z}\\log_{10}\\frac{[C]_{\\text{out}}}{[C]_{\\text{in}}}$):** $$E = \\mathbf{${eMv.toFixed(2)}\\text{ mV}}$$`,
+                };
+            }
+        }
+    }
+    // Wave 120: Michaelis-Menten Enzyme Reaction Velocity (`v = Vmax * [S] / (Km + [S])`) Solver!
+    if (/\bmichaelis[-\s]*menten\b|\bvmax\b[\s\S]*\bkm\b/i.test(lo) && /\d/.test(prompt)) {
+        const vmM = /\bv_?max\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*(umol\/s|µmol\/s|mmol\/s|mol\/s)\b/i.exec(prompt);
+        const kmM = /\bk_?m\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const sM = /\bsubstrate(?:\s+concentration)?\s*(?:\[s\])?\s*(?:=|is|of|at)?\s*(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        if (vmM && kmM && sM) {
+            const vmax = Number(vmM[1]);
+            const km = Number(kmM[1]);
+            const sub = Number(sM[1]);
+            if (vmax > 0 && km > 0 && sub >= 0) {
+                const v = (vmax * sub) / (km + sub);
+                return {
+                    handled: true,
+                    route: "general:michaelis_menten_kinetics",
+                    answer: `Analyzing **Michaelis–Menten Enzyme Kinetics** ($V_{\\max} = ${vmax}\\text{ ${vmM[2]}}$, $K_m = ${km}\\text{ mM}$, $[S] = ${sub}\\text{ mM}$):\n\n` +
+                        `• **Catalytic Velocity ($v = \\frac{V_{\\max}[S]}{K_m + [S]}$):** $$v = \\mathbf{${Number(v.toFixed(2))}\\text{ ${vmM[2]}}}$$`,
+                };
+            }
+        }
+    }
+    // Wave 121: MOSFET Square-Law Saturation Drain Current (`I_D = 0.5 * k_n * (V_GS - V_th)^2`) Solver!
+    if (/\b(?:mosfet|nmos)\b[\s\S]*\b(?:saturation|drain\s+current|transconductance)\b/i.test(lo) && /\d/.test(prompt)) {
+        const knM = /\b(\d+(?:\.\d+)?)\s*ma\/v\^?2\b/i.exec(prompt);
+        const vthM = /\bthreshold(?:\s+voltage)?\s*(?:v_?th)?\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+        const vgsM = /\bgate[-\s]*source(?:\s+voltage)?\s*(?:v_?gs)?\s*(?:=|is|of|at)?\s*(\d+(?:\.\d+)?)\s*v\b/i.exec(prompt);
+        if (knM && vthM && vgsM) {
+            const kn = Number(knM[1]);
+            const vth = Number(vthM[1]);
+            const vgs = Number(vgsM[1]);
+            const idMa = vgs > vth ? 0.5 * kn * Math.pow(vgs - vth, 2) : 0;
+            const gm = vgs > vth ? kn * (vgs - vth) : 0;
+            return {
+                handled: true,
+                route: "general:mosfet_saturation_drain_current",
+                answer: `Analyzing **NMOS Square-Law Saturation** ($k_n = ${kn}\\text{ mA/V}^2$, $V_{th} = ${vth}\\text{ V}$, $V_{GS} = ${vgs}\\text{ V}$):\n\n` +
+                    `• **Drain Saturation Current ($I_D = \\tfrac{1}{2}k_n(V_{GS} - V_{th})^2$):** $$I_D = \\mathbf{${Number(idMa.toFixed(4))}\\text{ mA}}$$` +
+                    `\n• **Small-Signal Transconductance ($g_m = k_n(V_{GS} - V_{th})$):** **${Number(gm.toFixed(4))} mA/V**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

@@ -129,7 +129,7 @@ export function buildGroundedFactHypothesis(prompt, docs) {
         /\bwho\s+(?:created|invented|made|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\b/i.test(prompt)) {
         const PERSON_PAT = "([A-Z][a-zA-Z.-]+(?:\\s+(?:van|von|de|da|del|la|le|[A-Z]\\.|[A-Z][a-zA-Z.-]+)){1,3})";
         const activeCreatorRe = new RegExp(`(?:named\\s+)?${PERSON_PAT}\\s+(?:made|created|invented|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\\b`);
-        const passiveCreatorRe = new RegExp(`\\b(?:made|created|invented|developed|designed|founded|written|authored|painted|composed|directed|discovered|built)\\s+(?:in\\s+\\d{4}\\s+)?by\\s+(?:[a-z]+\\s+){0,3}${PERSON_PAT}`);
+        const passiveCreatorRe = new RegExp(`\\b(?:made|created|invented|developed|designed|founded|written|authored|painted|composed|directed|discovered|built)\\s+(?:(?:in|around|circa|first|originally)\\s+[a-zA-Z0-9\\s-]{1,28}?\\s+)?by\\s+(?:[a-z]+\\s+){0,3}${PERSON_PAT}`);
         const workByCreatorRe = new RegExp(`\\b(?:play|tragedy|comedy|drama|novel|novella|book|poem|epic|story|opera|symphony|concerto|sonata|painting|fresco|sculpture|film|movie|song|album|treatise|manifesto|algorithm|protocol|kernel|language|library|framework|architecture|theory)\\s+by\\s+${PERSON_PAT}`);
         for (const d of docs) {
             const sents = d.definition.split(/(?<=[.!?])\s+/);

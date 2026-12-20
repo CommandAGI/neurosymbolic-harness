@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 17296;
+  const totalFamilies = 17860;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 184;
+    const kind = i % 190;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2897,7 +2897,7 @@ async function main() {
           family: "rama_distribution_mean_and_repair",
         });
       }
-    } else {
+    } else if (kind === 183) {
       // 184. Acoustic Impedance Reflection Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `An ultrasound wave crosses from tissue impedance 1.5 MRayl into bone impedance 6.0 MRayl. Acoustic intensity reflectance is 52%.`;
@@ -2910,6 +2910,96 @@ async function main() {
             [`Acoustic intensity reflectance is 36%`, r2.answer],
           ],
           family: "acoustic_impedance_reflection_and_repair",
+        });
+      }
+    } else if (kind === 184) {
+      // 185. Janardan Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Janardan distribution has rate 1 and scale 1. Janardan mean is 2.4.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Janardan mean is 1.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Janardan distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Janardan mean is 1.5`, r2.answer],
+          ],
+          family: "janardan_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 185) {
+      // 186. Nernst Membrane Equilibrium Potential Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A monovalent potassium ion has extracellular concentration 15 mM and intracellular concentration 150 mM at 37 C. Nernst equilibrium potential is -42 mV.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Nernst equilibrium potential is -61.54 mV`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Nernst ion spec: ${passage}`, conciseReportReply(r1)],
+            [`Nernst equilibrium potential is -61.54 mV`, r2.answer],
+          ],
+          family: "nernst_membrane_potential_and_repair",
+        });
+      }
+    } else if (kind === 186) {
+      // 187. Shukla Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Shukla distribution has rate 2 and mixing weight 3. Shukla mean is 1.4.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Shukla mean is 0.8`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Shukla distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Shukla mean is 0.8`, r2.answer],
+          ],
+          family: "shukla_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 187) {
+      // 188. Michaelis-Menten Enzyme Reaction Velocity Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An enzyme with Vmax 120 umol/s and Km 4 mM reacts at substrate concentration 12 mM. Enzyme reaction rate is 65 umol/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Enzyme reaction rate is 90 umol/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Michaelis-Menten enzyme spec: ${passage}`, conciseReportReply(r1)],
+            [`Enzyme reaction rate is 90 umol/s`, r2.answer],
+          ],
+          family: "michaelis_menten_velocity_and_repair",
+        });
+      }
+    } else if (kind === 188) {
+      // 189. Chris-Jerry Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Chris-Jerry distribution has rate 2. Chris-Jerry mean is 1.8.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Chris-Jerry mean is 1`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Chris-Jerry distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Chris-Jerry mean is 1`, r2.answer],
+          ],
+          family: "chris_jerry_distribution_mean_and_repair",
+        });
+      }
+    } else {
+      // 190. MOSFET Square-Law Saturation Drain Current Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An NMOS transistor with transconductance parameter 4 mA/V^2 and threshold voltage 1 V is biased at gate-source voltage 3 V. Drain saturation current is 14 mA.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Drain saturation current is 8 mA`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this NMOS saturation spec: ${passage}`, conciseReportReply(r1)],
+            [`Drain saturation current is 8 mA`, r2.answer],
+          ],
+          family: "mosfet_saturation_current_and_repair",
         });
       }
     }

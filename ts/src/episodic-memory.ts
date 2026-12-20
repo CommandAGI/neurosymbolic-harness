@@ -322,7 +322,7 @@ export function resolveEpisodicMemory(
   if (/\b(?:he|she|him|her)\b/i.test(lo) && /^(?:when|where|who|how\s+old|what\s+did)\b/i.test(lo)) {
     let personName: string | null = null;
     const PERSON_BOLD_RE = /\*\*([A-Z][a-zA-Z.-]+(?:,?\s+(?:van|von|de|da|del|la|le|of|[A-Z]\.|[A-Z][a-zA-Z.-]+)){1,5})\*\*/;
-    const BIO_CUE_RE = /\b(?:born|died|was\s+an?|is\s+an?|created|invented|made|developed|founded|wrote|discovered|\d{4})\b/i;
+    const BIO_CUE_RE = /\b(?:born|died|was\s+an?|is\s+an?|created|invented|made|developed|founded|wrote|authored|painted|composed|directed|discovered|\d{4})\b/i;
     // Check the immediately preceding assistant turn first (if biographical/creator), then the immediately preceding user "who is/was X" question!
     if (lastAssistantTurn && BIO_CUE_RE.test(lastAssistantTurn.text)) {
       const bm = PERSON_BOLD_RE.exec(lastAssistantTurn.text);
