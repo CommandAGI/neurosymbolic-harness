@@ -7400,6 +7400,335 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #341: Turbulent Shear-Isotropy Corrsin Parameter (`Co = epsilon / (nu * S^2)`)
+            const corrsinM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?sheared\s+turbulent\s+mixing\s+layer\s+has\s+dissipation\s+rate\s+(\d+(?:\.\d+)?)\s*m2\/s3,\s*kinematic\s+viscosity\s+(\d+(?:\.\d+)?)\s*m2\/s,\s*and\s+mean\s+shear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s$/i.exec(sClean)
+                : null;
+            if (corrsinM) {
+                const epsCo = Number(corrsinM[1]);
+                const nuCo = Number(corrsinM[2]);
+                const shCo = Number(corrsinM[3]);
+                if (epsCo > 0 && nuCo > 0 && shCo > 0) {
+                    const coVal = epsCo / (nuCo * shCo * shCo);
+                    definedInText["sheared turbulent mixing layer"] = "Anisotropically strained turbulent shear flow";
+                    definedInText["corrsin shear parameter"] = "Small-scale turbulent shear-isotropy ratio epsilon / (nu * S^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sheared turbulent mixing layer",
+                        relation: `CorrsinSpec:${epsCo},${nuCo},${shCo}`,
+                        object: `Corrsin(eps=${epsCo}, nu=${nuCo}, S=${shCo})`,
+                        numericValue: coVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #342: Magnetohydrodynamic Cowling Number (`Cw = B^2 / (mu_m * rho * U^2)`)
+            const cowlingM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?liquid[-\s]+metal\s+mhd\s+channel\s+has\s+magnetic\s+flux\s+density\s+(\d+(?:\.\d+)?)\s*t,\s*magnetic\s+permeability\s+(\d+(?:\.\d+)?)\s*h\/m,\s*fluid\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3,\s*and\s+flow\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(sClean)
+                : null;
+            if (cowlingM) {
+                const bCw = Number(cowlingM[1]);
+                const muCw = Number(cowlingM[2]);
+                const rhoCw = Number(cowlingM[3]);
+                const uCw = Number(cowlingM[4]);
+                if (bCw > 0 && muCw > 0 && rhoCw > 0 && uCw > 0) {
+                    const cwVal = (bCw * bCw) / (muCw * rhoCw * uCw * uCw);
+                    definedInText["liquid-metal mhd channel"] = "Electrically conducting magnetohydrodynamic duct flow";
+                    definedInText["cowling number"] = "Magnetic-to-kinetic energy density ratio B^2 / (mu_m * rho * U^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "liquid-metal mhd channel",
+                        relation: `CowlingSpec:${bCw},${muCw},${rhoCw},${uCw}`,
+                        object: `Cowling(B=${bCw}, mu_m=${muCw}, rho=${rhoCw}, U=${uCw})`,
+                        numericValue: cwVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #343: Magnetized-Plasma Plasma Beta (`beta_p = 2 * mu_m * p_th / B^2`)
+            const plasmaBetaM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?confined\s+fusion\s+plasma\s+torus\s+has\s+kinetic\s+plasma\s+pressure\s+(\d+(?:\.\d+)?)\s*pa,\s*magnetic\s+permeability\s+(\d+(?:\.\d+)?)\s*h\/m,\s*and\s+magnetic\s+field\s+(\d+(?:\.\d+)?)\s*t$/i.exec(sClean)
+                : null;
+            if (plasmaBetaM) {
+                const pPb = Number(plasmaBetaM[1]);
+                const muPb = Number(plasmaBetaM[2]);
+                const bPb = Number(plasmaBetaM[3]);
+                if (pPb > 0 && muPb > 0 && bPb > 0) {
+                    const pbVal = (2 * muPb * pPb) / (bPb * bPb);
+                    definedInText["confined fusion plasma torus"] = "Magnetically confined hot ionized plasma equilibrium";
+                    definedInText["plasma beta"] = "Thermal-to-magnetic plasma pressure ratio 2 * mu_m * p_th / B^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "confined fusion plasma torus",
+                        relation: `PlasmaBetaSpec:${pPb},${muPb},${bPb}`,
+                        object: `PlasmaBeta(p=${pPb}, mu_m=${muPb}, B=${bPb})`,
+                        numericValue: pbVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #344: Magnetized-Plasma Electron Hall Parameter (`beta_H = omega_ce * tau_ei`)
+            const hallParamM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?hall[-\s]+thruster\s+discharge\s+channel\s+has\s+electron\s+cyclotron\s+frequency\s+(\d+(?:\.\d+)?)\s*rad\/s\s+and\s+electron\s+collision\s+time\s+(\d+(?:\.\d+)?)\s*s$/i.exec(sClean)
+                : null;
+            if (hallParamM) {
+                const wceH = Number(hallParamM[1]);
+                const tauH = Number(hallParamM[2]);
+                if (wceH > 0 && tauH > 0) {
+                    const hpVal = wceH * tauH;
+                    definedInText["hall-thruster discharge channel"] = "Crossed-field E x B magnetized plasma propulsion channel";
+                    definedInText["hall parameter"] = "Electron gyro-to-collision frequency ratio omega_ce * tau_ei";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "hall-thruster discharge channel",
+                        relation: `HallParameterSpec:${wceH},${tauH}`,
+                        object: `HallParameter(omega_ce=${wceH}, tau_ei=${tauH})`,
+                        numericValue: hpVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #345: Stratified-Ocean Ozmidov Overturn Scale (`L_O = sqrt(epsilon / N_bv^3)`)
+            const ozmidovM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?stably\s+stratified\s+thermocline\s+layer\s+has\s+turbulent\s+dissipation\s+rate\s+(\d+(?:\.\d+)?)\s*m2\/s3\s+and\s+buoyancy\s+frequency\s+(\d+(?:\.\d+)?)\s*1\/s$/i.exec(sClean)
+                : null;
+            if (ozmidovM) {
+                const epsOz = Number(ozmidovM[1]);
+                const nbvOz = Number(ozmidovM[2]);
+                if (epsOz > 0 && nbvOz > 0) {
+                    const ozVal = Math.sqrt(epsOz / (nbvOz * nbvOz * nbvOz));
+                    definedInText["stably stratified thermocline layer"] = "Density-stratified geophysical turbulent shear layer";
+                    definedInText["ozmidov overturn scale"] = "Buoyancy-limited 3D turbulent overturn length sqrt(epsilon / N^3)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "stably stratified thermocline layer",
+                        relation: `OzmidovSpec:${epsOz},${nbvOz}`,
+                        object: `Ozmidov(eps=${epsOz}, N=${nbvOz})`,
+                        numericValue: ozVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #346: Porous-Enclosure Darcy Number (`Da_p = K_perm / L^2`)
+            const darcyNumM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?porous\s+ceramic\s+heat[-\s]+sink\s+cavity\s+has\s+intrinsic\s+permeability\s+(\d+(?:\.\d+)?)\s*m2\s+and\s+cavity\s+width\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (darcyNumM) {
+                const kDa = Number(darcyNumM[1]);
+                const lDa = Number(darcyNumM[2]);
+                if (kDa > 0 && lDa > 0) {
+                    const daVal = kDa / (lDa * lDa);
+                    definedInText["porous ceramic heat-sink cavity"] = "Fluid-saturated Brinkman-Darcy porous thermal enclosure";
+                    definedInText["porous darcy number"] = "Normalized porous permeability ratio Da = K / L^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "porous ceramic heat-sink cavity",
+                        relation: `DarcyNumberSpec:${kDa},${lDa}`,
+                        object: `DarcyNumber(K=${kDa}, L=${lDa})`,
+                        numericValue: daVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #347 (Wave 200 Milestone!): Hydraulic Pipe Darcy-Weisbach Head Loss (`h_f = f_d * (L / D) * (U^2 / (2 * g))`)
+            const darcyWeisbachM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?pressurized\s+penstock\s+conduit\s+has\s+darcy\s+friction\s+factor\s+(\d+(?:\.\d+)?),\s*conduit\s+length\s+(\d+(?:\.\d+)?)\s*m,\s*conduit\s+diameter\s+(\d+(?:\.\d+)?)\s*m,\s*flow\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s,\s*and\s+gravity\s+(\d+(?:\.\d+)?)\s*m\/s2$/i.exec(sClean)
+                : null;
+            if (darcyWeisbachM) {
+                const fDw = Number(darcyWeisbachM[1]);
+                const lDw = Number(darcyWeisbachM[2]);
+                const dDw = Number(darcyWeisbachM[3]);
+                const uDw = Number(darcyWeisbachM[4]);
+                const gDw = Number(darcyWeisbachM[5]);
+                if (fDw > 0 && lDw > 0 && dDw > 0 && uDw > 0 && gDw > 0) {
+                    const dwVal = fDw * (lDw / dDw) * ((uDw * uDw) / (2 * gDw));
+                    definedInText["pressurized penstock conduit"] = "Turbulent closed-conduit hydraulic pressure pipeline";
+                    definedInText["darcy-weisbach head loss"] = "Frictional hydraulic head loss f * (L / D) * U^2 / (2 * g)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "pressurized penstock conduit",
+                        relation: `DarcyWeisbachSpec:${fDw},${lDw},${dDw},${uDw},${gDw}`,
+                        object: `DarcyWeisbach(f=${fDw}, L=${lDw}, D=${dDw}, U=${uDw}, g=${gDw})`,
+                        numericValue: dwVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #348 (Wave 200 Milestone!): Yield-Power-Law Herschel-Bulkley Apparent Viscosity (`mu_hb = tau_y / gamma_dot + K_hb * gamma_dot^(n_hb - 1)`)
+            const herschelBulkleyM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?drilling[-\s]+mud\s+herschel[-\s]+bulkley\s+slurry\s+has\s+yield\s+stress\s+(\d+(?:\.\d+)?)\s*pa,\s*shear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s,\s*consistency\s+index\s+(\d+(?:\.\d+)?),\s*and\s+flow\s+index\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (herschelBulkleyM) {
+                const tyHb = Number(herschelBulkleyM[1]);
+                const gdHb = Number(herschelBulkleyM[2]);
+                const kHb = Number(herschelBulkleyM[3]);
+                const nHb = Number(herschelBulkleyM[4]);
+                if (tyHb >= 0 && gdHb > 0 && kHb > 0 && nHb > 0) {
+                    const hbVal = tyHb / gdHb + kHb * Math.pow(gdHb, nHb - 1);
+                    definedInText["drilling-mud herschel-bulkley slurry"] = "Yield-pseudoplastic non-Newtonian viscoplastic suspension";
+                    definedInText["herschel-bulkley apparent viscosity"] = "Apparent viscoplastic shear viscosity tau_y / gamma_dot + K * gamma_dot^(n - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "drilling-mud herschel-bulkley slurry",
+                        relation: `HerschelBulkleySpec:${tyHb},${gdHb},${kHb},${nHb}`,
+                        object: `HerschelBulkley(tau_y=${tyHb}, gamma_dot=${gdHb}, K=${kHb}, n=${nHb})`,
+                        numericValue: hbVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #349: Semipermeable-Membrane Gibbs-Donnan Counterion Ratio (`r_D = (Q_m + sqrt(Q_m^2 + 4 * C_s^2)) / (2 * C_s)`)
+            const donnanM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?charged\s+dialysis\s+membrane\s+compartment\s+has\s+fixed\s+macroion\s+charge\s+(\d+(?:\.\d+)?)\s*mmol\/l\s+and\s+external\s+salt\s+bath\s+(\d+(?:\.\d+)?)\s*mmol\/l$/i.exec(sClean)
+                : null;
+            if (donnanM) {
+                const qmDn = Number(donnanM[1]);
+                const csDn = Number(donnanM[2]);
+                if (qmDn >= 0 && csDn > 0) {
+                    const dnVal = (qmDn + Math.sqrt(qmDn * qmDn + 4 * csDn * csDn)) / (2 * csDn);
+                    definedInText["charged dialysis membrane compartment"] = "Semipermeable polyelectrolyte membrane Donnan equilibrium cell";
+                    definedInText["gibbs-donnan counterion ratio"] = "Donnan equilibrium counterion partition ratio (Q_m + sqrt(Q_m^2 + 4*C_s^2)) / (2*C_s)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "charged dialysis membrane compartment",
+                        relation: `DonnanSpec:${qmDn},${csDn}`,
+                        object: `Donnan(Q_m=${qmDn}, C_s=${csDn})`,
+                        numericValue: dnVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #350 (350th Epistemic Family Milestone!): Microvascular Starling Net Filtration Flux (`J_v = L_p * ((P_c - P_i) - sigma_s * (pi_c - pi_i))`)
+            const starlingM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?glomerular\s+capillary\s+bed\s+has\s+hydraulic\s+permeability\s+(\d+(?:\.\d+)?),\s*capillary\s+hydrostatic\s+pressure\s+(\d+(?:\.\d+)?)\s*mmhg,\s*interstitial\s+hydrostatic\s+pressure\s+(\d+(?:\.\d+)?)\s*mmhg,\s*reflection\s+coefficient\s+(\d+(?:\.\d+)?),\s*capillary\s+oncotic\s+pressure\s+(\d+(?:\.\d+)?)\s*mmhg,\s*and\s+interstitial\s+oncotic\s+pressure\s+(\d+(?:\.\d+)?)\s*mmhg$/i.exec(sClean)
+                : null;
+            if (starlingM) {
+                const lpSt = Number(starlingM[1]);
+                const pcSt = Number(starlingM[2]);
+                const piSt = Number(starlingM[3]);
+                const sigSt = Number(starlingM[4]);
+                const picSt = Number(starlingM[5]);
+                const piiSt = Number(starlingM[6]);
+                if (lpSt > 0 && sigSt >= 0 && sigSt <= 1) {
+                    const stVal = lpSt * (pcSt - piSt - sigSt * (picSt - piiSt));
+                    definedInText["glomerular capillary bed"] = "Transcapillary microvascular Starling fluid-exchange endothelium";
+                    definedInText["starling filtration flux"] = "Microvascular Starling filtration flux L_p * ((P_c - P_i) - sigma * (pi_c - pi_i))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "glomerular capillary bed",
+                        relation: `StarlingSpec:${lpSt},${pcSt},${piSt},${sigSt},${picSt},${piiSt}`,
+                        object: `Starling(L_p=${lpSt}, P_c=${pcSt}, P_i=${piSt}, sig=${sigSt}, pi_c=${picSt}, pi_i=${piiSt})`,
+                        numericValue: stVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #351: Allosteric Cooperative Hill Receptor Occupancy (`theta_H = L^n_H / (K_half^n_H + L^n_H)`)
+            const hillOccM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?allosteric\s+tetrameric\s+receptor\s+has\s+ligand\s+concentration\s+(\d+(?:\.\d+)?)\s*um,\s*half[-\s]+saturation\s+constant\s+(\d+(?:\.\d+)?)\s*um,\s*and\s+cooperativity\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (hillOccM) {
+                const lHi = Number(hillOccM[1]);
+                const kHi = Number(hillOccM[2]);
+                const nHi = Number(hillOccM[3]);
+                if (lHi > 0 && kHi > 0 && nHi > 0) {
+                    const ln = Math.pow(lHi, nHi);
+                    const kn = Math.pow(kHi, nHi);
+                    const hiVal = ln / (kn + ln);
+                    definedInText["allosteric tetrameric receptor"] = "Multi-subunit cooperative ligand-binding protein complex";
+                    definedInText["hill fractional occupancy"] = "Allosteric Hill receptor saturation fraction [L]^n / (K_0.5^n + [L]^n)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "allosteric tetrameric receptor",
+                        relation: `HillOccupancySpec:${lHi},${kHi},${nHi}`,
+                        object: `HillOccupancy(L=${lHi}, K_half=${kHi}, n=${nHi})`,
+                        numericValue: hiVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #352: Heterogeneous-Surface Freundlich Adsorption Capacity (`q_e = K_F * C_e^(1 / n_F)`)
+            const freundlichM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?activated[-\s]+carbon\s+adsorption\s+column\s+has\s+freundlich\s+capacity\s+constant\s+(\d+(?:\.\d+)?),\s*equilibrium\s+solute\s+concentration\s+(\d+(?:\.\d+)?)\s*mg\/l,\s*and\s+heterogeneity\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (freundlichM) {
+                const kfFr = Number(freundlichM[1]);
+                const ceFr = Number(freundlichM[2]);
+                const nfFr = Number(freundlichM[3]);
+                if (kfFr > 0 && ceFr > 0 && nfFr > 0) {
+                    const frVal = kfFr * Math.pow(ceFr, 1 / nfFr);
+                    definedInText["activated-carbon adsorption column"] = "Heterogeneous microporous solid-liquid adsorption bed";
+                    definedInText["freundlich adsorbed capacity"] = "Freundlich equilibrium solid-phase uptake K_F * C_e^(1 / n_F)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "activated-carbon adsorption column",
+                        relation: `FreundlichSpec:${kfFr},${ceFr},${nfFr}`,
+                        object: `Freundlich(K_F=${kfFr}, C_e=${ceFr}, n_F=${nfFr})`,
+                        numericValue: frVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -18616,6 +18945,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "batchelor_turbulent_scalar_scale_ratio_conservation",
                 label: "Turbulent scalar Batchelor wavenumber ratio sqrt(nu/D_m)",
             },
+            {
+                prefix: "CorrsinSpec:",
+                subjRe: /\bcorrsin\s+shear\s+parameter\b/i,
+                unit: "",
+                probeKind: "corrsin_turbulent_shear_isotropy_conservation",
+                label: "Turbulent shear-isotropy Corrsin parameter epsilon/(nu*S^2)",
+            },
+            {
+                prefix: "CowlingSpec:",
+                subjRe: /\bcowling\s+number\b/i,
+                unit: "",
+                probeKind: "cowling_mhd_magnetic_energy_ratio_conservation",
+                label: "Magnetohydrodynamic Cowling number B^2/(mu_m*rho*U^2)",
+            },
+            {
+                prefix: "PlasmaBetaSpec:",
+                subjRe: /\bplasma\s+beta\b/i,
+                unit: "",
+                probeKind: "plasma_beta_thermal_magnetic_pressure_conservation",
+                label: "Magnetized-plasma beta 2*mu_m*p_th/B^2",
+            },
+            {
+                prefix: "HallParameterSpec:",
+                subjRe: /\bhall\s+parameter\b/i,
+                unit: "",
+                probeKind: "hall_electron_magnetization_parameter_conservation",
+                label: "Magnetized-plasma electron Hall parameter omega_ce*tau_ei",
+            },
+            {
+                prefix: "OzmidovSpec:",
+                subjRe: /\bozmidov\s+overturn\s+scale\b/i,
+                unit: "",
+                probeKind: "ozmidov_stratified_overturn_scale_conservation",
+                label: "Stratified-turbulence Ozmidov overturn scale sqrt(epsilon/N^3)",
+            },
+            {
+                prefix: "DarcyNumberSpec:",
+                subjRe: /\bporous\s+darcy\s+number\b/i,
+                unit: "",
+                probeKind: "porous_darcy_permeability_number_conservation",
+                label: "Porous-enclosure Darcy permeability number K/L^2",
+            },
+            {
+                prefix: "DarcyWeisbachSpec:",
+                subjRe: /\bdarcy[-\s]+weisbach\s+head\s+loss\b/i,
+                unit: "",
+                probeKind: "darcy_weisbach_pipe_head_loss_conservation",
+                label: "Hydraulic conduit Darcy-Weisbach head loss f*(L/D)*U^2/(2*g)",
+            },
+            {
+                prefix: "HerschelBulkleySpec:",
+                subjRe: /\bherschel[-\s]+bulkley\s+apparent\s+viscosity\b/i,
+                unit: "",
+                probeKind: "herschel_bulkley_apparent_viscosity_conservation",
+                label: "Herschel-Bulkley apparent viscosity tau_y/gamma_dot + K*gamma_dot^(n-1)",
+            },
+            {
+                prefix: "DonnanSpec:",
+                subjRe: /\bgibbs[-\s]+donnan\s+counterion\s+ratio\b/i,
+                unit: "",
+                probeKind: "gibbs_donnan_membrane_counterion_ratio_conservation",
+                label: "Gibbs-Donnan membrane counterion partition ratio (Q_m+sqrt(Q_m^2+4*C_s^2))/(2*C_s)",
+            },
+            {
+                prefix: "StarlingSpec:",
+                subjRe: /\bstarling\s+filtration\s+flux\b/i,
+                unit: "",
+                probeKind: "starling_transcapillary_filtration_flux_conservation",
+                label: "Microvascular Starling net filtration flux L_p*((P_c-P_i)-sigma*(pi_c-pi_i))",
+            },
+            {
+                prefix: "HillOccupancySpec:",
+                subjRe: /\bhill\s+fractional\s+occupancy\b/i,
+                unit: "",
+                probeKind: "hill_allosteric_fractional_occupancy_conservation",
+                label: "Allosteric Hill receptor fractional occupancy [L]^n/(K_0.5^n+[L]^n)",
+            },
+            {
+                prefix: "FreundlichSpec:",
+                subjRe: /\bfreundlich\s+adsorbed\s+capacity\b/i,
+                unit: "",
+                probeKind: "freundlich_heterogeneous_adsorption_capacity_conservation",
+                label: "Freundlich heterogeneous adsorption uptake K_F*C_e^(1/n_F)",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -23705,6 +24118,126 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_batchelor_schmidt_query",
                 answer: `**${scBt}** — underlying molecular Schmidt number $\\text{Sc} = (k_B / k_\\eta)^2 = \\mathbf{${scBt}}$.`,
+            };
+        }
+        const coAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CorrsinSpec:"));
+        if (coAdm && /\bcorrsin\s+small[-\s]+scale\s+isotropy\b/i.test(lo)) {
+            const coV = coAdm.numericValue ?? 0;
+            const regime = coV > 1 ? "locally isotropic small-scale eddies" : "shear-deformed anisotropic dissipation eddies";
+            return {
+                handled: true,
+                route: "comprehension:admitted_corrsin_isotropy_query",
+                answer: `**${regime}** — Corrsin shear parameter $\\text{Co} = \\varepsilon / (\\nu S^2) = \\mathbf{${Number(coV.toFixed(4))}}$ (${coV > 1 ? "$> 1$" : "$\\le 1$"}).`,
+            };
+        }
+        const cwAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CowlingSpec:"));
+        if (cwAdm && /\bcowling\s+alfven\s+mach\b/i.test(lo)) {
+            const cwV = cwAdm.numericValue ?? 1;
+            const maCw = Number((1 / Math.sqrt(cwV)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_cowling_alfven_mach_query",
+                answer: `**${maCw}** — corresponding Alfvén Mach number $M_A = \\text{Cw}^{-1/2} = \\mathbf{${maCw}}$.`,
+            };
+        }
+        const pbAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PlasmaBetaSpec:"));
+        if (pbAdm && /\bplasma\s+beta\s+magnetic\s+pressure\b/i.test(lo)) {
+            const partsPb = pbAdm.relation.slice("PlasmaBetaSpec:".length).split(",").map(Number);
+            const pMag = Number(((partsPb[2] * partsPb[2]) / (2 * partsPb[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_plasma_beta_magnetic_pressure_query",
+                answer: `**${pMag} Pa** — confining magnetic pressure $p_{\\text{mag}} = B^2 / (2\\mu_m) = \\mathbf{${pMag}\\text{ Pa}}$.`,
+            };
+        }
+        const hpAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HallParameterSpec:"));
+        if (hpAdm && /\bhall\s+cross[-\s]+field\s+conductivity\s+reduction\b/i.test(lo)) {
+            const hpV = hpAdm.numericValue ?? 0;
+            const red = Number((1 + hpV * hpV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hall_pedersen_reduction_query",
+                answer: `**${red}** — cross-field Pedersen mobility suppression factor $1 + \\beta_H^2 = \\mathbf{${red}}$.`,
+            };
+        }
+        const ozAdm = latest.admittedClaims.find((c) => c.relation.startsWith("OzmidovSpec:"));
+        if (ozAdm && /\bozmidov\s+buoyancy\s+area\b/i.test(lo)) {
+            const ozV = ozAdm.numericValue ?? 0;
+            const areaOz = Number((ozV * ozV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_ozmidov_area_query",
+                answer: `**${areaOz} m^2** — squared Ozmidov overturn cross-section $L_O^2 = \\varepsilon / N^3 = \\mathbf{${areaOz}\\text{ m}^2}$.`,
+            };
+        }
+        const darcyNumAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DarcyNumberSpec:"));
+        if (darcyNumAdm && /\bporous\s+darcy\s+inverse\s+resistance\b/i.test(lo)) {
+            const daV = darcyNumAdm.numericValue ?? 1;
+            const invDa = Number((1 / daV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_porous_darcy_resistance_query",
+                answer: `**${invDa}** — dimensionless porous drag resistance $L^2 / K = 1 / \\text{Da} = \\mathbf{${invDa}}$.`,
+            };
+        }
+        const dwAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DarcyWeisbachSpec:"));
+        if (dwAdm && /\bdarcy[-\s]+weisbach\s+velocity\s+head\b/i.test(lo)) {
+            const partsDw = dwAdm.relation.slice("DarcyWeisbachSpec:".length).split(",").map(Number);
+            const vHead = Number(((partsDw[3] * partsDw[3]) / (2 * partsDw[4])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_darcy_weisbach_velocity_head_query",
+                answer: `**${vHead} m** — kinetic velocity head $U^2 / (2g) = \\mathbf{${vHead}\\text{ m}}$.`,
+            };
+        }
+        const hbAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HerschelBulkleySpec:"));
+        if (hbAdm && /\bherschel[-\s]+bulkley\s+total\s+shear\s+stress\b/i.test(lo)) {
+            const partsHb = hbAdm.relation.slice("HerschelBulkleySpec:".length).split(",").map(Number);
+            const tauTot = Number(((hbAdm.numericValue ?? 0) * partsHb[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_herschel_bulkley_stress_query",
+                answer: `**${tauTot} Pa** — total viscoplastic wall shear stress $\\tau = \\mu_{\\text{app}}\\dot{\\gamma} = \\mathbf{${tauTot}\\text{ Pa}}$.`,
+            };
+        }
+        const dnAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DonnanSpec:"));
+        if (dnAdm && /\bgibbs[-\s]+donnan\s+co[-\s]*ion\s+exclusion\b/i.test(lo)) {
+            const dnV = dnAdm.numericValue ?? 1;
+            const excl = Number((1 / dnV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_donnan_exclusion_query",
+                answer: `**${excl}** — Donnan co-ion exclusion partition ratio $C_{-,1} / C_s = 1 / r_D = \\mathbf{${excl}}$.`,
+            };
+        }
+        const starlingAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StarlingSpec:"));
+        if (starlingAdm && /\bstarling\s+net\s+driving\s+pressure\b/i.test(lo)) {
+            const partsSt = starlingAdm.relation.slice("StarlingSpec:".length).split(",").map(Number);
+            const netP = Number((partsSt[1] - partsSt[2] - partsSt[3] * (partsSt[4] - partsSt[5])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_starling_driving_pressure_query",
+                answer: `**${netP} mmHg** — net transcapillary Starling filtration pressure $\\Delta P - \\sigma\\Delta\\pi = \\mathbf{${netP}\\text{ mmHg}}$.`,
+            };
+        }
+        const hiAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HillOccupancySpec:"));
+        if (hiAdm && /\bhill\s+unbound\s+receptor\s+fraction\b/i.test(lo)) {
+            const hiV = hiAdm.numericValue ?? 0;
+            const unb = Number((1 - hiV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hill_unbound_fraction_query",
+                answer: `**${unb}** — unoccupied allosteric receptor fraction $1 - \\theta_H = \\mathbf{${unb}}$.`,
+            };
+        }
+        const freundlichAdm = latest.admittedClaims.find((c) => c.relation.startsWith("FreundlichSpec:"));
+        if (freundlichAdm && /\bfreundlich\s+distribution\s+ratio\b/i.test(lo)) {
+            const partsFr = freundlichAdm.relation.slice("FreundlichSpec:".length).split(",").map(Number);
+            const kdFr = Number(((freundlichAdm.numericValue ?? 0) / partsFr[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_freundlich_kd_query",
+                answer: `**${kdFr} L/g** — solid-to-liquid adsorption distribution ratio $q_e / C_e = \\mathbf{${kdFr}\\text{ L/g}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

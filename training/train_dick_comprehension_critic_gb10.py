@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 340 structural families (Wave 196 — 340 Families!)
-                variant = (i // 2) % 336
+                variant = (i // 2) % 348
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1348,6 +1348,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w191_ok[variant - 323]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 335 <= variant <= 346:
+                    w197_ok = [
+                        "A sheared turbulent mixing layer has dissipation rate 1.2 m2/s3, kinematic viscosity 0.001 m2/s, and mean shear rate 20 1/s. Corrsin shear parameter is 3.",
+                        "A liquid-metal MHD channel has magnetic flux density 0.6 T, magnetic permeability 0.001 H/m, fluid density 1000 kg/m3, and flow velocity 0.3 m/s. Cowling number is 4.",
+                        "A confined fusion plasma torus has kinetic plasma pressure 180 Pa, magnetic permeability 0.001 H/m, and magnetic field 0.3 T. Plasma beta is 4.",
+                        "A Hall-thruster discharge channel has electron cyclotron frequency 250000 rad/s and electron collision time 0.00002 s. Hall parameter is 5.",
+                        "A stably stratified thermocline layer has turbulent dissipation rate 0.009 m2/s3 and buoyancy frequency 0.1 1/s. Ozmidov overturn scale is 3.",
+                        "A porous ceramic heat-sink cavity has intrinsic permeability 0.009 m2 and cavity width 0.3 m. Porous Darcy number is 0.1.",
+                        "A pressurized penstock conduit has Darcy friction factor 0.02, conduit length 100 m, conduit diameter 0.5 m, flow velocity 4 m/s, and gravity 10 m/s2. Darcy-Weisbach head loss is 3.2.",
+                        "A drilling-mud Herschel-Bulkley slurry has yield stress 12 Pa, shear rate 4 1/s, consistency index 6, and flow index 0.5. Herschel-Bulkley apparent viscosity is 6.",
+                        "A charged dialysis membrane compartment has fixed macroion charge 3 mmol/L and external salt bath 2 mmol/L. Gibbs-Donnan counterion ratio is 2.",
+                        "A glomerular capillary bed has hydraulic permeability 0.5, capillary hydrostatic pressure 32 mmHg, interstitial hydrostatic pressure 2 mmHg, reflection coefficient 0.8, capillary oncotic pressure 25 mmHg, and interstitial oncotic pressure 5 mmHg. Starling filtration flux is 7.",
+                        "An allosteric tetrameric receptor has ligand concentration 6 uM, half-saturation constant 3 uM, and cooperativity exponent 2. Hill fractional occupancy is 0.8.",
+                        "An activated-carbon adsorption column has Freundlich capacity constant 4, equilibrium solute concentration 8 mg/L, and heterogeneity exponent 3. Freundlich adsorbed capacity is 8.",
+                    ]
+                    txt = w197_ok[variant - 335]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1443,8 +1460,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 340 physical/conservation/bound laws (Wave 196!)
-                sub = (i // 8) % 332
+                # Quantitative inconsistency across 352 physical/conservation/bound laws (Wave 202!)
+                sub = (i // 8) % 344
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2077,6 +2094,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A high-Schmidt oceanic salt finger has kinematic viscosity 0.000001 m2/s and molecular salt diffusivity 0.00000001 m2/s. Batchelor wavenumber ratio is 4.",
                     ]
                     txt = w191_bad[sub - 319]
+                elif 331 <= sub <= 342:
+                    w197_bad = [
+                        "A sheared turbulent mixing layer has dissipation rate 1.2 m2/s3, kinematic viscosity 0.001 m2/s, and mean shear rate 20 1/s. Corrsin shear parameter is 0.8.",
+                        "A liquid-metal MHD channel has magnetic flux density 0.6 T, magnetic permeability 0.001 H/m, fluid density 1000 kg/m3, and flow velocity 0.3 m/s. Cowling number is 1.5.",
+                        "A confined fusion plasma torus has kinetic plasma pressure 180 Pa, magnetic permeability 0.001 H/m, and magnetic field 0.3 T. Plasma beta is 1.2.",
+                        "A Hall-thruster discharge channel has electron cyclotron frequency 250000 rad/s and electron collision time 0.00002 s. Hall parameter is 1.5.",
+                        "A stably stratified thermocline layer has turbulent dissipation rate 0.009 m2/s3 and buoyancy frequency 0.1 1/s. Ozmidov overturn scale is 1.2.",
+                        "A porous ceramic heat-sink cavity has intrinsic permeability 0.009 m2 and cavity width 0.3 m. Porous Darcy number is 0.4.",
+                        "A pressurized penstock conduit has Darcy friction factor 0.02, conduit length 100 m, conduit diameter 0.5 m, flow velocity 4 m/s, and gravity 10 m/s2. Darcy-Weisbach head loss is 1.2.",
+                        "A drilling-mud Herschel-Bulkley slurry has yield stress 12 Pa, shear rate 4 1/s, consistency index 6, and flow index 0.5. Herschel-Bulkley apparent viscosity is 2.5.",
+                        "A charged dialysis membrane compartment has fixed macroion charge 3 mmol/L and external salt bath 2 mmol/L. Gibbs-Donnan counterion ratio is 0.8.",
+                        "A glomerular capillary bed has hydraulic permeability 0.5, capillary hydrostatic pressure 32 mmHg, interstitial hydrostatic pressure 2 mmHg, reflection coefficient 0.8, capillary oncotic pressure 25 mmHg, and interstitial oncotic pressure 5 mmHg. Starling filtration flux is 2.5.",
+                        "An allosteric tetrameric receptor has ligand concentration 6 uM, half-saturation constant 3 uM, and cooperativity exponent 2. Hill fractional occupancy is 0.35.",
+                        "An activated-carbon adsorption column has Freundlich capacity constant 4, equilibrium solute concentration 8 mg/L, and heterogeneity exponent 3. Freundlich adsorbed capacity is 3.",
+                    ]
+                    txt = w197_bad[sub - 331]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2098,7 +2131,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 16200), build_split(val_concepts, 4050)
+    return build_split(train_concepts, 16800), build_split(val_concepts, 4200)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 31960;
+  const totalFamilies = 33088;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 340;
+    const kind = i % 352;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4396,6 +4396,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W191_196_SFT[kind - 328];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 340 && kind <= 351) {
+      const W197_202_SFT = [
+        [
+          "A sheared turbulent mixing layer has dissipation rate 1.2 m2/s3, kinematic viscosity 0.001 m2/s, and mean shear rate 20 1/s. Corrsin shear parameter is 0.8.",
+          "Corrsin shear parameter is 3",
+          "corrsin_turbulent_shear_isotropy_and_repair",
+        ],
+        [
+          "A liquid-metal MHD channel has magnetic flux density 0.6 T, magnetic permeability 0.001 H/m, fluid density 1000 kg/m3, and flow velocity 0.3 m/s. Cowling number is 1.5.",
+          "Cowling number is 4",
+          "cowling_mhd_magnetic_energy_and_repair",
+        ],
+        [
+          "A confined fusion plasma torus has kinetic plasma pressure 180 Pa, magnetic permeability 0.001 H/m, and magnetic field 0.3 T. Plasma beta is 1.2.",
+          "Plasma beta is 4",
+          "plasma_beta_thermal_magnetic_and_repair",
+        ],
+        [
+          "A Hall-thruster discharge channel has electron cyclotron frequency 250000 rad/s and electron collision time 0.00002 s. Hall parameter is 1.5.",
+          "Hall parameter is 5",
+          "hall_electron_magnetization_and_repair",
+        ],
+        [
+          "A stably stratified thermocline layer has turbulent dissipation rate 0.009 m2/s3 and buoyancy frequency 0.1 1/s. Ozmidov overturn scale is 1.2.",
+          "Ozmidov overturn scale is 3",
+          "ozmidov_stratified_overturn_and_repair",
+        ],
+        [
+          "A porous ceramic heat-sink cavity has intrinsic permeability 0.009 m2 and cavity width 0.3 m. Porous Darcy number is 0.4.",
+          "Porous Darcy number is 0.1",
+          "porous_darcy_permeability_and_repair",
+        ],
+        [
+          "A pressurized penstock conduit has Darcy friction factor 0.02, conduit length 100 m, conduit diameter 0.5 m, flow velocity 4 m/s, and gravity 10 m/s2. Darcy-Weisbach head loss is 1.2.",
+          "Darcy-Weisbach head loss is 3.2",
+          "darcy_weisbach_head_loss_and_repair",
+        ],
+        [
+          "A drilling-mud Herschel-Bulkley slurry has yield stress 12 Pa, shear rate 4 1/s, consistency index 6, and flow index 0.5. Herschel-Bulkley apparent viscosity is 2.5.",
+          "Herschel-Bulkley apparent viscosity is 6",
+          "herschel_bulkley_viscosity_and_repair",
+        ],
+        [
+          "A charged dialysis membrane compartment has fixed macroion charge 3 mmol/L and external salt bath 2 mmol/L. Gibbs-Donnan counterion ratio is 0.8.",
+          "Gibbs-Donnan counterion ratio is 2",
+          "gibbs_donnan_counterion_and_repair",
+        ],
+        [
+          "A glomerular capillary bed has hydraulic permeability 0.5, capillary hydrostatic pressure 32 mmHg, interstitial hydrostatic pressure 2 mmHg, reflection coefficient 0.8, capillary oncotic pressure 25 mmHg, and interstitial oncotic pressure 5 mmHg. Starling filtration flux is 2.5.",
+          "Starling filtration flux is 7",
+          "starling_transcapillary_flux_and_repair",
+        ],
+        [
+          "An allosteric tetrameric receptor has ligand concentration 6 uM, half-saturation constant 3 uM, and cooperativity exponent 2. Hill fractional occupancy is 0.35.",
+          "Hill fractional occupancy is 0.8",
+          "hill_allosteric_occupancy_and_repair",
+        ],
+        [
+          "An activated-carbon adsorption column has Freundlich capacity constant 4, equilibrium solute concentration 8 mg/L, and heterogeneity exponent 3. Freundlich adsorbed capacity is 3.",
+          "Freundlich adsorbed capacity is 8",
+          "freundlich_adsorption_capacity_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W197_202_SFT[kind - 340];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

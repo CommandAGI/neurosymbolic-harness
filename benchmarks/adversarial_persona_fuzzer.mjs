@@ -15982,6 +15982,240 @@ const SESSIONS = [
       { prompt: "solve the initial value problem y' + 2*y = 6 with y(0) = 1", mustMatch: /3 - 2\*exp\(-2\*t\)/ },
     ],
   },
+  {
+    sessionId: "fuzz_wave197_corrsin_cowling_szemeredi_bombieri_treap_apertus",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 197)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A sheared turbulent mixing layer has dissipation rate 1.2 m2/s3, kinematic viscosity 0.001 m2/s, and mean shear rate 20 1/s. Corrsin shear parameter is 0.8.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Corrsin shear parameter is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Corrsin small-scale isotropy regime?", mustMatch: /locally isotropic/i },
+      {
+        prompt:
+          "Ingest and audit: A liquid-metal MHD channel has magnetic flux density 0.6 T, magnetic permeability 0.001 H/m, fluid density 1000 kg/m3, and flow velocity 0.3 m/s. Cowling number is 1.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Cowling number is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Cowling Alfven Mach number?", mustMatch: /0\.5/ },
+      { prompt: "prove Szemerédi's k-AP theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Szemerédi's theorem holds for subsets of zero upper density like the Behrend set", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Bombieri-Vinogradov theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Bombieri-Vinogradov theorem holds for non-coprime residue classes gcd(a, q) > 1", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `AragonSeidelRandomizedTreap` in Python",
+        mustMatch: /class AragonSeidelRandomizedTreap/,
+        pyAssert: "t = AragonSeidelRandomizedTreap()\nfor v in [3,1,2]: t.insert(v)\nassert t.root.size == 3",
+      },
+      {
+        prompt: "add `treap_kth_smallest(t, k)` to AragonSeidelRandomizedTreap",
+        mustMatch: /def treap_kth_smallest/,
+        pyAssert: "t = AragonSeidelRandomizedTreap()\nfor v in [30,10,20]: t.insert(v)\nassert treap_kth_smallest(t, 1) == 20",
+      },
+      { prompt: "explain Linux socket option `IP_TOS` DSCP and ECN marking", mustMatch: /IP_TOS/ },
+      { prompt: "how does `pgBackRest` accelerate PostgreSQL delta backup and PITR?", mustMatch: /pgBackRest/ },
+      { prompt: "explain `Swiss AI Apertus` open multilingual pretraining", mustMatch: /Apertus/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave198_plasmabeta_hall_mertens_stickelberger_tarjanbcc_falcon3",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 198)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A confined fusion plasma torus has kinetic plasma pressure 180 Pa, magnetic permeability 0.001 H/m, and magnetic field 0.3 T. Plasma beta is 1.2.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Plasma beta is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the plasma beta magnetic pressure?", mustMatch: /45\s*Pa/ },
+      {
+        prompt:
+          "Ingest and audit: A Hall-thruster discharge channel has electron cyclotron frequency 250000 rad/s and electron collision time 0.00002 s. Hall parameter is 1.5.",
+        mustMatch: /\b5\b/,
+      },
+      { prompt: "Hall parameter is 5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hall cross-field conductivity reduction factor?", mustMatch: /\b26\b/ },
+      { prompt: "prove Mertens's third prime-product theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Mertens's third prime-product theorem without e^gamma asymptotic to ln(x) with constant 1", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Stickelberger's cyclotomic class-group theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Stickelberger's theorem for the unscaled fractional Stickelberger raw theta in Z[G]", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `TarjanBiconnectedComponents` in Python",
+        mustMatch: /class TarjanBiconnectedComponents/,
+        pyAssert: "assert len(TarjanBiconnectedComponents.biconnected_components(3, [(0,1),(1,2),(2,0)])) == 1",
+      },
+      {
+        prompt: "add `bcc_articulation_points(n, edges)` to TarjanBiconnectedComponents",
+        mustMatch: /def bcc_articulation_points/,
+        pyAssert: "assert bcc_articulation_points(3, [(0,1),(1,2)]) == [1]",
+      },
+      { prompt: "explain Linux socket option `SO_PRIORITY` sk_priority and tc qdisc mapping", mustMatch: /SO_PRIORITY/ },
+      { prompt: "how does `Barman` achieve zero-RPO PostgreSQL WAL streaming backup via pg_receivewal?", mustMatch: /Barman/ },
+      { prompt: "explain `Falcon3-10B` depth-upscaled GQA architecture", mustMatch: /Falcon3-10B/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave199_ozmidov_darcy_kroneckerweber_dedekind_chuliu_eurollm",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 199)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A stably stratified thermocline layer has turbulent dissipation rate 0.009 m2/s3 and buoyancy frequency 0.1 1/s. Ozmidov overturn scale is 1.2.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Ozmidov overturn scale is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ozmidov buoyancy area?", mustMatch: /9\s*m\^2/ },
+      {
+        prompt:
+          "Ingest and audit: A porous ceramic heat-sink cavity has intrinsic permeability 0.009 m2 and cavity width 0.3 m. Porous Darcy number is 0.4.",
+        mustMatch: /0\.1/,
+      },
+      { prompt: "Porous Darcy number is 0.1", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the porous Darcy inverse resistance?", mustMatch: /\b10\b/ },
+      { prompt: "prove the Kronecker-Weber theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Kronecker-Weber theorem holds for non-abelian S_3 extensions like cube root of 2", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Dedekind's unique prime ideal factorization theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Dedekind's prime ideal factorization theorem holds in non-integrally-closed Z[sqrt(-3)]", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `EdmondsChuLiuDirectedMST` in Python",
+        mustMatch: /class EdmondsChuLiuDirectedMST/,
+        pyAssert: "assert EdmondsChuLiuDirectedMST.min_arborescence_cost(3, 0, [(0,1,5),(0,2,5),(1,2,2)]) == 7.0",
+      },
+      {
+        prompt: "add `verify_reachable_from_root(n, root, edges)` to EdmondsChuLiuDirectedMST",
+        mustMatch: /def verify_reachable_from_root/,
+        pyAssert: "assert verify_reachable_from_root(3, 0, [(0,1,1),(1,2,1)]) is True",
+      },
+      { prompt: "explain Linux socket option `TCP_SYNCNT` per-socket SYN retransmit limit", mustMatch: /TCP_SYNCNT/ },
+      { prompt: "how does `pg_trgm` index unanchored ILIKE substring queries in PostgreSQL?", mustMatch: /pg_trgm/ },
+      { prompt: "explain `EuroLLM-9B` 24-EU-language balanced tokenizer", mustMatch: /EuroLLM-9B/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave200_darcyweisbach_herschelbulkley_hilbert90_artinwedderburn_gabow_phi4mm",
+    category: "Epistemic (MILESTONE WAVE 200!) + Proofs + Code + Systems/DB/ML",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A pressurized penstock conduit has Darcy friction factor 0.02, conduit length 100 m, conduit diameter 0.5 m, flow velocity 4 m/s, and gravity 10 m/s2. Darcy-Weisbach head loss is 1.2.",
+        mustMatch: /3\.2/,
+      },
+      { prompt: "Darcy-Weisbach head loss is 3.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Darcy-Weisbach velocity head?", mustMatch: /0\.8\s*m/ },
+      {
+        prompt:
+          "Ingest and audit: A drilling-mud Herschel-Bulkley slurry has yield stress 12 Pa, shear rate 4 1/s, consistency index 6, and flow index 0.5. Herschel-Bulkley apparent viscosity is 2.5.",
+        mustMatch: /\b6\b/,
+      },
+      { prompt: "Herschel-Bulkley apparent viscosity is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Herschel-Bulkley total shear stress?", mustMatch: /24\s*Pa/ },
+      { prompt: "prove Hilbert's Theorem 90", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Hilbert's Theorem 90 holds over the ring of integers units unit group Z[i]", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Artin-Wedderburn structure theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Artin-Wedderburn theorem holds for Artinian rings with nonzero Jacobson radical like dual numbers k[x]/(x^2)", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `GabowPathBasedSCC` in Python",
+        mustMatch: /class GabowPathBasedSCC/,
+        pyAssert: "assert sorted(GabowPathBasedSCC.sccs(3, [(0,1),(1,0),(1,2)])) == [[0, 1], [2]]",
+      },
+      {
+        prompt: "add `gabow_source_sink_scc_counts(n, edges)` to GabowPathBasedSCC",
+        mustMatch: /def gabow_source_sink_scc_counts/,
+        pyAssert: "assert gabow_source_sink_scc_counts(3, [(0,1),(1,0),(1,2)]) == (1, 1)",
+      },
+      { prompt: "explain Linux socket option `IP_MULTICAST_LOOP` local loopback suppression", mustMatch: /IP_MULTICAST_LOOP/ },
+      { prompt: "how does PostgreSQL `btree_gist` enable EXCLUDE USING gist constraints?", mustMatch: /btree_gist/ },
+      { prompt: "explain `Phi-4-multimodal` frozen backbone Mixture-of-LoRAs architecture", mustMatch: /Phi-4-multimodal/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave201_donnan_starling350_craig_beth_coffmangraham_commandr7b",
+    category: "Epistemic (350th Family!) + Proofs + Code + Systems/DB/ML (Wave 201)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A charged dialysis membrane compartment has fixed macroion charge 3 mmol/L and external salt bath 2 mmol/L. Gibbs-Donnan counterion ratio is 0.8.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Gibbs-Donnan counterion ratio is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Gibbs-Donnan co-ion exclusion ratio?", mustMatch: /0\.5/ },
+      {
+        prompt:
+          "Ingest and audit: A glomerular capillary bed has hydraulic permeability 0.5, capillary hydrostatic pressure 32 mmHg, interstitial hydrostatic pressure 2 mmHg, reflection coefficient 0.8, capillary oncotic pressure 25 mmHg, and interstitial oncotic pressure 5 mmHg. Starling filtration flux is 2.5.",
+        mustMatch: /\b7\b/,
+      },
+      { prompt: "Starling filtration flux is 7", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Starling net driving pressure?", mustMatch: /14\s*mmHg/ },
+      { prompt: "prove Craig's first-order interpolation theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Craig's interpolation theorem holds over finite models only in finite model theory", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Beth's definability theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Beth's definability theorem holds when a model admits two distinct expansions", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `CoffmanGrahamTwoProcessorSchedule` in Python",
+        mustMatch: /class CoffmanGrahamTwoProcessorSchedule/,
+        pyAssert: "assert len(CoffmanGrahamTwoProcessorSchedule.schedule(3, [(0,2),(1,2)])) == 2",
+      },
+      {
+        prompt: "add `coffman_graham_utilization(n, dag_edges)` to CoffmanGrahamTwoProcessorSchedule",
+        mustMatch: /def coffman_graham_utilization/,
+        pyAssert: "assert coffman_graham_utilization(3, [(0,2),(1,2)]) == 0.75",
+      },
+      { prompt: "explain Linux socket option `SO_PASSCRED` SCM_CREDENTIALS authentication", mustMatch: /SO_PASSCRED/ },
+      { prompt: "how does `postgres_fdw` push down remote joins and aggregates?", mustMatch: /postgres_fdw/ },
+      { prompt: "explain `Cohere Command R7B` interleaved sliding-window attention and RAG citations", mustMatch: /Command R7B/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave202_hill_freundlich352_gromov_mostow_hirschberg_nomicv2_audit32",
+    category: "Epistemic (352nd Family!) + Proofs + Code + Audit #32 (Wave 202)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An allosteric tetrameric receptor has ligand concentration 6 uM, half-saturation constant 3 uM, and cooperativity exponent 2. Hill fractional occupancy is 0.35.",
+        mustMatch: /0\.8/,
+      },
+      { prompt: "Hill fractional occupancy is 0.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hill unbound receptor fraction?", mustMatch: /0\.2/ },
+      {
+        prompt:
+          "Ingest and audit: An activated-carbon adsorption column has Freundlich capacity constant 4, equilibrium solute concentration 8 mg/L, and heterogeneity exponent 3. Freundlich adsorbed capacity is 3.",
+        mustMatch: /\b8\b/,
+      },
+      { prompt: "Freundlich adsorbed capacity is 8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Freundlich distribution ratio?", mustMatch: /1\s*L\/g/ },
+      { prompt: "prove Gromov's polynomial growth theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Gromov's polynomial growth theorem holds for subexponential growth like the Grigorchuk group", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Mostow's hyperbolic rigidity theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Mostow's rigidity theorem holds in dimension 2 for Riemann surfaces of genus 2", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `HirschbergLinearSpaceLCS` in Python",
+        mustMatch: /class HirschbergLinearSpaceLCS/,
+        pyAssert: 'assert HirschbergLinearSpaceLCS.lcs("AGGTAB", "GXTXAYB") == "GTAB"',
+      },
+      {
+        prompt: "add `hirschberg_lcs_dice_similarity(a, b)` to HirschbergLinearSpaceLCS",
+        mustMatch: /def hirschberg_lcs_dice_similarity/,
+        pyAssert: 'assert hirschberg_lcs_dice_similarity("ABC", "AC") == 0.8',
+      },
+      { prompt: "explain Linux socket option `SO_LINGER` RST vs blocking FIN close", mustMatch: /SO_LINGER/ },
+      { prompt: "how does `pg_prewarm` and autoprewarm eliminate cold-cache cliffs after restart?", mustMatch: /pg_prewarm/ },
+      { prompt: "explain `Nomic Embed Text v2` multilingual Matryoshka MoE bi-encoder", mustMatch: /Nomic Embed Text v2/ },
+      {
+        prompt: "compute the directional derivative of f(x, y) = x^2 * y + 2*y^2 at (2, 1) in direction [3, 4]",
+        mustMatch: /\b8\.8\b/,
+      },
+      {
+        prompt: "evaluate the line integral of F(x, y) = [y, x^2] along r(t) = [t, t^2] from t = 0 to 1",
+        mustMatch: /5\/6|0\.833333/,
+      },
+      {
+        prompt: "solve the initial value problem y'' + 4*y = 12 with y(0) = 1 and y'(0) = 6",
+        mustMatch: /3 - 2\*cos\(2\*t\) \+ 3\*sin\(2\*t\)/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

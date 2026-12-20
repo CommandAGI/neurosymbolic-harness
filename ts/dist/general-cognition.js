@@ -2299,6 +2299,181 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\bbatchelor\s+wavenumber\s+ratio\b/i.test(lo)) {
+        const nuM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+        const dmM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+        if (nuM && dmM) {
+            const bt = Number(Math.sqrt(Number(nuM[1]) / Number(dmM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:batchelor_wavenumber_ratio",
+                answer: `Analyzing **Turbulent Scalar Batchelor Wavenumber Ratio**:\n\n• **Batchelor Wavenumber Ratio ($k_B / k_\\eta = \\sqrt{\\nu / D_m}$):** **${bt}**`,
+            };
+        }
+    }
+    if (/\bcorrsin\s+shear\s+parameter\b/i.test(lo)) {
+        const epsM = /\bdissipation\s+rate\s+(\d+(?:\.\d+)?)\s*m2\/s3\b/i.exec(prompt);
+        const nuM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+        const shM = /\bshear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        if (epsM && nuM && shM) {
+            const co = Number((Number(epsM[1]) / (Number(nuM[1]) * Number(shM[1]) ** 2)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:corrsin_shear_parameter",
+                answer: `Analyzing **Turbulent Shear-Isotropy Corrsin Parameter**:\n\n• **Corrsin Parameter ($\\text{Co} = \\varepsilon / (\\nu S^2)$):** **${co}**`,
+            };
+        }
+    }
+    if (/\bcowling\s+number\b/i.test(lo)) {
+        const bM = /\bflux\s+density\s+(\d+(?:\.\d+)?)\s*t\b/i.exec(prompt);
+        const muM = /\bpermeability\s+(\d+(?:\.\d+)?)\s*h\/m\b/i.exec(prompt);
+        const rhoM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (bM && muM && rhoM && uM) {
+            const cw = Number(((Number(bM[1]) ** 2) / (Number(muM[1]) * Number(rhoM[1]) * Number(uM[1]) ** 2)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:cowling_mhd_number",
+                answer: `Analyzing **Magnetohydrodynamic Cowling Number**:\n\n• **Cowling Number ($\\text{Cw} = B^2 / (\\mu_m \\rho U^2)$):** **${cw}**`,
+            };
+        }
+    }
+    if (/\bplasma\s+beta\b/i.test(lo)) {
+        const pM = /\bpressure\s+(\d+(?:\.\d+)?)\s*pa\b/i.exec(prompt);
+        const muM = /\bpermeability\s+(\d+(?:\.\d+)?)\s*h\/m\b/i.exec(prompt);
+        const bM = /\bmagnetic\s+field\s+(\d+(?:\.\d+)?)\s*t\b/i.exec(prompt);
+        if (pM && muM && bM) {
+            const pb = Number(((2 * Number(muM[1]) * Number(pM[1])) / (Number(bM[1]) ** 2)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:plasma_beta_parameter",
+                answer: `Analyzing **Magnetized-Plasma Beta**:\n\n• **Plasma Beta ($\\beta_p = 2\\mu_m p_{\\text{th}} / B^2$):** **${pb}**`,
+            };
+        }
+    }
+    if (/\bhall\s+parameter\b/i.test(lo)) {
+        const wM = /\bfrequency\s+(\d+(?:\.\d+)?)\s*rad\/s\b/i.exec(prompt);
+        const tM = /\btime\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        if (wM && tM) {
+            const hp = Number((Number(wM[1]) * Number(tM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:hall_electron_parameter",
+                answer: `Analyzing **Magnetized-Plasma Electron Hall Parameter**:\n\n• **Hall Parameter ($\\beta_H = \\omega_{ce}\\tau_{ei}$):** **${hp}**`,
+            };
+        }
+    }
+    if (/\bozmidov\s+(?:overturn\s+|length\s+)?scale\b/i.test(lo)) {
+        const epsM = /\bdissipation\s+rate\s+(\d+(?:\.\d+)?)\s*m2\/s3\b/i.exec(prompt);
+        const nM = /\bfrequency\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        if (epsM && nM) {
+            const oz = Number(Math.sqrt(Number(epsM[1]) / (Number(nM[1]) ** 3)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:ozmidov_overturn_scale",
+                answer: `Analyzing **Stratified-Ocean Ozmidov Overturn Scale**:\n\n• **Ozmidov Scale ($L_O = \\sqrt{\\varepsilon / N^3}$):** **${oz} m**`,
+            };
+        }
+    }
+    if (/\bporous\s+darcy\s+number\b/i.test(lo)) {
+        const kM = /\bpermeability\s+(\d+(?:\.\d+)?)\s*m2\b/i.exec(prompt);
+        const lM = /\bwidth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (kM && lM) {
+            const da = Number((Number(kM[1]) / (Number(lM[1]) ** 2)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:porous_darcy_number",
+                answer: `Analyzing **Porous-Enclosure Darcy Number**:\n\n• **Porous Darcy Number ($\\text{Da} = K / L^2$):** **${da}**`,
+            };
+        }
+    }
+    if (/\bdarcy[-\s]+weisbach\s+head\s+loss\b/i.test(lo)) {
+        const fM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const gM = /\bgravity\s+(\d+(?:\.\d+)?)\s*m\/s2\b/i.exec(prompt);
+        if (fM && lM && dM && uM && gM) {
+            const hf = Number((Number(fM[1]) * (Number(lM[1]) / Number(dM[1])) * (Number(uM[1]) ** 2 / (2 * Number(gM[1])))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:darcy_weisbach_head_loss",
+                answer: `Analyzing **Hydraulic Conduit Darcy–Weisbach Head Loss**:\n\n• **Head Loss ($h_f = f (L / D) U^2 / (2g)$):** **${hf} m**`,
+            };
+        }
+    }
+    if (/\bherschel[-\s]+bulkley\s+apparent\s+viscosity\b/i.test(lo)) {
+        const tyM = /\byield\s+stress\s+(\d+(?:\.\d+)?)\s*pa\b/i.exec(prompt);
+        const gdM = /\bshear\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        const kM = /\bconsistency\s+index\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const nM = /\bflow\s+index\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (tyM && gdM && kM && nM) {
+            const hb = Number((Number(tyM[1]) / Number(gdM[1]) + Number(kM[1]) * Math.pow(Number(gdM[1]), Number(nM[1]) - 1)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:herschel_bulkley_viscosity",
+                answer: `Analyzing **Herschel–Bulkley Apparent Viscosity**:\n\n• **Apparent Viscosity ($\\mu_{\\text{app}} = \\tau_y / \\dot{\\gamma} + K\\dot{\\gamma}^{n-1}$):** **${hb} Pa·s**`,
+            };
+        }
+    }
+    if (/\bgibbs[-\s]+donnan\s+counterion\s+ratio\b/i.test(lo)) {
+        const qM = /\bcharge\s+(\d+(?:\.\d+)?)\s*mmol\/l\b/i.exec(prompt);
+        const cM = /\bbath\s+(\d+(?:\.\d+)?)\s*mmol\/l\b/i.exec(prompt);
+        if (qM && cM) {
+            const qv = Number(qM[1]);
+            const cv = Number(cM[1]);
+            const dn = Number(((qv + Math.sqrt(qv * qv + 4 * cv * cv)) / (2 * cv)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:gibbs_donnan_counterion_ratio",
+                answer: `Analyzing **Gibbs–Donnan Counterion Partition Ratio**:\n\n• **Donnan Ratio ($r_D = (Q_m + \\sqrt{Q_m^2 + 4 C_s^2}) / (2 C_s)$):** **${dn}**`,
+            };
+        }
+    }
+    if (/\bstarling\s+filtration\s+flux\b/i.test(lo)) {
+        const lpM = /\bpermeability\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const pcM = /\bcapillary\s+hydrostatic\s+pressure\s+(\d+(?:\.\d+)?)\s*mmhg\b/i.exec(prompt);
+        const piM = /\binterstitial\s+hydrostatic\s+pressure\s+(\d+(?:\.\d+)?)\s*mmhg\b/i.exec(prompt);
+        const sigM = /\breflection\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const picM = /\bcapillary\s+oncotic\s+pressure\s+(\d+(?:\.\d+)?)\s*mmhg\b/i.exec(prompt);
+        const piiM = /\binterstitial\s+oncotic\s+pressure\s+(\d+(?:\.\d+)?)\s*mmhg\b/i.exec(prompt);
+        if (lpM && pcM && piM && sigM && picM && piiM) {
+            const st = Number((Number(lpM[1]) * (Number(pcM[1]) - Number(piM[1]) - Number(sigM[1]) * (Number(picM[1]) - Number(piiM[1])))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:starling_filtration_flux",
+                answer: `Analyzing **Microvascular Starling Net Filtration Flux**:\n\n• **Starling Flux ($J_v = L_p (\\Delta P - \\sigma\\Delta\\pi)$):** **${st}**`,
+            };
+        }
+    }
+    if (/\bhill\s+fractional\s+occupancy\b/i.test(lo)) {
+        const lM = /\bconcentration\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        const kM = /\bconstant\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        const nM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (lM && kM && nM) {
+            const ln = Math.pow(Number(lM[1]), Number(nM[1]));
+            const kn = Math.pow(Number(kM[1]), Number(nM[1]));
+            const hi = Number((ln / (kn + ln)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:hill_fractional_occupancy",
+                answer: `Analyzing **Allosteric Hill Receptor Occupancy**:\n\n• **Hill Fractional Occupancy ($\\theta_H = [L]^n / (K_{0.5}^n + [L]^n)$):** **${hi}**`,
+            };
+        }
+    }
+    if (/\bfreundlich\s+adsorbed\s+capacity\b/i.test(lo)) {
+        const kM = /\bconstant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const cM = /\bconcentration\s+(\d+(?:\.\d+)?)\s*mg\/l\b/i.exec(prompt);
+        const nM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (kM && cM && nM) {
+            const fr = Number((Number(kM[1]) * Math.pow(Number(cM[1]), 1 / Number(nM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:freundlich_adsorbed_capacity",
+                answer: `Analyzing **Freundlich Heterogeneous Adsorption Capacity**:\n\n• **Adsorbed Capacity ($q_e = K_F C_e^{1/n_F}$):** **${fr} mg/g**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

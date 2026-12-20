@@ -1836,6 +1836,161 @@ function trySolveDoubleIntegral2D(prompt) {
             `• **Value:** **${fmtNum(exactVal, 6)}** *(${methodNote})*`,
     };
 }
+function approxRationalDisplay(val, maxDen = 1000) {
+    if (!Number.isFinite(val))
+        return null;
+    const sgn = val < 0 ? -1 : 1;
+    let x = Math.abs(val);
+    if (Math.abs(x - Math.round(x)) < 1e-8)
+        return null; // integer already formatted cleanly
+    let h1 = 1;
+    let h2 = 0;
+    let k1 = 0;
+    let k2 = 1;
+    let b = x;
+    for (let i = 0; i < 12; i++) {
+        const a = Math.floor(b);
+        const h = a * h1 + h2;
+        const k = a * k1 + k2;
+        if (k > maxDen)
+            break;
+        h2 = h1;
+        h1 = h;
+        k2 = k1;
+        k1 = k;
+        const rem = b - a;
+        if (Math.abs(x - h1 / k1) < 1e-8) {
+            return k1 > 1 ? `${sgn < 0 ? "-" : ""}${h1}/${k1}` : null;
+        }
+        if (rem < 1e-11)
+            break;
+        b = 1 / rem;
+    }
+    return null;
+}
+function trySolveDirectionalDerivative(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\bdirectional\s+derivative\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
+        return null;
+    const exprM = /\bdirectional\s+derivative\s+of\s+(?:f\s*\(\s*x\s*,\s*y(?:\s*,\s*z)?\s*\)\s*=\s*)?([^\r\n]+?)\s+at\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?:\s*,\s*(-?\d+(?:\.\d+)?))?\s*\)\s+(?:in\s+(?:the\s+)?direction(?:\s+of)?|along)\s*(?:\[\s*([^\]]+)\s*\]|<\s*([^>]+)\s*>|\(\s*([^)]+)\s*\))/i.exec(prompt);
+    if (!exprM)
+        return null;
+    const ast = parseSymExpr(exprM[1].trim());
+    if (!ast)
+        return null;
+    const is3D = exprM[4] !== undefined;
+    const pt = { x: Number(exprM[2]), y: Number(exprM[3]), z: is3D ? Number(exprM[4]) : 0 };
+    const dirRaw = (exprM[5] || exprM[6] || exprM[7] || "").split(",").map((s) => Number(s.trim()));
+    if (dirRaw.length !== (is3D ? 3 : 2) || !dirRaw.every(Number.isFinite))
+        return null;
+    const norm = Math.hypot(...dirRaw);
+    if (norm < 1e-12)
+        return null; // Fail-closed on zero direction vector!
+    const u = dirRaw.map((c) => c / norm);
+    const fx = simpSym(diffSym(ast, "x"));
+    const fy = simpSym(diffSym(ast, "y"));
+    const fz = simpSym(diffSym(ast, "z"));
+    const grad = is3D
+        ? [evalSymNode(fx, pt), evalSymNode(fy, pt), evalSymNode(fz, pt)]
+        : [evalSymNode(fx, pt), evalSymNode(fy, pt)];
+    if (!grad.every(Number.isFinite))
+        return null;
+    const dirDeriv = grad.reduce((acc, g, i) => acc + g * u[i], 0);
+    // Independent directional central finite-difference verification
+    const h = 1e-6;
+    const ptPlus = {
+        x: pt.x + h * u[0],
+        y: pt.y + h * u[1],
+        z: is3D ? pt.z + h * u[2] : 0,
+    };
+    const ptMinus = {
+        x: pt.x - h * u[0],
+        y: pt.y - h * u[1],
+        z: is3D ? pt.z - h * u[2] : 0,
+    };
+    const fd = (evalSymNode(ast, ptPlus) - evalSymNode(ast, ptMinus)) / (2 * h);
+    const err = Math.abs(fd - dirDeriv);
+    if (!Number.isFinite(fd) || err > Math.max(1e-4, 1e-4 * Math.abs(dirDeriv)))
+        return null;
+    const rat = approxRationalDisplay(dirDeriv);
+    const ptFmt = is3D ? `(${fmtNum(pt.x)}, ${fmtNum(pt.y)}, ${fmtNum(pt.z)})` : `(${fmtNum(pt.x)}, ${fmtNum(pt.y)})`;
+    const gradFmt = `[${grad.map((g) => fmtNum(g, 6)).join(", ")}]`;
+    const uFmt = `[${u.map((c) => fmtNum(c, 6)).join(", ")}]`;
+    return {
+        handled: true,
+        route: "math:directional_derivative",
+        answer: `**Directional Derivative** $D_{\\hat{\\mathbf{u}}} f${ptFmt}$ for $f = ${formatSymNode(ast)}$:\n\n` +
+            `• **Gradient $\\nabla f${ptFmt} =$** **\`${gradFmt}\`**, unit direction $\\hat{\\mathbf{u}} =$ \`${uFmt}\` *($\\|\\mathbf{v}\\| = ${fmtNum(norm, 6)}$)*\n` +
+            `• **$D_{\\hat{\\mathbf{u}}} f${ptFmt} = \\nabla f \\cdot \\hat{\\mathbf{u}} =$** **${fmtNum(dirDeriv, 6)}**${rat ? ` (**\`${rat}\`**)` : ""}\n` +
+            `• **Directional Finite-Difference Check ($h = 10^{-6}$):** $|\\Delta| = ${err.toExponential(2)}$`,
+    };
+}
+function trySolveVectorLineIntegral(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\bline\s+integral\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
+        return null;
+    const brks = [...prompt.matchAll(/\[\s*([^\]]+?)\s*\]|<\s*([^>]+?)\s*>/g)].map((m) => (m[1] || m[2]).trim());
+    const rangeM = /\b(?:for\s+)?t\s+(?:from|in)\s+(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)|\bfrom\s+t\s*=\s*(-?\d+(?:\.\d+)?)\s+to\s+(?:t\s*=\s*)?(-?\d+(?:\.\d+)?)|\b(-?\d+(?:\.\d+)?)\s*(?:<=|≤)\s*t\s*(?:<=|≤)\s*(-?\d+(?:\.\d+)?)|\bt\s*(?:in|∈)\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(prompt);
+    const curveBrks = brks.filter((_, idx) => !(idx >= 2 && /\bt\s*(?:in|∈)\s*\[/i.test(prompt)));
+    if (curveBrks.length < 2 || !rangeM)
+        return null;
+    const fComps = curveBrks[0].split(",").map((s) => s.trim());
+    const rComps = curveBrks[1].split(",").map((s) => s.trim());
+    if (fComps.length !== rComps.length || (fComps.length !== 2 && fComps.length !== 3))
+        return null;
+    const t0 = Number(rangeM[1] ?? rangeM[3] ?? rangeM[5] ?? rangeM[7]);
+    const t1 = Number(rangeM[2] ?? rangeM[4] ?? rangeM[6] ?? rangeM[8]);
+    if (!Number.isFinite(t0) || !Number.isFinite(t1))
+        return null;
+    const fAsts = fComps.map(parseSymExpr);
+    const rAsts = rComps.map(parseSymExpr);
+    if (fAsts.some((a) => !a) || rAsts.some((a) => !a))
+        return null;
+    const rpAsts = rAsts.map((ra) => simpSym(diffSym(ra, "t")));
+    // Pull back F(r(t)) and dot with r'(t)
+    let integrand = { kind: "num", v: 0 };
+    for (let i = 0; i < fAsts.length; i++) {
+        let fi = substSymVar(fAsts[i], "x", rAsts[0]);
+        fi = substSymVar(fi, "y", rAsts[1]);
+        if (fAsts.length === 3)
+            fi = substSymVar(fi, "z", rAsts[2]);
+        const term = simpSym({ kind: "bin", op: "*", l: fi, r: rpAsts[i] });
+        integrand = simpSym({ kind: "bin", op: "+", l: integrand, r: term });
+    }
+    // 1,000-panel Simpson quadrature along t in [t0, t1]
+    const N = 1000;
+    const h = (t1 - t0) / N;
+    let qSum = 0;
+    for (let k = 0; k <= N; k++) {
+        const tv = t0 + k * h;
+        const w = k === 0 || k === N ? 1 : k % 2 === 1 ? 4 : 2;
+        const gv = evalSymNode(integrand, { t: tv });
+        if (!Number.isFinite(gv))
+            return null;
+        qSum += w * gv;
+    }
+    const quadVal = (qSum * h) / 3;
+    // Symbolic antiderivative cross-check if elementary in t
+    const anti = integrateSymVar(integrand, "t");
+    let finalVal = quadVal;
+    let verifNote = "1,000-panel Simpson quadrature";
+    if (anti) {
+        const symVal = evalSymNode(anti, { t: t1 }) - evalSymNode(anti, { t: t0 });
+        if (Number.isFinite(symVal)) {
+            if (Math.abs(symVal - quadVal) > Math.max(1e-5, 1e-5 * Math.abs(symVal)))
+                return null;
+            finalVal = Math.abs(symVal - Math.round(symVal)) < 1e-9 ? Math.round(symVal) : symVal;
+            verifNote = `exact symbolic pullback antiderivative verified against 1,000-panel Simpson quadrature ($|\\Delta| = ${Math.abs(symVal - quadVal).toExponential(2)}$)`;
+        }
+    }
+    const rat = approxRationalDisplay(finalVal);
+    return {
+        handled: true,
+        route: "math:vector_line_integral",
+        answer: `**Vector Line Integral** $\\int_C \\mathbf{F} \\cdot d\\mathbf{r} = \\int_{${fmtNum(t0)}}^{${fmtNum(t1)}} \\left(${formatSymNode(integrand)}\\right)\\,dt$:\n\n` +
+            `• **Value:** ${rat ? `**\`${rat}\`** (**${fmtNum(finalVal, 6)}**)` : `**${fmtNum(finalVal, 6)}**`} *(${verifNote})*`,
+    };
+}
 function trySolveDiscreteConvolutionAndDft(prompt) {
     const lo = prompt.toLowerCase();
     const vecMatches = [...prompt.matchAll(/\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*)\s*\]/g)];
@@ -2472,6 +2627,12 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const vecCalcHit = trySolveVectorDivergenceAndCurl(prompt);
     if (vecCalcHit)
         return vecCalcHit;
+    const dirDerivHit = trySolveDirectionalDerivative(prompt);
+    if (dirDerivHit)
+        return dirDerivHit;
+    const lineIntHit = trySolveVectorLineIntegral(prompt);
+    if (lineIntHit)
+        return lineIntHit;
     const dblIntHit = trySolveDoubleIntegral2D(prompt);
     if (dblIntHit)
         return dblIntHit;
@@ -3034,7 +3195,7 @@ export function trySymbolicMathAndPuzzles(prompt) {
                 return -1;
             return sgn * Number(clean);
         };
-        const ode2M = /([+-]?\s*\d*(?:\.\d+)?)\s*\*?\s*(?:y''|d\^2\s*y\s*\/\s*d\s*([xt])\^2)(?:\s*([+-])\s*(\d*(?:\.\d+)?)\s*\*?\s*(?:y'|d\s*y\s*\/\s*d\s*[xt]))?(?:\s*([+-])\s*(\d*(?:\.\d+)?)\s*\*?\s*y)?\s*=\s*0\b/i.exec(prompt);
+        const ode2M = /([+-]?\s*\d*(?:\.\d+)?)\s*\*?\s*(?:y''|d\^2\s*y\s*\/\s*d\s*([xt])\^2)(?:\s*([+-])\s*(\d*(?:\.\d+)?)\s*\*?\s*(?:y'|d\s*y\s*\/\s*d\s*[xt]))?(?:\s*([+-])\s*(\d*(?:\.\d+)?)\s*\*?\s*y)?\s*=\s*([+-]?\s*\d+(?:\.\d+)?)\b/i.exec(prompt);
         const icY = /\b(?<!')y\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
         const icYp = /\by'\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
         if (ode2M && icY && icYp) {
@@ -3048,10 +3209,18 @@ export function trySymbolicMathAndPuzzles(prompt) {
             const aC = aRaw === "" || aRaw === "+" ? 1 : aRaw === "-" ? -1 : Number(aRaw);
             const bC = ode2M[3] ? parseOptCoef(ode2M[4], ode2M[3]) : 0;
             const cC = ode2M[5] ? parseOptCoef(ode2M[6], ode2M[5]) : 0;
+            const dC = Number(ode2M[7].replace(/\s+/g, ""));
             const x0 = Number(icY[1]);
-            const y0 = Number(icY[2]);
-            const yp0 = Number(icYp[2]);
-            if (Number.isFinite(aC) && Math.abs(aC) > 1e-12 && Math.abs(Number(icYp[1]) - x0) < 1e-9) {
+            const y0Raw = Number(icY[2]);
+            const yp0Raw = Number(icYp[2]);
+            if (Number.isFinite(aC) &&
+                Number.isFinite(dC) &&
+                Math.abs(aC) > 1e-12 &&
+                Math.abs(Number(icYp[1]) - x0) < 1e-9 &&
+                (Math.abs(dC) < 1e-12 || Math.abs(cC) > 1e-12)) {
+                const yPart = Math.abs(dC) < 1e-12 ? 0 : dC / cC;
+                const y0 = y0Raw - yPart;
+                const yp0 = yp0Raw;
                 const p = bC / aC;
                 const q = cC / aC;
                 const disc = p * p - 4 * q;
@@ -3059,10 +3228,10 @@ export function trySymbolicMathAndPuzzles(prompt) {
                 const evalX = allYCalls.length > 0 ? Number(allYCalls[allYCalls.length - 1][1]) : null;
                 const shiftStr = Math.abs(x0) < 1e-12 ? ivar : `(${ivar} - ${fmtNum(x0)})`;
                 const fmtRateArg = (rate) => Math.abs(rate - 1) < 1e-9 ? shiftStr : Math.abs(rate + 1) < 1e-9 ? `-${shiftStr}` : `${fmtNum(rate, 6)}*${shiftStr}`;
-                let evalY;
+                let evalYHom;
                 let evalDY;
                 let evalD2Y;
-                let closedForm = "";
+                let homAscii = "";
                 let rootSummary = "";
                 if (disc > 1e-10) {
                     const sq = Math.sqrt(disc);
@@ -3070,7 +3239,7 @@ export function trySymbolicMathAndPuzzles(prompt) {
                     const r2 = (-p - sq) / 2;
                     const c2 = (yp0 - r1 * y0) / (r2 - r1);
                     const c1 = y0 - c2;
-                    evalY = (xv) => c1 * Math.exp(r1 * (xv - x0)) + c2 * Math.exp(r2 * (xv - x0));
+                    evalYHom = (xv) => c1 * Math.exp(r1 * (xv - x0)) + c2 * Math.exp(r2 * (xv - x0));
                     evalDY = (xv) => c1 * r1 * Math.exp(r1 * (xv - x0)) + c2 * r2 * Math.exp(r2 * (xv - x0));
                     evalD2Y = (xv) => c1 * r1 * r1 * Math.exp(r1 * (xv - x0)) + c2 * r2 * r2 * Math.exp(r2 * (xv - x0));
                     const tParts = [];
@@ -3083,15 +3252,14 @@ export function trySymbolicMathAndPuzzles(prompt) {
                         const mag = e2 === "1" ? fmtNum(Math.abs(c2), 6) : Math.abs(Math.abs(c2) - 1) < 1e-9 ? e2 : `${fmtNum(Math.abs(c2), 6)}*${e2}`;
                         tParts.push(tParts.length === 0 ? (c2 < 0 ? `-${mag}` : mag) : `${c2 < 0 ? "- " : "+ "}${mag}`);
                     }
-                    const asciiExpr = tParts.join(" ") || "0";
-                    closedForm = `$y(${ivar}) =$ **\`${asciiExpr}\`**`;
+                    homAscii = tParts.join(" ") || "0";
                     rootSummary = `distinct real roots $r_1 = ${fmtNum(r1, 6)},\\; r_2 = ${fmtNum(r2, 6)}$ ($\\Delta = ${fmtNum(disc, 6)} > 0$)`;
                 }
                 else if (Math.abs(disc) <= 1e-10) {
                     const r = -p / 2;
                     const c1 = y0;
                     const c2 = yp0 - r * y0;
-                    evalY = (xv) => {
+                    evalYHom = (xv) => {
                         const u = xv - x0;
                         return (c1 + c2 * u) * Math.exp(r * u);
                     };
@@ -3103,8 +3271,7 @@ export function trySymbolicMathAndPuzzles(prompt) {
                         const u = xv - x0;
                         return (2 * r * c2 + r * r * (c1 + c2 * u)) * Math.exp(r * u);
                     };
-                    const asciiRep = `(${fmtNum(c1, 6)} ${c2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(c2), 6)}*${shiftStr})*exp(${fmtRateArg(r)})`;
-                    closedForm = `$y(${ivar}) =$ **\`${asciiRep}\`**`;
+                    homAscii = `(${fmtNum(c1, 6)} ${c2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(c2), 6)}*${shiftStr})*exp(${fmtRateArg(r)})`;
                     rootSummary = `repeated real root $r_1 = r_2 = ${fmtNum(r, 6)}$ ($\\Delta = 0$)`;
                 }
                 else {
@@ -3112,7 +3279,7 @@ export function trySymbolicMathAndPuzzles(prompt) {
                     const beta = Math.sqrt(-disc) / 2;
                     const c1 = y0;
                     const c2 = (yp0 - alpha * y0) / beta;
-                    evalY = (xv) => {
+                    evalYHom = (xv) => {
                         const u = xv - x0;
                         return Math.exp(alpha * u) * (c1 * Math.cos(beta * u) + c2 * Math.sin(beta * u));
                     };
@@ -3141,13 +3308,21 @@ export function trySymbolicMathAndPuzzles(prompt) {
                         oscParts.push(oscParts.length === 0 ? (c2 < 0 ? `-${sm}` : sm) : `${c2 < 0 ? "- " : "+ "}${sm}`);
                     }
                     const oscCore = oscParts.join(" ") || "0";
-                    const asciiOsc = Math.abs(alpha) < 1e-9 ? oscCore : `exp(${fmtRateArg(alpha)})*(${oscCore})`;
-                    closedForm = `$y(${ivar}) =$ **\`${asciiOsc}\`**`;
+                    homAscii = Math.abs(alpha) < 1e-9 ? oscCore : `exp(${fmtRateArg(alpha)})*(${oscCore})`;
                     rootSummary = `complex conjugate roots $r = ${fmtNum(alpha, 6)} \\pm ${fmtNum(beta, 6)}i$ ($\\Delta = ${fmtNum(disc, 6)} < 0$)`;
                 }
+                const evalY = (xv) => yPart + evalYHom(xv);
+                const fullAscii = Math.abs(yPart) < 1e-9
+                    ? homAscii
+                    : homAscii === "0"
+                        ? fmtNum(yPart, 6)
+                        : homAscii.startsWith("-")
+                            ? `${fmtNum(yPart, 6)} - ${homAscii.slice(1)}`
+                            : `${fmtNum(yPart, 6)} + ${homAscii}`;
+                const closedForm = `$y(${ivar}) =$ **\`${fullAscii}\`**`;
                 const evalVal = evalX !== null ? evalY(evalX) : null;
                 const tCheck = x0 + 0.37;
-                const odeRes = Math.abs(aC * evalD2Y(tCheck) + bC * evalDY(tCheck) + cC * evalY(tCheck));
+                const odeRes = Math.abs(aC * evalD2Y(tCheck) + bC * evalDY(tCheck) + cC * evalY(tCheck) - dC);
                 return {
                     handled: true,
                     route: "math:ode_ivp_linear_2nd",
