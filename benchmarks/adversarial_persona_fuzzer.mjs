@@ -19342,6 +19342,49 @@ const SESSIONS = [
         prompt: "count the number of spanning trees using Kirchhoff's matrix-tree theorem for undirected adjacency matrix [[0, 1, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 1, 0]]",
         mustMatch: /\b8\b/,
       },
+      {
+        prompt:
+          "Ingest and audit: A fundamental Soliton anomalous-dispersion fiber pulse has pulse width 4 ps and group-velocity dispersion magnitude 20 ps2/km. Soliton dispersion length is 1.45.",
+        mustMatch: /0\.8/,
+      },
+      { prompt: "Soliton dispersion length is 0.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Soliton four-dispersion propagation distance?", mustMatch: /3\.2 km/ },
+      {
+        prompt:
+          "Ingest and audit: A butt-coupled Petermann single-mode fiber splice has launch mode-field radius 3 um and receive mode-field radius 4 um. Petermann splice transmission is 0.72.",
+        mustMatch: /0\.9216/,
+      },
+      { prompt: "Petermann splice transmission is 0.9216", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Petermann splice insertion loss fraction?", mustMatch: /0\.0784/ },
+      { prompt: "prove the Roughgarden-Tardos 4/3 affine selfish-routing price of anarchy theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Roughgarden-Tardos 4/3 bound holds for all polynomial latency functions", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Kleene's omega-continuous least fixed-point theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Kleene's fixed-point theorem shows omega iterations suffice for every monotone operator without Scott continuity", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `ArithmeticRangeCoder` in Python",
+        mustMatch: /class ArithmeticRangeCoder/,
+        pyAssert: "b = [0, 1, 0, 0, 1, 0]; c, ln = ArithmeticRangeCoder.encode_binary(b); assert ArithmeticRangeCoder.decode_binary(c, ln) == b",
+      },
+      {
+        prompt: "add `verify_range_coder_lossless_skewed_stream_compression()` to ArithmeticRangeCoder",
+        mustMatch: /def verify_range_coder_lossless_skewed_stream_compression/,
+        pyAssert: "assert verify_range_coder_lossless_skewed_stream_compression() is True",
+      },
+      { prompt: "how does Linux `tcp_tso_win_divisor` cap single-TSO GSO wire microbursts?", mustMatch: /tcp_tso_win_divisor/ },
+      { prompt: "how does PostgreSQL `trace_recovery_messages` isolate Hot Standby conflict forensics?", mustMatch: /trace_recovery_messages/ },
+      { prompt: "how does `Snoo optimizer` decouple orthogonalized direction from RMS step length?", mustMatch: /Snoo/ },
+      {
+        prompt: "find the exact minimum-cost Traveling Salesperson tour starting at city 0 for distance matrix [[0, 10, 15, 20], [10, 0, 35, 25], [15, 35, 0, 30], [20, 25, 30, 0]]",
+        mustMatch: /\b80\b/,
+      },
+      {
+        prompt: "find the exact chromatic number and a proper minimum vertex coloring for undirected adjacency matrix [[0, 1, 1, 0, 0], [1, 0, 1, 1, 0], [1, 1, 0, 1, 1], [0, 1, 1, 0, 1], [0, 0, 1, 1, 0]]",
+        mustMatch: /\b3\b/,
+      },
+      {
+        prompt: "compute the exact PageRank vector with damping factor d = 0.85 for directed adjacency matrix [[0, 1, 1], [0, 0, 1], [1, 0, 0]]",
+        mustMatch: /0\.397400/,
+      },
     ],
   },
 ];

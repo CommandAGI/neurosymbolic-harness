@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 48880;
+  const totalFamilies = 50540;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 520;
+    const kind = i % 532;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5538,6 +5538,83 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W281_286_SFT[kind - 508];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 520 && kind <= 531) {
+      // 521-532. Waves 287-292 (532 EPISTEMIC FAMILIES & 100,000+ SFT MILESTONE!!): Acoustics, Ultrasonics, Waveguides & Fiber Optics
+      const W287_292_SFT = [
+        [
+          "An absorptive Eyring broadcast studio chamber has Eyring constant 0.16, room volume 300 m3, total surface area 200 m2, and log-absorption factor 0.4. Eyring reverberation decay time is 1.15.",
+          "Eyring reverberation decay time is 0.6",
+          "eyring_reverberation_time_and_repair",
+        ],
+        [
+          "A vented Helmholtz bass-reflex acoustic enclosure has sound speed 340 m/s, neck cross-section 0.04 m2, cavity volume 0.16 m3, and effective neck length 0.25 m. Helmholtz cavity angular frequency is 490.",
+          "Helmholtz cavity angular frequency is 340",
+          "helmholtz_cavity_frequency_and_repair",
+        ],
+        [
+          "A submerged Minnaert cavitating microbubble has Minnaert prefactor 0.16, polytropic pressure-density ratio 225, and equilibrium bubble radius 0.4 mm. Minnaert bubble resonance frequency is 9.5.",
+          "Minnaert bubble resonance frequency is 6",
+          "minnaert_bubble_frequency_and_repair",
+        ],
+        [
+          "A step-index silica telecom fiber has core refractive index 1.5 and cladding refractive index 1.2. Step-index numerical aperture is 1.35.",
+          "Step-index numerical aperture is 0.9",
+          "step_index_na_and_repair",
+        ],
+        [
+          "A single-mode V-number step-index waveguide has two-pi factor 6.28, core radius 4 um, numerical aperture 0.12, and operating wavelength 1.57 um. Fiber normalized V-number is 2.85.",
+          "Fiber normalized V-number is 1.92",
+          "fiber_v_number_and_repair",
+        ],
+        [
+          "A focused Rayleigh Gaussian laser waist has pi factor 3.14, beam waist radius 10 um, and wavelength 1.57 um. Rayleigh beam range is 310.",
+          "Rayleigh beam range is 200",
+          "rayleigh_beam_range_and_repair",
+        ],
+        [
+          "A balanced Mach-Zehnder silicon-photonics interferometer has two-pi constant 6.28, arm index imbalance 0.005, active arm length 100 um, and carrier wavelength 1.57 um. Mach-Zehnder phase differential is 3.4.",
+          "Mach-Zehnder phase differential is 2",
+          "mach_zehnder_phase_and_repair",
+        ],
+        [
+          "A stimulated Brillouin single-mode silica fiber has effective refractive index 1.45, longitudinal acoustic velocity 6 km/s, and pump wavelength 1.45 um. Brillouin frequency shift is 17.5.",
+          "Brillouin frequency shift is 12",
+          "brillouin_shift_and_repair",
+        ],
+        [
+          "An inelastic Raman diamond crystal scatterer has incident pump photon energy 2.5 eV and optical phonon energy 0.165 eV. Raman Stokes photon energy is 2.11.",
+          "Raman Stokes photon energy is 2.335",
+          "raman_stokes_energy_and_repair",
+        ],
+        [
+          "A fundamental Soliton anomalous-dispersion fiber pulse has pulse width 4 ps and group-velocity dispersion magnitude 20 ps2/km. Soliton dispersion length is 1.45.",
+          "Soliton dispersion length is 0.8",
+          "soliton_dispersion_length_and_repair",
+        ],
+        [
+          "A bichromatic Walk-off nonlinear beta-barium-borate crystal has pulse duration 120 fs and group-velocity mismatch 30 fs/mm. Walk-off interaction length is 7.5.",
+          "Walk-off interaction length is 4",
+          "walkoff_length_and_repair",
+        ],
+        [
+          "A butt-coupled Petermann single-mode fiber splice has launch mode-field radius 3 um and receive mode-field radius 4 um. Petermann splice transmission is 0.72.",
+          "Petermann splice transmission is 0.9216",
+          "petermann_splice_transmission_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W287_292_SFT[kind - 520];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

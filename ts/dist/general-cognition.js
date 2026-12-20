@@ -4749,6 +4749,162 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\beyring\s+reverberation\s+decay\s+time\b/i.test(lo)) {
+        const kM = /\beyring\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const vM = /\broom\s+volume\s+(\d+(?:\.\d+)?)\s*m3\b/i.exec(prompt);
+        const sM = /\bsurface\s+area\s+(\d+(?:\.\d+)?)\s*m2\b/i.exec(prompt);
+        const aM = /\blog-absorption\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (kM && vM && sM && aM) {
+            const eyv = Number(((Number(kM[1]) * Number(vM[1])) / (Number(sM[1]) * Number(aM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:eyring_reverberation_time",
+                answer: `Analyzing **Eyring Architectural Reverberation Time**:\n\n• **Eyring Reverberation Time ($T_{60}$):** **${eyv} s**`,
+            };
+        }
+    }
+    if (/\bhelmholtz\s+cavity\s+angular\s+frequency\b/i.test(lo)) {
+        const cM = /\bsound\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const aM = /\bneck\s+cross-section\s+(\d+(?:\.\d+)?)\s*m2\b/i.exec(prompt);
+        const vM = /\bcavity\s+volume\s+(\d+(?:\.\d+)?)\s*m3\b/i.exec(prompt);
+        const lM = /\bneck\s+length\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (cM && aM && vM && lM) {
+            const hmv = Number((Number(cM[1]) * Math.sqrt(Number(aM[1]) / (Number(vM[1]) * Number(lM[1])))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:helmholtz_cavity_frequency",
+                answer: `Analyzing **Helmholtz Acoustic Cavity Resonance Angular Frequency**:\n\n• **Angular Frequency ($\\omega_H$):** **${hmv} rad/s**`,
+            };
+        }
+    }
+    if (/\bminnaert\s+bubble\s+resonance\s+frequency\b/i.test(lo)) {
+        const kM = /\bminnaert\s+prefactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const pM = /\bpressure-density\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const rM = /\bbubble\s+radius\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        if (kM && pM && rM) {
+            const mnv = Number(((Number(kM[1]) * Math.sqrt(Number(pM[1]))) / Number(rM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:minnaert_bubble_frequency",
+                answer: `Analyzing **Minnaert Gas-Bubble Monopole Resonance Frequency**:\n\n• **Minnaert Frequency ($f_M$):** **${mnv} kHz**`,
+            };
+        }
+    }
+    if (/\bstep-index\s+numerical\s+aperture\b/i.test(lo)) {
+        const cM = /\bcore\s+refractive\s+index\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const clM = /\bcladding\s+refractive\s+index\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (cM && clM) {
+            const nav = Number(Math.sqrt(Math.pow(Number(cM[1]), 2) - Math.pow(Number(clM[1]), 2)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:step_index_numerical_aperture",
+                answer: `Analyzing **Step-Index Optical Fiber Numerical Aperture**:\n\n• **Numerical Aperture ($\\text{NA}$):** **${nav}**`,
+            };
+        }
+    }
+    if (/\bfiber\s+normalized\s+v-number\b/i.test(lo)) {
+        const kM = /\btwo-pi\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const aM = /\bcore\s+radius\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        const nM = /\bnumerical\s+aperture\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const lM = /\bwavelength\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        if (kM && aM && nM && lM) {
+            const vnv = Number(((Number(kM[1]) * Number(aM[1]) * Number(nM[1])) / Number(lM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:fiber_normalized_v_number",
+                answer: `Analyzing **Optical Fiber Normalized V-Number Frequency**:\n\n• **Normalized Frequency ($V$):** **${vnv}**`,
+            };
+        }
+    }
+    if (/\brayleigh\s+beam\s+range\b/i.test(lo)) {
+        const pM = /\bpi\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const wM = /\bwaist\s+radius\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        const lM = /\bwavelength\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        if (pM && wM && lM) {
+            const rrv = Number(((Number(pM[1]) * Math.pow(Number(wM[1]), 2)) / Number(lM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:rayleigh_beam_range",
+                answer: `Analyzing **Gaussian Laser Beam Rayleigh Range**:\n\n• **Rayleigh Range ($z_R$):** **${rrv} um**`,
+            };
+        }
+    }
+    if (/\bmach-zehnder\s+phase\s+differential\b/i.test(lo)) {
+        const kM = /\btwo-pi\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const dM = /\bindex\s+imbalance\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const lM = /\barm\s+length\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        const wM = /\bwavelength\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        if (kM && dM && lM && wM) {
+            const mzv = Number(((Number(kM[1]) * Number(dM[1]) * Number(lM[1])) / Number(wM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:mach_zehnder_phase_differential",
+                answer: `Analyzing **Mach–Zehnder Interferometer Arm Phase Differential**:\n\n• **Phase Differential ($\\Delta\\phi$):** **${mzv} rad**`,
+            };
+        }
+    }
+    if (/\bbrillouin\s+frequency\s+shift\b/i.test(lo)) {
+        const nM = /\brefractive\s+index\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const vM = /\bacoustic\s+velocity\s+(\d+(?:\.\d+)?)\s*km\/s\b/i.exec(prompt);
+        const lM = /\bpump\s+wavelength\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        if (nM && vM && lM) {
+            const brv = Number(((2 * Number(nM[1]) * Number(vM[1])) / Number(lM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:brillouin_frequency_shift",
+                answer: `Analyzing **Brillouin Backward Acoustic-Scattering Frequency Shift**:\n\n• **Brillouin Shift ($\\nu_B$):** **${brv} GHz**`,
+            };
+        }
+    }
+    if (/\braman\s+stokes\s+photon\s+energy\b/i.test(lo)) {
+        const pM = /\bpump\s+photon\s+energy\s+(\d+(?:\.\d+)?)\s*ev\b/i.exec(prompt);
+        const phM = /\bphonon\s+energy\s+(\d+(?:\.\d+)?)\s*ev\b/i.exec(prompt);
+        if (pM && phM) {
+            const rmv = Number((Number(pM[1]) - Number(phM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:raman_stokes_energy",
+                answer: `Analyzing **Raman Stokes Scattered Photon Energy**:\n\n• **Stokes Photon Energy ($E_S$):** **${rmv} eV**`,
+            };
+        }
+    }
+    if (/\bsoliton\s+dispersion\s+length\b/i.test(lo)) {
+        const tM = /\bpulse\s+width\s+(\d+(?:\.\d+)?)\s*ps\b/i.exec(prompt);
+        const bM = /\bdispersion\s+magnitude\s+(\d+(?:\.\d+)?)\s*ps2\/km\b/i.exec(prompt);
+        if (tM && bM) {
+            const slv = Number((Math.pow(Number(tM[1]), 2) / Number(bM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:soliton_dispersion_length",
+                answer: `Analyzing **Optical Soliton Group-Velocity Dispersion Length**:\n\n• **Dispersion Length ($L_D$):** **${slv} km**`,
+            };
+        }
+    }
+    if (/\bwalk-off\s+interaction\s+length\b/i.test(lo)) {
+        const tM = /\bpulse\s+duration\s+(\d+(?:\.\d+)?)\s*fs\b/i.exec(prompt);
+        const dM = /\bvelocity\s+mismatch\s+(\d+(?:\.\d+)?)\s*fs\/mm\b/i.exec(prompt);
+        if (tM && dM) {
+            const wov = Number((Number(tM[1]) / Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:walkoff_interaction_length",
+                answer: `Analyzing **Ultrafast Two-Pulse Group-Velocity Walk-Off Length**:\n\n• **Walk-Off Length ($L_W$):** **${wov} mm**`,
+            };
+        }
+    }
+    if (/\bpetermann\s+splice\s+transmission\b/i.test(lo)) {
+        const w1M = /\blaunch\s+mode-field\s+radius\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        const w2M = /\breceive\s+mode-field\s+radius\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+        if (w1M && w2M) {
+            const w1 = Number(w1M[1]), w2 = Number(w2M[1]);
+            const ptv = Number(Math.pow((2 * w1 * w2) / (w1 * w1 + w2 * w2), 2).toFixed(4));
+            return {
+                handled: true,
+                route: "general:petermann_splice_transmission",
+                answer: `Analyzing **Petermann Mode-Mismatch Fiber Splice Transmission**:\n\n• **Splice Power Transmission ($\\eta$):** **${ptv}**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

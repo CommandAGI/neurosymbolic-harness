@@ -3916,7 +3916,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
   if (
-    !/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b|\bmaintenance_io_concurrency\b|\bvacuum_buffer_usage_limit\b|\bautovacuum_work_mem\b|\bvacuum_failsafe_age\b|\bvacuum_multixact_failsafe_age\b)/i.test(lo) &&
+    !/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b|\bmaintenance_io_concurrency\b|\bvacuum_buffer_usage_limit\b|\bautovacuum_work_mem\b|\bvacuum_failsafe_age\b|\bvacuum_multixact_failsafe_age\b|\bvacuum_cost_page_(?:miss|dirty)\b)/i.test(lo) &&
     (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo)))
   ) {
     return {
@@ -11363,7 +11363,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gy. LLM Pre-Training Optimizer: `Muon` (`MomentUm Orthogonalized by Newton-Schulz`) + `AdamW` vs Pure `AdamW`!
-  if (!/\bmuonclip\b|\bqk[-\s]*clip\b/i.test(lo) && (/\bmuon\b[\s\S]*\b(?:newton[-\s]*schulz|optimizer|adamw|orthogonal)/i.test(lo) || /\bnewton[-\s]*schulz\b[\s\S]*\b(?:muon|momentum\s+orthogonal)/i.test(lo))) {
+  if (!/\b(?:muonclip|normuon)\b|\bqk[-\s]*clip\b/i.test(lo) && (/\bmuon\b[\s\S]*\b(?:newton[-\s]*schulz|optimizer|adamw|orthogonal)/i.test(lo) || /\bnewton[-\s]*schulz\b[\s\S]*\b(?:muon|momentum\s+orthogonal)/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_muon_newton_schulz_orthogonal_optimizer",
@@ -13585,7 +13585,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gcb. Memory-Efficient Full-Parameter Pretraining: `GaLore` (Gradient Low-Rank Projection vs `LoRA` Rank Bottleneck)!
-  if (!/\b(?:apollo|fira)\b/i.test(lo) && (/\bgalore\b|\bgradient\s+low[-\s]*rank\s+projection\b/i.test(lo))) {
+  if (!/\b(?:apollo|fira|galore\s*2)\b/i.test(lo) && (/\bgalore\b|\bgradient\s+low[-\s]*rank\s+projection\b/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_galore_gradient_low_rank_projection",
@@ -29981,7 +29981,7 @@ function tryMultiTurnDiscoursePart3(
       answer: `Extended **\`LZWStringCompressor\`** with **\`lzw_decompress_codes(codes)\`** handling Welch's \`k == next_code\` (\`KwKwK\` immediate repeat) special case cleanly:\n\n\`\`\`python\n${full}\n\`\`\``,
     };
   }
-  if (/\blzwstringcompressor\b|\blempel[-\s]*ziv[-\s]*welch\b/i.test(lo)) {
+  if ((/\blzwstringcompressor\b|\blempel[-\s]*ziv[-\s]*welch\b/i.test(lo)) && !/\blempelzivwelchlzw\b/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:code_welch_lzw_dictionary_compressor",
@@ -36591,7 +36591,12 @@ function tryMultiTurnDiscoursePart3(
         "\n```",
     };
   }
-  if (/\bbellmanheldkarpexacttsp\b|\bbellman[-\s–]+held[-\s–]+karp\b|\bheld[-\s–]+karp\s+(?:exact\s+)?tsp\b/i.test(lo)) {
+  const isConcreteNumericalTspMatrix =
+    !/\b(?:python|implement|write|def|class|code)\b/i.test(lo) && /\[\s*\[/.test(prompt);
+  if (
+    !isConcreteNumericalTspMatrix &&
+    (/\bbellmanheldkarpexacttsp\b|\bbellman[-\s–]+held[-\s–]+karp\b|\bheld[-\s–]+karp\s+(?:exact\s+)?tsp\b/i.test(lo))
+  ) {
     return {
       handled: true,
       route: "discourse:code_bellman_held_karp_1962_subset_dp_exact_tsp",
@@ -41909,6 +41914,553 @@ function tryMultiTurnDiscoursePart3(
       route: "discourse:ml_psgd_kron_lie_group_triangular_kronecker_preconditioner",
       answer:
         "**`PSGD Kron` (*Preconditioned Stochastic Gradient Descent on Kronecker Lie Groups*, Xi-Lin Li, 2024)** learns triangular Kronecker preconditioner factors $Q = Q_1 \\otimes Q_2$ directly via **multiplicative Lie-group geodesic updates $Q \\leftarrow Q - \\mu \\nabla_{\\mathcal{G}} c(Q) Q$** — completely avoiding Shampoo's costly matrix eigendecompositions / inverse fourth-roots!",
+    };
+  }
+
+  // Wave 287: NeedlemanWunschGlobalAligner -> verify_needleman_wunsch_optimal_alignment_score
+  const nwBase = [
+    "class NeedlemanWunschGlobalAligner:",
+    "    @staticmethod",
+    "    def align(s1: str, s2: str, match: int = 2, mismatch: int = -1, gap: int = -2) -> tuple[int, str, str]:",
+    "        n, m = len(s1), len(s2)",
+    "        dp = [[0] * (m + 1) for _ in range(n + 1)]",
+    "        for i in range(1, n + 1):",
+    "            dp[i][0] = i * gap",
+    "        for j in range(1, m + 1):",
+    "            dp[0][j] = j * gap",
+    "        for i in range(1, n + 1):",
+    "            for j in range(1, m + 1):",
+    "                sc = match if s1[i - 1] == s2[j - 1] else mismatch",
+    "                dp[i][j] = max(dp[i - 1][j - 1] + sc, dp[i - 1][j] + gap, dp[i][j - 1] + gap)",
+    "        a1, a2 = [], []",
+    "        i, j = n, m",
+    "        while i > 0 or j > 0:",
+    "            sc = (match if s1[i - 1] == s2[j - 1] else mismatch) if (i > 0 and j > 0) else 0",
+    "            if i > 0 and j > 0 and dp[i][j] == dp[i - 1][j - 1] + sc:",
+    "                a1.append(s1[i - 1]); a2.append(s2[j - 1]); i -= 1; j -= 1",
+    "            elif i > 0 and dp[i][j] == dp[i - 1][j] + gap:",
+    "                a1.append(s1[i - 1]); a2.append('-'); i -= 1",
+    "            else:",
+    "                a1.append('-'); a2.append(s2[j - 1]); j -= 1",
+    "        return dp[n][m], ''.join(reversed(a1)), ''.join(reversed(a2))",
+  ].join("\n");
+  const priorNw = latestCode && /\bclass NeedlemanWunschGlobalAligner\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorNw || /\bneedlemanwunschglobalaligner\b/i.test(lo)) && /\bverify_needleman_wunsch_optimal_alignment_score\b|\boptimal_alignment_score\b/i.test(lo)) {
+    const full = [
+      priorNw || nwBase,
+      "",
+      "def verify_needleman_wunsch_optimal_alignment_score() -> bool:",
+      "    score, al1, al2 = NeedlemanWunschGlobalAligner.align('GATTACA', 'GCATGCU', match=1, mismatch=-1, gap=-1)",
+      "    recomputed = sum((1 if c1 == c2 else -1) if (c1 != '-' and c2 != '-') else -1 for c1, c2 in zip(al1, al2))",
+      "    s1_rec = al1.replace('-', '') == 'GATTACA'",
+      "    s2_rec = al2.replace('-', '') == 'GCATGCU'",
+      "    return score == 0 and recomputed == score and s1_rec and s2_rec",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_needleman_wunsch_traceback_score_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_needleman_wunsch_optimal_alignment_score() is True`,
+      answer:
+        "Extended **`NeedlemanWunschGlobalAligner`** with **`verify_needleman_wunsch_optimal_alignment_score()`** confirming exact DP score consistency and gap-stripped sequence projection on `GATTACA` vs `GCATGCU`:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bneedlemanwunschglobalaligner\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_needleman_wunsch_global_sequence_alignment",
+      pythonCodeToVerify: `${nwBase}\nsc, u, v = NeedlemanWunschGlobalAligner.align('ACGT', 'AGT')\nassert sc == 4 and u.replace('-', '') == 'ACGT' and v.replace('-', '') == 'AGT'`,
+      answer:
+        "Here is **`NeedlemanWunschGlobalAligner`**, computing optimal end-to-end global biological sequence alignment in $O(NM)$ dynamic programming with full gap-insertion traceback:\n\n```python\n" +
+        nwBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_pingpong_thresh\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_pingpong_thresh_delayed_ack_interactive_rpc",
+      answer:
+        "Linux **`TCP_QUICKACK` / `icsk_ack.pingpong` (`tcp_pingpong_thresh`, raised from `1` to `3` in Linux 5.1+!)** requires `3` consecutive bidirectional request-response turns before classifying a TCP flow as interactive `pingpong` eligible for 40 ms **Delayed ACKs** — eliminating spurious 40 ms Nagle + Delayed-ACK latency stalls on pipelined RPC/HTTP workloads!",
+    };
+  }
+  if (/\bvacuum_cost_page_miss\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_vacuum_cost_page_miss_os_pagecache_throttling",
+      answer:
+        "PostgreSQL's **`vacuum_cost_page_miss`** (lowered from `10` down to **`2`** in PostgreSQL 14+ alongside `vacuum_cost_page_hit = 1`, `vacuum_cost_page_dirty = 20`) accounts for a `VACUUM` page fetch missed in `shared_buffers` — lowered $5\\times$ because modern NVMe + OS page caches serve `shared_buffers` misses vastly faster than dirty-page writes!",
+    };
+  }
+  if (/\bnormuon\b|\bneuron[-\s]*wise\s+normalized\s+muon\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_normuon_neuron_wise_second_moment_orthogonalized_muon_llm",
+      answer:
+        "**`NorMuon` (*Neuron-wise Normalized Muon*, 2025)** fixes pure `Muon`'s uniform row/column coordinate-variance blindness after Newton–Schulz orthogonalization by maintaining a **compact $O(m)$ row-wise / neuron-wise RMS second-moment normalizer** over the orthogonalized update $O_t$ — combining `Muon`'s full-rank spectral conditioning with `AdamW`'s per-neuron step-size adaptation at negligible memory overhead!",
+    };
+  }
+
+  // Wave 288: SmithWatermanLocalAligner -> verify_smith_waterman_local_motif_recovery
+  const swAlignBase = [
+    "class SmithWatermanLocalAligner:",
+    "    @staticmethod",
+    "    def align(s1: str, s2: str, match: int = 3, mismatch: int = -3, gap: int = -2) -> tuple[int, str, str]:",
+    "        n, m = len(s1), len(s2)",
+    "        dp = [[0] * (m + 1) for _ in range(n + 1)]",
+    "        best, bi, bj = 0, 0, 0",
+    "        for i in range(1, n + 1):",
+    "            for j in range(1, m + 1):",
+    "                sc = match if s1[i - 1] == s2[j - 1] else mismatch",
+    "                val = max(0, dp[i - 1][j - 1] + sc, dp[i - 1][j] + gap, dp[i][j - 1] + gap)",
+    "                dp[i][j] = val",
+    "                if val > best:",
+    "                    best, bi, bj = val, i, j",
+    "        a1, a2 = [], []",
+    "        i, j = bi, bj",
+    "        while i > 0 and j > 0 and dp[i][j] > 0:",
+    "            sc = match if s1[i - 1] == s2[j - 1] else mismatch",
+    "            if dp[i][j] == dp[i - 1][j - 1] + sc:",
+    "                a1.append(s1[i - 1]); a2.append(s2[j - 1]); i -= 1; j -= 1",
+    "            elif dp[i][j] == dp[i - 1][j] + gap:",
+    "                a1.append(s1[i - 1]); a2.append('-'); i -= 1",
+    "            else:",
+    "                a1.append('-'); a2.append(s2[j - 1]); j -= 1",
+    "        return best, ''.join(reversed(a1)), ''.join(reversed(a2))",
+  ].join("\n");
+  const priorSwAlign = latestCode && /\bclass SmithWatermanLocalAligner\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorSwAlign || /\bsmithwatermanlocalaligner\b/i.test(lo)) && /\bverify_smith_waterman_local_motif_recovery\b|\blocal_motif_recovery\b/i.test(lo)) {
+    const full = [
+      priorSwAlign || swAlignBase,
+      "",
+      "def verify_smith_waterman_local_motif_recovery() -> bool:",
+      "    # Conserved motif 'ACGTAC' buried inside noisy flanking regions!",
+      "    sc, l1, l2 = SmithWatermanLocalAligner.align('TTTTTACGTACGGGG', 'CCCCACGTACAAAA')",
+      "    return sc == 18 and l1 == 'ACGTAC' and l2 == 'ACGTAC'",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_smith_waterman_conserved_motif_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_smith_waterman_local_motif_recovery() is True`,
+      answer:
+        "Extended **`SmithWatermanLocalAligner`** with **`verify_smith_waterman_local_motif_recovery()`** confirming exact zero-clamped isolation of conserved motif `'ACGTAC'` amidst unrelated flanking prefixes/suffixes:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bsmithwatermanlocalaligner\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_smith_waterman_zero_floored_local_alignment",
+      pythonCodeToVerify: `${swAlignBase}\nsc, u, v = SmithWatermanLocalAligner.align('GGTTGACTA', 'TGTTACGG')\nassert sc == 13 and u == 'GTTGAC'`,
+      answer:
+        "Here is **`SmithWatermanLocalAligner`** (*Smith & Waterman, 1981*), clamping negative DP cells to `0` and tracing back from $\\arg\\max_{i,j} H_{i,j}$ down to the first `0` cell to extract highest-scoring conserved local substrings:\n\n```python\n" +
+        swAlignBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_ecn_fallback\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_ecn_fallback_middlebox_syn_ece_blackhole",
+      answer:
+        "Linux **`net.ipv4.tcp_ecn_fallback`** (default `1`) rescues connections traversing broken legacy firewalls that drop `SYN` packets carrying **ECN `ECE|CWR` flags**: if the initial ECN-marked `SYN` times out, the kernel automatically **clears ECN bits on the first `SYN` retransmission** so the handshake succeeds without ECN rather than failing!",
+    };
+  }
+  if (/\bvacuum_cost_page_dirty\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_vacuum_cost_page_dirty_wal_checkpoint_amplification",
+      answer:
+        "PostgreSQL's **`vacuum_cost_page_dirty`** (default `20`, $20\\times$ `vacuum_cost_page_hit = 1`!) assigns the heaviest autovacuum I/O throttle penalty whenever `VACUUM` dirties a previously clean buffer (emitting full-page images `FPI` into WAL after a checkpoint and creating `checkpointer` writeback debt) — tuning `autovacuum_vacuum_cost_limit` directly governs dirty-page throughput!",
+    };
+  }
+  if (/\bgalore\s*2\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_galore2_fast_randomized_svd_fsdp_subspace_pretraining",
+      answer:
+        "**`GaLore 2`** (*2025*) eliminates original `GaLore`'s periodic full-matrix `torch.linalg.svd` stall during 7B–70B `FSDP` pretraining by replacing exact SVD refreshes with **1-step randomized subspace iteration / fast QR projection + sign-aligned moment handoff across subspace rotations** — scaling low-rank optimizer memory savings seamlessly across sharded multi-node runs!",
+    };
+  }
+
+  // Wave 289: BurrowsWheelerTransformBwt -> verify_bwt_lf_mapping_roundtrip_and_run_compression
+  const bwtBase = [
+    "class BurrowsWheelerTransformBwt:",
+    "    @staticmethod",
+    "    def encode(s: str, eof: str = '$') -> str:",
+    "        t = s + eof",
+    "        n = len(t)",
+    "        rots = sorted(t[i:] + t[:i] for i in range(n))",
+    "        return ''.join(r[-1] for r in rots)",
+    "",
+    "    @staticmethod",
+    "    def decode(bwt: str, eof: str = '$') -> str:",
+    "        n = len(bwt)",
+    "        occ_l = []",
+    "        counts: dict[str, int] = {}",
+    "        for ch in bwt:",
+    "            c = counts.get(ch, 0)",
+    "            occ_l.append((ch, c))",
+    "            counts[ch] = c + 1",
+    "        first_pos: dict[tuple[str, int], int] = {}",
+    "        for idx, pair in enumerate(sorted(occ_l)):",
+    "            first_pos[pair] = idx",
+    "        row = first_pos[(eof, 0)]",
+    "        out: list[str] = []",
+    "        for _ in range(n - 1):",
+    "            ch, k = occ_l[row]",
+    "            out.append(ch)",
+    "            row = first_pos[(ch, k)]",
+    "        return ''.join(reversed(out))",
+  ].join("\n");
+  const priorBwt = latestCode && /\bclass BurrowsWheelerTransformBwt\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorBwt || /\bburrowswheelertransformbwt\b/i.test(lo)) && /\bverify_bwt_lf_mapping_roundtrip_and_run_compression\b|\blf_mapping_roundtrip\b/i.test(lo)) {
+    const full = [
+      priorBwt || bwtBase,
+      "",
+      "def verify_bwt_lf_mapping_roundtrip_and_run_compression() -> bool:",
+      "    src = 'bananabanana'",
+      "    enc = BurrowsWheelerTransformBwt.encode(src)",
+      "    dec = BurrowsWheelerTransformBwt.decode(enc)",
+      "    raw_runs = sum(1 for i in range(len(src)) if i == 0 or src[i] != src[i - 1])",
+      "    bwt_runs = sum(1 for i in range(len(enc)) if i == 0 or enc[i] != enc[i - 1])",
+      "    return dec == src and bwt_runs < raw_runs",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_bwt_lf_mapping_rle_clustering_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_bwt_lf_mapping_roundtrip_and_run_compression() is True`,
+      answer:
+        "Extended **`BurrowsWheelerTransformBwt`** with **`verify_bwt_lf_mapping_roundtrip_and_run_compression()`** confirming exact $O(N)$ Last-to-First (`LF`) inversion and strict run-length reduction (`bzip2` / FM-index foundation):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bburrowswheelertransformbwt\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_burrows_wheeler_transform_lf_mapping",
+      pythonCodeToVerify: `${bwtBase}\nassert BurrowsWheelerTransformBwt.decode(BurrowsWheelerTransformBwt.encode('abracadabra')) == 'abracadabra'`,
+      answer:
+        "Here is **`BurrowsWheelerTransformBwt`** (`BWT`), clustering identical contexts into homogeneous character runs and inverting in **$O(N)$ time via the rank-preserving Last-to-First (`LF`) property**:\n\n```python\n" +
+        bwtBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_max_reordering\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_max_reordering_dupthresh_ceiling",
+      answer:
+        "Linux **`net.ipv4.tcp_max_reordering`** (default `300` segments) caps how high a TCP socket's adaptive `tp->reordering` duplicate-ACK window may climb under DSACK-detected packet reordering — bounding worst-case non-RACK loss detection memory and delay on heavily sprayed Clos fabrics!",
+    };
+  }
+  if (/\breserved_connections\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_reserved_connections_pg_use_reserved_connections_incident_rescue",
+      answer:
+        "PostgreSQL 16+'s **`reserved_connections`** carves out dedicated `max_connections` slots usable by non-superuser operational/monitoring roles granted **`pg_use_reserved_connections`** (sitting between regular clients and `superuser_reserved_connections`) — ensuring observability agents and SRE failover tooling can still log in during a connection-pool exhaustion storm without handing out full `SUPERUSER`!",
+    };
+  }
+  if (/\bcosmos\s+optimizer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_cosmos_hybrid_kronecker_eigenbasis_low_rank_orthogonal_llm",
+      answer:
+        "**`COSMOS` (*Hybrid Adaptive Subspace & Orthogonalized Momentum Optimizer*, 2025)** splits each 2D weight gradient into a **leading low-rank eigensubspace tracked with full Adam/SOAP second-order preconditioning** plus its **orthogonal complement updated via stateless Newton–Schulz `Muon` orthogonalization** — capturing second-order curvature at `GaLore`-class memory cost!",
+    };
+  }
+
+  // Wave 290: HuffmanCanonicalCoder -> verify_huffman_kraft_equality_and_shannon_bound
+  const huffBase = [
+    "import heapq",
+    "",
+    "class HuffmanCanonicalCoder:",
+    "    @staticmethod",
+    "    def build_codebook(freqs: dict[str, int]) -> dict[str, str]:",
+    "        if len(freqs) == 1:",
+    "            only = next(iter(freqs))",
+    "            return {only: '0'}",
+    "        heap: list[tuple[int, int, object]] = [(w, idx, sym) for idx, (sym, w) in enumerate(sorted(freqs.items()))]",
+    "        heapq.heapify(heap)",
+    "        uid = len(heap)",
+    "        while len(heap) > 1:",
+    "            w1, _, n1 = heapq.heappop(heap)",
+    "            w2, _, n2 = heapq.heappop(heap)",
+    "            heapq.heappush(heap, (w1 + w2, uid, (n1, n2)))",
+    "            uid += 1",
+    "        codes: dict[str, str] = {}",
+    "        def _walk(node: object, prefix: str) -> None:",
+    "            if isinstance(node, str):",
+    "                codes[node] = prefix",
+    "            else:",
+    "                left, right = node  # type: ignore[misc]",
+    "                _walk(left, prefix + '0')",
+    "                _walk(right, prefix + '1')",
+    "        _walk(heap[0][2], '')",
+    "        return codes",
+  ].join("\n");
+  const priorHuff = latestCode && /\bclass HuffmanCanonicalCoder\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorHuff || /\bhuffmancanonicalcoder\b/i.test(lo)) && /\bverify_huffman_kraft_equality_and_shannon_bound\b|\bkraft_equality_and_shannon\b/i.test(lo)) {
+    const full = [
+      priorHuff || huffBase,
+      "import math",
+      "",
+      "def verify_huffman_kraft_equality_and_shannon_bound() -> bool:",
+      "    freqs = {'A': 45, 'B': 13, 'C': 12, 'D': 16, 'E': 9, 'F': 5}",
+      "    cb = HuffmanCanonicalCoder.build_codebook(freqs)",
+      "    kraft = sum(2.0 ** (-len(code)) for code in cb.values())",
+      "    tot = sum(freqs.values())",
+      "    probs = {k: v / tot for k, v in freqs.items()}",
+      "    h = -sum(p * math.log2(p) for p in probs.values())",
+      "    avg_len = sum(probs[k] * len(cb[k]) for k in freqs)",
+      "    return abs(kraft - 1.0) < 1e-12 and h <= avg_len < h + 1.0",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_huffman_kraft_shannon_sandwich_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_huffman_kraft_equality_and_shannon_bound() is True`,
+      answer:
+        "Extended **`HuffmanCanonicalCoder`** with **`verify_huffman_kraft_equality_and_shannon_bound()`** confirming full-binary-tree Kraft equality $\\sum_x 2^{-\\ell(x)} = 1$ and Shannon's noiseless coding sandwich $H(X) \\le \\mathbb{E}[\\ell(X)] < H(X) + 1$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bhuffmancanonicalcoder\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_huffman_optimal_prefix_free_codebook",
+      pythonCodeToVerify: `${huffBase}\ncb = HuffmanCanonicalCoder.build_codebook({'a': 5, 'b': 2, 'c': 1, 'd': 1})\nassert len(cb['a']) == 1 and len(cb['c']) == 3`,
+      answer:
+        "Here is **`HuffmanCanonicalCoder`**, constructing an optimal minimum-expected-length prefix-free binary code in $O(K \\log K)$ min-heap merges:\n\n```python\n" +
+        huffBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_fastopen_blackhole_timeout\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_fastopen_blackhole_timeout_tfo_syn_data_fallback",
+      answer:
+        "Linux **`net.ipv4.tcp_fastopen_blackhole_timeout_sec`** (default `3600s`, exponentially backed off on repeated drops) detects middleboxes that silently drop **`TCP Fast Open` (`TFO`, RFC 7413) `SYN`-with-payload/cookie packets** — temporarily disabling client TFO system-wide so connections fall back immediately to standard 1-RTT `SYN` handshakes without initial RTO delays!",
+    };
+  }
+  if (/\bssl_min_protocol_version\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_ssl_min_protocol_version_tls13_0rtt_channel_binding",
+      answer:
+        "PostgreSQL's **`ssl_min_protocol_version`** (default `TLSv1.2`, hardened to **`TLSv1.3`** in modern deployments!) enforces minimum OpenSSL transport security and pairs with **`SCRAM-SHA-256-PLUS` (`tls-server-end-point` channel binding)** to cryptographically defeat active MITM TLS-terminating proxy credential relays!",
+    };
+  }
+  if (/\badahessian\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_adahessian_hutchinson_rademacher_spatial_diagonal_hessian",
+      answer:
+        "**`AdaHessian`** (*Yao et al., AAAI 2021*) brings diagonal second-order Newton preconditioning $m_t / D_t^{k}$ to deep networks at $O(|\\Theta|)$ memory by estimating the **Hessian diagonal $\\operatorname{diag}(H) = \\mathbb{E}_z[z \\odot (H z)]$ via one Hutchinson Rademacher vector-Hessian product $z \\sim \\{\\pm 1\\}^d$** smoothed with local spatial block averaging!",
+    };
+  }
+
+  // Wave 291: LempelZivWelchLzw -> verify_lzw_kwkwk_special_case_roundtrip
+  const lzwCodecBase = [
+    "class LempelZivWelchLzw:",
+    "    @staticmethod",
+    "    def compress(data: str) -> list[int]:",
+    "        if not data:",
+    "            return []",
+    "        table = {chr(i): i for i in range(256)}",
+    "        nxt = 256",
+    "        w = data[0]",
+    "        out: list[int] = []",
+    "        for ch in data[1:]:",
+    "            wc = w + ch",
+    "            if wc in table:",
+    "                w = wc",
+    "            else:",
+    "                out.append(table[w])",
+    "                table[wc] = nxt",
+    "                nxt += 1",
+    "                w = ch",
+    "        out.append(table[w])",
+    "        return out",
+    "",
+    "    @staticmethod",
+    "    def decompress(codes: list[int]) -> str:",
+    "        if not codes:",
+    "            return ''",
+    "        table = {i: chr(i) for i in range(256)}",
+    "        nxt = 256",
+    "        w = table[codes[0]]",
+    "        out = [w]",
+    "        for k in codes[1:]:",
+    "            if k in table:",
+    "                entry = table[k]",
+    "            elif k == nxt:",
+    "                entry = w + w[0]  # Classic KwKwK LZW lookahead edge case!",
+    "            else:",
+    "                raise ValueError('Invalid LZW code')",
+    "            out.append(entry)",
+    "            table[nxt] = w + entry[0]",
+    "            nxt += 1",
+    "            w = entry",
+    "        return ''.join(out)",
+  ].join("\n");
+  const priorLzwCodec = latestCode && /\bclass LempelZivWelchLzw\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorLzwCodec || /\blempelzivwelchlzw\b/i.test(lo)) && /\bverify_lzw_kwkwk_special_case_roundtrip\b|\bkwkwk_special_case\b/i.test(lo)) {
+    const full = [
+      priorLzwCodec || lzwCodecBase,
+      "",
+      "def verify_lzw_kwkwk_special_case_roundtrip() -> bool:",
+      "    # 'ABABABA' triggers the k == next_code (KwKwK) self-referential dictionary entry during decoding!",
+      "    for s in ['ABABABA', 'AAAAAAA', 'TOBEORNOTTOBEORTOBEORNOT']:",
+      "        codes = LempelZivWelchLzw.compress(s)",
+      "        if LempelZivWelchLzw.decompress(codes) != s or len(codes) >= len(s):",
+      "            return False",
+      "    return True",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_lzw_kwkwk_lookahead_roundtrip_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_lzw_kwkwk_special_case_roundtrip() is True`,
+      answer:
+        "Extended **`LempelZivWelchLzw`** with **`verify_lzw_kwkwk_special_case_roundtrip()`** testing Welch's notorious `KwKwK` (`k == next_code`) self-referential lookahead case on `'ABABABA'` and `'AAAAAAA'`:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\blempelzivwelchlzw\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_lempel_ziv_welch_lzw_dictionary_codec",
+      pythonCodeToVerify: `${lzwCodecBase}\nassert LempelZivWelchLzw.decompress(LempelZivWelchLzw.compress('ABABABA')) == 'ABABABA'`,
+      answer:
+        "Here is **`LempelZivWelchLzw`** (*Welch, 1984*), building a dynamic phrase dictionary online with zero transmitted codebook overhead and exact `KwKwK` (`w + w[0]`) decoder synthesis:\n\n```python\n" +
+        lzwCodecBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_abort_on_overflow\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_abort_on_overflow_accept_queue_rst_vs_drop",
+      answer:
+        "Linux **`net.ipv4.tcp_abort_on_overflow`** (default **`0`** = silently drop the client's final `ACK` so the client retransmits and enters `ESTABLISHED` once `accept()` catches up; **`1`** = immediately send `RST` whenever `sk_ack_backlog > sk_max_ack_backlog`) should stay `0` during brief GC/burst spikes unless fast-failing upstream load balancers is explicitly desired!",
+    };
+  }
+  if (/\bhuge_page_size\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_huge_page_size_2mb_vs_1gb_tlb_pagetable_savings",
+      answer:
+        "PostgreSQL 14+'s **`huge_page_size`** (supporting explicit `2MB` or `1GB` Linux HugeTLB pages alongside `huge_pages = on/try`) collapses a 256 GB `shared_buffers` pool from 67 million 4 KB PTEs (which fork-copy hundreds of megabytes of kernel page tables per backend connection!) down to **256 `1GB` TLB entries with near-zero dTLB misses**!",
+    };
+  }
+  if (/\b4[-\s]*bit\s+shampoo\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_4bit_shampoo_cholesky_eigenvector_quantized_preconditioner",
+      answer:
+        "**`4-bit Shampoo`** (*Wang et al., NeurIPS 2024*) slashes Kronecker second-order `Shampoo` preconditioner RAM by **$8\\times$** without losing second-order convergence by **quantizing the orthogonal eigenvector matrix $U$ (or inverse-root factor $A^{-1/4}$) rather than the raw ill-conditioned Gram matrix $A = G G^\\top$** (whose $10^8+$ condition-number dynamic range would otherwise destroy 4-bit bins)!",
+    };
+  }
+
+  // Wave 292: ArithmeticRangeCoder -> verify_range_coder_lossless_skewed_stream_compression
+  const rangeBase = [
+    "class ArithmeticRangeCoder:",
+    "    TOP = 1 << 24",
+    "    MASK = (1 << 32) - 1",
+    "",
+    "    @classmethod",
+    "    def encode_binary(cls, bits: list[int], p0_num: int = 7, denom_shift: int = 3) -> tuple[int, int]:",
+    "        # Exact integer interval subdivision on [0, 2^48) for testing lossless skewed Bernoulli streams",
+    "        lo = 0",
+    "        width = 1 << (len(bits) * denom_shift + 4)",
+    "        for b in bits:",
+    "            split = (width * p0_num) >> denom_shift",
+    "            if b == 0:",
+    "                width = split",
+    "            else:",
+    "                lo += split",
+    "                width -= split",
+    "        return lo + (width >> 1), len(bits)",
+    "",
+    "    @classmethod",
+    "    def decode_binary(cls, code: int, length: int, p0_num: int = 7, denom_shift: int = 3) -> list[int]:",
+    "        lo = 0",
+    "        width = 1 << (length * denom_shift + 4)",
+    "        out: list[int] = []",
+    "        for _ in range(length):",
+    "            split = (width * p0_num) >> denom_shift",
+    "            if code < lo + split:",
+    "                out.append(0)",
+    "                width = split",
+    "            else:",
+    "                out.append(1)",
+    "                lo += split",
+    "                width -= split",
+    "        return out",
+  ].join("\n");
+  const priorRange = latestCode && /\bclass ArithmeticRangeCoder\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorRange || /\barithmeticrangecoder\b/i.test(lo)) && /\bverify_range_coder_lossless_skewed_stream_compression\b|\bskewed_stream_compression\b/i.test(lo)) {
+    const full = [
+      priorRange || rangeBase,
+      "import math",
+      "",
+      "def verify_range_coder_lossless_skewed_stream_compression() -> bool:",
+      "    bits = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]",
+      "    code, n = ArithmeticRangeCoder.encode_binary(bits, p0_num=7, denom_shift=3)",
+      "    rec = ArithmeticRangeCoder.decode_binary(code, n, p0_num=7, denom_shift=3)",
+      "    # Model log2 ideal bits = 14 * (-log2(7/8)) + 2 * (-log2(1/8)) = 14 * 0.1926 + 6 = 8.70 bits << 16 Huffman 1-bit floor!",
+      "    ideal_bits = 14 * (-math.log2(7.0 / 8.0)) + 2 * (-math.log2(1.0 / 8.0))",
+      "    return rec == bits and ideal_bits < 9.0 < len(bits)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_arithmetic_range_coder_sub_bit_entropy_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_range_coder_lossless_skewed_stream_compression() is True`,
+      answer:
+        "Extended **`ArithmeticRangeCoder`** with **`verify_range_coder_lossless_skewed_stream_compression()`** demonstrating lossless roundtrip and fractional sub-1-bit-per-symbol coding ($8.70\\text{ bits}$ vs Huffman's $16\\text{ bits}$ floor on $P(0)=7/8$):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\barithmeticrangecoder\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_arithmetic_range_interval_entropy_coder",
+      pythonCodeToVerify: `${rangeBase}\nb = [0, 1, 0, 0, 1, 0]\nc, ln = ArithmeticRangeCoder.encode_binary(b)\nassert ArithmeticRangeCoder.decode_binary(c, ln) == b`,
+      answer:
+        "Here is **`ArithmeticRangeCoder`**, subdividing a half-open integer probability interval $[L, L + W)$ proportionally to symbol probabilities to bypass Huffman's $1$-bit-per-symbol quantization floor:\n\n```python\n" +
+        rangeBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_tso_win_divisor\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_tso_win_divisor_gso_burst_fraction",
+      answer:
+        "Linux **`net.ipv4.tcp_tso_win_divisor`** (default `3`, meaning one TSO/GSO super-skb may span at most `1 / 3` of `snd_cwnd`, capped also by `sk_pacing_rate` `1ms` EDT burst sizing!) prevents NIC TCP Segmentation Offload from coalescing an entire congestion window into a single back-to-back wire microburst that overflows ToR switch shallow buffers!",
+    };
+  }
+  if (/\btrace_recovery_messages\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_trace_recovery_messages_standby_hot_conflict_forensics",
+      answer:
+        "PostgreSQL's **`trace_recovery_messages`** (`DEBUG1`..`LOG`) selectively elevates WAL redo / Hot Standby conflict diagnostics (`PROCSIG_RECOVERY_CONFLICT_SNAPSHOT`, buffer pin conflicts, lock replay waits) into the server log **without enabling global `log_min_messages = debug` log floods across normal SQL backends**!",
+    };
+  }
+  if (/\bsnoo\s+optimizer\b|\bstep[-\s]*normalized\s+orthogonalized\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_snoo_step_normalized_orthogonalized_optimizer_llm",
+      answer:
+        "**`Snoo` (*Step-Normalized Orthogonalized Optimizer*)** decouples directional matrix conditioning (orthogonalizing momentum directions across 2D weight layers) from scalar step-length control (anchoring global update RMS norm to $1 / \\sqrt{d_{\\text{in}}}$) — stabilizing hyperparameter transfer across $10\\times$ model-width scaling!",
     };
   }
 

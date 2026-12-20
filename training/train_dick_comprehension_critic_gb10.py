@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 520 structural families (Wave 286 — 520 EPISTEMIC FAMILIES, 1,108 TS TESTS & Critic v72!!)
-                variant = (i // 2) % 516
+                # Genuinely understood across 532 structural families (Wave 292 — 532 EPISTEMIC FAMILIES, 100k+ SFT & Critic v73!!)
+                variant = (i // 2) % 528
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1603,6 +1603,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w281_ok[variant - 503]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 515 <= variant <= 526:
+                    w287_ok = [
+                        "An absorptive Eyring broadcast studio chamber has Eyring constant 0.16, room volume 300 m3, total surface area 200 m2, and log-absorption factor 0.4. Eyring reverberation decay time is 0.6.",
+                        "A vented Helmholtz bass-reflex acoustic enclosure has sound speed 340 m/s, neck cross-section 0.04 m2, cavity volume 0.16 m3, and effective neck length 0.25 m. Helmholtz cavity angular frequency is 340.",
+                        "A submerged Minnaert cavitating microbubble has Minnaert prefactor 0.16, polytropic pressure-density ratio 225, and equilibrium bubble radius 0.4 mm. Minnaert bubble resonance frequency is 6.",
+                        "A step-index silica telecom fiber has core refractive index 1.5 and cladding refractive index 1.2. Step-index numerical aperture is 0.9.",
+                        "A single-mode V-number step-index waveguide has two-pi factor 6.28, core radius 4 um, numerical aperture 0.12, and operating wavelength 1.57 um. Fiber normalized V-number is 1.92.",
+                        "A focused Rayleigh Gaussian laser waist has pi factor 3.14, beam waist radius 10 um, and wavelength 1.57 um. Rayleigh beam range is 200.",
+                        "A balanced Mach-Zehnder silicon-photonics interferometer has two-pi constant 6.28, arm index imbalance 0.005, active arm length 100 um, and carrier wavelength 1.57 um. Mach-Zehnder phase differential is 2.",
+                        "A stimulated Brillouin single-mode silica fiber has effective refractive index 1.45, longitudinal acoustic velocity 6 km/s, and pump wavelength 1.45 um. Brillouin frequency shift is 12.",
+                        "An inelastic Raman diamond crystal scatterer has incident pump photon energy 2.5 eV and optical phonon energy 0.165 eV. Raman Stokes photon energy is 2.335.",
+                        "A fundamental Soliton anomalous-dispersion fiber pulse has pulse width 4 ps and group-velocity dispersion magnitude 20 ps2/km. Soliton dispersion length is 0.8.",
+                        "A bichromatic Walk-off nonlinear beta-barium-borate crystal has pulse duration 120 fs and group-velocity mismatch 30 fs/mm. Walk-off interaction length is 4.",
+                        "A butt-coupled Petermann single-mode fiber splice has launch mode-field radius 3 um and receive mode-field radius 4 um. Petermann splice transmission is 0.9216.",
+                    ]
+                    txt = w287_ok[variant - 515]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1699,7 +1716,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 496 physical/conservation/bound laws (Wave 274 — 496 Families & Critic v70!!)
-                sub = (i // 8) % 512
+                sub = (i // 8) % 524
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2572,6 +2589,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A high-field Troyon spherical tokamak equilibrium has Troyon coefficient 2.8, plasma current 15 MA, minor plasma radius 2 m, and toroidal magnetic field 7.5 T. Troyon beta limit is 4.2.",
                     ]
                     txt = w281_bad[sub - 499]
+                elif 511 <= sub <= 522:
+                    w287_bad = [
+                        "An absorptive Eyring broadcast studio chamber has Eyring constant 0.16, room volume 300 m3, total surface area 200 m2, and log-absorption factor 0.4. Eyring reverberation decay time is 1.15.",
+                        "A vented Helmholtz bass-reflex acoustic enclosure has sound speed 340 m/s, neck cross-section 0.04 m2, cavity volume 0.16 m3, and effective neck length 0.25 m. Helmholtz cavity angular frequency is 490.",
+                        "A submerged Minnaert cavitating microbubble has Minnaert prefactor 0.16, polytropic pressure-density ratio 225, and equilibrium bubble radius 0.4 mm. Minnaert bubble resonance frequency is 9.5.",
+                        "A step-index silica telecom fiber has core refractive index 1.5 and cladding refractive index 1.2. Step-index numerical aperture is 1.35.",
+                        "A single-mode V-number step-index waveguide has two-pi factor 6.28, core radius 4 um, numerical aperture 0.12, and operating wavelength 1.57 um. Fiber normalized V-number is 2.85.",
+                        "A focused Rayleigh Gaussian laser waist has pi factor 3.14, beam waist radius 10 um, and wavelength 1.57 um. Rayleigh beam range is 310.",
+                        "A balanced Mach-Zehnder silicon-photonics interferometer has two-pi constant 6.28, arm index imbalance 0.005, active arm length 100 um, and carrier wavelength 1.57 um. Mach-Zehnder phase differential is 3.4.",
+                        "A stimulated Brillouin single-mode silica fiber has effective refractive index 1.45, longitudinal acoustic velocity 6 km/s, and pump wavelength 1.45 um. Brillouin frequency shift is 17.5.",
+                        "An inelastic Raman diamond crystal scatterer has incident pump photon energy 2.5 eV and optical phonon energy 0.165 eV. Raman Stokes photon energy is 2.11.",
+                        "A fundamental Soliton anomalous-dispersion fiber pulse has pulse width 4 ps and group-velocity dispersion magnitude 20 ps2/km. Soliton dispersion length is 1.45.",
+                        "A bichromatic Walk-off nonlinear beta-barium-borate crystal has pulse duration 120 fs and group-velocity mismatch 30 fs/mm. Walk-off interaction length is 7.5.",
+                        "A butt-coupled Petermann single-mode fiber splice has launch mode-field radius 3 um and receive mode-field radius 4 um. Petermann splice transmission is 0.72.",
+                    ]
+                    txt = w287_bad[sub - 511]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2593,7 +2626,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 25200), build_split(val_concepts, 6300)
+    return build_split(train_concepts, 25800), build_split(val_concepts, 6450)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

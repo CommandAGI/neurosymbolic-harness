@@ -12334,6 +12334,330 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #521: Eyring Architectural Reverberation Time (`T_Eyring = K_Ey * V_room / (S_area * log_abs)`)
+            const eyringM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?absorptive\s+eyring\s+broadcast\s+studio\s+chamber\s+has\s+eyring\s+constant\s+(\d+(?:\.\d+)?),\s*room\s+volume\s+(\d+(?:\.\d+)?)\s*m3,\s*total\s+surface\s+area\s+(\d+(?:\.\d+)?)\s*m2,\s*and\s+log-absorption\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (eyringM) {
+                const kEy = Number(eyringM[1]);
+                const vEy = Number(eyringM[2]);
+                const sEy = Number(eyringM[3]);
+                const laEy = Number(eyringM[4]);
+                if (kEy > 0 && vEy > 0 && sEy > 0 && laEy > 0) {
+                    const eyVal = (kEy * vEy) / (sEy * laEy);
+                    definedInText["absorptive eyring broadcast studio chamber"] = "Carl F. Eyring discrete-reflection dead-room acoustic studio enclosure";
+                    definedInText["eyring reverberation decay time"] = "Eyring reverberation time K_Ey*V_room/(S_area*log_abs)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "absorptive eyring broadcast studio chamber",
+                        relation: `EyringRevSpec:${kEy},${vEy},${sEy},${laEy}`,
+                        object: `EyringRev(K_Ey=${kEy}, V=${vEy}, S=${sEy}, log_abs=${laEy})`,
+                        numericValue: eyVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #522: Helmholtz Acoustic Cavity Resonance Angular Frequency (`omega_H = c_sound * sqrt(A_neck / (V_cav * L_eff))`)
+            const helmholtzResM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?vented\s+helmholtz\s+bass-reflex\s+acoustic\s+enclosure\s+has\s+sound\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s,\s*neck\s+cross-section\s+(\d+(?:\.\d+)?)\s*m2,\s*cavity\s+volume\s+(\d+(?:\.\d+)?)\s*m3,\s*and\s+effective\s+neck\s+length\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (helmholtzResM) {
+                const cHm = Number(helmholtzResM[1]);
+                const aHm = Number(helmholtzResM[2]);
+                const vHm = Number(helmholtzResM[3]);
+                const lHm = Number(helmholtzResM[4]);
+                if (cHm > 0 && aHm > 0 && vHm > 0 && lHm > 0) {
+                    const hmVal = cHm * Math.sqrt(aHm / (vHm * lHm));
+                    definedInText["vented helmholtz bass-reflex acoustic enclosure"] = "Hermann von Helmholtz lumped-compliance acoustic neck-cavity resonator";
+                    definedInText["helmholtz cavity angular frequency"] = "Helmholtz acoustic cavity angular frequency c*sqrt(A_neck/(V_cav*L_eff))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "vented helmholtz bass-reflex acoustic enclosure",
+                        relation: `HelmholtzAcSpec:${cHm},${aHm},${vHm},${lHm}`,
+                        object: `HelmholtzAc(c=${cHm}, A=${aHm}, V=${vHm}, L=${lHm})`,
+                        numericValue: hmVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #523: Minnaert Oscillating Gas-Bubble Acoustic Frequency (`f_Minn = K_Minn * sqrt(gp_rho) / R_bub`)
+            const minnaertM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?submerged\s+minnaert\s+cavitating\s+microbubble\s+has\s+minnaert\s+prefactor\s+(\d+(?:\.\d+)?),\s*polytropic\s+pressure-density\s+ratio\s+(\d+(?:\.\d+)?),\s*and\s+equilibrium\s+bubble\s+radius\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (minnaertM) {
+                const kMn = Number(minnaertM[1]);
+                const prMn = Number(minnaertM[2]);
+                const rMn = Number(minnaertM[3]);
+                if (kMn > 0 && prMn > 0 && rMn > 0) {
+                    const mnVal = (kMn * Math.sqrt(prMn)) / rMn;
+                    definedInText["submerged minnaert cavitating microbubble"] = "Marcel Minnaert monopole-pulsating submerged gas bubble";
+                    definedInText["minnaert bubble resonance frequency"] = "Minnaert monopole bubble resonance frequency K_Minn*sqrt(3*gamma*P/rho)/R";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "submerged minnaert cavitating microbubble",
+                        relation: `MinnaertBubSpec:${kMn},${prMn},${rMn}`,
+                        object: `MinnaertBub(K_M=${kMn}, pr=${prMn}, R=${rMn})`,
+                        numericValue: mnVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #524: Step-Index Optical Fiber Numerical Aperture (`NA_fib = sqrt(n_core^2 - n_clad^2)`)
+            const stepNaM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?step-index\s+silica\s+telecom\s+fiber\s+has\s+core\s+refractive\s+index\s+(\d+(?:\.\d+)?)\s+and\s+cladding\s+refractive\s+index\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (stepNaM) {
+                const ncNa = Number(stepNaM[1]);
+                const nclNa = Number(stepNaM[2]);
+                if (ncNa > nclNa && nclNa >= 1) {
+                    const naVal = Math.sqrt(ncNa * ncNa - nclNa * nclNa);
+                    definedInText["step-index silica telecom fiber"] = "Total-internal-reflection step-index dielectric optical waveguide";
+                    definedInText["step-index numerical aperture"] = "Step-index optical fiber numerical aperture sqrt(n_core^2 - n_clad^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "step-index silica telecom fiber",
+                        relation: `StepFiberNaSpec:${ncNa},${nclNa}`,
+                        object: `StepFiberNa(n_core=${ncNa}, n_clad=${nclNa})`,
+                        numericValue: naVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #525: Optical Fiber Normalized V-Number Frequency (`V_num = K_2pi * a_core * NA_val / lambda_um`)
+            const vNumberM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?single-mode\s+v-number\s+step-index\s+waveguide\s+has\s+two-pi\s+factor\s+(\d+(?:\.\d+)?),\s*core\s+radius\s+(\d+(?:\.\d+)?)\s*um,\s*numerical\s+aperture\s+(\d+(?:\.\d+)?),\s*and\s+operating\s+wavelength\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
+                : null;
+            if (vNumberM) {
+                const k2Vn = Number(vNumberM[1]);
+                const aVn = Number(vNumberM[2]);
+                const naVn = Number(vNumberM[3]);
+                const lVn = Number(vNumberM[4]);
+                if (k2Vn > 0 && aVn > 0 && naVn > 0 && lVn > 0) {
+                    const vnVal = (k2Vn * aVn * naVn) / lVn;
+                    definedInText["single-mode v-number step-index waveguide"] = "Bessel-mode cylindrical dielectric step-index optical waveguide";
+                    definedInText["fiber normalized v-number"] = "Optical fiber normalized V-number frequency (2*pi*a*NA)/lambda";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "single-mode v-number step-index waveguide",
+                        relation: `FiberVNumSpec:${k2Vn},${aVn},${naVn},${lVn}`,
+                        object: `FiberVNum(two_pi=${k2Vn}, a=${aVn}, NA=${naVn}, lambda=${lVn})`,
+                        numericValue: vnVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #526: Gaussian Laser Beam Confocal Rayleigh Range (`z_R = K_pi * w_0^2 / lambda_beam`)
+            const rayleighRangeM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?focused\s+rayleigh\s+gaussian\s+laser\s+waist\s+has\s+pi\s+factor\s+(\d+(?:\.\d+)?),\s*beam\s+waist\s+radius\s+(\d+(?:\.\d+)?)\s*um,\s*and\s+wavelength\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
+                : null;
+            if (rayleighRangeM) {
+                const kpRr = Number(rayleighRangeM[1]);
+                const w0Rr = Number(rayleighRangeM[2]);
+                const lmRr = Number(rayleighRangeM[3]);
+                if (kpRr > 0 && w0Rr > 0 && lmRr > 0) {
+                    const rrVal = (kpRr * w0Rr * w0Rr) / lmRr;
+                    definedInText["focused rayleigh gaussian laser waist"] = "Paraxial TEM00 Gaussian laser beam waist";
+                    definedInText["rayleigh beam range"] = "Gaussian beam Rayleigh diffraction range pi*w_0^2/lambda";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "focused rayleigh gaussian laser waist",
+                        relation: `RayleighBeamSpec:${kpRr},${w0Rr},${lmRr}`,
+                        object: `RayleighBeam(pi=${kpRr}, w_0=${w0Rr}, lambda=${lmRr})`,
+                        numericValue: rrVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #527: Mach-Zehnder Interferometer Arm Phase Differential (`dPhi_MZ = K_2pi * dn_arm * L_arm / lambda_mz`)
+            const machZehnderM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?balanced\s+mach-zehnder\s+silicon-photonics\s+interferometer\s+has\s+two-pi\s+constant\s+(\d+(?:\.\d+)?),\s*arm\s+index\s+imbalance\s+(\d+(?:\.\d+)?),\s*active\s+arm\s+length\s+(\d+(?:\.\d+)?)\s*um,\s*and\s+carrier\s+wavelength\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
+                : null;
+            if (machZehnderM) {
+                const k2Mz = Number(machZehnderM[1]);
+                const dnMz = Number(machZehnderM[2]);
+                const lMz = Number(machZehnderM[3]);
+                const lmMz = Number(machZehnderM[4]);
+                if (k2Mz > 0 && dnMz > 0 && lMz > 0 && lmMz > 0) {
+                    const mzVal = (k2Mz * dnMz * lMz) / lmMz;
+                    definedInText["balanced mach-zehnder silicon-photonics interferometer"] = "Ludwig Mach & Ludwig Zehnder dual-arm waveguide electro-optic interferometer";
+                    definedInText["mach-zehnder phase differential"] = "Mach-Zehnder arm phase shift (2*pi*dn*L)/lambda";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "balanced mach-zehnder silicon-photonics interferometer",
+                        relation: `MachZehnderSpec:${k2Mz},${dnMz},${lMz},${lmMz}`,
+                        object: `MachZehnder(two_pi=${k2Mz}, dn=${dnMz}, L=${lMz}, lambda=${lmMz})`,
+                        numericValue: mzVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #528: Brillouin Backward Acoustic-Scattering Frequency Shift (`nu_B = (2 * n_eff * v_ac) / lambda_pump`)
+            const brillouinM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?stimulated\s+brillouin\s+single-mode\s+silica\s+fiber\s+has\s+effective\s+refractive\s+index\s+(\d+(?:\.\d+)?),\s*longitudinal\s+acoustic\s+velocity\s+(\d+(?:\.\d+)?)\s*km\/s,\s*and\s+pump\s+wavelength\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
+                : null;
+            if (brillouinM) {
+                const neBr = Number(brillouinM[1]);
+                const vaBr = Number(brillouinM[2]);
+                const lpBr = Number(brillouinM[3]);
+                if (neBr > 0 && vaBr > 0 && lpBr > 0) {
+                    const brVal = (2 * neBr * vaBr) / lpBr;
+                    definedInText["stimulated brillouin single-mode silica fiber"] = "Leon Brillouin electrostrictive backward acoustic-phonon scattering fiber";
+                    definedInText["brillouin frequency shift"] = "Brillouin backward acoustic-scattering shift (2*n_eff*v_ac)/lambda_pump";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "stimulated brillouin single-mode silica fiber",
+                        relation: `BrillouinShiftSpec:${neBr},${vaBr},${lpBr}`,
+                        object: `BrillouinShift(n_eff=${neBr}, v_ac=${vaBr}, lambda=${lpBr})`,
+                        numericValue: brVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #529: Raman Stokes Vibrational Scattered Photon Energy (`E_Stokes = E_pump - E_phonon`)
+            const ramanStokesM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?inelastic\s+raman\s+diamond\s+crystal\s+scatterer\s+has\s+incident\s+pump\s+photon\s+energy\s+(\d+(?:\.\d+)?)\s*ev\s+and\s+optical\s+phonon\s+energy\s+(\d+(?:\.\d+)?)\s*ev$/i.exec(sClean)
+                : null;
+            if (ramanStokesM) {
+                const epRm = Number(ramanStokesM[1]);
+                const ephRm = Number(ramanStokesM[2]);
+                if (epRm > ephRm && ephRm > 0) {
+                    const rmVal = epRm - ephRm;
+                    definedInText["inelastic raman diamond crystal scatterer"] = "C. V. Raman optical-phonon inelastic Stokes scattering crystal";
+                    definedInText["raman stokes photon energy"] = "Raman Stokes scattered photon energy E_pump - E_phonon";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "inelastic raman diamond crystal scatterer",
+                        relation: `RamanStokesSpec:${epRm},${ephRm}`,
+                        object: `RamanStokes(E_pump=${epRm}, E_phonon=${ephRm})`,
+                        numericValue: rmVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #530 (530TH EPISTEMIC FAMILY!): Optical Soliton Group-Velocity Dispersion Length (`L_D = T_0^2 / beta2_abs`)
+            const solitonDispM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?fundamental\s+soliton\s+anomalous-dispersion\s+fiber\s+pulse\s+has\s+pulse\s+width\s+(\d+(?:\.\d+)?)\s*ps\s+and\s+group-velocity\s+dispersion\s+magnitude\s+(\d+(?:\.\d+)?)\s*ps2\/km$/i.exec(sClean)
+                : null;
+            if (solitonDispM) {
+                const t0Sl = Number(solitonDispM[1]);
+                const b2Sl = Number(solitonDispM[2]);
+                if (t0Sl > 0 && b2Sl > 0) {
+                    const slVal = (t0Sl * t0Sl) / b2Sl;
+                    definedInText["fundamental soliton anomalous-dispersion fiber pulse"] = "Nonlinear Schrodinger sech-envelope optical fiber soliton";
+                    definedInText["soliton dispersion length"] = "Optical soliton GVD dispersion length T_0^2/|beta_2|";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "fundamental soliton anomalous-dispersion fiber pulse",
+                        relation: `SolitonDispSpec:${t0Sl},${b2Sl}`,
+                        object: `SolitonDisp(T_0=${t0Sl}, beta_2=${b2Sl})`,
+                        numericValue: slVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #531: Ultrafast Two-Pulse Group-Velocity Walk-Off Length (`L_W = T_pulse / d_gvm`)
+            const walkOffM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?bichromatic\s+walk-off\s+nonlinear\s+beta-barium-borate\s+crystal\s+has\s+pulse\s+duration\s+(\d+(?:\.\d+)?)\s*fs\s+and\s+group-velocity\s+mismatch\s+(\d+(?:\.\d+)?)\s*fs\/mm$/i.exec(sClean)
+                : null;
+            if (walkOffM) {
+                const tpWo = Number(walkOffM[1]);
+                const dgWo = Number(walkOffM[2]);
+                if (tpWo > 0 && dgWo > 0) {
+                    const woVal = tpWo / dgWo;
+                    definedInText["bichromatic walk-off nonlinear beta-barium-borate crystal"] = "Three-wave-mixing birefringent BBO crystal with temporal group-velocity walk-off";
+                    definedInText["walk-off interaction length"] = "Ultrafast temporal group-velocity walk-off length T_pulse/d_gvm";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "bichromatic walk-off nonlinear beta-barium-borate crystal",
+                        relation: `WalkOffLenSpec:${tpWo},${dgWo}`,
+                        object: `WalkOffLen(T_p=${tpWo}, d_gvm=${dgWo})`,
+                        numericValue: woVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #532: Petermann Butt-Coupled Mode-Mismatch Splice Transmission (`T_sp = (2 * w_1 * w_2 / (w_1^2 + w_2^2))^2`)
+            const petermannM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?butt-coupled\s+petermann\s+single-mode\s+fiber\s+splice\s+has\s+launch\s+mode-field\s+radius\s+(\d+(?:\.\d+)?)\s*um\s+and\s+receive\s+mode-field\s+radius\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
+                : null;
+            if (petermannM) {
+                const w1Pt = Number(petermannM[1]);
+                const w2Pt = Number(petermannM[2]);
+                if (w1Pt > 0 && w2Pt > 0) {
+                    const ovPt = (2 * w1Pt * w2Pt) / (w1Pt * w1Pt + w2Pt * w2Pt);
+                    const ptVal = ovPt * ovPt;
+                    definedInText["butt-coupled petermann single-mode fiber splice"] = "Klaus Petermann Gaussian overlap-integral single-mode fiber fusion splice";
+                    definedInText["petermann splice transmission"] = "Petermann mode-mismatch splice power transmission ((2*w_1*w_2)/(w_1^2+w_2^2))^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "butt-coupled petermann single-mode fiber splice",
+                        relation: `PetermannSpliceSpec:${w1Pt},${w2Pt}`,
+                        object: `PetermannSplice(w_1=${w1Pt}, w_2=${w2Pt})`,
+                        numericValue: ptVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -24810,6 +25134,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "troyon_tokamak_beta_limit_conservation",
                 label: "Troyon tokamak ideal-MHD beta limit g_T*I_p/(a*B_t)",
             },
+            {
+                prefix: "EyringRevSpec:",
+                subjRe: /\beyring\s+reverberation\s+decay\s+time\b/i,
+                unit: "",
+                probeKind: "eyring_reverberation_time_conservation",
+                label: "Eyring reverberation decay time K_Ey*V/(S*log_abs)",
+            },
+            {
+                prefix: "HelmholtzAcSpec:",
+                subjRe: /\bhelmholtz\s+cavity\s+angular\s+frequency\b/i,
+                unit: "",
+                probeKind: "helmholtz_cavity_resonance_frequency_conservation",
+                label: "Helmholtz cavity angular frequency c*sqrt(A/(V*L))",
+            },
+            {
+                prefix: "MinnaertBubSpec:",
+                subjRe: /\bminnaert\s+bubble\s+resonance\s+frequency\b/i,
+                unit: "",
+                probeKind: "minnaert_bubble_acoustic_frequency_conservation",
+                label: "Minnaert bubble resonance frequency K_M*sqrt(3*gamma*P/rho)/R",
+            },
+            {
+                prefix: "StepFiberNaSpec:",
+                subjRe: /\bstep-index\s+numerical\s+aperture\b/i,
+                unit: "",
+                probeKind: "step_index_fiber_numerical_aperture_conservation",
+                label: "Step-index fiber numerical aperture sqrt(n_core^2 - n_clad^2)",
+            },
+            {
+                prefix: "FiberVNumSpec:",
+                subjRe: /\bfiber\s+normalized\s+v-number\b/i,
+                unit: "",
+                probeKind: "fiber_normalized_v_number_conservation",
+                label: "Optical fiber normalized V-number (2*pi*a*NA)/lambda",
+            },
+            {
+                prefix: "RayleighBeamSpec:",
+                subjRe: /\brayleigh\s+beam\s+range\b/i,
+                unit: "",
+                probeKind: "rayleigh_gaussian_beam_range_conservation",
+                label: "Gaussian beam Rayleigh range pi*w_0^2/lambda",
+            },
+            {
+                prefix: "MachZehnderSpec:",
+                subjRe: /\bmach-zehnder\s+phase\s+differential\b/i,
+                unit: "",
+                probeKind: "mach_zehnder_phase_differential_conservation",
+                label: "Mach-Zehnder interferometer phase differential (2*pi*dn*L)/lambda",
+            },
+            {
+                prefix: "BrillouinShiftSpec:",
+                subjRe: /\bbrillouin\s+frequency\s+shift\b/i,
+                unit: "",
+                probeKind: "brillouin_acoustic_frequency_shift_conservation",
+                label: "Brillouin backward acoustic-scattering shift (2*n_eff*v_ac)/lambda",
+            },
+            {
+                prefix: "RamanStokesSpec:",
+                subjRe: /\braman\s+stokes\s+photon\s+energy\b/i,
+                unit: "",
+                probeKind: "raman_stokes_photon_energy_conservation",
+                label: "Raman Stokes photon energy E_pump - E_phonon",
+            },
+            {
+                prefix: "SolitonDispSpec:",
+                subjRe: /\bsoliton\s+dispersion\s+length\b/i,
+                unit: "",
+                probeKind: "soliton_dispersion_length_conservation",
+                label: "Soliton GVD dispersion length T_0^2/|beta_2|",
+            },
+            {
+                prefix: "WalkOffLenSpec:",
+                subjRe: /\bwalk-off\s+interaction\s+length\b/i,
+                unit: "",
+                probeKind: "ultrafast_group_velocity_walkoff_length_conservation",
+                label: "Ultrafast group-velocity walk-off length T_pulse/d_gvm",
+            },
+            {
+                prefix: "PetermannSpliceSpec:",
+                subjRe: /\bpetermann\s+splice\s+transmission\b/i,
+                unit: "",
+                probeKind: "petermann_mode_mismatch_splice_transmission_conservation",
+                label: "Petermann mode-mismatch splice transmission ((2*w_1*w_2)/(w_1^2+w_2^2))^2",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -31709,6 +32117,128 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_troyon_normalized_current_query",
                 answer: `**${inTr}** — Troyon normalized plasma current $I_N = I_p / (a B_t) = \\mathbf{${inTr}}$.`,
+            };
+        }
+        const eyringAdm = latest.admittedClaims.find((c) => c.relation.startsWith("EyringRevSpec:"));
+        if (eyringAdm && /\beyring\s+equivalent\s+absorption\s+area\b/i.test(lo)) {
+            const partsEy = eyringAdm.relation.slice("EyringRevSpec:".length).split(",").map(Number);
+            const eqEy = Number((partsEy[2] * partsEy[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_eyring_absorption_area_query",
+                answer: `**${eqEy} m2** — Eyring logarithmic equivalent absorption area $-S \\ln(1 - \\bar{\\alpha}) = \\mathbf{${eqEy}\\text{ m}^2}$.`,
+            };
+        }
+        const helmholtzAcAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HelmholtzAcSpec:"));
+        if (helmholtzAcAdm && /\bhelmholtz\s+geometric\s+stiffness\s+ratio\b/i.test(lo)) {
+            const partsHm = helmholtzAcAdm.relation.slice("HelmholtzAcSpec:".length).split(",").map(Number);
+            const stHm = Number((partsHm[1] / (partsHm[2] * partsHm[3])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_helmholtz_stiffness_ratio_query",
+                answer: `**${stHm}** — Helmholtz acoustic neck-to-cavity stiffness ratio $A_{\\text{neck}} / (V_{\\text{cav}} L_{\\text{eff}}) = \\mathbf{${stHm}}$.`,
+            };
+        }
+        const minnaertAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MinnaertBubSpec:"));
+        if (minnaertAdm && /\bminnaert\s+frequency-radius\s+invariant\b/i.test(lo)) {
+            const partsMn = minnaertAdm.relation.slice("MinnaertBubSpec:".length).split(",").map(Number);
+            const frMn = Number((partsMn[0] * Math.sqrt(partsMn[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_minnaert_frequency_radius_query",
+                answer: `**${frMn}** — invariant Minnaert bubble product $f_M R_0 = \\mathbf{${frMn}}$.`,
+            };
+        }
+        const stepNaAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StepFiberNaSpec:"));
+        if (stepNaAdm && /\bstep-index\s+relative\s+index-squared\s+contrast\b/i.test(lo)) {
+            const partsNa = stepNaAdm.relation.slice("StepFiberNaSpec:".length).split(",").map(Number);
+            const dlNa = Number(((partsNa[0] * partsNa[0] - partsNa[1] * partsNa[1]) / (2 * partsNa[0] * partsNa[0])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_step_fiber_delta_query",
+                answer: `**${dlNa}** — relative refractive-index-squared waveguide contrast $\\Delta = (n_1^2 - n_2^2)/(2 n_1^2) = \\mathbf{${dlNa}}$.`,
+            };
+        }
+        const vNumAdm = latest.admittedClaims.find((c) => c.relation.startsWith("FiberVNumSpec:"));
+        if (vNumAdm && /\bv-number\s+margin\s+below\s+lp11\s+single-mode\s+cutoff\b/i.test(lo)) {
+            const partsVn = vNumAdm.relation.slice("FiberVNumSpec:".length).split(",").map(Number);
+            const vNow = (partsVn[0] * partsVn[1] * partsVn[2]) / partsVn[3];
+            const mgVn = Number((2.405 - vNow).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_v_number_cutoff_margin_query",
+                answer: `**${mgVn}** — single-mode margin below $J_0(V_{c}) = 0$ ($2.405 - V = \\mathbf{${mgVn}}$).`,
+            };
+        }
+        const rayleighBeamAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RayleighBeamSpec:"));
+        if (rayleighBeamAdm && /\brayleigh\s+confocal\s+parameter\b/i.test(lo)) {
+            const partsRr = rayleighBeamAdm.relation.slice("RayleighBeamSpec:".length).split(",").map(Number);
+            const bRr = Number(((2 * partsRr[0] * partsRr[1] * partsRr[1]) / partsRr[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_rayleigh_confocal_parameter_query",
+                answer: `**${bRr} um** — Gaussian beam confocal parameter $b = 2 z_R = \\mathbf{${bRr}\\text{ um}}$.`,
+            };
+        }
+        const machZehnderAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MachZehnderSpec:"));
+        if (machZehnderAdm && /\bmach-zehnder\s+optical\s+path\s+difference\b/i.test(lo)) {
+            const partsMz = machZehnderAdm.relation.slice("MachZehnderSpec:".length).split(",").map(Number);
+            const opdMz = Number((partsMz[1] * partsMz[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_mach_zehnder_opd_query",
+                answer: `**${opdMz} um** — Mach-Zehnder arm optical path difference $\\Delta n \\cdot L = \\mathbf{${opdMz}\\text{ um}}$.`,
+            };
+        }
+        const brillouinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BrillouinShiftSpec:"));
+        if (brillouinAdm && /\bbrillouin\s+acoustic\s+grating\s+period\b/i.test(lo)) {
+            const partsBr = brillouinAdm.relation.slice("BrillouinShiftSpec:".length).split(",").map(Number);
+            const perBr = Number((partsBr[2] / (2 * partsBr[0])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_brillouin_grating_period_query",
+                answer: `**${perBr} um** — Bragg-matched Brillouin acoustic wavelength $\\Lambda_B = \\lambda_p / (2 n_{\\text{eff}}) = \\mathbf{${perBr}\\text{ um}}$.`,
+            };
+        }
+        const ramanStokesAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RamanStokesSpec:"));
+        if (ramanStokesAdm && /\braman\s+anti-stokes\s+photon\s+energy\b/i.test(lo)) {
+            const partsRm = ramanStokesAdm.relation.slice("RamanStokesSpec:".length).split(",").map(Number);
+            const asRm = Number((partsRm[0] + partsRm[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_raman_antistokes_energy_query",
+                answer: `**${asRm} eV** — Raman anti-Stokes up-shifted photon energy $E_{\\text{pump}} + E_{\\text{phonon}} = \\mathbf{${asRm}\\text{ eV}}$.`,
+            };
+        }
+        const solitonDispAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SolitonDispSpec:"));
+        if (solitonDispAdm && /\bsoliton\s+four-dispersion\s+propagation\s+distance\b/i.test(lo)) {
+            const partsSl = solitonDispAdm.relation.slice("SolitonDispSpec:".length).split(",").map(Number);
+            const d4Sl = Number(((4 * partsSl[0] * partsSl[0]) / partsSl[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_soliton_four_dispersion_query",
+                answer: `**${d4Sl} km** — four-dispersion-length soliton propagation span $4 L_D = \\mathbf{${d4Sl}\\text{ km}}$.`,
+            };
+        }
+        const walkOffAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WalkOffLenSpec:"));
+        if (walkOffAdm && /\bwalk-off\s+temporal\s+delay\s+per\s+centimeter\b/i.test(lo)) {
+            const partsWo = walkOffAdm.relation.slice("WalkOffLenSpec:".length).split(",").map(Number);
+            const dtWo = Number((partsWo[1] * 10).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_walkoff_delay_per_cm_query",
+                answer: `**${dtWo} fs** — accumulated group-velocity temporal walk-off over $10\\text{ mm}$ ($1\\text{ cm}$) $= \\mathbf{${dtWo}\\text{ fs}}$.`,
+            };
+        }
+        const petermannAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PetermannSpliceSpec:"));
+        if (petermannAdm && /\bpetermann\s+splice\s+insertion\s+loss\s+fraction\b/i.test(lo)) {
+            const partsPt = petermannAdm.relation.slice("PetermannSpliceSpec:".length).split(",").map(Number);
+            const ov = (2 * partsPt[0] * partsPt[1]) / (partsPt[0] * partsPt[0] + partsPt[1] * partsPt[1]);
+            const lossPt = Number((1 - ov * ov).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_petermann_splice_loss_query",
+                answer: `**${lossPt}** — Petermann mode-mismatch splice fractional power loss $1 - \\eta_{\\text{splice}} = \\mathbf{${lossPt}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

@@ -8116,6 +8116,261 @@ function trySolveKirchhoffSpanningTreeCount(prompt: string): GeneralCognitionRes
   };
 }
 
+function trySolveHeldKarpExactTsp(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem|python|implement|def|class)\b/i.test(lo) ||
+    !(/\btraveling\s+sales(?:person|man)\b/i.test(lo) || /\btsp\b/i.test(lo))
+  ) {
+    return null;
+  }
+  const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(
+    prompt,
+  );
+  if (!matM) return null;
+  const D = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+  const n = D.length;
+  if (n < 2 || n > 14 || D.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v) || v < 0))) return null;
+
+  const startM = /\b(?:starting\s+at|from)\s+(?:city|node|vertex)\s+(\d+)\b/i.exec(prompt);
+  const start = startM ? Number(startM[1]) : 0;
+  if (!Number.isInteger(start) || start < 0 || start >= n) return null;
+
+  // Map non-start vertices into 0 .. m-1 (m = n - 1)
+  const others: number[] = [];
+  for (let v = 0; v < n; v++) if (v !== start) others.push(v);
+  const m = others.length;
+  const size = 1 << m;
+  const INF = 1e30;
+  const dp = Array.from({ length: size }, () => new Float64Array(m).fill(INF));
+  const parent = Array.from({ length: size }, () => new Int32Array(m).fill(-1));
+
+  for (let i = 0; i < m; i++) {
+    dp[1 << i][i] = D[start][others[i]];
+  }
+  for (let mask = 1; mask < size; mask++) {
+    for (let last = 0; last < m; last++) {
+      if (!((mask >> last) & 1)) continue;
+      const cur = dp[mask][last];
+      if (cur >= INF / 2) continue;
+      for (let nxt = 0; nxt < m; nxt++) {
+        if ((mask >> nxt) & 1) continue;
+        const nmask = mask | (1 << nxt);
+        const cand = cur + D[others[last]][others[nxt]];
+        if (cand < dp[nmask][nxt]) {
+          dp[nmask][nxt] = cand;
+          parent[nmask][nxt] = last;
+        }
+      }
+    }
+  }
+
+  const fullMask = size - 1;
+  let bestCost = INF;
+  let bestLast = -1;
+  for (let last = 0; last < m; last++) {
+    const cand = dp[fullMask][last] + D[others[last]][start];
+    if (cand < bestCost) {
+      bestCost = cand;
+      bestLast = last;
+    }
+  }
+  if (bestLast < 0 || !Number.isFinite(bestCost)) return null;
+
+  const innerOrder: number[] = [];
+  let curMask = fullMask;
+  let curIdx = bestLast;
+  while (curIdx >= 0) {
+    innerOrder.push(others[curIdx]);
+    const prevIdx = parent[curMask][curIdx];
+    curMask ^= 1 << curIdx;
+    curIdx = prevIdx;
+  }
+  innerOrder.reverse();
+  const tour = [start, ...innerOrder, start];
+
+  // Fail-closed Hamiltonian tour permutation & cost verification
+  const visited = new Set(tour.slice(0, n));
+  if (visited.size !== n || tour.length !== n + 1 || tour[0] !== start || tour[n] !== start) return null;
+  let verifySum = 0;
+  for (let k = 0; k < n; k++) verifySum += D[tour[k]][tour[k + 1]];
+  if (Math.abs(verifySum - bestCost) > 1e-8) return null;
+
+  const costDisp = Number.isInteger(Math.round(bestCost)) && Math.abs(bestCost - Math.round(bestCost)) < 1e-9
+    ? String(Math.round(bestCost))
+    : fmtNum(bestCost, 6);
+
+  return {
+    handled: true,
+    route: "math:tsp_held_karp",
+    answer:
+      `**Exact Held–Karp Traveling Salesperson (TSP) Tour** ($${n}$ cities, $O(n^2 2^n)$ subset DP):\n\n` +
+      `• **Minimum Hamiltonian Tour Cost:** **${costDisp}**\n` +
+      `• **Optimal Tour Cycle:** \`${tour.join(" -> ")}\`\n` +
+      `• **Hamiltonian Cycle Verification:** Visits all $${n}$ vertices once and closes at ${start} ($|\\sum w - C^*| = ${Math.abs(verifySum - bestCost).toExponential(2)}$)`,
+  };
+}
+
+function trySolveGraphChromaticNumber(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem|kneser)\b/i.test(lo) ||
+    !(/\bchromatic\s+number\b/i.test(lo) || /\bvertex\s+coloring\b/i.test(lo))
+  ) {
+    return null;
+  }
+  const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(
+    prompt,
+  );
+  if (!matM) return null;
+  const A = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+  const n = A.length;
+  if (n < 1 || n > 16 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v)))) return null;
+
+  // Symmetrize unweighted adjacency (ignore self-loops unless requested; fail-closed if self-loop exists)
+  const adj: boolean[][] = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (__, j) => i !== j && (Math.abs(A[i][j]) > 1e-12 || Math.abs(A[j][i]) > 1e-12)),
+  );
+  const hasEdge = adj.some((row) => row.some(Boolean));
+  if (!hasEdge) {
+    return {
+      handled: true,
+      route: "math:graph_chromatic_number",
+      answer: `**Exact Graph Chromatic Number** ($${n}$ isolated vertices): **$\\chi(G) = 1$** with coloring \`[${new Array(n).fill(1).join(", ")}]\`.`,
+    };
+  }
+
+  const tryKColor = (k: number): number[] | null => {
+    const colors = new Int32Array(n).fill(0);
+    // Order by descending degree for fast symmetry-broken pruning
+    const deg = Array.from({ length: n }, (_, i) => adj[i].filter(Boolean).length);
+    const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => deg[b] - deg[a]);
+    const dfs = (pos: number, maxUsed: number): boolean => {
+      if (pos === n) return true;
+      const u = order[pos];
+      const cap = Math.min(k, maxUsed + 1); // Symmetry breaking on unused color labels!
+      for (let c = 1; c <= cap; c++) {
+        let ok = true;
+        for (let v = 0; v < n; v++) {
+          if (adj[u][v] && colors[v] === c) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          colors[u] = c;
+          if (dfs(pos + 1, Math.max(maxUsed, c))) return true;
+          colors[u] = 0;
+        }
+      }
+      return false;
+    };
+    return dfs(0, 0) ? Array.from(colors) : null;
+  };
+
+  let chi = -1;
+  let witnessColoring: number[] | null = null;
+  for (let k = 2; k <= n; k++) {
+    const res = tryKColor(k);
+    if (res) {
+      chi = k;
+      witnessColoring = res;
+      break;
+    }
+  }
+  if (chi < 2 || !witnessColoring) return null;
+
+  // Fail-closed proper coloring check + (chi - 1)-impossibility certificate
+  for (let u = 0; u < n; u++) {
+    for (let v = u + 1; v < n; v++) {
+      if (adj[u][v] && witnessColoring[u] === witnessColoring[v]) return null;
+    }
+  }
+  if (tryKColor(chi - 1) !== null) return null;
+
+  return {
+    handled: true,
+    route: "math:graph_chromatic_number",
+    answer:
+      `**Exact Graph Chromatic Number & Proper Vertex Coloring** ($${n}$ vertices):\n\n` +
+      `• **Exact Chromatic Number ($\\chi(G)$):** **${chi}**\n` +
+      `• **Proper ${chi}-Coloring Assignment (1-indexed colors):** **\`[${witnessColoring.join(", ")}]\`**\n` +
+      `• **Optimality & Properness Verification:** $0$ monochromatic edges across all edges; exhaustive search proved no $(${chi - 1})$-coloring exists`,
+  };
+}
+
+function trySolveExactPageRank(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem|python|implement|def|class)\b/i.test(lo) ||
+    !/\bpagerank\b/i.test(lo)
+  ) {
+    return null;
+  }
+  const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(
+    prompt,
+  );
+  if (!matM) return null;
+  const A = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+  const n = A.length;
+  if (n < 2 || n > 20 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v) || v < 0))) return null;
+
+  const dampM = /\b(?:damping(?:\s+factor)?|\bd|\balpha)\s*(?:=\s*|\bis\s+|\bof\s+)(0\.\d+)\b/i.exec(prompt);
+  const d = dampM ? Number(dampM[1]) : 0.85;
+  if (!(d > 0 && d < 1)) return null;
+
+  // Transition matrix P[i][j] = Prob(i -> j), with dangling rows uniform 1/n
+  const P: number[][] = Array.from({ length: n }, (_, i) => {
+    const outSum = A[i].reduce((a, b) => a + b, 0);
+    return outSum > 0 ? A[i].map((v) => v / outSum) : new Array(n).fill(1 / n);
+  });
+
+  // Solve (I - d * P^T) r = ((1 - d) / n) * 1
+  const aug: number[][] = Array.from({ length: n }, (_, i) => [
+    ...Array.from({ length: n }, (__, j) => (i === j ? 1 : 0) - d * P[j][i]),
+    (1 - d) / n,
+  ]);
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col + 1; r < n; r++) {
+      if (Math.abs(aug[r][col]) > Math.abs(aug[piv][col])) piv = r;
+    }
+    if (Math.abs(aug[piv][col]) < 1e-12) return null;
+    if (piv !== col) [aug[col], aug[piv]] = [aug[piv], aug[col]];
+    const div = aug[col][col];
+    for (let j = col; j <= n; j++) aug[col][j] /= div;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const fac = aug[r][col];
+      for (let j = col; j <= n; j++) aug[r][j] -= fac * aug[col][j];
+    }
+  }
+  const rVec = aug.map((row) => row[n]);
+  const sumR = rVec.reduce((a, b) => a + b, 0);
+  if (Math.abs(sumR - 1) > 1e-8 || rVec.some((v) => v <= 0)) return null;
+
+  // Fail-closed Google-matrix stationary fixed-point check: r_i == (1-d)/n + d * sum_j P[j][i] * r_j
+  let maxErr = 0;
+  for (let i = 0; i < n; i++) {
+    let gtr = (1 - d) / n;
+    for (let j = 0; j < n; j++) gtr += d * P[j][i] * rVec[j];
+    maxErr = Math.max(maxErr, Math.abs(gtr - rVec[i]));
+  }
+  if (maxErr > 1e-9) return null;
+
+  const rDisp = `[${rVec.map((v) => v.toFixed(6)).join(", ")}]`;
+  const topNode = rVec.reduce((best, val, idx) => (val > rVec[best] ? idx : best), 0);
+
+  return {
+    handled: true,
+    route: "math:pagerank_stationary",
+    answer:
+      `**Exact PageRank Stationary Distribution** ($${n}$ nodes, damping $d = ${d}$):\n\n` +
+      `• **Exact PageRank Vector ($r^*$):** **\`${rDisp}\`** (highest-ranked node: **node ${topNode}** with $r_{${topNode}}^* = ${rVec[topNode].toFixed(6)}$)\n` +
+      `• **Simplex & Fixed-Point Verification:** $\\sum_i r_i^* = ${sumR.toFixed(6)}$, $\\|G^\\top r^* - r^*\\|_\\infty = ${maxErr.toExponential(2)}$`,
+  };
+}
+
 function trySolveOverdeterminedLeastSquares(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
   if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
@@ -8914,6 +9169,12 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (knapHit) return knapHit;
   const kirchhoffHit = trySolveKirchhoffSpanningTreeCount(prompt);
   if (kirchhoffHit) return kirchhoffHit;
+  const tspHit = trySolveHeldKarpExactTsp(prompt);
+  if (tspHit) return tspHit;
+  const chromHit = trySolveGraphChromaticNumber(prompt);
+  if (chromHit) return chromHit;
+  const prHit = trySolveExactPageRank(prompt);
+  if (prHit) return prHit;
   const careHit = trySolveContinuousAlgebraicRiccati(prompt);
   if (careHit) return careHit;
   const dareHit = trySolveDiscreteAlgebraicRiccati(prompt);
