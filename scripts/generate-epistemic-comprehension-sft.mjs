@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 26320;
+  const totalFamilies = 27448;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 280;
+    const kind = i % 292;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4016,6 +4016,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W161_166_SFT[kind - 268];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 280 && kind <= 291) {
+      const W167_172_SFT = [
+        [
+          "A thermal-entrance tube has diameter 0.02 m, axial distance 0.5 m, Reynolds number 1000, and Prandtl number 5. Graetz number is 50.",
+          "Graetz number is 200",
+          "graetz_thermal_entrance_and_repair",
+        ],
+        [
+          "A wrapped-Cauchy circular distribution has mean resultant concentration 0.6. Wrapped-Cauchy circular variance is 0.7.",
+          "Wrapped-Cauchy circular variance is 0.4",
+          "wrapped_cauchy_circular_variance_and_repair",
+        ],
+        [
+          "A viscous polymer channel has dynamic viscosity 0.5 Pa*s, velocity 4 m/s, thermal conductivity 0.2 W/(m*K), and wall temperature difference 20 K. Brinkman number is 5.",
+          "Brinkman number is 2",
+          "brinkman_viscous_dissipation_and_repair",
+        ],
+        [
+          "A curved toroidal pipe has Reynolds number 800, tube diameter 0.02 m, and bend radius 0.16 m. Dean number is 400.",
+          "Dean number is 200",
+          "dean_curved_pipe_vortex_and_repair",
+        ],
+        [
+          "A pulsatile arterial vessel has radius 0.01 m, angular frequency 16 rad/s, density 1000 kg/m3, and dynamic viscosity 0.004 Pa*s. Womersley number is 8.",
+          "Womersley number is 20",
+          "womersley_pulsatile_arterial_and_repair",
+        ],
+        [
+          "A cardioid circular distribution has cosine concentration 0.4. Cardioid circular variance is 0.3.",
+          "Cardioid circular variance is 0.6",
+          "cardioid_circular_variance_and_repair",
+        ],
+        [
+          "A thermocapillary liquid film has surface-tension gradient 0.0001 N/(m*K), length 0.02 m, temperature span 50 K, dynamic viscosity 0.001 Pa*s, and thermal diffusivity 0.0001 m^2/s. Marangoni number is 400.",
+          "Marangoni number is 1000",
+          "marangoni_thermocapillary_and_repair",
+        ],
+        [
+          "A boiling phase-change layer has specific heat 4.2 kJ/(kg*K), superheat 20 K, and latent heat 2100 kJ/kg. Jakob number is 0.2.",
+          "Jakob number is 0.04",
+          "jakob_phase_change_enthalpy_and_repair",
+        ],
+        [
+          "A high-speed thermal boundary layer has freestream speed 200 m/s, specific heat 1000 J/(kg*K), and temperature difference 80 K. Eckert number is 1.5.",
+          "Eckert number is 0.5",
+          "eckert_compressible_enthalpy_and_repair",
+        ],
+        [
+          "A gravity-driven film column has gravity 9.8 m/s^2, length scale 0.01 m, and kinematic viscosity 0.00001 m^2/s. Galilei number is 25000.",
+          "Galilei number is 98000",
+          "galilei_gravity_viscous_and_repair",
+        ],
+        [
+          "A conducting dynamo flow has velocity 20 m/s, length scale 0.5 m, and magnetic diffusivity 0.025 m^2/s. Magnetic Reynolds number is 150.",
+          "Magnetic Reynolds number is 400",
+          "magnetic_reynolds_dynamo_and_repair",
+        ],
+        [
+          "A magnetized current sheet has sheet length 2 m, Alfven speed 2000 m/s, and magnetic diffusivity 0.1 m^2/s. Lundquist number is 10000.",
+          "Lundquist number is 40000",
+          "lundquist_alfven_reconnection_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W167_172_SFT[kind - 280];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

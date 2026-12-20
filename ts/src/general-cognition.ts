@@ -2024,6 +2024,90 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\bgraetz\s+number\b/i.test(lo)) {
+    const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const xM = /\bdistance\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const reM = /\breynolds\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const prM = /\bprandtl\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (dM && xM && reM && prM) {
+      const gz = Number((((Number(dM[1]) / Number(xM[1])) * Number(reM[1]) * Number(prM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:graetz_thermal_entrance_number",
+        answer: `Analyzing **Thermal Entrance Graetz Number**:\n\n• **Graetz Number ($\\text{Gz} = (D/x)\\text{Re}\\,\\text{Pr}$):** **${gz}**`,
+      };
+    }
+  }
+  if (/\bdean\s+number\b/i.test(lo)) {
+    const reM = /\breynolds\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const rcM = /\bbend\s+radius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (reM && dM && rcM) {
+      const de = Number((Number(reM[1]) * Math.sqrt(Number(dM[1]) / (2 * Number(rcM[1])))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:dean_curved_pipe_number",
+        answer: `Analyzing **Curved-Pipe Centrifugal Dean Number**:\n\n• **Dean Number ($\\text{De} = \\text{Re}\\sqrt{D/(2 R_c)}$):** **${de}**`,
+      };
+    }
+  }
+  if (/\bwomersley\s+number\b/i.test(lo)) {
+    const rM = /\bradius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const omM = /\bfrequency\s+(\d+(?:\.\d+)?)\s*rad\/s\b/i.exec(prompt);
+    const rhoM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+    const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+    if (rM && omM && rhoM && muM) {
+      const wo = Number((Number(rM[1]) * Math.sqrt((Number(omM[1]) * Number(rhoM[1])) / Number(muM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:womersley_pulsatile_number",
+        answer: `Analyzing **Pulsatile Arterial Womersley Number**:\n\n• **Womersley Number ($\\alpha = R\\sqrt{\\omega \\rho / \\mu}$):** **${wo}**`,
+      };
+    }
+  }
+  if (/\bmarangoni\s+number\b/i.test(lo)) {
+    const gtM = /\bgradient\s+(\d+(?:\.\d+)?)\s*n\/\(m\*k\)/i.exec(prompt);
+    const lM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const dtM = /\bspan\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+    const alM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s\b/i.exec(prompt);
+    if (gtM && lM && dtM && muM && alM) {
+      const ma = Number(
+        ((Number(gtM[1]) * Number(lM[1]) * Number(dtM[1])) / (Number(muM[1]) * Number(alM[1]))).toFixed(4),
+      );
+      return {
+        handled: true,
+        route: "general:marangoni_thermocapillary_number",
+        answer: `Analyzing **Thermocapillary Marangoni Number**:\n\n• **Marangoni Number ($\\text{Ma} = \\gamma_T L \\Delta T / (\\mu \\alpha)$):** **${ma}**`,
+      };
+    }
+  }
+  if (/\beckert\s+number\b/i.test(lo)) {
+    const uM = /\bspeed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const cpM = /\bspecific\s+heat\s+(\d+(?:\.\d+)?)\s*j\/\(kg\*k\)/i.exec(prompt);
+    const dtM = /\bdifference\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    if (uM && cpM && dtM) {
+      const ec = Number(((Number(uM[1]) ** 2) / (Number(cpM[1]) * Number(dtM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:eckert_kinetic_enthalpy_number",
+        answer: `Analyzing **Compressible Kinetic-to-Enthalpy Eckert Number**:\n\n• **Eckert Number ($\\text{Ec} = U^2 / (c_p \\Delta T)$):** **${ec}**`,
+      };
+    }
+  }
+  if (/\bmagnetic\s+reynolds\s+number\b/i.test(lo)) {
+    const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const lM = /\blength\s+scale\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const etaM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s\b/i.exec(prompt);
+    if (uM && lM && etaM) {
+      const rm = Number(((Number(uM[1]) * Number(lM[1])) / Number(etaM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:magnetic_reynolds_mhd_number",
+        answer: `Analyzing **MHD Magnetic Reynolds Number**:\n\n• **Magnetic Reynolds Number ($R_m = U L / \\eta$):** **${rm}**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

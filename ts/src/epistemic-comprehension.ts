@@ -305,6 +305,18 @@ export interface ComprehensionProbeResult {
     | "rossby_coriolis_geophysical_number_conservation"
     | "ekman_rotating_viscous_number_conservation"
     | "hartmann_mhd_lorentz_number_conservation"
+    | "graetz_thermal_entrance_number_conservation"
+    | "wrapped_cauchy_circular_variance_conservation"
+    | "brinkman_viscous_dissipation_number_conservation"
+    | "dean_curved_pipe_vortex_number_conservation"
+    | "womersley_pulsatile_arterial_number_conservation"
+    | "cardioid_circular_variance_conservation"
+    | "marangoni_thermocapillary_number_conservation"
+    | "jakob_phase_change_enthalpy_number_conservation"
+    | "eckert_compressible_enthalpy_number_conservation"
+    | "galilei_gravity_viscous_number_conservation"
+    | "magnetic_reynolds_dynamo_number_conservation"
+    | "lundquist_alfven_reconnection_number_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -643,12 +655,13 @@ const PROCESS_NOMINAL_TO_VERB: Record<string, string> = {
 
 function normalizeBaseVerb(rawVerb: string): string {
   const v = rawVerb.trim().toLowerCase();
+  if (v.endsWith("ies") && v.length > 4) return `${v.slice(0, -3)}y`; // verifies -> verify, satisfies -> satisfy
+  if (v.endsWith("shes") || v.endsWith("tches") || v.endsWith("xes")) return v.slice(0, -2); // flushes -> flush, matches -> match, indexes -> index
   if (v.endsWith("izes")) return v.slice(0, -1); // oxidizes -> oxidize
   if (v.endsWith("tes")) return v.slice(0, -1); // translates -> translate, phosphorylates -> phosphorylate
   if (v.endsWith("zes")) return v.slice(0, -1); // hydrolyzes -> hydrolyze, catalyzes -> catalyze
   if (v.endsWith("ces")) return v.slice(0, -1); // reduces -> reduce, produces -> produce
   if (v.endsWith("ses") && !v.endsWith("sses")) return v.slice(0, -1);
-  if (v.endsWith("xes")) return v.slice(0, -2); // indexes -> index
   if (v.endsWith("s") && !v.endsWith("ss")) return v.slice(0, -1);
   return v;
 }
@@ -6699,6 +6712,369 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      // ── Waves 167–172: 12 New Epistemic Families (#281–#292) ──
+
+      // #281: Thermal Entrance Graetz Number (`Gz = (D / x) * Re * Pr`)
+      const graetzM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?thermal[-\s]+entrance\s+tube\s+has\s+diameter\s+(\d+(?:\.\d+)?)\s*m\s*,\s*axial\s+distance\s+(\d+(?:\.\d+)?)\s*m\s*,\s*reynolds\s+number\s+(\d+(?:\.\d+)?)\s*,\s*and\s+prandtl\s+number\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (graetzM) {
+        const dGz = Number(graetzM[1]);
+        const xGz = Number(graetzM[2]);
+        const reGz = Number(graetzM[3]);
+        const prGz = Number(graetzM[4]);
+        if (dGz > 0 && xGz > 0 && reGz > 0 && prGz > 0) {
+          const gzVal = (dGz / xGz) * reGz * prGz;
+          definedInText["thermal-entrance tube"] = "Laminar duct with developing thermal boundary layer";
+          definedInText["graetz number"] = "Thermal entrance ratio Gz = (D / x) * Re * Pr";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "thermal-entrance tube",
+            relation: `GraetzSpec:${dGz},${xGz},${reGz},${prGz}`,
+            object: `Graetz(D=${dGz} m, x=${xGz} m, Re=${reGz}, Pr=${prGz})`,
+            numericValue: gzVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #282: Wrapped-Cauchy Circular Distribution (`V = 1 - rho`, `sigma_c = sqrt(-2 * ln(rho))`)
+      const wrappedCauchyM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?wrapped[-\s]+cauchy\s+circular\s+distribution\s+has\s+mean\s+resultant\s+concentration\s+(0\.\d+)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (wrappedCauchyM) {
+        const rhoWc = Number(wrappedCauchyM[1]);
+        if (rhoWc > 0 && rhoWc < 1) {
+          const circVar = Number((1 - rhoWc).toFixed(6));
+          definedInText["wrapped-cauchy circular distribution"] = "Directional distribution on the unit circle obtained by wrapping Cauchy onto [0, 2*pi)";
+          definedInText["wrapped-cauchy circular variance"] = "Circular variance V = 1 - rho";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "wrapped-cauchy circular distribution",
+            relation: `WrappedCauchySpec:${rhoWc}`,
+            object: `WrappedCauchy(rho=${rhoWc})`,
+            numericValue: circVar,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #283: Viscous-Dissipation Brinkman Number (`Br = mu * U^2 / (k * dT)`)
+      const brinkmanM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?viscous\s+polymer\s+channel\s+has\s+dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\s*,\s*velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*thermal\s+conductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)\s*,\s*and\s+wall\s+temperature\s+difference\s+(\d+(?:\.\d+)?)\s*k$/i.exec(
+            sClean,
+          )
+        : null;
+      if (brinkmanM) {
+        const muBr = Number(brinkmanM[1]);
+        const uBr = Number(brinkmanM[2]);
+        const kBr = Number(brinkmanM[3]);
+        const dtBr = Number(brinkmanM[4]);
+        if (muBr > 0 && uBr > 0 && kBr > 0 && dtBr > 0) {
+          const brVal = (muBr * uBr * uBr) / (kBr * dtBr);
+          definedInText["viscous polymer channel"] = "High-shear viscous flow with irreversible frictional heat generation";
+          definedInText["brinkman number"] = "Viscous dissipation-to-conduction ratio Br = mu * U^2 / (k * dT)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "viscous polymer channel",
+            relation: `BrinkmanSpec:${muBr},${uBr},${kBr},${dtBr}`,
+            object: `Brinkman(mu=${muBr} Pa*s, U=${uBr} m/s, k=${kBr} W/(m*K), dT=${dtBr} K)`,
+            numericValue: brVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #284: Curved-Pipe Centrifugal Dean Number (`De = Re * sqrt(D / (2 * Rc))`)
+      const deanM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?curved\s+toroidal\s+pipe\s+has\s+reynolds\s+number\s+(\d+(?:\.\d+)?)\s*,\s*tube\s+diameter\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+bend\s+radius\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (deanM) {
+        const reDe = Number(deanM[1]);
+        const dDe = Number(deanM[2]);
+        const rcDe = Number(deanM[3]);
+        if (reDe > 0 && dDe > 0 && rcDe > 0) {
+          const deVal = reDe * Math.sqrt(dDe / (2 * rcDe));
+          definedInText["curved toroidal pipe"] = "Curved conduit developing counter-rotating Dean secondary vortices";
+          definedInText["dean number"] = "Centrifugal curved-pipe secondary-flow ratio De = Re * sqrt(D / (2 * Rc))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "curved toroidal pipe",
+            relation: `DeanSpec:${reDe},${dDe},${rcDe}`,
+            object: `Dean(Re=${reDe}, D=${dDe} m, Rc=${rcDe} m)`,
+            numericValue: deVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #285: Pulsatile Arterial Womersley Number (`alpha = R * sqrt(omega * rho / mu)`)
+      const womersleyM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?pulsatile\s+arterial\s+vessel\s+has\s+radius\s+(\d+(?:\.\d+)?)\s*m\s*,\s*angular\s+frequency\s+(\d+(?:\.\d+)?)\s*rad\/s\s*,\s*density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*and\s+dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (womersleyM) {
+        const rWo = Number(womersleyM[1]);
+        const omWo = Number(womersleyM[2]);
+        const rhoWo = Number(womersleyM[3]);
+        const muWo = Number(womersleyM[4]);
+        if (rWo > 0 && omWo > 0 && rhoWo > 0 && muWo > 0) {
+          const woVal = rWo * Math.sqrt((omWo * rhoWo) / muWo);
+          definedInText["pulsatile arterial vessel"] = "Oscillatory biofluid conduit governed by unsteady inertia vs viscous shear";
+          definedInText["womersley number"] = "Pulsatile oscillatory inertia-to-viscous ratio alpha = R * sqrt(omega * rho / mu)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "pulsatile arterial vessel",
+            relation: `WomersleySpec:${rWo},${omWo},${rhoWo},${muWo}`,
+            object: `Womersley(R=${rWo} m, omega=${omWo} rad/s, rho=${rhoWo} kg/m3, mu=${muWo} Pa*s)`,
+            numericValue: woVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #286: Jeffreys Cardioid Circular Distribution (`f(theta) = (1 + 2*rho*cos(theta - mu))/(2*pi)`, `|rho| <= 0.5`, `V = 1 - rho`)
+      const cardioidM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?cardioid\s+circular\s+distribution\s+has\s+cosine\s+concentration\s+(0\.\d+)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (cardioidM) {
+        const rhoCa = Number(cardioidM[1]);
+        if (rhoCa > 0 && rhoCa < 0.5) {
+          const cardVar = Number((1 - rhoCa).toFixed(6));
+          definedInText["cardioid circular distribution"] = "Cosine-modulated directional distribution on [0, 2*pi) with parameter |rho| <= 0.5";
+          definedInText["cardioid circular variance"] = "Circular variance V = 1 - rho";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "cardioid circular distribution",
+            relation: `CardioidCircularSpec:${rhoCa}`,
+            object: `CardioidCircular(rho=${rhoCa})`,
+            numericValue: cardVar,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #287: Thermocapillary Marangoni Number (`Ma = gamma_T * L * dT / (mu * alpha)`)
+      const marangoniM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?thermocapillary\s+liquid\s+film\s+has\s+surface[-\s]+tension\s+gradient\s+(\d+(?:\.\d+)?)\s*n\/\(m\*k\)\s*,\s*length\s+(\d+(?:\.\d+)?)\s*m\s*,\s*temperature\s+span\s+(\d+(?:\.\d+)?)\s*k\s*,\s*dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\s*,\s*and\s+thermal\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (marangoniM) {
+        const gtMa = Number(marangoniM[1]);
+        const lMa = Number(marangoniM[2]);
+        const dtMa = Number(marangoniM[3]);
+        const muMa = Number(marangoniM[4]);
+        const alMa = Number(marangoniM[5]);
+        if (gtMa > 0 && lMa > 0 && dtMa > 0 && muMa > 0 && alMa > 0) {
+          const maVal = (gtMa * lMa * dtMa) / (muMa * alMa);
+          definedInText["thermocapillary liquid film"] = "Free-surface liquid layer driven by temperature-induced surface-tension gradients";
+          definedInText["marangoni number"] = "Thermocapillary-to-diffusive transport ratio Ma = gamma_T * L * dT / (mu * alpha)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "thermocapillary liquid film",
+            relation: `MarangoniSpec:${gtMa},${lMa},${dtMa},${muMa},${alMa}`,
+            object: `Marangoni(gamma_T=${gtMa}, L=${lMa}, dT=${dtMa}, mu=${muMa}, alpha=${alMa})`,
+            numericValue: maVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #288: Phase-Change Sensible-to-Latent Jakob Number (`Ja = cp * dT / h_fg`)
+      const jakobM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?boiling\s+phase[-\s]+change\s+layer\s+has\s+specific\s+heat\s+(\d+(?:\.\d+)?)\s*kj\/\(kg\*k\)\s*,\s*superheat\s+(\d+(?:\.\d+)?)\s*k\s*,\s*and\s+latent\s+heat\s+(\d+(?:\.\d+)?)\s*kj\/kg$/i.exec(
+            sClean,
+          )
+        : null;
+      if (jakobM) {
+        const cpJa = Number(jakobM[1]);
+        const dtJa = Number(jakobM[2]);
+        const hfgJa = Number(jakobM[3]);
+        if (cpJa > 0 && dtJa > 0 && hfgJa > 0) {
+          const jaVal = (cpJa * dtJa) / hfgJa;
+          definedInText["boiling phase-change layer"] = "Liquid-vapor nucleate boiling thermal boundary layer";
+          definedInText["jakob number"] = "Sensible-to-latent phase-change enthalpy ratio Ja = cp * dT / h_fg";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "boiling phase-change layer",
+            relation: `JakobSpec:${cpJa},${dtJa},${hfgJa}`,
+            object: `Jakob(cp=${cpJa} kJ/(kg*K), dT=${dtJa} K, h_fg=${hfgJa} kJ/kg)`,
+            numericValue: jaVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #289: Compressible Kinetic-to-Enthalpy Eckert Number (`Ec = U^2 / (cp * dT)`)
+      const eckertM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?high[-\s]+speed\s+thermal\s+boundary\s+layer\s+has\s+freestream\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*specific\s+heat\s+(\d+(?:\.\d+)?)\s*j\/\(kg\*k\)\s*,\s*and\s+temperature\s+difference\s+(\d+(?:\.\d+)?)\s*k$/i.exec(
+            sClean,
+          )
+        : null;
+      if (eckertM) {
+        const uEc = Number(eckertM[1]);
+        const cpEc = Number(eckertM[2]);
+        const dtEc = Number(eckertM[3]);
+        if (uEc > 0 && cpEc > 0 && dtEc > 0) {
+          const ecVal = (uEc * uEc) / (cpEc * dtEc);
+          definedInText["high-speed thermal boundary layer"] = "Compressible aerodynamic boundary layer with kinetic heating";
+          definedInText["eckert number"] = "Kinetic-energy-to-boundary-layer-enthalpy ratio Ec = U^2 / (cp * dT)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "high-speed thermal boundary layer",
+            relation: `EckertSpec:${uEc},${cpEc},${dtEc}`,
+            object: `Eckert(U=${uEc} m/s, cp=${cpEc} J/(kg*K), dT=${dtEc} K)`,
+            numericValue: ecVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #290: Gravity-to-Viscous Galilei Number (`Ga = g * L^3 / nu^2`)
+      const galileiM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?gravity[-\s]+driven\s+film\s+column\s+has\s+gravity\s+(\d+(?:\.\d+)?)\s*m\/s\^?2\s*,\s*length\s+scale\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+kinematic\s+viscosity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (galileiM) {
+        const gGa = Number(galileiM[1]);
+        const lGa = Number(galileiM[2]);
+        const nuGa = Number(galileiM[3]);
+        if (gGa > 0 && lGa > 0 && nuGa > 0) {
+          const gaVal = (gGa * lGa * lGa * lGa) / (nuGa * nuGa);
+          definedInText["gravity-driven film column"] = "Falling liquid film / bubble column governed by gravitational vs viscous forces";
+          definedInText["galilei number"] = "Gravitational-to-viscous force ratio Ga = g * L^3 / nu^2";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "gravity-driven film column",
+            relation: `GalileiSpec:${gGa},${lGa},${nuGa}`,
+            object: `Galilei(g=${gGa} m/s^2, L=${lGa} m, nu=${nuGa} m^2/s)`,
+            numericValue: gaVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #291: MHD Magnetic Reynolds Number (`Rm = U * L / eta`)
+      const magReyM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?conducting\s+dynamo\s+flow\s+has\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*length\s+scale\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+magnetic\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (magReyM) {
+        const uRm = Number(magReyM[1]);
+        const lRm = Number(magReyM[2]);
+        const etaRm = Number(magReyM[3]);
+        if (uRm > 0 && lRm > 0 && etaRm > 0) {
+          const rmVal = (uRm * lRm) / etaRm;
+          definedInText["conducting dynamo flow"] = "Electrically conducting MHD fluid advecting and diffusing magnetic flux";
+          definedInText["magnetic reynolds number"] = "Magnetic induction-to-ohmic-diffusion ratio Rm = U * L / eta";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "conducting dynamo flow",
+            relation: `MagneticReynoldsSpec:${uRm},${lRm},${etaRm}`,
+            object: `MagneticReynolds(U=${uRm} m/s, L=${lRm} m, eta=${etaRm} m^2/s)`,
+            numericValue: rmVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #292: MHD Alfvénic Lundquist Number (`S = L * v_A / eta`)
+      const lundquistM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?magnetized\s+current\s+sheet\s+has\s+sheet\s+length\s+(\d+(?:\.\d+)?)\s*m\s*,\s*alfven\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*and\s+magnetic\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (lundquistM) {
+        const lLu = Number(lundquistM[1]);
+        const vaLu = Number(lundquistM[2]);
+        const etaLu = Number(lundquistM[3]);
+        if (lLu > 0 && vaLu > 0 && etaLu > 0) {
+          const sVal = (lLu * vaLu) / etaLu;
+          definedInText["magnetized current sheet"] = "Resistive MHD reconnection current sheet";
+          definedInText["lundquist number"] = "Alfven-crossing-to-resistive-diffusion ratio S = L * v_A / eta";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "magnetized current sheet",
+            relation: `LundquistSpec:${lLu},${vaLu},${etaLu}`,
+            object: `Lundquist(L=${lLu} m, vA=${vaLu} m/s, eta=${etaLu} m^2/s)`,
+            numericValue: sVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -7721,7 +8097,7 @@ export class EpistemicComprehensionEngine {
       // Live Audit #24: Celarent / Barbara Transitive Action-Verb Universal Negation & Affirmative Verb-Predicate Lifting
       // e.g., "No safety-critical module uses dynamic heap allocation" + "Flight controller uses dynamic heap allocation"
       const POLICY_ACTION_VERBS_RE =
-        "(?:use|uses|run|runs|store|stores|allow|allows|permit|permits|execute|executes|perform|performs|support|supports|allocate|allocates|expose|exposes|accept|accepts|hold|holds|access|accesses|trust|trusts|bypass|bypasses)";
+        "(?:use|uses|run|runs|store|stores|allow|allows|permit|permits|execute|executes|perform|performs|support|supports|allocate|allocates|expose|exposes|accept|accepts|hold|holds|access|accesses|trust|trusts|bypass|bypasses|pin|pins|lock|locks|encrypt|encrypts|sign|signs|verify|verifies|validate|validates|cache|caches|flush|flushes|bind|binds|map|maps|isolate|isolates|sandbox|sandboxes|preserve|preserves|guarantee|guarantees|satisfy|satisfies|obey|obeys|emit|emits|consume|consumes|own|owns|retain|retains|track|tracks|enforce|enforces|block|blocks|reject|rejects|serialize|serializes|compress|compresses|hash|hashes|route|routes|log|logs|replicate|replicates|shard|shards|index|indexes|bound|bounds)";
       if (!matchedAny) {
         const noVerbM = new RegExp(
           `^no\\s+([A-Za-z][A-Za-z0-9_\\s-]{1,36}?)\\s+(${POLICY_ACTION_VERBS_RE})\\s+([A-Za-z][A-Za-z0-9_\\s-]{2,48})$`,
@@ -7866,18 +8242,29 @@ export class EpistemicComprehensionEngine {
       "atkinson", "sabine", "auditorium", "reverberation", "sabins", "zeta", "fick", "permeable", "membrane", "diffusivity",
       "conway", "waals", "covolume", "tsiolkovsky", "rocket", "exhaust", "propellant", "vis", "viva", "orbiting",
       "stirling", "folded", "weber", "droplet", "flight", "controller", "safety", "critical", "module", "dynamic", "heap", "allocation",
+      "zero", "copy", "dma", "rdma", "ring", "buffer", "pin", "physical", "page", "pages", "nvme", "pcie", "ebpf", "mmu", "tlb",
+      "numa", "simd", "fpga", "asic", "rtos", "gpu", "cpu", "nic", "ssd", "ram", "cache", "kernel", "socket", "mutex", "thread",
+      "equal", "exact", "extra", "zone", "size", "quantum", "sequence", "frequency", "request", "require", "graetz", "wrapped",
+      "brinkman", "dean", "curved", "pipe", "womersley", "pulsatile", "arterial", "cardioid", "marangoni", "thermocapillary",
+      "jakob", "sensible", "latent", "eckert", "enthalpy", "galilei", "lundquist", "alfvenic", "reconnection", "diffusivity",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
       const norm = normalizeEntity(entityPhrase);
       if (!norm || STOP_ENTITIES.has(norm)) return true;
       if (norm in definedInText || this.definedGlossary.has(norm)) return true;
-      if (!isKnownFn) return !/\b[a-z]*[xzq][a-z]{3,}|[a-z]+-\d+\b/i.test(norm);
+      const words = norm.split(/[\s_-]+/).filter((w) => w.length >= 3 && !STOP_ENTITIES.has(w));
+      if (!isKnownFn) {
+        if (/\b[a-z]+[-_](?:\d+|[a-z]\d+)\b/i.test(norm)) return false;
+        if (words.length > 0 && words.every((w) => w in definedInText || this.definedGlossary.has(w) || BUILTIN_LAW_LEXICON.has(w))) {
+          return true;
+        }
+        return !/\b[a-z]*[xzq][a-z]{3,}|[a-z]+-\d+\b/i.test(norm);
+      }
       // An entity phrase is grounded if the whole phrase OR every content token (>= 3 chars) is known in the KG/lexicon;
       // coded/numbered identifiers like "Xenolith-99" or "Protocol-K7" must be defined verbatim rather than stripped to bare stems.
       if (isKnownFn(norm) || isKnownFn(`${norm}s`) || isKnownFn(singularizeTaxon(norm))) return true;
       if (/\b[a-z]+[-_](?:\d+|[a-z]\d+)\b/i.test(norm)) return false;
-      const words = norm.split(/[\s_-]+/).filter((w) => w.length >= 3 && !STOP_ENTITIES.has(w));
       if (words.length === 0) return true;
       return words.every(
         (w) =>
@@ -18821,6 +19208,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "hartmann_mhd_lorentz_number_conservation",
         label: "MHD Hartmann number B*L*sqrt(sigma/mu)",
       },
+      {
+        prefix: "GraetzSpec:",
+        subjRe: /\bgraetz\s+number\b/i,
+        unit: "",
+        probeKind: "graetz_thermal_entrance_number_conservation",
+        label: "Thermal entrance Graetz number (D/x)*Re*Pr",
+      },
+      {
+        prefix: "WrappedCauchySpec:",
+        subjRe: /\bwrapped[-\s]+cauchy\s+circular\s+variance\b/i,
+        unit: "",
+        probeKind: "wrapped_cauchy_circular_variance_conservation",
+        label: "Wrapped-Cauchy circular variance 1 - rho",
+      },
+      {
+        prefix: "BrinkmanSpec:",
+        subjRe: /\bbrinkman\s+number\b/i,
+        unit: "",
+        probeKind: "brinkman_viscous_dissipation_number_conservation",
+        label: "Viscous dissipation Brinkman number mu*U^2/(k*dT)",
+      },
+      {
+        prefix: "DeanSpec:",
+        subjRe: /\bdean\s+number\b/i,
+        unit: "",
+        probeKind: "dean_curved_pipe_vortex_number_conservation",
+        label: "Curved-pipe Dean number Re*sqrt(D/(2*Rc))",
+      },
+      {
+        prefix: "WomersleySpec:",
+        subjRe: /\bwomersley\s+number\b/i,
+        unit: "",
+        probeKind: "womersley_pulsatile_arterial_number_conservation",
+        label: "Pulsatile Womersley number R*sqrt(omega*rho/mu)",
+      },
+      {
+        prefix: "CardioidCircularSpec:",
+        subjRe: /\bcardioid\s+circular\s+variance\b/i,
+        unit: "",
+        probeKind: "cardioid_circular_variance_conservation",
+        label: "Cardioid circular variance 1 - rho",
+      },
+      {
+        prefix: "MarangoniSpec:",
+        subjRe: /\bmarangoni\s+number\b/i,
+        unit: "",
+        probeKind: "marangoni_thermocapillary_number_conservation",
+        label: "Thermocapillary Marangoni number gamma_T*L*dT/(mu*alpha)",
+      },
+      {
+        prefix: "JakobSpec:",
+        subjRe: /\bjakob\s+number\b/i,
+        unit: "",
+        probeKind: "jakob_phase_change_enthalpy_number_conservation",
+        label: "Phase-change Jakob number cp*dT/h_fg",
+      },
+      {
+        prefix: "EckertSpec:",
+        subjRe: /\beckert\s+number\b/i,
+        unit: "",
+        probeKind: "eckert_compressible_enthalpy_number_conservation",
+        label: "Compressible Eckert number U^2/(cp*dT)",
+      },
+      {
+        prefix: "GalileiSpec:",
+        subjRe: /\bgalilei\s+number\b/i,
+        unit: "",
+        probeKind: "galilei_gravity_viscous_number_conservation",
+        label: "Gravity-to-viscous Galilei number g*L^3/nu^2",
+      },
+      {
+        prefix: "MagneticReynoldsSpec:",
+        subjRe: /\bmagnetic\s+reynolds\s+number\b/i,
+        unit: "",
+        probeKind: "magnetic_reynolds_dynamo_number_conservation",
+        label: "Magnetic Reynolds number U*L/eta",
+      },
+      {
+        prefix: "LundquistSpec:",
+        subjRe: /\blundquist\s+number\b/i,
+        unit: "",
+        probeKind: "lundquist_alfven_reconnection_number_conservation",
+        label: "MHD Lundquist number L*v_A/eta",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -24064,6 +24535,140 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_hartmann_lorentz_ratio_query",
         answer: `**${haSq}** — electromagnetic Lorentz-to-viscous force ratio $\\text{Ha}^2 = \\mathbf{${haSq}}$.`,
+      };
+    }
+
+    // ── Waves 167–172 Follow-Up QA Handlers (#281–#292) ──
+    const gzAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GraetzSpec:"));
+    if (gzAdm && /\b(?:inverse\s+graetz|dimensionless\s+thermal\s+length)\b/i.test(lo)) {
+      const gzV = gzAdm.numericValue ?? 1;
+      const invGz = Number((1 / gzV).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_graetz_inverse_length_query",
+        answer: `**${invGz}** — dimensionless thermal entrance coordinate $x^* = \\text{Gz}^{-1} = \\mathbf{${invGz}}$.`,
+      };
+    }
+
+    const wcAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WrappedCauchySpec:"));
+    if (wcAdm && /\bcircular\s+standard\s+deviation\b/i.test(lo)) {
+      const [rhoWc] = wcAdm.relation.slice("WrappedCauchySpec:".length).split(",").map(Number);
+      const sdWc = Number(Math.sqrt(-2 * Math.log(rhoWc)).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_wrapped_cauchy_std_query",
+        answer: `**${sdWc} rad** — circular standard deviation $\\sigma_c = \\sqrt{-2\\ln\\rho} = \\mathbf{${sdWc}\\text{ rad}}$.`,
+      };
+    }
+
+    const brAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BrinkmanSpec:"));
+    if (brAdm && /\bviscous[-\s]+to[-\s]+conductive\s+regime\b/i.test(lo)) {
+      const brV = brAdm.numericValue ?? 0;
+      const reg = brV >= 1 ? "viscous-dissipation dominated (Br >= 1)" : "wall-conduction dominated (Br < 1)";
+      return {
+        handled: true,
+        route: "comprehension:admitted_brinkman_regime_query",
+        answer: `**${reg}** ($\\text{Br} = \\mathbf{${Number(brV.toFixed(4))}}$).`,
+      };
+    }
+
+    const deanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DeanSpec:"));
+    if (deanAdm && /\bpipe\s+curvature\s+ratio\b/i.test(lo)) {
+      const [, dDe, rcDe] = deanAdm.relation.slice("DeanSpec:".length).split(",").map(Number);
+      const curv = Number((dDe / (2 * rcDe)).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_dean_curvature_ratio_query",
+        answer: `**${curv}** — toroidal curvature ratio $\\delta = D / (2 R_c) = \\mathbf{${curv}}$.`,
+      };
+    }
+
+    const woAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WomersleySpec:"));
+    if (woAdm && /\bstokes\s+(?:oscillatory\s+)?layer\s+thickness\b/i.test(lo)) {
+      const [rWo] = woAdm.relation.slice("WomersleySpec:".length).split(",").map(Number);
+      const alphaWo = woAdm.numericValue ?? 1;
+      const deltaS = Number((rWo / alphaWo).toFixed(6));
+      return {
+        handled: true,
+        route: "comprehension:admitted_womersley_stokes_thickness_query",
+        answer: `**${deltaS} m** — oscillatory Stokes layer scale $\\delta_s = R / \\alpha = \\mathbf{${deltaS}\\text{ m}}$.`,
+      };
+    }
+
+    const cardAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CardioidCircularSpec:"));
+    if (cardAdm && /\bpeak[-\s]+to[-\s]+trough\s+density\s+ratio\b/i.test(lo)) {
+      const [rhoCa] = cardAdm.relation.slice("CardioidCircularSpec:".length).split(",").map(Number);
+      const ptr = Number(((1 + 2 * rhoCa) / (1 - 2 * rhoCa)).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_cardioid_peak_trough_query",
+        answer: `**${ptr}** — cardioid modal-to-antipodal density ratio $(1 + 2\\rho)/(1 - 2\\rho) = \\mathbf{${ptr}}$.`,
+      };
+    }
+
+    const maAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MarangoniSpec:"));
+    if (maAdm && /\bthermocapillary\s+velocity\s+scale\b/i.test(lo)) {
+      const [gtMa, , dtMa, muMa] = maAdm.relation.slice("MarangoniSpec:".length).split(",").map(Number);
+      const uMa = Number(((gtMa * dtMa) / muMa).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_marangoni_velocity_scale_query",
+        answer: `**${uMa} m/s** — thermocapillary surface velocity scale $U_{\\text{Ma}} = \\gamma_T \\Delta T / \\mu = \\mathbf{${uMa}\\text{ m/s}}$.`,
+      };
+    }
+
+    const jaAdm = latest.admittedClaims.find((c) => c.relation.startsWith("JakobSpec:"));
+    if (jaAdm && /\blatent[-\s]+to[-\s]+sensible\s+ratio\b/i.test(lo)) {
+      const jaV = jaAdm.numericValue ?? 1;
+      const invJa = Number((1 / jaV).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_jakob_inverse_latent_query",
+        answer: `**${invJa}** — latent-to-sensible phase-change enthalpy ratio $\\text{Ja}^{-1} = h_{fg}/(c_p \\Delta T) = \\mathbf{${invJa}}$.`,
+      };
+    }
+
+    const ecAdm = latest.admittedClaims.find((c) => c.relation.startsWith("EckertSpec:"));
+    if (ecAdm && /\badiabatic\s+stagnation\s+temperature\s+rise\b/i.test(lo)) {
+      const [uEc, cpEc] = ecAdm.relation.slice("EckertSpec:".length).split(",").map(Number);
+      const dtStag = Number(((uEc * uEc) / (2 * cpEc)).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_eckert_stagnation_rise_query",
+        answer: `**${dtStag} K** — adiabatic stagnation temperature rise $\\Delta T_0 = U^2 / (2 c_p) = \\mathbf{${dtStag}\\text{ K}}$.`,
+      };
+    }
+
+    const gaAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GalileiSpec:"));
+    if (gaAdm && /\bgravitational\s+reynolds\s+scale\b/i.test(lo)) {
+      const gaV = gaAdm.numericValue ?? 0;
+      const reGrav = Number(Math.sqrt(gaV).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_galilei_sqrt_reynolds_query",
+        answer: `**${reGrav}** — gravitational free-fall Reynolds scale $\\sqrt{\\text{Ga}} = \\mathbf{${reGrav}}$.`,
+      };
+    }
+
+    const rmAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MagneticReynoldsSpec:"));
+    if (rmAdm && /\bmagnetic\s+diffusion\s+time\b/i.test(lo)) {
+      const [, lRm, etaRm] = rmAdm.relation.slice("MagneticReynoldsSpec:".length).split(",").map(Number);
+      const tauEta = Number(((lRm * lRm) / etaRm).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_magnetic_reynolds_diffusion_time_query",
+        answer: `**${tauEta} s** — resistive magnetic diffusion timescale $\\tau_\\eta = L^2 / \\eta = \\mathbf{${tauEta}\\text{ s}}$.`,
+      };
+    }
+
+    const lundAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LundquistSpec:"));
+    if (lundAdm && /\bsweet[-\s]+parker\s+reconnection\s+rate\b/i.test(lo)) {
+      const sLu = lundAdm.numericValue ?? 1;
+      const mSp = Number((1 / Math.sqrt(sLu)).toFixed(6));
+      return {
+        handled: true,
+        route: "comprehension:admitted_lundquist_sweet_parker_query",
+        answer: `**${mSp}** — dimensionless Sweet–Parker reconnection Alfvén Mach rate $M_{\\text{SP}} = S^{-1/2} = \\mathbf{${mSp}}$.`,
       };
     }
 

@@ -14613,6 +14613,294 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Waves 167–172: 292 Epistemic Families + Live Audit #27 (.vse.json, Taylor Series, Barbara DMA) ──
+  {
+    sessionId: "fuzz_wave167_graetz_wrappedcauchy_weitzenbock_barrow_rans_audit27",
+    category: "Epistemic + Proofs + Audit27 (.vse/Taylor/Barbara) + Systems (Wave 167)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A thermal-entrance tube has diameter 0.02 m, axial distance 0.5 m, Reynolds number 1000, and Prandtl number 5. Graetz number is 50.",
+        mustMatch: /200/,
+      },
+      { prompt: "Graetz number is 200", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the inverse Graetz dimensionless thermal length?", mustMatch: /0\.005/ },
+      {
+        prompt:
+          "Ingest and audit: A wrapped-Cauchy circular distribution has mean resultant concentration 0.6. Wrapped-Cauchy circular variance is 0.7.",
+        mustMatch: /0\.4/,
+      },
+      { prompt: "Wrapped-Cauchy circular variance is 0.4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the circular standard deviation?", mustMatch: /1\.0108 rad/ },
+      {
+        prompt:
+          "Ingest and audit: All zero-copy DMA rings pin physical pages. Ring buffer alpha is a zero-copy DMA ring. Ring buffer alpha does not pin physical pages.",
+        mustMatch: /NOT_UNDERSTOOD/,
+      },
+      { prompt: "prove Weitzenbock's triangle inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Weitzenbock's inequality with constant 8", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Barrow's angle-bisector inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Barrow's inequality with factor 3", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `DudaAsymmetricNumeralSystem` in Python",
+        mustMatch: /class DudaAsymmetricNumeralSystem/,
+        pyAssert: "r = DudaAsymmetricNumeralSystem({'a': 192, 'b': 64}, 8); s = r.encode(['a','b','a']); assert r.decode(s, 3) == ['a','b','a']",
+      },
+      {
+        prompt: "add `rans_bits_per_symbol(final_state, initial_state, count)` to DudaAsymmetricNumeralSystem",
+        mustMatch: /def rans_bits_per_symbol/,
+        pyAssert: "r = DudaAsymmetricNumeralSystem({'a': 192, 'b': 64}, 8); s = r.encode(list('aaaba')); assert 0.6 < rans_bits_per_symbol(s, 256, 5) < 1.0",
+      },
+      {
+        prompt: "create a video sequence promo.vse.json with an intro clip and a demo clip",
+        mustMatch: /promo\.vse\.json/,
+        expectFile: "promo.vse.json",
+      },
+      {
+        prompt: "add an outro clip of 4 seconds to promo.vse.json",
+        mustMatch: /Outro/,
+        expectFile: "promo.vse.json",
+      },
+      {
+        prompt: "what clips are in promo.vse.json and what is its total duration?",
+        mustMatch: /Intro[\s\S]*Demo[\s\S]*Outro[\s\S]*12s/,
+      },
+      {
+        prompt: "find the Taylor series of sin(x) + cos(x) around x = 0 up to x^5",
+        mustMatch: /1 \+ x - x\^2\/2 - x\^3\/6 \+ x\^4\/24 \+ x\^5\/120/,
+      },
+      { prompt: "explain Linux `TCP_THIN_LINEAR_TIMEOUTS`", mustMatch: /TCP_THIN_LINEAR_TIMEOUTS/ },
+      { prompt: "how does `Litestream` replicate SQLite WAL to S3 via LTX?", mustMatch: /Litestream/ },
+      { prompt: "explain Microsoft `Phi-4` synthetic data curriculum and pivotal token DPO", mustMatch: /Phi-4/ },
+      {
+        prompt: "Compute the Graetz number for diameter 0.02 m, distance 0.5 m, Reynolds 1000, and Prandtl 5",
+        mustMatch: /\b200\b/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave168_brinkman_dean_borsukulam_lusternik_pratt_pixtral",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 168)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A viscous polymer channel has dynamic viscosity 0.5 Pa*s, velocity 4 m/s, thermal conductivity 0.2 W/(m*K), and wall temperature difference 20 K. Brinkman number is 5.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Brinkman number is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the viscous-to-conductive regime?", mustMatch: /viscous-dissipation dominated/ },
+      {
+        prompt:
+          "Ingest and audit: A curved toroidal pipe has Reynolds number 800, tube diameter 0.02 m, and bend radius 0.16 m. Dean number is 400.",
+        mustMatch: /200/,
+      },
+      { prompt: "Dean number is 200", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the pipe curvature ratio?", mustMatch: /0\.0625/ },
+      { prompt: "prove the Borsuk-Ulam antipodal theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Borsuk-Ulam theorem for maps from S^1 into R^2", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Lusternik-Schnirelmann sphere cover theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Lusternik-Schnirelmann precludes 3 closed sets on S^1 without antipodal points",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `PrattTopDownOperatorParser` in Python",
+        mustMatch: /class PrattTopDownOperatorParser/,
+        pyAssert: "p = PrattTopDownOperatorParser(); assert p.parse('1 + 2 * 3')[0] == '+'",
+      },
+      {
+        prompt: "add `pratt_eval_ast(node, env)` to PrattTopDownOperatorParser",
+        mustMatch: /def pratt_eval_ast/,
+        pyAssert: "p = PrattTopDownOperatorParser(); assert pratt_eval_ast(p.parse('2 ^ 3 ^ 2 + x * 4'), {'x': 5}) == 532.0",
+      },
+      { prompt: "explain Linux `IP_PKTINFO` multi-homed UDP source-IP pinning", mustMatch: /IP_PKTINFO/ },
+      { prompt: "how does `OpenObserve` index logs in Parquet on S3?", mustMatch: /OpenObserve/ },
+      { prompt: "explain Mistral `Pixtral` variable-resolution 2D RoPE", mustMatch: /Pixtral/ },
+      {
+        prompt: "Compute the Dean number for Reynolds 800, diameter 0.02 m, and bend radius 0.16 m",
+        mustMatch: /200/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave169_womersley_cardioid_hensel_chevalley_stoerwagner_cogvlm",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 169)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A pulsatile arterial vessel has radius 0.01 m, angular frequency 16 rad/s, density 1000 kg/m3, and dynamic viscosity 0.004 Pa*s. Womersley number is 8.",
+        mustMatch: /20/,
+      },
+      { prompt: "Womersley number is 20", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Stokes layer thickness?", mustMatch: /0\.0005 m/ },
+      {
+        prompt:
+          "Ingest and audit: A cardioid circular distribution has cosine concentration 0.4. Cardioid circular variance is 0.3.",
+        mustMatch: /0\.6/,
+      },
+      { prompt: "Cardioid circular variance is 0.6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the peak-to-trough density ratio?", mustMatch: /\b9\b/ },
+      { prompt: "prove Hensel's p-adic lemma", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Hensel's lemma lifts x^2 - 3 mod 2 without non-vanishing derivative",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Chevalley-Warning theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Chevalley-Warning theorem when sum of degrees equals n", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `StoerWagnerGlobalMinCut` in Python",
+        mustMatch: /class StoerWagnerGlobalMinCut/,
+        pyAssert: "assert StoerWagnerGlobalMinCut.min_cut(3, [(0,1,3),(1,2,2),(0,2,4)]) == 5",
+      },
+      {
+        prompt: "add `stoer_wagner_is_k_edge_connected(n, unweighted_edges, k)` to StoerWagnerGlobalMinCut",
+        mustMatch: /def stoer_wagner_is_k_edge_connected/,
+        pyAssert: "assert stoer_wagner_is_k_edge_connected(3, [(0,1),(1,2),(2,0)], 2)",
+      },
+      { prompt: "explain Linux `SO_RCVLOWAT` receive watermark coalescing", mustMatch: /SO_RCVLOWAT/ },
+      { prompt: "how does `PowerSync` stream Postgres WAL sync buckets to SQLite?", mustMatch: /PowerSync/ },
+      { prompt: "explain `CogVLM` deep per-layer Visual Expert QKV and FFN", mustMatch: /CogVLM/ },
+      {
+        prompt:
+          "Compute the Womersley number for radius 0.01 m, frequency 16 rad/s, density 1000 kg/m3, and viscosity 0.004 Pa*s",
+        mustMatch: /20/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave170_marangoni_jakob_halesjewett_hindman_hopcroft_florence2",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 170)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A thermocapillary liquid film has surface-tension gradient 0.0001 N/(m*K), length 0.02 m, temperature span 50 K, dynamic viscosity 0.001 Pa*s, and thermal diffusivity 0.0001 m^2/s. Marangoni number is 400.",
+        mustMatch: /1000/,
+      },
+      { prompt: "Marangoni number is 1000", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the thermocapillary velocity scale?", mustMatch: /5 m\/s/ },
+      {
+        prompt:
+          "Ingest and audit: A boiling phase-change layer has specific heat 4.2 kJ/(kg*K), superheat 20 K, and latent heat 2100 kJ/kg. Jakob number is 0.2.",
+        mustMatch: /0\.04/,
+      },
+      { prompt: "Jakob number is 0.04", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the latent-to-sensible ratio?", mustMatch: /25/ },
+      { prompt: "prove the Hales-Jewett theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Hales-Jewett theorem holds at dimension N = 1 for 2 colors and alphabet 2",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Hindman's finite-sums theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Hindman's theorem guarantees simultaneous monochromatic all finite sums and all finite products",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `HopcroftDFAMinimizer` in Python",
+        mustMatch: /class HopcroftDFAMinimizer/,
+        pyAssert: "t = {(0,'0'):1,(0,'1'):2,(1,'0'):1,(1,'1'):2,(2,'0'):1,(2,'1'):2}; assert HopcroftDFAMinimizer.minimize({0,1,2},['0','1'],t,0,{2})[0] == 2",
+      },
+      {
+        prompt: "add `dfa_accepts_and_state_count(min_dfa, word)` to HopcroftDFAMinimizer",
+        mustMatch: /def dfa_accepts_and_state_count/,
+        pyAssert: "t = {(0,'0'):1,(0,'1'):2,(1,'0'):1,(1,'1'):2,(2,'0'):1,(2,'1'):2}; m = HopcroftDFAMinimizer.minimize({0,1,2},['0','1'],t,0,{2}); assert dfa_accepts_and_state_count(m,'01') == (True, 2)",
+      },
+      { prompt: "explain Linux `TCP_MAXSEG` MSS clamping", mustMatch: /TCP_MAXSEG/ },
+      { prompt: "how does `EMQX` scale MQTT 5.0 topic tries across 100M connections?", mustMatch: /EMQX/ },
+      { prompt: "explain Microsoft `Florence-2` unified sequence-to-sequence vision tasks", mustMatch: /Florence-2/ },
+      {
+        prompt:
+          "Compute the Marangoni number for gradient 0.0001 N/(m*K), length 0.02 m, span 50 K, viscosity 0.001 Pa*s, and diffusivity 0.0001 m^2/s",
+        mustMatch: /1000/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave171_eckert_galilei_gallaiwitt_poincarehopf_dlx_paligemma2",
+    category: "Epistemic (290th Family!) + Proofs + Code + Systems (Wave 171)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A high-speed thermal boundary layer has freestream speed 200 m/s, specific heat 1000 J/(kg*K), and temperature difference 80 K. Eckert number is 1.5.",
+        mustMatch: /0\.5/,
+      },
+      { prompt: "Eckert number is 0.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the adiabatic stagnation temperature rise?", mustMatch: /20 K/ },
+      {
+        prompt:
+          "Ingest and audit: A gravity-driven film column has gravity 9.8 m/s^2, length scale 0.01 m, and kinematic viscosity 0.00001 m^2/s. Galilei number is 25000.",
+        mustMatch: /98000/,
+      },
+      { prompt: "Galilei number is 98000", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the gravitational Reynolds scale?", mustMatch: /313\.0495/ },
+      { prompt: "prove the Gallai-Witt theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Gallai-Witt theorem for unit scale translation only", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Poincare-Hopf theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Poincare-Hopf theorem implies every closed smooth 2-manifold forces a zero",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `KnuthDancingLinksDLX` in Python",
+        mustMatch: /class KnuthDancingLinksDLX/,
+        pyAssert: "assert KnuthDancingLinksDLX.solve_first(4, [[0,1],[2,3]]) == [0, 1]",
+      },
+      {
+        prompt: "add `dlx_count_all_exact_covers(num_cols, rows)` to KnuthDancingLinksDLX",
+        mustMatch: /def dlx_count_all_exact_covers/,
+        pyAssert: "assert dlx_count_all_exact_covers(4, [[0,1],[2,3],[0,2],[1,3]]) == 2",
+      },
+      { prompt: "explain Linux `SO_BINDTOIFINDEX` lockless interface pinning", mustMatch: /SO_BINDTOIFINDEX/ },
+      { prompt: "how does `Turso Limbo` rewrite SQLite in pure Rust with io_uring and DST?", mustMatch: /Limbo/ },
+      { prompt: "explain Google `PaliGemma 2` multi-resolution VLM transfer", mustMatch: /PaliGemma 2/ },
+      {
+        prompt: "Compute the Eckert number for speed 200 m/s, specific heat 1000 J/(kg*K), and difference 80 K",
+        mustMatch: /0\.5/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave172_magreynolds_lundquist_axkatz_furstenberg_tarjanlca_mistralsmall3",
+    category: "Epistemic (292nd Family!) + Proofs + Code + Systems (Wave 172)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A conducting dynamo flow has velocity 20 m/s, length scale 0.5 m, and magnetic diffusivity 0.025 m^2/s. Magnetic Reynolds number is 150.",
+        mustMatch: /400/,
+      },
+      { prompt: "Magnetic Reynolds number is 400", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the magnetic diffusion time?", mustMatch: /10 s/ },
+      {
+        prompt:
+          "Ingest and audit: A magnetized current sheet has sheet length 2 m, Alfven speed 2000 m/s, and magnetic diffusivity 0.1 m^2/s. Lundquist number is 10000.",
+        mustMatch: /40000/,
+      },
+      { prompt: "Lundquist number is 40000", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Sweet-Parker reconnection rate?", mustMatch: /0\.005/ },
+      { prompt: "prove the Ax-Katz theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Ax-Katz theorem with exponent n - d for degree d > 1", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Furstenberg's multiple-recurrence theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Furstenberg's theorem on the powers of 2", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `TarjanOfflineLCA` in Python",
+        mustMatch: /class TarjanOfflineLCA/,
+        pyAssert: "assert TarjanOfflineLCA.solve(3, [(0,1),(0,2)], 0, [(1,2)]) == [0]",
+      },
+      {
+        prompt: "add `tree_path_distance_queries(n, edges, queries)` to TarjanOfflineLCA",
+        mustMatch: /def tree_path_distance_queries/,
+        pyAssert: "assert tree_path_distance_queries(3, [(0,1),(0,2)], [(1,2)]) == [2]",
+      },
+      { prompt: "explain Linux `SO_BUSY_POLL_BUDGET` NAPI poll batching", mustMatch: /SO_BUSY_POLL_BUDGET/ },
+      { prompt: "how does `HStreamDB` separate streaming query nodes from HStore loglets?", mustMatch: /HStreamDB/ },
+      { prompt: "explain `Mistral Small 3` latency-optimized 24B pre-RL base architecture", mustMatch: /Mistral Small 3/ },
+      {
+        prompt:
+          "Compute the magnetic Reynolds number for velocity 20 m/s, length scale 0.5 m, and diffusivity 0.025 m^2/s",
+        mustMatch: /400/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

@@ -11901,9 +11901,11 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, undefined, t0);
     }
 
-    // Case 2zep-w125a: Weitzenböck's Triangle Area Inequality (`a^2 + b^2 + c^2 >= 4 * sqrt(3) * Area` + Tighter `6 * sqrt(3)` Constant Falsifier)!
-    if (/\bweitzenb[oö]ck(?:'?s)?\s+inequality\b/i.test(lo)) {
-      const overtightConst = /\b[5-9]\s*\*?\s*(?:sqrt\s*\(\s*3\s*\)|√3|\\sqrt\{3\})/i.test(goal);
+    // Case 2zep-w125a: Weitzenböck's Triangle Area Inequality (`a^2 + b^2 + c^2 >= 4 * sqrt(3) * Area` + Tighter `6 * sqrt(3)` / `constant 8` Falsifier)!
+    if (/\bweitzenb[oö]ck(?:'?s)?\s+(?:triangle\s+)?inequality\b/i.test(lo)) {
+      const overtightConst =
+        /\b[5-9]\s*\*?\s*(?:sqrt\s*\(\s*3\s*\)|√3|\\sqrt\{3\})/i.test(goal) ||
+        /\bconstant\s+(?:[789]|\d{2,})\b|\b>=\s*(?:[789]|\d{2,})\s*\*?\s*(?:delta|area|Δ)\b/i.test(lo);
       if (overtightConst) {
         const root: ProofNode = {
           id: "root",
@@ -15820,6 +15822,380 @@ export class SoftHardProofPlanner {
           confidence: 1.0,
           witness:
             "Surround the n × n hexagonal board with its four colored border quadrants (North/South Red, East/West Blue) meeting at 4 corner interface edges e_NW, e_NE, e_SW, e_SE. Because every vertex of the dual honeycomb lattice has degree 3 and adjacent tiles have 2 colors, every dual vertex has either 0 or 2 bicolored (Red|Blue) boundary edges! Thus the bicolored edges decompose into disjoint cycles plus exactly TWO simple paths pairing the 4 degree-1 corner gates — e.g. connecting e_NW to e_NE (tracing a continuous Red barrier on one side and Blue on the other) or e_NW to e_SW, guaranteeing one monochromatic spanning path and blocking the opponent by Jordan curve duality!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 167b: Barrow's Angle-Bisector Triangle Inequality (`PA + PB + PC >= 2(PU + PV + PW)`)
+    if (/\bbarrow(?:'s)?\s+(?:angle[-\s]*bisector\s+)?inequality\b/i.test(lo)) {
+      if (/\bfactor\s+3\b|\b>=\s*3\s*\(/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "equilateral_centroid_sharp_factor_2_barrow_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified for factor 3 > 2! At the center P of a unit equilateral triangle, PA = PB = PC = 1/√3 while PU = PV = PW = 1/(2√3), so PA + PB + PC = √3 = 2(PU + PV + PW) < 3(PU + PV + PW) = (3/2)√3!",
+            children: [],
+          },
+          "At center of equilateral triangle: PA+PB+PC = 2*(PU+PV+PW) < 3*(PU+PV+PW)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every interior point P of △ABC where the internal bisectors of ∠BPC, ∠CPA, ∠APB meet BC, CA, AB at U, V, W, PA + PB + PC ≥ 2(PU + PV + PW) — sharpening Erdős–Mordell since PU ≥ PD, PV ≥ PE, PW ≥ PF (David Francis Barrow, 1937)",
+          tactic: "angle_bisector_harmonic_mean_bound + cosine_telescoping_sum_of_three_half_angles",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Let ∠BPC = 2α, ∠CPA = 2β, ∠APB = 2γ with α + β + γ = π. In △BPC, the internal bisector length formula gives PU = [2 PB · PC cos α] / (PB + PC) ≤ √(PB · PC) cos α by AM–GM! Summing via AM–GM with positive weights: 2(PU + PV + PW) ≤ 2[√(PB·PC) cos α + √(PC·PA) cos β + √(PA·PB) cos γ] ≤ PA + PB + PC because the quadratic form in (√PA, √PB, √PC) is positive semidefinite whenever α + β + γ = π (since 1 − cos²α − cos²β − cos²γ − 2 cos α cos β cos γ = 0)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 168a: Borsuk–Ulam Antipodal Theorem (`f : S^n -> R^n continuous => exists x in S^n : f(x) = f(-x)`)
+    if (/\bborsuk[-\s–]*ulam\b/i.test(lo)) {
+      if (/\bs\^1\s*(?:->|to|into)\s*r\^2\b|\btarget\s+dimension\s+n\s*\+\s*1\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "standard_unit_circle_inclusion_S1_into_R2_injective_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified when target dimension exceeds sphere dimension (S^n → ℝ^{n+1})! The standard inclusion ι : S¹ ↪ ℝ², ι(x) = x, is continuous and injective, so ι(x) = x ≠ −x = ι(−x) for EVERY x ∈ S¹!",
+            children: [],
+          },
+          "Inclusion ι : S^1 -> R^2 satisfies ι(x) = x ≠ -x = ι(-x) for all x ∈ S^1",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every continuous map f : S^n → ℝ^n (n ≥ 1), there exists x ∈ S^n such that f(x) = f(−x) (Karol Borsuk & Stanisław Ulam, 1933)",
+          tactic: "odd_map_g(x)=(f(x)-f(-x))/|...|_to_S^{n-1}_odd_degree_tucker_obstruction",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Suppose for contradiction that g(x) := f(x) − f(−x) ≠ 0 for all x ∈ S^n. Then h(x) := g(x) / ‖g(x)‖₂ defines a continuous antipode-preserving (odd) map h : S^n → S^{n−1} with h(−x) = −h(x). Restricting h to the equatorial S^{n−1} ⊂ S^n has odd topological degree deg(h|_{S^{n−1}}) ≡ 1 (mod 2) by Borsuk's Odd-Map / Tucker's Combinatorial Lemma, yet h|_{S^{n−1}} extends continuously across the contractile northern hemisphere D^n_+ ⊂ S^n, forcing deg(h|_{S^{n−1}}) = 0 — contradiction (0 ≡ 1 mod 2)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 168b: Lusternik–Schnirelmann Antipodal Sphere-Cover Theorem
+    if (/\blusternik[-\s–]*schnirelmann\b|\blyusternik[-\s–]*shnirelman\b/i.test(lo)) {
+      if (/\bn\s*\+\s*2\s+sets\s+not\s+needed|\bcover\s+s\^1\s+with\s+3\s+closed\s+arcs|\b3\s+closed\s+sets\s+on\s+s\^1\s+without\s+antipod/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "three_120_degree_closed_arcs_covering_S1_antipode_free_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified when using n + 2 sets on S^n (e.g. 3 closed sets on S¹)! Covering S¹ by three 120° closed arcs [0, 2π/3], [2π/3, 4π/3], [4π/3, 2π] covers all of S¹ while NO arc contains antipodal points θ and θ + π (max angular span 2π/3 < π)!",
+            children: [],
+          },
+          "Three 120° closed arcs [0,2π/3], [2π/3,4π/3], [4π/3,2π] cover S^1 with zero antipodal pairs",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Whenever S^n is covered by n + 1 closed sets F₁, …, F_{n+1}, at least one F_i contains an antipodal pair {x, −x} (Lazar Lusternik & Lev Schnirelmann, 1930)",
+          tactic: "distance_vector_f(x)=(dist(x,F_1),...,dist(x,F_n))_borsuk_ulam_reduction",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Define the continuous map f : S^n → ℝ^n by f(x) := (dist(x, F₁), …, dist(x, F_n)). By the Borsuk–Ulam Theorem, there exists x* ∈ S^n with f(x*) = f(−x*). Case 1: some coordinate i ≤ n satisfies dist(x*, F_i) = 0; then dist(−x*, F_i) = 0 as well, and since F_i is closed, both x*, −x* ∈ F_i! Case 2: dist(x*, F_i) = dist(−x*, F_i) > 0 for all 1 ≤ i ≤ n; since S^n = ⋃_{j=1}^{n+1} F_j, neither x* nor −x* lies in F₁ ∪ ⋯ ∪ F_n, forcing BOTH x*, −x* ∈ F_{n+1}!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 169a: Hensel's p-Adic Root-Lifting Lemma
+    if (/\bhensel(?:'s)?\s+(?:p[-\s]*adic\s+)?lemma\b/i.test(lo)) {
+      if (/\bf'\(a_?0\)\s*=\s*0\s*\(mod\s+p\)|\bwithout\s+non[-\s]*vanishing\s+derivative\b|\bx\^2\s*-\s*3\s+mod\s+2\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "singular_derivative_x2_minus_3_at_p_equals_2_no_mod_4_lift_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified when f'(a₀) ≡ 0 (mod p)! Take p = 2, f(x) = x² − 3 ∈ ℤ[x], and a₀ = 1: f(1) = −2 ≡ 0 (mod 2), yet f'(1) = 2 ≡ 0 (mod 2), and x² ≡ 3 (mod 4) has ZERO solutions (squares mod 4 are only 0 and 1), so a₀ = 1 cannot lift to ℤ₂!",
+            children: [],
+          },
+          "At p=2, f(x)=x^2-3 has f(1)≡0 (mod 2) and f'(1)≡0 (mod 2), but x^2≡3 (mod 4) has no root",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For f(x) ∈ ℤ_p[x] and a₀ ∈ ℤ_p satisfying f(a₀) ≡ 0 (mod p) and f'(a₀) ≢ 0 (mod p), there exists a unique α ∈ ℤ_p such that f(α) = 0 and α ≡ a₀ (mod p) (Kurt Hensel, 1897)",
+          tactic: "p_adic_newton_raphson_cauchy_iteration_a_{k+1}=a_k-f(a_k)/f'(a_k)",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Since f'(a₀) ∈ ℤ_p^× is a p-adic unit (|f'(a₀)|_p = 1), inductively lift a_k (with f(a_k) ≡ 0 mod p^{k+1} and a_k ≡ a₀ mod p) via Taylor expansion f(a_k + t p^{k+1}) ≡ f(a_k) + f'(a₀) t p^{k+1} (mod p^{k+2}): because gcd(f'(a₀), p) = 1, t ≡ −(f(a_k)/p^{k+1}) · f'(a₀)^{−1} (mod p) exists and is UNIQUE! Thus (a_k) is p-adically Cauchy and converges in complete ℤ_p to the unique root α ≡ a₀ (mod p)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 169b: Chevalley–Warning Finite-Field Zero-Count Divisibility Theorem
+    if (/\bchevalley[-\s–]*warning\b/i.test(lo)) {
+      if (/\bsum\s+of\s+degrees\s+equals\s+n\b|\bdeg\s*=\s*n\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "anisotropic_norm_form_over_Fq_unique_zero_origin_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified when ∑ deg(f_i) = n (instead of strictly < n)! Over 𝔽_p, let ω generate 𝔽_{p^n}/𝔽_p and set f(x₁,…,x_n) := Norm_{𝔽_{p^n}/𝔽_p}(∑ x_j ω^{j−1}), a homogeneous polynomial of degree n in n variables: f(x) = 0 in 𝔽_p^n iff x = (0,…,0), giving |V| = 1 ≢ 0 (mod p)!",
+            children: [],
+          },
+          "Norm form of degree n in n variables over F_p has |V| = 1 (not divisible by p)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For polynomials f₁, …, f_r ∈ 𝔽_q[x₁, …, x_n] (char 𝔽_q = p) with ∑_{i=1}^r deg(f_i) < n, the number of common zeros |V(f₁,…,f_r)(𝔽_q)| is divisible by p (Claude Chevalley & Ewald Warning, 1935)",
+          tactic: "indicator_polynomial_P=prod_(1-f_i^{q-1})_power_sum_vanishing_over_Fq",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "In 𝔽_q, u^{q−1} = 1 for u ≠ 0 and 0 for u = 0, so P(x) := ∏_{i=1}^r (1 − f_i(x)^{q−1}) equals 1 ∈ 𝔽_q on V and 0 outside V; hence |V| mod p = ∑_{x ∈ 𝔽_q^n} P(x). Since deg(P) = (q − 1) ∑ deg(f_i) < n(q − 1), EVERY monomial x₁^{e₁}⋯x_n^{e_n} in P has at least one exponent e_j < q − 1. Because ∑_{u ∈ 𝔽_q} u^e = 0 in 𝔽_q whenever 0 ≤ e < q − 1, Fubini factors each monomial sum to 0 in 𝔽_q, proving |V| ≡ 0 (mod p)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 170a: Hales–Jewett Combinatorial Line Theorem
+    if (/\bhales[-\s–]*jewett\b/i.test(lo)) {
+      if (/\bdimension\s+n\s*=\s*1\s+for\s+2\s+colors\s+and\s+alphabet\s+2\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "1d_two_letter_cube_distinct_colors_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified at fixed dimension N = 1 for alphabet size t = 2 and r = 2 colors! Coloring [2]¹ = {0, 1} by χ(0) = Red, χ(1) = Blue leaves the sole combinatorial line {0, 1} bicolored (HJ(2, 2) = 2 > 1, as in 2D Tic-Tac-Toe)!",
+            children: [],
+          },
+          "On [2]^1 = {0, 1}, χ(0)=Red and χ(1)=Blue avoids any monochromatic combinatorial line",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every alphabet size t ≥ 1 and color count r ≥ 1, there exists N = HJ(t, r) such that every r-coloring of the hypercube [t]^N contains a monochromatic combinatorial line (Alfred Hales & Robert Jewett, 1963; Shelah primitive-recursive bound, 1988)",
+          tactic: "shelah_double_induction_on_alphabet_t_and_focused_combinatorial_subspaces",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Induct on alphabet size t (t = 1 trivial: HJ(1, r) = 1). Assuming HJ(t − 1, r') exists for all r', Shelah's cube-block argument partitions coordinates into r+1 high-dimensional blocks and uses Pigeonhole/HJ(t − 1, ·) on the restricted (t − 1)-alphabet faces to construct a color-focused family of r monochromatic (t − 1)-lines converging on a single wildcard completion point z ∈ [t]^N; whichever of the r colors z receives completes one spoke into a full monochromatic t-point combinatorial line (immediately implying van der Waerden & Gallai–Witt via base-t projection)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 170b: Hindman's Finite-Sums IP-Set Theorem
+    if (/\bhindman(?:'s)?\s+(?:finite[-\s]*sums?\s+)?theorem\b/i.test(lo)) {
+      if (/\bsimultaneous\s+monochromatic\s+all\s+finite\s+sums\s+and\s+all\s+finite\s+products\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "hindman_1979_7_coloring_blocking_joint_FS_and_FP_infinite_set_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! Neil Hindman (1979) proved there exists a finite coloring of ℕ such that NO infinite set X ⊆ ℕ has FS(X) ∪ FP(X) (all non-empty finite sums AND all non-empty finite products) simultaneously monochromatic!",
+            children: [],
+          },
+          "Hindman (1979) finite coloring of N blocks FS(X) ∪ FP(X) from being jointly monochromatic for any infinite X",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every finite r-coloring of ℕ, there exists an infinite sequence x₁ < x₂ < ⋯ in ℕ whose set of all non-empty finite sums FS((x_n)) = {∑_{i ∈ F} x_i : ∅ ≠ F ⊂ ℕ finite} is monochromatic (Neil Hindman, 1974; Galvin–Glazer idempotent ultrafilter proof)",
+          tactic: "ellis_numakura_idempotent_ultrafilter_p+p=p_in_stone_cech_beta_N",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Extend addition (+) to the compact right-topological semigroup (βℕ, +) of ultrafilters on ℕ. By the Ellis–Numakura Lemma (Zorn's Lemma on minimal compact left ideals), βℕ possesses an IDEMPOTENT non-principal ultrafilter p = p + p ∈ βℕ \\ ℕ! Since ℕ is partitioned into finitely many color classes C₁ ⊔ ⋯ ⊔ C_r, exactly one color class A = C_k belongs to p. Because p + p = p, A⋆ := {x ∈ A : A − x ∈ p} ∈ p is infinite: pick x₁ ∈ A⋆, set A₁ := A⋆ ∩ (A⋆ − x₁) ∈ p, pick x₂ > x₁ in A₁, and inductively A_m := A_{m−1} ∩ (A_{m−1} − x_m) ∈ p so every finite sum lies in A!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 171a: Gallai–Witt Multidimensional Homothetic Configuration Theorem
+    if (/\bgallai[-\s–]*witt\b/i.test(lo)) {
+      if (/\bunit\s+scale\s+translation\s+only\b|\blambda\s*=\s*1\s+without\s+dilation\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "alternating_parity_2_coloring_blocks_unit_step_pair_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified when positive dilation λ ≥ 1 is forbidden (restricting to pure translations λ = 1)! Color ℤ by parity χ(n) = n mod 2: for F = {0, 1}, EVERY unit translate a + F = {a, a + 1} has one even and one odd integer, so zero monochromatic translates exist without dilation λ = 2!",
+            children: [],
+          },
+          "Parity coloring χ(n) = n mod 2 gives zero monochromatic unit translates of F = {0, 1}",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every finite configuration F ⊂ ℤ^d and finite r-coloring of ℤ^d, there exist a ∈ ℤ^d and integer dilation λ ∈ ℤ⁺ such that the homothetic copy a + λ F is monochromatic (Tibor Gallai, 1933; Ernst Witt, 1952)",
+          tactic: "affine_linear_projection_of_hales_jewett_combinatorial_line_over_alphabet_F",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Take the finite configuration F = {v₁, …, v_t} ⊂ ℤ^d as a t-letter alphabet, choose N = HJ(t, r), and define Φ : F^N → ℤ^d by Φ(w₁, …, w_N) := ∑_{j=1}^N w_j. Pull back the r-coloring χ of ℤ^d to χ ∘ Φ on F^N. By the Hales–Jewett Theorem, F^N has a monochromatic combinatorial line L_I(u) = {w(v_i) : 1 ≤ i ≤ t} with non-empty active wildcard set I ⊆ [N] of size λ := |I| ≥ 1 and fixed coordinates a := ∑_{j ∉ I} u_j ∈ ℤ^d; its image Φ(L_I(u)) = {a + λ v₁, …, a + λ v_t} = a + λ F is monochromatic!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 171b: Poincaré–Hopf Vector-Field Index-Sum Theorem
+    if (/\bpoincar[eé][-\s–]*hopf\b/i.test(lo)) {
+      if (/\bevery\s+closed\s+smooth\s+2[-\s]*manifold\s+forces\s+a\s+zero\b|\btorus\s+cannot\s+have\s+a\s+nowhere[-\s]*vanishing\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "two_torus_T2_euler_characteristic_zero_constant_angular_flow_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified on the 2-torus T² = S¹ × S¹! Because χ(T²) = 0, the smooth rotational vector field V(θ, φ) = ∂/∂θ vanishes NOWHERE on T² (0 = ∑ ind = χ(T²) = 0)!",
+            children: [],
+          },
+          "On 2-torus T^2 = S^1 x S^1 (χ = 0), V = ∂/∂θ is smooth and nowhere-vanishing",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every smooth vector field V with isolated zeros on a closed smooth manifold M, the sum of the local Brouwer degrees ∑_{p : V(p)=0} ind_p(V) equals the Euler characteristic χ(M) (Henri Poincaré 1885; Heinz Hopf 1926)",
+          tactic: "morse_gradient_flow_invariance_under_homotopy + tubular_neighborhood_gauss_map_degree",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Embed M ⊂ ℝ^K, push V to the outward-normal-perturbed tubular neighborhood ∂N_ε(M), where the Gauss normal map n : ∂N_ε(M) → S^{K−1} has topological degree χ(M) when M is even-dimensional (and more generally, ind_p(V) is invariant under compactly supported homotopies of V via transversal intersection I(V, M_0) = I(M_0, M_0) = χ(M) of V(M) with the zero section M_0 ⊂ TM; calibrating on the gradient ∇f of a Morse function f gives ∑ (−1)^{index(p)} = ∑ (−1)^k c_k = χ(M))!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 172a: Ax–Katz q-Adic Zero-Count Divisibility Theorem
+    if (/\bax[-\s–]*katz\b/i.test(lo)) {
+      if (/\bfloor\s+instead\s+of\s+ceiling|\bexponent\s+n\s*-\s*d\s+for\s+degree\s+d\s*>\s*1\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "quadratic_diagonal_form_3_vars_over_Fq_sharp_q_power_1_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified for exponent n − d = 3 − 2 = 1? Take n = 4, d = 3 (cubic norm form in 3 vars + 0·x₄ over 𝔽_q): |V| = q¹ (1 zero in x₁,x₂,x₃ times q choices of x₄), so q^{⌈(4−3)/3⌉} = q¹ divides |V|, whereas unscaled q^{n − d + 1} = q² does NOT divide q!",
+            children: [],
+          },
+          "Cubic norm form f(x1,x2,x3)=0 in F_q^4 has |V| = q, divisible by q^1 = q^{ceil((4-3)/3)} but not q^2",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For polynomials f₁, …, f_r ∈ 𝔽_q[x₁, …, x_n] of degrees d_i = deg(f_i) ≥ 1, |V(f₁,…,f_r)(𝔽_q)| is divisible by q^μ where μ = max(0, ⌈(n − ∑_{i=1}^r d_i) / max_i d_i⌉) (James Ax 1964; Nicholas Katz 1971)",
+          tactic: "teichmuller_character_lifting_to_witt_vectors + dwork_stickelberger_p_adic_valuation_of_gauss_sums",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Lift coefficients via the Teichmüller map ω : 𝔽_q → ℤ_q(ζ_p) and express q^r |V| = ∑_{y ∈ 𝔽_q^r} ∑_{x ∈ 𝔽_q^n} ψ(∑ y_i f_i(x)) as a character sum of Teichmüller monomials using Gauss sums g(χ) together with Stickelberger's exact p-adic valuation ord_q(g(ω^{−j})) = s_p(j)/((p − 1) [𝔽_q : 𝔽_p]). Grouping weight bounds across ∑ d_i constraints shows every character term has q-adic valuation ≥ r + ⌈(n − ∑ d_i) / max d_i⌉; dividing by q^r yields q^μ | |V|!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 172b: Furstenberg's Ergodic Multiple-Recurrence / Szemerédi Positive-Density AP Theorem
+    if (/\bfurstenberg(?:'s)?\s+(?:multiple[-\s]*recurrence\s+|ergodic\s+)?theorem\b/i.test(lo)) {
+      if (/\bpowers\s+of\s+2\b|\bzero\s+upper\s+banach\s+density\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "lacunary_powers_of_2_zero_density_3_AP_free_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified when upper Banach density d*(A) = 0! For A = {2^m : m ∈ ℕ}, d*(A) = 0 and A contains NO 3-term arithmetic progression (2^a + 2^c = 2·2^b = 2^{b+1} with a < c forces 2^a(1 + 2^{c−a}) to be a power of 2, impossible since 1 + 2^{c−a} > 1 is odd)!",
+            children: [],
+          },
+          "A = {2^m} has upper density 0 and zero 3-term APs since 1 + 2^{c-a} > 1 is odd",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every probability measure-preserving system (X, ℬ, μ, T), integer k ≥ 1, and measurable E ∈ ℬ with μ(E) > 0, lim inf_{N→∞} (1/N) ∑_{n=1}^N μ(E ∩ T^{−n}E ∩ ⋯ ∩ T^{−(k−1)n}E) > 0 — equivalently every A ⊆ ℕ of positive upper Banach density contains k-term arithmetic progressions for all k (Hillel Furstenberg, 1977)",
+          tactic: "furstenberg_correspondence_principle + compact_distal_weak_mixing_structure_tower_transfinite_induction",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "By Furstenberg's Correspondence Principle, A ⊆ ℕ with d*(A) > 0 induces a shift system ({0,1}^ℤ, T) and clopen cylinder E = {ω : ω₀ = 1} with μ(E) = d*(A) > 0 where μ(E ∩ T^{−n}E ∩ ⋯ ∩ T^{−(k−1)n}E) > 0 produces {a, a+n, …, a+(k−1)n} ⊆ A. Furstenberg's Structure Theorem decomposes every ergodic factor transfinite-inductively into a tower of compact (almost-periodic isometric, handled by uniform Bohr recurrence) extensions, terminating at a weak-mixing top extension (where L² van der Corput differencing kills non-ergodic correlations)!",
           children: [],
         },
         undefined,

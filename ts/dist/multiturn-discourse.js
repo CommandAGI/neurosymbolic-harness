@@ -3848,7 +3848,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5bl. Machine Learning: Direct Preference Optimization (`DPO`) vs. RLHF PPO & Partition-Function `Z(x)` Cancellation!
-    if (!/\b(?:simpo|orpo)\b/i.test(lo) && (/\bdpo\b|\bdirect\s+preference\s+optimization\b/i.test(lo))) {
+    if (!/\b(?:simpo|orpo|phi[-\s]*4)\b/i.test(lo) && (/\bdpo\b|\bdirect\s+preference\s+optimization\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:ml_dpo_vs_rlhf_partition_cancellation",
@@ -4422,7 +4422,7 @@ export function tryMultiTurnDiscourse(opts) {
     }
     // 5cc. Systems / Linux Kernel: `io_uring` (`SQ` & `CQ` Shared-Memory Rings) vs. `epoll` + `read`/`write` Readiness Model!
     if (/\bio_uring\b/i.test(lo) &&
-        !/(?:\bio_uring_cmd\b|\bioring_op_uring_cmd\b|\bcachegrand\b|\bpgaiohandle\b|\bpostgres(?:ql)?\s+18\b|\bspdk\b|\bioring_setup_iopoll\b|ioring_register_buffers|iosqe_fixed_file|\bregistered\s+fixed\s+buffers\b|ioring_register_pbuf_ring|pbuf_ring|iosqe_buffer_select|provided\s+buffer\s+rings?)/i.test(lo)) {
+        !/(?:\blimbo\b|\bio_uring_cmd\b|\bioring_op_uring_cmd\b|\bcachegrand\b|\bpgaiohandle\b|\bpostgres(?:ql)?\s+18\b|\bspdk\b|\bioring_setup_iopoll\b|ioring_register_buffers|iosqe_fixed_file|\bregistered\s+fixed\s+buffers\b|ioring_register_pbuf_ring|pbuf_ring|iosqe_buffer_select|provided\s+buffer\s+rings?)/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:sys_linux_io_uring_vs_epoll",
@@ -6470,7 +6470,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5dy. Analytical Databases: Columnar `Parquet` Encodings (`Dictionary` + `RLE` + `Bit-Packing`), Zone-Map Row-Group Skipping & Late Materialization!
-    if (!/(?:\bfastlanes\b|\blancedb\b|\blance\b|\bvortex\b|\biceberg\b|\bdelta\s+lake\b|\bhudi\b|\bducklake\b|\bdremel\b|\brepetition\s+levels?\b|\bdefinition\s+levels?\b|\bclickhouse\b|\bsparse\s+primary\s+index)/i.test(lo) &&
+    if (!/(?:\bopenobserve\b|\bfastlanes\b|\blancedb\b|\blance\b|\bvortex\b|\biceberg\b|\bdelta\s+lake\b|\bhudi\b|\bducklake\b|\bdremel\b|\brepetition\s+levels?\b|\bdefinition\s+levels?\b|\bclickhouse\b|\bsparse\s+primary\s+index)/i.test(lo) &&
         (/\bparquet\b|\bcolumnar\b[\s\S]*\b(?:row[-\s]*oriented|late\s+materialization|zone\s+maps?|dictionary|rle)\b/i.test(lo))) {
         return {
             handled: true,
@@ -7242,7 +7242,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5em. Networking / Overlays: `VXLAN` / `Geneve` 50-Byte Encapsulation Overhead, `PMTUD` ICMP Blackholes & TCP `MSS` Clamping!
-    if (/\bvxlan\b|\bpmtud\b[\s\S]*\bblack\s*holes?\b|\bmss\s+clamp(?:ing)?\b/i.test(lo)) {
+    if (!/\btcp_maxseg\b/i.test(lo) && (/\bvxlan\b|\bpmtud\b[\s\S]*\bblack\s*holes?\b|\bmss\s+clamp(?:ing)?\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:sys_vxlan_mtu_pmtud_blackhole_mss_clamping",
@@ -24313,7 +24313,7 @@ export function tryMultiTurnDiscourse(opts) {
                 "   - `MADV_COLLAPSE` charges compaction work directly to the **calling thread's CPU/cgroup budget**, works on both anonymous RAM and page-cache file/executable `.text` mappings *even when global THP is set to `never`*, and returns an exact status code immediately so allocators know whether a 2 MiB TLB entry is active right now!",
         };
     }
-    if (/\bturso\b|\blibsql\b/i.test(lo)) {
+    if (!/\blimbo\b/i.test(lo) && (/\bturso\b|\blibsql\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:db_turso_libsql_embedded_replicas_and_virtual_wal",
@@ -27908,6 +27908,550 @@ export function tryMultiTurnDiscourse(opts) {
             handled: true,
             route: "discourse:ml_alibaba_qwen3_unified_thinking_budget_hybrid_moe",
             answer: "Alibaba's **`Qwen3`** (April 2025) unifies **fast direct-answer (`non-thinking`, `/no_think`) and long-horizon `<think>` reasoning (`thinking`, `/think`) inside a single fine-grained GQA MoE checkpoint** trained via 4-stage cold-start CoT -> reasoning RL -> **Thinking Mode Fusion** -> general RL with smooth **token-level thinking-budget control**!",
+        };
+    }
+    // ── Waves 167–172: 6 Multi-Turn Python Data Structures + 18 Linux/DB/ML Mechanisms ──
+    // Wave 167: DudaAsymmetricNumeralSystem (rANS) -> rans_bits_per_symbol
+    const ransBase = [
+        "class DudaAsymmetricNumeralSystem:",
+        "    def __init__(self, freqs: dict[str, int], scale_bits: int = 8) -> None:",
+        "        self.M = 1 << scale_bits",
+        "        total = sum(freqs.values())",
+        "        assert total == self.M",
+        "        self.freqs = dict(freqs)",
+        "        self.cum: dict[str, int] = {}",
+        "        self.slot: list[str] = [''] * self.M",
+        "        acc = 0",
+        "        for sym, f in freqs.items():",
+        "            self.cum[sym] = acc",
+        "            for k in range(acc, acc + f):",
+        "                self.slot[k] = sym",
+        "            acc += f",
+        "",
+        "    def encode(self, symbols: list[str]) -> int:",
+        "        x = self.M",
+        "        for s in symbols:",
+        "            f = self.freqs[s]",
+        "            c = self.cum[s]",
+        "            x = (x // f) * self.M + (x % f) + c",
+        "        return x",
+        "",
+        "    def decode(self, state: int, length: int) -> list[str]:",
+        "        x = state",
+        "        out: list[str] = []",
+        "        mask = self.M - 1",
+        "        for _ in range(length):",
+        "            r = x & mask",
+        "            s = self.slot[r]",
+        "            f = self.freqs[s]",
+        "            c = self.cum[s]",
+        "            out.append(s)",
+        "            x = f * (x >> (self.M.bit_length() - 1)) + r - c",
+        "        out.reverse()",
+        "        return out",
+    ].join("\n");
+    const priorRans = latestCode && /\bclass DudaAsymmetricNumeralSystem\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\brans_bits_per_symbol\b/i.test(lo) && (priorRans || /\bdudaasymmetricnumeralsystem\b/i.test(lo))) {
+        const full = [
+            priorRans || ransBase,
+            "",
+            "import math",
+            "def rans_bits_per_symbol(final_state: int, initial_state: int, count: int) -> float:",
+            "    if count <= 0 or final_state <= 0 or initial_state <= 0:",
+            "        return 0.0",
+            "    return math.log2(final_state / initial_state) / count",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_rans_bits_per_symbol",
+            pythonCodeToVerify: `${full}\nr = DudaAsymmetricNumeralSystem({'a': 192, 'b': 64}, 8)\nst = r.encode(list('aaaba'))\nassert r.decode(st, 5) == list('aaaba') and 0.6 < rans_bits_per_symbol(st, 256, 5) < 1.0`,
+            answer: "Extended **`DudaAsymmetricNumeralSystem` (`rANS`)** with **`rans_bits_per_symbol(final_state, initial_state, count)`** measuring exact LIFO state growth $\\log_2(x_{\\text{final}}/x_0)/n$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bdudaasymmetricnumeralsystem\b|\brans\s+entropy\s+coder\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_duda_rans_asymmetric_numeral_system",
+            pythonCodeToVerify: `${ransBase}\nr = DudaAsymmetricNumeralSystem({'a': 192, 'b': 64}, 8)\nst = r.encode(['a', 'b', 'a', 'a'])\nassert r.decode(st, 4) == ['a', 'b', 'a', 'a']`,
+            answer: "Here is Jarek Duda's **`DudaAsymmetricNumeralSystem` (`rANS`, 2009 — powering `Zstandard`, `LZFSE`, and `AV1`)**, achieving arithmetic-coding Shannon optimality at Huffman table-lookup speed via LIFO integer division/modulo state transitions:\n\n```python\n" +
+                ransBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_thin_linear_timeouts\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_thin_linear_timeouts",
+            answer: "Linux **`TCP_THIN_LINEAR_TIMEOUTS`** disables exponential RTO doubling (`RTO * 2^n`) for **thin interactive streams** (`packets_in_flight < 4`, such as SSH keystrokes, gaming, and financial order gateways) for up to 6 linear retransmissions before falling back to exponential backoff, slashing tail loss recovery from multi-second stalls to one linear RTO!",
+        };
+    }
+    if (/\blitestream\b[\s\S]*\b(?:sqlite|wal|ltx|s3)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_litestream_sqlite_shadow_wal_ltx_s3_replication",
+            answer: "Ben Johnson's **`Litestream`** holds a long-lived read transaction on SQLite's `-wal` file to prevent uncontrolled checkpoint truncation, copying newly committed 4 KiB WAL frames into a **local shadow WAL** and compacting them into immutable **`LTX` (`Lite Transaction`) page-snapshot segments on S3** for sub-second point-in-time disaster recovery without changing application SQLite code!",
+        };
+    }
+    if (/\bphi[-\s]*4\b[\s\S]*\b(?:synthetic|curriculum|pivotal)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_microsoft_phi4_synthetic_curriculum_pivotal_token_dpo",
+            answer: "Microsoft's **`Phi-4` (14B, Abdin et al., Dec 2024)** demonstrates **data-quality dominance over raw web token volume** via 50+ multi-agent **organic-seed -> synthetic problem/verification/self-revision pipelines** paired with **Pivotal Token Search (`PTS`) DPO**, isolating the exact single branching tokens in math/code trajectories that flip conditional rollout success probability from near 0 to near 1!",
+        };
+    }
+    // Wave 168: PrattTopDownOperatorParser -> pratt_eval_ast
+    const prattBase = [
+        "class PrattTopDownOperatorParser:",
+        "    BP = {'+': (10, 11), '-': (10, 11), '*': (20, 21), '/': (20, 21), '^': (31, 30)}",
+        "",
+        "    def tokenize(self, expr: str) -> list[str]:",
+        "        out, i = [], 0",
+        "        while i < len(expr):",
+        "            if expr[i].isspace(): i += 1; continue",
+        "            if expr[i].isalnum():",
+        "                j = i",
+        "                while j < len(expr) and (expr[j].isalnum() or expr[j] == '.'): j += 1",
+        "                out.append(expr[i:j]); i = j",
+        "            else:",
+        "                out.append(expr[i]); i += 1",
+        "        return out",
+        "",
+        "    def parse(self, expr: str):",
+        "        toks = self.tokenize(expr)",
+        "        pos = 0",
+        "        def peek(): return toks[pos] if pos < len(toks) else ''",
+        "        def next_tok():",
+        "            nonlocal pos; t = peek(); pos += 1; return t",
+        "        def expr_bp(min_bp: int):",
+        "            t = next_tok()",
+        "            if t == '-': lhs = ('neg', expr_bp(25))",
+        "            elif t == '(':",
+        "                lhs = expr_bp(0); assert next_tok() == ')'",
+        "            else:",
+        "                lhs = ('num', float(t)) if t[0].isdigit() else ('var', t)",
+        "            while peek() in self.BP:",
+        "                op = peek()",
+        "                lbp, rbp = self.BP[op]",
+        "                if lbp < min_bp: break",
+        "                next_tok()",
+        "                rhs = expr_bp(rbp)",
+        "                lhs = (op, lhs, rhs)",
+        "            return lhs",
+        "        return expr_bp(0)",
+    ].join("\n");
+    const priorPratt = latestCode && /\bclass PrattTopDownOperatorParser\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bpratt_eval_ast\b/i.test(lo) && (priorPratt || /\bpratttopdownoperatorparser\b/i.test(lo))) {
+        const full = [
+            priorPratt || prattBase,
+            "",
+            "def pratt_eval_ast(node, env: dict[str, float]) -> float:",
+            "    tag = node[0]",
+            "    if tag == 'num': return float(node[1])",
+            "    if tag == 'var': return float(env[node[1]])",
+            "    if tag == 'neg': return -pratt_eval_ast(node[1], env)",
+            "    a, b = pratt_eval_ast(node[1], env), pratt_eval_ast(node[2], env)",
+            "    if tag == '+': return a + b",
+            "    if tag == '-': return a - b",
+            "    if tag == '*': return a * b",
+            "    if tag == '/': return a / b",
+            "    if tag == '^': return a ** b",
+            "    raise ValueError(tag)",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_pratt_eval_ast",
+            pythonCodeToVerify: `${full}\np = PrattTopDownOperatorParser()\nast = p.parse('2 ^ 3 ^ 2 + x * 4')\nassert pratt_eval_ast(ast, {'x': 5}) == 532.0`,
+            answer: "Extended **`PrattTopDownOperatorParser`** with **`pratt_eval_ast(node, env)`** verifying right-associative exponentiation (`2^3^2 = 512`) and unary/infix precedence:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bpratttopdownoperatorparser\b|\bpratt\s+(?:top[-\s]*down\s+)?operator\s+precedence\s+parser\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_vaughan_pratt_top_down_operator_precedence",
+            pythonCodeToVerify: `${prattBase}\np = PrattTopDownOperatorParser()\nassert p.parse('1 + 2 * 3 ^ 2') == ('+', ('num', 1.0), ('*', ('num', 2.0), ('^', ('num', 3.0), ('num', 2.0))))`,
+            answer: "Here is Vaughan Pratt's **`PrattTopDownOperatorParser`** (*POPL 1973*, used in `rustc`, `go/parser`, and `TypeScript`), encoding left vs right associativity directly in asymmetric `(left_bp, right_bp)` binding-power pairs (`(31, 30)` for right-associative `^` vs `(20, 21)` for left-associative `*`):\n\n```python\n" +
+                prattBase +
+                "\n```",
+        };
+    }
+    if (/\bip_pktinfo\b|\bin_pktinfo\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_ip_pktinfo_multihomed_udp_source_ip",
+            answer: "Linux **`IP_PKTINFO` (`struct in_pktinfo` ancillary `cmsg` on `recvmsg`/`sendmsg`)** delivers the exact local destination address (`ipi_spec_dst`) and interface index (`ipi_ifindex`) on `0.0.0.0` wildcard UDP sockets (DNS, QUIC, WireGuard), ensuring multi-homed servers reply from the **exact destination IP the client addressed** so stateful NATs/firewalls never drop asymmetric replies!",
+        };
+    }
+    if (/\bopenobserve\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_openobserve_parquet_s3_hybrid_inverted_observability",
+            answer: "**`OpenObserve`** replaces heavyweight JVM Elasticsearch heap clusters with a **Rust S3-native `Apache Parquet` + `DataFusion` columnar log/trace/metric engine** paired with optional Tantivy inverted-index sidecars on high-cardinality trace IDs, cutting observability storage footprint by ~$140\\times$ via Zstd dictionary column compression and local SSD LRU caching!",
+        };
+    }
+    if (/\bpixtral\b[\s\S]*\b(?:2d\s+rope|variable[-\s]*resolution)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_mistral_pixtral_variable_resolution_2d_rope_break_tokens",
+            answer: "Mistral's **`Pixtral` (Agrawal et al., Oct 2024)** trains a from-scratch **`Pixtral-ViT` with 2D Rotary Position Embeddings (`2D-RoPE`) + `[IMG_BREAK]` row-delimiter and `[IMG_END]` tokens** and block-diagonal batch packing, processing arbitrary aspect ratios and native pixel resolutions in a single sequence without distorting diagrams or small OCR text via fixed-square resizing!",
+        };
+    }
+    // Wave 169: StoerWagnerGlobalMinCut -> stoer_wagner_is_k_edge_connected
+    const swBase = [
+        "class StoerWagnerGlobalMinCut:",
+        "    @staticmethod",
+        "    def min_cut(n: int, edges: list[tuple[int, int, int]]) -> int:",
+        "        w = [[0] * n for _ in range(n)]",
+        "        for u, v, c in edges:",
+        "            w[u][v] += c; w[v][u] += c",
+        "        active = list(range(n))",
+        "        best = 10**18",
+        "        while len(active) > 1:",
+        "            m = len(active)",
+        "            used = [False] * m",
+        "            acc = [0] * m",
+        "            prev, last = -1, -1",
+        "            for _ in range(m):",
+        "                sel = max((i for i in range(m) if not used[i]), key=lambda i: acc[i])",
+        "                used[sel] = True",
+        "                prev, last = last, sel",
+        "                for j in range(m):",
+        "                    if not used[j]:",
+        "                        acc[j] += w[active[sel]][active[j]]",
+        "            best = min(best, acc[last])",
+        "            u_id, v_id = active[prev], active[last]",
+        "            for x in active:",
+        "                if x != u_id and x != v_id:",
+        "                    w[u_id][x] += w[v_id][x]",
+        "                    w[x][u_id] = w[u_id][x]",
+        "            active.pop(last)",
+        "        return 0 if best == 10**18 else best",
+    ].join("\n");
+    const priorSw = latestCode && /\bclass StoerWagnerGlobalMinCut\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bstoer_wagner_is_k_edge_connected\b/i.test(lo) && (priorSw || /\bstoerwagnerglobalmincut\b/i.test(lo))) {
+        const full = [
+            priorSw || swBase,
+            "",
+            "def stoer_wagner_is_k_edge_connected(n: int, unweighted_edges: list[tuple[int, int]], k: int) -> bool:",
+            "    if n <= 1: return k <= 0",
+            "    weighted = [(u, v, 1) for u, v in unweighted_edges]",
+            "    return StoerWagnerGlobalMinCut.min_cut(n, weighted) >= k",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_stoer_wagner_is_k_edge_connected",
+            pythonCodeToVerify: `${full}\ne = [(0,1),(1,2),(2,0),(2,3),(3,4),(4,5),(5,3)]\nassert stoer_wagner_is_k_edge_connected(6, e, 1) and not stoer_wagner_is_k_edge_connected(6, e, 2)`,
+            answer: "Extended **`StoerWagnerGlobalMinCut`** with **`stoer_wagner_is_k_edge_connected(n, unweighted_edges, k)`** certifying global edge connectivity $\\lambda(G) \\ge k$ without $s$-$t$ max-flow pairs:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bstoerwagnerglobalmincut\b|\bstoer[-\s]*wagner\s+(?:global\s+)?min[-\s]*cut\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_stoer_wagner_maximum_adjacency_global_mincut",
+            pythonCodeToVerify: `${swBase}\ne = [(0,1,2),(0,4,3),(1,4,2),(1,5,2),(1,2,3),(2,6,2),(2,3,4),(3,6,2),(3,7,2),(4,5,3),(5,6,1),(6,7,3)]\nassert StoerWagnerGlobalMinCut.min_cut(8, e) == 4`,
+            answer: "Here is Mechthild Stoer & Frank Wagner's **`StoerWagnerGlobalMinCut`** (*JACM 1997*), computing the exact undirected global minimum cut in $O(V^3)$ (or $O(VE + V^2 \\log V)$ with a Fibonacci heap) via **Maximum Adjacency Search (`MAS`) cut-of-the-phase contraction** with zero maximum-flow subroutines:\n\n```python\n" +
+                swBase +
+                "\n```",
+        };
+    }
+    if (/\bso_rcvlowat\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_so_rcvlowat_receive_watermark_coalescing",
+            answer: "Linux **`SO_RCVLOWAT` (`sk_rcvlowat` receive low-watermark)** suppresses `EPOLLIN` readiness wakeups until at least `N` bytes (e.g., an entire fixed-length RPC frame header or TLS record header) sit in the socket receive queue, eliminating pointless partial-header `epoll_wait` + `recv()` EAGAIN syscalls under fragmented TCP arrivals!",
+        };
+    }
+    if (/\bpowersync\b[\s\S]*\b(?:postgres|wal|sqlite|bucket)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_powersync_postgres_wal_sync_buckets_local_sqlite",
+            answer: "**`PowerSync`** consumes PostgreSQL logical-replication WAL streams, evaluates declarative **`Sync Rules`** to partition mutations into per-tenant/permission **`Sync Buckets`** with monotonic checksummed op-logs, and streams incremental deltas into client-side **SQLite** while queuing offline client writes for idempotent server RPC conflict reconciliation!",
+        };
+    }
+    if (/\bcogvlm\b[\s\S]*\b(?:visual\s+expert)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_cogvlm_deep_per_layer_visual_expert_qkv_ffn",
+            answer: "**`CogVLM` (Wang et al., NeurIPS 2024)** replaces shallow linear ViT-to-LLM projection adapters (`LLaVA`) with a **trainable parallel `Visual Expert` (`QKV` + `SwiGLU FFN`) inside every Transformer layer** while keeping all original language weights frozen — giving image tokens full deep cross-layer attention capacity with **zero catastrophic forgetting on text-only benchmarks**!",
+        };
+    }
+    // Wave 170: HopcroftDFAMinimizer -> dfa_accepts_and_state_count
+    const hopcroftBase = [
+        "class HopcroftDFAMinimizer:",
+        "    @staticmethod",
+        "    def minimize(states: set[int], alphabet: list[str], trans: dict[tuple[int, str], int], start: int, finals: set[int]):",
+        "        # Prune unreachable states first",
+        "        reach, stack = {start}, [start]",
+        "        while stack:",
+        "            u = stack.pop()",
+        "            for ch in alphabet:",
+        "                v = trans[(u, ch)]",
+        "                if v not in reach:",
+        "                    reach.add(v); stack.append(v)",
+        "        F = finals & reach",
+        "        NF = reach - F",
+        "        P = [s for s in (F, NF) if s]",
+        "        W = [s.copy() for s in P]",
+        "        while W:",
+        "            A = W.pop()",
+        "            for ch in alphabet:",
+        "                X = {u for u in reach if trans[(u, ch)] in A}",
+        "                next_P = []",
+        "                for Y in P:",
+        "                    inter, diff = Y & X, Y - X",
+        "                    if inter and diff:",
+        "                        next_P.extend([inter, diff])",
+        "                        if Y in W:",
+        "                            W.remove(Y); W.extend([inter, diff])",
+        "                        else:",
+        "                            W.append(inter if len(inter) <= len(diff) else diff)",
+        "                    else:",
+        "                        next_P.append(Y)",
+        "                P = next_P",
+        "        block_of = {u: idx for idx, blk in enumerate(P) for u in blk}",
+        "        min_trans = {(block_of[u], ch): block_of[trans[(u, ch)]] for u in reach for ch in alphabet}",
+        "        min_finals = {block_of[u] for u in F}",
+        "        return len(P), min_trans, block_of[start], min_finals",
+    ].join("\n");
+    const priorHopcroft = latestCode && /\bclass HopcroftDFAMinimizer\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bdfa_accepts_and_state_count\b/i.test(lo) && (priorHopcroft || /\bhopcroftdfaminimizer\b/i.test(lo))) {
+        const full = [
+            priorHopcroft || hopcroftBase,
+            "",
+            "def dfa_accepts_and_state_count(min_dfa, word: str) -> tuple[bool, int]:",
+            "    n_states, min_trans, start_b, min_finals = min_dfa",
+            "    cur = start_b",
+            "    for ch in word:",
+            "        cur = min_trans[(cur, ch)]",
+            "    return (cur in min_finals), n_states",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_dfa_accepts_and_state_count",
+            pythonCodeToVerify: `${full}\nt = {(0,'0'):1,(0,'1'):2,(1,'0'):1,(1,'1'):2,(2,'0'):1,(2,'1'):2}\nm = HopcroftDFAMinimizer.minimize({0,1,2}, ['0','1'], t, 0, {2})\nassert dfa_accepts_and_state_count(m, '0101') == (True, 2) and dfa_accepts_and_state_count(m, '010') == (False, 2)`,
+            answer: "Extended **`HopcroftDFAMinimizer`** with **`dfa_accepts_and_state_count(min_dfa, word)`** verifying quotient-automaton language equivalence and Myhill–Nerode minimal state count:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bhopcroftdfaminimizer\b|\bhopcroft(?:'s)?\s+dfa\s+minimization\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_hopcroft_smaller_half_dfa_minimization",
+            pythonCodeToVerify: `${hopcroftBase}\nt = {(0,'0'):1,(0,'1'):2,(1,'0'):1,(1,'1'):2,(2,'0'):1,(2,'1'):2}\nn_st, _, _, _ = HopcroftDFAMinimizer.minimize({0,1,2}, ['0','1'], t, 0, {2})\nassert n_st == 2`,
+            answer: "Here is John Hopcroft's **`HopcroftDFAMinimizer`** (*1971*), achieving $O(|\\Sigma| \\cdot |Q| \\log |Q|)$ Myhill–Nerode partition refinement by pushing only the **smaller split half** (`min(|Y ∩ X|, |Y \\ X|)`) onto the splitter worklist `W` so each state participates in at most $\\log_2 |Q|$ smaller-half splits:\n\n```python\n" +
+                hopcroftBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_maxseg\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_maxseg_socket_mss_ceiling",
+            answer: "Linux **`TCP_MAXSEG` (`setsockopt(fd, IPPROTO_TCP, TCP_MAXSEG, &mss)`)** caps `tp->rx_opt.user_mss` on a per-socket basis before `connect()`/`listen()` (never raising MSS above route MTU or peer SYN MSS), preventing IPsec/WireGuard/PPPoE encapsulation fragmentation and PMTUD blackholes directly from userspace without `iptables --clamp-mss-to-pmtu` rules!",
+        };
+    }
+    if (/\bemqx\b[\s\S]*\b(?:mqtt|mnesia|rlog|100m)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_emqx_erlang_mnesia_rlog_mqtt_topic_trie",
+            answer: "**`EMQX` 5.x** scales MQTT 5.0 pub/sub to **100M+ concurrent IoT connections** by splitting its Erlang/OTP cluster into **`Core` consensus nodes** and **stateless-replicated `Replicant` edge nodes** synchronized asynchronously via **`Mria` / `RLog`**, routing wildcard subscriptions (`+/sensor/#`) in $O(\\text{topic depth})$ through local lock-free ETS topic tries!",
+        };
+    }
+    if (/\bflorence[-\s]*2\b[\s\S]*\b(?:unified|sequence|prompt)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_microsoft_florence2_unified_seq2seq_vision_foundation",
+            answer: "Microsoft's **`Florence-2` (Xiao et al., CVPR 2024)** pairs a hierarchical **`DaViT` Dual-Attention Vision Transformer** with a single **autoregressive sequence-to-sequence encoder-decoder** trained over the 5.4B-annotation **`FLD-5B`** dataset, unifying captioning, OCR, grounding, detection, and segmentation via quantized `<loc_0>...<loc_999>` coordinate tokens with zero task-specific heads!",
+        };
+    }
+    // Wave 171: KnuthDancingLinksDLX -> dlx_count_all_exact_covers
+    const dlxBase = [
+        "class KnuthDancingLinksDLX:",
+        "    @staticmethod",
+        "    def solve_first(num_cols: int, rows: list[list[int]]) -> list[int] | None:",
+        "        col_rows: dict[int, set[int]] = {c: set() for c in range(num_cols)}",
+        "        for r_idx, cols in enumerate(rows):",
+        "            for c in cols:",
+        "                col_rows[c].add(r_idx)",
+        "        active_cols = set(range(num_cols))",
+        "        active_rows = set(range(len(rows)))",
+        "        def search(chosen: list[int]) -> list[int] | None:",
+        "            if not active_cols:",
+        "                return sorted(chosen)",
+        "            c = min(active_cols, key=lambda col: len(col_rows[col] & active_rows))",
+        "            cands = sorted(col_rows[c] & active_rows)",
+        "            if not cands:",
+        "                return None",
+        "            for r in cands:",
+        "                hit_cols = set(rows[r])",
+        "                killed_rows = set()",
+        "                for hc in hit_cols:",
+        "                    killed_rows |= (col_rows[hc] & active_rows)",
+        "                active_cols.difference_update(hit_cols)",
+        "                active_rows.difference_update(killed_rows)",
+        "                res = search(chosen + [r])",
+        "                active_rows.update(killed_rows)",
+        "                active_cols.update(hit_cols)",
+        "                if res is not None:",
+        "                    return res",
+        "            return None",
+        "        return search([])",
+    ].join("\n");
+    const priorKnuthDlx = latestCode && /\bclass KnuthDancingLinksDLX\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bdlx_count_all_exact_covers\b/i.test(lo) && (priorKnuthDlx || /\bknuthdancinglinksdlx\b/i.test(lo))) {
+        const full = [
+            priorKnuthDlx || dlxBase,
+            "",
+            "def dlx_count_all_exact_covers(num_cols: int, rows: list[list[int]]) -> int:",
+            "    col_rows = {c: set() for c in range(num_cols)}",
+            "    for r_idx, cols in enumerate(rows):",
+            "        for c in cols: col_rows[c].add(r_idx)",
+            "    def count(ac: set[int], ar: set[int]) -> int:",
+            "        if not ac: return 1",
+            "        c = min(ac, key=lambda col: len(col_rows[col] & ar))",
+            "        total = 0",
+            "        for r in sorted(col_rows[c] & ar):",
+            "            hc = set(rows[r])",
+            "            kr = set()",
+            "            for col in hc: kr |= (col_rows[col] & ar)",
+            "            total += count(ac - hc, ar - kr)",
+            "        return total",
+            "    return count(set(range(num_cols)), set(range(len(rows))))",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_dlx_count_all_exact_covers",
+            pythonCodeToVerify: `${full}\nrows = [[0, 1], [2, 3], [0, 2], [1, 3]]\nassert dlx_count_all_exact_covers(4, rows) == 2`,
+            answer: "Extended **`KnuthDancingLinksDLX`** with **`dlx_count_all_exact_covers(num_cols, rows)`** enumerating all exact partitions under Knuth's MRV (`S`-heuristic) minimum-branching column rule:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bknuthdancinglinksdlx\b|\bdancing\s+links\s+algorithm\s+x\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_knuth_algorithm_x_exact_cover",
+            pythonCodeToVerify: `${dlxBase}\nrows = [[2, 4, 5], [0, 3, 6], [1, 2, 5], [0, 3], [1, 6], [3, 4, 6]]\nassert KnuthDancingLinksDLX.solve_first(7, rows) == [0, 3, 4]`,
+            answer: "Here is Donald Knuth's **`KnuthDancingLinksDLX` (`Algorithm X`, 2000)** solving exact-cover problems (Sudoku, polyomino tiling, N-Queens) via **minimum-size column branching (`S`-heuristic)** with exact cover/uncover state restoration:\n\n```python\n" +
+                dlxBase +
+                "\n```",
+        };
+    }
+    if (/\bso_bindtoifindex\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_so_bindtoifindex_lockless_netdev_pinning",
+            answer: "Linux **`SO_BINDTOIFINDEX` (Linux 5.7+)** pins `sk->sk_bound_dev_if` directly by integer `ifindex` without taking `RTNL` (`rtnl_lock()`) to look up an interface string name (`SO_BINDTODEVICE`), eliminating global netlink mutex contention when high-rate VRF/container daemons create thousands of interface-pinned sockets per second!",
+        };
+    }
+    if (/\bturso\s+limbo\b|\blimbo\b[\s\S]*\b(?:sqlite|rust|dst)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_turso_limbo_rust_async_io_uring_dst_sqlite",
+            answer: "Turso's **`Limbo`** rewrites SQLite from scratch in **memory-safe Rust** around a **fully non-blocking asynchronous pager/B-tree state machine (`io_uring` on Linux, browser WASM/serverless edge)** verified continuously under **FoundationDB/TigerBeetle-style Deterministic Simulation Testing (`DST`)** with seeded disk-corruption and torn-write fault injection!",
+        };
+    }
+    if (/\bpaligemma\s*2\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_google_paligemma2_siglip_gemma2_multires_transfer",
+            answer: "Google's **`PaliGemma 2` (Steiner et al., Dec 2024)** couples **`SigLIP-So400m`** across three progressive image resolutions (`224² -> 448² -> 896²`) with **`Gemma 2` (`2B` / `9B` / `27B`)** using full bidirectional attention over prefix `[image + prompt]` tokens and causal decoding over target outputs, excelling at fine-grained document OCR, table structure, and molecular/radiology transfer!",
+        };
+    }
+    // Wave 172: TarjanOfflineLCA -> tree_path_distance_queries
+    const lcaBase = [
+        "class TarjanOfflineLCA:",
+        "    @staticmethod",
+        "    def solve(n: int, edges: list[tuple[int, int]], root: int, queries: list[tuple[int, int]]) -> list[int]:",
+        "        adj = [[] for _ in range(n)]",
+        "        for u, v in edges:",
+        "            adj[u].append(v); adj[v].append(u)",
+        "        q_map: list[list[tuple[int, int]]] = [[] for _ in range(n)]",
+        "        for idx, (u, v) in enumerate(queries):",
+        "            q_map[u].append((v, idx)); q_map[v].append((u, idx))",
+        "        parent = list(range(n))",
+        "        ancestor = list(range(n))",
+        "        vis = [False] * n",
+        "        ans = [-1] * len(queries)",
+        "        def find(x: int) -> int:",
+        "            while parent[x] != x:",
+        "                parent[x] = parent[parent[x]]; x = parent[x]",
+        "            return x",
+        "        def dfs(u: int, p: int) -> None:",
+        "            ancestor[u] = u",
+        "            for w in adj[u]:",
+        "                if w == p: continue",
+        "                dfs(w, u)",
+        "                parent[find(w)] = find(u)",
+        "                ancestor[find(u)] = u",
+        "            vis[u] = True",
+        "            for v, q_idx in q_map[u]:",
+        "                if vis[v]:",
+        "                    ans[q_idx] = ancestor[find(v)]",
+        "        dfs(root, -1)",
+        "        return ans",
+    ].join("\n");
+    const priorLca = latestCode && /\bclass TarjanOfflineLCA\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\btree_path_distance_queries\b/i.test(lo) && (priorLca || /\btarjanofflinelca\b/i.test(lo))) {
+        const full = [
+            priorLca || lcaBase,
+            "",
+            "def tree_path_distance_queries(n: int, edges: list[tuple[int, int]], queries: list[tuple[int, int]]) -> list[int]:",
+            "    adj = [[] for _ in range(n)]",
+            "    for u, v in edges: adj[u].append(v); adj[v].append(u)",
+            "    depth = [0] * n",
+            "    st = [(0, -1)]",
+            "    while st:",
+            "        u, p = st.pop()",
+            "        for w in adj[u]:",
+            "            if w != p: depth[w] = depth[u] + 1; st.append((w, u))",
+            "    lcas = TarjanOfflineLCA.solve(n, edges, 0, queries)",
+            "    return [depth[u] + depth[v] - 2 * depth[w] for (u, v), w in zip(queries, lcas)]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_tree_path_distance_queries",
+            pythonCodeToVerify: `${full}\ne = [(0,1),(0,2),(1,3),(1,4),(2,5)]\nassert tree_path_distance_queries(6, e, [(3,4),(3,5),(4,2)]) == [2, 4, 3]`,
+            answer: "Extended **`TarjanOfflineLCA`** with **`tree_path_distance_queries(n, edges, queries)`** answering batched tree geodesic distances $d(u, v) = \\text{depth}[u] + \\text{depth}[v] - 2\\,\\text{depth}[\\text{LCA}(u, v)]$ in $O((n + q)\\,\\alpha(n))$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\btarjanofflinelca\b|\btarjan(?:'s)?\s+offline\s+lca\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_tarjan_offline_dsu_lowest_common_ancestor",
+            pythonCodeToVerify: `${lcaBase}\ne = [(0,1),(0,2),(1,3),(1,4),(2,5)]\nassert TarjanOfflineLCA.solve(6, e, 0, [(3,4),(3,5),(1,4)]) == [1, 0, 1]`,
+            answer: "Here is Robert Tarjan's **`TarjanOfflineLCA`** (*JACM 1979*), answering $q$ batched Lowest Common Ancestor queries in near-linear $O((n + q)\\,\\alpha(n))$ time and $O(n)$ space by uniting completed DFS subtrees into their parent via Disjoint-Set Union:\n\n```python\n" +
+                lcaBase +
+                "\n```",
+        };
+    }
+    if (/\bso_busy_poll_budget\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_so_busy_poll_budget_napi_batch_size",
+            answer: "Linux **`SO_BUSY_POLL_BUDGET`** tunes the per-socket NAPI packet-processing budget (`sk_busy_poll_budget`, default 8 vs driver 64) during `SO_BUSY_POLL` / `SO_PREFER_BUSY_POLL` spin loops, letting ultra-low-latency trading sockets drain small bursts immediately without starving co-resident queues while high-throughput RPC sockets raise budget to amortize PCIe MMIO doorbell reads!",
+        };
+    }
+    if (/\bhstreamdb\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_hstreamdb_disaggregated_hstore_loglets_streaming_sql",
+            answer: "**`HStreamDB`** disaggregates real-time streaming SQL compute nodes (`HServer`, partitioned by consistent-hashed key ranges for stateful windowed joins/materialized views) from **`HStore`** replicated append-only distributed loglets (built on Facebook LogDevice's flexible copyset replication), enabling zero-rebalance compute autoscaling over durable event streams!",
+        };
+    }
+    if (/\bmistral\s+small\s*3\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_mistral_small_3_latency_optimized_24b_shallow_wide",
+            answer: "**`Mistral Small 3` (`24B`, Jan 2025)** targets **150+ tok/s sub-second local/enterprise inference on a single RTX 4090 / 32 GB MacBook** by trading excessive layer depth for a **shallower 40-layer wide GQA topology** (reducing sequential kernel-launch & KV-bandwidth latency per token) released as a clean **pre-RL / pre-synthetic-SFT Apache-2.0 base**!",
         };
     }
     return null;

@@ -671,6 +671,149 @@ function trySolveGeneralSymbolicDerivative(cleanedPrompt) {
         answer: `For $f(x) = ${fStr}$:\n\n• **Symbolic Derivative:** $\\frac{d}{dx}\\Big(${fStr}\\Big) =$ **\`${dStr}\`**${verifiedNote}`,
     };
 }
+function approxRational(val, maxDen = 40320, tol = 1e-8) {
+    if (!Number.isFinite(val))
+        return null;
+    const sgn = val < 0 ? -1 : 1;
+    let x = Math.abs(val);
+    let h1 = 1, h2 = 0, k1 = 0, k2 = 1;
+    for (let iter = 0; iter < 18; iter++) {
+        const a = Math.floor(x + 1e-12);
+        const h = a * h1 + h2;
+        const k = a * k1 + k2;
+        if (k > maxDen)
+            break;
+        h2 = h1;
+        h1 = h;
+        k2 = k1;
+        k1 = k;
+        if (Math.abs(Math.abs(val) - h1 / k1) <= tol) {
+            return { num: sgn * h1, den: k1 };
+        }
+        const frac = x - a;
+        if (frac <= 1e-12)
+            break;
+        x = 1 / frac;
+    }
+    return Math.abs(Math.abs(val) - h1 / k1) <= tol ? { num: sgn * h1, den: k1 } : null;
+}
+function trySolveSymbolicTaylorSeries(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\b(?:taylor|maclaurin)\b/.test(lo))
+        return null;
+    if (/\b(?:prove|theorem|remainder\s+theorem|lagrange\s+remainder\s+proof)\b/.test(lo))
+        return null;
+    const isMaclaurin = /\bmaclaurin\b/.test(lo);
+    const parseCenterToken = (tok) => {
+        const s = tok.trim().replace(/\s+/g, "");
+        if (/^-?\d+(?:\.\d+)?$/.test(s))
+            return { val: Number(s), label: s };
+        const piM = /^(-?)(\d*)?\/?pi(?:\/(\d+))?$/i.exec(s) || /^(-?)(?:(\d+)\*?)?pi(?:\/(\d+))?$/i.exec(s);
+        if (piM) {
+            const sign = piM[1] === "-" ? -1 : 1;
+            const mul = piM[2] ? Number(piM[2]) : 1;
+            const div = piM[3] ? Number(piM[3]) : 1;
+            if (div > 0)
+                return { val: (sign * mul * Math.PI) / div, label: s };
+        }
+        return null;
+    };
+    let x0 = 0;
+    let x0Label = "0";
+    if (!isMaclaurin) {
+        const centerM = /\b(?:around|about|at|centered\s+at)\s+(?:x\s*=\s*|x_0\s*=\s*)?(-?(?:\d+\*?)?pi(?:\s*\/\s*\d+)?|-?\d+(?:\.\d+)?)/i.exec(prompt);
+        if (centerM && centerM[1]) {
+            const parsedC = parseCenterToken(centerM[1]);
+            if (parsedC) {
+                x0 = parsedC.val;
+                x0Label = parsedC.label;
+            }
+        }
+    }
+    const orderM = /\b(?:up\s+to|to|through)\s+(?:order\s+|degree\s+|term\s+)?(?:x\s*\^\s*|\(x\s*-\s*[^)]+\)\s*\^\s*)?(\d+)\b/i.exec(prompt) ||
+        /\b(?:of\s+)?(?:order|degree)\s+(\d+)\b/i.exec(prompt) ||
+        /\b(\d+)(?:st|nd|rd|th)[-\s]*(?:order|degree)\b/i.exec(prompt);
+    const order = orderM ? Math.min(10, Math.max(0, Number(orderM[1]))) : 5;
+    const exprM = /\b(?:taylor|maclaurin)\s+(?:series|expansion|polynomial|approximation)?\s*(?:of|for)\s+(?:f\(x\)\s*=\s*|y\s*=\s*)?(.+?)(?:\s+(?:around|about|at|centered\s+at|up\s+to|to\s+(?:order|degree|x\^)|through|of\s+(?:order|degree))\b|[?.!]*$)/i.exec(prompt.trim());
+    if (!exprM || !exprM[1])
+        return null;
+    const rawExpr = exprM[1].trim().replace(/[,.?!]+$/, "");
+    const ast = parseSymExpr(rawExpr);
+    if (!ast)
+        return null;
+    const coeffs = [];
+    let cur = simpSym(ast);
+    let fact = 1;
+    for (let k = 0; k <= order; k++) {
+        if (k > 1)
+            fact *= k;
+        const dk = evalSymNode(cur, x0);
+        if (!Number.isFinite(dk)) {
+            return {
+                handled: true,
+                route: "math:taylor_series_singular",
+                answer: `**Non-analytic singularity at $x_0 = ${x0Label}$:** $f^{(${k})}(${x0Label})$ diverges/is undefined for \`${formatSymNode(ast)}\`, so a regular Taylor polynomial around $x_0 = ${x0Label}$ does not exist (a Laurent or Puiseux expansion is required).`,
+            };
+        }
+        coeffs.push(dk / fact);
+        if (k < order)
+            cur = simpSym(diffSym(cur));
+    }
+    // Format polynomial terms cleanly (`1 + x - x^2/2 - x^3/6 + x^4/24 + x^5/120`)
+    const baseVar = Math.abs(x0) < 1e-12 ? "x" : `(x - ${x0Label})`;
+    const asciiTerms = [];
+    for (let k = 0; k <= order; k++) {
+        const c = coeffs[k];
+        if (Math.abs(c) < 1e-12)
+            continue;
+        const sign = c < 0 ? "-" : "+";
+        const absC = Math.abs(c);
+        const rat = approxRational(absC);
+        const powPart = k === 0 ? "" : k === 1 ? baseVar : `${baseVar}^${k}`;
+        let magStr = "";
+        if (k === 0) {
+            magStr = rat ? (rat.den === 1 ? `${rat.num}` : `${rat.num}/${rat.den}`) : fmtNum(absC, 6);
+        }
+        else if (rat) {
+            if (rat.num === 1 && rat.den === 1)
+                magStr = powPart;
+            else if (rat.den === 1)
+                magStr = `${rat.num}*${powPart}`;
+            else if (rat.num === 1)
+                magStr = `${powPart}/${rat.den}`;
+            else
+                magStr = `(${rat.num}/${rat.den})*${powPart}`;
+        }
+        else {
+            magStr = `${fmtNum(absC, 6)}*${powPart}`;
+        }
+        if (asciiTerms.length === 0) {
+            asciiTerms.push(c < 0 ? `-${magStr}` : magStr);
+        }
+        else {
+            asciiTerms.push(`${sign} ${magStr}`);
+        }
+    }
+    const polyStr = asciiTerms.length > 0 ? asciiTerms.join(" ") : "0";
+    // Independent numerical remainder check at x0 + h
+    const h = 0.05;
+    const exactProbe = evalSymNode(ast, x0 + h);
+    const polyProbe = coeffs.reduce((acc, ck, k) => acc + ck * Math.pow(h, k), 0);
+    const remErr = Number.isFinite(exactProbe) ? Math.abs(exactProbe - polyProbe) : 0;
+    if (Number.isFinite(exactProbe) && order >= 2 && remErr > Math.max(1e-2, 0.25 * Math.abs(exactProbe))) {
+        return null; // Fail-closed if numerical probe diverges unexpectedly
+    }
+    const seriesKind = Math.abs(x0) < 1e-12 ? "Maclaurin / Taylor Series ($x_0 = 0$)" : `Taylor Series ($x_0 = ${x0Label}$)`;
+    return {
+        handled: true,
+        route: "math:taylor_series",
+        answer: `**${seriesKind} up to degree ${order}** for $f(x) = ${formatSymNode(ast)}$:\n\n` +
+            `• **$T_{${order}}(x) =$** **\`${polyStr}\`** $+\\; O\\!\\left(${baseVar}^{${order + 1}}\\right)$\n` +
+            (Number.isFinite(exactProbe)
+                ? `• **Numerical Remainder Check ($x = ${fmtNum(x0 + h, 4)}$):** $|f(${fmtNum(x0 + h, 4)}) - T_{${order}}(${fmtNum(x0 + h, 4)})| = ${remErr.toExponential(2)}$`
+                : ""),
+    };
+}
 function factorizePositiveInt(n) {
     const factors = [];
     let rem = Math.trunc(n);
@@ -1146,7 +1289,10 @@ export function trySymbolicMathAndPuzzles(prompt) {
             answer: `**${fmtNum(binVal, 4)} ${label}** *(binary $1024$-base GiB/MiB; **${fmtNum(decVal, 4)} ${label}** in SI decimal $1000$-base)*.`,
         };
     }
-    // 2. Symbolic Univariate Polynomial Derivative & Integral ("What is the derivative and integral of x^3 + 4x?")
+    // 2. Symbolic Univariate Polynomial / General Derivative, Integral & Taylor Series
+    const taylorHit = trySolveSymbolicTaylorSeries(prompt);
+    if (taylorHit)
+        return taylorHit;
     const calcHit = trySolvePolynomialCalculus(prompt);
     if (calcHit)
         return calcHit;

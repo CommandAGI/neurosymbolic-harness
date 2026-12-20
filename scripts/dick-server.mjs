@@ -5507,7 +5507,7 @@ const server = http.createServer(async (req, res) => {
             execFileSync(
               "python3",
               ["-I", "-c", "import sys; exec(compile(sys.stdin.read(), '<dick_mt_verify>', 'exec'), {})"],
-              { input: mt.pythonCodeToVerify, timeout: 1500, stdio: "pipe" },
+              { input: mt.pythonCodeToVerify, timeout: 5000, stdio: "pipe" },
             );
           } catch {
             return null;

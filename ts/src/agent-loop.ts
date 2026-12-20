@@ -2944,6 +2944,32 @@ export async function runWorkspaceAgentTurn(params: {
       const quotedClipTitles = [...text.matchAll(/[`"']([^`"'\r\n]{2,64})[`"']/g)]
         .map((m) => m[1].trim())
         .filter((s) => !/\.vse\.json$/i.test(s));
+      const cleanUnquotedClipName = (rawSeg: string): string => {
+        const s = rawSeg
+          .replace(/\b(?:to|in|into|on|for)\s+[a-zA-Z0-9_.-]+\.vse\.json\b.*$/i, "")
+          .replace(/^(?:a|an|the)\s+/i, "")
+          .replace(/^\d+(?:\.\d+)?[-\s]*(?:s|sec|seconds?)\s+/i, "")
+          .replace(/\s+(?:of|with|lasting|for)\s+(?:duration\s+)?\d+(?:\.\d+)?[-\s]*(?:s|sec|seconds?)\b.*$/i, "")
+          .replace(/\s+(?:at|starting\s+at|from)\s+\d+(?:\.\d+)?[-\s]*(?:s|sec|seconds?)\b.*$/i, "")
+          .replace(/\s+\b(?:video\s+|audio\s+|overlay\s+|text\s+)?(?:clip|scene|segment|shot)\b$/i, "")
+          .trim();
+        if (!s) return "";
+        return /^[a-z0-9\s-]+$/.test(s)
+          ? s.replace(/\b[a-z]/g, (ch) => ch.toUpperCase())
+          : s;
+      };
+      const withClipsM =
+        quotedClipTitles.length === 0
+          ? /\bwith\s+([^?.!\r\n]+?)(?:\s+(?:in|to|into)\s+[a-zA-Z0-9_.-]+\.vse\.json)?[?.!]*$/i.exec(text)
+          : null;
+      const unquotedNamedClips = withClipsM
+        ? withClipsM[1]
+            .split(/\s*(?:,\s*and\s+|\s+and\s+|,\s*)\s*/i)
+            .filter((seg) => /\b(?:clip|scene|segment|shot)\b/i.test(seg))
+            .map(cleanUnquotedClipName)
+            .filter((s) => s.length >= 2)
+        : [];
+      const multiClipTitles = quotedClipTitles.length >= 2 ? quotedClipTitles : unquotedNamedClips.length >= 2 ? unquotedNamedClips : [];
       const quoteM = quotedClipTitles.length === 1 ? [quotedClipTitles[0], quotedClipTitles[0]] : null;
       const startM = /\b(?:at|from)\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(lo);
       const durM = /\b(\d+(?:\.\d+)?)[-\s]*(?:s|sec|seconds?)\b/i.exec(lo);
@@ -2953,34 +2979,46 @@ export async function runWorkspaceAgentTurn(params: {
           lo,
         ) &&
         !/\b(clips|scenes)\b/i.test(lo);
-      const isMulti = !isIncrementalSingleClip && /\b(sequence|intro|3\s+scenes|scenes|storyboard|launch|reel|full)\b/i.test(lo) && quotedClipTitles.length === 0;
+      const isMulti =
+        !isIncrementalSingleClip &&
+        multiClipTitles.length === 0 &&
+        /\b(sequence|intro|3\s+scenes|scenes|storyboard|launch|reel|full)\b/i.test(lo) &&
+        quotedClipTitles.length === 0;
 
-      if (quotedClipTitles.length >= 2) {
+      if (multiClipTitles.length >= 2) {
         if (/^\s*(?:create|make|build|initialize)\b/i.test(lo)) {
           vse.clips = [];
         }
         const baseStart = vse.clips.reduce((acc, c) => Math.max(acc, c.startSec + c.durationSec), 0);
-        const perDur = durM ? Math.max(1, Math.min(20, Number(durM[1]))) : 4;
         const palette = ["#38bdf8", "#fbbf24", "#4ade80", "#a855f7", "#f472b6", "#2dd4bf"];
         const motions: Array<VseClip["motion"]> = ["orbit", "pan", "zoom", "pulse"];
-        const namedClips: VseClip[] = quotedClipTitles.map((lbl, idx) => ({
-          id: `v_${Date.now().toString(36)}_${idx + 1}`,
-          track: "video",
-          kind: idx % 2 === 0 ? "gradient" : "shape",
-          label: lbl,
-          startSec: baseStart + idx * perDur,
-          durationSec: perDur,
-          color: palette[idx % palette.length],
-          bgColor: "#101624",
-          motion: motions[idx % motions.length],
-        }));
+        const useTenSecPack = !durM && quotedClipTitles.length === 0 && multiClipTitles.length === 3;
+        const perDur = durM ? Math.max(1, Math.min(20, Number(durM[1]))) : 4;
+        const durs = useTenSecPack ? [3.5, 3.5, 3.0] : multiClipTitles.map(() => perDur);
+        let cursorSec = baseStart;
+        const namedClips: VseClip[] = multiClipTitles.map((lbl, idx) => {
+          const d = durs[idx];
+          const st = cursorSec;
+          cursorSec = Number((cursorSec + d).toFixed(4));
+          return {
+            id: `v_${Date.now().toString(36)}_${idx + 1}`,
+            track: "video",
+            kind: idx % 2 === 0 ? "gradient" : "shape",
+            label: lbl,
+            startSec: st,
+            durationSec: d,
+            color: palette[idx % palette.length],
+            bgColor: "#101624",
+            motion: motions[idx % motions.length],
+          };
+        });
         vse.clips.push(...namedClips);
-        vse.durationSec = Math.max(baseStart + namedClips.length * perDur, vse.clips.reduce((a, c) => Math.max(a, c.startSec + c.durationSec), 0));
+        vse.durationSec = Math.max(cursorSec, vse.clips.reduce((a, c) => Math.max(a, c.startSec + c.durationSec), 0));
         steps.push({
           tool: "vse_add_clip",
-          args: { path: target, count: namedClips.length, labels: quotedClipTitles },
+          args: { path: target, count: namedClips.length, labels: multiClipTitles },
           ok: true,
-          summary: `Added ${namedClips.length} named clips in ${target}`,
+          summary: `Added ${namedClips.length} named clips (${multiClipTitles.join(", ")}) in ${target}`,
           path: target,
         });
       } else if (isMulti) {
@@ -3002,7 +3040,8 @@ export async function runWorkspaceAgentTurn(params: {
         const track: VseClip["track"] = isAudio ? "audio" : isOverlay ? "overlay" : "video";
         const startSec = startM ? Number(startM[1]) : vse.clips.filter((c) => c.track === track).reduce((acc, c) => Math.max(acc, c.startSec + c.durationSec), 0);
         const durationSec = durM ? Math.max(0.5, Math.min(30, Number(durM[1]))) : 3;
-        const label = quoteM ? quoteM[1] : text.replace(/^(?:add|insert|append|create)\s+(?:a\s+|an\s+)?/i, "").slice(0, 40) || "Clip";
+        const rawStripped = text.replace(/^(?:please\s+)?(?:add|insert|append|create)\s+(?:a\s+|an\s+|the\s+)?/i, "");
+        const label = quoteM ? quoteM[1] : cleanUnquotedClipName(rawStripped).slice(0, 40) || "Clip";
         const clip: VseClip = {
           id: `${track[0]}_${Date.now().toString(36)}`,
           track,
