@@ -1290,6 +1290,118 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    // Wave 131: Newton's Law of Cooling (`T(t) = T_env + (T_0 - T_env) * exp(-k * t)`) Solver!
+    if (/\bnewton'?s\s+law\s+of\s+cooling\b|\bcooling\s+(?:constant|rate)\b/i.test(lo) && /\b\d+(?:\.\d+)?\s*(?:k|°c)\b/i.test(prompt)) {
+        const t0M = /\binitial\s+temperature\s*(?:=|is|of)?\s*(-?\d+(?:\.\d+)?)\s*(k|°c)\b/i.exec(prompt);
+        const tEnvM = /\bambient\s+temperature\s*(?:=|is|of)?\s*(-?\d+(?:\.\d+)?)\s*(k|°c)\b/i.exec(prompt);
+        const kM = /\bcooling\s+(?:constant|rate)\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*(1\/min|min\^-1|1\/s|s\^-1)\b/i.exec(prompt);
+        const durM = /\b(?:after|at|for)\s+(\d+(?:\.\d+)?)\s*(min|minutes?|s|sec(?:onds?)?)\b/i.exec(prompt);
+        if (t0M && tEnvM && kM && durM) {
+            const t0 = Number(t0M[1]);
+            const unitT = t0M[2].toUpperCase();
+            const tEnv = Number(tEnvM[1]);
+            const kVal = Number(kM[1]);
+            const kIsMin = kM[2].toLowerCase().includes("min");
+            const rawT = Number(durM[1]);
+            const qIsMin = durM[2].toLowerCase().startsWith("min");
+            const effT = qIsMin === kIsMin ? rawT : qIsMin && !kIsMin ? rawT * 60 : rawT / 60;
+            const tFinal = Number((tEnv + (t0 - tEnv) * Math.exp(-kVal * effT)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:newton_law_cooling",
+                answer: `Analyzing **Newton's Law of Cooling** ($T_0 = ${t0}\\text{ ${unitT}}$, $T_{\\text{env}} = ${tEnv}\\text{ ${unitT}}$, $k = ${kVal}\\text{ ${kIsMin ? "1/min" : "1/s"}}$):\n\n` +
+                    `• **Temperature at $t = ${rawT}\\text{ ${qIsMin ? "min" : "s"}}$:** $$T(t) = T_{\\text{env}} + (T_0 - T_{\\text{env}})e^{-kt} = \\mathbf{${tFinal}\\text{ ${unitT}}}$$`,
+            };
+        }
+    }
+    // Wave 132: Arrhenius Chemical Rate Constant (`k = A * exp(-E_a / (R * T))`) Solver!
+    if (/\barrhenius\b|\bpre[-\s]+exponential\s+factor\b/i.test(lo) && /\bkj\/mol\b/i.test(prompt)) {
+        const aM = /\b(?:factor|a\s*=)\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(?:1\/s|s\^-1)\b/i.exec(prompt);
+        const eaM = /\b(\d+(?:\.\d+)?)\s*kj\/mol\b/i.exec(prompt);
+        const tM = /\b(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        if (aM && eaM && tM) {
+            const aPre = Number(aM[1]);
+            const eaKj = Number(eaM[1]);
+            const tempK = Number(tM[1]);
+            const kRate = Number((aPre * Math.exp((-1000 * eaKj) / (8.3145 * tempK))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:arrhenius_rate_constant",
+                answer: `Analyzing **Arrhenius Reaction Kinetics** ($A = ${aPre}\\text{ s}^{-1}$, $E_a = ${eaKj}\\text{ kJ/mol}$, $T = ${tempK}\\text{ K}$):\n\n` +
+                    `• **Rate Constant ($k = A e^{-E_a / (R T)}$):** $$k = \\mathbf{${kRate}\\text{ 1/s}}$$`,
+            };
+        }
+    }
+    // Wave 133: Clausius-Clapeyron Vapor Pressure (`P_2 = P_1 * exp((dH / R) * (1/T_1 - 1/T_2))`) Solver!
+    if (/\b(?:clausius[-\s]*clapeyron|vaporization\s+enthalpy)\b/i.test(lo) && /\bkj\/mol\b/i.test(prompt)) {
+        const dhM = /\b(\d+(?:\.\d+)?)\s*kj\/mol\b/i.exec(prompt);
+        const p1M = /\b(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        const tMatches = [...prompt.matchAll(/\b(\d+(?:\.\d+)?)\s*k\b/gi)].map((m) => Number(m[1]));
+        if (dhM && p1M && tMatches.length >= 2) {
+            const dhKj = Number(dhM[1]);
+            const p1 = Number(p1M[1]);
+            const [t1, t2] = [tMatches[0], tMatches[1]];
+            const p2 = Number((p1 * Math.exp(((1000 * dhKj) / 8.3145) * (1 / t1 - 1 / t2))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:clausius_clapeyron_vapor_pressure",
+                answer: `Analyzing **Clausius–Clapeyron Phase Equilibrium** ($\\Delta H_{\\text{vap}} = ${dhKj}\\text{ kJ/mol}$, $P_1 = ${p1}\\text{ kPa}$ at $T_1 = ${t1}\\text{ K}$, $T_2 = ${t2}\\text{ K}$):\n\n` +
+                    `• **Equilibrium Vapor Pressure ($P_2$):** $$P_2 = P_1 \\exp\\!\\left[\\frac{\\Delta H_{\\text{vap}}}{R}\\left(\\frac{1}{T_1} - \\frac{1}{T_2}\\right)\\right] = \\mathbf{${p2}\\text{ kPa}}$$`,
+            };
+        }
+    }
+    // Wave 134: Darcy Porous-Media Seepage Flow (`Q = K * A * (dh / L)` in L/s) Solver!
+    if (/\b(?:darcy(?:'s)?|hydraulic\s+conductivity)\b/i.test(lo) && /\bmm\/s\b/i.test(prompt)) {
+        const aM = /\b(\d+(?:\.\d+)?)\s*m\^?2\b/i.exec(prompt);
+        const kM = /\b(\d+(?:\.\d+)?)\s*mm\/s\b/i.exec(prompt);
+        const lM = /\blength\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const dhM = /\bhead\s+drop\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (aM && kM && lM && dhM) {
+            const area = Number(aM[1]);
+            const kVal = Number(kM[1]);
+            const len = Number(lM[1]);
+            const dh = Number(dhM[1]);
+            const qLs = Number((kVal * area * (dh / len)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:darcy_seepage_flow",
+                answer: `Analyzing **Darcy Porous-Media Seepage** ($K = ${kVal}\\text{ mm/s}$, $A = ${area}\\text{ m}^2$, $\\Delta h = ${dh}\\text{ m}$, $L = ${len}\\text{ m}$):\n\n` +
+                    `• **Volumetric Discharge ($Q = K A \\frac{\\Delta h}{L}$):** $$Q = \\mathbf{${qLs}\\text{ L/s}}$$`,
+            };
+        }
+    }
+    // Wave 135: Henry's Dissolved-Gas Solubility (`C = k_H * P` in mmol/L) Solver!
+    if (/\bhenry(?:'s)?\s+(?:law|constant)\b/i.test(lo) && /\bmmol\/\(l\*bar\)/i.test(prompt)) {
+        const khM = /\b(\d+(?:\.\d+)?)\s*mmol\/\(l\*bar\)/i.exec(prompt);
+        const pM = /\b(\d+(?:\.\d+)?)\s*bar\b/i.exec(prompt);
+        if (khM && pM) {
+            const kh = Number(khM[1]);
+            const pBar = Number(pM[1]);
+            const conc = Number((kh * pBar).toFixed(4));
+            return {
+                handled: true,
+                route: "general:henry_gas_solubility",
+                answer: `Analyzing **Henry's Dissolved-Gas Equilibrium** ($k_H = ${kh}\\text{ mmol/(L}\\cdot\\text{bar)}$, $P = ${pBar}\\text{ bar}$):\n\n` +
+                    `• **Dissolved Concentration ($C = k_H P$):** $$C = \\mathbf{${conc}\\text{ mmol/L}}$$`,
+            };
+        }
+    }
+    // Wave 136: Wiedemann-Franz Electronic Thermal Conductivity (`kappa_e = L_0 * sigma * T`) Solver!
+    if (/\bwiedemann[-\s]*franz\b|\belectronic\s+thermal\s+conductivity\b/i.test(lo) && /\bms\/m\b/i.test(prompt)) {
+        const sM = /\b(\d+(?:\.\d+)?)\s*ms\/m\b/i.exec(prompt);
+        const tM = /\b(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        if (sM && tM) {
+            const sig = Number(sM[1]);
+            const tempK = Number(tM[1]);
+            const kappa = Number((0.0244 * sig * tempK).toFixed(4));
+            return {
+                handled: true,
+                route: "general:wiedemann_franz_conductivity",
+                answer: `Analyzing **Wiedemann–Franz Degenerate Metal Conduction** ($\\sigma = ${sig}\\text{ MS/m}$, $T = ${tempK}\\text{ K}$, $L_0 = 2.44\\times 10^{-8}\\text{ W}\\Omega/\\text{K}^2$):\n\n` +
+                    `• **Electronic Thermal Conductivity ($\\kappa_e = L_0 \\sigma T$):** $$\\kappa_e = \\mathbf{${kappa}\\text{ W/(m}\\cdot\\text{K)}}$$`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

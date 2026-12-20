@@ -12479,6 +12479,541 @@ const SESSIONS = [
       },
     ],
   },
+  // ── Live Audit #20 Regressions (unkernel-windows, .world.json physics, .csv delete/update, .svg recolor/rename, 3x3 eig, CRT, totient, ODE, compound KG QA, Newton cooling multi-gap) ──
+  {
+    sessionId: "fuzz_live_audit20_unkernel_win_and_surfaces",
+    category: "live_audit20_regressions",
+    turns: [
+      { prompt: "spawn a local unkernel-windows computer", mustMatch: /unkernel-windows/i },
+      { prompt: "run echo AUDIT20_WIN_OK on that computer", mustMatch: /AUDIT20_WIN_OK/ },
+      { prompt: "take a screenshot of that computer", mustMatch: /Captured live PNG screen/i },
+      { prompt: "terminate that computer", mustMatch: /Terminated computer/i },
+      {
+        prompt: "create mars_sim.world.json with a Mars Rover and a Lidar Tower",
+        mustMatch: /mars_sim\.world\.json[\s\S]*2 entities/i,
+        expectFile: "mars_sim.world.json",
+      },
+      {
+        prompt: "set gravity to -3.71 in mars_sim.world.json",
+        mustMatch: /-3\.71/,
+        mustNotMatch: /learned that \*\*gravity\*\* means/i,
+        expectFile: "mars_sim.world.json",
+      },
+      {
+        prompt: "set velocity of Mars Rover to [8, 0, -2] in mars_sim.world.json",
+        mustMatch: /\[8,\s*0,\s*-2\]/,
+        expectFile: "mars_sim.world.json",
+      },
+      {
+        prompt: "recolor Mars Rover to orange in mars_sim.world.json",
+        mustMatch: /orange/i,
+        expectFile: "mars_sim.world.json",
+      },
+      {
+        prompt: "what is the gravity in mars_sim.world.json?",
+        mustMatch: /-3\.71/,
+        mustNotMatch: /Updated `mars_sim\.world\.json`/,
+      },
+      {
+        prompt:
+          "create sensors.csv with columns sensor,reading,status and rows temp_a,42.5,ok; temp_b,99.0,fault; temp_c,45.5,ok",
+        mustMatch: /3 rows × 3 columns/,
+        expectFile: "sensors.csv",
+      },
+      {
+        prompt: "delete row temp_b from sensors.csv",
+        mustMatch: /Deleted row[\s\S]*temp_b[\s\S]*2 data rows/i,
+        expectFile: "sensors.csv",
+      },
+      {
+        prompt: "update reading of temp_a to 44.5 in sensors.csv and recompute the mean of reading",
+        mustMatch: /44\.5[\s\S]*\*\*45\*\*/,
+        expectFile: "sensors.csv",
+      },
+      {
+        prompt: "create arch.svg with a blue rectangle labeled Gateway and a green circle labeled Worker",
+        mustMatch: /Gateway[\s\S]*Worker/,
+        expectFile: "arch.svg",
+      },
+      {
+        prompt: "recolor Gateway to orange in arch.svg",
+        mustMatch: /Recolored \*\*Gateway\*\*[\s\S]*#fb923c/,
+        mustNotMatch: /Engineering Blueprint/,
+        expectFile: "arch.svg",
+      },
+      {
+        prompt: "rename Worker to ComputePool in arch.svg",
+        mustMatch: /Renamed \*\*Worker\*\* to \*\*ComputePool\*\*/,
+        mustNotMatch: /Engineering Blueprint/,
+        expectFile: "arch.svg",
+      },
+      {
+        prompt: "find the eigenvalues of the 3x3 matrix [[2, 0, 0], [0, 3, 4], [0, 4, 9]]",
+        mustMatch: /\*\*1\*\*[\s\S]*\*\*2\*\*[\s\S]*\*\*11\*\*/,
+      },
+      {
+        prompt: "solve the system of congruences x = 2 (mod 3), x = 3 (mod 5), x = 2 (mod 7)",
+        mustMatch: /\*\*23\*\*/,
+      },
+      {
+        prompt: "what is Euler's totient phi(360) and the prime factorization of 360?",
+        mustMatch: /\*\*96\*\*/,
+      },
+      {
+        prompt: "solve the initial value problem dy/dx + 2y = 6 with y(0) = 1, and find y(1)",
+        mustMatch: /2\.729329/,
+      },
+      {
+        prompt: "what is the capital of Canada and what is the capital of Australia?",
+        mustMatch: /Ottawa[\s\S]*Canberra/,
+      },
+      {
+        prompt:
+          "ingest this text: In high-vacuum cryo-stage, a sample chamber follows Newton's law of cooling with ambient temperature 80 K.",
+        mustMatch: /PARTIAL_QUARANTINED|Did NOT Understand/,
+      },
+      {
+        prompt: "initial temperature is 300 K and cooling constant is 0.05 1/min",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "what is the temperature after 20 min under high-vacuum cryo-stage?",
+        mustMatch: /160\.9335/,
+      },
+    ],
+  },
+  // ── Wave 131: Newton Cooling (#209) + Quasi-Lindley (#210), Viviani + Pompeiu, PieceTable, io_uring_cmd, XTDB, LoRA+ ──
+  {
+    sessionId: "fuzz_wave131_newtoncool_quasilindley_viviani_pompeiu_piecetable",
+    category: "epistemic_math_systems_wave131",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A sample chamber with initial temperature 300 K cools in ambient temperature 80 K with cooling constant 0.05 1/min for 20 min. Chamber temperature is 210 K.",
+        mustMatch: /160\.9335/,
+      },
+      {
+        prompt: "Chamber temperature is 160.9335 K",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Ingest and audit: A quasi-Lindley distribution with rate 2 has weight parameter 3. Quasi-Lindley mean is 1.25.",
+        mustMatch: /0\.625/,
+      },
+      {
+        prompt: "Quasi-Lindley mean is 0.625",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the quasi-Lindley variance?",
+        mustMatch: /0\.3594/,
+      },
+      {
+        prompt: "prove Viviani's equilateral triangle theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Viviani's theorem holds for every right triangle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Pompeiu's equilateral triangle theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Pompeiu's theorem holds for every scalene triangle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement VS Code's append-only `PieceTable` text buffer in python",
+        mustMatch: /class PieceTable/,
+        pyAssert:
+          "pt = PieceTable('hello world')\npt.insert(5, ', fast')\nassert pt.to_string() == 'hello, fast world'",
+      },
+      {
+        prompt: "now extend PieceTable with `pt_slice_range(pt, start, end)`",
+        mustMatch: /def pt_slice_range/,
+        pyAssert:
+          "pt = PieceTable('hello world')\npt.insert(5, ', modular')\nassert pt_slice_range(pt, 3, 16) == ('lo, modular w', 3)",
+      },
+      {
+        prompt:
+          "Using Newton's law of cooling with initial temperature 300 K, ambient temperature 80 K, and cooling constant 0.05 1/min, find temperature after 20 min",
+        mustMatch: /160\.9335/,
+      },
+      {
+        prompt: "how does Linux `IORING_OP_URING_CMD` enable 128-byte SQE NVMe passthrough?",
+        mustMatch: /IORING_OP_URING_CMD[\s\S]*IORING_SETUP_SQE128/,
+      },
+      {
+        prompt: "explain `XTDB` bitemporal SQL valid-time and system-time indexing over Apache Arrow",
+        mustMatch: /XTDB[\s\S]*valid_time/,
+      },
+      {
+        prompt: "why does `LoRA+` set asymmetric learning rates eta_B = lambda * eta_A?",
+        mustMatch: /LoRA\+[\s\S]*16/,
+      },
+    ],
+  },
+  // ── Wave 132: Arrhenius (#211) + Inverse-Gamma (#212), Pappus-Guldinus + Bretschneider, IntervalSkipList, process_mrelease, Valkey, PiSSA ──
+  {
+    sessionId: "fuzz_wave132_arrhenius_invgamma_pappusguldinus_bretschneider_isl",
+    category: "epistemic_math_systems_wave132",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A chemical reaction with pre-exponential factor 100000 1/s and activation energy 24.9435 kJ/mol runs at 300 K. Arrhenius rate constant is 12.5 1/s.",
+        mustMatch: /4\.54/,
+      },
+      {
+        prompt: "Arrhenius rate constant is 4.54 1/s",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Ingest and audit: An inverse-gamma distribution with shape 5 has scale 12. Inverse-gamma mean is 4.8.",
+        mustMatch: /\b3\b/,
+      },
+      {
+        prompt: "Inverse-gamma mean is 3",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the inverse-gamma variance?",
+        mustMatch: /= 3\b/,
+      },
+      {
+        prompt: "prove the Pappus-Guldinus centroid revolution volume theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Pappus-Guldinus holds when the planar region crosses the axis of revolution",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Bretschneider's quadrilateral area formula",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Bretschneider's formula holds without cos term for every non-cyclic quadrilateral",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Hanson's `IntervalSkipList` in python",
+        mustMatch: /class IntervalSkipList/,
+        pyAssert:
+          "isl = IntervalSkipList()\nisl.add_interval(0.0, 4.0, 'X'); isl.add_interval(2.0, 6.0, 'Y')\nassert isl.stab(3.0) == ['X', 'Y']",
+      },
+      {
+        prompt: "now extend IntervalSkipList with `isl_stabbing_count(isl, queries)`",
+        mustMatch: /def isl_stabbing_count/,
+        pyAssert:
+          "isl = IntervalSkipList()\nisl.add_interval(1.0, 5.0, 'A'); isl.add_interval(3.0, 8.0, 'B')\nassert isl_stabbing_count(isl, [4.0]) == [(4.0, 2, ['A', 'B'])]",
+      },
+      {
+        prompt:
+          "Using Arrhenius law with pre-exponential factor 100000 1/s and activation energy 24.9435 kJ/mol at 300 K, find the rate constant",
+        mustMatch: /4\.54/,
+      },
+      {
+        prompt: "how does Linux `process_mrelease` reap OOM victim memory via pidfd?",
+        mustMatch: /process_mrelease[\s\S]*pidfd/,
+      },
+      {
+        prompt: "how does `Valkey` scale multi-threaded async I/O and cache-aligned hash tables?",
+        mustMatch: /Valkey[\s\S]*8\.0/,
+      },
+      {
+        prompt: "explain `PiSSA` principal singular value initialization vs zero-initialized LoRA",
+        mustMatch: /PiSSA[\s\S]*SVD/,
+      },
+    ],
+  },
+  // ── Wave 133: Clausius-Clapeyron (#213) + Beta-Prime (#214), Erdos-Gallai + Havel-Hakimi, LoserTree, MADV_COLLAPSE, Turso/libSQL, AdaLoRA ──
+  {
+    sessionId: "fuzz_wave133_clausius_betaprime_erdosgallai_havelhakimi_losertree",
+    category: "epistemic_math_systems_wave133",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A volatile liquid with vaporization enthalpy 24.9435 kJ/mol and vapor pressure 20 kPa at 300 K is heated to 375 K. Equilibrium vapor pressure is 95 kPa.",
+        mustMatch: /147\.7811/,
+      },
+      {
+        prompt: "Equilibrium vapor pressure is 147.7811 kPa",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Ingest and audit: A beta-prime distribution with first shape 6 has second shape 4. Beta-prime mean is 3.5.",
+        mustMatch: /\b2\b/,
+      },
+      {
+        prompt: "Beta-prime mean is 2",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the beta-prime variance?",
+        mustMatch: /= 3\b/,
+      },
+      {
+        prompt: "prove the Erdos-Gallai graphical degree sequence theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Erdos-Gallai admits degree sequence (3, 3, 3, 1)",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the Havel-Hakimi theorem for graphical sequences",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Havel-Hakimi realizes (3, 2, 1, 0) as a simple graph",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Knuth's tournament `LoserTree` in python",
+        mustMatch: /class LoserTree/,
+        pyAssert: "lt = LoserTree([10.0, 4.0, 7.0, 2.0])\nassert lt.winner() == (3, 2.0)",
+      },
+      {
+        prompt: "now extend LoserTree with `lt_merge_k_streams(streams)`",
+        mustMatch: /def lt_merge_k_streams/,
+        pyAssert: "assert lt_merge_k_streams([[1, 5], [2, 6], [0, 3]]) == [0, 1, 2, 3, 5, 6]",
+      },
+      {
+        prompt:
+          "Using Clausius-Clapeyron equation with vaporization enthalpy 24.9435 kJ/mol and 20 kPa at 300 K, find vapor pressure at 375 K",
+        mustMatch: /147\.7811/,
+      },
+      {
+        prompt: "how does Linux `MADV_COLLAPSE` promote Transparent Huge Pages synchronously?",
+        mustMatch: /MADV_COLLAPSE[\s\S]*khugepaged/,
+      },
+      {
+        prompt: "explain `Turso` and `libSQL` virtual WAL embedded replicas",
+        mustMatch: /libSQL[\s\S]*WAL/,
+      },
+      {
+        prompt: "how does `AdaLoRA` allocate adaptive rank budgets via SVD triplets?",
+        mustMatch: /AdaLoRA[\s\S]*SVD/,
+      },
+    ],
+  },
+  // ── Wave 134: Darcy (#215) + Inverse-Chi-Squared (#216), Gale-Shapley + Bolzano-Weierstrass, LoudsTrie, pidfd_getfd, Apache Doris, LongRoPE ──
+  {
+    sessionId: "fuzz_wave134_darcy_invchisq_galeshapley_bolzanoweierstrass_louds",
+    category: "epistemic_math_systems_wave134",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A sand aquifer column of cross-section 4 m^2 and length 10 m with hydraulic conductivity 2.5 mm/s operates under head drop 3 m. Darcy seepage flow is 5.5 L/s.",
+        mustMatch: /3 L\/s/,
+      },
+      {
+        prompt: "Darcy seepage flow is 3 L/s",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Ingest and audit: An inverse-chi-squared distribution has 6 degrees of freedom. Inverse-chi-squared mean is 0.5.",
+        mustMatch: /0\.25/,
+      },
+      {
+        prompt: "Inverse-chi-squared mean is 0.25",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the inverse-chi-squared variance?",
+        mustMatch: /0\.0625/,
+      },
+      {
+        prompt: "prove the Gale-Shapley deferred acceptance stable marriage theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Gale-Shapley guarantees a stable matching for every non-bipartite roommates instance",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the Bolzano-Weierstrass theorem in R^d",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Bolzano-Weierstrass holds in infinite-dimensional Hilbert space l^2",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Jacobson's succinct `LoudsTrie` in python",
+        mustMatch: /class LoudsTrie/,
+        pyAssert: "lt = LoudsTrie(['algo', 'alpha', 'bit'])\nassert lt.contains('alpha') and not lt.contains('alp')",
+      },
+      {
+        prompt: "now extend LoudsTrie with `louds_prefix_keys(lt, prefix)`",
+        mustMatch: /def louds_prefix_keys/,
+        pyAssert: "lt = LoudsTrie(['car', 'card', 'care', 'cat'])\nassert louds_prefix_keys(lt, 'car') == ['car', 'card', 'care']",
+      },
+      {
+        prompt:
+          "Using Darcy's law for cross-section 4 m^2, length 10 m, hydraulic conductivity 2.5 mm/s, and head drop 3 m, calculate seepage flow",
+        mustMatch: /3\\text\{ L\/s\}/,
+      },
+      {
+        prompt: "how does Linux `pidfd_getfd` duplicate file descriptors across processes without SCM_RIGHTS?",
+        mustMatch: /pidfd_getfd[\s\S]*struct file/,
+      },
+      {
+        prompt: "explain `Apache Doris` columnar inverted indexes and PipelineX MPP",
+        mustMatch: /Apache Doris[\s\S]*PipelineX/,
+      },
+      {
+        prompt: "how does `LongRoPE` scale LLM context windows to 2M tokens via evolutionary search?",
+        mustMatch: /LongRoPE[\s\S]*2\{,\}048/,
+      },
+    ],
+  },
+  // ── Wave 135: Henry (#217) + Yule-Simon (#218), Heine-Borel + Lester, XorFilter, MAP_DROPPABLE, PGlite, HyenaDNA/Caduceus ──
+  {
+    sessionId: "fuzz_wave135_henry_yulesimon_heineborel_lester_xorfilter_pglite",
+    category: "epistemic_math_systems_wave135",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An aqueous gas absorber with Henry constant 1.25 mmol/(L*bar) equilibrates at partial pressure 3.2 bar. Dissolved gas concentration is 6.4 mmol/L.",
+        mustMatch: /4 mmol\/L/,
+      },
+      {
+        prompt: "Dissolved gas concentration is 4 mmol/L",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Ingest and audit: A Yule-Simon distribution has tail exponent 3. Yule-Simon mean is 2.4.",
+        mustMatch: /1\.5/,
+      },
+      {
+        prompt: "Yule-Simon mean is 1.5",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the Yule-Simon variance?",
+        mustMatch: /2\.25/,
+      },
+      {
+        prompt: "prove the Heine-Borel compactness theorem in R^d",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Heine-Borel compactness holds on half-open (0, 1]",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Lester's four-point circle theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Lester's theorem holds when replacing F_2 by the incenter",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Graf and Lemire's `XorFilter` in python using hypergraph peeling",
+        mustMatch: /class XorFilter/,
+        pyAssert: "xf = XorFilter(['a', 'b', 'c'])\nassert xf.contains('a') and xf.contains('c')",
+      },
+      {
+        prompt: "now extend XorFilter with `xor_batch_membership_rate(xf, probes)`",
+        mustMatch: /def xor_batch_membership_rate/,
+        pyAssert: "xf = XorFilter([f'k{i}' for i in range(20)])\nhits, _ = xor_batch_membership_rate(xf, ['k0', 'k5'])\nassert hits == 2",
+      },
+      {
+        prompt:
+          "Using Henry's law with Henry constant 1.25 mmol/(L*bar) at partial pressure 3.2 bar, calculate dissolved concentration",
+        mustMatch: /4\\text\{ mmol\/L\}/,
+      },
+      {
+        prompt: "how does Linux `MAP_DROPPABLE` avoid OOM kills for ephemeral caches?",
+        mustMatch: /MAP_DROPPABLE[\s\S]*zeroed/,
+      },
+      {
+        prompt: "how does `PGlite` run PostgreSQL inside WASM using single-user mode and OPFS?",
+        mustMatch: /PGlite[\s\S]*OPFS/,
+      },
+      {
+        prompt: "how do `HyenaDNA` and `Caduceus` model RC-equivariant DNA sequences?",
+        mustMatch: /Caduceus[\s\S]*BiMamba/,
+      },
+    ],
+  },
+  // ── Wave 136: Wiedemann-Franz (#219) + Logarithmic Series (#220), Bezout + Urquhart, GapBuffer, PR_SET_MEMORY_MERGE, ElectricSQL, Griffin/Hawk ──
+  {
+    sessionId: "fuzz_wave136_wiedemannfranz_logseries_bezout_urquhart_gapbuffer",
+    category: "epistemic_math_systems_wave136",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A metallic conductor with electrical conductivity 50 MS/m operates at temperature 300 K. Electronic thermal conductivity is 240 W/(m*K).",
+        mustMatch: /366 W\/\(m\*K\)/,
+      },
+      {
+        prompt: "Electronic thermal conductivity is 366 W/(m*K)",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Ingest and audit: A logarithmic series distribution has parameter 0.5. Logarithmic series mean is 2.2.",
+        mustMatch: /1\.4427/,
+      },
+      {
+        prompt: "Logarithmic series mean is 1.4427",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "What is the logarithmic series variance?",
+        mustMatch: /0\.804/,
+      },
+      {
+        prompt: "prove Bezout's identity for integer linear combinations",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Bezout's identity gives an integer solution to 6x + 9y = 5",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Urquhart's complete-quadrilateral theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*7\.5/,
+      },
+      {
+        prompt: "prove Urquhart's theorem holds without hypothesis for every complete quadrilateral",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement an Emacs-style cursor `GapBuffer` in python",
+        mustMatch: /class GapBuffer/,
+        pyAssert:
+          "gb = GapBuffer('hello world')\ngb.move_cursor(5); gb.insert(', brave')\nassert gb.to_string() == 'hello, brave world'",
+      },
+      {
+        prompt: "now extend GapBuffer with `gb_line_and_column(gb)`",
+        mustMatch: /def gb_line_and_column/,
+        pyAssert:
+          "gb = GapBuffer('alpha\\nbeta\\ngamma')\ngb.move_cursor(8)\nassert gb_line_and_column(gb) == (2, 3, 'beta')",
+      },
+      {
+        prompt:
+          "Using the Wiedemann-Franz law for electrical conductivity 50 MS/m at 300 K, calculate electronic thermal conductivity",
+        mustMatch: /366/,
+      },
+      {
+        prompt: "how do Linux `PR_SET_MEMORY_MERGE` and KSM smart-scan deduplicate memory?",
+        mustMatch: /PR_SET_MEMORY_MERGE[\s\S]*Smart-Scan/,
+      },
+      {
+        prompt: "how does `ElectricSQL` stream Postgres logical replication shapes?",
+        mustMatch: /ElectricSQL[\s\S]*Shape/,
+      },
+      {
+        prompt: "explain `Griffin` and `Hawk` `RG-LRU` real-gated linear recurrence with local attention",
+        mustMatch: /RG-LRU[\s\S]*Griffin/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

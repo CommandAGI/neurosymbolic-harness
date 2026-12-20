@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 19552;
+  const totalFamilies = 20680;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 208;
+    const kind = i % 220;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -3257,7 +3257,7 @@ async function main() {
           family: "graham_effusion_ratio_and_repair",
         });
       }
-    } else {
+    } else if (kind === 207) {
       // 208. Seebeck Thermoelectric Open-Circuit Voltage Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A thermoelectric couple with Seebeck coefficient 40 uV/K spans hot junction 550 K and cold junction 300 K. Thermoelectric open-circuit voltage is 18 mV.`;
@@ -3270,6 +3270,186 @@ async function main() {
             [`Thermoelectric open-circuit voltage is 10 mV`, r2.answer],
           ],
           family: "seebeck_thermoelectric_voltage_and_repair",
+        });
+      }
+    } else if (kind === 208) {
+      // 209. Newton's Law of Cooling Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A sample chamber with initial temperature 300 K cools in ambient temperature 80 K with cooling constant 0.05 1/min for 20 min. Chamber temperature is 210 K.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Chamber temperature is 160.9335 K`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Newton cooling spec: ${passage}`, conciseReportReply(r1)],
+            [`Chamber temperature is 160.9335 K`, r2.answer],
+          ],
+          family: "newton_cooling_temperature_and_repair",
+        });
+      }
+    } else if (kind === 209) {
+      // 210. Quasi-Lindley Distribution Mean Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A quasi-Lindley distribution with rate 2 has weight parameter 3. Quasi-Lindley mean is 1.25.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Quasi-Lindley mean is 0.625`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Quasi-Lindley spec: ${passage}`, conciseReportReply(r1)],
+            [`Quasi-Lindley mean is 0.625`, r2.answer],
+          ],
+          family: "quasi_lindley_mean_and_repair",
+        });
+      }
+    } else if (kind === 210) {
+      // 211. Arrhenius Chemical Rate Constant Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A chemical reaction with pre-exponential factor 100000 1/s and activation energy 24.9435 kJ/mol runs at 300 K. Arrhenius rate constant is 12.5 1/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Arrhenius rate constant is 4.54 1/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Arrhenius kinetics spec: ${passage}`, conciseReportReply(r1)],
+            [`Arrhenius rate constant is 4.54 1/s`, r2.answer],
+          ],
+          family: "arrhenius_rate_constant_and_repair",
+        });
+      }
+    } else if (kind === 211) {
+      // 212. Inverse-Gamma Distribution Mean Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An inverse-gamma distribution with shape 5 has scale 12. Inverse-gamma mean is 4.8.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Inverse-gamma mean is 3`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Inverse-Gamma spec: ${passage}`, conciseReportReply(r1)],
+            [`Inverse-gamma mean is 3`, r2.answer],
+          ],
+          family: "inverse_gamma_mean_and_repair",
+        });
+      }
+    } else if (kind === 212) {
+      // 213. Clausius-Clapeyron Vapor Pressure Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A volatile liquid with vaporization enthalpy 24.9435 kJ/mol and vapor pressure 20 kPa at 300 K is heated to 375 K. Equilibrium vapor pressure is 95 kPa.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Equilibrium vapor pressure is 147.7811 kPa`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Clausius-Clapeyron spec: ${passage}`, conciseReportReply(r1)],
+            [`Equilibrium vapor pressure is 147.7811 kPa`, r2.answer],
+          ],
+          family: "clausius_clapeyron_vapor_pressure_and_repair",
+        });
+      }
+    } else if (kind === 213) {
+      // 214. Beta-Prime Distribution Mean Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A beta-prime distribution with first shape 6 has second shape 4. Beta-prime mean is 3.5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Beta-prime mean is 2`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Beta-Prime spec: ${passage}`, conciseReportReply(r1)],
+            [`Beta-prime mean is 2`, r2.answer],
+          ],
+          family: "beta_prime_mean_and_repair",
+        });
+      }
+    } else if (kind === 214) {
+      // 215. Darcy Porous-Media Seepage Flow Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A sand aquifer column of cross-section 4 m^2 and length 10 m with hydraulic conductivity 2.5 mm/s operates under head drop 3 m. Darcy seepage flow is 5.5 L/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Darcy seepage flow is 3 L/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Darcy seepage spec: ${passage}`, conciseReportReply(r1)],
+            [`Darcy seepage flow is 3 L/s`, r2.answer],
+          ],
+          family: "darcy_seepage_flow_and_repair",
+        });
+      }
+    } else if (kind === 215) {
+      // 216. Inverse-Chi-Squared Distribution Mean Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An inverse-chi-squared distribution has 6 degrees of freedom. Inverse-chi-squared mean is 0.5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Inverse-chi-squared mean is 0.25`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Inverse-Chi-Squared spec: ${passage}`, conciseReportReply(r1)],
+            [`Inverse-chi-squared mean is 0.25`, r2.answer],
+          ],
+          family: "inverse_chi_squared_mean_and_repair",
+        });
+      }
+    } else if (kind === 216) {
+      // 217. Henry's Dissolved-Gas Equilibrium Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An aqueous gas absorber with Henry constant 1.25 mmol/(L*bar) equilibrates at partial pressure 3.2 bar. Dissolved gas concentration is 6.4 mmol/L.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Dissolved gas concentration is 4 mmol/L`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Henry solubility spec: ${passage}`, conciseReportReply(r1)],
+            [`Dissolved gas concentration is 4 mmol/L`, r2.answer],
+          ],
+          family: "henry_gas_solubility_and_repair",
+        });
+      }
+    } else if (kind === 217) {
+      // 218. Yule-Simon Distribution Mean Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Yule-Simon distribution has tail exponent 3. Yule-Simon mean is 2.4.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Yule-Simon mean is 1.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Yule-Simon spec: ${passage}`, conciseReportReply(r1)],
+            [`Yule-Simon mean is 1.5`, r2.answer],
+          ],
+          family: "yule_simon_mean_and_repair",
+        });
+      }
+    } else if (kind === 218) {
+      // 219. Wiedemann-Franz Electronic Thermal Conductivity Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A metallic conductor with electrical conductivity 50 MS/m operates at temperature 300 K. Electronic thermal conductivity is 240 W/(m*K).`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Electronic thermal conductivity is 366 W/(m*K)`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Wiedemann-Franz spec: ${passage}`, conciseReportReply(r1)],
+            [`Electronic thermal conductivity is 366 W/(m*K)`, r2.answer],
+          ],
+          family: "wiedemann_franz_conductivity_and_repair",
+        });
+      }
+    } else {
+      // 220. Fisher Logarithmic Series Distribution Mean Reconciliation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A logarithmic series distribution has parameter 0.5. Logarithmic series mean is 2.2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Logarithmic series mean is 1.4427`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Logarithmic Series spec: ${passage}`, conciseReportReply(r1)],
+            [`Logarithmic series mean is 1.4427`, r2.answer],
+          ],
+          family: "logarithmic_series_mean_and_repair",
         });
       }
     }

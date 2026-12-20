@@ -4794,7 +4794,7 @@ const server = http.createServer(async (req, res) => {
       const asksAboutExistingFile =
         newlyUploadedTextFiles.length === 0 &&
         wsFiles.length > 0 &&
-        !/\b(make|create|build|write|edit|update|add|delete|remove|run|execute)\b/i.test(lo) &&
+        !/\b(make|create|build|write|edit|update|set|change|modify|recolor|rename|relabel|move|scale|resize|add|append|insert|delete|remove|drop|run|execute|mark|check\s+off|uncheck)\b/i.test(lo) &&
         (wsFiles.some((f) => lo.includes(f.path.toLowerCase())) ||
           /\b(in\s+the\s+(?:csv|spreadsheet|table|dataset|log|uploaded\s+file|attached\s+file|document)|according\s+to\s+the\s+(?:doc|document|file)|stack\s*trace|crash\s+log)\b/i.test(
             lo
@@ -4802,7 +4802,11 @@ const server = http.createServer(async (req, res) => {
       if (newlyUploadedTextFiles.length > 0 || asksAboutExistingFile) {
         const readableWsFiles = asksAboutExistingFile
           ? wsFiles
-              .filter((f) => /(?:\.(?:csv|tsv|log|json|md|txt|ya?ml|toml|env|ini)|^\.env)$/i.test(f.path) && !/\.(?:slides|vse|eda|world)\.json$/i.test(f.path))
+              .filter(
+                (f) =>
+                  /(?:\.(?:csv|tsv|log|json|md|txt|ya?ml|toml|env|ini)|^\.env)$/i.test(f.path) &&
+                  (!/\.(?:slides|vse|eda|world)\.json$/i.test(f.path) || lo.includes(f.path.toLowerCase())),
+              )
               .slice(0, 6)
               .map((f) => {
                 const rf = workspaces.readFile(chatId, f.path);
@@ -4888,8 +4892,15 @@ const server = http.createServer(async (req, res) => {
       }
 
       // ── Path C: Episodic Multi-Turn Recall, Conversational Alias Teaching & Coreference ──
-      // Explicit alias/acronym teaching ("NN means neural network", "ZYX stands for Zero-Yield Xenolith") — skip if taxonomic TMS ("remember that Tweety is a bird")
-      if (!/^remember\s+(?:that\s+)?[a-z0-9_-]+\s+is\s+(?:not\s+)?(?:a|an)\s+/i.test(rawText)) {
+      // Explicit alias/acronym teaching ("NN means neural network", "ZYX stands for Zero-Yield Xenolith") — skip if taxonomic TMS or workspace file mutation!
+      const mentionsWorkspaceArtifactPath =
+        /\b[a-zA-Z0-9_.-]+\.(?:3d\.tsx|world\.json|vse\.json|eda\.json|slides\.json|csv|tsv|svg|ya?ml|toml|env|ini|md|py|js|mjs|ts|json|html)\b/i.test(
+          rawText,
+        ) || /^\s*(?:set|update|change|modify|recolor|rename|relabel|move|scale|resize)\s+/i.test(rawText);
+      if (
+        !mentionsWorkspaceArtifactPath &&
+        !/^remember\s+(?:that\s+)?[a-z0-9_-]+\s+is\s+(?:not\s+)?(?:a|an)\s+/i.test(rawText)
+      ) {
         const aliasTaught = discourse.tryLearnFromUtterance(rawText);
         if (aliasTaught?.taught) {
           state.learnedAliases = discourse.exportUserAliases();
@@ -5643,6 +5654,66 @@ const server = http.createServer(async (req, res) => {
           answer: cgRes.answer,
           traceLines: [...traceLines, "circuit: concept_graph"],
         });
+      }
+
+      // Fail-Closed Compound Multi-Question Factual Conjunction ("what is the capital of Canada and what is the capital of Australia?", "who wrote Hamlet and what country is Kyoto in?")
+      if (
+        /^\s*(?:what|who|when|where|which)\b[\s\S]+?\b(?:and|;)\s+(?:what|who|when|where|which)\s+(?:is|was|are|were|did|country|continent|state|capital|created|invented|made|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\b/i.test(
+          effectiveText.trim(),
+        ) &&
+        !/\b(?:compare|difference\s+between|versus|\bvs\.?\b)\b/i.test(effectiveText)
+      ) {
+        const subQs = effectiveText
+          .trim()
+          .split(/\s*(?:;\s*|,?\s+and\s+(?=(?:what|who|when|where|which)\s+(?:is|was|are|were|did|country|continent|state|capital|created|invented|made|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\b))\s*/i)
+          .map((q) => (q.trim().endsWith("?") ? q.trim() : `${q.trim()}?`))
+          .filter((q) => q.length >= 8);
+        if (subQs.length >= 2 && subQs.length <= 4) {
+          const verifiedSubAnswers = [];
+          for (const sq of subQs) {
+            const subCg = serverConceptGraph.tryAnswer(sq);
+            if (subCg?.handled && subCg.answer) {
+              verifiedSubAnswers.push(subCg.answer);
+              continue;
+            }
+            const subDocs = retrieveGroundedDocs(sq, []);
+            const subHyp = buildGroundedFactHypothesis(sq, subDocs);
+            if (subHyp?.text) {
+              verifiedSubAnswers.push(subHyp.text);
+              continue;
+            }
+            const subKtc = await registry.call("query_knowledge", {
+              query: sq,
+              chatId,
+              activations: sess.spreading.exportState(),
+            });
+            if (subKtc.ok && subKtc.data?.answer) {
+              const eSub = await queryNeuralEnergy({
+                query: sq,
+                stateSummary,
+                candidates: [String(subKtc.data.answer).slice(0, 360)],
+              });
+              const pE = typeof eSub?.candidateEnergies?.[0] === "number" ? eSub.candidateEnergies[0] : Infinity;
+              if (pE < 0.8) {
+                verifiedSubAnswers.push(String(subKtc.data.answer));
+                continue;
+              }
+            }
+            break; // Fail-closed if ANY sub-question lacks grounded verification!
+          }
+          if (verifiedSubAnswers.length === subQs.length) {
+            traceLines.push(`kg_compound_factual_conjunction: verified ${verifiedSubAnswers.length}/${subQs.length} sub-questions`);
+            return sendJson(res, 200, {
+              ok: true,
+              variant: `DICK-${variant}`,
+              circuit: "verified:kg_compound_factual_conjunction",
+              provenanceMode: "retrieved_knowledge",
+              answer: verifiedSubAnswers.map((a) => `• ${a}`).join("\n"),
+              traceLines,
+              files: wsFiles,
+            });
+          }
+        }
       }
 
       const verifiedCodeHowto = queryVerifiedCodeOrHowtoIndex(effectiveText);

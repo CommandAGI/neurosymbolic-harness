@@ -297,7 +297,7 @@ function analyzeStackTraceOrLog(file) {
 }
 function analyzeReferenceProseOrJson(file, prompt) {
     const lo = file.path.toLowerCase();
-    if (lo.endsWith(".json") && !/\.(?:slides|vse|eda|world|sim)\.json$/.test(lo)) {
+    if (lo.endsWith(".json")) {
         try {
             const parsed = JSON.parse(file.content);
             if (Array.isArray(parsed)) {
@@ -329,7 +329,7 @@ function analyzeReferenceProseOrJson(file, prompt) {
             if (parsed && typeof parsed === "object") {
                 const keys = Object.keys(parsed);
                 const fileBaseLo = (file.path.split("/").pop() || file.path).toLowerCase();
-                const fileStemLo = fileBaseLo.replace(/\.[^.]+$/, "");
+                const fileStemLo = fileBaseLo.replace(/\.(?:slides|vse|eda|world|sim)\.json$/, "").replace(/\.[^.]+$/, "");
                 const fileNameParts = new Set(`${fileBaseLo} ${fileStemLo}`.replace(/[^a-z0-9_]/g, " ").split(/\s+/).filter(Boolean));
                 const JSON_Q_STOP = new Set([
                     "what", "which", "where", "how", "does", "the", "and", "for", "from", "with", "into", "inside",

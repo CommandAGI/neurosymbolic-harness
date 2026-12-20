@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 208 structural families (Wave 130!)
-                variant = (i // 2) % 204
+                # Genuinely understood across 220 structural families (Wave 136!)
+                variant = (i // 2) % 216
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1104,6 +1104,42 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 elif variant == 202:
                     txt = "A thermoelectric couple with Seebeck coefficient 40 uV/K spans hot junction 550 K and cold junction 300 K. Thermoelectric open-circuit voltage is 10 mV."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 203:
+                    txt = "A sample chamber with initial temperature 300 K cools in ambient temperature 80 K with cooling constant 0.05 1/min for 20 min. Chamber temperature is 160.9335 K."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 204:
+                    txt = "A quasi-Lindley distribution with rate 2 has weight parameter 3. Quasi-Lindley mean is 0.625."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 205:
+                    txt = "A chemical reaction with pre-exponential factor 100000 1/s and activation energy 24.9435 kJ/mol runs at 300 K. Arrhenius rate constant is 4.54 1/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 206:
+                    txt = "An inverse-gamma distribution with shape 5 has scale 12. Inverse-gamma mean is 3."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 207:
+                    txt = "A volatile liquid with vaporization enthalpy 24.9435 kJ/mol and vapor pressure 20 kPa at 300 K is heated to 375 K. Equilibrium vapor pressure is 147.7811 kPa."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 208:
+                    txt = "A beta-prime distribution with first shape 6 has second shape 4. Beta-prime mean is 2."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 209:
+                    txt = "A sand aquifer column of cross-section 4 m^2 and length 10 m with hydraulic conductivity 2.5 mm/s operates under head drop 3 m. Darcy seepage flow is 3 L/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 210:
+                    txt = "An inverse-chi-squared distribution has 6 degrees of freedom. Inverse-chi-squared mean is 0.25."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 211:
+                    txt = "An aqueous gas absorber with Henry constant 1.25 mmol/(L*bar) equilibrates at partial pressure 3.2 bar. Dissolved gas concentration is 4 mmol/L."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 212:
+                    txt = "A Yule-Simon distribution has tail exponent 3. Yule-Simon mean is 1.5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 213:
+                    txt = "A metallic conductor with electrical conductivity 50 MS/m operates at temperature 300 K. Electronic thermal conductivity is 366 W/(m*K)."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 214:
+                    txt = "A logarithmic series distribution has parameter 0.5. Logarithmic series mean is 1.4427."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1199,8 +1235,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 208 physical/conservation/bound laws (Wave 130!)
-                sub = (i // 8) % 200
+                # Quantitative inconsistency across 220 physical/conservation/bound laws (Wave 136!)
+                sub = (i // 8) % 212
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1633,6 +1669,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "Gas A of molar mass 4 g/mol and Gas B of molar mass 64 g/mol effuse through a pinhole at identical temperature. Effusion rate ratio is 8."
                 elif sub == 198:
                     txt = "A thermoelectric couple with Seebeck coefficient 40 uV/K spans hot junction 550 K and cold junction 300 K. Thermoelectric open-circuit voltage is 18 mV."
+                elif sub == 199:
+                    txt = "A sample chamber with initial temperature 300 K cools in ambient temperature 80 K with cooling constant 0.05 1/min for 20 min. Chamber temperature is 210 K."
+                elif sub == 200:
+                    txt = "A quasi-Lindley distribution with rate 2 has weight parameter 3. Quasi-Lindley mean is 1.25."
+                elif sub == 201:
+                    txt = "A chemical reaction with pre-exponential factor 100000 1/s and activation energy 24.9435 kJ/mol runs at 300 K. Arrhenius rate constant is 12.5 1/s."
+                elif sub == 202:
+                    txt = "An inverse-gamma distribution with shape 5 has scale 12. Inverse-gamma mean is 4.8."
+                elif sub == 203:
+                    txt = "A volatile liquid with vaporization enthalpy 24.9435 kJ/mol and vapor pressure 20 kPa at 300 K is heated to 375 K. Equilibrium vapor pressure is 95 kPa."
+                elif sub == 204:
+                    txt = "A beta-prime distribution with first shape 6 has second shape 4. Beta-prime mean is 3.5."
+                elif sub == 205:
+                    txt = "A sand aquifer column of cross-section 4 m^2 and length 10 m with hydraulic conductivity 2.5 mm/s operates under head drop 3 m. Darcy seepage flow is 5.5 L/s."
+                elif sub == 206:
+                    txt = "An inverse-chi-squared distribution has 6 degrees of freedom. Inverse-chi-squared mean is 0.5."
+                elif sub == 207:
+                    txt = "An aqueous gas absorber with Henry constant 1.25 mmol/(L*bar) equilibrates at partial pressure 3.2 bar. Dissolved gas concentration is 6.4 mmol/L."
+                elif sub == 208:
+                    txt = "A Yule-Simon distribution has tail exponent 3. Yule-Simon mean is 2.4."
+                elif sub == 209:
+                    txt = "A metallic conductor with electrical conductivity 50 MS/m operates at temperature 300 K. Electronic thermal conductivity is 240 W/(m*K)."
+                elif sub == 210:
+                    txt = "A logarithmic series distribution has parameter 0.5. Logarithmic series mean is 2.2."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

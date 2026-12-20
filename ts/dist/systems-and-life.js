@@ -916,9 +916,9 @@ export function trySymbolicMathAndPuzzles(prompt) {
                 `• **Inverse:** $A^{-1} = \\frac{1}{${fmtNum(det)}} \\begin{bmatrix} ${fmtNum(d)} & ${fmtNum(-b)} \\\\ ${fmtNum(-c)} & ${fmtNum(a)} \\end{bmatrix} =$ \`[[${i00}, ${i01}], [${i10}, ${i11}]]\``,
         };
     }
-    // 2f2. 3x3 Matrix Determinant, Trace & Adjugate Inverse ("Find the determinant of the 3x3 matrix [[2, -1, 3], [0, 4, 5], [1, -2, 0]]")
+    // 2f2. 3x3 Matrix Determinant, Trace, Eigenvalues & Adjugate Inverse ("Find the eigenvalues of the 3x3 matrix [[2, 0, 0], [0, 3, 4], [0, 4, 9]]")
     const mat3M = /\[\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*,\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*,\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*\]/.exec(prompt);
-    if (mat3M && /\b(?:determinant|det\b|inverse|invert|trace|adjugate|cofactor)\b/i.test(lo)) {
+    if (mat3M && /\b(?:determinant|det\b|inverse|invert|trace|adjugate|cofactor|eigenvalues?|spectrum|characteristic)\b/i.test(lo)) {
         const m = mat3M.slice(1, 10).map(Number);
         const [a, b, c, d, e, f, g, h, k] = m;
         const c00 = e * k - f * h;
@@ -932,12 +932,45 @@ export function trySymbolicMathAndPuzzles(prompt) {
         const c22 = a * e - b * d;
         const det = a * c00 + b * c01 + c * c02;
         const tr = a + e + k;
+        const s2 = c00 + c11 + c22; // sum of principal 2x2 minors
+        // Characteristic cubic: lambda^3 - tr*lambda^2 + s2*lambda - det = 0
+        // Depressed cubic (lambda = t + tr/3): t^3 + p*t + q = 0
+        const p3 = s2 - (tr * tr) / 3;
+        const q3 = (-2 * tr * tr * tr) / 27 + (tr * s2) / 3 - det;
+        const disc3 = (q3 * q3) / 4 + (p3 * p3 * p3) / 27;
+        const snapClean = (v) => (Math.abs(v - Math.round(v)) < 1e-8 ? Math.round(v) : v);
+        let eig3Line = "";
+        if (Math.abs(p3) < 1e-12 && Math.abs(q3) < 1e-12) {
+            const r0 = snapClean(tr / 3);
+            eig3Line = `**${fmtNum(r0, 6)}**, **${fmtNum(r0, 6)}**, **${fmtNum(r0, 6)}** *(triple root)*`;
+        }
+        else if (disc3 <= 1e-11) {
+            const rad = 2 * Math.sqrt(Math.max(0, -p3 / 3));
+            const cosArg = Math.max(-1, Math.min(1, ((3 * q3) / (2 * p3)) * Math.sqrt(-3 / p3)));
+            const phi = Math.acos(cosArg);
+            const roots = [0, 1, 2]
+                .map((idx) => snapClean(tr / 3 + rad * Math.cos((phi - 2 * Math.PI * idx) / 3)))
+                .sort((x, y) => x - y);
+            eig3Line = roots.map((rv) => `**${fmtNum(rv, 6)}**`).join(", ");
+        }
+        else {
+            const sqrtD = Math.sqrt(disc3);
+            const u3 = Math.cbrt(-q3 / 2 + sqrtD);
+            const v3 = Math.cbrt(-q3 / 2 - sqrtD);
+            const realRoot = snapClean(tr / 3 + u3 + v3);
+            const rePart = snapClean(tr / 3 - (u3 + v3) / 2);
+            const imPart = snapClean((Math.sqrt(3) / 2) * Math.abs(u3 - v3));
+            eig3Line = `**${fmtNum(realRoot, 6)}**, **${fmtNum(rePart, 6)} + ${fmtNum(imPart, 6)}i**, **${fmtNum(rePart, 6)} - ${fmtNum(imPart, 6)}i**`;
+        }
+        const wantsEig3 = /\b(?:eigenvalues?|spectrum|characteristic)\b/i.test(lo);
         if (Math.abs(det) < 1e-12) {
             return {
                 handled: true,
-                route: "math:matrix_3x3_singular",
+                route: wantsEig3 ? "math:matrix_3x3_eigenvalues" : "math:matrix_3x3_singular",
                 answer: `• **Trace:** $\\operatorname{tr}(A) = ${fmtNum(a)} + ${fmtNum(e)} + ${fmtNum(k)} =$ **${fmtNum(tr)}**\n` +
-                    `• **Determinant:** $\\det(A) = \\mathbf{0}$ (*singular $3\\times 3$ matrix — inverse does not exist*).`,
+                    `• **Determinant:** $\\det(A) = \\mathbf{0}$ (*singular $3\\times 3$ matrix — inverse does not exist*)\n` +
+                    `• **Characteristic Polynomial:** $\\lambda^3 - (${fmtNum(tr)})\\lambda^2 + (${fmtNum(s2)})\\lambda - (${fmtNum(det)}) = 0$\n` +
+                    `• **Eigenvalues:** ${eig3Line}`,
             };
         }
         // Adjugate is transpose of cofactor matrix
@@ -949,12 +982,177 @@ export function trySymbolicMathAndPuzzles(prompt) {
         const invFmt = inv.map((row) => `[${row.map((v) => fmtNum(v, 6)).join(", ")}]`).join(", ");
         return {
             handled: true,
-            route: "math:matrix_3x3_det_inverse",
+            route: wantsEig3 ? "math:matrix_3x3_eigenvalues" : "math:matrix_3x3_det_inverse",
             answer: `For the $3\\times 3$ matrix $A$:\n\n` +
                 `• **Trace:** $\\operatorname{tr}(A) = ${fmtNum(a)} + ${fmtNum(e)} + ${fmtNum(k)} =$ **${fmtNum(tr)}**\n` +
                 `• **Determinant (cofactor expansion along row 1):** $\\det(A) = (${fmtNum(a)})(${fmtNum(c00)}) + (${fmtNum(b)})(${fmtNum(c01)}) + (${fmtNum(c)})(${fmtNum(c02)}) =$ **${fmtNum(det)}**\n` +
+                `• **Characteristic Polynomial:** $p_A(\\lambda) = \\lambda^3 - (${fmtNum(tr)})\\lambda^2 + (${fmtNum(s2)})\\lambda - (${fmtNum(det)}) = 0$\n` +
+                `• **Eigenvalues:** ${eig3Line} *($\\sum \\lambda_i = ${fmtNum(tr)}$, $\\prod \\lambda_i = ${fmtNum(det)}$)*\n` +
                 `• **Inverse ($A^{-1} = \\frac{1}{\\det A}\\operatorname{adj}(A)$):** \`[${invFmt}]\``,
         };
+    }
+    // 2f4. Generalized Chinese Remainder Theorem System of Congruences ("solve the system of congruences x = 2 (mod 3), x = 3 (mod 5), x = 2 (mod 7)")
+    if (/\b(?:congruences?|chinese\s+remainder)\b/i.test(lo) || (prompt.match(/(?:=|≡)\s*-?\d+\s*\(?\s*mod(?:ulo)?\s+\d+/gi) || []).length >= 2) {
+        const congMatches = [
+            ...prompt.matchAll(/\b[a-zA-Z]\s*(?:=|≡|\\equiv)\s*(-?\d+)\s*(?:\(\s*mod(?:ulo)?\s*(\d+)\s*\)|\\pmod\{\s*(\d+)\s*\}|mod(?:ulo)?\s+(\d+))/gi),
+        ];
+        if (congMatches.length >= 2) {
+            const pairs = congMatches.map((cm) => ({
+                a: BigInt(cm[1]),
+                m: BigInt(cm[2] || cm[3] || cm[4]),
+            }));
+            if (pairs.every((p) => p.m > 0n)) {
+                const extGcdBig = (x, y) => {
+                    let oldR = x, r = y;
+                    let oldS = 1n, s = 0n;
+                    let oldT = 0n, t = 1n;
+                    while (r !== 0n) {
+                        const q = oldR / r;
+                        [oldR, r] = [r, oldR - q * r];
+                        [oldS, s] = [s, oldS - q * s];
+                        [oldT, t] = [t, oldT - q * t];
+                    }
+                    return [oldR, oldS, oldT];
+                };
+                let curA = ((pairs[0].a % pairs[0].m) + pairs[0].m) % pairs[0].m;
+                let curM = pairs[0].m;
+                let conflictMsg = null;
+                for (let i = 1; i < pairs.length; i++) {
+                    const nextM = pairs[i].m;
+                    const nextA = ((pairs[i].a % nextM) + nextM) % nextM;
+                    const [g, u] = extGcdBig(curM, nextM);
+                    const diff = nextA - curA;
+                    if (diff % g !== 0n) {
+                        conflictMsg =
+                            `**No integer solution exists (inconsistent congruences):** ` +
+                                `$x \\equiv ${curA.toString()} \\pmod{${curM.toString()}}$ and $x \\equiv ${nextA.toString()} \\pmod{${nextM.toString()}}$ ` +
+                                `conflict modulo $\\gcd(${curM.toString()}, ${nextM.toString()}) = ${g.toString()}$ (${curA.toString()} vs. ${nextA.toString()} $\\pmod{${g.toString()}}$).`;
+                        break;
+                    }
+                    const stepMod = nextM / g;
+                    const mult = (((diff / g) * u) % stepMod + stepMod) % stepMod;
+                    const nextLcm = (curM / g) * nextM;
+                    curA = ((curA + curM * mult) % nextLcm + nextLcm) % nextLcm;
+                    curM = nextLcm;
+                }
+                if (conflictMsg) {
+                    return {
+                        handled: true,
+                        route: "math:crt_inconsistent",
+                        answer: conflictMsg,
+                    };
+                }
+                const checks = pairs
+                    .map((p) => `${curA.toString()} \\bmod ${p.m.toString()} = ${(curA % p.m).toString()}`)
+                    .join(",\\; ");
+                return {
+                    handled: true,
+                    route: "math:chinese_remainder_theorem",
+                    answer: `**Chinese Remainder Theorem Solution:** $x \\equiv$ **${curA.toString()}** $\\pmod{${curM.toString()}}$ *(smallest non-negative solution: **$x = ${curA.toString()}$**)*\n\n` +
+                        `• **General solution:** $x = ${curA.toString()} + ${curM.toString()}k$ for $k \\in \\mathbb{Z}$\n` +
+                        `• **Residue verification:** $${checks}$`,
+                };
+            }
+        }
+    }
+    // 2f5. Euler's Totient phi(n), Prime Factorization, Divisor Count tau(n) & Divisor Sum sigma(n)
+    if (/\b(?:totient|euler'?s?\s+phi|phi\s*\(\s*\d+\s*\)|prime\s+factori[sz]ation|how\s+many\s+(?:positive\s+)?divisors)\b/i.test(lo)) {
+        const phiArgM = /\bphi\s*\(\s*(\d{1,12})\s*\)/i.exec(prompt);
+        const numArgM = phiArgM || /\bof\s+(\d{1,12})\b|\bdoes\s+(\d{1,12})\s+have\b|\bfor\s+n\s*=\s*(\d{1,12})\b/i.exec(prompt);
+        const rawN = numArgM ? Number(numArgM[1] || numArgM[2] || numArgM[3]) : NaN;
+        if (Number.isInteger(rawN) && rawN >= 1 && rawN <= 1e12) {
+            if (rawN === 1) {
+                return {
+                    handled: true,
+                    route: "math:euler_totient_factorization",
+                    answer: `For $n = 1$: **$\\varphi(1) = 1$**, prime factorization is the empty product $1$, divisor count $\\tau(1) = 1$, divisor sum $\\sigma(1) = 1$.`,
+                };
+            }
+            let rem = rawN;
+            const factors = [];
+            for (let p = 2; p * p <= rem; p += p === 2 ? 1 : 2) {
+                if (rem % p === 0) {
+                    let e = 0;
+                    while (rem % p === 0) {
+                        rem = Math.trunc(rem / p);
+                        e++;
+                    }
+                    factors.push({ p, e });
+                }
+            }
+            if (rem > 1)
+                factors.push({ p: rem, e: 1 });
+            let phi = rawN;
+            let tau = 1;
+            let sigma = 1;
+            for (const f of factors) {
+                phi = Math.trunc(phi / f.p) * (f.p - 1);
+                tau *= f.e + 1;
+                sigma *= Math.round((Math.pow(f.p, f.e + 1) - 1) / (f.p - 1));
+            }
+            const texFact = factors.map((f) => (f.e > 1 ? `${f.p}^{${f.e}}` : `${f.p}`)).join(" \\times ");
+            const asciiFact = factors.map((f) => (f.e > 1 ? `${f.p}^${f.e}` : `${f.p}`)).join(" * ");
+            return {
+                handled: true,
+                route: "math:euler_totient_factorization",
+                answer: `For $n = ${rawN.toLocaleString("en-US")}$:\n\n` +
+                    `• **Prime Factorization:** $${rawN} = ${texFact}$ (\`${asciiFact}\`)\n` +
+                    `• **Euler's Totient:** $\\varphi(${rawN}) =$ **${phi.toLocaleString("en-US")}** *($n \\prod_{p \\mid n}(1 - 1/p)$)*\n` +
+                    `• **Positive Divisors:** count $\\tau(${rawN}) =$ **${tau}**, sum $\\sigma(${rawN}) =$ **${sigma.toLocaleString("en-US")}**`,
+            };
+        }
+    }
+    // 2f6. First-Order Linear Constant-Coefficient ODE IVP Solver ("solve the initial value problem dy/dx + 2y = 6 with y(0) = 1, and find y(1)")
+    if (/\b(?:dy\s*\/\s*d[xt]|y'\s*[+-])\b/i.test(prompt) &&
+        !/y''|d\^2y/i.test(prompt) &&
+        /\by\s*\(\s*-?\d+(?:\.\d+)?\s*\)\s*=\s*-?\d+(?:\.\d+)?/.test(prompt)) {
+        const ode1M = /(?:d\s*y\s*\/\s*d\s*([xt])|y')\s*([+-])\s*(\d*(?:\.\d+)?)\s*\*?\s*y\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        const icM = /\by\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        if (ode1M && icM) {
+            const ivar = (ode1M[1] || "x").toLowerCase();
+            const sgn = ode1M[2] === "-" ? -1 : 1;
+            const magA = ode1M[3] === "" ? 1 : Number(ode1M[3]);
+            const aCoef = sgn * magA;
+            const bRhs = Number(ode1M[4]);
+            const x0 = Number(icM[1]);
+            const y0 = Number(icM[2]);
+            // Optional target evaluation point: "find y(1)", "evaluate y(2)", "what is y(3)?"
+            const allYCalls = [...prompt.matchAll(/\by\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)(?!\s*=)/gi)];
+            const evalX = allYCalls.length > 0 ? Number(allYCalls[allYCalls.length - 1][1]) : null;
+            if (Math.abs(aCoef) < 1e-12) {
+                const evalVal = evalX !== null ? y0 + bRhs * (evalX - x0) : null;
+                return {
+                    handled: true,
+                    route: "math:ode_ivp_linear_1st",
+                    answer: `**Closed-Form Solution:** $y(${ivar}) = ${fmtNum(y0, 6)} + ${fmtNum(bRhs, 6)}(${ivar} - ${fmtNum(x0, 6)})$` +
+                        (evalVal !== null ? `\n\n• **Evaluated at $${ivar} = ${fmtNum(evalX)}$:** $y(${fmtNum(evalX)}) =$ **${fmtNum(evalVal, 6)}**` : ""),
+                };
+            }
+            const yEq = bRhs / aCoef;
+            const coeffExp = y0 - yEq;
+            const evalY = (xv) => yEq + coeffExp * Math.exp(-aCoef * (xv - x0));
+            const shiftStr = Math.abs(x0) < 1e-12 ? ivar : `(${ivar} - ${fmtNum(x0)})`;
+            const expRateStr = aCoef === 1 ? `-${shiftStr}` : aCoef === -1 ? `${shiftStr}` : `${fmtNum(-aCoef)}${shiftStr}`;
+            const closedForm = Math.abs(yEq) < 1e-12
+                ? `$y(${ivar}) = ${fmtNum(coeffExp, 6)} e^{${expRateStr}}$`
+                : `$y(${ivar}) = ${fmtNum(yEq, 6)} ${coeffExp >= 0 ? "+" : "-"} ${fmtNum(Math.abs(coeffExp), 6)} e^{${expRateStr}}$`;
+            const evalVal = evalX !== null ? evalY(evalX) : null;
+            // Verify ODE residual at x0 + 0.5
+            const testX = x0 + 0.5;
+            const yTest = evalY(testX);
+            const dyTest = -aCoef * coeffExp * Math.exp(-aCoef * (testX - x0));
+            const residual = Math.abs(dyTest + aCoef * yTest - bRhs);
+            return {
+                handled: true,
+                route: "math:ode_ivp_linear_1st",
+                answer: `**Exact IVP Solution:** ${closedForm}\n\n` +
+                    `• **Integrating factor:** $\\mu(${ivar}) = e^{${fmtNum(aCoef)}${ivar}}$, steady-state equilibrium $y^* = \\frac{${fmtNum(bRhs)}}{${fmtNum(aCoef)}} = ${fmtNum(yEq, 6)}$\n` +
+                    (evalVal !== null
+                        ? `• **Evaluated at $${ivar} = ${fmtNum(evalX)}$:** $y(${fmtNum(evalX)}) =$ **${fmtNum(evalVal, 6)}**\n`
+                        : "") +
+                    `• **ODE residual check:** $|y' + (${fmtNum(aCoef)})y - (${fmtNum(bRhs)})| = ${residual.toExponential(2)}$, $y(${fmtNum(x0)}) = ${fmtNum(evalY(x0), 6)}$`,
+            };
+        }
     }
     // 2f3. Extended Euclidean Modular Multiplicative Inverse ("Find the modular inverse of 17 mod 43", "modular inverse of 6 mod 15")
     const modInvM = /\bmodular\s+(?:multiplicative\s+)?inverse\s+of\s+(-?\d+)\s*(?:mod|modulo|\(mod)\s*(\d+)\)?/i.exec(prompt) ||

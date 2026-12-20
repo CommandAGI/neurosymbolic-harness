@@ -1141,6 +1141,129 @@ export async function runWorkspaceAgentTurn(params) {
             };
         }
     }
+    const computeCsvAskStatSummary = (csvLinesArr, promptStr) => {
+        if (csvLinesArr.length < 2)
+            return "";
+        const hdrs = csvLinesArr[0].split(",").map((h) => h.trim());
+        const dataRows = csvLinesArr.slice(1).map((l) => l.split(",").map((c) => c.trim()));
+        const askStatM = /\b(?:recompute|recalculate|compute|calculate|print|what(?:'s|\s+is))\s+(?:the\s+)?(?:new\s+|updated\s+)?(mean|average|sum|total|max(?:imum)?|min(?:imum)?|median)\s+(?:of\s+)?`?([a-zA-Z0-9_]+)`?/i.exec(promptStr);
+        if (!askStatM)
+            return "";
+        const op = askStatM[1].toLowerCase();
+        const colName = askStatM[2];
+        const colIdx = hdrs.findIndex((h) => h.toLowerCase() === colName.toLowerCase());
+        if (colIdx < 0)
+            return "";
+        const vals = dataRows.map((r) => Number(r[colIdx])).filter((v) => Number.isFinite(v));
+        if (vals.length === 0)
+            return "";
+        const sorted = [...vals].sort((a, b) => a - b);
+        const resVal = op === "sum" || op === "total"
+            ? vals.reduce((a, b) => a + b, 0)
+            : op.startsWith("max")
+                ? sorted[sorted.length - 1]
+                : op.startsWith("min")
+                    ? sorted[0]
+                    : op === "median"
+                        ? sorted.length % 2 === 1
+                            ? sorted[(sorted.length - 1) / 2]
+                            : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2
+                        : vals.reduce((a, b) => a + b, 0) / vals.length;
+        const labelOp = op === "average" ? "mean" : op;
+        return `\n\n• **Updated ${labelOp} \`${hdrs[colIdx]}\`** *(across ${vals.length} rows)*: **${Number(resVal.toFixed(4))}**`;
+    };
+    // Delete / remove row(s) from existing workspace CSV ("delete row temp_b from sensors.csv", "remove rows where status is fault in sensors.csv")
+    const csvDeleteRowM = /\b(?:delete|remove|drop)\s+(?:the\s+)?rows?\s+(?:where\s+`?([a-zA-Z0-9_]+)`?\s*(?:=|==|is)\s*`?([^`,;\s]+)`?|(?:for\s+|named\s+)?`?([^`,;\s]+)`?)(?:\s+(?:from|in)\s+`?([a-zA-Z0-9_.-]+\.(?:csv|tsv))`?)?/i.exec(text);
+    const targetCsvForDel = csvDeleteRowM?.[4] || explicitCsvFileM?.[1] || activeSheet;
+    if (csvDeleteRowM && targetCsvForDel && files.some((f) => f.path === targetCsvForDel)) {
+        const existingCsv = workspaces.readFile(chatId, targetCsvForDel)?.content || "";
+        const csvLines = existingCsv.split(/\r?\n/).filter((l) => l.trim().length > 0);
+        if (csvLines.length >= 2) {
+            const hdrs = csvLines[0].split(",").map((h) => h.trim());
+            const whereCol = csvDeleteRowM[1]?.trim().toLowerCase() || "";
+            const whereVal = csvDeleteRowM[2]?.trim().replace(/^["']|["']$/g, "").toLowerCase() || "";
+            const rowKey = csvDeleteRowM[3]?.trim().replace(/^["']|["']$/g, "").toLowerCase() || "";
+            const whereColIdx = whereCol ? hdrs.findIndex((h) => h.toLowerCase() === whereCol) : -1;
+            const removedKeys = [];
+            const keptDataLines = csvLines.slice(1).filter((ln) => {
+                const cells = ln.split(",").map((c) => c.trim());
+                const hit = whereColIdx >= 0
+                    ? (cells[whereColIdx] || "").toLowerCase() === whereVal
+                    : rowKey.length > 0 &&
+                        ((cells[0] || "").toLowerCase() === rowKey || cells.some((c) => c.toLowerCase() === rowKey));
+                if (hit)
+                    removedKeys.push(cells[0] || ln);
+                return !hit;
+            });
+            if (removedKeys.length > 0) {
+                const nextLines = [csvLines[0], ...keptDataLines];
+                workspaces.writeFile(chatId, targetCsvForDel, `${nextLines.join("\n")}\n`, "DICK", `Deleted ${removedKeys.length} row(s) (${removedKeys.join(", ")}) from ${targetCsvForDel}`);
+                steps.push({
+                    tool: "csv_delete_row",
+                    args: { path: targetCsvForDel, removed: removedKeys, remainingRows: keptDataLines.length },
+                    ok: true,
+                    summary: `Deleted ${removedKeys.length} row(s) from ${targetCsvForDel}`,
+                    path: targetCsvForDel,
+                });
+                const statSummary = computeCsvAskStatSummary(nextLines, text);
+                return {
+                    handled: true,
+                    answer: `Deleted row${removedKeys.length === 1 ? "" : "s"} **\`${removedKeys.join("`, `")}\`** from \`${targetCsvForDel}\` (**${keptDataLines.length} data row${keptDataLines.length === 1 ? "" : "s"}** remaining).${statSummary}`,
+                    steps,
+                    touchedFiles: [targetCsvForDel],
+                    focusedFile: targetCsvForDel,
+                    traceLines,
+                };
+            }
+        }
+    }
+    // Update / set cell value in existing workspace CSV ("update reading of temp_a to 44.5 in sensors.csv and recompute the mean of reading")
+    const csvUpdateCellM = /\b(?:update|set|change|modify)\s+(?:the\s+)?`?([a-zA-Z0-9_]+)`?\s+(?:of|for)\s+(?:row\s+)?`?([^`,;\s]+)`?\s+(?:to|=)\s+`?([^`,;\s]+)`?(?:\s+(?:in|on)\s+`?([a-zA-Z0-9_.-]+\.(?:csv|tsv))`?)?/i.exec(text);
+    const targetCsvForUpd = csvUpdateCellM?.[4] || explicitCsvFileM?.[1] || activeSheet;
+    if (csvUpdateCellM && targetCsvForUpd && files.some((f) => f.path === targetCsvForUpd)) {
+        const existingCsv = workspaces.readFile(chatId, targetCsvForUpd)?.content || "";
+        const csvLines = existingCsv.split(/\r?\n/).filter((l) => l.trim().length > 0);
+        if (csvLines.length >= 2) {
+            const hdrs = csvLines[0].split(",").map((h) => h.trim());
+            const targetColName = csvUpdateCellM[1].trim();
+            const targetRowKey = csvUpdateCellM[2].trim().replace(/^["']|["']$/g, "");
+            const newCellVal = csvUpdateCellM[3].trim().replace(/[.!]+$/, "").replace(/^["']|["']$/g, "");
+            const colIdx = hdrs.findIndex((h) => h.toLowerCase() === targetColName.toLowerCase());
+            if (colIdx >= 0) {
+                let updatedOldVal = null;
+                const nextDataLines = csvLines.slice(1).map((ln) => {
+                    const cells = ln.split(",").map((c) => c.trim());
+                    if ((cells[0] || "").toLowerCase() === targetRowKey.toLowerCase() ||
+                        cells.some((c, ci) => ci !== colIdx && c.toLowerCase() === targetRowKey.toLowerCase())) {
+                        updatedOldVal = cells[colIdx] ?? "";
+                        cells[colIdx] = newCellVal;
+                        return cells.join(",");
+                    }
+                    return ln;
+                });
+                if (updatedOldVal !== null) {
+                    const nextLines = [csvLines[0], ...nextDataLines];
+                    workspaces.writeFile(chatId, targetCsvForUpd, `${nextLines.join("\n")}\n`, "DICK", `Updated ${hdrs[colIdx]} of ${targetRowKey} to ${newCellVal} in ${targetCsvForUpd}`);
+                    steps.push({
+                        tool: "csv_update_cell",
+                        args: { path: targetCsvForUpd, row: targetRowKey, column: hdrs[colIdx], oldValue: updatedOldVal, newValue: newCellVal },
+                        ok: true,
+                        summary: `Updated ${targetRowKey}.${hdrs[colIdx]} -> ${newCellVal} in ${targetCsvForUpd}`,
+                        path: targetCsvForUpd,
+                    });
+                    const statSummary = computeCsvAskStatSummary(nextLines, text);
+                    return {
+                        handled: true,
+                        answer: `Updated \`${hdrs[colIdx]}\` of **\`${targetRowKey}\`** from \`${updatedOldVal}\` to **\`${newCellVal}\`** in \`${targetCsvForUpd}\`.${statSummary}`,
+                        steps,
+                        touchedFiles: [targetCsvForUpd],
+                        focusedFile: targetCsvForUpd,
+                        traceLines,
+                    };
+                }
+            }
+        }
+    }
     // ── 2d. Formula Spreadsheet & Bill-of-Materials (`.csv`) Authoring ──
     const createsOtherCodeOrDocFirst = /\b(?:create|make|write|build)\s+(?:a\s+|an\s+)?(?:python\s+script\s+)?`?[a-zA-Z0-9_.-]+\.(?:py|js|mjs|ts|sh|md|svg|html|json|tsx)`?\b/i.test(lo);
     const wantsSheetAction = !asksSubagents &&
@@ -2348,7 +2471,7 @@ export async function runWorkspaceAgentTurn(params) {
         Boolean(activeSvg) &&
         (files.some((f) => f.path === activeSvg) ||
             /\b(rectangle|rect|circle|ellipse|box|labeled|labelled)\b/i.test(lo)) &&
-        /\b(create|make|draw|add|insert|append|remove|delete)\b/i.test(lo)) {
+        /\b(create|make|draw|add|insert|append|remove|delete|drop|recolor|color|colour|change|set|update|rename|relabel)\b/i.test(lo)) {
         const targetSvg = activeSvg;
         const COLOR_MAP = {
             blue: "#38bdf8",
@@ -2363,8 +2486,87 @@ export async function runWorkspaceAgentTurn(params) {
             pink: "#f472b6",
             gray: "#94a3b8",
             grey: "#94a3b8",
+            white: "#f8fafc",
         };
         let workingSvgRaw = files.some((f) => f.path === targetSvg) ? workspaces.readFile(chatId, targetSvg)?.content || "" : "";
+        // In-place SVG node recolor ("recolor Gateway to orange in arch.svg", "change color of Gateway to orange in arch.svg")
+        const recolorSvgM = workingSvgRaw && !/\b(?:add|insert|append|create|make|draw)\b/i.test(lo)
+            ? /\b(?:recolor|change\s+(?:the\s+)?colou?r\s+of|set\s+(?:the\s+)?colou?r\s+of)\s+(?:the\s+)?["'`]?([^"'`,.;!\n]+?)["'`]?\s+to\s+(#[0-9a-f]{3,8}|blue|green|orange|red|purple|yellow|amber|cyan|teal|pink|gray|grey|white)\b/i.exec(text)
+            : null;
+        if (recolorSvgM && workingSvgRaw) {
+            const targetNode = recolorSvgM[1].replace(/\s+in\s+`?[a-zA-Z0-9_.-]+\.svg`?.*$/i, "").trim();
+            const rawCol = recolorSvgM[2].toLowerCase();
+            const hexCol = rawCol.startsWith("#") ? rawCol : COLOR_MAP[rawCol] || "#fb923c";
+            let hitLabel = "";
+            const nextSvg = workingSvgRaw.replace(/<g\b([^>]*)>([\s\S]*?)<\/g>/gi, (fullG, attrs, inner) => {
+                const nodeAttrM = /data-svg-node="([^"]+)"/i.exec(attrs);
+                const nodeLbl = nodeAttrM ? nodeAttrM[1] : "";
+                if ((nodeLbl && nodeLbl.toLowerCase() === targetNode.toLowerCase()) ||
+                    inner.toLowerCase().includes(`>${targetNode.toLowerCase()}<`)) {
+                    hitLabel = nodeLbl || targetNode;
+                    const patchedInner = inner.replace(/(<(?:rect|circle|ellipse|polygon|path)\b[^>]*?\bfill=")[^"]+("[^>]*?\bstroke=")[^"]+(")/i, `$1${hexCol}$2${hexCol}$3`);
+                    return `<g${attrs}>${patchedInner}</g>`;
+                }
+                return fullG;
+            });
+            if (hitLabel) {
+                workspaces.writeFile(chatId, targetSvg, nextSvg, "DICK", `Recolored "${hitLabel}" to ${hexCol} in ${targetSvg}`);
+                steps.push({
+                    tool: "svg_coedit",
+                    args: { path: targetSvg, op: "recolor", label: hitLabel, color: hexCol },
+                    ok: true,
+                    summary: `Recolored "${hitLabel}" to ${hexCol} in ${targetSvg}`,
+                    path: targetSvg,
+                });
+                return {
+                    handled: true,
+                    answer: `Recolored **${hitLabel}** to **${rawCol}** (\`${hexCol}\`) in \`${targetSvg}\` while preserving all other SVG elements.`,
+                    steps,
+                    touchedFiles: [targetSvg],
+                    focusedFile: targetSvg,
+                    traceLines,
+                };
+            }
+        }
+        // In-place SVG node rename / relabel ("rename Worker to ComputePool in arch.svg", "relabel Worker as ComputePool in arch.svg")
+        const renameSvgM = workingSvgRaw && !/\b(?:add|insert|append|create|make|draw)\b/i.test(lo)
+            ? /\b(?:rename|relabel)\s+(?:the\s+)?["'`]?([^"'`,.;!\n]+?)["'`]?\s+(?:to|as)\s+["'`]?([^"'`,.;!\n]+?)["'`]?(?:\s+in\s+`?[a-zA-Z0-9_.-]+\.svg`?)?[.!]*$/i.exec(text)
+            : null;
+        if (renameSvgM && workingSvgRaw) {
+            const oldLbl = renameSvgM[1].trim();
+            const newLbl = renameSvgM[2].replace(/\s+in\s+`?[a-zA-Z0-9_.-]+\.svg`?.*$/i, "").trim().replace(/[<>&"]/g, "");
+            let matchedOld = "";
+            const nextSvg = workingSvgRaw.replace(/<g\b([^>]*)>([\s\S]*?)<\/g>/gi, (fullG, attrs, inner) => {
+                const nodeAttrM = /data-svg-node="([^"]+)"/i.exec(attrs);
+                const nodeLbl = nodeAttrM ? nodeAttrM[1] : "";
+                if ((nodeLbl && nodeLbl.toLowerCase() === oldLbl.toLowerCase()) ||
+                    inner.toLowerCase().includes(`>${oldLbl.toLowerCase()}<`)) {
+                    matchedOld = nodeLbl || oldLbl;
+                    const patchedAttrs = attrs.replace(/data-svg-node="[^"]*"/i, `data-svg-node="${newLbl}"`);
+                    const patchedInner = inner.replace(/(<text\b[^>]*>)[\s\S]*?(<\/text>)/i, `$1${newLbl}$2`);
+                    return `<g${patchedAttrs}>${patchedInner}</g>`;
+                }
+                return fullG;
+            });
+            if (matchedOld) {
+                workspaces.writeFile(chatId, targetSvg, nextSvg, "DICK", `Renamed "${matchedOld}" -> "${newLbl}" in ${targetSvg}`);
+                steps.push({
+                    tool: "svg_coedit",
+                    args: { path: targetSvg, op: "rename", from: matchedOld, to: newLbl },
+                    ok: true,
+                    summary: `Renamed "${matchedOld}" -> "${newLbl}" in ${targetSvg}`,
+                    path: targetSvg,
+                });
+                return {
+                    handled: true,
+                    answer: `Renamed **${matchedOld}** to **${newLbl}** in \`${targetSvg}\` while preserving all shapes and colors.`,
+                    steps,
+                    touchedFiles: [targetSvg],
+                    focusedFile: targetSvg,
+                    traceLines,
+                };
+            }
+        }
         let removedSvgLabel = "";
         if (workingSvgRaw && /\b(remove|delete|drop)\b/i.test(lo)) {
             const rmLblM = /\b(?:remove|delete|drop)\s+(?:the\s+|a\s+|an\s+)?(.+?)(?:\s+from\s+`?[a-zA-Z0-9_.-]+\.svg`?)?(?=\s+and\s+(?:add|insert|append)\b|[.!]*$)/i.exec(text);
@@ -2870,10 +3072,13 @@ export async function runWorkspaceAgentTurn(params) {
     const explicitWorldFileM = /\b([a-zA-Z0-9_.-]+\.world\.json)\b/i.exec(text);
     const activeWorld = findTarget("world");
     const isComputerLifecyclePrompt = /\b(?:spawn|spin\s*up|boot|launch|start|terminate|shut\s*down)\s+(?:a\s+|an\s+|the\s+|new\s+|local\s+|cloud\s+|computaco\s+|unkernel\S*\s+|linux\s+|windows\s+|macos\s+|mac\s+)*(?:computer|vm|virtual\s+machine|desktop|unkernel)\b/i.test(lo);
+    const isPureWorldQuery = /^\s*(?:what|which|who|where|how\s+many|inspect|show|list)\b/i.test(lo) &&
+        !/\b(create|make|build|add|spawn|set|update|change|modify|recolor|rename|move|remove|delete|step|simulate|clear|reset)\b/i.test(lo);
     if (!isComputerLifecyclePrompt &&
+        !isPureWorldQuery &&
         (Boolean(explicitWorldFileM) ||
             /\b(\.world\.json|3d\s+world|physics\s+world|simulation\s+world|world\s+simulation)\b/i.test(lo) ||
-            (Boolean(activeWorld) && /\b(spawn|add|move|step|simulate|gravity|clear)\b/i.test(lo)))) {
+            (Boolean(activeWorld) && /\b(spawn|add|move|set|update|change|recolor|rename|step|simulate|gravity|clear)\b/i.test(lo)))) {
         let target = explicitWorldFileM ? explicitWorldFileM[1] : activeWorld;
         if (!target || !files.some((f) => f.path === target)) {
             target = workspaces.createBlank(chatId, "world", explicitWorldFileM?.[1], "DICK").path;
@@ -2881,15 +3086,66 @@ export async function runWorkspaceAgentTurn(params) {
         }
         const world = parseWorldDocument(workspaces.readFile(chatId, target)?.content || "{}");
         const col = extractColor(text, "#38bdf8");
+        const findWorldEnt = (rawQuery) => {
+            const q = rawQuery
+                .replace(/^(?:in|of|for)\s+`?[a-zA-Z0-9_.-]+\.world\.json`?[,\s]*/i, "")
+                .replace(/\s+(?:in|of|for)\s+`?[a-zA-Z0-9_.-]+\.world\.json`?.*$/i, "")
+                .trim()
+                .toLowerCase();
+            if (!q)
+                return null;
+            return (world.entities.find((e) => e.name.toLowerCase() === q || e.id.toLowerCase() === q) ||
+                world.entities.find((e) => e.name.toLowerCase().includes(q) || q.includes(e.name.toLowerCase())) ||
+                null);
+        };
+        let propNotes = "";
+        let performedInPlaceWorldMutation = false;
+        // Physics gravity mutation: scalar `set gravity to -3.71` -> `[0, -3.71, 0]` or 3-vector `set gravity to [0, -1.62, 0]`
+        const gravVecM = /\bgravity\s+(?:to|=|is|of)?\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(text);
+        const gravScalarM = !gravVecM
+            ? /\b(?:set|change|update|with)\s+(?:the\s+)?gravity\s*(?:to|=|of)?\s*(-?\d+(?:\.\d+)?)(?:\s*m\/s(?:\^2|²))?/i.exec(text)
+            : null;
+        if (gravVecM) {
+            world.gravity = [Number(gravVecM[1]), Number(gravVecM[2]), Number(gravVecM[3])];
+            propNotes += `Set **gravity** to \`[${world.gravity.join(", ")}]\` m/s². `;
+            performedInPlaceWorldMutation = true;
+        }
+        else if (gravScalarM) {
+            const gy = Number(gravScalarM[1]);
+            world.gravity = [0, gy, 0];
+            propNotes += `Set **gravity** to \`[0, ${gy}, 0]\` m/s². `;
+            performedInPlaceWorldMutation = true;
+        }
+        // Entity velocity mutation: "set velocity of Mars Rover to [8, 0, -2] in mars_sim.world.json" or "set Mars Rover velocity to [8, 0, -2]"
+        const velM = /\b(?:set|change|update)\s+(?:the\s+)?velocity\s+of\s+(?:the\s+)?(.+?)\s+to\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(text) ||
+            /\b(?:set|change|update)\s+(?:the\s+)?(.+?)\s+velocity\s+to\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(text);
+        if (velM && world.entities.length > 0) {
+            const hitEnt = findWorldEnt(velM[1]);
+            if (hitEnt) {
+                hitEnt.vel = [Number(velM[2]), Number(velM[3]), Number(velM[4])];
+                propNotes += `Set **${hitEnt.name}** velocity to \`[${hitEnt.vel.join(", ")}]\`. `;
+                performedInPlaceWorldMutation = true;
+            }
+        }
+        // Entity recolor mutation: "recolor Mars Rover to orange in mars_sim.world.json" / "change color of Mars Rover to orange"
+        const recolorWorldM = /\b(?:recolor|change\s+(?:the\s+)?colou?r\s+of|set\s+(?:the\s+)?colou?r\s+of)\s+(?:the\s+)?(.+?)\s+to\s+(#[0-9a-f]{3,8}|[a-z]+)\b/i.exec(text);
+        if (recolorWorldM && world.entities.length > 0) {
+            const hitEnt = findWorldEnt(recolorWorldM[1]);
+            if (hitEnt) {
+                const nextCol = extractColor(` ${recolorWorldM[2]} `, col);
+                hitEnt.color = nextCol;
+                propNotes += `Recolored **${hitEnt.name}** to **${recolorWorldM[2]}** (\`${nextCol}\`). `;
+                performedInPlaceWorldMutation = true;
+            }
+        }
         const moveWorldM = /\bmove\s+(?:the\s+)?(.+?)\s+to\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(text);
-        let movedNote = "";
+        let movedNote = propNotes;
         if (moveWorldM && world.entities.length > 0) {
-            const qEnt = moveWorldM[1].replace(/^in\s+`?[a-zA-Z0-9_.-]+\.world\.json`?[,\s]*/i, "").trim().toLowerCase();
-            const hitEnt = world.entities.find((e) => e.name.toLowerCase() === qEnt) ||
-                world.entities.find((e) => e.name.toLowerCase().includes(qEnt) || qEnt.includes(e.name.toLowerCase()));
+            const hitEnt = findWorldEnt(moveWorldM[1]);
             if (hitEnt) {
                 hitEnt.pos = [Number(moveWorldM[2]), Number(moveWorldM[3]), Number(moveWorldM[4])];
-                movedNote = `Moved **${hitEnt.name}** to \`[${hitEnt.pos.join(", ")}]\`. `;
+                movedNote += `Moved **${hitEnt.name}** to \`[${hitEnt.pos.join(", ")}]\`. `;
+                performedInPlaceWorldMutation = true;
             }
         }
         let removedWorldNote = "";
@@ -2924,7 +3180,8 @@ export async function runWorkspaceAgentTurn(params) {
                 }
             }
         }
-        else if (/\b(with|add|spawn|create|make|build)\b/i.test(lo)) {
+        else if ((/\b(add|spawn|create|make|build)\b/i.test(lo) || (/\bwith\b/i.test(lo) && !performedInPlaceWorldMutation)) &&
+            !(/\b(set|change|update|recolor)\b/i.test(lo) && !/\b(add|spawn|create|make|build)\b/i.test(lo))) {
             const WORD_NUMS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
             const specTailM = /\bwith\s+([\s\S]+)$/i.exec(text) ||
                 /\b(?:add|spawn)\s+([\s\S]+?)(?:\s+(?:to|in|into)\s+(?:that|the|this)\s+(?:world|simulation)[\s\S]*)?$/i.exec(text);
@@ -2932,10 +3189,12 @@ export async function runWorkspaceAgentTurn(params) {
                 ? specTailM[1]
                     .split(/\s*(?:,\s*and\s+|,\s+|\s+and\s+)\s*/i)
                     .map((s) => s.replace(/\s*(?:,\s*)?and\s+(?:remove|delete|drop)\s+[\s\S]*$/i, "").replace(/[.!]+$/, "").trim())
-                    .filter((s) => s.length >= 2 && !/^(?:remove|delete|drop)\b/i.test(s))
+                    .filter((s) => s.length >= 2 && !/^(?:remove|delete|drop|gravity\b)/i.test(s))
                 : removeWorldM
                     ? []
-                    : [text];
+                    : performedInPlaceWorldMutation
+                        ? []
+                        : [text];
             for (const rawClause of rawClauses) {
                 const cntM = /^(?:(a|an|one|two|three|four|five|six|\d+)\s+)?([\s\S]+)$/i.exec(rawClause);
                 const rawCntTok = (cntM?.[1] || "1").toLowerCase();

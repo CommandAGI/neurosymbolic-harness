@@ -3724,6 +3724,340 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // Wave 131a (#209): Newton's Law of Cooling ("A sample chamber with initial temperature 300 K cools in ambient temperature 80 K with cooling constant 0.05 1/min for 20 min" OR incomplete spec missing T0 / k!)
+            const fullCoolingSent = sentenceScope ? `${sentenceScope}, ${sClean}` : sClean;
+            const newtonCoolFullM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?([a-z][a-z0-9\s-]{1,36}?)\s+with\s+initial\s+temperature\s+(\d+(?:\.\d+)?)\s*k\s+cools\s+in\s+ambient\s+temperature\s+(\d+(?:\.\d+)?)\s*k\s+with\s+cooling\s+(?:constant|rate)\s+(\d+(?:\.\d+)?)\s*(1\/min|min\^-1|1\/s|s\^-1)(?:\s+for\s+(\d+(?:\.\d+)?)\s*(min|s))?$/i.exec(sClean)
+                : null;
+            if (newtonCoolFullM) {
+                const subj = normalizeEntity(newtonCoolFullM[1]);
+                const t0Val = Number(newtonCoolFullM[2]);
+                const tEnvVal = Number(newtonCoolFullM[3]);
+                const kVal = Number(newtonCoolFullM[4]);
+                const kUnit = newtonCoolFullM[5].toLowerCase().includes("min") ? "1/min" : "1/s";
+                const durVal = newtonCoolFullM[6] ? Number(newtonCoolFullM[6]) : 0;
+                if (kVal > 0 && t0Val > 0 && tEnvVal >= 0) {
+                    const tAtDur = tEnvVal + (t0Val - tEnvVal) * Math.exp(-kVal * durVal);
+                    definedInText[subj] = "Thermal body obeying Newton's exponential law of cooling T(t) = T_env + (T_0 - T_env)e^{-kt}";
+                    definedInText["chamber temperature"] = "Newton cooling temperature T(t) in K";
+                    definedInText["final temperature"] = "Newton cooling temperature T(t) in K";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: subj,
+                        relation: `NewtonCoolSpec:${t0Val},${tEnvVal},${kVal},${kUnit},${durVal}`,
+                        object: `NewtonCooling(T0=${t0Val} K, T_env=${tEnvVal} K, k=${kVal} ${kUnit}, t=${durVal})`,
+                        numericValue: tAtDur,
+                        scopeCondition: sentenceScope,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            const newtonCoolIncompleteM = !matchedAny && /\bnewton'?s\s+law\s+of\s+cooling\b/i.test(fullCoolingSent)
+                ? /^(?:a\s+|an\s+|the\s+)?([a-z][a-z0-9\s-]{1,36}?)\s+follows\s+newton'?s\s+law\s+of\s+cooling\s+with\s+ambient\s+temperature\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (newtonCoolIncompleteM) {
+                const subj = normalizeEntity(newtonCoolIncompleteM[1]);
+                const tEnvVal = Number(newtonCoolIncompleteM[2]);
+                definedInText[subj] = "Thermal body following Newton's law of cooling (missing T_0 and/or k)";
+                claims.push({
+                    id: nextId(),
+                    sentenceIndex: idx + 1,
+                    rawSentence: s,
+                    kind: "quantitative_binding",
+                    subject: subj,
+                    relation: `NewtonCoolIncomplete:${tEnvVal}`,
+                    object: `IncompleteNewtonCooling(T_env=${tEnvVal} K, missing T_0 & k)`,
+                    numericValue: tEnvVal,
+                    scopeCondition: sentenceScope,
+                    status: "quarantined",
+                    quarantineReason: "Incomplete Newton cooling law specification: missing initial temperature T_0 and cooling constant k",
+                });
+                matchedAny = true;
+            }
+            // Wave 131b (#210): Shanker & Mishra (2013) Quasi-Lindley(theta, alpha) Distribution ("A quasi-Lindley distribution with rate 2 has weight parameter 3")
+            const quasiLindleyM = !matchedAny
+                ? /^(?:a\s+|the\s+)?quasi[-\s]+lindley\s+distribution\s+with\s+rate\s+(\d+(?:\.\d+)?)\s+has\s+weight\s+parameter\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (quasiLindleyM) {
+                const th = Number(quasiLindleyM[1]);
+                const al = Number(quasiLindleyM[2]);
+                if (th > 0 && al > -1) {
+                    const mu = (al + 2) / (th * (al + 1));
+                    definedInText["quasi-lindley distribution"] = "Shanker-Mishra (2013) two-parameter Quasi-Lindley lifetime distribution";
+                    definedInText["quasi-lindley mean"] = "Quasi-Lindley expected value E[X] = (alpha + 2) / (theta * (alpha + 1))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "quasi-lindley distribution",
+                        relation: `QuasiLindleySpec:${th},${al}`,
+                        object: `QuasiLindley(theta=${th}, alpha=${al})`,
+                        numericValue: mu,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 132a (#211): Arrhenius Reaction Rate Constant ("A chemical reaction with pre-exponential factor 100000 1/s and activation energy 24.9435 kJ/mol runs at 300 K")
+            const arrheniusM = !matchedAny
+                ? /^(?:a\s+|the\s+)?chemical\s+reaction\s+with\s+pre[-\s]+exponential\s+factor\s+(\d+(?:\.\d+)?)\s*1\/s\s+and\s+activation\s+energy\s+(\d+(?:\.\d+)?)\s*kj\/mol\s+runs\s+at\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (arrheniusM) {
+                const aPre = Number(arrheniusM[1]);
+                const eaKj = Number(arrheniusM[2]);
+                const tempK = Number(arrheniusM[3]);
+                if (aPre > 0 && eaKj >= 0 && tempK > 0) {
+                    const kRate = aPre * Math.exp((-1000 * eaKj) / (8.3145 * tempK));
+                    definedInText["chemical reaction"] = "Thermally activated chemical reaction obeying Arrhenius kinetics";
+                    definedInText["arrhenius rate constant"] = "Arrhenius rate constant k = A * exp(-E_a / (R * T)) in 1/s";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "chemical reaction",
+                        relation: `ArrheniusSpec:${aPre},${eaKj},${tempK}`,
+                        object: `Arrhenius(A=${aPre} 1/s, Ea=${eaKj} kJ/mol, T=${tempK} K)`,
+                        numericValue: kRate,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 132b (#212): Inverse-Gamma(alpha, beta) Distribution ("An inverse-gamma distribution with shape 5 has scale 12")
+            const invGammaM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?inverse[-\s]+gamma\s+distribution\s+with\s+shape\s+(\d+(?:\.\d+)?)\s+has\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (invGammaM) {
+                const al = Number(invGammaM[1]);
+                const be = Number(invGammaM[2]);
+                if (al > 1 && be > 0) {
+                    const mu = be / (al - 1);
+                    definedInText["inverse-gamma distribution"] = "Conjugate Bayesian Inverse-Gamma(alpha, beta) positive variance prior";
+                    definedInText["inverse-gamma mean"] = "Inverse-Gamma expected value E[X] = beta / (alpha - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "inverse-gamma distribution",
+                        relation: `InvGammaSpec:${al},${be}`,
+                        object: `InvGamma(alpha=${al}, beta=${be})`,
+                        numericValue: mu,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 133a (#213): Clausius-Clapeyron Phase-Equilibrium Vapor Pressure ("A volatile liquid with vaporization enthalpy 41.5725 kJ/mol and vapor pressure 20 kPa at 300 K is heated to 375 K")
+            const clausiusM = !matchedAny
+                ? /^(?:a\s+|the\s+)?volatile\s+liquid\s+with\s+vaporization\s+enthalpy\s+(\d+(?:\.\d+)?)\s*kj\/mol\s+and\s+vapor\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa\s+at\s+(\d+(?:\.\d+)?)\s*k\s+is\s+heated\s+to\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (clausiusM) {
+                const dhKj = Number(clausiusM[1]);
+                const p1Kpa = Number(clausiusM[2]);
+                const t1K = Number(clausiusM[3]);
+                const t2K = Number(clausiusM[4]);
+                if (dhKj > 0 && p1Kpa > 0 && t1K > 0 && t2K > 0) {
+                    const p2Kpa = p1Kpa * Math.exp(((1000 * dhKj) / 8.3145) * (1 / t1K - 1 / t2K));
+                    definedInText["volatile liquid"] = "Liquid-vapor equilibrium system obeying the Clausius-Clapeyron equation";
+                    definedInText["equilibrium vapor pressure"] = "Clausius-Clapeyron vapor pressure P_2 at T_2 in kPa";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "volatile liquid",
+                        relation: `ClausiusSpec:${dhKj},${p1Kpa},${t1K},${t2K}`,
+                        object: `ClausiusClapeyron(dH=${dhKj} kJ/mol, P1=${p1Kpa} kPa, T1=${t1K} K, T2=${t2K} K)`,
+                        numericValue: p2Kpa,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 133b (#214): Beta-Prime(alpha, beta) Distribution ("A beta-prime distribution with first shape 6 has second shape 4")
+            const betaPrimeM = !matchedAny
+                ? /^(?:a\s+|the\s+)?beta[-\s]+prime\s+distribution\s+with\s+first\s+shape\s+(\d+(?:\.\d+)?)\s+has\s+second\s+shape\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (betaPrimeM) {
+                const al = Number(betaPrimeM[1]);
+                const be = Number(betaPrimeM[2]);
+                if (al > 0 && be > 1) {
+                    const mu = al / (be - 1);
+                    definedInText["beta-prime distribution"] = "Inverted Beta (Beta distribution of the second kind) on (0, infinity)";
+                    definedInText["beta-prime mean"] = "Beta-Prime expected value E[X] = alpha / (beta - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "beta-prime distribution",
+                        relation: `BetaPrimeSpec:${al},${be}`,
+                        object: `BetaPrime(alpha=${al}, beta=${be})`,
+                        numericValue: mu,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 134a (#215): Darcy Porous-Media Volumetric Seepage Flow ("A sand aquifer column of cross-section 4 m^2 and length 10 m with hydraulic conductivity 2.5 mm/s operates under head drop 3 m")
+            const fullDarcySent = sentenceScope ? `${sClean} ${sentenceScope}` : sClean;
+            const darcyM = !matchedAny
+                ? /^(?:a\s+|the\s+)?sand\s+aquifer\s+column\s+of\s+cross[-\s]+section\s+(\d+(?:\.\d+)?)\s*m\^?2\s+and\s+length\s+(\d+(?:\.\d+)?)\s*m\s+with\s+hydraulic\s+conductivity\s+(\d+(?:\.\d+)?)\s*mm\/s\s+operates\s+under\s+head\s+drop\s+(\d+(?:\.\d+)?)\s*m$/i.exec(fullDarcySent)
+                : null;
+            if (darcyM) {
+                const areaM2 = Number(darcyM[1]);
+                const lenM = Number(darcyM[2]);
+                const kMms = Number(darcyM[3]);
+                const dhM = Number(darcyM[4]);
+                if (areaM2 > 0 && lenM > 0 && kMms > 0 && dhM >= 0) {
+                    // 1 mm/s * 1 m^2 = 1e-3 m^3/s = 1 L/s
+                    const qLs = kMms * areaM2 * (dhM / lenM);
+                    definedInText["sand aquifer column"] = "Saturated porous medium obeying Darcy's linear seepage law";
+                    definedInText["darcy seepage flow"] = "Volumetric seepage discharge Q = K * A * (dh / L) in L/s";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sand aquifer column",
+                        relation: `DarcySpec:${areaM2},${lenM},${kMms},${dhM}`,
+                        object: `DarcySeepage(A=${areaM2} m^2, L=${lenM} m, K=${kMms} mm/s, dh=${dhM} m)`,
+                        numericValue: qLs,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 134b (#216): Inverse-Chi-Squared(nu) Distribution ("An inverse-chi-squared distribution has 6 degrees of freedom")
+            const invChiSqM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?inverse[-\s]+chi[-\s]+squared\s+distribution\s+has\s+(\d+(?:\.\d+)?)\s+degrees\s+of\s+freedom$/i.exec(sClean)
+                : null;
+            if (invChiSqM) {
+                const nu = Number(invChiSqM[1]);
+                if (nu > 2) {
+                    const mu = 1 / (nu - 2);
+                    definedInText["inverse-chi-squared distribution"] = "Reciprocal Chi-Squared distribution 1 / chi^2(nu)";
+                    definedInText["inverse-chi-squared mean"] = "Inverse-Chi-Squared expected value E[X] = 1 / (nu - 2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "inverse-chi-squared distribution",
+                        relation: `InvChiSqSpec:${nu}`,
+                        object: `InvChiSq(nu=${nu})`,
+                        numericValue: mu,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 135a (#217): Henry's Dissolved-Gas Equilibrium Law ("An aqueous gas absorber with Henry constant 1.25 mmol/(L*bar) equilibrates at partial pressure 3.2 bar")
+            const henryM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?aqueous\s+gas\s+absorber\s+with\s+henry\s+constant\s+(\d+(?:\.\d+)?)\s*mmol\/\(l\*bar\)\s+equilibrates\s+at\s+partial\s+pressure\s+(\d+(?:\.\d+)?)\s*bar$/i.exec(sClean)
+                : null;
+            if (henryM) {
+                const kh = Number(henryM[1]);
+                const pBar = Number(henryM[2]);
+                if (kh > 0 && pBar >= 0) {
+                    const concMmolL = kh * pBar;
+                    definedInText["aqueous gas absorber"] = "Gas-liquid interface obeying Henry's dissolved-gas solubility law";
+                    definedInText["dissolved gas concentration"] = "Henry equilibrium concentration C = k_H * P in mmol/L";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "aqueous gas absorber",
+                        relation: `HenrySpec:${kh},${pBar}`,
+                        object: `HenryLaw(kH=${kh} mmol/(L*bar), P=${pBar} bar)`,
+                        numericValue: concMmolL,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 135b (#218): Yule-Simon(rho) Preferential-Attachment Distribution ("A Yule-Simon distribution has tail exponent 3")
+            const yuleSimonM = !matchedAny
+                ? /^(?:a\s+|the\s+)?yule[-\s]+simon\s+distribution\s+has\s+tail\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (yuleSimonM) {
+                const rho = Number(yuleSimonM[1]);
+                if (rho > 1) {
+                    const mu = rho / (rho - 1);
+                    definedInText["yule-simon distribution"] = "Simon (1955) preferential-attachment discrete power-law distribution";
+                    definedInText["yule-simon mean"] = "Yule-Simon expected value E[K] = rho / (rho - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "yule-simon distribution",
+                        relation: `YuleSimonSpec:${rho}`,
+                        object: `YuleSimon(rho=${rho})`,
+                        numericValue: mu,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 136a (#219): Wiedemann-Franz Electronic Thermal Conductivity ("A metallic conductor with electrical conductivity 50 MS/m operates at temperature 300 K")
+            const wfM = !matchedAny
+                ? /^(?:a\s+|the\s+)?metallic\s+conductor\s+with\s+electrical\s+conductivity\s+(\d+(?:\.\d+)?)\s*ms\/m\s+operates\s+at\s+temperature\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (wfM) {
+                const sigMsm = Number(wfM[1]);
+                const tempK = Number(wfM[2]);
+                if (sigMsm > 0 && tempK > 0) {
+                    // kappa_e = L_0 * sigma * T, L_0 = 2.44e-8 W*Ohm/K^2 => 0.0244 * sigma[MS/m] * T[K] W/(m*K)
+                    const kappaWmk = 0.0244 * sigMsm * tempK;
+                    definedInText["metallic conductor"] = "Degenerate Fermi metal obeying the Wiedemann-Franz law";
+                    definedInText["electronic thermal conductivity"] = "Wiedemann-Franz thermal conductivity kappa_e = L_0 * sigma * T in W/(m*K)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "metallic conductor",
+                        relation: `WiedemannFranzSpec:${sigMsm},${tempK}`,
+                        object: `WiedemannFranz(sigma=${sigMsm} MS/m, T=${tempK} K)`,
+                        numericValue: kappaWmk,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 136b (#220): Fisher (1943) Logarithmic Series(p) Distribution ("A logarithmic series distribution has parameter 0.5")
+            const logSeriesM = !matchedAny
+                ? /^(?:a\s+|the\s+)?logarithmic\s+series\s+distribution\s+has\s+parameter\s+(0?\.\d+)$/i.exec(sClean)
+                : null;
+            if (logSeriesM) {
+                const p = Number(logSeriesM[1]);
+                if (p > 0 && p < 1) {
+                    const mu = -p / ((1 - p) * Math.log(1 - p));
+                    definedInText["logarithmic series distribution"] = "Fisher (1943) discrete logarithmic series abundance distribution";
+                    definedInText["logarithmic series mean"] = "Logarithmic-series expected value E[K] = -p / ((1 - p) * ln(1 - p))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "logarithmic series distribution",
+                        relation: `LogSeriesSpec:${p}`,
+                        object: `LogSeries(p=${p})`,
+                        numericValue: mu,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -3747,7 +4081,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -12914,6 +13248,432 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 131a (#209): Newton's Law of Cooling Conservation (`T(t) = T_env + (T_0 - T_env) * exp(-k * t)`) + Incomplete Cooling Parameter Quarantine!
+        const newtonIncompleteClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("NewtonCoolIncomplete:"));
+        for (const nic of newtonIncompleteClaims) {
+            const tEnv = nic.relation.slice("NewtonCoolIncomplete:".length);
+            quantErrors++;
+            gaps.push({
+                kind: "quantitative_inconsistency",
+                location: `Sentence ${nic.sentenceIndex}`,
+                detail: `Newton cooling model for ${nic.subject} specifies T_env = ${tEnv} K without initial temperature T_0 or cooling constant k.`,
+                clarifyingQuestion: `To evaluate **Newton's Law of Cooling** ($T(t) = T_{\\text{env}} + (T_0 - T_{\\text{env}})e^{-kt}$) for **${nic.subject}** ($T_{\\text{env}} = ${tEnv}\\text{ K}$), what are the **initial temperature** $T_0$ (in K) and **cooling constant** $k$ (e.g., in \`1/min\` or \`1/s\`)?`,
+            });
+            probes.push({
+                id: `p_${++probeIdx}`,
+                kind: "newton_cooling_temperature_conservation",
+                question: `Closed-book Newton cooling completeness: Are both T_0 and k specified alongside T_env = ${tEnv} K for ${nic.subject}?`,
+                expected: "T_0 and k specified",
+                actual: "missing T_0 and k",
+                passed: false,
+            });
+        }
+        const newtonSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("NewtonCoolSpec:") && c.status === "admitted");
+        for (const ncs of newtonSpecs) {
+            const pStr = ncs.relation.slice("NewtonCoolSpec:".length);
+            const [t0S, tEnvS, kS, kU, durS] = pStr.split(",");
+            const expK = Number(ncs.numericValue.toFixed(4));
+            const ncClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:chamber|final|cooled)\s+temperature\b/i.test(c.subject));
+            if (ncClaim) {
+                const ncOk = Math.abs(ncClaim.numericValue - expK) <= Math.max(0.05, 0.005 * expK);
+                if (!ncOk) {
+                    quantErrors++;
+                    ncClaim.status = "quarantined";
+                    ncClaim.quarantineReason = `Violates Newton's law of cooling T(${durS}) = ${expK} K (stated ${ncClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ncs.sentenceIndex} & ${ncClaim.sentenceIndex}`,
+                        detail: `Newton cooling mismatch (T0=${t0S}, T_env=${tEnvS}, k=${kS} ${kU}, t=${durS} => ${expK} K): disagrees with stated ${ncClaim.subject} (${ncClaim.object}).`,
+                        clarifyingQuestion: `By **Newton's Law of Cooling** ($T(t) = T_{\\text{env}} + (T_0 - T_{\\text{env}})e^{-kt}$), **${ncClaim.subject} = ${expK} K**, whereas sentence ${ncClaim.sentenceIndex} states **${ncClaim.object}** — should **${ncClaim.subject}** be **${expK} K**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "newton_cooling_temperature_conservation",
+                    question: `Closed-book Newton cooling temperature: Does stated ${ncClaim.subject} (${ncClaim.object}) equal ${expK} K?`,
+                    expected: `${expK} K`,
+                    actual: `${ncClaim.object}`,
+                    passed: ncOk,
+                });
+            }
+            else {
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "newton_cooling_temperature_conservation",
+                    question: `Closed-book Newton cooling parameterization: Is T(0) = ${t0S} K, T_env = ${tEnvS} K, k = ${kS} ${kU} well-posed?`,
+                    expected: "well-posed",
+                    actual: "well-posed",
+                    passed: true,
+                });
+            }
+        }
+        // Wave 131b (#210): Quasi-Lindley(theta, alpha) Mean Reconciliation (`E[X] = (alpha + 2) / (theta * (alpha + 1))`)!
+        const qlSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("QuasiLindleySpec:") && c.status === "admitted");
+        for (const qls of qlSpecs) {
+            const pStr = qls.relation.slice("QuasiLindleySpec:".length);
+            const expMean = Number(qls.numericValue.toFixed(4));
+            const qlClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bquasi[-\s]+lindley\s+mean\b/i.test(c.subject));
+            if (qlClaim) {
+                const qlOk = Math.abs(qlClaim.numericValue - expMean) <= Math.max(0.01, 0.005 * expMean);
+                if (!qlOk) {
+                    quantErrors++;
+                    qlClaim.status = "quarantined";
+                    qlClaim.quarantineReason = `Violates Quasi-Lindley distribution mean E[X] = ${expMean} (stated ${qlClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${qls.sentenceIndex} & ${qlClaim.sentenceIndex}`,
+                        detail: `Quasi-Lindley mean mismatch (${pStr} => ${expMean}): disagrees with stated ${qlClaim.subject} (${qlClaim.object}).`,
+                        clarifyingQuestion: `For a **Quasi-Lindley($\\theta, \\alpha$) Distribution** ($E[X] = \\frac{\\alpha + 2}{\\theta(\\alpha + 1)}$), **${qlClaim.subject} = ${expMean}**, whereas sentence ${qlClaim.sentenceIndex} states **${qlClaim.object}** — should **${qlClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "quasi_lindley_distribution_mean_reconciliation",
+                    question: `Closed-book Quasi-Lindley mean: Does stated ${qlClaim.subject} (${qlClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${qlClaim.object}`,
+                    passed: qlOk,
+                });
+            }
+        }
+        // Wave 132a (#211): Arrhenius Reaction Rate Constant Conservation (`k = A * exp(-E_a / (R * T))` in 1/s)!
+        const arrSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ArrheniusSpec:") && c.status === "admitted");
+        for (const ars of arrSpecs) {
+            const pStr = ars.relation.slice("ArrheniusSpec:".length);
+            const expRate = Number(ars.numericValue.toFixed(4));
+            const arClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\barrhenius\s+rate\s+constant\b/i.test(c.subject));
+            if (arClaim) {
+                const arOk = Math.abs(arClaim.numericValue - expRate) <= Math.max(0.05, 0.006 * expRate);
+                if (!arOk) {
+                    quantErrors++;
+                    arClaim.status = "quarantined";
+                    arClaim.quarantineReason = `Violates Arrhenius rate constant k = ${expRate} 1/s (stated ${arClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ars.sentenceIndex} & ${arClaim.sentenceIndex}`,
+                        detail: `Arrhenius rate mismatch (${pStr} => ${expRate} 1/s): disagrees with stated ${arClaim.subject} (${arClaim.object}).`,
+                        clarifyingQuestion: `By the **Arrhenius Rate Law** ($k = A e^{-E_a / (RT)}$), **${arClaim.subject} = ${expRate} 1/s**, whereas sentence ${arClaim.sentenceIndex} states **${arClaim.object}** — should **${arClaim.subject}** be **${expRate} 1/s**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "arrhenius_rate_constant_conservation",
+                    question: `Closed-book Arrhenius rate constant: Does stated ${arClaim.subject} (${arClaim.object}) equal ${expRate} 1/s?`,
+                    expected: `${expRate} 1/s`,
+                    actual: `${arClaim.object}`,
+                    passed: arOk,
+                });
+            }
+        }
+        // Wave 132b (#212): Inverse-Gamma(alpha, beta) Mean Reconciliation (`E[X] = beta / (alpha - 1)`)!
+        const invGamSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("InvGammaSpec:") && c.status === "admitted");
+        for (const igs of invGamSpecs) {
+            const pStr = igs.relation.slice("InvGammaSpec:".length);
+            const expMean = Number(igs.numericValue.toFixed(4));
+            const igClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\binverse[-\s]+gamma\s+mean\b/i.test(c.subject));
+            if (igClaim) {
+                const igOk = Math.abs(igClaim.numericValue - expMean) <= Math.max(0.01, 0.005 * expMean);
+                if (!igOk) {
+                    quantErrors++;
+                    igClaim.status = "quarantined";
+                    igClaim.quarantineReason = `Violates Inverse-Gamma mean E[X] = ${expMean} (stated ${igClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${igs.sentenceIndex} & ${igClaim.sentenceIndex}`,
+                        detail: `Inverse-Gamma mean mismatch (${pStr} => ${expMean}): disagrees with stated ${igClaim.subject} (${igClaim.object}).`,
+                        clarifyingQuestion: `For an **Inverse-Gamma($\\alpha, \\beta$) Distribution** ($E[X] = \\frac{\\beta}{\\alpha - 1}$), **${igClaim.subject} = ${expMean}**, whereas sentence ${igClaim.sentenceIndex} states **${igClaim.object}** — should **${igClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "inverse_gamma_distribution_mean_reconciliation",
+                    question: `Closed-book Inverse-Gamma mean: Does stated ${igClaim.subject} (${igClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${igClaim.object}`,
+                    passed: igOk,
+                });
+            }
+        }
+        // Wave 133a (#213): Clausius-Clapeyron Vapor Pressure Conservation (`P_2 = P_1 * exp((dH / R) * (1/T_1 - 1/T_2))`)!
+        const ccSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ClausiusSpec:") && c.status === "admitted");
+        for (const ccs of ccSpecs) {
+            const pStr = ccs.relation.slice("ClausiusSpec:".length);
+            const expKpa = Number(ccs.numericValue.toFixed(4));
+            const ccClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bequilibrium\s+vapor\s+pressure\b/i.test(c.subject));
+            if (ccClaim) {
+                const ccOk = Math.abs(ccClaim.numericValue - expKpa) <= Math.max(0.1, 0.006 * expKpa);
+                if (!ccOk) {
+                    quantErrors++;
+                    ccClaim.status = "quarantined";
+                    ccClaim.quarantineReason = `Violates Clausius-Clapeyron vapor pressure P_2 = ${expKpa} kPa (stated ${ccClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ccs.sentenceIndex} & ${ccClaim.sentenceIndex}`,
+                        detail: `Clausius-Clapeyron mismatch (${pStr} => ${expKpa} kPa): disagrees with stated ${ccClaim.subject} (${ccClaim.object}).`,
+                        clarifyingQuestion: `By the **Clausius–Clapeyron Equation** ($P_2 = P_1 e^{\\frac{\\Delta H_{\\text{vap}}}{R}(1/T_1 - 1/T_2)}$), **${ccClaim.subject} = ${expKpa} kPa**, whereas sentence ${ccClaim.sentenceIndex} states **${ccClaim.object}** — should **${ccClaim.subject}** be **${expKpa} kPa**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "clausius_clapeyron_vapor_pressure_conservation",
+                    question: `Closed-book Clausius-Clapeyron vapor pressure: Does stated ${ccClaim.subject} (${ccClaim.object}) equal ${expKpa} kPa?`,
+                    expected: `${expKpa} kPa`,
+                    actual: `${ccClaim.object}`,
+                    passed: ccOk,
+                });
+            }
+        }
+        // Wave 133b (#214): Beta-Prime(alpha, beta) Mean Reconciliation (`E[X] = alpha / (beta - 1)`)!
+        const bpSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BetaPrimeSpec:") && c.status === "admitted");
+        for (const bps of bpSpecs) {
+            const pStr = bps.relation.slice("BetaPrimeSpec:".length);
+            const expMean = Number(bps.numericValue.toFixed(4));
+            const bpClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bbeta[-\s]+prime\s+mean\b/i.test(c.subject));
+            if (bpClaim) {
+                const bpOk = Math.abs(bpClaim.numericValue - expMean) <= Math.max(0.01, 0.005 * expMean);
+                if (!bpOk) {
+                    quantErrors++;
+                    bpClaim.status = "quarantined";
+                    bpClaim.quarantineReason = `Violates Beta-Prime mean E[X] = ${expMean} (stated ${bpClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${bps.sentenceIndex} & ${bpClaim.sentenceIndex}`,
+                        detail: `Beta-Prime mean mismatch (${pStr} => ${expMean}): disagrees with stated ${bpClaim.subject} (${bpClaim.object}).`,
+                        clarifyingQuestion: `For a **Beta-Prime($\\alpha, \\beta$) Distribution** ($E[X] = \\frac{\\alpha}{\\beta - 1}$), **${bpClaim.subject} = ${expMean}**, whereas sentence ${bpClaim.sentenceIndex} states **${bpClaim.object}** — should **${bpClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "beta_prime_distribution_mean_reconciliation",
+                    question: `Closed-book Beta-Prime mean: Does stated ${bpClaim.subject} (${bpClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${bpClaim.object}`,
+                    passed: bpOk,
+                });
+            }
+        }
+        // Wave 134a (#215): Darcy Porous-Media Seepage Flow Conservation (`Q = K * A * (dh / L)` in L/s)!
+        const darcySpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DarcySpec:") && c.status === "admitted");
+        for (const drs of darcySpecs) {
+            const pStr = drs.relation.slice("DarcySpec:".length);
+            const expLs = Number(drs.numericValue.toFixed(4));
+            const drClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bdarcy\s+seepage\s+flow\b/i.test(c.subject));
+            if (drClaim) {
+                const drOk = Math.abs(drClaim.numericValue - expLs) <= Math.max(0.02, 0.005 * expLs);
+                if (!drOk) {
+                    quantErrors++;
+                    drClaim.status = "quarantined";
+                    drClaim.quarantineReason = `Violates Darcy seepage discharge Q = ${expLs} L/s (stated ${drClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${drs.sentenceIndex} & ${drClaim.sentenceIndex}`,
+                        detail: `Darcy seepage mismatch (${pStr} => ${expLs} L/s): disagrees with stated ${drClaim.subject} (${drClaim.object}).`,
+                        clarifyingQuestion: `By **Darcy's Law** ($Q = K A \\frac{\\Delta h}{L}$), **${drClaim.subject} = ${expLs} L/s**, whereas sentence ${drClaim.sentenceIndex} states **${drClaim.object}** — should **${drClaim.subject}** be **${expLs} L/s**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "darcy_porous_seepage_flow_conservation",
+                    question: `Closed-book Darcy seepage flow: Does stated ${drClaim.subject} (${drClaim.object}) equal ${expLs} L/s?`,
+                    expected: `${expLs} L/s`,
+                    actual: `${drClaim.object}`,
+                    passed: drOk,
+                });
+            }
+        }
+        // Wave 134b (#216): Inverse-Chi-Squared(nu) Mean Reconciliation (`E[X] = 1 / (nu - 2)`)!
+        const icSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("InvChiSqSpec:") && c.status === "admitted");
+        for (const ics of icSpecs) {
+            const nuStr = ics.relation.slice("InvChiSqSpec:".length);
+            const expMean = Number(ics.numericValue.toFixed(4));
+            const icClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\binverse[-\s]+chi[-\s]+squared\s+mean\b/i.test(c.subject));
+            if (icClaim) {
+                const icOk = Math.abs(icClaim.numericValue - expMean) <= Math.max(0.005, 0.005 * expMean);
+                if (!icOk) {
+                    quantErrors++;
+                    icClaim.status = "quarantined";
+                    icClaim.quarantineReason = `Violates Inverse-Chi-Squared mean E[X] = ${expMean} (stated ${icClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ics.sentenceIndex} & ${icClaim.sentenceIndex}`,
+                        detail: `Inverse-Chi-Squared mean mismatch (nu=${nuStr} => ${expMean}): disagrees with stated ${icClaim.subject} (${icClaim.object}).`,
+                        clarifyingQuestion: `For an **Inverse-Chi-Squared($\\nu=${nuStr}$) Distribution** ($E[X] = \\frac{1}{\\nu - 2}$), **${icClaim.subject} = ${expMean}**, whereas sentence ${icClaim.sentenceIndex} states **${icClaim.object}** — should **${icClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "inverse_chi_squared_mean_reconciliation",
+                    question: `Closed-book Inverse-Chi-Squared mean: Does stated ${icClaim.subject} (${icClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${icClaim.object}`,
+                    passed: icOk,
+                });
+            }
+        }
+        // Wave 135a (#217): Henry's Dissolved-Gas Equilibrium Conservation (`C = k_H * P` in mmol/L)!
+        const henrySpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("HenrySpec:") && c.status === "admitted");
+        for (const hns of henrySpecs) {
+            const pStr = hns.relation.slice("HenrySpec:".length);
+            const expConc = Number(hns.numericValue.toFixed(4));
+            const hnClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bdissolved\s+gas\s+concentration\b/i.test(c.subject));
+            if (hnClaim) {
+                const hnOk = Math.abs(hnClaim.numericValue - expConc) <= Math.max(0.02, 0.005 * expConc);
+                if (!hnOk) {
+                    quantErrors++;
+                    hnClaim.status = "quarantined";
+                    hnClaim.quarantineReason = `Violates Henry dissolved-gas concentration C = ${expConc} mmol/L (stated ${hnClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${hns.sentenceIndex} & ${hnClaim.sentenceIndex}`,
+                        detail: `Henry solubility mismatch (${pStr} => ${expConc} mmol/L): disagrees with stated ${hnClaim.subject} (${hnClaim.object}).`,
+                        clarifyingQuestion: `By **Henry's Law** ($C = k_H P_{\\text{gas}}$), **${hnClaim.subject} = ${expConc} mmol/L**, whereas sentence ${hnClaim.sentenceIndex} states **${hnClaim.object}** — should **${hnClaim.subject}** be **${expConc} mmol/L**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "henry_gas_solubility_conservation",
+                    question: `Closed-book Henry dissolved-gas concentration: Does stated ${hnClaim.subject} (${hnClaim.object}) equal ${expConc} mmol/L?`,
+                    expected: `${expConc} mmol/L`,
+                    actual: `${hnClaim.object}`,
+                    passed: hnOk,
+                });
+            }
+        }
+        // Wave 135b (#218): Yule-Simon(rho) Mean Reconciliation (`E[K] = rho / (rho - 1)`)!
+        const ysSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("YuleSimonSpec:") && c.status === "admitted");
+        for (const yss of ysSpecs) {
+            const rhoStr = yss.relation.slice("YuleSimonSpec:".length);
+            const expMean = Number(yss.numericValue.toFixed(4));
+            const ysClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\byule[-\s]+simon\s+mean\b/i.test(c.subject));
+            if (ysClaim) {
+                const ysOk = Math.abs(ysClaim.numericValue - expMean) <= Math.max(0.01, 0.005 * expMean);
+                if (!ysOk) {
+                    quantErrors++;
+                    ysClaim.status = "quarantined";
+                    ysClaim.quarantineReason = `Violates Yule-Simon mean E[K] = ${expMean} (stated ${ysClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${yss.sentenceIndex} & ${ysClaim.sentenceIndex}`,
+                        detail: `Yule-Simon mean mismatch (rho=${rhoStr} => ${expMean}): disagrees with stated ${ysClaim.subject} (${ysClaim.object}).`,
+                        clarifyingQuestion: `For a **Yule–Simon($\\rho=${rhoStr}$) Distribution** ($E[K] = \\frac{\\rho}{\\rho - 1}$), **${ysClaim.subject} = ${expMean}**, whereas sentence ${ysClaim.sentenceIndex} states **${ysClaim.object}** — should **${ysClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "yule_simon_distribution_mean_reconciliation",
+                    question: `Closed-book Yule-Simon mean: Does stated ${ysClaim.subject} (${ysClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${ysClaim.object}`,
+                    passed: ysOk,
+                });
+            }
+        }
+        // Wave 136a (#219): Wiedemann-Franz Electronic Thermal Conductivity Conservation (`kappa_e = L_0 * sigma * T` in W/(m*K))!
+        const wfSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("WiedemannFranzSpec:") && c.status === "admitted");
+        for (const wfs of wfSpecs) {
+            const pStr = wfs.relation.slice("WiedemannFranzSpec:".length);
+            const expKappa = Number(wfs.numericValue.toFixed(4));
+            const wfClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\belectronic\s+thermal\s+conductivity\b/i.test(c.subject));
+            if (wfClaim) {
+                const wfOk = Math.abs(wfClaim.numericValue - expKappa) <= Math.max(0.1, 0.005 * expKappa);
+                if (!wfOk) {
+                    quantErrors++;
+                    wfClaim.status = "quarantined";
+                    wfClaim.quarantineReason = `Violates Wiedemann-Franz thermal conductivity kappa_e = ${expKappa} W/(m*K) (stated ${wfClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${wfs.sentenceIndex} & ${wfClaim.sentenceIndex}`,
+                        detail: `Wiedemann-Franz mismatch (${pStr} => ${expKappa} W/(m*K)): disagrees with stated ${wfClaim.subject} (${wfClaim.object}).`,
+                        clarifyingQuestion: `By the **Wiedemann–Franz Law** ($\\kappa_e = L_0 \\sigma T$ with $L_0 = 2.44\\times 10^{-8}\\text{ W}\\Omega/\\text{K}^2$), **${wfClaim.subject} = ${expKappa} W/(m*K)**, whereas sentence ${wfClaim.sentenceIndex} states **${wfClaim.object}** — should **${wfClaim.subject}** be **${expKappa} W/(m*K)**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "wiedemann_franz_thermal_conductivity_conservation",
+                    question: `Closed-book Wiedemann-Franz thermal conductivity: Does stated ${wfClaim.subject} (${wfClaim.object}) equal ${expKappa} W/(m*K)?`,
+                    expected: `${expKappa} W/(m*K)`,
+                    actual: `${wfClaim.object}`,
+                    passed: wfOk,
+                });
+            }
+        }
+        // Wave 136b (#220): Fisher Logarithmic Series(p) Mean Reconciliation (`E[K] = -p / ((1 - p) * ln(1 - p))`)!
+        const lsSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("LogSeriesSpec:") && c.status === "admitted");
+        for (const lss of lsSpecs) {
+            const pStr = lss.relation.slice("LogSeriesSpec:".length);
+            const expMean = Number(lss.numericValue.toFixed(4));
+            const lsClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\blogarithmic\s+series\s+mean\b/i.test(c.subject));
+            if (lsClaim) {
+                const lsOk = Math.abs(lsClaim.numericValue - expMean) <= Math.max(0.005, 0.005 * expMean);
+                if (!lsOk) {
+                    quantErrors++;
+                    lsClaim.status = "quarantined";
+                    lsClaim.quarantineReason = `Violates Logarithmic-Series mean E[K] = ${expMean} (stated ${lsClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${lss.sentenceIndex} & ${lsClaim.sentenceIndex}`,
+                        detail: `Logarithmic-Series mean mismatch (p=${pStr} => ${expMean}): disagrees with stated ${lsClaim.subject} (${lsClaim.object}).`,
+                        clarifyingQuestion: `For a **Logarithmic Series($p=${pStr}$) Distribution** ($E[K] = \\frac{-p}{(1 - p)\\ln(1 - p)}$), **${lsClaim.subject} = ${expMean}**, whereas sentence ${lsClaim.sentenceIndex} states **${lsClaim.object}** — should **${lsClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "logarithmic_series_distribution_mean_reconciliation",
+                    question: `Closed-book Logarithmic-Series mean: Does stated ${lsClaim.subject} (${lsClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${lsClaim.object}`,
+                    passed: lsOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -14047,6 +14807,22 @@ export class EpistemicComprehensionEngine {
         const numericPatches = [];
         for (const qClaim of latest.quarantinedClaims) {
             if (qClaim.kind === "quantitative_binding") {
+                if (qClaim.relation.startsWith("NewtonCoolIncomplete:")) {
+                    const tEnv = qClaim.relation.slice("NewtonCoolIncomplete:".length);
+                    const t0M = /\binitial\s+temperature\s+(?:is|equals|=|of)?\s*(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+                    const kM = /\bcooling\s+(?:constant|rate)\s+(?:is|equals|=|of)?\s*(\d+(?:\.\d+)?)\s*(1\/min|min\^-1|1\/s|s\^-1)\b/i.exec(prompt);
+                    if (t0M && kM) {
+                        const kUnit = kM[2].toLowerCase().includes("min") ? "1/min" : "1/s";
+                        const scopePrefix = qClaim.scopeCondition ? `${qClaim.scopeCondition}, ` : "";
+                        numericPatches.push({
+                            oldSentence: qClaim.rawSentence,
+                            newSentence: `${scopePrefix}a ${qClaim.subject} with initial temperature ${t0M[1]} K cools in ambient temperature ${tEnv} K with cooling constant ${kM[1]} ${kUnit}.`,
+                            metric: `${qClaim.subject} (T0 & k)`,
+                            newValStr: `T0=${t0M[1]} K, k=${kM[1]} ${kUnit}`,
+                        });
+                        continue;
+                    }
+                }
                 const escSubj = qClaim.subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
                 if (qClaim.relation === "TemporalStart" || qClaim.relation === "TemporalEnd") {
                     const verbWord = qClaim.relation === "TemporalStart" ? "starts" : "finishes";
@@ -14088,7 +14864,7 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
-                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|accounts\\s+for|makes\\s+up|represents|takes|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|accounts\\s+for|makes\\s+up|represents|takes|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -16481,6 +17257,117 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_graham_time_ratio_query",
                     answer: `**Graham Effusion Time Ratio $t_A / t_B = ${tRatio}$** — for $M_A = ${m1Str}\\text{ g/mol}$ and $M_B = ${m2Str}\\text{ g/mol}$ in \`${latest.ingestionId}\`, equal-molar effusion time scales inversely with rate ($t_A / t_B = \\sqrt{M_A / M_B} = ${tRatio}$).`,
+                };
+            }
+        }
+        // Wave 131a QA: Admitted Newton's Law of Cooling Temperature at Time t!
+        if (/\btemperature\b[\s\S]*\b(?:after|at)\s+(\d+(?:\.\d+)?)\s*(min|minutes?|s|sec(?:onds?)?)\b/i.test(prompt)) {
+            const admNc = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("NewtonCoolSpec:"));
+            if (admNc) {
+                const tm = /\b(?:after|at)\s+(\d+(?:\.\d+)?)\s*(min|minutes?|s|sec(?:onds?)?)\b/i.exec(prompt);
+                const qTime = Number(tm[1]);
+                const qIsMin = tm[2].toLowerCase().startsWith("min");
+                const [t0S, tEnvS, kS, kU] = admNc.relation.slice("NewtonCoolSpec:".length).split(",");
+                const t0 = Number(t0S);
+                const tEnv = Number(tEnvS);
+                const kVal = Number(kS);
+                const kIsMin = kU.includes("min");
+                const effTime = qIsMin === kIsMin ? qTime : qIsMin && !kIsMin ? qTime * 60 : qTime / 60;
+                const tOut = Number((tEnv + (t0 - tEnv) * Math.exp(-kVal * effTime)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_newton_cooling_query",
+                    answer: `**Newton Cooling Temperature $T(${qTime}\\text{ ${qIsMin ? "min" : "s"}}) = ${tOut}\\text{ K}$** — from \`${latest.ingestionId}\` ($T_0 = ${t0}\\text{ K}$, $T_{\\text{env}} = ${tEnv}\\text{ K}$, $k = ${kVal}\\text{ ${kU}}$): $$T(t) = ${tEnv} + (${t0} - ${tEnv})e^{-${kVal} \\times ${effTime}} = \\mathbf{${tOut}\\text{ K}}$$`,
+                };
+            }
+        }
+        // Wave 131b QA: Admitted Quasi-Lindley Variance!
+        if (/\bquasi[-\s]+lindley\s+variance\b/i.test(prompt)) {
+            const admQl = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("QuasiLindleySpec:"));
+            if (admQl) {
+                const [thS, alS] = admQl.relation.slice("QuasiLindleySpec:".length).split(",");
+                const th = Number(thS), al = Number(alS);
+                const varVal = Number(((al * al + 4 * al + 2) / (th * th * Math.pow(al + 1, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_quasi_lindley_variance_query",
+                    answer: `**Quasi-Lindley Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{QuasiLindley}(\\theta=${th}, \\alpha=${al})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\alpha^2 + 4\\alpha + 2}{\\theta^2(\\alpha + 1)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 132b QA: Admitted Inverse-Gamma Variance!
+        if (/\binverse[-\s]+gamma\s+variance\b/i.test(prompt)) {
+            const admIg = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("InvGammaSpec:"));
+            if (admIg) {
+                const [alS, beS] = admIg.relation.slice("InvGammaSpec:".length).split(",");
+                const al = Number(alS), be = Number(beS);
+                if (al > 2) {
+                    const varVal = Number(((be * be) / (Math.pow(al - 1, 2) * (al - 2))).toFixed(4));
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_inverse_gamma_variance_query",
+                        answer: `**Inverse-Gamma Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{InvGamma}(\\alpha=${al}, \\beta=${be})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\beta^2}{(\\alpha - 1)^2(\\alpha - 2)} = ${varVal}$.`,
+                    };
+                }
+            }
+        }
+        // Wave 133b QA: Admitted Beta-Prime Variance!
+        if (/\bbeta[-\s]+prime\s+variance\b/i.test(prompt)) {
+            const admBp = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BetaPrimeSpec:"));
+            if (admBp) {
+                const [alS, beS] = admBp.relation.slice("BetaPrimeSpec:".length).split(",");
+                const al = Number(alS), be = Number(beS);
+                if (be > 2) {
+                    const varVal = Number(((al * (al + be - 1)) / ((be - 2) * Math.pow(be - 1, 2))).toFixed(4));
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_beta_prime_variance_query",
+                        answer: `**Beta-Prime Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{BetaPrime}(\\alpha=${al}, \\beta=${be})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\alpha(\\alpha + \\beta - 1)}{(\\beta - 2)(\\beta - 1)^2} = ${varVal}$.`,
+                    };
+                }
+            }
+        }
+        // Wave 134b QA: Admitted Inverse-Chi-Squared Variance!
+        if (/\binverse[-\s]+chi[-\s]+squared\s+variance\b/i.test(prompt)) {
+            const admIc = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("InvChiSqSpec:"));
+            if (admIc) {
+                const nu = Number(admIc.relation.slice("InvChiSqSpec:".length));
+                if (nu > 4) {
+                    const varVal = Number((2 / (Math.pow(nu - 2, 2) * (nu - 4))).toFixed(4));
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_inv_chi_sq_variance_query",
+                        answer: `**Inverse-Chi-Squared Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{InvChiSq}(\\nu=${nu})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{2}{(\\nu - 2)^2(\\nu - 4)} = ${varVal}$.`,
+                    };
+                }
+            }
+        }
+        // Wave 135b QA: Admitted Yule-Simon Variance!
+        if (/\byule[-\s]+simon\s+variance\b/i.test(prompt)) {
+            const admYs = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("YuleSimonSpec:"));
+            if (admYs) {
+                const rho = Number(admYs.relation.slice("YuleSimonSpec:".length));
+                if (rho > 2) {
+                    const varVal = Number(((rho * rho) / (Math.pow(rho - 1, 2) * (rho - 2))).toFixed(4));
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_yule_simon_variance_query",
+                        answer: `**Yule–Simon Variance $\\operatorname{Var}(K) = ${varVal}$** — for $\\operatorname{YuleSimon}(\\rho=${rho})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(K) = \\frac{\\rho^2}{(\\rho - 1)^2(\\rho - 2)} = ${varVal}$.`,
+                    };
+                }
+            }
+        }
+        // Wave 136b QA: Admitted Logarithmic Series Variance!
+        if (/\blogarithmic\s+series\s+variance\b/i.test(prompt)) {
+            const admLs = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("LogSeriesSpec:"));
+            if (admLs) {
+                const p = Number(admLs.relation.slice("LogSeriesSpec:".length));
+                const ln1mp = Math.log(1 - p);
+                const varVal = Number(((-p * (p + ln1mp)) / (Math.pow(1 - p, 2) * ln1mp * ln1mp)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_log_series_variance_query",
+                    answer: `**Logarithmic Series Variance $\\operatorname{Var}(K) = ${varVal}$** — for $\\operatorname{LogSeries}(p=${p})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(K) = \\frac{-p(p + \\ln(1 - p))}{(1 - p)^2 [\\ln(1 - p)]^2} = ${varVal}$.`,
                 };
             }
         }
