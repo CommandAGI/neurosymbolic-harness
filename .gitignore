@@ -21,3 +21,4 @@ demo/artifacts/continuous_evolution_ledger.jsonl
 demo/artifacts/epistemic_comprehension_sft_*.jsonl
 demo/artifacts/dick_vocab_v1.json
 demo/artifacts/dick_vocab_v2.json
+bulletin/.runtime/

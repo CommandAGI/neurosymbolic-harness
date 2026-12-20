@@ -1,0 +1,77 @@
+{
+  "title": "Header",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "id",
+    "thread",
+    "parent",
+    "sender",
+    "to",
+    "kind",
+    "subject",
+    "created"
+  ],
+  "properties": {
+    "version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "id": {
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$",
+      "type": "string"
+    },
+    "thread": {
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$",
+      "type": "string"
+    },
+    "parent": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sender": {
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$",
+      "type": "string"
+    },
+    "to": {
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "task",
+        "ack",
+        "question",
+        "answer",
+        "update",
+        "blocked",
+        "handoff",
+        "done",
+        "closed"
+      ],
+      "type": "string"
+    },
+    "subject": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[^\\r\\n]+$",
+      "type": "string"
+    },
+    "created": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "archived": {
+      "default": false,
+      "type": "boolean"
+    }
+  }
+}
