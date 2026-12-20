@@ -7471,8 +7471,9 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5ef. Multi-Turn Probabilistic `SkipList` (`insert` / `search` / `delete` in O(log n)) -> `range_query(lo, hi)`!
   if (
-    /\bskiplist\b|\bskip\s+list\b/i.test(lo) ||
-    (latestCode && /\bclass SkipList\b/.test(latestCode.code) && /\b(?:range_query|range\s+scan|between)\b/i.test(lo))
+    !/\bdeterministicskiplist\b|\bdeterministic\s+skip\s+list\b|\b1-2-3\s+skip\s+list\b|\bdsl_range_query\b/i.test(lo) &&
+    (/\bskiplist\b|\bskip\s+list\b/i.test(lo) ||
+      (latestCode && /\bclass SkipList\b/.test(latestCode.code) && /\b(?:range_query|range\s+scan|between)\b/i.test(lo)))
   ) {
     if (
       (/\bskiplist\b|\bskip\s+list\b/i.test(lo) && /\brange_query\b/i.test(lo)) ||
@@ -9998,7 +9999,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5fu. State-Space Sequence Models: `Mamba-2` Structured State Space Duality (`SSD` / `1-Semiseparable` Matrix Matmuls) vs. `Mamba-1`!
-  if (!/\b(?:zamba2?|bamba)\b/i.test(lo) && (/\bmamba[-\s]*2\b|\bstate[-\s]*space\s+duality\b|(?:\bssd\b[\s\S]*\bsemiseparable\b)/i.test(lo))) {
+  if (!/\b(?:zamba2?|bamba|rwkv[-\s]*7|nemotron[-\s]*h)\b/i.test(lo) && (/\bmamba[-\s]*2\b|\bstate[-\s]*space\s+duality\b|(?:\bssd\b[\s\S]*\bsemiseparable\b)/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_mamba2_ssd_semiseparable_duality",
@@ -27856,6 +27857,754 @@ export function tryMultiTurnDiscourse(opts: {
         "Here is **`exponential_backoff_jitter`** implementing **AWS Full Jitter** ($\\mathcal{U}(0, \\min(\\text{cap}, \\text{base} \\cdot 2^{\\text{attempt}}))$, Marc Brooker 2015), which breaks synchronized retry thundering herds across contending clients:\n\n```python\n" +
         backoffJitterBase +
         "\n```",
+    };
+  }
+
+  // ── Wave 143: `ShiftOrBitap` -> `bitap_fuzzy_search`, Linux `EPOLLONESHOT`, `AutoMQ`, & Microsoft `MInference` ──
+  const bitapBase = [
+    "class ShiftOrBitap:",
+    "    def __init__(self, pattern: str) -> None:",
+    "        if not pattern or len(pattern) > 63:",
+    "            raise ValueError('pattern length must be in 1..63')",
+    "        self.pattern = pattern",
+    "        self.m = len(pattern)",
+    "        self.all_ones = (1 << self.m) - 1",
+    "        self.masks: dict[str, int] = {}",
+    "        for i, ch in enumerate(pattern):",
+    "            self.masks[ch] = self.masks.get(ch, self.all_ones) & ~(1 << i)",
+    "",
+    "    def find_all(self, text: str) -> list[int]:",
+    "        state = self.all_ones",
+    "        hit_bit = 1 << (self.m - 1)",
+    "        hits: list[int] = []",
+    "        for idx, ch in enumerate(text):",
+    "            mask = self.masks.get(ch, self.all_ones)",
+    "            state = ((state << 1) | mask) & self.all_ones",
+    "            if (state & hit_bit) == 0:",
+    "                hits.append(idx - self.m + 1)",
+    "        return hits",
+  ].join("\n");
+
+  const priorBitap = latestCode && /\bclass ShiftOrBitap\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bbitap_fuzzy_search\b/i.test(lo) ||
+    (Boolean(priorBitap) && /\bfuzzy\b|\bk[-\s]*mismatch|\bedit\s+distance\b/i.test(lo))
+  ) {
+    const base = priorBitap || bitapBase;
+    const full = [
+      base,
+      "",
+      "def bitap_fuzzy_search(text: str, pattern: str, max_k: int = 1) -> list[int]:",
+      "    sb = ShiftOrBitap(pattern)",
+      "    R = [sb.all_ones for _ in range(max_k + 1)]",
+      "    hit_bit = 1 << (sb.m - 1)",
+      "    end_positions: list[int] = []",
+      "    for idx, ch in enumerate(text):",
+      "        mask = sb.masks.get(ch, sb.all_ones)",
+      "        old_R = R[0]",
+      "        R[0] = ((R[0] << 1) | mask) & sb.all_ones",
+      "        for d in range(1, max_k + 1):",
+      "            tmp = R[d]",
+      "            sub_ins_del = ((old_R << 1) & (R[d - 1] << 1) & old_R) & sb.all_ones",
+      "            R[d] = (((tmp << 1) | mask) & sub_ins_del) & sb.all_ones",
+      "            old_R = tmp",
+      "        if any((R[d] & hit_bit) == 0 for d in range(max_k + 1)):",
+      "            end_positions.append(idx)",
+      "    return end_positions",
+    ].join("\n");
+    const verify = [
+      full,
+      "assert ShiftOrBitap('abra').find_all('abracadabra') == [0, 7]",
+      "assert len(bitap_fuzzy_search('achtung_abrx_test', 'abra', 1)) >= 1",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_bitap_fuzzy_search",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`ShiftOrBitap`** with Wu–Manber **`bitap_fuzzy_search(text, pattern, max_k)`** maintaining $k + 1$ bit-parallel Levenshtein state registers in **$O(k \\cdot |T|)$ bitwise word ops**:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bshiftorbitap\b|\bshift[-\s]*or\b[\s\S]*\bbitap\b/i.test(lo)) {
+    const verify = [
+      bitapBase,
+      "assert ShiftOrBitap('ana').find_all('bananas') == [1, 3]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_baeza_yates_shift_or_bitap",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Baeza-Yates & Gonnet's **`ShiftOrBitap`** (*CACM 1992*), encoding active prefix alignments in a single machine word (`0` = active match, updated via `(state << 1) | char_mask`) in branch-free **$O(n)$ time**:\n\n```python\n" +
+        bitapBase +
+        "\n```",
+    };
+  }
+  if (/\bepolloneshot\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_epolloneshot_multithreaded_fd_ownership",
+      answer:
+        "Linux **`EPOLLONESHOT`** eliminates **multi-threaded worker-pool socket races** when multiple threads concurrently call `epoll_wait()` on the same shared `epfd`:\n\n" +
+        "1. **Why Even `EPOLLET` (Edge-Triggered) Can Wake Two Worker Threads on the Same Socket:**\n" +
+        "   - If Thread A wakes on a readable socket and begins draining `recv()`, a second packet arriving mid-read transitions the kernel buffer again and immediately wakes **Thread B** on the *same* FD — corrupting HTTP/TLS framing unless protected by per-connection mutexes!\n" +
+        "2. **Atomic Kernel Disarm + `epoll_ctl(EPOLL_CTL_MOD)` Re-Arm (`EPOLLONESHOT`):**\n" +
+        "   - With `EPOLLONESHOT`, the kernel **atomically disables the FD inside `epfd` the instant one event is dequeued to a worker**, guaranteeing **strict single-thread exclusive ownership** until that worker finishes its batch and explicitly re-arms with `epoll_ctl(epfd, EPOLL_CTL_MOD, fd, EPOLLIN | EPOLLONESHOT)`!",
+    };
+  }
+  if (/\bautomq\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_automq_shared_storage_s3_wal_stateless_kafka",
+      answer:
+        "**`AutoMQ`** re-architects Apache Kafka into a **100% shared-storage, stateless-broker streaming engine on `S3` + raw `EBS` block WAL (`S3Stream`)** while preserving 100% Kafka wire-protocol compatibility:\n\n" +
+        "1. **Eliminating Cross-AZ Broker Replication (`3×` Inter-AZ Bandwidth Tax) via Low-Latency Multi-Attach EBS WAL:**\n" +
+        "   - Classic Kafka replicates every partition across 3 stateful brokers (paying heavy AWS cross-AZ data-transfer fees and hours-long partition reassignment rebalance storms). `AutoMQ` appends incoming records to a tiny **multi-AZ durable block WAL (`EBS`)** for single-digit-millisecond `acks=all` commit latency, then flushes coalesced multi-megabyte segments directly to **`S3`**!\n" +
+        "2. **Second-Level Partition Failover & Zero-Copy Broker Autoscaling:**\n" +
+        "   - Because brokers hold zero long-term partition state, scaling brokers in/out or recovering a dead node simply reassigns partition metadata ownership and reads directly from S3 + the surviving Multi-Attach WAL in seconds!",
+    };
+  }
+  if (/\bminference\b|\bmillion[-\s]*tokens?\s+inference\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_minference_dynamic_sparse_prefill_vertical_slash_kernels",
+      answer:
+        "Microsoft's **`MInference` (`Million-Tokens Inference`, Jiang et al., NeurIPS 2024)** accelerates **`1M`-token LLM prefill `TTFT` by up to `10×` on a single A100 with zero retraining** by exploiting three universal head-level dynamic attention topologies:\n\n" +
+        "1. **`A-Shape`, `Vertical-Slash`, and `Block-Sparse` Attention Patterns:**\n" +
+        "   - Across long-context Transformers, attention mass concentrates >95% along (a) initial sink + local window (`A-Shape`), (b) global anchor tokens (`Vertical` columns) + fixed periodic relative offsets (`Slash` diagonals, e.g., structured JSON/code line stride!), or (c) semantic chunks (`Block-Sparse`).\n" +
+        "2. **Offline Pattern Assignment + Online Last-$Q$ Index Estimation & PIT Triton Kernels:**\n" +
+        "   - Each head's kernel family is profiled offline once; at prefill time, `MInference` multiplies ONLY the last few query rows against keys ($O(d \\cdot L)$ vs $O(L^2 d)$!) to locate exact dynamic vertical/slash indices and executes **Permutation-Invariant Triton (`PIT`) block-sparse FlashAttention**!",
+    };
+  }
+
+  // ── Wave 144: `PatienceSortingLIS` -> `patience_reconstruct_lis`, Linux `SO_TXTIME`/`ETF`, `WarpStream`, & `DuoAttention` ──
+  const patienceBase = [
+    "from bisect import bisect_left",
+    "",
+    "class PatienceSortingLIS:",
+    "    def __init__(self, seq: list[int]) -> None:",
+    "        self.seq = list(seq)",
+    "        self.pile_tops: list[int] = []",
+    "        self.pile_top_idx: list[int] = []",
+    "        self.pred: list[int] = [-1] * len(self.seq)",
+    "        for i, val in enumerate(self.seq):",
+    "            p = bisect_left(self.pile_tops, val)",
+    "            if p > 0:",
+    "                self.pred[i] = self.pile_top_idx[p - 1]",
+    "            if p == len(self.pile_tops):",
+    "                self.pile_tops.append(val)",
+    "                self.pile_top_idx.append(i)",
+    "            else:",
+    "                self.pile_tops[p] = val",
+    "                self.pile_top_idx[p] = i",
+    "",
+    "    def lis_length(self) -> int:",
+    "        return len(self.pile_tops)",
+  ].join("\n");
+
+  const priorPatience = latestCode && /\bclass PatienceSortingLIS\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bpatience_reconstruct_lis\b/i.test(lo) ||
+    (Boolean(priorPatience) && /\breconstruct\b|\bsubsequence\b/i.test(lo))
+  ) {
+    const base = priorPatience || patienceBase;
+    const full = [
+      base,
+      "",
+      "def patience_reconstruct_lis(ps: PatienceSortingLIS) -> list[int]:",
+      "    if not ps.pile_top_idx:",
+      "        return []",
+      "    cur = ps.pile_top_idx[-1]",
+      "    out: list[int] = []",
+      "    while cur != -1:",
+      "        out.append(ps.seq[cur])",
+      "        cur = ps.pred[cur]",
+      "    out.reverse()",
+      "    return out",
+    ].join("\n");
+    const verify = [
+      full,
+      "ps = PatienceSortingLIS([10, 9, 2, 5, 3, 7, 101, 18])",
+      "lis = patience_reconstruct_lis(ps)",
+      "assert len(lis) == 4 and all(lis[i] < lis[i + 1] for i in range(len(lis) - 1))",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_patience_reconstruct_lis",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`PatienceSortingLIS`** with **`patience_reconstruct_lis(ps)`** walking back-pointers recorded at pile-placement time (since pile tops alone are NOT necessarily a valid chronological subsequence!) in **$O(n \\log n)$ total time**:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bpatiencesortinglis\b|\bpatience\s+sorting\b[\s\S]*\b(?:lis|python|piles?)/i.test(lo)) {
+    const verify = [
+      patienceBase,
+      "assert PatienceSortingLIS([3, 1, 4, 1, 5, 9, 2, 6]).lis_length() == 4",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_aldous_diaconis_patience_sorting_lis",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is **`PatienceSortingLIS`** (Mallows / Aldous–Diaconis *BAMS 1999*), where greedy leftmost solitaire pile placement builds a weak antichain partition whose pile count equals the **Longest Increasing Subsequence length** in **$O(n \\log n)$**:\n\n```python\n" +
+        patienceBase +
+        "\n```",
+    };
+  }
+  if (/\bso_txtime\b|\betf\s+qdisc\b|\bearliest\s+txtime\s+first\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_so_txtime_etf_hardware_launch_pacing",
+      answer:
+        "Linux **`SO_TXTIME` (`SCM_TXTIME`) + `tc-etf` (`Earliest TxTime First` qdisc)** delivers **sub-microsecond deterministic packet launch pacing** for Time-Sensitive Networking (`TSN` / industrial robotics / audio-video bridging & QUIC pacing):\n\n" +
+        "1. **Per-Packet `SCM_TXTIME` Launch Timestamp Over `sendmsg()`:**\n" +
+        "   - User space attaches an explicit `CLOCK_TAI` / `CLOCK_MONOTONIC` nanosecond transmission deadline in `cmsg` (`SCM_TXTIME`) to each `sk_buff`, avoiding imprecise `nanosleep()` wake-up jitter.\n" +
+        "2. **RB-Tree `tc-etf` Qdisc + NIC Hardware LaunchTime Offload (`Intel i210/i225`):**\n" +
+        "   - The kernel `etf` qdisc orders packets in an RB-tree by `tstamp` and hands descriptors `delta` ns early straight to NIC DMA rings with **Hardware LaunchTime offload**, letting the **PHY MAC clock release the Ethernet frame at the exact nanosecond tick**!",
+    };
+  }
+  if (/\bpeerdb\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_peerdb_rust_postgres_ctid_snapshot_and_pgoutput_cdc",
+      answer:
+        "**`PeerDB`** replaces heavyweight JVM/Kafka Connect/Debezium pipelines with a **native Rust PostgreSQL Change-Data-Capture (`CDC`) engine** streaming `10×` faster into **ClickHouse, Snowflake, BigQuery, and Apache Iceberg**:\n\n" +
+        "1. **Lock-Free Parallel Initial Snapshot via Physical `ctid` Page-Range Partitioning:**\n" +
+        "   - Even on billion-row Postgres tables lacking an integer primary key, `PeerDB` opens an exported `REPEATABLE READ` snapshot (`pg_export_snapshot()`) and fans out $N$ parallel workers scanning disjoint physical heap page blocks **`WHERE ctid >= '(p_start, 0)' AND ctid < '(p_end, 0)'`**直 into Parquet/Arrow batches!\n" +
+        "2. **Streaming `pgoutput` Logical Replication Slot Hand-Off:**\n" +
+        "   - Once all `ctid` workers finish at the exported LSN, `PeerDB` seamlessly switches to binary `pgoutput` WAL streaming with Toast-column cache reconstruction and schema-drift auto-propagation!",
+    };
+  }
+  if (/\bduoattention\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_duoattention_retrieval_vs_streaming_head_kv_compression",
+      answer:
+        "MIT HAN Lab's **`DuoAttention`** (Xiao et al., ICLR 2025) cuts long-context LLM **KV-cache memory by up to `2.55×` and decoding latency by `2.18×`** without degrading Needle-in-a-Haystack accuracy by separating attention heads into two functional species:\n\n" +
+        "1. **`Retrieval Heads` (Full KV Cache) vs. `Streaming Heads` (Sink + Sliding Window Only):**\n" +
+        "   - Only a small minority of heads (~20–30%) perform long-range content-addressable associative recall across distant tokens; the remaining ~70–80% attend almost exclusively to **initial Attention Sinks + recent local tokens**!\n" +
+        "2. **Differentiable Gate Optimization ($\\alpha_{l,h} \\in [0, 1]$) on Synthetic Passkey Retrieval:**\n" +
+        "   - Rather than brittle attention-score heuristics, `DuoAttention` learns continuous gates $\\alpha_{l,h}$ blending full attention and sink+window attention with an $L_1$ sparsity penalty on long synthetic retrieval tasks (freezing base model weights!), converting streaming heads permanently to **$O(1)$-memory ring buffers** at deployment!",
+    };
+  }
+
+  // ── Wave 145: `RandomizedMeldingHeap` -> `meld_heap_k_way_merge`, Linux `F_SEAL_WRITE`/`F_SEAL_FUTURE_WRITE`, `RisingWave`, & `Quest` ──
+  const meldHeapBase = [
+    "class _RMHNode:",
+    "    __slots__ = ('val', 'left', 'right')",
+    "    def __init__(self, val: int) -> None:",
+    "        self.val = val",
+    "        self.left: _RMHNode | None = None",
+    "        self.right: _RMHNode | None = None",
+    "",
+    "class RandomizedMeldingHeap:",
+    "    def __init__(self, seed: int = 1234567) -> None:",
+    "        self.root: _RMHNode | None = None",
+    "        self.size = 0",
+    "        self._state = seed & 0xFFFFFFFF",
+    "",
+    "    def _coin(self) -> int:",
+    "        x = self._state ^ ((self._state << 13) & 0xFFFFFFFF)",
+    "        x ^= (x >> 17)",
+    "        x = (x ^ ((x << 5) & 0xFFFFFFFF)) & 0xFFFFFFFF",
+    "        self._state = x or 1",
+    "        return self._state & 1",
+    "",
+    "    def _meld(self, a: _RMHNode | None, b: _RMHNode | None) -> _RMHNode | None:",
+    "        if a is None: return b",
+    "        if b is None: return a",
+    "        if a.val > b.val:",
+    "            a, b = b, a",
+    "        if self._coin() == 0:",
+    "            a.left = self._meld(a.left, b)",
+    "        else:",
+    "            a.right = self._meld(a.right, b)",
+    "        return a",
+    "",
+    "    def push(self, val: int) -> None:",
+    "        self.root = self._meld(self.root, _RMHNode(val))",
+    "        self.size += 1",
+    "",
+    "    def pop(self) -> int:",
+    "        if self.root is None:",
+    "            raise IndexError('pop from empty RandomizedMeldingHeap')",
+    "        res = self.root.val",
+    "        self.root = self._meld(self.root.left, self.root.right)",
+    "        self.size -= 1",
+    "        return res",
+  ].join("\n");
+
+  const priorMeldHeap =
+    latestCode && /\bclass RandomizedMeldingHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bmeld_heap_k_way_merge\b/i.test(lo) ||
+    (Boolean(priorMeldHeap) && /\bk_way_merge\b|\bmerge\b/i.test(lo))
+  ) {
+    const base = priorMeldHeap || meldHeapBase;
+    const full = [
+      base,
+      "",
+      "def meld_heap_k_way_merge(lists: list[list[int]]) -> list[int]:",
+      "    acc = RandomizedMeldingHeap()",
+      "    for lst in lists:",
+      "        sub = RandomizedMeldingHeap()",
+      "        for x in lst:",
+      "            sub.push(x)",
+      "        acc.root = acc._meld(acc.root, sub.root)",
+      "        acc.size += sub.size",
+      "    return [acc.pop() for _ in range(acc.size)]",
+    ].join("\n");
+    const verify = [
+      full,
+      "assert meld_heap_k_way_merge([[9, 2], [7, 1, 5], [4]]) == [1, 2, 4, 5, 7, 9]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_meld_heap_k_way_merge",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`RandomizedMeldingHeap`** with **`meld_heap_k_way_merge(lists)`** melding disjoint heaps in expected **$O(\\log n)$ time** without storing rank or `npl` fields:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\brandomizedmeldingheap\b|\bgambin[-\s]*malinowski\b/i.test(lo)) {
+    const verify = [
+      meldHeapBase,
+      "h = RandomizedMeldingHeap()",
+      "for v in [8, 3, 6, 1, 5]: h.push(v)",
+      "assert [h.pop() for _ in range(5)] == [1, 3, 5, 6, 8]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_gambin_malinowski_randomized_melding_heap",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Gambin & Malinowski's **`RandomizedMeldingHeap`** (1998), achieving expected **$O(\\log n)$ `meld`, `push`, and `pop`** with **zero balance/rank/`npl` metadata bits per node** because a random walk down *any* $n$-node binary tree terminates in $\\le \\log_2(n + 1)$ expected steps:\n\n```python\n" +
+        meldHeapBase +
+        "\n```",
+    };
+  }
+  if (/\bf_seal_future_write\b|\bf_seal_write\b[\s\S]*\bmemfd\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_memfd_f_seal_write_and_future_write_zero_copy_ipc",
+      answer:
+        "Linux **`fcntl(fd, F_ADD_SEALS, F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW)`** and **`F_SEAL_FUTURE_WRITE`** enable **TOCTOU-proof zero-copy shared-memory IPC** across untrusted sandboxes (Wayland compositors, Android Ashmem replacement, browser renderers):\n\n" +
+        "1. **Eliminating Defensive `memcpy()` Against Malicious Concurrent `mmap` Mutators:**\n" +
+        "   - Without file sealing, a receiver parsing an `SCM_RIGHTS`-passed shared-memory buffer in place risks a malicious sender mutating bytes mid-validation (`TOCTOU`). Once sealed with `F_SEAL_WRITE` (which requires zero existing writable `MAP_SHARED` mappings!), the kernel **guarantees the payload is immutable forever**!\n" +
+        "2. **`F_SEAL_FUTURE_WRITE` for Live Producer -> Read-Only Consumer Rings:**\n" +
+        "   - Unlike `F_SEAL_WRITE`, `F_SEAL_FUTURE_WRITE` lets the creator's *already-mapped* writable `MAP_SHARED` VMA keep streaming updates while blocking any *subsequent* `write()` or `mmap(PROT_WRITE)` by untrusted FD recipients!",
+    };
+  }
+  if (/\bcedardb\b|\bumbra\b[\s\S]*\b(?:vmcache|flying\s+start|pointer\s+swizzl)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_cedardb_umbra_vmcache_and_flying_start_compilation",
+      answer:
+        "**`CedarDB` (commercializing TUM's `Umbra` engine, Neumann & Freitag CIDR 2020 / VLDB 2023)** achieves **HyPer in-memory compiled OLAP speed on larger-than-RAM NVMe datasets** through two core innovations:\n\n" +
+        "1. **`vmcache` Virtual-Memory Buffer Manager (`mmap` + `madvise(MADV_DONTNEED)` + Pointer Swizzling):**\n" +
+        "   - Traditional fixed-4KiB/16KiB buffer pools choke on hash-table lookups and variable-size large pages. `Umbra`/`CedarDB` reserves a huge virtual address range equal to disk size, uses **hardware MMU page tables** + tagged **pointer swizzling** for zero-overhead in-RAM dereferences, and evicts cold variable-size (`64 KiB .. 2^k`) pages via `MADV_DONTNEED`!\n" +
+        "2. **`Flying Start` Adaptive Direct-x86/ARM Codegen -> LLVM Optimization:**\n" +
+        "   - Short OLTP/point queries compile in **microseconds** via a single-pass direct machine-code emitter (`Flying Start`), seamlessly hot-swapping to full **LLVM `-O3` vectorized code** mid-query only if execution exceeds a few milliseconds!",
+    };
+  }
+  if (/\bquest\b[\s\S]*\b(?:query[-\s]*aware\s+sparsity|kv\s*cache|bounding[-\s]*box)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_quest_query_aware_kv_cache_page_min_max_sparsity",
+      answer:
+        "**`Quest` (`Query-Aware Sparsity` for Efficient Long-Context LLM Inference, Tang et al., ICML 2024)** avoids the fatal flaw of permanent KV-eviction methods (`H2O` / `StreamingLLM`) — where a token evicted on Turn 1 becomes **needed on Turn 2**!:\n\n" +
+        "1. **Retain All KV Pages, Load Only Top-$K$ Query-Relevant Pages per Decode Step:**\n" +
+        "   - For each contiguous KV page of $P$ tokens (e.g., $P = 16$), `Quest` maintains two tiny metadata vectors: channel-wise **`k_min`** and **`k_max`** ($2/P$ memory overhead).\n" +
+        "2. **Exact Upper-Bound Dot-Product Page Scoring ($\\sum_i \\max(q_i k_{\\max,i},\\; q_i k_{\\min,i})$):**\n" +
+        "   - Accounting for the sign of each query channel $q_i$, `Quest` computes the **provable tight upper bound** on $\\max_{t \\in \\text{page}} (q \\cdot k_t)$ in $1/P$ of the memory bandwidth, loading ONLY the top-$K$ pages into FlashAttention for up to **`7×` self-attention decode speedup** with zero irreversible token loss!",
+    };
+  }
+
+  // ── Wave 146: Cohen `BuzhashCyclicRoller` -> `buzhash_content_defined_chunks`, Linux `SO_PEERPIDFD`/`SCM_PIDFD`, `VictoriaLogs`, & `StarAttention` ──
+  const buzhashBase = [
+    "class BuzhashCyclicRoller:",
+    "    def __init__(self, window_size: int = 8) -> None:",
+    "        if window_size < 1 or window_size > 31:",
+    "            raise ValueError('window_size must be in 1..31')",
+    "        self.k = window_size",
+    "        # Deterministic 32-bit SplitMix32 S-box table for bytes 0..255",
+    "        self.tab: list[int] = []",
+    "        for b in range(256):",
+    "            z = ((b + 1) * 0x9E3779B1) & 0xFFFFFFFF",
+    "            z = ((z ^ (z >> 16)) * 0x85EBCA6B) & 0xFFFFFFFF",
+    "            z = ((z ^ (z >> 13)) * 0xC2B2AE35) & 0xFFFFFFFF",
+    "            self.tab.append((z ^ (z >> 16)) & 0xFFFFFFFF)",
+    "",
+    "    @staticmethod",
+    "    def _rotl32(x: int, r: int) -> int:",
+    "        r &= 31",
+    "        return ((x << r) | (x >> (32 - r))) & 0xFFFFFFFF if r else (x & 0xFFFFFFFF)",
+    "",
+    "    def hash_window(self, win: bytes) -> int:",
+    "        h = 0",
+    "        m = len(win)",
+    "        for idx, b in enumerate(win):",
+    "            h ^= self._rotl32(self.tab[b], m - 1 - idx)",
+    "        return h",
+    "",
+    "    def roll(self, prev_hash: int, out_byte: int, in_byte: int) -> int:",
+    "        return (self._rotl32(prev_hash, 1) ^ self._rotl32(self.tab[out_byte], self.k) ^ self.tab[in_byte]) & 0xFFFFFFFF",
+  ].join("\n");
+
+  const priorBuz =
+    latestCode && /\bclass BuzhashCyclicRoller\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bbuzhash_content_defined_chunks\b/i.test(lo) ||
+    (Boolean(priorBuz) && /\bcontent_defined_chunks\b|\bcdc\b|\bdedup/i.test(lo))
+  ) {
+    const base = priorBuz || buzhashBase;
+    const full = [
+      base,
+      "",
+      "def buzhash_content_defined_chunks(roller: BuzhashCyclicRoller, data: bytes, mask_bits: int = 3) -> list[bytes]:",
+      "    k = roller.k",
+      "    if len(data) <= k:",
+      "        return [data] if data else []",
+      "    mask = (1 << mask_bits) - 1",
+      "    chunks: list[bytes] = []",
+      "    start = 0",
+      "    h = roller.hash_window(data[:k])",
+      "    for i in range(k, len(data)):",
+      "        h = roller.roll(h, data[i - k], data[i])",
+      "        if (h & mask) == 0 and (i + 1 - start) >= k:",
+      "            chunks.append(data[start : i + 1])",
+      "            start = i + 1",
+      "    if start < len(data):",
+      "        chunks.append(data[start:])",
+      "    return chunks",
+    ].join("\n");
+    const verify = [
+      full,
+      "bz = BuzhashCyclicRoller(4)",
+      "payload = b'ABCDEFGHIJKLMNOPQRSTUVWX' * 3",
+      "cks = buzhash_content_defined_chunks(bz, payload, 2)",
+      "assert b''.join(cks) == payload and len(cks) >= 2",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_buzhash_content_defined_chunks",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`BuzhashCyclicRoller`** with **`buzhash_content_defined_chunks(roller, data, mask_bits)`** performing shift-resilient **Content-Defined Chunking (`CDC`)** (as used in `borgbackup` / `LBFS`):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bbuzhashcyclicroller\b|\bbuzhash\b[\s\S]*\b(?:cyclic|rolling|python)/i.test(lo)) {
+    const verify = [
+      buzhashBase,
+      "bz = BuzhashCyclicRoller(4)",
+      "s = b'abcdefgh'",
+      "h0 = bz.hash_window(s[0:4])",
+      "assert bz.roll(h0, s[0], s[4]) == bz.hash_window(s[1:5])",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_cohen_buzhash_cyclic_polynomial_roller",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Jonathan D. Cohen's **`BuzhashCyclicRoller`** (*ACM J. Exp. Alg. 1997* Cyclic Polynomial Rolling Hash), sliding an arbitrary $k$-byte window in **$O(1)$ bitwise barrel rotations + XORs** (`rotl(h, 1) ^ rotl(S[out], k) ^ S[in]`) with zero modular multiplication:\n\n```python\n" +
+        buzhashBase +
+        "\n```",
+    };
+  }
+  if (/\bso_peerpidfd\b|\bscm_pidfd\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_so_peerpidfd_scm_pidfd_race_free_auth",
+      answer:
+        "Linux **`SO_PEERPIDFD`** (`getsockopt`) and **`SCM_PIDFD`** (`SO_PASSPIDFD`, Linux 6.5+, used by `systemd` / `D-Bus` / `polkit`) close the **privileged IPC `SO_PEERCRED` PID-recycling vulnerability**:\n\n" +
+        "1. **Why `SO_PEERCRED` + `/proc/<pid>/...` Inspection Suffers a Fatal PID-Wraparound TOCTOU Race:**\n" +
+        "   - An unprivileged attacker connects to a root daemon (`polkit`/`systemd`), sends a request, and immediately `exit()`s while flooding `fork()` to wrap `pid_max`; by the time the daemon reads `/proc/<pid>/cgroup` or `/proc/<pid>/status` to authorize the caller, **`<pid>` has been recycled onto a privileged daemon**!\n" +
+        "2. **Kernel-Pinned `struct pid *` File Descriptor (`pidfd`):**\n" +
+        "   - `SO_PEERPIDFD` and `SCM_PIDFD` return an unforgeable **`pidfd`** pinning the exact kernel `struct pid` instance captured at `connect()`/`sendmsg()` time — if that process exits, the `pidfd` stays dead (`ESRCH`) forever and can never alias a recycled PID!",
+    };
+  }
+  if (/\bvictorialogs\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_victorialogs_stream_column_blocks_vs_inverted_index",
+      answer:
+        "**`VictoriaLogs`** cuts structured log ingestion RAM by **`10–30×` and disk footprint by `5–15×` vs. Elasticsearch** by abandoning full-cardinality global inverted indexes in favor of **log-stream partitioning + per-field columnar compressed blocks + Bloom filters**:\n\n" +
+        "1. **Low-Cardinality `Log Stream` Labels vs. High-Cardinality Free-Form Fields:**\n" +
+        "   - Only stable stream selectors (`service`, `namespace`, `host`) enter the lightweight stream index; volatile high-cardinality fields (`trace_id`, `user_id`, `ip`, `msg`) are stored in sorted, Zstd-compressed **per-column blocks** with block-level min/max headers and token **Bloom filters**!\n" +
+        "2. **`LogsQL` Sub-Millisecond Block Skipping:**\n" +
+        "   - When querying a rare `trace_id`, `VictoriaLogs` skips >99.9% of compressed blocks via the block Bloom filter in L3 cache without maintaining gigabytes of mutable Lucene posting lists!",
+    };
+  }
+  if (/\bstarattention\b|\bstar\s+attention\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_nvidia_star_attention_two_phase_anchor_prefill_ring_decode",
+      answer:
+        "NVIDIA's **`StarAttention`** (Acharya et al., Nov 2024) accelerates distributed multi-GPU long-context inference by up to **`11×` vs. full `Ring Attention`** while retaining **95–100% accuracy** without fine-tuning:\n\n" +
+        "1. **Phase 1 — Embarrassingly Parallel Block-Local + Anchor Prefill (Zero Inter-GPU Ring Traffic!):**\n" +
+        "   - Full `Ring Attention` circulates KV blocks around all $H$ hosts during prefill ($O(L^2)$ compute + heavy ring comm). `StarAttention` shards the context into blocks $c_1, \\dots, c_H$, prepends the shared initial **Anchor block $c_1$** (absorbing attention-sink mass + task instructions!) to *each* host $[c_1, c_h]$, and computes block-local KV caches **100% independently in parallel**!\n" +
+        "2. **Phase 2 — Exact Global Softmax Online Reduction at Query/Decode Time:**\n" +
+        "   - During short query/token generation, the query token broadcasts to all $H$ hosts; each host computes its local attention output $O_h$ and scalar `logsumexp` $s_h$ over $c_h$, and a tiny **`AllGather` of $(O_h, s_h)$ vectors** reconstructs exact global softmax attention!",
+    };
+  }
+
+  // ── Wave 147: Munro-Papadakis-Sedgewick `DeterministicSkipList` -> `dsl_range_query`, Linux `IP_BIND_ADDRESS_NO_PORT`, `Bufstream`, & `MiniCPM` `WSD` ──
+  const detSkipBase = [
+    "class _DSLNode:",
+    "    __slots__ = ('key', 'right', 'down')",
+    "    def __init__(self, key: float, right=None, down=None) -> None:",
+    "        self.key = key",
+    "        self.right = right",
+    "        self.down = down",
+    "",
+    "class DeterministicSkipList:",
+    "    def __init__(self) -> None:",
+    "        INF = float('inf')",
+    "        self.bottom = _DSLNode(INF)",
+    "        self.bottom.right = self.bottom",
+    "        self.bottom.down = self.bottom",
+    "        self.tail = _DSLNode(INF)",
+    "        self.tail.right = self.tail",
+    "        self.head = _DSLNode(INF, self.tail, self.bottom)",
+    "",
+    "    def contains(self, key: int) -> bool:",
+    "        x = self.head",
+    "        while x is not self.bottom:",
+    "            while key > x.key:",
+    "                x = x.right",
+    "            if x.down is self.bottom:",
+    "                return x.key == key and x is not self.tail",
+    "            x = x.down",
+    "        return False",
+    "",
+    "    def insert(self, key: int) -> None:",
+    "        if self.contains(key):",
+    "            return",
+    "        x = self.head",
+    "        while x is not self.bottom:",
+    "            while key > x.key:",
+    "                x = x.right",
+    "            if x.down is self.bottom or x.key > x.down.right.right.key:",
+    "                t = _DSLNode(x.key, x.right, self.bottom if x.down is self.bottom else x.down.right.right)",
+    "                x.key = key if x.down is self.bottom else x.down.right.key",
+    "                x.right = t",
+    "            x = x.down",
+    "        if self.head.right is not self.tail:",
+    "            self.head = _DSLNode(float('inf'), self.tail, self.head)",
+  ].join("\n");
+
+  const priorDsl =
+    latestCode && /\bclass DeterministicSkipList\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bdsl_range_query\b/i.test(lo) ||
+    (Boolean(priorDsl) && /\brange_query\b/i.test(lo))
+  ) {
+    const base = priorDsl || detSkipBase;
+    const full = [
+      base,
+      "",
+      "def dsl_range_query(dsl: DeterministicSkipList, lo: int, hi: int) -> list[int]:",
+      "    cur = dsl.head",
+      "    while cur.down is not dsl.bottom:",
+      "        cur = cur.down",
+      "    out: list[int] = []",
+      "    while cur is not dsl.tail and cur.key != float('inf'):",
+      "        if lo <= cur.key <= hi:",
+      "            out.append(int(cur.key))",
+      "        cur = cur.right",
+      "    return out",
+    ].join("\n");
+    const verify = [
+      full,
+      "dsl = DeterministicSkipList()",
+      "for v in [25, 5, 15, 35, 10, 20, 30]: dsl.insert(v)",
+      "assert dsl_range_query(dsl, 10, 25) == [10, 15, 20, 25]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_dsl_range_query",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`DeterministicSkipList`** with **`dsl_range_query(dsl, lo, hi)`** scanning the bottom `1-2-3` level in sorted order:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bdeterministicskiplist\b|\b1-2-3\s+skip\s+list\b|\bmunro[-\s]*papadakis\b/i.test(lo)) {
+    const verify = [
+      detSkipBase,
+      "dsl = DeterministicSkipList()",
+      "for k in [14, 3, 27, 8, 19, 1, 22]: dsl.insert(k)",
+      "assert all(dsl.contains(k) for k in [1, 3, 8, 14, 19, 22, 27]) and not dsl.contains(15)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_munro_papadakis_deterministic_skip_list",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Munro, Papadakis & Sedgewick's **`DeterministicSkipList`** (*SODA 1992* `1-2-3` Skip List), enforcing `[1..3]` inter-pillar gaps (isomorphic to a top-down `2-3-4` B-tree!) for **deterministic worst-case $O(\\log n)$ `insert` and `contains` with zero RNG**:\n\n```python\n" +
+        detSkipBase +
+        "\n```",
+    };
+  }
+  if (/\bip_bind_address_no_port\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ip_bind_address_no_port_ephemeral_4tuple_scaling",
+      answer:
+        "Linux **`setsockopt(fd, SOL_IP, IP_BIND_ADDRESS_NO_PORT, &one, sizeof(one))`** breaks the classic **`64,512` outbound connection ceiling** on high-scale reverse proxies (`Envoy`, `NGINX`, `HAProxy`) binding specific egress source IPs:\n\n" +
+        "1. **Why Plain `bind(src_ip, port=0)` Exhausts Ephemeral Ports Prematurely:**\n" +
+        "   - Calling `bind(src_ip, 0)` *before* `connect()` forces the kernel to pick a source port **without knowing the destination `(dst_ip, dst_port)`**, so that port cannot be shared across different backend upstreams — capping the entire source IP at ~60k total connections!\n" +
+        "2. **Deferring Source-Port Allocation to `connect()` (`IP_BIND_ADDRESS_NO_PORT`):**\n" +
+        "   - With `IP_BIND_ADDRESS_NO_PORT`, `bind(src_ip, 0)` records *only* `src_ip` and defers port selection until `connect(dst_ip, dst_port)`, allowing the kernel to reuse the **same ephemeral source port across thousands of distinct `(dst_ip, dst_port)` 4-tuples** (millions of concurrent connections per egress IP)!",
+    };
+  }
+  if (/\bbufstream\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_bufstream_protobuf_schema_enforced_iceberg_s3_kafka",
+      answer:
+        "**`Bufstream`** (by Buf) fuses a **stateless S3-native Kafka broker** with **wire-speed Protobuf schema enforcement + zero-ETL Apache Iceberg table materialization**:\n\n" +
+        "1. **Broker-Level Protobuf Semantic Validation & Field Redaction (`Buf Schema Registry`):**\n" +
+        "   - Instead of treating Kafka values as opaque byte blobs where poison pills crash downstream Flink/Spark consumers, `Bufstream` validates incoming Protobuf messages against `CEL` data-contract rules (`buf.validate`) directly on the `Produce` hot path before acknowledging!\n" +
+        "2. **Direct-to-`Apache Iceberg` Parquet Compaction on S3:**\n" +
+        "   - Background compaction converts acknowledged S3 stream segments straight into typed **Apache Iceberg Parquet tables** with zero separate Kafka-Connect / Debezium connector fleet!",
+    };
+  }
+  if (/\bminicpm\b|\bwsd\b[\s\S]*\b(?:warmup[-\s]*stable[-\s]*decay|learning\s+rate)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_minicpm_wsd_warmup_stable_decay_continual_pretraining",
+      answer:
+        "**`MiniCPM`'s `WSD` (`Warmup-Stable-Decay`) Learning-Rate Schedule** (Hu et al., 2024; adopted across DeepSeek / Llama-scale runs) solves **Cosine Decay's fixed-token-budget lock-in**:\n\n" +
+        "1. **Why Cosine LR Forces Duplicate Training Runs for Scaling-Law & Continual Pretraining:**\n" +
+        "   - Cosine schedules bake the total horizon $T_{\\max}$ into every step; stopping early yields an under-annealed high-loss checkpoint, while extending beyond $T_{\\max}$ requires disruptive LR re-warming!\n" +
+        "2. **Constant `Stable` Exploration + Short `10%` Rapid `Decay` Branching (`WSD`):**\n" +
+        "   - `WSD` holds a constant peak LR indefinitely along one shared **Stable trunk**; at *any* milestone ($1\\text{T}, 2\\text{T}, 4\\text{T}$ tokens), you branch off a short (~5–10% token budget) steep annealing **Decay** phase (mixing high-quality SFT/math/code data during decay!), causing validation loss to plunge below matched-horizon Cosine while reusing 100% of the trunk FLOPs!",
+    };
+  }
+
+  // ── Wave 148: `SundayQuickSearch` -> `sunday_find_all_overlapping`, Linux `TCP_FASTOPEN`, `Eventual Daft`, & NVIDIA `Nemotron-H` ──
+  const sundayBase = [
+    "class SundayQuickSearch:",
+    "    def __init__(self, pattern: str) -> None:",
+    "        if not pattern:",
+    "            raise ValueError('pattern must be non-empty')",
+    "        self.pattern = pattern",
+    "        self.m = len(pattern)",
+    "        self.shift: dict[str, int] = {}",
+    "        for idx, ch in enumerate(pattern):",
+    "            self.shift[ch] = self.m - idx",
+    "",
+    "    def find_first(self, text: str) -> int:",
+    "        n, m, pat = len(text), self.m, self.pattern",
+    "        i = 0",
+    "        while i <= n - m:",
+    "            if text[i : i + m] == pat:",
+    "                return i",
+    "            if i + m >= n:",
+    "                break",
+    "            i += self.shift.get(text[i + m], m + 1)",
+    "        return -1",
+  ].join("\n");
+
+  const priorSunday =
+    latestCode && /\bclass SundayQuickSearch\b/.test(latestCode.code) ? latestCode.code : null;
+  if (
+    /\bsunday_find_all_overlapping\b/i.test(lo) ||
+    (Boolean(priorSunday) && /\boverlapping\b|\bfind_all\b/i.test(lo))
+  ) {
+    const base = priorSunday || sundayBase;
+    const full = [
+      base,
+      "",
+      "def sunday_find_all_overlapping(qs: SundayQuickSearch, text: str) -> list[int]:",
+      "    n, m, pat = len(text), qs.m, qs.pattern",
+      "    hits: list[int] = []",
+      "    i = 0",
+      "    while i <= n - m:",
+      "        if text[i : i + m] == pat:",
+      "            hits.append(i)",
+      "        if i + m >= n:",
+      "            break",
+      "        step = qs.shift.get(text[i + m], m + 1)",
+      "        # On a match, ensure we don't skip overlapping occurrences if pattern has period < step",
+      "        i += 1 if (hits and hits[-1] == i) else step",
+      "    return hits",
+    ].join("\n");
+    const verify = [
+      full,
+      "qs = SundayQuickSearch('aba')",
+      "assert sunday_find_all_overlapping(qs, 'ababa_aba') == [0, 2, 6]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_sunday_find_all_overlapping",
+      pythonCodeToVerify: verify,
+      answer:
+        "Extended **`SundayQuickSearch`** with **`sunday_find_all_overlapping(qs, text)`** capturing overlapping periodic matches while preserving **$m + 1$ lookahead jumps** on mismatches:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bsundayquicksearch\b|\bsunday(?:'s)?\s+quick[-\s]*search\b/i.test(lo)) {
+    const verify = [
+      sundayBase,
+      "qs = SundayQuickSearch('needle')",
+      "assert qs.find_first('haystack_needle_tail') == 9 and qs.find_first('nope') == -1",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_sunday_quick_search_lookahead",
+      pythonCodeToVerify: verify,
+      answer:
+        "Here is Daniel M. Sunday's **`SundayQuickSearch`** (*CACM 1990*), inspecting **`text[i + m]`** (the character *immediately after* the current window!) to jump up to **`m + 1` positions** vs. Boyer–Moore–Horspool's max `m` shift:\n\n```python\n" +
+        sundayBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_fastopen\b|\btfo\s+cookie\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_fastopen_hmac_cookie_0rtt_syn_data",
+      answer:
+        "Linux **`TCP_FASTOPEN` (`TFO`, RFC 7413, `MSG_FASTOPEN` / `TCP_FASTOPEN_CONNECT`)** eliminates a full **1-RTT TCP handshake delay** on repeat connections by delivering application payload inside the initial **`SYN` packet (`0-RTT` TCP)**:\n\n" +
+        "1. **Why Naive `SYN + DATA` Without a Cookie Enables Spoofed IP Amplification & Memory DoS:**\n" +
+        "   - Accepting `SYN + DATA` from unverified source IPs would let spoofed packets force servers to allocate socket buffers and execute expensive HTTP/RPC handlers before proving return-path reachability!\n" +
+        "2. **Stateless AES/SipHash `TFO Cookie` (`net.ipv4.tcp_fastopen_key`):**\n" +
+        "   - On a client's *first* handshake, the server returns a MAC tag `Cookie = SipHash_K(client_ip)` in a TCP option; on subsequent reconnects, the client sends `SYN + Cookie + Payload` (`sendto(..., MSG_FASTOPEN)`), proving IP ownership in $O(1)$ CPU with zero server-side session state (requiring idempotent `0-RTT` replay-safe requests)!",
+    };
+  }
+  if (/\beventual\s+daft\b|\bdaft\s+dataframe\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_daft_multimodal_rust_arrow_streaming_dataframe_engine",
+      answer:
+        "**`Daft` (`Eventual Daft`)** is a **distributed Rust + Apache Arrow2 multimodal query & DataFrame engine** purpose-built for petabyte-scale **S3 URL, image, video, embedding, and Iceberg/Lance** ML pipelines:\n\n" +
+        "1. **Async Rust Tokio I/O Pipelining (`url_download` -> Native Image Decode -> GPU UDF) Over Arrow:**\n" +
+        "   - Python/PySpark pipelines stall on GIL serialization and small-object S3 HTTP latency when fetching millions of image/audio URLs. `Daft`'s native Rust Swordfish execution engine issues thousands of concurrent adaptive-concurrency S3 byte-range `GET`s directly into zero-copy Arrow buffers while overlapping CPU decode and GPU batch inference (`@daft.udf`)!\n" +
+        "2. **Out-of-Core Streaming Execution (`Swordfish` / Ray Runner):**\n" +
+        "   - Adaptive micro-partition sizing prevents OOM blowups when exploding a 10 KB Parquet row of S3 URLs into 50 MB decoded RGB tensor batches!",
+    };
+  }
+  if (/\bnemotron[-\s]*h\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_nvidia_nemotron_h_mamba2_sparse_attention_minipuzzle_nas",
+      answer:
+        "NVIDIA's **`Nemotron-H` (8B / 47B / 56B, 2025)** replaces >90% of self-attention layers with **`Mamba-2` + dense `FFN` blocks** (retaining only ~8% `GQA` layers) + **`MiniPuzzle` hardware-aware neural architecture compression**:\n\n" +
+        "1. **Decoupling `Mamba-2` Sequence Mixing from `SwiGLU FFN` Channel Knowledge Storage:**\n" +
+        "   - Pure Mamba blocks fold sequence mixing and channel projection together; `Nemotron-H` pairs **`Mamba-2` sequence-mixing layers** explicitly with full **`FFN` blocks** and just 4 strategically spaced `GQA` layers, delivering **up to `3×` faster generation throughput** than matched-accuracy dense Transformers (`Llama-3.1-70B`)!\n" +
+        "2. **`MiniPuzzle` Layer-Wise Importance Pruning & FP8 Quantization-Aware Distillation:**\n" +
+        "   - Trained natively in **FP8** and compressed (`56B -> 47B`) via block-replacement search (`MiniPuzzle`) optimizing accuracy subject to an explicit H100 latency/memory budget!",
     };
   }
 

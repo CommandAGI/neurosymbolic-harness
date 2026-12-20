@@ -1639,8 +1639,133 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
         route: "general:compton_wavelength_shift",
         answer:
           `Analyzing **Compton Relativistic Electron Scattering** ($\\theta = ${th}^\\circ$, $\\lambda_C = 2.4263\\text{ pm}$):\n\n` +
-          `• **Compton Wavelength Shift ($\\Delta\\lambda = \\lambda_C(1 - \\cos\\theta)$):** $$\\Delta\\lambda = \\mathbf{${dLam}\\text{ pm}}$$`,
+          `• **Compton Wavelength Shift ($\\Delta\\lambda = \\lambda_C(1 - \\cos\\theta)$):** **${dLam} pm** $$\\Delta\\lambda = \\mathbf{${dLam}\\text{ pm}}$$`,
       };
+    }
+  }
+
+  // Wave 143: Ideal Diesel Cycle Thermal Efficiency Solver!
+  if (/\bdiesel\s+cycle\b/i.test(lo) && /\bcompression\s+ratio\b/i.test(lo) && /\bcutoff\s+ratio\b/i.test(lo)) {
+    const rM = /\bcompression\s+ratio\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const rhoM = /\bcutoff\s+ratio\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const gM = /\badiabatic\s+index\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    if (rM && rhoM) {
+      const r = Number(rM[1]);
+      const rho = Number(rhoM[1]);
+      const g = gM ? Number(gM[1]) : 1.4;
+      if (r > 1 && rho > 1 && g > 1) {
+        const eta = Number((100 * (1 - (Math.pow(rho, g) - 1) / (Math.pow(r, g - 1) * g * (rho - 1)))).toFixed(4));
+        return {
+          handled: true,
+          route: "general:diesel_cycle_thermal_efficiency",
+          answer:
+            `Analyzing **Ideal Diesel Cycle** ($r = ${r}$, $\\rho = ${rho}$, $\\gamma = ${g}$):\n\n` +
+            `• **Diesel Thermal Efficiency:** **${eta}%** $$\\eta = 1 - \\frac{\\rho^\\gamma - 1}{r^{\\gamma - 1}\\gamma(\\rho - 1)} = \\mathbf{${eta}\\%}$$`,
+        };
+      }
+    }
+  }
+
+  // Wave 144: Optical Total-Internal-Reflection Critical Angle Solver!
+  if (/\bcritical\s+angle\b[\s\S]*\brefractive\s+index\b/i.test(lo)) {
+    const ns = [...prompt.matchAll(/\brefractive\s+index\s+(\d+(?:\.\d+)?)/gi)].map((m) => Number(m[1]));
+    if (ns.length >= 2) {
+      const nHi = Math.max(ns[0], ns[1]);
+      const nLo = Math.min(ns[0], ns[1]);
+      if (nHi > nLo && nLo > 0) {
+        const thC = Number(((Math.asin(nLo / nHi) * 180) / Math.PI).toFixed(4));
+        return {
+          handled: true,
+          route: "general:optical_critical_angle",
+          answer:
+            `Analyzing **Snell Total-Internal-Reflection Critical Angle** ($n_1 = ${nHi}$, $n_2 = ${nLo}$):\n\n` +
+            `• **Critical Angle ($\\theta_c = \\arcsin(n_2 / n_1)$):** **${thC} deg** $$\\theta_c = \\mathbf{${thC}^\\circ}$$`,
+        };
+      }
+    }
+  }
+
+  // Wave 145: Pouillet Electrical Conductor Wire Resistance Solver!
+  if (/\bpouillet\b|\bwire\s+resistance\b[\s\S]*\bresistivity\b/i.test(lo)) {
+    const rhoM = /\bresistivity\s+(\d+(?:\.\d+)?)\s*n(?:ohm|Ω)\*m/i.exec(prompt);
+    const lM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const aM = /\bcross[-\s]+section\s+(\d+(?:\.\d+)?)\s*mm\^?2/i.exec(prompt);
+    if (rhoM && lM && aM) {
+      const rho = Number(rhoM[1]);
+      const L = Number(lM[1]);
+      const A = Number(aM[1]);
+      const rMohm = Number(((rho * L) / A).toFixed(4));
+      return {
+        handled: true,
+        route: "general:pouillet_wire_resistance",
+        answer:
+          `Analyzing **Pouillet Conductor Wire Resistance** ($\\rho = ${rho}\\text{ n}\\Omega\\cdot\\text{m}$, $L = ${L}\\text{ m}$, $A = ${A}\\text{ mm}^2$):\n\n` +
+          `• **Electrical Resistance ($R = \\rho L / A$):** **${rMohm} mOhm** $$R = \\mathbf{${rMohm}\\text{ m}\\Omega}$$`,
+      };
+    }
+  }
+
+  // Wave 146: Archimedes Hydrostatic Buoyant Force Solver!
+  if (/\barchimedes\b|\bbuoyant\s+force\b[\s\S]*\bdisplaces\s+volume\b/i.test(lo)) {
+    const vM = /\bvolume\s+(\d+(?:\.\d+)?)\s*l\b/i.exec(prompt);
+    const rM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/i.exec(prompt);
+    if (vM && rM) {
+      const V = Number(vM[1]);
+      const rho = Number(rM[1]);
+      const fb = Number((rho * (V / 1000) * 9.81).toFixed(4));
+      return {
+        handled: true,
+        route: "general:archimedes_buoyant_force",
+        answer:
+          `Analyzing **Archimedes Hydrostatic Buoyancy** ($V = ${V}\\text{ L}$, $\\rho_f = ${rho}\\text{ kg/m}^3$):\n\n` +
+          `• **Buoyant Force ($F_b = \\rho_f V g$):** **${fb} N** $$F_b = \\mathbf{${fb}\\text{ N}}$$`,
+      };
+    }
+  }
+
+  // Wave 147: Manning Open-Channel Uniform Flow Velocity (+ Optional Discharge Q = A * v) Solver!
+  if (/\bmanning\b[\s\S]*\bhydraulic\s+radius\b/i.test(lo) && !/\bvolumetric\s+discharge\b/i.test(lo)) {
+    const nM = /\broughness\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const rhM = /\bhydraulic\s+radius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const sM = /\bslope\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const aM = /\barea\s+(\d+(?:\.\d+)?)\s*m\^?2\b/i.exec(prompt);
+    if (nM && rhM && sM) {
+      const n = Number(nM[1]);
+      const rh = Number(rhM[1]);
+      const s = Number(sM[1]);
+      const vRaw = (1 / n) * Math.pow(rh, 2 / 3) * Math.sqrt(s);
+      const v = Number(vRaw.toFixed(4));
+      const qLine = aM
+        ? `\n• **Volumetric Discharge ($Q = A v$ for $A = ${aM[1]}\\text{ m}^2$):** **${Number((Number(aM[1]) * vRaw).toFixed(4))} m^3/s**`
+        : "";
+      return {
+        handled: true,
+        route: "general:manning_open_channel_velocity",
+        answer:
+          `Analyzing **Manning Open-Channel Uniform Flow** ($n = ${n}$, $R_h = ${rh}\\text{ m}$, $S = ${s}$):\n\n` +
+          `• **Flow Velocity ($v = \\frac{1}{n} R_h^{2/3} S^{1/2}$):** **${v} m/s** $$v = \\mathbf{${v}\\text{ m/s}}$$${qLine}`,
+      };
+    }
+  }
+
+  // Wave 148: Lorentz Special-Relativistic Time-Dilation Factor Solver!
+  if (
+    (/\blorentz\s+factor\b|\btime[-\s]+dilation\s+factor\b/i.test(lo)) &&
+    !/\b(?:proper\s+length|proper\s+time|contracted\s+length)\b/i.test(lo)
+  ) {
+    const bM = /\b(?:velocity\s+fraction\s+|beta\s*=?\s*|at\s+)(\d+(?:\.\d+)?)\s*c?\b/i.exec(prompt);
+    if (bM) {
+      const beta = Number(bM[1]);
+      if (beta > 0 && beta < 1) {
+        const gam = Number((1 / Math.sqrt(1 - beta * beta)).toFixed(4));
+        return {
+          handled: true,
+          route: "general:lorentz_time_dilation",
+          answer:
+            `Analyzing **Special-Relativistic Lorentz Time Dilation** ($\\beta = v/c = ${beta}$):\n\n` +
+            `• **Lorentz Factor ($\\gamma = 1/\\sqrt{1 - \\beta^2}$):** **${gam}** $$\\gamma = \\mathbf{${gam}}$$`,
+        };
+      }
     }
   }
 

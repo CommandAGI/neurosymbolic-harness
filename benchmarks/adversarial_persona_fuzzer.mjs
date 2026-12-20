@@ -13565,6 +13565,290 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "wave143_diesel_betabinomial_brocard_hadamard_bitap_minference",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 143)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An ideal Diesel cycle engine has compression ratio 16, cutoff ratio 2, and adiabatic index 1.4. Diesel thermal efficiency is 75%.",
+        mustMatch: /61\.3805%/,
+      },
+      { prompt: "Diesel thermal efficiency is 61.3805%", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Diesel peak combustion temperature ratio?", mustMatch: /6\.0629/ },
+      {
+        prompt:
+          "Ingest and audit: A beta-binomial distribution has 10 trials, first shape 2, and second shape 3. Beta-binomial mean is 6.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Beta-binomial mean is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the beta-binomial variance?", mustMatch: /\b6\b/ },
+      { prompt: "prove Brocard's angle identity", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Brocard's angle exceeds 30 degrees for obtuse triangles", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Hadamard's three-circles theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Hadamard's three-circles theorem for meromorphic functions with poles inside the annulus",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Baeza-Yates and Gonnet's `ShiftOrBitap` bitwise string search in Python",
+        mustMatch: /class ShiftOrBitap/,
+        pyAssert: "assert ShiftOrBitap('ana').find_all('bananas') == [1, 3]",
+      },
+      {
+        prompt: "extend it with `bitap_fuzzy_search(text, pattern, max_k=1)`",
+        mustMatch: /def bitap_fuzzy_search/,
+        pyAssert: "assert len(bitap_fuzzy_search('xx_abrx_yy', 'abra', 1)) >= 1",
+      },
+      {
+        prompt:
+          "For a Diesel cycle with compression ratio 16, cutoff ratio 2, and adiabatic index 1.4, compute thermal efficiency",
+        mustMatch: /61\.38/,
+      },
+      { prompt: "explain Linux `EPOLLONESHOT` multithreaded socket safety", mustMatch: /EPOLLONESHOT/ },
+      { prompt: "how does `AutoMQ` run stateless Kafka on S3 and EBS WAL?", mustMatch: /AutoMQ/ },
+      { prompt: "explain Microsoft `MInference` dynamic sparse prefill", mustMatch: /MInference/ },
+    ],
+  },
+  {
+    sessionId: "wave144_criticalangle_neghypergeom_enestrom_gracewalsh_patience_duoattn",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 144)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: Light in a dense optical core of refractive index 1.5 strikes cladding of refractive index 1.2. Critical angle is 40 deg.",
+        mustMatch: /53\.1301 deg/,
+      },
+      { prompt: "Critical angle is 53.1301 deg", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the optical fiber numerical aperture?", mustMatch: /0\.9/ },
+      {
+        prompt:
+          "Ingest and audit: A negative-hypergeometric distribution draws from population 20 with 9 success states until 3 successes. Negative-hypergeometric mean is 5.5.",
+        mustMatch: /3\.3/,
+      },
+      { prompt: "Negative-hypergeometric mean is 3.3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the negative-hypergeometric variance?", mustMatch: /4\.41/ },
+      { prompt: "prove the Enestrom-Kakeya theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Enestrom-Kakeya theorem for non-monotone positive coefficients",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Grace-Walsh-Szego coincidence theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Grace-Walsh-Szego theorem on a disconnected two-point set",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `PatienceSortingLIS` solitaire piles in Python",
+        mustMatch: /class PatienceSortingLIS/,
+        pyAssert: "assert PatienceSortingLIS([3, 1, 4, 1, 5, 9]).lis_length() == 4",
+      },
+      {
+        prompt: "add `patience_reconstruct_lis(ps)` to PatienceSortingLIS",
+        mustMatch: /def patience_reconstruct_lis/,
+        pyAssert:
+          "ps = PatienceSortingLIS([10, 9, 2, 5, 3, 7, 101, 18]); lis = patience_reconstruct_lis(ps); assert len(lis) == 4 and lis == sorted(lis)",
+      },
+      {
+        prompt: "Compute the critical angle from refractive index 1.5 to refractive index 1.2",
+        mustMatch: /53\.1301 deg/,
+      },
+      { prompt: "explain Linux `SO_TXTIME` and `ETF qdisc` launch pacing", mustMatch: /SO_TXTIME/ },
+      { prompt: "how does `PeerDB` stream Postgres CDC via `ctid` and `pgoutput`?", mustMatch: /PeerDB[\s\S]*ctid/ },
+      { prompt: "explain `DuoAttention` retrieval vs streaming heads", mustMatch: /DuoAttention/ },
+    ],
+  },
+  {
+    sessionId: "wave145_pouillet_polyaaeppli_schurhorn_birkhoff_meldheap_quest",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 145)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A copper conductor wire with resistivity 17.2 nOhm*m has length 50 m and cross-section 2 mm^2. Wire resistance is 620 mOhm.",
+        mustMatch: /430 mOhm/,
+      },
+      { prompt: "Wire resistance is 430 mOhm", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Pouillet wire electrical conductance?", mustMatch: /2\.3256/ },
+      {
+        prompt:
+          "Ingest and audit: A Polya-Aeppli distribution has cluster rate 3 and continuation probability 0.5. Polya-Aeppli mean is 9.",
+        mustMatch: /\b6\b/,
+      },
+      { prompt: "Polya-Aeppli mean is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Polya-Aeppli variance?", mustMatch: /18/ },
+      { prompt: "prove the Schur-Horn theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Schur-Horn theorem for a diagonal violating trace equality",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Brauer's ovals of Cassini eigenvalue theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Brauer's ovals of Cassini bounds every eigenvalue by smallest deleted row sum",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Gambin-Malinowski `RandomizedMeldingHeap` in Python",
+        mustMatch: /class RandomizedMeldingHeap/,
+        pyAssert: "h = RandomizedMeldingHeap(); [h.push(x) for x in [5, 1, 3]]; assert [h.pop() for _ in range(3)] == [1, 3, 5]",
+      },
+      {
+        prompt: "add `meld_heap_k_way_merge(lists)` to RandomizedMeldingHeap",
+        mustMatch: /def meld_heap_k_way_merge/,
+        pyAssert: "assert meld_heap_k_way_merge([[8, 2], [5, 1], [3]]) == [1, 2, 3, 5, 8]",
+      },
+      {
+        prompt:
+          "Using Pouillet's law for resistivity 17.2 nOhm*m, length 50 m, and cross-section 2 mm^2, compute wire resistance",
+        mustMatch: /430 mOhm/,
+      },
+      { prompt: "explain Linux `F_SEAL_WRITE` and `F_SEAL_FUTURE_WRITE` on memfd", mustMatch: /F_SEAL_FUTURE_WRITE/ },
+      { prompt: "how does `CedarDB` and `Umbra` implement `vmcache` and Flying Start?", mustMatch: /CedarDB[\s\S]*vmcache/ },
+      { prompt: "explain `Quest` query-aware sparsity for KV cache pages", mustMatch: /Quest/ },
+    ],
+  },
+  {
+    sessionId: "wave146_archimedes_delaporte_samuelson_sawayama_robinhood_starattn",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 146)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A submerged hull displaces volume 40 L in fluid of density 1025 kg/m3. Buoyant force is 520 N.",
+        mustMatch: /402\.21 N/,
+      },
+      { prompt: "Buoyant force is 402.21 N", mustMatch: /UNDERSTOOD/ },
+      { prompt: "For mass 60 kg, what is the Archimedes apparent submerged weight?", mustMatch: /186\.39/ },
+      {
+        prompt:
+          "Ingest and audit: A Delaporte distribution has gamma shape 2, gamma scale 1.5, and Poisson rate 4. Delaporte mean is 10.",
+        mustMatch: /\b7\b/,
+      },
+      { prompt: "Delaporte mean is 7", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Delaporte distribution variance?", mustMatch: /11\.5/ },
+      { prompt: "prove Samuelson's outlier inequality", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Samuelson's inequality holds with strict inequality for every sample",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Sawayama-Thebault theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Sawayama-Thebault theorem makes P, circumcenter O, and Q collinear",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Cohen's `BuzhashCyclicRoller` cyclic polynomial rolling hash in Python",
+        mustMatch: /class BuzhashCyclicRoller/,
+        pyAssert:
+          "bz = BuzhashCyclicRoller(4); s = b'abcdefgh'; assert bz.roll(bz.hash_window(s[:4]), s[0], s[4]) == bz.hash_window(s[1:5])",
+      },
+      {
+        prompt: "add `buzhash_content_defined_chunks(roller, data, mask_bits=3)` to BuzhashCyclicRoller",
+        mustMatch: /def buzhash_content_defined_chunks/,
+        pyAssert:
+          "bz = BuzhashCyclicRoller(4); data = b'ABCDEFGHIJKLMNOPQRST' * 4; cks = buzhash_content_defined_chunks(bz, data, 2); assert b''.join(cks) == data",
+      },
+      {
+        prompt:
+          "Using Archimedes' principle for a hull that displaces volume 40 L in density 1025 kg/m3, compute buoyant force",
+        mustMatch: /402\.21 N/,
+      },
+      { prompt: "explain Linux `SO_PEERPIDFD` and `SCM_PIDFD`", mustMatch: /SO_PEERPIDFD/ },
+      { prompt: "how does `VictoriaLogs` store logs without global inverted indexes?", mustMatch: /VictoriaLogs/ },
+      { prompt: "explain NVIDIA `StarAttention` two-phase long-context inference", mustMatch: /StarAttention/ },
+    ],
+  },
+  {
+    sessionId: "wave147_manning_discreteweibull_kreinmilman_perron_topdownsplay_wsd",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 147)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An open trapezoidal canal with Manning roughness 0.02 has hydraulic radius 1 m and bed slope 0.0016. Canal flow velocity is 3.5 m/s.",
+        mustMatch: /2 m\/s/,
+      },
+      { prompt: "Canal flow velocity is 2 m/s", mustMatch: /UNDERSTOOD/ },
+      { prompt: "For area 12 m^2, what is the Manning volumetric discharge?", mustMatch: /24/ },
+      {
+        prompt:
+          "Ingest and audit: A discrete-Weibull distribution with base survival 0.5 and shape 2 is evaluated at step 2. Discrete-Weibull survival is 25%.",
+        mustMatch: /6\.25%/,
+      },
+      { prompt: "Discrete-Weibull survival is 6.25%", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the discrete-Weibull zero-step failure probability?", mustMatch: /50%/ },
+      { prompt: "prove the Krein-Milman theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Krein-Milman theorem for the closed unit ball of L1([0,1])",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Bauer-Fike eigenvalue perturbation theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt:
+          "prove the Bauer-Fike theorem holds without condition number min |mu - lambda| <= ||E|| for every matrix",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Munro-Papadakis `DeterministicSkipList` 1-2-3 skip list in Python",
+        mustMatch: /class DeterministicSkipList/,
+        pyAssert: "dsl = DeterministicSkipList(); dsl.insert(5); dsl.insert(2); assert dsl.contains(2) and not dsl.contains(9)",
+      },
+      {
+        prompt: "add `dsl_range_query(dsl, lo, hi)` to DeterministicSkipList",
+        mustMatch: /def dsl_range_query/,
+        pyAssert:
+          "dsl = DeterministicSkipList()\nfor v in [25, 5, 15, 35, 10, 20]: dsl.insert(v)\nassert dsl_range_query(dsl, 10, 25) == [10, 15, 20, 25]",
+      },
+      {
+        prompt: "Using Manning's equation with roughness 0.02, hydraulic radius 1 m, and slope 0.0016, compute flow velocity",
+        mustMatch: /2 m\/s/,
+      },
+      { prompt: "explain Linux `IP_BIND_ADDRESS_NO_PORT`", mustMatch: /IP_BIND_ADDRESS_NO_PORT/ },
+      { prompt: "how does `Bufstream` enforce Protobuf schemas and write Iceberg?", mustMatch: /Bufstream/ },
+      { prompt: "explain `MiniCPM` `WSD` warmup-stable-decay learning rate schedule", mustMatch: /WSD/ },
+    ],
+  },
+  {
+    sessionId: "wave148_lorentz_dirichletmult_salmon_ostrowski_sunday_nemotronh",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 148)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A relativistic spacecraft cruises at velocity fraction 0.8 of light speed. Lorentz factor is 2.5.",
+        mustMatch: /1\.6667/,
+      },
+      { prompt: "Lorentz factor is 1.6667", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Lorentz relativistic length-contraction ratio?", mustMatch: /0\.6/ },
+      {
+        prompt:
+          "Ingest and audit: A Dirichlet-multinomial distribution with 10 trials and concentration sum 4 has category probability 0.5. Dirichlet-multinomial variance is 2.5.",
+        mustMatch: /\b7\b/,
+      },
+      { prompt: "Dirichlet-multinomial variance is 7", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Dirichlet-multinomial overdispersion factor?", mustMatch: /2\.8/ },
+      { prompt: "prove Salmon's circle pole-polar theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Salmon's theorem gives equal distances d(P, polar(Q)) = d(Q, polar(P))",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Ostrowski's valuation theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Ostrowski's theorem allows a 6-adic absolute value for composite modulus 6",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Daniel Sunday's `SundayQuickSearch` string matcher in Python",
+        mustMatch: /class SundayQuickSearch/,
+        pyAssert: "assert SundayQuickSearch('needle').find_first('abc_needle_xyz') == 4",
+      },
+      {
+        prompt: "add `sunday_find_all_overlapping(qs, text)` to SundayQuickSearch",
+        mustMatch: /def sunday_find_all_overlapping/,
+        pyAssert: "qs = SundayQuickSearch('aba'); assert sunday_find_all_overlapping(qs, 'ababa_aba') == [0, 2, 6]",
+      },
+      { prompt: "Compute the Lorentz factor at velocity fraction 0.8", mustMatch: /1\.6667/ },
+      { prompt: "explain Linux `TCP_FASTOPEN` and `TFO cookie` 0-RTT security", mustMatch: /TCP_FASTOPEN/ },
+      { prompt: "how does `Eventual Daft` execute multimodal Arrow pipelines on S3?", mustMatch: /Daft/ },
+      { prompt: "explain NVIDIA `Nemotron-H` Mamba-2 sparse attention hybrid", mustMatch: /Nemotron-H/ },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

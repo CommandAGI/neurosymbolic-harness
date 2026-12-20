@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 232 structural families (Wave 142!)
-                variant = (i // 2) % 228
+                # Genuinely understood across 244 structural families (Wave 148!)
+                variant = (i // 2) % 240
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1176,6 +1176,42 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 elif variant == 226:
                     txt = "An ideal Brayton gas-turbine cycle operates at pressure ratio 8 with adiabatic index 1.4. Brayton thermal efficiency is 44.7955%."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 227:
+                    txt = "An ideal Diesel cycle engine has compression ratio 16, cutoff ratio 2, and adiabatic index 1.4. Diesel thermal efficiency is 61.3805%."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 228:
+                    txt = "A beta-binomial distribution has 10 trials, first shape 2, and second shape 3. Beta-binomial mean is 4."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 229:
+                    txt = "Light in a dense optical core of refractive index 1.5 strikes cladding of refractive index 1.2. Critical angle is 53.1301 deg."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 230:
+                    txt = "A negative-hypergeometric distribution draws from population 20 with 9 success states until 3 successes. Negative-hypergeometric mean is 3.3."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 231:
+                    txt = "A copper conductor wire with resistivity 17.2 nOhm*m has length 50 m and cross-section 2 mm^2. Wire resistance is 430 mOhm."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 232:
+                    txt = "A Polya-Aeppli distribution has cluster rate 3 and continuation probability 0.5. Polya-Aeppli mean is 6."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 233:
+                    txt = "A submerged hull displaces volume 40 L in fluid of density 1025 kg/m3. Buoyant force is 402.21 N."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 234:
+                    txt = "A Delaporte distribution has gamma shape 2, gamma scale 1.5, and Poisson rate 4. Delaporte mean is 7."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 235:
+                    txt = "An open trapezoidal canal with Manning roughness 0.02 has hydraulic radius 1 m and bed slope 0.0016. Canal flow velocity is 2 m/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 236:
+                    txt = "A discrete-Weibull distribution with base survival 0.5 and shape 2 is evaluated at step 2. Discrete-Weibull survival is 6.25%."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 237:
+                    txt = "A relativistic spacecraft cruises at velocity fraction 0.8 of light speed. Lorentz factor is 1.6667."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 238:
+                    txt = "A Dirichlet-multinomial distribution with 10 trials and concentration sum 4 has category probability 0.5. Dirichlet-multinomial variance is 7."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1271,8 +1307,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 232 physical/conservation/bound laws (Wave 142!)
-                sub = (i // 8) % 224
+                # Quantitative inconsistency across 244 physical/conservation/bound laws (Wave 148!)
+                sub = (i // 8) % 236
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1753,6 +1789,30 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "An ideal Otto cycle engine has compression ratio 8 and adiabatic index 1.4. Otto thermal efficiency is 72%."
                 elif sub == 222:
                     txt = "An ideal Brayton gas-turbine cycle operates at pressure ratio 8 with adiabatic index 1.4. Brayton thermal efficiency is 62%."
+                elif sub == 223:
+                    txt = "An ideal Diesel cycle engine has compression ratio 16, cutoff ratio 2, and adiabatic index 1.4. Diesel thermal efficiency is 75%."
+                elif sub == 224:
+                    txt = "A beta-binomial distribution has 10 trials, first shape 2, and second shape 3. Beta-binomial mean is 6."
+                elif sub == 225:
+                    txt = "Light in a dense optical core of refractive index 1.5 strikes cladding of refractive index 1.2. Critical angle is 40 deg."
+                elif sub == 226:
+                    txt = "A negative-hypergeometric distribution draws from population 20 with 9 success states until 3 successes. Negative-hypergeometric mean is 5.5."
+                elif sub == 227:
+                    txt = "A copper conductor wire with resistivity 17.2 nOhm*m has length 50 m and cross-section 2 mm^2. Wire resistance is 620 mOhm."
+                elif sub == 228:
+                    txt = "A Polya-Aeppli distribution has cluster rate 3 and continuation probability 0.5. Polya-Aeppli mean is 9."
+                elif sub == 229:
+                    txt = "A submerged hull displaces volume 40 L in fluid of density 1025 kg/m3. Buoyant force is 520 N."
+                elif sub == 230:
+                    txt = "A Delaporte distribution has gamma shape 2, gamma scale 1.5, and Poisson rate 4. Delaporte mean is 10."
+                elif sub == 231:
+                    txt = "An open trapezoidal canal with Manning roughness 0.02 has hydraulic radius 1 m and bed slope 0.0016. Canal flow velocity is 3.5 m/s."
+                elif sub == 232:
+                    txt = "A discrete-Weibull distribution with base survival 0.5 and shape 2 is evaluated at step 2. Discrete-Weibull survival is 25%."
+                elif sub == 233:
+                    txt = "A relativistic spacecraft cruises at velocity fraction 0.8 of light speed. Lorentz factor is 2.5."
+                elif sub == 234:
+                    txt = "A Dirichlet-multinomial distribution with 10 trials and concentration sum 4 has category probability 0.5. Dirichlet-multinomial variance is 2.5."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

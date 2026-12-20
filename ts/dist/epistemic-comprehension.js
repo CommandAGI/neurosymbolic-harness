@@ -4410,6 +4410,353 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // Wave 143a (#233): Ideal Diesel Cycle Thermal Efficiency (`eta = 100 * (1 - (rho^gamma - 1) / (r^(gamma - 1) * gamma * (rho - 1)))%`)
+            const dieselM = !matchedAny
+                ? /^(?:an\s+|the\s+)?ideal\s+diesel\s+cycle(?:\s+engine)?\s+has\s+compression\s+ratio\s+(\d+(?:\.\d+)?)\s*,\s*cutoff\s+ratio\s+(\d+(?:\.\d+)?)\s*,?\s+and\s+adiabatic\s+index\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (dieselM) {
+                const rComp = Number(dieselM[1]);
+                const rhoCut = Number(dieselM[2]);
+                const gam = Number(dieselM[3]);
+                if (rComp > 1 && rhoCut > 1 && gam > 1) {
+                    const etaDiesel = 100 *
+                        (1 -
+                            (Math.pow(rhoCut, gam) - 1) /
+                                (Math.pow(rComp, gam - 1) * gam * (rhoCut - 1)));
+                    definedInText["ideal diesel cycle"] = "Air-standard compression-ignition Diesel thermodynamic cycle";
+                    definedInText["diesel thermal efficiency"] =
+                        "Diesel cycle efficiency eta = 100 * (1 - (rho^gamma - 1)/(r^(gamma-1)*gamma*(rho-1)))%";
+                    definedInText["diesel efficiency"] =
+                        "Diesel cycle efficiency eta = 100 * (1 - (rho^gamma - 1)/(r^(gamma-1)*gamma*(rho-1)))%";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "ideal diesel cycle",
+                        relation: `DieselSpec:${rComp},${rhoCut},${gam}`,
+                        object: `Diesel(r=${rComp}, rho=${rhoCut}, gamma=${gam})`,
+                        numericValue: etaDiesel,
+                        numericUnit: "%",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 143b (#234): Beta-Binomial(n, alpha, beta) Overdispersed Count Mean (`E[X] = n * alpha / (alpha + beta)`)
+            const betaBinM = !matchedAny
+                ? /^(?:a\s+|the\s+)?beta[-\s]+binomial\s+distribution\s+has\s+(\d+)\s+trials?\s*,\s*first\s+shape\s+(\d+(?:\.\d+)?)\s*,?\s+and\s+second\s+shape\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (betaBinM) {
+                const nTr = Number(betaBinM[1]);
+                const aSh = Number(betaBinM[2]);
+                const bSh = Number(betaBinM[3]);
+                if (nTr >= 1 && aSh > 0 && bSh > 0) {
+                    const meanBb = (nTr * aSh) / (aSh + bSh);
+                    definedInText["beta-binomial distribution"] = "Compound Beta-Binomial(n, alpha, beta) count distribution";
+                    definedInText["beta binomial distribution"] = "Compound Beta-Binomial(n, alpha, beta) count distribution";
+                    definedInText["beta-binomial mean"] = "Beta-Binomial mean E[X] = n * alpha / (alpha + beta)";
+                    definedInText["beta binomial mean"] = "Beta-Binomial mean E[X] = n * alpha / (alpha + beta)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "beta-binomial distribution",
+                        relation: `BetaBinomialSpec:${nTr},${aSh},${bSh}`,
+                        object: `BetaBinomial(n=${nTr}, alpha=${aSh}, beta=${bSh})`,
+                        numericValue: meanBb,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 144a (#235): Optical Total-Internal-Reflection Critical Angle (`theta_c = asin(n2 / n1)` in deg)
+            const critAngleM = !matchedAny
+                ? /^light\s+in\s+(?:a\s+)?dense\s+optical\s+core\s+of\s+refractive\s+index\s+(\d+(?:\.\d+)?)\s+strikes\s+cladding\s+of\s+refractive\s+index\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (critAngleM) {
+                const n1 = Number(critAngleM[1]);
+                const n2 = Number(critAngleM[2]);
+                if (n1 > n2 && n2 > 0) {
+                    const thetaC = (Math.asin(n2 / n1) * 180) / Math.PI;
+                    definedInText["dense optical core"] = "Dielectric waveguide core undergoing total internal reflection";
+                    definedInText["critical angle"] = "Snell total-internal-reflection critical angle asin(n2/n1) in deg";
+                    definedInText["optical critical angle"] = "Snell total-internal-reflection critical angle asin(n2/n1) in deg";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "dense optical core",
+                        relation: `CriticalAngleSpec:${n1},${n2}`,
+                        object: `CriticalAngle(n1=${n1}, n2=${n2})`,
+                        numericValue: thetaC,
+                        numericUnit: "deg",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 144b (#236): Negative-Hypergeometric(N, K, r) Waiting Failures Mean (`E[X] = r * (N - K) / (K + 1)`)
+            const negHypM = !matchedAny
+                ? /^(?:a\s+|the\s+)?negative[-\s]+hypergeometric\s+distribution\s+draws\s+from\s+population\s+(\d+)\s+with\s+(\d+)\s+success\s+states?\s+until\s+(\d+)\s+success(?:es)?$/i.exec(sClean)
+                : null;
+            if (negHypM) {
+                const nPop = Number(negHypM[1]);
+                const kSuc = Number(negHypM[2]);
+                const rTar = Number(negHypM[3]);
+                if (nPop > kSuc && kSuc >= rTar && rTar >= 1) {
+                    const meanNh = (rTar * (nPop - kSuc)) / (kSuc + 1);
+                    definedInText["negative-hypergeometric distribution"] =
+                        "Negative-Hypergeometric(N, K, r) without-replacement waiting failures";
+                    definedInText["negative hypergeometric distribution"] =
+                        "Negative-Hypergeometric(N, K, r) without-replacement waiting failures";
+                    definedInText["negative-hypergeometric mean"] = "Mean failures E[X] = r*(N - K)/(K + 1)";
+                    definedInText["negative hypergeometric mean"] = "Mean failures E[X] = r*(N - K)/(K + 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "negative-hypergeometric distribution",
+                        relation: `NegHypergeomSpec:${nPop},${kSuc},${rTar}`,
+                        object: `NegHypergeom(N=${nPop}, K=${kSuc}, r=${rTar})`,
+                        numericValue: meanNh,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 145a (#237): Pouillet Electrical Conductor Wire Resistance (`R = rho_nOhm_m * L_m / A_mm2` in mOhm)
+            const pouilletM = !matchedAny
+                ? /^(?:a\s+|the\s+)?(?:[a-z]+\s+)?conductor\s+wire\s+with\s+resistivity\s+(\d+(?:\.\d+)?)\s*n(?:ohm|Ω)\*m\s+has\s+length\s+(\d+(?:\.\d+)?)\s*m\s+and\s+cross[-\s]+section\s+(\d+(?:\.\d+)?)\s*mm\^?2$/i.exec(sClean)
+                : null;
+            if (pouilletM) {
+                const rhoN = Number(pouilletM[1]);
+                const lenM = Number(pouilletM[2]);
+                const areaMm2 = Number(pouilletM[3]);
+                if (rhoN > 0 && lenM > 0 && areaMm2 > 0) {
+                    const rMohm = (rhoN * lenM) / areaMm2;
+                    definedInText["conductor wire"] = "Ohmic metallic conductor obeying Pouillet's resistivity law";
+                    definedInText["wire resistance"] = "Pouillet electrical resistance R = rho * L / A in mOhm";
+                    definedInText["pouillet wire resistance"] = "Pouillet electrical resistance R = rho * L / A in mOhm";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "conductor wire",
+                        relation: `PouilletSpec:${rhoN},${lenM},${areaMm2}`,
+                        object: `Pouillet(rho=${rhoN} nOhm*m, L=${lenM} m, A=${areaMm2} mm^2)`,
+                        numericValue: rMohm,
+                        numericUnit: "mOhm",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 145b (#238): Polya-Aeppli(lambda, p) Compound Poisson-Geometric Distribution (`E[X] = lambda / (1 - p)`)
+            const polyaAeppliM = !matchedAny
+                ? /^(?:a\s+|the\s+)?p[oó]lya[-\s]+aeppli\s+distribution\s+has\s+cluster\s+rate\s+(\d+(?:\.\d+)?)\s+and\s+continuation\s+probability\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (polyaAeppliM) {
+                const lam = Number(polyaAeppliM[1]);
+                const pCont = Number(polyaAeppliM[2]);
+                if (lam > 0 && pCont >= 0 && pCont < 1) {
+                    const meanPa = lam / (1 - pCont);
+                    definedInText["polya-aeppli distribution"] = "Compound Poisson-Geometric Polya-Aeppli(lambda, p) distribution";
+                    definedInText["polya aeppli distribution"] = "Compound Poisson-Geometric Polya-Aeppli(lambda, p) distribution";
+                    definedInText["polya-aeppli mean"] = "Polya-Aeppli mean E[X] = lambda / (1 - p)";
+                    definedInText["polya aeppli mean"] = "Polya-Aeppli mean E[X] = lambda / (1 - p)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "polya-aeppli distribution",
+                        relation: `PolyaAeppliSpec:${lam},${pCont}`,
+                        object: `PolyaAeppli(lambda=${lam}, p=${pCont})`,
+                        numericValue: meanPa,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 146a (#239): Archimedes Hydrostatic Buoyant Force (`F_b = rho * (V_L / 1000) * 9.81` in N)
+            const archimedesM = !matchedAny
+                ? /^(?:a\s+|the\s+)?submerged\s+hull\s+displaces\s+volume\s+(\d+(?:\.\d+)?)\s*l\s+in\s+fluid\s+of\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3$/i.exec(sClean)
+                : null;
+            if (archimedesM) {
+                const volL = Number(archimedesM[1]);
+                const rhoF = Number(archimedesM[2]);
+                if (volL > 0 && rhoF > 0) {
+                    const fbN = rhoF * (volL / 1000) * 9.81;
+                    definedInText["submerged hull"] = "Displaced-fluid body obeying Archimedes' buoyancy principle";
+                    definedInText["buoyant force"] = "Archimedes buoyant force F_b = rho_f * V * g in N";
+                    definedInText["archimedes buoyant force"] = "Archimedes buoyant force F_b = rho_f * V * g in N";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "submerged hull",
+                        relation: `ArchimedesSpec:${volL},${rhoF}`,
+                        object: `Archimedes(V=${volL} L, rho=${rhoF} kg/m3)`,
+                        numericValue: fbN,
+                        numericUnit: "N",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 146b (#240): Delaporte(alpha, beta, lambda) Gamma-Poisson Convolution Distribution (`E[X] = lambda + alpha * beta`)
+            const delaporteM = !matchedAny
+                ? /^(?:a\s+|the\s+)?delaporte\s+distribution\s+has\s+gamma\s+shape\s+(\d+(?:\.\d+)?)\s*,\s*gamma\s+scale\s+(\d+(?:\.\d+)?)\s*,?\s+and\s+poisson\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (delaporteM) {
+                const aDel = Number(delaporteM[1]);
+                const bDel = Number(delaporteM[2]);
+                const lDel = Number(delaporteM[3]);
+                if (aDel > 0 && bDel > 0 && lDel >= 0) {
+                    const meanDel = lDel + aDel * bDel;
+                    definedInText["delaporte distribution"] = "Delaporte(alpha, beta, lambda) shifted Negative-Binomial + Poisson convolution";
+                    definedInText["delaporte mean"] = "Delaporte mean E[X] = lambda + alpha * beta";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "delaporte distribution",
+                        relation: `DelaporteSpec:${aDel},${bDel},${lDel}`,
+                        object: `Delaporte(alpha=${aDel}, beta=${bDel}, lambda=${lDel})`,
+                        numericValue: meanDel,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 147a (#241): Manning Open-Channel Uniform Flow Velocity (`v = (1 / n) * R_h^(2/3) * S^(1/2)` in m/s)
+            const manningM = !matchedAny
+                ? /^(?:an\s+|the\s+)?open\s+(?:[a-z]+\s+)?canal\s+with\s+manning\s+roughness\s+(\d+(?:\.\d+)?)\s+has\s+hydraulic\s+radius\s+(\d+(?:\.\d+)?)\s*m\s+and\s+bed\s+slope\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (manningM) {
+                const nMan = Number(manningM[1]);
+                const rhM = Number(manningM[2]);
+                const sBed = Number(manningM[3]);
+                if (nMan > 0 && rhM > 0 && sBed > 0) {
+                    const vMan = (1 / nMan) * Math.pow(rhM, 2 / 3) * Math.sqrt(sBed);
+                    definedInText["open canal"] = "Free-surface gravity channel obeying Manning's uniform flow law";
+                    definedInText["manning flow velocity"] = "Manning open-channel velocity v = (1/n)*R_h^(2/3)*S^(1/2) in m/s";
+                    definedInText["canal flow velocity"] = "Manning open-channel velocity v = (1/n)*R_h^(2/3)*S^(1/2) in m/s";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "open canal",
+                        relation: `ManningSpec:${nMan},${rhM},${sBed}`,
+                        object: `Manning(n=${nMan}, R_h=${rhM} m, S=${sBed})`,
+                        numericValue: vMan,
+                        numericUnit: "m/s",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 147b (#242): Discrete-Weibull(q, beta) Integer Survival Probability (`S(k) = 100 * q^(k^beta)%`)
+            const discWeibM = !matchedAny
+                ? /^(?:a\s+|the\s+)?discrete[-\s]+weibull\s+distribution\s+with\s+base\s+survival\s+(\d+(?:\.\d+)?)\s+and\s+shape\s+(\d+(?:\.\d+)?)\s+is\s+evaluated\s+at\s+step\s+(\d+)$/i.exec(sClean)
+                : null;
+            if (discWeibM) {
+                const qBase = Number(discWeibM[1]);
+                const bSh = Number(discWeibM[2]);
+                const kStep = Number(discWeibM[3]);
+                if (qBase > 0 && qBase < 1 && bSh > 0 && kStep >= 1) {
+                    const survPct = 100 * Math.pow(qBase, Math.pow(kStep, bSh));
+                    definedInText["discrete-weibull distribution"] = "Nakagawa-Osaki Discrete-Weibull(q, beta) count reliability model";
+                    definedInText["discrete weibull distribution"] = "Nakagawa-Osaki Discrete-Weibull(q, beta) count reliability model";
+                    definedInText["discrete-weibull survival"] = "Discrete-Weibull survival S(k) = 100 * q^(k^beta)%";
+                    definedInText["discrete weibull survival"] = "Discrete-Weibull survival S(k) = 100 * q^(k^beta)%";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "discrete-weibull distribution",
+                        relation: `DiscreteWeibullSpec:${qBase},${bSh},${kStep}`,
+                        object: `DiscreteWeibull(q=${qBase}, beta=${bSh}, k=${kStep})`,
+                        numericValue: survPct,
+                        numericUnit: "%",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 148a (#243): Lorentz Relativistic Time-Dilation Factor (`gamma = 1 / sqrt(1 - beta^2)`)
+            const lorentzRelM = !matchedAny
+                ? /^(?:a\s+|the\s+)?relativistic\s+spacecraft\s+cruises\s+at\s+velocity\s+fraction\s+(\d+(?:\.\d+)?)\s+of\s+light\s+speed$/i.exec(sClean)
+                : null;
+            if (lorentzRelM) {
+                const beta = Number(lorentzRelM[1]);
+                if (beta > 0 && beta < 1) {
+                    const gammaLor = 1 / Math.sqrt(1 - beta * beta);
+                    definedInText["relativistic spacecraft"] = "Inertial frame moving at fraction beta = v/c under Special Relativity";
+                    definedInText["lorentz factor"] = "Special-relativistic time-dilation Lorentz factor gamma = 1/sqrt(1 - beta^2)";
+                    definedInText["time-dilation factor"] = "Special-relativistic time-dilation Lorentz factor gamma = 1/sqrt(1 - beta^2)";
+                    definedInText["time dilation factor"] = "Special-relativistic time-dilation Lorentz factor gamma = 1/sqrt(1 - beta^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "relativistic spacecraft",
+                        relation: `LorentzSpec:${beta}`,
+                        object: `Lorentz(beta=${beta})`,
+                        numericValue: gammaLor,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 148b (#244): Dirichlet-Multinomial(n, alpha0, p1) Marginal Variance (`Var(X_1) = n * p1 * (1 - p1) * (n + alpha0) / (1 + alpha0)`)
+            const dirMultM = !matchedAny
+                ? /^(?:a\s+|the\s+)?dirichlet[-\s]+multinomial\s+distribution\s+with\s+(\d+)\s+trials?\s+and\s+concentration\s+sum\s+(\d+(?:\.\d+)?)\s+has\s+category\s+probability\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (dirMultM) {
+                const nDm = Number(dirMultM[1]);
+                const a0 = Number(dirMultM[2]);
+                const p1 = Number(dirMultM[3]);
+                if (nDm >= 1 && a0 > 0 && p1 > 0 && p1 < 1) {
+                    const varDm = nDm * p1 * (1 - p1) * ((nDm + a0) / (1 + a0));
+                    definedInText["dirichlet-multinomial distribution"] =
+                        "Polya-urn compound Dirichlet-Multinomial(n, alpha_0, p) count model";
+                    definedInText["dirichlet multinomial distribution"] =
+                        "Polya-urn compound Dirichlet-Multinomial(n, alpha_0, p) count model";
+                    definedInText["dirichlet-multinomial variance"] =
+                        "Marginal variance Var(X_1) = n*p_1*(1-p_1)*(n+alpha_0)/(1+alpha_0)";
+                    definedInText["dirichlet multinomial variance"] =
+                        "Marginal variance Var(X_1) = n*p_1*(1-p_1)*(n+alpha_0)/(1+alpha_0)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "dirichlet-multinomial distribution",
+                        relation: `DirichletMultinomialSpec:${nDm},${a0},${p1}`,
+                        object: `DirichletMultinomial(n=${nDm}, alpha0=${a0}, p1=${p1})`,
+                        numericValue: varDm,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -4433,7 +4780,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|degrees|degree|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|degrees|degree|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|mohms|mohm|mΩ|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -5383,6 +5730,8 @@ export class EpistemicComprehensionEngine {
             "akasha", "biot", "savart", "circular", "loop", "ishita", "poynting", "irradiance", "reflectance", "radiation",
             "sujatha", "josephson", "superconducting", "junction", "biased", "aradhana", "cherenkov", "relativistic", "dielectric",
             "pranav", "klitzing", "landau", "filling", "plateau", "rani", "cyclotron", "gyrates",
+            "diesel", "cutoff", "pouillet", "resistivity", "polya", "pólya", "aeppli", "archimedes", "submerged", "hull", "buoyant",
+            "delaporte", "manning", "canal", "roughness", "hydraulic", "slope", "lorentz", "spacecraft", "dilation", "dirichlet", "multinomial",
         ]);
         const isKnownFn = opts.isKnownSymbol;
         const isEntityGrounded = (entityPhrase) => {
@@ -14450,6 +14799,391 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 143a (#233): Ideal Diesel Cycle Thermal Efficiency Conservation!
+        for (const ds of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DieselSpec:") && c.status === "admitted")) {
+            const [rS, rhoS, gS] = ds.relation.slice("DieselSpec:".length).split(",");
+            const expEta = Number(ds.numericValue.toFixed(4));
+            const dClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bdiesel\s+(?:thermal\s+)?efficiency\b/i.test(c.subject));
+            if (dClaim) {
+                const dOk = Math.abs(dClaim.numericValue - expEta) <= Math.max(0.02, 0.005 * expEta);
+                if (!dOk) {
+                    quantErrors++;
+                    dClaim.status = "quarantined";
+                    dClaim.quarantineReason = `Violates ideal Diesel cycle efficiency eta = ${expEta}% (stated ${dClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ds.sentenceIndex} & ${dClaim.sentenceIndex}`,
+                        detail: `Diesel cycle efficiency mismatch (r=${rS}, rho=${rhoS}, gamma=${gS} => ${expEta}%): disagrees with stated ${dClaim.subject} (${dClaim.object}).`,
+                        clarifyingQuestion: `For an **Ideal Diesel Cycle** ($r = ${rS}, \\rho = ${rhoS}, \\gamma = ${gS}$), **${dClaim.subject} = ${expEta}%**, whereas sentence ${dClaim.sentenceIndex} states **${dClaim.object}** — should **${dClaim.subject}** be **${expEta}%**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "diesel_cycle_efficiency_conservation",
+                    question: `Closed-book Diesel efficiency: Does stated ${dClaim.subject} (${dClaim.object}) equal ${expEta}%?`,
+                    expected: `${expEta}%`,
+                    actual: `${dClaim.object}`,
+                    passed: dOk,
+                });
+            }
+        }
+        // Wave 143b (#234): Beta-Binomial(n, alpha, beta) Mean Reconciliation!
+        for (const bbs of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BetaBinomialSpec:") && c.status === "admitted")) {
+            const [nS, aS, bS] = bbs.relation.slice("BetaBinomialSpec:".length).split(",");
+            const expMean = Number(bbs.numericValue.toFixed(4));
+            const bbClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bbeta[-\s]+binomial\s+mean\b/i.test(c.subject));
+            if (bbClaim) {
+                const bbOk = Math.abs(bbClaim.numericValue - expMean) <= Math.max(0.01, 0.005 * expMean);
+                if (!bbOk) {
+                    quantErrors++;
+                    bbClaim.status = "quarantined";
+                    bbClaim.quarantineReason = `Violates Beta-Binomial mean E[X] = n*alpha/(alpha+beta) = ${expMean} (stated ${bbClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${bbs.sentenceIndex} & ${bbClaim.sentenceIndex}`,
+                        detail: `Beta-Binomial mean mismatch (n=${nS}, alpha=${aS}, beta=${bS} => ${expMean}): disagrees with stated ${bbClaim.subject} (${bbClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{BetaBinomial}(n=${nS}, \\alpha=${aS}, \\beta=${bS})$**, **${bbClaim.subject} = ${expMean}**, whereas sentence ${bbClaim.sentenceIndex} states **${bbClaim.object}** — should **${bbClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "beta_binomial_mean_reconciliation",
+                    question: `Closed-book Beta-Binomial mean: Does stated ${bbClaim.subject} (${bbClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${bbClaim.object}`,
+                    passed: bbOk,
+                });
+            }
+        }
+        // Wave 144a (#235): Optical Critical Total-Internal-Reflection Angle Conservation!
+        for (const cas of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("CriticalAngleSpec:") && c.status === "admitted")) {
+            const [n1S, n2S] = cas.relation.slice("CriticalAngleSpec:".length).split(",");
+            const expDeg = Number(cas.numericValue.toFixed(4));
+            const caClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:optical\s+)?critical\s+angle\b/i.test(c.subject));
+            if (caClaim) {
+                const caOk = Math.abs(caClaim.numericValue - expDeg) <= Math.max(0.02, 0.005 * expDeg);
+                if (!caOk) {
+                    quantErrors++;
+                    caClaim.status = "quarantined";
+                    caClaim.quarantineReason = `Violates optical critical angle theta_c = asin(n2/n1) = ${expDeg} deg (stated ${caClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${cas.sentenceIndex} & ${caClaim.sentenceIndex}`,
+                        detail: `Optical critical angle mismatch (n1=${n1S}, n2=${n2S} => ${expDeg} deg): disagrees with stated ${caClaim.subject} (${caClaim.object}).`,
+                        clarifyingQuestion: `By **Snell's Total-Internal-Reflection Law** ($\\theta_c = \\arcsin(${n2S}/${n1S})$), **${caClaim.subject} = ${expDeg} deg**, whereas sentence ${caClaim.sentenceIndex} states **${caClaim.object}** — should **${caClaim.subject}** be **${expDeg} deg**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "optical_critical_angle_conservation",
+                    question: `Closed-book optical critical angle: Does stated ${caClaim.subject} (${caClaim.object}) equal ${expDeg} deg?`,
+                    expected: `${expDeg} deg`,
+                    actual: `${caClaim.object}`,
+                    passed: caOk,
+                });
+            }
+        }
+        // Wave 144b (#236): Negative-Hypergeometric(N, K, r) Mean Reconciliation!
+        for (const nhs of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("NegHypergeomSpec:") && c.status === "admitted")) {
+            const [nS, kS, rS] = nhs.relation.slice("NegHypergeomSpec:".length).split(",");
+            const expMean = Number(nhs.numericValue.toFixed(4));
+            const nhClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bnegative[-\s]+hypergeometric\s+mean\b/i.test(c.subject));
+            if (nhClaim) {
+                const nhOk = Math.abs(nhClaim.numericValue - expMean) <= Math.max(0.01, 0.005 * expMean);
+                if (!nhOk) {
+                    quantErrors++;
+                    nhClaim.status = "quarantined";
+                    nhClaim.quarantineReason = `Violates Negative-Hypergeometric mean E[X] = r*(N-K)/(K+1) = ${expMean} (stated ${nhClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${nhs.sentenceIndex} & ${nhClaim.sentenceIndex}`,
+                        detail: `Negative-Hypergeometric mean mismatch (N=${nS}, K=${kS}, r=${rS} => ${expMean}): disagrees with stated ${nhClaim.subject} (${nhClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{NegHypergeom}(N=${nS}, K=${kS}, r=${rS})$**, **${nhClaim.subject} = ${expMean}**, whereas sentence ${nhClaim.sentenceIndex} states **${nhClaim.object}** — should **${nhClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "negative_hypergeometric_mean_reconciliation",
+                    question: `Closed-book Negative-Hypergeometric mean: Does stated ${nhClaim.subject} (${nhClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${nhClaim.object}`,
+                    passed: nhOk,
+                });
+            }
+        }
+        // Wave 145a (#237): Pouillet Wire Resistance Conservation (`R = rho * L / A` in mOhm)!
+        for (const pws of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("PouilletSpec:") && c.status === "admitted")) {
+            const [rhoS, lS, aS] = pws.relation.slice("PouilletSpec:".length).split(",");
+            const expMohm = Number(pws.numericValue.toFixed(4));
+            const pwClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:pouillet\s+)?wire\s+resistance\b/i.test(c.subject));
+            if (pwClaim) {
+                const statedMohm = /^(?:ohm|ohms|Ω)$/i.test(pwClaim.numericUnit || "") ? pwClaim.numericValue * 1000 : pwClaim.numericValue;
+                const pwOk = Math.abs(statedMohm - expMohm) <= Math.max(0.05, 0.005 * expMohm);
+                if (!pwOk) {
+                    quantErrors++;
+                    pwClaim.status = "quarantined";
+                    pwClaim.quarantineReason = `Violates Pouillet wire resistance R = rho*L/A = ${expMohm} mOhm (stated ${pwClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${pws.sentenceIndex} & ${pwClaim.sentenceIndex}`,
+                        detail: `Pouillet wire resistance mismatch (rho=${rhoS} nOhm*m, L=${lS} m, A=${aS} mm^2 => ${expMohm} mOhm): disagrees with stated ${pwClaim.subject} (${pwClaim.object}).`,
+                        clarifyingQuestion: `By **Pouillet's Resistivity Law** ($R = \\rho L / A$), **${pwClaim.subject} = ${expMohm} mOhm**, whereas sentence ${pwClaim.sentenceIndex} states **${pwClaim.object}** — should **${pwClaim.subject}** be **${expMohm} mOhm**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "pouillet_wire_resistance_conservation",
+                    question: `Closed-book Pouillet wire resistance: Does stated ${pwClaim.subject} (${pwClaim.object}) equal ${expMohm} mOhm?`,
+                    expected: `${expMohm} mOhm`,
+                    actual: `${pwClaim.object}`,
+                    passed: pwOk,
+                });
+            }
+        }
+        // Wave 145b (#238): Polya-Aeppli(lambda, p) Mean Reconciliation!
+        for (const pas of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("PolyaAeppliSpec:") && c.status === "admitted")) {
+            const [lamS, pS] = pas.relation.slice("PolyaAeppliSpec:".length).split(",");
+            const expMean = Number(pas.numericValue.toFixed(4));
+            const paClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bp[oó]lya[-\s]+aeppli\s+mean\b/i.test(c.subject));
+            if (paClaim) {
+                const paOk = Math.abs(paClaim.numericValue - expMean) <= Math.max(0.01, 0.005 * expMean);
+                if (!paOk) {
+                    quantErrors++;
+                    paClaim.status = "quarantined";
+                    paClaim.quarantineReason = `Violates Polya-Aeppli mean E[X] = lambda/(1 - p) = ${expMean} (stated ${paClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${pas.sentenceIndex} & ${paClaim.sentenceIndex}`,
+                        detail: `Polya-Aeppli mean mismatch (lambda=${lamS}, p=${pS} => ${expMean}): disagrees with stated ${paClaim.subject} (${paClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{PolyaAeppli}(\\lambda=${lamS}, p=${pS})$**, **${paClaim.subject} = ${expMean}**, whereas sentence ${paClaim.sentenceIndex} states **${paClaim.object}** — should **${paClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "polya_aeppli_mean_reconciliation",
+                    question: `Closed-book Polya-Aeppli mean: Does stated ${paClaim.subject} (${paClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${paClaim.object}`,
+                    passed: paOk,
+                });
+            }
+        }
+        // Wave 146a (#239): Archimedes Hydrostatic Buoyant Force Conservation!
+        for (const ars of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ArchimedesSpec:") && c.status === "admitted")) {
+            const [vS, rhoS] = ars.relation.slice("ArchimedesSpec:".length).split(",");
+            const expN = Number(ars.numericValue.toFixed(4));
+            const arClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:archimedes\s+)?buoyant\s+force\b/i.test(c.subject));
+            if (arClaim) {
+                const arOk = Math.abs(arClaim.numericValue - expN) <= Math.max(0.05, 0.005 * expN);
+                if (!arOk) {
+                    quantErrors++;
+                    arClaim.status = "quarantined";
+                    arClaim.quarantineReason = `Violates Archimedes buoyant force F_b = rho*V*g = ${expN} N (stated ${arClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ars.sentenceIndex} & ${arClaim.sentenceIndex}`,
+                        detail: `Archimedes buoyant force mismatch (V=${vS} L, rho=${rhoS} kg/m3 => ${expN} N): disagrees with stated ${arClaim.subject} (${arClaim.object}).`,
+                        clarifyingQuestion: `By **Archimedes' Buoyancy Principle** ($F_b = \\rho_f V g$), **${arClaim.subject} = ${expN} N**, whereas sentence ${arClaim.sentenceIndex} states **${arClaim.object}** — should **${arClaim.subject}** be **${expN} N**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "archimedes_buoyant_force_conservation",
+                    question: `Closed-book Archimedes buoyant force: Does stated ${arClaim.subject} (${arClaim.object}) equal ${expN} N?`,
+                    expected: `${expN} N`,
+                    actual: `${arClaim.object}`,
+                    passed: arOk,
+                });
+            }
+        }
+        // Wave 146b (#240): Delaporte(alpha, beta, lambda) Mean Reconciliation!
+        for (const dls of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DelaporteSpec:") && c.status === "admitted")) {
+            const [aS, bS, lS] = dls.relation.slice("DelaporteSpec:".length).split(",");
+            const expMean = Number(dls.numericValue.toFixed(4));
+            const dlClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bdelaporte\s+mean\b/i.test(c.subject));
+            if (dlClaim) {
+                const dlOk = Math.abs(dlClaim.numericValue - expMean) <= Math.max(0.01, 0.005 * expMean);
+                if (!dlOk) {
+                    quantErrors++;
+                    dlClaim.status = "quarantined";
+                    dlClaim.quarantineReason = `Violates Delaporte mean E[X] = lambda + alpha*beta = ${expMean} (stated ${dlClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${dls.sentenceIndex} & ${dlClaim.sentenceIndex}`,
+                        detail: `Delaporte mean mismatch (alpha=${aS}, beta=${bS}, lambda=${lS} => ${expMean}): disagrees with stated ${dlClaim.subject} (${dlClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{Delaporte}(\\alpha=${aS}, \\beta=${bS}, \\lambda=${lS})$**, **${dlClaim.subject} = ${expMean}**, whereas sentence ${dlClaim.sentenceIndex} states **${dlClaim.object}** — should **${dlClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "delaporte_distribution_mean_reconciliation",
+                    question: `Closed-book Delaporte mean: Does stated ${dlClaim.subject} (${dlClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${dlClaim.object}`,
+                    passed: dlOk,
+                });
+            }
+        }
+        // Wave 147a (#241): Manning Open-Channel Flow Velocity Conservation!
+        for (const mns of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ManningSpec:") && c.status === "admitted")) {
+            const [nS, rhS, sS] = mns.relation.slice("ManningSpec:".length).split(",");
+            const expV = Number(mns.numericValue.toFixed(4));
+            const mnClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:manning|canal)\s+flow\s+velocity\b/i.test(c.subject));
+            if (mnClaim) {
+                const mnOk = Math.abs(mnClaim.numericValue - expV) <= Math.max(0.01, 0.005 * expV);
+                if (!mnOk) {
+                    quantErrors++;
+                    mnClaim.status = "quarantined";
+                    mnClaim.quarantineReason = `Violates Manning open-channel velocity v = (1/n)*R_h^(2/3)*S^(1/2) = ${expV} m/s (stated ${mnClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${mns.sentenceIndex} & ${mnClaim.sentenceIndex}`,
+                        detail: `Manning velocity mismatch (n=${nS}, R_h=${rhS} m, S=${sS} => ${expV} m/s): disagrees with stated ${mnClaim.subject} (${mnClaim.object}).`,
+                        clarifyingQuestion: `By **Manning's Open-Channel Equation** ($v = \\frac{1}{n} R_h^{2/3} S^{1/2}$), **${mnClaim.subject} = ${expV} m/s**, whereas sentence ${mnClaim.sentenceIndex} states **${mnClaim.object}** — should **${mnClaim.subject}** be **${expV} m/s**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "manning_open_channel_velocity_conservation",
+                    question: `Closed-book Manning velocity: Does stated ${mnClaim.subject} (${mnClaim.object}) equal ${expV} m/s?`,
+                    expected: `${expV} m/s`,
+                    actual: `${mnClaim.object}`,
+                    passed: mnOk,
+                });
+            }
+        }
+        // Wave 147b (#242): Discrete-Weibull(q, beta) Survival Reconciliation!
+        for (const dws of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DiscreteWeibullSpec:") && c.status === "admitted")) {
+            const [qS, bS, kS] = dws.relation.slice("DiscreteWeibullSpec:".length).split(",");
+            const expSurv = Number(dws.numericValue.toFixed(4));
+            const dwClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bdiscrete[-\s]+weibull\s+survival\b/i.test(c.subject));
+            if (dwClaim) {
+                const dwOk = Math.abs(dwClaim.numericValue - expSurv) <= Math.max(0.02, 0.005 * expSurv);
+                if (!dwOk) {
+                    quantErrors++;
+                    dwClaim.status = "quarantined";
+                    dwClaim.quarantineReason = `Violates Discrete-Weibull survival S(k) = 100*q^(k^beta) = ${expSurv}% (stated ${dwClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${dws.sentenceIndex} & ${dwClaim.sentenceIndex}`,
+                        detail: `Discrete-Weibull survival mismatch (q=${qS}, beta=${bS}, k=${kS} => ${expSurv}%): disagrees with stated ${dwClaim.subject} (${dwClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{DiscreteWeibull}(q=${qS}, \\beta=${bS})$** at step $k = ${kS}$, **${dwClaim.subject} = ${expSurv}%**, whereas sentence ${dwClaim.sentenceIndex} states **${dwClaim.object}** — should **${dwClaim.subject}** be **${expSurv}%**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "discrete_weibull_survival_reconciliation",
+                    question: `Closed-book Discrete-Weibull survival: Does stated ${dwClaim.subject} (${dwClaim.object}) equal ${expSurv}%?`,
+                    expected: `${expSurv}%`,
+                    actual: `${dwClaim.object}`,
+                    passed: dwOk,
+                });
+            }
+        }
+        // Wave 148a (#243): Lorentz Relativistic Time-Dilation Factor Conservation!
+        for (const lrs of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("LorentzSpec:") && c.status === "admitted")) {
+            const bS = lrs.relation.slice("LorentzSpec:".length);
+            const expGam = Number(lrs.numericValue.toFixed(4));
+            const lrClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\b(?:lorentz|time[-\s]+dilation)\s+factor\b/i.test(c.subject));
+            if (lrClaim) {
+                const lrOk = Math.abs(lrClaim.numericValue - expGam) <= Math.max(0.002, 0.005 * expGam);
+                if (!lrOk) {
+                    quantErrors++;
+                    lrClaim.status = "quarantined";
+                    lrClaim.quarantineReason = `Violates Lorentz time-dilation factor gamma = 1/sqrt(1 - beta^2) = ${expGam} (stated ${lrClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${lrs.sentenceIndex} & ${lrClaim.sentenceIndex}`,
+                        detail: `Lorentz factor mismatch (beta=${bS} => ${expGam}): disagrees with stated ${lrClaim.subject} (${lrClaim.object}).`,
+                        clarifyingQuestion: `By **Special Relativity** ($\\gamma = 1/\\sqrt{1 - ${bS}^2}$), **${lrClaim.subject} = ${expGam}**, whereas sentence ${lrClaim.sentenceIndex} states **${lrClaim.object}** — should **${lrClaim.subject}** be **${expGam}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "lorentz_time_dilation_conservation",
+                    question: `Closed-book Lorentz factor: Does stated ${lrClaim.subject} (${lrClaim.object}) equal ${expGam}?`,
+                    expected: `${expGam}`,
+                    actual: `${lrClaim.object}`,
+                    passed: lrOk,
+                });
+            }
+        }
+        // Wave 148b (#244): Dirichlet-Multinomial(n, alpha0, p1) Marginal Variance Reconciliation!
+        for (const dms of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("DirichletMultinomialSpec:") && c.status === "admitted")) {
+            const [nS, a0S, p1S] = dms.relation.slice("DirichletMultinomialSpec:".length).split(",");
+            const expVar = Number(dms.numericValue.toFixed(4));
+            const dmClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bdirichlet[-\s]+multinomial\s+variance\b/i.test(c.subject));
+            if (dmClaim) {
+                const dmOk = Math.abs(dmClaim.numericValue - expVar) <= Math.max(0.01, 0.005 * expVar);
+                if (!dmOk) {
+                    quantErrors++;
+                    dmClaim.status = "quarantined";
+                    dmClaim.quarantineReason = `Violates Dirichlet-Multinomial variance = ${expVar} (stated ${dmClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${dms.sentenceIndex} & ${dmClaim.sentenceIndex}`,
+                        detail: `Dirichlet-Multinomial variance mismatch (n=${nS}, alpha0=${a0S}, p1=${p1S} => ${expVar}): disagrees with stated ${dmClaim.subject} (${dmClaim.object}).`,
+                        clarifyingQuestion: `For **$\\operatorname{DirichletMultinomial}(n=${nS}, \\alpha_0=${a0S}, p_1=${p1S})$**, **${dmClaim.subject} = ${expVar}**, whereas sentence ${dmClaim.sentenceIndex} states **${dmClaim.object}** — should **${dmClaim.subject}** be **${expVar}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "dirichlet_multinomial_variance_reconciliation",
+                    question: `Closed-book Dirichlet-Multinomial variance: Does stated ${dmClaim.subject} (${dmClaim.object}) equal ${expVar}?`,
+                    expected: `${expVar}`,
+                    actual: `${dmClaim.object}`,
+                    passed: dmOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -15656,7 +16390,7 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
-                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|accounts\\s+for|makes\\s+up|represents|takes|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|degrees|degree|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|accounts\\s+for|makes\\s+up|represents|takes|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|degrees|degree|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|mohms|mohm|mΩ|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -18326,6 +19060,161 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_brayton_temp_ratio_query",
                     answer: `**Brayton Compressor Exit Temperature Ratio $T_2 / T_1 = ${tRatio}$** — for $r_p = ${rpS}, \\gamma = ${gS}$ in \`${latest.ingestionId}\`, $T_2 / T_1 = r_p^{(\\gamma - 1)/\\gamma} = ${tRatio}$.`,
+                };
+            }
+        }
+        // Wave 143a QA: Admitted Diesel Peak Combustion Temperature Ratio (`T3 / T1 = rho * r^(gamma - 1)`)
+        if (/\bdiesel\s+peak\s+(?:combustion\s+)?temperature\s+ratio\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("DieselSpec:"));
+            if (adm) {
+                const [rS, rhoS, gS] = adm.relation.slice("DieselSpec:".length).split(",");
+                const t31 = Number((Number(rhoS) * Math.pow(Number(rS), Number(gS) - 1)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_diesel_peak_temp_ratio_query",
+                    answer: `**Diesel Peak Temperature Ratio $T_3 / T_1 = ${t31}$** — for $r = ${rS}, \\rho = ${rhoS}, \\gamma = ${gS}$ in \`${latest.ingestionId}\`, $T_3 / T_1 = \\rho r^{\\gamma - 1} = ${t31}$.`,
+                };
+            }
+        }
+        // Wave 143b QA: Admitted Beta-Binomial Variance
+        if (/\bbeta[-\s]+binomial\s+variance\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("BetaBinomialSpec:"));
+            if (adm) {
+                const [nS, aS, bS] = adm.relation.slice("BetaBinomialSpec:".length).split(",").map(Number);
+                const s = aS + bS;
+                const v = Number(((nS * aS * bS * (s + nS)) / (s * s * (s + 1))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_beta_binomial_variance_query",
+                    answer: `**Beta-Binomial Variance = ${v}** — for $n = ${nS}, \\alpha = ${aS}, \\beta = ${bS}$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = ${v}$.`,
+                };
+            }
+        }
+        // Wave 144a QA: Admitted Optical Fiber Numerical Aperture (`NA = sqrt(n1^2 - n2^2)`)
+        if (/\b(?:optical\s+fiber\s+)?numerical\s+aperture\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("CriticalAngleSpec:"));
+            if (adm) {
+                const [n1, n2] = adm.relation.slice("CriticalAngleSpec:".length).split(",").map(Number);
+                const na = Number(Math.sqrt(n1 * n1 - n2 * n2).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_critical_angle_na_query",
+                    answer: `**Numerical Aperture $\\text{NA} = ${na}$** — for $n_1 = ${n1}, n_2 = ${n2}$ in \`${latest.ingestionId}\`, $\\text{NA} = \\sqrt{n_1^2 - n_2^2} = ${na}$.`,
+                };
+            }
+        }
+        // Wave 144b QA: Admitted Negative-Hypergeometric Variance
+        if (/\bnegative[-\s]+hypergeometric\s+variance\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("NegHypergeomSpec:"));
+            if (adm) {
+                const [N, K, r] = adm.relation.slice("NegHypergeomSpec:".length).split(",").map(Number);
+                const v = Number(((r * (N + 1) * (N - K) * (K + 1 - r)) / ((K + 1) * (K + 1) * (K + 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_neg_hypergeom_variance_query",
+                    answer: `**Negative-Hypergeometric Variance = ${v}** — for $N = ${N}, K = ${K}, r = ${r}$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = ${v}$.`,
+                };
+            }
+        }
+        // Wave 145a QA: Admitted Pouillet Wire Electrical Conductance (`G = 1000 / R_mOhm` in S)
+        if (/\b(?:pouillet\s+)?wire\s+(?:electrical\s+)?conductance\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("PouilletSpec:"));
+            if (adm) {
+                const gS = Number((1000 / adm.numericValue).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_pouillet_conductance_query",
+                    answer: `**Wire Conductance $G = ${gS}$ S** — for $R = ${Number(adm.numericValue.toFixed(4))}\\text{ m}\\Omega$ in \`${latest.ingestionId}\`, $G = 1/R = ${gS}\\text{ S}$.`,
+                };
+            }
+        }
+        // Wave 145b QA: Admitted Polya-Aeppli Variance (`Var(X) = lambda * (1 + p) / (1 - p)^2`)
+        if (/\bp[oó]lya[-\s]+aeppli\s+variance\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("PolyaAeppliSpec:"));
+            if (adm) {
+                const [lam, p] = adm.relation.slice("PolyaAeppliSpec:".length).split(",").map(Number);
+                const v = Number(((lam * (1 + p)) / ((1 - p) * (1 - p))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_polya_aeppli_variance_query",
+                    answer: `**Polya-Aeppli Variance = ${v}** — for $\\lambda = ${lam}, p = ${p}$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = ${v}$.`,
+                };
+            }
+        }
+        // Wave 146a QA: Admitted Archimedes Apparent Submerged Weight (`W_app = m*g - F_b`)
+        if (/\barchimedes\s+apparent\s+(?:submerged\s+)?weight\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("ArchimedesSpec:"));
+            const mM = /\bmass\s+(\d+(?:\.\d+)?)\s*kg\b/i.exec(prompt);
+            if (adm && mM) {
+                const wApp = Number((Number(mM[1]) * 9.81 - adm.numericValue).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_archimedes_apparent_weight_query",
+                    answer: `**Apparent Submerged Weight $W_{\\text{app}} = ${wApp}$ N** — for $m = ${mM[1]}\\text{ kg}$ and $F_b = ${Number(adm.numericValue.toFixed(4))}\\text{ N}$ in \`${latest.ingestionId}\`.`,
+                };
+            }
+        }
+        // Wave 146b QA: Admitted Delaporte Variance (`Var(X) = lambda + alpha*beta*(1 + beta)`)
+        if (/\bdelaporte\s+(?:distribution\s+)?variance\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("DelaporteSpec:"));
+            if (adm) {
+                const [a, b, l] = adm.relation.slice("DelaporteSpec:".length).split(",").map(Number);
+                const v = Number((l + a * b * (1 + b)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_delaporte_variance_query",
+                    answer: `**Delaporte Variance = ${v}** — for $\\alpha = ${a}, \\beta = ${b}, \\lambda = ${l}$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = ${v}$.`,
+                };
+            }
+        }
+        // Wave 147a QA: Admitted Manning Volumetric Channel Discharge (`Q = A * v` in m^3/s)
+        if (/\bmanning\s+(?:volumetric\s+)?discharge\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("ManningSpec:"));
+            const aM = /\barea\s+(\d+(?:\.\d+)?)\s*m\^?2\b/i.exec(prompt);
+            if (adm && aM) {
+                const q = Number((Number(aM[1]) * adm.numericValue).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_manning_discharge_query",
+                    answer: `**Manning Volumetric Discharge $Q = ${q}$ m^3/s** — for $A = ${aM[1]}\\text{ m}^2$ and $v = ${Number(adm.numericValue.toFixed(4))}\\text{ m/s}$ in \`${latest.ingestionId}\`.`,
+                };
+            }
+        }
+        // Wave 147b QA: Admitted Discrete-Weibull Zero-Step Failure Probability (`P(X = 0) = 100*(1 - q)%`)
+        if (/\bdiscrete[-\s]+weibull\s+zero[-\s]+step\s+failure\s+probability\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("DiscreteWeibullSpec:"));
+            if (adm) {
+                const [q] = adm.relation.slice("DiscreteWeibullSpec:".length).split(",").map(Number);
+                const p0 = Number((100 * (1 - q)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_discrete_weibull_zero_mass_query",
+                    answer: `**Discrete-Weibull Zero-Step Failure Probability = ${p0}%** — for $q = ${q}$ in \`${latest.ingestionId}\`, $P(X = 0) = 1 - q = ${p0}\\%$.`,
+                };
+            }
+        }
+        // Wave 148a QA: Admitted Lorentz Relativistic Length-Contraction Ratio (`L / L_0 = 1 / gamma`)
+        if (/\blorentz\s+(?:relativistic\s+)?length[-\s]+contraction\s+ratio\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("LorentzSpec:"));
+            if (adm) {
+                const lc = Number((1 / adm.numericValue).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_lorentz_length_contraction_query",
+                    answer: `**Lorentz Length-Contraction Ratio $L / L_0 = ${lc}$** — for $\\gamma = ${Number(adm.numericValue.toFixed(4))}$ in \`${latest.ingestionId}\`, $L / L_0 = 1/\\gamma = ${lc}$.`,
+                };
+            }
+        }
+        // Wave 148b QA: Admitted Dirichlet-Multinomial Overdispersion Factor (`(n + alpha0) / (1 + alpha0)`)
+        if (/\bdirichlet[-\s]+multinomial\s+overdispersion\s+factor\b/i.test(prompt)) {
+            const adm = latest.admittedClaims.find((c) => c.relation.startsWith("DirichletMultinomialSpec:"));
+            if (adm) {
+                const [n, a0] = adm.relation.slice("DirichletMultinomialSpec:".length).split(",").map(Number);
+                const phi = Number(((n + a0) / (1 + a0)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_dirichlet_multinomial_overdispersion_query",
+                    answer: `**Dirichlet-Multinomial Overdispersion Factor = ${phi}** — for $n = ${n}, \\alpha_0 = ${a0}$ in \`${latest.ingestionId}\`, $(n + \\alpha_0)/(1 + \\alpha_0) = ${phi}$.`,
                 };
             }
         }

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 21808;
+  const totalFamilies = 22936;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 232;
+    const kind = i % 244;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -3617,7 +3617,7 @@ async function main() {
           family: "otto_cycle_efficiency_and_repair",
         });
       }
-    } else {
+    } else if (kind === 231) {
       // 232. Ideal Brayton Gas-Turbine Cycle Thermal Efficiency Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `An ideal Brayton gas-turbine cycle operates at pressure ratio 8 with adiabatic index 1.4. Brayton thermal efficiency is 62%.`;
@@ -3630,6 +3630,174 @@ async function main() {
             [`Brayton thermal efficiency is 44.7955%`, r2.answer],
           ],
           family: "brayton_cycle_efficiency_and_repair",
+        });
+      }
+    } else if (kind === 232) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An ideal Diesel cycle engine has compression ratio 16, cutoff ratio 2, and adiabatic index 1.4. Diesel thermal efficiency is 75%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Diesel thermal efficiency is 61.3805%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Diesel cycle spec: ${passage}`, conciseReportReply(r1)],
+            [`Diesel thermal efficiency is 61.3805%`, r2.answer],
+          ],
+          family: "diesel_cycle_efficiency_and_repair",
+        });
+      }
+    } else if (kind === 233) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A beta-binomial distribution has 10 trials, first shape 2, and second shape 3. Beta-binomial mean is 6.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Beta-binomial mean is 4`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this beta-binomial spec: ${passage}`, conciseReportReply(r1)],
+            [`Beta-binomial mean is 4`, r2.answer],
+          ],
+          family: "beta_binomial_mean_and_repair",
+        });
+      }
+    } else if (kind === 234) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `Light in a dense optical core of refractive index 1.5 strikes cladding of refractive index 1.2. Critical angle is 40 deg.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Critical angle is 53.1301 deg`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this optical critical angle spec: ${passage}`, conciseReportReply(r1)],
+            [`Critical angle is 53.1301 deg`, r2.answer],
+          ],
+          family: "optical_critical_angle_and_repair",
+        });
+      }
+    } else if (kind === 235) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A negative-hypergeometric distribution draws from population 20 with 9 success states until 3 successes. Negative-hypergeometric mean is 5.5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Negative-hypergeometric mean is 3.3`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this negative-hypergeometric spec: ${passage}`, conciseReportReply(r1)],
+            [`Negative-hypergeometric mean is 3.3`, r2.answer],
+          ],
+          family: "negative_hypergeometric_mean_and_repair",
+        });
+      }
+    } else if (kind === 236) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A copper conductor wire with resistivity 17.2 nOhm*m has length 50 m and cross-section 2 mm^2. Wire resistance is 620 mOhm.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Wire resistance is 430 mOhm`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Pouillet wire resistance spec: ${passage}`, conciseReportReply(r1)],
+            [`Wire resistance is 430 mOhm`, r2.answer],
+          ],
+          family: "pouillet_wire_resistance_and_repair",
+        });
+      }
+    } else if (kind === 237) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Polya-Aeppli distribution has cluster rate 3 and continuation probability 0.5. Polya-Aeppli mean is 9.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Polya-Aeppli mean is 6`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Polya-Aeppli spec: ${passage}`, conciseReportReply(r1)],
+            [`Polya-Aeppli mean is 6`, r2.answer],
+          ],
+          family: "polya_aeppli_mean_and_repair",
+        });
+      }
+    } else if (kind === 238) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A submerged hull displaces volume 40 L in fluid of density 1025 kg/m3. Buoyant force is 520 N.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Buoyant force is 402.21 N`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Archimedes buoyancy spec: ${passage}`, conciseReportReply(r1)],
+            [`Buoyant force is 402.21 N`, r2.answer],
+          ],
+          family: "archimedes_buoyant_force_and_repair",
+        });
+      }
+    } else if (kind === 239) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Delaporte distribution has gamma shape 2, gamma scale 1.5, and Poisson rate 4. Delaporte mean is 10.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Delaporte mean is 7`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Delaporte spec: ${passage}`, conciseReportReply(r1)],
+            [`Delaporte mean is 7`, r2.answer],
+          ],
+          family: "delaporte_mean_and_repair",
+        });
+      }
+    } else if (kind === 240) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An open trapezoidal canal with Manning roughness 0.02 has hydraulic radius 1 m and bed slope 0.0016. Canal flow velocity is 3.5 m/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Canal flow velocity is 2 m/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Manning open-channel spec: ${passage}`, conciseReportReply(r1)],
+            [`Canal flow velocity is 2 m/s`, r2.answer],
+          ],
+          family: "manning_open_channel_velocity_and_repair",
+        });
+      }
+    } else if (kind === 241) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A discrete-Weibull distribution with base survival 0.5 and shape 2 is evaluated at step 2. Discrete-Weibull survival is 25%.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Discrete-Weibull survival is 6.25%`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this discrete-Weibull spec: ${passage}`, conciseReportReply(r1)],
+            [`Discrete-Weibull survival is 6.25%`, r2.answer],
+          ],
+          family: "discrete_weibull_survival_and_repair",
+        });
+      }
+    } else if (kind === 242) {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A relativistic spacecraft cruises at velocity fraction 0.8 of light speed. Lorentz factor is 2.5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Lorentz factor is 1.6667`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Lorentz time-dilation spec: ${passage}`, conciseReportReply(r1)],
+            [`Lorentz factor is 1.6667`, r2.answer],
+          ],
+          family: "lorentz_time_dilation_and_repair",
+        });
+      }
+    } else {
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Dirichlet-multinomial distribution with 10 trials and concentration sum 4 has category probability 0.5. Dirichlet-multinomial variance is 2.5.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Dirichlet-multinomial variance is 7`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Dirichlet-multinomial spec: ${passage}`, conciseReportReply(r1)],
+            [`Dirichlet-multinomial variance is 7`, r2.answer],
+          ],
+          family: "dirichlet_multinomial_variance_and_repair",
         });
       }
     }
