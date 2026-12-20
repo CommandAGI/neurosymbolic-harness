@@ -592,9 +592,13 @@ export async function actOnUnkernelWithHarness({
         !sg.expectedDirectory &&
         !sg.expectedReadFile &&
         !sg.expectedListDir;
+      const posixAdaptedCmd =
+        session.os === "windows" && /^\s*cmd(?:\.exe)?\s+\/[cC]\s+/.test(String(sg.command || ""))
+          ? `WINEDEBUG=-all wine ${String(sg.command).trim()} 2>/dev/null || sh -c ${JSON.stringify(String(sg.command).replace(/^\s*cmd(?:\.exe)?\s+\/[cC]\s+/i, ""))}`
+          : sg.command;
       const effectiveShellCmd = captureGeneralStdout
-        ? `{ ${sg.command}; } > /tmp/.dick_last_stdout 2>&1; printf '%s\\n' "$?" > /tmp/.dick_last_rc; cat /tmp/.dick_last_stdout`
-        : sg.command;
+        ? `{ ${posixAdaptedCmd}; } > /tmp/.dick_last_stdout 2>&1; printf '%s\\n' "$?" > /tmp/.dick_last_rc; cat /tmp/.dick_last_stdout`
+        : posixAdaptedCmd;
 
       const toWindowsCmdSyntax = (subgoal, fallbackCmd) => {
         const winQuote = (p) => `"${String(p || ".").replace(/\//g, "\\").replace(/"/g, "")}"`;

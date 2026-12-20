@@ -10241,6 +10241,216 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "wave108_akasha_biotsavart_baranyai_heawood_fingertree_audit12",
+    category: "epistemic_math_systems_wave108",
+    turns: [
+      {
+        prompt: "Ingest and audit this Akasha distribution spec: An Akasha distribution has rate 2. Akasha mean is 1.45.",
+        mustMatch: /0\.8333/,
+      },
+      {
+        prompt: "Akasha mean is 0.8333",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Akasha distribution, what is the Akasha variance?",
+        mustMatch: /0\.6389/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Biot-Savart loop spec: A circular current loop with 50 turns and radius 10 cm carries current 4 A. Loop center magnetic field is 2.15 mT.",
+        mustMatch: /1\.26 mT/,
+      },
+      {
+        prompt: "Loop center magnetic field is 1.26 mT",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Baranyai's theorem that the complete k-uniform hypergraph K_n^k is 1-factorizable iff k divides n",
+        mustMatch: /HARD_VERIFIED[\s\S]*K₆³/i,
+      },
+      {
+        prompt: "prove by Baranyai's theorem that every complete k-uniform hypergraph is 1-factorizable",
+        mustMatch: /FALSIFIED[\s\S]*K₇³/i,
+      },
+      {
+        prompt: "prove Heawood's surface map-coloring upper bound for Euler characteristic <= 1",
+        mustMatch: /HARD_VERIFIED[\s\S]*49 − 24χ_E/i,
+      },
+      {
+        prompt: "prove Heawood's conjecture that the Klein bottle has chromatic number 7",
+        mustMatch: /FALSIFIED[\s\S]*Franklin/i,
+      },
+      {
+        prompt:
+          "implement Hinze and Paterson's 2-3 `FingerTree` persistent deque in python with push_left, push_right, and pop_left",
+        mustMatch: /class FingerTree/,
+        pyAssert:
+          "ft = FingerTree()\nfor v in [3, 4, 5]: ft = ft.push_right(v)\nfor v in [2, 1]: ft = ft.push_left(v)\nassert ft.to_list() == [1, 2, 3, 4, 5]",
+      },
+      {
+        prompt: "now extend FingerTree with `fingertree_concat(left, right)` using 2-3 middle-spine node grouping",
+        mustMatch: /def fingertree_concat/,
+        pyAssert:
+          "a, b = FingerTree(), FingerTree()\nfor v in range(1, 9): a = a.push_right(v)\nfor v in range(9, 17): b = b.push_right(v)\nassert fingertree_concat(a, b).to_list() == list(range(1, 17))",
+      },
+      {
+        prompt:
+          "how does Linux seccomp_unotify (SECCOMP_RET_USER_NOTIF and SECCOMP_IOCTL_NOTIF_ADDFD) defend against pointer TOCTOU races?",
+        mustMatch: /SECCOMP_IOCTL_NOTIF_ID_VALID/i,
+      },
+      {
+        prompt: "how does QuestDB achieve sub-millisecond ASOF JOIN and out-of-order O3 commit-lag merges?",
+        mustMatch: /Designated Timestamp[\s\S]*O3/i,
+      },
+      {
+        prompt: "how does Sarathi-Serve eliminate decode generation stalls using chunked prefill piggybacking?",
+        mustMatch: /Sarathi-Serve[\s\S]*chunk/i,
+      },
+      {
+        prompt:
+          "Using Biot-Savart, find the magnetic field at the center of a circular current loop with 50 turns, radius 10 cm, and current 4 A",
+        mustMatch: /1\.26\\text\{ mT\}|1\.26\s*mT/i,
+      },
+    ],
+  },
+  {
+    sessionId: "audit12_live_regressions_bio_vse_python_json_roofline",
+    category: "live_audit12_regressions",
+    turns: [
+      {
+        prompt: "Summarize the robots array and mean battery_pct in this JSON",
+        files: [
+          {
+            name: "fleet.json",
+            textContent: JSON.stringify({
+              facility: "bay-7",
+              robots: [
+                { id: "r1", battery_pct: 82 },
+                { id: "r2", battery_pct: 19 },
+                { id: "r3", battery_pct: 91 },
+              ],
+            }),
+          },
+        ],
+        mustMatch: /\*\*3\*\* items[\s\S]*mean = \*\*64\*\*/,
+      },
+      {
+        prompt: "create a video sequence launch_trailer.vse.json with 3 clips",
+        expectFile: "launch_trailer.vse.json",
+        mustMatch: /launch_trailer\.vse\.json/,
+      },
+      {
+        prompt: "in launch_trailer.vse.json remove the first clip",
+        expectFile: "launch_trailer.vse.json",
+        mustMatch: /6\.5s total/,
+      },
+      {
+        prompt: "create kinematics_2d.py with a function planar_distance(x1, y1, x2, y2) returning math.hypot(x2 - x1, y2 - y1)",
+        expectFile: "kinematics_2d.py",
+        mustMatch: /planar_distance/,
+      },
+      {
+        prompt:
+          "create reach_check.py that imports planar_distance from kinematics_2d and defines margin(x1, y1, x2, y2, max_reach) returning max_reach - planar_distance(x1, y1, x2, y2), then run margin(0, 0, 3, 4, 6.5)",
+        expectFile: "reach_check.py",
+        mustMatch: /1\.5/,
+      },
+      {
+        prompt:
+          "How much VRAM and memory bandwidth do I need to serve a 70B parameter LLM in FP4 at 50 tokens/s for batch size 1?",
+        mustMatch: /37\.19\\text\{ GB\}|37\.19\s*GB/,
+      },
+      {
+        prompt: "who created the Python programming language?",
+        mustMatch: /Guido van Rossum/i,
+      },
+      {
+        prompt: "who is Linus Torvalds?",
+        mustMatch: /Linus Benedict Torvalds[\s\S]*28 December 1969/i,
+      },
+      {
+        prompt: "when was he born?",
+        mustMatch: /Linus Benedict Torvalds[\s\S]*was born on \*\*28 December 1969\*\*/i,
+      },
+    ],
+  },
+  {
+    sessionId: "wave109_milestone400_ishita_poynting_menger_kuratowski_binomialqueue",
+    category: "epistemic_math_systems_wave109",
+    turns: [
+      {
+        prompt: "Ingest and audit this Ishita distribution spec: An Ishita distribution has rate 2. Ishita mean is 1.35.",
+        mustMatch: /0\.7/,
+      },
+      {
+        prompt: "Ishita mean is 0.7",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Ishita distribution, what is the Ishita variance?",
+        mustMatch: /0\.51/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Poynting radiation pressure spec: A laser beam with irradiance 300 MW/m^2 strikes a mirror with reflectance 0.8. Poynting radiation pressure is 3.4 Pa.",
+        mustMatch: /1\.8 Pa/,
+      },
+      {
+        prompt: "Poynting radiation pressure is 1.8 Pa",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt:
+          "prove Menger's theorem that min s-t vertex separator equals max internally vertex-disjoint s-t paths for non-adjacent vertices",
+        mustMatch: /HARD_VERIFIED[\s\S]*Q₃/i,
+      },
+      {
+        prompt: "prove Menger's vertex-separator theorem holds for adjacent vertices connected by an edge",
+        mustMatch: /FALSIFIED[\s\S]*directly adjacent/i,
+      },
+      {
+        prompt: "prove Kuratowski's theorem characterizing planar graphs via forbidden K_5 and K_{3,3} subdivisions",
+        mustMatch: /HARD_VERIFIED[\s\S]*Thomassen/i,
+      },
+      {
+        prompt: "prove by Kuratowski's theorem that every non-planar graph contains a K_5 subdivision",
+        mustMatch: /FALSIFIED[\s\S]*Petersen graph/i,
+      },
+      {
+        prompt: "implement Jean Vuillemin's `BinomialQueue` in python with insert, merge, find_min, and extract_min",
+        mustMatch: /class BinomialQueue/,
+        pyAssert:
+          "q = BinomialQueue()\nfor v in [9.0, 2.0, 7.0, 1.0]: q = q.insert(v)\nx, q = q.extract_min()\nassert x == 1.0 and q.find_min() == 2.0",
+      },
+      {
+        prompt:
+          "now extend BinomialQueue with `binomial_drain_k(bq, k)` returning the k smallest elements and remaining queue",
+        mustMatch: /def binomial_drain_k/,
+        pyAssert:
+          "q = BinomialQueue()\nfor v in [8.0, 3.0, 5.0, 1.0, 6.0]: q = q.insert(v)\ntop3, rem = binomial_drain_k(q, 3)\nassert top3 == [1.0, 3.0, 5.0] and rem.find_min() == 6.0",
+      },
+      {
+        prompt:
+          "Calculate the Poynting radiation pressure of a 300 MW/m^2 laser beam hitting a mirror with reflectance 80%",
+        mustMatch: /1\.80 Pa/,
+      },
+      {
+        prompt:
+          "how does Linux map_shadow_stack protect hardware CET SHSTK return addresses from ROP using Dirty=1 Write=0 PTEs?",
+        mustMatch: /map_shadow_stack[\s\S]*SHADOW_STACK_SET_TOKEN/i,
+      },
+      {
+        prompt: "how does cachegrand combine per-core io_uring fibers with lock-free optimistic hashtable reads?",
+        mustMatch: /cachegrand[\s\S]*io_uring/i,
+      },
+      {
+        prompt: "explain how s1 budget forcing controls sequential test-time compute scaling using Wait token injection",
+        mustMatch: /Wait[\s\S]*<\/think>/i,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

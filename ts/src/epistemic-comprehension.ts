@@ -187,6 +187,10 @@ export interface ComprehensionProbeResult {
     | "langmuir_plasma_frequency_conservation"
     | "xgamma_distribution_mean_reconciliation"
     | "debye_screening_length_conservation"
+    | "akasha_distribution_mean_reconciliation"
+    | "biot_savart_loop_field_conservation"
+    | "ishita_distribution_mean_reconciliation"
+    | "poynting_radiation_pressure_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -3056,6 +3060,114 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      const akashaM = !matchedAny
+        ? /^(?:an?\s+|the\s+)?akasha\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+        : null;
+      if (akashaM) {
+        const th = Number(akashaM[1]);
+        if (th > 0) {
+          const expMean = (th * th + 6) / (th * (th * th + 2));
+          definedInText["akasha distribution"] = "Akasha two-component lifetime distribution (Shanker 2015)";
+          definedInText["akasha mean"] = "Akasha mean (theta^2 + 6) / (theta * (theta^2 + 2))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "akasha distribution",
+            relation: `AkashaSpec:${th}`,
+            object: `Akasha(theta=${th})`,
+            numericValue: expMean,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const biotLoopM = !matchedAny
+        ? /^(?:a\s+|the\s+)?(?:biot[-\s]*savart\s+(?:circular\s+)?(?:loop|coil)|circular\s+current\s+loop)\s+with\s+(\d+(?:\.\d+)?)\s*turns?\s+and\s+radius\s+(\d+(?:\.\d+)?)\s*cm\s+carries\s+current\s+(\d+(?:\.\d+)?)\s*a$/i.exec(
+            sClean,
+          )
+        : null;
+      if (biotLoopM) {
+        const nTurns = Number(biotLoopM[1]);
+        const rCm = Number(biotLoopM[2]);
+        const iAmp = Number(biotLoopM[3]);
+        if (nTurns > 0 && rCm > 0 && iAmp >= 0) {
+          const mu0 = 4 * Math.PI * 1e-7;
+          const bMt = ((mu0 * nTurns * iAmp) / (2 * (rCm * 0.01))) * 1e3;
+          definedInText["circular current loop"] = "Biot-Savart circular current loop magnetostatics";
+          definedInText["loop center magnetic field"] = "Biot-Savart center magnetic flux density B = mu_0 N I / (2 R)";
+          definedInText["biot-savart center field"] = "Biot-Savart center magnetic flux density B = mu_0 N I / (2 R)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "circular current loop",
+            relation: `BiotLoopSpec:${nTurns}|${rCm}|${iAmp}`,
+            object: `BiotSavartLoop(N=${nTurns}, R=${rCm} cm, I=${iAmp} A)`,
+            numericValue: bMt,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const ishitaM = !matchedAny
+        ? /^(?:an?\s+|the\s+)?ishita\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+        : null;
+      if (ishitaM) {
+        const th = Number(ishitaM[1]);
+        if (th > 0) {
+          const th3 = th * th * th;
+          const expMean = (th3 + 6) / (th * (th3 + 2));
+          definedInText["ishita distribution"] = "Ishita two-component lifetime mixture distribution (Shanker & Shukla 2017)";
+          definedInText["ishita mean"] = "Ishita mean (theta^3 + 6) / (theta * (theta^3 + 2))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "ishita distribution",
+            relation: `IshitaSpec:${th}`,
+            object: `Ishita(theta=${th})`,
+            numericValue: expMean,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      const poyntingM = !matchedAny
+        ? /^(?:a\s+|the\s+)?laser\s+beam\s+with\s+irradiance\s+(\d+(?:\.\d+)?)\s*(?:mw\/m\^2|mw\/m2)\s+strikes\s+a\s+mirror\s+with\s+reflectance\s+(\d+(?:\.\d+)?)\s*(%)?$/i.exec(
+            sClean,
+          )
+        : null;
+      if (poyntingM) {
+        const irrMw = Number(poyntingM[1]);
+        const rawRefl = Number(poyntingM[2]);
+        const refl = poyntingM[3] === "%" || rawRefl > 1 ? rawRefl / 100 : rawRefl;
+        if (irrMw > 0 && refl >= 0 && refl <= 1) {
+          const cLight = 299792458;
+          const pPa = ((1 + refl) * irrMw * 1e6) / cLight;
+          definedInText["laser beam"] = "Electromagnetic plane-wave laser beam carrying Poynting momentum flux";
+          definedInText["poynting radiation pressure"] = "Electromagnetic radiation pressure P = (1 + R) I / c in Pa";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "laser beam",
+            relation: `PoyntingSpec:${irrMw}|${refl}`,
+            object: `Poynting(I=${irrMw} MW/m^2, R=${refl})`,
+            numericValue: pPa,
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -4121,6 +4233,7 @@ export class EpistemicComprehensionEngine {
       "topp", "leone", "moseley", "kalpha", "alpha", "atomic", "target", "element", "xray", "chen", "bathtub", "sagnac", "interferometer", "shift",
       "wigner", "semicircle", "larmor", "gyromagnetic", "precession", "spin", "marchenko", "pastur", "aspect", "edge", "alfven", "alfvén", "magnetized", "plasma",
       "shanker", "langmuir", "ionized", "electron", "xgamma", "debye", "screening", "thermal",
+      "akasha", "biot", "savart", "circular", "loop", "ishita", "poynting", "irradiance", "reflectance", "radiation",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
@@ -11473,6 +11586,162 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Wave 108a (163rd Family): Akasha Lifetime Distribution Mean Reconciliation (`(theta^2 + 6) / (theta * (theta^2 + 2))`)!
+    const akashaSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("AkashaSpec:") && c.status === "admitted",
+    );
+    for (const aks of akashaSpecs) {
+      const thStr = aks.relation.slice("AkashaSpec:".length);
+      const expMean = Number(aks.numericValue!.toFixed(4));
+      const akClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bakasha\s+mean\b/i.test(c.subject),
+      );
+      if (akClaim) {
+        const akOk = Math.abs(akClaim.numericValue! - expMean) <= Math.max(0.005, 0.005 * expMean);
+        if (!akOk) {
+          quantErrors++;
+          akClaim.status = "quarantined";
+          akClaim.quarantineReason = `Violates Akasha distribution mean E[X] = ${expMean} (stated ${akClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${aks.sentenceIndex} & ${akClaim.sentenceIndex}`,
+            detail: `Akasha mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${akClaim.subject} (${akClaim.object}).`,
+            clarifyingQuestion: `For an **Akasha($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^2 + 6}{\\theta(\\theta^2 + 2)}$), **${akClaim.subject} = ${expMean}**, whereas sentence ${akClaim.sentenceIndex} states **${akClaim.object}** — should **${akClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "akasha_distribution_mean_reconciliation",
+          question: `Closed-book Akasha distribution mean: Does stated ${akClaim.subject} (${akClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${akClaim.object}`,
+          passed: akOk,
+        });
+      }
+    }
+
+    // Wave 108b (164th Family): Biot-Savart Circular Current Loop Center Magnetic Field (`B = mu_0 N I / (2 R)` in mT)!
+    const biotSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("BiotLoopSpec:") && c.status === "admitted",
+    );
+    for (const bts of biotSpecs) {
+      const [nStr, rStr, iStr] = bts.relation.slice("BiotLoopSpec:".length).split("|");
+      const expMt = Number(bts.numericValue!.toFixed(2));
+      const btClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\b(?:loop\s+center\s+(?:magnetic\s+)?field|biot[-\s]*savart\s+(?:center\s+)?field)\b/i.test(c.subject),
+      );
+      if (btClaim) {
+        const btOk = Math.abs(btClaim.numericValue! - expMt) <= Math.max(0.02, 0.01 * expMt);
+        if (!btOk) {
+          quantErrors++;
+          btClaim.status = "quarantined";
+          btClaim.quarantineReason = `Violates Biot-Savart circular loop center field B = ${expMt} mT (stated ${btClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${bts.sentenceIndex} & ${btClaim.sentenceIndex}`,
+            detail: `Biot-Savart loop center field mismatch (N=${nStr}, R=${rStr} cm, I=${iStr} A => ${expMt} mT): disagrees with stated ${btClaim.subject} (${btClaim.object}).`,
+            clarifyingQuestion: `By the **Biot–Savart Circular Loop Law** ($B = \\frac{\\mu_0 N I}{2 R}$), **${btClaim.subject} = ${expMt} mT**, whereas sentence ${btClaim.sentenceIndex} states **${btClaim.object}** — should **${btClaim.subject}** be **${expMt} mT**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "biot_savart_loop_field_conservation",
+          question: `Closed-book Biot-Savart loop center field: Does stated ${btClaim.subject} (${btClaim.object}) equal ${expMt} mT?`,
+          expected: `${expMt} mT`,
+          actual: `${btClaim.object}`,
+          passed: btOk,
+        });
+      }
+    }
+
+    // Wave 109a (165th Family): Ishita Lifetime Distribution Mean Reconciliation (`(theta^3 + 6) / (theta * (theta^3 + 2))`)!
+    const ishitaSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("IshitaSpec:") && c.status === "admitted",
+    );
+    for (const iss of ishitaSpecs) {
+      const thStr = iss.relation.slice("IshitaSpec:".length);
+      const expMean = Number(iss.numericValue!.toFixed(4));
+      const isClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bishita\s+mean\b/i.test(c.subject),
+      );
+      if (isClaim) {
+        const isOk = Math.abs(isClaim.numericValue! - expMean) <= Math.max(0.005, 0.005 * expMean);
+        if (!isOk) {
+          quantErrors++;
+          isClaim.status = "quarantined";
+          isClaim.quarantineReason = `Violates Ishita distribution mean E[X] = ${expMean} (stated ${isClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${iss.sentenceIndex} & ${isClaim.sentenceIndex}`,
+            detail: `Ishita mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${isClaim.subject} (${isClaim.object}).`,
+            clarifyingQuestion: `For an **Ishita($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^3 + 6}{\\theta(\\theta^3 + 2)}$), **${isClaim.subject} = ${expMean}**, whereas sentence ${isClaim.sentenceIndex} states **${isClaim.object}** — should **${isClaim.subject}** be **${expMean}**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "ishita_distribution_mean_reconciliation",
+          question: `Closed-book Ishita distribution mean: Does stated ${isClaim.subject} (${isClaim.object}) equal ${expMean}?`,
+          expected: `${expMean}`,
+          actual: `${isClaim.object}`,
+          passed: isOk,
+        });
+      }
+    }
+
+    // Wave 109b (166th Family): Poynting Electromagnetic Radiation Pressure Conservation (`P_rad = (1 + R) I / c` in Pa)!
+    const poyntingSpecs = claims.filter(
+      (c) => c.kind === "quantitative_binding" && c.relation.startsWith("PoyntingSpec:") && c.status === "admitted",
+    );
+    for (const pys of poyntingSpecs) {
+      const [irrStr, reflStr] = pys.relation.slice("PoyntingSpec:".length).split("|");
+      const expPa = Number(pys.numericValue!.toFixed(2));
+      const pyClaim = claims.find(
+        (c) =>
+          c.kind === "quantitative_binding" &&
+          c.relation === "HasQuantity" &&
+          c.status === "admitted" &&
+          typeof c.numericValue === "number" &&
+          /\bpoynting\s+radiation\s+pressure\b/i.test(c.subject),
+      );
+      if (pyClaim) {
+        const pyOk = Math.abs(pyClaim.numericValue! - expPa) <= Math.max(0.03, 0.01 * expPa);
+        if (!pyOk) {
+          quantErrors++;
+          pyClaim.status = "quarantined";
+          pyClaim.quarantineReason = `Violates Poynting radiation pressure P_rad = ${expPa} Pa (stated ${pyClaim.object})`;
+          gaps.push({
+            kind: "quantitative_inconsistency",
+            location: `Sentences ${pys.sentenceIndex} & ${pyClaim.sentenceIndex}`,
+            detail: `Poynting radiation pressure mismatch (I=${irrStr} MW/m^2, R=${reflStr} => ${expPa} Pa): disagrees with stated ${pyClaim.subject} (${pyClaim.object}).`,
+            clarifyingQuestion: `By **Poynting's Electromagnetic Momentum Flux Law** ($P_{\\text{rad}} = \\frac{(1 + R) I}{c}$), **${pyClaim.subject} = ${expPa} Pa**, whereas sentence ${pyClaim.sentenceIndex} states **${pyClaim.object}** — should **${pyClaim.subject}** be **${expPa} Pa**?`,
+          });
+        }
+        probes.push({
+          id: `p_${++probeIdx}`,
+          kind: "poynting_radiation_pressure_conservation",
+          question: `Closed-book Poynting radiation pressure: Does stated ${pyClaim.subject} (${pyClaim.object}) equal ${expPa} Pa?`,
+          expected: `${expPa} Pa`,
+          actual: `${pyClaim.object}`,
+          passed: pyOk,
+        });
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -13005,7 +13274,8 @@ export class EpistemicComprehensionEngine {
             "i",
           ).test(lo);
           if (/\b(?:if|when|suppose|given)\b[\s\S]*/i.test(lo)) {
-            const condPart = lo.split(/\bwhat\s+happens|\bthen\b|\bdoes\b/)[0] || lo;
+            const afterIfM = /\b(?:if|when|suppose|given)\s+([\s\S]+?)(?=\bthen\b|,\s*what\s+happens|[?!.]*$)/i.exec(lo);
+            const condPart = afterIfM ? afterIfM[1] : lo.split(/\bwhat\s+happens|\bthen\b|\bdoes\b/)[0] || lo;
             if (condPart.includes(v)) {
               intervention[v] = nearNeg ? 0 : 1;
             }
@@ -15182,6 +15452,43 @@ export class EpistemicComprehensionEngine {
           route: "comprehension:admitted_xgamma_variance_query",
           answer:
             `**Xgamma Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Xgamma}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^2 + 8\\theta + 3}{\\theta^2(1 + \\theta)^2} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // Wave 108a QA: Admitted Akasha Distribution Variance (`(theta^4 + 16*theta^2 + 12) / (theta^2 * (theta^2 + 2)^2)`)!
+    if (/\bakasha\s+variance\b/i.test(prompt)) {
+      const admAk = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("AkashaSpec:"),
+      );
+      if (admAk) {
+        const th = Number(admAk.relation.slice("AkashaSpec:".length));
+        const th2 = th * th;
+        const varVal = Number(((th2 * th2 + 16 * th2 + 12) / (th2 * Math.pow(th2 + 2, 2))).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_akasha_variance_query",
+          answer:
+            `**Akasha Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Akasha}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^4 + 16\\theta^2 + 12}{\\theta^2(\\theta^2 + 2)^2} = ${varVal}$.`,
+        };
+      }
+    }
+
+    // Wave 109a QA: Admitted Ishita Distribution Variance (`(theta^6 + 16*theta^3 + 12) / (theta^2 * (theta^3 + 2)^2)`)!
+    if (/\bishita\s+variance\b/i.test(prompt)) {
+      const admIs = latest.admittedClaims.find(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith("IshitaSpec:"),
+      );
+      if (admIs) {
+        const th = Number(admIs.relation.slice("IshitaSpec:".length));
+        const th2 = th * th;
+        const th3 = th2 * th;
+        const varVal = Number(((th3 * th3 + 16 * th3 + 12) / (th2 * Math.pow(th3 + 2, 2))).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_ishita_variance_query",
+          answer:
+            `**Ishita Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Ishita}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^6 + 16\\theta^3 + 12}{\\theta^2(\\theta^3 + 2)^2} = ${varVal}$.`,
         };
       }
     }

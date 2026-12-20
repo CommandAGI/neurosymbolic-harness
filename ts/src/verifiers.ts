@@ -98,6 +98,10 @@ const DATE_PAT = "(?:[A-Z][a-z]+\\s+\\d{1,2},\\s+\\d{4}|\\d{1,2}\\s+[A-Z][a-z]+\
 const BIO_SPAN_RE = new RegExp(
   `^([^(]{2,64}?)\\s*(?:\\([^)]{2,36}\\)\\s*)?\\((${DATE_PAT})\\s*[–—\\-]\\s*(${DATE_PAT})\\),?\\s*(?:was|is)\\s+([^.]{8,220}\\.)`,
 );
+const BIO_LIVING_SPAN_RE = new RegExp(
+  `^([^(]{2,64}?)\\s*\\([^)]*?\\bborn\\s+(${DATE_PAT})[^)]*\\),?\\s*(?:is|was)\\s+([^.]{8,220}\\.)`,
+  "i",
+);
 
 export function classifyQuestionType(prompt: string): QuestionType {
   const lo = prompt.trim().toLowerCase();
@@ -128,13 +132,25 @@ export interface ExtractedBioFact {
 export function extractBioFacts(docs: GroundedDoc[]): ExtractedBioFact[] {
   const out: ExtractedBioFact[] = [];
   for (const d of docs) {
-    const m = BIO_SPAN_RE.exec(d.definition.trim());
+    const trimmed = d.definition.trim();
+    const m = BIO_SPAN_RE.exec(trimmed);
     if (m) {
       out.push({
         name: m[1].trim(),
         born: m[2].trim(),
         died: m[3].trim(),
         roleSentence: m[4].trim(),
+        fullDefinition: d.definition,
+      });
+      continue;
+    }
+    const ml = BIO_LIVING_SPAN_RE.exec(trimmed);
+    if (ml) {
+      out.push({
+        name: ml[1].trim(),
+        born: ml[2].trim(),
+        died: "",
+        roleSentence: ml[3].trim(),
         fullDefinition: d.definition,
       });
     }
@@ -152,6 +168,7 @@ export function buildGroundedFactHypothesis(prompt: string, docs: GroundedDoc[])
   const bios = extractBioFacts(docs);
   if (qType === "when_death" && bios.length > 0) {
     const b = bios[0];
+    if (!b.died) return null;
     return {
       source: "kg_grounded_biographical_span",
       text: `**${b.name}** died on **${b.died}** (born ${b.born}). ${b.name} was ${b.roleSentence}`,
@@ -160,19 +177,54 @@ export function buildGroundedFactHypothesis(prompt: string, docs: GroundedDoc[])
   }
   if (qType === "when_birth" && bios.length > 0) {
     const b = bios[0];
+    const diedNote = b.died ? ` (died ${b.died})` : "";
+    const copula = b.died ? "was" : "is";
     return {
       source: "kg_grounded_biographical_span",
-      text: `**${b.name}** was born on **${b.born}** (died ${b.died}). ${b.name} was ${b.roleSentence}`,
+      text: `**${b.name}** was born on **${b.born}**${diedNote}. ${b.name} ${copula} ${b.roleSentence}`,
       meta: { entity: b.name, born: b.born, died: b.died },
     };
   }
   if (qType === "who" && bios.length > 0) {
     const b = bios[0];
+    const spanStr = b.died ? `${b.born} – ${b.died}` : `born ${b.born}`;
+    const copula = b.died ? "was" : "is";
+    const allSents = b.fullDefinition
+      .trim()
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const secondSent = allSents.length >= 2 && allSents[1].length <= 240 ? ` ${allSents[1]}` : "";
     return {
       source: "kg_grounded_biographical_span",
-      text: `**${b.name}** (${b.born} – ${b.died}) was ${b.roleSentence}`,
+      text: `**${b.name}** (${spanStr}) ${copula} ${b.roleSentence}${secondSent}`,
       meta: { entity: b.name },
     };
+  }
+  if (qType === "who" && /\bwho\s+(?:created|invented|made|developed|designed|founded|wrote|discovered|built)\b/i.test(prompt)) {
+    const PERSON_PAT = "([A-Z][a-zA-Z.-]+(?:\\s+(?:van|von|de|da|del|la|le|[A-Z]\\.|[A-Z][a-zA-Z.-]+)){1,3})";
+    const activeCreatorRe = new RegExp(
+      `(?:named\\s+)?${PERSON_PAT}\\s+(?:made|created|invented|developed|designed|founded|wrote|discovered|built)\\b`,
+    );
+    const passiveCreatorRe = new RegExp(
+      `\\b(?:made|created|invented|developed|designed|founded|written|discovered|built)\\s+(?:in\\s+\\d{4}\\s+)?by\\s+(?:[a-z]+\\s+){0,3}${PERSON_PAT}`,
+    );
+    for (const d of docs) {
+      const sents = d.definition.split(/(?<=[.!?])\s+/);
+      for (const sent of sents) {
+        const ma = activeCreatorRe.exec(sent) || passiveCreatorRe.exec(sent);
+        if (ma && ma[1]) {
+          const person = ma[1].trim();
+          if (!/^(?:The|This|That|These|United|North|South|East|West|American|British|Dutch|German|French)\b/.test(person)) {
+            return {
+              source: "kg_grounded_biographical_span",
+              text: `**${person}** — ${sent.trim()} *(source: ${d.name})*`,
+              meta: { entity: person, concept: d.name },
+            };
+          }
+        }
+      }
+    }
   }
   return null;
 }

@@ -21,7 +21,7 @@ function isSafePythonInlineExpr(expr) {
     return /^[a-zA-Z0-9_.\s+\-*/%()<>=!,:'"[\]]+$/.test(s);
 }
 function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
-    const fnM = /\b(?:function|def|with|implementing|defining|having|containing)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`?/i.exec(prompt);
+    const fnM = /\b(?:function|def|with|implementing|implements?|defining|defines?|having|containing)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)`?/i.exec(prompt);
     const impM = /\bimports?\s+`?([a-zA-Z_][a-zA-Z0-9_,\s`]*?)`?\s+from\s+`?([a-zA-Z_][a-zA-Z0-9_]*)`?(?:\.py)?(?=\s|$|[.,;)`])/i.exec(prompt);
     const lo = prompt.toLowerCase();
     if (fnM) {
@@ -60,7 +60,7 @@ function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
             : "200.0";
         let smokeCall = `${fnName}(${smokeArgs})`;
         let desc = `${fnName}(${params.join(", ")})`;
-        const condRetM = /\b(?:that\s+)?returns?\s+`?([^`;\n]+?)`?\s+(?:when|if)\s+`?([^`;\n]+?)`?\s+(?:and|else|,\s*(?:and\s+)?(?:returns?\s+)?)\s*(?:returns?\s+)?`?([^`;\n]+?)`?(?:\s+otherwise)?(?:\s*$|[.;\n])/i.exec(prompt);
+        const condRetM = /\b(?:that\s+)?(?:returns?|returning)\s+`?([^`;\n]+?)`?\s+(?:when|if)\s+`?([^`;\n]+?)`?\s+(?:and|else|,\s*(?:and\s+)?(?:returns?\s+)?)\s*(?:returns?\s+)?`?([^`;\n]+?)`?(?:\s+otherwise)?(?:\s*$|[.;\n])/i.exec(prompt);
         const usesSeqParam = (pName) => new RegExp(`\\b(?:sum|len|min|max|sorted)\\s*\\(\\s*${pName}\\b|\\bin\\s+${pName}\\b`).test(prompt);
         const effectiveSig = rawParamSpecs.length > 0
             ? rawParamSpecs
@@ -76,6 +76,11 @@ function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
                 .join(", ")
             : "200.0";
         smokeCall = `${fnName}(${effectiveSmokeArgs})`;
+        const explicitRunCallRe = new RegExp(`\\b(?:then\\s+|and\\s+)?(?:please\\s+)?(?:run|execute|call|evaluate|print|test)\\s+\`?(${fnName}\\s*\\([^)\\r\\n]*\\))\`?`, "i");
+        const explicitRunCallM = explicitRunCallRe.exec(prompt);
+        if (explicitRunCallM && isSafePythonInlineExpr(explicitRunCallM[1])) {
+            smokeCall = explicitRunCallM[1].trim();
+        }
         if (condRetM &&
             isSafePythonInlineExpr(condRetM[1]) &&
             isSafePythonInlineExpr(condRetM[2]) &&
@@ -90,14 +95,17 @@ function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
                 `    print(f"${smokeCall} = {${smokeCall}}")\n`;
             return { filename: explicitFilename, code, fnName, description: desc };
         }
-        const retExprM = /\b(?:that\s+)?returns?\s+(.+?)(?:\s*$|[;\n]|\.\s)/i.exec(prompt);
+        const retExprM = /\b(?:that\s+)?(?:returns?|returning)\s+(.+?)(?:\s*$|[;\n]|\.\s)/i.exec(prompt);
         const cleanedRetExpr = retExprM
             ? retExprM[1]
-                .replace(/\s+and\s+(?:run|execute|test|verify)\b.*$/i, "")
+                .replace(/(?:,\s*(?:and\s+)?(?:then\s+)?|\s+(?:and\s+)?then\s+|\s+and\s+)(?:please\s+)?(?:run|execute|test|verify|evaluate|print|call)\b.*$/i, "")
                 .trim()
                 .replace(/^`([^`]+)`$/, "$1")
                 .trim()
             : "";
+        if (/\bmath\.[a-zA-Z_]+/.test(cleanedRetExpr) && !/\bimport\s+math\b/.test(importHeader)) {
+            importHeader = `import math\n${importHeader}`;
+        }
         const hasExplicitExpr = Boolean(cleanedRetExpr) &&
             isSafePythonInlineExpr(cleanedRetExpr) &&
             params.some((p) => new RegExp(`\\b${p}\\b`).test(cleanedRetExpr)) &&
@@ -1861,8 +1869,42 @@ export async function runWorkspaceAgentTurn(params) {
             touched.add(target);
             steps.push({ tool: "vse_clear", args: { path: target }, ok: true, summary: `Cleared all clips in ${target}`, path: target });
         }
-        else if (/\b(remove|delete)\b.*\b(last|clip)\b/i.test(lo) && vse.clips.length > 0) {
-            const rm = vse.clips.pop();
+        else if (/\b(remove|delete)\b.*\b(first|second|third|fourth|1st|2nd|3rd|4th|last|clip)\b/i.test(lo) && vse.clips.length > 0) {
+            const ordMap = { first: 0, "1st": 0, second: 1, "2nd": 1, third: 2, "3rd": 2, fourth: 3, "4th": 3 };
+            const ordM = /\b(first|second|third|fourth|1st|2nd|3rd|4th)\s+clip\b/i.exec(lo);
+            const numM = /\bclip\s+#?(\d+)\b/i.exec(lo);
+            const quotedRm = [...text.matchAll(/[`"']([^`"'\r\n]{2,64})[`"']/g)]
+                .map((m) => m[1].trim())
+                .find((s) => !/\.vse\.json$/i.test(s));
+            let rmIdx = vse.clips.length - 1;
+            if (quotedRm) {
+                const hitIdx = vse.clips.findIndex((c) => c.label.toLowerCase() === quotedRm.toLowerCase());
+                if (hitIdx >= 0)
+                    rmIdx = hitIdx;
+            }
+            else if (ordM) {
+                rmIdx = Math.min(vse.clips.length - 1, ordMap[ordM[1].toLowerCase()] ?? 0);
+            }
+            else if (numM) {
+                rmIdx = Math.max(0, Math.min(vse.clips.length - 1, parseInt(numM[1], 10) - 1));
+            }
+            const [rm] = vse.clips.splice(rmIdx, 1);
+            let cursorSec = 0;
+            for (const c of vse.clips) {
+                if (c.track === "video") {
+                    c.startSec = cursorSec;
+                    cursorSec = Number((cursorSec + c.durationSec).toFixed(2));
+                }
+            }
+            if (rm.track === "video" && cursorSec > 0) {
+                vse.clips = vse.clips.filter((c) => c.track === "video" || c.startSec < cursorSec);
+                for (const c of vse.clips) {
+                    if (c.track !== "video" && c.startSec + c.durationSec > cursorSec) {
+                        c.durationSec = Number((cursorSec - c.startSec).toFixed(2));
+                    }
+                }
+            }
+            vse.durationSec = Math.max(0, vse.clips.reduce((acc, c) => Math.max(acc, Number((c.startSec + c.durationSec).toFixed(2))), 0));
             workspaces.writeFile(chatId, target, JSON.stringify(vse, null, 2) + "\n", "DICK", `Removed clip "${rm.label}"`);
             touched.add(target);
             steps.push({ tool: "vse_remove_clip", args: { path: target, clipId: rm.id }, ok: true, summary: `Removed "${rm.label}"`, path: target });

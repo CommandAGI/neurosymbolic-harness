@@ -1840,15 +1840,34 @@ function retrieveGroundedDocs(rawPrompt, activeMem = []) {
     });
   };
 
-  // 1. Multi-word exact n-gram entities (4-gram -> 3-gram -> 2-gram, e.g. "george washington")
+  // 1. Multi-word exact n-gram entities (4-gram -> 3-gram -> 2-gram, plus parenthetical qualifier `w0 (rest)` e.g. "python (programming language)")
   for (let n = 4; n >= 2; n--) {
     for (let i = 0; i <= words.length - n; i++) {
-      const phrase = words.slice(i, i + n).join(" ");
+      const slice = words.slice(i, i + n);
+      const phrase = slice.join(" ");
       if (phrase.length < 5) continue;
+      if (n >= 3) {
+        const parenKey = `${slice[0]} (${slice.slice(1).join(" ")})`;
+        const parenRow = kgDb
+          .prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20")
+          .get(parenKey);
+        if (parenRow) pushRow(parenRow);
+      }
       const row = kgDb
         .prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20")
         .get(phrase);
-      if (row) pushRow(row);
+      if (row) {
+        pushRow(row);
+      } else if (n === 3) {
+        // Middle-name bridge: e.g. "linus benedict torvalds" -> "linus torvalds"
+        const firstLastKey = `${slice[0]} ${slice[2]}`;
+        if (firstLastKey.length >= 6) {
+          const flRow = kgDb
+            .prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20")
+            .get(firstLastKey);
+          if (flRow && flRow.definition.toLowerCase().includes(slice[1])) pushRow(flRow);
+        }
+      }
       if (docs.length >= 3) break;
     }
     if (docs.length >= 3) break;
@@ -4330,10 +4349,10 @@ const server = http.createServer(async (req, res) => {
       const chatId = body.chatId ?? "default";
       const variant = ["small", "medium", "large"].includes(body.variant) ? body.variant : "large";
       const effort = typeof body.effort === "string" ? body.effort : "Extra High";
-      const rawText = String(body.prompt || "").trim();
+      const rawText = String(body.prompt ?? body.message ?? body.text ?? "").trim();
       const activeFile = typeof body.activeFile === "string" ? body.activeFile : null;
       const history = Array.isArray(body.history) ? body.history : [];
-      const incomingFiles = Array.isArray(body.files) ? body.files : [];
+      const incomingFiles = Array.isArray(body.files) ? body.files : Array.isArray(body.attachments) ? body.attachments : [];
       const sess = getCognitiveSession(chatId);
       const wm = getWorkingMemory(chatId);
 
@@ -5022,14 +5041,14 @@ const server = http.createServer(async (req, res) => {
           let wantsShutdown = false;
           let wantsScreenshot = false;
           const trailTermM =
-            /^([\s\S]*?)\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+(?:then\s+)?|;\s*(?:then\s+)?)(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?|it)\b[.!]*$/i.exec(
+            /^([\s\S]*?)\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+(?:then\s+)?|;\s*(?:then\s+)?)(?:please\s+)?(?:shut\s+(?:it|(?:the|that|this|all)\s+(?:computers?|vms?|machines?|unkernels?))\s+down|(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?|it))\b[.!]*$/i.exec(
               remWork,
             );
           if (trailTermM) {
             remWork = trailTermM[1].replace(/[,;\s]+$/, "").trim();
             wantsShutdown = true;
           } else if (
-            /^(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?|it)\b[.!]*$/i.test(
+            /^(?:please\s+)?(?:shut\s+(?:it|(?:the|that|this|all)\s+(?:computers?|vms?|machines?|unkernels?))\s+down|(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?|it))\b[.!]*$/i.test(
               remWork,
             )
           ) {
@@ -5073,9 +5092,18 @@ const server = http.createServer(async (req, res) => {
                 : `\n\nStopped fail-closed on \`${d.computerId}\` (\`${d.template}\`) — **postcondition not met:** ${d.abstainedReason || d.verificationSummary}${stepLines}`;
           }
           let shotSection = "";
+          const chainedScreenshots = [];
           if (wantsScreenshot) {
             const shotTc = await registry.call("screenshot_computer", { computerId: tc.data.computerId });
             toolCalls.push(shotTc);
+            if (shotTc.ok && shotTc.imageBase64) {
+              chainedScreenshots.push({
+                computerId: tc.data.computerId,
+                template: tc.data.template,
+                bytes: shotTc.data?.bytes || 0,
+                imageBase64: shotTc.imageBase64,
+              });
+            }
             shotSection = shotTc.ok
               ? `\n\nCaptured live PNG screen from \`${shotTc.data.computerId}\` (\`${shotTc.data.template}\`, ${shotTc.data.bytes} bytes).`
               : `\n\nScreenshot error: ${shotTc.error}`;
@@ -5094,6 +5122,7 @@ const server = http.createServer(async (req, res) => {
             circuit: "computaco_vm",
             answer: `${bootMsg}${actSection}${shotSection}${termSection}`,
             toolCalls,
+            screenshots: chainedScreenshots,
             traceLines: [...traceLines, "computaco: spawn_computer + chained_lifecycle"],
             files: workspaces.listFiles(chatId),
           });
@@ -5111,7 +5140,7 @@ const server = http.createServer(async (req, res) => {
       }
       const compoundWorkThenTerminateM =
         state.computers.length > 0
-          ? /^([\s\S]{6,}?)\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+then|;\s*(?:then\s+)?)\s*(?:please\s+)?(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?)\b[.!]*$/i.exec(
+          ? /^([\s\S]{6,}?)\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+then|;\s*(?:then\s+)?)\s*(?:please\s+)?(?:shut\s+(?:it|(?:the|that|this|all)\s+(?:computers?|vms?|machines?|unkernels?))\s+down|(?:terminate|stop|kill|destroy|shut\s*down)\s+(?:the\s+|that\s+|this\s+|all\s+)?(?:computers?|vms?|machines?|unkernels?|it))\b[.!]*$/i.exec(
               rawText,
             )
           : null;
@@ -5160,7 +5189,7 @@ const server = http.createServer(async (req, res) => {
           files: workspaces.listFiles(chatId),
         });
       }
-      if (/\b(terminate|stop|kill|destroy|shut\s*down)\b.*\b(computer|vm|machine|unkernel|all\s+computers)\b/i.test(lo)) {
+      if (/\b(?:shut\s+(?:it|(?:the|that|this|all)\s+(?:computers?|vms?|machines?|unkernels?))\s+down|(?:terminate|stop|kill|destroy|shut\s*down)\b.*\b(?:computer|vm|machine|unkernel|all\s+computers))\b/i.test(lo)) {
         const tc = await registry.call("terminate_computer", /\ball\b/i.test(lo) ? { computerId: "all" } : {});
         toolCalls.push(tc);
         return sendJson(res, 200, {
@@ -5555,6 +5584,28 @@ const server = http.createServer(async (req, res) => {
               provenanceMode: "induced_abstraction",
               answer: motifHit.motif.response,
               traceLines: [...traceLines, `motif: ${motifHit.motif.id}`],
+            });
+          }
+        }
+
+        // Grounded Biographical / Creator / Birth / Death Span Extraction directly from local KG before general query_knowledge!
+        if (
+          /\b(?:when\s+(?:was|did)\s+.+\s+(?:born|die)|date\s+of\s+(?:birth|death)|^who\s+(?:is|was|created|invented|made|developed|designed|founded|wrote|discovered|built)\b)/i.test(
+            effectiveText.trim(),
+          )
+        ) {
+          const gDocs = retrieveGroundedDocs(effectiveText, []);
+          const kgFactHyp = buildGroundedFactHypothesis(effectiveText, gDocs);
+          if (kgFactHyp?.text) {
+            traceLines.push(`kg_grounded_biographical_span: entity="${kgFactHyp.meta?.entity || "-"}"`);
+            return sendJson(res, 200, {
+              ok: true,
+              variant: `DICK-${variant}`,
+              circuit: "verified:kg_grounded_biographical_span",
+              provenanceMode: "retrieved_knowledge",
+              answer: kgFactHyp.text,
+              traceLines,
+              files: wsFiles,
             });
           }
         }

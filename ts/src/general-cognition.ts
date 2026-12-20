@@ -889,6 +889,111 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 108: Biot–Savart Circular Current Loop Center & On-Axis Magnetic Field (`B = mu_0 * N * I * R^2 / (2 * (R^2 + z^2)^(3/2))`) Solver!
+  if (
+    (/\bbiot[-\s]*savart\b/i.test(lo) || (/\bcircular\s+(?:current\s+)?(?:loop|coil)\b/i.test(lo) && /\bmagnetic\s+field\b/i.test(lo) && !/\bhelmholtz\b/i.test(lo))) &&
+    /\d/.test(prompt)
+  ) {
+    const turnsM = /\b(\d+(?:\.\d+)?)\s*[-\s]*turns?\b/i.exec(prompt);
+    const radM = /\bradius(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i.exec(prompt) || /\b(\d+(?:\.\d+)?)\s*(mm|cm|m)\s+radius\b/i.exec(prompt);
+    const curM = /\bcurrent(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\s*(ma|a|amps?|amperes?)\b/i.exec(prompt) || /\b(\d+(?:\.\d+)?)\s*(ma|a|amps?|amperes?)\b/i.exec(prompt);
+    if (radM && curM) {
+      const nTurns = turnsM ? Number(turnsM[1]) : 1;
+      const rRaw = Number(radM[1]);
+      const rUnit = radM[2].toLowerCase();
+      const rM = rUnit === "mm" ? rRaw * 1e-3 : rUnit === "cm" ? rRaw * 1e-2 : rRaw;
+      const iRaw = Number(curM[1]);
+      const iA = curM[2].toLowerCase() === "ma" ? iRaw * 1e-3 : iRaw;
+      if (nTurns > 0 && rM > 0 && iA >= 0) {
+        const mu0 = 4 * Math.PI * 1e-7;
+        const bT = (mu0 * nTurns * iA) / (2 * rM);
+        const bMt = bT * 1e3;
+        return {
+          handled: true,
+          route: "general:biot_savart_circular_loop_field",
+          answer:
+            `Analyzing **Biot–Savart Circular Loop Magnetic Field** ($N = ${nTurns}$, $R = ${rRaw}\\text{ ${radM[2]}} = ${rM}\\text{ m}$, $I = ${iA}\\text{ A}$):\n\n` +
+            `• **Center Magnetic Flux Density ($B_0 = \\frac{\\mu_0 N I}{2 R}$):** $$B_0 = \\mathbf{${bMt.toFixed(2)}\\text{ mT}} \\quad (${bT.toExponential(4)}\\text{ T})$$`,
+        };
+      }
+    }
+  }
+
+  // Wave 109: Poynting Electromagnetic Plane-Wave Radiation Pressure (`P_rad = (1 + R) * I / c`) Solver!
+  if (/\b(?:poynting|radiation\s+pressure)\b/i.test(lo) && /\d/.test(prompt)) {
+    const irrM = /\b(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(gw|mw|kw|w)\s*\/\s*m\^?2\b/i.exec(prompt);
+    const reflM = /\breflect(?:ance|ivity)(?:\s+of|\s+is|\s*=)?\s*(\d+(?:\.\d+)?)\s*(%)?/i.exec(prompt);
+    if (irrM) {
+      const irrRaw = Number(irrM[1]);
+      const uPre = irrM[2].toLowerCase();
+      const irrWm2 = uPre === "gw" ? irrRaw * 1e9 : uPre === "mw" ? irrRaw * 1e6 : uPre === "kw" ? irrRaw * 1e3 : irrRaw;
+      const refl = reflM
+        ? reflM[2] === "%" || Number(reflM[1]) > 1
+          ? Number(reflM[1]) / 100
+          : Number(reflM[1])
+        : /\bperfect(?:ly)?\s+reflect|\bmirror\b/i.test(lo)
+          ? 1.0
+          : 0.0;
+      if (irrWm2 > 0 && refl >= 0 && refl <= 1) {
+        const cLight = 299792458;
+        const pPa = ((1 + refl) * irrWm2) / cLight;
+        const dispStr = pPa >= 0.01 ? `${pPa.toFixed(2)} Pa` : `${(pPa * 1e6).toFixed(2)} uPa`;
+        return {
+          handled: true,
+          route: "general:poynting_radiation_pressure",
+          answer:
+            `Analyzing **Poynting Electromagnetic Radiation Pressure** ($I = ${irrRaw}\\text{ ${irrM[2]}/m}^2$, reflectance $R = ${refl}$):\n\n` +
+            `• **Normal Radiation Pressure ($P_{\\text{rad}} = \\frac{(1 + R) I}{c}$):** $$P_{\\text{rad}} = \\mathbf{${dispStr}} \\quad (${pPa.toExponential(4)}\\text{ Pa})$$`,
+        };
+      }
+    }
+  }
+
+  // Audit #12: Parametric LLM / Neural Model VRAM Footprint & Roofline Memory-Bandwidth Sizing Calculator!
+  if (
+    /\b(?:vram|memory\s+bandwidth|hbm|ram)\b/i.test(lo) &&
+    /\b\d+(?:\.\d+)?\s*(?:b|m|t|billion|million)\b[\s\S]*\b(?:param(?:eter)?s?|model|llm)\b|\b(?:param(?:eter)?s?|model|llm)\b[\s\S]*\b\d+(?:\.\d+)?\s*(?:b|m|t|billion|million)\b/i.test(
+      lo,
+    )
+  ) {
+    const paramM = /\b(\d+(?:\.\d+)?)\s*(t|b|m|billion|million)\b(?:\s*[-\s]*param(?:eter)?s?|\s+model)?/i.exec(prompt);
+    const precM = /\b(nvfp4|mxfp4|fp4|int4|q4|fp8|int8|bf16|fp16|fp32)\b/i.exec(prompt);
+    const tokM = /\b(\d+(?:\.\d+)?)\s*(?:tok(?:en)?s?\s*\/\s*s(?:ec)?|tok\/s|tps)\b/i.exec(prompt);
+    if (paramM) {
+      const rawN = Number(paramM[1]);
+      const unitLo = paramM[2].toLowerCase();
+      const paramsCount =
+        unitLo === "t" ? rawN * 1e12 : unitLo.startsWith("b") ? rawN * 1e9 : rawN * 1e6;
+      const prec = (precM?.[1] || "fp16").toUpperCase();
+      const bitsPerParam =
+        prec === "NVFP4"
+          ? 4.5
+          : prec === "MXFP4"
+            ? 4.25
+            : /4/.test(prec)
+              ? 4.25
+              : /8/.test(prec)
+                ? 8.0
+                : /32/.test(prec)
+                  ? 32.0
+                  : 16.0;
+      const weightGb = (paramsCount * (bitsPerParam / 8)) / 1e9;
+      const totalVramGb = weightGb * 1.15; // +15% KV cache + CUDA/MPS workspace overhead for batch-1
+      const tokPerSec = tokM ? Number(tokM[1]) : 50;
+      const bwGbPerSec = weightGb * tokPerSec;
+      const bwTbPerSec = bwGbPerSec / 1000;
+      return {
+        handled: true,
+        route: "general:llm_vram_and_roofline_bandwidth_sizing",
+        answer:
+          `**First-Principles Roofline Sizing** for a **${rawN}${unitLo[0].toUpperCase()}-parameter model** in **\`${prec}\`** (${bitsPerParam} effective bits/param including block scales) at **${tokPerSec} tokens/sec** (batch size 1, memory-bandwidth-bound decode):\n\n` +
+          `• **Raw Weight Footprint ($N \\times \\frac{${bitsPerParam}}{8}$):** **${weightGb.toFixed(2)} GB**\n` +
+          `• **Recommended VRAM (with ~15% KV-cache & runtime workspace):** **${totalVramGb.toFixed(2)} GB** *(fits cleanly in a $\\ge ${totalVramGb <= 24 ? "24" : totalVramGb <= 48 ? "48" : totalVramGb <= 80 ? "80" : "128"}$ GB memory envelope)*\n` +
+          `• **Minimum Sustained HBM Bandwidth ($M_{\\text{weights}} \\times ${tokPerSec}\\text{ tok/s}$):** **${bwGbPerSec.toFixed(1)} GB/s (${bwTbPerSec.toFixed(2)} TB/s)** *(since batch-1 autoregressive decode streams the full weight tensor once per generated token; at ~75% effective bus efficiency, target $\\ge ${(bwTbPerSec / 0.75).toFixed(2)}\\text{ TB/s}$ peak spec bandwidth)*`,
+      };
+    }
+  }
+
   // Wave 86: Quantum Mechanics `de Broglie` Matter-Wave Wavelength (`lambda = h / (m * v)`) Solver!
   if (/\bde\s+broglie\b[\s\S]*\bwavelength\b/i.test(lo) && /\d/.test(prompt)) {
     const H_PLANCK = 6.62607015e-34;

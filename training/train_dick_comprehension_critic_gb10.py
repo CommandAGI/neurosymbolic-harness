@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 130 structural families (including Waves 31-93, 134 total families)
-                variant = (i // 2) % 158
+                variant = (i // 2) % 162
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -928,6 +928,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid Debye Plasma Electrostatic Screening Length (sqrt(eps0 kB Te / (ne e^2)))
                     txt = "A thermal plasma has electron temperature 10000 K and electron density 1e16 m^-3. Debye length is 69.01 um."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 157:
+                    # Valid Akasha Lifetime Distribution Mean ((theta^2 + 6) / (theta * (theta^2 + 2)))
+                    txt = "An Akasha distribution has rate 2. Akasha mean is 0.8333."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 158:
+                    # Valid Biot-Savart Circular Current Loop Center Magnetic Field (mu_0 * N * I / (2 * R))
+                    txt = "A circular current loop with 50 turns and radius 10 cm carries current 4 A. Loop center magnetic field is 1.26 mT."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 159:
+                    # Valid Ishita Lifetime Distribution Mean ((theta^3 + 6) / (theta * (theta^3 + 2)))
+                    txt = "An Ishita distribution has rate 2. Ishita mean is 0.7."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 160:
+                    # Valid Poynting Electromagnetic Plane-Wave Radiation Pressure ((1 + R) * I / c)
+                    txt = "A laser beam with irradiance 300 MW/m^2 strikes a mirror with reflectance 0.8. Poynting radiation pressure is 1.8 Pa."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1024,7 +1040,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 154
+                sub = (i // 8) % 158
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1365,6 +1381,14 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "An Xgamma distribution has rate 1. Xgamma mean is 3.5."
                 elif sub == 152:
                     txt = "A thermal plasma has electron temperature 10000 K and electron density 1e16 m^-3. Debye length is 95 um."
+                elif sub == 153:
+                    txt = "An Akasha distribution has rate 2. Akasha mean is 1.45."
+                elif sub == 154:
+                    txt = "A circular current loop with 50 turns and radius 10 cm carries current 4 A. Loop center magnetic field is 2.15 mT."
+                elif sub == 155:
+                    txt = "An Ishita distribution has rate 2. Ishita mean is 1.35."
+                elif sub == 156:
+                    txt = "A laser beam with irradiance 300 MW/m^2 strikes a mirror with reflectance 0.8. Poynting radiation pressure is 3.4 Pa."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

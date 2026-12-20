@@ -390,12 +390,37 @@ function analyzeReferenceProseOrJson(file: TextFileInput, prompt: string): FileI
           };
         }
         const previewKeys = (matchedKeys.length > 0 ? matchedKeys : keys).slice(0, 8);
+        const arrayMetricSummaries: string[] = [];
+        for (const k of keys) {
+          const val = (parsed as Record<string, unknown>)[k];
+          if (Array.isArray(val) && val.length > 0 && val.every((el) => el && typeof el === "object" && !Array.isArray(el))) {
+            const recs = val as Array<Record<string, unknown>>;
+            const subKeys = Object.keys(recs[0] || {});
+            const numStats: string[] = [];
+            for (const sk of subKeys) {
+              const nums = recs.map((r) => Number(r[sk])).filter((n) => Number.isFinite(n));
+              if (nums.length === recs.length && !/^(?:id|index|idx)$/i.test(sk)) {
+                const sum = nums.reduce((a, b) => a + b, 0);
+                const mean = sum / nums.length;
+                const mn = Math.min(...nums);
+                const mx = Math.max(...nums);
+                numStats.push(
+                  `\`${sk}\`: mean = **${Number(mean.toFixed(4))}**, sum = **${Number(sum.toFixed(4))}**, range = **${mn}..${mx}**`,
+                );
+              }
+            }
+            arrayMetricSummaries.push(
+              `• **\`${k}\` count:** **${recs.length}** items` + (numStats.length > 0 ? ` (${numStats.join("; ")})` : ""),
+            );
+          }
+        }
         return {
           handled: true,
           route: "file_intel:json_inspect",
           targetFile: file.path,
           answer:
             `Grounded fields from \`${file.path}\` (${keys.length} top-level keys):\n\n` +
+            (arrayMetricSummaries.length > 0 ? `${arrayMetricSummaries.join("\n")}\n` : "") +
             previewKeys.map((k) => `• **\`${k}\`:** \`${JSON.stringify(parsed[k]).slice(0, 160)}\``).join("\n"),
         };
       }

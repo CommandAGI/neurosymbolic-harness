@@ -5051,7 +5051,7 @@ export function tryMultiTurnDiscourse(opts: {
   // 5cc. Systems / Linux Kernel: `io_uring` (`SQ` & `CQ` Shared-Memory Rings) vs. `epoll` + `read`/`write` Readiness Model!
   if (
     /\bio_uring\b/i.test(lo) &&
-    !/(?:\bpgaiohandle\b|\bpostgres(?:ql)?\s+18\b|\bspdk\b|\bioring_setup_iopoll\b|ioring_register_buffers|iosqe_fixed_file|\bregistered\s+fixed\s+buffers\b|ioring_register_pbuf_ring|pbuf_ring|iosqe_buffer_select|provided\s+buffer\s+rings?)/i.test(
+    !/(?:\bcachegrand\b|\bpgaiohandle\b|\bpostgres(?:ql)?\s+18\b|\bspdk\b|\bioring_setup_iopoll\b|ioring_register_buffers|iosqe_fixed_file|\bregistered\s+fixed\s+buffers\b|ioring_register_pbuf_ring|pbuf_ring|iosqe_buffer_select|provided\s+buffer\s+rings?)/i.test(
       lo,
     )
   ) {
@@ -7745,7 +7745,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5eh. Linux Kernel Security Sandboxing: `seccomp-bpf`, `Landlock` Unprivileged Filesystem LSM & User Namespaces!
-  if (/\bseccomp(?:-bpf)?\b|\blandlock\b/i.test(lo)) {
+  if ((/\bseccomp(?:-bpf)?\b|\blandlock\b/i.test(lo)) && !/\bseccomp_unotify\b|\bseccomp_ret_user_notif\b|\bseccomp_ioctl_notif/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:sys_linux_seccomp_bpf_and_landlock_sandboxing",
@@ -21996,6 +21996,355 @@ export function tryMultiTurnDiscourse(opts: {
         "   - Shares one 8-bit pure-exponent **`E8M0`** ($2^{s-127}$, zero mantissa bits) across **32** `E2M1` values. While hardware exponent addition is trivial, rounding a block's max abs value to the nearest power of 2 wastes up to nearly half the narrow `[-6, +6]` dynamic range when block outliers aren't powers of 2.\n" +
         "2. **Blackwell `NVFP4` (`16`-Element Micro-Block + `FP8 E4M3` Fractional Scale + Per-Tensor `FP32` = `4.5` bits/elem):**\n" +
         "   - Halves block size to **16 elements** (tighter outlier containment) AND upgrades the micro-scale from power-of-two `E8M0` to fractional **`FP8 E4M3`** (3 mantissa bits + global `FP32` tensor scale) — cutting quantization MSE by **`~2–3x`** (often combined with a 16×16 **Random Hadamard Transform** to Gaussianize activation outliers) and recovering near-BF16 pretraining & inference perplexity!",
+    };
+  }
+
+  // 5geep. Wave 108: Multi-Turn Hinze–Paterson 2-3 `FingerTree` Persistent Deque -> Turn-2 `fingertree_concat(left, right)`!
+  const priorFingerTreeCode = latestCode && /\bclass FingerTree\b/.test(latestCode.code) ? latestCode.code : null;
+  const fingerTreeBaseLines = [
+    "class _FTNode:",
+    "    __slots__ = ('items',)",
+    "    def __init__(self, items: tuple[object, ...]) -> None:",
+    "        assert len(items) in (2, 3)",
+    "        self.items = items",
+    "",
+    "class FingerTree:",
+    "    __slots__ = ('kind', 'val', 'pr', 'mid', 'sf')",
+    "    def __init__(self, kind: str = 'empty', val: object = None, pr: tuple[object, ...] = (), mid: 'FingerTree | None' = None, sf: tuple[object, ...] = ()) -> None:",
+    "        self.kind = kind",
+    "        self.val = val",
+    "        self.pr = pr",
+    "        self.mid = mid",
+    "        self.sf = sf",
+    "",
+    "    def is_empty(self) -> bool:",
+    "        return self.kind == 'empty'",
+    "",
+    "    def push_left(self, a: object) -> 'FingerTree':",
+    "        if self.kind == 'empty':",
+    "            return FingerTree('single', val=a)",
+    "        if self.kind == 'single':",
+    "            return FingerTree('deep', pr=(a,), mid=FingerTree('empty'), sf=(self.val,))",
+    "        assert self.mid is not None",
+    "        if len(self.pr) == 4:",
+    "            b, c, d, e = self.pr",
+    "            return FingerTree('deep', pr=(a, b), mid=self.mid.push_left(_FTNode((c, d, e))), sf=self.sf)",
+    "        return FingerTree('deep', pr=(a,) + self.pr, mid=self.mid, sf=self.sf)",
+    "",
+    "    def push_right(self, a: object) -> 'FingerTree':",
+    "        if self.kind == 'empty':",
+    "            return FingerTree('single', val=a)",
+    "        if self.kind == 'single':",
+    "            return FingerTree('deep', pr=(self.val,), mid=FingerTree('empty'), sf=(a,))",
+    "        assert self.mid is not None",
+    "        if len(self.sf) == 4:",
+    "            e, d, c, b = self.sf[0], self.sf[1], self.sf[2], self.sf[3]",
+    "            return FingerTree('deep', pr=self.pr, mid=self.mid.push_right(_FTNode((e, d, c))), sf=(b, a))",
+    "        return FingerTree('deep', pr=self.pr, mid=self.mid, sf=self.sf + (a,))",
+    "",
+    "    @staticmethod",
+    "    def _deep_left(pr: tuple[object, ...], mid: 'FingerTree', sf: tuple[object, ...]) -> 'FingerTree':",
+    "        if pr:",
+    "            return FingerTree('deep', pr=pr, mid=mid, sf=sf)",
+    "        if mid.is_empty():",
+    "            if len(sf) == 1:",
+    "                return FingerTree('single', val=sf[0])",
+    "            return FingerTree('deep', pr=(sf[0],), mid=FingerTree('empty'), sf=sf[1:])",
+    "        node, mid2 = mid.pop_left()",
+    "        assert isinstance(node, _FTNode)",
+    "        return FingerTree('deep', pr=node.items, mid=mid2, sf=sf)",
+    "",
+    "    def pop_left(self) -> tuple[object, 'FingerTree']:",
+    "        if self.kind == 'empty':",
+    "            raise IndexError('pop from empty FingerTree')",
+    "        if self.kind == 'single':",
+    "            return (self.val, FingerTree('empty'))",
+    "        assert self.mid is not None",
+    "        return (self.pr[0], self._deep_left(self.pr[1:], self.mid, self.sf))",
+    "",
+    "    def to_list(self) -> list[object]:",
+    "        out: list[object] = []",
+    "        cur = self",
+    "        while not cur.is_empty():",
+    "            x, cur = cur.pop_left()",
+    "            out.append(x)",
+    "        return out",
+  ];
+  if (
+    (/\bfingertree_concat\b/i.test(lo) ||
+      (/\b(?:extend|concat|concatenate)\b/i.test(lo) && /\bfinger\s*tree\b/i.test(lo))) &&
+    (priorFingerTreeCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorFingerTreeCode || fingerTreeBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def _ft_nodes(xs: tuple[object, ...]) -> list[_FTNode]:",
+      "    n = len(xs)",
+      "    if n == 2 or n == 3:",
+      "        return [_FTNode(xs)]",
+      "    if n == 4:",
+      "        return [_FTNode(xs[:2]), _FTNode(xs[2:])]",
+      "    return [_FTNode(xs[:3])] + _ft_nodes(xs[3:])",
+      "",
+      "def _app3(t1: FingerTree, ts: tuple[object, ...], t2: FingerTree) -> FingerTree:",
+      "    if t1.kind == 'empty':",
+      "        res = t2",
+      "        for x in reversed(ts):",
+      "            res = res.push_left(x)",
+      "        return res",
+      "    if t2.kind == 'empty':",
+      "        res = t1",
+      "        for x in ts:",
+      "            res = res.push_right(x)",
+      "        return res",
+      "    if t1.kind == 'single':",
+      "        return _app3(FingerTree('empty'), ts, t2).push_left(t1.val)",
+      "    if t2.kind == 'single':",
+      "        return _app3(t1, ts, FingerTree('empty')).push_right(t2.val)",
+      "    assert t1.mid is not None and t2.mid is not None",
+      "    mid_nodes = tuple(_ft_nodes(t1.sf + ts + t2.pr))",
+      "    return FingerTree('deep', pr=t1.pr, mid=_app3(t1.mid, mid_nodes, t2.mid), sf=t2.sf)",
+      "",
+      "def fingertree_concat(left: FingerTree, right: FingerTree) -> FingerTree:",
+      "    return _app3(left, (), right)",
+    ].join("\n");
+    const verifyExt = [
+      extCode,
+      "a = FingerTree()",
+      "for v in range(1, 16): a = a.push_right(v)",
+      "b = FingerTree()",
+      "for v in range(16, 32): b = b.push_right(v)",
+      "c = fingertree_concat(a, b)",
+      "assert c.to_list() == list(range(1, 32))",
+      "assert a.to_list() == list(range(1, 16))",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_fingertree_concat",
+      pythonCodeToVerify: verifyExt,
+      answer:
+        "Extended **`FingerTree`** with Hinze–Paterson $O(\\log \\min(n_1, n_2))$ persistent **`fingertree_concat(left, right)`** via `_app3` 2-3 middle-spine node grouping:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (/\bfingertree\b|\bfinger\s+tree\b/i.test(lo)) {
+    const code = fingerTreeBaseLines.join("\n");
+    const verifyCode = [
+      code,
+      "ft = FingerTree()",
+      "for v in range(10, 30): ft = ft.push_right(v)",
+      "for v in range(9, -1, -1): ft = ft.push_left(v)",
+      "assert ft.to_list() == list(range(30))",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_hinze_paterson_fingertree",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is Hinze & Paterson's **2-3 `FingerTree`** (2006) — a purely persistent sequence supporting **$O(1)$ amortized `push_left`, `push_right`, and `pop_left`** via 1–4 digit affixes (`safe` digits `2, 3` preventing cascading carries/borrows into the polymorphic 2-3 `_FTNode` spine `mid`):\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5geeq. Wave 108: Linux `seccomp_unotify` (`SECCOMP_RET_USER_NOTIF` + `SECCOMP_IOCTL_NOTIF_ADDFD` + `NOTIF_ID_VALID` TOCTOU Guard)!
+  if (/\bseccomp_unotify\b|\bseccomp_ret_user_notif\b|\bseccomp_ioctl_notif/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_seccomp_unotify_supervisor",
+      answer:
+        "Linux **`seccomp_unotify` (`SECCOMP_RET_USER_NOTIF`, Linux 5.0+ & `SECCOMP_IOCTL_NOTIF_ADDFD`, 5.9+)** lets an unprivileged container supervisor (LXD, systemd, rootless runtimes) **emulate privileged syscalls (`mount`, `mknod`, `bind`) in userspace** while defending against pointer-`TOCTOU` races:\n\n" +
+        "1. **Synchronous Supervisor File Descriptor & Atomic `ADDFD` Injection:**\n" +
+        "   - Installing a BPF filter with `SECCOMP_FILTER_FLAG_NEW_LISTENER` returns a pollable supervisor FD. When a trapped syscall fires, the target thread blocks in-kernel while the supervisor reads `struct seccomp_notif { id, pid, data }` and can atomically inject an already-validated host socket/file into the tracee's FD table via **`SECCOMP_IOCTL_NOTIF_ADDFD`** (`SECCOMP_ADDFD_FLAG_SEND`).\n" +
+        "2. **Why `SECCOMP_IOCTL_NOTIF_ID_VALID` Is Mandatory Against Pointer/PID `TOCTOU`:**\n" +
+        "   - Even after reading tracee memory via `/proc/<pid>/mem` or `process_vm_readv`, another thread in the container could mutate the userspace buffer (so NEVER respond `SECCOMP_USER_NOTIF_FLAG_CONTINUE` after inspecting a pointer!), OR the tracee could be killed by `SIGKILL` and its PID recycled mid-inspection — so the supervisor **must** call `ioctl(listener, SECCOMP_IOCTL_NOTIF_ID_VALID, &id)` *after* opening `/proc/<pid>/mem` to verify the 64-bit cookie `id` is still blocked in the exact same syscall!",
+    };
+  }
+
+  // 5geer. Wave 108: `QuestDB` Designated-Timestamp Columnar Time-Series Engine (`O3` Out-of-Order Commit Lag, SIMD JIT & `ASOF JOIN`)!
+  if (/\bquestdb\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_questdb_designated_timestamp_and_o3_merge",
+      answer:
+        "**`QuestDB`** achieves millions of rows/sec ingestion alongside sub-millisecond time-series SQL (`SAMPLE BY`, `ASOF JOIN`) through three specialized storage invariants:\n\n" +
+        "1. **Designated-Timestamp Physical Sort Order + Zero-B-Tree Binary-Search `ASOF JOIN`:**\n" +
+        "   - Every table enforces monotonic physical ordering on a **Designated Timestamp** column across `mmap`-backed time-sliced directory partitions (`HOUR`/`DAY`/`MONTH`). Range predicates prune entire partitions in $O(1)$ and binary-search the 64-bit timestamp vector in $O(\\log N)$, enabling lock-free streaming **`ASOF JOIN`** (matching each trade to the latest prior quote) without B-tree index random I/O.\n" +
+        "2. **`O3` (Out-of-Order) Commit-Lag Staging Buffer & Vectorized Prefix-Suffix Partition Merge:**\n" +
+        "   - Real network/IoT telemetry arrives out of timestamp order; `QuestDB` absorbs late arrivals inside an in-memory **`O3` staging buffer** bounded by adaptive `commitLag`, radix-sorts the batch, and merges only the overlapping tail slice of the target columnar partition via vectorized `memcpy` + `Symbol` dictionary integer interning!",
+    };
+  }
+
+  // 5gees. Wave 108: `Sarathi-Serve` Stall-Free LLM Serving (Chunked Prefill + Decode-Maximal Batch Piggybacking)!
+  if (/\bsarathi(?:[-\s]*serve)?\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_sarathi_serve_stall_free_chunked_prefill",
+      answer:
+        "**`Sarathi-Serve`** (Agrawal et al., OSDI 2024) eliminates **generation-stall (`TPOT` p99) spikes** in continuous-batching LLM engines while simultaneously boosting GPU Tensor Core utilization:\n\n" +
+        "1. **The Prefill-Interference vs Decode-Underutilization Dilemma:**\n" +
+        "   - Autoregressive **decode** steps are severely HBM-bandwidth-bound (low operational intensity, leaving Tensor Cores ~85%+ idle), whereas long-prompt **prefill** steps are compute-bound and take hundreds of milliseconds — pausing in-flight decode users (`generation stall`) whenever a new 16K-token prompt enters an iteration-level batch!\n" +
+        "2. **Chunked Prefill + Decode-Maximal Piggybacking:**\n" +
+        "   - `Sarathi-Serve` splits incoming prompts into uniform **token-budget chunks** (e.g., `512–1024` tokens using KV-cache prefix page tables) and **piggybacks all active decode tokens alongside one prefill chunk** in the same forward pass — so the linear projection weights ($W_{QKV}, W_O, W_{\\text{FFN}}$) are streamed from HBM **only once** per layer while keeping per-iteration step time strictly bounded below the `TPOT` SLO!",
+    };
+  }
+
+  // 5geet. Wave 109: Multi-Turn Vuillemin `BinomialQueue` -> Turn-2 `binomial_drain_k(bq, k)`!
+  const priorBinomQCode = latestCode && /\bclass BinomialQueue\b/.test(latestCode.code) ? latestCode.code : null;
+  const binomQBaseLines = [
+    "class _BTree:",
+    "    __slots__ = ('key', 'rank', 'children')",
+    "    def __init__(self, key: float, rank: int = 0, children: tuple['_BTree', ...] = ()) -> None:",
+    "        self.key = key",
+    "        self.rank = rank",
+    "        self.children = children",
+    "",
+    "def _link_btrees(t1: _BTree, t2: _BTree) -> _BTree:",
+    "    assert t1.rank == t2.rank",
+    "    if t1.key <= t2.key:",
+    "        return _BTree(t1.key, t1.rank + 1, (t2,) + t1.children)",
+    "    return _BTree(t2.key, t2.rank + 1, (t1,) + t2.children)",
+    "",
+    "class BinomialQueue:",
+    "    def __init__(self, trees: tuple[_BTree, ...] = ()) -> None:",
+    "        self.trees = trees",
+    "",
+    "    @staticmethod",
+    "    def _ins_tree(t: _BTree, ts: tuple[_BTree, ...]) -> tuple[_BTree, ...]:",
+    "        if not ts or t.rank < ts[0].rank:",
+    "            return (t,) + ts",
+    "        return BinomialQueue._ins_tree(_link_btrees(t, ts[0]), ts[1:])",
+    "",
+    "    def insert(self, key: float) -> 'BinomialQueue':",
+    "        return BinomialQueue(self._ins_tree(_BTree(key), self.trees))",
+    "",
+    "    @staticmethod",
+    "    def _merge_lists(a: tuple[_BTree, ...], b: tuple[_BTree, ...]) -> tuple[_BTree, ...]:",
+    "        if not a: return b",
+    "        if not b: return a",
+    "        if a[0].rank < b[0].rank:",
+    "            return (a[0],) + BinomialQueue._merge_lists(a[1:], b)",
+    "        if b[0].rank < a[0].rank:",
+    "            return (b[0],) + BinomialQueue._merge_lists(a, b[1:])",
+    "        return BinomialQueue._ins_tree(_link_btrees(a[0], b[0]), BinomialQueue._merge_lists(a[1:], b[1:]))",
+    "",
+    "    def merge(self, other: 'BinomialQueue') -> 'BinomialQueue':",
+    "        return BinomialQueue(self._merge_lists(self.trees, other.trees))",
+    "",
+    "    def find_min(self) -> float:",
+    "        if not self.trees:",
+    "            raise IndexError('empty BinomialQueue')",
+    "        return min(t.key for t in self.trees)",
+    "",
+    "    def extract_min(self) -> tuple[float, 'BinomialQueue']:",
+    "        if not self.trees:",
+    "            raise IndexError('empty BinomialQueue')",
+    "        best_i = min(range(len(self.trees)), key=lambda i: self.trees[i].key)",
+    "        best = self.trees[best_i]",
+    "        rest = self.trees[:best_i] + self.trees[best_i + 1:]",
+    "        rev_children = tuple(reversed(best.children))",
+    "        return (best.key, BinomialQueue(self._merge_lists(rev_children, rest)))",
+  ];
+  if (
+    (/\bbinomial_drain_k\b/i.test(lo) ||
+      (/\b(?:extend|drain_k|drain)\b/i.test(lo) && /\bbinomial\s*queue\b/i.test(lo))) &&
+    (priorBinomQCode || /\b(?:python|def|write|implement|extend)\b/i.test(lo))
+  ) {
+    const baseCode = priorBinomQCode || binomQBaseLines.join("\n");
+    const extCode = [
+      baseCode,
+      "",
+      "def binomial_drain_k(bq: BinomialQueue, k: int) -> tuple[list[float], BinomialQueue]:",
+      "    out: list[float] = []",
+      "    cur = bq",
+      "    while cur.trees and len(out) < k:",
+      "        val, cur = cur.extract_min()",
+      "        out.append(val)",
+      "    return (out, cur)",
+    ].join("\n");
+    const verifyExt = [
+      extCode,
+      "q1, q2 = BinomialQueue(), BinomialQueue()",
+      "for x in [19.0, 4.0, 12.0, 1.0, 8.0]: q1 = q1.insert(x)",
+      "for x in [7.0, 2.0, 15.0, 6.0]: q2 = q2.insert(x)",
+      "qm = q1.merge(q2)",
+      "top4, rem = binomial_drain_k(qm, 4)",
+      "assert top4 == [1.0, 2.0, 4.0, 6.0]",
+      "assert rem.find_min() == 7.0",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_binomial_drain_k",
+      pythonCodeToVerify: verifyExt,
+      answer:
+        "Extended **`BinomialQueue`** with persistent **`binomial_drain_k(bq, k)`** extracting the $k$ smallest elements in $O(k \\log n)$ time while preserving immutability of prior queue snapshots:\n\n```python\n" +
+        extCode +
+        "\n```",
+    };
+  }
+  if (/\bbinomialqueue\b|\bbinomial\s+queue\b/i.test(lo)) {
+    const code = binomQBaseLines.join("\n");
+    const verifyCode = [
+      code,
+      "q = BinomialQueue()",
+      "for v in [14.0, 3.0, 9.0, 1.0, 11.0, 5.0, 2.0]: q = q.insert(v)",
+      "out = []",
+      "while q.trees:",
+      "    x, q = q.extract_min()",
+      "    out.append(x)",
+      "assert out == [1.0, 2.0, 3.0, 5.0, 9.0, 11.0, 14.0]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_vuillemin_binomial_queue",
+      pythonCodeToVerify: verifyCode,
+      answer:
+        "Here is Jean Vuillemin's **`BinomialQueue`** (1978) — a purely persistent forest of heap-ordered binomial trees $B_r$ ($|B_r| = 2^r$) ordered by ascending rank like binary digits, supporting **$O(1)$ amortized `insert`** and **$O(\\log n)$ worst-case `merge`, `find_min`, and `extract_min`** via binary-addition carry linking:\n\n```python\n" +
+        code +
+        "\n```",
+    };
+  }
+
+  // 5geeu. Wave 109: Linux `map_shadow_stack` (`x86 CET SHSTK` & `ARM GCS` Hardware Return-Address Shadow Stack)!
+  if (/\bmap_shadow_stack\b|\bshadow\s+stack\b[\s\S]*\b(?:cet|shstk|rop|linux|pte)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_map_shadow_stack_hardware_cet",
+      answer:
+        "Linux **`map_shadow_stack(unsigned long addr, unsigned long size, unsigned int flags)`** (Linux 6.6+, backing **Intel/AMD `CET SHSTK`** and **ARMv9.4 `GCS`**) provides **hardware-enforced backward-edge Control-Flow Integrity** against Return-Oriented Programming (`ROP`):\n\n" +
+        "1. **Dedicated Hardware PTE Encoding (`Write=0, Dirty=1`) Immune to Normal `MOV` Writes:**\n" +
+        "   - Ordinary `mmap(..., PROT_WRITE)` memory can be overwritten by any arbitrary-write bug (`MOV [rax], rbx`). `map_shadow_stack` allocates virtual pages marked with special hardware **Shadow-Stack PTE bits (`R/W=0, Dirty=1`)** — ordinary store instructions fault with `#PF`, while CPU **`CALL`** pushes the return RIP onto *both* the data stack and the dedicated shadow-stack register (`SSP`), and **`RET`** traps with **`#CP` (Control-Protection Exception)** on any mismatch!\n" +
+        "2. **Why `map_shadow_stack` Replaced Generic `mmap` + `SHADOW_STACK_SET_TOKEN`:**\n" +
+        "   - Exposing shadow-stack allocation only through a dedicated syscall prevents accidental shadow-stack creation via `mmap` flag confusion, while `SHADOW_STACK_SET_TOKEN` atomically writes a single-use 64-bit supervisor restore token for safe `clone3()` / user-space fiber context switching (`RSTORSSP`)!",
+    };
+  }
+
+  // 5geev. Wave 109: `cachegrand` Thread-Per-Core `io_uring` Fiber Key-Value Store & Lock-Free Versioned Hashtable!
+  if (/\bcachegrand\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_cachegrand_io_uring_fibers_and_lockless_hashtable",
+      answer:
+        "**`cachegrand`** scales Redis-compatible in-memory caching across many-core servers through a **C11 thread-per-core `io_uring` fiber runtime** paired with an **optimistic lockless hashtable**:\n\n" +
+        "1. **Pinned Per-Core `io_uring` + `SO_REUSEPORT` Cooperative Fibers (Zero `epoll` Syscall Churn):**\n" +
+        "   - Pins one worker thread and NUMA-local slab allocator per physical CPU core using `SO_REUSEPORT` + `io_uring` submission/completion rings, multiplexing connections over lightweight stackful user-space **fibers** without kernel context-switch overhead.\n" +
+        "2. **Cache-Line-Aligned Chunked Bucket Hashtable with Lock-Free Optimistic Reads:**\n" +
+        "   - Groups 14-slot hash metadata chunks (`hashes + spinlock/version`) into 64-byte L1 cache lines using SIMD/AVX2 tag comparison: **GET reads run completely lock-free** via optimistic sequence/memory-fence validation, while fine-grained per-chunk spinlocks serialize only colliding `SET`/`DEL` writers!",
+    };
+  }
+
+  // 5geew. Wave 109: `s1` Budget Forcing Test-Time Compute Scaling (`Wait` Continuation Injection vs End-of-Thinking Truncation)!
+  if (/\bbudget\s+forcing\b|\bs1\b[\s\S]*\b(?:test[-\s]*time\s+(?:scaling|compute)|wait\s+token)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_s1_budget_forcing_test_time_scaling",
+      answer:
+        "**`s1` Budget Forcing** (Muennighoff et al., 2025) provides deterministic, training-light **sequential test-time compute control** over reasoning-trace length without MCTS tree-search or external reward models:\n\n" +
+        "1. **Upper-Bound Truncation & Lower-Bound `\"Wait\"` Continuation Forcing:**\n" +
+        "   - **Cap budget ($T_{\\max}$):** When the thinking trace hits $T_{\\max}$ tokens, decode forcibly appends the end-of-thinking delimiter (`</think>\\nFinal Answer:`) so the model immediately commits to its best current conclusion (`100%` budget control).\n" +
+        "   - **Extend budget ($T_{\\min}$):** Whenever the model attempts to emit `</think>` prematurely before reaching $T_{\\min}$, decoding **suppresses the stop token and injects `\"Wait\"`** — prompting self-verification, arithmetic double-checking, and backtracking that monotonically lifts AIME/MATH500 accuracy up to ~2–4× native trace length before sequential self-correction saturates!",
     };
   }
 

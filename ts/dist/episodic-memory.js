@@ -97,7 +97,7 @@ export function resolveEpisodicMemory(prompt, history) {
     // Build clean episodic turn buffer from history (excluding current prompt if already appended at the end)
     const turns = [];
     for (const m of history || []) {
-        const t = String(m?.text || "").trim();
+        const t = String(m?.text ?? m?.content ?? "").trim();
         if (!t)
             continue;
         turns.push({
@@ -261,6 +261,36 @@ export function resolveEpisodicMemory(prompt, history) {
             resolvedEntities: bound,
             wasResolved: true,
         };
+    }
+    // 2z. Singular Person Pronoun Coreference ("when was he born?", "when did she die?", "who was he?")
+    if (/\b(?:he|she|him|her)\b/i.test(lo) && /^(?:when|where|who|how\s+old|what\s+did)\b/i.test(lo)) {
+        let personName = null;
+        const PERSON_BOLD_RE = /\*\*([A-Z][a-zA-Z.-]+(?:\s+(?:van|von|de|da|del|la|le|[A-Z]\.|[A-Z][a-zA-Z.-]+)){1,3})\*\*/;
+        for (let i = priorAssistantTurns.length - 1; i >= 0; i--) {
+            const bm = PERSON_BOLD_RE.exec(priorAssistantTurns[i].text);
+            if (bm && !/\b(?:Mean|Total|Range|Rows|Step|Phase|Quarantine|Soft|Hard|Yes|No)\b/.test(bm[1])) {
+                personName = bm[1].trim();
+                break;
+            }
+        }
+        if (!personName) {
+            const PERSON_PLAIN_RE = /\b([A-Z][a-z]+(?:\s+(?:van|von|de|da|[A-Z]\.|[A-Z][a-z]+)){1,2})\b/;
+            for (let i = priorUserTurns.length - 1; i >= 0; i--) {
+                const pm = PERSON_PLAIN_RE.exec(priorUserTurns[i].text);
+                if (pm && !/^(?:What|When|Where|Who|Why|How|Based|Every)\b/.test(pm[1])) {
+                    personName = pm[1].trim();
+                    break;
+                }
+            }
+        }
+        if (personName) {
+            const rewritten = text.replace(/\b(?:he|she|him|her)\b/i, personName);
+            return {
+                resolvedPrompt: rewritten,
+                resolvedEntities: [personName.toLowerCase()],
+                wasResolved: true,
+            };
+        }
     }
     // 3. Implicit Topic-Continuation Follow-Ups ("give me a simple example in python", "show me a code example", "what happens if...")
     const extractPriorDefinedTopic = () => {

@@ -32,5 +32,6 @@ export declare function extractSalientEntities(text: string): string[];
 export declare function resolveEpisodicMemory(prompt: string, history: Array<{
     role: string;
     text?: string;
+    content?: string;
 }>): EpisodicResolution;
 //# sourceMappingURL=episodic-memory.d.ts.map

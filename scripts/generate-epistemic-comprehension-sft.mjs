@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 15228;
+  const totalFamilies = 15604;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 162;
+    const kind = i % 166;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2567,7 +2567,7 @@ async function main() {
           family: "xgamma_distribution_mean_and_repair",
         });
       }
-    } else {
+    } else if (kind === 161) {
       // 162. Debye Plasma Electrostatic Screening Length Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `A thermal plasma has electron temperature 10000 K and electron density 1e16 m^-3. Debye length is 95 um.`;
@@ -2580,6 +2580,66 @@ async function main() {
             [`Debye length is 69.01 um`, r2.answer],
           ],
           family: "debye_screening_length_and_repair",
+        });
+      }
+    } else if (kind === 162) {
+      // 163. Akasha Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An Akasha distribution has rate 2. Akasha mean is 1.45.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Akasha mean is 0.8333`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Akasha distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Akasha mean is 0.8333`, r2.answer],
+          ],
+          family: "akasha_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 163) {
+      // 164. Biot-Savart Circular Current Loop Center Magnetic Field Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A circular current loop with 50 turns and radius 10 cm carries current 4 A. Loop center magnetic field is 2.15 mT.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Loop center magnetic field is 1.26 mT`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Biot-Savart loop spec: ${passage}`, conciseReportReply(r1)],
+            [`Loop center magnetic field is 1.26 mT`, r2.answer],
+          ],
+          family: "biot_savart_loop_field_and_repair",
+        });
+      }
+    } else if (kind === 164) {
+      // 165. Ishita Lifetime Mixture Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An Ishita distribution has rate 2. Ishita mean is 1.35.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Ishita mean is 0.7`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Ishita distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Ishita mean is 0.7`, r2.answer],
+          ],
+          family: "ishita_distribution_mean_and_repair",
+        });
+      }
+    } else {
+      // 166. Poynting Electromagnetic Plane-Wave Radiation Pressure Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A laser beam with irradiance 300 MW/m^2 strikes a mirror with reflectance 0.8. Poynting radiation pressure is 3.4 Pa.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Poynting radiation pressure is 1.8 Pa`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Poynting radiation pressure spec: ${passage}`, conciseReportReply(r1)],
+            [`Poynting radiation pressure is 1.8 Pa`, r2.answer],
+          ],
+          family: "poynting_radiation_pressure_and_repair",
         });
       }
     }

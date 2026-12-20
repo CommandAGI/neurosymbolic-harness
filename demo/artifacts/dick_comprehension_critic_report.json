@@ -1,5 +1,5 @@
 {
-  "trainedAt": "2026-12-19T23:33:23Z",
+  "trainedAt": "2026-12-20T00:10:32Z",
   "device": "mps",
   "totalParams": 3414791,
   "trainSamples": 12000,
@@ -13,10 +13,10 @@
   ],
   "heldoutBinaryAcc": 1.0,
   "heldoutModeAcc": 1.0,
-  "heldoutTextOnlyBinaryAcc": 0.9887,
-  "heldoutTextOnlyModeAcc": 0.9887,
+  "heldoutTextOnlyBinaryAcc": 0.991,
+  "heldoutTextOnlyModeAcc": 0.9907,
   "heldoutAuroc": 1.0,
-  "heldoutEce": 0.0002,
+  "heldoutEce": 0.0,
   "heldoutBrier": 0.0,
-  "durationSec": 18.99
+  "durationSec": 17.35
 }
