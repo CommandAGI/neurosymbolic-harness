@@ -316,13 +316,14 @@ function trySolvePolynomialCalculus(prompt) {
 }
 function parseSymExpr(input) {
     // Normalize implicit multiplication: `4x` -> `4*x`, `2sin(x)` -> `2*sin(x)`, `xy` -> `x*y`, `)x` -> `)*x`, `)(` -> `)*(`
+    // Use `(?<![a-zA-Z])` / `(?![a-zA-Z])` around single-letter variables so function names ending in `s`/`t` (`cos(`, `sqrt(`) are never split!
     const s = input
         .replace(/`/g, "")
         .replace(/\*\*/g, "^")
         .replace(/\blog\s*\(/gi, "ln(")
-        .replace(/(\d)([xXyYzZtT(]|[a-zA-Z]{2,}\s*\()/g, "$1*$2")
-        .replace(/([xXyYzZtT)])(\s*[xXyYzZtT(]|\s*[a-zA-Z]{2,}\s*\()/g, "$1*$2")
-        .replace(/([xXyYzZtT])([xXyYzZtT])/g, "$1*$2")
+        .replace(/(\d)([xXyYzZtTsS](?![a-zA-Z])|\(|[a-zA-Z]{2,}\s*\()/g, "$1*$2")
+        .replace(/((?<![a-zA-Z])[xXyYzZtTsS](?![a-zA-Z])|\))(\s*(?:[xXyYzZtTsS](?![a-zA-Z])|\()|\s*[a-zA-Z]{2,}\s*\()/g, "$1*$2")
+        .replace(/(?<![a-zA-Z])([xXyYzZtTsS])([xXyYzZtTsS])(?![a-zA-Z(])/g, "$1*$2")
         .replace(/\s+/g, "");
     let i = 0;
     const parseAdd = () => {
@@ -405,7 +406,7 @@ function parseSymExpr(input) {
             const exp = parseUnary();
             return exp ? { kind: "fn", name: "exp", arg: exp } : null;
         }
-        if (/^[xXyYzZtT]$/.test(s[i] || "")) {
+        if (/^[xXyYzZtTsS]$/.test(s[i] || "")) {
             const vn = s[i].toLowerCase();
             i++;
             return vn === "x" ? { kind: "var" } : { kind: "var", name: vn };
@@ -1089,6 +1090,323 @@ function trySolveSymbolicLaplaceTransform(prompt) {
             `• **Quadrature Verification ($s_0 = ${fmtNum(s0)}$):** $F(${fmtNum(s0)}) = ${fmtNum(symVal, 6)}$ vs $\\int_0^\\infty f(t)e^{-${fmtNum(s0)}t}dt = ${fmtNum(quadVal, 6)}$ ($|\\Delta_{\\text{quad}}| = ${quadErr.toExponential(2)}$)`,
     };
 }
+function trySolveInverseLaplaceTransform(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\binverse\s+laplace\b|\bL\s*\^\s*\{\s*-1\s*\}/i.test(prompt))
+        return null;
+    if (/\b(?:prove|theorem)\b/.test(lo))
+        return null;
+    const exprM = /(?:\binverse\s+laplace\s+(?:transform\s+)?(?:of|for)\s+(?:F\(s\)\s*=\s*)?|\bL\s*\^\s*\{\s*-1\s*\}\s*\{\s*)([^}\r\n?.!]+?)\s*\}?[?.!]*$/i.exec(prompt.trim());
+    if (!exprM || !exprM[1])
+        return null;
+    const rawExpr = exprM[1].trim().replace(/[,.?!]+$/, "");
+    const ast = parseSymExpr(rawExpr);
+    if (!ast || ast.kind !== "bin" || ast.op !== "/")
+        return null;
+    const numAst = ast.l;
+    const denAst = ast.r;
+    const ev = (n, sv) => evalSymNode(n, { s: sv, x: sv });
+    // Recover exact polynomial coefficients up to degree 2 for P(s) and degree 2 for Q(s) via Lagrange interpolation at s = 0, 1, -1, 2
+    const p0 = ev(numAst, 0);
+    const pp1 = ev(numAst, 1);
+    const pm1 = ev(numAst, -1);
+    const pp2 = ev(numAst, 2);
+    if (![p0, pp1, pm1, pp2].every(Number.isFinite))
+        return null;
+    const p1 = (pp1 - pm1) / 2;
+    const p2 = (pp1 + pm1) / 2 - p0;
+    // Check degree(P) <= 1 (since proper rational over quadratic Q has deg P <= 1)
+    if (Math.abs(p2) > 1e-8 || Math.abs(p0 + p1 * 2 - pp2) > 1e-7)
+        return null;
+    const q0 = ev(denAst, 0);
+    const qp1 = ev(denAst, 1);
+    const qm1 = ev(denAst, -1);
+    const qp2 = ev(denAst, 2);
+    if (![q0, qp1, qm1, qp2].every(Number.isFinite))
+        return null;
+    const q1 = (qp1 - qm1) / 2;
+    const q2 = (qp1 + qm1) / 2 - q0;
+    // Verify Q(s) is degree 1 or degree 2 (cubic coeff = 0)
+    if (Math.abs(q0 + q1 * 2 + q2 * 4 - qp2) > 1e-7)
+        return null;
+    const fmtTermExp = (coef, rate) => {
+        const absC = Math.abs(coef);
+        const cStr = Math.abs(absC - 1) < 1e-9 ? "" : `${fmtNum(absC, 6)}*`;
+        if (Math.abs(rate) < 1e-9)
+            return fmtNum(absC, 6);
+        const rStr = Math.abs(rate - 1) < 1e-9 ? "t" : Math.abs(rate + 1) < 1e-9 ? "-t" : `${fmtNum(rate, 6)}*t`;
+        return `${cStr}exp(${rStr})`;
+    };
+    let ftEval;
+    let ftStr = "";
+    let maxRePole = 0;
+    let decompNote = "";
+    if (Math.abs(q2) < 1e-10) {
+        // Linear denominator q1 * s + q0 (with p1 = 0)
+        if (Math.abs(q1) < 1e-10 || Math.abs(p1) > 1e-9)
+            return null;
+        const pole = -q0 / q1;
+        const c = p0 / q1;
+        maxRePole = pole;
+        ftEval = (t) => c * Math.exp(pole * t);
+        ftStr = `${c < 0 ? "-" : ""}${fmtTermExp(c, pole)}`;
+        decompNote = `single real pole $s = ${fmtNum(pole, 6)}$`;
+    }
+    else {
+        // Normalize monic denominator s^2 + b*s + c
+        const b = q1 / q2;
+        const c = q0 / q2;
+        const a1 = p1 / q2;
+        const a0 = p0 / q2;
+        const disc = b * b - 4 * c;
+        if (disc > 1e-9) {
+            const sq = Math.sqrt(disc);
+            const r1 = (-b + sq) / 2;
+            const r2 = (-b - sq) / 2;
+            const res1 = (a1 * r1 + a0) / (r1 - r2);
+            const res2 = (a1 * r2 + a0) / (r2 - r1);
+            maxRePole = Math.max(r1, r2);
+            ftEval = (t) => res1 * Math.exp(r1 * t) + res2 * Math.exp(r2 * t);
+            const parts = [];
+            if (Math.abs(res1) > 1e-10)
+                parts.push(`${res1 < 0 ? "-" : ""}${fmtTermExp(res1, r1)}`);
+            if (Math.abs(res2) > 1e-10) {
+                const t2 = fmtTermExp(res2, r2);
+                parts.push(parts.length === 0 ? `${res2 < 0 ? "-" : ""}${t2}` : `${res2 < 0 ? "- " : "+ "}${t2}`);
+            }
+            ftStr = parts.join(" ") || "0";
+            decompNote = `partial fractions at distinct real poles $s_1 = ${fmtNum(r1, 6)},\\; s_2 = ${fmtNum(r2, 6)}$ (residues $A = ${fmtNum(res1, 6)},\\; B = ${fmtNum(res2, 6)}$)`;
+        }
+        else if (Math.abs(disc) <= 1e-9) {
+            const r = -b / 2;
+            const c1 = a1;
+            const c2 = a0 + a1 * r;
+            maxRePole = r;
+            ftEval = (t) => (c1 + c2 * t) * Math.exp(r * t);
+            const parts = [];
+            if (Math.abs(c1) > 1e-10)
+                parts.push(`${c1 < 0 ? "-" : ""}${fmtTermExp(c1, r)}`);
+            if (Math.abs(c2) > 1e-10) {
+                const abs2 = Math.abs(c2);
+                const c2Str = Math.abs(abs2 - 1) < 1e-9 ? "t" : `${fmtNum(abs2, 6)}*t`;
+                const ePart = Math.abs(r) < 1e-9 ? c2Str : `${c2Str}*exp(${Math.abs(r - 1) < 1e-9 ? "t" : Math.abs(r + 1) < 1e-9 ? "-t" : `${fmtNum(r, 6)}*t`})`;
+                parts.push(parts.length === 0 ? `${c2 < 0 ? "-" : ""}${ePart}` : `${c2 < 0 ? "- " : "+ "}${ePart}`);
+            }
+            ftStr = parts.join(" ") || "0";
+            decompNote = `repeated real pole $s = ${fmtNum(r, 6)}$ of multiplicity 2`;
+        }
+        else {
+            // Complex conjugate poles alpha +- i*omega: s^2 + b*s + c = (s - alpha)^2 + omega^2
+            const alpha = -b / 2;
+            const omega = Math.sqrt(-disc) / 2;
+            // a1*s + a0 = a1*(s - alpha) + (a0 + a1*alpha) = cCos*(s - alpha) + cSin*omega
+            const cCos = a1;
+            const cSin = (a0 + a1 * alpha) / omega;
+            maxRePole = alpha;
+            ftEval = (t) => Math.exp(alpha * t) * (cCos * Math.cos(omega * t) + cSin * Math.sin(omega * t));
+            const wArg = Math.abs(omega - 1) < 1e-9 ? "t" : `${fmtNum(omega, 6)}*t`;
+            const envPrefix = Math.abs(alpha) < 1e-9
+                ? ""
+                : `exp(${Math.abs(alpha - 1) < 1e-9 ? "t" : Math.abs(alpha + 1) < 1e-9 ? "-t" : `${fmtNum(alpha, 6)}*t`})*`;
+            const parts = [];
+            if (Math.abs(cCos) > 1e-10) {
+                const ac = Math.abs(cCos);
+                const body = `${Math.abs(ac - 1) < 1e-9 ? "" : `${fmtNum(ac, 6)}*`}${envPrefix}cos(${wArg})`;
+                parts.push(`${cCos < 0 ? "-" : ""}${body}`);
+            }
+            if (Math.abs(cSin) > 1e-10) {
+                const as = Math.abs(cSin);
+                const body = `${Math.abs(as - 1) < 1e-9 ? "" : `${fmtNum(as, 6)}*`}${envPrefix}sin(${wArg})`;
+                parts.push(parts.length === 0 ? `${cSin < 0 ? "-" : ""}${body}` : `${cSin < 0 ? "- " : "+ "}${body}`);
+            }
+            ftStr = parts.join(" ") || "0";
+            decompNote = `complex conjugate poles $s = ${fmtNum(alpha, 6)} \\pm ${fmtNum(omega, 6)}i$`;
+        }
+    }
+    // Independent Forward-Quadrature Roundtrip Verification: \int_0^T f(t) e^{-s0 t} dt == F(s0)
+    const s0 = Math.max(0, maxRePole) + 3.5;
+    const T = 14;
+    const N = 2000;
+    const h = T / N;
+    let qSum = ftEval(0) + ftEval(T) * Math.exp(-s0 * T);
+    for (let k = 1; k < N; k++) {
+        const tk = k * h;
+        qSum += (k % 2 === 1 ? 4 : 2) * ftEval(tk) * Math.exp(-s0 * tk);
+    }
+    const quadFs0 = (qSum * h) / 3;
+    const exactFs0 = ev(ast, s0);
+    const err = Math.abs(quadFs0 - exactFs0);
+    if (!Number.isFinite(quadFs0) || !Number.isFinite(exactFs0) || err > Math.max(1e-3, 1e-3 * Math.abs(exactFs0))) {
+        return null; // Fail-closed if roundtrip quadrature disagrees!
+    }
+    return {
+        handled: true,
+        route: "math:inverse_laplace_transform",
+        answer: `**Inverse Laplace Transform** for $F(s) = ${formatSymNode(ast)}$:\n\n` +
+            `• **$f(t) = \\mathcal{L}^{-1}\\{F(s)\\}(t) =$** **\`${ftStr}\`** *(for $t \\ge 0$; ${decompNote})*\n` +
+            `• **Forward-Quadrature Roundtrip Check ($s_0 = ${fmtNum(s0)}$):** $\\int_0^\\infty f(t)e^{-${fmtNum(s0)}t}dt = ${fmtNum(quadFs0, 6)}$ vs $F(${fmtNum(s0)}) = ${fmtNum(exactFs0, 6)}$ ($|\\Delta| = ${err.toExponential(2)}$)`,
+    };
+}
+function trySolveCriticalPoints2D(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\b(?:critical\s+points?|stationary\s+points?|saddle\s+points?|local\s+extrema)\b/i.test(lo))
+        return null;
+    if (/\b(?:prove|theorem)\b/.test(lo))
+        return null;
+    const exprM = /(?:(?:of|for)\s+(?:f\s*\(\s*x\s*,\s*y\s*\)\s*=\s*|z\s*=\s*)?|f\s*\(\s*x\s*,\s*y\s*\)\s*=\s*)([^\r\n?.!]+?)[?.!]*$/i.exec(prompt.trim());
+    if (!exprM || !exprM[1])
+        return null;
+    const rawExpr = exprM[1].trim().replace(/[,.?!]+$/, "");
+    const ast = parseSymExpr(rawExpr);
+    if (!ast || (!hasSymVar(ast, "x") && !hasSymVar(ast, "y")))
+        return null;
+    const fx = simpSym(diffSym(ast, "x"));
+    const fy = simpSym(diffSym(ast, "y"));
+    const fxx = simpSym(diffSym(fx, "x"));
+    const fxy = simpSym(diffSym(fx, "y"));
+    const fyy = simpSym(diffSym(fy, "y"));
+    // Solve \nabla f(x, y) = 0 via 2D damped Newton-Raphson from multiple seeds
+    const found = [];
+    const seeds = [
+        [0, 0],
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+        [-1, -1],
+        [2, -2],
+        [-2, 2],
+    ];
+    for (const [sx, sy] of seeds) {
+        let cx = sx;
+        let cy = sy;
+        let ok = false;
+        for (let iter = 0; iter < 30; iter++) {
+            const env = { x: cx, y: cy };
+            const gx = evalSymNode(fx, env);
+            const gy = evalSymNode(fy, env);
+            if (!Number.isFinite(gx) || !Number.isFinite(gy))
+                break;
+            if (Math.hypot(gx, gy) < 1e-10) {
+                ok = true;
+                break;
+            }
+            const hxx = evalSymNode(fxx, env);
+            const hxy = evalSymNode(fxy, env);
+            const hyy = evalSymNode(fyy, env);
+            const detH = hxx * hyy - hxy * hxy;
+            if (!Number.isFinite(detH) || Math.abs(detH) < 1e-12)
+                break;
+            const dx = (hyy * gx - hxy * gy) / detH;
+            const dy = (-hxy * gx + hxx * gy) / detH;
+            cx -= dx;
+            cy -= dy;
+            if (Math.hypot(cx, cy) > 1e6)
+                break;
+        }
+        if (ok) {
+            const snapX = Math.abs(cx - Math.round(cx)) < 1e-8 ? Math.round(cx) : Number(cx.toFixed(6));
+            const snapY = Math.abs(cy - Math.round(cy)) < 1e-8 ? Math.round(cy) : Number(cy.toFixed(6));
+            if (!found.some((p) => Math.hypot(p.x - snapX, p.y - snapY) < 1e-5)) {
+                found.push({ x: snapX, y: snapY });
+            }
+        }
+    }
+    if (found.length === 0)
+        return null;
+    found.sort((a, b) => a.x - b.x || a.y - b.y);
+    const lines = found.map((pt) => {
+        const env = { x: pt.x, y: pt.y };
+        const val = evalSymNode(ast, env);
+        const hxx = evalSymNode(fxx, env);
+        const hxy = evalSymNode(fxy, env);
+        const hyy = evalSymNode(fyy, env);
+        const detH = hxx * hyy - hxy * hxy;
+        let kind = "degenerate stationary point (inconclusive 2nd-derivative test, $D = 0$)";
+        if (detH > 1e-9 && hxx > 1e-9)
+            kind = "strict local minimum";
+        else if (detH > 1e-9 && hxx < -1e-9)
+            kind = "strict local maximum";
+        else if (detH < -1e-9)
+            kind = "saddle point";
+        return `• **Critical Point $(${fmtNum(pt.x, 6)}, ${fmtNum(pt.y, 6)})$:** **${kind}** — $f(${fmtNum(pt.x, 6)}, ${fmtNum(pt.y, 6)}) =$ **${fmtNum(val, 6)}** *(Hessian $\\det H = ${fmtNum(detH, 6)}$, $f_{xx} = ${fmtNum(hxx, 6)}$, $f_{yy} = ${fmtNum(hyy, 6)}$)*`;
+    });
+    return {
+        handled: true,
+        route: "math:critical_points_2d",
+        answer: `For $f(x, y) = ${formatSymNode(ast)}$ ($\\nabla f = [\\,${formatSymNode(fx)},\\; ${formatSymNode(fy)}\\,]$):\n\n` +
+            lines.join("\n"),
+    };
+}
+function trySolveDiscreteConvolutionAndDft(prompt) {
+    const lo = prompt.toLowerCase();
+    const vecMatches = [...prompt.matchAll(/\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*)\s*\]/g)];
+    // 1. Discrete Linear Convolution of two 1D sequences
+    if (/\bconvolution\b/i.test(lo) && vecMatches.length >= 2 && !/\b(?:prove|theorem)\b/.test(lo)) {
+        const a = vecMatches[0][1].split(",").map((s) => Number(s.trim()));
+        const b = vecMatches[1][1].split(",").map((s) => Number(s.trim()));
+        if (a.length >= 1 && b.length >= 1 && a.length <= 64 && b.length <= 64 && a.every(Number.isFinite) && b.every(Number.isFinite)) {
+            const out = new Array(a.length + b.length - 1).fill(0);
+            for (let i = 0; i < a.length; i++) {
+                for (let j = 0; j < b.length; j++) {
+                    out[i + j] += a[i] * b[j];
+                }
+            }
+            const sumA = a.reduce((s, v) => s + v, 0);
+            const sumB = b.reduce((s, v) => s + v, 0);
+            const sumOut = out.reduce((s, v) => s + v, 0);
+            if (Math.abs(sumOut - sumA * sumB) > 1e-7)
+                return null; // Fail-closed sum-conservation invariant!
+            const outFmt = `[${out.map((v) => fmtNum(v, 6)).join(", ")}]`;
+            return {
+                handled: true,
+                route: "math:discrete_convolution",
+                answer: `**Discrete Linear Convolution** $(a * b)[n] = \\sum_k a[k]\\,b[n - k]$ (length $${a.length} + ${b.length} - 1 = ${out.length}$):\n\n` +
+                    `• **$a * b =$** **\`${outFmt}\`**\n` +
+                    `• **DC Sum-Conservation Check:** $\\sum (a * b) = ${fmtNum(sumOut, 6)} = (\\sum a)(\\sum b) = (${fmtNum(sumA, 6)})(${fmtNum(sumB, 6)})$`,
+            };
+        }
+    }
+    // 2. Exact N-Point Discrete Fourier Transform (DFT) with Parseval Energy Verification
+    if ((/\bdft\b|\bdiscrete\s+fourier\s+transform\b/i.test(lo)) && vecMatches.length >= 1 && !/\b(?:prove|theorem|idft|inverse)\b/.test(lo)) {
+        const x = vecMatches[0][1].split(",").map((s) => Number(s.trim()));
+        const N = x.length;
+        if (N >= 1 && N <= 64 && x.every(Number.isFinite)) {
+            const reX = [];
+            const imX = [];
+            for (let k = 0; k < N; k++) {
+                let sr = 0;
+                let si = 0;
+                for (let n = 0; n < N; n++) {
+                    const ang = (-2 * Math.PI * k * n) / N;
+                    sr += x[n] * Math.cos(ang);
+                    si += x[n] * Math.sin(ang);
+                }
+                reX.push(Math.abs(sr) < 1e-10 ? 0 : sr);
+                imX.push(Math.abs(si) < 1e-10 ? 0 : si);
+            }
+            const timeEnergy = x.reduce((acc, v) => acc + v * v, 0);
+            const freqEnergy = reX.reduce((acc, r, k) => acc + r * r + imX[k] * imX[k], 0) / N;
+            if (Math.abs(timeEnergy - freqEnergy) > 1e-7)
+                return null; // Fail-closed Parseval energy conservation!
+            const fmtBin = (r, im) => {
+                if (Math.abs(im) < 1e-10)
+                    return fmtNum(r, 6);
+                if (Math.abs(r) < 1e-10)
+                    return `${fmtNum(im, 6)}i`;
+                return `${fmtNum(r, 6)} ${im < 0 ? "-" : "+"} ${fmtNum(Math.abs(im), 6)}i`;
+            };
+            const binsFmt = `[${reX.map((r, k) => fmtBin(r, imX[k])).join(", ")}]`;
+            return {
+                handled: true,
+                route: "math:dft_spectrum",
+                answer: `**${N}-Point Discrete Fourier Transform** $X[k] = \\sum_{n=0}^{${N - 1}} x[n] e^{-i 2\\pi k n / ${N}}$:\n\n` +
+                    `• **$X =$** **\`${binsFmt}\`**\n` +
+                    `• **Parseval Energy Check:** $\\sum_{n=0}^{${N - 1}} |x[n]|^2 = ${fmtNum(timeEnergy, 6)} = \\frac{1}{${N}}\\sum_{k=0}^{${N - 1}} |X[k]|^2 = ${fmtNum(freqEnergy, 6)}$`,
+            };
+        }
+    }
+    return null;
+}
 function factorizePositiveInt(n) {
     const factors = [];
     let rem = Math.trunc(n);
@@ -1564,13 +1882,22 @@ export function trySymbolicMathAndPuzzles(prompt) {
             answer: `**${fmtNum(binVal, 4)} ${label}** *(binary $1024$-base GiB/MiB; **${fmtNum(decVal, 4)} ${label}** in SI decimal $1000$-base)*.`,
         };
     }
-    // 2. Symbolic Univariate/Multivariate Derivative, Integral, Taylor Series, Partial Gradient & Laplace Transform
+    // 2. Symbolic Calculus, Taylor Series, Partial Gradient, 2D Critical Points, Laplace/Inverse-Laplace & Convolution/DFT
+    const invLapHit = trySolveInverseLaplaceTransform(prompt);
+    if (invLapHit)
+        return invLapHit;
     const laplaceHit = trySolveSymbolicLaplaceTransform(prompt);
     if (laplaceHit)
         return laplaceHit;
+    const critHit = trySolveCriticalPoints2D(prompt);
+    if (critHit)
+        return critHit;
     const partialHit = trySolveMultivariatePartialDerivatives(prompt);
     if (partialHit)
         return partialHit;
+    const dspHit = trySolveDiscreteConvolutionAndDft(prompt);
+    if (dspHit)
+        return dspHit;
     const taylorHit = trySolveSymbolicTaylorSeries(prompt);
     if (taylorHit)
         return taylorHit;

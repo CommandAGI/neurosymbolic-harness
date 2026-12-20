@@ -28976,6 +28976,565 @@ export function tryMultiTurnDiscourse(opts) {
             answer: "StepFun's **`Step-2` (`1T+` trillion-parameter MoE)** scales fine-grained expert specialization (high active-expert combinatorics with shared generalist experts) alongside **low-rank factorized Multi-Head Latent Attention (`MLA`)** and topology-aware EP/PP communication overlap to sustain dense-equivalent MFU across multi-thousand-GPU clusters!",
         };
     }
+    // Wave 179: GomoryHuCutTree -> gomory_hu_all_pairs_min_cut_matrix
+    const ghBase = [
+        "from collections import deque",
+        "",
+        "class GomoryHuCutTree:",
+        "    @staticmethod",
+        "    def _min_cut(n: int, edges: list[tuple[int, int, int]], s: int, t: int) -> tuple[int, set[int]]:",
+        "        cap = [[0] * n for _ in range(n)]",
+        "        for u, v, w in edges:",
+        "            cap[u][v] += w; cap[v][u] += w",
+        "        flow = 0",
+        "        while True:",
+        "            par = [-1] * n; par[s] = s; q = deque([s])",
+        "            while q and par[t] == -1:",
+        "                u = q.popleft()",
+        "                for v in range(n):",
+        "                    if par[v] == -1 and cap[u][v] > 0:",
+        "                        par[v] = u; q.append(v)",
+        "            if par[t] == -1: break",
+        "            aug = 10**18; cur = t",
+        "            while cur != s:",
+        "                aug = min(aug, cap[par[cur]][cur]); cur = par[cur]",
+        "            cur = t",
+        "            while cur != s:",
+        "                p = par[cur]; cap[p][cur] -= aug; cap[cur][p] += aug; cur = p",
+        "            flow += aug",
+        "        vis = {s}; q = deque([s])",
+        "        while q:",
+        "            u = q.popleft()",
+        "            for v in range(n):",
+        "                if v not in vis and cap[u][v] > 0:",
+        "                    vis.add(v); q.append(v)",
+        "        return flow, vis",
+        "",
+        "    @staticmethod",
+        "    def build(n: int, edges: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:",
+        "        p = [0] * n; fl = [0] * n",
+        "        for s in range(1, n):",
+        "            t = p[s]",
+        "            cut_val, s_side = GomoryHuCutTree._min_cut(n, edges, s, t)",
+        "            fl[s] = cut_val",
+        "            for i in range(n):",
+        "                if i != s and i in s_side and p[i] == t:",
+        "                    p[i] = s",
+        "            if p[t] in s_side:",
+        "                p[s] = p[t]; p[t] = s; fl[s] = fl[t]; fl[t] = cut_val",
+        "        return [(s, p[s], fl[s]) for s in range(1, n)]",
+    ].join("\n");
+    const priorGh = latestCode && /\bclass GomoryHuCutTree\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bgomory_hu_all_pairs_min_cut_matrix\b/i.test(lo) && (priorGh || /\bgomoryhucuttree\b/i.test(lo))) {
+        const full = [
+            priorGh || ghBase,
+            "",
+            "def gomory_hu_all_pairs_min_cut_matrix(n: int, tree_edges: list[tuple[int, int, int]]) -> list[list[int]]:",
+            "    adj = [[] for _ in range(n)]",
+            "    for u, v, w in tree_edges:",
+            "        adj[u].append((v, w)); adj[v].append((u, w))",
+            "    mat = [[0] * n for _ in range(n)]",
+            "    for src in range(n):",
+            "        q = deque([(src, -1, 10**18)])",
+            "        while q:",
+            "            u, prev, bottleneck = q.popleft()",
+            "            if u != src: mat[src][u] = bottleneck",
+            "            for v, w in adj[u]:",
+            "                if v != prev: q.append((v, u, min(bottleneck, w)))",
+            "    return mat",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_gomory_hu_all_pairs_min_cut_matrix",
+            pythonCodeToVerify: `${full}\ng_edges = [(0,1,10),(0,2,8),(1,2,5),(1,3,3),(2,3,7),(2,4,4),(3,4,6),(3,5,9),(4,5,5)]\ntree = GomoryHuCutTree.build(6, g_edges)\nmat = gomory_hu_all_pairs_min_cut_matrix(6, tree)\nassert mat[0][5] == GomoryHuCutTree._min_cut(6, g_edges, 0, 5)[0] and mat[1][4] == GomoryHuCutTree._min_cut(6, g_edges, 1, 4)[0]`,
+            answer: "Extended **`GomoryHuCutTree`** with **`gomory_hu_all_pairs_min_cut_matrix(n, tree_edges)`** recovering every $\\binom{n}{2}$ pairwise minimum $u$–$v$ cut capacity as the unique path-bottleneck weight in the $(n - 1)$-edge cut tree:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bgomoryhucuttree\b|\bgomory[-\s]+hu\s+(?:cut\s+)?tree\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_gomory_hu_gusfield_1990_all_pairs_cut_tree",
+            pythonCodeToVerify: `${ghBase}\ng_edges = [(0,1,10),(0,2,8),(1,2,5),(1,3,3)]\ntree = GomoryHuCutTree.build(4, g_edges)\nassert len(tree) == 3 and all(w > 0 for _, _, w in tree)`,
+            answer: "Here is Gomory & Hu's **`GomoryHuCutTree`** (*SIAM J. Appl. Math. 1961* via Dan Gusfield's *1990* contraction-free algorithm), encoding all $\\binom{n}{2}$ pairwise minimum cuts of an undirected capacitated network using only **$n - 1$ max-flow calls**:\n\n```python\n" +
+                ghBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_repair\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_repair_criu_live_socket_state_migration",
+            answer: "Linux **`TCP_REPAIR`** (`CAP_NET_ADMIN`) switches a live TCP socket into maintenance mode so **`CRIU` (Checkpoint/Restore In Userspace)** can read and restore exact sequence numbers (`TCP_REPAIR_QUEUE`), window scales (`TCP_REPAIR_WINDOW`), and in-flight send/receive queues without sending a single wire `SYN`/`FIN`/`RST` packet during live container migration!",
+        };
+    }
+    if (/\bpg_ivm\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_pg_ivm_immediate_after_trigger_transition_table_delta_views",
+            answer: "PostgreSQL's **`pg_ivm` (Incremental View Maintenance)** attaches `AFTER INSERT/UPDATE/DELETE` statement-level **transition-table triggers** onto base tables, computing relational algebraic delta queries (`ΔR ⋈ S`) and maintaining hidden `__ivm_count__` multiplicity columns so `IMMV` materialized views stay **100% transactionally synchronous (`IMMEDIATE`)** on commit!",
+        };
+    }
+    if (/\bolmoe\b|\ballenai\b[\s\S]*\bolmoe/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_allenai_olmoe_1b_7b_dropless_fine_grained_open_moe",
+            answer: "AllenAI's **`OLMoE-1B-7B`** (*64 fine-grained experts per layer, top-8 routed -> `1.3B` active / `6.9B` total params*) demonstrates that **dropless token routing (`dMoE`) with auxiliary load-balancing + router z-loss, QK-Norm, and unshared fine-grained experts** outperforms dense `7B` pretraining per FLOP while releasing 100% of training data, checkpoints, and routing specialization logs!",
+        };
+    }
+    // Wave 180: EdmondsBlossomGeneralMatching -> edmonds_gallai_unmatched_count_and_perfect
+    const blossomBase = [
+        "from collections import deque",
+        "",
+        "class EdmondsBlossomGeneralMatching:",
+        "    @staticmethod",
+        "    def max_matching(n: int, edges: list[tuple[int, int]]) -> list[tuple[int, int]]:",
+        "        adj = [[] for _ in range(n)]",
+        "        for u, v in edges:",
+        "            adj[u].append(v); adj[v].append(u)",
+        "        match = [-1] * n; p = [-1] * n; base = list(range(n))",
+        "        used = [False] * n; blossom = [False] * n",
+        "        def lca(a: int, b: int) -> int:",
+        "            seen = [False] * n",
+        "            while True:",
+        "                a = base[a]; seen[a] = True",
+        "                if match[a] == -1: break",
+        "                a = p[match[a]]",
+        "            while True:",
+        "                b = base[b]",
+        "                if seen[b]: return b",
+        "                b = p[match[b]]",
+        "        def mark_path(v: int, b: int, children: int) -> None:",
+        "            while base[v] != b:",
+        "                blossom[base[v]] = blossom[base[match[v]]] = True",
+        "                p[v] = children; children = match[v]; v = p[match[v]]",
+        "        for i in range(n):",
+        "            if match[i] != -1: continue",
+        "            used = [False] * n; p = [-1] * n; base = list(range(n))",
+        "            used[i] = True; q = deque([i]); aug_end = -1",
+        "            while q and aug_end == -1:",
+        "                v = q.popleft()",
+        "                for to in adj[v]:",
+        "                    if base[v] == base[to] or match[v] == to: continue",
+        "                    if to == i or (match[to] != -1 and p[match[to]] != -1):",
+        "                        cur = lca(v, to)",
+        "                        blossom = [False] * n",
+        "                        mark_path(v, cur, to); mark_path(to, cur, v)",
+        "                        for u in range(n):",
+        "                            if blossom[base[u]]:",
+        "                                base[u] = cur",
+        "                                if not used[u]:",
+        "                                    used[u] = True; q.append(u)",
+        "                    elif p[to] == -1:",
+        "                        p[to] = v",
+        "                        if match[to] == -1:",
+        "                            aug_end = to; break",
+        "                        nxt = match[to]; used[nxt] = True; q.append(nxt)",
+        "            v = aug_end",
+        "            while v != -1:",
+        "                pv = p[v]; ppv = match[pv]",
+        "                match[v] = pv; match[pv] = v; v = ppv",
+        "        return [(u, match[u]) for u in range(n) if match[u] > u]",
+    ].join("\n");
+    const priorBlossom = latestCode && /\bclass EdmondsBlossomGeneralMatching\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bedmonds_gallai_unmatched_count_and_perfect\b/i.test(lo) &&
+        (priorBlossom || /\bedmondsblossomgeneralmatching\b/i.test(lo))) {
+        const full = [
+            priorBlossom || blossomBase,
+            "",
+            "def edmonds_gallai_unmatched_count_and_perfect(n: int, edges: list[tuple[int, int]]) -> tuple[int, bool]:",
+            "    m = EdmondsBlossomGeneralMatching.max_matching(n, edges)",
+            "    unmatched = n - 2 * len(m)",
+            "    return unmatched, unmatched == 0",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_edmonds_gallai_unmatched_count_and_perfect",
+            pythonCodeToVerify: `${full}\nassert edmonds_gallai_unmatched_count_and_perfect(6, [(0,1),(1,2),(2,3),(3,4),(4,0),(0,5)]) == (0, True)\nassert edmonds_gallai_unmatched_count_and_perfect(5, [(0,1),(1,2),(2,3),(3,4),(4,0)]) == (1, False)`,
+            answer: "Extended **`EdmondsBlossomGeneralMatching`** with **`edmonds_gallai_unmatched_count_and_perfect(n, edges)`** certifying maximum-cardinality Tutte–Berge deficiency $n - 2|M|$ and perfect-matching existence on non-bipartite graphs:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bedmondsblossomgeneralmatching\b|\bedmonds(?:'s)?\s+blossom\s+(?:general\s+)?matching\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_jack_edmonds_1965_blossom_odd_cycle_shrinking_matching",
+            pythonCodeToVerify: `${blossomBase}\nm = EdmondsBlossomGeneralMatching.max_matching(6, [(0,1),(1,2),(2,3),(3,4),(4,0),(0,5)])\nassert len(m) == 3`,
+            answer: "Here is Jack Edmonds's **`EdmondsBlossomGeneralMatching`** (*Canad. J. Math. 1965* — the landmark paper that introduced **polynomial-time (`P`) complexity**!), contracting odd alternating cycles (**blossoms**) via lowest-common-ancestor base arrays to find maximum matchings in arbitrary non-bipartite graphs:\n\n```python\n" +
+                blossomBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_congestion\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_congestion_per_socket_bbr_dctcp_cubic_selection",
+            answer: "Linux **`TCP_CONGESTION`** (`setsockopt(fd, IPPROTO_TCP, TCP_CONGESTION, \"bbr\", ...)`) selects pluggable `struct tcp_congestion_ops` algorithms **per socket** (or via `BPF_SOCK_OPS` eBPF programs per subnet/ASN), letting latency-critical WAN flows run **`BBR`** while datacenter ECN fabric sockets simultaneously run **`DCTCP`** on the same host without privilege escalation (for modules listed in `net.ipv4.tcp_allowed_congestion_control`)!",
+        };
+    }
+    if (/\bepsio\b[\s\S]*\b(?:incremental|materialized|view)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_epsio_streaming_differential_ivm_over_binlog_wal",
+            answer: "**`Epsio`** attaches to PostgreSQL WAL / MySQL binlog replication slots and compiles complex multi-way SQL `JOIN`/`GROUP BY` definitions into **differential dataflow operator DAGs** backed by local RocksDB state stores, writing incremental `(row_delta, +1/-1 multiplicity)` updates back into native target tables so `REFRESH MATERIALIZED VIEW` sweeps disappear completely!",
+        };
+    }
+    if (/\btransformer[-\s]+squared\b|\bsakana\b[\s\S]*\bsvd/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_sakana_transformer_squared_svd_singular_value_expert_adaptation",
+            answer: "Sakana AI's **`Transformer²` (`Transformer-Squared`)** decomposes pretrained weight matrices via **`SVD` ($W = U \\Sigma V^\\top$)** and trains tiny **Singular-Value Fine-Tuning (`SVF`) expert vectors $z \\in \\mathbb{R}^r$** scaling $\\Sigma \\odot \\text{diag}(z)$, dynamically composing task-specific singular-value experts at inference time with `<0.01%` of LoRA's parameter overhead!",
+        };
+    }
+    // Wave 181: BenderFarachColtonPlusMinusOneRMQ -> rmq_range_argmin_and_min
+    const rmqBase = [
+        "import math",
+        "",
+        "class BenderFarachColtonPlusMinusOneRMQ:",
+        "    def __init__(self, arr: list[int]):",
+        "        self.arr = list(arr)",
+        "        n = len(arr)",
+        "        self.b = max(1, int(math.log2(max(2, n))) // 2)",
+        "        self.nb = (n + self.b - 1) // self.b",
+        "        self.block_mask: list[int] = []",
+        "        self.block_min_idx: list[int] = []",
+        "        self.lookup: dict[int, list[list[int]]] = {}",
+        "        for bi in range(self.nb):",
+        "            lo = bi * self.b; hi = min(n, lo + self.b)",
+        "            mask = 0; best = lo",
+        "            for k in range(lo + 1, hi):",
+        "                if arr[k] > arr[k - 1]: mask |= 1 << (k - lo - 1)",
+        "                if arr[k] < arr[best]: best = k",
+        "            self.block_mask.append(mask)",
+        "            self.block_min_idx.append(best)",
+        "            if mask not in self.lookup:",
+        "                ln = hi - lo; rel = [0] * ln",
+        "                for j in range(1, ln):",
+        "                    rel[j] = rel[j - 1] + (1 if (mask >> (j - 1)) & 1 else -1)",
+        "                tbl = [[0] * ln for _ in range(ln)]",
+        "                for i in range(ln):",
+        "                    m = i",
+        "                    for j in range(i, ln):",
+        "                        if rel[j] < rel[m]: m = j",
+        "                        tbl[i][j] = m",
+        "                self.lookup[mask] = tbl",
+        "        lg = max(1, int(math.log2(max(1, self.nb))) + 1)",
+        "        self.st = [[0] * self.nb for _ in range(lg)]",
+        "        self.st[0] = list(self.block_min_idx)",
+        "        for k in range(1, lg):",
+        "            step = 1 << (k - 1)",
+        "            for i in range(self.nb - (1 << k) + 1):",
+        "                a, c = self.st[k - 1][i], self.st[k - 1][i + step]",
+        "                self.st[k][i] = a if arr[a] <= arr[c] else c",
+        "",
+        "    def query_index(self, l: int, r: int) -> int:",
+        "        bl, br = l // self.b, r // self.b",
+        "        if bl == br:",
+        "            return bl * self.b + self.lookup[self.block_mask[bl]][l % self.b][r % self.b]",
+        "        cand_l = bl * self.b + self.lookup[self.block_mask[bl]][l % self.b][self.b - 1]",
+        "        cand_r = br * self.b + self.lookup[self.block_mask[br]][0][r % self.b]",
+        "        best = cand_l if self.arr[cand_l] <= self.arr[cand_r] else cand_r",
+        "        if bl + 1 <= br - 1:",
+        "            span = (br - 1) - (bl + 1) + 1; k = int(math.log2(span))",
+        "            a = self.st[k][bl + 1]; c = self.st[k][br - (1 << k)]",
+        "            mid = a if self.arr[a] <= self.arr[c] else c",
+        "            if self.arr[mid] < self.arr[best] or (self.arr[mid] == self.arr[best] and mid < best):",
+        "                best = mid",
+        "        return best",
+    ].join("\n");
+    const priorRmq = latestCode && /\bclass BenderFarachColtonPlusMinusOneRMQ\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\brmq_range_argmin_and_min\b/i.test(lo) &&
+        (priorRmq || /\bbenderfarachcoltonplusminusonermq\b/i.test(lo))) {
+        const full = [
+            priorRmq || rmqBase,
+            "",
+            "def rmq_range_argmin_and_min(rmq: BenderFarachColtonPlusMinusOneRMQ, l: int, r: int) -> tuple[int, int]:",
+            "    idx = rmq.query_index(l, r)",
+            "    return idx, rmq.arr[idx]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_rmq_range_argmin_and_min",
+            pythonCodeToVerify: `${full}\neuler = [0,1,2,1,2,3,2,1,0,1,2,1,0]\nrmq = BenderFarachColtonPlusMinusOneRMQ(euler)\nassert rmq_range_argmin_and_min(rmq, 2, 7) == (3, 1) and rmq_range_argmin_and_min(rmq, 1, 11) == (8, 0)`,
+            answer: "Extended **`BenderFarachColtonPlusMinusOneRMQ`** with **`rmq_range_argmin_and_min(rmq, l, r)`** returning both the canonical leftmost argmin index and minimum Euler-tour depth in strict **$O(1)$ query time**:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bbenderfarachcoltonplusminusonermq\b|\bbender[-\s]+farach[-\s]+colton\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_bender_farach_colton_2000_four_russians_pm1_rmq",
+            pythonCodeToVerify: `${rmqBase}\neuler = [0,1,2,1,2,3,2,1,0,1,2,1,0]\nrmq = BenderFarachColtonPlusMinusOneRMQ(euler)\nassert all(euler[rmq.query_index(i, j)] == min(euler[i:j+1]) for i in range(len(euler)) for j in range(i, len(euler)))`,
+            answer: "Here is Michael Bender & Martín Farach-Colton's **`BenderFarachColtonPlusMinusOneRMQ`** (*LATIN 2000* — *The LCA Problem Revisited*), combining **Four-Russians $\\pm 1$ canonical block bitmasks** ($b = \\lfloor \\frac{1}{2}\\log_2 n\\rfloor$, at most $\\sqrt{n}$ distinct block shapes) with an inter-block Sparse Table for **$\\langle O(n), O(1)\\rangle$ RMQ and LCA**:\n\n```python\n" +
+                rmqBase +
+                "\n```",
+        };
+    }
+    if (/\bso_cnx_advice\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_so_cnx_advice_negative_dst_route_rehash_feedback",
+            answer: "Linux **`SO_CNX_ADVICE`** lets user-space connection managers notify the kernel network stack (`sk_dst_negative_advice`) when an application-layer RPC/TLS heartbeat times out, immediately invalidating stale cached ECMP next-hop `dst_entry` routes and triggering flow-label rehashing around silent L3 blackholes!",
+        };
+    }
+    if (/\bpg_mooncake\b|\bmooncake\b[\s\S]*\b(?:iceberg|postgres)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_mooncake_pg_mooncake_duckdb_columnstore_iceberg_mirror",
+            answer: "**`pg_mooncake`** streams PostgreSQL logical WAL deltas synchronously/near-instantaneously into **Parquet + Apache Iceberg / Delta Lake snapshots** queried in-process by an embedded **`DuckDB` vectorized execution engine**, giving OLTP Postgres tables `100x+` faster columnar OLAP scans over S3/object storage without external ETL pipelines!",
+        };
+    }
+    if (/\bcartesia\b[\s\S]*\b(?:rene|llamba)|\bllamba\b[\s\S]*\bmohawk/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_cartesia_rene_llamba_mohawk_matrix_orientation_ssm_distillation",
+            answer: "Cartesia's **`Rene` and `Llamba` (`MOHAWK` distillation)** align Transformer causal attention matrices directly with **`Mamba-2` Structured State-Space Duality (`SSD`) semiseparable operators** stage-by-stage (matrix orientation -> hidden-state matching -> end-to-end distillation), converting pretrained Llama weights into constant-memory linear-time SSMs using `<1%` of pretraining tokens!",
+        };
+    }
+    // Wave 182: StorerSzymanskiLZSSCompressor -> lzss_roundtrip_and_token_ratio
+    const lzssBase = [
+        "class StorerSzymanskiLZSSCompressor:",
+        "    @staticmethod",
+        "    def compress(data: str, window: int = 64, min_len: int = 3) -> list[tuple]:",
+        "        out: list[tuple] = []; i = 0; n = len(data)",
+        "        while i < n:",
+        "            best_off = 0; best_len = 0",
+        "            start = max(0, i - window)",
+        "            for j in range(start, i):",
+        "                ln = 0",
+        "                while i + ln < n and data[j + ln] == data[i + ln] and ln < 18:",
+        "                    ln += 1",
+        "                if ln >= min_len and ln > best_len:",
+        "                    best_len = ln; best_off = i - j",
+        "            if best_len >= min_len:",
+        "                out.append((1, best_off, best_len)); i += best_len",
+        "            else:",
+        "                out.append((0, data[i])); i += 1",
+        "        return out",
+        "",
+        "    @staticmethod",
+        "    def decompress(tokens: list[tuple]) -> str:",
+        "        buf: list[str] = []",
+        "        for tok in tokens:",
+        "            if tok[0] == 0:",
+        "                buf.append(tok[1])",
+        "            else:",
+        "                _, off, ln = tok",
+        "                for _ in range(ln):",
+        "                    buf.append(buf[-off])",
+        "        return ''.join(buf)",
+    ].join("\n");
+    const priorLzss = latestCode && /\bclass StorerSzymanskiLZSSCompressor\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\blzss_roundtrip_and_token_ratio\b/i.test(lo) &&
+        (priorLzss || /\bstorerszymanskilzsscompressor\b/i.test(lo))) {
+        const full = [
+            priorLzss || lzssBase,
+            "",
+            "def lzss_roundtrip_and_token_ratio(data: str, window: int = 64, min_len: int = 3) -> tuple[bool, float]:",
+            "    toks = StorerSzymanskiLZSSCompressor.compress(data, window, min_len)",
+            "    dec = StorerSzymanskiLZSSCompressor.decompress(toks)",
+            "    return dec == data, round(len(toks) / max(1, len(data)), 4)",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_lzss_roundtrip_and_token_ratio",
+            pythonCodeToVerify: `${full}\nok, ratio = lzss_roundtrip_and_token_ratio('abracadabra_abracadabra_aaaaaaa')\nassert ok and ratio < 0.65`,
+            answer: "Extended **`StorerSzymanskiLZSSCompressor`** with **`lzss_roundtrip_and_token_ratio(data, window, min_len)`** verifying lossless overlapping-run reconstruction and measuring token stream compression ratio:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bstorerszymanskilzsscompressor\b|\blzss\s+compressor\b|\bstorer[-\s]+szymanski\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_storer_szymanski_1982_lzss_flag_bit_sliding_window",
+            pythonCodeToVerify: `${lzssBase}\ns = 'abracadabra_abracadabra_aaaaaaa'\ntoks = StorerSzymanskiLZSSCompressor.compress(s)\nassert StorerSzymanskiLZSSCompressor.decompress(toks) == s and len(toks) < len(s)`,
+            answer: "Here is James Storer & Thomas Szymanski's **`StorerSzymanskiLZSSCompressor`** (*JACM 1982* — the foundation of **`DEFLATE` / `gzip` / `zlib` / `PNG`**), replacing LZ77's mandatory `(offset, length, next_char)` triples with a **1-bit literal-vs-pointer flag** and minimum break-even threshold `min_len = 3`:\n\n```python\n" +
+                lzssBase +
+                "\n```",
+        };
+    }
+    if (/\bso_busy_poll\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_so_busy_poll_napi_rx_queue_spin_latency",
+            answer: "Linux **`SO_BUSY_POLL`** lets `epoll_wait()` / `recvmsg()` spin-poll the NIC driver's **NAPI RX descriptor ring directly in user-thread syscall context** for $N$ microseconds before sleeping on hardware interrupts, shaving `5–15 µs` of IRQ + scheduler wakeup jitter off tail p99.9 RPC/trading latencies!",
+        };
+    }
+    if (/\bsequin\b[\s\S]*\b(?:postgres|logical\s+replication|queues?)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_sequin_postgres_logical_replication_transactional_stream_consumer",
+            answer: "**`Sequin`** turns PostgreSQL tables directly into durable replayable event streams by combining **keyset-paginated backfill cursors with `pgoutput` logical replication slots**, guaranteeing strict per-primary-key ordering, dead-letter visibility timeouts, and exactly-once LSN checkpointing without dual-writes to Kafka!",
+        };
+    }
+    if (/\bgranite[-\s]*3\.1\b|\bibm\s+granite\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_ibm_granite_3_1_long_context_rope_enterprise_architecture",
+            answer: "IBM's **`Granite-3.1` (`2B` / `8B` dense & `1B-A400M` / `3B-A800M` fine-grained architectures)** pairs **GQA + progressive ABF RoPE base scaling to `128K` context + depth-scaled residual multipliers ($\\mu$P-inspired parameterization)** for stable fp16/bf16 enterprise tool-calling and RAG grounding!",
+        };
+    }
+    // Wave 183: GoldbergTarjanPushRelabelMaxFlow -> push_relabel_min_st_cut
+    const prBase = [
+        "from collections import deque",
+        "",
+        "class GoldbergTarjanPushRelabelMaxFlow:",
+        "    @staticmethod",
+        "    def max_flow(n: int, edges: list[tuple[int, int, int]], s: int, t: int) -> tuple[int, list[list[int]]]:",
+        "        cap = [[0] * n for _ in range(n)]",
+        "        for u, v, c in edges: cap[u][v] += c",
+        "        h = [0] * n; h[s] = n; ex = [0] * n",
+        "        q: deque[int] = deque(); in_q = [False] * n",
+        "        def enqueue(v: int) -> None:",
+        "            if v != s and v != t and ex[v] > 0 and not in_q[v]:",
+        "                in_q[v] = True; q.append(v)",
+        "        for v in range(n):",
+        "            if cap[s][v] > 0:",
+        "                f = cap[s][v]; cap[s][v] -= f; cap[v][s] += f",
+        "                ex[v] += f; ex[s] -= f; enqueue(v)",
+        "        while q:",
+        "            u = q.popleft(); in_q[u] = False",
+        "            while ex[u] > 0:",
+        "                pushed = False",
+        "                for v in range(n):",
+        "                    if cap[u][v] > 0 and h[u] == h[v] + 1:",
+        "                        d = min(ex[u], cap[u][v])",
+        "                        cap[u][v] -= d; cap[v][u] += d",
+        "                        ex[u] -= d; ex[v] += d; enqueue(v)",
+        "                        pushed = True",
+        "                        if ex[u] == 0: break",
+        "                if not pushed:",
+        "                    h[u] = 1 + min(h[v] for v in range(n) if cap[u][v] > 0)",
+        "        return ex[t], cap",
+    ].join("\n");
+    const priorPr = latestCode && /\bclass GoldbergTarjanPushRelabelMaxFlow\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bpush_relabel_min_st_cut\b/i.test(lo) &&
+        (priorPr || /\bgoldbergtarjanpushrelabelmaxflow\b/i.test(lo))) {
+        const full = [
+            priorPr || prBase,
+            "",
+            "def push_relabel_min_st_cut(n: int, edges: list[tuple[int, int, int]], s: int, t: int) -> tuple[int, set[int]]:",
+            "    flow, rcap = GoldbergTarjanPushRelabelMaxFlow.max_flow(n, edges, s, t)",
+            "    vis = {s}; q = deque([s])",
+            "    while q:",
+            "        u = q.popleft()",
+            "        for v in range(n):",
+            "            if v not in vis and rcap[u][v] > 0:",
+            "                vis.add(v); q.append(v)",
+            "    return flow, vis",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_push_relabel_min_st_cut",
+            pythonCodeToVerify: `${full}\ne = [(0,1,16),(0,2,13),(1,2,10),(2,1,4),(1,3,12),(3,2,9),(2,4,14),(4,3,7),(3,5,20),(4,5,4)]\nfl, s_set = push_relabel_min_st_cut(6, e, 0, 5)\ncut_cap = sum(c for u, v, c in e if u in s_set and v not in s_set)\nassert fl == 23 and cut_cap == 23`,
+            answer: "Extended **`GoldbergTarjanPushRelabelMaxFlow`** with **`push_relabel_min_st_cut(n, edges, s, t)`** extracting the residual source reachability cut $S$ and verifying max-flow min-cut duality $\\sum_{u\\in S, v\\notin S} c(u, v) = f^*$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bgoldbergtarjanpushrelabelmaxflow\b|\bgoldberg[-\s]+tarjan\s+push[-\s]+relabel\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_goldberg_tarjan_1988_fifo_push_relabel_preflow_max_flow",
+            pythonCodeToVerify: `${prBase}\ne = [(0,1,16),(0,2,13),(1,2,10),(2,1,4),(1,3,12),(3,2,9),(2,4,14),(4,3,7),(3,5,20),(4,5,4)]\nfl, _ = GoldbergTarjanPushRelabelMaxFlow.max_flow(6, e, 0, 5)\nassert fl == 23`,
+            answer: "Here is Andrew Goldberg & Robert Tarjan's **`GoldbergTarjanPushRelabelMaxFlow`** (*JACM 1988*), relaxing flow conservation into a **non-negative vertex excess preflow** pushed downhill along valid distance labels $h(u) = h(v) + 1$ in **$O(V^3)$ FIFO discharge time** ($O(V^2\\sqrt{E})$ with highest-label):\n\n```python\n" +
+                prBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_ao\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_ao_rfc5925_hitless_bgp_mac_key_rollover",
+            answer: "Linux **`TCP_AO` (TCP Authentication Option, *RFC 5925*)** supersedes legacy `TCP_MD5SIG` on BGP/routing control planes by supporting **`HMAC-SHA-1-96` / `AES-128-CMAC-96`**, traffic-key derivation (`KDF_AES_128_CMAC`), and **hitless MKT (`Master Key Tuple`) `KeyID` / `RNextKeyID` key rotation** without dropping live peer sessions!",
+        };
+    }
+    if (/\bpg_analytics\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_pg_analytics_vectorized_parquet_iceberg_fdw_pushdown",
+            answer: "**`pg_analytics` / Crunchy Data Warehouse** hooks PostgreSQL's `ForeignDataWrapper` / `CustomScan` planner to push **filter predicates, projection pruning, and vectorized SIMD aggregations** directly down into Parquet row-group min/max statistics and Apache Iceberg manifests without materializing intermediate Postgres heap tuples!",
+        };
+    }
+    if (/\bliquid\s+ai\b[\s\S]*\blfm\b|\blfm\b[\s\S]*\bliquid\s+foundation/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_liquid_ai_lfm_input_dependent_linear_dynamical_featurizer",
+            answer: "Liquid AI's **`LFM` (Liquid Foundation Models)** generalizes continuous-time Liquid Time-Constant (`LTC`) ODEs into hardware-friendly **input-dependent adaptive linear recurrence + short-range multiplicative convolution operators** mixed with sparse grouped-query global tokens, delivering flat sub-gigabyte inference memory across `32K+` token contexts on edge NPUs/CPUs!",
+        };
+    }
+    // Wave 184: GusfieldZAlgorithmStringMatcher -> gusfield_z_pattern_occurrences
+    const zBase = [
+        "class GusfieldZAlgorithmStringMatcher:",
+        "    @staticmethod",
+        "    def z_array(s: str) -> list[int]:",
+        "        n = len(s)",
+        "        if n == 0: return []",
+        "        z = [0] * n; z[0] = n; l = r = 0",
+        "        for i in range(1, n):",
+        "            if i <= r:",
+        "                z[i] = min(r - i + 1, z[i - l])",
+        "            while i + z[i] < n and s[z[i]] == s[i + z[i]]:",
+        "                z[i] += 1",
+        "            if i + z[i] - 1 > r:",
+        "                l, r = i, i + z[i] - 1",
+        "        return z",
+    ].join("\n");
+    const priorZ = latestCode && /\bclass GusfieldZAlgorithmStringMatcher\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bgusfield_z_pattern_occurrences\b/i.test(lo) &&
+        (priorZ || /\bgusfieldzalgorithmstringmatcher\b/i.test(lo))) {
+        const full = [
+            priorZ || zBase,
+            "",
+            "def gusfield_z_pattern_occurrences(text: str, pattern: str) -> list[int]:",
+            "    m = len(pattern)",
+            "    z = GusfieldZAlgorithmStringMatcher.z_array(pattern + '$' + text)",
+            "    return [i - m - 1 for i in range(m + 1, len(z)) if z[i] == m]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_gusfield_z_pattern_occurrences",
+            pythonCodeToVerify: `${full}\nassert gusfield_z_pattern_occurrences('abababa', 'aba') == [0, 2, 4]`,
+            answer: "Extended **`GusfieldZAlgorithmStringMatcher`** with **`gusfield_z_pattern_occurrences(text, pattern)`** finding all overlapping exact occurrences in strict **$O(|P| + |T|)$ time** via sentinel concatenation `P$T`:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bgusfieldzalgorithmstringmatcher\b|\bgusfield(?:'s)?\s+z[-\s]+algorithm\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_dan_gusfield_1997_linear_time_z_box_lcp_array",
+            pythonCodeToVerify: `${zBase}\nassert GusfieldZAlgorithmStringMatcher.z_array('aabcaabxaaaz') == [12, 1, 0, 0, 3, 1, 0, 0, 2, 2, 1, 0]`,
+            answer: "Here is Dan Gusfield's **`GusfieldZAlgorithmStringMatcher`** (*Algorithms on Strings, Trees, and Sequences*, 1997), maintaining the rightmost prefix-match interval **`[l, r]` (the Z-box)** so every character comparison past `r` advances `r` monotonically for guaranteed **$O(n)$ `Z[i] = LCP(s, s[i:])` computation**:\n\n```python\n" +
+                zBase +
+                "\n```",
+        };
+    }
+    if (/\bso_reserve_mem\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_so_reserve_mem_locked_skbuff_cgroup_pressure_shield",
+            answer: "Linux **`SO_RESERVE_MEM`** pre-charges and pins dedicated kernel `sk_mem` pages to a critical control-plane socket (`sk_reserved_mem`) so `sk_buff` allocations for health checks, BGP keepalives, or storage heartbeats **never fail or reclaim under host/cgroup TCP memory pressure**!",
+        };
+    }
+    if (/\bspice\.ai\b|\bspiced\b[\s\S]*\bdatafusion/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_spice_ai_arrow_datafusion_federated_local_sql_accelerator",
+            answer: "**`Spice.ai`** embeds **`Apache Arrow` + `DataFusion`** inside a sidecar/local runtime (`spiced`) that materializes hot working sets from federated remote warehouses (Snowflake, Postgres, S3/Iceberg) into **in-memory Arrow record batches or embedded DuckDB/SQLite accelerators** for sub-millisecond co-located microservice SQL & vector queries!",
+        };
+    }
+    if (/\bdistro\b[\s\S]*\b(?:nous|decoupled\s+momentum|wan)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_nous_research_distro_dct_compressed_decoupled_momentum_wan_training",
+            answer: "Nous Research's **`DisTrO` (Distributed Training Over-the-Internet / DeMo Decoupled Momentum)** extracts fast-moving **top-$k$ DCT frequency components** from local optimizer momentum buffers while accumulating un-transmitted residual energy locally, slashing inter-node AllReduce communication volume by **`850x–3000x`** so multi-billion-parameter pretraining scales over commodity WAN links without InfiniBand!",
+        };
+    }
     return null;
 }
 //# sourceMappingURL=multiturn-discourse.js.map

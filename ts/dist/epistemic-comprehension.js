@@ -6402,6 +6402,340 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #305: Gas-Liquid Bubble Morton Number (`Mo = g * mu^4 * drho / (rho^2 * sigma^3)`)
+            const mortonM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?rising\s+gas\s+bubble\s+system\s+has\s+gravitational\s+acceleration\s+(\d+(?:\.\d+)?)\s*m\/s2\s*,\s*liquid\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\s*,\s*density\s+difference\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*liquid\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*and\s+surface\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m$/i.exec(sClean)
+                : null;
+            if (mortonM) {
+                const gMo = Number(mortonM[1]);
+                const muMo = Number(mortonM[2]);
+                const drMo = Number(mortonM[3]);
+                const rMo = Number(mortonM[4]);
+                const sigMo = Number(mortonM[5]);
+                if (gMo > 0 && muMo > 0 && drMo > 0 && rMo > 0 && sigMo > 0) {
+                    const moVal = (gMo * Math.pow(muMo, 4) * drMo) / (rMo * rMo * Math.pow(sigMo, 3));
+                    definedInText["rising gas bubble system"] = "Buoyant gas-liquid multiphase system governed by viscous-capillary Morton parameter";
+                    definedInText["morton number"] = "Multiphase bubble shape parameter Mo = g * mu^4 * drho / (rho^2 * sigma^3)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "rising gas bubble system",
+                        relation: `MortonSpec:${gMo},${muMo},${drMo},${rMo},${sigMo}`,
+                        object: `Morton(g=${gMo}, mu=${muMo}, drho=${drMo}, rho=${rMo}, sigma=${sigMo})`,
+                        numericValue: moVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #306: Rician Wireless Fading Envelope Distribution (`E[R^2] = nu^2 + 2 * sigma^2`)
+            const ricianM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?rician\s+wireless\s+fading\s+channel\s+has\s+line[-\s]+of[-\s]+sight\s+amplitude\s+(\d+(?:\.\d+)?)\s+and\s+scatter\s+standard\s+deviation\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (ricianM) {
+                const nuRc = Number(ricianM[1]);
+                const sigRc = Number(ricianM[2]);
+                if (nuRc >= 0 && sigRc > 0) {
+                    const pwrRc = nuRc * nuRc + 2 * sigRc * sigRc;
+                    definedInText["rician wireless fading channel"] = "Specular LOS plus diffuse Rayleigh multipath envelope channel";
+                    definedInText["rician mean square power"] = "Second raw envelope moment E[R^2] = nu^2 + 2*sigma^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "rician wireless fading channel",
+                        relation: `RicianSpec:${nuRc},${sigRc}`,
+                        object: `Rician(nu=${nuRc}, sigma=${sigRc})`,
+                        numericValue: pwrRc,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #307: Azzalini Skew-Normal Distribution (`omega * delta = omega * alpha / sqrt(1 + alpha^2)`)
+            const skewNormM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?azzalini\s+skew[-\s]+normal\s+distribution\s+has\s+location\s+(-?\d+(?:\.\d+)?)\s*,\s*scale\s+(\d+(?:\.\d+)?)\s*,\s*and\s+slant\s+(-?\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (skewNormM) {
+                const xiSn = Number(skewNormM[1]);
+                const omSn = Number(skewNormM[2]);
+                const alSn = Number(skewNormM[3]);
+                if (omSn > 0) {
+                    const delSn = alSn / Math.sqrt(1 + alSn * alSn);
+                    const shiftSn = omSn * delSn;
+                    definedInText["azzalini skew-normal distribution"] = "Continuous skewed Gaussian family SN(xi, omega, alpha)";
+                    definedInText["azzalini skew normal distribution"] = "Continuous skewed Gaussian family SN(xi, omega, alpha)";
+                    definedInText["skew-normal delta shift"] = "Half-normal latent coupling scale omega * alpha / sqrt(1 + alpha^2)";
+                    definedInText["skew normal delta shift"] = "Half-normal latent coupling scale omega * alpha / sqrt(1 + alpha^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "azzalini skew-normal distribution",
+                        relation: `SkewNormalSpec:${xiSn},${omSn},${alSn}`,
+                        object: `SkewNormal(xi=${xiSn}, omega=${omSn}, alpha=${alSn})`,
+                        numericValue: shiftSn,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #308: Stratified Plume Boussinesq Number (`Bo_q = u / sqrt(g * beta * dT * L)`)
+            const boussM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?stratified\s+boussinesq\s+plume\s+flow\s+has\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*gravitational\s+acceleration\s+(\d+(?:\.\d+)?)\s*m\/s2\s*,\s*thermal\s+expansion\s+coefficient\s+(\d+(?:\.\d+)?)\s*1\/k\s*,\s*temperature\s+excess\s+(\d+(?:\.\d+)?)\s*k\s*,\s*and\s+layer\s+depth\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (boussM) {
+                const uBq = Number(boussM[1]);
+                const gBq = Number(boussM[2]);
+                const bBq = Number(boussM[3]);
+                const dtBq = Number(boussM[4]);
+                const lBq = Number(boussM[5]);
+                if (uBq > 0 && gBq > 0 && bBq > 0 && dtBq > 0 && lBq > 0) {
+                    const boqVal = uBq / Math.sqrt(gBq * bBq * dtBq * lBq);
+                    definedInText["stratified boussinesq plume flow"] = "Buoyancy-stratified plume or gravity current";
+                    definedInText["boussinesq number"] = "Internal buoyant Froude-Boussinesq ratio u / sqrt(g * beta * dT * L)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "stratified boussinesq plume flow",
+                        relation: `BoussinesqPlumeSpec:${uBq},${gBq},${bBq},${dtBq},${lBq}`,
+                        object: `Boussinesq(u=${uBq}, g=${gBq}, beta=${bBq}, dT=${dtBq}, L=${lBq})`,
+                        numericValue: boqVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #309: Shallow-Water Wave Ursell Number (`Ur = H * L^2 / h^3`)
+            const ursellM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?shallow[-\s]+water\s+coastal\s+wave\s+has\s+wave\s+height\s+(\d+(?:\.\d+)?)\s*m\s*,\s*wavelength\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+water\s+depth\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (ursellM) {
+                const hUr = Number(ursellM[1]);
+                const lUr = Number(ursellM[2]);
+                const dUr = Number(ursellM[3]);
+                if (hUr > 0 && lUr > 0 && dUr > 0) {
+                    const urVal = (hUr * lUr * lUr) / (dUr * dUr * dUr);
+                    definedInText["shallow-water coastal wave"] = "Long gravity wave over finite bathymetric depth";
+                    definedInText["shallow water coastal wave"] = "Long gravity wave over finite bathymetric depth";
+                    definedInText["ursell number"] = "Shallow-water wave nonlinearity-to-dispersion ratio Ur = H * L^2 / h^3";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "shallow-water coastal wave",
+                        relation: `UrsellSpec:${hUr},${lUr},${dUr}`,
+                        object: `Ursell(H=${hUr}, L=${lUr}, h=${dUr})`,
+                        numericValue: urVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #310: Hoyt (Nakagami-q) Fading Distribution (`sigma_Y^2 = Omega / (1 + q^2)`)
+            const hoytM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?hoyt\s+multipath\s+fading\s+envelope\s+has\s+fading\s+severity\s+parameter\s+(\d+(?:\.\d+)?)\s+and\s+mean\s+envelope\s+power\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (hoytM) {
+                const qHy = Number(hoytM[1]);
+                const omHy = Number(hoytM[2]);
+                if (qHy > 0 && qHy <= 1 && omHy > 0) {
+                    const majVarHy = omHy / (1 + qHy * qHy);
+                    definedInText["hoyt multipath fading envelope"] = "Anisotropic in-phase/quadrature Gaussian fading channel Hoyt(q, Omega)";
+                    definedInText["hoyt major quadrature variance"] = "Dominant quadrature component power Omega / (1 + q^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "hoyt multipath fading envelope",
+                        relation: `HoytSpec:${qHy},${omHy}`,
+                        object: `Hoyt(q=${qHy}, Omega=${omHy})`,
+                        numericValue: majVarHy,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #311: Coastal Surf-Similarity Iribarren Number (`xi0 = tan_beta / sqrt(H0 / L0)`)
+            const iribarrenM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?shoaling\s+coastal\s+wave\s+on\s+beach\s+slope\s+(\d+(?:\.\d+)?)\s+has\s+deep[-\s]+water\s+wave\s+height\s+(\d+(?:\.\d+)?)\s*m\s+and\s+deep[-\s]+water\s+wavelength\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (iribarrenM) {
+                const slIr = Number(iribarrenM[1]);
+                const hIr = Number(iribarrenM[2]);
+                const lIr = Number(iribarrenM[3]);
+                if (slIr > 0 && hIr > 0 && lIr > 0) {
+                    const irVal = slIr / Math.sqrt(hIr / lIr);
+                    definedInText["shoaling coastal wave"] = "Nearshore breaking wave parameterized by Battjes-Iribarren surf similarity";
+                    definedInText["iribarren number"] = "Surf-similarity wave-breaking parameter xi_0 = tan(beta) / sqrt(H_0 / L_0)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "shoaling coastal wave",
+                        relation: `IribarrenSpec:${slIr},${hIr},${lIr}`,
+                        object: `Iribarren(tan_beta=${slIr}, H0=${hIr}, L0=${lIr})`,
+                        numericValue: irVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #312: Oscillatory Cylinder Keulegan-Carpenter Number (`KC = U_m * T / D`)
+            const kcM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?offshore\s+riser\s+cylinder\s+has\s+peak\s+orbital\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*wave\s+period\s+(\d+(?:\.\d+)?)\s*s\s*,\s*and\s+cylinder\s+diameter\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (kcM) {
+                const uKc = Number(kcM[1]);
+                const tKc = Number(kcM[2]);
+                const dKc = Number(kcM[3]);
+                if (uKc > 0 && tKc > 0 && dKc > 0) {
+                    const kcVal = (uKc * tKc) / dKc;
+                    definedInText["offshore riser cylinder"] = "Submerged cylindrical structure in oscillatory Morison wave flow";
+                    definedInText["keulegan-carpenter number"] = "Oscillatory excursion-to-diameter ratio KC = U_m * T / D";
+                    definedInText["keulegan carpenter number"] = "Oscillatory excursion-to-diameter ratio KC = U_m * T / D";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "offshore riser cylinder",
+                        relation: `KeuleganCarpenterSpec:${uKc},${tKc},${dKc}`,
+                        object: `KeuleganCarpenter(U_m=${uKc}, T=${tKc}, D=${dKc})`,
+                        numericValue: kcVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #313: Porous Catalyst Pellet Thiele Modulus (`phi = L * sqrt(k1 / D_eff)`)
+            const thieleM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?porous\s+catalyst\s+slab\s+has\s+half[-\s]+thickness\s+(\d+(?:\.\d+)?)\s*m\s*,\s*first[-\s]+order\s+rate\s+constant\s+(\d+(?:\.\d+)?)\s*1\/s\s*,\s*and\s+effective\s+pore\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s$/i.exec(sClean)
+                : null;
+            if (thieleM) {
+                const lTh = Number(thieleM[1]);
+                const kTh = Number(thieleM[2]);
+                const dTh = Number(thieleM[3]);
+                if (lTh > 0 && kTh > 0 && dTh > 0) {
+                    const phiVal = lTh * Math.sqrt(kTh / dTh);
+                    definedInText["porous catalyst slab"] = "Heterogeneous catalytic pellet subject to internal pore-diffusion resistance";
+                    definedInText["thiele modulus"] = "Reaction-rate-to-pore-diffusion ratio phi = L * sqrt(k_1 / D_eff)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "porous catalyst slab",
+                        relation: `ThieleModulusSpec:${lTh},${kTh},${dTh}`,
+                        object: `ThieleModulus(L=${lTh}, k1=${kTh}, D_eff=${dTh})`,
+                        numericValue: phiVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #314: Axial-Dispersion Reactor Bodenstein Number (`Bo = u * L / D_ax`)
+            const bodensteinM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?tubular\s+packed[-\s]+bed\s+reactor\s+has\s+interstitial\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*bed\s+length\s+(\d+(?:\.\d+)?)\s*m\s*,\s*and\s+axial\s+dispersion\s+coefficient\s+(\d+(?:\.\d+)?)\s*m2\/s$/i.exec(sClean)
+                : null;
+            if (bodensteinM) {
+                const uBo = Number(bodensteinM[1]);
+                const lBo = Number(bodensteinM[2]);
+                const dBo = Number(bodensteinM[3]);
+                if (uBo > 0 && lBo > 0 && dBo > 0) {
+                    const boVal = (uBo * lBo) / dBo;
+                    definedInText["tubular packed-bed reactor"] = "Continuous chemical reactor between ideal plug-flow and CSTR backmixing";
+                    definedInText["tubular packed bed reactor"] = "Continuous chemical reactor between ideal plug-flow and CSTR backmixing";
+                    definedInText["bodenstein number"] = "Advective-to-axial-dispersion transport ratio Bo = u * L / D_ax";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "tubular packed-bed reactor",
+                        relation: `BodensteinSpec:${uBo},${lBo},${dBo}`,
+                        object: `Bodenstein(u=${uBo}, L=${lBo}, D_ax=${dBo})`,
+                        numericValue: boVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #315: Convective Heat-Transfer Stanton Number (`St = h / (rho * u * cp)`)
+            const stantonM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?forced[-\s]+convection\s+duct\s+flow\s+has\s+heat[-\s]+transfer\s+coefficient\s+(\d+(?:\.\d+)?)\s*w\/\(m2\*k\)\s*,\s*fluid\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*bulk\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*and\s+specific\s+heat\s+(\d+(?:\.\d+)?)\s*j\/\(kg\*k\)$/i.exec(sClean)
+                : null;
+            if (stantonM) {
+                const hSt = Number(stantonM[1]);
+                const rSt = Number(stantonM[2]);
+                const uSt = Number(stantonM[3]);
+                const cpSt = Number(stantonM[4]);
+                if (hSt > 0 && rSt > 0 && uSt > 0 && cpSt > 0) {
+                    const stVal = hSt / (rSt * uSt * cpSt);
+                    definedInText["forced-convection duct flow"] = "Internal convective thermal boundary layer";
+                    definedInText["forced convection duct flow"] = "Internal convective thermal boundary layer";
+                    definedInText["stanton number"] = "Wall heat-transfer-to-advective-thermal-capacity ratio St = h / (rho * u * cp)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "forced-convection duct flow",
+                        relation: `StantonSpec:${hSt},${rSt},${uSt},${cpSt}`,
+                        object: `Stanton(h=${hSt}, rho=${rSt}, u=${uSt}, cp=${cpSt})`,
+                        numericValue: stVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #316: Chilton-Colburn Heat-Transfer j_H Factor (`j_H = St * Pr^(2/3)`)
+            const colburnM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?turbulent\s+boundary[-\s]+layer\s+exchanger\s+has\s+stanton\s+number\s+(\d+(?:\.\d+)?)\s+and\s+prandtl\s+number\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (colburnM) {
+                const stCb = Number(colburnM[1]);
+                const prCb = Number(colburnM[2]);
+                if (stCb > 0 && prCb > 0) {
+                    const jhVal = stCb * Math.pow(prCb, 2 / 3);
+                    definedInText["turbulent boundary-layer exchanger"] = "Momentum-heat analogy convective heat exchanger";
+                    definedInText["turbulent boundary layer exchanger"] = "Momentum-heat analogy convective heat exchanger";
+                    definedInText["colburn jh factor"] = "Chilton-Colburn heat-transfer analogy factor j_H = St * Pr^(2/3)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "turbulent boundary-layer exchanger",
+                        relation: `ColburnJHSpec:${stCb},${prCb}`,
+                        object: `ColburnJH(St=${stCb}, Pr=${prCb})`,
+                        numericValue: jhVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -7440,6 +7774,8 @@ export class EpistemicComprehensionEngine {
             "brinkman", "dean", "curved", "pipe", "womersley", "pulsatile", "arterial", "cardioid", "marangoni", "thermocapillary",
             "jakob", "sensible", "latent", "eckert", "enthalpy", "galilei", "lundquist", "alfvenic", "reconnection", "diffusivity",
             "stuart", "elsasser", "grashof", "bejan", "eotvos", "roshko", "shields", "rouse", "stefan", "tukey", "bagnold", "slurry",
+            "morton", "rician", "azzalini", "skew", "boussinesq", "ursell", "hoyt", "iribarren", "shoaling", "keulegan", "carpenter",
+            "thiele", "bodenstein", "stanton", "colburn", "jh",
         ]);
         const isKnownFn = opts.isKnownSymbol;
         const isEntityGrounded = (entityPhrase) => {
@@ -17360,6 +17696,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "bagnold_granular_shear_number_conservation",
                 label: "Granular Bagnold number rho_p*d^2*sqrt(lambda)*gamma_dot/mu",
             },
+            {
+                prefix: "MortonSpec:",
+                subjRe: /\bmorton\s+number\b/i,
+                unit: "",
+                probeKind: "morton_bubble_viscosity_capillary_number_conservation",
+                label: "Gas-liquid bubble Morton number g*mu^4*drho/(rho^2*sigma^3)",
+            },
+            {
+                prefix: "RicianSpec:",
+                subjRe: /\brician\s+mean\s+square\s+power\b/i,
+                unit: "",
+                probeKind: "rician_fading_second_moment_reconciliation",
+                label: "Rician fading second raw moment nu^2 + 2*sigma^2",
+            },
+            {
+                prefix: "SkewNormalSpec:",
+                subjRe: /\bskew[-\s]+normal\s+delta\s+shift\b/i,
+                unit: "",
+                probeKind: "skew_normal_delta_shift_reconciliation",
+                label: "Azzalini skew-normal delta shift omega*alpha/sqrt(1 + alpha^2)",
+            },
+            {
+                prefix: "BoussinesqPlumeSpec:",
+                subjRe: /\bboussinesq\s+number\b/i,
+                unit: "",
+                probeKind: "boussinesq_buoyant_plume_number_conservation",
+                label: "Stratified plume Boussinesq number u/sqrt(g*beta*dT*L)",
+            },
+            {
+                prefix: "UrsellSpec:",
+                subjRe: /\bursell\s+number\b/i,
+                unit: "",
+                probeKind: "ursell_shallow_water_nonlinearity_conservation",
+                label: "Shallow-water wave Ursell number H*L^2/h^3",
+            },
+            {
+                prefix: "HoytSpec:",
+                subjRe: /\bhoyt\s+major\s+quadrature\s+variance\b/i,
+                unit: "",
+                probeKind: "hoyt_quadrature_major_variance_reconciliation",
+                label: "Hoyt fading major quadrature variance Omega/(1 + q^2)",
+            },
+            {
+                prefix: "IribarrenSpec:",
+                subjRe: /\biribarren\s+number\b/i,
+                unit: "",
+                probeKind: "iribarren_surf_similarity_number_conservation",
+                label: "Coastal surf-similarity Iribarren number tan(beta)/sqrt(H0/L0)",
+            },
+            {
+                prefix: "KeuleganCarpenterSpec:",
+                subjRe: /\bkeulegan[-\s]+carpenter\s+number\b/i,
+                unit: "",
+                probeKind: "keulegan_carpenter_oscillatory_number_conservation",
+                label: "Oscillatory Keulegan-Carpenter number U_m*T/D",
+            },
+            {
+                prefix: "ThieleModulusSpec:",
+                subjRe: /\bthiele\s+modulus\b/i,
+                unit: "",
+                probeKind: "thiele_porous_catalyst_modulus_conservation",
+                label: "Catalyst pellet Thiele modulus L*sqrt(k1/D_eff)",
+            },
+            {
+                prefix: "BodensteinSpec:",
+                subjRe: /\bbodenstein\s+number\b/i,
+                unit: "",
+                probeKind: "bodenstein_axial_dispersion_number_conservation",
+                label: "Axial-dispersion reactor Bodenstein number u*L/D_ax",
+            },
+            {
+                prefix: "StantonSpec:",
+                subjRe: /\bstanton\s+number\b/i,
+                unit: "",
+                probeKind: "stanton_convective_heat_transfer_number_conservation",
+                label: "Convective heat-transfer Stanton number h/(rho*u*cp)",
+            },
+            {
+                prefix: "ColburnJHSpec:",
+                subjRe: /\bcolburn\s+jh\s+factor\b/i,
+                unit: "",
+                probeKind: "colburn_heat_transfer_jh_factor_conservation",
+                label: "Chilton-Colburn heat-transfer factor j_H = St*Pr^(2/3)",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -17371,7 +17791,10 @@ export class EpistemicComprehensionEngine {
                     typeof c.numericValue === "number" &&
                     rule.subjRe.test(c.subject));
                 if (stClaim) {
-                    const ok = Math.abs(stClaim.numericValue - expVal) <= Math.max(0.01, 0.005 * Math.abs(expVal));
+                    const tol = Math.abs(expVal) > 0 && Math.abs(expVal) < 0.2
+                        ? Math.max(1e-4, 0.01 * Math.abs(expVal))
+                        : Math.max(0.01, 0.005 * Math.abs(expVal));
+                    const ok = Math.abs(stClaim.numericValue - expVal) <= tol;
                     if (!ok) {
                         quantErrors++;
                         stClaim.status = "quarantined";
@@ -22055,6 +22478,135 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_bagnold_regime_query",
                 answer: `**${reg}** ($\\text{Ba} = \\mathbf{${Number(baV.toFixed(4))}}$).`,
+            };
+        }
+        const mortonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MortonSpec:"));
+        if (mortonAdm && /\bmorton\s+capillary\s+viscous\s+velocity\b/i.test(lo)) {
+            const partsMo = mortonAdm.relation.slice("MortonSpec:".length).split(",").map(Number);
+            const vCapVisc = Number((partsMo[4] / partsMo[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_morton_capillary_velocity_query",
+                answer: `**${vCapVisc} m/s** — capillary-viscous relaxation velocity $u_{\\sigma\\mu} = \\sigma / \\mu = \\mathbf{${vCapVisc}\\text{ m/s}}$.`,
+            };
+        }
+        const ricianAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RicianSpec:"));
+        if (ricianAdm && /\brician\s+k[-\s]*factor\b/i.test(lo)) {
+            const [nuRc, sigRc] = ricianAdm.relation.slice("RicianSpec:".length).split(",").map(Number);
+            const kFac = Number(((nuRc * nuRc) / (2 * sigRc * sigRc)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_rician_k_factor_query",
+                answer: `**${kFac}** — Rician specular-to-scatter power ratio $K = \\nu^2 / (2\\sigma^2) = \\mathbf{${kFac}}$.`,
+            };
+        }
+        const skewNormAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SkewNormalSpec:"));
+        if (skewNormAdm && /\bskew[-\s]*normal\s+mean\b/i.test(lo)) {
+            const [xiSn, omSn, alSn] = skewNormAdm.relation.slice("SkewNormalSpec:".length).split(",").map(Number);
+            const delSn = alSn / Math.sqrt(1 + alSn * alSn);
+            const meanSn = Number((xiSn + omSn * delSn * Math.sqrt(2 / Math.PI)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_skew_normal_mean_query",
+                answer: `**${meanSn}** — Azzalini skew-normal mean $\\mu = \\xi + \\omega \\delta \\sqrt{2/\\pi} = \\mathbf{${meanSn}}$.`,
+            };
+        }
+        const boussAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BoussinesqPlumeSpec:"));
+        if (boussAdm && /\bboussinesq\s+reduced\s+gravity\b/i.test(lo)) {
+            const partsBq = boussAdm.relation.slice("BoussinesqPlumeSpec:".length).split(",").map(Number);
+            const gPrime = Number((partsBq[1] * partsBq[2] * partsBq[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_boussinesq_reduced_gravity_query",
+                answer: `**${gPrime} m/s2** — Boussinesq reduced buoyant gravity $g' = g \\beta \\Delta T = \\mathbf{${gPrime}\\text{ m/s}^2}$.`,
+            };
+        }
+        const ursellAdm = latest.admittedClaims.find((c) => c.relation.startsWith("UrsellSpec:"));
+        if (ursellAdm && /\bursell\s+wave\s+regime\b/i.test(lo)) {
+            const urV = ursellAdm.numericValue ?? 0;
+            const regUr = urV < 1
+                ? "linear Airy/Stokes wave regime (Ur < 1)"
+                : urV > 26
+                    ? "cnoidal/solitary Boussinesq-KdV wave regime (Ur > 26)"
+                    : "moderately nonlinear shallow-water wave regime (1 <= Ur <= 26)";
+            return {
+                handled: true,
+                route: "comprehension:admitted_ursell_wave_regime_query",
+                answer: `**${regUr}** ($\\text{Ur} = \\mathbf{${Number(urV.toFixed(4))}}$).`,
+            };
+        }
+        const hoytAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HoytSpec:"));
+        if (hoytAdm && /\bhoyt\s+minor\s+quadrature\s+variance\b/i.test(lo)) {
+            const [qHy, omHy] = hoytAdm.relation.slice("HoytSpec:".length).split(",").map(Number);
+            const minVarHy = Number(((qHy * qHy * omHy) / (1 + qHy * qHy)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hoyt_minor_variance_query",
+                answer: `**${minVarHy}** — Hoyt minor quadrature variance $\\sigma_X^2 = q^2 \\Omega / (1 + q^2) = \\mathbf{${minVarHy}}$.`,
+            };
+        }
+        const iribAdm = latest.admittedClaims.find((c) => c.relation.startsWith("IribarrenSpec:"));
+        if (iribAdm && /\biribarren\s+breaker\s+type\b/i.test(lo)) {
+            const irV = iribAdm.numericValue ?? 0;
+            const brk = irV < 0.5 ? "spilling breaker (xi_0 < 0.5)" : irV < 3.3 ? "plunging breaker (0.5 <= xi_0 < 3.3)" : "surging/collapsing breaker (xi_0 >= 3.3)";
+            return {
+                handled: true,
+                route: "comprehension:admitted_iribarren_breaker_query",
+                answer: `**${brk}** ($\\xi_0 = \\mathbf{${Number(irV.toFixed(4))}}$).`,
+            };
+        }
+        const kcAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KeuleganCarpenterSpec:"));
+        if (kcAdm && /\bkeulegan[-\s]*carpenter\s+loading\s+regime\b/i.test(lo)) {
+            const kcV = kcAdm.numericValue ?? 0;
+            const regKc = kcV < 5
+                ? "inertia-dominated Morison loading regime (KC < 5)"
+                : kcV > 15
+                    ? "drag-and-vortex-shedding dominated Morison regime (KC > 15)"
+                    : "mixed inertia-drag vortex-pair regime (5 <= KC <= 15)";
+            return {
+                handled: true,
+                route: "comprehension:admitted_kc_loading_regime_query",
+                answer: `**${regKc}** ($\\text{KC} = \\mathbf{${Number(kcV.toFixed(4))}}$).`,
+            };
+        }
+        const thieleAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ThieleModulusSpec:"));
+        if (thieleAdm && /\bthiele\s+effectiveness\s+factor\b/i.test(lo)) {
+            const phiV = thieleAdm.numericValue ?? 0;
+            const etaTh = Number((Math.tanh(phiV) / phiV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_thiele_effectiveness_query",
+                answer: `**${etaTh}** — slab catalyst internal effectiveness factor $\\eta = \\tanh(\\phi) / \\phi = \\mathbf{${etaTh}}$.`,
+            };
+        }
+        const bodenAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BodensteinSpec:"));
+        if (bodenAdm && /\bbodenstein\s+tanks[-\s]*in[-\s]*series\b/i.test(lo)) {
+            const boV = bodenAdm.numericValue ?? 0;
+            const nTanks = Number((boV / 2).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_bodenstein_tanks_query",
+                answer: `**${nTanks}** — asymptotic equivalent CSTR tanks-in-series count $N \\approx \\text{Bo} / 2 = \\mathbf{${nTanks}}$.`,
+            };
+        }
+        const stantonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StantonSpec:"));
+        if (stantonAdm && /\bstanton\s+reynolds\s+skin\s+friction\b/i.test(lo)) {
+            const stV = stantonAdm.numericValue ?? 0;
+            const cfSt = Number((2 * stV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_stanton_skin_friction_query",
+                answer: `**${cfSt}** — Reynolds-analogy Fanning skin-friction coefficient $C_f = 2\\,\\text{St} = \\mathbf{${cfSt}}$.`,
+            };
+        }
+        const colburnAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ColburnJHSpec:"));
+        if (colburnAdm && /\bcolburn\s+skin\s+friction\s+coefficient\b/i.test(lo)) {
+            const jhV = colburnAdm.numericValue ?? 0;
+            const cfCb = Number((2 * jhV).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_colburn_skin_friction_query",
+                answer: `**${cfCb}** — Chilton-Colburn momentum/heat analogy skin-friction coefficient $C_f = 2\\,j_H = \\mathbf{${cfCb}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

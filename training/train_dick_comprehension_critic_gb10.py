@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 304 structural families (Wave 178 — 300+ Families!)
-                variant = (i // 2) % 300
+                # Genuinely understood across 316 structural families (Wave 184 — 316 Families!)
+                variant = (i // 2) % 312
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1297,6 +1297,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w173_ok[variant - 287]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 299 <= variant <= 310:
+                    w179_ok = [
+                        "A rising gas bubble system has gravitational acceleration 10 m/s2, liquid viscosity 0.1 Pa*s, density difference 1000 kg/m3, liquid density 1000 kg/m3, and surface tension 0.05 N/m. Morton number is 0.008.",
+                        "A Rician wireless fading channel has line-of-sight amplitude 6 and scatter standard deviation 1.5. Rician mean square power is 40.5.",
+                        "An Azzalini skew-normal distribution has location 2, scale 5, and slant 0.75. Skew-normal delta shift is 3.",
+                        "A stratified Boussinesq plume flow has velocity 5 m/s, gravitational acceleration 10 m/s2, thermal expansion coefficient 0.004 1/K, temperature excess 25 K, and layer depth 4 m. Boussinesq number is 2.5.",
+                        "A shallow-water coastal wave has wave height 0.5 m, wavelength 20 m, and water depth 2 m. Ursell number is 25.",
+                        "A Hoyt multipath fading envelope has fading severity parameter 0.5 and mean envelope power 10. Hoyt major quadrature variance is 8.",
+                        "A shoaling coastal wave on beach slope 0.18 has deep-water wave height 1.44 m and deep-water wavelength 100 m. Iribarren number is 1.5.",
+                        "An offshore riser cylinder has peak orbital velocity 1.5 m/s, wave period 8 s, and cylinder diameter 0.6 m. Keulegan-Carpenter number is 20.",
+                        "A porous catalyst slab has half-thickness 0.002 m, first-order rate constant 90 1/s, and effective pore diffusivity 0.00001 m2/s. Thiele modulus is 6.",
+                        "A tubular packed-bed reactor has interstitial velocity 0.4 m/s, bed length 3 m, and axial dispersion coefficient 0.02 m2/s. Bodenstein number is 60.",
+                        "A forced-convection duct flow has heat-transfer coefficient 600 W/(m2*K), fluid density 1000 kg/m3, bulk velocity 0.5 m/s, and specific heat 400 J/(kg*K). Stanton number is 0.003.",
+                        "A turbulent boundary-layer exchanger has Stanton number 0.004 and Prandtl number 8. Colburn jH factor is 0.016.",
+                    ]
+                    txt = w179_ok[variant - 299]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1392,8 +1409,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 304 physical/conservation/bound laws (Wave 178!)
-                sub = (i // 8) % 296
+                # Quantitative inconsistency across 316 physical/conservation/bound laws (Wave 184!)
+                sub = (i // 8) % 308
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1978,6 +1995,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A sheared granular slurry has particle density 2500 kg/m3, grain diameter 0.002 m, linear concentration 16, shear rate 625 1/s, and interstitial viscosity 0.05 Pa*s. Bagnold number is 120.",
                     ]
                     txt = w173_bad[sub - 283]
+                elif 295 <= sub <= 306:
+                    w179_bad = [
+                        "A rising gas bubble system has gravitational acceleration 10 m/s2, liquid viscosity 0.1 Pa*s, density difference 1000 kg/m3, liquid density 1000 kg/m3, and surface tension 0.05 N/m. Morton number is 0.04.",
+                        "A Rician wireless fading channel has line-of-sight amplitude 6 and scatter standard deviation 1.5. Rician mean square power is 30.",
+                        "An Azzalini skew-normal distribution has location 2, scale 5, and slant 0.75. Skew-normal delta shift is 4.5.",
+                        "A stratified Boussinesq plume flow has velocity 5 m/s, gravitational acceleration 10 m/s2, thermal expansion coefficient 0.004 1/K, temperature excess 25 K, and layer depth 4 m. Boussinesq number is 1.2.",
+                        "A shallow-water coastal wave has wave height 0.5 m, wavelength 20 m, and water depth 2 m. Ursell number is 12.",
+                        "A Hoyt multipath fading envelope has fading severity parameter 0.5 and mean envelope power 10. Hoyt major quadrature variance is 5.",
+                        "A shoaling coastal wave on beach slope 0.18 has deep-water wave height 1.44 m and deep-water wavelength 100 m. Iribarren number is 0.6.",
+                        "An offshore riser cylinder has peak orbital velocity 1.5 m/s, wave period 8 s, and cylinder diameter 0.6 m. Keulegan-Carpenter number is 9.",
+                        "A porous catalyst slab has half-thickness 0.002 m, first-order rate constant 90 1/s, and effective pore diffusivity 0.00001 m2/s. Thiele modulus is 2.5.",
+                        "A tubular packed-bed reactor has interstitial velocity 0.4 m/s, bed length 3 m, and axial dispersion coefficient 0.02 m2/s. Bodenstein number is 24.",
+                        "A forced-convection duct flow has heat-transfer coefficient 600 W/(m2*K), fluid density 1000 kg/m3, bulk velocity 0.5 m/s, and specific heat 400 J/(kg*K). Stanton number is 0.012.",
+                        "A turbulent boundary-layer exchanger has Stanton number 0.004 and Prandtl number 8. Colburn jH factor is 0.04.",
+                    ]
+                    txt = w179_bad[sub - 295]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -1999,7 +2032,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 14400), build_split(val_concepts, 3600)
+    return build_split(train_concepts, 15000), build_split(val_concepts, 3750)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

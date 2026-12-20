@@ -3270,6 +3270,26 @@ export async function runWorkspaceAgentTurn(params) {
         if (/\bsummariz(?:e|ing)\b.*\b(workspace|files)\b/i.test(lo)) {
             addition = `## Workspace Summary\n` + files.map((f) => `- \`${f.path}\` (${f.surfaceKind}, ${f.size} B)`).join("\n");
         }
+        else if (/^\s*(?:please\s+)?(?:create|make|write)\b/i.test(lo) &&
+            /\b(?:documenting|stating|noting|recording|specifying|saying)\s+(?:that\s+)?/i.test(lo)) {
+            const docFactsM = /\b(?:documenting|stating|noting|recording|specifying|saying)\s+(?:that\s+)?([\s\S]+?)[.!]*$/i.exec(text);
+            const heading = titleCaseSubject(target.replace(/\.md$/i, "").replace(/[_-]+/g, " "));
+            const bullets = (docFactsM?.[1] || "")
+                .split(/\s*(?:;\s*|,\s*and\s+|,\s+|\s+and\s+)\s*/i)
+                .map((s) => s.trim())
+                .filter(Boolean);
+            const freshDoc = `# ${heading}\n\n${bullets.map((b) => `- ${b}`).join("\n")}\n`;
+            workspaces.writeFile(chatId, target, freshDoc, "DICK", `Created markdown note ${target}`);
+            steps.push({ tool: "note_write", args: { path: target, bullets: bullets.length }, ok: true, summary: `Wrote ${target}`, path: target });
+            return {
+                handled: true,
+                answer: `Created \`${target}\` (**${heading}**, ${bullets.length} bullets):\n\n${bullets.map((b) => `• ${b}`).join("\n")}`,
+                steps,
+                touchedFiles: [target],
+                focusedFile: target,
+                traceLines,
+            };
+        }
         else if (/^\s*(?:create|make|write)\b/i.test(lo) && /\b(?:summariz(?:e|ing)|covering|about|on)\b/i.test(lo)) {
             const topicM = /\b(?:summariz(?:e|ing)|covering|about|on)\s+(.+?)[.!]*$/i.exec(text);
             const rawTopic = (topicM?.[1] || target.replace(/\.md$/i, "")).trim();

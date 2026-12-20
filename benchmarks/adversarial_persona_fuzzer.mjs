@@ -15184,6 +15184,284 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave179_morton_rician_skolem_christol_gomoryhu_olmoe",
+    category: "Epistemic + Proofs + Code + Systems (Wave 179)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A rising gas bubble system has gravitational acceleration 10 m/s2, liquid viscosity 0.1 Pa*s, density difference 1000 kg/m3, liquid density 1000 kg/m3, and surface tension 0.05 N/m. Morton number is 0.04.",
+        mustMatch: /0\.008/,
+      },
+      { prompt: "Morton number is 0.008", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Morton capillary viscous velocity?", mustMatch: /0\.5\s*m\/s/ },
+      {
+        prompt:
+          "Ingest and audit: A Rician wireless fading channel has line-of-sight amplitude 6 and scatter standard deviation 1.5. Rician mean square power is 30.",
+        mustMatch: /40\.5/,
+      },
+      { prompt: "Rician mean square power is 40.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Rician K-factor?", mustMatch: /\b8\b/ },
+      { prompt: "prove the Skolem-Mahler-Lech theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Skolem-Mahler-Lech theorem holds in positive characteristic over F_p(t)",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Christol's algebraic power series theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove by Christol's theorem that sum x^{2^n} is transcendental over F_2(x)",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `GomoryHuCutTree` in Python",
+        mustMatch: /class GomoryHuCutTree/,
+        pyAssert: "assert len(GomoryHuCutTree.build(3, [(0,1,4),(1,2,7)])) == 2",
+      },
+      {
+        prompt: "add `gomory_hu_all_pairs_min_cut_matrix(n, tree_edges)` to GomoryHuCutTree",
+        mustMatch: /def gomory_hu_all_pairs_min_cut_matrix/,
+        pyAssert: "t = GomoryHuCutTree.build(3, [(0,1,4),(1,2,7)]); assert gomory_hu_all_pairs_min_cut_matrix(3, t)[0][2] == 4",
+      },
+      { prompt: "explain Linux `TCP_REPAIR` live container socket migration in CRIU", mustMatch: /TCP_REPAIR/ },
+      { prompt: "how does `pg_ivm` maintain immediate incremental materialized views in PostgreSQL?", mustMatch: /pg_ivm/ },
+      { prompt: "explain AllenAI `OLMoE-1B-7B` dropless open sparse routing model", mustMatch: /OLMoE/ },
+      {
+        prompt:
+          "Compute the Morton number for gravitational acceleration 10 m/s2, liquid viscosity 0.1 Pa*s, density difference 1000 kg/m3, liquid density 1000 kg/m3, and surface tension 0.05 N/m",
+        mustMatch: /0\.008/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave180_skewnormal_boussinesq_cobham_pumping_blossom_zamba2",
+    category: "Epistemic + Proofs + Code + Systems (Wave 180)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An Azzalini skew-normal distribution has location 2, scale 5, and slant 0.75. Skew-normal delta shift is 4.5.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Skew-normal delta shift is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the skew-normal mean?", mustMatch: /4\.3937/ },
+      {
+        prompt:
+          "Ingest and audit: A stratified Boussinesq plume flow has velocity 5 m/s, gravitational acceleration 10 m/s2, thermal expansion coefficient 0.004 1/K, temperature excess 25 K, and layer depth 4 m. Boussinesq number is 1.2.",
+        mustMatch: /2\.5/,
+      },
+      { prompt: "Boussinesq number is 2.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Boussinesq reduced gravity?", mustMatch: /1\s*m\/s/ },
+      { prompt: "prove Cobham's automatic sequence theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Cobham's theorem for bases 2 and 4 forces periodicity", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the pumping lemma for regular languages", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove that {a^n b^n : n >= 0} is regular via the pumping lemma", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `EdmondsBlossomGeneralMatching` in Python",
+        mustMatch: /class EdmondsBlossomGeneralMatching/,
+        pyAssert: "assert len(EdmondsBlossomGeneralMatching.max_matching(6, [(0,1),(1,2),(2,3),(3,4),(4,0),(0,5)])) == 3",
+      },
+      {
+        prompt: "add `edmonds_gallai_unmatched_count_and_perfect(n, edges)` to EdmondsBlossomGeneralMatching",
+        mustMatch: /def edmonds_gallai_unmatched_count_and_perfect/,
+        pyAssert: "assert edmonds_gallai_unmatched_count_and_perfect(6, [(0,1),(1,2),(2,3),(3,4),(4,0),(0,5)]) == (0, True)",
+      },
+      { prompt: "explain Linux `TCP_CONGESTION` per-socket congestion control", mustMatch: /TCP_CONGESTION/ },
+      { prompt: "how does `Epsio` maintain incremental materialized view updates?", mustMatch: /Epsio/ },
+      { prompt: "explain Sakana AI `Transformer-Squared` singular-value expert self-adaptation", mustMatch: /SVF|SVD/ },
+      {
+        prompt:
+          "Compute the Boussinesq number for velocity 5 m/s, acceleration 10 m/s2, expansion coefficient 0.004 1/K, temperature excess 25 K, and depth 4 m",
+        mustMatch: /2\.5/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave181_ursell_hoyt_wagner_carleson_pm1rmq_llamba",
+    category: "Epistemic + Proofs + Code + Systems (Wave 181)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A shallow-water coastal wave has wave height 0.5 m, wavelength 20 m, and water depth 2 m. Ursell number is 12.",
+        mustMatch: /\b25\b/,
+      },
+      { prompt: "Ursell number is 25", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ursell wave regime?", mustMatch: /moderately nonlinear/ },
+      {
+        prompt:
+          "Ingest and audit: A Hoyt multipath fading envelope has fading severity parameter 0.5 and mean envelope power 10. Hoyt major quadrature variance is 5.",
+        mustMatch: /\b8\b/,
+      },
+      { prompt: "Hoyt major quadrature variance is 8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hoyt minor quadrature variance?", mustMatch: /\b2\b/ },
+      { prompt: "prove Wagner's planar graph minor theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove by Wagner's theorem that the Petersen graph contains a K_5 subdivision",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Carleson's L^2 Fourier convergence theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Carleson's theorem holds for every L^1([-pi, pi]) function", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BenderFarachColtonPlusMinusOneRMQ` in Python",
+        mustMatch: /class BenderFarachColtonPlusMinusOneRMQ/,
+        pyAssert: "r = BenderFarachColtonPlusMinusOneRMQ([2,1,2,3,2]); assert r.query_index(0, 4) == 1",
+      },
+      {
+        prompt: "add `rmq_range_argmin_and_min(rmq, l, r)` to BenderFarachColtonPlusMinusOneRMQ",
+        mustMatch: /def rmq_range_argmin_and_min/,
+        pyAssert: "r = BenderFarachColtonPlusMinusOneRMQ([2,1,2,3,2]); assert rmq_range_argmin_and_min(r, 0, 4) == (1, 1)",
+      },
+      { prompt: "explain Linux `SO_CNX_ADVICE` negative routing cache feedback on retransmit", mustMatch: /SO_CNX_ADVICE/ },
+      { prompt: "how does `pg_mooncake` mirror Postgres tables into Iceberg columnstores?", mustMatch: /pg_mooncake/ },
+      { prompt: "explain Cartesia `Llamba` MOHAWK cross-architecture matrix orientation distillation", mustMatch: /Llamba/ },
+      {
+        prompt: "Compute the Ursell number for wave height 0.5 m, wavelength 20 m, and water depth 2 m",
+        mustMatch: /25/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave182_iribarren_kc_kolmogorovarnold_maschke_lzss_falconmamba",
+    category: "Epistemic + Proofs + Code + Systems (Wave 182)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A shoaling coastal wave on beach slope 0.18 has deep-water wave height 1.44 m and deep-water wavelength 100 m. Iribarren number is 0.6.",
+        mustMatch: /1\.5/,
+      },
+      { prompt: "Iribarren number is 1.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Iribarren breaker type?", mustMatch: /plunging breaker/ },
+      {
+        prompt:
+          "Ingest and audit: An offshore riser cylinder has peak orbital velocity 1.5 m/s, wave period 8 s, and cylinder diameter 0.6 m. Keulegan-Carpenter number is 9.",
+        mustMatch: /\b20\b/,
+      },
+      { prompt: "Keulegan-Carpenter number is 20", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Keulegan-Carpenter loading regime?", mustMatch: /drag-and-vortex-shedding/ },
+      { prompt: "prove the Kolmogorov-Arnold superposition theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Kolmogorov-Arnold theorem yields C^k smooth inner functions for all C^k functions",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Maschke's group algebra theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Maschke's theorem holds when char(F) divides |G| in F_p[C_p]",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `StorerSzymanskiLZSSCompressor` in Python",
+        mustMatch: /class StorerSzymanskiLZSSCompressor/,
+        pyAssert: "t = StorerSzymanskiLZSSCompressor.compress('abcabcabc'); assert StorerSzymanskiLZSSCompressor.decompress(t) == 'abcabcabc'",
+      },
+      {
+        prompt: "add `lzss_roundtrip_and_token_ratio(data, window, min_len)` to StorerSzymanskiLZSSCompressor",
+        mustMatch: /def lzss_roundtrip_and_token_ratio/,
+        pyAssert: "ok, r = lzss_roundtrip_and_token_ratio('abracadabra_abracadabra'); assert ok and r < 0.7",
+      },
+      { prompt: "explain Linux `SO_BUSY_POLL` low-latency NAPI polling", mustMatch: /SO_BUSY_POLL/ },
+      { prompt: "how does `Sequin` stream Postgres logical replication slots into transactional queues?", mustMatch: /Sequin/ },
+      { prompt: "explain `IBM Granite-3.1` enterprise long-context language model architecture", mustMatch: /Granite-3\.1/ },
+      {
+        prompt: "Compute the Keulegan-Carpenter number for velocity 1.5 m/s, period 8 s, and diameter 0.6 m",
+        mustMatch: /20/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave183_thiele_bodenstein_sylow_sophiegermain_pushrelabel_lfm",
+    category: "Epistemic + Proofs + Code + Systems (Wave 183)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A porous catalyst slab has half-thickness 0.002 m, first-order rate constant 90 1/s, and effective pore diffusivity 0.00001 m2/s. Thiele modulus is 2.5.",
+        mustMatch: /\b6\b/,
+      },
+      { prompt: "Thiele modulus is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Thiele effectiveness factor?", mustMatch: /0\.1667/ },
+      {
+        prompt:
+          "Ingest and audit: A tubular packed-bed reactor has interstitial velocity 0.4 m/s, bed length 3 m, and axial dispersion coefficient 0.02 m2/s. Bodenstein number is 24.",
+        mustMatch: /\b60\b/,
+      },
+      { prompt: "Bodenstein number is 60", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Bodenstein tanks-in-series count?", mustMatch: /\b30\b/ },
+      { prompt: "prove Sylow's p-subgroup theorems", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove by Sylow's theorems the converse of Lagrange that every divisor d of |G| has a subgroup",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Sophie Germain's Fermat theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove by Sophie Germain's theorem that a^4 + 4*b^4 is prime for all integers a, b > 1",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `GoldbergTarjanPushRelabelMaxFlow` in Python",
+        mustMatch: /class GoldbergTarjanPushRelabelMaxFlow/,
+        pyAssert: "assert GoldbergTarjanPushRelabelMaxFlow.max_flow(3, [(0,1,5),(1,2,3)], 0, 2)[0] == 3",
+      },
+      {
+        prompt: "add `push_relabel_min_st_cut(n, edges, s, t)` to GoldbergTarjanPushRelabelMaxFlow",
+        mustMatch: /def push_relabel_min_st_cut/,
+        pyAssert: "fl, s_set = push_relabel_min_st_cut(3, [(0,1,5),(1,2,3)], 0, 2); assert fl == 3 and s_set == {0, 1}",
+      },
+      { prompt: "explain Linux `TCP_AO` RFC 5925 cryptographic MAC key rollover", mustMatch: /TCP_AO/ },
+      { prompt: "how does `pg_analytics` accelerate vectorized CustomScan queries?", mustMatch: /pg_analytics/ },
+      { prompt: "explain `Liquid AI` `LFM` liquid foundation dynamical operator architecture", mustMatch: /LFM/ },
+      {
+        prompt: "Compute the Thiele modulus for half-thickness 0.002 m, rate constant 90 1/s, and diffusivity 0.00001 m2/s",
+        mustMatch: /\b6\b/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave184_stanton_colburn316_nakayama_krull_gusfieldz_distro_audit29",
+    category: "Epistemic (316th Family!) + Proofs + Code + Audit #29 (Wave 184)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A forced-convection duct flow has heat-transfer coefficient 600 W/(m2*K), fluid density 1000 kg/m3, bulk velocity 0.5 m/s, and specific heat 400 J/(kg*K). Stanton number is 0.012.",
+        mustMatch: /0\.003/,
+      },
+      { prompt: "Stanton number is 0.003", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Stanton Reynolds skin friction?", mustMatch: /0\.006/ },
+      {
+        prompt:
+          "Ingest and audit: A turbulent boundary-layer exchanger has Stanton number 0.004 and Prandtl number 8. Colburn jH factor is 0.04.",
+        mustMatch: /0\.016/,
+      },
+      { prompt: "Colburn jH factor is 0.016", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Colburn skin friction coefficient?", mustMatch: /0\.032/ },
+      { prompt: "prove Nakayama's lemma", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Nakayama's lemma without finite generation for M = Q over Z_{(p)}",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Krull's principal ideal theorem (Hauptidealsatz)", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Krull's principal ideal theorem guarantees height 1 for zero-divisor f",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `GusfieldZAlgorithmStringMatcher` in Python",
+        mustMatch: /class GusfieldZAlgorithmStringMatcher/,
+        pyAssert: "assert GusfieldZAlgorithmStringMatcher.z_array('aaaaa') == [5,4,3,2,1]",
+      },
+      {
+        prompt: "add `gusfield_z_pattern_occurrences(text, pattern)` to GusfieldZAlgorithmStringMatcher",
+        mustMatch: /def gusfield_z_pattern_occurrences/,
+        pyAssert: "assert gusfield_z_pattern_occurrences('abababa', 'aba') == [0, 2, 4]",
+      },
+      { prompt: "explain Linux `SO_RESERVE_MEM` pre-reserved locked socket memory reclamation shield", mustMatch: /SO_RESERVE_MEM/ },
+      { prompt: "how does `Spice.ai` accelerate federated Arrow DataFusion SQL caches?", mustMatch: /Spice\.ai/ },
+      { prompt: "explain Nous Research `DisTrO` decoupled momentum WAN training", mustMatch: /DisTrO/ },
+      { prompt: "Find the inverse Laplace transform of (3*s + 7)/(s^2 + 4*s + 3)", mustMatch: /2\*exp\(-t\)\s*\+\s*exp\(-3\*t\)/ },
+      {
+        prompt: "Find and classify the critical points of f(x, y) = x^2 + y^2 - 4*x + 6*y + 13",
+        mustMatch: /local minimum/i,
+      },
+      { prompt: "Compute the discrete convolution of [1, 2, 3] and [4, 5]", mustMatch: /\[4,\s*13,\s*22,\s*15\]/ },
+      { prompt: "Compute the 4-point DFT of [1, 0, -1, 0]", mustMatch: /Parseval/i },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

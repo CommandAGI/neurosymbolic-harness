@@ -2203,6 +2203,119 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\bmorton\s+number\b/i.test(lo)) {
+    const gM = /\bacceleration\s+(\d+(?:\.\d+)?)\s*m\/s2\b/i.exec(prompt);
+    const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+    const drM = /\bdensity\s+difference\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+    const rM = /\bliquid\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+    const sM = /\bsurface\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m\b/i.exec(prompt);
+    if (gM && muM && drM && rM && sM) {
+      const mo = Number(
+        ((Number(gM[1]) * Number(muM[1]) ** 4 * Number(drM[1])) / (Number(rM[1]) ** 2 * Number(sM[1]) ** 3)).toFixed(6),
+      );
+      return {
+        handled: true,
+        route: "general:morton_bubble_number",
+        answer: `Analyzing **Multiphase Bubble Morton Number**:\n\n• **Morton Number ($\\text{Mo} = g \\mu^4 \\Delta\\rho / (\\rho^2 \\sigma^3)$):** **${mo}**`,
+      };
+    }
+  }
+  if (/\bboussinesq\s+number\b/i.test(lo)) {
+    const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const gM = /\bacceleration\s+(\d+(?:\.\d+)?)\s*m\/s2\b/i.exec(prompt);
+    const bM = /\bexpansion\s+(?:coefficient\s+)?(\d+(?:\.\d+)?)\s*1\/k\b/i.exec(prompt);
+    const dtM = /\b(?:excess|difference)\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    const lM = /\bdepth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (uM && gM && bM && dtM && lM) {
+      const boq = Number(
+        (Number(uM[1]) / Math.sqrt(Number(gM[1]) * Number(bM[1]) * Number(dtM[1]) * Number(lM[1]))).toFixed(4),
+      );
+      return {
+        handled: true,
+        route: "general:boussinesq_buoyant_plume_number",
+        answer: `Analyzing **Stratified Plume Boussinesq Number**:\n\n• **Boussinesq Number ($\\text{Bo}_q = u / \\sqrt{g \\beta \\Delta T L}$):** **${boq}**`,
+      };
+    }
+  }
+  if (/\bursell\s+number\b/i.test(lo)) {
+    const hM = /\bwave\s+height\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const lM = /\bwavelength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const dM = /\bdepth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (hM && lM && dM) {
+      const ur = Number(((Number(hM[1]) * Number(lM[1]) ** 2) / Number(dM[1]) ** 3).toFixed(4));
+      return {
+        handled: true,
+        route: "general:ursell_shallow_wave_number",
+        answer: `Analyzing **Shallow-Water Wave Ursell Number**:\n\n• **Ursell Number ($\\text{Ur} = H \\lambda^2 / h^3$):** **${ur}**`,
+      };
+    }
+  }
+  if (/\biribarren\s+number\b/i.test(lo)) {
+    const slM = /\bslope\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const hM = /\bwave\s+height\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const lM = /\bwavelength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (slM && hM && lM) {
+      const ir = Number((Number(slM[1]) / Math.sqrt(Number(hM[1]) / Number(lM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:iribarren_surf_similarity_number",
+        answer: `Analyzing **Coastal Surf-Similarity Iribarren Number**:\n\n• **Iribarren Number ($\\xi_0 = \\tan\\beta / \\sqrt{H_0 / L_0}$):** **${ir}**`,
+      };
+    }
+  }
+  if (/\bkeulegan[-\s]+carpenter\s+number\b/i.test(lo)) {
+    const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const tM = /\bperiod\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+    const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (uM && tM && dM) {
+      const kc = Number(((Number(uM[1]) * Number(tM[1])) / Number(dM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:keulegan_carpenter_oscillatory_number",
+        answer: `Analyzing **Oscillatory Flow Keulegan–Carpenter Number**:\n\n• **Keulegan–Carpenter Number ($\\text{KC} = U_m T / D$):** **${kc}**`,
+      };
+    }
+  }
+  if (/\bthiele\s+modulus\b/i.test(lo)) {
+    const lM = /\bthickness\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const kM = /\bconstant\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+    const dM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+    if (lM && kM && dM) {
+      const phi = Number((Number(lM[1]) * Math.sqrt(Number(kM[1]) / Number(dM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:thiele_catalyst_modulus",
+        answer: `Analyzing **Porous Catalyst Pellet Thiele Modulus**:\n\n• **Thiele Modulus ($\\phi = L \\sqrt{k_1 / D_{\\text{eff}}}$):** **${phi}**`,
+      };
+    }
+  }
+  if (/\bbodenstein\s+number\b/i.test(lo)) {
+    const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const lM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const dM = /\bdispersion\s+(?:coefficient\s+)?(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+    if (uM && lM && dM) {
+      const bo = Number(((Number(uM[1]) * Number(lM[1])) / Number(dM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:bodenstein_axial_dispersion_number",
+        answer: `Analyzing **Axial-Dispersion Reactor Bodenstein Number**:\n\n• **Bodenstein Number ($\\text{Bo} = u L / D_{\\text{ax}}$):** **${bo}**`,
+      };
+    }
+  }
+  if (/\bstanton\s+number\b/i.test(lo) && !/\bprandtl\b|\bcolburn\b/i.test(lo)) {
+    const hM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*w\/\(m2\*k\)/i.exec(prompt);
+    const rM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+    const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const cpM = /\bspecific\s+heat\s+(\d+(?:\.\d+)?)\s*j\/\(kg\*k\)/i.exec(prompt);
+    if (hM && rM && uM && cpM) {
+      const st = Number((Number(hM[1]) / (Number(rM[1]) * Number(uM[1]) * Number(cpM[1]))).toFixed(6));
+      return {
+        handled: true,
+        route: "general:stanton_heat_transfer_number",
+        answer: `Analyzing **Convective Heat-Transfer Stanton Number**:\n\n• **Stanton Number ($\\text{St} = h / (\\rho u c_p)$):** **${st}**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

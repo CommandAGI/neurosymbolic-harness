@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 28576;
+  const totalFamilies = 29704;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 304;
+    const kind = i % 316;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4168,6 +4168,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W173_178_SFT[kind - 292];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 304 && kind <= 315) {
+      const W179_184_SFT = [
+        [
+          "A rising gas bubble system has gravitational acceleration 10 m/s2, liquid viscosity 0.1 Pa*s, density difference 1000 kg/m3, liquid density 1000 kg/m3, and surface tension 0.05 N/m. Morton number is 0.04.",
+          "Morton number is 0.008",
+          "morton_bubble_viscosity_capillary_and_repair",
+        ],
+        [
+          "A Rician wireless fading channel has line-of-sight amplitude 6 and scatter standard deviation 1.5. Rician mean square power is 30.",
+          "Rician mean square power is 40.5",
+          "rician_fading_second_moment_and_repair",
+        ],
+        [
+          "An Azzalini skew-normal distribution has location 2, scale 5, and slant 0.75. Skew-normal delta shift is 4.5.",
+          "Skew-normal delta shift is 3",
+          "skew_normal_delta_shift_and_repair",
+        ],
+        [
+          "A stratified Boussinesq plume flow has velocity 5 m/s, gravitational acceleration 10 m/s2, thermal expansion coefficient 0.004 1/K, temperature excess 25 K, and layer depth 4 m. Boussinesq number is 1.2.",
+          "Boussinesq number is 2.5",
+          "boussinesq_buoyant_plume_and_repair",
+        ],
+        [
+          "A shallow-water coastal wave has wave height 0.5 m, wavelength 20 m, and water depth 2 m. Ursell number is 12.",
+          "Ursell number is 25",
+          "ursell_shallow_water_nonlinearity_and_repair",
+        ],
+        [
+          "A Hoyt multipath fading envelope has fading severity parameter 0.5 and mean envelope power 10. Hoyt major quadrature variance is 5.",
+          "Hoyt major quadrature variance is 8",
+          "hoyt_quadrature_major_variance_and_repair",
+        ],
+        [
+          "A shoaling coastal wave on beach slope 0.18 has deep-water wave height 1.44 m and deep-water wavelength 100 m. Iribarren number is 0.6.",
+          "Iribarren number is 1.5",
+          "iribarren_surf_similarity_and_repair",
+        ],
+        [
+          "An offshore riser cylinder has peak orbital velocity 1.5 m/s, wave period 8 s, and cylinder diameter 0.6 m. Keulegan-Carpenter number is 9.",
+          "Keulegan-Carpenter number is 20",
+          "keulegan_carpenter_oscillatory_and_repair",
+        ],
+        [
+          "A porous catalyst slab has half-thickness 0.002 m, first-order rate constant 90 1/s, and effective pore diffusivity 0.00001 m2/s. Thiele modulus is 2.5.",
+          "Thiele modulus is 6",
+          "thiele_porous_catalyst_modulus_and_repair",
+        ],
+        [
+          "A tubular packed-bed reactor has interstitial velocity 0.4 m/s, bed length 3 m, and axial dispersion coefficient 0.02 m2/s. Bodenstein number is 24.",
+          "Bodenstein number is 60",
+          "bodenstein_axial_dispersion_and_repair",
+        ],
+        [
+          "A forced-convection duct flow has heat-transfer coefficient 600 W/(m2*K), fluid density 1000 kg/m3, bulk velocity 0.5 m/s, and specific heat 400 J/(kg*K). Stanton number is 0.012.",
+          "Stanton number is 0.003",
+          "stanton_convective_heat_transfer_and_repair",
+        ],
+        [
+          "A turbulent boundary-layer exchanger has Stanton number 0.004 and Prandtl number 8. Colburn jH factor is 0.04.",
+          "Colburn jH factor is 0.016",
+          "colburn_heat_transfer_jh_factor_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W179_184_SFT[kind - 304];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);
