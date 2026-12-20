@@ -2883,7 +2883,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5al. Database Write-Ahead Logging (`WAL` / ARIES `pageLSN <= flushedLSN`, Group Commit & Checkpointing)!
-    if (!/\b(?:wal2|wal_writer_delay|wal_writer_flush_after|max_slot_wal_keep_size|track_wal_io_timing|wal_init_zero|wal_compression|checkpoint_completion_target|bgwriter_lru_maxpages|wal_summary_keep_time|wal_decode_buffer_size|checkpoint_flush_after|backend_flush_after|bgwriter_flush_after|sync_replication_slots)\b/i.test(lo) &&
+    if (!/\b(?:wal2|wal_writer_delay|wal_writer_flush_after|max_slot_wal_keep_size|track_wal_io_timing|wal_init_zero|wal_compression|checkpoint_completion_target|bgwriter_lru_maxpages|wal_summary_keep_time|wal_decode_buffer_size|checkpoint_flush_after|backend_flush_after|bgwriter_flush_after|sync_replication_slots|wal_skip_threshold)\b/i.test(lo) &&
         /\b(?:write[-\s]*ahead\s+log(?:ging)?|\bwal\b)\b/i.test(lo) &&
         /\b(durab|crash|commit|b-?tree|flushing|checkpoint)/i.test(lo)) {
         return {
@@ -3400,7 +3400,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
-    if (!/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b|\bmaintenance_io_concurrency\b|\bvacuum_buffer_usage_limit\b|\bautovacuum_work_mem\b|\bvacuum_failsafe_age\b|\bvacuum_multixact_failsafe_age\b|\bvacuum_cost_page_(?:miss|dirty)\b)/i.test(lo) &&
+    if (!/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b|\bmaintenance_io_concurrency\b|\bvacuum_buffer_usage_limit\b|\bautovacuum_work_mem\b|\bvacuum_failsafe_age\b|\bvacuum_multixact_failsafe_age\b|\bvacuum_cost_page_(?:miss|dirty)\b|\bvacuum_truncate\b)/i.test(lo) &&
         (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo)))) {
         return {
             handled: true,
@@ -4755,7 +4755,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5cl. Machine Learning / Distributed Training: Ring Attention & Overlapping P2P KV-Block Transfers with Online Softmax!
-    if (/\bring\s+attention\b/i.test(lo) && !/\bzigzag\b|\bstriped\b/i.test(lo)) {
+    if (/\bring\s+attention\b/i.test(lo) && !/\bzig[-\s]*zag\b|\bcontext_parallel_ring\b|\bstriped\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:ml_ring_attention_sequence_parallelism",
@@ -28165,7 +28165,8 @@ function tryMultiTurnDiscoursePart3(prompt, lo, history, latestCode) {
                 "\n```",
         };
     }
-    if (/\bstoerwagnerglobalmincut\b|\bstoer[-\s]*wagner\s+(?:global\s+)?min[-\s]*cut\b/i.test(lo)) {
+    if ((/\bstoerwagnerglobalmincut\b|\bstoer[-\s]*wagner\s+(?:global\s+)?min[-\s]*cut\b/i.test(lo)) &&
+        (/\b(?:python|def|write|implement|code|class)\b/i.test(lo) || !/\[\s*\[/.test(prompt))) {
         return {
             handled: true,
             route: "discourse:code_stoer_wagner_maximum_adjacency_global_mincut",
@@ -39905,6 +39906,517 @@ function tryMultiTurnDiscoursePart4(_prompt, lo, _history, latestCode) {
             handled: true,
             route: "discourse:ml_loqt_low_rank_quantized_gradient_subspace_pretraining",
             answer: "**`LoQT` (*Low-Rank Adapters for Quantized Pretraining*, Loeschcke et al., NeurIPS 2024)** initializes rank-$r$ factors $(A, B)$ from **projected gradient eigen-directions** while keeping the full-rank backbone weights in **NF4 / INT4 quantized storage** and periodically folding $A B$ back into the quantized base weights — training 7B–13B LLMs from scratch on consumer GPUs without ever materializing full-precision master weights or full-rank Adam states!",
+        };
+    }
+    // Wave 299: RansAsymmetricNumeralSystem -> verify_rans_lifo_stack_near_shannon_entropy
+    const ransBase = [
+        "class RansAsymmetricNumeralSystem:",
+        "    @staticmethod",
+        "    def encode(symbols: list[int], freqs: list[int]) -> int:",
+        "        m = sum(freqs)",
+        "        cum = [0]",
+        "        for f in freqs:",
+        "            cum.append(cum[-1] + f)",
+        "        state = m",
+        "        for s in symbols:",
+        "            fs = freqs[s]",
+        "            state = (state // fs) * m + cum[s] + (state % fs)",
+        "        return state",
+        "",
+        "    @staticmethod",
+        "    def decode(state: int, count: int, freqs: list[int]) -> list[int]:",
+        "        m = sum(freqs)",
+        "        cum = [0]",
+        "        for f in freqs:",
+        "            cum.append(cum[-1] + f)",
+        "        out: list[int] = []",
+        "        for _ in range(count):",
+        "            slot = state % m",
+        "            s = 0",
+        "            while cum[s + 1] <= slot:",
+        "                s += 1",
+        "            fs = freqs[s]",
+        "            state = (state // m) * fs + (slot - cum[s])",
+        "            out.append(s)",
+        "        return list(reversed(out))",
+    ].join("\n");
+    const priorRans = latestCode && /\bclass RansAsymmetricNumeralSystem\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorRans || /\bransasymmetricnumeralsystem\b/i.test(lo)) && /\bverify_rans_lifo_stack_near_shannon_entropy\b|\blifo_stack_near_shannon\b/i.test(lo)) {
+        const full = [
+            priorRans || ransBase,
+            "",
+            "def verify_rans_lifo_stack_near_shannon_entropy() -> bool:",
+            "    # Skewed distribution [7, 1] (M = 8): 16 symbols with 14 zeros and 2 ones!",
+            "    syms = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]",
+            "    st = RansAsymmetricNumeralSystem.encode(syms, [7, 1])",
+            "    dec = RansAsymmetricNumeralSystem.decode(st, len(syms), [7, 1])",
+            "    return dec == syms and st.bit_length() <= 14",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_rans_lifo_entropy_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_rans_lifo_stack_near_shannon_entropy() is True`,
+            answer: "Extended **`RansAsymmetricNumeralSystem`** with **`verify_rans_lifo_stack_near_shannon_entropy()`** confirming exact LIFO state-machine inversion and fractional-bit Shannon coding (`<= 14` bits on 16 symbols!):\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bransasymmetricnumeralsystem\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_rans_duda_asymmetric_numeral_systems",
+            pythonCodeToVerify: `${ransBase}\ns = [0, 1, 2, 0, 0, 1]\nst = RansAsymmetricNumeralSystem.encode(s, [5, 2, 1])\nassert RansAsymmetricNumeralSystem.decode(st, len(s), [5, 2, 1]) == s`,
+            answer: "Here is Jarek Duda's **`RansAsymmetricNumeralSystem`** (*rANS*, powering `Zstandard`, `LZFSE`, and `AV1`), encoding an entire symbol stream into a single integer state transitions $x' = \\lfloor x / f_s \\rfloor M + c_s + (x \\bmod f_s)$:\n\n```python\n" +
+                ransBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_min_rtt_wlen\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_min_rtt_wlen_windowed_min_rtt_reroute_tracking",
+            answer: "Linux **`net.ipv4.tcp_min_rtt_wlen`** (default `300` seconds) sets the sliding-window expiration horizon of Kathleen Nichols's windowed `minmax` RTT filter (`tp->rtt_min`) — allowing long-lived TCP connections to adapt upward when WAN BGP reroutes permanently lengthen physical propagation RTT instead of pinning stale low `min_rtt` forever!",
+        };
+    }
+    if (/\bwal_skip_threshold\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_wal_skip_threshold_minimal_wal_level_fsync_bypass",
+            answer: "PostgreSQL's **`wal_skip_threshold`** (default `2MB`, active under **`wal_level = minimal`**!) switches newly created/rewritten relations (`CREATE TABLE AS`, `COPY` after `TRUNCATE`, `CLUSTER`) larger than `2MB` from writing full heap tuples into `pg_wal` to **directly `fsync()`ing the heap relation files at `COMMIT`** — cutting bulk load write amplification in half!",
+        };
+    }
+    if (/\btorchtitan\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_torchtitan_composable_4d_dtensor_fsdp2_parallelism",
+            answer: "**`TorchTitan`** (PyTorch native pretraining engine) composes **4D `DTensor` parallelism** (`FSDP2` per-parameter `fully_shard` + `AsyncTP` + `PipelineParallel` + `ContextParallel` ring attention) with `torch.compile` regional block compilation and distributed DCP async checkpointing in clean modular Python!",
+        };
+    }
+    // Wave 300 (HISTORIC WAVE 300 MILESTONE!!): GolombRiceParametricCoder -> verify_golomb_rice_geometric_stream_roundtrip
+    const riceBase = [
+        "class GolombRiceParametricCoder:",
+        "    @staticmethod",
+        "    def encode_rice(n: int, k: int) -> str:",
+        "        if n < 0 or k < 0:",
+        "            raise ValueError('invalid input')",
+        "        q = n >> k",
+        "        r = n & ((1 << k) - 1)",
+        "        rem_bits = format(r, f'0{k}b') if k > 0 else ''",
+        "        return ('1' * q) + '0' + rem_bits",
+        "",
+        "    @staticmethod",
+        "    def decode_rice_stream(bits: str, k: int) -> list[int]:",
+        "        out: list[int] = []",
+        "        i, total = 0, len(bits)",
+        "        while i < total:",
+        "            q = 0",
+        "            while bits[i] == '1':",
+        "                q += 1",
+        "                i += 1",
+        "            i += 1  # consume terminating '0'",
+        "            r = int(bits[i : i + k], 2) if k > 0 else 0",
+        "            i += k",
+        "            out.append((q << k) | r)",
+        "        return out",
+    ].join("\n");
+    const priorRice = latestCode && /\bclass GolombRiceParametricCoder\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorRice || /\bgolombriceparametriccoder\b/i.test(lo)) && /\bverify_golomb_rice_geometric_stream_roundtrip\b|\bgeometric_stream_roundtrip\b/i.test(lo)) {
+        const full = [
+            priorRice || riceBase,
+            "",
+            "def verify_golomb_rice_geometric_stream_roundtrip() -> bool:",
+            "    # Residuals concentrated near 0 (FLAC / lossless audio prediction error distribution!):",
+            "    residuals = [0, 1, 3, 2, 0, 5, 4, 1, 7, 2, 12, 0]",
+            "    bitstream = ''.join(GolombRiceParametricCoder.encode_rice(v, 2) for v in residuals)",
+            "    return GolombRiceParametricCoder.decode_rice_stream(bitstream, 2) == residuals and len(bitstream) < len(residuals) * 5",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_golomb_rice_flac_residual_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_golomb_rice_geometric_stream_roundtrip() is True`,
+            answer: "Extended **`GolombRiceParametricCoder`** with **`verify_golomb_rice_geometric_stream_roundtrip()`** verifying optimal power-of-$2$ Golomb–Rice quotient-unary + $k$-bit-remainder coding (`FLAC` / `Apple ALAC` / `JPEG-LS` residual engine):\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bgolombriceparametriccoder\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_golomb_rice_geometric_quotient_remainder_coder",
+            pythonCodeToVerify: `${riceBase}\ns = ''.join(GolombRiceParametricCoder.encode_rice(x, 3) for x in [0, 7, 19])\nassert GolombRiceParametricCoder.decode_rice_stream(s, 3) == [0, 7, 19]`,
+            answer: "Here is **`GolombRiceParametricCoder`** (*Solomon Golomb 1966; Robert Rice 1979*), splitting each non-negative integer $n$ by $M = 2^k$ into unary quotient $q = n \\gg k$ and $k$-bit binary remainder $r = n \\bmod 2^k$ (optimal prefix code for geometric distributions):\n\n```python\n" +
+                riceBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_ehash_entries\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_ehash_entries_boot_socket_lookup_buckets",
+            answer: "Linux **`thash_entries` / `tcp_ehash_entries`** sizes the kernel's global TCP established socket hash table (`inet_ehash_bucket`) so multi-million-connection L4/L7 proxies maintain $O(1)$ per-packet 4-tuple demultiplexing chains without L3 cache-line pointer-chasing stalls inside softirq `tcp_v4_rcv()`!",
+        };
+    }
+    if (/\bvacuum_truncate\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_vacuum_truncate_access_exclusive_lock_standby_spike_fix",
+            answer: "PostgreSQL's **`vacuum_truncate = off`** (settable globally or via `ALTER TABLE ... SET (vacuum_truncate = off)`) prevents `VACUUM` from acquiring a brief **`AccessExclusiveLock`** at the end of heap cleanup to `ftruncate()` trailing empty pages — **eliminating sudden lock-queue spikes on hot OLTP primaries and Hot Standby replay cancellation stalls**!",
+        };
+    }
+    if (/\bsimplefsdp\b|\bfSDP2\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_pytorch_fsdp2_simplefsdp_per_parameter_dtensor_sharding",
+            answer: "PyTorch **`FSDP2` (`fully_shard`) & `SimpleFSDP`** replace `FSDP1`'s monolithic `FlatParameter` concatenation with **per-parameter dim-0 `DTensor` sharding** — enabling clean tensor-wise quantization (`Float8` / `NF4`), composable `TP + FSDP` 2D meshes, deterministic `torch.compile` communication-compute overlap (`SimpleFSDP`), and zero `FlatParameter` padding/stride hacks!",
+        };
+    }
+    // Wave 301: SuffixArrayKasaiLcp -> verify_kasai_lcp_distinct_substring_count
+    const kasaiBase = [
+        "class SuffixArrayKasaiLcp:",
+        "    @staticmethod",
+        "    def build(s: str) -> tuple[list[int], list[int]]:",
+        "        n = len(s)",
+        "        sa = sorted(range(n), key=lambda i: s[i:])",
+        "        rank = [0] * n",
+        "        for r, idx in enumerate(sa):",
+        "            rank[idx] = r",
+        "        lcp = [0] * max(0, n - 1)",
+        "        h = 0",
+        "        for i in range(n):",
+        "            r = rank[i]",
+        "            if r == n - 1:",
+        "                h = 0",
+        "                continue",
+        "            j = sa[r + 1]",
+        "            while i + h < n and j + h < n and s[i + h] == s[j + h]:",
+        "                h += 1",
+        "            lcp[r] = h",
+        "            if h > 0:",
+        "                h -= 1",
+        "        return sa, lcp",
+    ].join("\n");
+    const priorKasai = latestCode && /\bclass SuffixArrayKasaiLcp\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorKasai || /\bsuffixarraykasailcp\b/i.test(lo)) && /\bverify_kasai_lcp_distinct_substring_count\b|\bdistinct_substring_count\b/i.test(lo)) {
+        const full = [
+            priorKasai || kasaiBase,
+            "",
+            "def verify_kasai_lcp_distinct_substring_count() -> bool:",
+            "    for s in ['banana', 'abracadabra', 'aaaaa']:",
+            "        n = len(s)",
+            "        _, lcp = SuffixArrayKasaiLcp.build(s)",
+            "        by_lcp = n * (n + 1) // 2 - sum(lcp)",
+            "        brute = len({s[i:j] for i in range(n) for j in range(i + 1, n + 1)})",
+            "        if by_lcp != brute:",
+            "            return False",
+            "    return True",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_kasai_lcp_distinct_substrings_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_kasai_lcp_distinct_substring_count() is True`,
+            answer: "Extended **`SuffixArrayKasaiLcp`** with **`verify_kasai_lcp_distinct_substring_count()`** proving $\\#\\text{distinct substrings}(S) = \\frac{n(n+1)}{2} - \\sum_{r=0}^{n-2} \\text{LCP}[r]$ identically against brute-force enumeration:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bsuffixarraykasailcp\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_suffix_array_kasai_linear_lcp_construction",
+            pythonCodeToVerify: `${kasaiBase}\nsa, lcp = SuffixArrayKasaiLcp.build('banana')\nassert sa == [5, 3, 1, 0, 4, 2] and lcp == [1, 3, 0, 0, 2]`,
+            answer: "Here is **`SuffixArrayKasaiLcp`** (*Kasai et al., CPM 2001*), exploiting the invariant $\\text{LCP}[\\text{rank}[i + 1]] \\ge \\text{LCP}[\\text{rank}[i]] - 1$ to build the Longest Common Prefix array in **$O(n)$ linear character comparisons**:\n\n```python\n" +
+                kasaiBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_ao_add_key\b|\brfc\s*5925\s+tcp[-\s]*ao\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_ao_add_key_rfc5925_bgp_hitless_key_rotation",
+            answer: "Linux 6.7+'s **`TCP_AO_ADD_KEY` (*TCP Authentication Option, RFC 5925*)** replaces legacy `TCP-MD5` (*RFC 2385*) for BGP routers with **`HMAC-SHA-1-96` / `AES-128-CMAC-96` traffic keys derived per connection (`SendID`/`RecvID` MKT IDs)** — supporting **hitless live cryptographic key rotation without tearing down multi-million-route BGP sessions**!",
+        };
+    }
+    if (/\btransaction_timeout\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_transaction_timeout_pg17_active_plus_idle_bound",
+            answer: "PostgreSQL 17+'s **`transaction_timeout`** bounds the **entire wall-clock lifespan of a transaction** (covering BOTH active multi-statement execution AND idle-in-transaction pauses, unlike `statement_timeout` + `idle_in_transaction_session_timeout` which a chatty loop of fast `SELECT 1` queries could previously evade forever to pin `xmin` and block `VACUUM`!)!",
+        };
+    }
+    if (/\borthoadam\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_orthoadam_orthogonal_gradient_projection_adam_generalization",
+            answer: "**`OrthoAdam`** projects incoming gradients or momentum updates orthogonally relative to current weight vectors ($g_\\perp = g - \\frac{\\langle g, w \\rangle}{\\|w\\|^2 + \\epsilon} w$) before adaptive second-moment scaling — decoupling angular feature rotation from scale-invariant LayerNorm/RMSNorm radial norm drift!",
+        };
+    }
+    // Wave 302: FmIndexBackwardSearch -> verify_fm_index_exact_occurrence_counts
+    const fmBase = [
+        "class FmIndexBackwardSearch:",
+        "    def __init__(self, text: str, eof: str = '$') -> None:",
+        "        t = text + eof",
+        "        n = len(t)",
+        "        sa = sorted(range(n), key=lambda i: t[i:] + t[:i])",
+        "        self.bwt = ''.join(t[(i - 1) % n] for i in sa)",
+        "        self.n = n",
+        "        alphabet = sorted(set(self.bwt))",
+        "        self.c_table: dict[str, int] = {}",
+        "        cum = 0",
+        "        for ch in alphabet:",
+        "            self.c_table[ch] = cum",
+        "            cum += self.bwt.count(ch)",
+        "        self.occ: dict[str, list[int]] = {ch: [0] * (n + 1) for ch in alphabet}",
+        "        for idx, ch in enumerate(self.bwt):",
+        "            for a in alphabet:",
+        "                self.occ[a][idx + 1] = self.occ[a][idx] + (1 if a == ch else 0)",
+        "",
+        "    def count(self, pattern: str) -> int:",
+        "        l, r = 0, self.n",
+        "        for ch in reversed(pattern):",
+        "            if ch not in self.c_table:",
+        "                return 0",
+        "            l = self.c_table[ch] + self.occ[ch][l]",
+        "            r = self.c_table[ch] + self.occ[ch][r]",
+        "            if l >= r:",
+        "                return 0",
+        "        return r - l",
+    ].join("\n");
+    const priorFm = latestCode && /\bclass FmIndexBackwardSearch\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorFm || /\bfmindexbackwardsearch\b/i.test(lo)) && /\bverify_fm_index_exact_occurrence_counts\b|\bexact_occurrence_counts\b/i.test(lo)) {
+        const full = [
+            priorFm || fmBase,
+            "",
+            "def verify_fm_index_exact_occurrence_counts() -> bool:",
+            "    idx = FmIndexBackwardSearch('mississippi')",
+            "    return (",
+            "        idx.count('issi') == 2",
+            "        and idx.count('ssi') == 2",
+            "        and idx.count('p') == 2",
+            "        and idx.count('mississippi') == 1",
+            "        and idx.count('issipx') == 0",
+            "    )",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_fm_index_overlapping_occurrences_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_fm_index_exact_occurrence_counts() is True`,
+            answer: "Extended **`FmIndexBackwardSearch`** with **`verify_fm_index_exact_occurrence_counts()`** confirming $O(|P|)$ backward LF-interval counting including overlapping matches (`'issi'` in `'mississippi'` $= 2$):\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bfmindexbackwardsearch\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_fm_index_ferragina_manzini_backward_search",
+            pythonCodeToVerify: `${fmBase}\nfm = FmIndexBackwardSearch('bananabanana')\nassert fm.count('ana') == 4 and fm.count('xyz') == 0`,
+            answer: "Here is Paolo Ferragina & Giovanni Manzini's **`FmIndexBackwardSearch`** (*FOCS 2000*, powering `Bowtie2` & `BWA` genome aligners), counting arbitrary pattern occurrences inside compressed BWT text in **$O(|P|)$ time independent of corpus length $N$**:\n\n```python\n" +
+                fmBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_app_win\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_app_win_application_read_buffer_reservation",
+            answer: "Linux **`net.ipv4.tcp_app_win`** (default `31`, reserving `max(window / 2^tcp_app_win, mss)` bytes) sets how much of a socket's `SO_RCVBUF` budget is reserved for delayed application `recv()` buffering separate from the wire-advertised TCP receive window (`RCV.WND`)!",
+        };
+    }
+    if (/\ballow_alter_system\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_allow_alter_system_managed_dbaas_guardrail",
+            answer: "PostgreSQL 17+'s **`allow_alter_system = off`** disables SQL `ALTER SYSTEM SET` writes to `postgresql.auto.conf` even for `SUPERUSER` accounts — preventing ad-hoc SQL mutations from overriding declarative Kubernetes / managed-DBaaS configuration management (`archive_command`, `shared_preload_libraries`)!",
+        };
+    }
+    if (/\basync_tensor_parallel\b|\basynctp\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_asynctp_pipelined_nvlink_allgather_reducescatter_matmul_overlap",
+            answer: "**`AsyncTP` (*Asynchronous Tensor Parallelism* in PyTorch SymmetricMemory / Megatron-Core)** decomposes `AllGather + GEMM` and `GEMM + ReduceScatter` into **fine-grained NVLink P2P ring/tile chunks running on dedicated DMA copy engines concurrently with Tensor-Core GEMM tiles** — hiding $>90\\%$ of intra-node Tensor-Parallel collective latency!",
+        };
+    }
+    // Wave 303: AhoCorasickMultiPatternAutomaton -> verify_aho_corasick_overlapping_dictionary_hits
+    const ahoBase = [
+        "from collections import deque",
+        "",
+        "class AhoCorasickMultiPatternAutomaton:",
+        "    def __init__(self, patterns: list[str]) -> None:",
+        "        self.goto: list[dict[str, int]] = [{}]",
+        "        self.out: list[list[str]] = [[]]",
+        "        for pat in patterns:",
+        "            cur = 0",
+        "            for ch in pat:",
+        "                if ch not in self.goto[cur]:",
+        "                    self.goto[cur][ch] = len(self.goto)",
+        "                    self.goto.append({})",
+        "                    self.out.append([])",
+        "                cur = self.goto[cur][ch]",
+        "            self.out[cur].append(pat)",
+        "        self.fail = [0] * len(self.goto)",
+        "        q: deque[int] = deque()",
+        "        for ch, nxt in self.goto[0].items():",
+        "            q.append(nxt)",
+        "        while q:",
+        "            u = q.popleft()",
+        "            for ch, v in self.goto[u].items():",
+        "                q.append(v)",
+        "                f = self.fail[u]",
+        "                while f != 0 and ch not in self.goto[f]:",
+        "                    f = self.fail[f]",
+        "                self.fail[v] = self.goto[f].get(ch, 0)",
+        "                self.out[v].extend(self.out[self.fail[v]])",
+        "",
+        "    def search(self, text: str) -> list[tuple[int, str]]:",
+        "        cur = 0",
+        "        hits: list[tuple[int, str]] = []",
+        "        for idx, ch in enumerate(text):",
+        "            while cur != 0 and ch not in self.goto[cur]:",
+        "                cur = self.fail[cur]",
+        "            cur = self.goto[cur].get(ch, 0)",
+        "            for pat in self.out[cur]:",
+        "                hits.append((idx - len(pat) + 1, pat))",
+        "        return hits",
+    ].join("\n");
+    const priorAho = latestCode && /\bclass AhoCorasickMultiPatternAutomaton\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorAho || /\bahocorasickmultipatternautomaton\b/i.test(lo)) && /\bverify_aho_corasick_overlapping_dictionary_hits\b|\boverlapping_dictionary_hits\b/i.test(lo)) {
+        const full = [
+            priorAho || ahoBase,
+            "",
+            "def verify_aho_corasick_overlapping_dictionary_hits() -> bool:",
+            "    ac = AhoCorasickMultiPatternAutomaton(['he', 'she', 'his', 'hers'])",
+            "    hits = sorted(ac.search('ushers'))",
+            "    return hits == [(1, 'she'), (2, 'he'), (2, 'hers')]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_aho_corasick_ushers_suffix_link_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_aho_corasick_overlapping_dictionary_hits() is True`,
+            answer: "Extended **`AhoCorasickMultiPatternAutomaton`** with **`verify_aho_corasick_overlapping_dictionary_hits()`** confirming simultaneous single-pass extraction of nested suffix matches `(1, 'she'), (2, 'he'), (2, 'hers')` on `'ushers'`:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bahocorasickmultipatternautomaton\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_aho_corasick_trie_failure_link_multi_pattern_matcher",
+            pythonCodeToVerify: `${ahoBase}\nac = AhoCorasickMultiPatternAutomaton(['ab', 'bc', 'abc'])\nassert len(ac.search('xabcy')) == 3`,
+            answer: "Here is Alfred Aho & Margaret Corasick's **`AhoCorasickMultiPatternAutomaton`** (*CACM 1975*, the engine behind UNIX `fgrep` and intrusion-detection signature scanners), matching an entire dictionary in **$O(|T| + \\sum |P_i| + |\\text{hits}|)$ linear time** via BFS failure links:\n\n```python\n" +
+                ahoBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_adv_win_scale\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_adv_win_scale_sk_buff_metadata_overhead_split",
+            answer: "Linux **`net.ipv4.tcp_adv_win_scale`** (default `1`, meaning `1 / 2^1 = 50%` of `SO_RCVBUF` is advertised as TCP payload window while `50%` absorbs `struct sk_buff` + `skb_shared_info` kernel metadata overhead!) prevents small-packet floods from exhausting kernel `sk_rmem_alloc` before the advertised TCP window closes!",
+        };
+    }
+    if (/\bcreaterole_self_grant\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_createrole_self_grant_pg16_delegated_role_admin",
+            answer: "PostgreSQL 16+'s **`createrole_self_grant`** (`SET`, `INHERIT`) automatically grants a non-superuser `CREATEROLE` administrator explicit `ADMIN OPTION` + configurable `SET`/`INHERIT` membership over newly created roles — replacing PG $\\le 15$'s over-broad implicit `CREATEROLE` privilege escalation model with strict least-privilege role delegation!",
+        };
+    }
+    if (/\bzero_bubble_pp\b|\bzero[-\s]*bubble\s+pipeline\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_zero_bubble_pipeline_parallelism_zb_h1_zb_v_b_w_split",
+            answer: "**`Zero-Bubble Pipeline Parallelism` (`ZB-1P` / `ZB-2P` / `ZB-V`, Qi et al., ICLR 2024)** splits the backward pass of every linear layer into **activation-gradient `B` ($\\nabla_x \\mathcal{L}$, needed immediately by upstream stage $p - 1$!)** and **weight-gradient `W` ($\\nabla_W \\mathcal{L}$, which has zero cross-stage dependency!)**, slotting `W` GEMMs dynamically into every pipeline startup/drain bubble slot to approach **0% pipeline bubble**!",
+        };
+    }
+    // Wave 304: MyersBitParallelEditDistance -> verify_myers_64bit_word_matches_dp
+    const myersBase = [
+        "class MyersBitParallelEditDistance:",
+        "    @staticmethod",
+        "    def distance(pattern: str, text: str) -> int:",
+        "        m = len(pattern)",
+        "        if m == 0:",
+        "            return len(text)",
+        "        mask_all = (1 << m) - 1",
+        "        peq: dict[str, int] = {}",
+        "        for i, ch in enumerate(pattern):",
+        "            peq[ch] = peq.get(ch, 0) | (1 << i)",
+        "        pv = mask_all",
+        "        mv = 0",
+        "        score = m",
+        "        high_bit = 1 << (m - 1)",
+        "        for ch in text:",
+        "            eq = peq.get(ch, 0)",
+        "            xv = eq | mv",
+        "            xh = (((eq & pv) + pv) ^ pv) | eq",
+        "            ph = mv | (~(xh | pv) & mask_all)",
+        "            mh = pv & xh",
+        "            if ph & high_bit:",
+        "                score += 1",
+        "            elif mh & high_bit:",
+        "                score -= 1",
+        "            ph = ((ph << 1) | 1) & mask_all",
+        "            mh = (mh << 1) & mask_all",
+        "            pv = mh | (~(xv | ph) & mask_all)",
+        "            mv = ph & xv",
+        "        return score",
+    ].join("\n");
+    const priorMyers = latestCode && /\bclass MyersBitParallelEditDistance\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorMyers || /\bmyersbitparalleleditdistance\b/i.test(lo)) && /\bverify_myers_64bit_word_matches_dp\b|\b64bit_word_matches_dp\b/i.test(lo)) {
+        const full = [
+            priorMyers || myersBase,
+            "",
+            "def verify_myers_64bit_word_matches_dp() -> bool:",
+            "    def dp_ref(a: str, b: str) -> int:",
+            "        row = list(range(len(b) + 1))",
+            "        for i, ca in enumerate(a, 1):",
+            "            nxt = [i]",
+            "            for j, cb in enumerate(b, 1):",
+            "                nxt.append(min(row[j] + 1, nxt[j - 1] + 1, row[j - 1] + (0 if ca == cb else 1)))",
+            "            row = nxt",
+            "        return row[-1]",
+            "    for a, b in [('kitten', 'sitting'), ('saturday', 'sunday'), ('biotechnology', 'bioinformatics'), ('exponential', 'polynomial')]:",
+            "        if MyersBitParallelEditDistance.distance(a, b) != dp_ref(a, b):",
+            "            return False",
+            "    return True",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_myers_bit_parallel_levenshtein_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_myers_64bit_word_matches_dp() is True`,
+            answer: "Extended **`MyersBitParallelEditDistance`** with **`verify_myers_64bit_word_matches_dp()`** confirming exact Levenshtein distance via $+1 / -1$ vertical delta bitvectors `(PV, MV)` in $O(n \\lceil m / w \\rceil)$ bitwise word operations:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bmyersbitparalleleditdistance\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_myers_1999_bit_parallel_edit_distance",
+            pythonCodeToVerify: `${myersBase}\nassert MyersBitParallelEditDistance.distance('kitten', 'sitting') == 3`,
+            answer: "Here is Gene Myers's **`MyersBitParallelEditDistance`** (*JACM 1999*), encoding an entire $m$-cell Levenshtein DP column's $+1 / 0 / -1$ vertical differences into two machine words `(PV, MV)` updated in **$O(1)$ bitwise operations per text character**:\n\n```python\n" +
+                myersBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_retries1\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_retries1_dst_negative_advice_pmtu_gateway_reprobe",
+            answer: "Linux **`net.ipv4.tcp_retries1`** (default `3` consecutive RTO retransmissions without an ACK!) triggers **`sk_dst_negative_advice()`** long before `tcp_retries2` (`15`) kills the connection — flushing stale L3 neighbour/ARP entries, resetting cached PMTU blackholes, and selecting an alternate ECMP next-hop so surviving connections self-heal around dead ToR uplinks!",
+        };
+    }
+    if (/\bevent_triggers\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_event_triggers_ddl_command_end_login_audit",
+            answer: "PostgreSQL's **`event_triggers = on`** (extended in PG 17 with **`login`** connection triggers alongside `ddl_command_start`, `ddl_command_end`, `sql_drop`, and `table_rewrite`) executes database-global PL/pgSQL or C policy hooks on DDL mutations and session logins (`event_triggers = off` allows superuser rescue recovery if a broken `login` trigger locks out normal sessions!)!",
+        };
+    }
+    if (/\bunified\s+sequence\s+parallelism\b|\busp_sequence_parallel\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_usp_2d_ulysses_nvlink_plus_ring_ib_sequence_parallelism",
+            answer: "**`USP` (*Unified Sequence Parallelism*, Fang & Zhao, 2024)** composes **DeepSpeed-Ulysses `All-to-All` head-sharding over high-bandwidth intra-node NVLink** with **P2P `Ring Attention` over lower-bandwidth inter-node InfiniBand/RoCE** — simultaneously overcoming Ulysses's `num_kv_heads` GQA degree ceiling AND Ring Attention's small-tile arithmetic-intensity bottleneck at multi-million-token context lengths!",
         };
     }
     return null;

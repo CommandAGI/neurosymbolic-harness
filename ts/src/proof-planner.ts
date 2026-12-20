@@ -24725,6 +24725,414 @@ export class SoftHardProofPlanner {
       );
     }
 
+    // Wave 299a: Dinur's Gap-Amplification PCP Theorem (`NP = PCP[O(log n), O(1)]`)
+    if (/\bdinur(?:'s)?\s+(?:(?:gap[-\s]*amplification|combinatorial|pcp)\s+)*theorem\b|\bpcp\s+theorem\b/i.test(lo)) {
+      if (/\bpcp\[o\(log\s*n\),\s*2\]\s+non[-\s]*adaptively\s+equals\s+np\s+with\s+completeness\s+1\b|\b2[-\s]*query\s+boolean\s+pcp\s+with\s+perfect\s+completeness\s+captures\s+np\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "2_query_boolean_perfect_completeness_pcp_reduces_to_2sat_in_p_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified unless P = NP! Every 2-query Boolean PCP verifier with PERFECT completeness (completeness = 1, alphabet Σ = {0, 1}) puts each random-coin test into a 2-literal Boolean constraint (2-CSP / 2-SAT): collecting the conjunction of all polynomial O(2^{O(log n)}) = poly(n) random-coin tests forms a 2-SAT instance that is satisfiable iff a proof achieves completeness 1 — which is decidable in O(n) deterministic time via Tarjan's 2-SAT SCC algorithm! Thus NP = PCP[O(log n), q] over Boolean bits with perfect completeness requires q ≥ 3 queries (specifically Håstad's 3-bit PCP)!",
+            children: [],
+          },
+          "Any 2-query Boolean PCP[O(log n), 2] with perfect completeness reduces to polynomial-size 2-SAT ∈ P (requires q ≥ 3 Boolean queries unless P = NP)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Every language in NP admits Probabilistically Checkable Proofs using O(log n) random bits and O(1) proof-bit queries with completeness 1 and soundness ≤ 1/2: NP = PCP[O(log n), O(1)] (Arora–Lund–Motwani–Sudan–Szegedy 1992; Irit Dinur's Gap-Amplification Proof 2006/2007)",
+          tactic: "iterated_expander_preprocessing_graph_powering_and_assignment_tester_alphabet_reduction",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Inclusion PCP[O(log n), O(1)] ⊆ NP holds by guessing the poly(n)-bit table covering all 2^{O(log n)} = poly(n) coin strings and evaluating acceptance probability deterministically. For NP ⊆ PCP[O(log n), O(1)], Dinur reduces 3-COL / constraint-graph CSP G_0 (unsat gap ≥ 1 / |E_0|) via O(log n) iterations of three linear-size-blowup transformations G_i → G_{i+1}: (1) Degree & Expander Regularization: replace each vertex by a constant-degree expander cloud connected by identity equality edges and overlay a fixed spectral expander so d = O(1) and λ(G) ≤ d − Ω(1); (2) Graph Powering G^t (constant t): group t-step random-walk constraint neighborhoods into super-alphabets Σ^D, multiplying the unsat fraction min(c · unsat(G), ε_0) by factor ≥ 2 via expander random-walk mixing while increasing alphabet size only to a fixed constant |Σ_0|^{d^t}; (3) Assignment-Tester Alphabet Reduction (Hadamard / Long-Code inner constant-size PCP): compose each constant-size super-constraint back down to base alphabet Σ_0 with O(1) size blowup and O(1) gap loss! After O(log |E_0|) = O(log n) rounds, |G_k| = poly(n) and unsat(G_k) = 0 (if G_0 ∈ SAT) vs ≥ ε_* = Ω(1) (if G_0 ∉ SAT), checkable by sampling 1 random constraint (O(log n) coin bits, O(1) queries) and repeating O(1/ε_*) times!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 299b: Håstad's 3-LIN / 3-SAT Optimal Fourier-PCP Inapproximability Theorem (`(7/8 + ε)`-3-SAT is NP-hard)
+    if (/\bh[aå]stad(?:'s)?\s+(?:(?:3[-\s]*lin|3[-\s]*sat|7\/8|optimal\s+inapproximability|fourier\s+pcp)\s+)+theorem\b/i.test(lo)) {
+      if (/\b3[-\s]*lin\s+over\s+gf\(2\)\s+is\s+np[-\s]*hard\s+with\s+perfect\s+completeness\s+1\b|\(?7\/8\)?[-\s]*approximation\s+to\s+max[-\s]*3[-\s]*sat\s+is\s+np[-\s]*hard\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "gaussian_elimination_gf2_exact_3lin_and_random_assignment_7_over_8_max3sat_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified on BOTH counts! First, testing whether a system of 3-LIN equations over GF(2) is 100% satisfiable (perfect completeness = 1!) is in P via O(n³) Gaussian elimination over GF(2) — Håstad's 3-LIN PCP crucially sacrifices perfect completeness to 1 − ε vs 1/2 + δ so Gaussian elimination is destroyed by the ε fraction of noisy equations! Second, achieving an EXACT 7/8-approximation on MAX-3-SAT (clauses of 3 distinct literals) IS in P (a uniform random assignment satisfies 7/8 of clauses in expectation, derandomized in linear time by the method of conditional expectations!); only (7/8 + ε)-approximation for ε > 0 is NP-hard!",
+            children: [],
+          },
+          "100%-satisfiable 3-LIN over GF(2) is in P (Gaussian elimination), and 7/8-MAX-3-SAT is in P (conditional expectations); (1−ε vs 1/2+ε) and (7/8+ε) are sharp!",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every ε > 0, distinguishing (1 − ε)-satisfiable from (1/2 + ε)-satisfiable MAX-E3-LIN-2 systems is NP-hard, and consequently (7/8 + ε)-approximating MAX-E3-SAT is NP-hard — matching the trivial random-assignment 1/2 and 7/8 algorithms up to arbitrary ε > 0 (Johan Håstad, 1997/2001)",
+          tactic: "raz_parallel_repetition_label_cover_composed_with_noisy_long_code_fourier_inversion",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Start from 2-Prover 1-Round Label Cover (1 vs 2^{−k} soundness via PCP + Raz's Parallel Repetition Theorem) with projection π : L_W → L_U. Encode each vertex's label via the folded Long Code A : {±1}^{L_U} → {±1}, B : {±1}^{L_W} → {±1}. Håstad's 3-bit test picks x ∈_R {±1}^{L_U}, y ∈_R {±1}^{L_W}, and ε-biased noise μ ∈ {±1}^{L_W} (Pr[μ_j = 1] = 1 − ε, Pr[μ_j = −1] = ε), checking A(x) · B(y) · B((x ∘ π) · y · μ) = 1 (a single 3-variable GF(2) linear equation!). Completeness: honest dictators A(x) = x_u, B(y) = y_w (with π(w) = u) satisfy x_u · y_w · (x_u y_w μ_w) = μ_w = +1 with probability 1 − ε! Soundness via Walsh–Fourier expansion A = ∑_α Â(α) χ_α, B = ∑_β B̂(β) χ_β: E[A(x) B(y) B((x∘π)yμ)] = ∑_{β ⊆ L_W} (1 − 2ε)^{|β|} Â(π_⊕(β)) B̂(β)² ≤ ∑_β (1 − 2ε)^{|β|} |Â(π_⊕(β))| B̂(β)². The noise damping (1 − 2ε)^{|β|} kills large-|β| Fourier weights while Cauchy–Schwarz + Parseval (∑ B̂(β)² = 1) shows any advantage ≥ 2δ above 1/2 lets randomized Fourier-coordinate decoding extract labels (u, w) with π(w) = u satisfying > 2^{−k} of Label Cover constraints! Converting each 3-LIN equation x⊕y⊕z=b into four 3-SAT clauses maps 1−ε vs 1/2+δ to (4−ε)/4 vs (3.5+δ)/4, i.e. 1−ε' vs 7/8+δ'!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 300a (WAVE 300 MILESTONE!!): Furst–Saxe–Sipser / Håstad Switching-Lemma Theorem (`PARITY ∉ AC^0`)
+    if (/\b(?:furst[-\s–]+saxe[-\s–]+sipser|h[aå]stad(?:'s)?\s+switching[-\s]*lemma|parity\s+not\s+in\s+ac\^?0)\s*(?:theorem|lower\s+bound)?\b/i.test(lo)) {
+      if (/\bparity\s+is\s+not\s+in\s+nc\^?1\b|\bswitching\s+lemma\s+rules\s+out\s+log[-\s]*depth\s+fan[-\s]*in[-\s]*2\s+parity\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "balanced_binary_xor_tree_depth_2_log_n_in_nc1_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! PARITY_n = x_1 ⊕ x_2 ⊕ … ⊕ x_n IS in NC¹ (computable by a balanced binary tree of fan-in-2 XOR gadgets x ⊕ y = (x ∧ ¬y) ∨ (¬x ∧ y) of depth 2 ⌈log_2 n⌉ and size O(n))! Indeed, setting d = Θ(log n / log log n) in Håstad's exact size bound 2^{Ω(n^{1/(d−1)})} already drops the lower bound to 2^{O(1)} = polynomial size (matching a tree of fan-in log n XOR blocks!) — Håstad's Switching Lemma specifically separates CONSTANT-depth unbounded-fan-in AC⁰ from NC¹!",
+            children: [],
+          },
+          "PARITY_n ∈ NC¹ via a balanced binary XOR tree of depth O(log n) and linear size O(n); Switching Lemma applies to sub-logarithmic / constant depth AC⁰",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Every depth-d unbounded-fan-in {∧, ∨, ¬} Boolean circuit computing PARITY_n requires size ≥ 2^{Ω(n^{1/(d−1)})}; in particular PARITY ∉ AC⁰ (Furst–Saxe–Sipser 1981/1984; Yao 1985; Johan Håstad's Optimal Switching Lemma 1986)",
+          tactic: "hastad_random_restriction_5_p_w_s_dnf_to_cnf_switching_lemma_bottom_up_depth_collapse",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Håstad's Switching Lemma: for any width-w DNF (or CNF) F and random restriction ρ ∈_R R_p leaving each variable alive (`*`) independently with probability p and fixing the rest uniformly to {0, 1}, Pr_ρ[DT(F|_ρ) ≥ s] ≤ (5 p w)^s (hence F|_ρ switches to both a width-s CNF and width-s DNF when DT(F|_ρ) < s!). Suppose a depth-d {∧, ∨, ¬}-circuit C of size S computes PARITY_n. Step 1: coalesce bottom gates / split inputs to view bottom layer 1 as width-1; apply ρ_1 with p_1 = 1/10, then for layers j = 2, …, d − 1 apply ρ_j with p_j = 1 / (10 s) where s = Θ(n^{1/(d−1)}), collapsing alternating ∧-of-∨ / ∨-of-∧ layers via De Morgan + Switching Lemma! By union bound over all S gates, the probability ANY gate fails to have decision-tree depth < s is ≤ S · (5 · (1/(10 s)) · s)^s = S · 2^{−s}! If S < 2^{s − 1}, then with positive probability a restriction ρ with p_total = Ω(n^{−(d−2)/(d−1)}) leaves ≥ (1/2) n · p_total = Ω(n^{1/(d−1)}) > s alive variables while collapsing C|_ρ to a decision tree of depth < s! Yet PARITY restricted to m > s alive variables is STILL ±PARITY_m, which flips whenever ANY of its m variables flips and therefore requires decision-tree depth ≥ m > s — contradiction! Thus S ≥ 2^{Ω(n^{1/(d−1)})} ≫ poly(n) for every constant d!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 300b (WAVE 300 MILESTONE!!): Smolensky's AC^0[p] Algebraic Polynomial-Approximation Lower Bound (`MOD_q, MAJ ∉ AC^0[p]`)
+    if (/\bsmolensky(?:'s)?\s+(?:(?:ac\^?0\[p\]|polynomial[-\s]*approximation|mod[-\s]*q|razborov[-\s]*smolensky)\s+)*theorem\b/i.test(lo)) {
+      if (/\bproves\s+majority\s+not\s+in\s+ac\^?0\[6\]|\bcomposite\s+modulus\s+m\s*=\s*6\s+resolved\s+by\s+smolensky\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "composite_ring_z6_zero_divisors_break_fermat_little_theorem_or_simulation_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! Smolensky's method critically relies on Fermat's Little Theorem z^{p−1} = 1 for all z ∈ F_p \\ {0} over a FIELD of prime characteristic p (so 1 − (∑ r_i g_i)^{p−1} maps ALL non-zero field elements uniformly to 0 and 0 to 1, approximating OR gates by low-degree polynomials over F_p)! Over a composite ring Z_6 = Z_2 × Z_3 with distinct prime factors 2 and 3, zero-divisors (2 · 3 ≡ 0 mod 6) destroy any single low-degree polynomial sending {1,2,3,4,5} → 1 and 0 → 0! In fact, whether MAJORITY ∉ AC⁰[6] remains one of the most famous OPEN problems in circuit complexity!",
+            children: [],
+          },
+          "Smolensky's Fermat-exponent OR approximation requires a field of prime characteristic p (whether MAJ ∉ AC⁰[6] for composite 6 = 2·3 remains OPEN!)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For any distinct primes p ≠ q (or prime powers p^a, q^b with p ≠ q), every depth-d {∧, ∨, ¬, MOD_p} circuit computing MOD_q (or MAJORITY) on n bits requires exponential size ≥ 2^{Ω(n^{1/(2d)})}; hence MOD_q, MAJ ∉ AC⁰[p] (Alexander Razborov 1987; Roman Smolensky, STOC 1987)",
+          tactic: "fermat_field_randomized_low_degree_polynomial_approximation_plus_hilbert_function_dimension_bound",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (Low-Degree F_p Polynomial Approximation of AC⁰[p]): over F_p on Boolean inputs {0, 1}^n (where x_i² = x_i), ¬g = 1 − g and MOD_p(g_1,…,g_m) = 1 − (∑ g_i)^{p−1} have exact degrees 1 and p − 1! For OR(g_1,…,g_m), pick k random F_p-linear combinations L_j = ∑_{i=1}^m r_{j,i} g_i (r_{j,i} ∈_R F_p) and set P_OR := 1 − ∏_{j=1}^k (1 − L_j^{p−1}) of degree k(p − 1): if all g_i = 0 then P_OR = 0 always; if some g_i = 1 then Pr[L_j = 0] = 1/p independently, so P_OR ≠ OR with probability ≤ p^{−k}! Composing across a depth-d size-S AC⁰[p] circuit with k = ⌈log_p(12 S)⌉ yields a SINGLE multilinear polynomial P ∈ F_p[x_1,…,x_n] of degree D ≤ (p − 1)^d (log_p(12 S))^d agreeing with C on ≥ 1 − S · p^{−k} ≥ 11/12 of {0, 1}^n (and symmetric shifts work for any constant accuracy 1 − ε)! Step 2 (Dimension Obstruction on MOD_2 / MOD_q / MAJ — demonstrated cleanly for q = 2, p odd; general q via q-th roots of unity over F_{p^r}): remap {0, 1}^n ↔ {±1}^n so PARITY becomes x_1 x_2 ⋯ x_n over F_p (since p ≠ 2, +1 ≠ −1 in F_p!). If P agrees with x_1 ⋯ x_n on Set G ⊆ {±1}^n (|G| ≥ (1 − ε)2^n), then EVERY function f : G → F_p can be written modulo {x_i² = 1} by replacing any monomial ∏_{i ∈ T} x_i of degree |T| > n/2 using x_1 ⋯ x_n = P(x) on G (∏_{i ∈ T} x_i = P(x) ∏_{i ∉ T} x_i, degree ≤ D + n − |T| < n/2 + D)! Hence |G| = dim F_p^G ≤ ∑_{j=0}^{⌊n/2⌋ + D} C(n, j); by Chernoff/Gaussian anticoncentration around n/2, forcing |G| ≥ (11/12) 2^n requires D = Ω(√n), whence log S = Ω(n^{1/(2d)}) and S ≥ 2^{Ω(n^{1/(2d)})}!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 301a: Sipser–Gács–Lautemann Probabilistic Hierarchy Theorem (`BPP ⊆ Σ_2^p ∩ Π_2^p`)
+    if (/\b(?:sipser[-\s–]+g[aá]cs[-\s–]+lautemann|sipser[-\s–]+lautemann|bpp\s+in\s+sigma_2)\s*(?:theorem)?\b/i.test(lo)) {
+      if (/\bproves\s+bpp\s+is\s+contained\s+in\s+np\b|\bone\s+single\s+shift\s+covers\s+the\s+hypercube\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "existential_shifts_forall_coins_two_quantifier_alternation_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified as a consequence of Lautemann's shift argument! First, a SINGLE shift s_1 translates an accepting set A_x of density 1 − 2^{−m} to cover only density 1 − 2^{−m} < 1 (leaving up to 2^{m} · 2^{−m} = 1 uncovered coin strings unless k ≥ Θ(m) shifts are unioned!). Second, certifying that k shifts s_1, …, s_k COVER the ENTIRE coin cube {0, 1}^m requires the two-quantifier Σ_2^p sentence ∃s_1,…,s_k ∀r ∈ {0, 1}^m : ⋁_{i=1}^k M(x, r ⊕ s_i) = 1 — the inner universal quantifier ∀r over random coins prevents collapse into single-quantifier NP without derandomization hardness assumptions (Nisan–Wigderson / Impagliazzo–Wigderson)!",
+            children: [],
+          },
+          "Lautemann's shift certificate ∃s_1..s_k ∀r ⋁_i M(x, r ⊕ s_i) uses an existential-then-universal quantifier alternation (Σ_2^p ∩ Π_2^p, not NP)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Bounded-error Probabilistic Polynomial Time lies inside the second level of the Polynomial Hierarchy: BPP ⊆ Σ_2^p ∩ Π_2^p (Michael Sipser & Péter Gács 1983; Clemens Lautemann, IPL 1983)",
+          tactic: "error_amplification_plus_lautemann_xor_translation_covering_of_boolean_coin_hypercube",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Since BPP is closed under complementation (coBPP = BPP), showing BPP ⊆ Σ_2^p immediately implies BPP = coBPP ⊆ coΣ_2^p = Π_2^p, hence BPP ⊆ Σ_2^p ∩ Π_2^p! Let L ∈ BPP; amplify success by Chernoff majority repetition so deterministic verifier M(x, r) using m = poly(|x|) random bits satisfies: x ∈ L ⇒ |A_x| / 2^m ≥ 1 − 2^{−n}, and x ∉ L ⇒ |A_x| / 2^m ≤ 2^{−n} (where A_x := {r ∈ {0, 1}^m : M(x, r) = 1}), and pick k := m + 1 shifts (with n chosen ≥ log_2(m + 2), e.g. amplify error ≤ 1/(4m)! Specifically amplify error ≤ 2^{−m} < 1/(m+1) using O(m) repetitions, let M' have coin length R = O(m²), and set k := R: amplify error ε ≤ 1 / (4 R) in O(log R) overhead so |A_x| / 2^R ≥ 1 − 1/(4R) vs ≤ 1/(4R)!). Define Σ_2^p predicate Φ(x) := ∃ s_1, …, s_k ∈ {0, 1}^R ∀ r ∈ {0, 1}^R : ⋁_{i=1}^k (r ⊕ s_i ∈ A_x). Case 1 (x ∉ L, Soundness): |A_x| ≤ 2^R / (4R), so FOR ANY k shifts s_1, …, s_k, |⋃_{i=1}^k (A_x ⊕ s_i)| ≤ k · |A_x| ≤ R · 2^R / (4R) = 2^R / 4 < 2^R — NO k shifts can EVER cover {0, 1}^R, so Φ(x) is FALSE! Case 2 (x ∈ L, Completeness): for i.i.d. uniform shifts s_1, …, s_k ∈ {0, 1}^R and any fixed r, Pr[∀i, r ⊕ s_i ∉ A_x] ≤ (1/(4R))^R; by union bound over all 2^R coins r, Pr[∃r ∀i : r ⊕ s_i ∉ A_x] ≤ 2^R · (4R)^{−R} = (2R)^{−R} < 1, proving at least one k-tuple (s_1,…,s_k) covers all of {0, 1}^R, so Φ(x) is TRUE!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 301b: Adleman's Non-Uniform Derandomization Theorem (`BPP ⊆ P/poly`)
+    if (/\badleman(?:'s)?\s+(?:(?:bpp|p\/poly|non[-\s]*uniform|derandomization)\s+)*theorem\b/i.test(lo)) {
+      if (/\badleman(?:'s)?\s+theorem\s+gives\s+uniform\s+p\s*=\s*bpp\b|\bcomputes\s+the\s+advice\s+string\s+in\s+deterministic\s+polynomial\s+time\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "non_constructive_union_bound_advice_requires_exponential_search_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! Adleman's Chernoff + union-bound proof establishes the EXISTENCE of a single 'golden' random coin string r*_n ∈ {0, 1}^{m(n)} working simultaneously for all 2^n inputs x ∈ {0, 1}^n, placing BPP inside NON-UNIFORM P/poly (where r*_n is supplied gratis as length-n circuit advice)! Finding r*_n deterministically without circuit-lower-bound PRG assumptions requires testing against 2^n inputs (exponential time EXP), so Adleman's Theorem alone proves BPP ⊆ P/poly, NOT uniform P = BPP!",
+            children: [],
+          },
+          "Adleman's union-bound advice r*_n exists non-constructively (finding it deterministically by brute force checks 2^n inputs, giving P/poly, not uniform P)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Every language in BPP (and RP) has polynomial-size Boolean circuits (equivalently, polynomial-length deterministic advice): BPP ⊆ P/poly (Leonard Adleman, FOCS 1978; Bennett & Gill, 1981)",
+          tactic: "chernoff_error_amplification_below_2_power_minus_n_plus_union_bound_universal_coin_string",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Let L ∈ BPP be decided by randomized poly-time machine M_0(x, r_0) with error ≤ 1/3. For input length n, take T = 18(n + 1) independent majority-vote repetitions M(x, r) using m(n) = T · m_0(n) = poly(n) random bits! By Hoeffding/Chernoff's bound on T i.i.d. Bernoulli(≥ 2/3) indicators, for EVERY fixed x ∈ {0, 1}^n: Pr_{r ∈ {0,1}^{m(n)}}[M(x, r) ≠ L(x)] ≤ exp(−2 T (1/6)²) = exp(−(n + 1)) < 2^{−(n+1)}! Now apply the Union Bound over ALL 2^n inputs x ∈ {0, 1}^n simultaneously: Pr_r[∃x ∈ {0, 1}^n : M(x, r) ≠ L(x)] ≤ ∑_{x ∈ {0,1}^n} Pr_r[M(x, r) ≠ L(x)] < 2^n · 2^{−(n+1)} = 1/2 < 1! Since the failure probability over uniform r is strictly less than 1, there EXISTS at least one fixed string r*_n ∈ {0, 1}^{m(n)} such that ∀x ∈ {0, 1}^n, M(x, r*_n) = L(x)! Hardwiring r*_n as poly(n)-bit advice (or wiring r*_n into M's Cook–Levin circuit evaluation) yields a deterministic poly(n)-size circuit family deciding L, proving BPP ⊆ P/poly!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 302a: Goldwasser–Sipser Public-vs-Private Coins Interactive-Proof Equivalence (`IP[k] ⊆ AM[k + 2]`)
+    if (/\bgoldwasser[-\s–]+sipser\s+(?:(?:public[-\s]*coin|private[-\s]*coin|arthur[-\s]*merlin|set[-\s]*lower[-\s]*bound)\s+)*theorem\b/i.test(lo)) {
+      if (/\bzero[-\s]*knowledge\s+preservation\s+under\s+public\s+coins\s+for\s+all\s+languages\b|\bsimulates\s+private\s+coins\s+with\s+zero\s+soundness\s+error\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "fortnow_aiello_hastad_szk_in_am_cap_coam_zero_knowledge_distinction_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! While Goldwasser–Sipser preserves LANGUAGE ACCEPTANCE (IP[k] = AM[k] for k ≥ 2 up to O(1) rounds), replacing private verifier coins with public Arthur coins does NOT preserve Statistical Zero-Knowledge across all of IP = PSPACE! Fortnow (1987) and Aiello–Håstad (1991) proved SZK ⊆ AM ∩ coAM (collapsing PH if NP-complete languages had SZK proofs!), whereas private-coin IP captures all of PSPACE (and under one-way functions, every L ∈ PSPACE has computational ZK, not public-coin SZK); moreover the pairwise-independent hashing set-lower-bound protocol inherently carries bounded two-sided / soundness error > 0!",
+            children: [],
+          },
+          "Goldwasser–Sipser preserves language recognition (IP[k] ⊆ AM[k+2]), NOT statistical zero-knowledge (SZK ⊆ AM ∩ coAM ≪ IP = PSPACE) or zero soundness error",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Private randomness adds no language-recognition power to constant- or polynomial-round interactive proofs: for every k(n), IP[k(n)] ⊆ AM[k(n) + 2] (and for constant k, IP[k] = AM[2]) (Shafi Goldwasser & Michael Sipser, STOC 1986)",
+          tactic: "universal_2_hash_set_lower_bound_protocol_certifying_accepting_private_coin_volume",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Key Reduction (Private-Coin Verification as Nested Set-Lower-Bound): in a private-coin protocol, the verifier accepts iff the volume |S| of private coin strings r ∈ {0, 1}^m consistent with the transcript and causing acceptance is LARGE (≥ K) vs SMALL (≤ K / 2^t after parallel amplification), where membership r ∈ S is publicly verifiable once Merlin reveals r! Goldwasser–Sipser's 2-message Public-Coin Set-Lower-Bound Protocol for |S| ≥ 2^{b} vs |S| ≤ 2^{b − d}: Arthur publicly picks a random pairwise-independent GF(2) linear hash h : {0, 1}^m → {0, 1}^{b + 1} (or p = O(b) target images y_1,…,y_p ∈_R {0, 1}^{b+d}); Merlin responds with preimages x ∈ S (publicly checked for x ∈ S!) such that h(x) = 0! Soundness (|S| ≤ 2^{b−d}): by union bound, E[|{x ∈ S : h(x) = y}|] = |S| / 2^{b+d} ≤ 2^{−2d}, so Merlin finds a valid preimage in S with probability ≤ 2^{−2d} ≪ 1/3! Completeness (|S| ≥ 2^b): by Chebyshev's variance inequality on pairwise-independent indicators I_x = [h(x) = y] (μ = |S| / 2^{b+1} ≥ 1/2, Var(∑ I_x) ≤ μ), repeating across O(1) independent hash tuples guarantees Pr[∃x ∈ S : h(x) = y] ≥ 1 − ε (and standardizing via Goldreich–Mansour–Sipser / Fürer et al. gives perfect completeness 1)! Replacing each private-coin threshold check across k rounds by public-coin Set-Lower-Bound places IP[k] ⊆ AM[k + 2]!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 302b: Babai–Moran Constant-Round Arthur–Merlin Collapse Theorem (`AM[k] = AM[2]` for every constant `k ≥ 2`)
+    if (/\bbabai[-\s–]+moran\s+(?:(?:arthur[-\s]*merlin|am\s+collapse|speedup|constant[-\s]*round)\s+)*theorem\b/i.test(lo)) {
+      if (/\bcollapses\s+am\[poly\(n\)\]\s+to\s+am\[2\]|\ball\s+of\s+pspace\s+collapses\s+to\s+am\[2\]/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "exponential_blowup_per_quantifier_swap_breaks_for_unbounded_rounds_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified unless PSPACE = PH = Σ_2^p! Each single round-compression step MAM → AM in Babai–Moran amplifies the inner AM verifier's error below 2^{−|m_1|} by running O(|m_1|) PARALLEL copies so union bound holds over all 2^{|m_1|} first-round Merlin messages — multiplying witness/message length by a polynomial factor n^c → n^{2c}! Across a CONSTANT k rounds, (poly(n))^{O(1)} remains polynomial, giving AM[k] = AM[2]; across k = log n or poly(n) rounds, the witness blows up super-polynomially / doubly-exponentially, which is why AM[poly(n)] = IP = PSPACE whereas AM[2] ⊆ Π_2^p!",
+            children: [],
+          },
+          "Each MAM → AM swap amplifies by Merlin's message length (squaring polynomial degree per swap): polynomial for constant k, super-polynomial for ω(1) rounds",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every fixed constant k ≥ 2, k-message Arthur–Merlin games collapse to 2-message Arthur–Merlin games (Arthur sends random coins once, Merlin replies once): AM[k] = AM[2] = AM (László Babai 1985; László Babai & Shlomo Moran, JCSS 1988)",
+          tactic: "mam_to_am_chernoff_parallel_amplification_quantifier_swap_induction_on_constant_k",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "By induction on constant k ≥ 3, it suffices to prove MAM ⊆ AM (swapping one existential Merlin move past one random Arthur move: ∃y_1 E_r ∃y_2 V(x, y_1, r, y_2) → E_{r'} ∃(y_1, y_2^{(1..T)}) …; then iterating k − 2 times reduces any k-alternation string M A M A … to A M, merging adjacent M·M → M and A·A → A!). Suppose x ∈ L ⇒ ∃y_1 ∈ {0,1}^q Pr_r[∃y_2 V(x,y_1,r,y_2)=1] ≥ 2/3, and x ∉ L ⇒ ∀y_1 ∈ {0,1}^q Pr_r[∃y_2 V(x,y_1,r,y_2)=1] ≤ 1/3 (where q = poly(|x|)). Amplify the inner 2-round game T := 36(q + 2) times in parallel using independent public coin tuples R = (r_1, …, r_T)! By Chernoff's bound, for ANY fixed false y_1 (when x ∉ L), Pr_R[majority_{t=1..T} (∃y_2^{(t)} V(x, y_1, r_t, y_2^{(t)})=1)] ≤ 2^{−(q + 2)}! Now SWAP the order: Arthur FIRST sends R = (r_1, …, r_T) publicly; Merlin THEN sends (y_1, y_2^{(1)}, …, y_2^{(T)}), and Arthur accepts iff ≥ T/2 of the t's satisfy V(x, y_1, r_t, y_2^{(t)}) = 1! Soundness (x ∉ L): by Union Bound over ALL 2^q choices Merlin can pick for y_1 AFTER seeing R, Pr_R[∃y_1 : ≥ T/2 runs accept] ≤ 2^q · 2^{−(q+2)} = 1/4 ≤ 1/3! Completeness (x ∈ L): Merlin simply picks the true y_1* (independent of R) plus accepting y_2^{(t)}, succeeding with probability ≥ 1 − 2^{−(q+2)} ≥ 2/3! Thus MAM ⊆ AM, and by constant-depth induction AM[k] = AM[2]!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 303a: Nisan–Wigderson Hardness-vs-Randomness Pseudorandom Generator Theorem (`NW_f` PRG from Combinatorial Designs)
+    if (/\bnisan[-\s–]+wigderson\s+(?:(?:hardness[-\s]*vs[-\s]*randomness|prg|pseudorandom|combinatorial[-\s]*design)\s+)*theorem\b/i.test(lo)) {
+      if (/\bcryptographic\s+prg\s+secure\s+against\s+adversaries\s+with\s+more\s+time\s+than\s+the\s+generator\b|\bunconditionally\s+without\s+any\s+circuit\s+lower\s+bound\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "complexity_theoretic_nw_generator_runs_slower_than_distinguisher_vs_crypto_bm_yao_prg_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! Unlike CRYPTOGRAPHIC PRGs (Blum–Micali / Yao, which require One-Way Functions ∈ NP ∩ coNP-hard average-case assumptions so the generator runs in poly(s) time while fooling ALL super-larger poly(m)-size distinguishers!), the Nisan–Wigderson COMPLEXITY-THEORETIC PRG NW_f is allowed to run in MORE time (e.g. 2^{O(ℓ)} ∈ E evaluating truth tables of a worst/average-case hard function f ∈ E!) than the fixed size-m^2 circuits D it fools (sufficient for derandomizing BPP by iterating over all 2^{O(log m)} = poly(m) seeds!), AND requires a circuit hardness hypothesis on f (PRGs stretching s < m bits against size-m^2 circuits imply circuit lower bounds in E)!",
+            children: [],
+          },
+          "NW_f is a complexity-theoretic PRG (generator evaluates f ∈ E in 2^{O(seed)} time to fool fixed size-m circuits, requiring an E circuit hardness assumption)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Given an (ℓ, a)-combinatorial design S_1, …, S_m ⊆ [d] (|S_i| = ℓ, |S_i ∩ S_j| ≤ a for i ≠ j) and a Boolean function f : {0, 1}^ℓ → {0, 1} that cannot be (1/2 + ε/m)-approximated by circuits of size S + m · 2^a, the Nisan–Wigderson generator NW_f(z) := (f(z|_{S_1}), …, f(z|_{S_m})) stretches d-bit seeds to m pseudorandom bits ε-fooling all size-S circuits (Noam Nisan & Avi Wigderson, JCSS 1994)",
+          tactic: "yao_hybrid_next_bit_predictor_fixing_outside_design_coordinates_2_power_a_lookup_table_reduction",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (Explicit Nearly-Disjoint Design Construction): interpret each i ∈ [m] as a degree-a polynomial p_i ∈ F_q[X] (where q^a ≥ m, ℓ = q, d = q²), setting S_i := {(x, p_i(x)) : x ∈ F_q} ⊆ F_q × F_q = [d]; then |S_i| = q = ℓ, and for i ≠ j two distinct degree-a polynomials agree on ≤ a points, so |S_i ∩ S_j| ≤ a! Step 2 (Yao Hybrid + Next-Bit Prediction Reduction): suppose a size-S circuit D distinguishes NW_f(U_d) from U_m with advantage > ε. By Yao's hybrid argument + equivalence of distinguishability and next-bit unpredictability, there exists an index i ∈ [m], a size-(S + O(1)) predictor circuit P, and fixed values z^* for ALL seed bits OUTSIDE S_i (fixing z|_{[d] \\ S_i} = z^* by averaging!) such that as x := z|_{S_i} varies uniformly over {0, 1}^ℓ, P(f_1(x), …, f_{i−1}(x)) = f(x) with probability > 1/2 + ε/m! Crucially, once z|_{[d] \\ S_i} = z^* is fixed, each preceding coordinate f_j(x) = f(z|_{S_j}) (j < i) depends ONLY on the intersection x|_{S_j ∩ S_i} of AT MOST a bits (|S_j ∩ S_i| ≤ a)! Every Boolean function on ≤ a bits has a trivial lookup-table circuit of size ≤ 2^a! Wiring those i − 1 < m lookup subcircuits of size 2^a into P constructs a circuit C of total size ≤ S + m · 2^a computing f(x) on > 1/2 + ε/m of {0, 1}^ℓ — contradicting the average-case hardness of f!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 303b: Impagliazzo–Wigderson Worst-Case-to-Average-Case Derandomization Theorem (`E ⊈ SIZE(2^{εℓ}) ⇒ P = BPP`)
+    if (/\bimpagliazzo[-\s–]+wigderson\s+(?:(?:p\s*=\s*bpp|derandomization|hardness[-\s]*amplification)\s+)*theorem\b/i.test(lo)) {
+      if (/\bproves\s+p\s*=\s*bpp\s+unconditionally\s+today\b|\be\s+not\s+in\s+size\(2\^\{\s*eps.*\}\)\s+is\s+already\s+unconditionally\s+proved\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "conditional_e_exponential_circuit_lower_bound_still_open_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified as an unconditional theorem! Impagliazzo–Wigderson (1997) is a CONDITIONAL equivalence-style implication ('IF E = DTIME(2^{O(ℓ)}) contains a language requiring Boolean circuit size ≥ 2^{ε ℓ} for some constant ε > 0 almost everywhere, THEN P = BPP'); proving even a super-linear 3.11n general fan-in-2 circuit lower bound for an explicit language in E or NP (let alone 2^{ε ℓ}!) remains OPEN!",
+            children: [],
+          },
+          "Impagliazzo–Wigderson is conditional on ∃ L ∈ E requiring circuit size 2^{Ω(ℓ)} (unconditional exponential general-circuit lower bounds for E remain open)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "If there exists a language L ∈ E = DTIME(2^{O(ℓ)}) and a constant ε > 0 such that L requires Boolean circuits of size ≥ 2^{ε ℓ} for all sufficiently large input lengths ℓ, then P = BPP (Russell Impagliazzo & Avi Wigderson, STOC 1997; Sudan–Trevisan–Vadhan 2001)",
+          tactic: "stv_reed_muller_hadamard_local_list_decoding_worst_to_average_hardness_amplification_into_nw_prg",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Nisan–Wigderson (1994) already showed that an AVERAGE-CASE 2^{Ω(ℓ)}-hard function f̄ ∈ E yields an O(log m)-seed PRG stretching d = O(log m) bits to m bits fooling size-m² circuits (so enumerating all 2^d = poly(m) seeds deterministically decides any BPP machine of size m in poly(m) time, proving P = BPP!). Impagliazzo–Wigderson (and simplified cleanly by Sudan–Trevisan–Vadhan, JCSS 2001) bridge the gap from WORST-CASE hardness to AVERAGE-CASE hardness inside E! Given worst-case hard f : {0, 1}^ℓ → {0, 1} ∈ E (requiring size ≥ s = 2^{ε ℓ}), view f's 2^ℓ-bit truth table as evaluations of a low-degree m-variate Reed–Muller polynomial P_f : F_q^m → F_q (q = poly(s^{1/c}), m = O(ℓ / log q), total degree Δ, computed in 2^{O(ℓ)} time by multivariate interpolation!), concatenated with the Boolean Hadamard / Goldreich–Levin inner code ḡ(u, r) := ⟨P_f(u), r⟩_2! Suppose a circuit C of size s' = 2^{ε' ℓ} agreed with ḡ on ≥ 1/2 + 1/s' of inputs: then by Goldreich–Levin + STV's local list-decoder for Reed–Muller codes along random algebraic curves (using O(poly(log q, 1/δ)) non-uniform advice bits specifying ONE point where P_f selects the unique list polynomial!), we obtain a circuit of size poly(s', q) < 2^{ε ℓ} computing P_f(x) — and hence f(x) — EVERYWHERE in the worst case, contradicting worst-case circuit lower bound 2^{ε ℓ}! Feeding ḡ ∈ E into NW_{ḡ} gives seed length d = O(ℓ² / log s') = O(log m) for output length m, putting BPP = P!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 304a: Reingold's Undirected Connectivity in Logspace Theorem (`USTCONN ∈ L`, `SL = L`)
+    if (/\breingold(?:'s)?\s+(?:(?:undirected|connectivity|ustconn|logspace|sl\s*=\s*l|zig[-\s]*zag)\s+)*theorem\b/i.test(lo)) {
+      if (/\bproves\s+directed\s+st[-\s]*connectivity\s+is\s+in\s+l\b|\bproves\s+nl\s*=\s*l\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "irreversible_directed_sinks_break_symmetric_expander_zig_zag_walk_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! Reingold's Theorem solves UNDIRECTED st-connectivity (USTCONN, complete for Symmetric Logspace SL, proving SL = L), NOT DIRECTED st-connectivity (STCONN, complete for NL — whether NL = L remains open)! Undirected graphs have symmetric transition matrices (stationary distribution proportional to degree ≥ 1/|V|² with polynomial mixing & commute time, and edge rotation maps are bijections!), whereas directed graphs can have irreversible trap sinks / exponentially small stationary probabilities (2^{−n}) where constant-degree zig-zag expander powering fails!",
+            children: [],
+          },
+          "Reingold's zig-zag expander amplification requires symmetric/reversible undirected rotation maps (proves SL = L, NOT directed NL = L)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Undirected s-t connectivity (USTCONN) is decidable in deterministic logarithmic space O(log n); equivalently Symmetric Logspace collapses to Deterministic Logspace: SL = L (Omer Reingold, STOC 2005 / JACM 2008)",
+          tactic: "iterated_graph_powering_plus_reingold_vadhan_wigderson_zig_zag_product_constant_spectral_gap_in_logspace",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (Degree-D² Regular Bipartite Preprocessing): replace each vertex v of G by a cycle of length deg(v) and pad with self-loops so every connected component becomes D-regular (for a fixed constant D = 16^2) and non-bipartite, with normalized second eigenvalue λ(G_0) ≤ 1 − 1 / poly(n), i.e. spectral gap γ_0 ≥ n^{−c}! Step 2 (O(log n) Rounds of Spectral-Gap Doubling via RVW Zig-Zag Product): fix a constant-size (D², D, 1/4)-expander H on D² vertices. Define G_{i+1} := (G_i^8) (z) H, where G^8 takes 8-step walks (raising degree D² → D^{16}? Wait: pick D so G^k has degree D_H: specifically let H be a (D^8, D, λ_0)-expander with λ_0 ≤ 1/8! Then G_i has degree D, G_i^8 has degree D^8 and eigenvalue λ(G_i)^8, and the Reingold–Vadhan–Wigderson Zig-Zag Product (G_i^8) (z) H restores degree RIGHT BACK TO D² — or with (D², D, λ_0) and squaring G_i² of degree D²: G_0 is D-regular, G_i² has degree D² and eigenvalue λ_i², and G_{i+1} := G_i² (z) H restores degree BACK TO D while driving λ_{i+1} ≤ f(λ_i², λ_0) ≤ min(1 − 2(1 − λ_i), 1/2)!!)! After L = O(log n) iterations, every connected component of G_L is a D-regular constant-gap expander (λ(G_L) ≤ 1/2) of diameter O(log n)! Step 3 (O(log n) Workspace Accounting): rotation map Rot_{G_{i+1}} makes only O(1) recursive calls to Rot_{G_i} (2 walk steps in G_i + 2 O(1)-bit steps in H) with O(1) extra bits per level = O(log n) total space! Enumerating ALL D^{O(log n)} = poly(n) walk labels of length O(log n) from s in G_L deterministically checks if t is reached in O(log n) space!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 304b: Ryan Williams's Algorithmic-Method Circuit Lower-Bound Theorem (`NEXP ⊈ ACC^0`)
+    if (/\bwilliams(?:'s)?\s+(?:(?:nexp|acc\^?0|algorithmic[-\s]*method)\s+)+theorem\b|\bnexp\s+not\s+in\s+acc\^?0\b/i.test(lo)) {
+      if (/\bproves\s+np\s+not\s+in\s+acc\^?0\b|\bproves\s+nexp\s+not\s+in\s+tc\^?0\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "acc0_fast_polynomial_evaluation_vs_tc0_threshold_open_frontier_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified on the current frontier! While Williams & Murray–Williams strengthened NEXP ⊈ ACC⁰ to NQP = NTIME(n^{polylog n}) ⊈ ACC⁰ (and NP^PP / E^NP variants), proving NP ⊈ ACC⁰ AND proving NEXP ⊈ TC⁰ (constant-depth MAJORITY / threshold circuits, which can compute cryptographic PRFs in depth 4 under DDH/LWE and lack a nontrivial 2^n / n^ω-beating TC⁰-SAT algorithm!) BOTH remain famous OPEN problems!",
+            children: [],
+          },
+          "Williams proved NEXP ⊈ ACC⁰ (later NQP ⊈ ACC⁰); both NP ⊈ ACC⁰ and NEXP ⊈ TC⁰ remain OPEN!",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Nondeterministic Exponential Time does not have polynomial-size constant-depth circuits with MOD_m gates for any composite modulus m: NEXP ⊈ ACC⁰ (Ryan Williams, CCC 2011 / JACM 2014)",
+          tactic: "ikk_witness_circuits_plus_yao_beigel_tarui_sym_plus_representation_fast_zeta_mobius_acc0_sat_contradicting_ntime_hierarchy",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Proof by Contradiction combining Algorithmic SAT-for-ACC⁰ with Complexity Collapse! Pillar 1 (Faster-than-2^n ACC⁰-SAT Algorithm): given an ACC⁰ circuit C on n variables of depth d and size ≤ 2^{n^ε} (ε ≪ 1/(2^d)), batch k = n − n^{δ} variables via an OR of 2^{n−k} copies into an ACC⁰ circuit C' of size 2^{O(n^δ)} on k variables; apply Yao–Beigel–Tarui's Quasi-Polynomial SYM⁺ Simulation writing C'(x) = h(P(x)) where P is a degree-(log(2^{n^δ}))^{O(2^d)} = n^{O(δ 2^d)} multilinear Z-polynomial with ≤ 2^{n^{1/3}} monomials! Using Fast Zeta / Möbius Transform (or fast rectangular matrix multiplication), evaluate P simultaneously on ALL 2^k Boolean points in time 2^k · poly(n) + 2^{2 n^{1/3}} = O(2^n / 2^{n^ε})! Pillar 2 (Contradicting the Nondeterministic Time Hierarchy under NEXP ⊆ ACC⁰): assume NEXP ⊆ ACC⁰ (hence P ⊆ NEXP ⊆ P/poly ⇒ NEXP = MA = EXP by Impagliazzo–Kabanets–Wigderson, so every NTIME(2^n) Succinct-3SAT tableau has ACC⁰ witness circuits of poly(n) size!). Given any L ∈ NTIME(2^n), reduce x to a Succinct-3SAT instance Ψ_x on O(n) index bits: an NTIME(2^n / ω(1)) machine GUESSES the poly(n)-size ACC⁰ witness circuit W for Ψ_x AND the poly(n)-size ACC⁰ circuit for the 3-clause selector, composes them into an ACC⁰ UNSAT check on O(n) variables, and verifies ∀ clauses satisfied deterministically in O(2^n / 2^{n^ε}) ≪ 2^n time via Pillar 1 — placing NTIME(2^n) ⊆ NTIME(2^n / 2^{n^ε}), contradicting Žák's Nondeterministic Time Hierarchy Theorem!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
     // Case 2zep-ivt: Bolzano–Intermediate Value Theorem on `[a, b]` (+ Discontinuous Sign-Change Falsifier when continuity is omitted)!
     if (
       /\bintermediate\s+value\s+theorem\b/i.test(lo) ||

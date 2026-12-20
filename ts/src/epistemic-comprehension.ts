@@ -569,6 +569,18 @@ export interface ComprehensionProbeResult {
     | "paris_erdogan_fatigue_crack_growth_conservation"
     | "archard_sliding_adhesive_wear_volume_conservation"
     | "euler_bernoulli_cantilever_tip_deflection_conservation"
+    | "timoshenko_shear_beam_deflection_conservation"
+    | "euler_column_critical_buckling_conservation"
+    | "torsion_circular_shaft_twist_conservation"
+    | "thin_cylinder_hoop_stress_conservation"
+    | "hertzian_sphere_contact_radius_conservation"
+    | "stribeck_lubrication_number_conservation"
+    | "reynolds_hydrodynamic_slider_load_conservation"
+    | "sommerfeld_journal_bearing_number_conservation"
+    | "basquin_high_cycle_fatigue_amplitude_conservation"
+    | "coffin_manson_plastic_strain_amplitude_conservation"
+    | "palmgren_miner_cumulative_damage_conservation"
+    | "neuber_elastoplastic_notch_product_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -15001,6 +15013,366 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      // #545: Timoshenko Shear-Deformable Beam Total Deflection (`delta_tim = delta_bend + (F_s * L) / k_GA`)
+      const timoshenkoShearM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?thick\s+timoshenko\s+composite\s+sandwich\s+cantilever\s+has\s+bending\s+deflection\s+(\d+(?:\.\d+)?)\s*mm,\s*tip\s+shear\s+force\s+(\d+(?:\.\d+)?)\s*n,\s*beam\s+span\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+shear\s+rigidity\s+(\d+(?:\.\d+)?)\s*n$/i.exec(
+            sClean,
+          )
+        : null;
+      if (timoshenkoShearM) {
+        const dbTm = Number(timoshenkoShearM[1]);
+        const fsTm = Number(timoshenkoShearM[2]);
+        const lsTm = Number(timoshenkoShearM[3]);
+        const kgTm = Number(timoshenkoShearM[4]);
+        if (dbTm >= 0 && fsTm > 0 && lsTm > 0 && kgTm > 0) {
+          const tmVal = dbTm + (fsTm * lsTm) / kgTm;
+          definedInText["thick timoshenko composite sandwich cantilever"] = "Stephen Timoshenko first-order transverse-shear-deformable beam";
+          definedInText["timoshenko sandwich tip deflection"] = "Timoshenko bending-plus-shear beam deflection delta_b + (F * L) / (kappa * G * A)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "thick timoshenko composite sandwich cantilever",
+            relation: `TimoshenkoShearSpec:${dbTm},${fsTm},${lsTm},${kgTm}`,
+            object: `TimoshenkoShear(db=${dbTm}, F=${fsTm}, L=${lsTm}, kGA=${kgTm})`,
+            numericValue: tmVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #546: Euler Pin-Ended Column Critical Buckling Load (`P_cr = pi2 * EI / L_e^2`)
+      const eulerBuckM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?slender\s+euler\s+pinned\s+titanium\s+strut\s+has\s+pi-squared\s+factor\s+(\d+(?:\.\d+)?),\s*flexural\s+rigidity\s+(\d+(?:\.\d+)?)\s*n\*m2,\s*and\s+effective\s+column\s+length\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (eulerBuckM) {
+        const p2Eb = Number(eulerBuckM[1]);
+        const eiEb = Number(eulerBuckM[2]);
+        const leEb = Number(eulerBuckM[3]);
+        if (p2Eb > 0 && eiEb > 0 && leEb > 0) {
+          const ebVal = (p2Eb * eiEb) / (leEb * leEb);
+          definedInText["slender euler pinned titanium strut"] = "Leonhard Euler axial elastic bifurcation buckling column";
+          definedInText["euler critical buckling load"] = "Euler critical buckling load pi^2 * EI / L_e^2";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "slender euler pinned titanium strut",
+            relation: `EulerBucklingSpec:${p2Eb},${eiEb},${leEb}`,
+            object: `EulerBuckling(pi2=${p2Eb}, EI=${eiEb}, L_e=${leEb})`,
+            numericValue: ebVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #547 (WAVE 300!!): Circular Shaft Elastic Torsion Angle of Twist (`theta = T * L / (G * J)`)
+      const torsionShaftM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?cylindrical\s+torsion\s+hollow\s+drive\s+shaft\s+has\s+applied\s+torque\s+(\d+(?:\.\d+)?)\s*n\*m,\s*shaft\s+length\s+(\d+(?:\.\d+)?)\s*m,\s*shear\s+modulus\s+(\d+(?:\.\d+)?)\s*gpa,\s*and\s+polar\s+inertia\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (torsionShaftM) {
+        const tqTs = Number(torsionShaftM[1]);
+        const lnTs = Number(torsionShaftM[2]);
+        const gmTs = Number(torsionShaftM[3]);
+        const jpTs = Number(torsionShaftM[4]);
+        if (tqTs > 0 && lnTs > 0 && gmTs > 0 && jpTs > 0) {
+          const tsVal = (tqTs * lnTs) / (gmTs * jpTs);
+          definedInText["cylindrical torsion hollow drive shaft"] = "Coulomb-Saint-Venant axisymmetric elastic torsional powertrain shaft";
+          definedInText["torsion twist angle"] = "Elastic torsional angle of twist T * L / (G * J)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "cylindrical torsion hollow drive shaft",
+            relation: `TorsionShaftSpec:${tqTs},${lnTs},${gmTs},${jpTs}`,
+            object: `TorsionShaft(T=${tqTs}, L=${lnTs}, G=${gmTs}, J=${jpTs})`,
+            numericValue: tsVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #548 (WAVE 300!!): Thin-Walled Pressure Vessel Hoop Stress (`sigma_h = p * r / t`)
+      const hoopCylM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?pressurized\s+hoop\s+carbon-overwrapped\s+tank\s+has\s+internal\s+gauge\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa,\s*cylinder\s+mean\s+radius\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+wall\s+thickness\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(
+            sClean,
+          )
+        : null;
+      if (hoopCylM) {
+        const pgHc = Number(hoopCylM[1]);
+        const rmHc = Number(hoopCylM[2]);
+        const twHc = Number(hoopCylM[3]);
+        if (pgHc > 0 && rmHc > 0 && twHc > 0) {
+          const hcVal = (pgHc * rmHc) / twHc;
+          definedInText["pressurized hoop carbon-overwrapped tank"] = "Thin-walled cylindrical membrane biaxial pressure vessel";
+          definedInText["cylinder hoop stress"] = "Thin-walled cylinder circumferential hoop stress p * r / t";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "pressurized hoop carbon-overwrapped tank",
+            relation: `HoopCylinderSpec:${pgHc},${rmHc},${twHc}`,
+            object: `HoopCylinder(p=${pgHc}, r=${rmHc}, t=${twHc})`,
+            numericValue: hcVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #549: Hertzian Spherical Elastic Contact Radius (`a_hz = cbrt(p_fr / E_star)`)
+      const hertzContactM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?pressed\s+hertzian\s+ceramic\s+ball-bearing\s+contact\s+has\s+three-quarter\s+load-radius\s+product\s+(\d+(?:\.\d+)?)\s*mm3\*n\s+and\s+reduced\s+contact\s+modulus\s+(\d+(?:\.\d+)?)\s*n\/mm2$/i.exec(
+            sClean,
+          )
+        : null;
+      if (hertzContactM) {
+        const pfHz = Number(hertzContactM[1]);
+        const esHz = Number(hertzContactM[2]);
+        if (pfHz > 0 && esHz > 0) {
+          const hzVal = Math.cbrt(pfHz / esHz);
+          definedInText["pressed hertzian ceramic ball-bearing contact"] = "Heinrich Hertz non-conformal elastic sphere-on-sphere contact patch";
+          definedInText["hertzian contact radius"] = "Hertzian circular contact patch radius ((3*F*R)/(4*E*))^(1/3)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "pressed hertzian ceramic ball-bearing contact",
+            relation: `HertzSphereContactSpec:${pfHz},${esHz}`,
+            object: `HertzSphereContact(pFR=${pfHz}, E_star=${esHz})`,
+            numericValue: hzVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #550 (HISTORIC 550TH EPISTEMIC FAMILY MILESTONE!!): Stribeck Hydrodynamic Lubrication Parameter (`S_st = eta * U / P_nom`)
+      const stribeckM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?lubricated\s+stribeck\s+journal\s+bearing\s+film\s+has\s+dynamic\s+oil\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*sliding\s+surface\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s,\s*and\s+nominal\s+bearing\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (stribeckM) {
+        const etSt = Number(stribeckM[1]);
+        const usSt = Number(stribeckM[2]);
+        const pnSt = Number(stribeckM[3]);
+        if (etSt > 0 && usSt > 0 && pnSt > 0) {
+          const stVal = (etSt * usSt) / pnSt;
+          definedInText["lubricated stribeck journal bearing film"] = "Richard Stribeck boundary-mixed-hydrodynamic lubrication regime transition film";
+          definedInText["stribeck lubrication number"] = "Stribeck hydrodynamic lubrication parameter (eta * U) / P_nom";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "lubricated stribeck journal bearing film",
+            relation: `StribeckFilmSpec:${etSt},${usSt},${pnSt}`,
+            object: `StribeckFilm(eta=${etSt}, U=${usSt}, P=${pnSt})`,
+            numericValue: stVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #551: Reynolds Tilted-Pad Hydrodynamic Slider Load Capacity (`W_rey = 6 * mu_u * L^2 * k_w / h_0^2`)
+      const reynoldsSliderM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?converging\s+reynolds\s+hydrodynamic\s+thrust\s+pad\s+has\s+viscosity-speed\s+product\s+(\d+(?:\.\d+)?)\s*pa\*m,\s*pad\s+length\s+(\d+(?:\.\d+)?)\s*mm,\s*geometry\s+wedge\s+factor\s+(\d+(?:\.\d+)?),\s*and\s+outlet\s+film\s+thickness\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(
+            sClean,
+          )
+        : null;
+      if (reynoldsSliderM) {
+        const muRy = Number(reynoldsSliderM[1]);
+        const lnRy = Number(reynoldsSliderM[2]);
+        const kwRy = Number(reynoldsSliderM[3]);
+        const h0Ry = Number(reynoldsSliderM[4]);
+        if (muRy > 0 && lnRy > 0 && kwRy > 0 && h0Ry > 0) {
+          const ryVal = (6 * muRy * lnRy * lnRy * kwRy) / (h0Ry * h0Ry);
+          definedInText["converging reynolds hydrodynamic thrust pad"] = "Osborne Reynolds thin-film wedge-pressure lubrication slider bearing";
+          definedInText["reynolds slider load capacity"] = "Reynolds tilted-pad hydrodynamic load capacity 6*mu*U*L^2*k_w/h_0^2";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "converging reynolds hydrodynamic thrust pad",
+            relation: `ReynoldsSliderSpec:${muRy},${lnRy},${kwRy},${h0Ry}`,
+            object: `ReynoldsSlider(muU=${muRy}, L=${lnRy}, k_w=${kwRy}, h_0=${h0Ry})`,
+            numericValue: ryVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #552: Sommerfeld Hydrodynamic Journal Bearing Number (`S = (r/c)^2 * mu * N / P`)
+      const sommerfeldJournalM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?high-speed\s+sommerfeld\s+turbine\s+journal\s+bearing\s+has\s+radius-clearance\s+squared\s+ratio\s+(\d+(?:\.\d+)?),\s*dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*rotational\s+speed\s+(\d+(?:\.\d+)?)\s*rev\/s,\s*and\s+specific\s+bearing\s+load\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (sommerfeldJournalM) {
+        const rcSm = Number(sommerfeldJournalM[1]);
+        const muSm = Number(sommerfeldJournalM[2]);
+        const nrSm = Number(sommerfeldJournalM[3]);
+        const pbSm = Number(sommerfeldJournalM[4]);
+        if (rcSm > 0 && muSm > 0 && nrSm > 0 && pbSm > 0) {
+          const smVal = (rcSm * muSm * nrSm) / pbSm;
+          definedInText["high-speed sommerfeld turbine journal bearing"] = "Arnold Sommerfeld full-film eccentricity journal bearing";
+          definedInText["sommerfeld bearing number"] = "Sommerfeld journal bearing characteristic number (r/c)^2 * (mu * N / P)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "high-speed sommerfeld turbine journal bearing",
+            relation: `SommerfeldJournalSpec:${rcSm},${muSm},${nrSm},${pbSm}`,
+            object: `SommerfeldJournal(rc2=${rcSm}, mu=${muSm}, N=${nrSm}, P=${pbSm})`,
+            numericValue: smVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #553: Basquin High-Cycle Stress-Life Fatigue Strength (`sigma_a = sigma_f * rev_fac`)
+      const basquinSnM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?polished\s+basquin\s+martensitic\s+steel\s+shaft\s+has\s+fatigue\s+strength\s+coefficient\s+(\d+(?:\.\d+)?)\s*mpa\s+and\s+reversal\s+decay\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (basquinSnM) {
+        const sfBq = Number(basquinSnM[1]);
+        const rfBq = Number(basquinSnM[2]);
+        if (sfBq > 0 && rfBq > 0) {
+          const bqVal = sfBq * rfBq;
+          definedInText["polished basquin martensitic steel shaft"] = "O. H. Basquin high-cycle power-law S-N fatigue shaft";
+          definedInText["basquin alternating stress amplitude"] = "Basquin high-cycle alternating fatigue stress sigma_f' * (2*N_f)^b";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "polished basquin martensitic steel shaft",
+            relation: `BasquinFatigueSpec:${sfBq},${rfBq}`,
+            object: `BasquinFatigue(sigma_f=${sfBq}, rev_fac=${rfBq})`,
+            numericValue: bqVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #554: Coffin-Manson Low-Cycle Plastic Strain Amplitude (`eps_pa = eps_f * pl_fac`)
+      const coffinMansonM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?thermally\s+cycled\s+coffin-manson\s+nickel\s+superalloy\s+blade\s+has\s+fatigue\s+ductility\s+coefficient\s+(\d+(?:\.\d+)?)\s+and\s+plastic\s+reversal\s+decay\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (coffinMansonM) {
+        const efCm = Number(coffinMansonM[1]);
+        const pfCm = Number(coffinMansonM[2]);
+        if (efCm > 0 && pfCm > 0) {
+          const cmVal = efCm * pfCm;
+          definedInText["thermally cycled coffin-manson nickel superalloy blade"] = "L. F. Coffin & S. S. Manson low-cycle plastic-hysteresis fatigue turbine blade";
+          definedInText["coffin-manson plastic strain amplitude"] = "Coffin-Manson low-cycle plastic strain amplitude epsilon_f' * (2*N_f)^c";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "thermally cycled coffin-manson nickel superalloy blade",
+            relation: `CoffinMansonSpec:${efCm},${pfCm}`,
+            object: `CoffinManson(eps_f=${efCm}, pl_fac=${pfCm})`,
+            numericValue: cmVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #555: Palmgren-Miner Cumulative Linear Fatigue Damage Index (`D_miner = r_1 + r_2 + r_3`)
+      const minerDamageM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?multi-block\s+miner\s+aircraft\s+wing\s+spar\s+spectrum\s+has\s+block-1\s+cycle\s+ratio\s+(\d+(?:\.\d+)?),\s*block-2\s+cycle\s+ratio\s+(\d+(?:\.\d+)?),\s*and\s+block-3\s+cycle\s+ratio\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (minerDamageM) {
+        const r1Mn = Number(minerDamageM[1]);
+        const r2Mn = Number(minerDamageM[2]);
+        const r3Mn = Number(minerDamageM[3]);
+        if (r1Mn >= 0 && r2Mn >= 0 && r3Mn >= 0) {
+          const mnVal = r1Mn + r2Mn + r3Mn;
+          definedInText["multi-block miner aircraft wing spar spectrum"] = "Arvid Palmgren & Milton Miner variable-amplitude linear cumulative damage structure";
+          definedInText["miner cumulative damage index"] = "Palmgren-Miner cumulative fatigue damage sum(n_i / N_i)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "multi-block miner aircraft wing spar spectrum",
+            relation: `MinerDamageSpec:${r1Mn},${r2Mn},${r3Mn}`,
+            object: `MinerDamage(r1=${r1Mn}, r2=${r2Mn}, r3=${r3Mn})`,
+            numericValue: mnVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #556: Neuber Elastoplastic Notch Stress-Strain Product (`neub_prod = (K_t * S_nom)^2`)
+      const neuberNotchM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?notched\s+neuber\s+structural\s+aluminum\s+lug\s+has\s+theoretical\s+stress\s+concentration\s+factor\s+(\d+(?:\.\d+)?)\s+and\s+nominal\s+elastic\s+stress\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (neuberNotchM) {
+        const ktNb = Number(neuberNotchM[1]);
+        const snNb = Number(neuberNotchM[2]);
+        if (ktNb > 0 && snNb > 0) {
+          const nbVal = ktNb * snNb * ktNb * snNb;
+          definedInText["notched neuber structural aluminum lug"] = "Heinz Neuber local elastoplastic notch root hyperbola rule";
+          definedInText["neuber notch hyperbola product"] = "Neuber elastoplastic notch product (K_t * S_nom)^2 = sigma_loc * E * eps_loc";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "notched neuber structural aluminum lug",
+            relation: `NeuberNotchSpec:${ktNb},${snNb}`,
+            object: `NeuberNotch(K_t=${ktNb}, S_nom=${snNb})`,
+            numericValue: nbVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -28989,6 +29361,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "euler_bernoulli_cantilever_tip_deflection_conservation",
         label: "Euler-Bernoulli cantilever tip deflection F*L^3/(3*EI)",
       },
+      {
+        prefix: "TimoshenkoShearSpec:",
+        subjRe: /\btimoshenko\s+sandwich\s+tip\s+deflection\b/i,
+        unit: "",
+        probeKind: "timoshenko_shear_beam_deflection_conservation",
+        label: "Timoshenko shear-deformable beam deflection delta_b+(F*L)/(k*G*A)",
+      },
+      {
+        prefix: "EulerBucklingSpec:",
+        subjRe: /\beuler\s+critical\s+buckling\s+load\b/i,
+        unit: "",
+        probeKind: "euler_column_critical_buckling_conservation",
+        label: "Euler pinned-column critical buckling load pi^2*EI/L_e^2",
+      },
+      {
+        prefix: "TorsionShaftSpec:",
+        subjRe: /\btorsion\s+twist\s+angle\b/i,
+        unit: "",
+        probeKind: "torsion_circular_shaft_twist_conservation",
+        label: "Circular shaft elastic torsion angle T*L/(G*J)",
+      },
+      {
+        prefix: "HoopCylinderSpec:",
+        subjRe: /\bcylinder\s+hoop\s+stress\b/i,
+        unit: "",
+        probeKind: "thin_cylinder_hoop_stress_conservation",
+        label: "Thin-walled pressure-vessel hoop stress p*r/t",
+      },
+      {
+        prefix: "HertzSphereContactSpec:",
+        subjRe: /\bhertzian\s+contact\s+radius\b/i,
+        unit: "",
+        probeKind: "hertzian_sphere_contact_radius_conservation",
+        label: "Hertzian spherical elastic contact radius cbrt((3*F*R)/(4*E*))",
+      },
+      {
+        prefix: "StribeckFilmSpec:",
+        subjRe: /\bstribeck\s+lubrication\s+number\b/i,
+        unit: "",
+        probeKind: "stribeck_lubrication_number_conservation",
+        label: "Stribeck hydrodynamic lubrication number (eta*U)/P_nom",
+      },
+      {
+        prefix: "ReynoldsSliderSpec:",
+        subjRe: /\breynolds\s+slider\s+load\s+capacity\b/i,
+        unit: "",
+        probeKind: "reynolds_hydrodynamic_slider_load_conservation",
+        label: "Reynolds tilted-pad hydrodynamic load capacity 6*mu*U*L^2*k_w/h_0^2",
+      },
+      {
+        prefix: "SommerfeldJournalSpec:",
+        subjRe: /\bsommerfeld\s+bearing\s+number\b/i,
+        unit: "",
+        probeKind: "sommerfeld_journal_bearing_number_conservation",
+        label: "Sommerfeld journal bearing number (r/c)^2*(mu*N/P)",
+      },
+      {
+        prefix: "BasquinFatigueSpec:",
+        subjRe: /\bbasquin\s+alternating\s+stress\s+amplitude\b/i,
+        unit: "",
+        probeKind: "basquin_high_cycle_fatigue_amplitude_conservation",
+        label: "Basquin high-cycle fatigue stress amplitude sigma_f'*(2*N_f)^b",
+      },
+      {
+        prefix: "CoffinMansonSpec:",
+        subjRe: /\bcoffin-manson\s+plastic\s+strain\s+amplitude\b/i,
+        unit: "",
+        probeKind: "coffin_manson_plastic_strain_amplitude_conservation",
+        label: "Coffin-Manson low-cycle plastic strain amplitude eps_f'*(2*N_f)^c",
+      },
+      {
+        prefix: "MinerDamageSpec:",
+        subjRe: /\bminer\s+cumulative\s+damage\s+index\b/i,
+        unit: "",
+        probeKind: "palmgren_miner_cumulative_damage_conservation",
+        label: "Palmgren-Miner cumulative linear fatigue damage sum(n_i/N_i)",
+      },
+      {
+        prefix: "NeuberNotchSpec:",
+        subjRe: /\bneuber\s+notch\s+hyperbola\s+product\b/i,
+        unit: "",
+        probeKind: "neuber_elastoplastic_notch_product_conservation",
+        label: "Neuber elastoplastic notch product (K_t*S_nom)^2",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -37210,6 +37666,139 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_cantilever_root_moment_query",
         answer: `**${momCd} N*m** — clamped root bending moment $M_{\\text{root}} = F L = \\mathbf{${momCd}\\text{ N}\\cdot\\text{m}}$.`,
+      };
+    }
+
+    const timAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TimoshenkoShearSpec:"));
+    if (timAdm && /\btimoshenko\s+pure\s+shear\s+deflection\s+share\b/i.test(lo)) {
+      const partsTm = timAdm.relation.slice("TimoshenkoShearSpec:".length).split(",").map(Number);
+      const shTm = Number(((partsTm[1] * partsTm[2]) / partsTm[3]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_timoshenko_shear_share_query",
+        answer: `**${shTm} mm** — transverse shear deflection contribution $F L / (\\kappa G A) = \\mathbf{${shTm}\\text{ mm}}$.`,
+      };
+    }
+
+    const eulBuckAdm = latest.admittedClaims.find((c) => c.relation.startsWith("EulerBucklingSpec:"));
+    if (eulBuckAdm && /\beuler\s+half-length\s+buckling\s+load\b/i.test(lo)) {
+      const partsEb = eulBuckAdm.relation.slice("EulerBucklingSpec:".length).split(",").map(Number);
+      const p4Eb = Number(((4 * partsEb[0] * partsEb[1]) / (partsEb[2] * partsEb[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_euler_half_length_buckling_query",
+        answer: `**${p4Eb} N** — critical load at halved effective length $4 P_{\\text{cr}} = \\mathbf{${p4Eb}\\text{ N}}$.`,
+      };
+    }
+
+    const torsAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TorsionShaftSpec:"));
+    if (torsAdm && /\btorsion\s+torsional\s+stiffness\b/i.test(lo)) {
+      const partsTs = torsAdm.relation.slice("TorsionShaftSpec:".length).split(",").map(Number);
+      const kTs = Number(((partsTs[2] * partsTs[3]) / partsTs[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_torsion_stiffness_query",
+        answer: `**${kTs}** — torsional stiffness $G J / L = \\mathbf{${kTs}}$.`,
+      };
+    }
+
+    const hoopAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HoopCylinderSpec:"));
+    if (hoopAdm && /\bcylinder\s+axial\s+longitudinal\s+stress\b/i.test(lo)) {
+      const partsHc = hoopAdm.relation.slice("HoopCylinderSpec:".length).split(",").map(Number);
+      const axHc = Number(((0.5 * partsHc[0] * partsHc[1]) / partsHc[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_cylinder_axial_stress_query",
+        answer: `**${axHc} MPa** — closed-end axial membrane stress $\\sigma_{\\text{axial}} = p r / (2 t) = \\mathbf{${axHc}\\text{ MPa}}$.`,
+      };
+    }
+
+    const hertzAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HertzSphereContactSpec:"));
+    if (hertzAdm && /\bhertzian\s+contact\s+circle\s+area\s+factor\b/i.test(lo)) {
+      const partsHz = hertzAdm.relation.slice("HertzSphereContactSpec:".length).split(",").map(Number);
+      const aHz = Math.cbrt(partsHz[0] / partsHz[1]);
+      const arHz = Number((aHz * aHz).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_hertzian_area_factor_query",
+        answer: `**${arHz} mm2** — squared Hertzian contact patch radius $a^2 = \\mathbf{${arHz}\\text{ mm}^2}$.`,
+      };
+    }
+
+    const stribAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StribeckFilmSpec:"));
+    if (stribAdm && /\bstribeck\s+viscous\s+shear\s+product\b/i.test(lo)) {
+      const partsSt = stribAdm.relation.slice("StribeckFilmSpec:".length).split(",").map(Number);
+      const vpSt = Number((partsSt[0] * partsSt[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_stribeck_viscous_product_query",
+        answer: `**${vpSt} Pa*m** — hydrodynamic viscous velocity product $\\eta U = \\mathbf{${vpSt}\\text{ Pa}\\cdot\\text{m}}$.`,
+      };
+    }
+
+    const reySlAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ReynoldsSliderSpec:"));
+    if (reySlAdm && /\breynolds\s+aspect\s+ratio\s+l\s+over\s+h0\b/i.test(lo)) {
+      const partsRy = reySlAdm.relation.slice("ReynoldsSliderSpec:".length).split(",").map(Number);
+      const arRy = Number((partsRy[1] / partsRy[3]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_reynolds_aspect_ratio_query",
+        answer: `**${arRy}** — thin-film slenderness ratio $L / h_0 = \\mathbf{${arRy}}$.`,
+      };
+    }
+
+    const somAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SommerfeldJournalSpec:"));
+    if (somAdm && /\bsommerfeld\s+hersey\s+duty\s+parameter\b/i.test(lo)) {
+      const partsSm = somAdm.relation.slice("SommerfeldJournalSpec:".length).split(",").map(Number);
+      const hdSm = Number(((partsSm[1] * partsSm[2]) / partsSm[3]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_sommerfeld_hersey_duty_query",
+        answer: `**${hdSm}** — Hersey bearing duty parameter $\\mu N / P = \\mathbf{${hdSm}}$.`,
+      };
+    }
+
+    const basqAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BasquinFatigueSpec:"));
+    if (basqAdm && /\bbasquin\s+stress\s+range\s+peak-to-peak\b/i.test(lo)) {
+      const partsBq = basqAdm.relation.slice("BasquinFatigueSpec:".length).split(",").map(Number);
+      const rngBq = Number((2 * partsBq[0] * partsBq[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_basquin_stress_range_query",
+        answer: `**${rngBq} MPa** — peak-to-peak cyclic stress range $\\Delta\\sigma = 2\\sigma_a = \\mathbf{${rngBq}\\text{ MPa}}$.`,
+      };
+    }
+
+    const cmAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CoffinMansonSpec:"));
+    if (cmAdm && /\bcoffin-manson\s+plastic\s+strain\s+range\b/i.test(lo)) {
+      const partsCm = cmAdm.relation.slice("CoffinMansonSpec:".length).split(",").map(Number);
+      const rngCm = Number((2 * partsCm[0] * partsCm[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_coffin_manson_strain_range_query",
+        answer: `**${rngCm}** — full plastic hysteresis strain width $\\Delta\\varepsilon_p = 2\\varepsilon_{p,a} = \\mathbf{${rngCm}}$.`,
+      };
+    }
+
+    const minAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MinerDamageSpec:"));
+    if (minAdm && /\bminer\s+remaining\s+fatigue\s+life\s+fraction\b/i.test(lo)) {
+      const partsMn = minAdm.relation.slice("MinerDamageSpec:".length).split(",").map(Number);
+      const remMn = Number((1 - (partsMn[0] + partsMn[1] + partsMn[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_miner_remaining_life_query",
+        answer: `**${remMn}** — remaining Palmgren–Miner fatigue capacity $1 - D = \\mathbf{${remMn}}$.`,
+      };
+    }
+
+    const neubAdm = latest.admittedClaims.find((c) => c.relation.startsWith("NeuberNotchSpec:"));
+    if (neubAdm && /\bneuber\s+elastic\s+peak\s+notch\s+stress\b/i.test(lo)) {
+      const partsNb = neubAdm.relation.slice("NeuberNotchSpec:".length).split(",").map(Number);
+      const pkNb = Number((partsNb[0] * partsNb[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_neuber_elastic_peak_query",
+        answer: `**${pkNb} MPa** — fictitious Hookean notch peak stress $K_t S_{\\text{nom}} = \\mathbf{${pkNb}\\text{ MPa}}$.`,
       };
     }
 

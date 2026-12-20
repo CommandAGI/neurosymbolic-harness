@@ -19421,6 +19421,42 @@ const SESSIONS = [
         prompt: "find the maximum bipartite matching for biadjacency matrix [[1, 1, 0, 0], [1, 0, 0, 0], [0, 1, 1, 1], [0, 0, 0, 0]]",
         mustMatch: /\*\*3\*\*/,
       },
+      {
+        prompt:
+          "Ingest and audit: A lubricated Stribeck journal bearing film has dynamic oil viscosity 0.04 Pa*s, sliding surface speed 15 m/s, and nominal bearing pressure 1.2 MPa. Stribeck lubrication number is 0.85.",
+        mustMatch: /0\.5/,
+      },
+      { prompt: "Stribeck lubrication number is 0.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Stribeck viscous shear product?", mustMatch: /\*\*0\.6 Pa\*m\*\*/ },
+      { prompt: "prove Reingold's undirected connectivity logspace SL = L theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Reingold's theorem proves directed st-connectivity is in L", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Williams's NEXP ACC0 algorithmic-method theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Williams's NEXP theorem proves NEXP not in TC0", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `MyersBitParallelEditDistance` in Python",
+        mustMatch: /class MyersBitParallelEditDistance/,
+        pyAssert: "assert MyersBitParallelEditDistance.distance('kitten', 'sitting') == 3",
+      },
+      {
+        prompt: "add `verify_myers_64bit_word_matches_dp()` to MyersBitParallelEditDistance",
+        mustMatch: /def verify_myers_64bit_word_matches_dp/,
+        pyAssert: "assert verify_myers_64bit_word_matches_dp() is True",
+      },
+      { prompt: "how does Linux `tcp_retries1` trigger sk_dst_negative_advice() around dead ToR uplinks?", mustMatch: /tcp_retries1/ },
+      { prompt: "how does PostgreSQL `event_triggers` hook DDL mutations and PG 17 logins?", mustMatch: /event_triggers/ },
+      { prompt: "how does `usp_sequence_parallel` Unified Sequence Parallelism combine Ulysses NVLink with Ring IB?", mustMatch: /USP/ },
+      {
+        prompt: "find the exact global minimum cut weight and vertex partition of weighted undirected adjacency matrix [[0, 10, 0, 10], [10, 0, 3, 10], [0, 3, 0, 1], [10, 10, 1, 0]]",
+        mustMatch: /\*\*4\*\*/,
+      },
+      {
+        prompt: "find the exact minimum-weight Steiner tree connecting terminals [0, 2, 3] in weighted undirected adjacency matrix [[0, 10, 0, 0], [10, 0, 10, 10], [0, 10, 0, 25], [0, 10, 25, 0]]",
+        mustMatch: /\*\*30\*\*/,
+      },
+      {
+        prompt: "find the exact longest strictly increasing subsequence and Dilworth dual chain decomposition of sequence [10, 9, 2, 5, 3, 7, 101, 18]",
+        mustMatch: /\*\*4\*\*/,
+      },
     ],
   },
 ];

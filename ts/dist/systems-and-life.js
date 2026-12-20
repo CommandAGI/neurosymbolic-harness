@@ -8420,6 +8420,313 @@ function trySolveBipartiteMaximumMatching(prompt) {
             `• **Strong-Duality Optimality Certificate:** $|M^*| = |K_L| + |K_R| = ${matchSize}$ with $100\\%$ of bipartite edges covered`,
     };
 }
+function trySolveStoerWagnerGlobalMinCut(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem|python|implement|def|class)\b/i.test(lo) ||
+        !/\b(?:global\s+min(?:imum)?[-\s]*cut|stoer[-\s–]*wagner)\b/i.test(lo)) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const rawW = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const n = rawW.length;
+    if (n < 2 || n > 20)
+        return null;
+    if (rawW.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v) || v < 0)))
+        return null;
+    // Symmetrize undirected edge weights (zeroing self-loops)
+    const W = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => (i === j ? 0 : Math.max(rawW[i][j], rawW[j][i]))));
+    // Stoer-Wagner Maximum Adjacency Search (MAS) tracking supernode sets
+    const wWork = W.map((r) => [...r]);
+    const groups = Array.from({ length: n }, (_, i) => [i]);
+    const active = Array.from({ length: n }, (_, i) => i);
+    let bestCut = Infinity;
+    let bestSide = [];
+    while (active.length > 1) {
+        const m = active.length;
+        const inA = new Array(m).fill(false);
+        const conn = new Array(m).fill(0);
+        let prevIdx = -1;
+        let lastIdx = -1;
+        for (let step = 0; step < m; step++) {
+            let pick = -1;
+            for (let i = 0; i < m; i++) {
+                if (!inA[i] && (pick === -1 || conn[i] > conn[pick]))
+                    pick = i;
+            }
+            inA[pick] = true;
+            prevIdx = lastIdx;
+            lastIdx = pick;
+            for (let j = 0; j < m; j++) {
+                if (!inA[j])
+                    conn[j] += wWork[active[pick]][active[j]];
+            }
+        }
+        if (conn[lastIdx] < bestCut) {
+            bestCut = conn[lastIdx];
+            bestSide = [...groups[active[lastIdx]]].sort((a, b) => a - b);
+        }
+        const u = active[prevIdx];
+        const v = active[lastIdx];
+        groups[u] = [...groups[u], ...groups[v]];
+        for (const x of active) {
+            if (x !== u && x !== v) {
+                wWork[u][x] += wWork[v][x];
+                wWork[x][u] = wWork[u][x];
+            }
+        }
+        active.splice(lastIdx, 1);
+    }
+    if (!Number.isFinite(bestCut) || bestSide.length === 0 || bestSide.length === n)
+        return null;
+    const sideSet = new Set(bestSide);
+    const otherSide = Array.from({ length: n }, (_, i) => i).filter((i) => !sideSet.has(i));
+    // Fail-closed cut weight recomputation + exhaustive 2^(n-1)-1 subset optimality check (for n <= 16)
+    let verifyCut = 0;
+    for (const u of bestSide) {
+        for (const v of otherSide)
+            verifyCut += W[u][v];
+    }
+    if (Math.abs(verifyCut - bestCut) > 1e-9)
+        return null;
+    if (n <= 16) {
+        const halfMasks = 1 << (n - 1);
+        for (let mask = 1; mask < halfMasks; mask++) {
+            let cut = 0;
+            for (let i = 0; i < n; i++) {
+                const inS = (mask & (1 << i)) !== 0;
+                for (let j = i + 1; j < n; j++) {
+                    const jInS = (mask & (1 << j)) !== 0;
+                    if (inS !== jInS)
+                        cut += W[i][j];
+                }
+            }
+            if (cut + 1e-9 < bestCut)
+                return null; // Fail-closed if suboptimal!
+        }
+    }
+    const cutValDisp = Number.isInteger(bestCut) ? `${bestCut}` : bestCut.toFixed(4);
+    return {
+        handled: true,
+        route: "math:global_min_cut_stoer_wagner",
+        answer: `**Stoer–Wagner Exact Global Minimum Cut** ($${n}$-vertex weighted undirected graph):\n\n` +
+            `• **Global Minimum Cut Weight ($\\lambda(G)$):** **${cutValDisp}**\n` +
+            `• **Optimal Cut Partition:** \`[${bestSide.join(", ")}]\` vs \`[${otherSide.join(", ")}]\`\n` +
+            `• **Optimality Certificate:** Cut sum verified ($\\sum_{u \\in S^*, v \\notin S^*} w_{uv} = ${cutValDisp}$)` +
+            (n <= 16 ? ` and exhaustively certified minimal across all $${(1 << (n - 1)) - 1}$ non-trivial cuts` : ""),
+    };
+}
+function trySolveExactSteinerTree(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem|python|implement|def|class)\b/i.test(lo) ||
+        !/\bsteiner\s+tree\b/i.test(lo)) {
+        return null;
+    }
+    const termM = /\bterminals?\s*\[\s*(\d+(?:\s*,\s*\d+)*)\s*\]/i.exec(prompt);
+    const matM = /\[\s*(\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!termM || !matM)
+        return null;
+    const terminals = [...new Set(termM[1].split(",").map((v) => Number(v.trim())))].sort((a, b) => a - b);
+    const rawW = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const n = rawW.length;
+    if (n < 2 || n > 16 || terminals.length < 2)
+        return null;
+    if (rawW.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v) || v < 0)))
+        return null;
+    if (terminals.some((t) => !Number.isInteger(t) || t < 0 || t >= n))
+        return null;
+    const W = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => {
+        if (i === j)
+            return 0;
+        const a = rawW[i][j];
+        const b = rawW[j][i];
+        if (a > 0 && b > 0)
+            return Math.min(a, b);
+        return Math.max(a, b);
+    }));
+    const termSet = new Set(terminals);
+    const nonTerminals = Array.from({ length: n }, (_, i) => i).filter((i) => !termSet.has(i));
+    if (nonTerminals.length > 14)
+        return null;
+    // Prim's MST on induced subgraph G[verts] (treating 0 off-diagonal as absent edge)
+    const mstOnInduced = (verts) => {
+        const k = verts.length;
+        const inTree = new Array(k).fill(false);
+        const minW = new Array(k).fill(Infinity);
+        const parent = new Array(k).fill(-1);
+        minW[0] = 0;
+        let total = 0;
+        const edges = [];
+        for (let step = 0; step < k; step++) {
+            let pick = -1;
+            for (let i = 0; i < k; i++) {
+                if (!inTree[i] && (pick === -1 || minW[i] < minW[pick]))
+                    pick = i;
+            }
+            if (pick === -1 || !Number.isFinite(minW[pick]))
+                return null;
+            inTree[pick] = true;
+            total += minW[pick];
+            if (parent[pick] !== -1) {
+                edges.push([verts[parent[pick]], verts[pick], minW[pick]]);
+            }
+            const u = verts[pick];
+            for (let j = 0; j < k; j++) {
+                if (!inTree[j]) {
+                    const w = W[u][verts[j]];
+                    if (w > 0 && w < minW[j]) {
+                        minW[j] = w;
+                        parent[j] = pick;
+                    }
+                }
+            }
+        }
+        return { cost: total, edges };
+    };
+    let bestCost = Infinity;
+    let bestHubs = [];
+    let bestEdges = [];
+    const totalHubMasks = 1 << nonTerminals.length;
+    for (let mask = 0; mask < totalHubMasks; mask++) {
+        const hubs = [];
+        for (let b = 0; b < nonTerminals.length; b++) {
+            if ((mask & (1 << b)) !== 0)
+                hubs.push(nonTerminals[b]);
+        }
+        const res = mstOnInduced([...terminals, ...hubs]);
+        if (res && (res.cost + 1e-9 < bestCost || (Math.abs(res.cost - bestCost) <= 1e-9 && hubs.length < bestHubs.length))) {
+            bestCost = res.cost;
+            bestHubs = hubs;
+            bestEdges = res.edges;
+        }
+    }
+    if (!Number.isFinite(bestCost))
+        return null;
+    // Fail-closed connectivity + edge-sum verification across all terminals!
+    const edgeSum = bestEdges.reduce((acc, e) => acc + e[2], 0);
+    if (Math.abs(edgeSum - bestCost) > 1e-9)
+        return null;
+    const reach = new Set([terminals[0]]);
+    let grew = true;
+    while (grew) {
+        grew = false;
+        for (const [u, v, w] of bestEdges) {
+            if (W[u][v] <= 0 || Math.abs(W[u][v] - w) > 1e-9)
+                return null;
+            if (reach.has(u) && !reach.has(v)) {
+                reach.add(v);
+                grew = true;
+            }
+            else if (reach.has(v) && !reach.has(u)) {
+                reach.add(u);
+                grew = true;
+            }
+        }
+    }
+    if (terminals.some((t) => !reach.has(t)))
+        return null;
+    const costDisp = Number.isInteger(bestCost) ? `${bestCost}` : bestCost.toFixed(4);
+    const edgeDisp = bestEdges.map(([u, v, w]) => `(${u}-${v}: ${w})`).join(", ");
+    return {
+        handled: true,
+        route: "math:steiner_tree_exact",
+        answer: `**Exact Minimum-Weight Steiner Tree** ($${n}$ vertices, terminals \`[${terminals.join(", ")}]\`):\n\n` +
+            `• **Minimum Steiner Tree Weight:** **${costDisp}**\n` +
+            `• **Selected Steiner Hub Vertices:** **\`[${bestHubs.join(", ")}]\`**\n` +
+            `• **Optimal Steiner Tree Edges:** \`[${edgeDisp}]\`\n` +
+            `• **Optimality Certificate:** All $${terminals.length}$ terminals connected; certified optimal across all $${totalHubMasks}$ Steiner hub subsets`,
+    };
+}
+function trySolveLongestIncreasingSubsequenceDilworth(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem|python|implement|def|class|write)\b/i.test(lo) ||
+        !/\blongest\s+(?:strictly\s+)?increasing\s+subsequence\b/i.test(lo)) {
+        return null;
+    }
+    if (/\[\s*\[/.test(prompt))
+        return null;
+    const seqM = /\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+)\s*\]/.exec(prompt);
+    if (!seqM)
+        return null;
+    const seq = seqM[1].split(",").map((v) => Number(v.trim()));
+    const n = seq.length;
+    if (n < 2 || n > 500 || seq.some((v) => !Number.isFinite(v)))
+        return null;
+    // Patience sorting: leftmost pile with top >= x -> strictly increasing LIS & non-increasing chain cover!
+    const pileTops = [];
+    const pileTopIdx = [];
+    const piles = [];
+    const pilesIdx = [];
+    const prevIdx = new Array(n).fill(-1);
+    for (let i = 0; i < n; i++) {
+        const x = seq[i];
+        let loP = 0;
+        let hiP = pileTops.length;
+        while (loP < hiP) {
+            const mid = (loP + hiP) >> 1;
+            if (pileTops[mid] >= x)
+                hiP = mid;
+            else
+                loP = mid + 1;
+        }
+        if (loP === pileTops.length) {
+            pileTops.push(x);
+            pileTopIdx.push(i);
+            piles.push([x]);
+            pilesIdx.push([i]);
+        }
+        else {
+            pileTops[loP] = x;
+            pileTopIdx[loP] = i;
+            piles[loP].push(x);
+            pilesIdx[loP].push(i);
+        }
+        if (loP > 0)
+            prevIdx[i] = pileTopIdx[loP - 1];
+    }
+    const k = pileTops.length;
+    const lisIndices = [];
+    let cur = pileTopIdx[k - 1];
+    while (cur !== -1) {
+        lisIndices.push(cur);
+        cur = prevIdx[cur];
+    }
+    lisIndices.reverse();
+    const lisValues = lisIndices.map((idx) => seq[idx]);
+    // Fail-closed Dilworth Strong-Duality Certificate:
+    // (1) lisIndices strictly increasing in index AND lisValues strictly increasing in value
+    // (2) pilesIdx partitions {0..n-1} into k disjoint non-increasing chains (seq[a] >= seq[b])
+    // (3) |lisValues| === piles.length === k!
+    if (lisValues.length !== k || piles.length !== k)
+        return null;
+    for (let i = 1; i < k; i++) {
+        if (!(lisIndices[i - 1] < lisIndices[i] && lisValues[i - 1] < lisValues[i]))
+            return null;
+    }
+    const seenIdx = new Set();
+    for (let p = 0; p < k; p++) {
+        const idxChain = pilesIdx[p];
+        for (let j = 0; j < idxChain.length; j++) {
+            if (seenIdx.has(idxChain[j]))
+                return null;
+            seenIdx.add(idxChain[j]);
+            if (j > 0 && !(idxChain[j - 1] < idxChain[j] && seq[idxChain[j - 1]] >= seq[idxChain[j]]))
+                return null;
+        }
+    }
+    if (seenIdx.size !== n)
+        return null;
+    const chainsDisp = piles.map((ch, idx) => `C_${idx + 1}=[${ch.join(", ")}]`).join(", ");
+    return {
+        handled: true,
+        route: "math:longest_increasing_subsequence_dilworth",
+        answer: `**Exact Longest Strictly Increasing Subsequence & Dilworth Dual Certificate** ($n = ${n}$ elements):\n\n` +
+            `• **LIS Length:** **${k}** — witness subsequence: **\`[${lisValues.join(", ")}]\`**\n` +
+            `• **Dilworth Minimum Non-Increasing Chain Cover ($${k}$ chains):** \`${chainsDisp}\`\n` +
+            `• **Strong-Duality Optimality Certificate:** $|\\text{LIS}| = |\\text{Chain Cover}| = ${k}$ (no strictly increasing subsequence can take $>1$ element from any non-increasing chain)`,
+    };
+}
 function trySolveOverdeterminedLeastSquares(prompt) {
     const lo = prompt.toLowerCase();
     if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
@@ -9215,6 +9522,15 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const bipMatchHit = trySolveBipartiteMaximumMatching(prompt);
     if (bipMatchHit)
         return bipMatchHit;
+    const swGlobalCutHit = trySolveStoerWagnerGlobalMinCut(prompt);
+    if (swGlobalCutHit)
+        return swGlobalCutHit;
+    const steinerHit = trySolveExactSteinerTree(prompt);
+    if (steinerHit)
+        return steinerHit;
+    const lisDilworthHit = trySolveLongestIncreasingSubsequenceDilworth(prompt);
+    if (lisDilworthHit)
+        return lisDilworthHit;
     const careHit = trySolveContinuousAlgebraicRiccati(prompt);
     if (careHit)
         return careHit;

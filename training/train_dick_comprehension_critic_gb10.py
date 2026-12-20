@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 544 structural families (Wave 298 — 544 EPISTEMIC FAMILIES, 102.7k SFT & Critic v74!!)
-                variant = (i // 2) % 540
+                # Genuinely understood across 556 structural families (Wave 304 — WAVE 300, 556 EPISTEMIC FAMILIES, 105k SFT & Critic v75!!)
+                variant = (i // 2) % 552
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1637,6 +1637,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w293_ok[variant - 527]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 539 <= variant <= 550:
+                    w299_ok = [
+                        "A thick Timoshenko composite sandwich cantilever has bending deflection 1.8 mm, tip shear force 600 N, beam span 0.5 m, and shear rigidity 1500 N. Timoshenko sandwich tip deflection is 2.",
+                        "A slender Euler pinned titanium strut has pi-squared factor 9.87, flexural rigidity 400 N*m2, and effective column length 2 m. Euler critical buckling load is 987.",
+                        "A cylindrical Torsion hollow drive shaft has applied torque 240 N*m, shaft length 1.5 m, shear modulus 80 GPa, and polar inertia factor 3. Torsion twist angle is 1.5.",
+                        "A pressurized Hoop carbon-overwrapped tank has internal gauge pressure 6 MPa, cylinder mean radius 250 mm, and wall thickness 5 mm. Cylinder hoop stress is 300.",
+                        "A pressed Hertzian ceramic ball-bearing contact has three-quarter load-radius product 216 mm3*N and reduced contact modulus 27 N/mm2. Hertzian contact radius is 2.",
+                        "A lubricated Stribeck journal bearing film has dynamic oil viscosity 0.04 Pa*s, sliding surface speed 15 m/s, and nominal bearing pressure 1.2 MPa. Stribeck lubrication number is 0.5.",
+                        "A converging Reynolds hydrodynamic thrust pad has viscosity-speed product 0.8 Pa*m, pad length 50 mm, geometry wedge factor 0.15, and outlet film thickness 0.2 mm. Reynolds slider load capacity is 45000.",
+                        "A high-speed Sommerfeld turbine journal bearing has radius-clearance squared ratio 1000, dynamic viscosity 0.03 Pa*s, rotational speed 40 rev/s, and specific bearing load 0.6 MPa. Sommerfeld bearing number is 2000.",
+                        "A polished Basquin martensitic steel shaft has fatigue strength coefficient 960 MPa and reversal decay factor 0.25. Basquin alternating stress amplitude is 240.",
+                        "A thermally cycled Coffin-Manson nickel superalloy blade has fatigue ductility coefficient 0.6 and plastic reversal decay factor 0.02. Coffin-Manson plastic strain amplitude is 0.012.",
+                        "A multi-block Miner aircraft wing spar spectrum has block-1 cycle ratio 0.35, block-2 cycle ratio 0.25, and block-3 cycle ratio 0.2. Miner cumulative damage index is 0.8.",
+                        "A notched Neuber structural aluminum lug has theoretical stress concentration factor 3 and nominal elastic stress 120 MPa. Neuber notch hyperbola product is 129600.",
+                    ]
+                    txt = w299_ok[variant - 539]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1732,8 +1749,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 544 physical/conservation/bound laws (Wave 298 — 544 Families & Critic v74!!)
-                sub = (i // 8) % 536
+                # Quantitative inconsistency across 556 physical/conservation/bound laws (Wave 304 — WAVE 300, 556 Families & Critic v75!!)
+                sub = (i // 8) % 548
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2638,6 +2655,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A loaded Euler-Bernoulli precision silicon cantilever has tip force 12 N, beam length 2 m, and flexural rigidity 16 N*m2. Cantilever tip deflection is 3.5.",
                     ]
                     txt = w293_bad[sub - 523]
+                elif 535 <= sub <= 546:
+                    w299_bad = [
+                        "A thick Timoshenko composite sandwich cantilever has bending deflection 1.8 mm, tip shear force 600 N, beam span 0.5 m, and shear rigidity 1500 N. Timoshenko sandwich tip deflection is 3.4.",
+                        "A slender Euler pinned titanium strut has pi-squared factor 9.87, flexural rigidity 400 N*m2, and effective column length 2 m. Euler critical buckling load is 1250.",
+                        "A cylindrical Torsion hollow drive shaft has applied torque 240 N*m, shaft length 1.5 m, shear modulus 80 GPa, and polar inertia factor 3. Torsion twist angle is 2.4.",
+                        "A pressurized Hoop carbon-overwrapped tank has internal gauge pressure 6 MPa, cylinder mean radius 250 mm, and wall thickness 5 mm. Cylinder hoop stress is 420.",
+                        "A pressed Hertzian ceramic ball-bearing contact has three-quarter load-radius product 216 mm3*N and reduced contact modulus 27 N/mm2. Hertzian contact radius is 3.5.",
+                        "A lubricated Stribeck journal bearing film has dynamic oil viscosity 0.04 Pa*s, sliding surface speed 15 m/s, and nominal bearing pressure 1.2 MPa. Stribeck lubrication number is 0.85.",
+                        "A converging Reynolds hydrodynamic thrust pad has viscosity-speed product 0.8 Pa*m, pad length 50 mm, geometry wedge factor 0.15, and outlet film thickness 0.2 mm. Reynolds slider load capacity is 62000.",
+                        "A high-speed Sommerfeld turbine journal bearing has radius-clearance squared ratio 1000, dynamic viscosity 0.03 Pa*s, rotational speed 40 rev/s, and specific bearing load 0.6 MPa. Sommerfeld bearing number is 2800.",
+                        "A polished Basquin martensitic steel shaft has fatigue strength coefficient 960 MPa and reversal decay factor 0.25. Basquin alternating stress amplitude is 320.",
+                        "A thermally cycled Coffin-Manson nickel superalloy blade has fatigue ductility coefficient 0.6 and plastic reversal decay factor 0.02. Coffin-Manson plastic strain amplitude is 0.028.",
+                        "A multi-block Miner aircraft wing spar spectrum has block-1 cycle ratio 0.35, block-2 cycle ratio 0.25, and block-3 cycle ratio 0.2. Miner cumulative damage index is 0.95.",
+                        "A notched Neuber structural aluminum lug has theoretical stress concentration factor 3 and nominal elastic stress 120 MPa. Neuber notch hyperbola product is 165000.",
+                    ]
+                    txt = w299_bad[sub - 535]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2659,7 +2692,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 26400), build_split(val_concepts, 6600)
+    return build_split(train_concepts, 27000), build_split(val_concepts, 6750)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

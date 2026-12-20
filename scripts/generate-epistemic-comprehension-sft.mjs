@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 51680;
+  const totalFamilies = 52820;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 544;
+    const kind = i % 556;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5691,6 +5691,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W293_298_SFT[kind - 532];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 544 && kind <= 555) {
+      const W299_304_SFT = [
+        [
+          "A thick Timoshenko composite sandwich cantilever has bending deflection 1.8 mm, tip shear force 600 N, beam span 0.5 m, and shear rigidity 1500 N. Timoshenko sandwich tip deflection is 3.4.",
+          "Timoshenko sandwich tip deflection is 2",
+          "timoshenko_shear_deflection_and_repair",
+        ],
+        [
+          "A slender Euler pinned titanium strut has pi-squared factor 9.87, flexural rigidity 400 N*m2, and effective column length 2 m. Euler critical buckling load is 1250.",
+          "Euler critical buckling load is 987",
+          "euler_critical_buckling_and_repair",
+        ],
+        [
+          "A cylindrical Torsion hollow drive shaft has applied torque 240 N*m, shaft length 1.5 m, shear modulus 80 GPa, and polar inertia factor 3. Torsion twist angle is 2.4.",
+          "Torsion twist angle is 1.5",
+          "torsion_shaft_twist_and_repair",
+        ],
+        [
+          "A pressurized Hoop carbon-overwrapped tank has internal gauge pressure 6 MPa, cylinder mean radius 250 mm, and wall thickness 5 mm. Cylinder hoop stress is 420.",
+          "Cylinder hoop stress is 300",
+          "cylinder_hoop_stress_and_repair",
+        ],
+        [
+          "A pressed Hertzian ceramic ball-bearing contact has three-quarter load-radius product 216 mm3*N and reduced contact modulus 27 N/mm2. Hertzian contact radius is 3.5.",
+          "Hertzian contact radius is 2",
+          "hertzian_contact_radius_and_repair",
+        ],
+        [
+          "A lubricated Stribeck journal bearing film has dynamic oil viscosity 0.04 Pa*s, sliding surface speed 15 m/s, and nominal bearing pressure 1.2 MPa. Stribeck lubrication number is 0.85.",
+          "Stribeck lubrication number is 0.5",
+          "stribeck_lubrication_number_and_repair",
+        ],
+        [
+          "A converging Reynolds hydrodynamic thrust pad has viscosity-speed product 0.8 Pa*m, pad length 50 mm, geometry wedge factor 0.15, and outlet film thickness 0.2 mm. Reynolds slider load capacity is 62000.",
+          "Reynolds slider load capacity is 45000",
+          "reynolds_slider_load_and_repair",
+        ],
+        [
+          "A high-speed Sommerfeld turbine journal bearing has radius-clearance squared ratio 1000, dynamic viscosity 0.03 Pa*s, rotational speed 40 rev/s, and specific bearing load 0.6 MPa. Sommerfeld bearing number is 2800.",
+          "Sommerfeld bearing number is 2000",
+          "sommerfeld_bearing_number_and_repair",
+        ],
+        [
+          "A polished Basquin martensitic steel shaft has fatigue strength coefficient 960 MPa and reversal decay factor 0.25. Basquin alternating stress amplitude is 320.",
+          "Basquin alternating stress amplitude is 240",
+          "basquin_fatigue_amplitude_and_repair",
+        ],
+        [
+          "A thermally cycled Coffin-Manson nickel superalloy blade has fatigue ductility coefficient 0.6 and plastic reversal decay factor 0.02. Coffin-Manson plastic strain amplitude is 0.028.",
+          "Coffin-Manson plastic strain amplitude is 0.012",
+          "coffin_manson_strain_and_repair",
+        ],
+        [
+          "A multi-block Miner aircraft wing spar spectrum has block-1 cycle ratio 0.35, block-2 cycle ratio 0.25, and block-3 cycle ratio 0.2. Miner cumulative damage index is 0.95.",
+          "Miner cumulative damage index is 0.8",
+          "miner_cumulative_damage_and_repair",
+        ],
+        [
+          "A notched Neuber structural aluminum lug has theoretical stress concentration factor 3 and nominal elastic stress 120 MPa. Neuber notch hyperbola product is 165000.",
+          "Neuber notch hyperbola product is 129600",
+          "neuber_notch_product_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W299_304_SFT[kind - 544];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

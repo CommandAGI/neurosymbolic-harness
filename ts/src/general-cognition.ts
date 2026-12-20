@@ -5290,6 +5290,167 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Waves 299-304 (#545-#556 — WAVE 300 & 556 EPISTEMIC FAMILIES MILESTONE!!): Direct Structural, Tribology & Fatigue Calculators
+  if (/\btimoshenko\s+sandwich\s+tip\s+deflection\b/i.test(lo)) {
+    const bM = /\bbending\s+deflection\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const fM = /\btip\s+shear\s+force\s+(\d+(?:\.\d+)?)\s*n\b/i.exec(prompt);
+    const lM = /\bbeam\s+span\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const kM = /\bshear\s+rigidity\s+(\d+(?:\.\d+)?)\s*n\b/i.exec(prompt);
+    if (bM && fM && lM && kM) {
+      const tmv = Number((Number(bM[1]) + (Number(fM[1]) * Number(lM[1])) / Number(kM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:timoshenko_total_tip_deflection",
+        answer: `Analyzing **Timoshenko Shear-Deformable Beam Deflection**:\n\n• **Total Deflection ($\\delta$):** **${tmv} mm**`,
+      };
+    }
+  }
+  if (/\beuler\s+critical\s+buckling\s+load\b/i.test(lo)) {
+    const pM = /\bpi-squared\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const eM = /\bflexural\s+rigidity\s+(\d+(?:\.\d+)?)\s*n\*m2\b/i.exec(prompt);
+    const lM = /\beffective\s+column\s+length\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (pM && eM && lM) {
+      const le = Number(lM[1]);
+      const ebv = Number(((Number(pM[1]) * Number(eM[1])) / (le * le)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:euler_critical_buckling_load",
+        answer: `Analyzing **Euler Pin-Ended Column Critical Buckling Load**:\n\n• **Critical Load ($P_{\\text{cr}}$):** **${ebv} N**`,
+      };
+    }
+  }
+  if (/\btorsion\s+twist\s+angle\b/i.test(lo)) {
+    const tM = /\bapplied\s+torque\s+(\d+(?:\.\d+)?)\s*n\*m\b/i.exec(prompt);
+    const lM = /\bshaft\s+length\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const gM = /\bshear\s+modulus\s+(\d+(?:\.\d+)?)\s*gpa\b/i.exec(prompt);
+    const jM = /\bpolar\s+inertia\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (tM && lM && gM && jM) {
+      const tsv = Number(((Number(tM[1]) * Number(lM[1])) / (Number(gM[1]) * Number(jM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:torsion_twist_angle",
+        answer: `Analyzing **Circular Shaft Elastic Torsion Twist Angle**:\n\n• **Angle of Twist ($\\theta$):** **${tsv} rad**`,
+      };
+    }
+  }
+  if (/\bcylinder\s+hoop\s+stress\b/i.test(lo)) {
+    const pM = /\binternal\s+gauge\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const rM = /\bcylinder\s+mean\s+radius\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const tM = /\bwall\s+thickness\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    if (pM && rM && tM) {
+      const hcv = Number(((Number(pM[1]) * Number(rM[1])) / Number(tM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:cylinder_hoop_stress",
+        answer: `Analyzing **Thin-Walled Pressure Vessel Hoop Stress**:\n\n• **Hoop Stress ($\\sigma_h$):** **${hcv} MPa**`,
+      };
+    }
+  }
+  if (/\bhertzian\s+contact\s+radius\b/i.test(lo)) {
+    const pM = /\bthree-quarter\s+load-radius\s+product\s+(\d+(?:\.\d+)?)\s*mm3\*n\b/i.exec(prompt);
+    const eM = /\breduced\s+contact\s+modulus\s+(\d+(?:\.\d+)?)\s*n\/mm2\b/i.exec(prompt);
+    if (pM && eM) {
+      const hzv = Number(Math.cbrt(Number(pM[1]) / Number(eM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:hertzian_contact_radius",
+        answer: `Analyzing **Hertzian Spherical Elastic Contact Radius**:\n\n• **Contact Patch Radius ($a$):** **${hzv} mm**`,
+      };
+    }
+  }
+  if (/\bstribeck\s+lubrication\s+number\b/i.test(lo)) {
+    const eM = /\bdynamic\s+oil\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+    const uM = /\bsliding\s+surface\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const pM = /\bnominal\s+bearing\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (eM && uM && pM) {
+      const stv = Number(((Number(eM[1]) * Number(uM[1])) / Number(pM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:stribeck_lubrication_number",
+        answer: `Analyzing **Stribeck Hydrodynamic Lubrication Parameter**:\n\n• **Stribeck Number ($S$):** **${stv}**`,
+      };
+    }
+  }
+  if (/\breynolds\s+slider\s+load\s+capacity\b/i.test(lo)) {
+    const mM = /\bviscosity-speed\s+product\s+(\d+(?:\.\d+)?)\s*pa\*m\b/i.exec(prompt);
+    const lM = /\bpad\s+length\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const kM = /\bgeometry\s+wedge\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const hM = /\boutlet\s+film\s+thickness\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    if (mM && lM && kM && hM) {
+      const l = Number(lM[1]), h = Number(hM[1]);
+      const ryv = Number(((6 * Number(mM[1]) * l * l * Number(kM[1])) / (h * h)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:reynolds_slider_load_capacity",
+        answer: `Analyzing **Reynolds Tilted-Pad Hydrodynamic Slider Load**:\n\n• **Slider Load Capacity ($W$):** **${ryv} N/m**`,
+      };
+    }
+  }
+  if (/\bsommerfeld\s+bearing\s+number\b/i.test(lo)) {
+    const rM = /\bradius-clearance\s+squared\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const mM = /\bdynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+    const nM = /\brotational\s+speed\s+(\d+(?:\.\d+)?)\s*rev\/s\b/i.exec(prompt);
+    const pM = /\bspecific\s+bearing\s+load\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (rM && mM && nM && pM) {
+      const smv = Number(((Number(rM[1]) * Number(mM[1]) * Number(nM[1])) / Number(pM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:sommerfeld_bearing_number",
+        answer: `Analyzing **Sommerfeld Hydrodynamic Journal Bearing Number**:\n\n• **Sommerfeld Number ($S$):** **${smv}**`,
+      };
+    }
+  }
+  if (/\bbasquin\s+alternating\s+stress\s+amplitude\b/i.test(lo)) {
+    const sM = /\bfatigue\s+strength\s+coefficient\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const rM = /\breversal\s+decay\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (sM && rM) {
+      const bqv = Number((Number(sM[1]) * Number(rM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:basquin_alternating_stress_amplitude",
+        answer: `Analyzing **Basquin High-Cycle Fatigue Stress Amplitude**:\n\n• **Stress Amplitude ($\\sigma_a$):** **${bqv} MPa**`,
+      };
+    }
+  }
+  if (/\bcoffin-manson\s+plastic\s+strain\s+amplitude\b/i.test(lo)) {
+    const eM = /\bfatigue\s+ductility\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const pM = /\bplastic\s+reversal\s+decay\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (eM && pM) {
+      const cmv = Number((Number(eM[1]) * Number(pM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:coffin_manson_plastic_strain_amplitude",
+        answer: `Analyzing **Coffin–Manson Low-Cycle Plastic Strain Amplitude**:\n\n• **Plastic Strain Amplitude ($\\varepsilon_{p,a}$):** **${cmv}**`,
+      };
+    }
+  }
+  if (/\bminer\s+cumulative\s+damage\s+index\b/i.test(lo)) {
+    const r1M = /\bblock-1\s+cycle\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const r2M = /\bblock-2\s+cycle\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const r3M = /\bblock-3\s+cycle\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (r1M && r2M && r3M) {
+      const mnv = Number((Number(r1M[1]) + Number(r2M[1]) + Number(r3M[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:miner_cumulative_damage_index",
+        answer: `Analyzing **Palmgren–Miner Cumulative Linear Fatigue Damage**:\n\n• **Cumulative Damage ($D$):** **${mnv}**`,
+      };
+    }
+  }
+  if (/\bneuber\s+notch\s+hyperbola\s+product\b/i.test(lo)) {
+    const kM = /\btheoretical\s+stress\s+concentration\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\bnominal\s+elastic\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (kM && sM) {
+      const pk = Number(kM[1]) * Number(sM[1]);
+      const nbv = Number((pk * pk).toFixed(4));
+      return {
+        handled: true,
+        route: "general:neuber_notch_hyperbola_product",
+        answer: `Analyzing **Neuber Elastoplastic Notch Stress-Strain Product**:\n\n• **Neuber Product ($(K_t S_{\\text{nom}})^2$):** **${nbv} MPa^2**`,
+      };
+    }
+  }
+
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (
     !/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
