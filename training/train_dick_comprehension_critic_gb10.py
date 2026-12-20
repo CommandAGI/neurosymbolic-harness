@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 436 structural families (Wave 244 — 436 Families!)
-                variant = (i // 2) % 432
+                # Genuinely understood across 448 structural families (Wave 250 — 448 Families!)
+                variant = (i // 2) % 444
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1484,6 +1484,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w239_ok[variant - 419]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 431 <= variant <= 442:
+                    w245_ok = [
+                        "A fluvial Hjulstrom streambed has cohesive threshold coefficient 0.08 m/s, grain diameter 4 mm, and gravitational transport coefficient 0.35 m/s. Hjulstrom entrainment velocity is 0.72.",
+                        "A porous Carman packed column has fluid viscosity 0.002 Pa*s, superficial velocity 0.05 m/s, bed porosity 0.5, and particle diameter 0.01 m. Carman pressure gradient is 360.",
+                        "A dense Gidaspow fluidized riser has void fraction 0.5, gas viscosity 0.001 Pa*s, particle diameter 0.01 m, gas density 2 kg/m3, and slip velocity 0.4 m/s. Gidaspow interphase drag is 820.",
+                        "A fractured Moench double-porosity aquifer has pumping rate 480 m3/d, fracture radial conductance 240 m2/d, fracture well function 1.8, and wellbore skin factor 0.6. Moench wellbore drawdown is 6.",
+                        "A layered Morgenstern embankment slope has cohesive slice resistance 180 kN/m, frictional slice resistance 300 kN/m, interslice scaling lambda 1.1, and sliding gravity drive 340 kN/m. Morgenstern safety factor is 1.5.",
+                        "A confining-stress Darendeli soil element has maximum shear modulus 180 MPa, cyclic shear strain 0.0009, reference shear strain 0.0001, and curvature exponent 0.5. Darendeli cyclic shear modulus is 45.",
+                        "A deep Mindlin embedded anchor has vertical point load 900 kN, characteristic depth area 15 m2, direct Kelvin influence 0.28, and mirror halfspace influence 0.12. Mindlin subsurface vertical stress is 24.",
+                        "A two-layer Burmister flexible pavement has tire contact pressure 0.6 MPa, contact radius 150 mm, two-layer factor 0.6, and subgrade modulus 45 MPa. Burmister surface deflection is 1.8.",
+                        "An infinite Winkler foundation beam has concentrated load 240 kN, characteristic wavenumber 0.5 1/m, subgrade modulus 3000 kN/m3, and beam width 1 m. Winkler peak deflection is 0.02.",
+                        "A two-parameter Pasternak foundation slab has spring modulus 25000 kN/m3, vertical settlement 0.012 m, shear layer modulus 400 kN/m, and bending curvature 0.15 1/m2. Pasternak net subgrade reaction is 240.",
+                        "A short Broms laterally-loaded clay pile has undrained shear strength 60 kPa, pile diameter 0.8 m, and embedment depth 4.2 m. Broms lateral pile capacity is 1296.",
+                        "A saltating Yalin gravel riverbed has calibration constant 0.635, excess tractive stage 2.4, and logarithmic damping ratio 0.25. Yalin saltation bedload intensity is 1.143.",
+                    ]
+                    txt = w245_ok[variant - 431]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1579,8 +1596,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 436 physical/conservation/bound laws (Wave 244 — 436 Families!)
-                sub = (i // 8) % 428
+                # Quantitative inconsistency across 448 physical/conservation/bound laws (Wave 250 — 448 Families!)
+                sub = (i // 8) % 440
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2341,6 +2358,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A shallow Brinch clay foundation has undrained cohesion 50 kPa, bearing factor 5.14, Brinch shape modifier 1.2, and overburden surcharge 45.8 kPa. Brinch ultimate bearing capacity is 195.",
                     ]
                     txt = w239_bad[sub - 415]
+                elif 427 <= sub <= 438:
+                    w245_bad = [
+                        "A fluvial Hjulstrom streambed has cohesive threshold coefficient 0.08 m/s, grain diameter 4 mm, and gravitational transport coefficient 0.35 m/s. Hjulstrom entrainment velocity is 0.28.",
+                        "A porous Carman packed column has fluid viscosity 0.002 Pa*s, superficial velocity 0.05 m/s, bed porosity 0.5, and particle diameter 0.01 m. Carman pressure gradient is 145.",
+                        "A dense Gidaspow fluidized riser has void fraction 0.5, gas viscosity 0.001 Pa*s, particle diameter 0.01 m, gas density 2 kg/m3, and slip velocity 0.4 m/s. Gidaspow interphase drag is 410.",
+                        "A fractured Moench double-porosity aquifer has pumping rate 480 m3/d, fracture radial conductance 240 m2/d, fracture well function 1.8, and wellbore skin factor 0.6. Moench wellbore drawdown is 14.5.",
+                        "A layered Morgenstern embankment slope has cohesive slice resistance 180 kN/m, frictional slice resistance 300 kN/m, interslice scaling lambda 1.1, and sliding gravity drive 340 kN/m. Morgenstern safety factor is 0.92.",
+                        "A confining-stress Darendeli soil element has maximum shear modulus 180 MPa, cyclic shear strain 0.0009, reference shear strain 0.0001, and curvature exponent 0.5. Darendeli cyclic shear modulus is 105.",
+                        "A deep Mindlin embedded anchor has vertical point load 900 kN, characteristic depth area 15 m2, direct Kelvin influence 0.28, and mirror halfspace influence 0.12. Mindlin subsurface vertical stress is 52.",
+                        "A two-layer Burmister flexible pavement has tire contact pressure 0.6 MPa, contact radius 150 mm, two-layer factor 0.6, and subgrade modulus 45 MPa. Burmister surface deflection is 4.2.",
+                        "An infinite Winkler foundation beam has concentrated load 240 kN, characteristic wavenumber 0.5 1/m, subgrade modulus 3000 kN/m3, and beam width 1 m. Winkler peak deflection is 0.085.",
+                        "A two-parameter Pasternak foundation slab has spring modulus 25000 kN/m3, vertical settlement 0.012 m, shear layer modulus 400 kN/m, and bending curvature 0.15 1/m2. Pasternak net subgrade reaction is 355.",
+                        "A short Broms laterally-loaded clay pile has undrained shear strength 60 kPa, pile diameter 0.8 m, and embedment depth 4.2 m. Broms lateral pile capacity is 780.",
+                        "A saltating Yalin gravel riverbed has calibration constant 0.635, excess tractive stage 2.4, and logarithmic damping ratio 0.25. Yalin saltation bedload intensity is 0.48.",
+                    ]
+                    txt = w245_bad[sub - 427]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2362,7 +2395,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 21000), build_split(val_concepts, 5250)
+    return build_split(train_concepts, 21600), build_split(val_concepts, 5400)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

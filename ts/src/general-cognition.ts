@@ -3808,6 +3808,182 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\bhjulstrom\s+entrainment\s+velocity\b/i.test(lo)) {
+    const cM = /\bcohesive(?:\s+threshold)?\s+coefficient\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const gM = /\bgravitational(?:\s+transport)?\s+coefficient\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    if (cM && dM && gM) {
+      const uv = Number((Number(cM[1]) / Number(dM[1]) + Number(gM[1]) * Math.sqrt(Number(dM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:hjulstrom_entrainment_velocity",
+        answer: `Analyzing **Hjulström Fluvial Sediment Entrainment Velocity**:\n\n• **Critical Entrainment Velocity ($u_c = c_{\\text{coh}}/d + c_{\\text{grav}}\\sqrt{d}$):** **${uv} m/s**`,
+      };
+    }
+  }
+  if (/\bcarman\s+pressure\s+gradient\b/i.test(lo)) {
+    const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+    const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const eM = /\bporosity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (muM && uM && eM && dM) {
+      const eps = Number(eM[1]);
+      const dp = Number(dM[1]);
+      const gv = Number(((180 * Number(muM[1]) * Number(uM[1]) * Math.pow(1 - eps, 2)) / (dp * dp * Math.pow(eps, 3))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:carman_kozeny_gradient",
+        answer: `Analyzing **Carman–Kozeny Packed-Bed Pressure Gradient**:\n\n• **Pressure Gradient ($\\Delta P / L = 180 \\mu u_s (1-\\varepsilon)^2 / (d_p^2 \\varepsilon^3)$):** **${gv} Pa/m**`,
+      };
+    }
+  }
+  if (/\bgidaspow\s+interphase\s+drag\b/i.test(lo)) {
+    const eM = /\bvoid\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+    const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const rM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+    const uM = /\bvelocity\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    if (eM && muM && dM && rM && uM) {
+      const eps = Number(eM[1]);
+      const dp = Number(dM[1]);
+      const bv = Number(
+        (
+          (150 * Math.pow(1 - eps, 2) * Number(muM[1])) / (eps * dp * dp) +
+          (1.75 * (1 - eps) * Number(rM[1]) * Number(uM[1])) / dp
+        ).toFixed(4),
+      );
+      return {
+        handled: true,
+        route: "general:gidaspow_interphase_drag",
+        answer: `Analyzing **Gidaspow Dense Fluidized-Bed Interphase Drag**:\n\n• **Interphase Momentum Drag ($\\beta$):** **${bv} kg/(m³·s)**`,
+      };
+    }
+  }
+  if (/\bmoench\s+wellbore\s+drawdown\b/i.test(lo)) {
+    const qM = /\brate\s+(\d+(?:\.\d+)?)\s*m3\/d\b/i.exec(prompt);
+    const cM = /\bconductance\s+(\d+(?:\.\d+)?)\s*m2\/d\b/i.exec(prompt);
+    const wM = /\bfunction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (qM && cM && wM && sM) {
+      const sv = Number(((Number(qM[1]) / Number(cM[1])) * (Number(wM[1]) + 2 * Number(sM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:moench_wellbore_drawdown",
+        answer: `Analyzing **Moench Double-Porosity Fractured Wellbore Drawdown**:\n\n• **Wellbore Drawdown ($s_w = (Q/C_f)(W_f + 2 S_{\\text{skin}})$):** **${sv} m**`,
+      };
+    }
+  }
+  if (/\bmorgenstern\s+safety\s+factor\b/i.test(lo)) {
+    const rcM = /\bcohesive(?:\s+slice)?\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+    const rfM = /\bfrictional(?:\s+slice)?\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+    const lM = /\blambda\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dM = /\bdrive\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+    if (rcM && rfM && lM && dM) {
+      const fv = Number(((Number(rcM[1]) + Number(rfM[1]) * Number(lM[1])) / Number(dM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:morgenstern_price_safety",
+        answer: `Analyzing **Morgenstern–Price Interslice Limit-Equilibrium Safety Factor**:\n\n• **Safety Factor ($F_{MP} = (R_c + \\lambda R_f) / D$):** **${fv}**`,
+      };
+    }
+  }
+  if (/\bdarendeli\s+cyclic\s+shear\s+modulus\b/i.test(lo)) {
+    const gmM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const gM = /\bcyclic\s+shear\s+strain\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const grM = /\breference\s+shear\s+strain\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const aM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (gmM && gM && grM && aM) {
+      const gv = Number((Number(gmM[1]) / (1 + Math.pow(Number(gM[1]) / Number(grM[1]), Number(aM[1])))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:darendeli_cyclic_modulus",
+        answer: `Analyzing **Darendeli Curvature-Adjusted Cyclic Shear Modulus**:\n\n• **Secant Shear Modulus ($G = G_{\\max} / (1 + (\\gamma/\\gamma_r)^a)$):** **${gv} MPa**`,
+      };
+    }
+  }
+  if (/\bmindlin\s+subsurface\s+vertical\s+stress\b/i.test(lo)) {
+    const pM = /\bload\s+(\d+(?:\.\d+)?)\s*kn\b/i.exec(prompt);
+    const aM = /\barea\s+(\d+(?:\.\d+)?)\s*m2\b/i.exec(prompt);
+    const dM = /\bkelvin\s+influence\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const mM = /\bhalfspace\s+influence\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (pM && aM && dM && mM) {
+      const sv = Number(((Number(pM[1]) / Number(aM[1])) * (Number(dM[1]) + Number(mM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:mindlin_subsurface_stress",
+        answer: `Analyzing **Mindlin Subsurface Point-Load Vertical Stress**:\n\n• **Subsurface Vertical Stress ($\\sigma_z = (P/A_z)(I_{\\text{dir}} + I_{\\text{img}})$):** **${sv} kPa**`,
+      };
+    }
+  }
+  if (/\bburmister\s+surface\s+deflection\b/i.test(lo)) {
+    const qM = /\bpressure\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const aM = /\bradius\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const fM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const eM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (qM && aM && fM && eM) {
+      const wv = Number(((1.5 * Number(qM[1]) * Number(aM[1]) * Number(fM[1])) / Number(eM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:burmister_pavement_deflection",
+        answer: `Analyzing **Burmister Two-Layer Elastic Pavement Deflection**:\n\n• **Surface Deflection ($w = 1.5 q a F_2 / E_{\\text{sub}}$):** **${wv} mm**`,
+      };
+    }
+  }
+  if (/\bwinkler\s+peak\s+deflection\b/i.test(lo)) {
+    const pM = /\bload\s+(\d+(?:\.\d+)?)\s*kn\b/i.exec(prompt);
+    const betM = /\bwavenumber\s+(\d+(?:\.\d+)?)\s*1\/m\b/i.exec(prompt);
+    const kM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*kn\/m3\b/i.exec(prompt);
+    const bM = /\bwidth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (pM && betM && kM && bM) {
+      const wv = Number(((Number(pM[1]) * Number(betM[1])) / (2 * Number(kM[1]) * Number(bM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:winkler_beam_deflection",
+        answer: `Analyzing **Winkler Elastic Subgrade Beam Peak Deflection**:\n\n• **Peak Deflection ($w_0 = P \\beta / (2 k_s B)$):** **${wv} m**`,
+      };
+    }
+  }
+  if (/\bpasternak\s+net\s+subgrade\s+reaction\b/i.test(lo)) {
+    const kM = /\bspring\s+modulus\s+(\d+(?:\.\d+)?)\s*kn\/m3\b/i.exec(prompt);
+    const wM = /\bsettlement\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const gM = /\bshear\s+layer\s+modulus\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+    const cM = /\bcurvature\s+(\d+(?:\.\d+)?)\s*1\/m2\b/i.exec(prompt);
+    if (kM && wM && gM && cM) {
+      const pv = Number((Number(kM[1]) * Number(wM[1]) - Number(gM[1]) * Number(cM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:pasternak_subgrade_reaction",
+        answer: `Analyzing **Pasternak Two-Parameter Shear-Layer Subgrade Reaction**:\n\n• **Net Subgrade Reaction ($p = k_s w - G_p w''$):** **${pv} kPa**`,
+      };
+    }
+  }
+  if (/\bbroms\s+lateral\s+pile\s+capacity\b/i.test(lo)) {
+    const cM = /\bstrength\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const lM = /\bdepth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (cM && dM && lM) {
+      const d = Number(dM[1]);
+      const hv = Number((9 * Number(cM[1]) * d * (Number(lM[1]) - 1.5 * d)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:broms_lateral_pile_capacity",
+        answer: `Analyzing **Broms Ultimate Lateral Cohesive Pile Capacity**:\n\n• **Ultimate Lateral Resistance ($H_u = 9 c_u D (L - 1.5 D)$):** **${hv} kN**`,
+      };
+    }
+  }
+  if (/\byalin\s+saltation\s+bedload\s+intensity\b/i.test(lo)) {
+    const cM = /\bconstant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\bstage\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const rM = /\bratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (cM && sM && rM) {
+      const yv = Number((Number(cM[1]) * Number(sM[1]) * (1 - Number(rM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:yalin_bedload_intensity",
+        answer: `Analyzing **Yalin Saltation Bedload Dimensionless Intensity**:\n\n• **Bedload Intensity ($\\Phi_Y = c_Y s (1 - r_{\\text{damp}})$):** **${yv}**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

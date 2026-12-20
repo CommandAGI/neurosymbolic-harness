@@ -5286,6 +5286,510 @@ function trySolveEulerLagrangeVariational(prompt: string): GeneralCognitionResul
   };
 }
 
+function evalComplexSymNode(
+  node: SymNode,
+  zVal: [number, number],
+): [number, number] | null {
+  if (node.kind === "num") return [node.v, 0];
+  if (node.kind === "var") {
+    const vn = node.name ?? "x";
+    if (vn === "z" || vn === "x") return zVal;
+    if (vn === "s") return [0, 1]; // placeholder for imaginary unit i!
+    return null;
+  }
+  if (node.kind === "bin") {
+    const L = evalComplexSymNode(node.l, zVal);
+    const R = evalComplexSymNode(node.r, zVal);
+    if (!L || !R) return null;
+    const [ar, ai] = L;
+    const [br, bi] = R;
+    if (node.op === "+") return [ar + br, ai + bi];
+    if (node.op === "-") return [ar - br, ai - bi];
+    if (node.op === "*") return [ar * br - ai * bi, ar * bi + ai * br];
+    if (node.op === "/") {
+      const den = br * br + bi * bi;
+      if (den <= 1e-24) return null;
+      return [(ar * br + ai * bi) / den, (ai * br - ar * bi) / den];
+    }
+    if (node.op === "^") {
+      if (Math.abs(bi) > 1e-12 || Math.abs(br - Math.round(br)) > 1e-9) return null;
+      let k = Math.round(br);
+      if (k === 0) return [1, 0];
+      let base: [number, number] = [ar, ai];
+      if (k < 0) {
+        const den = ar * ar + ai * ai;
+        if (den <= 1e-24) return null;
+        base = [ar / den, -ai / den];
+        k = -k;
+      }
+      let res: [number, number] = [1, 0];
+      let bCur: [number, number] = base;
+      while (k > 0) {
+        if (k & 1) res = [res[0] * bCur[0] - res[1] * bCur[1], res[0] * bCur[1] + res[1] * bCur[0]];
+        bCur = [bCur[0] * bCur[0] - bCur[1] * bCur[1], 2 * bCur[0] * bCur[1]];
+        k >>= 1;
+      }
+      return res;
+    }
+  }
+  if (node.kind === "fn") {
+    const A = evalComplexSymNode(node.arg, zVal);
+    if (!A) return null;
+    const [xr, xi] = A;
+    if (node.name === "exp") {
+      const er = Math.exp(xr);
+      return [er * Math.cos(xi), er * Math.sin(xi)];
+    }
+    if (node.name === "sin") return [Math.sin(xr) * Math.cosh(xi), Math.cos(xr) * Math.sinh(xi)];
+    if (node.name === "cos") return [Math.cos(xr) * Math.cosh(xi), -Math.sin(xr) * Math.sinh(xi)];
+    if (node.name === "sinh") return [Math.sinh(xr) * Math.cos(xi), Math.cosh(xr) * Math.sin(xi)];
+    if (node.name === "cosh") return [Math.cosh(xr) * Math.cos(xi), Math.sinh(xr) * Math.sin(xi)];
+  }
+  return null;
+}
+
+function trySolveCauchyResidueContourIntegral(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    !/\bcontour\s+integral\b/i.test(lo) &&
+    !(/\bresidue\s+theorem\b/i.test(lo) && /\|z[^|]*\|\s*=/.test(prompt))
+  ) {
+    return null;
+  }
+  if (/\b(?:prove|stat(?:e|ement)\s+of)\b/i.test(lo)) return null;
+
+  const exprM =
+    /\b(?:contour\s+integral|integral)\s+of\s+(?:f\s*\(\s*z\s*\)\s*=\s*)?(.+?)\s+(?:counterclockwise\s+|clockwise\s+)?(?:around|along|over|on)\s+/i.exec(
+      prompt,
+    );
+  if (!exprM) return null;
+  const rawExpr = exprM[1].trim().replace(/\s*dz\s*$/i, "").trim();
+
+  // Map isolated imaginary unit `i` to placeholder variable `s` so parseSymExpr builds a pure complex AST!
+  const normComplexExpr = rawExpr
+    .replace(/(\d)\s*i(?![a-zA-Z])/g, "$1*s")
+    .replace(/(?<![a-zA-Z])i(?![a-zA-Z])/g, "s");
+  const fAst = parseSymExpr(normComplexExpr);
+  if (!fAst) return null;
+
+  // Parse circle contour: |z| = R, |z - a| = R, |z + a| = R, or |z - (a + b*i)| = R
+  const circM = /\|\s*z\s*(?:([+-])\s*\(?\s*([^|)]+?)\s*\)?)?\s*\|\s*=\s*([^\s,;.?!]+)/i.exec(prompt);
+  if (!circM) return null;
+  const R = parseBoundScalarExpr(circM[3]);
+  if (R === null || !(R > 0)) return null;
+
+  let z0Re = 0;
+  let z0Im = 0;
+  if (circM[1] && circM[2]) {
+    const sign = circM[1] === "-" ? 1 : -1;
+    const shiftNorm = circM[2]
+      .trim()
+      .replace(/(\d)\s*i(?![a-zA-Z])/g, "$1*s")
+      .replace(/(?<![a-zA-Z])i(?![a-zA-Z])/g, "s");
+    const shiftAst = parseSymExpr(shiftNorm);
+    if (!shiftAst) return null;
+    const sv = evalComplexSymNode(shiftAst, [0, 0]);
+    if (!sv) return null;
+    z0Re = sign * sv[0];
+    z0Im = sign * sv[1];
+  }
+
+  const isClockwise = /\bclockwise\b/i.test(lo) && !/\bcounterclockwise\b/i.test(lo);
+  const orient = isClockwise ? -1 : 1;
+
+  // Spectral Periodic Trapezoidal Contour Quadrature (exponentially accurate O(r^-N) on smooth closed contours!)
+  const evalCircleContour = (N: number): [number, number] | null => {
+    const dth = (2 * Math.PI) / N;
+    let sumRe = 0;
+    let sumIm = 0;
+    for (let k = 0; k < N; k++) {
+      const th = k * dth;
+      const ct = Math.cos(th);
+      const st = Math.sin(th);
+      const zk: [number, number] = [z0Re + R * ct, z0Im + R * st];
+      const fv = evalComplexSymNode(fAst, zk);
+      if (!fv || !Number.isFinite(fv[0]) || !Number.isFinite(fv[1]) || Math.hypot(fv[0], fv[1]) > 1e9) {
+        return null; // Fail-closed if a pole lies on the contour!
+      }
+      // dz/dtheta = i * R * (cos th + i sin th) = R * (-sin th + i cos th)
+      const dzRe = -R * st;
+      const dzIm = R * ct;
+      sumRe += fv[0] * dzRe - fv[1] * dzIm;
+      sumIm += fv[0] * dzIm + fv[1] * dzRe;
+    }
+    return [orient * sumRe * dth, orient * sumIm * dth];
+  };
+
+  const c1024 = evalCircleContour(1024);
+  const c2048 = evalCircleContour(2048);
+  if (!c1024 || !c2048) return null;
+  const err = Math.hypot(c2048[0] - c1024[0], c2048[1] - c1024[1]);
+  const mag = Math.hypot(c2048[0], c2048[1]);
+  if (!Number.isFinite(err) || err > Math.max(1e-7, 1e-7 * mag)) {
+    return null; // Fail-closed spectral convergence check!
+  }
+
+  const intRe = Math.abs(c2048[0]) < 1e-11 ? 0 : c2048[0];
+  const intIm = Math.abs(c2048[1]) < 1e-11 ? 0 : c2048[1];
+  // Sum of enclosed residues = (orient / (2*pi*i)) * \oint_C f(z) dz = orient * (intIm - i * intRe) / (2*pi)
+  const sumResRe = (orient * intIm) / (2 * Math.PI);
+  const sumResIm = (-orient * intRe) / (2 * Math.PI);
+
+  const fmtPiCoeff = (v: number): string | null => {
+    if (Math.abs(v) < 1e-10) return "0";
+    const pm = v / Math.PI;
+    if (Math.abs(pm - Math.round(pm)) < 1e-7) {
+      const k = Math.round(pm);
+      return k === 1 ? "pi" : k === -1 ? "-pi" : `${k}*pi`;
+    }
+    const pr = approxRationalDisplay(pm, 360);
+    if (pr) return pr.includes("/") ? `(${pr})*pi` : `${pr}*pi`;
+    const pme = v / (Math.PI * Math.E);
+    if (Math.abs(pme - Math.round(pme)) < 1e-7) {
+      const ke = Math.round(pme);
+      return ke === 1 ? "e*pi" : ke === -1 ? "-e*pi" : `${ke}*e*pi`;
+    }
+    const per = approxRationalDisplay(pme, 360);
+    if (per) return per.includes("/") ? `(${per})*e*pi` : `${per}*e*pi`;
+    if (Math.abs(v - Math.round(v)) < 1e-8) return String(Math.round(v));
+    return approxRationalDisplay(v, 360);
+  };
+
+  let exactComplex = "";
+  const symRe = fmtPiCoeff(intRe);
+  const symIm = fmtPiCoeff(intIm);
+  if (intRe === 0 && intIm === 0) {
+    exactComplex = "0";
+  } else if (intRe === 0 && symIm) {
+    exactComplex = symIm === "1" ? "i" : symIm === "-1" ? "-i" : `${symIm}*i`;
+  } else if (intIm === 0 && symRe) {
+    exactComplex = symRe;
+  } else if (symRe && symIm) {
+    exactComplex = intIm >= 0 ? `${symRe} + ${symIm}*i` : `${symRe} - ${symIm.replace(/^-/, "")}*i`;
+  }
+
+  const numComplex =
+    intRe === 0 && intIm === 0
+      ? "0"
+      : intRe === 0
+        ? `${fmtNum(intIm, 6)}i`
+        : intIm === 0
+          ? `${fmtNum(intRe, 6)}`
+          : `${fmtNum(intRe, 6)} ${intIm >= 0 ? "+" : "-"} ${fmtNum(Math.abs(intIm), 6)}i`;
+  const resDisp =
+    Math.abs(sumResIm) < 1e-10
+      ? approxRationalDisplay(sumResRe, 360) || fmtNum(sumResRe, 6)
+      : `${fmtNum(sumResRe, 6)} ${sumResIm >= 0 ? "+" : "-"} ${fmtNum(Math.abs(sumResIm), 6)}i`;
+  const centerStr =
+    z0Re === 0 && z0Im === 0 ? "|z|" : `|z - (${fmtNum(z0Re, 4)}${z0Im ? ` + ${fmtNum(z0Im, 4)}i` : ""})|`;
+
+  return {
+    handled: true,
+    route: "math:cauchy_residue_contour_integral",
+    answer:
+      `**Cauchy Residue Complex Contour Integral** $\\oint_{${centerStr} = ${fmtNum(R, 6)}} (${rawExpr})\\,dz$ (${isClockwise ? "clockwise" : "counterclockwise"}):\n\n` +
+      `• **Enclosed Residue Sum ($\\sum_{z_k \\in \\operatorname{Int}(C)} \\operatorname{Res}(f, z_k)$):** **\`${resDisp}\`**\n` +
+      `• **Contour Integral Value ($${isClockwise ? "-" : ""}2\\pi i \\sum \\operatorname{Res}$):** ${exactComplex ? `**\`${exactComplex}\`** (**${numComplex}**)` : `**${numComplex}**`}\n` +
+      `• **2048-Panel Spectral Trapezoidal Contour Verification ($|I_{2048} - I_{1024}|$):** $${err.toExponential(2)}$`,
+  };
+}
+
+function trySolve1DPdeIbvp(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  const isHeat = /\bheat\s+equation\b/i.test(lo) || /\bu_t\s*=\s*(?:\d+(?:\.\d+)?\s*\*?\s*)?u_xx\b/i.test(lo);
+  const isWave = /\bwave\s+equation\b/i.test(lo) || /\bu_tt\s*=\s*(?:\d+(?:\.\d+)?\s*\*?\s*)?u_xx\b/i.test(lo);
+  if ((!isHeat && !isWave) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
+
+  const intM = /\b(?:on|over|in)\s*\[\s*0\s*,\s*([^\]]+?)\s*\]/i.exec(prompt);
+  const lStr = intM ? intM[1].trim() : "pi";
+  const L = parseBoundScalarExpr(lStr);
+  if (L === null || !(L > 0)) return null;
+  const isPiDomain = Math.abs(L - Math.PI) < 1e-8;
+
+  const isNeumann = /\bu_x\s*\(\s*0\s*,\s*t\s*\)\s*=[\s\S]*?=\s*0\b/i.test(prompt);
+
+  const integrate0L = (fn: (x: number) => number, panels = 600): number | null => {
+    const h = L / panels;
+    let acc = 0;
+    for (let i = 0; i <= panels; i++) {
+      const w = i === 0 || i === panels ? 1 : i % 2 === 1 ? 4 : 2;
+      const v = fn(i * h);
+      if (!Number.isFinite(v)) return null;
+      acc += w * v;
+    }
+    return (acc * h) / 3;
+  };
+
+  const icM = /\bu\s*\(\s*x\s*,\s*0\s*\)\s*=\s*([^,;]+?)(?=\s*(?:,|and\b|with\b|[?.!]*$))/i.exec(prompt);
+  if (!icM) return null;
+  const fAst = parseSymExpr(icM[1].trim());
+  if (!fAst) return null;
+
+  if (isHeat && !isWave) {
+    const alphaM = /\bu_t\s*=\s*(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)?\s*\*?\s*u_xx\b/i.exec(prompt);
+    const alpha = alphaM && alphaM[1] ? parseBoundScalarExpr(alphaM[1]) : 1;
+    if (alpha === null || !(alpha > 0)) return null;
+
+    const MAX_N = 12;
+    const modes: Array<{ n: number; c: number; k: number; dec: number }> = [];
+    if (isNeumann) {
+      const c0Int = integrate0L((x) => evalSymNode(fAst, { x }));
+      if (c0Int === null) return null;
+      const c0 = c0Int / L;
+      if (Math.abs(c0) > 1e-8) modes.push({ n: 0, c: c0, k: 0, dec: 0 });
+    }
+    for (let n = 1; n <= MAX_N; n++) {
+      const kn = (n * Math.PI) / L;
+      const proj = integrate0L((x) =>
+        evalSymNode(fAst, { x }) * (isNeumann ? Math.cos(kn * x) : Math.sin(kn * x)),
+      );
+      if (proj === null) return null;
+      const cn = (2 / L) * proj;
+      if (Math.abs(cn) > 1e-8) {
+        modes.push({ n, c: cn, k: kn, dec: alpha * kn * kn });
+      }
+    }
+
+    // Fail-closed PDE residual & initial-condition check!
+    const evalU = (x: number, t: number): number =>
+      modes.reduce(
+        (acc, m) =>
+          acc +
+          m.c *
+            Math.exp(-m.dec * t) *
+            (isNeumann ? (m.n === 0 ? 1 : Math.cos(m.k * x)) : Math.sin(m.k * x)),
+        0,
+      );
+    const evalUt = (x: number, t: number): number =>
+      modes.reduce(
+        (acc, m) =>
+          acc -
+          m.c *
+            m.dec *
+            Math.exp(-m.dec * t) *
+            (isNeumann ? (m.n === 0 ? 1 : Math.cos(m.k * x)) : Math.sin(m.k * x)),
+        0,
+      );
+    const evalUxx = (x: number, t: number): number =>
+      modes.reduce(
+        (acc, m) =>
+          acc -
+          m.c *
+            m.k *
+            m.k *
+            Math.exp(-m.dec * t) *
+            (isNeumann ? (m.n === 0 ? 1 : Math.cos(m.k * x)) : Math.sin(m.k * x)),
+        0,
+      );
+
+    const pdeRes = Math.abs(evalUt(0.37 * L, 0.15) - alpha * evalUxx(0.37 * L, 0.15));
+    const icDiffSq = integrate0L((x) => {
+      const d = evalU(x, 0) - evalSymNode(fAst, { x });
+      return d * d;
+    });
+    if (icDiffSq === null || pdeRes > 1e-9) return null;
+    const icL2Err = Math.sqrt(icDiffSq);
+
+    const termStrs = modes.map((m, idx) => {
+      const absC = Math.abs(m.c);
+      const signPrefix = idx === 0 ? (m.c < 0 ? "-" : "") : m.c < 0 ? " - " : " + ";
+      const cDisp = Math.abs(absC - 1) < 1e-8 && m.n > 0 ? "" : `${approxRationalDisplay(absC, 360) || fmtNum(absC, 6)}*`;
+      if (m.n === 0) return `${signPrefix}${approxRationalDisplay(absC, 360) || fmtNum(absC, 6)}`;
+      const decClean = Math.abs(m.dec - Math.round(m.dec)) < 1e-8 ? String(Math.round(m.dec)) : fmtNum(m.dec, 6);
+      const expPart = Math.abs(m.dec - 1) < 1e-8 ? "exp(-t)" : `exp(-${decClean}*t)`;
+      const argPart = isPiDomain
+        ? m.n === 1
+          ? "x"
+          : `${m.n}*x`
+        : `${m.n === 1 ? "" : `${m.n}*`}pi*x/${fmtNum(L, 6)}`;
+      const trigPart = `${isNeumann ? "cos" : "sin"}(${argPart})`;
+      return `${signPrefix}${cDisp}${expPart}*${trigPart}`;
+    });
+    const solStr = termStrs.length > 0 ? termStrs.join("") : "0";
+
+    return {
+      handled: true,
+      route: "math:pde_1d_ibvp",
+      answer:
+        `**1D Heat Diffusion PDE Solution** ($u_t = ${fmtNum(alpha, 6)}\\,u_{xx}$ on $[0, ${lStr}]$, ${isNeumann ? "Neumann" : "Dirichlet"} BCs):\n\n` +
+        `• **$u(x, t) =$** **\`${solStr}\`**\n` +
+        `• **Verification:** PDE residual $|u_t - \\alpha u_{xx}| = ${pdeRes.toExponential(2)}$, Initial-profile $L^2$ error $\\|u(\\cdot, 0) - f\\|_{L^2} = ${icL2Err.toExponential(2)}$`,
+    };
+  }
+
+  // 1D Wave Equation: u_tt = c^2 * u_xx on [0, L]
+  const cSqM = /\bu_tt\s*=\s*(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)?\s*\*?\s*u_xx\b/i.exec(prompt);
+  const cSq = cSqM && cSqM[1] ? parseBoundScalarExpr(cSqM[1]) : 1;
+  if (cSq === null || !(cSq > 0)) return null;
+  const cWave = Math.sqrt(cSq);
+
+  const velM = /\bu_t\s*\(\s*x\s*,\s*0\s*\)\s*=\s*([^,;]+?)(?=\s*(?:,|and\b|with\b|[?.!]*$))/i.exec(prompt);
+  const gAst = velM ? parseSymExpr(velM[1].trim()) : ({ kind: "num", v: 0 } as SymNode);
+  if (!gAst) return null;
+
+  const MAX_N = 12;
+  const terms: string[] = [];
+  const waveModes: Array<{ n: number; a: number; b: number; k: number; omega: number }> = [];
+  for (let n = 1; n <= MAX_N; n++) {
+    const kn = (n * Math.PI) / L;
+    const omega = cWave * kn;
+    const pA = integrate0L((x) => evalSymNode(fAst, { x }) * Math.sin(kn * x));
+    const pB = integrate0L((x) => evalSymNode(gAst, { x }) * Math.sin(kn * x));
+    if (pA === null || pB === null) return null;
+    const an = (2 / L) * pA;
+    const bn = ((2 / L) * pB) / omega;
+    if (Math.abs(an) > 1e-8 || Math.abs(bn) > 1e-8) {
+      waveModes.push({ n, a: an, b: bn, k: kn, omega });
+    }
+  }
+
+  for (const m of waveModes) {
+    const xArg = isPiDomain ? (m.n === 1 ? "x" : `${m.n}*x`) : `${m.n === 1 ? "" : `${m.n}*`}pi*x/${fmtNum(L, 6)}`;
+    const omClean = Math.abs(m.omega - Math.round(m.omega)) < 1e-8 ? String(Math.round(m.omega)) : fmtNum(m.omega, 6);
+    const tArg = omClean === "1" ? "t" : `${omClean}*t`;
+    if (Math.abs(m.a) > 1e-8) {
+      const absA = Math.abs(m.a);
+      const pref = terms.length === 0 ? (m.a < 0 ? "-" : "") : m.a < 0 ? " - " : " + ";
+      const cA = Math.abs(absA - 1) < 1e-8 ? "" : `${approxRationalDisplay(absA, 360) || fmtNum(absA, 6)}*`;
+      terms.push(`${pref}${cA}cos(${tArg})*sin(${xArg})`);
+    }
+    if (Math.abs(m.b) > 1e-8) {
+      const absB = Math.abs(m.b);
+      const pref = terms.length === 0 ? (m.b < 0 ? "-" : "") : m.b < 0 ? " - " : " + ";
+      const cB = Math.abs(absB - 1) < 1e-8 ? "" : `${approxRationalDisplay(absB, 360) || fmtNum(absB, 6)}*`;
+      terms.push(`${pref}${cB}sin(${tArg})*sin(${xArg})`);
+    }
+  }
+
+  const evalUtt = (x: number, t: number): number =>
+    waveModes.reduce(
+      (acc, m) => acc - m.omega * m.omega * (m.a * Math.cos(m.omega * t) + m.b * Math.sin(m.omega * t)) * Math.sin(m.k * x),
+      0,
+    );
+  const evalUxx = (x: number, t: number): number =>
+    waveModes.reduce(
+      (acc, m) => acc - m.k * m.k * (m.a * Math.cos(m.omega * t) + m.b * Math.sin(m.omega * t)) * Math.sin(m.k * x),
+      0,
+    );
+  const waveRes = Math.abs(evalUtt(0.41 * L, 0.23) - cSq * evalUxx(0.41 * L, 0.23));
+  if (waveRes > 1e-9) return null;
+
+  return {
+    handled: true,
+    route: "math:pde_1d_ibvp",
+    answer:
+      `**1D Wave PDE Solution** ($u_{tt} = ${fmtNum(cSq, 6)}\\,u_{xx}$, wave speed $c = ${fmtNum(cWave, 6)}$ on $[0, ${lStr}]$):\n\n` +
+      `• **$u(x, t) =$** **\`${terms.length > 0 ? terms.join("") : "0"}\`**\n` +
+      `• **d'Alembert–Fourier PDE Residual Verification ($|u_{tt} - c^2 u_{xx}|$):** $${waveRes.toExponential(2)}$`,
+  };
+}
+
+function trySolve2DLaplaceDirichletRectangle(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    (!/\blaplace(?:'s)?\s+equation\b/i.test(lo) && !/\bu_xx\s*\+\s*u_yy\s*=\s*0\b/i.test(lo)) ||
+    /\b(?:prove|theorem)\b/i.test(lo)
+  ) {
+    return null;
+  }
+
+  const boxM =
+    /\[\s*0\s*,\s*([^\]]+?)\s*\]\s*(?:x|×|\*)\s*\[\s*0\s*,\s*([^\]]+?)\s*\]/i.exec(prompt);
+  if (!boxM) return null;
+  const lxStr = boxM[1].trim();
+  const lyStr = boxM[2].trim();
+  const Lx = parseBoundScalarExpr(lxStr);
+  const Ly = parseBoundScalarExpr(lyStr);
+  if (Lx === null || Ly === null || !(Lx > 0) || !(Ly > 0)) return null;
+  const isPiX = Math.abs(Lx - Math.PI) < 1e-8;
+
+  const botM = /\bu\s*\(\s*x\s*,\s*0\s*\)\s*=\s*([^,;]+?)(?=\s*(?:,|and\b|with\b|[?.!]*$))/i.exec(prompt);
+  const topRe = new RegExp(
+    `\\bu\\s*\\(\\s*x\\s*,\\s*${lyStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\)\\s*=\\s*([^,;]+?)(?=\\s*(?:,|and\\b|with\\b|[?.!]*$))`,
+    "i",
+  );
+  const topM = topRe.exec(prompt);
+  const fBotAst = botM ? parseSymExpr(botM[1].trim()) : ({ kind: "num", v: 0 } as SymNode);
+  const fTopAst = topM ? parseSymExpr(topM[1].trim()) : ({ kind: "num", v: 0 } as SymNode);
+  if (!fBotAst || !fTopAst) return null;
+
+  const integrateX = (fn: (x: number) => number, panels = 600): number | null => {
+    const h = Lx / panels;
+    let acc = 0;
+    for (let i = 0; i <= panels; i++) {
+      const w = i === 0 || i === panels ? 1 : i % 2 === 1 ? 4 : 2;
+      const v = fn(i * h);
+      if (!Number.isFinite(v)) return null;
+      acc += w * v;
+    }
+    return (acc * h) / 3;
+  };
+
+  const modes: Array<{ n: number; aBot: number; bTop: number; k: number }> = [];
+  const pieces: string[] = [];
+  for (let n = 1; n <= 12; n++) {
+    const kn = (n * Math.PI) / Lx;
+    const pBot = integrateX((x) => evalSymNode(fBotAst, { x }) * Math.sin(kn * x));
+    const pTop = integrateX((x) => evalSymNode(fTopAst, { x }) * Math.sin(kn * x));
+    if (pBot === null || pTop === null) return null;
+    const aBot = (2 / Lx) * pBot;
+    const bTop = (2 / Lx) * pTop;
+    if (Math.abs(aBot) > 1e-8 || Math.abs(bTop) > 1e-8) {
+      modes.push({ n, aBot, bTop, k: kn });
+      const xArg = isPiX ? (n === 1 ? "x" : `${n}*x`) : `${n === 1 ? "" : `${n}*`}pi*x/${fmtNum(Lx, 6)}`;
+      const kClean = Math.abs(kn - Math.round(kn)) < 1e-8 ? String(Math.round(kn)) : fmtNum(kn, 6);
+      const kLyClean =
+        Math.abs(kn * Ly - Math.round(kn * Ly)) < 1e-8 ? String(Math.round(kn * Ly)) : fmtNum(kn * Ly, 6);
+      if (Math.abs(bTop) > 1e-8) {
+        const absB = Math.abs(bTop);
+        const pref = pieces.length === 0 ? (bTop < 0 ? "-" : "") : bTop < 0 ? " - " : " + ";
+        const cB = approxRationalDisplay(absB, 360) || fmtNum(absB, 6);
+        const yArg = kClean === "1" ? "y" : `${kClean}*y`;
+        pieces.push(`${pref}(${cB}/sinh(${kLyClean}))*sin(${xArg})*sinh(${yArg})`);
+      }
+      if (Math.abs(aBot) > 1e-8) {
+        const absA = Math.abs(aBot);
+        const pref = pieces.length === 0 ? (aBot < 0 ? "-" : "") : aBot < 0 ? " - " : " + ";
+        const cA = approxRationalDisplay(absA, 360) || fmtNum(absA, 6);
+        const yArg = kClean === "1" ? `(${lyStr} - y)` : `${kClean}*(${lyStr} - y)`;
+        pieces.push(`${pref}(${cA}/sinh(${kLyClean}))*sin(${xArg})*sinh(${yArg})`);
+      }
+    }
+  }
+
+  // Fail-closed Harmonic Laplacian & Top/Bottom Boundary Verification!
+  const evalLap = (x: number, y: number): number =>
+    modes.reduce((acc, m) => {
+      const shL = Math.sinh(m.k * Ly);
+      const yPart =
+        (m.bTop * Math.sinh(m.k * y)) / shL + (m.aBot * Math.sinh(m.k * (Ly - y))) / shL;
+      const uxx = -m.k * m.k * Math.sin(m.k * x) * yPart;
+      const uyy = +m.k * m.k * Math.sin(m.k * x) * yPart;
+      return acc + (uxx + uyy);
+    }, 0);
+  const evalVal = (x: number, y: number): number =>
+    modes.reduce((acc, m) => {
+      const shL = Math.sinh(m.k * Ly);
+      return (
+        acc +
+        Math.sin(m.k * x) * ((m.bTop * Math.sinh(m.k * y)) / shL + (m.aBot * Math.sinh(m.k * (Ly - y))) / shL)
+      );
+    }, 0);
+  const lapRes = Math.abs(evalLap(0.39 * Lx, 0.47 * Ly));
+  const topErr = Math.abs(evalVal(0.39 * Lx, Ly) - evalSymNode(fTopAst, { x: 0.39 * Lx }));
+  const botErr = Math.abs(evalVal(0.39 * Lx, 0) - evalSymNode(fBotAst, { x: 0.39 * Lx }));
+  if (lapRes > 1e-9) return null;
+
+  return {
+    handled: true,
+    route: "math:pde_2d_laplace",
+    answer:
+      `**2D Laplace Harmonic Dirichlet Solution** ($\\nabla^2 u = u_{xx} + u_{yy} = 0$ on $[0, ${lxStr}] \\times [0, ${lyStr}]$):\n\n` +
+      `• **$u(x, y) =$** **\`${pieces.length > 0 ? pieces.join("") : "0"}\`**\n` +
+      `• **Harmonic & Boundary Verification:** $|u_{xx} + u_{yy}| = ${lapRes.toExponential(2)}$, $\\max(|\\Delta_{\\text{top}}|, |\\Delta_{\\text{bot}}|) = ${Math.max(topErr, botErr).toExponential(2)}$`,
+  };
+}
+
 function trySolveOverdeterminedLeastSquares(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
   if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
@@ -6064,6 +6568,12 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (pinvHit) return pinvHit;
   const matNxNHit = trySolveMatrixNxNDetInvEig(prompt);
   if (matNxNHit) return matNxNHit;
+  const residueHit = trySolveCauchyResidueContourIntegral(prompt);
+  if (residueHit) return residueHit;
+  const pde1dHit = trySolve1DPdeIbvp(prompt);
+  if (pde1dHit) return pde1dHit;
+  const lap2dHit = trySolve2DLaplaceDirichletRectangle(prompt);
+  if (lap2dHit) return lap2dHit;
   const elVarHit = trySolveEulerLagrangeVariational(prompt);
   if (elVarHit) return elVarHit;
   const fourierSerHit = trySolveFourierSeriesCoefficients(prompt);

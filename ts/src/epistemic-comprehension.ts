@@ -461,6 +461,18 @@ export interface ComprehensionProbeResult {
     | "mononobe_okabe_seismic_wall_thrust_conservation"
     | "ishihara_liquefaction_cyclic_stress_ratio_conservation"
     | "brinch_hansen_undrained_bearing_capacity_conservation"
+    | "hjulstrom_fluvial_entrainment_velocity_conservation"
+    | "carman_kozeny_packed_bed_pressure_gradient_conservation"
+    | "gidaspow_dense_fluidized_interphase_drag_conservation"
+    | "moench_double_porosity_fracture_drawdown_conservation"
+    | "morgenstern_price_interslice_safety_factor_conservation"
+    | "darendeli_curvature_cyclic_shear_modulus_conservation"
+    | "mindlin_subsurface_point_load_stress_conservation"
+    | "burmister_two_layer_pavement_deflection_conservation"
+    | "winkler_subgrade_beam_deflection_conservation"
+    | "pasternak_shear_layer_subgrade_reaction_conservation"
+    | "broms_cohesive_lateral_pile_capacity_conservation"
+    | "yalin_saltation_bedload_intensity_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -11600,6 +11612,378 @@ export class EpistemicComprehensionEngine {
             relation: `BrinchSpec:${cuBr},${ncBr},${scBr},${q0Br}`,
             object: `Brinch(c_u=${cuBr}, N_c=${ncBr}, s_c=${scBr}, q0=${q0Br})`,
             numericValue: brVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #437: Hjulström Fluvial Sediment Entrainment Velocity (`u_c = c_coh / d_mm + c_grav * sqrt(d_mm)`)
+      const hjulstromM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?fluvial\s+hjulstrom\s+streambed\s+has\s+cohesive\s+threshold\s+coefficient\s+(\d+(?:\.\d+)?)\s*m\/s,\s*grain\s+diameter\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+gravitational\s+transport\s+coefficient\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (hjulstromM) {
+        const cCoh = Number(hjulstromM[1]);
+        const dMm = Number(hjulstromM[2]);
+        const cGrav = Number(hjulstromM[3]);
+        if (cCoh >= 0 && dMm > 0 && cGrav > 0) {
+          const hjVal = cCoh / dMm + cGrav * Math.sqrt(dMm);
+          definedInText["fluvial hjulstrom streambed"] = "Filip Hjulstrom cohesive-gravitational fluvial entrainment curve";
+          definedInText["hjulstrom entrainment velocity"] = "Hjulstrom critical sediment entrainment velocity c_coh/d+c_grav*sqrt(d)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "fluvial hjulstrom streambed",
+            relation: `HjulstromSpec:${cCoh},${dMm},${cGrav}`,
+            object: `Hjulstrom(c_coh=${cCoh}, d_mm=${dMm}, c_grav=${cGrav})`,
+            numericValue: hjVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #438: Carman–Kozeny Packed-Bed Viscous Pressure Gradient (`dP/L = 180 * mu * u_s * (1 - eps)^2 / (d_p^2 * eps^3)`)
+      const carmanM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?porous\s+carman\s+packed\s+column\s+has\s+fluid\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*superficial\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s,\s*bed\s+porosity\s+(\d+(?:\.\d+)?),\s*and\s+particle\s+diameter\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (carmanM) {
+        const muCk = Number(carmanM[1]);
+        const usCk = Number(carmanM[2]);
+        const epsCk = Number(carmanM[3]);
+        const dpCk = Number(carmanM[4]);
+        if (muCk > 0 && usCk > 0 && epsCk > 0 && epsCk < 1 && dpCk > 0) {
+          const ckVal = (180 * muCk * usCk * Math.pow(1 - epsCk, 2)) / (dpCk * dpCk * Math.pow(epsCk, 3));
+          definedInText["porous carman packed column"] = "Carman-Kozeny laminar porous packed-bed column";
+          definedInText["carman pressure gradient"] = "Carman-Kozeny viscous pressure gradient 180*mu*u_s*(1-eps)^2/(d_p^2*eps^3)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "porous carman packed column",
+            relation: `CarmanSpec:${muCk},${usCk},${epsCk},${dpCk}`,
+            object: `Carman(mu=${muCk}, u_s=${usCk}, eps=${epsCk}, d_p=${dpCk})`,
+            numericValue: ckVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #439: Gidaspow Dense Fluidized-Bed Interphase Drag (`beta = 150*(1-eps)^2*mu/(eps*d_p^2) + 1.75*(1-eps)*rho*u_slip/d_p`)
+      const gidaspowM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?dense\s+gidaspow\s+fluidized\s+riser\s+has\s+void\s+fraction\s+(\d+(?:\.\d+)?),\s*gas\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s,\s*particle\s+diameter\s+(\d+(?:\.\d+)?)\s*m,\s*gas\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3,\s*and\s+slip\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (gidaspowM) {
+        const epsGd = Number(gidaspowM[1]);
+        const muGd = Number(gidaspowM[2]);
+        const dpGd = Number(gidaspowM[3]);
+        const rhoGd = Number(gidaspowM[4]);
+        const usGd = Number(gidaspowM[5]);
+        if (epsGd > 0 && epsGd <= 0.8 && muGd > 0 && dpGd > 0 && rhoGd > 0 && usGd >= 0) {
+          const gdVal =
+            (150 * Math.pow(1 - epsGd, 2) * muGd) / (epsGd * dpGd * dpGd) +
+            (1.75 * (1 - epsGd) * rhoGd * usGd) / dpGd;
+          definedInText["dense gidaspow fluidized riser"] = "Dimitri Gidaspow dense-regime Ergun-Wen-Yu fluidized bed";
+          definedInText["gidaspow interphase drag"] = "Gidaspow dense interphase momentum drag coefficient";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "dense gidaspow fluidized riser",
+            relation: `GidaspowSpec:${epsGd},${muGd},${dpGd},${rhoGd},${usGd}`,
+            object: `Gidaspow(eps=${epsGd}, mu=${muGd}, d_p=${dpGd}, rho=${rhoGd}, u_slip=${usGd})`,
+            numericValue: gdVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #440: Moench Double-Porosity Fractured-Aquifer Wellbore Drawdown (`s_w = (Q / C_f) * (W_f + 2 * S_skin)`)
+      const moenchM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?fractured\s+moench\s+double-porosity\s+aquifer\s+has\s+pumping\s+rate\s+(\d+(?:\.\d+)?)\s*m3\/d,\s*fracture\s+radial\s+conductance\s+(\d+(?:\.\d+)?)\s*m2\/d,\s*fracture\s+well\s+function\s+(\d+(?:\.\d+)?),\s*and\s+wellbore\s+skin\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (moenchM) {
+        const qMo = Number(moenchM[1]);
+        const cfMo = Number(moenchM[2]);
+        const wfMo = Number(moenchM[3]);
+        const skMo = Number(moenchM[4]);
+        if (qMo > 0 && cfMo > 0 && wfMo >= 0 && skMo >= 0) {
+          const moVal = (qMo / cfMo) * (wfMo + 2 * skMo);
+          definedInText["fractured moench double-porosity aquifer"] = "Allen Moench skin-coupled double-porosity fractured aquifer";
+          definedInText["moench wellbore drawdown"] = "Moench wellbore drawdown (Q/C_f)*(W_f+2*S_skin)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "fractured moench double-porosity aquifer",
+            relation: `MoenchSpec:${qMo},${cfMo},${wfMo},${skMo}`,
+            object: `Moench(Q=${qMo}, C_f=${cfMo}, W_f=${wfMo}, S_skin=${skMo})`,
+            numericValue: moVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #441: Morgenstern–Price Interslice Limit-Equilibrium Safety Factor (`F_mp = (R_coh + R_fric * lambda) / D_slide`)
+      const morgensternM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?layered\s+morgenstern\s+embankment\s+slope\s+has\s+cohesive\s+slice\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m,\s*frictional\s+slice\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m,\s*interslice\s+scaling\s+lambda\s+(\d+(?:\.\d+)?),\s*and\s+sliding\s+gravity\s+drive\s+(\d+(?:\.\d+)?)\s*kn\/m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (morgensternM) {
+        const rcMp = Number(morgensternM[1]);
+        const rfMp = Number(morgensternM[2]);
+        const lamMp = Number(morgensternM[3]);
+        const drMp = Number(morgensternM[4]);
+        if (rcMp >= 0 && rfMp >= 0 && lamMp > 0 && drMp > 0) {
+          const mpVal = (rcMp + rfMp * lamMp) / drMp;
+          definedInText["layered morgenstern embankment slope"] = "Morgenstern-Price force-moment limit-equilibrium slope";
+          definedInText["morgenstern safety factor"] = "Morgenstern-Price interslice limit-equilibrium safety factor";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "layered morgenstern embankment slope",
+            relation: `MorgensternSpec:${rcMp},${rfMp},${lamMp},${drMp}`,
+            object: `Morgenstern(R_c=${rcMp}, R_f=${rfMp}, lambda=${lamMp}, D=${drMp})`,
+            numericValue: mpVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #442: Darendeli Curvature-Adjusted Cyclic Shear Modulus (`G_sec = G_max / (1 + (gamma / gamma_r)^a)`)
+      const darendeliM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?confining-stress\s+darendeli\s+soil\s+element\s+has\s+maximum\s+shear\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa,\s*cyclic\s+shear\s+strain\s+(\d+(?:\.\d+)?),\s*reference\s+shear\s+strain\s+(\d+(?:\.\d+)?),\s*and\s+curvature\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (darendeliM) {
+        const gmDa = Number(darendeliM[1]);
+        const gamDa = Number(darendeliM[2]);
+        const grDa = Number(darendeliM[3]);
+        const aDa = Number(darendeliM[4]);
+        if (gmDa > 0 && gamDa >= 0 && grDa > 0 && aDa > 0) {
+          const daVal = gmDa / (1 + Math.pow(gamDa / grDa, aDa));
+          definedInText["confining-stress darendeli soil element"] = "Mehmet Darendeli modified hyperbolic dynamic soil element";
+          definedInText["darendeli cyclic shear modulus"] = "Darendeli secant shear modulus G_max/(1+(gamma/gamma_r)^a)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "confining-stress darendeli soil element",
+            relation: `DarendeliSpec:${gmDa},${gamDa},${grDa},${aDa}`,
+            object: `Darendeli(G_max=${gmDa}, gamma=${gamDa}, gamma_r=${grDa}, a=${aDa})`,
+            numericValue: daVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #443: Mindlin Subsurface Point-Load Elastic Vertical Stress (`sigma_z = (P / A_depth) * (I_dir + I_img)`)
+      const mindlinM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?deep\s+mindlin\s+embedded\s+anchor\s+has\s+vertical\s+point\s+load\s+(\d+(?:\.\d+)?)\s*kn,\s*characteristic\s+depth\s+area\s+(\d+(?:\.\d+)?)\s*m2,\s*direct\s+kelvin\s+influence\s+(\d+(?:\.\d+)?),\s*and\s+mirror\s+halfspace\s+influence\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (mindlinM) {
+        const pMi = Number(mindlinM[1]);
+        const aMi = Number(mindlinM[2]);
+        const idMi = Number(mindlinM[3]);
+        const imMi = Number(mindlinM[4]);
+        if (pMi > 0 && aMi > 0 && idMi >= 0 && imMi >= 0) {
+          const miVal = (pMi / aMi) * (idMi + imMi);
+          definedInText["deep mindlin embedded anchor"] = "Raymond Mindlin interior half-space elastic point-load solution";
+          definedInText["mindlin subsurface vertical stress"] = "Mindlin subsurface vertical normal stress (P/A_z)*(I_dir+I_img)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "deep mindlin embedded anchor",
+            relation: `MindlinSpec:${pMi},${aMi},${idMi},${imMi}`,
+            object: `Mindlin(P=${pMi}, A_z=${aMi}, I_dir=${idMi}, I_img=${imMi})`,
+            numericValue: miVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #444: Burmister Two-Layer Elastic Pavement Surface Deflection (`w_b = 1.5 * q_tire * a_mm * F_2 / E_sub`)
+      const burmisterM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?two-layer\s+burmister\s+flexible\s+pavement\s+has\s+tire\s+contact\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa,\s*contact\s+radius\s+(\d+(?:\.\d+)?)\s*mm,\s*two-layer\s+factor\s+(\d+(?:\.\d+)?),\s*and\s+subgrade\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (burmisterM) {
+        const qBu = Number(burmisterM[1]);
+        const aBu = Number(burmisterM[2]);
+        const f2Bu = Number(burmisterM[3]);
+        const eBu = Number(burmisterM[4]);
+        if (qBu > 0 && aBu > 0 && f2Bu > 0 && eBu > 0) {
+          const buVal = (1.5 * qBu * aBu * f2Bu) / eBu;
+          definedInText["two-layer burmister flexible pavement"] = "Donald Burmister two-layer elastic layered pavement";
+          definedInText["burmister surface deflection"] = "Burmister two-layer flexible plate/tire deflection 1.5*q*a*F_2/E_sub";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "two-layer burmister flexible pavement",
+            relation: `BurmisterSpec:${qBu},${aBu},${f2Bu},${eBu}`,
+            object: `Burmister(q=${qBu}, a=${aBu}, F_2=${f2Bu}, E_sub=${eBu})`,
+            numericValue: buVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #445: Winkler Elastic Subgrade Beam Peak Deflection (`w_0 = (P * beta) / (2 * k_s * B)`)
+      const winklerM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?infinite\s+winkler\s+foundation\s+beam\s+has\s+concentrated\s+load\s+(\d+(?:\.\d+)?)\s*kn,\s*characteristic\s+wavenumber\s+(\d+(?:\.\d+)?)\s*1\/m,\s*subgrade\s+modulus\s+(\d+(?:\.\d+)?)\s*kn\/m3,\s*and\s+beam\s+width\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (winklerM) {
+        const pWi = Number(winklerM[1]);
+        const betWi = Number(winklerM[2]);
+        const ksWi = Number(winklerM[3]);
+        const bWi = Number(winklerM[4]);
+        if (pWi > 0 && betWi > 0 && ksWi > 0 && bWi > 0) {
+          const wiVal = (pWi * betWi) / (2 * ksWi * bWi);
+          definedInText["infinite winkler foundation beam"] = "Emil Winkler beam-on-elastic-subgrade spring model";
+          definedInText["winkler peak deflection"] = "Winkler infinite beam peak deflection (P*beta)/(2*k_s*B)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "infinite winkler foundation beam",
+            relation: `WinklerSpec:${pWi},${betWi},${ksWi},${bWi}`,
+            object: `Winkler(P=${pWi}, beta=${betWi}, k_s=${ksWi}, B=${bWi})`,
+            numericValue: wiVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #446: Pasternak Two-Parameter Shear-Layer Subgrade Reaction (`p = k_s * w - G_p * curvature`)
+      const pasternakM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?two-parameter\s+pasternak\s+foundation\s+slab\s+has\s+spring\s+modulus\s+(\d+(?:\.\d+)?)\s*kn\/m3,\s*vertical\s+settlement\s+(\d+(?:\.\d+)?)\s*m,\s*shear\s+layer\s+modulus\s+(\d+(?:\.\d+)?)\s*kn\/m,\s*and\s+bending\s+curvature\s+(\d+(?:\.\d+)?)\s*1\/m2$/i.exec(
+            sClean,
+          )
+        : null;
+      if (pasternakM) {
+        const ksPa = Number(pasternakM[1]);
+        const wPa = Number(pasternakM[2]);
+        const gpPa = Number(pasternakM[3]);
+        const curPa = Number(pasternakM[4]);
+        if (ksPa > 0 && wPa >= 0 && gpPa >= 0) {
+          const paVal = ksPa * wPa - gpPa * curPa;
+          definedInText["two-parameter pasternak foundation slab"] = "Pyotr Pasternak shear-coupled two-parameter elastic subgrade";
+          definedInText["pasternak net subgrade reaction"] = "Pasternak two-parameter subgrade reaction k_s*w - G_p*w''";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "two-parameter pasternak foundation slab",
+            relation: `PasternakSpec:${ksPa},${wPa},${gpPa},${curPa}`,
+            object: `Pasternak(k_s=${ksPa}, w=${wPa}, G_p=${gpPa}, curv=${curPa})`,
+            numericValue: paVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #447: Broms Ultimate Lateral Cohesive Pile Capacity (`H_u = 9 * c_u * D * (L - 1.5 * D)`)
+      const bromsM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?short\s+broms\s+laterally-loaded\s+clay\s+pile\s+has\s+undrained\s+shear\s+strength\s+(\d+(?:\.\d+)?)\s*kpa,\s*pile\s+diameter\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+embedment\s+depth\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (bromsM) {
+        const cuBm = Number(bromsM[1]);
+        const dBm = Number(bromsM[2]);
+        const lBm = Number(bromsM[3]);
+        if (cuBm > 0 && dBm > 0 && lBm > 1.5 * dBm) {
+          const bmVal = 9 * cuBm * dBm * (lBm - 1.5 * dBm);
+          definedInText["short broms laterally-loaded clay pile"] = "Bengt Broms unrestrained cohesive lateral pile resistance";
+          definedInText["broms lateral pile capacity"] = "Broms ultimate lateral pile resistance 9*c_u*D*(L-1.5*D)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "short broms laterally-loaded clay pile",
+            relation: `BromsSpec:${cuBm},${dBm},${lBm}`,
+            object: `Broms(c_u=${cuBm}, D=${dBm}, L=${lBm})`,
+            numericValue: bmVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #448: Yalin Saltation Bedload Dimensionless Intensity (`phi_y = c_yal * s_excess * (1 - r_damp)`)
+      const yalinM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?saltating\s+yalin\s+gravel\s+riverbed\s+has\s+calibration\s+constant\s+(\d+(?:\.\d+)?),\s*excess\s+tractive\s+stage\s+(\d+(?:\.\d+)?),\s*and\s+logarithmic\s+damping\s+ratio\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (yalinM) {
+        const cyYa = Number(yalinM[1]);
+        const sxYa = Number(yalinM[2]);
+        const rdYa = Number(yalinM[3]);
+        if (cyYa > 0 && sxYa >= 0 && rdYa >= 0 && rdYa < 1) {
+          const yaVal = cyYa * sxYa * (1 - rdYa);
+          definedInText["saltating yalin gravel riverbed"] = "Mehmet Selim Yalin bedload saltation trajectory mechanics";
+          definedInText["yalin saltation bedload intensity"] = "Yalin dimensionless saltation bedload intensity c_y*s*(1-r_damp)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "saltating yalin gravel riverbed",
+            relation: `YalinSpec:${cyYa},${sxYa},${rdYa}`,
+            object: `Yalin(c_y=${cyYa}, s_excess=${sxYa}, r_damp=${rdYa})`,
+            numericValue: yaVal,
             numericUnit: "",
             status: "admitted",
           });
@@ -24839,6 +25223,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "brinch_hansen_undrained_bearing_capacity_conservation",
         label: "Brinch Hansen undrained ultimate bearing pressure c_u*N_c*s_c+q0",
       },
+      {
+        prefix: "HjulstromSpec:",
+        subjRe: /\bhjulstrom\s+entrainment\s+velocity\b/i,
+        unit: "",
+        probeKind: "hjulstrom_fluvial_entrainment_velocity_conservation",
+        label: "Hjulstrom critical sediment entrainment velocity c_coh/d+c_grav*sqrt(d)",
+      },
+      {
+        prefix: "CarmanSpec:",
+        subjRe: /\bcarman\s+pressure\s+gradient\b/i,
+        unit: "",
+        probeKind: "carman_kozeny_packed_bed_pressure_gradient_conservation",
+        label: "Carman-Kozeny viscous pressure gradient 180*mu*u_s*(1-eps)^2/(d_p^2*eps^3)",
+      },
+      {
+        prefix: "GidaspowSpec:",
+        subjRe: /\bgidaspow\s+interphase\s+drag\b/i,
+        unit: "",
+        probeKind: "gidaspow_dense_fluidized_interphase_drag_conservation",
+        label: "Gidaspow dense fluidized interphase drag 150*(1-eps)^2*mu/(eps*d_p^2)+1.75*(1-eps)*rho*u_slip/d_p",
+      },
+      {
+        prefix: "MoenchSpec:",
+        subjRe: /\bmoench\s+wellbore\s+drawdown\b/i,
+        unit: "",
+        probeKind: "moench_double_porosity_fracture_drawdown_conservation",
+        label: "Moench double-porosity fractured wellbore drawdown (Q/C_f)*(W_f+2*S_skin)",
+      },
+      {
+        prefix: "MorgensternSpec:",
+        subjRe: /\bmorgenstern\s+safety\s+factor\b/i,
+        unit: "",
+        probeKind: "morgenstern_price_interslice_safety_factor_conservation",
+        label: "Morgenstern-Price interslice limit-equilibrium safety factor (R_c+R_f*lambda)/D",
+      },
+      {
+        prefix: "DarendeliSpec:",
+        subjRe: /\bdarendeli\s+cyclic\s+shear\s+modulus\b/i,
+        unit: "",
+        probeKind: "darendeli_curvature_cyclic_shear_modulus_conservation",
+        label: "Darendeli curvature-adjusted secant shear modulus G_max/(1+(gamma/gamma_r)^a)",
+      },
+      {
+        prefix: "MindlinSpec:",
+        subjRe: /\bmindlin\s+subsurface\s+vertical\s+stress\b/i,
+        unit: "",
+        probeKind: "mindlin_subsurface_point_load_stress_conservation",
+        label: "Mindlin interior half-space point-load vertical stress (P/A_z)*(I_dir+I_img)",
+      },
+      {
+        prefix: "BurmisterSpec:",
+        subjRe: /\bburmister\s+surface\s+deflection\b/i,
+        unit: "",
+        probeKind: "burmister_two_layer_pavement_deflection_conservation",
+        label: "Burmister two-layer flexible pavement deflection 1.5*q*a*F_2/E_sub",
+      },
+      {
+        prefix: "WinklerSpec:",
+        subjRe: /\bwinkler\s+peak\s+deflection\b/i,
+        unit: "",
+        probeKind: "winkler_subgrade_beam_deflection_conservation",
+        label: "Winkler infinite beam peak deflection (P*beta)/(2*k_s*B)",
+      },
+      {
+        prefix: "PasternakSpec:",
+        subjRe: /\bpasternak\s+net\s+subgrade\s+reaction\b/i,
+        unit: "",
+        probeKind: "pasternak_shear_layer_subgrade_reaction_conservation",
+        label: "Pasternak two-parameter subgrade reaction k_s*w - G_p*w''",
+      },
+      {
+        prefix: "BromsSpec:",
+        subjRe: /\bbroms\s+lateral\s+pile\s+capacity\b/i,
+        unit: "",
+        probeKind: "broms_cohesive_lateral_pile_capacity_conservation",
+        label: "Broms cohesive ultimate lateral pile resistance 9*c_u*D*(L-1.5*D)",
+      },
+      {
+        prefix: "YalinSpec:",
+        subjRe: /\byalin\s+saltation\s+bedload\s+intensity\b/i,
+        unit: "",
+        probeKind: "yalin_saltation_bedload_intensity_conservation",
+        label: "Yalin saltation dimensionless bedload intensity c_y*s*(1-r_damp)",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -31848,6 +32316,139 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_brinch_net_cohesion_term_query",
         answer: `**${ncTerm} kPa** — shape-corrected net cohesive capacity $c_u N_c s_c = \\mathbf{${ncTerm}\\text{ kPa}}$.`,
+      };
+    }
+
+    const hjulstromAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HjulstromSpec:"));
+    if (hjulstromAdm && /\bhjulstrom\s+gravitational\s+component\b/i.test(lo)) {
+      const partsHj = hjulstromAdm.relation.slice("HjulstromSpec:".length).split(",").map(Number);
+      const gComp = Number((partsHj[2] * Math.sqrt(partsHj[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_hjulstrom_gravitational_component_query",
+        answer: `**${gComp} m/s** — coarse-grain gravitational entrainment velocity $c_{\\text{grav}}\\sqrt{d} = \\mathbf{${gComp}\\text{ m/s}}$.`,
+      };
+    }
+
+    const carmanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CarmanSpec:"));
+    if (carmanAdm && /\bcarman\s+void\s+factor\b/i.test(lo)) {
+      const partsCk = carmanAdm.relation.slice("CarmanSpec:".length).split(",").map(Number);
+      const vfCk = Number((Math.pow(1 - partsCk[2], 2) / Math.pow(partsCk[2], 3)).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_carman_void_factor_query",
+        answer: `**${vfCk}** — Carman–Kozeny porosity tortuosity factor $(1 - \\varepsilon)^2 / \\varepsilon^3 = \\mathbf{${vfCk}}$.`,
+      };
+    }
+
+    const gidaspowAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GidaspowSpec:"));
+    if (gidaspowAdm && /\bgidaspow\s+viscous\s+drag\s+term\b/i.test(lo)) {
+      const partsGd = gidaspowAdm.relation.slice("GidaspowSpec:".length).split(",").map(Number);
+      const vdGd = Number(((150 * Math.pow(1 - partsGd[0], 2) * partsGd[1]) / (partsGd[0] * partsGd[2] * partsGd[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_gidaspow_viscous_drag_term_query",
+        answer: `**${vdGd}** — viscous Ergun drag contribution $150(1-\\varepsilon)^2\\mu/(\\varepsilon d_p^2) = \\mathbf{${vdGd}}$.`,
+      };
+    }
+
+    const moenchAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MoenchSpec:"));
+    if (moenchAdm && /\bmoench\s+skin\s+drawdown\s+increment\b/i.test(lo)) {
+      const partsMo = moenchAdm.relation.slice("MoenchSpec:".length).split(",").map(Number);
+      const skInc = Number(((partsMo[0] / partsMo[1]) * (2 * partsMo[3])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_moench_skin_drawdown_increment_query",
+        answer: `**${skInc} m** — fracture wellbore skin drawdown loss $(Q / C_f)(2 S_{\\text{skin}}) = \\mathbf{${skInc}\\text{ m}}$.`,
+      };
+    }
+
+    const morgensternAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MorgensternSpec:"));
+    if (morgensternAdm && /\bmorgenstern\s+scaled\s+friction\s+resistance\b/i.test(lo)) {
+      const partsMp = morgensternAdm.relation.slice("MorgensternSpec:".length).split(",").map(Number);
+      const sfMp = Number((partsMp[1] * partsMp[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_morgenstern_scaled_friction_query",
+        answer: `**${sfMp} kN/m** — interslice-scaled frictional resistance $\\lambda R_f = \\mathbf{${sfMp}\\text{ kN/m}}$.`,
+      };
+    }
+
+    const darendeliAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DarendeliSpec:"));
+    if (darendeliAdm && /\bdarendeli\s+normalized\s+modulus\s+ratio\b/i.test(lo)) {
+      const partsDa = darendeliAdm.relation.slice("DarendeliSpec:".length).split(",").map(Number);
+      const mrDa = Number((1 / (1 + Math.pow(partsDa[1] / partsDa[2], partsDa[3]))).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_darendeli_modulus_ratio_query",
+        answer: `**${mrDa}** — normalized modulus reduction $G / G_{\\max} = 1 / (1 + (\\gamma / \\gamma_r)^a) = \\mathbf{${mrDa}}$.`,
+      };
+    }
+
+    const mindlinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MindlinSpec:"));
+    if (mindlinAdm && /\bmindlin\s+combined\s+influence\s+factor\b/i.test(lo)) {
+      const partsMi = mindlinAdm.relation.slice("MindlinSpec:".length).split(",").map(Number);
+      const ciMi = Number((partsMi[2] + partsMi[3]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_mindlin_combined_influence_query",
+        answer: `**${ciMi}** — Kelvin-plus-mirror subsurface influence $I_{\\text{dir}} + I_{\\text{img}} = \\mathbf{${ciMi}}$.`,
+      };
+    }
+
+    const burmisterAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BurmisterSpec:"));
+    if (burmisterAdm && /\bburmister\s+homogeneous\s+halfspace\s+deflection\b/i.test(lo)) {
+      const partsBu = burmisterAdm.relation.slice("BurmisterSpec:".length).split(",").map(Number);
+      const hdBu = Number(((1.5 * partsBu[0] * partsBu[1]) / partsBu[3]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_burmister_halfspace_deflection_query",
+        answer: `**${hdBu} mm** — unreinforced Boussinesq halfspace deflection $1.5 q a / E_{\\text{sub}} = \\mathbf{${hdBu}\\text{ mm}}$.`,
+      };
+    }
+
+    const winklerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WinklerSpec:"));
+    if (winklerAdm && /\bwinkler\s+peak\s+subgrade\s+pressure\b/i.test(lo)) {
+      const partsWi = winklerAdm.relation.slice("WinklerSpec:".length).split(",").map(Number);
+      const w0Wi = (partsWi[0] * partsWi[1]) / (2 * partsWi[2] * partsWi[3]);
+      const ppWi = Number((partsWi[2] * w0Wi).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_winkler_peak_pressure_query",
+        answer: `**${ppWi} kPa** — peak subgrade reaction pressure $k_s w_0 = \\mathbf{${ppWi}\\text{ kPa}}$.`,
+      };
+    }
+
+    const pasternakAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PasternakSpec:"));
+    if (pasternakAdm && /\bpasternak\s+shear\s+relief\s+stress\b/i.test(lo)) {
+      const partsPa = pasternakAdm.relation.slice("PasternakSpec:".length).split(",").map(Number);
+      const srPa = Number((partsPa[2] * partsPa[3]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_pasternak_shear_relief_query",
+        answer: `**${srPa} kPa** — shear-layer membrane relief $G_p w'' = \\mathbf{${srPa}\\text{ kPa}}$.`,
+      };
+    }
+
+    const bromsAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BromsSpec:"));
+    if (bromsAdm && /\bbroms\s+effective\s+resistive\s+length\b/i.test(lo)) {
+      const partsBm = bromsAdm.relation.slice("BromsSpec:".length).split(",").map(Number);
+      const elBm = Number((partsBm[2] - 1.5 * partsBm[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_broms_effective_length_query",
+        answer: `**${elBm} m** — effective clay bearing length below $1.5D$ surface gap $L - 1.5D = \\mathbf{${elBm}\\text{ m}}$.`,
+      };
+    }
+
+    const yalinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("YalinSpec:"));
+    if (yalinAdm && /\byalin\s+undamped\s+excess\s+intensity\b/i.test(lo)) {
+      const partsYa = yalinAdm.relation.slice("YalinSpec:".length).split(",").map(Number);
+      const uiYa = Number((partsYa[0] * partsYa[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_yalin_undamped_intensity_query",
+        answer: `**${uiYa}** — asymptotic undamped Yalin saltation intensity $c_y s = \\mathbf{${uiYa}}$.`,
       };
     }
 

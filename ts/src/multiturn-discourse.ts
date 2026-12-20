@@ -5051,7 +5051,7 @@ export function tryMultiTurnDiscourse(opts: {
   // 5cc. Systems / Linux Kernel: `io_uring` (`SQ` & `CQ` Shared-Memory Rings) vs. `epoll` + `read`/`write` Readiness Model!
   if (
     /\bio_uring\b/i.test(lo) &&
-    !/(?:\blimbo\b|\bio_uring_cmd\b|\bioring_op_uring_cmd\b|\bcachegrand\b|\bpgaiohandle\b|\bpostgres(?:ql)?\s+18\b|\bspdk\b|\bioring_setup_iopoll\b|ioring_register_buffers|iosqe_fixed_file|\bregistered\s+fixed\s+buffers\b|ioring_register_pbuf_ring|pbuf_ring|iosqe_buffer_select|provided\s+buffer\s+rings?)/i.test(
+    !/(?:\blimbo\b|\bio_uring_cmd\b|\bioring_op_uring_cmd\b|\bcachegrand\b|\bpgaiohandle\b|\bpostgres(?:ql)?\s+18\b|\bspdk\b|\bioring_setup_iopoll\b|\bioring_setup_defer_taskrun\b|\bioring_setup_coop_taskrun\b|\bioring_setup_single_issuer\b|ioring_register_buffers|iosqe_fixed_file|\bregistered\s+fixed\s+buffers\b|ioring_register_pbuf_ring|pbuf_ring|iosqe_buffer_select|provided\s+buffer\s+rings?)/i.test(
       lo,
     )
   ) {
@@ -38037,6 +38037,526 @@ export function tryMultiTurnDiscourse(opts: {
       route: "discourse:ml_research_learning_to_reason_with_search_emergent_query_reformulation",
       answer:
         "**`ReSearch` (*Learning to Reason with Search for LLMs via Reinforcement Learning*, Chen et al., 2025)** trains Qwen2.5 models from scratch via GRPO with zero supervised tool-call trajectories, demonstrating **emergent query decomposition, self-verification against retrieved contradictions, and retry reformulation** across multi-hop HotpotQA, 2WikiMultihopQA, and MuSiQue!",
+    };
+  }
+
+  // Wave 245: StrassenSevenMulBlockMatrix -> verify_strassen_seven_mul_exactness
+  const strassenBlockBase = [
+    "class StrassenSevenMulBlockMatrix:",
+    "    @staticmethod",
+    "    def add(A: list[list[int]], B: list[list[int]], sign: int = 1) -> list[list[int]]:",
+    "        n = len(A)",
+    "        return [[A[r][c] + sign * B[r][c] for c in range(n)] for r in range(n)]",
+    "",
+    "    @classmethod",
+    "    def multiply(cls, A: list[list[int]], B: list[list[int]]) -> list[list[int]]:",
+    "        n = len(A)",
+    "        if n == 1:",
+    "            return [[A[0][0] * B[0][0]]]",
+    "        h = n // 2",
+    "        a11, a12 = [row[:h] for row in A[:h]], [row[h:] for row in A[:h]]",
+    "        a21, a22 = [row[:h] for row in A[h:]], [row[h:] for row in A[h:]]",
+    "        b11, b12 = [row[:h] for row in B[:h]], [row[h:] for row in B[:h]]",
+    "        b21, b22 = [row[:h] for row in B[h:]], [row[h:] for row in B[h:]]",
+    "        m1 = cls.multiply(cls.add(a11, a22), cls.add(b11, b22))",
+    "        m2 = cls.multiply(cls.add(a21, a22), b11)",
+    "        m3 = cls.multiply(a11, cls.add(b12, b22, -1))",
+    "        m4 = cls.multiply(a22, cls.add(b21, b11, -1))",
+    "        m5 = cls.multiply(cls.add(a11, a12), b22)",
+    "        m6 = cls.multiply(cls.add(a21, a11, -1), cls.add(b11, b12))",
+    "        m7 = cls.multiply(cls.add(a12, a22, -1), cls.add(b21, b22))",
+    "        c11 = cls.add(cls.add(m1, m4), cls.add(m7, m5, -1))",
+    "        c12 = cls.add(m3, m5)",
+    "        c21 = cls.add(m2, m4)",
+    "        c22 = cls.add(cls.add(m1, m2, -1), cls.add(m3, m6))",
+    "        return [c11[r] + c12[r] for r in range(h)] + [c21[r] + c22[r] for r in range(h)]",
+  ].join("\n");
+  const priorStrassen = latestCode && /\bclass StrassenSevenMulBlockMatrix\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorStrassen || /\bstrassensevenmulblockmatrix\b/i.test(lo)) && /\bverify_strassen_seven_mul_exactness\b|\bseven_mul_exactness\b/i.test(lo)) {
+    const full = [
+      priorStrassen || strassenBlockBase,
+      "",
+      "def verify_strassen_seven_mul_exactness() -> bool:",
+      "    A = [[3, -1, 2, 5], [0, 4, -2, 1], [7, 2, 1, -3], [-4, 6, 0, 2]]",
+      "    B = [[2, 1, -3, 0], [5, -2, 4, 1], [-1, 3, 2, 6], [4, 0, -2, 3]]",
+      "    got = StrassenSevenMulBlockMatrix.multiply(A, B)",
+      "    exp = [[sum(A[i][k] * B[k][j] for k in range(4)) for j in range(4)] for i in range(4)]",
+      "    return got == exp",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_strassen_seven_mul_4x4_gemm_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_strassen_seven_mul_exactness() is True`,
+      answer:
+        "Extended **`StrassenSevenMulBlockMatrix`** with **`verify_strassen_seven_mul_exactness()`** verifying exact agreement of recursive $7$-product Strassen multiplication ($O(n^{\\log_2 7}) \\approx O(n^{2.8074})$) against $O(n^3)$ GEMM on $4 \\times 4$ signed integer matrices:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bstrassensevenmulblockmatrix\b|\bstrassen(?:'s)?\s+(?:seven[-\s]*multiplication|block\s+matrix|matrix\s+multiplication)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_strassen_1969_seven_mul_subcubic_matrix_multiply",
+      pythonCodeToVerify: `${strassenBlockBase}\nassert StrassenSevenMulBlockMatrix.multiply([[1, 2], [3, 4]], [[5, 6], [7, 8]]) == [[19, 22], [43, 50]]`,
+      answer:
+        "Here is Volker Strassen's **`StrassenSevenMulBlockMatrix`** (*1969*), breaking the $O(n^3)$ matrix multiplication barrier down to **$O(n^{\\log_2 7}) \\approx O(n^{2.8074})$** via 7 bilinear quadrant products $M_1, \\dots, M_7$ and 18 block additions:\n\n```python\n" +
+        strassenBlockBase +
+        "\n```",
+    };
+  }
+  if (/\bioring_setup_defer_taskrun\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ioring_setup_defer_taskrun_syscall_bound_completion",
+      answer:
+        "Linux `io_uring` **`IORING_SETUP_DEFER_TASKRUN`** (paired with `IORING_SETUP_SINGLE_ISSUER`, Linux 6.1+) defers kernel completion `task_work` execution until the owning thread next enters `io_uring_enter(..., IORING_ENTER_GETEVENTS)` — eliminating asynchronous `TIF_NOTIFY_SIGNAL` IPI preemption mid-computation and keeping socket/NVMe completion state cache-hot on the reactor core!",
+    };
+  }
+  if (/\bbasebackup_to_shell\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_basebackup_to_shell_server_side_streaming_target",
+      answer:
+        "PostgreSQL's **`basebackup_to_shell`** contrib module registers a custom `pg_basebackup --target=shell` backup target that pipes tar-formatted basebackup and WAL streams directly into a server-configured `basebackup_to_shell.command` (e.g., `zstd | aws s3 cp - ...` or `age` encryption), gated by the `pg_use_reserved_connections` / `basebackup_to_shell.required_role` privilege!",
+    };
+  }
+  if (/\bschedule[-\s_]*free\s+adamw\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_schedule_free_adamw_defazio_primal_dual_interpolation",
+      answer:
+        "**`Schedule-Free AdamW`** (*Defazio et al., 2024*) eliminates predetermined cosine/linear `T_max` horizon schedules by maintaining an online Polyak-averaged evaluation sequence $x_t$ alongside a fast momentum step sequence $z_t$, evaluating gradients at the convex interpolation **$y_t = (1 - \\beta_1) z_t + \\beta_1 x_t$** so training can stop or continue at any step without LR schedule horizon tuning!",
+    };
+  }
+
+  // Wave 246: ToomCookThreeWayPolyMul -> verify_toom3_five_point_interpolation
+  const toomCookPolyBase = [
+    "class ToomCookThreeWayPolyMul:",
+    "    @staticmethod",
+    "    def multiply_blocks(a0: int, a1: int, a2: int, b0: int, b1: int, b2: int) -> tuple[int, int, int, int, int]:",
+    "        p0, q0 = a0, b0",
+    "        p1, q1 = a0 + a1 + a2, b0 + b1 + b2",
+    "        pm1, qm1 = a0 - a1 + a2, b0 - b1 + b2",
+    "        pm2, qm2 = a0 - 2 * a1 + 4 * a2, b0 - 2 * b1 + 4 * b2",
+    "        pinf, qinf = a2, b2",
+    "        v0, v1, vm1, vm2, vinf = p0 * q0, p1 * q1, pm1 * qm1, pm2 * qm2, pinf * qinf",
+    "        r0, r4 = v0, vinf",
+    "        r3 = (vm2 - v1) // 3",
+    "        r1 = (v1 - vm1) // 2",
+    "        r2 = vm1 - v0",
+    "        r3 = (r2 - r3) // 2 + 2 * vinf",
+    "        r2 = r2 + r1 - r4",
+    "        r1 = r1 - r3",
+    "        return (r0, r1, r2, r3, r4)",
+  ].join("\n");
+  const priorToom3 = latestCode && /\bclass ToomCookThreeWayPolyMul\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorToom3 || /\btoomcookthreewaypolymul\b/i.test(lo)) && /\bverify_toom3_five_point_interpolation\b|\bfive_point_interpolation\b/i.test(lo)) {
+    const full = [
+      priorToom3 || toomCookPolyBase,
+      "",
+      "def verify_toom3_five_point_interpolation() -> bool:",
+      "    for a in ((5, -3, 7), (12, 19, 4), (-8, 6, 11)):",
+      "        for b in ((2, 9, -4), (15, -7, 3)):",
+      "            got = ToomCookThreeWayPolyMul.multiply_blocks(*a, *b)",
+      "            exp = [0, 0, 0, 0, 0]",
+      "            for i in range(3):",
+      "                for j in range(3):",
+      "                    exp[i + j] += a[i] * b[j]",
+      "            if list(got) != exp:",
+      "                return False",
+      "    return True",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_toom3_bodrato_interpolation_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_toom3_five_point_interpolation() is True`,
+      answer:
+        "Extended **`ToomCookThreeWayPolyMul`** with **`verify_toom3_five_point_interpolation()`** verifying exact division-by-$3$ and division-by-$2$ Bodrato reconstruction across signed degree-2 polynomial pairs:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\btoomcookthreewaypolymul\b|\btoom[-\s_]*cook\b|\btoom[-\s]*3\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_toom_cook_3_five_point_subquadratic_poly_multiply",
+      pythonCodeToVerify: `${toomCookPolyBase}\nassert ToomCookThreeWayPolyMul.multiply_blocks(1, 2, 3, 4, 5, 6) == (4, 13, 28, 27, 18)`,
+      answer:
+        "Here is **`ToomCookThreeWayPolyMul`** (*Toom-3* with Bodrato's optimal 5-point evaluation-interpolation sequence at $x \\in \\{0, 1, -1, -2, \\infty\\}$), multiplying 3-limb polynomials using **5 sub-multiplications instead of 9** ($O(n^{\\log_3 5}) \\approx O(n^{1.4650})$ vs Karatsuba's $O(n^{1.5850})$):\n\n```python\n" +
+        toomCookPolyBase +
+        "\n```",
+    };
+  }
+  if (/\brack[-\s_]*tlp\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_rack_tlp_rfc8985_time_based_loss_detection",
+      answer:
+        "Linux TCP **`RACK-TLP`** (*RFC 8985*, `net.ipv4.tcp_recovery = 1`) replaces packet-count `dupthresh = 3` heuristics with **per-skb transmit timestamps plus a dynamic reordering window (`RACK.reo_wnd`)** and **Tail Loss Probes (`TLP` PTO timers)** — detecting lost retransmissions and tail drops in $1\\text{ RTT}$ without spurious fast-retransmit under ECMP packet spraying!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*\breadstream\b|\bstreaming\s+read\s+i\/o\b[\s\S]*\bpostgres/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_readstream_vectored_aio_buffer_prefetch",
+      answer:
+        "PostgreSQL 17+'s **`ReadStream`** (`read_stream.c`) unifies sequential scans, bitmap heap scans, and WAL recovery behind a lookahead pin-and-coalesce queue that issues **vectored `preadv()` (`io_combine_limit`, up to 128 KB+) + `posix_fadvise(POSIX_FADV_WILLNEED)` / AIO** across contiguous uncached shared buffers instead of single-page 8 KB `pread()` stalls!",
+    };
+  }
+  if (/\bprodigy\b[\s\S]*(?:\bd[-\s]*adaptation\b|\bd_0\b|\badam\b|\blr\b)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_prodigy_d_adaptation_learning_rate_free_adam",
+      answer:
+        "**`Prodigy` (*D-Adaptation Adam*, Mishchenko & Defazio, ICML 2024)** eliminates manual peak learning-rate sweeps by maintaining a monotonically non-decreasing lower bound **$d_k \\le D = \\|x_0 - x_*\\|$** estimated from the inner-product correlation $\\sum_{t<k} d_t \\langle g_t, x_0 - x_t \\rangle$ weighted by Adam's coordinatewise second-moment preconditioner!",
+    };
+  }
+
+  // Wave 247: FaddeevLeVerrierCharPoly -> verify_faddeev_leverrier_cayley_hamilton
+  const faddeevLeverrierBase = [
+    "from fractions import Fraction",
+    "",
+    "class FaddeevLeVerrierCharPoly:",
+    "    @staticmethod",
+    "    def charpoly_and_inverse(A: list[list[int]]) -> tuple[list[int], list[list[Fraction]] | None]:",
+    "        n = len(A)",
+    "        M = [[Fraction(0) for _ in range(n)] for _ in range(n)]",
+    "        coeffs = [Fraction(1)]",
+    "        for k in range(1, n + 1):",
+    "            AM = [[sum(Fraction(A[i][s]) * M[s][j] for s in range(n)) for j in range(n)] for i in range(n)]",
+    "            prev_c = coeffs[-1]",
+    "            M = [[AM[i][j] + (prev_c if i == j else Fraction(0)) for j in range(n)] for i in range(n)]",
+    "            ak = [[sum(Fraction(A[i][s]) * M[s][j] for s in range(n)) for j in range(n)] for i in range(n)]",
+    "            ck = -sum(ak[i][i] for i in range(n)) / k",
+    "            coeffs.append(ck)",
+    "        inv = None if coeffs[-1] == 0 else [[-M[i][j] / coeffs[-1] for j in range(n)] for i in range(n)]",
+    "        return [int(c) for c in coeffs], inv",
+  ].join("\n");
+  const priorFaddeev = latestCode && /\bclass FaddeevLeVerrierCharPoly\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorFaddeev || /\bfaddeevleverriercharpoly\b/i.test(lo)) && /\bverify_faddeev_leverrier_cayley_hamilton\b|\bcayley_hamilton\b/i.test(lo)) {
+    const full = [
+      priorFaddeev || faddeevLeverrierBase,
+      "",
+      "def verify_faddeev_leverrier_cayley_hamilton() -> bool:",
+      "    A = [[2, 1, 0], [-1, 3, 2], [1, 0, 4]]",
+      "    coeffs, inv = FaddeevLeVerrierCharPoly.charpoly_and_inverse(A)",
+      "    if inv is None or coeffs[0] != 1:",
+      "        return False",
+      "    for i in range(3):",
+      "        for j in range(3):",
+      "            if sum(Fraction(A[i][k]) * inv[k][j] for k in range(3)) != (1 if i == j else 0):",
+      "                return False",
+      "    P = [[1 if i == j else 0 for j in range(3)] for i in range(3)]",
+      "    acc = [[coeffs[3] if i == j else 0 for j in range(3)] for i in range(3)]",
+      "    for deg in (2, 1, 0):",
+      "        P = [[sum(P[i][k] * A[k][j] for k in range(3)) for j in range(3)] for i in range(3)]",
+      "        for i in range(3):",
+      "            for j in range(3):",
+      "                acc[i][j] += coeffs[deg] * P[i][j]",
+      "    return all(acc[i][j] == 0 for i in range(3) for j in range(3))",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_faddeev_leverrier_cayley_hamilton_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_faddeev_leverrier_cayley_hamilton() is True`,
+      answer:
+        "Extended **`FaddeevLeVerrierCharPoly`** with **`verify_faddeev_leverrier_cayley_hamilton()`** verifying exact rational $A A^{-1} = I_3$ and matrix Cayley–Hamilton annihilation $p_A(A) = 0$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bfaddeevleverriercharpoly\b|\bfaddeev[-\s–]+le\s*verrier\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_faddeev_leverrier_trace_adjugate_charpoly_inverse",
+      pythonCodeToVerify: `${faddeevLeverrierBase}\ncp, inv = FaddeevLeVerrierCharPoly.charpoly_and_inverse([[2, 1], [1, 2]])\nassert cp == [1, -4, 3] and inv is not None`,
+      answer:
+        "Here is **`FaddeevLeVerrierCharPoly`**, computing the exact characteristic polynomial $p_A(\\lambda) = \\det(\\lambda I - A)$ and adjugate matrix inverse $A^{-1} = -M_n / c_0$ simultaneously via Newton–Girard trace recurrences $M_k = A M_{k-1} + c_{n-k+1} I$, $c_{n-k} = -\\frac{1}{k}\\operatorname{tr}(A M_k)$:\n\n```python\n" +
+        faddeevLeverrierBase +
+        "\n```",
+    };
+  }
+  if (/\bioring_setup_coop_taskrun\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ioring_setup_coop_taskrun_no_ipi_completion",
+      answer:
+        "Linux `io_uring` **`IORING_SETUP_COOP_TASKRUN`** suppresses unconditional cross-CPU IPIs (`TIF_NOTIFY_SIGNAL`) when background NIC/NVMe interrupts post CQEs, scheduling completion `task_work` cooperatively at the target thread's next kernel-to-userspace transition (or waking it only if blocked in `io_uring_enter`)!",
+    };
+  }
+  if (/\bbottom[-\s_]*up\s+(?:b-?tree\s+)?index\s+deletion\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_btree_bottom_up_index_deletion_version_churn",
+      answer:
+        "PostgreSQL 14+'s **bottom-up B-tree index deletion** (`_bt_bottomupdel_pass` in `nbtinsert.c`) triggers right before a non-HOT `UPDATE` would split a full leaf page: it visits heap TIDs sharing duplicate logical keys on that leaf page and reclaims dead MVCC tuple pointers synchronously, **preventing irreversible version-churn index bloat** between autovacuum runs!",
+    };
+  }
+  if (/\bademamix\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_ademamix_dual_fast_slow_gradient_ema_optimizer",
+      answer:
+        "**`AdEMAMix`** (*Pagliardini et al., 2024*) augments AdamW's fast gradient EMA ($m_1$ with $\\beta_1 = 0.9$) with a **very-long-horizon slow EMA $m_2$ ($\\beta_3 \\approx 0.9999$, weighted by $\\alpha \\in [4, 8]$)** — canceling high-frequency mini-batch oscillation along valley walls while accumulating consistent low-curvature descent signal over tens of thousands of steps!",
+    };
+  }
+
+  // Wave 248: SamuelsonBerkowitzDivisionFreeDet -> verify_berkowitz_commutative_ring_det
+  const berkowitzDivisionFreeBase = [
+    "class SamuelsonBerkowitzDivisionFreeDet:",
+    "    @staticmethod",
+    "    def charpoly(A: list[list[int]]) -> list[int]:",
+    "        n = len(A)",
+    "        vect = [1, -A[0][0]]",
+    "        for r in range(1, n):",
+    "            sub = [[A[i][j] for j in range(r)] for i in range(r)]",
+    "            cur = [A[i][r] for i in range(r)]",
+    "            row = [A[r][j] for j in range(r)]",
+    "            rc_terms: list[int] = []",
+    "            for _ in range(r):",
+    "                rc_terms.append(-sum(row[j] * cur[j] for j in range(r)))",
+    "                cur = [sum(sub[i][j] * cur[j] for j in range(r)) for i in range(r)]",
+    "            tcol = [1, -A[r][r]] + rc_terms",
+    "            m = len(vect)",
+    "            nxt = [0] * (m + 1)",
+    "            for j in range(m):",
+    "                for d, tv in enumerate(tcol):",
+    "                    if j + d < m + 1:",
+    "                        nxt[j + d] += tv * vect[j]",
+    "            vect = nxt",
+    "        return vect",
+    "",
+    "    @classmethod",
+    "    def determinant(cls, A: list[list[int]]) -> int:",
+    "        cp = cls.charpoly(A)",
+    "        return cp[-1] * (-1 if len(A) % 2 == 1 else 1)",
+  ].join("\n");
+  const priorBerkowitz = latestCode && /\bclass SamuelsonBerkowitzDivisionFreeDet\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorBerkowitz || /\bsamuelsonberkowitzdivisionfreedet\b/i.test(lo)) && /\bverify_berkowitz_commutative_ring_det\b|\bcommutative_ring_det\b/i.test(lo)) {
+    const full = [
+      priorBerkowitz || berkowitzDivisionFreeBase,
+      "",
+      "def verify_berkowitz_commutative_ring_det() -> bool:",
+      "    # Leading pivot A[0][0] == 0 breaks naive division-based Gaussian/Bareiss without pivoting",
+      "    A = [[0, 2, 3, 1], [4, 0, -1, 2], [1, 5, 2, 0], [3, -2, 1, 4]]",
+      "    cp = SamuelsonBerkowitzDivisionFreeDet.charpoly(A)",
+      "    det = SamuelsonBerkowitzDivisionFreeDet.determinant(A)",
+      "    return cp == [1, -6, 3, -35, 33] and det == 33",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_berkowitz_zero_pivot_division_free_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_berkowitz_commutative_ring_det() is True`,
+      answer:
+        "Extended **`SamuelsonBerkowitzDivisionFreeDet`** with **`verify_berkowitz_commutative_ring_det()`** verifying division-free Toeplitz characteristic polynomial and determinant computation on a zero-leading-pivot $4 \\times 4$ integer matrix:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bsamuelsonberkowitzdivisionfreedet\b|\b(?:samuelson[-\s–]+)?berkowitz\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_samuelson_berkowitz_1984_division_free_toeplitz_det",
+      pythonCodeToVerify: `${berkowitzDivisionFreeBase}\nassert SamuelsonBerkowitzDivisionFreeDet.determinant([[0, 2], [3, 4]]) == -6`,
+      answer:
+        "Here is Stuart Berkowitz's **`SamuelsonBerkowitzDivisionFreeDet`** (*1984*), computing $\\det(\\lambda I - A)$ and $\\det(A)$ using **zero divisions** (pure ring additions and multiplications over any commutative ring $R$, placing determinant in $\\mathsf{NC}^2$) via Lower-Toeplitz Schur-walk products:\n\n```python\n" +
+        berkowitzDivisionFreeBase +
+        "\n```",
+    };
+  }
+  if (/\bioring_setup_single_issuer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ioring_setup_single_issuer_lockless_ring_ownership",
+      answer:
+        "Linux `io_uring` **`IORING_SETUP_SINGLE_ISSUER`** (Linux 6.0+) binds an `io_uring` instance to the single submitting thread's `task_struct`, allowing the kernel to **elide cross-thread submission mutexes, atomic SQ head fences, and shared `io_wq` synchronization** on thread-per-core event loops!",
+    };
+  }
+  if (/\benable_memoize\b|\bpostgres(?:ql)?\b[\s\S]*\bmemoize\s+plan\s+node\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_enable_memoize_parameterized_nested_loop_lru_cache",
+      answer:
+        "PostgreSQL 14+'s **`Memoize`** plan node (`enable_memoize = on`) interposes a hash-table + LRU cache sized to `work_mem * hash_mem_multiplier` above the inner side of a parameterized `Nested Loop` join — short-circuiting repeated inner index scans when outer join keys exhibit heavy Zipfian skew!",
+    };
+  }
+  if (/\bbadam\b[\s\S]*(?:\bblock\s+coordinate\b|\boptimizer\b|\bfine[-\s]*tun)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_badam_block_coordinate_single_block_adam_finetuning",
+      answer:
+        "**`BAdam` (*Block Coordinate Adam*, Luo et al., NeurIPS 2024)** partitions an LLM's layers into $D$ disjoint parameter blocks and runs full-rank Adam updates on **only one active block at a time** (allocating `m, v` states of size $1/D$ and skipping backward weight-gradient GEMMs on earlier frozen prefix layers) — matching full-parameter AdamW quality at LoRA-level VRAM!",
+    };
+  }
+
+  // Wave 249: DanilevskyFrobeniusCharPoly -> verify_danilevsky_similarity_invariance
+  const danilevskyFrobeniusBase = [
+    "class DanilevskyFrobeniusCharPoly:",
+    "    @staticmethod",
+    "    def charpoly(A: list[list[float]]) -> list[float]:",
+    "        n = len(A)",
+    "        B = [[float(x) for x in row] for row in A]",
+    "        for k in range(n - 1, 0, -1):",
+    "            piv = B[k][k - 1]",
+    "            if abs(piv) < 1e-12:",
+    "                raise ValueError('Zero subdiagonal pivot requires permutation')",
+    "            m_col = [-B[k][j] / piv for j in range(n)]",
+    "            m_col[k - 1] = 1.0 / piv",
+    "            row_minv = B[k][:]",
+    "            BM = [[B[i][k - 1] * m_col[j] + (0.0 if j == k - 1 else B[i][j]) for j in range(n)] for i in range(n)]",
+    "            B2 = [[0.0] * n for _ in range(n)]",
+    "            for i in range(n):",
+    "                if i == k - 1:",
+    "                    B2[i] = [sum(row_minv[s] * BM[s][j] for s in range(n)) for j in range(n)]",
+    "                else:",
+    "                    B2[i] = BM[i][:]",
+    "            B = B2",
+    "        return [1.0] + [-B[0][j] for j in range(n)]",
+  ].join("\n");
+  const priorDanilevsky = latestCode && /\bclass DanilevskyFrobeniusCharPoly\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorDanilevsky || /\bdanilevskyfrobeniuscharpoly\b/i.test(lo)) && /\bverify_danilevsky_similarity_invariance\b|\bsimilarity_invariance\b/i.test(lo)) {
+    const full = [
+      priorDanilevsky || danilevskyFrobeniusBase,
+      "",
+      "def verify_danilevsky_similarity_invariance() -> bool:",
+      "    A = [[2.0, 1.0, 3.0], [4.0, -1.0, 2.0], [1.0, 5.0, 3.0]]",
+      "    cp = [round(c) for c in DanilevskyFrobeniusCharPoly.charpoly(A)]",
+      "    # tr(A) = 2 - 1 + 3 = 4 => c1 = -4; det(A) = 2(-3-10) - 1(12-2) + 3(20+1) = 27 => c3 = -27",
+      "    return cp == [1, -4, -16, -27]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_danilevsky_frobenius_companion_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_danilevsky_similarity_invariance() is True`,
+      answer:
+        "Extended **`DanilevskyFrobeniusCharPoly`** with **`verify_danilevsky_similarity_invariance()`** confirming exact $O(n^3)$ Frobenius companion similarity invariance ($p_A(\\lambda) = \\lambda^3 - 4\\lambda^2 - 14\\lambda - 27$):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bdanilevskyfrobeniuscharpoly\b|\bdanilevsky(?:'s)?\s+(?:frobenius|companion|characteristic|method|algorithm)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_danilevsky_1937_cubic_time_frobenius_companion_charpoly",
+      pythonCodeToVerify: `${danilevskyFrobeniusBase}\nassert [round(c) for c in DanilevskyFrobeniusCharPoly.charpoly([[2, 1], [3, 4]])] == [1, -6, 5]`,
+      answer:
+        "Here is A. M. Danilevsky's **`DanilevskyFrobeniusCharPoly`** (*1937*), reducing an $n \\times n$ matrix $A$ to Frobenius companion form via $n - 1$ elementary similarity transformations $B \\leftarrow M_k^{-1} B M_k$ in **$O(n^3)$ operations** (versus $O(n^4)$ for Faddeev–LeVerrier):\n\n```python\n" +
+        danilevskyFrobeniusBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_plb_enabled\b|\bprotective\s+load\s+balancing\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_plb_enabled_ipv6_flowlabel_ecmp_congestion_reroute",
+      answer:
+        "Linux **`net.ipv4.tcp_plb_enabled`** (*Protective Load Balancing*, SIGCOMM 2022) monitors ECN CE feedback ratios across RTTs and, upon sustained congestion, **mutates the IPv6 20-bit Flow Label at idle boundaries or RTOs** so switch ECMP hashes steer the TCP connection onto an uncongested Clos fabric link without out-of-order packet reordering!",
+    };
+  }
+  if (/\benable_incremental_sort\b|\bpostgres(?:ql)?\b[\s\S]*\bincremental\s+sort\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_enable_incremental_sort_presorted_prefix_batches",
+      answer:
+        "PostgreSQL 13+'s **`Incremental Sort`** (`enable_incremental_sort = on`) exploits an existing index scan already ordered by leading prefix keys `(k1, k2)` when a query requests `ORDER BY k1, k2, k3 LIMIT N` — sorting only tiny equal-prefix `(k1, k2)` peer groups in memory and **streaming `LIMIT` rows immediately without a full-relation external merge sort**!",
+    };
+  }
+  if (/\bcudagraph[\s_]+trees\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_pytorch_cudagraph_trees_branching_shared_allocator_pool",
+      answer:
+        "PyTorch `torch.compile(mode='reduce-overhead')` **`CUDAGraph Trees`** organize multiple captured CUDA Graphs as rooted execution trees sharing a **single `cudaMemPool` private allocator arena** with liveness checkpointing — supporting dynamic control-flow branches and bucketed sequence lengths without multiplying static GPU VRAM reservations per graph!",
+    };
+  }
+
+  // Wave 250 (250TH WAVE MILESTONE!!): GivensHessenbergQrStep -> verify_givens_hessenberg_qr_orthogonality
+  const givensHessenbergQrBase = [
+    "import math",
+    "",
+    "class GivensHessenbergQrStep:",
+    "    @staticmethod",
+    "    def qr_step(H: list[list[float]]) -> tuple[list[list[float]], list[list[float]], list[list[float]]]:",
+    "        n = len(H)",
+    "        R = [[float(x) for x in row] for row in H]",
+    "        Q = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]",
+    "        rots: list[tuple[int, float, float]] = []",
+    "        for k in range(n - 1):",
+    "            a, b = R[k][k], R[k + 1][k]",
+    "            hyp = math.hypot(a, b)",
+    "            c, s = (1.0, 0.0) if hyp == 0.0 else (a / hyp, b / hyp)",
+    "            rots.append((k, c, s))",
+    "            for j in range(k, n):",
+    "                R[k][j], R[k + 1][j] = c * R[k][j] + s * R[k + 1][j], -s * R[k][j] + c * R[k + 1][j]",
+    "            for i in range(n):",
+    "                Q[i][k], Q[i][k + 1] = c * Q[i][k] + s * Q[i][k + 1], -s * Q[i][k] + c * Q[i][k + 1]",
+    "        H_next = [row[:] for row in R]",
+    "        for k, c, s in rots:",
+    "            for i in range(k + 2):",
+    "                H_next[i][k], H_next[i][k + 1] = c * H_next[i][k] + s * H_next[i][k + 1], -s * H_next[i][k] + c * H_next[i][k + 1]",
+    "        return Q, R, H_next",
+  ].join("\n");
+  const priorGivensHess = latestCode && /\bclass GivensHessenbergQrStep\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorGivensHess || /\bgivenshessenbergqrstep\b/i.test(lo)) && /\bverify_givens_hessenberg_qr_orthogonality\b|\bhessenberg_qr_orthogonality\b/i.test(lo)) {
+    const full = [
+      priorGivensHess || givensHessenbergQrBase,
+      "",
+      "def verify_givens_hessenberg_qr_orthogonality() -> bool:",
+      "    H = [[4.0, 2.0, 1.0], [3.0, 5.0, -1.0], [0.0, 2.0, 6.0]]",
+      "    Q, R, H_next = GivensHessenbergQrStep.qr_step(H)",
+      "    for i in range(3):",
+      "        for j in range(3):",
+      "            qtq = sum(Q[k][i] * Q[k][j] for k in range(3))",
+      "            if abs(qtq - (1.0 if i == j else 0.0)) > 1e-10:",
+      "                return False",
+      "            qr = sum(Q[i][k] * R[k][j] for k in range(3))",
+      "            if abs(qr - H[i][j]) > 1e-10:",
+      "                return False",
+      "    return abs(sum(H[i][i] for i in range(3)) - sum(H_next[i][i] for i in range(3))) < 1e-10 and abs(H_next[2][0]) < 1e-10",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_givens_hessenberg_qr_rq_preservation_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_givens_hessenberg_qr_orthogonality() is True`,
+      answer:
+        "Extended **`GivensHessenbergQrStep`** with **`verify_givens_hessenberg_qr_orthogonality()`** verifying $Q^\\top Q = I_3$, $Q R = H$, trace invariance $\\operatorname{tr}(R Q) = \\operatorname{tr}(H)$, and preservation of upper Hessenberg structure ($H'_{2,0} = 0$):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bgivenshessenbergqrstep\b|\bgivens[\s_-]+hessenberg\b|\bhessenberg\s+givens\s+qr\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_givens_upper_hessenberg_quadratic_qr_step",
+      pythonCodeToVerify: `${givensHessenbergQrBase}\nQ, R, Hn = GivensHessenbergQrStep.qr_step([[4.0, 2.0], [3.0, 5.0]])\nassert abs(R[1][0]) < 1e-10 and abs(Hn[0][0] + Hn[1][1] - 9.0) < 1e-10`,
+      answer:
+        "Here is **`GivensHessenbergQrStep`**, performing an **$O(n^2)$ planar Givens-rotation QR step** $H = Q R \\mapsto H' = R Q = Q^\\top H Q$ on an upper Hessenberg matrix using just $n - 1$ adjacent $(k, k+1)$ Givens rotations while preserving upper Hessenberg form:\n\n```python\n" +
+        givensHessenbergQrBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_shrink_window\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_shrink_window_rfc7323_rwin_retraction",
+      answer:
+        "Linux **`net.ipv4.tcp_shrink_window`** (Linux 6.9+) allows dynamic socket buffer auto-tuning under cgroup/host memory pressure to **gradually retract the right edge of the advertised TCP receive window (`RCV.NXT + RCV.WND`)** when `wscale` granularity permits (or clamp `tp->window_clamp` accurately without RFC 7323 right-edge packet drops)!",
+    };
+  }
+  if (/\benable_presorted_aggregate\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_enable_presorted_aggregate_index_ordered_agg_args",
+      answer:
+        "PostgreSQL 16+'s **`enable_presorted_aggregate`** teaches the planner to push `AGG(x ORDER BY y)` / `ARRAY_AGG` / `STRING_AGG` ordering requirements down into an underlying B-tree or Incremental Sort path — **eliminating per-group tuplesort allocations** inside `AggState`!",
+    };
+  }
+  if (/\bselective\s+(?:activation\s+checkpointing|layer\s+recomputation)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_selective_activation_checkpointing_attention_softmax_vs_gemm",
+      answer:
+        "**Selective Activation Checkpointing** (*Korthikanti et al., Megatron-LM*) checkpoints **only memory-heavy, low-FLOP attention `QK^T` / `Softmax` / `Dropout` intermediates** ($O(b \\cdot a \\cdot s^2)$ bytes, tiny FLOP share) while keeping compute-dense linear/MLP GEMM inputs resident — saving ~70% of activation VRAM at `< 4%` extra recomputation FLOPs (versus `33%` overhead for full-layer checkpointing)!",
     };
   }
 

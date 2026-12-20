@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 40984;
+  const totalFamilies = 42112;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 436;
+    const kind = i % 448;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5004,6 +5004,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W239_244_SFT[kind - 424];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 436 && kind <= 447) {
+      const W245_250_SFT = [
+        [
+          "A fluvial Hjulstrom streambed has cohesive threshold coefficient 0.08 m/s, grain diameter 4 mm, and gravitational transport coefficient 0.35 m/s. Hjulstrom entrainment velocity is 0.28.",
+          "Hjulstrom entrainment velocity is 0.72",
+          "hjulstrom_entrainment_velocity_and_repair",
+        ],
+        [
+          "A porous Carman packed column has fluid viscosity 0.002 Pa*s, superficial velocity 0.05 m/s, bed porosity 0.5, and particle diameter 0.01 m. Carman pressure gradient is 145.",
+          "Carman pressure gradient is 360",
+          "carman_pressure_gradient_and_repair",
+        ],
+        [
+          "A dense Gidaspow fluidized riser has void fraction 0.5, gas viscosity 0.001 Pa*s, particle diameter 0.01 m, gas density 2 kg/m3, and slip velocity 0.4 m/s. Gidaspow interphase drag is 410.",
+          "Gidaspow interphase drag is 820",
+          "gidaspow_interphase_drag_and_repair",
+        ],
+        [
+          "A fractured Moench double-porosity aquifer has pumping rate 480 m3/d, fracture radial conductance 240 m2/d, fracture well function 1.8, and wellbore skin factor 0.6. Moench wellbore drawdown is 14.5.",
+          "Moench wellbore drawdown is 6",
+          "moench_wellbore_drawdown_and_repair",
+        ],
+        [
+          "A layered Morgenstern embankment slope has cohesive slice resistance 180 kN/m, frictional slice resistance 300 kN/m, interslice scaling lambda 1.1, and sliding gravity drive 340 kN/m. Morgenstern safety factor is 0.92.",
+          "Morgenstern safety factor is 1.5",
+          "morgenstern_safety_factor_and_repair",
+        ],
+        [
+          "A confining-stress Darendeli soil element has maximum shear modulus 180 MPa, cyclic shear strain 0.0009, reference shear strain 0.0001, and curvature exponent 0.5. Darendeli cyclic shear modulus is 105.",
+          "Darendeli cyclic shear modulus is 45",
+          "darendeli_cyclic_modulus_and_repair",
+        ],
+        [
+          "A deep Mindlin embedded anchor has vertical point load 900 kN, characteristic depth area 15 m2, direct Kelvin influence 0.28, and mirror halfspace influence 0.12. Mindlin subsurface vertical stress is 52.",
+          "Mindlin subsurface vertical stress is 24",
+          "mindlin_subsurface_stress_and_repair",
+        ],
+        [
+          "A two-layer Burmister flexible pavement has tire contact pressure 0.6 MPa, contact radius 150 mm, two-layer factor 0.6, and subgrade modulus 45 MPa. Burmister surface deflection is 4.2.",
+          "Burmister surface deflection is 1.8",
+          "burmister_surface_deflection_and_repair",
+        ],
+        [
+          "An infinite Winkler foundation beam has concentrated load 240 kN, characteristic wavenumber 0.5 1/m, subgrade modulus 3000 kN/m3, and beam width 1 m. Winkler peak deflection is 0.085.",
+          "Winkler peak deflection is 0.02",
+          "winkler_peak_deflection_and_repair",
+        ],
+        [
+          "A two-parameter Pasternak foundation slab has spring modulus 25000 kN/m3, vertical settlement 0.012 m, shear layer modulus 400 kN/m, and bending curvature 0.15 1/m2. Pasternak net subgrade reaction is 355.",
+          "Pasternak net subgrade reaction is 240",
+          "pasternak_subgrade_reaction_and_repair",
+        ],
+        [
+          "A short Broms laterally-loaded clay pile has undrained shear strength 60 kPa, pile diameter 0.8 m, and embedment depth 4.2 m. Broms lateral pile capacity is 780.",
+          "Broms lateral pile capacity is 1296",
+          "broms_lateral_pile_capacity_and_repair",
+        ],
+        [
+          "A saltating Yalin gravel riverbed has calibration constant 0.635, excess tractive stage 2.4, and logarithmic damping ratio 0.25. Yalin saltation bedload intensity is 0.48.",
+          "Yalin saltation bedload intensity is 1.143",
+          "yalin_bedload_intensity_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W245_250_SFT[kind - 436];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

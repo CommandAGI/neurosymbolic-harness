@@ -17948,6 +17948,282 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave245_hjulstrom_carman_enriqueskodaira_bailyborel_strassen_schedulefree",
+    category: "Epistemic (#437-#438) + Proofs + Code (Wave 245)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A fluvial Hjulstrom streambed has cohesive threshold coefficient 0.08 m/s, grain diameter 4 mm, and gravitational transport coefficient 0.35 m/s. Hjulstrom entrainment velocity is 0.28.",
+        mustMatch: /0\.72/,
+      },
+      { prompt: "Hjulstrom entrainment velocity is 0.72", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hjulstrom gravitational component?", mustMatch: /0\.7 m\/s/ },
+      {
+        prompt:
+          "Ingest and audit: A porous Carman packed column has fluid viscosity 0.002 Pa*s, superficial velocity 0.05 m/s, bed porosity 0.5, and particle diameter 0.01 m. Carman pressure gradient is 145.",
+        mustMatch: /360/,
+      },
+      { prompt: "Carman pressure gradient is 360", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Carman void factor?", mustMatch: /\b2\b/ },
+      { prompt: "prove the Enriques-Kodaira classification dichotomy for minimal compact complex surfaces", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Enriques-Kodaira classification implies all minimal compact complex surfaces are projective",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the Baily-Borel Satake compactification theorem for arithmetic quotients of Hermitian symmetric domains",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the Baily-Borel compactification is always smooth manifold without cusp singularities",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `StrassenSevenMulBlockMatrix` in Python",
+        mustMatch: /class StrassenSevenMulBlockMatrix/,
+        pyAssert: "assert StrassenSevenMulBlockMatrix.multiply([[1, 2], [3, 4]], [[5, 6], [7, 8]]) == [[19, 22], [43, 50]]",
+      },
+      {
+        prompt: "add `verify_strassen_seven_mul_exactness()` to StrassenSevenMulBlockMatrix",
+        mustMatch: /def verify_strassen_seven_mul_exactness/,
+        pyAssert: "assert verify_strassen_seven_mul_exactness() is True",
+      },
+      { prompt: "explain Linux io_uring `IORING_SETUP_DEFER_TASKRUN`", mustMatch: /IORING_SETUP_DEFER_TASKRUN/ },
+      { prompt: "how does PostgreSQL `basebackup_to_shell` stream basebackups?", mustMatch: /basebackup_to_shell/ },
+      { prompt: "how does `Schedule-Free AdamW` eliminate cosine horizon schedules?", mustMatch: /Schedule-Free AdamW/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave246_gidaspow_moench_clemensschmid_griffiths_toom3_soap",
+    category: "Epistemic (#439-#440) + Proofs + Code (Wave 246)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A dense Gidaspow fluidized riser has void fraction 0.5, gas viscosity 0.001 Pa*s, particle diameter 0.01 m, gas density 2 kg/m3, and slip velocity 0.4 m/s. Gidaspow interphase drag is 410.",
+        mustMatch: /820/,
+      },
+      { prompt: "Gidaspow interphase drag is 820", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Gidaspow viscous drag term?", mustMatch: /750/ },
+      {
+        prompt:
+          "Ingest and audit: A fractured Moench double-porosity aquifer has pumping rate 480 m3/d, fracture radial conductance 240 m2/d, fracture well function 1.8, and wellbore skin factor 0.6. Moench wellbore drawdown is 14.5.",
+        mustMatch: /\b6\b/,
+      },
+      { prompt: "Moench wellbore drawdown is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Moench skin drawdown increment?", mustMatch: /2\.4 m/ },
+      { prompt: "prove the Clemens-Schmid exact sequence for semistable degenerations of Kahler manifolds", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Clemens-Schmid exact sequence forces Tate elliptic nodal curve has trivial monodromy",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Griffiths transversality for variations of polarized Hodge structures", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Griffiths transversality allows arbitrary holomorphic map to period domain comes from geometry",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `ToomCookThreeWayPolyMul` in Python",
+        mustMatch: /class ToomCookThreeWayPolyMul/,
+        pyAssert: "assert ToomCookThreeWayPolyMul.multiply_blocks(1, 2, 3, 4, 5, 6) == (4, 13, 28, 27, 18)",
+      },
+      {
+        prompt: "add `verify_toom3_five_point_interpolation()` to ToomCookThreeWayPolyMul",
+        mustMatch: /def verify_toom3_five_point_interpolation/,
+        pyAssert: "assert verify_toom3_five_point_interpolation() is True",
+      },
+      { prompt: "how does Linux TCP `RACK-TLP` detect tail packet loss?", mustMatch: /RACK-TLP/ },
+      { prompt: "how does PostgreSQL `ReadStream` coalesce vectored AIO buffer prefetches?", mustMatch: /ReadStream/ },
+      { prompt: "how does `Prodigy` D-Adaptation Adam estimate D_0 without manual LR sweeps?", mustMatch: /Prodigy/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave247_morgenstern_darendeli_schmidnilpotent_siuplurigenera_faddeev_ademamix",
+    category: "Epistemic (#441-#442) + Proofs + Code (Wave 247)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A layered Morgenstern embankment slope has cohesive slice resistance 180 kN/m, frictional slice resistance 300 kN/m, interslice scaling lambda 1.1, and sliding gravity drive 340 kN/m. Morgenstern safety factor is 0.92.",
+        mustMatch: /1\.5/,
+      },
+      { prompt: "Morgenstern safety factor is 1.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Morgenstern scaled friction resistance?", mustMatch: /330 kN\/m/ },
+      {
+        prompt:
+          "Ingest and audit: A confining-stress Darendeli soil element has maximum shear modulus 180 MPa, cyclic shear strain 0.0009, reference shear strain 0.0001, and curvature exponent 0.5. Darendeli cyclic shear modulus is 105.",
+        mustMatch: /\b45\b/,
+      },
+      { prompt: "Darendeli cyclic shear modulus is 45", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Darendeli normalized modulus ratio?", mustMatch: /0\.25/ },
+      {
+        prompt: "prove Schmid's nilpotent orbit theorem for degenerating variations of polarized Hodge structures",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Schmid's nilpotent orbit theorem implies period map extends into compact period domain D",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Siu's invariance of plurigenera for smooth projective families", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Siu's invariance of plurigenera holds for all non-Kahler compact complex deformations",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `FaddeevLeVerrierCharPoly` in Python",
+        mustMatch: /class FaddeevLeVerrierCharPoly/,
+        pyAssert: "cp, inv = FaddeevLeVerrierCharPoly.charpoly_and_inverse([[2, 1], [1, 2]])\nassert cp == [1, -4, 3]",
+      },
+      {
+        prompt: "add `verify_faddeev_leverrier_cayley_hamilton()` to FaddeevLeVerrierCharPoly",
+        mustMatch: /def verify_faddeev_leverrier_cayley_hamilton/,
+        pyAssert: "assert verify_faddeev_leverrier_cayley_hamilton() is True",
+      },
+      { prompt: "explain Linux io_uring `IORING_SETUP_COOP_TASKRUN`", mustMatch: /IORING_SETUP_COOP_TASKRUN/ },
+      { prompt: "how does PostgreSQL bottom-up B-tree index deletion prevent version-churn splits?", mustMatch: /bottom-up/i },
+      { prompt: "how does `AdEMAMix` combine fast and slow gradient EMAs?", mustMatch: /AdEMAMix/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave248_mindlin_burmister_angehrnsiu_demailly_berkowitz_liger",
+    category: "Epistemic (#443-#444) + Proofs + Code (Wave 248)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A deep Mindlin embedded anchor has vertical point load 900 kN, characteristic depth area 15 m2, direct Kelvin influence 0.28, and mirror halfspace influence 0.12. Mindlin subsurface vertical stress is 52.",
+        mustMatch: /\b24\b/,
+      },
+      { prompt: "Mindlin subsurface vertical stress is 24", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Mindlin combined influence factor?", mustMatch: /0\.4/ },
+      {
+        prompt:
+          "Ingest and audit: A two-layer Burmister flexible pavement has tire contact pressure 0.6 MPa, contact radius 150 mm, two-layer factor 0.6, and subgrade modulus 45 MPa. Burmister surface deflection is 4.2.",
+        mustMatch: /1\.8/,
+      },
+      { prompt: "Burmister surface deflection is 1.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Burmister homogeneous halfspace deflection?", mustMatch: /3 mm/ },
+      { prompt: "prove the Angehrn-Siu effective basepoint-freeness theorem via multiplier ideals", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Angehrn-Siu basepoint-freeness theorem shows coefficient m = 1 suffices on P^2 with O(1)",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Demailly's analytic regularization of closed positive (1,1)-currents", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Demailly's analytic regularization holds without any negative curvature loss on arbitrary compact manifolds",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `SamuelsonBerkowitzDivisionFreeDet` in Python",
+        mustMatch: /class SamuelsonBerkowitzDivisionFreeDet/,
+        pyAssert: "assert SamuelsonBerkowitzDivisionFreeDet.determinant([[0, 2], [3, 4]]) == -6",
+      },
+      {
+        prompt: "add `verify_berkowitz_commutative_ring_det()` to SamuelsonBerkowitzDivisionFreeDet",
+        mustMatch: /def verify_berkowitz_commutative_ring_det/,
+        pyAssert: "assert verify_berkowitz_commutative_ring_det() is True",
+      },
+      { prompt: "explain Linux io_uring `IORING_SETUP_SINGLE_ISSUER`", mustMatch: /IORING_SETUP_SINGLE_ISSUER/ },
+      { prompt: "how does PostgreSQL `enable_memoize` speed up parameterized nested loops?", mustMatch: /Memoize/ },
+      { prompt: "how does `BAdam` block coordinate optimizer fine-tune 70B LLMs?", mustMatch: /BAdam/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave249_winkler_pasternak_ohsawatakegoshi_skoda_danilevsky_cudagraphtrees",
+    category: "Epistemic (#445-#446) + Proofs + Code (Wave 249)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An infinite Winkler foundation beam has concentrated load 240 kN, characteristic wavenumber 0.5 1/m, subgrade modulus 3000 kN/m3, and beam width 1 m. Winkler peak deflection is 0.085.",
+        mustMatch: /0\.02/,
+      },
+      { prompt: "Winkler peak deflection is 0.02", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Winkler peak subgrade pressure?", mustMatch: /60 kPa/ },
+      {
+        prompt:
+          "Ingest and audit: A two-parameter Pasternak foundation slab has spring modulus 25000 kN/m3, vertical settlement 0.012 m, shear layer modulus 400 kN/m, and bending curvature 0.15 1/m2. Pasternak net subgrade reaction is 355.",
+        mustMatch: /\b240\b/,
+      },
+      { prompt: "Pasternak net subgrade reaction is 240", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Pasternak shear relief stress?", mustMatch: /60 kPa/ },
+      { prompt: "prove the Ohsawa-Takegoshi L2 extension theorem on pseudoconvex domains", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Ohsawa-Takegoshi L2 extension holds for strictly superharmonic concave weight -K |z|^2",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Skoda's L2 division theorem for holomorphic tuples", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Skoda's L2 division theorem with exponent alpha = 1 with power |g|^2 always suffices for p >= 2",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `DanilevskyFrobeniusCharPoly` in Python",
+        mustMatch: /class DanilevskyFrobeniusCharPoly/,
+        pyAssert: "assert [round(c) for c in DanilevskyFrobeniusCharPoly.charpoly([[2, 1], [3, 4]])] == [1, -6, 5]",
+      },
+      {
+        prompt: "add `verify_danilevsky_similarity_invariance()` to DanilevskyFrobeniusCharPoly",
+        mustMatch: /def verify_danilevsky_similarity_invariance/,
+        pyAssert: "assert verify_danilevsky_similarity_invariance() is True",
+      },
+      { prompt: "how does Linux `tcp_plb_enabled` Protective Load Balancing reroute congested IPv6 flows?", mustMatch: /tcp_plb_enabled/ },
+      { prompt: "how does PostgreSQL `enable_incremental_sort` exploit presorted index prefixes?", mustMatch: /Incremental Sort/ },
+      { prompt: "how do PyTorch `CUDAGraph Trees` share a single CUDA memory pool across branches?", mustMatch: /CUDAGraph Trees/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave250_broms_yalin448_nadel_bochnermartinelli_givenshessenberg_audit40",
+    category: "Epistemic (#447-#448) + Proofs + Code + Audit #40 (Wave 250 — 250TH WAVE!!)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A short Broms laterally-loaded clay pile has undrained shear strength 60 kPa, pile diameter 0.8 m, and embedment depth 4.2 m. Broms lateral pile capacity is 780.",
+        mustMatch: /1296/,
+      },
+      { prompt: "Broms lateral pile capacity is 1296", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Broms effective resistive length?", mustMatch: /3 m/ },
+      {
+        prompt:
+          "Ingest and audit: A saltating Yalin gravel riverbed has calibration constant 0.635, excess tractive stage 2.4, and logarithmic damping ratio 0.25. Yalin saltation bedload intensity is 0.48.",
+        mustMatch: /1\.143/,
+      },
+      { prompt: "Yalin saltation bedload intensity is 1.143", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Yalin undamped excess intensity?", mustMatch: /1\.524/ },
+      { prompt: "prove Nadel's multiplier ideal vanishing theorem on projective manifolds", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Nadel's vanishing theorem holds for merely semi-positive trivial curvature dd^c phi >= 0",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Bochner-Martinelli integral representation formula on bounded domains in C^n", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Bochner-Martinelli formula kernel is holomorphic in z for n >= 2",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `GivensHessenbergQrStep` in Python",
+        mustMatch: /class GivensHessenbergQrStep/,
+        pyAssert: "Q, R, Hn = GivensHessenbergQrStep.qr_step([[4.0, 2.0], [3.0, 5.0]])\nassert abs(R[1][0]) < 1e-10",
+      },
+      {
+        prompt: "add `verify_givens_hessenberg_qr_orthogonality()` to GivensHessenbergQrStep",
+        mustMatch: /def verify_givens_hessenberg_qr_orthogonality/,
+        pyAssert: "assert verify_givens_hessenberg_qr_orthogonality() is True",
+      },
+      { prompt: "how does Linux `tcp_shrink_window` retract advertised TCP receive windows?", mustMatch: /tcp_shrink_window/ },
+      { prompt: "how does PostgreSQL `enable_presorted_aggregate` avoid per-group sorts?", mustMatch: /enable_presorted_aggregate/ },
+      { prompt: "explain `Selective Activation Checkpointing` in Megatron-LM", mustMatch: /Selective Activation Checkpointing/ },
+      {
+        prompt: "use the residue theorem to compute the counterclockwise contour integral of 1 / ((z - 1) * (z - 3)) around the circle |z| = 2",
+        mustMatch: /-pi\*i/,
+      },
+      {
+        prompt: "solve the 1D heat equation u_t = 3 * u_xx on [0, pi] with u(0, t) = u(pi, t) = 0 and u(x, 0) = 4*sin(x) - 2*sin(3*x)",
+        mustMatch: /4\*exp\(-3\*t\)\*sin\(x\)/,
+      },
+      {
+        prompt: "solve the 2D Laplace equation u_xx + u_yy = 0 on [0, pi] x [0, 1] with u(0, y) = u(pi, y) = 0, u(x, 0) = 0, and u(x, 1) = 5*sin(2*x)",
+        mustMatch: /sinh\(2\*y\)/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
