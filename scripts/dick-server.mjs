@@ -4729,9 +4729,9 @@ const server = http.createServer(async (req, res) => {
             rawText
           ));
 
-      // Guard: skip structural controller on explicit workspace file authoring commands ("create a python script...", "make a pitch deck...", "make a checklist...")
+      // Guard: skip structural controller on explicit workspace file authoring commands ("create a python script...", "make a pitch deck...", "make a checklist...", "create .env...")
       const isExplicitWorkspaceAuthoring =
-        /\b(\.py|\.slides\.json|\.3d\.tsx|\.vse\.json|\.eda\.json|\.world\.json|checklist|pitch\s*deck|slide\s*deck|python\s+script)\b/i.test(
+        /(?:(?:^|[\s"'`(])(?:\.env(?:\.[a-z0-9_-]+)?)|(?:\.py|\.slides\.json|\.3d\.tsx|\.vse\.json|\.eda\.json|\.world\.json|\.ya?ml|\.toml|\.env|\.ini)\b|\b(?:checklist|pitch\s*deck|slide\s*deck|python\s+script)\b)/i.test(
           rawText
         );
 
@@ -4804,7 +4804,7 @@ const server = http.createServer(async (req, res) => {
           ? wsFiles
               .filter(
                 (f) =>
-                  /(?:\.(?:csv|tsv|log|json|md|txt|ya?ml|toml|env|ini|3d\.tsx|svg)|^\.env)$/i.test(f.path) &&
+                  /(?:\.(?:csv|tsv|log|json|md|txt|ya?ml|toml|env|ini|3d\.tsx|svg)|^\.env(?:\.[a-z0-9_-]+)?)$/i.test(f.path) &&
                   (!/(?:\.(?:slides|vse|eda|world)\.json|\.(?:3d\.tsx|svg))$/i.test(f.path) || lo.includes(f.path.toLowerCase())),
               )
               .slice(0, 6)
@@ -5340,13 +5340,18 @@ const server = http.createServer(async (req, res) => {
         /^(?:(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:(?:text\s+)?file|folder|directory|dir|(?:python|bash|shell)\s+script)\b|(?:tar|archive|compress)\s+\S+|(?:count|grep|search)\s+(?:how\s+many\s+|for\s+|\S+)|(?:verify|check|confirm)\s+(?:that\s+)?\S+\s+exists\b|cd(?:\s+into|\s+to)?\s+\S+|(?:rename|move|copy)\s+(?:file\s+)?\S+\s+to\s+\S+|(?:delete|remove)\s+(?:the\s+)?(?:(?:file|folder|directory|dir)\s+)?\S+|append\s+.+\s+to\s+\S+|(?:read|show|cat|view)\s+(?:the\s+)?(?:contents?\s+of\s+)?(?:file\s+)?\S+|(?:list|check|show)\s+(?:what\s+files\s+are\s+in|(?:the\s+)?(?:files|contents|directory|folder))\b|(?:list|ls|dir)\s+(?!tools\b|computers?\b|templates?\b|models?\b|documents?\b|subagents?\b)\S+|(?:run|execute)\s+`?[^\n]+`?)/i.test(
           lo,
         );
+      const isComputerSciencePhrase =
+        /\bcomputer\s+(?:science|vision|graphics|architecture|engineering|networks?|networking|security|memory|algebra|programs?|programming|systems?|hardware|software|scientists?)\b/i.test(
+          lo,
+        );
       const isComputerActionPrompt =
         state.computers.length > 0 &&
+        !isComputerSciencePhrase &&
         (isNaturalFollowUpOsOp ||
           (!(/\b(program|code|function|script|slide|deck)\b/i.test(lo) && !/\b(terminal|computer|vm|desktop)\b/i.test(lo)) &&
-            (/^(click|open|launch|press|hit|tap|type|enter|navigate\s+to|go\s+to|visit)\b/i.test(lo) ||
+            ((chatHasComputerContext && /^(click|open|launch|press|hit|tap|type|enter|navigate\s+to|go\s+to|visit)\b/i.test(lo)) ||
               /^(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop|terminal)\b/i.test(lo) ||
-              /\b(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop)(?:\s+[a-zA-Z0-9_-]+)?\s*[.!?]*$/i.test(lo) ||
+              /\b(?:on|in|inside)\s+(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|unkernel(?:-(?:linux|windows|macos))?|desktop)(?:\s+(?:(?:uk|cw|vm)_[a-zA-Z0-9_-]+|[a-z0-9]+-[0-9a-f]{4,}))?\s*[.!?]*$/i.test(lo) ||
               /\b(?:in|inside)\s+(?:the\s+)?terminal\b/i.test(lo))));
       if (isComputerActionPrompt) {
         const tc = await registry.call("act_computer", {

@@ -1674,6 +1674,66 @@ export function trySymbolicMathAndPuzzles(prompt) {
             }
         }
     }
+    // 2f2d. Continuous Gaussian / Normal Distribution CDF & Interval Probabilities (`X ~ Normal(100, 15^2)`, `X ~ N(0, 1)`, `P(X <= 130)`, `P(85 <= X <= 115)`)
+    if (/\b(?:normal|gaussian)\s*\(|~\s*(?:normal|n|\\mathcal\{n\})\s*\(/i.test(prompt) &&
+        /\bp\s*\(/i.test(prompt)) {
+        const normParamM = /\b(?:normal|gaussian|n|\\mathcal\{n\})\s*\(\s*(?:(?:mean|mu)\s*=\s*)?(-?\d+(?:\.\d+)?)\s*,\s*(?:(sd|std|sigma|var|variance)\s*=\s*)?(\d+(?:\.\d+)?)(\s*\^\s*2)?\s*\)/i.exec(prompt);
+        if (normParamM) {
+            const mu = Number(normParamM[1]);
+            const pTag = (normParamM[2] || "").toLowerCase();
+            const rawSecond = Number(normParamM[3]);
+            const hasSq = Boolean(normParamM[4]);
+            const sigma = hasSq || pTag === "sd" || pTag === "std" || pTag === "sigma"
+                ? rawSecond
+                : Math.sqrt(rawSecond);
+            if (Number.isFinite(mu) && Number.isFinite(sigma) && sigma > 0) {
+                // High-precision Abramowitz-Stegun 7.1.26 erfc (max |err| < 1.5e-7) -> standard normal Phi(z)
+                const erfcApprox = (x) => {
+                    const ax = Math.abs(x);
+                    const t = 1 / (1 + 0.3275911 * ax);
+                    const poly = t *
+                        (0.254829592 +
+                            t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+                    const r = poly * Math.exp(-ax * ax);
+                    return x >= 0 ? r : 2 - r;
+                };
+                const phi = (z) => 0.5 * erfcApprox(-z / Math.SQRT2);
+                const intervalM = /\bp\s*\(\s*(-?\d+(?:\.\d+)?)\s*(?:<=|<|≤)\s*[a-z]\s*(?:<=|<|≤)\s*(-?\d+(?:\.\d+)?)\s*\)/i.exec(prompt);
+                const oneSidedM = !intervalM
+                    ? /\bp\s*\(\s*[a-z]\s*(<=|<|>=|>|≤|≥)\s*(-?\d+(?:\.\d+)?)\s*\)/i.exec(prompt)
+                    : null;
+                if (intervalM) {
+                    const aVal = Number(intervalM[1]);
+                    const bVal = Number(intervalM[2]);
+                    const zA = (aVal - mu) / sigma;
+                    const zB = (bVal - mu) / sigma;
+                    const prob = Math.max(0, Math.min(1, phi(zB) - phi(zA)));
+                    return {
+                        handled: true,
+                        route: "math:normal_gaussian_cdf",
+                        answer: `For $X \\sim \\mathcal{N}(\\mu = ${mu},\\; \\sigma^2 = ${fmtNum(sigma * sigma, 6)})$ ($\\sigma = ${fmtNum(sigma, 6)}$):\n\n` +
+                            `• **Standardized bounds:** $z_1 = \\frac{${aVal} - ${mu}}{${fmtNum(sigma, 6)}} = ${fmtNum(zA, 4)}$, $z_2 = \\frac{${bVal} - ${mu}}{${fmtNum(sigma, 6)}} = ${fmtNum(zB, 4)}$\n` +
+                            `• **$P(${aVal} \\le X \\le ${bVal}) = \\Phi(${fmtNum(zB, 4)}) - \\Phi(${fmtNum(zA, 4)}) =$ ${fmtNum(prob, 6)}** (**${fmtNum(prob * 100, 4)}%**)`,
+                    };
+                }
+                if (oneSidedM) {
+                    const opRaw = oneSidedM[1];
+                    const xVal = Number(oneSidedM[2]);
+                    const z = (xVal - mu) / sigma;
+                    const isUpper = opRaw === ">=" || opRaw === ">" || opRaw === "≥";
+                    const prob = Math.max(0, Math.min(1, isUpper ? 1 - phi(z) : phi(z)));
+                    const opDisp = opRaw === "<=" || opRaw === "≤" ? "\\le" : opRaw === ">=" || opRaw === "≥" ? "\\ge" : opRaw;
+                    return {
+                        handled: true,
+                        route: "math:normal_gaussian_cdf",
+                        answer: `For $X \\sim \\mathcal{N}(\\mu = ${mu},\\; \\sigma^2 = ${fmtNum(sigma * sigma, 6)})$ ($\\sigma = ${fmtNum(sigma, 6)}$):\n\n` +
+                            `• **Standardized z-score:** $z = \\frac{${xVal} - ${mu}}{${fmtNum(sigma, 6)}} =$ **${fmtNum(z, 4)}**\n` +
+                            `• **$P(X ${opDisp} ${xVal}) = ${isUpper ? `1 - \\Phi(${fmtNum(z, 4)})` : `\\Phi(${fmtNum(z, 4)})`} =$ ${fmtNum(prob, 6)}** (**${fmtNum(prob * 100, 4)}%**)`,
+                    };
+                }
+            }
+        }
+    }
     // 2f3. Extended Euclidean Modular Multiplicative Inverse ("Find the modular inverse of 17 mod 43", "modular inverse of 6 mod 15")
     const modInvM = /\bmodular\s+(?:multiplicative\s+)?inverse\s+of\s+(-?\d+)\s*(?:mod|modulo|\(mod)\s*(\d+)\)?/i.exec(prompt) ||
         /\b(-?\d+)\s*\^\s*\{\s*-1\s*\}\s*(?:mod|modulo|\\bmod)\s*(\d+)\b/i.exec(prompt);

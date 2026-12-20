@@ -2413,7 +2413,7 @@ export async function runWorkspaceAgentTurn(params: {
     /\bsummarize\b.*\b(workspace|files)\b/i.test(lo);
   const asksOtherArtifactFormat =
     isPureNoteCommand ||
-    /\b(\.slides\.json|\.vse\.json|\.eda\.json|\.world\.json|\.py\b|\.csv\b|\.ya?ml\b|\.toml\b|\.env\b|\.ini\b|vse|video|timeline|clips?|schematic|pcb|circuit\s+board|3d\s+world|physics\s+world|simulation\s+world|checklist|pitch\s*deck|slide\s*deck|python\s+script|sketch|2d\s+blueprint|\.svg\b)\b/i.test(
+    /(?:(?:^|[\s"'`(])\.env(?:\.[a-z0-9_-]+)?\b|(?:\.slides\.json|\.vse\.json|\.eda\.json|\.world\.json|\.py|\.csv|\.ya?ml|\.toml|\.env|\.ini|\.svg)\b|\b(?:vse|video|timeline|clips?|schematic|pcb|circuit\s+board|3d\s+world|physics\s+world|simulation\s+world|checklist|pitch\s*deck|slide\s*deck|python\s+script|sketch|2d\s+blueprint)\b)/i.test(
       lo
     );
   const isCollaborativeDesignKickoffOrPivot =
@@ -3528,13 +3528,14 @@ export async function runWorkspaceAgentTurn(params: {
   }
 
   // ── 5c. Structured Config Files (`.yaml`, `.yml`, `.toml`, `.env`, `.ini`) Authoring & In-Place Key Updates ──
-  const explicitCfgFileM = /\b([a-zA-Z0-9_.-]+\.(?:ya?ml|toml|env|ini)|\.env)\b/i.exec(text);
+  const explicitCfgFileM =
+    /(?:^|[\s"'`(])([a-zA-Z0-9_.-]+\.(?:ya?ml|toml|env|ini)|\.env(?:\.[a-zA-Z0-9_-]+)?)(?=$|[\s"'`),.;!?])/i.exec(text);
   if (
     explicitCfgFileM &&
     /\b(create|make|write|generate|set|update|change|modify|add)\b/i.test(lo)
   ) {
     const cfgPath = explicitCfgFileM[1];
-    const isEnv = /\.env$/i.test(cfgPath);
+    const isEnv = /(?:^|\/)\.env(?:\.[a-zA-Z0-9_-]+)?$|\.env$/i.test(cfgPath);
     const isToml = /\.toml$/i.test(cfgPath);
     const existingCfg = workspaces.readFile(chatId, cfgPath)?.content ?? null;
     const kvMap = new Map<string, string>();

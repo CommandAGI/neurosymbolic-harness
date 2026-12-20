@@ -1679,6 +1679,86 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    // Waves 156–160 Dimensionless Transport Solvers (Biot, Strouhal, Prandtl, Bond, Péclet, Nusselt)
+    if (/\bbiot\s+number\b/i.test(lo)) {
+        const hM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*w\/\(m\^?2\*k\)/i.exec(prompt);
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const kM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)/i.exec(prompt);
+        if (hM && lM && kM) {
+            const bi = Number(((Number(hM[1]) * (Number(lM[1]) / 1000)) / Number(kM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:biot_lumped_capacitance_number",
+                answer: `Analyzing **Thermal Lumped-Capacitance Biot Number**:\n\n• **Biot Number ($\\text{Bi} = h L_c / k$):** **${bi}**`,
+            };
+        }
+    }
+    if (/\bstrouhal\s+number\b/i.test(lo)) {
+        const fM = /\bfrequency\s+(\d+(?:\.\d+)?)\s*hz\b/i.exec(prompt);
+        const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const uM = /\bspeed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (fM && dM && uM) {
+            const st = Number(((Number(fM[1]) * (Number(dM[1]) / 1000)) / Number(uM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:strouhal_vortex_number",
+                answer: `Analyzing **Vortex-Shedding Strouhal Number**:\n\n• **Strouhal Number ($\\text{St} = f D / U$):** **${st}**`,
+            };
+        }
+    }
+    if (/\bprandtl\s+number\b/i.test(lo)) {
+        const cpM = /\bspecific\s+heat\s+(\d+(?:\.\d+)?)\s*j\/\(kg\*k\)/i.exec(prompt);
+        const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*mpa\*s\b/i.exec(prompt);
+        const kM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)/i.exec(prompt);
+        if (cpM && muM && kM) {
+            const pr = Number(((Number(cpM[1]) * Number(muM[1]) * 1e-3) / Number(kM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:prandtl_fluid_number",
+                answer: `Analyzing **Fluid Momentum-to-Thermal Prandtl Number**:\n\n• **Prandtl Number ($\\text{Pr} = c_p \\mu / k$):** **${pr}**`,
+            };
+        }
+    }
+    if (/\bbond\s+number\b/i.test(lo)) {
+        const drM = /\bdensity\s+difference\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/i.exec(prompt);
+        const lM = /\blength(?:\s+scale)?\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const sM = /\bsurface\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m\b/i.exec(prompt);
+        if (drM && lM && sM) {
+            const lm = Number(lM[1]) / 1000;
+            const bo = Number(((Number(drM[1]) * 9.8 * lm * lm) / Number(sM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:bond_capillary_number",
+                answer: `Analyzing **Capillary-Gravity Bond Number** ($g = 9.8\\text{ m/s}^2$):\n\n• **Bond Number ($\\text{Bo} = \\Delta\\rho\\, g L^2 / \\sigma$):** **${bo}**`,
+            };
+        }
+    }
+    if (/\bp[eé]clet\s+number\b/i.test(lo)) {
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const uM = /\bspeed\s+(\d+(?:\.\d+)?)\s*mm\/s\b/i.exec(prompt);
+        const dM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s\b/i.exec(prompt);
+        if (lM && uM && dM) {
+            const pe = Number(((Number(lM[1]) * Number(uM[1])) / Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:peclet_transport_number",
+                answer: `Analyzing **Advection-Diffusion Péclet Number**:\n\n• **Péclet Number ($\\text{Pe} = L U / D$):** **${pe}**`,
+            };
+        }
+    }
+    if (/\bnusselt\s+number\b/i.test(lo)) {
+        const hM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*w\/\(m\^?2\*k\)/i.exec(prompt);
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const kM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)/i.exec(prompt);
+        if (hM && lM && kM) {
+            const nu = Number(((Number(hM[1]) * (Number(lM[1]) / 1000)) / Number(kM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:nusselt_convective_number",
+                answer: `Analyzing **Convective Heat-Transfer Nusselt Number**:\n\n• **Nusselt Number ($\\text{Nu} = h L / k_f$):** **${nu}**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

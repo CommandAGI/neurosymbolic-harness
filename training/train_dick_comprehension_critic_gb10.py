@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 256 structural families (Wave 154!)
-                variant = (i // 2) % 252
+                # Genuinely understood across 268 structural families (Wave 160!)
+                variant = (i // 2) % 264
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1229,6 +1229,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w149_ok[variant - 239]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 251 <= variant <= 262:
+                    w155_ok = [
+                        "An open-channel flow has flow speed 14 m/s and hydraulic depth 5 m. Froude number is 2.",
+                        "An Erlang waiting-time distribution has shape 4 stages and rate 2 1/s. Erlang mean is 2 s.",
+                        "A convectively cooled solid has heat-transfer coefficient 50 W/(m^2*K), characteristic length 4 mm, and thermal conductivity 4 W/(m*K). Biot number is 0.05.",
+                        "A raised-cosine distribution has mean 5 and half-width 3. Raised-cosine variance is 1.1762.",
+                        "A cylinder wake sheds vortices at frequency 20 Hz across diameter 50 mm in freestream speed 5 m/s. Strouhal number is 0.2.",
+                        "A Kesten-McKay spectral law models random regular graphs of degree 10. Kesten-McKay spectral edge is 6.",
+                        "A heat-transfer fluid has specific heat 4200 J/(kg*K), dynamic viscosity 1 mPa*s, and thermal conductivity 0.6 W/(m*K). Prandtl number is 7.",
+                        "A U-quadratic distribution spans lower bound 0 to upper bound 10. U-quadratic variance is 15.",
+                        "A meniscus interface has density difference 1000 kg/m3, length scale 3 mm, and surface tension 0.0441 N/m. Bond number is 2.",
+                        "A microchannel gas flow has mean free path 50 um and channel width 1 mm. Knudsen number is 0.05.",
+                        "A microfluidic solute transport has length 4 mm, advection speed 5 mm/s, and diffusivity 0.2 mm^2/s. Peclet number is 100.",
+                        "A convective boundary layer has film coefficient 120 W/(m^2*K), plate length 50 mm, and fluid conductivity 0.6 W/(m*K). Nusselt number is 10.",
+                    ]
+                    txt = w155_ok[variant - 251]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1324,8 +1341,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 256 physical/conservation/bound laws (Wave 154!)
-                sub = (i // 8) % 248
+                # Quantitative inconsistency across 268 physical/conservation/bound laws (Wave 160!)
+                sub = (i // 8) % 260
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1846,6 +1863,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A liquid droplet of density 1000 kg/m3 and diameter 2 mm travels at speed 3 m/s with surface tension 0.072 N/m. Weber number is 400.",
                     ]
                     txt = w149_bad[sub - 235]
+                elif 247 <= sub <= 258:
+                    w155_bad = [
+                        "An open-channel flow has flow speed 14 m/s and hydraulic depth 5 m. Froude number is 3.5.",
+                        "An Erlang waiting-time distribution has shape 4 stages and rate 2 1/s. Erlang mean is 5 s.",
+                        "A convectively cooled solid has heat-transfer coefficient 50 W/(m^2*K), characteristic length 4 mm, and thermal conductivity 4 W/(m*K). Biot number is 0.4.",
+                        "A raised-cosine distribution has mean 5 and half-width 3. Raised-cosine variance is 2.5.",
+                        "A cylinder wake sheds vortices at frequency 20 Hz across diameter 50 mm in freestream speed 5 m/s. Strouhal number is 0.45.",
+                        "A Kesten-McKay spectral law models random regular graphs of degree 10. Kesten-McKay spectral edge is 9.",
+                        "A heat-transfer fluid has specific heat 4200 J/(kg*K), dynamic viscosity 1 mPa*s, and thermal conductivity 0.6 W/(m*K). Prandtl number is 11.",
+                        "A U-quadratic distribution spans lower bound 0 to upper bound 10. U-quadratic variance is 25.",
+                        "A meniscus interface has density difference 1000 kg/m3, length scale 3 mm, and surface tension 0.0441 N/m. Bond number is 4.5.",
+                        "A microchannel gas flow has mean free path 50 um and channel width 1 mm. Knudsen number is 0.25.",
+                        "A microfluidic solute transport has length 4 mm, advection speed 5 mm/s, and diffusivity 0.2 mm^2/s. Peclet number is 40.",
+                        "A convective boundary layer has film coefficient 120 W/(m^2*K), plate length 50 mm, and fluid conductivity 0.6 W/(m*K). Nusselt number is 18.",
+                    ]
+                    txt = w155_bad[sub - 247]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

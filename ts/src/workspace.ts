@@ -329,7 +329,8 @@ export class ChatWorkspaceManager {
         return;
       }
       for (const ent of entries) {
-        if (ent.name.startsWith(".") || ent.name === "node_modules" || ent.name === "__pycache__") continue;
+        const isUserDotfile = ent.isFile() && /^\.(?:env(?:\.[a-zA-Z0-9_-]+)?|gitignore|dockerignore|editorconfig|npmrc)$/i.test(ent.name);
+        if ((!isUserDotfile && ent.name.startsWith(".")) || ent.name === "node_modules" || ent.name === "__pycache__") continue;
         const full = path.join(dir, ent.name);
         if (ent.isDirectory()) {
           walk(full);

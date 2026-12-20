@@ -508,7 +508,7 @@ function analyzeReferenceProseOrJson(file, prompt) {
         };
     }
     // Structured Config Inspector for `.yaml` / `.yml` / `.toml` / `.env` / `.ini`
-    if (/\.(?:ya?ml|toml|env|ini|conf|cfg)$/i.test(file.path)) {
+    if (/(?:\.(?:ya?ml|toml|env|ini|conf|cfg)$|(?:^|\/)\.env(?:\.[a-z0-9_-]+)?$)/i.test(file.path)) {
         const entries = [];
         const stack = [];
         let currentSection = "";

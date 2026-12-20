@@ -600,7 +600,7 @@ function analyzeReferenceProseOrJson(file: TextFileInput, prompt: string): FileI
   }
 
   // Structured Config Inspector for `.yaml` / `.yml` / `.toml` / `.env` / `.ini`
-  if (/\.(?:ya?ml|toml|env|ini|conf|cfg)$/i.test(file.path)) {
+  if (/(?:\.(?:ya?ml|toml|env|ini|conf|cfg)$|(?:^|\/)\.env(?:\.[a-z0-9_-]+)?$)/i.test(file.path)) {
     const entries: Array<{ keyPath: string; leafKey: string; val: string }> = [];
     const stack: Array<{ indent: number; key: string }> = [];
     let currentSection = "";

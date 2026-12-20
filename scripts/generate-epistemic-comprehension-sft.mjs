@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 24064;
+  const totalFamilies = 25192;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 256;
+    const kind = i % 268;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -3800,7 +3800,7 @@ async function main() {
           family: "dirichlet_multinomial_variance_and_repair",
         });
       }
-    } else {
+    } else if (kind >= 244 && kind <= 255) {
       const W149_154_SFT = [
         [
           "An ideal Atkinson cycle engine has compression ratio 8, expansion ratio 12, and adiabatic index 1.4. Atkinson thermal efficiency is 72%.",
@@ -3864,6 +3864,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W149_154_SFT[kind - 244];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 256 && kind <= 267) {
+      const W155_160_SFT = [
+        [
+          "An open-channel flow has flow speed 14 m/s and hydraulic depth 5 m. Froude number is 3.5.",
+          "Froude number is 2",
+          "froude_open_channel_number_and_repair",
+        ],
+        [
+          "An Erlang waiting-time distribution has shape 4 stages and rate 2 1/s. Erlang mean is 5 s.",
+          "Erlang mean is 2 s",
+          "erlang_waiting_mean_and_repair",
+        ],
+        [
+          "A convectively cooled solid has heat-transfer coefficient 50 W/(m^2*K), characteristic length 4 mm, and thermal conductivity 4 W/(m*K). Biot number is 0.4.",
+          "Biot number is 0.05",
+          "biot_lumped_capacitance_and_repair",
+        ],
+        [
+          "A raised-cosine distribution has mean 5 and half-width 3. Raised-cosine variance is 2.5.",
+          "Raised-cosine variance is 1.1762",
+          "raised_cosine_variance_and_repair",
+        ],
+        [
+          "A cylinder wake sheds vortices at frequency 20 Hz across diameter 50 mm in freestream speed 5 m/s. Strouhal number is 0.45.",
+          "Strouhal number is 0.2",
+          "strouhal_vortex_shedding_and_repair",
+        ],
+        [
+          "A Kesten-McKay spectral law models random regular graphs of degree 10. Kesten-McKay spectral edge is 9.",
+          "Kesten-McKay spectral edge is 6",
+          "kesten_mckay_spectral_edge_and_repair",
+        ],
+        [
+          "A heat-transfer fluid has specific heat 4200 J/(kg*K), dynamic viscosity 1 mPa*s, and thermal conductivity 0.6 W/(m*K). Prandtl number is 11.",
+          "Prandtl number is 7",
+          "prandtl_momentum_thermal_and_repair",
+        ],
+        [
+          "A U-quadratic distribution spans lower bound 0 to upper bound 10. U-quadratic variance is 25.",
+          "U-quadratic variance is 15",
+          "u_quadratic_variance_and_repair",
+        ],
+        [
+          "A meniscus interface has density difference 1000 kg/m3, length scale 3 mm, and surface tension 0.0441 N/m. Bond number is 4.5.",
+          "Bond number is 2",
+          "bond_eotvos_capillary_and_repair",
+        ],
+        [
+          "A microchannel gas flow has mean free path 50 um and channel width 1 mm. Knudsen number is 0.25.",
+          "Knudsen number is 0.05",
+          "knudsen_rarefied_flow_and_repair",
+        ],
+        [
+          "A microfluidic solute transport has length 4 mm, advection speed 5 mm/s, and diffusivity 0.2 mm^2/s. Peclet number is 40.",
+          "Peclet number is 100",
+          "peclet_advection_diffusion_and_repair",
+        ],
+        [
+          "A convective boundary layer has film coefficient 120 W/(m^2*K), plate length 50 mm, and fluid conductivity 0.6 W/(m*K). Nusselt number is 18.",
+          "Nusselt number is 10",
+          "nusselt_convective_heat_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W155_160_SFT[kind - 256];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

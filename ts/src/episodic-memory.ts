@@ -57,19 +57,26 @@ function extractTaughtFactPairs(utterance: string): Array<{ normKey: string; dis
   const out: Array<{ normKey: string; displayKey: string; value: string }> = [];
   const u = utterance.trim();
 
-  // Pattern A: "remember (that) our/my X is V [and Y is W]" (skip taxonomic `is a/an <species>` assertions owned by ProbabilisticLogicTMS!)
-  const remM = /^(?:please\s+)?(?:remember|note|store|save|record)\s+(?:that\s+)?(.+?)[.!]*$/i.exec(u);
+  // Pattern A: "remember (that) our/my X is/runs/has V [and Y is W]" OR "Actually update that: our X runs on ..."
+  const remM =
+    /^(?:please\s+)?(?:remember|note|store|save|record)\s+(?:that\s+)?(.+?)[.!]*$/i.exec(u) ||
+    /^(?:actually\s*,?\s*|please\s+)?(?:update|change|revise|correct)\s+(?:that|it)\s*[:,-]\s*(.+?)[.!]*$/i.exec(u);
   if (remM) {
     const body = remM[1];
     if (!/^(?:all|every|no|none)\s+/i.test(body) && !/\bis\s+(?:a|an)\s+[a-z]+\s*$/i.test(body)) {
       const clauses = body.split(/\s+\band\b\s+|;\s*/i);
       for (const cl of clauses) {
         if (/\bis\s+(?:a|an)\s+[a-z]+$/i.test(cl.trim())) continue;
-        const kv = /^(.{2,64}?)\s+(?:is|equals|=|runs\s+at)\s+(.{1,64})$/i.exec(cl.trim());
+        const kv =
+          /^(.{2,64}?)\s+(is|equals|=|runs\s+(?:at|in|on)|operates\s+(?:at|in|on)|deploys\s+(?:to|in|on)|has|uses|costs|targets)\s+(.{1,140})$/i.exec(
+            cl.trim(),
+          );
         if (kv) {
           const disp = kv[1].trim().replace(/^(?:that\s+)?(?:our|my|the)\s+/i, "");
           const nk = normalizeFactKey(kv[1]);
-          const val = kv[2].trim().replace(/[.!]+$/, "");
+          const verb = kv[2].trim();
+          const rhs = kv[3].trim().replace(/[.!]+$/, "");
+          const val = /^(?:is|equals|=)$/i.test(verb) ? rhs : `${verb} ${rhs}`;
           if (nk.length >= 2 && val.length >= 1) {
             out.push({ normKey: nk, displayKey: disp, value: val });
           }
@@ -226,7 +233,7 @@ export function resolveEpisodicMemory(
   // 1c. Multi-Clause Conversational Parameter & Fact Memory ("remember that our X is Y and Z is W", "update our Z to V", "what is our X?")
   const currentFactUpdates = extractTaughtFactPairs(text);
   if (currentFactUpdates.length > 0) {
-    const isUpdate = /^(?:actually\s+|please\s+)?(?:update|change|set)\b/i.test(text);
+    const isUpdate = /^(?:actually\s*,?\s*|please\s+)?(?:update|change|set|revise|correct)\b/i.test(text);
     return {
       directAnswer:
         `${isUpdate ? "Updated" : "Recorded in session working memory"}:\n\n` +
@@ -238,15 +245,76 @@ export function resolveEpisodicMemory(
     };
   }
 
-  const sessionFacts = new Map<string, { displayKey: string; value: string }>();
+  const sessionFacts = new Map<string, { displayKey: string; value: string; priorValues: string[] }>();
   for (const ut of priorUserTurns) {
     for (const pair of extractTaughtFactPairs(ut.text)) {
-      sessionFacts.set(pair.normKey, { displayKey: pair.displayKey, value: pair.value });
+      const prev = sessionFacts.get(pair.normKey);
+      const priorValues = prev ? [...prev.priorValues, prev.value] : [];
+      sessionFacts.set(pair.normKey, { displayKey: pair.displayKey, value: pair.value, priorValues });
     }
   }
   if (sessionFacts.size > 0) {
+    // 1c-ratio. Derived Per-Unit Ratio / Rate Synthesis over Stored Conversational Facts
+    // e.g. "What is the per-node monthly cost of our staging cluster?" / "cost per seat of our enterprise plan"
+    const ratioQueryM =
+      /\b(?:per[-\s]+([a-zA-Z][a-zA-Z0-9_-]{1,18})\s+(?:[a-zA-Z]+\s+)*(?:cost|budget|price|spend|expense|rate|memory|ram|vram|bandwidth)|(?:cost|budget|price|spend|expense|rate|memory|ram|vram)\s+per\s+([a-zA-Z][a-zA-Z0-9_-]{1,18}))\s+(?:of|for)\s+(?:our|my|the)\s+(.+?)[?.!]*$/i.exec(
+        text,
+      );
+    if (ratioQueryM) {
+      const unitSing = (ratioQueryM[1] || ratioQueryM[2]).toLowerCase().replace(/s$/, "");
+      const entKey = normalizeFactKey(ratioQueryM[3]);
+      let hit = sessionFacts.get(entKey);
+      if (!hit) {
+        const entWords = entKey.split(/\s+/).filter((w) => w.length >= 2);
+        for (const [k, v] of sessionFacts.entries()) {
+          const kWords = k.split(/\s+/);
+          if (entWords.length >= 1 && entWords.every((ew) => kWords.includes(ew))) {
+            hit = v;
+            break;
+          }
+        }
+      }
+      if (hit) {
+        const extractAmountAndCount = (valStr: string): { amount: number; count: number; hasDollar: boolean } | null => {
+          const moneyM = /\$\s*(\d[\d,]*(?:\.\d+)?)/.exec(valStr);
+          const countRe = new RegExp(`\\b(\\d[\\d,]*(?:\\.\\d+)?)\\s+(?:[A-Za-z0-9_-]+\\s+){0,2}${unitSing}s?\\b`, "i");
+          const countM = countRe.exec(valStr);
+          if (moneyM && countM) {
+            const amount = Number(moneyM[1].replace(/,/g, ""));
+            const count = Number(countM[1].replace(/,/g, ""));
+            if (Number.isFinite(amount) && Number.isFinite(count) && count > 0) {
+              return { amount, count, hasDollar: true };
+            }
+          }
+          return null;
+        };
+        const curParsed = extractAmountAndCount(hit.value);
+        if (curParsed) {
+          const perUnit = curParsed.amount / curParsed.count;
+          const fmtMoney = (v: number) =>
+            Math.abs(v - Math.round(v)) < 1e-9
+              ? `$${Math.round(v).toLocaleString("en-US")}`
+              : `$${v.toFixed(2)}`;
+          const priorParsed =
+            hit.priorValues.length > 0 ? extractAmountAndCount(hit.priorValues[hit.priorValues.length - 1]) : null;
+          const revisionNote =
+            priorParsed && Math.abs(priorParsed.amount / priorParsed.count - perUnit) > 1e-6
+              ? ` *(updated from ${fmtMoney(priorParsed.amount)} / ${priorParsed.count} ${unitSing}s = ${fmtMoney(priorParsed.amount / priorParsed.count)} per ${unitSing})*`
+              : "";
+          return {
+            directAnswer:
+              `**${fmtMoney(perUnit)} per ${unitSing}** — from your updated **${hit.displayKey}** facts (**${fmtMoney(curParsed.amount)}** across **${curParsed.count} ${unitSing}s**)${revisionNote}.`,
+            route: "episodic_memory:derived_fact_arithmetic",
+            resolvedPrompt: text,
+            resolvedEntities: [entKey],
+            wasResolved: true,
+          };
+        }
+      }
+    }
+
     const factQueryM =
-      /^(?:what\s+(?:is|was|does)|tell\s+me)\s+(?:our|my|the)\s+(.+?)(?:\s+(?:run\s+at|set\s+to))?(?:\s+(?:now|currently|right\s+now))?[?.!]*$/i.exec(
+      /^(?:what\s+(?:is|was|does|do\s+you\s+(?:remember|know)\s+about)|tell\s+me(?:\s+about)?)\s+(?:our|my|the)\s+(.+?)(?:\s+(?:run\s+(?:at|in|on)|set\s+to))?(?:\s+(?:now|currently|right\s+now))?[?.!]*$/i.exec(
         text
       );
     if (factQueryM) {
@@ -263,8 +331,9 @@ export function resolveEpisodicMemory(
         }
       }
       if (hit) {
+        const looksVerbal = /^(?:runs|operates|deploys|has|uses|costs|targets)\b/i.test(hit.value);
         return {
-          directAnswer: `**${hit.displayKey}** is **${hit.value}**.`,
+          directAnswer: looksVerbal ? `**${hit.displayKey}** **${hit.value}**.` : `**${hit.displayKey}** is **${hit.value}**.`,
           route: "episodic_memory:fact_recall",
           resolvedPrompt: text,
           resolvedEntities: [qKey],

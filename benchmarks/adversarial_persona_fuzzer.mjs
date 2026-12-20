@@ -14110,6 +14110,259 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "wave155_froude_erlang_ekr_nesbitt_fibcoder_audit25",
+    category: "Epistemic + Proofs + Audit25 (.env/Normal/Memory) + Systems (Wave 155)",
+    turns: [
+      {
+        prompt: "Ingest and audit: An open-channel flow has flow speed 14 m/s and hydraulic depth 5 m. Froude number is 3.5.",
+        mustMatch: /froude number = 2\b/i,
+      },
+      { prompt: "Froude number is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the shallow-water gravity wave speed?", mustMatch: /7 m\/s/ },
+      {
+        prompt: "Ingest and audit: An Erlang waiting-time distribution has shape 4 stages and rate 2 1/s. Erlang mean is 5 s.",
+        mustMatch: /2 s/,
+      },
+      { prompt: "Erlang mean is 2 s", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Erlang coefficient of variation?", mustMatch: /0\.5/ },
+      { prompt: "prove the Erdos-Ko-Rado theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Erdos-Ko-Rado theorem for n = 5, k = 3", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Nesbitt's inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Nesbitt's inequality for negative real numbers", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `FibonacciZeckendorfCoder` in Python",
+        mustMatch: /class FibonacciZeckendorfCoder/,
+        pyAssert: "c = FibonacciZeckendorfCoder(); assert c.encode_int(6) == '10011'",
+      },
+      {
+        prompt: "add `fib_stream_decode(coder, bit_stream)` to FibonacciZeckendorfCoder",
+        mustMatch: /def fib_stream_decode/,
+        pyAssert: "c = FibonacciZeckendorfCoder(); assert fib_stream_decode(c, c.encode_int(5) + c.encode_int(12)) == [5, 12]",
+      },
+      { prompt: "create .env with PORT=8080 and LOG_LEVEL=info", mustMatch: /PORT=8080[\s\S]*LOG_LEVEL=info/ },
+      { prompt: "set LOG_LEVEL to debug in .env", mustMatch: /LOG_LEVEL=debug/ },
+      { prompt: "what is in .env?", mustMatch: /LOG_LEVEL[\s\S]*debug/ },
+      { prompt: "For X ~ Normal(100, 15^2), what is P(X <= 130)?", mustMatch: /0\.97725/ },
+      {
+        prompt: "Remember that our staging cluster runs in us-west-2 on 12 ARM64 nodes with a $4,800 monthly budget.",
+        mustMatch: /staging cluster/,
+      },
+      {
+        prompt: "Actually update that: our staging cluster runs on 16 ARM64 nodes with a $5,600 monthly budget.",
+        mustMatch: /16 ARM64 nodes/,
+      },
+      { prompt: "What is the per-node monthly cost of our staging cluster?", mustMatch: /\$350 per node/ },
+      { prompt: "explain Linux `SO_INCOMING_CPU` socket steering", mustMatch: /SO_INCOMING_CPU/ },
+      { prompt: "how does `Oxia` replace ZooKeeper metadata coordination?", mustMatch: /Oxia/ },
+      { prompt: "explain Google `SigLIP 2` LocCa and NaFlex pretraining", mustMatch: /SigLIP 2/ },
+      { prompt: "Compute the Froude number for flow speed 14 m/s and depth 5 m", mustMatch: /1\.9993[\s\S]*Supercritical/ },
+    ],
+  },
+  {
+    sessionId: "wave156_biot_raisedcosine_schur_kummer_smoothsort_pi0fast",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 156)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A convectively cooled solid has heat-transfer coefficient 50 W/(m^2*K), characteristic length 4 mm, and thermal conductivity 4 W/(m*K). Biot number is 0.4.",
+        mustMatch: /0\.05/,
+      },
+      { prompt: "Biot number is 0.05", mustMatch: /UNDERSTOOD/ },
+      { prompt: "Is lumped-capacitance valid?", mustMatch: /Yes \(valid/ },
+      {
+        prompt: "Ingest and audit: A raised-cosine distribution has mean 5 and half-width 3. Raised-cosine variance is 2.5.",
+        mustMatch: /1\.1762/,
+      },
+      { prompt: "Raised-cosine variance is 1.1762", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the compact support interval?", mustMatch: /\[2, 8\]/ },
+      { prompt: "prove Schur's inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Schur's inequality for arbitrary negative real numbers", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Kummer's binomial carry theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Kummer's theorem for composite base p = 6", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement Dijkstra's `SmoothSortLeonardoHeap` in Python",
+        mustMatch: /class SmoothSortLeonardoHeap/,
+        pyAssert: "assert SmoothSortLeonardoHeap.sort_inplace([4, 1, 3, 2, 0]) == [0, 1, 2, 3, 4]",
+      },
+      {
+        prompt: "add `smooth_is_adaptive_presorted(values)` to SmoothSortLeonardoHeap",
+        mustMatch: /def smooth_is_adaptive_presorted/,
+        pyAssert: "assert smooth_is_adaptive_presorted([1, 2, 3, 4]) == ([1, 2, 3, 4], 0)",
+      },
+      { prompt: "explain Linux `IP_LOCAL_PORT_RANGE` per-socket ephemeral ports", mustMatch: /IP_LOCAL_PORT_RANGE/ },
+      { prompt: "how does `Moonlink` ingest real-time OLTP rows into Apache Iceberg?", mustMatch: /Moonlink/ },
+      { prompt: "explain `pi0-FAST` DCT and BPE robot action tokenization", mustMatch: /DCT/ },
+      {
+        prompt:
+          "Compute the Biot number for coefficient 50 W/(m^2*K), length 4 mm, and conductivity 4 W/(m*K)",
+        mustMatch: /0\.05/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave157_strouhal_wigner_newton_maclaurin_twoway_vggt",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 157)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A cylinder wake sheds vortices at frequency 20 Hz across diameter 50 mm in freestream speed 5 m/s. Strouhal number is 0.45.",
+        mustMatch: /0\.2/,
+      },
+      { prompt: "Strouhal number is 0.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the vortex shedding period?", mustMatch: /0\.05 s/ },
+      {
+        prompt:
+          "Ingest and audit: A Kesten-McKay spectral law models random regular graphs of degree 10. Kesten-McKay spectral edge is 9.",
+        mustMatch: /spectral edge = 6\b/i,
+      },
+      { prompt: "Kesten-McKay spectral edge is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ramanujan spectral gap?", mustMatch: /\b4\b/ },
+      { prompt: "prove Newton's elementary symmetric inequalities", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Newton's inequalities for complex roots of x^2 + 1", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Maclaurin's inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Maclaurin's inequality for mixed-sign reals", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement Crochemore-Perrin `TwoWayStringMatcher` in Python",
+        mustMatch: /class TwoWayStringMatcher/,
+        pyAssert: "assert TwoWayStringMatcher('abac').search_first('zzabacyy') == 2",
+      },
+      {
+        prompt: "add `twoway_find_all(matcher, hay)` to TwoWayStringMatcher",
+        mustMatch: /def twoway_find_all/,
+        pyAssert: "assert twoway_find_all(TwoWayStringMatcher('aba'), 'ababa') == [0, 2]",
+      },
+      { prompt: "explain Linux `EPOLLWAKEUP` autosleep wakeup sources", mustMatch: /EPOLLWAKEUP/ },
+      { prompt: "how does `Chroma` `WAL3` coordinate distributed storage on S3?", mustMatch: /WAL3/ },
+      { prompt: "explain `VGGT` single-pass 3D camera and depth reconstruction", mustMatch: /VGGT/ },
+      {
+        prompt: "Compute the Strouhal number for frequency 20 Hz, diameter 50 mm, and speed 5 m/s",
+        mustMatch: /0\.2/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave158_prandtl_uquad_hiltonmilner_kruskalkatona_sparseset_januspro",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 158)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A heat-transfer fluid has specific heat 4200 J/(kg*K), dynamic viscosity 1 mPa*s, and thermal conductivity 0.6 W/(m*K). Prandtl number is 11.",
+        mustMatch: /\b7\b/,
+      },
+      { prompt: "Prandtl number is 7", mustMatch: /UNDERSTOOD/ },
+      { prompt: "Which is the thicker boundary layer?", mustMatch: /momentum diffusivity dominates/ },
+      {
+        prompt: "Ingest and audit: A U-quadratic distribution spans lower bound 0 to upper bound 10. U-quadratic variance is 25.",
+        mustMatch: /15/,
+      },
+      { prompt: "U-quadratic variance is 15", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the U-quadratic mean?", mustMatch: /\b5\b/ },
+      { prompt: "prove the Hilton-Milner theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Hilton-Milner bound holds for a trivial star without empty total intersection", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Kruskal-Katona theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Kruskal-Katona is minimized by the lexicographic initial segment", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement Briggs-Torczon `SparseSetUniverse` in Python",
+        mustMatch: /class SparseSetUniverse/,
+        pyAssert: "s = SparseSetUniverse(10); s.add(4); assert s.contains(4) and not s.contains(3)",
+      },
+      {
+        prompt: "add `sparse_set_intersect(a, b)` to SparseSetUniverse",
+        mustMatch: /def sparse_set_intersect/,
+        pyAssert:
+          "a, b = SparseSetUniverse(10), SparseSetUniverse(10); a.add(2); a.add(5); b.add(5); assert sparse_set_intersect(a, b) == [5]",
+      },
+      { prompt: "explain Linux `AT_EMPTY_PATH` descriptor operations", mustMatch: /AT_EMPTY_PATH/ },
+      { prompt: "how does `Readyset` implement `Noria` partial-state dataflow caching?", mustMatch: /Readyset/ },
+      { prompt: "explain DeepSeek `Janus-Pro` decoupled visual encoders", mustMatch: /Janus-Pro/ },
+      {
+        prompt: "Compute the Prandtl number for specific heat 4200 J/(kg*K), viscosity 1 mPa*s, and conductivity 0.6 W/(m*K)",
+        mustMatch: /\b7\b/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave159_bond_knudsen_polyaszego_polyaenum_coalesced_fastvlm",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 159)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A meniscus interface has density difference 1000 kg/m3, length scale 3 mm, and surface tension 0.0441 N/m. Bond number is 4.5.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Bond number is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the capillary length?", mustMatch: /2\.1213 mm/ },
+      {
+        prompt: "Ingest and audit: A microchannel gas flow has mean free path 50 um and channel width 1 mm. Knudsen number is 0.25.",
+        mustMatch: /0\.05/,
+      },
+      { prompt: "Knudsen number is 0.05", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Knudsen flow regime?", mustMatch: /velocity-slip/ },
+      { prompt: "prove the Polya-Szego reverse inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Polya-Szego inequality for unbounded ratio a_i >= 0", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Polya's enumeration theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Polya's enumeration theorem for an arbitrary subset of permutations", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement Vitter's `CoalescedHashTable` in Python",
+        mustMatch: /class CoalescedHashTable/,
+        pyAssert: "ht = CoalescedHashTable(4, 2); ht.put(1, 11); ht.put(5, 55); assert ht.get(5) == 55",
+      },
+      {
+        prompt: "add `coalesced_cellar_utilization(ht)` to CoalescedHashTable",
+        mustMatch: /def coalesced_cellar_utilization/,
+        pyAssert: "ht = CoalescedHashTable(4, 2); ht.put(0, 1); ht.put(4, 2); assert coalesced_cellar_utilization(ht) == (1, 1)",
+      },
+      { prompt: "explain Linux `TCP_SAVE_SYN` and `TCP_SAVED_SYN`", mustMatch: /TCP_SAVED_SYN/ },
+      { prompt: "how does `JuiceFS` structure Chunks, Slices, and Blocks over S3?", mustMatch: /JuiceFS/ },
+      { prompt: "explain Apple `FastVLM` and `FastViTHD` TTFT acceleration", mustMatch: /FastViTHD/ },
+      {
+        prompt: "Compute the Bond number for density difference 1000 kg/m3, length scale 3 mm, and surface tension 0.0441 N/m",
+        mustMatch: /\b2\b/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave160_peclet_nusselt_carlson_carleman_kbksum_sam2",
+    category: "Epistemic (268th Family!) + Proofs + Code + Systems (Wave 160)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A microfluidic solute transport has length 4 mm, advection speed 5 mm/s, and diffusivity 0.2 mm^2/s. Peclet number is 40.",
+        mustMatch: /100/,
+      },
+      { prompt: "Peclet number is 100", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the diffusive timescale?", mustMatch: /80 s/ },
+      {
+        prompt:
+          "Ingest and audit: A convective boundary layer has film coefficient 120 W/(m^2*K), plate length 50 mm, and fluid conductivity 0.6 W/(m*K). Nusselt number is 18.",
+        mustMatch: /\b10\b/,
+      },
+      { prompt: "Nusselt number is 10", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the pure-conduction coefficient?", mustMatch: /12 W\/\(m\^2\*K\)/ },
+      { prompt: "prove Carlson's multiplicative inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Carlson's inequality if we replace pi^2 with 9", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Carleman's inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Carleman's inequality if we replace e with 2.5", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement Klein's second-order `KahanBabuskaKleinSum` in Python",
+        mustMatch: /class KahanBabuskaKleinSum/,
+        pyAssert: "a = KahanBabuskaKleinSum(); [a.add(x) for x in [1.0, 1e16, 1.0, -1e16]]; assert a.total() == 2.0",
+      },
+      {
+        prompt: "add `kbk_two_pass_variance(values)` to KahanBabuskaKleinSum",
+        mustMatch: /def kbk_two_pass_variance/,
+        pyAssert: "assert abs(kbk_two_pass_variance([1e12 + 1.0, 1e12 + 3.0]) - 1.0) < 1e-12",
+      },
+      { prompt: "explain Linux `SO_PREFER_BUSY_POLL` and `napi_defer_hard_irqs`", mustMatch: /SO_PREFER_BUSY_POLL/ },
+      { prompt: "how does `PolarDB` and `PolarFS` share RDMA storage with ParallelRaft?", mustMatch: /PolarFS/ },
+      { prompt: "explain Meta `SAM 2` streaming memory attention and occlusion head", mustMatch: /SAM 2/ },
+      {
+        prompt: "Compute the Nusselt number for coefficient 120 W/(m^2*K), length 50 mm, and conductivity 0.6 W/(m*K)",
+        mustMatch: /\b10\b/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

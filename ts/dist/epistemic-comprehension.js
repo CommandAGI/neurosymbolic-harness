@@ -4988,7 +4988,7 @@ export class EpistemicComprehensionEngine {
             }
             // Wave 153a (#253): Vis-Viva Orbital Speed (`v = sqrt(mu * (2 / r - 1 / a))` in km/s)
             const visVivaM = !matchedAny
-                ? /^(?:an\s+|the\s+)?orbiting\s+spacecraft\s+under\s+gravitational\s+parameter\s+(\d+(?:\.\d+)?)\s*km\^?3\/s\^?2\s+is\s+at\s+radius\s+(\d+(?:\.\d+)?)\s*km\s+on\s+semi[-\s]+major\s+axis\s+(\d+(?:\.\d+)?)\s*km$/i.exec(sClean)
+                ? /^(?:an\s+|the\s+|a\s+)?(?:orbiting\s+spacecraft|spacecraft\s+orbit)\s+(?:under|with|has)\s+gravitational\s+parameter\s+(\d+(?:\.\d+)?)\s*km\^?3\/s\^?2(?:,\s*|\s+)(?:is\s+at\s+)?(?:radius|radial\s+distance)\s+(\d+(?:\.\d+)?)\s*km(?:,?\s+and\s+|\s+on\s+)semi[-\s]+major\s+axis\s+(\d+(?:\.\d+)?)\s*km$/i.exec(sClean)
                 : null;
             if (visVivaM) {
                 const muG = Number(visVivaM[1]);
@@ -4997,8 +4997,11 @@ export class EpistemicComprehensionEngine {
                 if (muG > 0 && rKm > 0 && aKm > rKm / 2) {
                     const vOrb = Math.sqrt(muG * (2 / rKm - 1 / aKm));
                     definedInText["orbiting spacecraft"] = "Keplerian two-body satellite obeying the vis-viva energy equation";
+                    definedInText["spacecraft orbit"] = "Keplerian two-body orbit obeying the vis-viva energy equation";
                     definedInText["vis-viva orbital speed"] = "Orbital speed v = sqrt(mu*(2/r - 1/a)) in km/s";
                     definedInText["vis viva orbital speed"] = "Orbital speed v = sqrt(mu*(2/r - 1/a)) in km/s";
+                    definedInText["orbital speed"] = "Orbital speed v = sqrt(mu*(2/r - 1/a)) in km/s";
+                    definedInText["orbital velocity"] = "Orbital speed v = sqrt(mu*(2/r - 1/a)) in km/s";
                     claims.push({
                         id: nextId(),
                         sentenceIndex: idx + 1,
@@ -5092,6 +5095,324 @@ export class EpistemicComprehensionEngine {
                         relation: `WeberNumberSpec:${rhoW},${dMm},${vW},${sigW}`,
                         object: `Weber(rho=${rhoW}, d=${dMm} mm, v=${vW} m/s, sigma=${sigW} N/m)`,
                         numericValue: weNum,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 155a (#257): Open-Channel Froude Number (`Fr = v / sqrt(g * L)` with g = 9.8 m/s^2)
+            const froudeM = !matchedAny
+                ? /^(?:an\s+|the\s+)?open[-\s]+channel\s+flow\s+has\s+flow\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\s+and\s+hydraulic\s+depth\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (froudeM) {
+                const vFr = Number(froudeM[1]);
+                const dFr = Number(froudeM[2]);
+                if (vFr > 0 && dFr > 0) {
+                    const frVal = vFr / Math.sqrt(9.8 * dFr);
+                    definedInText["open-channel flow"] = "Free-surface gravity flow governed by Froude number Fr = v / sqrt(g*L)";
+                    definedInText["froude number"] = "Dimensionless inertial-to-gravity wave speed ratio Fr = v / sqrt(g*L)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "open-channel flow",
+                        relation: `FroudeSpec:${vFr},${dFr}`,
+                        object: `Froude(v=${vFr} m/s, L=${dFr} m, g=9.8)`,
+                        numericValue: frVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 155b (#258): Erlang k-Stage Waiting-Time Distribution Mean (`E[X] = k / lambda` in s)
+            const erlangM = !matchedAny
+                ? /^(?:an\s+|the\s+)?erlang\s+waiting[-\s]+time\s+distribution\s+has\s+shape\s+(\d+)\s+stages\s+and\s+rate\s+(\d+(?:\.\d+)?)\s*(?:1\/s|s\^-1)$/i.exec(sClean)
+                : null;
+            if (erlangM) {
+                const kEr = Number(erlangM[1]);
+                const lamEr = Number(erlangM[2]);
+                if (kEr >= 1 && lamEr > 0) {
+                    const meanEr = kEr / lamEr;
+                    definedInText["erlang waiting-time distribution"] = "Sum of k i.i.d. Exponential(lambda) stage durations";
+                    definedInText["erlang mean"] = "Mean waiting time E[X] = k / lambda in s";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "erlang waiting-time distribution",
+                        relation: `ErlangDistSpec:${kEr},${lamEr}`,
+                        object: `Erlang(k=${kEr}, lambda=${lamEr}/s)`,
+                        numericValue: meanEr,
+                        numericUnit: "s",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 156a (#259): Thermal Lumped-Capacitance Biot Number (`Bi = h * L_c / k`)
+            const biotM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?convectively\s+cooled\s+solid\s+has\s+heat[-\s]+transfer\s+coefficient\s+(\d+(?:\.\d+)?)\s*w\/\(m\^?2\*k\)(?:,\s*|\s+)characteristic\s+length\s+(\d+(?:\.\d+)?)\s*mm(?:,?\s+and\s+|\s+)thermal\s+conductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)$/i.exec(sClean)
+                : null;
+            if (biotM) {
+                const hBi = Number(biotM[1]);
+                const lcMm = Number(biotM[2]);
+                const kBi = Number(biotM[3]);
+                if (hBi > 0 && lcMm > 0 && kBi > 0) {
+                    const biVal = (hBi * (lcMm / 1000)) / kBi;
+                    definedInText["convectively cooled solid"] = "Solid body undergoing surface convection vs internal conduction";
+                    definedInText["biot number"] = "Internal-to-external thermal resistance ratio Bi = h * L_c / k";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "convectively cooled solid",
+                        relation: `BiotNumberSpec:${hBi},${lcMm},${kBi}`,
+                        object: `Biot(h=${hBi}, L_c=${lcMm} mm, k=${kBi})`,
+                        numericValue: biVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 156b (#260): Raised-Cosine Distribution Variance (`Var(X) = s^2 * (1/3 - 2/pi^2)`)
+            const raisedCosM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?raised[-\s]+cosine\s+distribution\s+has\s+mean\s+(-?\d+(?:\.\d+)?)\s+and\s+half[-\s]+width\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (raisedCosM) {
+                const muRc = Number(raisedCosM[1]);
+                const sRc = Number(raisedCosM[2]);
+                if (sRc > 0) {
+                    const varRc = sRc * sRc * (1 / 3 - 2 / (Math.PI * Math.PI));
+                    definedInText["raised-cosine distribution"] = "Compactly supported smooth bell distribution on [mu - s, mu + s]";
+                    definedInText["raised-cosine variance"] = "Variance s^2 * (1/3 - 2/pi^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "raised-cosine distribution",
+                        relation: `RaisedCosineSpec:${muRc},${sRc}`,
+                        object: `RaisedCosine(mu=${muRc}, s=${sRc})`,
+                        numericValue: varRc,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 157a (#261): Vortex-Shedding Strouhal Number (`St = f * D / U`)
+            const strouhalM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?cylinder\s+wake\s+sheds\s+vortices\s+at\s+frequency\s+(\d+(?:\.\d+)?)\s*hz\s+across\s+diameter\s+(\d+(?:\.\d+)?)\s*mm\s+in\s+freestream\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(sClean)
+                : null;
+            if (strouhalM) {
+                const fSt = Number(strouhalM[1]);
+                const dMmSt = Number(strouhalM[2]);
+                const uSt = Number(strouhalM[3]);
+                if (fSt > 0 && dMmSt > 0 && uSt > 0) {
+                    const stVal = (fSt * (dMmSt / 1000)) / uSt;
+                    definedInText["cylinder wake"] = "von Karman vortex street behind a bluff cylinder";
+                    definedInText["strouhal number"] = "Dimensionless vortex-shedding frequency St = f * D / U";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "cylinder wake",
+                        relation: `StrouhalSpec:${fSt},${dMmSt},${uSt}`,
+                        object: `Strouhal(f=${fSt} Hz, D=${dMmSt} mm, U=${uSt} m/s)`,
+                        numericValue: stVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 157b (#262): Kesten-McKay Random d-Regular Graph Spectral Edge (`2 * sqrt(d - 1)`)
+            const kestenMckayM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?kesten[-\s]+mckay\s+spectral\s+law\s+models\s+random\s+regular\s+graphs\s+of\s+degree\s+(\d+)$/i.exec(sClean)
+                : null;
+            if (kestenMckayM) {
+                const dKm = Number(kestenMckayM[1]);
+                if (dKm >= 2) {
+                    const edgeKm = 2 * Math.sqrt(dKm - 1);
+                    definedInText["kesten-mckay spectral law"] = "Limiting eigenvalue distribution of random d-regular graphs on [-2*sqrt(d-1), 2*sqrt(d-1)]";
+                    definedInText["kesten-mckay spectral edge"] = "Alon-Boppana / Ramanujan non-trivial spectral radius 2*sqrt(d - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "kesten-mckay spectral law",
+                        relation: `KestenMcKaySpec:${dKm}`,
+                        object: `KestenMcKay(d=${dKm})`,
+                        numericValue: edgeKm,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 158a (#263): Fluid Momentum-to-Thermal Prandtl Number (`Pr = c_p * mu / k`)
+            const prandtlM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?heat[-\s]+transfer\s+fluid\s+has\s+specific\s+heat\s+(\d+(?:\.\d+)?)\s*j\/\(kg\*k\)(?:,\s*|\s+)dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*mpa\*s(?:,?\s+and\s+|\s+)thermal\s+conductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)$/i.exec(sClean)
+                : null;
+            if (prandtlM) {
+                const cpPr = Number(prandtlM[1]);
+                const muMpas = Number(prandtlM[2]);
+                const kPr = Number(prandtlM[3]);
+                if (cpPr > 0 && muMpas > 0 && kPr > 0) {
+                    const prVal = (cpPr * (muMpas * 1e-3)) / kPr;
+                    definedInText["heat-transfer fluid"] = "Viscous thermal fluid characterized by Pr = nu / alpha = c_p * mu / k";
+                    definedInText["prandtl number"] = "Momentum-to-thermal diffusivity ratio Pr = c_p * mu / k";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "heat-transfer fluid",
+                        relation: `PrandtlSpec:${cpPr},${muMpas},${kPr}`,
+                        object: `Prandtl(c_p=${cpPr}, mu=${muMpas} mPa*s, k=${kPr})`,
+                        numericValue: prVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 158b (#264): U-Quadratic Distribution Variance (`Var(X) = (3/20) * (b - a)^2`)
+            const uQuadM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?u[-\s]+quadratic\s+distribution\s+spans\s+lower\s+bound\s+(-?\d+(?:\.\d+)?)\s+to\s+upper\s+bound\s+(-?\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (uQuadM) {
+                const aUq = Number(uQuadM[1]);
+                const bUq = Number(uQuadM[2]);
+                if (bUq > aUq) {
+                    const varUq = 0.15 * (bUq - aUq) * (bUq - aUq);
+                    definedInText["u-quadratic distribution"] = "Bimodal parabolic density alpha*(x - beta)^2 on [a, b]";
+                    definedInText["u-quadratic variance"] = "Exact variance (3/20)*(b - a)^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "u-quadratic distribution",
+                        relation: `UQuadraticSpec:${aUq},${bUq}`,
+                        object: `UQuadratic(a=${aUq}, b=${bUq})`,
+                        numericValue: varUq,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 159a (#265): Capillary-Gravity Bond / Eötvös Number (`Bo = delta_rho * g * L^2 / sigma`, g = 9.8)
+            const bondM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?meniscus\s+interface\s+has\s+density\s+difference\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3(?:,\s*|\s+)length\s+scale\s+(\d+(?:\.\d+)?)\s*mm(?:,?\s+and\s+|\s+)surface\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m$/i.exec(sClean)
+                : null;
+            if (bondM) {
+                const dRho = Number(bondM[1]);
+                const lMmBo = Number(bondM[2]);
+                const sigBo = Number(bondM[3]);
+                if (dRho > 0 && lMmBo > 0 && sigBo > 0) {
+                    const lM = lMmBo / 1000;
+                    const boVal = (dRho * 9.8 * lM * lM) / sigBo;
+                    definedInText["meniscus interface"] = "Fluid interface balancing hydrostatic buoyancy against capillary tension";
+                    definedInText["bond number"] = "Gravitational-to-capillary force ratio Bo = delta_rho * g * L^2 / sigma";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "meniscus interface",
+                        relation: `BondNumberSpec:${dRho},${lMmBo},${sigBo}`,
+                        object: `Bond(drho=${dRho}, L=${lMmBo} mm, sigma=${sigBo} N/m)`,
+                        numericValue: boVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 159b (#266): Rarefied-Gas Knudsen Number (`Kn = lambda_mfp / L`)
+            const knudsenM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?microchannel\s+gas\s+flow\s+has\s+mean\s+free\s+path\s+(\d+(?:\.\d+)?)\s*(?:um|µm)\s+and\s+channel\s+width\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (knudsenM) {
+                const mfpUm = Number(knudsenM[1]);
+                const lMmKn = Number(knudsenM[2]);
+                if (mfpUm > 0 && lMmKn > 0) {
+                    const knVal = (mfpUm * 1e-6) / (lMmKn * 1e-3);
+                    definedInText["microchannel gas flow"] = "Gas microflow classified by molecular mean-free-path ratio Kn = lambda / L";
+                    definedInText["knudsen number"] = "Molecular mean-free-path to geometric length scale ratio Kn = lambda / L";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "microchannel gas flow",
+                        relation: `KnudsenSpec:${mfpUm},${lMmKn}`,
+                        object: `Knudsen(lambda=${mfpUm} um, L=${lMmKn} mm)`,
+                        numericValue: knVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 160a (#267): Advection-Diffusion Péclet Number (`Pe = L * U / D`)
+            const pecletM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?microfluidic\s+solute\s+transport\s+has\s+length\s+(\d+(?:\.\d+)?)\s*mm(?:,\s*|\s+)advection\s+speed\s+(\d+(?:\.\d+)?)\s*mm\/s(?:,?\s+and\s+|\s+)diffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s$/i.exec(sClean)
+                : null;
+            if (pecletM) {
+                const lMmPe = Number(pecletM[1]);
+                const uMmsPe = Number(pecletM[2]);
+                const dMm2sPe = Number(pecletM[3]);
+                if (lMmPe > 0 && uMmsPe > 0 && dMm2sPe > 0) {
+                    const peVal = (lMmPe * uMmsPe) / dMm2sPe;
+                    definedInText["microfluidic solute transport"] = "Coupled convective-diffusive mass transport governed by Pe = L*U/D";
+                    definedInText["peclet number"] = "Advective-to-diffusive transport rate ratio Pe = L * U / D";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "microfluidic solute transport",
+                        relation: `PecletSpec:${lMmPe},${uMmsPe},${dMm2sPe}`,
+                        object: `Peclet(L=${lMmPe} mm, U=${uMmsPe} mm/s, D=${dMm2sPe} mm^2/s)`,
+                        numericValue: peVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 160b (#268): Convective Heat-Transfer Nusselt Number (`Nu = h * L / k_f`)
+            const nusseltM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?convective\s+boundary\s+layer\s+has\s+film\s+coefficient\s+(\d+(?:\.\d+)?)\s*w\/\(m\^?2\*k\)(?:,\s*|\s+)plate\s+length\s+(\d+(?:\.\d+)?)\s*mm(?:,?\s+and\s+|\s+)fluid\s+conductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)$/i.exec(sClean)
+                : null;
+            if (nusseltM) {
+                const hNu = Number(nusseltM[1]);
+                const lMmNu = Number(nusseltM[2]);
+                const kfNu = Number(nusseltM[3]);
+                if (hNu > 0 && lMmNu > 0 && kfNu > 0) {
+                    const nuVal = (hNu * (lMmNu / 1000)) / kfNu;
+                    definedInText["convective boundary layer"] = "Fluid thermal boundary layer transferring heat via convection vs fluid conduction";
+                    definedInText["nusselt number"] = "Convective-to-conductive fluid heat transfer ratio Nu = h * L / k_f";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "convective boundary layer",
+                        relation: `NusseltSpec:${hNu},${lMmNu},${kfNu}`,
+                        object: `Nusselt(h=${hNu}, L=${lMmNu} mm, k_f=${kfNu})`,
+                        numericValue: nuVal,
                         numericUnit: "",
                         status: "admitted",
                     });
@@ -15642,7 +15963,7 @@ export class EpistemicComprehensionEngine {
             },
             {
                 prefix: "VisVivaSpec:",
-                subjRe: /\bvis[-\s]+viva\s+orbital\s+speed\b/i,
+                subjRe: /\b(?:vis[-\s]+viva\s+)?orbital\s+(?:speed|velocity)\b/i,
                 unit: " km/s",
                 probeKind: "vis_viva_orbital_velocity_conservation",
                 label: "Vis-Viva orbital speed",
@@ -15667,6 +15988,90 @@ export class EpistemicComprehensionEngine {
                 unit: "",
                 probeKind: "weber_droplet_number_conservation",
                 label: "Fluid Weber number rho*v^2*d/sigma",
+            },
+            {
+                prefix: "FroudeSpec:",
+                subjRe: /\bfroude\s+number\b/i,
+                unit: "",
+                probeKind: "froude_open_channel_number_conservation",
+                label: "Open-channel Froude number v/sqrt(g*L)",
+            },
+            {
+                prefix: "ErlangDistSpec:",
+                subjRe: /\berlang\s+mean\b/i,
+                unit: " s",
+                probeKind: "erlang_waiting_mean_reconciliation",
+                label: "Erlang k-stage mean waiting time k/lambda",
+            },
+            {
+                prefix: "BiotNumberSpec:",
+                subjRe: /\bbiot\s+number\b/i,
+                unit: "",
+                probeKind: "biot_lumped_capacitance_number_conservation",
+                label: "Lumped-capacitance Biot number h*L_c/k",
+            },
+            {
+                prefix: "RaisedCosineSpec:",
+                subjRe: /\braised[-\s]+cosine\s+variance\b/i,
+                unit: "",
+                probeKind: "raised_cosine_variance_reconciliation",
+                label: "Raised-Cosine variance s^2*(1/3 - 2/pi^2)",
+            },
+            {
+                prefix: "StrouhalSpec:",
+                subjRe: /\bstrouhal\s+number\b/i,
+                unit: "",
+                probeKind: "strouhal_vortex_shedding_number_conservation",
+                label: "Vortex-shedding Strouhal number f*D/U",
+            },
+            {
+                prefix: "KestenMcKaySpec:",
+                subjRe: /\bkesten[-\s]+mckay\s+spectral\s+edge\b/i,
+                unit: "",
+                probeKind: "kesten_mckay_spectral_edge_reconciliation",
+                label: "Kesten-McKay spectral edge 2*sqrt(d-1)",
+            },
+            {
+                prefix: "PrandtlSpec:",
+                subjRe: /\bprandtl\s+number\b/i,
+                unit: "",
+                probeKind: "prandtl_momentum_thermal_number_conservation",
+                label: "Fluid Prandtl number c_p*mu/k",
+            },
+            {
+                prefix: "UQuadraticSpec:",
+                subjRe: /\bu[-\s]+quadratic\s+variance\b/i,
+                unit: "",
+                probeKind: "u_quadratic_variance_reconciliation",
+                label: "U-Quadratic variance (3/20)*(b - a)^2",
+            },
+            {
+                prefix: "BondNumberSpec:",
+                subjRe: /\bbond\s+number\b/i,
+                unit: "",
+                probeKind: "bond_eotvos_capillary_number_conservation",
+                label: "Capillary-gravity Bond number drho*g*L^2/sigma",
+            },
+            {
+                prefix: "KnudsenSpec:",
+                subjRe: /\bknudsen\s+number\b/i,
+                unit: "",
+                probeKind: "knudsen_rarefied_flow_number_conservation",
+                label: "Rarefied-gas Knudsen number lambda/L",
+            },
+            {
+                prefix: "PecletSpec:",
+                subjRe: /\bpeclet\s+number\b/i,
+                unit: "",
+                probeKind: "peclet_advection_diffusion_number_conservation",
+                label: "Advection-diffusion Peclet number L*U/D",
+            },
+            {
+                prefix: "NusseltSpec:",
+                subjRe: /\bnusselt\s+number\b/i,
+                unit: "",
+                probeKind: "nusselt_convective_heat_number_conservation",
+                label: "Convective Nusselt number h*L/k_f",
             },
         ];
         for (const rule of W149_154_RULES) {
@@ -19879,6 +20284,128 @@ export class EpistemicComprehensionEngine {
             }
         }
         // 2c. Fail-Closed Quarantined Claim Guard: NEVER let downstream unverified neural weights hallucinate over a currently quarantined claim!
+        // Waves 155–160 Admitted Follow-Up QA (#257–#268)
+        const frAdm = latest.admittedClaims.find((c) => c.relation.startsWith("FroudeSpec:"));
+        if (frAdm && /\b(?:gravity\s+wave\s+(?:speed|celerity)|shallow[-\s]+water\s+celerity|flow\s+regime)\b/i.test(lo)) {
+            const [vFr, dFr] = frAdm.relation.slice("FroudeSpec:".length).split(",").map(Number);
+            const cel = Number(Math.sqrt(9.8 * dFr).toFixed(4));
+            const reg = vFr > cel ? "supercritical" : vFr < cel ? "subcritical" : "critical";
+            return {
+                handled: true,
+                route: "comprehension:admitted_froude_wave_celerity_query",
+                answer: `**${cel} m/s (${reg})** — shallow-water gravity wave celerity $c = \\sqrt{g L} = \\mathbf{${cel}\\text{ m/s}}$ vs flow speed $${vFr}\\text{ m/s}$.`,
+            };
+        }
+        const erAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ErlangDistSpec:"));
+        if (erAdm && /\b(?:coefficient\s+of\s+variation|erlang\s+variance)\b/i.test(lo)) {
+            const [kEr, lamEr] = erAdm.relation.slice("ErlangDistSpec:".length).split(",").map(Number);
+            const cv = Number((1 / Math.sqrt(kEr)).toFixed(4));
+            const vr = Number((kEr / (lamEr * lamEr)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_erlang_cv_query",
+                answer: `**CV = ${cv}** (variance **${vr} s^2**) — for $k = ${kEr}$ stages, $\\text{CV} = 1 / \\sqrt{k} = \\mathbf{${cv}}$.`,
+            };
+        }
+        const biAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BiotNumberSpec:"));
+        if (biAdm && /\b(?:lumped[-\s]+capacitance\s+valid|is\s+lumped|thermal\s+uniformity)\b/i.test(lo)) {
+            const biV = biAdm.numericValue ?? 0;
+            const valid = biV <= 0.1;
+            return {
+                handled: true,
+                route: "comprehension:admitted_biot_lumped_validity_query",
+                answer: `**${valid ? "Yes (valid, Bi <= 0.1)" : "No (invalid, Bi > 0.1)"}** — admitted $\\text{Bi} = \\mathbf{${Number(biV.toFixed(4))}}$ ${valid ? "satisfies" : "exceeds"} the $\\text{Bi} \\le 0.1$ lumped-capacitance threshold.`,
+            };
+        }
+        const rcAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RaisedCosineSpec:"));
+        if (rcAdm && /\b(?:support\s+(?:span|interval|width)|compact\s+support)\b/i.test(lo)) {
+            const [muRc, sRc] = rcAdm.relation.slice("RaisedCosineSpec:".length).split(",").map(Number);
+            return {
+                handled: true,
+                route: "comprehension:admitted_raised_cosine_support_query",
+                answer: `**[${muRc - sRc}, ${muRc + sRc}] (span ${2 * sRc})** — compactly supported on $[\\mu - s, \\mu + s]$.`,
+            };
+        }
+        const stAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StrouhalSpec:"));
+        if (stAdm && /\b(?:shedding\s+period|vortex\s+period)\b/i.test(lo)) {
+            const [fSt] = stAdm.relation.slice("StrouhalSpec:".length).split(",").map(Number);
+            const perS = Number((1 / fSt).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_strouhal_shedding_period_query",
+                answer: `**${perS} s** — vortex-shedding period $T = 1 / f = 1 / ${fSt} = \\mathbf{${perS}\\text{ s}}$.`,
+            };
+        }
+        const kmAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KestenMcKaySpec:"));
+        if (kmAdm && /\b(?:ramanujan\s+spectral\s+gap|alon[-\s]+boppana\s+gap)\b/i.test(lo)) {
+            const dKm = Number(kmAdm.relation.slice("KestenMcKaySpec:".length));
+            const gap = Number((dKm - 2 * Math.sqrt(dKm - 1)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_kesten_mckay_ramanujan_gap_query",
+                answer: `**${gap}** — Ramanujan spectral gap $d - 2\\sqrt{d - 1} = ${dKm} - ${Number((2 * Math.sqrt(dKm - 1)).toFixed(4))} = \\mathbf{${gap}}$.`,
+            };
+        }
+        const prAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PrandtlSpec:"));
+        if (prAdm && /\b(?:dominant\s+diffusivity|boundary[-\s]+layer\s+comparison|thicker\s+boundary\s+layer)\b/i.test(lo)) {
+            const prV = prAdm.numericValue ?? 1;
+            const dom = prV > 1 ? "momentum diffusivity dominates (velocity boundary layer thicker)" : "thermal diffusivity dominates (thermal boundary layer thicker)";
+            return {
+                handled: true,
+                route: "comprehension:admitted_prandtl_regime_query",
+                answer: `**${dom}** — admitted $\\text{Pr} = \\nu / \\alpha = \\mathbf{${Number(prV.toFixed(4))}}$.`,
+            };
+        }
+        const uqAdm = latest.admittedClaims.find((c) => c.relation.startsWith("UQuadraticSpec:"));
+        if (uqAdm && /\b(?:u[-\s]+quadratic\s+mean|symmetry\s+midpoint)\b/i.test(lo)) {
+            const [aUq, bUq] = uqAdm.relation.slice("UQuadraticSpec:".length).split(",").map(Number);
+            const mid = Number(((aUq + bUq) / 2).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_u_quadratic_mean_query",
+                answer: `**${mid}** — symmetry midpoint mean $\\beta = (a + b) / 2 = \\mathbf{${mid}}$.`,
+            };
+        }
+        const boAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BondNumberSpec:"));
+        if (boAdm && /\bcapillary\s+length\b/i.test(lo)) {
+            const [dRho, , sigBo] = boAdm.relation.slice("BondNumberSpec:".length).split(",").map(Number);
+            const lcMm = Number((1000 * Math.sqrt(sigBo / (dRho * 9.8))).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_bond_capillary_length_query",
+                answer: `**${lcMm} mm** — capillary length $\\ell_c = \\sqrt{\\sigma / (\\Delta\\rho\\, g)} = \\mathbf{${lcMm}\\text{ mm}}$.`,
+            };
+        }
+        const knAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KnudsenSpec:"));
+        if (knAdm && /\b(?:rarefaction\s+regime|knudsen\s+(?:flow\s+)?regime)\b/i.test(lo)) {
+            const knV = knAdm.numericValue ?? 0;
+            const reg = knV < 0.001 ? "continuum Navier-Stokes" : knV < 0.1 ? "velocity-slip / temperature-jump" : knV < 10 ? "transitional rarefied" : "free-molecular";
+            return {
+                handled: true,
+                route: "comprehension:admitted_knudsen_regime_query",
+                answer: `**${reg}** ($\\text{Kn} = \\mathbf{${Number(knV.toFixed(4))}}$).`,
+            };
+        }
+        const peAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PecletSpec:"));
+        if (peAdm && /\bdiffusive\s+timescale\b/i.test(lo)) {
+            const [lMmPe, , dMm2sPe] = peAdm.relation.slice("PecletSpec:".length).split(",").map(Number);
+            const tDiff = Number(((lMmPe * lMmPe) / dMm2sPe).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_peclet_diffusive_time_query",
+                answer: `**${tDiff} s** — diffusive timescale $\\tau_D = L^2 / D = \\mathbf{${tDiff}\\text{ s}}$.`,
+            };
+        }
+        const nuAdm = latest.admittedClaims.find((c) => c.relation.startsWith("NusseltSpec:"));
+        if (nuAdm && /\b(?:conductive\s+conductance|pure[-\s]+conduction\s+coefficient)\b/i.test(lo)) {
+            const [, lMmNu, kfNu] = nuAdm.relation.slice("NusseltSpec:".length).split(",").map(Number);
+            const hCond = Number((kfNu / (lMmNu / 1000)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_nusselt_conduction_baseline_query",
+                answer: `**${hCond} W/(m^2*K)** — baseline pure-conduction conductance $k_f / L = \\mathbf{${hCond}\\text{ W/(m}^2\\cdot\\text{K)}}$.`,
+            };
+        }
         if (latest.quarantinedClaims.length > 0 &&
             /\b(what\s+happens|if|when|does|what\s+is|effect|operates\s+at|allocates)\b/i.test(lo)) {
             const hitQuarantined = latest.quarantinedClaims.find((qc) => (qc.subject && qc.subject.length >= 3 && lo.includes(qc.subject)) &&

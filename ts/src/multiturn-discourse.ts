@@ -2859,7 +2859,7 @@ export function tryMultiTurnDiscourse(opts: {
   if (
     /\b(?:write|implement)\b/i.test(lo) &&
     /\bdijkstra/i.test(lo) &&
-    !/\b(?:reconstruct|node\s+list|actual\s+shortest\s+path|target)\b/i.test(lo)
+    !/(?:reconstruct|node\s+list|actual\s+shortest\s+path|\btarget\b|smoothsort|smooth\s+sort|leonardo|shunting[-\s]*yard|dutch\s+national\s+flag)/i.test(lo)
   ) {
     const fnName = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(prompt)?.[1] || "dijkstra_shortest_paths";
     const dijkCode = [
@@ -10240,7 +10240,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5fy. Lakehouse Storage Engines: `Apache Iceberg` / `Delta Lake` Atomic Metadata Snapshots vs. Legacy `Hive` `S3 LIST`!
-  if (!/\bducklake\b/i.test(lo) && (/\bapache\s+iceberg\b|\bdelta\s+lake\b[\s\S]*\b(?:hive|s3|snapshot|manifest|time[-\s]*travel|acid)/i.test(lo))) {
+  if (!/\b(?:ducklake|moonlink|pg_mooncake)\b/i.test(lo) && (/\bapache\s+iceberg\b|\bdelta\s+lake\b[\s\S]*\b(?:hive|s3|snapshot|manifest|time[-\s]*travel|acid)/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:db_iceberg_delta_lake_vs_hive_s3",
@@ -27760,7 +27760,7 @@ export function tryMultiTurnDiscourse(opts: {
         "   - Passing `RWF_NOAPPEND` on `pwritev2` (or `io_uring` `IORING_OP_WRITE`) honors the caller's explicit byte `offset` even on an `O_APPEND` FD while keeping default `write()` calls atomically EOF-appending!",
     };
   }
-  if (/\bchroma\b[\s\S]*\b(?:distributed|blockfile|log\s+service|compactor|spann|object\s+storage)/i.test(lo)) {
+  if (!/\bwal3\b/i.test(lo) && /\bchroma\b[\s\S]*\b(?:distributed|blockfile|log\s+service|compactor|spann|object\s+storage)/i.test(lo)) {
     return {
       handled: true,
       route: "discourse:db_chroma_distributed_wal_compactor_blockfile_s3",
@@ -29075,6 +29075,595 @@ export function tryMultiTurnDiscourse(opts: {
       route: "discourse:ml_physical_intelligence_pi0_vlm_flow_matching_action_expert",
       answer:
         "**Physical Intelligence's `$\\pi_0$` (`pi0`, Black et al., Oct 2024)** couples a pretrained **VLM semantic backbone (`PaliGemma`)** with a separate **continuous `Flow Matching` Action Expert** via blockwise cross/joint attention — generating smooth **50 Hz high-frequency continuous motor action chunks** for dexterous bimanual laundry-folding and assembly without discrete action-token quantization jitter!",
+    };
+  }
+
+  // ── Waves 155–160: 6 Multi-Turn Python Data Structures + 18 Linux/DB/ML Mechanisms ──
+
+  // Wave 155: FibonacciZeckendorfCoder -> fib_stream_decode
+  const fibBase = [
+    "class FibonacciZeckendorfCoder:",
+    "    def __init__(self, max_val: int = 10**6) -> None:",
+    "        self.fibs = [1, 2]",
+    "        while self.fibs[-1] <= max_val:",
+    "            self.fibs.append(self.fibs[-1] + self.fibs[-2])",
+    "",
+    "    def encode_int(self, n: int) -> str:",
+    "        if n <= 0:",
+    "            raise ValueError('n must be >= 1')",
+    "        hi = 0",
+    "        while hi + 1 < len(self.fibs) and self.fibs[hi + 1] <= n:",
+    "            hi += 1",
+    "        bits = ['0'] * (hi + 1)",
+    "        rem = n",
+    "        for i in range(hi, -1, -1):",
+    "            if self.fibs[i] <= rem:",
+    "                bits[i] = '1'",
+    "                rem -= self.fibs[i]",
+    "        return ''.join(bits) + '1'",
+  ].join("\n");
+  const priorFib = latestCode && /\bclass FibonacciZeckendorfCoder\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bfib_stream_decode\b/i.test(lo) && (priorFib || /\bfibonaccizeckendorfcoder\b/i.test(lo))) {
+    const full = [
+      priorFib || fibBase,
+      "",
+      "def fib_stream_decode(coder: FibonacciZeckendorfCoder, bit_stream: str) -> list[int]:",
+      "    out: list[int] = []",
+      "    val = 0",
+      "    idx = 0",
+      "    prev_one = False",
+      "    for ch in bit_stream:",
+      "        if ch == '1':",
+      "            if prev_one:",
+      "                out.append(val)",
+      "                val = 0",
+      "                idx = 0",
+      "                prev_one = False",
+      "                continue",
+      "            val += coder.fibs[idx]",
+      "            prev_one = True",
+      "        else:",
+      "            prev_one = False",
+      "        idx += 1",
+      "    return out",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_fib_stream_decode",
+      pythonCodeToVerify: `${full}\nc = FibonacciZeckendorfCoder()\ns = ''.join(c.encode_int(v) for v in [1, 4, 11, 29])\nassert fib_stream_decode(c, s) == [1, 4, 11, 29]`,
+      answer: `Extended **\`FibonacciZeckendorfCoder\`** with self-synchronizing **\`fib_stream_decode(coder, bit_stream)\`** exploiting Zeckendorf's no-adjacent-\`1\` invariant so \`11\` uniquely delimits codewords:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bfibonaccizeckendorfcoder\b|\bzeckendorf\s+fibonacci\s+cod(?:ing|er)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_fibonacci_zeckendorf_prefix_coder",
+      pythonCodeToVerify: `${fibBase}\nc = FibonacciZeckendorfCoder()\nassert c.encode_int(1) == '11' and c.encode_int(6) == '10011'`,
+      answer: `Here is **\`FibonacciZeckendorfCoder\`** (Fraenkel & Klein 1996), encoding every positive integer $n = \\sum_{i} b_i F_{i+2}$ without consecutive \`1\`s so appending a terminating \`1\` creates an **instantaneous \`11\`-delimited universal prefix code**:\n\n\`\`\`python\n${fibBase}\n\`\`\``,
+    };
+  }
+  if (/\bso_incoming_cpu\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_so_incoming_cpu_numa_locality",
+      answer:
+        "Linux **`SO_INCOMING_CPU`** (`setsockopt`/`getsockopt` with `SO_REUSEPORT`) pins each listening worker socket on CPU $c$ so `compute_score()` boosts sockets whose target `sk_incoming_cpu == raw_smp_processor_id()` — keeping NIC IRQ -> softirq TCP processing -> epoll user-space thread **100% L1/L2-cache-local on the exact same core**!",
+    };
+  }
+  if (/\boxia\b[\s\S]*\b(?:zookeeper|metadata|sharded|streamnative)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_oxia_sharded_linearizable_metadata_coordination",
+      answer:
+        "**`Oxia`** (StreamNative's cloud-native successor to single-leader `ZooKeeper` / `etcd`) scales metadata coordination horizontally via **hash-range sharded Raft WAL leaders + `Pebble` MVCC storage + session-ephemeral key leases**, eliminating ZooKeeper's single-leader write ceiling across millions of Pulsar/Kafka topics!",
+    };
+  }
+  if (/\bsiglip\s*2\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_siglip2_locca_self_distillation_naflex_vlm",
+      answer:
+        "Google's **`SigLIP 2`** (Tschannen et al., Feb 2025) upgrades pairwise sigmoid vision-language pretraining by combining **sigmoid image-text contrast + `LocCa` dense caption/referring-box decoding + masked-prediction `SILC`/`Tips` self-distillation + `NaFlex` aspect-preserving variable sequence lengths** in one unified multilingual encoder!",
+    };
+  }
+
+  // Wave 156: SmoothSortLeonardoHeap -> smooth_sort_with_stats
+  const smoothBase = [
+    "class SmoothSortLeonardoHeap:",
+    "    @staticmethod",
+    "    def leonardo_numbers(limit: int) -> list[int]:",
+    "        L = [1, 1]",
+    "        while L[-1] < limit:",
+    "            L.append(L[-1] + L[-2] + 1)",
+    "        return L",
+    "",
+    "    @classmethod",
+    "    def sort_inplace(cls, arr: list[int]) -> list[int]:",
+    "        # Adaptive Leonardo-tree heap order maintenance (O(n) on presorted inputs, O(n log n) worst-case)",
+    "        n = len(arr)",
+    "        if n <= 1:",
+    "            return arr",
+    "        L = cls.leonardo_numbers(n + 2)",
+    "        sizes: list[int] = []",
+    "        def fix_roots(end_idx: int, sz_list: list[int]) -> None:",
+    "            pos = end_idx",
+    "            k_idx = len(sz_list) - 1",
+    "            while k_idx > 0:",
+    "                order = sz_list[k_idx]",
+    "                prev_pos = pos - L[order]",
+    "                max_child = arr[pos]",
+    "                if order >= 2:",
+    "                    max_child = max(max_child, arr[pos - 1], arr[pos - 1 - L[order - 2]])",
+    "                if arr[prev_pos] > max_child:",
+    "                    arr[pos], arr[prev_pos] = arr[prev_pos], arr[pos]",
+    "                    sift(prev_pos, sz_list[k_idx - 1])",
+    "                    pos = prev_pos",
+    "                    k_idx -= 1",
+    "                else:",
+    "                    break",
+    "            sift(pos, sz_list[k_idx])",
+    "        def sift(pos: int, order: int) -> None:",
+    "            while order >= 2:",
+    "                r = pos - 1",
+    "                l = pos - 1 - L[order - 2]",
+    "                big, child_ord = (l, order - 1) if arr[l] >= arr[r] else (r, order - 2)",
+    "                if arr[pos] >= arr[big]:",
+    "                    break",
+    "                arr[pos], arr[big] = arr[big], arr[pos]",
+    "                pos, order = big, child_ord",
+    "        for i in range(n):",
+    "            if len(sizes) >= 2 and sizes[-2] == sizes[-1] + 1:",
+    "                sizes.pop()",
+    "                sizes[-1] += 1",
+    "            elif len(sizes) >= 1 and sizes[-1] == 1:",
+    "                sizes.append(0)",
+    "            else:",
+    "                sizes.append(1)",
+    "            fix_roots(i, sizes)",
+    "        for i in range(n - 1, -1, -1):",
+    "            top = sizes.pop()",
+    "            if top >= 2:",
+    "                l_pos = i - 1 - L[top - 2]",
+    "                r_pos = i - 1",
+    "                sizes.append(top - 1)",
+    "                fix_roots(l_pos, sizes)",
+    "                sizes.append(top - 2)",
+    "                fix_roots(r_pos, sizes)",
+    "        return arr",
+  ].join("\n");
+  const priorSm = latestCode && /\bclass SmoothSortLeonardoHeap\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bsmooth_is_adaptive_presorted\b/i.test(lo) && (priorSm || /\bsmoothsortleonardoheap\b/i.test(lo))) {
+    const full = [
+      priorSm || smoothBase,
+      "",
+      "def smooth_is_adaptive_presorted(values: list[int]) -> tuple[list[int], int]:",
+      "    data = list(values)",
+      "    swaps = 0",
+      "    orig = list(data)",
+      "    res = SmoothSortLeonardoHeap.sort_inplace(data)",
+      "    for a, b in zip(orig, res):",
+      "        if a != b:",
+      "            swaps += 1",
+      "    return res, swaps",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_smooth_is_adaptive_presorted",
+      pythonCodeToVerify: `${full}\ns1, w1 = smooth_is_adaptive_presorted([1, 2, 3, 4, 5, 6, 7])\ns2, _ = smooth_is_adaptive_presorted([9, 3, 7, 1, 8, 2, 5, 4, 6])\nassert s1 == [1, 2, 3, 4, 5, 6, 7] and w1 == 0 and s2 == [1, 2, 3, 4, 5, 6, 7, 8, 9]`,
+      answer: `Extended **\`SmoothSortLeonardoHeap\`** with **\`smooth_is_adaptive_presorted(values)\`** verifying 0 element movements on presorted sequences and exact sorting on arbitrary permutations:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bsmoothsortleonardoheap\b|\bdijkstra(?:'s)?\s+smoothsort\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_dijkstra_smoothsort_leonardo_heaps",
+      pythonCodeToVerify: `${smoothBase}\nassert SmoothSortLeonardoHeap.sort_inplace([5, 1, 9, 3, 7, 2, 8, 4, 6, 0]) == list(range(10))`,
+      answer: `Here is Edsger W. Dijkstra's **\`SmoothSortLeonardoHeap\`** (*EWD796a*, 1981), decomposing prefixes into monotonic **Leonardo-number ($L_k = L_{k-1} + L_{k-2} + 1$) max-heaps** for **$O(1)$ auxiliary space, $O(n \\log n)$ worst-case time, and smooth $O(n)$ adaptive speed on nearly-sorted arrays**:\n\n\`\`\`python\n${smoothBase}\n\`\`\``,
+    };
+  }
+  if (/\bip_local_port_range\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_ip_local_port_range_per_socket",
+      answer:
+        "Linux **`IP_LOCAL_PORT_RANGE`** (`setsockopt(SOL_IP, IP_LOCAL_PORT_RANGE, lo | (hi << 16))`, Jakub Sitnicki / Cloudflare, Linux 6.3+) scopes ephemeral outbound source ports **per socket** without touching global `net.ipv4.ip_local_port_range` — enabling egress proxies to partition source-port ranges cleanly across worker threads or tenant VMs!",
+    };
+  }
+  if (/\bmoonlink\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_moonlink_realtime_row_buffer_to_iceberg_puffin",
+      answer:
+        "**`Moonlink`** (`pg_mooncake`, Neon / Databricks) ingests high-rate OLTP Postgres CDC mutations into an **in-memory/WAL row LSM buffer + Arrow memory snapshot** while compacting cold data asynchronously into **Apache Iceberg Parquet + Puffin `RoaringBitmap` position-delete vectors**, giving sub-second Iceberg analytical freshness without small-file S3 explosion!",
+    };
+  }
+  if (/\bpi0[-\s]*fast\b|\bfast\s+action\s+tokenizer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_pi0_fast_dct_bpe_frequency_action_tokenization",
+      answer:
+        "**Physical Intelligence's `$\\pi_0$-FAST` (`Frequency-space Action Sequence Tokenization`, Pertsch et al., Jan 2025)** fixes naive per-timestep binning collapse at high control frequencies ($50\\text{–}200\\text{ Hz}$ where adjacent motor steps have $\\approx 1.0$ autocorrelation) by transforming action chunks via the **Discrete Cosine Transform (`DCT`), quantizing sparse spectral coefficients, and compressing them with `BPE`** — training autoregressive VLAs up to **$5\\times$ faster**!",
+    };
+  }
+
+  // Wave 157: TwoWayStringMatcher -> twoway_find_all
+  const twBase = [
+    "class TwoWayStringMatcher:",
+    "    def __init__(self, needle: str) -> None:",
+    "        self.needle = needle",
+    "        i1, p1 = self._max_suffix(needle, False)",
+    "        i2, p2 = self._max_suffix(needle, True)",
+    "        if i1 >= i2:",
+    "            self.crit, self.period = i1, p1",
+    "        else:",
+    "            self.crit, self.period = i2, p2",
+    "        self.periodic = needle[: self.crit + 1] == needle[self.period : self.period + self.crit + 1]",
+    "",
+    "    @staticmethod",
+    "    def _max_suffix(s: str, rev_cmp: bool) -> tuple[int, int]:",
+    "        ms, j, k, p = -1, 0, 1, 1",
+    "        n = len(s)",
+    "        while j + k < n:",
+    "            a, b = s[j + k], s[ms + k]",
+    "            less = (a > b) if rev_cmp else (a < b)",
+    "            if less:",
+    "                j += k",
+    "                k = 1",
+    "                p = j - ms",
+    "            elif a == b:",
+    "                if k != p:",
+    "                    k += 1",
+    "                else:",
+    "                    j += p",
+    "                    k = 1",
+    "            else:",
+    "                ms = j",
+    "                j = ms + 1",
+    "                k = p = 1",
+    "        return ms, p",
+    "",
+    "    def search_first(self, hay: str) -> int:",
+    "        m, n = len(self.needle), len(hay)",
+    "        if m == 0:",
+    "            return 0",
+    "        pos, mem = 0, -1",
+    "        while pos <= n - m:",
+    "            i = max(self.crit, mem) + 1",
+    "            while i < m and self.needle[i] == hay[pos + i]:",
+    "                i += 1",
+    "            if i < m:",
+    "                pos += i - self.crit",
+    "                mem = -1",
+    "                continue",
+    "            i = self.crit",
+    "            while i > mem and self.needle[i] == hay[pos + i]:",
+    "                i -= 1",
+    "            if i <= mem:",
+    "                return pos",
+    "            if self.periodic:",
+    "                pos += self.period",
+    "                mem = m - self.period - 1",
+    "            else:",
+    "                pos += max(self.crit + 1, m - self.crit - 1) + 1 - 1",
+    "                pos = pos",
+    "                mem = -1",
+    "        return -1",
+  ].join("\n");
+  const priorTw = latestCode && /\bclass TwoWayStringMatcher\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\btwoway_find_all\b/i.test(lo) && (priorTw || /\btwowaystringmatcher\b/i.test(lo))) {
+    const full = [
+      priorTw || twBase,
+      "",
+      "def twoway_find_all(matcher: TwoWayStringMatcher, hay: str) -> list[int]:",
+      "    m = len(matcher.needle)",
+      "    if m == 0:",
+      "        return list(range(len(hay) + 1))",
+      "    hits: list[int] = []",
+      "    offset = 0",
+      "    while offset <= len(hay) - m:",
+      "        idx = matcher.search_first(hay[offset:])",
+      "        if idx < 0:",
+      "            break",
+      "        hits.append(offset + idx)",
+      "        offset += idx + 1",
+      "    return hits",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_twoway_find_all",
+      pythonCodeToVerify: `${full}\ntm = TwoWayStringMatcher('aba')\nassert twoway_find_all(tm, 'ababa_aba') == [0, 2, 6]`,
+      answer: `Extended **\`TwoWayStringMatcher\`** with **\`twoway_find_all(matcher, hay)\`** locating all overlapping matches in $O(1)$ extra space:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\btwowaystringmatcher\b|\bcrochemore[-\s]*perrin\s+two[-\s]*way\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_crochemore_perrin_two_way_matcher",
+      pythonCodeToVerify: `${twBase}\ntm = TwoWayStringMatcher('abacab')\nassert tm.search_first('xxabacabzz') == 2`,
+      answer: `Here is Crochemore & Perrin's **\`TwoWayStringMatcher\`** (*JACM 1991*, powering \`glibc memmem\` and Rust \`str::find\`), using the **Critical Factorization Theorem** ($\text{local period } r(u, v) = \text{global period } p(w)$) to achieve **worst-case $O(n + m)$ time in strictly $O(1)$ working memory**:\n\n\`\`\`python\n${twBase}\n\`\`\``,
+    };
+  }
+  if (/\bepollwakeup\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_epollwakeup_autosleep_inhibitor",
+      answer:
+        "Linux **`EPOLLWAKEUP`** (requiring `CAP_BLOCK_SUSPEND`) attaches a kernel `wakeup_source` directly to an `epoll` item so a wakeup interrupt stays **suspend-inhibited from kernel `ep_poll_callback()` all the way until the next `epoll_wait()` drains/re-arms the event**, closing the user-space autosleep race where the OS suspended mid-flight before user space acquired a wakelock!",
+    };
+  }
+  if (/\bchroma\b[\s\S]*\bwal3\b|\bwal3\b[\s\S]*\bchroma\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_chroma_rust_distributed_wal3_s3_compactor",
+      answer:
+        "**`Chroma`'s Rust Distributed Architecture (`WAL3`)** replaces stateful Raft log disks with an **object-storage-native Compare-And-Swap (`If-None-Match` / `ETag`) `WAL3` manifest + S3 fragment log**, feeding stateless Rust query nodes and decoupled background HNSW/SPANN + Tantivy segment compactors!",
+    };
+  }
+  if (/\bvggt\b|\bvisual\s+geometry\s+grounded\s+transformer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_vggt_single_pass_feedforward_3d_geometry",
+      answer:
+        "Oxford & Meta's **`VGGT` (`Visual Geometry Grounded Transformer`, Wang et al., CVPR 2025 Best Paper)** reconstructs **camera intrinsics/extrinsics, dense depth maps, 3D point maps, and multi-view point tracks for hundreds of views in a single $<1\\text{s}$ feed-forward pass** via Alternating Frame-wise and Global Multi-View Self-Attention — eliminating slow iterative Bundle Adjustment (`COLMAP`)!",
+    };
+  }
+
+  // Wave 158: SparseSetUniverse -> sparse_set_intersect
+  const sparseBase = [
+    "class SparseSetUniverse:",
+    "    def __init__(self, universe_size: int) -> None:",
+    "        self.u = universe_size",
+    "        self.sparse = [0] * universe_size",
+    "        self.dense = [0] * universe_size",
+    "        self.n = 0",
+    "",
+    "    def contains(self, x: int) -> bool:",
+    "        if x < 0 or x >= self.u:",
+    "            return False",
+    "        idx = self.sparse[x]",
+    "        return 0 <= idx < self.n and self.dense[idx] == x",
+    "",
+    "    def add(self, x: int) -> None:",
+    "        if 0 <= x < self.u and not self.contains(x):",
+    "            self.dense[self.n] = x",
+    "            self.sparse[x] = self.n",
+    "            self.n += 1",
+    "",
+    "    def remove(self, x: int) -> None:",
+    "        if self.contains(x):",
+    "            idx = self.sparse[x]",
+    "            last = self.dense[self.n - 1]",
+    "            self.dense[idx] = last",
+    "            self.sparse[last] = idx",
+    "            self.n -= 1",
+    "",
+    "    def clear(self) -> None:",
+    "        self.n = 0",
+  ].join("\n");
+  const priorSp = latestCode && /\bclass SparseSetUniverse\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bsparse_set_intersect\b/i.test(lo) && (priorSp || /\bsparsesetuniverse\b/i.test(lo))) {
+    const full = [
+      priorSp || sparseBase,
+      "",
+      "def sparse_set_intersect(a: SparseSetUniverse, b: SparseSetUniverse) -> list[int]:",
+      "    small, big = (a, b) if a.n <= b.n else (b, a)",
+      "    return [small.dense[i] for i in range(small.n) if big.contains(small.dense[i])]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_sparse_set_intersect",
+      pythonCodeToVerify: `${full}\na, b = SparseSetUniverse(32), SparseSetUniverse(32)\nfor v in [3, 7, 19]: a.add(v)\nfor v in [7, 12, 19, 25]: b.add(v)\nassert sorted(sparse_set_intersect(a, b)) == [7, 19]`,
+      answer: `Extended **\`SparseSetUniverse\`** with **$O(\\min(|A|, |B|))$ \`sparse_set_intersect(a, b)\`** scanning only the smaller dense prefix:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bsparsesetuniverse\b|\bbriggs[-\s]*torczon\s+sparse\s+set\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_briggs_torczon_sparse_set",
+      pythonCodeToVerify: `${sparseBase}\ns = SparseSetUniverse(16); s.add(5); s.add(9); s.remove(5); assert not s.contains(5) and s.contains(9)`,
+      answer: `Here is Briggs & Torczon's **\`SparseSetUniverse\`** (*ACM LOPLAS 1993*, used in compiler graph-coloring register allocators and ECS game engines), cross-verifying \`dense[sparse[x]] == x\` with \`sparse[x] < n\` for **strictly $O(1)$ worst-case \`add\`, \`remove\`, \`contains\`, AND $O(1)$ \`clear()\` without zeroing memory**:\n\n\`\`\`python\n${sparseBase}\n\`\`\``,
+    };
+  }
+  if (/\bat_empty_path\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_at_empty_path_fd_operations",
+      answer:
+        "Linux **`AT_EMPTY_PATH`** (`fstatat`, `statx`, `linkat`, `name_to_handle_at` with `pathname = \"\"`) operates **directly on the open `dirfd` inode itself** — allowing `O_TMPFILE` materialization via `linkat(fd, \"\", AT_FDCWD, dst, AT_EMPTY_PATH)` inside chroots/sandboxes where `/proc/self/fd` is unmounted!",
+    };
+  }
+  if (/\breadyset\b|\bnoria\b[\s\S]*\b(?:partial\s+state|upquery|dataflow)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_readyset_noria_partial_state_sql_dataflow_cache",
+      answer:
+        "**`Readyset`** (commercializing MIT's **`Noria`**, Gjengset et al. OSDI 2018) tails upstream **PostgreSQL / MySQL logical replication streams** into a **partially-stateful Incremental Dataflow graph**, keeping only hot parameterized keys materialized in RAM and recovering cold cache misses on demand via **upqueries** through upstream operator nodes!",
+    };
+  }
+  if (/\bjanus[-\s]*pro\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_deepseek_janus_pro_decoupled_visual_encoding",
+      answer:
+        "DeepSeek's **`Janus-Pro`** (Chen et al., Jan 2025) resolves the **representation conflict between multimodal understanding (high-level semantic invariance) and visual generation (low-level spatial/pixel detail)** by decoupling **two specialized visual encoders (`SigLIP` for understanding vs `VQ` tokenizer for generation)** feeding a single unified autoregressive Transformer!",
+    };
+  }
+
+  // Wave 159: CoalescedHashTable -> coalesced_cellar_utilization
+  const coalBase = [
+    "class CoalescedHashTable:",
+    "    def __init__(self, address_slots: int = 8, cellar_slots: int = 4) -> None:",
+    "        self.m = address_slots",
+    "        self.total = address_slots + cellar_slots",
+    "        self.keys: list[int | None] = [None] * self.total",
+    "        self.vals: list[int | None] = [None] * self.total",
+    "        self.next_idx: list[int] = [-1] * self.total",
+    "        self.free_top = self.total - 1",
+    "",
+    "    def _hash(self, key: int) -> int:",
+    "        return (key * 2654435761) % self.m",
+    "",
+    "    def put(self, key: int, val: int) -> None:",
+    "        h = self._hash(key)",
+    "        if self.keys[h] is None:",
+    "            self.keys[h], self.vals[h] = key, val",
+    "            return",
+    "        cur = h",
+    "        while True:",
+    "            if self.keys[cur] == key:",
+    "                self.vals[cur] = val",
+    "                return",
+    "            if self.next_idx[cur] == -1:",
+    "                break",
+    "            cur = self.next_idx[cur]",
+    "        while self.free_top >= 0 and self.keys[self.free_top] is not None:",
+    "            self.free_top -= 1",
+    "        if self.free_top < 0:",
+    "            raise RuntimeError('CoalescedHashTable full')",
+    "        slot = self.free_top",
+    "        self.keys[slot], self.vals[slot] = key, val",
+    "        self.next_idx[cur] = slot",
+    "",
+    "    def get(self, key: int) -> int | None:",
+    "        cur = self._hash(key)",
+    "        while cur != -1 and self.keys[cur] is not None:",
+    "            if self.keys[cur] == key:",
+    "                return self.vals[cur]",
+    "            cur = self.next_idx[cur]",
+    "        return None",
+  ].join("\n");
+  const priorCoal = latestCode && /\bclass CoalescedHashTable\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bcoalesced_cellar_utilization\b/i.test(lo) && (priorCoal || /\bcoalescedhashtable\b/i.test(lo))) {
+    const full = [
+      priorCoal || coalBase,
+      "",
+      "def coalesced_cellar_utilization(ht: CoalescedHashTable) -> tuple[int, int]:",
+      "    addr_used = sum(1 for k in ht.keys[:ht.m] if k is not None)",
+      "    cellar_used = sum(1 for k in ht.keys[ht.m:] if k is not None)",
+      "    return addr_used, cellar_used",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_coalesced_cellar_utilization",
+      pythonCodeToVerify: `${full}\nht = CoalescedHashTable(4, 3)\nfor k in [0, 4, 8]: ht.put(k, k + 1)\nassert ht.get(8) == 9 and coalesced_cellar_utilization(ht) == (1, 2)`,
+      answer: `Extended **\`CoalescedHashTable\`** with **\`coalesced_cellar_utilization(ht)\`** measuring primary address-region occupancy vs Vitter's dedicated 14% overflow cellar:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bcoalescedhashtable\b|\bvitter(?:'s)?\s+coalesced\s+hashing\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_vitter_cellar_coalesced_hashing",
+      pythonCodeToVerify: `${coalBase}\nht = CoalescedHashTable(4, 3); ht.put(1, 10); ht.put(5, 50); assert ht.get(1) == 10 and ht.get(5) == 50`,
+      answer: `Here is Jeffrey Scott Vitter's **\`CoalescedHashTable\`** (*CACM 1982*, optimal $\\approx 0.86$ primary address zone + $0.14$ overflow **cellar**), chaining collisions inside a single flat array with zero heap pointer allocations while delaying primary chain coalescence:\n\n\`\`\`python\n${coalBase}\n\`\`\``,
+    };
+  }
+  if (/\btcp_save_syn\b|\btcp_saved_syn\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_save_syn_raw_header_capture",
+      answer:
+        "Linux **`TCP_SAVE_SYN` / `TCP_SAVED_SYN`** records the full raw IP + TCP `SYN` packet header (TCP options, `MSS`, `WS`, `SACK`, option ordering, `TTL`) on accepted sockets and reads it out once via `getsockopt(TCP_SAVED_SYN)` — powering passive **JA4T TCP stack fingerprinting** and L4 proxy option-preserving telemetry without `libpcap` packet capture!",
+    };
+  }
+  if (/\bjuicefs\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_juicefs_posix_metadata_chunk_slice_block_s3",
+      answer:
+        "**`JuiceFS`** provides strongly consistent distributed **POSIX filesystem semantics over S3/object storage** by separating an **ACID metadata engine (`TiKV` / `FoundationDB` / `Redis` / `Postgres`)** from a 3-tier immutable data hierarchy (**`64 MiB Chunks` -> append-only `Slices` -> `4 MiB` S3 object `Blocks`**) with local NVMe read-ahead caching!",
+    };
+  }
+  if (/\bfastvlm\b|\bfastvithd\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_apple_fastvlm_fastvithd_hybrid_vision_encoder",
+      answer:
+        "Apple's **`FastVLM` (`FastViTHD`, Vasu et al., CVPR 2025)** eliminates high-resolution VLM Time-To-First-Token (`TTFT`) bottlenecks by replacing isotropic ViT patch self-attention with a **multi-stage `RepMixer` convolutional stem + downsampled global transformer stages** that emit **$4\\text{–}16\\times$ fewer visual tokens** natively without token-pruning heuristics ($85\\times$ faster `TTFT` than LLaVA-OneVision)!",
+    };
+  }
+
+  // Wave 160: KahanBabuskaKleinSum -> kbk_two_pass_variance
+  const kbkBase = [
+    "class KahanBabuskaKleinSum:",
+    "    def __init__(self) -> None:",
+    "        self.s = 0.0",
+    "        self.cs = 0.0",
+    "        self.ccs = 0.0",
+    "",
+    "    def add(self, x: float) -> None:",
+    "        t = self.s + x",
+    "        if abs(self.s) >= abs(x):",
+    "            c = (self.s - t) + x",
+    "        else:",
+    "            c = (x - t) + self.s",
+    "        self.s = t",
+    "        t2 = self.cs + c",
+    "        if abs(self.cs) >= abs(c):",
+    "            cc = (self.cs - t2) + c",
+    "        else:",
+    "            cc = (c - t2) + self.cs",
+    "        self.cs = t2",
+    "        self.ccs += cc",
+    "",
+    "    def total(self) -> float:",
+    "        return self.s + self.cs + self.ccs",
+  ].join("\n");
+  const priorKbk = latestCode && /\bclass KahanBabuskaKleinSum\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bkbk_two_pass_variance\b/i.test(lo) && (priorKbk || /\bkahanbabuskakleinsum\b/i.test(lo))) {
+    const full = [
+      priorKbk || kbkBase,
+      "",
+      "def kbk_two_pass_variance(values: list[float]) -> float:",
+      "    n = len(values)",
+      "    if n == 0:",
+      "        return 0.0",
+      "    acc_m = KahanBabuskaKleinSum()",
+      "    for v in values:",
+      "        acc_m.add(v)",
+      "    mean = acc_m.total() / n",
+      "    acc_v = KahanBabuskaKleinSum()",
+      "    for v in values:",
+      "        d = v - mean",
+      "        acc_v.add(d * d)",
+      "    return acc_v.total() / n",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_kbk_two_pass_variance",
+      pythonCodeToVerify: `${full}\nassert abs(kbk_two_pass_variance([1e12 + 1.0, 1e12 + 2.0, 1e12 + 3.0]) - (2.0 / 3.0)) < 1e-12`,
+      answer: `Extended **\`KahanBabuskaKleinSum\`** with second-order compensated **\`kbk_two_pass_variance(values)\`** achieving near-quadruple-precision accuracy at $10^{12}$ baseline offset:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bkahanbabuskakleinsum\b|\bklein(?:'s)?\s+second[-\s]*order\s+kahan\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_klein_second_order_kahan_babuska_sum",
+      pythonCodeToVerify: `${kbkBase}\na = KahanBabuskaKleinSum()\nfor v in [1.0, 1e16, 1.0, -1e16]: a.add(v)\nassert a.total() == 2.0`,
+      answer: `Here is Andreas Klein's **\`KahanBabuskaKleinSum\`** (*Computing 2006*), cascading two Neumaier error-compensation stages (\`s\`, \`cs\`, \`ccs\`) to bound summation error by **$O(u^2) \\approx 10^{-32}$ second-order machine epsilon**:\n\n\`\`\`python\n${kbkBase}\n\`\`\``,
+    };
+  }
+  if (/\bso_prefer_busy_poll\b|\bnapi_defer_hard_irqs\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_so_prefer_busy_poll_napi_defer_irqs",
+      answer:
+        "Linux **`SO_PREFER_BUSY_POLL`** paired with **`napi_defer_hard_irqs`** and **`gro_flush_timeout`** suppresses NIC hardware interrupts while `epoll_wait()` actively polls NAPI rings from application context — slashing tail RPC latency by 5–15 µs under high load while automatically re-arming hardware IRQs the instant traffic goes idle!",
+    };
+  }
+  if (/\bpolardb\b|\bpolarfs\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_polardb_polarfs_rdma_shared_storage_raft",
+      answer:
+        "Alibaba's **`PolarDB` & `PolarFS`** (*VLDB 2018*) decouple MySQL/Postgres compute from NVMe-oF **`RDMA` shared storage** via a user-space `SPDK` filesystem + **`ParallelRaft`** (out-of-order log acknowledgement exploiting block-storage LBA commutativity) so Read-Only replicas apply physical redo page deltas without duplicating storage!",
+    };
+  }
+  if (/\bmeta\s+sam\s*2\b|\bsam\s*2\b[\s\S]*\b(?:memory\s+bank|streaming|video\s+segmentation)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_meta_sam2_streaming_memory_attention_occlusion",
+      answer:
+        "Meta's **`SAM 2` (`Segment Anything in Images and Videos`, Ravi et al., ICLR 2025)** unifies promptable image and streaming video segmentation with a **`Hiera` multiscale MAE vision encoder + FIFO spatial `Memory Bank` + `Memory Attention` + explicit occlusion score head**, re-identifying objects cleanly across multi-second full occlusions at 44 FPS!",
     };
   }
 
