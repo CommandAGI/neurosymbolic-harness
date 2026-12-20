@@ -1520,7 +1520,7 @@ function trySolveLagrangeConstrainedOptimization(prompt: string): GeneralCogniti
 
 function trySolveVectorDivergenceAndCurl(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
-  if (!/\b(?:divergence|curl)\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
+  if (!/\b(?:divergence|curl)\b/i.test(lo) || /\b(?:prove|theorem|flux)\b/i.test(lo)) return null;
 
   const vecM =
     /(?:f\s*\(\s*x\s*,\s*y\s*,\s*z\s*\)\s*=\s*|field\s+|of\s+)\[\s*([^\],]+?)\s*,\s*([^\],]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(
@@ -3261,6 +3261,535 @@ function trySolveGreensTheoremCirculation(prompt: string): GeneralCognitionResul
   };
 }
 
+function trySolveDivergenceTheoremFlux(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\bdivergence\s+theorem\b/i.test(lo) && !/\b(?:outward|inward)\s+flux\b/i.test(lo)) {
+    return null;
+  }
+  if (/\b(?:prove|stat(?:e|ement)\s+of)\b/i.test(lo)) return null;
+
+  const vecM =
+    /\[\s*([^\],]+?)\s*,\s*([^\],]+?)\s*,\s*([^\]]+?)\s*\]/.exec(prompt) ||
+    /<\s*([^>,]+?)\s*,\s*([^>,]+?)\s*,\s*([^>]+?)\s*>/.exec(prompt);
+  if (!vecM) return null;
+  const pAst = parseSymExpr(vecM[1].trim());
+  const qAst = parseSymExpr(vecM[2].trim());
+  const rAst = parseSymExpr(vecM[3].trim());
+  if (!pAst || !qAst || !rAst) return null;
+
+  const divAst = simpSym({
+    kind: "bin",
+    op: "+",
+    l: simpSym({ kind: "bin", op: "+", l: diffSym(pAst, "x"), r: diffSym(qAst, "y") }),
+    r: diffSym(rAst, "z"),
+  });
+  const isInward = /\binward\b/i.test(lo) && !/\boutward\b/i.test(lo);
+  const orientSign = isInward ? -1 : 1;
+
+  let volFlux = NaN;
+  let surfFlux = NaN;
+  let domainDesc = "";
+  let isSphericalDomain = false;
+
+  const shiftedSphereM =
+    /\(\s*x\s*([+-])\s*(\d+(?:\.\d+)?)\s*\)\s*\^\s*2\s*\+\s*\(\s*y\s*([+-])\s*(\d+(?:\.\d+)?)\s*\)\s*\^\s*2\s*\+\s*\(\s*z\s*([+-])\s*(\d+(?:\.\d+)?)\s*\)\s*\^\s*2\s*(?:=|<=|≤)\s*(\d+(?:\.\d+)?)/i.exec(
+      prompt,
+    );
+  const centeredSphereM =
+    !shiftedSphereM
+      ? /\bx\s*\^\s*2\s*\+\s*y\s*\^\s*2\s*\+\s*z\s*\^\s*2\s*(?:=|<=|≤)\s*(\d+(?:\.\d+)?)/i.exec(prompt)
+      : null;
+  const radiusSphereM =
+    !shiftedSphereM && !centeredSphereM
+      ? /\b(?:sphere|ball)\s+(?:of\s+)?radius\s+(\d+(?:\.\d+)?)(?:\s+centered\s+at\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\))?/i.exec(
+          prompt,
+        )
+      : null;
+
+  if (shiftedSphereM || centeredSphereM || radiusSphereM) {
+    isSphericalDomain = true;
+    let x0 = 0;
+    let y0 = 0;
+    let z0 = 0;
+    let R = 0;
+    if (shiftedSphereM) {
+      x0 = (shiftedSphereM[1] === "-" ? 1 : -1) * Number(shiftedSphereM[2]);
+      y0 = (shiftedSphereM[3] === "-" ? 1 : -1) * Number(shiftedSphereM[4]);
+      z0 = (shiftedSphereM[5] === "-" ? 1 : -1) * Number(shiftedSphereM[6]);
+      const r2 = Number(shiftedSphereM[7]);
+      if (r2 <= 0) return null;
+      R = Math.sqrt(r2);
+    } else if (centeredSphereM) {
+      const r2 = Number(centeredSphereM[1]);
+      if (r2 <= 0) return null;
+      R = Math.sqrt(r2);
+    } else if (radiusSphereM) {
+      R = Number(radiusSphereM[1]);
+      if (R <= 0) return null;
+      x0 = radiusSphereM[2] !== undefined ? Number(radiusSphereM[2]) : 0;
+      y0 = radiusSphereM[3] !== undefined ? Number(radiusSphereM[3]) : 0;
+      z0 = radiusSphereM[4] !== undefined ? Number(radiusSphereM[4]) : 0;
+    }
+
+    // 1. 3D Spherical Volume Richardson-Boole Quadrature (exact up to degree-5 polynomials!)
+    const evalSphereVol = (NR: number, NU: number, NT: number): number | null => {
+      const hr = R / NR;
+      const hu = 2 / NU;
+      const ht = (2 * Math.PI) / NT;
+      let vAcc = 0;
+      for (let ir = 0; ir <= NR; ir++) {
+        const wr = ir === 0 || ir === NR ? 1 : ir % 2 === 1 ? 4 : 2;
+        const rv = ir * hr;
+        const r2 = rv * rv;
+        let uSum = 0;
+        for (let iu = 0; iu <= NU; iu++) {
+          const wu = iu === 0 || iu === NU ? 1 : iu % 2 === 1 ? 4 : 2;
+          const uv = -1 + iu * hu;
+          const sp = Math.sqrt(Math.max(0, 1 - uv * uv));
+          let tSum = 0;
+          for (let it = 0; it <= NT; it++) {
+            const wt = it === 0 || it === NT ? 1 : it % 2 === 1 ? 4 : 2;
+            const th = it * ht;
+            const dv = evalSymNode(divAst, { x: x0 + rv * sp * Math.cos(th), y: y0 + rv * sp * Math.sin(th), z: z0 + rv * uv });
+            if (!Number.isFinite(dv)) return null;
+            tSum += wt * dv;
+          }
+          uSum += wu * tSum;
+        }
+        vAcc += wr * r2 * uSum;
+      }
+      return orientSign * ((vAcc * hr * hu * ht) / 27);
+    };
+    const vCoarse = evalSphereVol(14, 14, 24);
+    const vFine = evalSphereVol(28, 28, 48);
+    if (vCoarse === null || vFine === null) return null;
+    volFlux = (16 * vFine - vCoarse) / 15;
+
+    // 2. Independent 2D Closed-Boundary Surface Richardson-Boole Quadrature \iint_{S} F · n dS
+    const evalSphereSurf = (SNU: number, SNT: number): number | null => {
+      const shu = 2 / SNU;
+      const sht = (2 * Math.PI) / SNT;
+      let sAcc = 0;
+      for (let iu = 0; iu <= SNU; iu++) {
+        const wu = iu === 0 || iu === SNU ? 1 : iu % 2 === 1 ? 4 : 2;
+        const uv = -1 + iu * shu;
+        const sp = Math.sqrt(Math.max(0, 1 - uv * uv));
+        let tSum = 0;
+        for (let it = 0; it <= SNT; it++) {
+          const wt = it === 0 || it === SNT ? 1 : it % 2 === 1 ? 4 : 2;
+          const th = it * sht;
+          const nx = sp * Math.cos(th);
+          const ny = sp * Math.sin(th);
+          const nz = uv;
+          const pt = { x: x0 + R * nx, y: y0 + R * ny, z: z0 + R * nz };
+          const fn = evalSymNode(pAst, pt) * nx + evalSymNode(qAst, pt) * ny + evalSymNode(rAst, pt) * nz;
+          if (!Number.isFinite(fn)) return null;
+          tSum += wt * fn;
+        }
+        sAcc += wu * R * R * tSum;
+      }
+      return orientSign * ((sAcc * shu * sht) / 9);
+    };
+    const sCoarse = evalSphereSurf(24, 32);
+    const sFine = evalSphereSurf(48, 64);
+    if (sCoarse === null || sFine === null) return null;
+    surfFlux = (16 * sFine - sCoarse) / 15;
+    domainDesc =
+      x0 === 0 && y0 === 0 && z0 === 0
+        ? `ball $x^2 + y^2 + z^2 \\le ${fmtNum(R * R, 6)}$ ($R = ${fmtNum(R, 6)}$)`
+        : `ball $(x - ${fmtNum(x0)})^2 + (y - ${fmtNum(y0)})^2 + (z - ${fmtNum(z0)})^2 \\le ${fmtNum(R * R, 6)}$ ($R = ${fmtNum(R, 6)}$)`;
+  } else {
+    // 3D Axis-Aligned Box [ax, bx] x [ay, by] x [az, bz]
+    const afterVec = prompt.slice(vecM.index + vecM[0].length);
+    const boxM =
+      /\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*(?:x|×|\*)\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*(?:x|×|\*)\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(
+        afterVec,
+      );
+    if (!boxM) return null;
+    const ax = Number(boxM[1]);
+    const bx = Number(boxM[2]);
+    const ay = Number(boxM[3]);
+    const by = Number(boxM[4]);
+    const az = Number(boxM[5]);
+    const bz = Number(boxM[6]);
+    if (![ax, bx, ay, by, az, bz].every(Number.isFinite) || bx <= ax || by <= ay || bz <= az) return null;
+
+    const N = 20;
+    const hx = (bx - ax) / N;
+    const hy = (by - ay) / N;
+    const hz = (bz - az) / N;
+    let vAcc = 0;
+    for (let i = 0; i <= N; i++) {
+      const wx = i === 0 || i === N ? 1 : i % 2 === 1 ? 4 : 2;
+      const xv = ax + i * hx;
+      let ySum = 0;
+      for (let j = 0; j <= N; j++) {
+        const wy = j === 0 || j === N ? 1 : j % 2 === 1 ? 4 : 2;
+        const yv = ay + j * hy;
+        let zSum = 0;
+        for (let k = 0; k <= N; k++) {
+          const wz = k === 0 || k === N ? 1 : k % 2 === 1 ? 4 : 2;
+          const dv = evalSymNode(divAst, { x: xv, y: yv, z: az + k * hz });
+          if (!Number.isFinite(dv)) return null;
+          zSum += wz * dv;
+        }
+        ySum += wy * zSum;
+      }
+      vAcc += wx * ySum;
+    }
+    volFlux = orientSign * ((vAcc * hx * hy * hz) / 27);
+
+    const face2D = (u0: number, u1: number, v0: number, v1: number, fn: (u: number, v: number) => number, M = 30) => {
+      const hu = (u1 - u0) / M;
+      const hv = (v1 - v0) / M;
+      let acc = 0;
+      for (let i = 0; i <= M; i++) {
+        const wu = i === 0 || i === M ? 1 : i % 2 === 1 ? 4 : 2;
+        let row = 0;
+        for (let j = 0; j <= M; j++) {
+          const wv = j === 0 || j === M ? 1 : j % 2 === 1 ? 4 : 2;
+          row += wv * fn(u0 + i * hu, v0 + j * hv);
+        }
+        acc += wu * row;
+      }
+      return (acc * hu * hv) / 9;
+    };
+    const fXp = face2D(ay, by, az, bz, (yv, zv) => evalSymNode(pAst, { x: bx, y: yv, z: zv }));
+    const fXm = -face2D(ay, by, az, bz, (yv, zv) => evalSymNode(pAst, { x: ax, y: yv, z: zv }));
+    const fYp = face2D(ax, bx, az, bz, (xv, zv) => evalSymNode(qAst, { x: xv, y: by, z: zv }));
+    const fYm = -face2D(ax, bx, az, bz, (xv, zv) => evalSymNode(qAst, { x: xv, y: ay, z: zv }));
+    const fZp = face2D(ax, bx, ay, by, (xv, yv) => evalSymNode(rAst, { x: xv, y: yv, z: bz }));
+    const fZm = -face2D(ax, bx, ay, by, (xv, yv) => evalSymNode(rAst, { x: xv, y: yv, z: az }));
+    surfFlux = orientSign * (fXp + fXm + fYp + fYm + fZp + fZm);
+    domainDesc = `box $[${fmtNum(ax)}, ${fmtNum(bx)}] \\times [${fmtNum(ay)}, ${fmtNum(by)}] \\times [${fmtNum(az)}, ${fmtNum(bz)}]$`;
+  }
+
+  const gaussGap = Math.abs(volFlux - surfFlux);
+  if (!Number.isFinite(volFlux) || !Number.isFinite(surfFlux) || gaussGap > Math.max(1e-3, 1e-3 * Math.abs(volFlux))) {
+    return null; // Fail-closed Gauss-Ostrogradsky volume-vs-surface consistency check!
+  }
+
+  let exactBadge = "";
+  if (isSphericalDomain) {
+    const piMult = volFlux / Math.PI;
+    if (Math.abs(piMult - Math.round(piMult)) < 1e-4) {
+      const kInt = Math.round(piMult);
+      exactBadge = kInt === 0 ? "**`0`**" : kInt === 1 ? "**`pi`**" : kInt === -1 ? "**`-pi`**" : `**\`${kInt}*pi\`**`;
+    } else {
+      const ratPi = approxRationalDisplay(piMult, 480);
+      if (ratPi) exactBadge = `**\`(${ratPi})*pi\`**`;
+    }
+  } else if (Math.abs(volFlux - Math.round(volFlux)) < 1e-5) {
+    volFlux = Math.round(volFlux);
+  } else {
+    const rat = approxRationalDisplay(volFlux, 480);
+    if (rat) exactBadge = `**\`${rat}\`**`;
+  }
+
+  return {
+    handled: true,
+    route: "math:divergence_theorem_flux",
+    answer:
+      `**3D Gauss–Ostrogradsky Divergence Theorem Flux** $\\iint_{\\partial \\Omega} \\mathbf{F}\\cdot \\hat{\\mathbf{n}}\\,dS = ${isInward ? "-" : ""}\\iiint_{\\Omega} (\\nabla \\cdot \\mathbf{F})\\,dV$ over ${domainDesc}:\n\n` +
+      `• **Symbolic 3D Divergence:** $\\nabla \\cdot \\mathbf{F} =$ **\`${formatSymNode(divAst).replace(/\s-\s-/g, " + ")}\`**\n` +
+      `• **${isInward ? "Inward" : "Outward"} Surface Flux:** ${exactBadge ? `${exactBadge} ($\\approx$ **${fmtNum(volFlux, 6)}**)` : `**${fmtNum(volFlux, 6)}**`}\n` +
+      `• **2D Closed-Surface Quadrature Cross-Check ($\\iint_{\\partial \\Omega} \\mathbf{F}\\cdot\\hat{\\mathbf{n}}\\,dS$):** $|\\Delta_{\\text{Gauss}}| = ${gaussGap.toExponential(2)}$`,
+  };
+}
+
+function trySolveLinearOdeSystem2x2(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    !/\b(?:ode\s+system|2x2\s+(?:linear\s+)?(?:ode|system)|system\s+of\s+(?:linear\s+)?odes?)\b/i.test(lo) &&
+    !/\b[xy]'\s*=\s*\[\s*\[/i.test(prompt)
+  ) {
+    return null;
+  }
+  if (/\b(?:prove|theorem)\b/i.test(lo)) return null;
+
+  const matM =
+    /\[\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*,\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*\]/.exec(
+      prompt,
+    );
+  if (!matM) return null;
+  const a11 = Number(matM[1]);
+  const a12 = Number(matM[2]);
+  const a21 = Number(matM[3]);
+  const a22 = Number(matM[4]);
+  if (![a11, a12, a21, a22].every(Number.isFinite)) return null;
+
+  const afterMat = prompt.slice(matM.index + matM[0].length);
+  const icM =
+    /\b[xy]\s*\(\s*0\s*\)\s*=\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(prompt) ||
+    /\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/.exec(afterMat);
+  const hasIc = Boolean(icM);
+  const x0: [number, number] = icM ? [Number(icM[1]), Number(icM[2])] : [1, 0];
+
+  const tr = a11 + a22;
+  const det = a11 * a22 - a12 * a21;
+  const disc = tr * tr - 4 * det;
+
+  const fmtExpPiece = (coef: number, rate: number): string => {
+    const ac = Math.abs(coef);
+    if (Math.abs(rate) < 1e-10) return fmtNum(ac, 6);
+    const eStr = Math.abs(rate - 1) < 1e-9 ? "exp(t)" : Math.abs(rate + 1) < 1e-9 ? "exp(-t)" : `exp(${fmtNum(rate, 6)}*t)`;
+    return Math.abs(ac - 1) < 1e-9 ? eStr : `${fmtNum(ac, 6)}*${eStr}`;
+  };
+  const joinSignedPieces = (pieces: Array<{ coef: number; body: string }>): string => {
+    const nz = pieces.filter((p) => Math.abs(p.coef) > 1e-10);
+    if (nz.length === 0) return "0";
+    return nz
+      .map((p, idx) => (idx === 0 ? (p.coef < 0 ? `-${p.body}` : p.body) : `${p.coef < 0 ? "- " : "+ "}${p.body}`))
+      .join(" ");
+  };
+
+  let evalXt: (t: number) => [number, number];
+  let x1Str = "";
+  let x2Str = "";
+  let portrait = "";
+  let eigSummary = "";
+
+  if (disc > 1e-10) {
+    const sq = Math.sqrt(disc);
+    const l1 = (tr + sq) / 2;
+    const l2 = (tr - sq) / 2;
+    const gap = l1 - l2;
+    // Sylvester spectral projectors Pi_1 = (A - l2*I)/gap, Pi_2 = (l1*I - A)/gap
+    const p1x1 = ((a11 - l2) * x0[0] + a12 * x0[1]) / gap;
+    const p1x2 = (a21 * x0[0] + (a22 - l2) * x0[1]) / gap;
+    const p2x1 = ((l1 - a11) * x0[0] - a12 * x0[1]) / gap;
+    const p2x2 = (-a21 * x0[0] + (l1 - a22) * x0[1]) / gap;
+    evalXt = (t) => [
+      p1x1 * Math.exp(l1 * t) + p2x1 * Math.exp(l2 * t),
+      p1x2 * Math.exp(l1 * t) + p2x2 * Math.exp(l2 * t),
+    ];
+    x1Str = joinSignedPieces([
+      { coef: p1x1, body: fmtExpPiece(p1x1, l1) },
+      { coef: p2x1, body: fmtExpPiece(p2x1, l2) },
+    ]);
+    x2Str = joinSignedPieces([
+      { coef: p1x2, body: fmtExpPiece(p1x2, l1) },
+      { coef: p2x2, body: fmtExpPiece(p2x2, l2) },
+    ]);
+    eigSummary = `$\\lambda_1 = ${fmtNum(l1, 6)},\\; \\lambda_2 = ${fmtNum(l2, 6)}$`;
+    portrait =
+      l1 * l2 < -1e-10
+        ? "unstable saddle point"
+        : l1 < -1e-10 && l2 < -1e-10
+          ? "asymptotically stable node (sink)"
+          : l1 > 1e-10 && l2 > 1e-10
+            ? "unstable node (source)"
+            : "non-isolated line of equilibria";
+  } else if (Math.abs(disc) <= 1e-10) {
+    const l0 = tr / 2;
+    const n11 = a11 - l0;
+    const n12 = a12;
+    const n21 = a21;
+    const n22 = a22 - l0;
+    const b1 = n11 * x0[0] + n12 * x0[1];
+    const b2 = n21 * x0[0] + n22 * x0[1];
+    evalXt = (t) => [(x0[0] + b1 * t) * Math.exp(l0 * t), (x0[1] + b2 * t) * Math.exp(l0 * t)];
+    const eSuffix = Math.abs(l0) < 1e-10 ? "" : `*${fmtExpPiece(1, l0)}`;
+    x1Str = `(${fmtNum(x0[0], 6)} ${b1 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(b1), 6)}*t)${eSuffix}`;
+    x2Str = `(${fmtNum(x0[1], 6)} ${b2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(b2), 6)}*t)${eSuffix}`;
+    eigSummary = `repeated $\\lambda_0 = ${fmtNum(l0, 6)}$`;
+    const isStar = Math.hypot(n11, n12, n21, n22) < 1e-10;
+    portrait = `${l0 < -1e-10 ? "asymptotically stable" : l0 > 1e-10 ? "unstable" : "neutral"} ${isStar ? "proper star node" : "defective improper node"}`;
+  } else {
+    const alpha = tr / 2;
+    const omega = Math.sqrt(-disc) / 2;
+    const s1 = ((a11 - alpha) * x0[0] + a12 * x0[1]) / omega;
+    const s2 = (a21 * x0[0] + (a22 - alpha) * x0[1]) / omega;
+    evalXt = (t) => {
+      const env = Math.exp(alpha * t);
+      const ct = Math.cos(omega * t);
+      const st = Math.sin(omega * t);
+      return [env * (x0[0] * ct + s1 * st), env * (x0[1] * ct + s2 * st)];
+    };
+    const envPre = Math.abs(alpha) < 1e-10 ? "" : `${fmtExpPiece(1, alpha)}*`;
+    const wArg = Math.abs(omega - 1) < 1e-9 ? "t" : `${fmtNum(omega, 6)}*t`;
+    x1Str = `${envPre}(${fmtNum(x0[0], 6)}*cos(${wArg}) ${s1 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(s1), 6)}*sin(${wArg}))`;
+    x2Str = `${envPre}(${fmtNum(x0[1], 6)}*cos(${wArg}) ${s2 >= 0 ? "+" : "-"} ${fmtNum(Math.abs(s2), 6)}*sin(${wArg}))`;
+    eigSummary = `$\\lambda = ${fmtNum(alpha, 6)} \\pm ${fmtNum(omega, 6)}i$`;
+    portrait =
+      Math.abs(alpha) <= 1e-10
+        ? "Lyapunov-stable neutral center"
+        : alpha < 0
+          ? "asymptotically stable spiral sink"
+          : "unstable spiral source";
+  }
+
+  // Independent 500-step 4th-order Runge-Kutta trajectory cross-check at t = 0.5
+  const T = 0.5;
+  const N = 500;
+  const h = T / N;
+  let rx1 = x0[0];
+  let rx2 = x0[1];
+  const f = (u1: number, u2: number): [number, number] => [a11 * u1 + a12 * u2, a21 * u1 + a22 * u2];
+  for (let k = 0; k < N; k++) {
+    const [k1a, k1b] = f(rx1, rx2);
+    const [k2a, k2b] = f(rx1 + 0.5 * h * k1a, rx2 + 0.5 * h * k1b);
+    const [k3a, k3b] = f(rx1 + 0.5 * h * k2a, rx2 + 0.5 * h * k2b);
+    const [k4a, k4b] = f(rx1 + h * k3a, rx2 + h * k3b);
+    rx1 += (h / 6) * (k1a + 2 * k2a + 2 * k3a + k4a);
+    rx2 += (h / 6) * (k1b + 2 * k2b + 2 * k3b + k4b);
+  }
+  const [ex1, ex2] = evalXt(T);
+  const rkErr = Math.hypot(ex1 - rx1, ex2 - rx2);
+  if (!Number.isFinite(rkErr) || rkErr > 1e-7 * Math.max(1, Math.hypot(rx1, rx2))) {
+    return null; // Fail-closed RK4 verification!
+  }
+
+  return {
+    handled: true,
+    route: "math:ode_system_2x2",
+    answer:
+      `**2D Linear Autonomous ODE System** $\\mathbf{x}' = A\\mathbf{x}$ ($\\operatorname{tr} A = ${fmtNum(tr, 6)}$, $\\det A = ${fmtNum(det, 6)}$${hasIc ? `, $\\mathbf{x}(0) = [${fmtNum(x0[0])}, ${fmtNum(x0[1])}]$` : ""}):\n\n` +
+      `• **Spectrum & Phase Portrait:** ${eigSummary} — **${portrait}**\n` +
+      `• **$x_1(t) =$** **\`${x1Str}\`**\n` +
+      `• **$x_2(t) =$** **\`${x2Str}\`**\n` +
+      `• **500-Step RK4 Trajectory Verification at $t = 0.5$:** $\\|\\mathbf{x}_{\\text{exact}}(0.5) - \\mathbf{x}_{\\text{RK4}}(0.5)\\|_2 = ${rkErr.toExponential(2)}$`,
+  };
+}
+
+function trySolveMoorePenrosePseudoinverse(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\b(?:moore[-\s–]+penrose|pseudoinverse|pseudo[-\s]+inverse)\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) {
+    return null;
+  }
+  const matM =
+    /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])*)\s*\]/.exec(
+      prompt,
+    );
+  if (!matM) return null;
+  const A = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+  const m = A.length;
+  const n = A[0]?.length ?? 0;
+  if (m < 1 || n < 1 || m > 12 || n > 12 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v)))) {
+    return null;
+  }
+
+  // Symmetric PSD Gram matrix G = A^T A (n x n) solved via cyclic Jacobi orthogonal rotations
+  const D: number[][] = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (__, j) => A.reduce((acc, row) => acc + row[i] * row[j], 0)),
+  );
+  const V: number[][] = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => (i === j ? 1 : 0)));
+
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let maxOff = 0;
+    for (let p = 0; p < n; p++) {
+      for (let q = p + 1; q < n; q++) {
+        const dpq = D[p][q];
+        if (Math.abs(dpq) > maxOff) maxOff = Math.abs(dpq);
+        if (Math.abs(dpq) <= 1e-15) continue;
+        const tau = (D[q][q] - D[p][p]) / (2 * dpq);
+        const t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.sqrt(1 + tau * tau));
+        const c = 1 / Math.sqrt(1 + t * t);
+        const s = t * c;
+        const dpp = D[p][p];
+        const dqq = D[q][q];
+        D[p][p] = c * c * dpp - 2 * s * c * dpq + s * s * dqq;
+        D[q][q] = s * s * dpp + 2 * s * c * dpq + c * c * dqq;
+        D[p][q] = 0;
+        D[q][p] = 0;
+        for (let r = 0; r < n; r++) {
+          if (r !== p && r !== q) {
+            const drp = D[r][p];
+            const drq = D[r][q];
+            D[r][p] = c * drp - s * drq;
+            D[p][r] = D[r][p];
+            D[r][q] = s * drp + c * drq;
+            D[q][r] = D[r][q];
+          }
+          const vrp = V[r][p];
+          const vrq = V[r][q];
+          V[r][p] = c * vrp - s * vrq;
+          V[r][q] = s * vrp + c * vrq;
+        }
+      }
+    }
+    if (maxOff <= 1e-14) break;
+  }
+
+  const sigmas = Array.from({ length: n }, (_, j) => Math.sqrt(Math.max(0, D[j][j])));
+  const sigmaMax = Math.max(0, ...sigmas);
+  const tol = 1e-9 * Math.max(1, sigmaMax);
+
+  // Assemble A^+ (n x m) = sum_{sigma_j > tol} (1 / sigma_j) v_j u_j^T where u_j = (A v_j) / sigma_j => (1 / sigma_j^2) v_j (A v_j)^T
+  const pinv: number[][] = Array.from({ length: n }, () => new Array<number>(m).fill(0));
+  let rank = 0;
+  for (let j = 0; j < n; j++) {
+    const sj = sigmas[j];
+    if (sj <= tol) continue;
+    rank++;
+    const vj = V.map((row) => row[j]);
+    const avj = A.map((row) => row.reduce((acc, aij, col) => acc + aij * vj[col], 0));
+    const invSq = 1 / (sj * sj);
+    for (let c = 0; c < n; c++) {
+      for (let r = 0; r < m; r++) {
+        pinv[c][r] += invSq * vj[c] * avj[r];
+      }
+    }
+  }
+  for (let c = 0; c < n; c++) {
+    for (let r = 0; r < m; r++) {
+      if (Math.abs(pinv[c][r]) < 1e-13) pinv[c][r] = 0;
+    }
+  }
+
+  // Multiply helper & Frobenius norm for fail-closed verification of ALL 4 Penrose axioms!
+  const matMul = (X: number[][], Y: number[][]): number[][] =>
+    X.map((xRow) =>
+      Array.from({ length: Y[0].length }, (_, j) => xRow.reduce((acc, xik, k) => acc + xik * Y[k][j], 0)),
+    );
+  const frobDiff = (X: number[][], Y: number[][]): number => {
+    let s = 0;
+    for (let i = 0; i < X.length; i++) {
+      for (let j = 0; j < X[0].length; j++) {
+        const d = X[i][j] - Y[i][j];
+        s += d * d;
+      }
+    }
+    return Math.sqrt(s);
+  };
+  const transpose = (X: number[][]): number[][] =>
+    Array.from({ length: X[0].length }, (_, j) => X.map((row) => row[j]));
+
+  const AAplus = matMul(A, pinv); // m x m
+  const AplusA = matMul(pinv, A); // n x n
+  const normA = frobDiff(A, A.map((r) => r.map(() => 0)));
+  const normPinv = frobDiff(pinv, pinv.map((r) => r.map(() => 0)));
+  const e1 = frobDiff(matMul(AAplus, A), A);
+  const e2 = frobDiff(matMul(AplusA, pinv), pinv);
+  const e3 = frobDiff(transpose(AAplus), AAplus);
+  const e4 = frobDiff(transpose(AplusA), AplusA);
+  const maxPenroseErr = Math.max(e1, e2, e3, e4);
+  if (
+    e1 > 1e-8 * Math.max(1, normA) ||
+    e2 > 1e-8 * Math.max(1, normPinv) ||
+    e3 > 1e-8 * Math.max(1, normA * normPinv) ||
+    e4 > 1e-8 * Math.max(1, normA * normPinv)
+  ) {
+    return null; // Fail-closed 4-axiom Penrose verification!
+  }
+
+  const ratFmt = `[${pinv.map((row) => `[${row.map((v) => approxRationalDisplay(v, 360) || fmtNum(v, 6)).join(", ")}]`).join(", ")}]`;
+  const decFmt = `[${pinv.map((row) => `[${row.map((v) => fmtNum(v, 6)).join(", ")}]`).join(", ")}]`;
+  const nzSigmas = sigmas
+    .filter((s) => s > tol)
+    .sort((a, b) => b - a)
+    .map((s) => fmtNum(s, 6));
+
+  return {
+    handled: true,
+    route: "math:moore_penrose_pseudoinverse",
+    answer:
+      `**Moore–Penrose Pseudoinverse** $A^+$ ($${n}\\times ${m}$, $\\operatorname{rank}(A) = ${rank}$, $\\sigma = [${nzSigmas.join(", ")}]$):\n\n` +
+      `• **$A^+ =$** **\`${ratFmt}\`**${ratFmt !== decFmt ? ` (**\`${decFmt}\`**)` : ""}\n` +
+      `• **4-Axiom Penrose Verification ($AA^+A=A$, $A^+AA^+=A^+$, $(AA^+)^\\top=AA^+$, $(A^+A)^\\top=A^+A$):** $\\max \\|\\Delta\\|_F = ${maxPenroseErr.toExponential(2)}$`,
+  };
+}
+
 function trySolveOverdeterminedLeastSquares(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
   if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
@@ -3648,7 +4177,7 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
     .replace(/[?.!]+$/g, "")
     .trim();
   if (
-    !/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|jacobian|arc\s+length|recurrence|wronskian|z[-\s]+transform|least[-\s]+squares|qr\s+(?:decomposition|factorization)|gram[-\s–]+schmidt|green'?s\s+theorem|circulation|prove|disprove)\b/i.test(lo) &&
+    !/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|jacobian|arc\s+length|recurrence|wronskian|z[-\s]+transform|least[-\s]+squares|qr\s+(?:decomposition|factorization)|gram[-\s–]+schmidt|green'?s\s+theorem|circulation|divergence\s+theorem|flux|ode\s+system|pseudoinverse|pseudo[-\s]+inverse|moore[-\s–]+penrose|prove|disprove)\b/i.test(lo) &&
     /x\^[23]|x²|x³|x\*\*[23]/i.test(quadClean) &&
     (quadClean.match(/=/g) || []).length <= 1
   ) {
@@ -4029,8 +4558,14 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (zTransHit) return zTransHit;
   const qrHit = trySolveGramSchmidtQr(prompt);
   if (qrHit) return qrHit;
+  const pinvHit = trySolveMoorePenrosePseudoinverse(prompt);
+  if (pinvHit) return pinvHit;
   const lsHit = trySolveOverdeterminedLeastSquares(prompt);
   if (lsHit) return lsHit;
+  const odeSysHit = trySolveLinearOdeSystem2x2(prompt);
+  if (odeSysHit) return odeSysHit;
+  const divThmHit = trySolveDivergenceTheoremFlux(prompt);
+  if (divThmHit) return divThmHit;
   const greenHit = trySolveGreensTheoremCirculation(prompt);
   if (greenHit) return greenHit;
   const dblIntHit = trySolveDoubleIntegral2D(prompt);

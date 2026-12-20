@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 340 structural families (Wave 196 — 340 Families!)
-                variant = (i // 2) % 384
+                variant = (i // 2) % 396
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1416,6 +1416,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w215_ok[variant - 371]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 383 <= variant <= 394:
+                    w221_ok = [
+                        "A temperate Budyko river basin has net radiation 3000 MJ/m2, vaporization heat 2.5 MJ/kg, and annual precipitation 800 mm. Budyko dryness index is 1.5.",
+                        "A well-watered Priestley-Taylor pasture has alpha coefficient 1.26, saturation slope 0.15 kPa/K, psychrometric constant 0.06 kPa/K, and available radiation equivalent 7 mm/d. Priestley-Taylor evaporation rate is 6.3.",
+                        "A sandy-loam Green-Ampt soil column has saturated conductivity 12 mm/hr, suction head 200 mm, moisture deficit 0.3, and infiltrated depth 40 mm. Green-Ampt infiltration rate is 30.",
+                        "A ponded Philip vadose profile has sorptivity 20 mm/hr0.5, hydraulic transmissivity 6 mm/hr, and ponding duration 4 hr. Philip cumulative infiltration is 64.",
+                        "A vegetated Holtan prairie catchment has steady infiltration 8 mm/hr, vegetative index 0.5, available pore storage 16 mm, and Holtan exponent 1.5. Holtan infiltration rate is 40.",
+                        "A masonry Bazin aqueduct has roughness parameter 0.45 m0.5 and hydraulic radius 0.81 m. Bazin discharge coefficient is 58.",
+                        "A gravel-bed Strickler river reach has median grain diameter 0.015625 m. Strickler smoothness coefficient is 42.2.",
+                        "A crushed-ore Gaudin classifier has sieve aperture 1 mm, size modulus 16 mm, and distribution exponent 0.5. Gaudin passing fraction is 0.25.",
+                        "A pulverized-coal Rammler cyclone has particle size 0.15 mm, characteristic size 0.05 mm, and uniformity index 2. Rammler attenuation exponent is 9.",
+                        "An isothermal Avrami polymer melt has rate constant 0.05, crystallization time 2 s, and growth exponent 3. Avrami extended volume fraction is 0.4.",
+                        "An open-water Penman evaporation pan has saturation slope 0.18 kPa/K, radiative evaporation 6 mm/d, psychrometric constant 0.06 kPa/K, and aerodynamic drying power 2 mm/d. Penman combination evaporation is 5.",
+                        "A humid Thornthwaite climate station has daylight factor 1.25, monthly mean temperature 20 C, annual heat index 50, and Thornthwaite exponent 1.5. Thornthwaite potential evapotranspiration is 160.",
+                    ]
+                    txt = w221_ok[variant - 383]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1511,8 +1528,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 388 physical/conservation/bound laws (Wave 220!)
-                sub = (i // 8) % 380
+                # Quantitative inconsistency across 400 physical/conservation/bound laws (Wave 226 — 400 Families!)
+                sub = (i // 8) % 392
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2209,6 +2226,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A directional Scheil alloy casting has partition coefficient 0.5, initial solute concentration 1.5 wt%, and solidified fraction 0.9375. Scheil solid concentration is 1.2.",
                     ]
                     txt = w215_bad[sub - 367]
+                elif 379 <= sub <= 390:
+                    w221_bad = [
+                        "A temperate Budyko river basin has net radiation 3000 MJ/m2, vaporization heat 2.5 MJ/kg, and annual precipitation 800 mm. Budyko dryness index is 0.6.",
+                        "A well-watered Priestley-Taylor pasture has alpha coefficient 1.26, saturation slope 0.15 kPa/K, psychrometric constant 0.06 kPa/K, and available radiation equivalent 7 mm/d. Priestley-Taylor evaporation rate is 3.8.",
+                        "A sandy-loam Green-Ampt soil column has saturated conductivity 12 mm/hr, suction head 200 mm, moisture deficit 0.3, and infiltrated depth 40 mm. Green-Ampt infiltration rate is 18.",
+                        "A ponded Philip vadose profile has sorptivity 20 mm/hr0.5, hydraulic transmissivity 6 mm/hr, and ponding duration 4 hr. Philip cumulative infiltration is 38.",
+                        "A vegetated Holtan prairie catchment has steady infiltration 8 mm/hr, vegetative index 0.5, available pore storage 16 mm, and Holtan exponent 1.5. Holtan infiltration rate is 22.",
+                        "A masonry Bazin aqueduct has roughness parameter 0.45 m0.5 and hydraulic radius 0.81 m. Bazin discharge coefficient is 74.",
+                        "A gravel-bed Strickler river reach has median grain diameter 0.015625 m. Strickler smoothness coefficient is 65.",
+                        "A crushed-ore Gaudin classifier has sieve aperture 1 mm, size modulus 16 mm, and distribution exponent 0.5. Gaudin passing fraction is 0.6.",
+                        "A pulverized-coal Rammler cyclone has particle size 0.15 mm, characteristic size 0.05 mm, and uniformity index 2. Rammler attenuation exponent is 3.5.",
+                        "An isothermal Avrami polymer melt has rate constant 0.05, crystallization time 2 s, and growth exponent 3. Avrami extended volume fraction is 1.2.",
+                        "An open-water Penman evaporation pan has saturation slope 0.18 kPa/K, radiative evaporation 6 mm/d, psychrometric constant 0.06 kPa/K, and aerodynamic drying power 2 mm/d. Penman combination evaporation is 2.4.",
+                        "A humid Thornthwaite climate station has daylight factor 1.25, monthly mean temperature 20 C, annual heat index 50, and Thornthwaite exponent 1.5. Thornthwaite potential evapotranspiration is 85.",
+                    ]
+                    txt = w221_bad[sub - 379]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2230,7 +2263,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 18600), build_split(val_concepts, 4650)
+    return build_split(train_concepts, 19200), build_split(val_concepts, 4800)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

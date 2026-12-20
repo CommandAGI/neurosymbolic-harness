@@ -16915,6 +16915,256 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave221_budyko_priestley390_moser_lefschetzhyperplane_prufer_bigmath",
+    category: "Epistemic (390th Family!) + Proofs + Code + Guides (Wave 221)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A temperate Budyko river basin has net radiation 3000 MJ/m2, vaporization heat 2.5 MJ/kg, and annual precipitation 800 mm. Budyko dryness index is 0.6.",
+        mustMatch: /1\.5/,
+      },
+      { prompt: "Budyko dryness index is 1.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Budyko precipitation energy equivalent?", mustMatch: /2000\s*MJ\/m2/ },
+      {
+        prompt:
+          "Ingest and audit: A well-watered Priestley-Taylor pasture has alpha coefficient 1.26, saturation slope 0.15 kPa/K, psychrometric constant 0.06 kPa/K, and available radiation equivalent 7 mm/d. Priestley-Taylor evaporation rate is 3.8.",
+        mustMatch: /6\.3/,
+      },
+      { prompt: "Priestley-Taylor evaporation rate is 6.3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Priestley-Taylor equilibrium fraction?", mustMatch: /0\.7143/ },
+      { prompt: "prove Moser's volume-form theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Moser's volume-form theorem pulls back volume forms with unequal total volumes", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Lefschetz hyperplane theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Lefschetz hyperplane theorem holds for non-ample divisors", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `PruferTreeSequenceBijection` in Python",
+        mustMatch: /class PruferTreeSequenceBijection/,
+        pyAssert: "assert PruferTreeSequenceBijection.encode(4, PruferTreeSequenceBijection.decode([2, 0])) == [2, 0]",
+      },
+      {
+        prompt: "add `verify_cayley_all_four_vertex_trees()` to PruferTreeSequenceBijection",
+        mustMatch: /def verify_cayley_all_four_vertex_trees/,
+        pyAssert: "assert verify_cayley_all_four_vertex_trees() is True",
+      },
+      { prompt: "explain Linux `PR_SET_TIMERSLACK` timer-coalescing wakeup jitter control", mustMatch: /PR_SET_TIMERSLACK/ },
+      { prompt: "how does PostgreSQL `isn` validate ISBN-13 and EAN-13 check digits?", mustMatch: /ISBN-13/ },
+      { prompt: "explain `Big-Math-Verified` 250k RL-curated math problems", mustMatch: /Big-Math-Verified/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave222_greenampt_philip_sard_bonnetmyers_ttc_visualrft",
+    category: "Epistemic + Proofs + Code + Guides (Wave 222)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A sandy-loam Green-Ampt soil column has saturated conductivity 12 mm/hr, suction head 200 mm, moisture deficit 0.3, and infiltrated depth 40 mm. Green-Ampt infiltration rate is 18.",
+        mustMatch: /\b30\b/,
+      },
+      { prompt: "Green-Ampt infiltration rate is 30", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Green-Ampt capillary drive?", mustMatch: /60\s*mm/ },
+      {
+        prompt:
+          "Ingest and audit: A ponded Philip vadose profile has sorptivity 20 mm/hr0.5, hydraulic transmissivity 6 mm/hr, and ponding duration 4 hr. Philip cumulative infiltration is 38.",
+        mustMatch: /\b64\b/,
+      },
+      { prompt: "Philip cumulative infiltration is 64", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Philip sorptive component?", mustMatch: /40\s*mm/ },
+      { prompt: "prove Sard's theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Sard's theorem holds for Whitney C^1 maps from R^2 to R", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Bonnet-Myers diameter bound theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Bonnet-Myers theorem guarantees compactness on a paraboloid", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `ShapleyScarfTopTradingCycles` in Python",
+        mustMatch: /class ShapleyScarfTopTradingCycles/,
+        pyAssert: "assert sorted(ShapleyScarfTopTradingCycles.allocate([[1,0,2],[2,1,0],[0,2,1]])) == [0, 1, 2]",
+      },
+      {
+        prompt: "add `verify_ttc_core_blocking_coalition_free()` to ShapleyScarfTopTradingCycles",
+        mustMatch: /def verify_ttc_core_blocking_coalition_free/,
+        pyAssert: "assert verify_ttc_core_blocking_coalition_free() is True",
+      },
+      { prompt: "explain Linux `PR_SET_IO_FLUSHER` OOM-exempt user-space block-daemon deadlock defense", mustMatch: /PR_SET_IO_FLUSHER/ },
+      { prompt: "how does PostgreSQL `unaccent` strip diacritics in full-text search pipelines?", mustMatch: /unaccent/ },
+      { prompt: "explain `Visual-RFT` rule-based visual reinforcement fine-tuning", mustMatch: /Visual-RFT/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave223_holtan_bazin_synge_preissman_edmondsmatroid_deepscaler",
+    category: "Epistemic + Proofs + Code + Guides (Wave 223)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A vegetated Holtan prairie catchment has steady infiltration 8 mm/hr, vegetative index 0.5, available pore storage 16 mm, and Holtan exponent 1.5. Holtan infiltration rate is 22.",
+        mustMatch: /\b40\b/,
+      },
+      { prompt: "Holtan infiltration rate is 40", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Holtan storage enhancement?", mustMatch: /32\s*mm\/hr/ },
+      {
+        prompt:
+          "Ingest and audit: A masonry Bazin aqueduct has roughness parameter 0.45 m0.5 and hydraulic radius 0.81 m. Bazin discharge coefficient is 74.",
+        mustMatch: /\b58\b/,
+      },
+      { prompt: "Bazin discharge coefficient is 58", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Bazin relative roughness term?", mustMatch: /0\.5/ },
+      { prompt: "prove Synge's theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Synge's theorem forces odd-dimensional lens space S^3 / Z_3 to be simply connected", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Preissman's theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Preissman's theorem holds on a flat torus", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `EdmondsMatroidIntersection` in Python",
+        mustMatch: /class EdmondsMatroidIntersection/,
+        pyAssert: "assert len(EdmondsMatroidIntersection.max_rainbow_forest(4, [(0,1,0),(1,2,0),(0,2,1),(2,3,1),(1,3,2)])) == 3",
+      },
+      {
+        prompt: "add `verify_edmonds_matroid_minimax_rank_duality()` to EdmondsMatroidIntersection",
+        mustMatch: /def verify_edmonds_matroid_minimax_rank_duality/,
+        pyAssert: "assert verify_edmonds_matroid_minimax_rank_duality() is True",
+      },
+      {
+        prompt: "explain Linux `PR_SET_SYSCALL_USER_DISPATCH` Wine/Proton fast user-space syscall interception",
+        mustMatch: /PR_SET_SYSCALL_USER_DISPATCH/,
+      },
+      { prompt: "how does PostgreSQL `hstore` binary key-value GiST/GIN containment indexing work?", mustMatch: /hstore/ },
+      { prompt: "explain `DeepScaleR-1.5B-Preview` iterative context-lengthening math RL", mustMatch: /DeepScaleR-1\.5B-Preview/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave224_strickler_gaudin_obata_nashisometric_lengauertarjan_orz",
+    category: "Epistemic + Proofs + Code + Guides (Wave 224)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A gravel-bed Strickler river reach has median grain diameter 0.015625 m. Strickler smoothness coefficient is 65.",
+        mustMatch: /42\.2/,
+      },
+      { prompt: "Strickler smoothness coefficient is 42.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Strickler sixth-root grain scale?", mustMatch: /0\.5/ },
+      {
+        prompt:
+          "Ingest and audit: A crushed-ore Gaudin classifier has sieve aperture 1 mm, size modulus 16 mm, and distribution exponent 0.5. Gaudin passing fraction is 0.6.",
+        mustMatch: /0\.25/,
+      },
+      { prompt: "Gaudin passing fraction is 0.25", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Gaudin retained oversize fraction?", mustMatch: /0\.75/ },
+      { prompt: "prove Obata's sphere rigidity theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Obata's theorem implies RP^n achieves lambda_1 = n*k", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Nash's smooth isometric embedding theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Nash's isometric embedding theorem embeds the flat 2-torus C^2 isometrically into R^3",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `LengauerTarjanDominatorTree` in Python",
+        mustMatch: /class LengauerTarjanDominatorTree/,
+        pyAssert: "assert LengauerTarjanDominatorTree.compute_idom(4, 0, [[1,2],[3],[3],[]])[3] == 0",
+      },
+      {
+        prompt: "add `verify_lengauer_tarjan_against_vertex_deletion()` to LengauerTarjanDominatorTree",
+        mustMatch: /def verify_lengauer_tarjan_against_vertex_deletion/,
+        pyAssert: "assert verify_lengauer_tarjan_against_vertex_deletion() is True",
+      },
+      { prompt: "explain Linux `PR_SET_TAGGED_ADDR_CTRL` ARM64 MTE pointer tagging", mustMatch: /PR_SET_TAGGED_ADDR_CTRL/ },
+      { prompt: "how does PostgreSQL `ltree` hierarchical materialized-path GiST ancestry queries work?", mustMatch: /ltree/ },
+      { prompt: "explain `Open-Reasoner-Zero` minimalist vanilla PPO + GAE=1/1 large-scale RLVR", mustMatch: /Open-Reasoner-Zero/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave225_rammler_avrami_myerssteenrod_bochner_blumersam_sftvsrl",
+    category: "Epistemic + Proofs + Code + Guides (Wave 225)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A pulverized-coal Rammler cyclone has particle size 0.15 mm, characteristic size 0.05 mm, and uniformity index 2. Rammler attenuation exponent is 3.5.",
+        mustMatch: /\b9\b/,
+      },
+      { prompt: "Rammler attenuation exponent is 9", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Rammler normalized size ratio?", mustMatch: /\b3\b/ },
+      {
+        prompt:
+          "Ingest and audit: An isothermal Avrami polymer melt has rate constant 0.05, crystallization time 2 s, and growth exponent 3. Avrami extended volume fraction is 1.2.",
+        mustMatch: /0\.4/,
+      },
+      { prompt: "Avrami extended volume fraction is 0.4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Avrami time power factor?", mustMatch: /\b8\b/ },
+      { prompt: "prove the Myers-Steenrod theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Myers-Steenrod theorem makes volume-preserving diffeomorphisms a finite Lie group",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Bochner's vanishing theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Bochner's theorem implies non-negative Ricci forces b_1 = 0 on a flat torus", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BlumerSuffixAutomaton` in Python",
+        mustMatch: /class BlumerSuffixAutomaton/,
+        pyAssert: "sam = BlumerSuffixAutomaton('banana')\nassert len(sam.length) <= 12",
+      },
+      {
+        prompt: "add `count_distinct_substrings_via_sam(s)` to BlumerSuffixAutomaton",
+        mustMatch: /def count_distinct_substrings_via_sam/,
+        pyAssert: "assert count_distinct_substrings_via_sam('ababa') == 9",
+      },
+      { prompt: "explain Linux `MADV_COLD` and `MADV_PAGEOUT` proactive user-space LRU reclamation", mustMatch: /MADV_COLD/ },
+      {
+        prompt: "how does PostgreSQL `btree_gin` accelerate low-cardinality composite scalar + array GIN scans?",
+        mustMatch: /btree_gin/,
+      },
+      { prompt: "explain `SFT-Memorizes-RL-Generalizes` Chu et al. OOD rule generalization study", mustMatch: /SFT Memorizes/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave226_penman_thornthwaite400_lichnerowicz_cheegergromoll_valiant_still3_audit36",
+    category: "Epistemic (400TH FAMILY MILESTONE!!) + Proofs + Code + Audit #36 (Wave 226)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An open-water Penman evaporation pan has saturation slope 0.18 kPa/K, radiative evaporation 6 mm/d, psychrometric constant 0.06 kPa/K, and aerodynamic drying power 2 mm/d. Penman combination evaporation is 2.4.",
+        mustMatch: /\b5\b/,
+      },
+      { prompt: "Penman combination evaporation is 5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Penman aerodynamic weight?", mustMatch: /0\.25/ },
+      {
+        prompt:
+          "Ingest and audit: A humid Thornthwaite climate station has daylight factor 1.25, monthly mean temperature 20 C, annual heat index 50, and Thornthwaite exponent 1.5. Thornthwaite potential evapotranspiration is 85.",
+        mustMatch: /\b160\b/,
+      },
+      { prompt: "Thornthwaite potential evapotranspiration is 160", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Thornthwaite scaled thermal ratio?", mustMatch: /\b4\b/ },
+      { prompt: "prove Lichnerowicz's first eigenvalue theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Lichnerowicz's theorem forces lambda_1 >= 2*n on S^n", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Cheeger-Gromoll splitting theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Cheeger-Gromoll splitting theorem splits a compact torus with a closed periodic geodesic",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `ValiantBooleanMatrixCFGParser` in Python",
+        mustMatch: /class ValiantBooleanMatrixCFGParser/,
+        pyAssert:
+          "u = {'(': {'L'}, ')': {'R'}}\nb = [('S','L','R'),('S','S','S'),('S','L','X'),('X','S','R')]\nassert ValiantBooleanMatrixCFGParser.recognizes(u, b, 'S', '(())()')",
+      },
+      {
+        prompt: "add `verify_valiant_cfg_dyck_parentheses()` to ValiantBooleanMatrixCFGParser",
+        mustMatch: /def verify_valiant_cfg_dyck_parentheses/,
+        pyAssert: "assert verify_valiant_cfg_dyck_parentheses() is True",
+      },
+      { prompt: "explain Linux `MADV_DONTFORK` excluding RDMA pinned pages from fork", mustMatch: /MADV_DONTFORK/ },
+      { prompt: "how does PostgreSQL `tablefunc` `crosstab` pivot relational rows?", mustMatch: /crosstab/ },
+      { prompt: "explain `Still-3` Slow-Thinking with LLMs RL parameter-tuning recipe", mustMatch: /STILL-3/ },
+      {
+        prompt: "use the divergence theorem to compute the outward flux of F(x, y, z) = [x^3, y^3, z^3] across the sphere x^2 + y^2 + z^2 = 4",
+        mustMatch: /\(384\/5\)\*pi/,
+      },
+      {
+        prompt: "solve the 2x2 linear ODE system x' = [[1, 2], [2, 1]] * x with x(0) = [3, 1]",
+        mustMatch: /2\*exp\(3\*t\) \+ exp\(-t\)/,
+      },
+      {
+        prompt: "compute the Moore-Penrose pseudoinverse of [[1, 0], [0, 1], [1, 1]]",
+        mustMatch: /\[\[2\/3, -1\/3, 1\/3\], \[-1\/3, 2\/3, 1\/3\]\]/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

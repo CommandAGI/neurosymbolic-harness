@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 36472;
+  const totalFamilies = 37600;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 388;
+    const kind = i % 400;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4700,6 +4700,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W215_220_SFT[kind - 376];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 388 && kind <= 399) {
+      const W221_226_SFT = [
+        [
+          "A temperate Budyko river basin has net radiation 3000 MJ/m2, vaporization heat 2.5 MJ/kg, and annual precipitation 800 mm. Budyko dryness index is 0.6.",
+          "Budyko dryness index is 1.5",
+          "budyko_dryness_index_and_repair",
+        ],
+        [
+          "A well-watered Priestley-Taylor pasture has alpha coefficient 1.26, saturation slope 0.15 kPa/K, psychrometric constant 0.06 kPa/K, and available radiation equivalent 7 mm/d. Priestley-Taylor evaporation rate is 3.8.",
+          "Priestley-Taylor evaporation rate is 6.3",
+          "priestley_taylor_evaporation_and_repair",
+        ],
+        [
+          "A sandy-loam Green-Ampt soil column has saturated conductivity 12 mm/hr, suction head 200 mm, moisture deficit 0.3, and infiltrated depth 40 mm. Green-Ampt infiltration rate is 18.",
+          "Green-Ampt infiltration rate is 30",
+          "green_ampt_infiltration_and_repair",
+        ],
+        [
+          "A ponded Philip vadose profile has sorptivity 20 mm/hr0.5, hydraulic transmissivity 6 mm/hr, and ponding duration 4 hr. Philip cumulative infiltration is 38.",
+          "Philip cumulative infiltration is 64",
+          "philip_two_term_infiltration_and_repair",
+        ],
+        [
+          "A vegetated Holtan prairie catchment has steady infiltration 8 mm/hr, vegetative index 0.5, available pore storage 16 mm, and Holtan exponent 1.5. Holtan infiltration rate is 22.",
+          "Holtan infiltration rate is 40",
+          "holtan_storage_infiltration_and_repair",
+        ],
+        [
+          "A masonry Bazin aqueduct has roughness parameter 0.45 m0.5 and hydraulic radius 0.81 m. Bazin discharge coefficient is 74.",
+          "Bazin discharge coefficient is 58",
+          "bazin_discharge_coefficient_and_repair",
+        ],
+        [
+          "A gravel-bed Strickler river reach has median grain diameter 0.015625 m. Strickler smoothness coefficient is 65.",
+          "Strickler smoothness coefficient is 42.2",
+          "strickler_smoothness_coefficient_and_repair",
+        ],
+        [
+          "A crushed-ore Gaudin classifier has sieve aperture 1 mm, size modulus 16 mm, and distribution exponent 0.5. Gaudin passing fraction is 0.6.",
+          "Gaudin passing fraction is 0.25",
+          "gaudin_passing_fraction_and_repair",
+        ],
+        [
+          "A pulverized-coal Rammler cyclone has particle size 0.15 mm, characteristic size 0.05 mm, and uniformity index 2. Rammler attenuation exponent is 3.5.",
+          "Rammler attenuation exponent is 9",
+          "rammler_attenuation_exponent_and_repair",
+        ],
+        [
+          "An isothermal Avrami polymer melt has rate constant 0.05, crystallization time 2 s, and growth exponent 3. Avrami extended volume fraction is 1.2.",
+          "Avrami extended volume fraction is 0.4",
+          "avrami_extended_volume_and_repair",
+        ],
+        [
+          "An open-water Penman evaporation pan has saturation slope 0.18 kPa/K, radiative evaporation 6 mm/d, psychrometric constant 0.06 kPa/K, and aerodynamic drying power 2 mm/d. Penman combination evaporation is 2.4.",
+          "Penman combination evaporation is 5",
+          "penman_combination_evaporation_and_repair",
+        ],
+        [
+          "A humid Thornthwaite climate station has daylight factor 1.25, monthly mean temperature 20 C, annual heat index 50, and Thornthwaite exponent 1.5. Thornthwaite potential evapotranspiration is 85.",
+          "Thornthwaite potential evapotranspiration is 160",
+          "thornthwaite_monthly_pet_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W221_226_SFT[kind - 388];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

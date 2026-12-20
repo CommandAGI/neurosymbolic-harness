@@ -3174,6 +3174,166 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\bbudyko\s+dryness\s+index\b/i.test(lo)) {
+    const rM = /\bradiation\s+(\d+(?:\.\d+)?)\s*mj\/m2\b/i.exec(prompt);
+    const lM = /\bheat\s+(\d+(?:\.\d+)?)\s*mj\/kg\b/i.exec(prompt);
+    const pM = /\bprecipitation\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    if (rM && lM && pM) {
+      const bv = Number((Number(rM[1]) / (Number(lM[1]) * Number(pM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:budyko_dryness_index",
+        answer: `Analyzing **Budyko Catchment Radiative Dryness Index**:\n\n• **Budyko Index ($\\Phi_B = R_n / (L_v P)$):** **${bv}**`,
+      };
+    }
+  }
+  if (/\bpriestley[-\s]+taylor\s+(?:evaporation|evapotranspiration)\b/i.test(lo)) {
+    const aM = /\balpha(?:\s+coefficient)?\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dM = /\bslope\s+(\d+(?:\.\d+)?)\s*kpa\/k\b/i.exec(prompt);
+    const gM = /\bconstant\s+(\d+(?:\.\d+)?)\s*kpa\/k\b/i.exec(prompt);
+    const qM = /\b(?:equivalent|radiation|energy)\s+(\d+(?:\.\d+)?)\s*mm\/d\b/i.exec(prompt);
+    if (aM && dM && gM && qM) {
+      const pv = Number(((Number(aM[1]) * Number(dM[1]) * Number(qM[1])) / (Number(dM[1]) + Number(gM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:priestley_taylor_evaporation",
+        answer: `Analyzing **Priestley-Taylor Equilibrium Evapotranspiration Rate**:\n\n• **Evaporation Rate ($ET_{PT} = \\alpha [\\Delta/(\\Delta+\\gamma)] Q_{\\text{eq}}$):** **${pv} mm/d**`,
+      };
+    }
+  }
+  if (/\bgreen[-\s]+ampt\s+infiltration\s+rate\b/i.test(lo)) {
+    const kM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*mm\/hr\b/i.exec(prompt);
+    const pM = /\bhead\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const tM = /\bdeficit\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const fM = /\bdepth\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    if (kM && pM && tM && fM) {
+      const gv = Number((Number(kM[1]) * (1 + (Number(pM[1]) * Number(tM[1])) / Number(fM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:green_ampt_infiltration",
+        answer: `Analyzing **Green-Ampt Wetting-Front Infiltration Rate**:\n\n• **Infiltration Rate ($f = K_s (1 + \\psi\\Delta\\theta / F)$):** **${gv} mm/hr**`,
+      };
+    }
+  }
+  if (/\bphilip\s+cumulative\s+infiltration\b/i.test(lo)) {
+    const sM = /\bsorptivity\s+(\d+(?:\.\d+)?)\s*mm\/hr0\.5\b/i.exec(prompt);
+    const aM = /\btransmissivity\s+(\d+(?:\.\d+)?)\s*mm\/hr\b/i.exec(prompt);
+    const tM = /\bduration\s+(\d+(?:\.\d+)?)\s*hr\b/i.exec(prompt);
+    if (sM && aM && tM) {
+      const pv = Number((Number(sM[1]) * Math.sqrt(Number(tM[1])) + Number(aM[1]) * Number(tM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:philip_infiltration",
+        answer: `Analyzing **Philip Two-Term Vadose Cumulative Infiltration**:\n\n• **Cumulative Infiltration ($I = S\\sqrt{t} + A t$):** **${pv} mm**`,
+      };
+    }
+  }
+  if (/\bholtan\s+infiltration\s+rate\b/i.test(lo)) {
+    const fcM = /\bsteady\s+infiltration\s+(\d+(?:\.\d+)?)\s*mm\/hr\b/i.exec(prompt);
+    const avM = /\bindex\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const saM = /\bstorage\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const nM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (fcM && avM && saM && nM) {
+      const hv = Number((Number(fcM[1]) + Number(avM[1]) * Math.pow(Number(saM[1]), Number(nM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:holtan_infiltration",
+        answer: `Analyzing **Holtan Available-Storage Soil Infiltration Rate**:\n\n• **Infiltration Rate ($f = f_c + a_v S_a^n$):** **${hv} mm/hr**`,
+      };
+    }
+  }
+  if (/\bbazin\s+(?:discharge|roughness)\s+coefficient\b/i.test(lo)) {
+    const gM = /\bparameter\s+(\d+(?:\.\d+)?)\s*m0\.5\b/i.exec(prompt);
+    const rM = /\bradius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (gM && rM) {
+      const bv = Number((87 / (1 + Number(gM[1]) / Math.sqrt(Number(rM[1])))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:bazin_discharge_coefficient",
+        answer: `Analyzing **Bazin Open-Channel Discharge Coefficient**:\n\n• **Bazin Coefficient ($C = 87 / (1 + \\gamma_B / \\sqrt{R_h})$):** **${bv}**`,
+      };
+    }
+  }
+  if (/\bstrickler\s+(?:smoothness|roughness)\s+coefficient\b/i.test(lo)) {
+    const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    if (dM) {
+      const sv = Number((21.1 / Math.pow(Number(dM[1]), 1 / 6)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:strickler_smoothness_coefficient",
+        answer: `Analyzing **Strickler Gravel-Bed Hydraulic Smoothness Coefficient**:\n\n• **Strickler Coefficient ($K_{st} = 21.1 / d_{50}^{1/6}$):** **${sv}**`,
+      };
+    }
+  }
+  if (/\bgaudin\s+(?:passing|undersize)\s+fraction\b/i.test(lo)) {
+    const dM = /\baperture\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const kM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const mM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (dM && kM && mM) {
+      const gv = Number(Math.pow(Number(dM[1]) / Number(kM[1]), Number(mM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:gaudin_passing_fraction",
+        answer: `Analyzing **Gaudin-Schuhmann Comminution Undersize Passing Fraction**:\n\n• **Passing Fraction ($Y = (d / k_{\\text{mod}})^m$):** **${gv}**`,
+      };
+    }
+  }
+  if (/\brammler\s+attenuation\s+exponent\b/i.test(lo)) {
+    const dpM = /\bparticle\s+size\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const dcM = /\bcharacteristic\s+size\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const nM = /\bindex\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (dpM && dcM && nM) {
+      const rv = Number(Math.pow(Number(dpM[1]) / Number(dcM[1]), Number(nM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:rammler_attenuation_exponent",
+        answer: `Analyzing **Rosin-Rammler Pulverized Particle Attenuation Exponent**:\n\n• **Attenuation Exponent ($X = (d_p / d_{63})^n$):** **${rv}**`,
+      };
+    }
+  }
+  if (/\bavrami\s+extended\s+volume(?:\s+fraction)?\b/i.test(lo)) {
+    const kM = /\bconstant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const tM = /\btime\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+    const nM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (kM && tM && nM) {
+      const av = Number((Number(kM[1]) * Math.pow(Number(tM[1]), Number(nM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:avrami_extended_volume",
+        answer: `Analyzing **Avrami Isothermal Extended Crystallization Volume Fraction**:\n\n• **Extended Volume Fraction ($X_{\\text{ext}} = k t^n$):** **${av}**`,
+      };
+    }
+  }
+  if (/\bpenman\s+combination\s+evaporation\b/i.test(lo)) {
+    const dM = /\bslope\s+(\d+(?:\.\d+)?)\s*kpa\/k\b/i.exec(prompt);
+    const rM = /\bradiative\s+evaporation\s+(\d+(?:\.\d+)?)\s*mm\/d\b/i.exec(prompt);
+    const gM = /\bconstant\s+(\d+(?:\.\d+)?)\s*kpa\/k\b/i.exec(prompt);
+    const aM = /\bpower\s+(\d+(?:\.\d+)?)\s*mm\/d\b/i.exec(prompt);
+    if (dM && rM && gM && aM) {
+      const pv = Number(
+        ((Number(dM[1]) * Number(rM[1]) + Number(gM[1]) * Number(aM[1])) / (Number(dM[1]) + Number(gM[1]))).toFixed(4),
+      );
+      return {
+        handled: true,
+        route: "general:penman_combination_evaporation",
+        answer: `Analyzing **Penman Combination Radiative-Aerodynamic Evaporation**:\n\n• **Penman Evaporation ($E = (\\Delta E_r + \\gamma E_a) / (\\Delta + \\gamma)$):** **${pv} mm/d**`,
+      };
+    }
+  }
+  if (/\bthornthwaite\s+potential\s+evapotranspiration\b/i.test(lo)) {
+    const fM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const tM = /\btemperature\s+(\d+(?:\.\d+)?)\s*c\b/i.exec(prompt);
+    const iM = /\bindex\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const aM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (fM && tM && iM && aM) {
+      const tv = Number((16 * Number(fM[1]) * Math.pow((10 * Number(tM[1])) / Number(iM[1]), Number(aM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:thornthwaite_pet",
+        answer: `Analyzing **Thornthwaite Monthly Potential Evapotranspiration**:\n\n• **Monthly PET ($PET = 16 f_{\\text{day}} (10 T / I)^a$):** **${tv} mm**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

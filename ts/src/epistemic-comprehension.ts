@@ -413,6 +413,18 @@ export interface ComprehensionProbeResult {
     | "chezy_open_channel_uniform_velocity_conservation"
     | "rittinger_comminution_surface_energy_conservation"
     | "scheil_gulliver_solidification_solute_conservation"
+    | "budyko_radiative_dryness_index_conservation"
+    | "priestley_taylor_equilibrium_evaporation_conservation"
+    | "green_ampt_wetting_front_infiltration_rate_conservation"
+    | "philip_two_term_sorptive_infiltration_conservation"
+    | "holtan_available_storage_infiltration_rate_conservation"
+    | "bazin_open_channel_discharge_coefficient_conservation"
+    | "strickler_gravel_bed_smoothness_coefficient_conservation"
+    | "gaudin_schuhmann_comminution_passing_fraction_conservation"
+    | "rammler_pulverized_particle_attenuation_exponent_conservation"
+    | "avrami_isothermal_extended_volume_fraction_conservation"
+    | "penman_combination_evaporation_balance_conservation"
+    | "thornthwaite_monthly_potential_evapotranspiration_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -10110,6 +10122,368 @@ export class EpistemicComprehensionEngine {
             relation: `ScheilSpec:${kSc},${c0Sc},${fsSc}`,
             object: `Scheil(k=${kSc}, C_0=${c0Sc}, f_s=${fsSc})`,
             numericValue: scVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #389: Budyko Catchment Radiative Dryness Index (`Phi_B = R_n / (L_v * P)`)
+      const budykoM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?temperate\s+budyko\s+river\s+basin\s+has\s+net\s+radiation\s+(\d+(?:\.\d+)?)\s*mj\/m2,\s*vaporization\s+heat\s+(\d+(?:\.\d+)?)\s*mj\/kg,\s*and\s+annual\s+precipitation\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(
+            sClean,
+          )
+        : null;
+      if (budykoM) {
+        const rnBu = Number(budykoM[1]);
+        const lvBu = Number(budykoM[2]);
+        const pBu = Number(budykoM[3]);
+        if (rnBu > 0 && lvBu > 0 && pBu > 0) {
+          const buIdx = rnBu / (lvBu * pBu);
+          definedInText["temperate budyko river basin"] = "Water-energy-coupled Budyko hydroclimatic river basin";
+          definedInText["budyko dryness index"] = "Budyko radiative aridity index R_n / (L_v * P)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "temperate budyko river basin",
+            relation: `BudykoSpec:${rnBu},${lvBu},${pBu}`,
+            object: `Budyko(R_n=${rnBu}, L_v=${lvBu}, P=${pBu})`,
+            numericValue: buIdx,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #390: Priestley-Taylor Equilibrium Evapotranspiration Rate (`ET_PT = alpha * (Delta / (Delta + gamma)) * Q_eq`)
+      const priestleyM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?well[-\s]+watered\s+priestley[-\s]+taylor\s+pasture\s+has\s+alpha\s+coefficient\s+(\d+(?:\.\d+)?),\s*saturation\s+slope\s+(\d+(?:\.\d+)?)\s*kpa\/k,\s*psychrometric\s+constant\s+(\d+(?:\.\d+)?)\s*kpa\/k,\s*and\s+available\s+radiation\s+equivalent\s+(\d+(?:\.\d+)?)\s*mm\/d$/i.exec(
+            sClean,
+          )
+        : null;
+      if (priestleyM) {
+        const alPt = Number(priestleyM[1]);
+        const dlPt = Number(priestleyM[2]);
+        const gmPt = Number(priestleyM[3]);
+        const qPt = Number(priestleyM[4]);
+        if (alPt > 0 && dlPt > 0 && gmPt > 0 && qPt > 0) {
+          const ptVal = (alPt * dlPt * qPt) / (dlPt + gmPt);
+          definedInText["well-watered priestley-taylor pasture"] = "Advection-minimal saturated Priestley-Taylor land surface";
+          definedInText["priestley-taylor evaporation rate"] = "Priestley-Taylor radiation-driven evapotranspiration alpha*(Delta/(Delta+gamma))*Q_eq";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "well-watered priestley-taylor pasture",
+            relation: `PriestleyTaylorSpec:${alPt},${dlPt},${gmPt},${qPt}`,
+            object: `PriestleyTaylor(alpha=${alPt}, Delta=${dlPt}, gamma=${gmPt}, Q=${qPt})`,
+            numericValue: ptVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #391: Green-Ampt Wetting-Front Infiltration Rate (`f_GA = K_s * (1 + psi * dTheta / F)`)
+      const greenAmptM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?sandy[-\s]+loam\s+green[-\s]+ampt\s+soil\s+column\s+has\s+saturated\s+conductivity\s+(\d+(?:\.\d+)?)\s*mm\/hr,\s*suction\s+head\s+(\d+(?:\.\d+)?)\s*mm,\s*moisture\s+deficit\s+(\d+(?:\.\d+)?),\s*and\s+infiltrated\s+depth\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(
+            sClean,
+          )
+        : null;
+      if (greenAmptM) {
+        const ksGa = Number(greenAmptM[1]);
+        const psGa = Number(greenAmptM[2]);
+        const dtGa = Number(greenAmptM[3]);
+        const fGa = Number(greenAmptM[4]);
+        if (ksGa > 0 && psGa > 0 && dtGa > 0 && dtGa < 1 && fGa > 0) {
+          const gaVal = ksGa * (1 + (psGa * dtGa) / fGa);
+          definedInText["sandy-loam green-ampt soil column"] = "Piston wetting-front Green-Ampt porous infiltration column";
+          definedInText["green-ampt infiltration rate"] = "Green-Ampt wetting-front infiltration rate K_s*(1 + psi*dTheta/F)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "sandy-loam green-ampt soil column",
+            relation: `GreenAmptSpec:${ksGa},${psGa},${dtGa},${fGa}`,
+            object: `GreenAmpt(K_s=${ksGa}, psi=${psGa}, dTheta=${dtGa}, F=${fGa})`,
+            numericValue: gaVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #392: Philip Two-Term Vadose Cumulative Infiltration (`I_Ph = S * sqrt(t) + A * t`)
+      const philipM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?ponded\s+philip\s+vadose\s+profile\s+has\s+sorptivity\s+(\d+(?:\.\d+)?)\s*mm\/hr0\.5,\s*hydraulic\s+transmissivity\s+(\d+(?:\.\d+)?)\s*mm\/hr,\s*and\s+ponding\s+duration\s+(\d+(?:\.\d+)?)\s*hr$/i.exec(
+            sClean,
+          )
+        : null;
+      if (philipM) {
+        const sPh = Number(philipM[1]);
+        const aPh = Number(philipM[2]);
+        const tPh = Number(philipM[3]);
+        if (sPh > 0 && aPh >= 0 && tPh > 0) {
+          const phVal = sPh * Math.sqrt(tPh) + aPh * tPh;
+          definedInText["ponded philip vadose profile"] = "Richards-equation two-term Philip unsaturated soil profile";
+          definedInText["philip cumulative infiltration"] = "Philip sorptive-gravitational cumulative infiltration S*sqrt(t) + A*t";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "ponded philip vadose profile",
+            relation: `PhilipSpec:${sPh},${aPh},${tPh}`,
+            object: `Philip(S=${sPh}, A=${aPh}, t=${tPh})`,
+            numericValue: phVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #393: Holtan Available-Storage Soil Infiltration Rate (`f_Ho = f_c + a_v * S_a^n`)
+      const holtanM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?vegetated\s+holtan\s+prairie\s+catchment\s+has\s+steady\s+infiltration\s+(\d+(?:\.\d+)?)\s*mm\/hr,\s*vegetative\s+index\s+(\d+(?:\.\d+)?),\s*available\s+pore\s+storage\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+holtan\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (holtanM) {
+        const fcHl = Number(holtanM[1]);
+        const avHl = Number(holtanM[2]);
+        const saHl = Number(holtanM[3]);
+        const nHl = Number(holtanM[4]);
+        if (fcHl >= 0 && avHl > 0 && saHl > 0 && nHl > 0) {
+          const hlVal = fcHl + avHl * Math.pow(saHl, nHl);
+          definedInText["vegetated holtan prairie catchment"] = "Root-zone storage-controlled Holtan agricultural catchment";
+          definedInText["holtan infiltration rate"] = "Holtan storage-exhaustion infiltration rate f_c + a_v*S_a^n";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "vegetated holtan prairie catchment",
+            relation: `HoltanSpec:${fcHl},${avHl},${saHl},${nHl}`,
+            object: `Holtan(f_c=${fcHl}, a_v=${avHl}, S_a=${saHl}, n=${nHl})`,
+            numericValue: hlVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #394: Bazin Open-Channel Discharge Coefficient (`C_Baz = 87 / (1 + gamma_B / sqrt(R_h))`)
+      const bazinM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?masonry\s+bazin\s+aqueduct\s+has\s+roughness\s+parameter\s+(\d+(?:\.\d+)?)\s*m0\.5\s+and\s+hydraulic\s+radius\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (bazinM) {
+        const gBz = Number(bazinM[1]);
+        const rBz = Number(bazinM[2]);
+        if (gBz >= 0 && rBz > 0) {
+          const bzVal = 87 / (1 + gBz / Math.sqrt(rBz));
+          definedInText["masonry bazin aqueduct"] = "Uniform-flow masonry Bazin hydraulic channel";
+          definedInText["bazin discharge coefficient"] = "Bazin empirical Chezy resistance coefficient 87 / (1 + gamma_B / sqrt(R_h))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "masonry bazin aqueduct",
+            relation: `BazinSpec:${gBz},${rBz}`,
+            object: `Bazin(gamma_B=${gBz}, R_h=${rBz})`,
+            numericValue: bzVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #395: Strickler Gravel-Bed Hydraulic Smoothness Coefficient (`K_Str = 21.1 / d_50^(1/6)`)
+      const stricklerM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?gravel[-\s]+bed\s+strickler\s+river\s+reach\s+has\s+median\s+grain\s+diameter\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (stricklerM) {
+        const dSt = Number(stricklerM[1]);
+        if (dSt > 0) {
+          const stVal = 21.1 / Math.pow(dSt, 1 / 6);
+          definedInText["gravel-bed strickler river reach"] = "Coarse alluvial gravel-bed Strickler open channel";
+          definedInText["strickler smoothness coefficient"] = "Strickler grain-roughness smoothness coefficient 21.1 / d_50^(1/6)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "gravel-bed strickler river reach",
+            relation: `StricklerSpec:${dSt}`,
+            object: `Strickler(d_50=${dSt})`,
+            numericValue: stVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #396: Gaudin-Schuhmann Comminution Passing Fraction (`Y_GS = (d_sieve / d_mod)^m`)
+      const gaudinM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?crushed[-\s]+ore\s+gaudin\s+classifier\s+has\s+sieve\s+aperture\s+(\d+(?:\.\d+)?)\s*mm,\s*size\s+modulus\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+distribution\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (gaudinM) {
+        const dGd = Number(gaudinM[1]);
+        const kGd = Number(gaudinM[2]);
+        const mGd = Number(gaudinM[3]);
+        if (dGd > 0 && kGd >= dGd && mGd > 0) {
+          const gdVal = Math.pow(dGd / kGd, mGd);
+          definedInText["crushed-ore gaudin classifier"] = "Power-law Gaudin-Schuhmann mineral particle-size classifier";
+          definedInText["gaudin passing fraction"] = "Gaudin-Schuhmann cumulative undersize mass fraction (d / k_mod)^m";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "crushed-ore gaudin classifier",
+            relation: `GaudinSpec:${dGd},${kGd},${mGd}`,
+            object: `Gaudin(d=${dGd}, k_mod=${kGd}, m=${mGd})`,
+            numericValue: gdVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #397: Rosin-Rammler Pulverized Particle Attenuation Exponent (`X_RR = (d_p / d_63)^n_RR`)
+      const rammlerM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?pulverized[-\s]+coal\s+rammler\s+cyclone\s+has\s+particle\s+size\s+(\d+(?:\.\d+)?)\s*mm,\s*characteristic\s+size\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+uniformity\s+index\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (rammlerM) {
+        const dpRm = Number(rammlerM[1]);
+        const dcRm = Number(rammlerM[2]);
+        const nRm = Number(rammlerM[3]);
+        if (dpRm > 0 && dcRm > 0 && nRm > 0) {
+          const rmVal = Math.pow(dpRm / dcRm, nRm);
+          definedInText["pulverized-coal rammler cyclone"] = "Weibull-type Rosin-Rammler milled powder separator";
+          definedInText["rammler attenuation exponent"] = "Rosin-Rammler logarithmic oversize attenuation (d_p / d_63)^n";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "pulverized-coal rammler cyclone",
+            relation: `RammlerSpec:${dpRm},${dcRm},${nRm}`,
+            object: `Rammler(d_p=${dpRm}, d_63=${dcRm}, n=${nRm})`,
+            numericValue: rmVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #398: Avrami Isothermal Extended Crystallization Volume Fraction (`X_ext = k_Av * t^n_Av`)
+      const avramiM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?isothermal\s+avrami\s+polymer\s+melt\s+has\s+rate\s+constant\s+(\d+(?:\.\d+)?),\s*crystallization\s+time\s+(\d+(?:\.\d+)?)\s*s,\s*and\s+growth\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (avramiM) {
+        const kAv = Number(avramiM[1]);
+        const tAv = Number(avramiM[2]);
+        const nAv = Number(avramiM[3]);
+        if (kAv > 0 && tAv > 0 && nAv > 0) {
+          const avVal = kAv * Math.pow(tAv, nAv);
+          definedInText["isothermal avrami polymer melt"] = "Nucleation-and-growth Avrami phase-transforming melt";
+          definedInText["avrami extended volume fraction"] = "JMAK Avrami unimpinged extended transformed fraction k * t^n";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "isothermal avrami polymer melt",
+            relation: `AvramiSpec:${kAv},${tAv},${nAv}`,
+            object: `Avrami(k=${kAv}, t=${tAv}, n=${nAv})`,
+            numericValue: avVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #399: Penman Combination Radiative-Aerodynamic Evaporation (`E_Pen = (Delta * E_r + gamma * E_a) / (Delta + gamma)`)
+      const penmanM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?open[-\s]+water\s+penman\s+evaporation\s+pan\s+has\s+saturation\s+slope\s+(\d+(?:\.\d+)?)\s*kpa\/k,\s*radiative\s+evaporation\s+(\d+(?:\.\d+)?)\s*mm\/d,\s*psychrometric\s+constant\s+(\d+(?:\.\d+)?)\s*kpa\/k,\s*and\s+aerodynamic\s+drying\s+power\s+(\d+(?:\.\d+)?)\s*mm\/d$/i.exec(
+            sClean,
+          )
+        : null;
+      if (penmanM) {
+        const dlPn = Number(penmanM[1]);
+        const erPn = Number(penmanM[2]);
+        const gmPn = Number(penmanM[3]);
+        const eaPn = Number(penmanM[4]);
+        if (dlPn > 0 && erPn >= 0 && gmPn > 0 && eaPn >= 0) {
+          const pnVal = (dlPn * erPn + gmPn * eaPn) / (dlPn + gmPn);
+          definedInText["open-water penman evaporation pan"] = "Energy-balance aerodynamic-combination Penman water surface";
+          definedInText["penman combination evaporation"] = "Penman weighted radiative-aerodynamic evaporation (Delta*E_r + gamma*E_a)/(Delta + gamma)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "open-water penman evaporation pan",
+            relation: `PenmanSpec:${dlPn},${erPn},${gmPn},${eaPn}`,
+            object: `Penman(Delta=${dlPn}, E_r=${erPn}, gamma=${gmPn}, E_a=${eaPn})`,
+            numericValue: pnVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #400 (400TH UNIQUE EPISTEMIC FAMILY MILESTONE!): Thornthwaite Monthly Potential Evapotranspiration (`PET = 16 * f_day * (10 * T / I)^a`)
+      const thornthwaiteM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?humid\s+thornthwaite\s+climate\s+station\s+has\s+daylight\s+factor\s+(\d+(?:\.\d+)?),\s*monthly\s+mean\s+temperature\s+(\d+(?:\.\d+)?)\s*c,\s*annual\s+heat\s+index\s+(\d+(?:\.\d+)?),\s*and\s+thornthwaite\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (thornthwaiteM) {
+        const fdTh = Number(thornthwaiteM[1]);
+        const tmTh = Number(thornthwaiteM[2]);
+        const iaTh = Number(thornthwaiteM[3]);
+        const aTh = Number(thornthwaiteM[4]);
+        if (fdTh > 0 && tmTh > 0 && iaTh > 0 && aTh > 0) {
+          const thVal = 16 * fdTh * Math.pow((10 * tmTh) / iaTh, aTh);
+          definedInText["humid thornthwaite climate station"] = "Thermal-efficiency daylight-adjusted Thornthwaite climatological station";
+          definedInText["thornthwaite potential evapotranspiration"] = "Thornthwaite monthly potential evapotranspiration 16*f_day*(10*T/I)^a";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "humid thornthwaite climate station",
+            relation: `ThornthwaiteSpec:${fdTh},${tmTh},${iaTh},${aTh}`,
+            object: `Thornthwaite(f_day=${fdTh}, T=${tmTh}, I=${iaTh}, a=${aTh})`,
+            numericValue: thVal,
             numericUnit: "",
             status: "admitted",
           });
@@ -23013,6 +23387,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "scheil_gulliver_solidification_solute_conservation",
         label: "Scheil-Gulliver solid solute concentration k*C_0*(1-f_s)^(k-1)",
       },
+      {
+        prefix: "BudykoSpec:",
+        subjRe: /\bbudyko\s+dryness\s+index\b/i,
+        unit: "",
+        probeKind: "budyko_radiative_dryness_index_conservation",
+        label: "Budyko radiative dryness index R_n/(L_v*P)",
+      },
+      {
+        prefix: "PriestleyTaylorSpec:",
+        subjRe: /\bpriestley[-\s]+taylor\s+evaporation\s+rate\b/i,
+        unit: "",
+        probeKind: "priestley_taylor_equilibrium_evaporation_conservation",
+        label: "Priestley-Taylor evapotranspiration rate alpha*(Delta/(Delta+gamma))*Q_eq",
+      },
+      {
+        prefix: "GreenAmptSpec:",
+        subjRe: /\bgreen[-\s]+ampt\s+infiltration\s+rate\b/i,
+        unit: "",
+        probeKind: "green_ampt_wetting_front_infiltration_rate_conservation",
+        label: "Green-Ampt wetting-front infiltration rate K_s*(1+psi*dTheta/F)",
+      },
+      {
+        prefix: "PhilipSpec:",
+        subjRe: /\bphilip\s+cumulative\s+infiltration\b/i,
+        unit: "",
+        probeKind: "philip_two_term_sorptive_infiltration_conservation",
+        label: "Philip two-term cumulative infiltration S*sqrt(t)+A*t",
+      },
+      {
+        prefix: "HoltanSpec:",
+        subjRe: /\bholtan\s+infiltration\s+rate\b/i,
+        unit: "",
+        probeKind: "holtan_available_storage_infiltration_rate_conservation",
+        label: "Holtan available-storage infiltration rate f_c+a_v*S_a^n",
+      },
+      {
+        prefix: "BazinSpec:",
+        subjRe: /\bbazin\s+discharge\s+coefficient\b/i,
+        unit: "",
+        probeKind: "bazin_open_channel_discharge_coefficient_conservation",
+        label: "Bazin open-channel discharge coefficient 87/(1+gamma_B/sqrt(R_h))",
+      },
+      {
+        prefix: "StricklerSpec:",
+        subjRe: /\bstrickler\s+smoothness\s+coefficient\b/i,
+        unit: "",
+        probeKind: "strickler_gravel_bed_smoothness_coefficient_conservation",
+        label: "Strickler gravel-bed smoothness coefficient 21.1/d_50^(1/6)",
+      },
+      {
+        prefix: "GaudinSpec:",
+        subjRe: /\bgaudin\s+passing\s+fraction\b/i,
+        unit: "",
+        probeKind: "gaudin_schuhmann_comminution_passing_fraction_conservation",
+        label: "Gaudin-Schuhmann cumulative passing fraction (d/k_mod)^m",
+      },
+      {
+        prefix: "RammlerSpec:",
+        subjRe: /\brammler\s+attenuation\s+exponent\b/i,
+        unit: "",
+        probeKind: "rammler_pulverized_particle_attenuation_exponent_conservation",
+        label: "Rosin-Rammler oversize attenuation exponent (d_p/d_63)^n",
+      },
+      {
+        prefix: "AvramiSpec:",
+        subjRe: /\bavrami\s+extended\s+volume\s+fraction\b/i,
+        unit: "",
+        probeKind: "avrami_isothermal_extended_volume_fraction_conservation",
+        label: "Avrami unimpinged extended volume fraction k*t^n",
+      },
+      {
+        prefix: "PenmanSpec:",
+        subjRe: /\bpenman\s+combination\s+evaporation\b/i,
+        unit: "",
+        probeKind: "penman_combination_evaporation_balance_conservation",
+        label: "Penman combination evaporation (Delta*E_r+gamma*E_a)/(Delta+gamma)",
+      },
+      {
+        prefix: "ThornthwaiteSpec:",
+        subjRe: /\bthornthwaite\s+potential\s+evapotranspiration\b/i,
+        unit: "",
+        probeKind: "thornthwaite_monthly_potential_evapotranspiration_conservation",
+        label: "Thornthwaite monthly potential evapotranspiration 16*f_day*(10*T/I)^a",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -29494,6 +29952,138 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_scheil_liquid_fraction_query",
         answer: `**${flSc}** — remaining interdendritic liquid fraction $f_L = 1 - f_s = \\mathbf{${flSc}}$.`,
+      };
+    }
+
+    const budykoAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BudykoSpec:"));
+    if (budykoAdm && /\bbudyko\s+precipitation\s+energy\s+equivalent\b/i.test(lo)) {
+      const partsBu = budykoAdm.relation.slice("BudykoSpec:".length).split(",").map(Number);
+      const eqBu = Number((partsBu[1] * partsBu[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_budyko_precip_energy_query",
+        answer: `**${eqBu} MJ/m2** — latent energy equivalent of annual precipitation $L_v P = \\mathbf{${eqBu}\\text{ MJ/m}^2}$.`,
+      };
+    }
+
+    const priestleyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PriestleyTaylorSpec:"));
+    if (priestleyAdm && /\bpriestley[-\s]+taylor\s+equilibrium\s+fraction\b/i.test(lo)) {
+      const partsPt = priestleyAdm.relation.slice("PriestleyTaylorSpec:".length).split(",").map(Number);
+      const frPt = Number((partsPt[1] / (partsPt[1] + partsPt[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_priestley_equilibrium_fraction_query",
+        answer: `**${frPt}** — Clausius-Clapeyron Bowen equilibrium partitioning $\\Delta / (\\Delta + \\gamma) = \\mathbf{${frPt}}$.`,
+      };
+    }
+
+    const greenAmptAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GreenAmptSpec:"));
+    if (greenAmptAdm && /\bgreen[-\s]+ampt\s+capillary\s+drive\b/i.test(lo)) {
+      const partsGa = greenAmptAdm.relation.slice("GreenAmptSpec:".length).split(",").map(Number);
+      const cdGa = Number((partsGa[1] * partsGa[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_green_ampt_capillary_drive_query",
+        answer: `**${cdGa} mm** — wetting-front matric capillary storage potential $\\psi \\Delta\\theta = \\mathbf{${cdGa}\\text{ mm}}$.`,
+      };
+    }
+
+    const philipAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PhilipSpec:"));
+    if (philipAdm && /\bphilip\s+sorptive\s+component\b/i.test(lo)) {
+      const partsPh = philipAdm.relation.slice("PhilipSpec:".length).split(",").map(Number);
+      const spPh = Number((partsPh[0] * Math.sqrt(partsPh[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_philip_sorptive_component_query",
+        answer: `**${spPh} mm** — capillary sorptivity contribution $S\\sqrt{t} = \\mathbf{${spPh}\\text{ mm}}$.`,
+      };
+    }
+
+    const holtanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HoltanSpec:"));
+    if (holtanAdm && /\bholtan\s+storage\s+enhancement\b/i.test(lo)) {
+      const partsHl = holtanAdm.relation.slice("HoltanSpec:".length).split(",").map(Number);
+      const enhHl = Number((partsHl[1] * Math.pow(partsHl[2], partsHl[3])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_holtan_storage_enhancement_query",
+        answer: `**${enhHl} mm/hr** — unfilled pore-storage infiltration boost $a_v S_a^n = \\mathbf{${enhHl}\\text{ mm/hr}}$.`,
+      };
+    }
+
+    const bazinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BazinSpec:"));
+    if (bazinAdm && /\bbazin\s+relative\s+roughness\s+term\b/i.test(lo)) {
+      const partsBz = bazinAdm.relation.slice("BazinSpec:".length).split(",").map(Number);
+      const relBz = Number((partsBz[0] / Math.sqrt(partsBz[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_bazin_relative_roughness_query",
+        answer: `**${relBz}** — dimensionless wall-roughness ratio $\\gamma_B / \\sqrt{R_h} = \\mathbf{${relBz}}$.`,
+      };
+    }
+
+    const stricklerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StricklerSpec:"));
+    if (stricklerAdm && /\bstrickler\s+sixth[-\s]+root\s+grain\s+scale\b/i.test(lo)) {
+      const partsSt = stricklerAdm.relation.slice("StricklerSpec:".length).split(",").map(Number);
+      const srSt = Number(Math.pow(partsSt[0], 1 / 6).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_strickler_grain_scale_query",
+        answer: `**${srSt}** — sixth-root median bed-grain roughness factor $d_{50}^{1/6} = \\mathbf{${srSt}}$.`,
+      };
+    }
+
+    const gaudinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GaudinSpec:"));
+    if (gaudinAdm && /\bgaudin\s+retained\s+oversize\s+fraction\b/i.test(lo)) {
+      const partsGd = gaudinAdm.relation.slice("GaudinSpec:".length).split(",").map(Number);
+      const retGd = Number((1 - Math.pow(partsGd[0] / partsGd[1], partsGd[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_gaudin_oversize_fraction_query",
+        answer: `**${retGd}** — cumulative retained oversize mass fraction $1 - (d / k_{\\text{mod}})^m = \\mathbf{${retGd}}$.`,
+      };
+    }
+
+    const rammlerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RammlerSpec:"));
+    if (rammlerAdm && /\brammler\s+normalized\s+size\s+ratio\b/i.test(lo)) {
+      const partsRm = rammlerAdm.relation.slice("RammlerSpec:".length).split(",").map(Number);
+      const ratRm = Number((partsRm[0] / partsRm[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_rammler_size_ratio_query",
+        answer: `**${ratRm}** — normalized Rosin-Rammler particle-to-characteristic size ratio $d_p / d_{63} = \\mathbf{${ratRm}}$.`,
+      };
+    }
+
+    const avramiAdm = latest.admittedClaims.find((c) => c.relation.startsWith("AvramiSpec:"));
+    if (avramiAdm && /\bavrami\s+time\s+power\s+factor\b/i.test(lo)) {
+      const partsAv = avramiAdm.relation.slice("AvramiSpec:".length).split(",").map(Number);
+      const tpAv = Number(Math.pow(partsAv[1], partsAv[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_avrami_time_power_query",
+        answer: `**${tpAv}** — isothermal Avrami growth-time power $t^n = \\mathbf{${tpAv}}$.`,
+      };
+    }
+
+    const penmanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PenmanSpec:"));
+    if (penmanAdm && /\bpenman\s+aerodynamic\s+weight\b/i.test(lo)) {
+      const partsPn = penmanAdm.relation.slice("PenmanSpec:".length).split(",").map(Number);
+      const wtPn = Number((partsPn[2] / (partsPn[0] + partsPn[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_penman_aerodynamic_weight_query",
+        answer: `**${wtPn}** — psychrometric aerodynamic combination weight $\\gamma / (\\Delta + \\gamma) = \\mathbf{${wtPn}}$.`,
+      };
+    }
+
+    const thornthwaiteAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ThornthwaiteSpec:"));
+    if (thornthwaiteAdm && /\bthornthwaite\s+scaled\s+thermal\s+ratio\b/i.test(lo)) {
+      const partsTh = thornthwaiteAdm.relation.slice("ThornthwaiteSpec:".length).split(",").map(Number);
+      const trTh = Number(((10 * partsTh[1]) / partsTh[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_thornthwaite_thermal_ratio_query",
+        answer: `**${trTh}** — dimensionless Thornthwaite monthly thermal base $10 T / I = \\mathbf{${trTh}}$.`,
       };
     }
 

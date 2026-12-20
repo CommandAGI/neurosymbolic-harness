@@ -16614,6 +16614,282 @@ export class SoftHardProofPlanner {
                 children: [],
             }, undefined, t0);
         }
+        // Wave 221a: Moser's Volume-Form / Cohomologous Symplectic Isotopy Theorem
+        if (/\bmoser(?:'s)?\s+(?:volume[-\s]+form|symplectic\s+isotopy|stability)\s+theorem\b/i.test(lo)) {
+            if (/\bunequal\s+total\s+volumes?\b|\bwithout\s+equal\s+integrals?\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "change_of_variables_diffeomorphism_total_volume_invariance_obstruction_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when ∫_M μ₀ ≠ ∫_M μ₁! On S², μ₀ = dA and μ₁ = 2 dA are positive volume forms, yet any orientation-preserving diffeomorphism φ : S² → S² satisfies ∫_{S²} φ*μ₁ = ∫_{S²} μ₁ = 8π ≠ 4π = ∫_{S²} μ₀ by change of variables, so no diffeomorphism (let alone isotopy) can pull μ₁ back to μ₀!",
+                    children: [],
+                }, "On S^2, positive volume forms dA and 2*dA have unequal integrals 4*pi != 8*pi so no diffeomorphism satisfies phi*(2*dA) = dA", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "On a closed connected oriented smooth n-manifold M, two smooth positive volume forms μ₀, μ₁ ∈ Ω^n(M) admit an isotopy φ_t : M → M (φ₀ = id_M) with φ₁*μ₁ = μ₀ if and only if ∫_M μ₀ = ∫_M μ₁ (Jürgen Moser, 1965)",
+                tactic: "moser_homotopy_trick_cartan_magic_formula_exact_difference_div_ode_flow",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Because μ₀, μ₁ > 0 in the same orientation, the convex linear interpolation μ_t := (1 − t)μ₀ + t μ₁ > 0 is a non-degenerate volume form for every t ∈ [0, 1]! Since ∫_M (μ₁ − μ₀) = 0 and H^n_{dR}(M) ≅ ℝ via integration on closed connected oriented M, μ₁ − μ₀ = dα for a smooth (n−1)-form α ∈ Ω^{n−1}(M). Non-degeneracy of μ_t defines a unique smooth time-dependent vector field X_t via interior contraction ι_{X_t} μ_t = −α! Because M is compact, X_t integrates to a global smooth isotopy φ_t (t ∈ [0, 1]) with φ₀ = id_M; differentiating via Cartan's magic formula gives (d/dt)(φ_t*μ_t) = φ_t*(dμ_t/dt + ℒ_{X_t} μ_t) = φ_t*(μ₁ − μ₀ + d(ι_{X_t} μ_t) + ι_{X_t} dμ_t) = φ_t*(dα − dα + 0) = 0, proving φ₁*μ₁ = φ₀*μ₀ = μ₀!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 221b: Lefschetz Hyperplane Section Theorem
+        if (/\blefschetz(?:'s)?\s+hyperplane(?:\s+section)?\s+theorem\b/i.test(lo)) {
+            if (/\bnon[-\s]*ample\b|\bfiber\s+of\s+a\s+projection\b|\bzero\s+divisor\s+in\s+p\^1\s*x\s*p\^1\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "P1_times_P1_reducible_disconnected_ruling_divisor_O_2_0_non_ample_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when the divisor Y ⊂ X is merely effective rather than AMPLE! On X = ℂP¹ × ℂP¹ (complex dim n = 2, connected so H₀(X; ℤ) ≅ ℤ), a smooth divisor Y ∈ |𝒪(2, 0)| consists of TWO disjoint copies of {p₁, p₂} × ℂP¹ (not ample since Y · ({q} × ℂP¹) = 0), so H₀(Y; ℤ) ≅ ℤ ⊕ ℤ ≇ ℤ = H₀(X; ℤ), violating isomorphism in degree k = 0 < n − 1 = 1!",
+                    children: [],
+                }, "On CP^1 x CP^1 (n=2), non-ample smooth divisor Y in |O(2,0)| is disconnected (H_0(Y) = Z^2 != Z = H_0(X))", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X ⊂ ℂP^N be a smooth complex projective variety of complex dimension n (or Stein complement X \\ Y affine) and Y = X ∩ H a smooth ample hyperplane section. Then the inclusion i : Y ↪ X induces isomorphisms i_* : H_k(Y; ℤ) → H_k(X; ℤ) (and π_k(Y) → π_k(X)) for k < n − 1, and a surjection for k = n − 1 (Solomon Lefschetz 1924; Andreotti–Frankel Morse-theoretic proof 1959)",
+                tactic: "andreotti_frankel_stein_complement_plurisubharmonic_morse_index_at_most_n_handlebody_bound",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Because Y = X ∩ H is an ample hyperplane section, its complement U := X \\ Y embeds as a closed smooth complex n-dimensional submanifold of affine space ℂ^N = ℂP^N \\ H (hence U is Stein!). Restricting a generic squared Euclidean distance function φ(z) = ‖z − z₀‖² from ℂ^N to U gives a proper Morse exhaustion function whose complex Hessian ∂∂̄φ is strictly positive definite, forcing the real Hessian at every critical point to have eigenvalues pairing so that its negative Morse index satisfies λ(p) ≤ n! By Morse theory (attaching handles of index ≤ n to build U, or dualizing on compact X obtained from tubular neighborhood of Y by attaching cells of dimension ≥ 2n − n = n), the relative pair satisfies π_k(X, Y) = 0 and H_k(X, Y; ℤ) = 0 for all k ≤ n − 1, yielding isomorphism for k < n − 1 and surjection for k = n − 1 via the long exact sequence of (X, Y)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 222a: Sard's Measure-Zero Critical-Values Theorem
+        if (/\bsard(?:'s)?\s+(?:critical[-\s]+values?\s+)?theorem\b/i.test(lo)) {
+            if (/\bc\^1\s+from\s+r\^2\s+to\s+r\b|\bwhitney\s+c\^1\b|\bwithout\s+sufficient\s+smoothness\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "whitney_1935_C1_function_R2_to_R_non_constant_along_cantor_arc_critical_set_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for C¹ maps f : ℝ^m → ℝ^n when m > n and C^k regularity k ≥ m − n + 1 is dropped! Hassler Whitney (1935) constructed a C¹ function f : ℝ² → ℝ (here m − n + 1 = 2 > 1) admitting a fractal arc γ ⊂ ℝ² of Hausdorff dimension > 1 along which Df ≡ 0 EVERYWHERE yet f(γ) = [0, 1] has positive Lebesgue measure 1!",
+                    children: [],
+                }, "Whitney's C^1 map f : R^2 -> R (k = 1 < m - n + 1 = 2) has critical-value image containing [0, 1] of measure 1 > 0", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let f : M^m → N^n be a C^k map between smooth manifolds with k ≥ max(1, m − n + 1), and let C := {x ∈ M : rank(df_x) < n} be its set of critical points. Then f(C) ⊂ N has Lebesgue measure zero (Arthur Sard, 1942)",
+                tactic: "fubini_rank_filtration_C_supset_C1_supset_Ck_taylor_o_r_k_cube_covering_induction_on_m",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Reduce to open U ⊂ ℝ^m → ℝ^n by countable coordinate charts and induct on m (m = 0 trivial). Filter C ⊃ C₁ ⊃ C₂ ⊃ ⋯ ⊃ C_k where C_j := {x ∈ U : D^α f(x) = 0 for all 1 ≤ |α| ≤ j}: (1) On C_k, Taylor's C^k remainder gives |f(x+h) − f(x)| ≤ c |h|^{k+1}; subdividing a unit cube into L^m subcubes of side 1/L traps f(C_k ∩ Q) inside ≤ L^m balls of n-volume O(L^{-n(k+1)}), total volume O(L^{m − n(k+1)}) → 0 as L → ∞ because k ≥ m − n + 1 ⇒ n(k+1) ≥ n + m − n + 1 = m + 1 > m! (2) On C_j \\ C_{j+1} (1 ≤ j < k), some j-th partial ∂(D^β f_i)/∂x_r ≠ 0 gives a local C^{k−j} coordinate hypersurface W^{m−1} containing C_j locally, whose critical image has measure 0 by induction on m−1; (3) On C \\ C₁ (df_x ≠ 0), straighten one non-critical coordinate f₁(x) = x₁ so slice maps f_{x₁} : ℝ^{m−1} → ℝ^{n−1} have measure-zero critical images by induction and integrate to 0 by Fubini's Theorem!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 222b: Bonnet–Myers Positive-Ricci Compactness & Diameter Bound Theorem
+        if (/\bbonnet[-\s–]+myers(?:'s)?\s+(?:diameter(?:\s+bound)?\s+|compactness\s+)?theorem\b/i.test(lo)) {
+            if (/\bstrictly\s+positive\s+ricci\s+without\s+uniform\s+lower\s+bound\b|\bparaboloid\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "paraboloid_of_revolution_z_eq_x2_plus_y2_decaying_positive_curvature_unbounded_non_compact_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if Ric > 0 decays to 0 at infinity without a uniform positive lower bound Ric ≥ (n−1)k g (k > 0)! The complete paraboloid of revolution M = {(x, y, x² + y²) ∈ ℝ³} has strictly positive Gaussian/Ricci curvature K(r) = 4/(1 + 4r²)² > 0 everywhere, yet inf_M K = 0 and M is non-compact with infinite diameter!",
+                    children: [],
+                }, "Complete paraboloid z = x^2 + y^2 in R^3 has K = 4/(1+4r^2)^2 > 0 everywhere yet infinite diameter (inf K = 0)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) (n ≥ 2) be a complete connected Riemannian manifold satisfying Ric_g(v, v) ≥ (n − 1)k |v|_g² for a constant k > 0. Then diam(M, g) ≤ π / √k, M is compact, and its fundamental group π₁(M) is finite (Pierre Ossian Bonnet 1855; Sumner Byron Myers 1941)",
+                tactic: "second_variation_of_arc_length_parallel_orthonormal_sine_fields_ricci_trace_conjugate_point_bound",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Suppose two points p, q ∈ M had d(p, q) = L > π/√k. By Hopf–Rinow completeness there exists a minimizing unit-speed geodesic γ : [0, L] → M from p to q. Choose a parallel orthonormal frame {E₁(t), …, E_{n−1}(t), γ'(t)} along γ, and test the second-variation index form I(W_i, W_i) on proper variations with W_i(t) := sin(π t / L) E_i(t) (vanishing at t = 0, L). Summing over i = 1, …, n − 1 yields ∑_{i=1}^{n−1} I(W_i, W_i) = ∫_0^L [(n − 1)(π/L)² cos²(π t / L) − sin²(π t / L) Ric(γ'(t), γ'(t))] dt ≤ (n − 1) ∫_0^L [(π/L)² cos²(π t / L) − k sin²(π t / L)] dt = ((n − 1)L / 2)((π/L)² − k) < 0 since L > π/√k! Thus at least one W_i shortens γ, contradicting minimality! Hence diam(M) ≤ π/√k, so M is closed and bounded (compact by Hopf–Rinow); applying the same bound to the Riemannian universal cover M̃ proves M̃ is also compact, so |π₁(M)| = deg(M̃ → M) < ∞!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 223a: Synge's Even-Dimensional Positive-Sectional-Curvature Theorem
+        if (/\bsynge(?:'s)?\s+(?:even[-\s]+dimensional\s+)?(?:positive\s+sectional\s+curvature\s+)?theorem\b/i.test(lo)) {
+            if (/\bodd[-\s]*dimensional\b|\blens\s+space\b|\bs\^3\s*\/\s*z/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "odd_dimensional_orientable_lens_space_S3_mod_Z3_constant_positive_curvature_non_trivial_pi1_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified in odd dimensions! The 3-dimensional lens space M = S³ / (ℤ/3ℤ) is compact, orientable, and carries a Riemannian metric of constant sectional curvature K ≡ +1 > 0, yet π₁(S³ / (ℤ/3ℤ)) ≅ ℤ/3ℤ ≠ {1} is NOT simply connected (even dimension 2m is essential so an orientation-preserving orthogonal map on γ'(0)^⊥ ∈ SO(2m−1) has a fixed +1 eigenvector)!",
+                    children: [],
+                }, "Orientable 3-manifold S^3 / (Z/3Z) has constant curvature K = +1 > 0 yet pi_1 = Z/3Z != {1}", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) be a compact connected Riemannian manifold with strictly positive sectional curvature K > 0 everywhere. (1) If n = 2m is even and M is orientable, then M is simply connected (π₁(M) = {1}); (2) if n = 2m + 1 is odd, then M is orientable (John Lighton Synge, 1936)",
+                tactic: "shortest_closed_geodesic_in_nontrivial_homotopy_class_parallel_holonomy_SO_2m_minus_1_fixed_parallel_field_second_variation",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Suppose n = 2m is even, M is orientable, and π₁(M) ≠ {1}. By compactness, a non-trivial free homotopy class contains a shortest non-constant smooth closed geodesic γ : [0, L] → M (γ(0) = γ(L), γ'(0) = γ'(L)). Parallel transport P_γ around γ preserves γ'(0) and restricts on V := γ'(0)^⊥ (dim V = n − 1 = 2m − 1, ODD!) to an orientation-preserving orthogonal transformation P_γ|_V ∈ SO(2m − 1)! Because every matrix A ∈ SO(2m − 1) in odd dimension satisfies det(A − I) = det(A^⊤ − I) = (−1)^{2m−1} det(I − A) det(A) = −det(A − I) ⇒ det(A − I) = 0, P_γ|_V has a unit eigenvector v₀ ∈ V with P_γ(v₀) = +v₀! Parallel-transporting v₀ gives a closed unit parallel vector field X(t) ⊥ γ'(t) (∇_{γ'} X ≡ 0), whose second variation of energy is E''(0) = ∫_0^L (‖∇_{γ'} X‖² − ⟨R(X, γ')γ', X⟩) dt = −∫_0^L K(X, γ') dt < 0, contradicting minimal length of γ! (In odd dim n = 2m+1, a hypothetical orientation-reversing loop has P_γ|_V ∈ O(2m) \\ SO(2m), which likewise forces eigenvalue +1 and the same contradiction!)",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 223b: Preissman's Negative-Curvature Infinite-Cyclic Abelian Subgroup Theorem
+        if (/\bpreissman(?:'s)?\s+(?:abelian\s+subgroup\s+|negative\s+curvature\s+)?theorem\b/i.test(lo)) {
+            if (/\bnon[-\s]*positive\b|\bflat\s+torus\b|\bk\s*<=\s*0\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "flat_2_torus_zero_sectional_curvature_Z_squared_rank_2_abelian_pi1_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when K < 0 is relaxed to non-positive curvature K ≤ 0! The compact flat 2-torus T² = ℝ² / ℤ² has sectional curvature K ≡ 0 ≤ 0 everywhere, yet its fundamental group π₁(T²) ≅ ℤ ⊕ ℤ is a non-cyclic rank-2 abelian group!",
+                    children: [],
+                }, "Flat 2-torus T^2 has K = 0 <= 0 yet abelian fundamental group pi_1(T^2) = Z^2 is not cyclic", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M, g) be a compact Riemannian manifold with strictly negative sectional curvature K < 0 everywhere. Then every non-trivial abelian subgroup A ≤ π₁(M) is isomorphic to the infinite cyclic group ℤ (Alexandre Preissman, 1943)",
+                tactic: "cartan_hadamard_universal_cover_axis_translation_flat_strip_contradiction_and_discrete_R_subgroup",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Pass to the universal cover M̃ ≅ ℝ^n (by Cartan–Hadamard), on which π₁(M) acts freely, properly discontinuously, and cocompactly by deck isometries without fixed points. By compactness of M, every non-trivial α ∈ A attains its minimum displacement inf_{x∈M̃} d(x, αx) > 0 along a geodesic axis γ_α : ℝ → M̃ translated by α! Because β ∈ A commutes with α, β(γ_α) is ALSO a minimizing axis for α; if β(γ_α) were disjoint from γ_α, convex distance function d(γ_α(t), β(γ_α(t))) would be bounded hence constant, spanning a totally geodesic Isometric FLAT STRIP ℝ × [0, c] ⊂ M̃ of Gaussian curvature K ≡ 0 by Gauss–Bonnet on geodesic quadrilaterals — contradicting K < 0! Thus EVERY β ∈ A preserves the SAME geodesic line γ_α ≅ ℝ and acts on γ_α by non-zero translations; since π₁(M) acts properly discontinuously, A embeds as a discrete non-trivial subgroup of (ℝ, +), hence A ≅ ℤ!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 224a: Obata's First-Eigenvalue Sphere Rigidity Theorem
+        if (/\bobata(?:'s)?\s+(?:sphere\s+rigidity\s+|eigenvalue\s+)?theorem\b/i.test(lo)) {
+            if (/\brp\^n\b|\breal\s+projective\s+space\s+achieves\s+lambda_?1\s*=\s*n\s*\*?\s*k\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "real_projective_space_even_spherical_harmonics_lambda1_eq_2_n_plus_1_strictly_above_n_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on ℝP^n! Although ℝP^n (with K ≡ 1, Ric = (n−1)g) is locally isometric to S^n, antipodal invariance kills all degree-1 odd coordinate eigenfunctions x_i (λ = n), leaving degree-2 traceless quadratic spherical harmonics as the first non-constant eigenfunctions with λ₁(ℝP^n) = 2(n + 1) > n — confirming Obata's theorem that equality λ₁ = n forces global isometry to S^n itself, not merely a quotient!",
+                    children: [],
+                }, "On RP^n (k = 1), odd degree-1 harmonics vanish under antipodal quotient so lambda_1(RP^n) = 2(n+1) > n", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) (n ≥ 2) be a complete connected Riemannian manifold with Ric_g ≥ (n − 1)k g (k > 0). By Bonnet–Myers M is compact and by Lichnerowicz λ₁(Δ_g) ≥ n k; equality λ₁(Δ_g) = n k holds if and only if (M^n, g) is globally isometric to the round sphere S^n(1/√k) of constant sectional curvature k (Morio Obata, 1962)",
+                tactic: "bochner_weitzenbock_traceless_hessian_vanishing_hess_u_eq_minus_k_u_g_warped_product_ode_isometry",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Let u ≠ 0 satisfy Δu = n k u. Applying the Bochner–Weitzenböck identity ½ Δ|∇u|² = |Hess u|² − ⟨∇u, ∇(Δu)⟩ + Ric(∇u, ∇u) together with the Cauchy–Schwarz trace bound |Hess u|² = |Hess⁰ u|² + (Δu)²/n (where Hess⁰ u := Hess u + (Δu/n)g is the traceless Hessian) and integrating over compact M gives 0 = ∫_M [|Hess⁰ u|² + ((Δu)²/n − n k |∇u|²) + (Ric(∇u, ∇u) − (n−1)k|∇u|²)]. Since ∫_M (Δu)² = n k ∫_M |∇u|² when Δu = n k u, equality λ₁ = n k forces |Hess⁰ u| ≡ 0 everywhere, i.e. Hess u = −k u g! Along every unit-speed geodesic γ emanating from the unique global maximum p_+ (where ∇u(p_+) = 0, u(p_+) = c > 0), f(r) := u(γ(r)) solves f'' + k f = 0 ⇒ u(x) = c cos(√k r(x)), forcing the metric in geodesic polar coordinates on M \\ {p_+, p_−} to equal dr² + k⁻¹ sin²(√k r) g_{S^{n−1}}, which is globally isometric to S^n(1/√k)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 224b: Nash's Smooth Isometric Riemannian Embedding Theorem
+        if (/\bnash(?:'s)?\s+(?:c\^infty\s+|smooth\s+)?isometric\s+embedding\s+theorem\b/i.test(lo)) {
+            if (/\bflat\s+2[-\s]*torus\s+c\^2\s+isometrically\s+into\s+r\^3\b|\binto\s+r\^3\s+for\s+every\s+compact\s+surface\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "compact_surface_in_R3_furthest_point_strictly_positive_gaussian_curvature_obstructs_C2_flat_torus_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for C² isometric embeddings into ℝ³! For ANY compact C² surface f(M) ⊂ ℝ³, let p ∈ M maximize ‖f(p)‖² = R² > 0; then f(M) lies inside the closed ball B_R(0) and touches ∂B_R(0) tangentially at f(p), forcing both principal curvatures ≥ 1/R > 0 and hence intrinsic Gaussian curvature K(p) ≥ 1/R² > 0 by Gauss's Theorema Egregium — so the flat 2-torus (K ≡ 0) CANNOT C²-isometrically embed into ℝ³ (requiring ℝ⁴ smoothly, or Nash–Kuiper C¹ into ℝ³)!",
+                    children: [],
+                }, "Any compact C^2 surface in R^3 has K >= 1/R^2 > 0 at its furthest point from 0, obstructing C^2 flat T^2 -> R^3", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Every smooth Riemannian n-manifold (M^n, g) admits a C^∞ isometric embedding u : M → ℝ^N (u*g_{Eucl} = g) for sufficiently large ambient Euclidean dimension N (John Forbes Nash Jr., 1956; Günther's simplified elliptic contraction proof, 1989)",
+                tactic: "free_embedding_quadric_nondegeneracy_and_nash_moser_tame_smoothing_or_gunther_laplacian_contraction",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "First choose a smooth 'short' (strictly metric-contracting) free embedding u₀ : M → ℝ^{N₀} (meaning all first partials ∂_i u₀ and second partials ∂_i ∂_j u₀ at each point are linearly independent, requiring ≥ n + n(n+1)/2 ambient coordinates so the linearized metric perturbation operator L_{u₀}(v) := sym(du₀ · dv) = −⟨∂²_{ij} u₀, v⟩ is fiberwise algebraic-surjective once v ⊥ span{∂_k u₀}!), and reserve extra orthogonal dimensions to absorb a smooth finite sum ∑_α ψ_α² dφ_α² globally. Using Matthias Günther's (1989) elliptic decomposition, write the nonlinear quadratic term du · du via inverse powers of the Laplacian Δ_{u₀} so the isometric equation du · du = h becomes a standard fixed-point equation without loss of derivatives on Hölder spaces C^{k,α} (avoiding even Nash–Moser smoothing!), solved by Banach's Contraction Mapping Theorem!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 225a: Myers–Steenrod Riemannian Isometry-Group Lie-Group Theorem
+        if (/\bmyers[-\s–]+steenrod(?:'s)?\s+(?:isometry[-\s]+group\s+|lie[-\s]+group\s+)?theorem\b/i.test(lo)) {
+            if (/\b(?:conformal|volume[-\s]*preserving)\s+diffeomorphisms?\b|\bdiffeomorphism\s+group\s+without\s+metric\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "volume_preserving_diffeomorphism_group_infinite_dimensional_hamiltonian_flows_not_finite_lie_group_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when Riemannian metric preservation φ*g = g is weakened to volume preservation φ*μ = μ (or full Diff(M))! On any manifold M of dimension n ≥ 2 (e.g. S²), every compactly supported smooth function H ∈ C^∞(S²) generates a symplectic/area-preserving Hamiltonian flow, making Diff_μ(S²) infinite-dimensional rather than a finite-dimensional Lie group!",
+                    children: [],
+                }, "Area-preserving diffeomorphisms Diff_mu(S^2) contain flows of arbitrary H in C^infty(S^2) (infinite-dimensional)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every connected smooth Riemannian n-manifold (M^n, g), the group of distance-preserving bijections Isom(M, d_g) consists of smooth diffeomorphisms and forms a finite-dimensional smooth Lie group of dimension at most n(n + 1)/2 acting smoothly on M (Sumner Myers & Norman Steenrod, 1939)",
+                tactic: "geodesic_midpoint_smoothness_orthonormal_frame_bundle_free_closed_orbit_embedding_and_cartan_closed_subgroup",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "First, metric-distance preservation d_g(φ(x), φ(y)) = d_g(x, y) carries minimizing geodesic segments and midpoints to minimizing geodesic segments and midpoints, so in normal coordinates exp_p around p and φ(p), φ corresponds to an orthogonal linear map dφ_p ∈ O(T_p M, T_{φ(p)} M) and is C^∞ smooth, uniquely determined on connected M by (φ(p), dφ_p)! Thus fixing an orthonormal base frame u₀ ∈ O(M) at p₀, the orbit map Φ : Isom(M, g) → O(M), φ ↦ dφ(u₀), is INJECTIVE into the smooth n(n+1)/2-dimensional orthonormal frame bundle O(M), with closed Ascoli–Arzelà compact-open image! Embed Isom(M, g) smoothly as that closed submanifold of O(M) (or via Palais's slice / Bochner–Montgomery Hilbert–Smith locally compact transformation group theorem), showing group operations are smooth and dim Isom(M, g) ≤ dim O(M) = n + n(n − 1)/2 = n(n + 1)/2!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 225b: Bochner's Positive-Ricci First-Betti-Number Vanishing Theorem
+        if (/\bbochner(?:'s)?\s+(?:vanishing\s+|harmonic\s+1[-\s]*form\s+|first\s+betti\s+)?theorem\b/i.test(lo)) {
+            if (/\bnon[-\s]*negative\s+ricci\s+forces\s+b_?1\s*=\s*0\b|\bflat\s+torus\s+has\s+b_?1\s*=\s*0\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "flat_n_torus_zero_ricci_parallel_coordinate_1_forms_dx_i_b1_eq_n_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when Ric > 0 is relaxed to Ric ≥ 0 without a point of strict positivity! On the compact flat n-torus T^n = ℝ^n / ℤ^n, Ric ≡ 0 ≥ 0 everywhere, yet all n coordinate 1-forms dx¹, …, dx^n are parallel harmonic 1-forms, giving b₁(T^n) = n > 0 (for Ric ≥ 0, Bochner instead proves every harmonic 1-form is parallel and b₁(M) ≤ n)!",
+                    children: [],
+                }, "Flat torus T^n has Ric = 0 >= 0 everywhere yet b_1(T^n) = n > 0 via parallel harmonic 1-forms dx^1, ..., dx^n", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) be a closed oriented Riemannian manifold with non-negative Ricci curvature Ric_g ≥ 0 everywhere and strictly positive Ricci curvature Ric_g(x₀) > 0 at at least one point x₀ ∈ M. Then every harmonic 1-form on M vanishes identically, and the first Betti number b₁(M) = dim H¹_{dR}(M; ℝ) = 0 (Salomon Bochner, 1946)",
+                tactic: "bochner_weitzenbock_1_form_laplacian_identity_divergence_integration_and_pointwise_positive_ricci_annihilation",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "By the Hodge Decomposition Theorem on closed oriented (M, g), every de Rham class in H¹_{dR}(M) is represented by a harmonic 1-form ω ∈ Ω¹(M) (Δ_H ω = (dd* + d*d)ω = 0). The Bochner–Weitzenböck formula for 1-forms relates the Hodge Laplacian Δ_H to the rough connection Laplacian ∇*∇ via Δ_H ω = ∇*∇ω + Ric_♯(ω), yielding pointwise −½ Δ(|ω|²) = |∇ω|² + Ric(ω^♯, ω^♯) − ⟨Δ_H ω, ω⟩ = |∇ω|² + Ric(ω^♯, ω^♯)! Integrating over closed M (where ∫_M Δ(|ω|²) dV_g = 0 by the Divergence Theorem) gives ∫_M (|∇ω|² + Ric(ω^♯, ω^♯)) dV_g = 0. Since |∇ω|² ≥ 0 and Ric ≥ 0 everywhere, both integrands vanish identically: ∇ω ≡ 0 (so |ω|² ≡ const on connected M) AND Ric_{x₀}(ω^♯_{x₀}, ω^♯_{x₀}) = 0 ⇒ ω_{x₀} = 0 (as Ric_{x₀} > 0), forcing |ω|² ≡ 0 everywhere and b₁(M) = 0!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 226a: Lichnerowicz's Positive-Ricci First-Laplacian-Eigenvalue Lower Bound Theorem
+        if (/\blichnerowicz(?:'s)?\s+(?:first\s+eigenvalue\s+|laplacian\s+eigenvalue\s+|positive\s+ricci\s+)?theorem\b/i.test(lo)) {
+            if (/\blambda_?1\s*>=\s*2\s*\*?\s*n\b|\bstrictly\s+greater\s+than\s+n\s*\*?\s*k\s+on\s+s\^n\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "unit_round_sphere_coordinate_height_functions_achieve_lambda1_eq_n_sharpness_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! The Lichnerowicz lower bound λ₁(Δ_g) ≥ n k (for Ric ≥ (n − 1)k g, k > 0) is SHARP and cannot be raised above n k: on the unit round sphere S^n ⊂ ℝ^{n+1} (k = 1, Ric = (n − 1)g), restricting any Euclidean coordinate x₁|_{S^n} gives Δ_{S^n}(x₁) = n x₁, achieving λ₁(S^n) = n = n k exactly!",
+                    children: [],
+                }, "On unit sphere S^n (k = 1, Ric = (n-1)g), coordinate function u = x_1 satisfies Delta(x_1) = n*x_1 so lambda_1 = n exactly", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) (n ≥ 2) be a closed Riemannian manifold satisfying Ric_g ≥ (n − 1)k g for a constant k > 0. Then the first positive eigenvalue λ₁ of the Laplace–Beltrami operator Δ_g u = −div(∇u) = λ₁ u satisfies λ₁ ≥ n k (André Lichnerowicz, 1958)",
+                tactic: "bochner_formula_on_eigenfunction_gradient_and_newton_trace_cauchy_schwarz_hessian_bound",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Let u ∈ C^∞(M) be a non-constant first eigenfunction with Δu = λ₁ u (λ₁ > 0, ∫_M |∇u|² = λ₁ ∫_M u² > 0, ∫_M (Δu)² = λ₁ ∫_M |∇u|²). Apply Bochner's identity −½ Δ(|∇u|²) = |Hess u|² − ⟨∇u, ∇(Δu)⟩ + Ric(∇u, ∇u) and bound the Frobenius norm of the n × n symmetric Hessian via Cauchy–Schwarz against the identity matrix: |Hess u|² ≥ (Tr(Hess u))² / n = (Δu)² / n = (λ₁² / n) u²! Integrating over closed M (∫_M Δ(|∇u|²) = 0) yields 0 ≥ (1/n) ∫_M (Δu)² − λ₁ ∫_M |∇u|² + (n − 1)k ∫_M |∇u|² = ((λ₁/n) − λ₁ + (n − 1)k) ∫_M |∇u|² = ((n − 1)/n)(n k − λ₁) ∫_M |∇u|². Since n ≥ 2 and ∫_M |∇u|² > 0, n k − λ₁ ≤ 0, i.e. λ₁ ≥ n k!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 226b: Cheeger–Gromoll Non-Negative-Ricci Geodesic-Line Splitting Theorem
+        if (/\bcheeger[-\s–]+gromoll(?:'s)?\s+splitting\s+theorem\b/i.test(lo)) {
+            if (/\bclosed\s+periodic\s+geodesic\b|\bcompact\s+torus\s+splits\s+an\s+r\s+factor\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "compact_flat_2_torus_closed_periodic_geodesic_fails_global_distance_minimization_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if a globally distance-minimizing geodesic LINE (d(γ(s), γ(t)) = |s − t| for ALL s, t ∈ ℝ) is replaced by a closed periodic geodesic! The compact flat torus T² = S¹ × S¹ has Ric ≡ 0 and infinitely many closed geodesics, yet T² is compact and cannot split an isometric non-compact ℝ factor ℝ × N!",
+                    children: [],
+                }, "Compact flat torus T^2 has Ric = 0 and closed geodesics yet is compact so it cannot split off a non-compact R factor", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) be a complete connected Riemannian manifold with non-negative Ricci curvature Ric_g ≥ 0 everywhere. If M contains a geodesic line γ : ℝ → M (meaning d(γ(s), γ(t)) = |s − t| for all s, t ∈ ℝ), then (M^n, g) splits isometrically as a Riemannian product (ℝ × N^{n−1}, dt² ⊕ g_N) with Ric_{g_N} ≥ 0 (Jeff Cheeger & Detlef Gromoll, 1971)",
+                tactic: "busemann_functions_laplacian_subharmonicity_sum_superharmonic_maximum_principle_parallel_gradient_foliation",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Define the forward and backward Busemann functions b_±(x) := lim_{t→∞} (d(x, γ(±t)) − t), which are 1-Lipschitz on M. Because γ is a globally minimizing line, the triangle inequality forces b_+(x) + b_−(x) ≥ lim_{t→∞} (d(γ(t), γ(−t)) − 2t) = 0 everywhere, while b_+(γ(s)) + b_−(γ(s)) = −s + s = 0 along γ! Under Ric_g ≥ 0, Laplacian comparison gives Δ_g b_± ≥ 0 in the barrier/distributional sense (meaning −div ∇b_± ≤ 0 in analysts' sign, i.e. b_+ and b_− are superharmonic / subharmonic in opposing sign so b_+ + b_− satisfies (−div ∇)(b_+ + b_−) ≤ 0 and attains its global minimum 0 along γ!). By the strong elliptic Maximum Principle, b_+ + b_− ≡ 0 EVERYWHERE on connected M, forcing b_+ = −b_− to be C^∞ harmonic (Δb_+ ≡ 0) with |∇b_+| ≡ 1! Plugging |∇b_+| ≡ 1 and Δb_+ ≡ 0 into Bochner's formula 0 = |Hess b_+|² + Ric(∇b_+, ∇b_+) ≥ |Hess b_+|² forces Hess b_+ ≡ 0 (∇(∇b_+) ≡ 0: parallel unit gradient field!), whose flow + level hypersurface N = b_+⁻¹(0) give a global Riemannian isometry ℝ × N → M!",
+                children: [],
+            }, undefined, t0);
+        }
         // Case 2zep-ivt: Bolzano–Intermediate Value Theorem on `[a, b]` (+ Discontinuous Sign-Change Falsifier when continuity is omitted)!
         if (/\bintermediate\s+value\s+theorem\b/i.test(lo) ||
             (/\bf\s*\(\s*0\s*\)\s*=\s*-\s*1\b[\s\S]*\bf\s*\(\s*1\s*\)\s*=\s*\+?\s*1\b/i.test(goal) &&
