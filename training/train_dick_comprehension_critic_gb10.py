@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 448 structural families (Wave 250 — 448 Families!)
-                variant = (i // 2) % 444
+                # Genuinely understood across 460 structural families (Wave 256 — 460 Families!)
+                variant = (i // 2) % 456
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1501,6 +1501,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w245_ok[variant - 431]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 443 <= variant <= 454:
+                    w251_ok = [
+                        "A soft-clay Matlock offshore pile element has ultimate lateral resistance 160 kN/m, lateral deflection 0.01 m, and half-resistance reference deflection 0.08 m. Matlock cyclic lateral resistance is 40.",
+                        "A thin-walled Vlasov open I-girder has warping bimoment 18 kN*m2, sectorial area 0.04 m2, and warping constant 0.006 m6. Vlasov warping stress is 120.",
+                        "A level-ground Idriss sand deposit has reference cyclic resistance 0.16, magnitude scaling factor 1.25, and overburden correction factor 0.9. Idriss adjusted liquefaction resistance is 0.18.",
+                        "A rough Barton rock discontinuity has effective normal stress 2 MPa, basic friction ratio 0.55, roughness dilation slope 0.15, and joint wall compressive strength 200 MPa. Barton joint shear strength is 1.7.",
+                        "A mated Bandis rock fracture has normal compressive stress 10 MPa, maximum closure aperture 0.6 mm, and initial normal stiffness 25 MPa/mm. Bandis joint normal closure is 0.24.",
+                        "A diamond-drilled Deere borehole core run has intact pieces over 10cm totaling 1.95 m and total core run length 2.5 m. Deere rock quality designation is 78.",
+                        "A jointed Bieniawski tunnel rock mass has base classification score 82 and unfavorable orientation penalty 7. Bieniawski rock mass modulus is 50.",
+                        "A porous Gassmann sandstone reservoir has dry frame bulk modulus 16 GPa, mineral grain bulk modulus 40 GPa, porosity 0.2, and pore fluid bulk modulus 2.5 GPa. Gassmann saturated bulk modulus is 20.",
+                        "A tight Klinkenberg gas core plug has liquid-equivalent intrinsic permeability 12 mD, gas slippage factor 0.6 MPa, and mean pore pressure 0.4 MPa. Klinkenberg apparent gas permeability is 30.",
+                        "A deep Timoshenko cantilever beam has tip load 60 kN, span length 3 m, flexural rigidity 5400 kN*m2, and effective shear rigidity 3600 kN. Timoshenko total tip deflection is 0.15.",
+                        "A strain-hardening Ramberg alloy coupon has applied stress 300 MPa, elastic modulus 150000 MPa, yield offset coefficient 0.002, reference yield stress 150 MPa, and hardening exponent 3. Ramberg total axial strain is 0.018.",
+                        "A cyclic Basquin fatigue specimen has elastic fatigue ratio 0.008, fatigue ductility coefficient 0.04, reversal count 16, elastic Basquin exponent -0.25, and plastic ductility exponent -0.5. Basquin total strain amplitude is 0.014.",
+                    ]
+                    txt = w251_ok[variant - 443]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1596,8 +1613,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 448 physical/conservation/bound laws (Wave 250 — 448 Families!)
-                sub = (i // 8) % 440
+                # Quantitative inconsistency across 460 physical/conservation/bound laws (Wave 256 — 460 Families!)
+                sub = (i // 8) % 452
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2374,6 +2391,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A saltating Yalin gravel riverbed has calibration constant 0.635, excess tractive stage 2.4, and logarithmic damping ratio 0.25. Yalin saltation bedload intensity is 0.48.",
                     ]
                     txt = w245_bad[sub - 427]
+                elif 439 <= sub <= 450:
+                    w251_bad = [
+                        "A soft-clay Matlock offshore pile element has ultimate lateral resistance 160 kN/m, lateral deflection 0.01 m, and half-resistance reference deflection 0.08 m. Matlock cyclic lateral resistance is 95.",
+                        "A thin-walled Vlasov open I-girder has warping bimoment 18 kN*m2, sectorial area 0.04 m2, and warping constant 0.006 m6. Vlasov warping stress is 54.",
+                        "A level-ground Idriss sand deposit has reference cyclic resistance 0.16, magnitude scaling factor 1.25, and overburden correction factor 0.9. Idriss adjusted liquefaction resistance is 0.34.",
+                        "A rough Barton rock discontinuity has effective normal stress 2 MPa, basic friction ratio 0.55, roughness dilation slope 0.15, and joint wall compressive strength 200 MPa. Barton joint shear strength is 3.4.",
+                        "A mated Bandis rock fracture has normal compressive stress 10 MPa, maximum closure aperture 0.6 mm, and initial normal stiffness 25 MPa/mm. Bandis joint normal closure is 0.51.",
+                        "A diamond-drilled Deere borehole core run has intact pieces over 10cm totaling 1.95 m and total core run length 2.5 m. Deere rock quality designation is 46.",
+                        "A jointed Bieniawski tunnel rock mass has base classification score 82 and unfavorable orientation penalty 7. Bieniawski rock mass modulus is 92.",
+                        "A porous Gassmann sandstone reservoir has dry frame bulk modulus 16 GPa, mineral grain bulk modulus 40 GPa, porosity 0.2, and pore fluid bulk modulus 2.5 GPa. Gassmann saturated bulk modulus is 31.",
+                        "A tight Klinkenberg gas core plug has liquid-equivalent intrinsic permeability 12 mD, gas slippage factor 0.6 MPa, and mean pore pressure 0.4 MPa. Klinkenberg apparent gas permeability is 16.",
+                        "A deep Timoshenko cantilever beam has tip load 60 kN, span length 3 m, flexural rigidity 5400 kN*m2, and effective shear rigidity 3600 kN. Timoshenko total tip deflection is 0.35.",
+                        "A strain-hardening Ramberg alloy coupon has applied stress 300 MPa, elastic modulus 150000 MPa, yield offset coefficient 0.002, reference yield stress 150 MPa, and hardening exponent 3. Ramberg total axial strain is 0.006.",
+                        "A cyclic Basquin fatigue specimen has elastic fatigue ratio 0.008, fatigue ductility coefficient 0.04, reversal count 16, elastic Basquin exponent -0.25, and plastic ductility exponent -0.5. Basquin total strain amplitude is 0.032.",
+                    ]
+                    txt = w251_bad[sub - 439]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2395,7 +2428,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 21600), build_split(val_concepts, 5400)
+    return build_split(train_concepts, 22200), build_split(val_concepts, 5550)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

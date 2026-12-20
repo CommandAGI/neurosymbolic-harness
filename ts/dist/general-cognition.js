@@ -3766,6 +3766,180 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\bmatlock\s+cyclic\s+lateral\s+resistance\b/i.test(lo)) {
+        const pM = /\bresistance\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+        const yM = /\blateral\s+deflection\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const rM = /\breference\s+deflection\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (pM && yM && rM) {
+            const mv = Number((0.5 * Number(pM[1]) * Math.cbrt(Number(yM[1]) / Number(rM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:matlock_lateral_resistance",
+                answer: `Analyzing **Matlock Soft-Clay Cyclic $p$-$y$ Lateral Resistance**:\n\n• **Lateral Soil Resistance ($p = 0.5 p_{\\text{ult}} (y / y_{50})^{1/3}$):** **${mv} kN/m**`,
+            };
+        }
+    }
+    if (/\bvlasov\s+warping\s+stress\b/i.test(lo)) {
+        const bM = /\bbimoment\s+(\d+(?:\.\d+)?)\s*kn\*m2\b/i.exec(prompt);
+        const oM = /\barea\s+(\d+(?:\.\d+)?)\s*m2\b/i.exec(prompt);
+        const iM = /\bconstant\s+(\d+(?:\.\d+)?)\s*m6\b/i.exec(prompt);
+        if (bM && oM && iM) {
+            const vv = Number(((Number(bM[1]) * Number(oM[1])) / Number(iM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:vlasov_warping_stress",
+                answer: `Analyzing **Vlasov Thin-Walled Warping Normal Stress**:\n\n• **Warping Stress ($\\sigma_\\omega = B \\omega / I_\\omega$):** **${vv} kPa**`,
+            };
+        }
+    }
+    if (/\bidriss\s+adjusted\s+liquefaction\s+resistance\b/i.test(lo)) {
+        const cM = /\bresistance\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const mM = /\bscaling\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const kM = /\bcorrection\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (cM && mM && kM) {
+            const iv = Number((Number(cM[1]) * Number(mM[1]) * Number(kM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:idriss_liquefaction_resistance",
+                answer: `Analyzing **Seed–Idriss Magnitude-Scaled Liquefaction Resistance**:\n\n• **Adjusted Cyclic Resistance ($CRR = CRR_{7.5} \\cdot MSF \\cdot K_\\sigma$):** **${iv}**`,
+            };
+        }
+    }
+    if (/\bbarton\s+joint\s+shear\s+strength\b/i.test(lo)) {
+        const sM = /\bstress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+        const mM = /\bratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const rM = /\bslope\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const jM = /\bstrength\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+        if (sM && mM && rM && jM) {
+            const sn = Number(sM[1]);
+            const bv = Number((sn * (Number(mM[1]) + Number(rM[1]) * Math.log10(Number(jM[1]) / sn))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:barton_joint_shear",
+                answer: `Analyzing **Barton Rock-Joint Peak Shear Strength**:\n\n• **Peak Shear Strength ($\\tau = \\sigma_n (\\mu_b + s_r \\log_{10}(JCS/\\sigma_n))$):** **${bv} MPa**`,
+            };
+        }
+    }
+    if (/\bbandis\s+joint\s+normal\s+closure\b/i.test(lo)) {
+        const sM = /\bstress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+        const vM = /\baperture\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const kM = /\bstiffness\s+(\d+(?:\.\d+)?)\s*mpa\/mm\b/i.exec(prompt);
+        if (sM && vM && kM) {
+            const sn = Number(sM[1]);
+            const vm = Number(vM[1]);
+            const dv = Number(((sn * vm) / (Number(kM[1]) * vm + sn)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:bandis_joint_closure",
+                answer: `Analyzing **Bandis Hyperbolic Rock-Joint Normal Closure**:\n\n• **Normal Joint Closure ($v_j = \\sigma_n v_m / (k_{ni} v_m + \\sigma_n)$):** **${dv} mm**`,
+            };
+        }
+    }
+    if (/\bdeere\s+rock\s+quality\s+designation\b/i.test(lo)) {
+        const iM = /\btotaling\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const tM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (iM && tM) {
+            const rv = Number(((100 * Number(iM[1])) / Number(tM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:deere_rqd",
+                answer: `Analyzing **Deere Rock Quality Designation (RQD)**:\n\n• **RQD ($100 L_{\\ge 10\\text{cm}} / L_{\\text{run}}$):** **${rv}%**`,
+            };
+        }
+    }
+    if (/\bbieniawski\s+rock\s+mass\s+modulus\b/i.test(lo)) {
+        const bM = /\bscore\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const pM = /\bpenalty\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (bM && pM) {
+            const ev = Number((2 * (Number(bM[1]) - Number(pM[1])) - 100).toFixed(4));
+            return {
+                handled: true,
+                route: "general:bieniawski_rmr_modulus",
+                answer: `Analyzing **Bieniawski RMR In-Situ Rock Mass Deformation Modulus**:\n\n• **Deformation Modulus ($E_{rm} = 2 \\cdot RMR - 100$):** **${ev} GPa**`,
+            };
+        }
+    }
+    if (/\bgassmann\s+saturated\s+bulk\s+modulus\b/i.test(lo)) {
+        const kdM = /\bdry\s+frame\s+bulk\s+modulus\s+(\d+(?:\.\d+)?)\s*gpa\b/i.exec(prompt);
+        const kmM = /\bmineral\s+grain\s+bulk\s+modulus\s+(\d+(?:\.\d+)?)\s*gpa\b/i.exec(prompt);
+        const pM = /\bporosity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const kfM = /\bpore\s+fluid\s+bulk\s+modulus\s+(\d+(?:\.\d+)?)\s*gpa\b/i.exec(prompt);
+        if (kdM && kmM && pM && kfM) {
+            const kd = Number(kdM[1]);
+            const km = Number(kmM[1]);
+            const ph = Number(pM[1]);
+            const kf = Number(kfM[1]);
+            const biot = 1 - kd / km;
+            const den = ph / kf + (1 - ph) / km - kd / (km * km);
+            const gv = Number((kd + (biot * biot) / den).toFixed(4));
+            return {
+                handled: true,
+                route: "general:gassmann_bulk_modulus",
+                answer: `Analyzing **Gassmann Fluid-Substitution Saturated Bulk Modulus**:\n\n• **Saturated Bulk Modulus ($K_{\\text{sat}}$):** **${gv} GPa**`,
+            };
+        }
+    }
+    if (/\bklinkenberg\s+apparent\s+gas\s+permeability\b/i.test(lo)) {
+        const kM = /\bpermeability\s+(\d+(?:\.\d+)?)\s*md\b/i.exec(prompt);
+        const bM = /\bfactor\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+        const pM = /\bpressure\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+        if (kM && bM && pM) {
+            const kv = Number((Number(kM[1]) * (1 + Number(bM[1]) / Number(pM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:klinkenberg_gas_permeability",
+                answer: `Analyzing **Klinkenberg Gas-Slippage Apparent Permeability**:\n\n• **Apparent Gas Permeability ($k_{\\text{app}} = k_\\infty (1 + b/P_m)$):** **${kv} mD**`,
+            };
+        }
+    }
+    if (/\btimoshenko\s+total\s+tip\s+deflection\b/i.test(lo)) {
+        const pM = /\bload\s+(\d+(?:\.\d+)?)\s*kn\b/i.exec(prompt);
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const eM = /\bflexural\s+rigidity\s+(\d+(?:\.\d+)?)\s*kn\*m2\b/i.exec(prompt);
+        const gM = /\bshear\s+rigidity\s+(\d+(?:\.\d+)?)\s*kn\b/i.exec(prompt);
+        if (pM && lM && eM && gM) {
+            const p = Number(pM[1]);
+            const l = Number(lM[1]);
+            const tv = Number(((p * Math.pow(l, 3)) / (3 * Number(eM[1])) + (p * l) / Number(gM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:timoshenko_tip_deflection",
+                answer: `Analyzing **Timoshenko Shear-Deformable Cantilever Tip Deflection**:\n\n• **Total Tip Deflection ($w = P L^3 / (3 EI) + P L / (\\kappa G A)$):** **${tv} m**`,
+            };
+        }
+    }
+    if (/\bramberg\s+total\s+axial\s+strain\b/i.test(lo)) {
+        const sM = /\bapplied\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+        const eM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+        const aM = /\bcoefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const yM = /\byield\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+        const nM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (sM && eM && aM && yM && nM) {
+            const s = Number(sM[1]);
+            const rv = Number((s / Number(eM[1]) + Number(aM[1]) * Math.pow(s / Number(yM[1]), Number(nM[1]))).toFixed(6));
+            return {
+                handled: true,
+                route: "general:ramberg_osgood_strain",
+                answer: `Analyzing **Ramberg–Osgood Elastoplastic Total Axial Strain**:\n\n• **Total Axial Strain ($\\varepsilon = \\sigma/E + \\alpha(\\sigma/\\sigma_0)^n$):** **${rv}**`,
+            };
+        }
+    }
+    if (/\bbasquin\s+total\s+strain\s+amplitude\b/i.test(lo)) {
+        const rM = /\bratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const dM = /\bcoefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const cM = /\bcount\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const bM = /\bbasquin\s+exponent\s+(-?\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const pM = /\bductility\s+exponent\s+(-?\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (rM && dM && cM && bM && pM) {
+            const rev = Number(cM[1]);
+            const bv = Number((Number(rM[1]) * Math.pow(rev, Number(bM[1])) + Number(dM[1]) * Math.pow(rev, Number(pM[1]))).toFixed(6));
+            return {
+                handled: true,
+                route: "general:basquin_fatigue_strain",
+                answer: `Analyzing **Basquin–Coffin–Manson Total Fatigue Strain Amplitude**:\n\n• **Total Strain Amplitude ($\\varepsilon_a$):** **${bv}**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

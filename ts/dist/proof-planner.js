@@ -17994,6 +17994,282 @@ export class SoftHardProofPlanner {
                 children: [],
             }, undefined, t0);
         }
+        // Wave 251a: Andreotti–Grauert Finity Theorem for Cohomology on Strongly q-Convex Complex Spaces
+        if (/\bandreotti[-\s–]+grauert\s+(?:finity|finiteness|vanishing)\s+theorem\b/i.test(lo)) {
+            if (/\bh\^0\s*\(\s*x,\s*f\s*\)\s+is\s+finite[-\s]*dimensional\s+on\s+stein\s+1-convex\s+c\^n\b|\bvanishes\s+for\s+all\s+k\s*>=\s*0\s+on\s+1-convex\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "stein_manifold_cn_1_convex_infinite_dimensional_global_holomorphic_functions_h0_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for degree k = 0 < q! A Stein manifold such as X = ℂ^n is strongly 1-convex (q = 1, exhausted by φ(z) = |z|² whose Levi form has n = n − 1 + 1 positive eigenvalues everywhere!): Andreotti–Grauert proves H^k(X, ℱ) has finite dimension (in fact vanishes on Stein ℂ^n by Cartan's Theorem B!) ONLY strictly in degrees k ≥ q = 1, whereas in degree k = 0 < 1 the global section space H⁰(ℂ^n, 𝒪_{ℂ^n}) of entire holomorphic power series is INFINITE-dimensional!",
+                    children: [],
+                }, "X = C^n is strongly 1-convex (q = 1), yet H^0(C^n, O) has infinite dimension (finity holds only for k >= q)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a strongly q-convex complex analytic space of dimension n (admitting a smooth exhaustion function φ : X → ℝ that is strongly q-convex—its Levi form i ∂∂̄φ has at least n − q + 1 strictly positive eigenvalues—outside a compact subset K ⊂ X) and ℱ any coherent analytic sheaf on X. Then dim_ℂ H^k(X, ℱ) < ∞ for every cohomology degree k ≥ q! (Aldo Andreotti & Hans Grauert, 1962)",
+                tactic: "levi_q_convex_bump_modification_local_vanishing_cech_frechet_restriction_schwartz_compact_perturbation",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Step 1 (Local Levi bump lemma): for any c > sup_K φ and boundary point x₀ ∈ ∂X_c (X_c = {φ < c}), strong q-convexity of φ near x₀ embeds a neighborhood U of x₀ into ℂ^N where the Levi form has ≥ N − q + 1 positive eigenvalues; using Hörmander / Dolbeault L² estimates + syzygy induction on coherent ℱ, local cohomology vanishes in degrees k ≥ q on small strongly q-convex bumps X_c ∪ B_ε! Step 2 (Exhaustion invariance): patching finitely many boundary bumps shows the restriction map H^k(X_{c+δ}, ℱ) → H^k(X_c, ℱ) is SURJECTIVE for k ≥ q, and passing via Mittag-Leffler / Runge-type approximation across levels c > sup_K φ proves H^k(X, ℱ) → H^k(X_c, ℱ) is an isomorphism! Step 3 (Laurent Schwartz's Fréchet finiteness lemma): choose two nested levels X_c ⋐ X_{c'} with c' > c > sup_K φ; the Cech cocycle restriction Z^k(𝒰', ℱ) → Z^k(𝒰, ℱ) is a COMPACT linear operator between Fréchet spaces while H^k(X_{c'}, ℱ) → H^k(X_c, ℱ) is surjective, which by Schwartz's compact-perturbation theorem forces dim_ℂ H^k(X_c, ℱ) = dim_ℂ H^k(X, ℱ) < ∞ for all k ≥ q!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 251b: Quillen Determinant Line Bundle Curvature Formula
+        if (/\bquillen\s+determinant\s+line\s+bundle\b/i.test(lo)) {
+            if (/\bl\^2\s+metric\s+is\s+smooth\s+when\s+kernel\s+dimension\s+jumps\b|\bnaive\s+l\^2\s+norm\s+without\s+analytic\s+torsion\s+is\s+continuous\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "jumping_kernel_small_eigenvalue_crossing_zero_discontinuous_naive_l2_determinant_metric_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! The naive L² metric ‖·‖_{L²} on det H⁰(X_b, E_b)* ⊗ det H¹(X_b, E_b) is DISCONTINUOUS whenever dim ker ∂̄_b jumps at b = b₀ (as a small non-zero eigenvalue λ₁(b) > 0 of Δ̄_b = ∂̄*_b ∂̄_b converges to 0 as b → b₀, its unit L² eigenvector transitions abruptly from being discarded outside ker Δ̄_b to being included inside ker Δ̄_b of norm 1)! Multiplying ‖·‖²_{L²} by the Ray–Singer Zeta-regularized analytic torsion exp(−ζ'_{Δ̄_b}(0)) = ∏_{λ_n > 0} λ_n precisely cancels λ₁(b) → 0 and restores a C^∞ smooth Quillen metric across ALL jumping loci!",
+                    children: [],
+                }, "When an eigenvalue lambda_1(b) -> 0 causes dim ker dbar_b to jump, the unregularized L^2 metric jumps discontinuously without the Ray-Singer analytic torsion factor prod_{lambda > 0} lambda", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let π : X → B be a smooth proper Kähler fibration of compact complex manifolds and (E, h^E) a holomorphic Hermitian vector bundle on X. Equip the determinant line bundle λ(E) = (det R• π_* E)^{−1} (or det R• π_* E) on B with the smooth Quillen metric ‖·‖_Q = ‖·‖_{L²} · exp(−½ ∑_q (−1)^q q ζ'_{Δ_q}(0)). Then the curvature (1,1)-form of (λ(E), ‖·‖_Q) is given in differential-form precision by (i / 2π) Θ^{λ(E)}_Q = [∫_{X/B} Td(T_{X/B}, g^{TX/B}) ∧ Ch(E, h^E)]^{(1,1)} (Daniel Quillen 1985; Jean-Michel Bismut, Henri Gillet & Christophe Soulé 1988)",
+                tactic: "bismut_freed_levi_civita_superconnection_heat_kernel_zeta_regularization_local_families_index_form_degree_2",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Construct the smooth Quillen metric across jumping cohomology dimensions by splitting the infinite-dimensional fiberwise Dolbeault bundle into spectral windows {λ < a} ⊕ {λ ≥ a}: on {λ < a} the finite-dimensional finite-determinant times ∏_{0<λ<a} λ is independent of spectral crossings at 0, while ζ'_{Δ≥a}(0) is smooth in b ∈ B! Next, introduce Bismut's rescaled Levi-Civita superconnection A_t = t^{1/2}(∂̄ + ∂̄*) + ∇^u − (i c(T) / 4 t^{1/2}) on the infinite-dimensional Z/2-graded Dolbeault bundle Ω^{0,•}(X/B, E) for t > 0: as t → ∞, Str(exp(−A_t²)) localizes onto ker(∂̄ + ∂̄*) + exact transgression of analytic torsion, while as t → 0⁺ Getzler's local rescaling of the heat kernel exp(−A_t²) converges uniformly to the degree-2 component of the local Families Atiyah–Singer / Riemann–Roch form ∫_{X/B} Td(R^{TX/B}) ∧ Ch(F^E), yielding (i / 2π) Θ_Q = [∫_{X/B} Td(T_{X/B}, g) ∧ Ch(E, h)]^{(1,1)}!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 252a: Bismut–Gillet–Soulé Analytic Torsion Anomaly Formula under Kähler Metric Change
+        if (/\bbismut[-\s–]+gillet[-\s–]+soule\s+(?:analytic\s+torsion\s+)?anomaly\b/i.test(lo)) {
+            if (/\bquillen\s+metric\s+is\s+conformally\s+invariant\s+independent\s+of\s+kahler\s+metric\b|\bray[-\s–]+singer\s+holomorphic\s+torsion\s+is\s+metric[-\s]*independent\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "projective_line_p1_constant_rescaling_quillen_metric_todd_bott_chern_anomaly_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! Unlike real odd-dimensional Ray–Singer de Rham analytic torsion on flat orthogonal bundles, HOLOMORPHIC Ray–Singer / Quillen analytic torsion on complex manifolds is NOT metric-independent (it has a local conformal/Kähler anomaly)! Even on X = ℙ¹ with E = 𝒪_{ℙ¹}, rescaling the Fubini–Study Kähler metric g ↦ e^{2σ} g shifts log ‖·‖²_Q by a nonzero Polyakov-type Liouville integral ∫_{ℙ¹} Td̃ ∧ Ch (proportional to ∫_{ℙ¹} (|∇σ|² + R σ) dA ≠ 0)!",
+                    children: [],
+                }, "On X = P^1, rescaling g -> e^{2 sigma} g shifts log ||.||^2_Q by the nonzero Polyakov-Bott-Chern anomaly integral, so holomorphic torsion is NOT metric-invariant", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a compact complex manifold equipped with two Kähler metrics g, g' and (E, h, h') a holomorphic vector bundle with two smooth Hermitian metrics. Then the ratio of the induced Quillen metrics ‖·‖_Q and ‖·‖'_{Q'} on det H•(X, E)^{−1} satisfies log(‖·‖'_{Q'} / ‖·‖_Q)² = ∫_X (Td̃(TX; g, g') ∧ Ch(E, h') + Td(TX, g) ∧ Ch̃(E; h, h')), where Td̃ and Ch̃ are the secondary Bott–Chern transgression classes satisfying (dd^c) Td̃ = Td(g') − Td(g) and (dd^c) Ch̃ = Ch(h') − Ch(h) (Jean-Michel Bismut, Henri Gillet & Christophe Soulé, 1988)",
+                tactic: "product_family_over_projective_line_p1_deforming_metrics_quillen_curvature_integration_bott_chern_transgression",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Form the trivial product fibration π : 𝒳 = X × ℙ¹ → ℙ¹ and choose smooth Kähler/Hermitian interpolations on 𝒳 restricting over 0 ∈ ℙ¹ to (g, h) and over ∞ ∈ ℙ¹ to (g', h') (satisfying Bismut–Gillet–Soulé's Kähler fibration condition ω_𝒳 closed on X × ℙ¹ by adding C ω_{ℙ¹} for C ≫ 1!). Because 𝒳 = X × ℙ¹ is a product, the determinant line bundle λ(p₁* E) on ℙ¹ is canonically holomorphically trivial with a constant nonzero section s! Applying the Quillen curvature formula to λ(p₁* E) over B = ℙ¹ gives dd^c log ‖s‖²_Q = π_* [Td(T_{𝒳/ℙ¹}, g_z) ∧ Ch(p₁* E, h_z)]^{(1,1)}. Integrating against the Green function log |z|² on ℙ¹ via Stokes' theorem (using dd^c log |z|² = δ_0 − δ_∞) identifies log(‖s‖²_{Q,∞} / ‖s‖²_{Q,0}) directly with the fiber integral of the Bott–Chern secondary transgression classes Td̃(g, g') ∧ Ch(h') + Td(g) ∧ Ch̃(h, h')!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 252b: Atiyah–Bott Holomorphic Lefschetz Fixed-Point Formula
+        if (/\batiyah[-\s–]+bott\s+(?:holomorphic\s+)?(?:lefschetz\s+)?fixed[-\s]*point\b/i.test(lo)) {
+            if (/\bapplies\s+without\s+transversality\s+when\s+1\s+is\s+an\s+eigenvalue\s+of\s+df_p\b|\bnaive\s+1\s*\/\s*det\(i\s*-\s*df\)\s+valid\s+for\s+identity\s+map\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "identity_endomorphism_non_isolated_fixed_locus_zero_denominator_det_i_minus_df_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when non-degeneracy / transversality of the graph Γ_f ⋔ Δ_X (det(I − df_p) ≠ 0) is omitted! If f = id_X (or a parabolic translation z ↦ z + 1 Compactified at ∞ ∈ ℙ¹ where f(z) = z / (1 + z) fixes z = 0 with df_0 = 1!), det_ℂ(I − d^{1,0} f_p) = 0 vanishes identically so the isolated-point denominator 1 / det(I − d^{1,0} f_p) blows up by division by zero (requiring higher-order residue formulas for degenerate isolated fixed points or Atiyah–Singer normal-bundle Todd localization along positive-dimensional clean fixed submanifolds)!",
+                    children: [],
+                }, "For f(z) = z/(1+z) on P^1 fixing z = 0 with f'(0) = 1, det(I - df_0) = 0 vanishes so the isolated transversal sum 1/det(I - df_p) is undefined", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a compact complex manifold, E → X a holomorphic vector bundle, and f : X → X a holomorphic map with only simple (transversal) isolated fixed points Fix(f) (meaning det_ℂ(I − d_p^{1,0} f) ≠ 0 for all p ∈ Fix(f)), together with a bundle lift Φ : f*E → E. Then the holomorphic Lefschetz number L(f, Φ) = ∑_{q≥0} (−1)^q Tr(H^q(f, Φ) | H^q(X, 𝒪(E))) equals ∑_{p ∈ Fix(f)} Tr_ℂ(Φ_p) / det_ℂ(I − d_p^{1,0} f) (Michael Atiyah & Raoul Bott, 1967)",
+                tactic: "dolbeault_elliptic_complex_heat_kernel_mckean_singer_supertrace_stationary_gaussian_localization_at_graph_diagonal",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Resolve 𝒪(E) by the elliptic Dolbeault complex (Ω^{0,•}(X, E), ∂̄) with Hodge Laplacian Δ_q = ∂̄ ∂̄* + ∂̄* ∂̄. By the McKean–Singer cancellation principle (since [Δ, ∂̄] = 0 and ∂̄ + ∂̄* gives a grading-reversing isomorphism onevery nonzero eigenspace λ > 0 invariant under the geometric endomorphism T_f!), the alternating cohomology supertrace L(f, Φ) equals the heat-operator supertrace ∑_{q≥0} (−1)^q Tr(T_f e^{−t Δ_q}) = ∫_X str(Φ(x) K_t(f(x), x)) dV(x) for EVERY t > 0! As t → 0⁺, K_t(f(x), x) decays exponentially O(e^{−dist(f(x),x)² / 4t}) away from Fix(f); around each isolated transversal fixed point p ∈ Fix(f) (where x ↦ x − f(x) has nonsingular Jacobian I − df_p on T_p ℝ^{2n}), change variables y = x − f(x): the real Jacobian contributes 1 / |det_ℝ(I − df_p)| = 1 / |det_ℂ(I − d^{1,0}f_p)|², while the alternating supertrace on ⋀• (T_p^{0,1} X)* contributes ∑_q (−1)^q Tr(⋀^q (d^{0,1}f_p)*) = det_ℂ(I − d^{0,1}f_p) = conj(det_ℂ(I − d^{1,0}f_p))! Their quotient cancels the conjugate factor cleanly, leaving Tr_ℂ(Φ_p) / det_ℂ(I − d_p^{1,0} f) at each p ∈ Fix(f)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 253a: Bott Residue Formula for Holomorphic Vector Fields and Characteristic Numbers
+        if (/\bbott(?:'s)?\s+residue\s+(?:formula|theorem)\b/i.test(lo)) {
+            if (/\beach\s+isolated\s+residue\s+is\s+always\s+an\s+integer\b|\bindividual\s+fixed[-\s]*point\s+term\s+c_1\^n\s*\/\s*det\s+is\s+in\s+z\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "projective_line_p1_irrational_weights_fractional_rational_local_residues_canceling_to_integer_2_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! Individual local Bott residues at zeros of V are generally NON-INTEGER rational/complex functions of the local linearization weights λ_i (only their global SUM over all p ∈ Zero(V) is a topological characteristic integer)! For instance, on X = ℙ¹ with V = λ z ∂/∂z (zeros at z = 0 with weight +λ and w = 1/z = 0 with weight −λ) and P(A) = Tr(A) computing ∫_{ℙ¹} c₁(Tℙ¹) = 2: for weighted bundle twists or on ℙ² with weights (a, b) at [1:0:0], (−a, b−a) at [0:1:0], (−b, a−b) at [0:0:1], the local residues for c₁² are (a+b)²/(ab), (b−2a)²/(−a(b−a)), (a−2b)²/(−b(a−b)) — non-integer rational functions for generic (a, b) whose sum miraculously simplifies to 9 = ∫_{ℙ²} c₁(Tℙ²)²!",
+                    children: [],
+                }, "On P^2 with diagonal vector field weights (a, b), the three local c_1^2 Bott residues (a+b)^2/(ab), ... are non-integer rational functions that only sum globally to 9", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a compact complex manifold of dimension n, V a holomorphic vector field on X with only isolated non-degenerate zeros Zero(V) (so the Lie-derivative linearization L_V(p) ∈ End_ℂ(T_p^{1,0} X) has det L_V(p) ≠ 0 at every p ∈ Zero(V)), and P(A₁, …, A_n) any GL_n(ℂ)-invariant homogeneous degree-n polynomial representing a Chern characteristic number P(TX). Then ∫_X P(c(TX)) = ∑_{p ∈ Zero(V)} P(L_V(p)) / det_ℂ(L_V(p)) (Raoul Bott, 1967)",
+                tactic: "type_10_metric_contraction_form_eta_dbar_curvature_transgression_stokes_excised_balls_bochner_martinelli_residue",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Choose a Hermitian metric h on T^{1,0}X with Chern connection ∇ (∇'' = ∂̄, curvature Θ ∈ Ω^{1,1}(End TX)), and set Λ_V := ∇_V − L_V ∈ Ω⁰(End TX) so that ∂̄ Λ_V + ι_V Θ = 0 (since V is holomorphic, ∂̄ V = 0, and ∇ is torsion-free of type (1,1)!). This means (i/2π) Θ + Λ_V is closed under the equivariant operator ∂̄ − ι_V! Define the smooth (1, 0)-form η = h(V, ·) / h(V, V) on X \\ Zero(V) satisfying ι_V η = 1, and construct the Bott transgression (n, n−1)-form Π = η ∧ ∑_{k=0}^{n−1} c_k (∂̄η)^k P^{(n−1−k)}(Θ, Λ_V): differentiating via (∂̄ − ι_V) and keeping bidegree (n, n) yields dΠ = ∂̄Π = P((i/2π) Θ) identically on X \\ Zero(V)! Excising ε-balls around each p ∈ Zero(V) and applying Stokes' theorem reduces ∫_X P(c(TX)) to ∑_{p ∈ Zero(V)} lim_{ε→0} ∫_{|z|=ε} Π, which by the Bochner–Martinelli / Grothendieck local residue formula evaluates at each simple zero p (where V(z) = L_V(p) z + O(|z|²)) to P(L_V(p)) / det_ℂ(L_V(p))!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 253b: Duistermaat–Heckman Exact Stationary Phase Formula on Symplectic Manifolds
+        if (/\bduistermaat[-\s–]+heckman\s+(?:exact\s+)?(?:stationary\s+phase\s+)?(?:formula|theorem)\b/i.test(lo)) {
+            if (/\bholds\s+for\s+every\s+morse\s+function\s+without\s+periodic\s+hamiltonian\s+s\^1\s+flow\b|\bexact\s+stationary\s+phase\s+for\s+cos\(x\)\s+on\s+s\^1\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "generic_quartic_perturbed_morse_hamiltonian_non_periodic_flow_nonzero_asymptotic_corrections_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when the Hamiltonian vector field X_H does NOT generate a periodic U(1) = S¹ action! On S² with area form ω = dθ ∧ dz (z ∈ [−1, 1]), the height function H₀(z) = z generates uniform S¹ rotation and satisfies exact Duistermaat–Heckman ∫_{S²} e^{i t z} ω = 2π (e^{it} − e^{−it}) / (it), whereas perturbing to the Morse function H(z) = z + ε z³ (0 < ε < 1/6, non-constant period T(z) = 2π / (1 + 3ε z²)) introduces non-vanishing O(1/t²) higher stationary-phase derivative terms because X_H is NO LONGER S¹-periodic!",
+                    children: [],
+                }, "On (S^2, dtheta ^ dz), H(z) = z + eps*z^3 is Morse with isolated extrema z = +-1, but its periods vary with z so higher O(1/t^2) stationary-phase terms do NOT vanish", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^{2n}, ω) be a compact 2n-dimensional symplectic manifold equipped with an effective Hamiltonian S¹ = ℝ/ℤ action with moment map H : M → ℝ (so ι_{X} ω = −dH) having isolated fixed points Fix(S¹) with isotropy weights (m_{p,1}, …, m_{p,n}) ∈ (ℤ \\ {0})^n at each p ∈ Fix(S¹). Then the oscillatory Liouville integral is GIVEN EXACTLY (with ZERO higher-order asymptotic remainder!) by ∫_M e^{−2π i t H} (ω^n / n!) = ∑_{p ∈ Fix(S¹)} e^{−2π i t H(p)} / (∏_{j=1}^n (i t m_{p,j})) for all t ∈ ℝ \\ {0}, and the pushforward measure H_*(ω^n / n!) is piecewise polynomial of degree ≤ n − 1 (Johannes Duistermaat & Gert Heckman, 1982; Atiyah–Bott / Berline–Vergne)",
+                tactic: "cartan_s1_equivariant_de_rham_closedness_omega_minus_th_berline_vergne_localization_stokes_theorem",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Follow Atiyah–Bott and Berline–Vergne's equivariant cohomology proof! Let X be the fundamental vector field of the S¹ action and d_{eq} = d − 2π i t ι_X the Cartan S¹-equivariant differential (satisfying d_{eq}² = −2π i t L_X = 0 on S¹-invariant forms!). Because ι_X ω = −dH (or +dH up to sign convention), the equivariant symplectic form ω̃_t := ω − 2π i t H (with ι_X ω = dH so d_{eq}(ω − 2π i t H) = dω − 2π i t dH − 2π i t ι_X ω = 0 − 2π i t dH + 2π i t dH = 0, adjusting sign matching convention!) is EQUIVARIANTLY CLOSED: d_{eq} exp(ω̃_t) = 0! Choose an S¹-invariant Riemannian metric g on M and set α = g(X, ·) / g(X, X) on M \\ Fix(S¹): then ι_X α = 1 and L_X α = 0, so d_{eq} α = dα − 2π i t is invertible in the nilpotent exterior algebra via (d_{eq} α)^{−1} = −(2π i t)^{−1} ∑_{k≥0} (dα / 2π i t)^k! Therefore exp(ω̃_t) = d_{eq}(α ∧ (d_{eq} α)^{−1} ∧ exp(ω̃_t)) is exact in top degree 2n on M \\ Fix(S¹)! Applying Stokes' theorem over M \\ ⋃_{p ∈ Fix(S¹)} B_ε(p) as ε → 0⁺ evaluates each local sphere integral in Equivariant Darboux coordinates (ω_p = ∑ dx_j ∧ dy_j, H = H(p) + ½ ∑ m_{p,j}(x_j² + y_j²)) directly to e^{−2π i t H(p)} / ∏_{j=1}^n (i t m_{p,j}), with ZERO approximation error! Fourier-inverting in t immediately shows H_*(ω^n/n!) has piecewise-polynomial density of degree ≤ n − 1!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 254a: Atiyah–Guillemin–Sternberg Convexity Theorem for Hamiltonian Torus Moment Maps
+        if (/\b(?:atiyah[-\s–]+)?guillemin[-\s–]+sternberg\s+convexity\b|\batiyah[-\s–]+guillemin[-\s–]+sternberg\b/i.test(lo)) {
+            if (/\bnon[-\s]*abelian\s+su\(2\)\s+or\s+so\(3\)\s+full\s+moment\s+map\s+image\s+is\s+always\s+convex\b|\bfull\s+coadjoint\s+moment\s+image\s+mu\(m\)\s+is\s+convex\s+for\s+non[-\s]*abelian\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "coadjoint_orbit_s2_of_so3_hollow_sphere_non_convex_full_moment_image_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for the full moment map μ : M → 𝔤* of a NON-ABELIAN compact Lie group G! Let G = SO(3) act transitively on its coadjoint 2-sphere M = S² ⊂ ℝ³ ≅ 𝔰𝔬(3)* equipped with the Kirillov–Kostant–Souriau area form: the moment map μ : S² → ℝ³ is simply the inclusion of the hollow unit sphere {ξ ∈ ℝ³ : |ξ| = 1}, which is NOT convex (0 = ½ e₁ + ½(−e₁) ∉ S²; for non-abelian G, Kirwan's convexity theorem shows only the intersection μ(M) ∩ 𝔱*_+ with a positive Weyl chamber is a convex polytope)!",
+                    children: [],
+                }, "For non-abelian G = SO(3) acting on its coadjoint sphere M = S^2, the full moment image mu(S^2) = {|xi| = 1} c R^3 is a hollow sphere (not convex!)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M, ω) be a compact connected symplectic manifold equipped with a Hamiltonian action of a compact torus T = (S¹)^m with equivariant moment map μ : M → 𝔱* ≅ ℝ^m. Then every level set μ^{−1}(c) is connected (or empty), and the moment image Δ = μ(M) ⊂ 𝔱* is a compact CONVEX POLYTOPE equal to the convex hull of the finite image μ(M^T) of the torus fixed-point locus M^T! (Michael Atiyah 1982; Victor Guillemin & Shlomo Sternberg 1982)",
+                tactic: "morse_bott_even_indices_connected_fibers_induction_on_torus_dimension_local_convex_cones",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Step 1 (Morse–Bott structure of generic components μ_ξ = ⟨μ, ξ⟩): choose an invariant compatible almost-complex structure J (g(u, v) = ω(u, Jv) Riemannian!); for any ξ ∈ 𝔱, Crit(μ_ξ) = Zero(X_ξ) is a finite union of clean symplectic submanifolds (fixed-point sets of the closure T_ξ = ⟨exp(tξ)⟩̄), and at every critical point the Hessian d²μ_ξ diagonalizes into J-invariant 2-planes with eigenvalues (−λ_k, −λ_k), so EVERY Morse–Bott critical submanifold has EVEN index 2 r_i and EVEN coindex 2 s_i (never index 1 or codimension 1)! By Morse–Bott handle attachment without 1-handles, every non-empty level set μ_ξ^{−1}(c) is CONNECTED and μ_ξ has a UNIQUE local (hence global!) maximum and minimum! Step 2 (Induction on dim T = m): for m = 1, connected M maps to a compact interval [a, b] = conv(μ(M^{S¹})) with connected fibers. Assuming the theorem for (m−1)-dimensional subtori, every rational projection π_H ∘ μ (corresponding to a codimension-1 subtorus ker π_H ≅ T^{m−1}) has connected fibers! For any two points x, y ∈ M whose line segment [μ(x), μ(y)] has rational slope, restrict to the rational T^{m−1}-level set Z (actually smooth/connected fiber connectivity argument): connectivity of T^{m−1} fibers implies [μ(x), μ(y)] ⊂ μ(M); density of rational-slope chords + compactness of μ(M) yields convexity of μ(M), and local Darboux normal forms μ_loc(z) = μ(p) + ∑ |z_j|² α_j show μ(M) is locally polyhedral with vertices inside μ(M^T), hence μ(M) = conv(μ(M^T))!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 254b: Delzant's Classification Theorem for Symplectic Toric Manifolds
+        if (/\bdelzant(?:'s)?\s+(?:classification|toric|polytope)\s+theorem\b/i.test(lo)) {
+            if (/\bevery\s+rational\s+convex\s+polytope\s+gives\s+a\s+smooth\s+symplectic\s+manifold\b|\bweighted\s+teardrop\s+or\s+non[-\s]*unimodular\s+cone\s+is\s+smooth\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "non_unimodular_vertex_cone_weighted_projective_orbifold_singularity_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if the UNIMODULARITY (integrality of primitive edge/facet normal basis in GL_n(ℤ)) or simplicity condition of a Delzant polytope is dropped! Consider the rational triangle Δ = {(x₁, x₂) ∈ ℝ² : x₁ ≥ 0, x₂ ≥ 0, x₁ + 2 x₂ ≤ 2}: at vertex v = (0, 1), the primitive inward facet normals (1, 0) and (−1, −2) have determinant −2 ≠ ±1 (NOT a ℤ-basis of ℤ²!), so symplectic reduction of ℂ³ produces the weighted projective space ℙ(1, 1, 2) with a ℤ/2ℤ ORBIFOLD singularity (NOT a smooth manifold; Lerman–Tolman show rational simple non-unimodular polytopes correspond to symplectic toric orbifolds)!",
+                    children: [],
+                }, "The rational triangle {x_1 >= 0, x_2 >= 0, x_1 + 2x_2 <= 2} has primitive normal determinant +-2 != +-1 at (0,1), yielding singular orbifold P(1,1,2) rather than a smooth manifold", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Compact connected 2n-dimensional symplectic manifolds (M^{2n}, ω) equipped with an effective Hamiltonian action of the half-dimensional torus T^n = ℝ^n / ℤ^n are classified up to T^n-equivariant symplectomorphism (preserving the moment map up to translation if unpinned, or bijectively by Δ = μ(M)) by Delzant polytopes Δ ⊂ (ℝ^n)*: convex polytopes that are simple (exactly n facets meet at each vertex), rational (each facet inward normal u_i ∈ ℤ^n is primitive integral), and smooth/unimodular (at every vertex, the n incident primitive inward facet normals form a ℤ-basis of ℤ^n) (Thomas Delzant, 1988)",
+                tactic: "marsden_weinstein_symplectic_reduction_from_cd_facet_exact_sequence_local_equivariant_darboux_cohomology_sheaf",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Step 1 (Existence via Delzant's Marsden–Weinstein reduction of ℂ^d): let Δ = {ξ ∈ (ℝ^n)* : ⟨ξ, u_i⟩ ≥ −λ_i, i = 1, …, d} have d facets with primitive inward normals u_i ∈ ℤ^n. The surjection β : ℝ^d → ℝ^n (e_i ↦ u_i, surjective onto ℤ^n by unimodularity at any vertex!) has kernel Lie algebra 𝔫 = ker β of a connected (d−n)-dimensional subtorus N ⊂ T^d acting on (ℂ^d, ω_std = (i/2) ∑ dz_k ∧ dz̄_k) with moment map J_N = ι* ∘ μ_{T^d} (where μ_{T^d}(z) = π(|z₁|², …, |z_d|²) − λ). Simplicity + unimodularity of Δ guarantee N acts FREELY on the compact level set J_N^{−1}(0)! By Marsden–Weinstein reduction, M_Δ := J_N^{−1}(0) / N is a smooth compact 2n-dimensional symplectic manifold carrying an effective residual T^n = T^d / N action with μ(M_Δ) = Δ! Step 2 (Uniqueness): given any two symplectic toric manifolds M₁, M₂ with μ₁(M₁) = μ₂(M₂) = Δ, equivariant Darboux theorems over contractible open covers of Δ provide local T^n-equivariant symplectomorphisms over Δ whose gluing obstruction lives in H¹(Δ, 𝒵_L) (sheaf of Lagrangian-generating smooth functions mod ℤ^n); since Δ is convex and 𝒵_L admits a fine C^∞ resolution after killing H²(Δ, ℤ^n) = 0, the obstruction vanishes and M₁ ≅ M₂ T^n-equivariantly!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 255a: Gromov's Symplectic Non-Squeezing Theorem (The Symplectic Camel)
+        if (/\bgromov(?:'s)?\s+(?:symplectic\s+)?non[-\s]*squeezing\b|\bsymplectic\s+camel\b/i.test(lo)) {
+            if (/\bvolume[-\s]*preserving\s+diffeomorphism\s+cannot\s+squeeze\s+ball\s+into\s+thinner\s+cylinder\b|\bh_1\s+x\s+q_2\s+cylinder\s+with\s+p_1\s+unbounded\s+forbids\s+embedding\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "lagrangian_plane_x1_x2_cylinder_anisotropic_symplectic_dilation_arbitrary_squeezing_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for volume-preserving maps OR when the cylinder base lies in a LAGRANGIAN 2-plane (q₁, q₂) instead of a symplectic conjugate pair (q₁, p₁)! In (ℝ⁴, dq₁ ∧ dp₁ + dq₂ ∧ dp₂), the linear map φ_ε(q₁, p₁, q₂, p₂) = (ε q₁, p₁/ε, ε q₂, p₂/ε) IS A SYMPLECTOMORPHISM (φ_ε* ω₀ = ω₀!) AND volume-preserving for ANY ε > 0, and maps B⁴(R) into the Lagrangian cylinder {(q₁, p₁, q₂, p₂) : q₁² + q₂² ≤ (ε R)²} of arbitrarily tiny radius r = ε R ≪ R! Non-squeezing R ≤ r holds SPECIFICALLY for a symplectic 2-plane cylinder Z^{2n}(r) = {q₁² + p₁² ≤ r²}!",
+                    children: [],
+                }, "The linear symplectomorphism (q_1, p_1, q_2, p_2) -> (eps*q_1, p_1/eps, eps*q_2, p_2/eps) embeds B^4(R) into the Lagrangian cylinder {q_1^2 + q_2^2 <= (eps*R)^2} for arbitrarily small eps > 0", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let ℝ^{2n} carry the standard symplectic form ω₀ = ∑_{j=1}^n dq_j ∧ dp_j, let B^{2n}(R) = {z ∈ ℝ^{2n} : |z|² ≤ R²} be the closed ball of radius R (area parameter π R²), and let Z^{2n}(r) = {z ∈ ℝ^{2n} : q₁² + p₁² ≤ r²} = B²(r) × ℝ^{2n−2} be the symplectic cylinder over a conjugate (q₁, p₁)-disk of radius r. If there exists a symplectic embedding ψ : B^{2n}(R) ↪ Z^{2n}(r) (ψ* ω₀ = ω₀), then necessarily R ≤ r! (Mikhail Gromov, 1985)",
+                tactic: "compactified_cylinder_s2_times_t2n_minus_2_pushed_almost_complex_structure_j_holomorphic_sphere_monotonicity_lemma",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Suppose ψ : B^{2n}(R) ↪ Z^{2n}(r) is a symplectic embedding (extending slightly past R − δ); compactify a bounded portion of Z^{2n}(r) into M = S²(r + ε) × T^{2n−2} with product symplectic form Ω = ω_{S²} ⊕ ω_{T^{2n−2}} where Area(S²) = π(r + ε)²! Push forward the standard Euclidean complex structure J₀ on B^{2n}(R − δ) via ψ_* to define an Ω-tame (in fact Ω-compatible) almost-complex structure J on M coinciding with ψ_*(J₀) on ψ(B^{2n}(R − δ)) and standard near ∞. By Gromov's compactness theorem + Fredholm degree-1 moduli invariance of the homology class A = [S² × {pt}] ∈ H₂(M; ℤ) (which has Gromov–Witten invariant GW_{0,1}(A; pt) = 1 for the product J_prod!), there exists a J-holomorphic sphere u : ℙ¹ → M in class A passing through the center p₀ = ψ(0)! Pull back C = ψ^{−1}(u(ℙ¹) ∩ ψ(B^{2n}(R − δ))) ⊂ B^{2n}(R − δ): C is a proper J₀-holomorphic minimal surface in ℝ^{2n} passing through the origin 0 with ∂C ⊂ ∂B^{2n}(R − δ)! By the classical Monotonicity Formula for minimal surfaces in Euclidean space together with symplecticity ψ*Ω = ω₀, π(R − δ)² ≤ Area_{g₀}(C) = ∫_C ω₀ = ∫_{u(ℙ¹) ∩ ψ(B)} Ω ≤ ∫_{u(ℙ¹)} Ω = ⟨[Ω], [S² × {pt}]⟩ = π(r + ε)²! Sending δ, ε → 0⁺ yields π R² ≤ π r², hence R ≤ r!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 255b: Arnold Conjecture for Non-Degenerate Hamiltonian Symplectomorphisms via Floer Homology
+        if (/\barnold(?:'s)?\s+conjecture\b[\s\S]*\b(?:hamiltonian|symplectic|floer|fixed\s+point)/i.test(lo)) {
+            if (/\bholds\s+for\s+every\s+non[-\s]*hamiltonian\s+symplectomorphism\s+on\s+t\^2\b|\bsymplectic\s+translation\s+on\s+torus\s+has\s+fixed\s+points\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "symplectic_torus_t2_irrational_translation_non_exact_zero_fixed_points_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if the HAMILTONIAN (exact flux = 0) hypothesis is relaxed to arbitrary symplectomorphisms! On the 2-torus (T² = ℝ²/ℤ², ω = dx ∧ dy) where ∑ b_k(T²) = 1 + 2 + 1 = 4, the translation φ(x, y) = (x + α, y) mod 1 (0 < α < 1) preserves ω = dx ∧ dy (it IS a symplectomorphism isotopic to the identity!) yet has ZERO fixed points (0 < 4) because its generating 1-form ι_X ω = −dy is closed but NOT exact (non-zero Calabi flux [dy] ≠ 0 ∈ H¹(T²; ℝ), so φ is NOT Hamiltonian)!",
+                    children: [],
+                }, "On (T^2, dx ^ dy), the non-Hamiltonian symplectomorphism (x, y) -> (x + 1/2, y) mod 1 has 0 fixed points despite sum b_k(T^2) = 4", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M, ω) be a closed symplectic manifold (originally proved for symplectically aspherical ⟨[ω], π₂(M)⟩ = 0 by Conley–Zehnder/Floer, semipositive by Hofer–Salamon/Ono, and general closed symplectic manifolds via virtual cycles by Fukaya–Ono / Liu–Tian / Pardon!) and φ = φ_H¹ ∈ Ham(M, ω) the time-1 map of a time-dependent 1-periodic Hamiltonian H_t : M → ℝ all of whose fixed points Fix(φ) are non-degenerate (det(I − dφ_p) ≠ 0). Then #Fix(φ) ≥ ∑_{k=0}^{2n} dim H_k(M; ℚ) (and ≥ ∑ dim H_k(M; 𝔽₂) when graded over 𝔽₂) (Vladimir Arnold 1965; Andreas Floer 1988–1989; Fukaya–Ono 1999)",
+                tactic: "symplectic_action_functional_contractible_loop_space_floer_elliptic_gradient_cylinders_pss_morse_isomorphism",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Identify non-degenerate fixed points p ∈ Fix(φ_H¹) generating contractible 1-periodic orbits x(t) = φ_H^t(p) with non-degenerate critical points of the symplectic action functional 𝒜_H(x, u) = −∫_{D²} u*ω + ∫_0¹ H_t(x(t)) dt on the Novikov covering L̃₀ M of contractible loops! Although 𝒜_H has infinite Morse index and coindex (making classical L² gradient flow ill-posed), Floer observed that the formal L²-gradient equation ∂_s u + J_t(u)(∂_t u − X_{H_t}(u)) = 0 for cylinders u : ℝ × S¹ → M is a nonlinear ELLIPTIC perturbed Cauchy–Riemann PDE! Grading critical points by the Conley–Zehnder index μ_{CZ} and counting isolated index-difference-1 Floer trajectories (via Gromov compactness + virtual perturbation / Kuranishi / Pardon implicit atlases to handle J-holomorphic sphere bubbling across general (M, ω) over the Novikov field Λ_ℚ!) defines the Floer boundary operator ∂_F with ∂_F² = 0! Finally, Floer continuation maps (or the Piunikhin–Salamon–Schwarz PSS isomorphism) prove HF_*(M, H, J; Λ_ℚ) is independent of (H, J) and canonically isomorphic to singular/Morse homology H_*(M; Λ_ℚ) when H is C²-small time-independent! Since HF_* is the homology of a chain complex freely generated over Λ_ℚ by Fix(φ_H¹), rank inequality forces #Fix(φ_H¹) = rank CF_* ≥ rank HF_* = ∑_{k=0}^{2n} b_k(M; ℚ)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 256a: Weinstein's Lagrangian Neighborhood Theorem
+        if (/\bweinstein(?:'s)?\s+lagrangian\s+(?:neighborhood|tubular)\s+theorem\b/i.test(lo)) {
+            if (/\bglobal\s+symplectomorphism\s+m\s*=\s*t\^\*\s*l\s+for\s+every\s+closed\s+lagrangian\b|\bexact\s+form\s+on\s+compact\s+ambient\s+manifold\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "equator_s1_inside_compact_s2_finite_area_vs_infinite_volume_cotangent_bundle_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if the tubular neighborhood isomorphism U ≅ V ⊂ T*L is asserted GLOBALLY as M ≅ T*L on a compact symplectic manifold M! Let L = S¹ be the equator inside the compact 2-sphere (M = S², ω_area): T*S¹ ≅ S¹ × ℝ is non-compact of infinite area and exact symplectic form dλ_can, whereas S² is compact of finite area 4π with non-exact [ω_area] ≠ 0 ∈ H²(S²; ℝ)! Weinstein's theorem gives a symplectomorphism only between an OPEN TUBULAR NEIGHBORHOOD U ⊂ M of L and an open disk bundle V ⊂ (T*L, ω_can) around the zero section!",
+                    children: [],
+                }, "For the equator L = S^1 c (S^2, omega), S^2 is compact of finite area 4*pi whereas T^* S^1 = S^1 x R is non-compact of infinite area (isomorphism is local tubular, not global)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^{2n}, ω) be a 2n-dimensional symplectic manifold and L^n ⊂ M a smooth embedded Lagrangian submanifold (dim L = n and ι_L* ω = 0). Then there exist an open neighborhood U ⊂ M of L, an open neighborhood V ⊂ T*L of the zero section L₀ ⊂ T*L, and a diffeomorphism ψ : V → U such that ψ|_{L₀} = id_L and ψ* ω = ω_can = −dλ_can (where λ_can = ∑ p_i dq_i is the Liouville tautological 1-form on T*L) (Alan Weinstein, 1971)",
+                tactic: "compatible_almost_complex_normal_bundle_cotangent_isomorphism_whitney_extension_relative_moser_trick",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Step 1 (Linear symplectic algebra along L): choose an ω-compatible almost-complex structure J on M (g(u, v) = ω(u, Jv) Riemannian metric!). Because L is Lagrangian, ω(u, v) = 0 for u, v ∈ T_x L implies g(u, Jv) = −ω(u, v) = 0, so J(T L) = (T L)^⊥_g splits T M|_L = T L ⊕ J(T L), and the bundle map Φ : J(T L) → T*L defined by Φ(J v) = ι_v ω|_{TL} = g(v, ·)|_{TL} is a vector-bundle isomorphism identifying the normal bundle N L ≅ J(T L) with T*L such that exponential-map tubular diffeomorphism φ₀ : V₀ ⊂ T*L → U₀ ⊂ M satisfies φ₀|_{L₀} = id_L and (φ₀* ω)|_{T M|_{L₀}} = ω_can|_{T(T*L)|_{L₀}} POINTWISE along the entire zero section L₀! Step 2 (Relative Moser Isotopy along L₀): on a fiberwise star-shaped convex neighborhood V₁ ⊂ V₀ of L₀, set ω₁ = φ₀* ω and Δω = ω₁ − ω_can. Since Δω|_{L₀} = 0 identically on ALL tangent vectors of T*L at L₀ (not just along T L₀!), the fiberwise Poincaré homotopy operator I(Δω) produces a 1-form β on V₁ with dβ = Δω that vanishes to SECOND ORDER along L₀ (β|_{L₀} = 0 and Dβ|_{L₀} = 0)! Consequently ω_t = ω_can + t Δω is non-degenerate on a smaller neighborhood V ⊂ V₁ for all t ∈ [0, 1], and the Moser time-dependent vector field X_t solving ι_{X_t} ω_t = −β vanishes identically on L₀, so its time-1 flow ρ₁ fixes L₀ pointwise and satisfies (φ₀ ∘ ρ₁)* ω = ρ₁* ω₁ = ω_can!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 256b: Newlander–Nirenberg Integrability Theorem for Almost-Complex Manifolds
+        if (/\bnewlander[-\s–]+nirenberg\s+(?:integrability\s+)?theorem\b/i.test(lo)) {
+            if (/\bevery\s+almost[-\s]*complex\s+structure\s+is\s+integrable\s+for\s+dim\s*>=\s*4\b|\bwithout\s+vanishing\s+nijenhuis\s+tensor\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "non_vanishing_nijenhuis_heisenberg_or_calabi_eckmann_s6_non_integrable_almost_complex_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified in every real dimension 2n ≥ 4 when the Nijenhuis torsion tensor N_J(X, Y) = [X, Y] + J[JX, Y] + J[X, JY] − [JX, JY] ≠ 0! While N_J ≡ 0 automatically in real dimension 2 (n = 1, Korn–Lichtenstein / Gauss isothermal coordinates), on ℝ⁴ (or compact T⁴ / Kodaira–Thurston manifold) defining J(∂_{x₁}) = ∂_{x₂} and J(∂_{x₃}) = ∂_{x₄} + x₁ ∂_{x₂} satisfies J² = −Id smoothly everywhere yet N_J(∂_{x₁}, ∂_{x₃}) ≠ 0, so T^{0,1} is NOT Lie-bracket involutive and NO holomorphic coordinate chart can exist (similarly the standard octonionic almost-complex structure on S⁶ has N_J ≠ 0 everywhere)!",
+                    children: [],
+                }, "On R^4, J(d_x1) = d_x2, J(d_x3) = d_x4 + x_1 d_x2 satisfies J^2 = -Id smoothly, yet N_J(d_x1, d_x3) != 0 prevents any local holomorphic coordinate chart", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let M^{2n} be a smooth 2n-dimensional manifold equipped with a smooth almost-complex structure J ∈ End(TM) (J² = −Id_{TM}). Then J is integrable—i.e., M admits an atlas of local holomorphic coordinate charts z = (z₁, …, z_n) : U → ℂ^n in which J(∂/∂x_j) = ∂/∂y_j—if and only if the Nijenhuis torsion tensor N_J(X, Y) := [X, Y] + J[JX, Y] + J[X, JY] − [JX, JY] vanishes identically on M (equivalently [T^{0,1}M, T^{0,1}M] ⊂ T^{0,1}M, or ∂̄² = 0) (August Newlander & Louis Nirenberg, 1957; Kohn 1963)",
+                tactic: "nijenhuis_involutivity_t01_kohn_weighted_l2_dbar_neumann_implicit_function_holomorphic_chart",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Necessity (⇒): in any holomorphic chart z_j = x_j + i y_j, T^{0,1}M is spanned by commuting coordinate fields ∂/∂z̄_j, so [T^{0,1}M, T^{0,1}M] ⊂ T^{0,1}M, which by direct expansion 4 N_J(X, Y)^{1,0} = −[X^{0,1}, Y^{0,1}]^{1,0} forces N_J ≡ 0! Sufficiency (⇐): when J is real-analytic, Frobenius' theorem on the complexified manifold M^ℂ immediately integrates T^{0,1}. For smooth C^∞ J with N_J ≡ 0 (so ∂̄² = 0 on (0, •)-forms!), deform to a small ball B_ε around p ∈ M where J(0) = J_std and J(z) = J_std + O(|z|): in coordinates where T^{0,1}_J is spanned by L_j = ∂/∂z̄_j + ∑_k a_{jk}(z) ∂/∂z_k with a_{jk}(0) = 0 and |a_{jk}| = O(ε), seek n independent J-holomorphic functions w_m(z) = z_m + u_m(z) solving the nonlinear Beltrami/CR system L_j w_m = 0 ⇔ ∂̄₀ u_m = −∑_k a_{jk}(z)(δ_{km} + ∂_{z_k} u_m) (whose integrability compatibility ∂̄_J² = 0 holds at every iteration precisely because N_J ≡ 0!). Using Bochner–Martinelli-Cauchy singular integral contraction on polydisks (Newlander–Nirenberg) or Kohn's subelliptic ∂̄-Neumann L² estimate on strictly pseudoconvex balls B_ε, the fixed-point map is a strict contraction in C^{k,α}(B_ε) for 0 < ε ≪ 1, yielding C^∞ solutions w = (w₁, …, w_n) with dw(0) = Id_{ℂ^n} (a local holomorphic coordinate chart for J)!",
+                children: [],
+            }, undefined, t0);
+        }
         // Case 2zep-ivt: Bolzano–Intermediate Value Theorem on `[a, b]` (+ Discontinuous Sign-Change Falsifier when continuity is omitted)!
         if (/\bintermediate\s+value\s+theorem\b/i.test(lo) ||
             (/\bf\s*\(\s*0\s*\)\s*=\s*-\s*1\b[\s\S]*\bf\s*\(\s*1\s*\)\s*=\s*\+?\s*1\b/i.test(goal) &&

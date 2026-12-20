@@ -5790,6 +5790,501 @@ function trySolve2DLaplaceDirichletRectangle(prompt: string): GeneralCognitionRe
   };
 }
 
+function formatNumOrRational(v: number): string {
+  const cleaned = Math.abs(v) < 1e-12 ? 0 : v;
+  if (Math.abs(cleaned - Math.round(cleaned)) < 1e-9) return String(Math.round(cleaned));
+  const rat = approxRationalDisplay(cleaned, 2000);
+  if (rat) return rat;
+  return Number(cleaned.toFixed(6)).toString();
+}
+
+function solveDenseLinearSystem(A: number[][], b: number[]): number[] | null {
+  const n = A.length;
+  if (n === 0 || b.length !== n) return null;
+  const aug = A.map((row, i) => [...row, b[i]]);
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col + 1; r < n; r++) {
+      if (Math.abs(aug[r][col]) > Math.abs(aug[piv][col])) piv = r;
+    }
+    if (Math.abs(aug[piv][col]) < 1e-11) return null;
+    if (piv !== col) [aug[col], aug[piv]] = [aug[piv], aug[col]];
+    const pv = aug[col][col];
+    for (let c = col; c <= n; c++) aug[col][c] /= pv;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = aug[r][col];
+      if (Math.abs(f) < 1e-15) continue;
+      for (let c = col; c <= n; c++) aug[r][c] -= f * aug[col][c];
+    }
+  }
+  return aug.map((row) => row[n]);
+}
+
+function trySolveLinearProgramSimplex(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (/\b(?:prove|theorem|lagrange\s+multiplier)\b/i.test(lo)) return null;
+  const lpM = /\b(maximize|minimise|minimize)\s+([^,;]+?)\s+subject\s+to\s+([\s\S]+)$/i.exec(prompt.trim().replace(/[?.!]+$/, ""));
+  if (!lpM) return null;
+  const isMax = /^max/i.test(lpM[1]);
+  const objRaw = lpM[2].trim();
+  const constrRaw = lpM[3].trim();
+
+  // Discover decision variable names (e.g., x, y, z or x1, x2, x3)
+  const varSet = new Set<string>();
+  for (const tok of `${objRaw} ${constrRaw}`.matchAll(/\b([a-zA-Z]\d?)\b/g)) {
+    const nm = tok[1];
+    if (!/^(?:to|or|if|in|on|at|by|is|pi|e)$/i.test(nm)) varSet.add(nm);
+  }
+  const vars = [...varSet];
+  if (vars.length < 1 || vars.length > 8) return null;
+
+  const extractLinearCoeffs = (exprStr: string): { coeffs: number[]; constant: number } | null => {
+    const ast = parseSymExpr(exprStr);
+    if (!ast) return null;
+    const zeroEnv: Record<string, number> = {};
+    for (const v of vars) zeroEnv[v] = 0;
+    const f0 = evalSymNode(ast, zeroEnv);
+    if (!Number.isFinite(f0)) return null;
+    const coeffs: number[] = [];
+    for (let i = 0; i < vars.length; i++) {
+      const env1 = { ...zeroEnv, [vars[i]]: 1 };
+      const env2 = { ...zeroEnv, [vars[i]]: 2 };
+      const f1 = evalSymNode(ast, env1);
+      const f2 = evalSymNode(ast, env2);
+      if (!Number.isFinite(f1) || !Number.isFinite(f2)) return null;
+      const c = f1 - f0;
+      // Fail-closed homogeneity check (rejects x^2, exp(x), sin(x), 1/x)
+      if (Math.abs(f2 - f0 - 2 * c) > 1e-8) return null;
+      coeffs.push(c);
+    }
+    // Fail-closed cross-term check (rejects x*y)
+    for (let i = 0; i < vars.length; i++) {
+      for (let j = i + 1; j < vars.length; j++) {
+        const envIJ = { ...zeroEnv, [vars[i]]: 1, [vars[j]]: 1 };
+        const fij = evalSymNode(ast, envIJ);
+        if (!Number.isFinite(fij) || Math.abs(fij - f0 - coeffs[i] - coeffs[j]) > 1e-8) return null;
+      }
+    }
+    return { coeffs, constant: f0 };
+  };
+
+  const objParsed = extractLinearCoeffs(objRaw);
+  if (!objParsed) return null;
+  const cOrig = objParsed.coeffs;
+  const cConst = objParsed.constant;
+
+  interface LpConstraint {
+    a: number[];
+    op: "<=" | ">=" | "=";
+    b: number;
+    raw: string;
+  }
+  const constraints: LpConstraint[] = [];
+  const parts = constrRaw
+    .split(/\s*(?:,|;|\band\b)\s*/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const p of parts) {
+    // Handle chained non-negativity like "x, y >= 0" if split left bare variable, or "x >= 0"
+    if (/^[a-zA-Z]\d?$/.test(p)) continue;
+    const cm = /^(.+?)\s*(<=|>=|=|≤|≥)\s*(.+)$/.exec(p);
+    if (!cm) return null;
+    const lhs = extractLinearCoeffs(cm[1].trim());
+    const rhs = extractLinearCoeffs(cm[3].trim());
+    if (!lhs || !rhs) return null;
+    const a = lhs.coeffs.map((lv, idx) => lv - rhs.coeffs[idx]);
+    const b = rhs.constant - lhs.constant;
+    const op: "<=" | ">=" | "=" = cm[2] === "≤" || cm[2] === "<=" ? "<=" : cm[2] === "≥" || cm[2] === ">=" ? ">=" : "=";
+    // Skip standard variable non-negativity x_i >= 0 (enforced natively by simplex x >= 0)
+    const nonZeroIdx = a.map((v, idx) => (Math.abs(v) > 1e-12 ? idx : -1)).filter((idx) => idx >= 0);
+    if (nonZeroIdx.length === 1 && Math.abs(b) < 1e-12) {
+      const idx = nonZeroIdx[0];
+      if ((op === ">=" && a[idx] > 0) || (op === "<=" && a[idx] < 0)) continue;
+    }
+    constraints.push({ a, op, b, raw: p });
+  }
+  if (constraints.length === 0 || constraints.length > 24) return null;
+
+  // Build Two-Phase Simplex Tableau for standard form:
+  // Maximize cMax^T x subject to normA x + slack/surplus + artificial = normB >= 0, x >= 0
+  const nVars = vars.length;
+  const m = constraints.length;
+  const cMax = cOrig.map((v) => (isMax ? v : -v));
+
+  interface NormRow {
+    a: number[];
+    b: number;
+    op: "<=" | ">=" | "=";
+  }
+  const normRows: NormRow[] = constraints.map((c) => {
+    if (c.b >= 0) return { a: [...c.a], b: c.b, op: c.op };
+    const flippedOp: "<=" | ">=" | "=" = c.op === "<=" ? ">=" : c.op === ">=" ? "<=" : "=";
+    return { a: c.a.map((v) => -v), b: -c.b, op: flippedOp };
+  });
+
+  // Count slack/surplus and artificial columns
+  let nSlack = 0;
+  let nArt = 0;
+  const rowSlackCol: number[] = new Array(m).fill(-1);
+  const rowSlackSign: number[] = new Array(m).fill(0);
+  const rowArtCol: number[] = new Array(m).fill(-1);
+  for (let i = 0; i < m; i++) {
+    if (normRows[i].op === "<=") {
+      rowSlackCol[i] = nVars + nSlack++;
+      rowSlackSign[i] = 1;
+    } else if (normRows[i].op === ">=") {
+      rowSlackCol[i] = nVars + nSlack++;
+      rowSlackSign[i] = -1;
+      rowArtCol[i] = i; // temp marker
+      nArt++;
+    } else {
+      rowArtCol[i] = i;
+      nArt++;
+    }
+  }
+  let artCursor = nVars + nSlack;
+  const artCols: number[] = [];
+  for (let i = 0; i < m; i++) {
+    if (rowArtCol[i] >= 0) {
+      rowArtCol[i] = artCursor++;
+      artCols.push(rowArtCol[i]);
+    }
+  }
+  const totalCols = nVars + nSlack + nArt;
+  const tab: number[][] = Array.from({ length: m + 1 }, () => new Array(totalCols + 1).fill(0));
+  const basis: number[] = new Array(m).fill(-1);
+  for (let i = 0; i < m; i++) {
+    for (let j = 0; j < nVars; j++) tab[i][j] = normRows[i].a[j];
+    if (rowSlackCol[i] >= 0) tab[i][rowSlackCol[i]] = rowSlackSign[i];
+    if (rowArtCol[i] >= 0) {
+      tab[i][rowArtCol[i]] = 1;
+      basis[i] = rowArtCol[i];
+    } else {
+      basis[i] = rowSlackCol[i];
+    }
+    tab[i][totalCols] = normRows[i].b;
+  }
+
+  const runSimplexPhase = (maxObjCoeffs: number[], forbiddenCols: Set<number>): "OPTIMAL" | "UNBOUNDED" => {
+    // Objective row (row m): maximize sum_j maxObjCoeffs[j] * x_j => reduced cost row has -maxObjCoeffs[j] + c_B^T B^-1 A_j
+    tab[m].fill(0);
+    for (let j = 0; j < totalCols; j++) {
+      if (!forbiddenCols.has(j)) tab[m][j] = -maxObjCoeffs[j];
+    }
+    for (let i = 0; i < m; i++) {
+      const cb = maxObjCoeffs[basis[i]] ?? 0;
+      if (Math.abs(cb) > 1e-15) {
+        for (let j = 0; j <= totalCols; j++) tab[m][j] += cb * tab[i][j];
+      }
+    }
+    for (let iter = 0; iter < 400; iter++) {
+      // Bland's rule: smallest column index j with negative reduced cost tab[m][j] < -1e-9
+      let enter = -1;
+      for (let j = 0; j < totalCols; j++) {
+        if (forbiddenCols.has(j)) continue;
+        if (tab[m][j] < -1e-9) {
+          enter = j;
+          break;
+        }
+      }
+      if (enter < 0) return "OPTIMAL";
+      let leave = -1;
+      let bestRatio = Infinity;
+      for (let i = 0; i < m; i++) {
+        const aij = tab[i][enter];
+        if (aij > 1e-9) {
+          const ratio = tab[i][totalCols] / aij;
+          if (ratio < bestRatio - 1e-11 || (Math.abs(ratio - bestRatio) <= 1e-11 && (leave < 0 || basis[i] < basis[leave]))) {
+            bestRatio = ratio;
+            leave = i;
+          }
+        }
+      }
+      if (leave < 0) return "UNBOUNDED";
+      const pv = tab[leave][enter];
+      for (let j = 0; j <= totalCols; j++) tab[leave][j] /= pv;
+      for (let r = 0; r <= m; r++) {
+        if (r === leave) continue;
+        const f = tab[r][enter];
+        if (Math.abs(f) < 1e-15) continue;
+        for (let j = 0; j <= totalCols; j++) tab[r][j] -= f * tab[leave][j];
+      }
+      basis[leave] = enter;
+    }
+    return "OPTIMAL";
+  };
+
+  if (nArt > 0) {
+    const phase1Obj = new Array(totalCols).fill(0);
+    for (const ac of artCols) phase1Obj[ac] = -1;
+    runSimplexPhase(phase1Obj, new Set());
+    if (tab[m][totalCols] < -1e-7) {
+      return {
+        handled: true,
+        route: "math:linear_program_infeasible",
+        answer: `**Infeasible Linear Program** — Phase-I Simplex proved no non-negative vector satisfies all constraints simultaneously (minimum artificial infeasibility residual $= ${(-tab[m][totalCols]).toFixed(6)} > 0$).`,
+      };
+    }
+    // Pivot out any degenerate zero artificial variables remaining in basis
+    for (let i = 0; i < m; i++) {
+      if (basis[i] >= nVars + nSlack) {
+        for (let j = 0; j < nVars + nSlack; j++) {
+          if (Math.abs(tab[i][j]) > 1e-9) {
+            const pv = tab[i][j];
+            for (let c = 0; c <= totalCols; c++) tab[i][c] /= pv;
+            for (let r = 0; r <= m; r++) {
+              if (r === i) continue;
+              const f = tab[r][j];
+              for (let c = 0; c <= totalCols; c++) tab[r][c] -= f * tab[i][c];
+            }
+            basis[i] = j;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  const phase2Obj = new Array(totalCols).fill(0);
+  for (let j = 0; j < nVars; j++) phase2Obj[j] = cMax[j];
+  const p2Status = runSimplexPhase(phase2Obj, new Set(artCols));
+  if (p2Status === "UNBOUNDED") {
+    return {
+      handled: true,
+      route: "math:linear_program_unbounded",
+      answer: `**Unbounded Linear Program** — Phase-II Simplex found an extreme ray along which the objective grows without bound while preserving all constraints.`,
+    };
+  }
+
+  const xSol = new Array(nVars).fill(0);
+  for (let i = 0; i < m; i++) {
+    if (basis[i] >= 0 && basis[i] < nVars) xSol[basis[i]] = Math.max(0, tab[i][totalCols]);
+  }
+  const objVal = cOrig.reduce((acc, ci, idx) => acc + ci * xSol[idx], cConst);
+
+  // Fail-closed primal feasibility check across every original constraint
+  let maxConstrViolation = 0;
+  const activeLabels: string[] = [];
+  for (let i = 0; i < constraints.length; i++) {
+    const c = constraints[i];
+    const lhsVal = c.a.reduce((acc, aij, j) => acc + aij * xSol[j], 0);
+    const slack = c.op === "<=" ? c.b - lhsVal : c.op === ">=" ? lhsVal - c.b : -Math.abs(lhsVal - c.b);
+    if (slack < -1e-7) return null;
+    maxConstrViolation = Math.max(maxConstrViolation, Math.max(0, -slack));
+    if (Math.abs(lhsVal - c.b) < 1e-6) activeLabels.push(`C${i + 1}`);
+  }
+
+  // Extract dual shadow prices for pure <= maximization (or general reduced-cost dual verification)
+  let dualLine = "";
+  if (isMax && constraints.every((c) => c.op === "<=" && c.b >= 0)) {
+    const yDual = constraints.map((_, i) => Math.max(0, tab[m][rowSlackCol[i]]));
+    const dualObj = yDual.reduce((acc, yi, i) => acc + yi * constraints[i].b, cConst);
+    const dualityGap = Math.abs(objVal - dualObj);
+    if (dualityGap > 1e-6) return null;
+    dualLine = `\n• **Dual Shadow Prices ($y^*$):** \`[${yDual.map(formatNumOrRational).join(", ")}]\` (Strong Duality gap $|c^\\top x^* - b^\\top y^*| = ${dualityGap.toExponential(2)}$)`;
+  }
+
+  const varAssign = vars.map((v, idx) => `${v} = ${formatNumOrRational(xSol[idx])}`).join(", ");
+  return {
+    handled: true,
+    route: "math:linear_program_simplex",
+    answer:
+      `**Primal-Dual Simplex Linear Programming Solution** (${isMax ? "Maximize" : "Minimize"} $${objRaw}$):\n\n` +
+      `• **Optimal Objective ($z^*$):** **${formatNumOrRational(objVal)}**\n` +
+      `• **Optimal Decision Vector ($x^*$):** **${varAssign}**` +
+      dualLine +
+      `\n• **Binding Constraints:** ${activeLabels.length > 0 ? activeLabels.join(", ") : "interior/origin"} (max primal feasibility violation $= ${maxConstrViolation.toExponential(2)}$)`,
+  };
+}
+
+function trySolveMarkovStationaryDistribution(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem)\b/i.test(lo) ||
+    !/\b(?:stationary|invariant|equilibrium|steady[-\s]+state)\s+distribution\b/i.test(lo) ||
+    !/\b(?:markov|transition|stochastic)\b/i.test(lo)
+  ) {
+    return null;
+  }
+  const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(
+    prompt,
+  );
+  if (!matM) return null;
+  const P = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+  const n = P.length;
+  if (n < 2 || n > 12 || P.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v)))) return null;
+
+  // Fail-closed stochastic matrix validation: P_ij >= 0 and row sums == 1
+  for (let i = 0; i < n; i++) {
+    if (P[i].some((v) => v < -1e-10)) {
+      return {
+        handled: true,
+        route: "math:markov_invalid_stochastic_matrix",
+        answer: `**Invalid Transition Matrix** — row ${i + 1} contains a negative transition probability, violating $P_{ij} \\ge 0$.`,
+      };
+    }
+    const rSum = P[i].reduce((a, b) => a + b, 0);
+    if (Math.abs(rSum - 1) > 1e-6) {
+      return {
+        handled: true,
+        route: "math:markov_invalid_stochastic_matrix",
+        answer: `**Invalid Row-Stochastic Matrix** — row ${i + 1} sums to **${Number(rSum.toFixed(6))}** $\\ne 1$.`,
+      };
+    }
+  }
+
+  // Overdetermined system M * pi = [0, ..., 0, 1]^T where first n rows are (P^T - I) and row n is [1, ..., 1]
+  const M: number[][] = Array.from({ length: n + 1 }, (_, r) =>
+    r < n ? Array.from({ length: n }, (__, c) => P[c][r] - (r === c ? 1 : 0)) : new Array(n).fill(1),
+  );
+  const rhs: number[] = [...new Array(n).fill(0), 1];
+  const MtM: number[][] = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (__, j) => M.reduce((acc, row) => acc + row[i] * row[j], 0)),
+  );
+  const Mtb: number[] = Array.from({ length: n }, (_, i) => M.reduce((acc, row, rIdx) => acc + row[i] * rhs[rIdx], 0));
+  const pi = solveDenseLinearSystem(MtM, Mtb);
+  if (!pi) return null;
+  if (pi.some((v) => !Number.isFinite(v) || v < -1e-8)) return null;
+  const piClean = pi.map((v) => (Math.abs(v) < 1e-12 ? 0 : v));
+  const sumErr = Math.abs(piClean.reduce((a, b) => a + b, 0) - 1);
+  let balErr = 0;
+  for (let j = 0; j < n; j++) {
+    let pj = 0;
+    for (let i = 0; i < n; i++) pj += piClean[i] * P[i][j];
+    balErr = Math.max(balErr, Math.abs(pj - piClean[j]));
+  }
+  if (sumErr > 1e-8 || balErr > 1e-8) return null;
+
+  // 64-step matrix power P^64 via 6 squarings to check mixing ergodicity
+  let Pk = P.map((row) => [...row]);
+  for (let s = 0; s < 6; s++) {
+    const nxt: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < n; k++) {
+        for (let j = 0; j < n; j++) nxt[i][j] += Pk[i][k] * Pk[k][j];
+      }
+    }
+    Pk = nxt;
+  }
+  let mixErr64 = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) mixErr64 = Math.max(mixErr64, Math.abs(Pk[i][j] - piClean[j]));
+  }
+
+  const ratVec = `[${piClean.map(formatNumOrRational).join(", ")}]`;
+  const decVec = `[${piClean.map((v) => Number(v.toFixed(6))).join(", ")}]`;
+  const gapExtra =
+    n === 2
+      ? `\n• **Second Eigenvalue & Spectral Gap:** $\\lambda_2 = ${formatNumOrRational(P[0][0] + P[1][1] - 1)}$, gap $1 - |\\lambda_2| = ${formatNumOrRational(1 - Math.abs(P[0][0] + P[1][1] - 1))}$`
+      : "";
+  return {
+    handled: true,
+    route: "math:markov_stationary_distribution",
+    answer:
+      `**Discrete-Time Markov Chain Stationary Distribution** ($\\pi P = \\pi$, $\\sum_{i=1}^{${n}} \\pi_i = 1$):\n\n` +
+      `• **Stationary Distribution ($\\pi$):** **\`${ratVec}\`** *(decimal: \`${decVec}\`)*` +
+      gapExtra +
+      `\n• **Balance & Mixing Verification:** $\\|\\pi P - \\pi\\|_\\infty = ${balErr.toExponential(2)}$, $\\|P^{64} - \\mathbf{1}\\pi^\\top\\|_\\infty = ${mixErr64.toExponential(2)}$`,
+  };
+}
+
+function trySolveContinuousLyapunovEquation(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (/\b(?:prove|theorem)\b/i.test(lo) || !/\blyapunov\s+equation\b/i.test(lo)) return null;
+  const allMats = [
+    ...prompt.matchAll(/\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/g),
+  ].map((mm) => [...mm[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim()))));
+  if (allMats.length < 1) return null;
+  const A = allMats[0];
+  const n = A.length;
+  if (n < 2 || n > 6 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v)))) return null;
+  const Q: number[][] =
+    allMats.length >= 2 && allMats[1].length === n && allMats[1].every((r) => r.length === n)
+      ? allMats[1]
+      : Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => (i === j ? 1 : 0)));
+
+  // Detect controllability convention A P + P A^T = -Q vs standard stability convention A^T P + P A = -Q
+  const isControllability = /\ba\s*\*?\s*p\s*\+\s*p\s*\*?\s*a\^t\b/i.test(prompt);
+  const dim = n * n;
+  const K: number[][] = Array.from({ length: dim }, () => new Array(dim).fill(0));
+  const rhs: number[] = new Array(dim).fill(0);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const rowIdx = i * n + j;
+      rhs[rowIdx] = -Q[i][j];
+      if (isControllability) {
+        // (A P + P A^T)_ij = sum_k A_ik P_kj + sum_k P_ik A_jk
+        for (let k = 0; k < n; k++) {
+          K[rowIdx][k * n + j] += A[i][k];
+          K[rowIdx][i * n + k] += A[j][k];
+        }
+      } else {
+        // (A^T P + P A)_ij = sum_k A_ki P_kj + sum_k P_ik A_kj
+        for (let k = 0; k < n; k++) {
+          K[rowIdx][k * n + j] += A[k][i];
+          K[rowIdx][i * n + k] += A[k][j];
+        }
+      }
+    }
+  }
+  const vecP = solveDenseLinearSystem(K, rhs);
+  if (!vecP) {
+    return {
+      handled: true,
+      route: "math:continuous_lyapunov_singular",
+      answer: `**Singular Continuous Lyapunov Operator** — $A$ has eigenvalues satisfying $\\lambda_i + \\lambda_j = 0$, so $A^\\top P + P A = -Q$ does not admit a unique solution.`,
+    };
+  }
+  const P: number[][] = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => vecP[i * n + j]));
+
+  // Fail-closed residual verification ||A^T P + P A + Q||_F
+  let resSq = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      let lhs = 0;
+      for (let k = 0; k < n; k++) {
+        lhs += isControllability ? A[i][k] * P[k][j] + P[i][k] * A[j][k] : A[k][i] * P[k][j] + P[i][k] * A[k][j];
+      }
+      const diff = lhs + Q[i][j];
+      resSq += diff * diff;
+    }
+  }
+  const frobErr = Math.sqrt(resSq);
+  if (frobErr > 1e-8) return null;
+
+  // Check SPD of P via Cholesky Banachiewicz pivots
+  let isSpd = true;
+  const L: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
+  for (let i = 0; i < n && isSpd; i++) {
+    for (let j = 0; j <= i; j++) {
+      let s = 0.5 * (P[i][j] + P[j][i]);
+      for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+      if (i === j) {
+        if (s <= 1e-10) {
+          isSpd = false;
+          break;
+        }
+        L[i][i] = Math.sqrt(s);
+      } else {
+        L[i][j] = s / L[j][j];
+      }
+    }
+  }
+
+  const pDisp = `[${P.map((row) => `[${row.map(formatNumOrRational).join(", ")}]`).join(", ")}]`;
+  const eqLabel = isControllability ? "A P + P A^\\top = -Q" : "A^\\top P + P A = -Q";
+  return {
+    handled: true,
+    route: "math:continuous_lyapunov_equation",
+    answer:
+      `**Continuous-Time Lyapunov Matrix Equation Solution** ($${eqLabel}$):\n\n` +
+      `• **$P =$** **\`${pDisp}\`**\n` +
+      `• **Lyapunov Stability Certificate:** **${isSpd ? "SPD ($P \\succ 0$) — $A$ is globally asymptotically Hurwitz stable ($V(x) = x^\\top P x > 0, \\dot{V}(x) = -x^\\top Q x < 0$)" : "Not positive definite ($P \\not\\succ 0$) — $A$ is NOT Hurwitz stable"}**\n` +
+      `• **Frobenius Residual Verification:** $\\|${isControllability ? "A P + P A^\\top" : "A^\\top P + P A"} + Q\\|_F = ${frobErr.toExponential(2)}$`,
+  };
+}
+
 function trySolveOverdeterminedLeastSquares(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
   if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
@@ -6566,6 +7061,12 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (svdHit) return svdHit;
   const pinvHit = trySolveMoorePenrosePseudoinverse(prompt);
   if (pinvHit) return pinvHit;
+  const lpHit = trySolveLinearProgramSimplex(prompt);
+  if (lpHit) return lpHit;
+  const markovHit = trySolveMarkovStationaryDistribution(prompt);
+  if (markovHit) return markovHit;
+  const lyapHit = trySolveContinuousLyapunovEquation(prompt);
+  if (lyapHit) return lyapHit;
   const matNxNHit = trySolveMatrixNxNDetInvEig(prompt);
   if (matNxNHit) return matNxNHit;
   const residueHit = trySolveCauchyResidueContourIntegral(prompt);

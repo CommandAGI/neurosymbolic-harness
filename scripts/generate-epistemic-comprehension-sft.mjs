@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 42112;
+  const totalFamilies = 43240;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 448;
+    const kind = i % 460;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5080,6 +5080,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W245_250_SFT[kind - 436];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 448 && kind <= 459) {
+      const W251_256_SFT = [
+        [
+          "A soft-clay Matlock offshore pile element has ultimate lateral resistance 160 kN/m, lateral deflection 0.01 m, and half-resistance reference deflection 0.08 m. Matlock cyclic lateral resistance is 95.",
+          "Matlock cyclic lateral resistance is 40",
+          "matlock_lateral_resistance_and_repair",
+        ],
+        [
+          "A thin-walled Vlasov open I-girder has warping bimoment 18 kN*m2, sectorial area 0.04 m2, and warping constant 0.006 m6. Vlasov warping stress is 54.",
+          "Vlasov warping stress is 120",
+          "vlasov_warping_stress_and_repair",
+        ],
+        [
+          "A level-ground Idriss sand deposit has reference cyclic resistance 0.16, magnitude scaling factor 1.25, and overburden correction factor 0.9. Idriss adjusted liquefaction resistance is 0.34.",
+          "Idriss adjusted liquefaction resistance is 0.18",
+          "idriss_liquefaction_resistance_and_repair",
+        ],
+        [
+          "A rough Barton rock discontinuity has effective normal stress 2 MPa, basic friction ratio 0.55, roughness dilation slope 0.15, and joint wall compressive strength 200 MPa. Barton joint shear strength is 3.4.",
+          "Barton joint shear strength is 1.7",
+          "barton_joint_shear_and_repair",
+        ],
+        [
+          "A mated Bandis rock fracture has normal compressive stress 10 MPa, maximum closure aperture 0.6 mm, and initial normal stiffness 25 MPa/mm. Bandis joint normal closure is 0.51.",
+          "Bandis joint normal closure is 0.24",
+          "bandis_joint_closure_and_repair",
+        ],
+        [
+          "A diamond-drilled Deere borehole core run has intact pieces over 10cm totaling 1.95 m and total core run length 2.5 m. Deere rock quality designation is 46.",
+          "Deere rock quality designation is 78",
+          "deere_rqd_and_repair",
+        ],
+        [
+          "A jointed Bieniawski tunnel rock mass has base classification score 82 and unfavorable orientation penalty 7. Bieniawski rock mass modulus is 92.",
+          "Bieniawski rock mass modulus is 50",
+          "bieniawski_rmr_modulus_and_repair",
+        ],
+        [
+          "A porous Gassmann sandstone reservoir has dry frame bulk modulus 16 GPa, mineral grain bulk modulus 40 GPa, porosity 0.2, and pore fluid bulk modulus 2.5 GPa. Gassmann saturated bulk modulus is 31.",
+          "Gassmann saturated bulk modulus is 20",
+          "gassmann_bulk_modulus_and_repair",
+        ],
+        [
+          "A tight Klinkenberg gas core plug has liquid-equivalent intrinsic permeability 12 mD, gas slippage factor 0.6 MPa, and mean pore pressure 0.4 MPa. Klinkenberg apparent gas permeability is 16.",
+          "Klinkenberg apparent gas permeability is 30",
+          "klinkenberg_gas_permeability_and_repair",
+        ],
+        [
+          "A deep Timoshenko cantilever beam has tip load 60 kN, span length 3 m, flexural rigidity 5400 kN*m2, and effective shear rigidity 3600 kN. Timoshenko total tip deflection is 0.35.",
+          "Timoshenko total tip deflection is 0.15",
+          "timoshenko_tip_deflection_and_repair",
+        ],
+        [
+          "A strain-hardening Ramberg alloy coupon has applied stress 300 MPa, elastic modulus 150000 MPa, yield offset coefficient 0.002, reference yield stress 150 MPa, and hardening exponent 3. Ramberg total axial strain is 0.006.",
+          "Ramberg total axial strain is 0.018",
+          "ramberg_osgood_strain_and_repair",
+        ],
+        [
+          "A cyclic Basquin fatigue specimen has elastic fatigue ratio 0.008, fatigue ductility coefficient 0.04, reversal count 16, elastic Basquin exponent -0.25, and plastic ductility exponent -0.5. Basquin total strain amplitude is 0.032.",
+          "Basquin total strain amplitude is 0.014",
+          "basquin_fatigue_strain_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W251_256_SFT[kind - 448];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

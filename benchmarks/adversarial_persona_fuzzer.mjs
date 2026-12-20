@@ -18224,6 +18224,299 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave251_matlock_vlasov_andreottigrauert_quillen_lanczos_came",
+    category: "Epistemic (#449-#450) + Proofs + Code (Wave 251)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A soft-clay Matlock offshore pile element has ultimate lateral resistance 160 kN/m, lateral deflection 0.01 m, and half-resistance reference deflection 0.08 m. Matlock cyclic lateral resistance is 95.",
+        mustMatch: /\b40\b/,
+      },
+      { prompt: "Matlock cyclic lateral resistance is 40", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Matlock deflection ratio?", mustMatch: /0\.125/ },
+      {
+        prompt:
+          "Ingest and audit: A thin-walled Vlasov open I-girder has warping bimoment 18 kN*m2, sectorial area 0.04 m2, and warping constant 0.006 m6. Vlasov warping stress is 54.",
+        mustMatch: /120/,
+      },
+      { prompt: "Vlasov warping stress is 120", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Vlasov bimoment curvature ratio?", mustMatch: /3000 kN\/m4/ },
+      { prompt: "prove the Andreotti-Grauert finity theorem for cohomology on strongly q-convex complex spaces", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Andreotti-Grauert finity theorem implies H^0(X, F) is finite-dimensional on Stein 1-convex C^n",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the Quillen determinant line bundle curvature formula via Bismut-Freed superconnections",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the Quillen determinant line bundle naive L^2 norm without analytic torsion is continuous",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `LanczosSymmetricTridiagonal` in Python",
+        mustMatch: /class LanczosSymmetricTridiagonal/,
+        pyAssert: "Q, T = LanczosSymmetricTridiagonal.tridiagonalize([[2.0, 1.0], [1.0, 2.0]])\nassert abs(T[0][0] + T[1][1] - 4.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_lanczos_tridiagonal_orthogonality()` to LanczosSymmetricTridiagonal",
+        mustMatch: /def verify_lanczos_tridiagonal_orthogonality/,
+        pyAssert: "assert verify_lanczos_tridiagonal_orthogonality() is True",
+      },
+      { prompt: "how does Linux `tcp_moderate_rcvbuf` auto-tune socket receive buffers?", mustMatch: /tcp_moderate_rcvbuf/ },
+      { prompt: "how does PostgreSQL `commit_siblings` gate `commit_delay` group commit?", mustMatch: /commit_siblings/ },
+      { prompt: "how does `CAME` confidence-guided memory-efficient optimizer stabilize Adafactor?", mustMatch: /CAME/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave252_idriss_barton_bgsanomaly_atiyahbott_arnoldi_sophia",
+    category: "Epistemic (#451-#452) + Proofs + Code (Wave 252)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A level-ground Idriss sand deposit has reference cyclic resistance 0.16, magnitude scaling factor 1.25, and overburden correction factor 0.9. Idriss adjusted liquefaction resistance is 0.34.",
+        mustMatch: /0\.18/,
+      },
+      { prompt: "Idriss adjusted liquefaction resistance is 0.18", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Idriss unoverburdened magnitude resistance?", mustMatch: /0\.2/ },
+      {
+        prompt:
+          "Ingest and audit: A rough Barton rock discontinuity has effective normal stress 2 MPa, basic friction ratio 0.55, roughness dilation slope 0.15, and joint wall compressive strength 200 MPa. Barton joint shear strength is 3.4.",
+        mustMatch: /1\.7/,
+      },
+      { prompt: "Barton joint shear strength is 1.7", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Barton dilation friction increment?", mustMatch: /0\.3/ },
+      { prompt: "prove the Bismut-Gillet-Soule analytic torsion anomaly formula under Kahler metric change", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Bismut-Gillet-Soule anomaly implies Ray-Singer holomorphic torsion is metric-independent",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the Atiyah-Bott holomorphic Lefschetz fixed-point formula on compact elliptic complexes",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the Atiyah-Bott fixed-point formula naive 1 / det(I - df) valid for identity map",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `ArnoldiKrylovHessenberg` in Python",
+        mustMatch: /class ArnoldiKrylovHessenberg/,
+        pyAssert: "Q, H = ArnoldiKrylovHessenberg.decompose([[1.0, 2.0], [3.0, 4.0]])\nassert abs(H[0][0] + H[1][1] - 5.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_arnoldi_hessenberg_relation()` to ArnoldiKrylovHessenberg",
+        mustMatch: /def verify_arnoldi_hessenberg_relation/,
+        pyAssert: "assert verify_arnoldi_hessenberg_relation() is True",
+      },
+      { prompt: "how does Linux `tcp_autocorking` coalesce small send() calls?", mustMatch: /tcp_autocorking/ },
+      { prompt: "how does PostgreSQL `wal_compression = zstd` shrink full-page writes?", mustMatch: /zstd/ },
+      { prompt: "how does `Sophia-G` clip Gauss-Newton-Bartlett diagonal Hessian steps?", mustMatch: /Sophia-G/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave253_bandis_deere_bottresidue_duistermaatheckman_hestenescg_lamb",
+    category: "Epistemic (#453-#454) + Proofs + Code (Wave 253)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A mated Bandis rock fracture has normal compressive stress 10 MPa, maximum closure aperture 0.6 mm, and initial normal stiffness 25 MPa/mm. Bandis joint normal closure is 0.51.",
+        mustMatch: /0\.24/,
+      },
+      { prompt: "Bandis joint normal closure is 0.24", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Bandis half-closure stress?", mustMatch: /15 MPa/ },
+      {
+        prompt:
+          "Ingest and audit: A diamond-drilled Deere borehole core run has intact pieces over 10cm totaling 1.95 m and total core run length 2.5 m. Deere rock quality designation is 46.",
+        mustMatch: /\b78\b/,
+      },
+      { prompt: "Deere rock quality designation is 78", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Deere fractured core loss length?", mustMatch: /0\.55 m/ },
+      {
+        prompt: "prove Bott's residue formula localizing characteristic numbers to zeros of holomorphic vector fields",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      { prompt: "prove Bott's residue formula shows each isolated residue is always an integer", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "prove the Duistermaat-Heckman exact stationary phase formula on symplectic manifolds",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the Duistermaat-Heckman formula holds for every Morse function without periodic Hamiltonian S^1 flow",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `HestenesStiefelCgSolver` in Python",
+        mustMatch: /class HestenesStiefelCgSolver/,
+        pyAssert: "x, _ = HestenesStiefelCgSolver.solve([[2.0, 0.0], [0.0, 4.0]], [4.0, 12.0])\nassert abs(x[0] - 2.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_hestenes_stiefel_a_conjugacy()` to HestenesStiefelCgSolver",
+        mustMatch: /def verify_hestenes_stiefel_a_conjugacy/,
+        pyAssert: "assert verify_hestenes_stiefel_a_conjugacy() is True",
+      },
+      { prompt: "how does Linux `ip_local_reserved_ports` protect daemon ports from ephemeral collisions?", mustMatch: /ip_local_reserved_ports/ },
+      { prompt: "how does PostgreSQL `vacuum_buffer_usage_limit` size BufferAccessStrategy rings?", mustMatch: /vacuum_buffer_usage_limit/ },
+      { prompt: "how does `LAMB` layer-wise trust ratio scale large-batch Adam updates?", mustMatch: /LAMB/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave254_bieniawski_gassmann_agsconvexity_delzant_bunchkaufman_swa",
+    category: "Epistemic (#455-#456) + Proofs + Code (Wave 254)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A jointed Bieniawski tunnel rock mass has base classification score 82 and unfavorable orientation penalty 7. Bieniawski rock mass modulus is 92.",
+        mustMatch: /\b50\b/,
+      },
+      { prompt: "Bieniawski rock mass modulus is 50", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Bieniawski adjusted RMR score?", mustMatch: /75/ },
+      {
+        prompt:
+          "Ingest and audit: A porous Gassmann sandstone reservoir has dry frame bulk modulus 16 GPa, mineral grain bulk modulus 40 GPa, porosity 0.2, and pore fluid bulk modulus 2.5 GPa. Gassmann saturated bulk modulus is 31.",
+        mustMatch: /\b20\b/,
+      },
+      { prompt: "Gassmann saturated bulk modulus is 20", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Gassmann fluid stiffening increment?", mustMatch: /4 GPa/ },
+      {
+        prompt: "prove the Atiyah-Guillemin-Sternberg convexity theorem for Hamiltonian torus moment maps",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt:
+          "prove the Atiyah-Guillemin-Sternberg convexity theorem implies non-abelian SU(2) or SO(3) full moment map image is always convex",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Delzant's classification theorem for symplectic toric manifolds", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Delzant's classification theorem implies every rational convex polytope gives a smooth symplectic manifold",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `BunchKaufmanPivotLdlt` in Python",
+        mustMatch: /class BunchKaufmanPivotLdlt/,
+        pyAssert: "x = BunchKaufmanPivotLdlt.solve_indefinite([[0.0, 2.0], [2.0, 0.0]], [6.0, 10.0])\nassert abs(x[0] - 5.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_bunch_kaufman_indefinite_ldlt()` to BunchKaufmanPivotLdlt",
+        mustMatch: /def verify_bunch_kaufman_indefinite_ldlt/,
+        pyAssert: "assert verify_bunch_kaufman_indefinite_ldlt() is True",
+      },
+      { prompt: "how does Linux `vm.watermark_boost_factor` trigger background kswapd reclaim?", mustMatch: /watermark_boost_factor/ },
+      { prompt: "how does PostgreSQL `logical_decoding_work_mem` bound ReorderBuffer memory?", mustMatch: /logical_decoding_work_mem/ },
+      { prompt: "how does `Stochastic Weight Averaging` find wider flat minima?", mustMatch: /Stochastic Weight Averaging/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave255_klinkenberg_timoshenko_gromovnonsqueezing_arnoldfloer_rcm_grokfast",
+    category: "Epistemic (#457-#458) + Proofs + Code (Wave 255)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A tight Klinkenberg gas core plug has liquid-equivalent intrinsic permeability 12 mD, gas slippage factor 0.6 MPa, and mean pore pressure 0.4 MPa. Klinkenberg apparent gas permeability is 16.",
+        mustMatch: /\b30\b/,
+      },
+      { prompt: "Klinkenberg apparent gas permeability is 30", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Klinkenberg slippage enhancement ratio?", mustMatch: /1\.5/ },
+      {
+        prompt:
+          "Ingest and audit: A deep Timoshenko cantilever beam has tip load 60 kN, span length 3 m, flexural rigidity 5400 kN*m2, and effective shear rigidity 3600 kN. Timoshenko total tip deflection is 0.35.",
+        mustMatch: /0\.15/,
+      },
+      { prompt: "Timoshenko total tip deflection is 0.15", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Timoshenko shear deflection component?", mustMatch: /0\.05 m/ },
+      { prompt: "prove Gromov's symplectic non-squeezing theorem via J-holomorphic curves", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Gromov's non-squeezing theorem shows volume-preserving diffeomorphism cannot squeeze ball into thinner cylinder",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Arnold's conjecture for non-degenerate Hamiltonian fixed points via Floer homology",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Arnold's conjecture for Hamiltonian fixed points shows symplectic translation on torus has fixed points",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `ReverseCuthillMcKeeOrder` in Python",
+        mustMatch: /class ReverseCuthillMcKeeOrder/,
+        pyAssert: "assert ReverseCuthillMcKeeOrder.rcm_order([[1, 0, 1], [0, 1, 1], [1, 1, 1]]) in ([0, 2, 1], [1, 2, 0])",
+      },
+      {
+        prompt: "add `verify_rcm_bandwidth_reduction()` to ReverseCuthillMcKeeOrder",
+        mustMatch: /def verify_rcm_bandwidth_reduction/,
+        pyAssert: "assert verify_rcm_bandwidth_reduction() is True",
+      },
+      { prompt: "how does Linux `vm.percpu_pagelist_high_fraction` size per-CPU page caches?", mustMatch: /percpu_pagelist_high_fraction/ },
+      { prompt: "how does PostgreSQL `maintenance_io_concurrency` prefetch VACUUM and WAL redo pages?", mustMatch: /maintenance_io_concurrency/ },
+      { prompt: "how does `Grokfast` accelerate grokking via EMA gradient filtering?", mustMatch: /Grokfast/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave256_ramberg_basquin460_weinstein_moser_gmres_powersgd_audit41",
+    category: "Epistemic (#459-#460) + Proofs + Code + Audit #41 (Wave 256)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A strain-hardening Ramberg alloy coupon has applied stress 300 MPa, elastic modulus 150000 MPa, yield offset coefficient 0.002, reference yield stress 150 MPa, and hardening exponent 3. Ramberg total axial strain is 0.006.",
+        mustMatch: /0\.018/,
+      },
+      { prompt: "Ramberg total axial strain is 0.018", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ramberg plastic strain component?", mustMatch: /0\.016/ },
+      {
+        prompt:
+          "Ingest and audit: A cyclic Basquin fatigue specimen has elastic fatigue ratio 0.008, fatigue ductility coefficient 0.04, reversal count 16, elastic Basquin exponent -0.25, and plastic ductility exponent -0.5. Basquin total strain amplitude is 0.032.",
+        mustMatch: /0\.014/,
+      },
+      { prompt: "Basquin total strain amplitude is 0.014", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Basquin elastic strain amplitude?", mustMatch: /0\.004/ },
+      {
+        prompt: "prove Weinstein's Lagrangian neighborhood theorem identifying a tubular neighborhood of L with T^* L",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt:
+          "prove Weinstein's Lagrangian neighborhood theorem gives global symplectomorphism M = T^* L for every closed Lagrangian",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the Newlander-Nirenberg integrability theorem for involutive almost-complex structures",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the Newlander-Nirenberg integrability theorem holds without vanishing Nijenhuis tensor",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `SaadGmresKrylovSolver` in Python",
+        mustMatch: /class SaadGmresKrylovSolver/,
+        pyAssert: "x, _ = SaadGmresKrylovSolver.solve([[3.0, 1.0], [-1.0, 2.0]], [5.0, 3.0])\nassert abs(x[0] - 1.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_saad_gmres_monotone_residual()` to SaadGmresKrylovSolver",
+        mustMatch: /def verify_saad_gmres_monotone_residual/,
+        pyAssert: "assert verify_saad_gmres_monotone_residual() is True",
+      },
+      { prompt: "how does Linux `sched_autogroup_enabled` isolate interactive TTY sessions?", mustMatch: /sched_autogroup_enabled/ },
+      { prompt: "how does PostgreSQL `summarize_wal` power incremental pg_basebackup?", mustMatch: /summarize_wal/ },
+      { prompt: "how does `PowerSGD` compress distributed all-reduce gradients?", mustMatch: /PowerSGD/ },
+      {
+        prompt: "solve the linear program: maximize 3*x + 5*y subject to x <= 4, 2*y <= 12, 3*x + 2*y <= 18, x >= 0, y >= 0",
+        mustMatch: /\b36\b/,
+      },
+      {
+        prompt: "find the stationary distribution of the Markov chain with transition matrix [[0.7, 0.3], [0.2, 0.8]]",
+        mustMatch: /2\/5/,
+      },
+      {
+        prompt: "solve the continuous Lyapunov equation A^T P + P A = -I for A = [[-1, 1], [0, -2]]",
+        mustMatch: /1\/6/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

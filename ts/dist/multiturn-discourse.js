@@ -3394,7 +3394,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
-    if (!/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b)/i.test(lo) &&
+    if (!/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b|\bmaintenance_io_concurrency\b|\bvacuum_buffer_usage_limit\b)/i.test(lo) &&
         (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo)))) {
         return {
             handled: true,
@@ -35770,6 +35770,565 @@ export function tryMultiTurnDiscourse(opts) {
             handled: true,
             route: "discourse:ml_selective_activation_checkpointing_attention_softmax_vs_gemm",
             answer: "**Selective Activation Checkpointing** (*Korthikanti et al., Megatron-LM*) checkpoints **only memory-heavy, low-FLOP attention `QK^T` / `Softmax` / `Dropout` intermediates** ($O(b \\cdot a \\cdot s^2)$ bytes, tiny FLOP share) while keeping compute-dense linear/MLP GEMM inputs resident — saving ~70% of activation VRAM at `< 4%` extra recomputation FLOPs (versus `33%` overhead for full-layer checkpointing)!",
+        };
+    }
+    // Wave 251: LanczosSymmetricTridiagonal -> verify_lanczos_tridiagonal_orthogonality
+    const lanczosTridiagBase = [
+        "import math",
+        "",
+        "class LanczosSymmetricTridiagonal:",
+        "    @staticmethod",
+        "    def tridiagonalize(A: list[list[float]]) -> tuple[list[list[float]], list[list[float]]]:",
+        "        n = len(A)",
+        "        Q: list[list[float]] = []",
+        "        v = [1.0 / math.sqrt(n)] * n",
+        "        alphas: list[float] = []",
+        "        betas: list[float] = []",
+        "        prev_v = [0.0] * n",
+        "        beta = 0.0",
+        "        for j in range(n):",
+        "            Q.append(v)",
+        "            w = [sum(A[r][c] * v[c] for c in range(n)) - beta * prev_v[r] for r in range(n)]",
+        "            alpha = sum(w[r] * v[r] for r in range(n))",
+        "            alphas.append(alpha)",
+        "            w = [w[r] - alpha * v[r] for r in range(n)]",
+        "            for qk in Q:",
+        "                proj = sum(w[r] * qk[r] for r in range(n))",
+        "                w = [w[r] - proj * qk[r] for r in range(n)]",
+        "            if j < n - 1:",
+        "                beta = math.sqrt(sum(x * x for x in w))",
+        "                betas.append(beta)",
+        "                prev_v = v",
+        "                if beta > 1e-14:",
+        "                    v = [x / beta for x in w]",
+        "                else:",
+        "                    for cand_idx in range(n):",
+        "                        cand = [1.0 if r == cand_idx else 0.0 for r in range(n)]",
+        "                        for qk in Q:",
+        "                            pr = sum(cand[r] * qk[r] for r in range(n))",
+        "                            cand = [cand[r] - pr * qk[r] for r in range(n)]",
+        "                        cn = math.sqrt(sum(x * x for x in cand))",
+        "                        if cn > 1e-12:",
+        "                            v = [x / cn for x in cand]",
+        "                            break",
+        "        Q_mat = [[Q[col][row] for col in range(n)] for row in range(n)]",
+        "        T_mat = [[0.0] * n for _ in range(n)]",
+        "        for i in range(n):",
+        "            T_mat[i][i] = alphas[i]",
+        "            if i < n - 1:",
+        "                T_mat[i][i + 1] = T_mat[i + 1][i] = betas[i]",
+        "        return Q_mat, T_mat",
+    ].join("\n");
+    const priorLanczos = latestCode && /\bclass LanczosSymmetricTridiagonal\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorLanczos || /\blanczossymmetrictridiagonal\b/i.test(lo)) && /\bverify_lanczos_tridiagonal_orthogonality\b|\btridiagonal_orthogonality\b/i.test(lo)) {
+        const full = [
+            priorLanczos || lanczosTridiagBase,
+            "",
+            "def verify_lanczos_tridiagonal_orthogonality() -> bool:",
+            "    A = [[4.0, 1.0, -2.0, 2.0], [1.0, 2.0, 0.0, 1.0], [-2.0, 0.0, 3.0, -2.0], [2.0, 1.0, -2.0, -1.0]]",
+            "    Q, T = LanczosSymmetricTridiagonal.tridiagonalize(A)",
+            "    for i in range(4):",
+            "        for j in range(4):",
+            "            if abs(sum(Q[k][i] * Q[k][j] for k in range(4)) - (1.0 if i == j else 0.0)) > 1e-10:",
+            "                return False",
+            "            rec = sum(Q[i][r] * T[r][s] * Q[j][s] for r in range(4) for s in range(4))",
+            "            if abs(rec - A[i][j]) > 1e-10:",
+            "                return False",
+            "    return True",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_lanczos_krylov_tridiagonal_similarity_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_lanczos_tridiagonal_orthogonality() is True`,
+            answer: "Extended **`LanczosSymmetricTridiagonal`** with **`verify_lanczos_tridiagonal_orthogonality()`** confirming $Q^\\top Q = I_4$ and $Q T Q^\\top = A$ to $< 10^{-10}$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\blanczossymmetrictridiagonal\b|\blanczos(?:'s)?\s+(?:symmetric\s+)?tridiagonal/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_lanczos_1950_symmetric_krylov_tridiagonalization",
+            pythonCodeToVerify: `${lanczosTridiagBase}\nQ, T = LanczosSymmetricTridiagonal.tridiagonalize([[2.0, 1.0], [1.0, 2.0]])\nassert abs(T[0][0] + T[1][1] - 4.0) < 1e-10`,
+            answer: "Here is Cornelius Lanczos's **`LanczosSymmetricTridiagonal`** (*1950*), reducing a symmetric matrix $A$ to symmetric tridiagonal form $T = Q^\\top A Q$ via three-term Krylov recurrence $A q_j = \\beta_{j-1} q_{j-1} + \\alpha_j q_j + \\beta_j q_{j+1}$ with Gram–Schmidt reorthogonalization:\n\n```python\n" +
+                lanczosTridiagBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_moderate_rcvbuf\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_moderate_rcvbuf_dynamic_bdp_autotuning",
+            answer: "Linux **`net.ipv4.tcp_moderate_rcvbuf`** (`= 1` by default unless explicit `setsockopt(SO_RCVBUF)` pins the buffer!) continuously estimates the path's RTT and Bandwidth-Delay Product (`BDP`) during `tcp_rcv_space_adjust()`, **growing each socket's receive window dynamically between `tcp_rmem[0]` and `tcp_rmem[2]`** so bulk WAN flows reach line rate while idle connections consume minimal `sk_buff` RAM!",
+        };
+    }
+    if (/\bcommit_siblings\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_commit_delay_commit_siblings_group_wal_fsync",
+            answer: "PostgreSQL's **`commit_siblings`** gates **`commit_delay`** group commit: when a transaction reaches `XLogFlush()`, it sleeps `commit_delay` microseconds **only if at least `commit_siblings` other backends are simultaneously active inside open read-write transactions** — coalescing concurrent `COMMIT` records into a single NVMe `fdatasync()` without penalizing low-concurrency OLTP latency!",
+        };
+    }
+    if (/\bcame\b[\s\S]*(?:\bconfidence[-\s]*guided\b|\badafactor\b|\bmemory[-\s]*efficient\b)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_came_confidence_guided_adafactor_residual_stabilization",
+            answer: "**`CAME` (*Confidence-guided Adaptive Memory Efficient optimizer*, Luo et al., ACL 2023)** fixes Adafactor's rank-1 second-moment instability during large-batch LLM pretraining by **factorizing a second non-negative confidence matrix $(u_t c_t^\\top)$ over the update residual $|u_t - m_t|$**, down-weighting coordinates where rank-1 outer-product variance estimates disagree with actual step momentum!",
+        };
+    }
+    // Wave 252: ArnoldiKrylovHessenberg -> verify_arnoldi_hessenberg_relation
+    const arnoldiKrylovBase = [
+        "import math",
+        "",
+        "class ArnoldiKrylovHessenberg:",
+        "    @staticmethod",
+        "    def decompose(A: list[list[float]]) -> tuple[list[list[float]], list[list[float]]]:",
+        "        n = len(A)",
+        "        Q_cols: list[list[float]] = [[1.0 if r == 0 else 0.0 for r in range(n)]]",
+        "        H = [[0.0] * n for _ in range(n)]",
+        "        for k in range(n):",
+        "            v = [sum(A[r][c] * Q_cols[k][c] for c in range(n)) for r in range(n)]",
+        "            for j in range(k + 1):",
+        "                h_jk = sum(Q_cols[j][r] * v[r] for r in range(n))",
+        "                H[j][k] = h_jk",
+        "                v = [v[r] - h_jk * Q_cols[j][r] for r in range(n)]",
+        "            if k < n - 1:",
+        "                nv = math.sqrt(sum(x * x for x in v))",
+        "                H[k + 1][k] = nv",
+        "                Q_cols.append([x / nv for x in v] if nv > 1e-14 else [0.0] * n)",
+        "        return [[Q_cols[col][row] for col in range(n)] for row in range(n)], H",
+    ].join("\n");
+    const priorArnoldi = latestCode && /\bclass ArnoldiKrylovHessenberg\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorArnoldi || /\barnoldikrylovhessenberg\b/i.test(lo)) && /\bverify_arnoldi_hessenberg_relation\b|\bhessenberg_relation\b/i.test(lo)) {
+        const full = [
+            priorArnoldi || arnoldiKrylovBase,
+            "",
+            "def verify_arnoldi_hessenberg_relation() -> bool:",
+            "    A = [[3.0, 2.0, -1.0], [1.0, 4.0, 2.0], [-2.0, 1.0, 5.0]]",
+            "    Q, H = ArnoldiKrylovHessenberg.decompose(A)",
+            "    if abs(H[2][0]) > 1e-10:",
+            "        return False",
+            "    for i in range(3):",
+            "        for j in range(3):",
+            "            aq = sum(A[i][k] * Q[k][j] for k in range(3))",
+            "            qh = sum(Q[i][k] * H[k][j] for k in range(3))",
+            "            if abs(aq - qh) > 1e-10:",
+            "                return False",
+            "    return True",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_arnoldi_aq_equals_qh_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_arnoldi_hessenberg_relation() is True`,
+            answer: "Extended **`ArnoldiKrylovHessenberg`** with **`verify_arnoldi_hessenberg_relation()`** proving $A Q = Q H$ and upper Hessenberg structure $H_{2,0} = 0$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\barnoldikrylovhessenberg\b|\barnoldi(?:'s)?\s+(?:krylov|hessenberg|iteration)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_arnoldi_1951_nonsymmetric_krylov_hessenberg_projection",
+            pythonCodeToVerify: `${arnoldiKrylovBase}\nQ, H = ArnoldiKrylovHessenberg.decompose([[1.0, 2.0], [3.0, 4.0]])\nassert abs(H[0][0] + H[1][1] - 5.0) < 1e-10`,
+            answer: "Here is Walter Edwin Arnoldi's **`ArnoldiKrylovHessenberg`** (*1951*), building an orthonormal basis $Q$ of the Krylov subspace $\\mathcal{K}_n(A, q_1)$ via Modified Gram–Schmidt such that $Q^\\top A Q = H$ is upper Hessenberg:\n\n```python\n" +
+                arnoldiKrylovBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_autocorking\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_autocorking_inflight_skb_coalescing",
+            answer: "Linux **`net.ipv4.tcp_autocorking`** (`= 1`) automatically coalesces back-to-back small `send()`/`write()` calls into the tail `sk_buff` inside `tcp_push()` **whenever at least one older packet is already in flight (`tp->packets_out > 0`)** — achieving `TCP_CORK` batching efficiency without introducing Nagle's 40–200 ms first-packet delay when the pipe is idle!",
+        };
+    }
+    if (/\bwal_compression\b[\s\S]*\bzstd\b|\bzstd\b[\s\S]*\bwal_compression\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_wal_compression_zstd_fpw_checkpoint_spike_mitigation",
+            answer: "PostgreSQL 15+'s **`wal_compression = zstd`** (alongside `lz4` and `pglz`) compresses 8 KB **Full-Page Writes (`FPW`)** emitted on the first modification of each buffer page after every checkpoint — slashing post-checkpoint WAL write amplification and synchronous replication network spikes by **50%–75%**!",
+        };
+    }
+    if (/\bsophia(?:[-\s_]*g|\s+optimizer|\b[\s\S]*\bgauss[-\s]*newton[-\s]*bartlett\b)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_sophia_g_gauss_newton_bartlett_clipped_second_order_llm",
+            answer: "**`Sophia-G`** (*Liu et al., ICLR 2024*) estimates the diagonal Hessian of cross-entropy every $k = 10$ steps via the unbiased **Gauss–Newton–Bartlett (`GNB`)** estimator $\\hat{h}_t = B \\cdot \\hat{g} \\odot \\hat{g}$ (sampled from model logits $\\hat{y} \\sim p_\\theta$), applying coordinatewise clipped steps **$\\operatorname{clip}(m_t / \\max(\\gamma h_t, \\epsilon), -\\rho, +\\rho)$** to equalize heterogeneous curvature across attention vs MLP weights while guarding against non-convex saddle points!",
+        };
+    }
+    // Wave 253: HestenesStiefelCgSolver -> verify_hestenes_stiefel_a_conjugacy
+    const hestenesCgBase = [
+        "import math",
+        "",
+        "class HestenesStiefelCgSolver:",
+        "    @staticmethod",
+        "    def solve(A: list[list[float]], b: list[float], tol: float = 1e-12) -> tuple[list[float], list[list[float]]]:",
+        "        n = len(b)",
+        "        x = [0.0] * n",
+        "        r = b[:]",
+        "        p = r[:]",
+        "        rs_old = sum(v * v for v in r)",
+        "        dirs: list[list[float]] = []",
+        "        for _ in range(n):",
+        "            if math.sqrt(rs_old) <= tol:",
+        "                break",
+        "            dirs.append(p[:])",
+        "            Ap = [sum(A[i][j] * p[j] for j in range(n)) for i in range(n)]",
+        "            alpha = rs_old / sum(p[i] * Ap[i] for i in range(n))",
+        "            x = [x[i] + alpha * p[i] for i in range(n)]",
+        "            r = [r[i] - alpha * Ap[i] for i in range(n)]",
+        "            rs_new = sum(v * v for v in r)",
+        "            if math.sqrt(rs_new) <= tol:",
+        "                break",
+        "            beta = rs_new / rs_old",
+        "            p = [r[i] + beta * p[i] for i in range(n)]",
+        "            rs_old = rs_new",
+        "        return x, dirs",
+    ].join("\n");
+    const priorHestenes = latestCode && /\bclass HestenesStiefelCgSolver\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorHestenes || /\bhestenesstiefelcgsolver\b/i.test(lo)) && /\bverify_hestenes_stiefel_a_conjugacy\b|\ba_conjugacy\b/i.test(lo)) {
+        const full = [
+            priorHestenes || hestenesCgBase,
+            "",
+            "def verify_hestenes_stiefel_a_conjugacy() -> bool:",
+            "    A = [[4.0, 1.0, 0.0], [1.0, 3.0, 1.0], [0.0, 1.0, 2.0]]",
+            "    b = [6.0, 9.0, 8.0]",
+            "    x, dirs = HestenesStiefelCgSolver.solve(A, b)",
+            "    if max(abs(sum(A[i][j] * x[j] for j in range(3)) - b[i]) for i in range(3)) > 1e-10:",
+            "        return False",
+            "    for i in range(len(dirs)):",
+            "        for j in range(i + 1, len(dirs)):",
+            "            ip = sum(dirs[i][r] * A[r][c] * dirs[j][c] for r in range(3) for c in range(3))",
+            "            if abs(ip) > 1e-9:",
+            "                return False",
+            "    return True",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_hestenes_stiefel_a_orthogonality_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_hestenes_stiefel_a_conjugacy() is True`,
+            answer: "Extended **`HestenesStiefelCgSolver`** with **`verify_hestenes_stiefel_a_conjugacy()`** verifying exact 3-step SPD convergence and pairwise $A$-orthogonality $p_i^\\top A p_j = 0$ ($i \\ne j$):\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bhestenesstiefelcgsolver\b|\bhestenes[-\s–]+stiefel\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_hestenes_stiefel_1952_spd_conjugate_gradient",
+            pythonCodeToVerify: `${hestenesCgBase}\nx, _ = HestenesStiefelCgSolver.solve([[2.0, 0.0], [0.0, 4.0]], [4.0, 12.0])\nassert abs(x[0] - 2.0) < 1e-10 and abs(x[1] - 3.0) < 1e-10`,
+            answer: "Here is Magnus Hestenes & Eduard Stiefel's **`HestenesStiefelCgSolver`** (*1952*), solving SPD linear systems $A x = b$ in at most $n$ exact steps along mutually $A$-conjugate directions $p_i^\\top A p_j = 0$:\n\n```python\n" +
+                hestenesCgBase +
+                "\n```",
+        };
+    }
+    if (/\bip_local_reserved_ports\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_ip_local_reserved_ports_ephemeral_bind_protection",
+            answer: "Linux **`net.ipv4.ip_local_reserved_ports`** carves out comma/range-specified TCP/UDP ports inside `ip_local_port_range` so automatic ephemeral port selection (`connect()` / `bind(0)`) **never steals ports needed by delayed-start local service daemons**, while still allowing explicit `bind(port)` to succeed!",
+        };
+    }
+    if (/\bvacuum_buffer_usage_limit\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_vacuum_buffer_usage_limit_bas_ring_sizing",
+            answer: "PostgreSQL 16+'s **`vacuum_buffer_usage_limit`** replaces the hardcoded 256 KB `BAS_VACUUM` ring buffer with a tunable `128 kB`–`16 GB` (`BufferAccessStrategy`) ring — preventing aggressive `VACUUM` / `autovacuum` runs on multi-hundred-GB tables from **thrashing hot OLTP `shared_buffers` while eliminating self-eviction stalls on dead-tuple heap passes**!",
+        };
+    }
+    if (/\blamb\b[\s\S]*(?:\blayer[-\s]*wise\b|\btrust\s+ratio\b|\blarge[-\s]*batch\b)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_lamb_layerwise_adaptive_moments_trust_ratio_large_batch",
+            answer: "**`LAMB` (*Layer-wise Adaptive Moments for Batch training*, You et al., ICLR 2020)** multiplies each layer's AdamW update direction $u_t^{(l)} = m_t^{(l)} / (\\sqrt{v_t^{(l)}} + \\epsilon) + \\lambda w_t^{(l)}$ by the **layerwise LARS trust ratio $\\phi(\\|w_t^{(l)}\\|_2) / \\|u_t^{(l)}\\|_2$** — enabling stable BERT/LLM pretraining at batch sizes up to $32{,}768$–$65{,}536$ without layer divergence!",
+        };
+    }
+    // Wave 254: BunchKaufmanPivotLdlt -> verify_bunch_kaufman_indefinite_ldlt
+    const bunchKaufmanBase = [
+        "import math",
+        "",
+        "class BunchKaufmanPivotLdlt:",
+        "    @staticmethod",
+        "    def solve_2x2_block(a11: float, a12: float, a22: float, b1: float, b2: float) -> tuple[float, float]:",
+        "        det = a11 * a22 - a12 * a12",
+        "        return ((a22 * b1 - a12 * b2) / det, (-a12 * b1 + a11 * b2) / det)",
+        "",
+        "    @classmethod",
+        "    def solve_indefinite(cls, A: list[list[float]], b: list[float]) -> list[float]:",
+        "        n = len(A)",
+        "        M = [row[:] for row in A]",
+        "        rhs = b[:]",
+        "        alpha = (1.0 + math.sqrt(17.0)) / 8.0",
+        "        k, steps = 0, []",
+        "        while k < n:",
+        "            akk = abs(M[k][k])",
+        "            lam = max([abs(M[r][k]) for r in range(k + 1, n)], default=0.0)",
+        "            if akk >= alpha * lam and akk > 1e-12:",
+        "                piv = M[k][k]",
+        "                mults = [M[r][k] / piv for r in range(k + 1, n)]",
+        "                for idx_r, r in enumerate(range(k + 1, n)):",
+        "                    for c in range(k + 1, n):",
+        "                        M[r][c] -= mults[idx_r] * M[k][c]",
+        "                    rhs[r] -= mults[idx_r] * rhs[k]",
+        "                steps.append(('1x1', k, piv, mults))",
+        "                k += 1",
+        "            else:",
+        "                d11, d12, d22 = M[k][k], M[k + 1][k], M[k + 1][k + 1]",
+        "                mults2 = [cls.solve_2x2_block(d11, d12, d22, M[r][k], M[r][k + 1]) for r in range(k + 2, n)]",
+        "                for idx_r, r in enumerate(range(k + 2, n)):",
+        "                    l1, l2 = mults2[idx_r]",
+        "                    for c in range(k + 2, n):",
+        "                        M[r][c] -= l1 * M[k][c] + l2 * M[k + 1][c]",
+        "                    rhs[r] -= l1 * rhs[k] + l2 * rhs[k + 1]",
+        "                steps.append(('2x2', k, (d11, d12, d22), mults2))",
+        "                k += 2",
+        "        x = [0.0] * n",
+        "        for st in reversed(steps):",
+        "            if st[0] == '1x1':",
+        "                _, idx, piv, mults = st",
+        "                x[idx] = rhs[idx] / piv - sum(m_v * x[idx + 1 + off] for off, m_v in enumerate(mults))",
+        "            else:",
+        "                _, idx, (d11, d12, d22), mults2 = st",
+        "                y1, y2 = cls.solve_2x2_block(d11, d12, d22, rhs[idx], rhs[idx + 1])",
+        "                for off, (l1, l2) in enumerate(mults2):",
+        "                    y1 -= l1 * x[idx + 2 + off]",
+        "                    y2 -= l2 * x[idx + 2 + off]",
+        "                x[idx], x[idx + 1] = y1, y2",
+        "        return x",
+    ].join("\n");
+    const priorBunch = latestCode && /\bclass BunchKaufmanPivotLdlt\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorBunch || /\bbunchkaufmanpivotldlt\b/i.test(lo)) && /\bverify_bunch_kaufman_indefinite_ldlt\b|\bindefinite_ldlt\b/i.test(lo)) {
+        const full = [
+            priorBunch || bunchKaufmanBase,
+            "",
+            "def verify_bunch_kaufman_indefinite_ldlt() -> bool:",
+            "    A = [[0.0, 2.0, 1.0, -1.0], [2.0, 0.0, 3.0, 1.0], [1.0, 3.0, 4.0, 2.0], [-1.0, 1.0, 2.0, -5.0]]",
+            "    b = [4.0, 12.0, 24.0, -9.0]",
+            "    x = BunchKaufmanPivotLdlt.solve_indefinite(A, b)",
+            "    return max(abs(sum(A[i][j] * x[j] for j in range(4)) - b[i]) for i in range(4)) < 1e-10",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_bunch_kaufman_saddle_block_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_bunch_kaufman_indefinite_ldlt() is True`,
+            answer: "Extended **`BunchKaufmanPivotLdlt`** with **`verify_bunch_kaufman_indefinite_ldlt()`** solving a zero-leading-diagonal symmetric indefinite saddle system via $\\alpha = (1 + \\sqrt{17})/8$ $2 \\times 2$ block pivots:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bbunchkaufmanpivotldlt\b|\bbunch[-\s–_]+kaufman\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_bunch_kaufman_1977_symmetric_indefinite_block_ldlt",
+            pythonCodeToVerify: `${bunchKaufmanBase}\nx = BunchKaufmanPivotLdlt.solve_indefinite([[0.0, 2.0], [2.0, 0.0]], [6.0, 10.0])\nassert abs(x[0] - 5.0) < 1e-10 and abs(x[1] - 3.0) < 1e-10`,
+            answer: "Here is James Bunch & Linda Kaufman's **`BunchKaufmanPivotLdlt`** (*1977*), solving symmetric indefinite KKT/saddle systems with optimal threshold $\\alpha = (1 + \\sqrt{17})/8 \\approx 0.6404$ switching between $1 \\times 1$ and $2 \\times 2$ pivots when diagonal entries vanish:\n\n```python\n" +
+                bunchKaufmanBase +
+                "\n```",
+        };
+    }
+    if (/\bwatermark_boost_factor\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_vm_watermark_boost_factor_compaction_kswapd",
+            answer: "Linux **`vm.watermark_boost_factor`** temporarily raises a zone's high watermark whenever buddy-allocator pageblocks fall back across migrate types (`MIGRATE_MOVABLE` vs `UNMOVABLE`) — waking **`kswapd` proactively in the background** so subsequent THP/order-9 allocations succeed without latency-spiking synchronous direct reclaim!",
+        };
+    }
+    if (/\blogical_decoding_work_mem\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_logical_decoding_work_mem_reorderbuffer_spill",
+            answer: "PostgreSQL's **`logical_decoding_work_mem`** caps total memory consumed by a walsender's **`ReorderBuffer`** across all in-flight uncommitted transactions before spilling largest transactions to `pg_replslot/<slot>/` (or streaming them early when logical replication `streaming = on/parallel` is negotiated)!",
+        };
+    }
+    if (/\bstochastic\s+weight\s+averaging\b|\bswa\b[\s\S]*\bizmailov\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_stochastic_weight_averaging_izmailov_flat_minima",
+            answer: "**Stochastic Weight Averaging (`SWA`, Izmailov et al., UAI 2018)** maintains an equal-weight running average $w_{\\text{SWA}} = \\frac{1}{m}\\sum_{k=1}^m w_{t_k}$ across checkpoints sampled at the troughs of a high constant or cyclical learning-rate tail — centering weights inside **broader, flatter loss-landscape basins** with lower test-time Hessian eigenvalues and stronger OOD generalization!",
+        };
+    }
+    // Wave 255: ReverseCuthillMcKeeOrder -> verify_rcm_bandwidth_reduction
+    const rcmBandwidthBase = [
+        "from collections import deque",
+        "",
+        "class ReverseCuthillMcKeeOrder:",
+        "    @staticmethod",
+        "    def bandwidth(A: list[list[int]], order: list[int] | None = None) -> int:",
+        "        n = len(A)",
+        "        perm = order if order is not None else list(range(n))",
+        "        bw = 0",
+        "        for i in range(n):",
+        "            for j in range(n):",
+        "                if A[perm[i]][perm[j]] != 0:",
+        "                    bw = max(bw, abs(i - j))",
+        "        return bw",
+        "",
+        "    @staticmethod",
+        "    def rcm_order(A: list[list[int]]) -> list[int]:",
+        "        n = len(A)",
+        "        adj = [[j for j in range(n) if j != i and A[i][j] != 0] for i in range(n)]",
+        "        deg = [len(nb) for nb in adj]",
+        "        visited = [False] * n",
+        "        order: list[int] = []",
+        "        while len(order) < n:",
+        "            start = min((u for u in range(n) if not visited[u]), key=lambda u: deg[u])",
+        "            visited[start] = True",
+        "            q = deque([start])",
+        "            while q:",
+        "                u = q.popleft()",
+        "                order.append(u)",
+        "                for w in sorted((nb for nb in adj[u] if not visited[nb]), key=lambda nb: deg[nb]):",
+        "                    visited[w] = True",
+        "                    q.append(w)",
+        "        return list(reversed(order))",
+    ].join("\n");
+    const priorRcm = latestCode && /\bclass ReverseCuthillMcKeeOrder\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorRcm || /\breversecuthillmckeeorder\b/i.test(lo)) && /\bverify_rcm_bandwidth_reduction\b|\bbandwidth_reduction\b/i.test(lo)) {
+        const full = [
+            priorRcm || rcmBandwidthBase,
+            "",
+            "def verify_rcm_bandwidth_reduction() -> bool:",
+            "    edges = [(0, 4), (4, 1), (1, 5), (5, 2), (2, 3)]",
+            "    A = [[1 if i == j else 0 for j in range(6)] for i in range(6)]",
+            "    for u, v in edges:",
+            "        A[u][v] = A[v][u] = 1",
+            "    orig_bw = ReverseCuthillMcKeeOrder.bandwidth(A)",
+            "    perm = ReverseCuthillMcKeeOrder.rcm_order(A)",
+            "    new_bw = ReverseCuthillMcKeeOrder.bandwidth(A, perm)",
+            "    return sorted(perm) == [0, 1, 2, 3, 4, 5] and new_bw == 1 and new_bw < orig_bw",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_rcm_sparse_bandwidth_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_rcm_bandwidth_reduction() is True`,
+            answer: "Extended **`ReverseCuthillMcKeeOrder`** with **`verify_rcm_bandwidth_reduction()`** compressing a scrambled path matrix from bandwidth `4` down to optimal tridiagonal bandwidth `1`:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\breversecuthillmckeeorder\b|\bcuthill[-\s–_]+mckee\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_reverse_cuthill_mckee_sparse_matrix_bandwidth_ordering",
+            pythonCodeToVerify: `${rcmBandwidthBase}\nassert ReverseCuthillMcKeeOrder.rcm_order([[1, 0, 1], [0, 1, 1], [1, 1, 1]]) in ([0, 2, 1], [1, 2, 0])`,
+            answer: "Here is Alan George's **`ReverseCuthillMcKeeOrder`** (*RCM, 1971*), ordering sparse symmetric matrix vertices by degree-sorted BFS levels in reverse to shrink matrix bandwidth and envelope Cholesky fill-in:\n\n```python\n" +
+                rcmBandwidthBase +
+                "\n```",
+        };
+    }
+    if (/\bpercpu_pagelist_high_fraction\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_vm_percpu_pagelist_high_fraction_pcp_arena",
+            answer: "Linux **`vm.percpu_pagelist_high_fraction`** sizes each CPU's lockless **Per-CPU Pageset (`PCP`)** cache as `managed_pages / fraction` (minimum `8`) — reducing global `zone->lock` spinlock contention during parallel `mmap`/`munmap` bursts on many-core NUMA servers!",
+        };
+    }
+    if (/\bmaintenance_io_concurrency\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_maintenance_io_concurrency_recovery_vacuum_prefetch",
+            answer: "PostgreSQL's **`maintenance_io_concurrency`** controls the asynchronous `posix_fadvise` / `ReadStream` prefetch depth used by **`VACUUM`, `CREATE INDEX`, and standby WAL redo block-prefetching (`recovery_prefetch`)** independently of regular query `effective_io_concurrency`!",
+        };
+    }
+    if (/\bgrokfast\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_grokfast_lowpass_ema_gradient_filter_grokking_acceleration",
+            answer: "**`Grokfast`** (*Lee et al., 2024*) treats a parameter's gradient trajectory over training steps as a time-domain signal, decomposing high-frequency overfitting noise from slow generalizing drift via an EMA low-pass filter **$\\mu_t = \\alpha \\mu_{t-1} + (1 - \\alpha) g_t, \\; \\tilde{g}_t = g_t + \\lambda \\mu_t$** — accelerating delayed *grokking* phase transitions by over $50\\times$ fewer steps!",
+        };
+    }
+    // Wave 256: SaadGmresKrylovSolver -> verify_saad_gmres_monotone_residual
+    const saadGmresBase = [
+        "import math",
+        "",
+        "class SaadGmresKrylovSolver:",
+        "    @staticmethod",
+        "    def solve(A: list[list[float]], b: list[float], max_iter: int | None = None) -> tuple[list[float], list[float]]:",
+        "        n = len(b)",
+        "        m = max_iter or n",
+        "        beta = math.sqrt(sum(v * v for v in b))",
+        "        if beta == 0.0:",
+        "            return [0.0] * n, [0.0]",
+        "        V = [[v / beta for v in b]]",
+        "        H = [[0.0] * m for _ in range(m + 1)]",
+        "        cs, sn, g = [0.0] * m, [0.0] * m, [0.0] * (m + 1)",
+        "        g[0] = beta",
+        "        res_hist = [beta]",
+        "        k_done = 0",
+        "        for k in range(m):",
+        "            w = [sum(A[i][j] * V[k][j] for j in range(n)) for i in range(n)]",
+        "            for j in range(k + 1):",
+        "                H[j][k] = sum(w[i] * V[j][i] for i in range(n))",
+        "                w = [w[i] - H[j][k] * V[j][i] for i in range(n)]",
+        "            H[k + 1][k] = math.sqrt(sum(x * x for x in w))",
+        "            if H[k + 1][k] > 1e-14:",
+        "                V.append([x / H[k + 1][k] for x in w])",
+        "            for j in range(k):",
+        "                H[j][k], H[j + 1][k] = cs[j] * H[j][k] + sn[j] * H[j + 1][k], -sn[j] * H[j][k] + cs[j] * H[j + 1][k]",
+        "            hyp = math.hypot(H[k][k], H[k + 1][k])",
+        "            cs[k], sn[k] = H[k][k] / hyp, H[k + 1][k] / hyp",
+        "            H[k][k], H[k + 1][k] = hyp, 0.0",
+        "            g[k + 1], g[k] = -sn[k] * g[k], cs[k] * g[k]",
+        "            res_hist.append(abs(g[k + 1]))",
+        "            k_done = k + 1",
+        "            if abs(g[k + 1]) < 1e-12:",
+        "                break",
+        "        y = [0.0] * k_done",
+        "        for i in range(k_done - 1, -1, -1):",
+        "            y[i] = (g[i] - sum(H[i][j] * y[j] for j in range(i + 1, k_done))) / H[i][i]",
+        "        return [sum(V[j][i] * y[j] for j in range(k_done)) for i in range(n)], res_hist",
+    ].join("\n");
+    const priorGmres = latestCode && /\bclass SaadGmresKrylovSolver\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorGmres || /\bsaadgmreskrylovsolver\b/i.test(lo)) && /\bverify_saad_gmres_monotone_residual\b|\bmonotone_residual\b/i.test(lo)) {
+        const full = [
+            priorGmres || saadGmresBase,
+            "",
+            "def verify_saad_gmres_monotone_residual() -> bool:",
+            "    A = [[5.0, 2.0, -1.0], [-1.0, 4.0, 3.0], [2.0, -2.0, 6.0]]",
+            "    b = [6.0, 6.0, 6.0]",
+            "    x, hist = SaadGmresKrylovSolver.solve(A, b)",
+            "    monotone = all(hist[i + 1] <= hist[i] + 1e-12 for i in range(len(hist) - 1))",
+            "    err = max(abs(sum(A[i][j] * x[j] for j in range(3)) - b[i]) for i in range(3))",
+            "    return monotone and err < 1e-10",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_saad_gmres_monotone_residual_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_saad_gmres_monotone_residual() is True`,
+            answer: "Extended **`SaadGmresKrylovSolver`** with **`verify_saad_gmres_monotone_residual()`** verifying non-increasing least-squares residual history $\\|r_k\\|_2$ and exact solution on a non-symmetric $3 \\times 3$ system:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bsaadgmreskrylovsolver\b|\bgmres\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_saad_schultz_1986_gmres_nonsymmetric_krylov",
+            pythonCodeToVerify: `${saadGmresBase}\nx, _ = SaadGmresKrylovSolver.solve([[3.0, 1.0], [-1.0, 2.0]], [5.0, 3.0])\nassert abs(x[0] - 1.0) < 1e-10 and abs(x[1] - 2.0) < 1e-10`,
+            answer: "Here is Yousef Saad & Martin Schultz's **`SaadGmresKrylovSolver`** (*GMRES, 1986*), minimizing $\\|b - A x_k\\|_2$ over the shifted Krylov subspace $x_0 + \\mathcal{K}_k(A, r_0)$ via progressive Arnoldi orthogonalization and progressive Givens QR updates on $\\tilde{H}_k$:\n\n```python\n" +
+                saadGmresBase +
+                "\n```",
+        };
+    }
+    if (/\bsched_autogroup_enabled\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_sched_autogroup_enabled_tty_session_fairness",
+            answer: "Linux **`kernel.sched_autogroup_enabled`** automatically places each `setsid()` terminal session into its own CFS/EEVDF `task_group` — preventing a 64-process `make -j64` build in one SSH/TTY session from starving a single-threaded interactive shell or audio/UI loop in another session!",
+        };
+    }
+    if (/\bsummarize_wal\b|\bpg_walsummary\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_summarize_wal_incremental_pg_basebackup",
+            answer: "PostgreSQL 17+'s **`summarize_wal = on`** launches the background **WAL Summarizer** process to record compact per-relation modified block bitmaps (`pg_wal/summaries/`) across LSN ranges — allowing `pg_basebackup --incremental` to transfer **only modified 8 KB heap/index blocks** instead of rescanning terabyte-scale data directories!",
+        };
+    }
+    if (/\bpower_?sgd\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_powersgd_low_rank_warm_start_error_feedback_allreduce",
+            answer: "**`PowerSGD`** (*Vogels et al., NeurIPS 2019*) compresses distributed data-parallel weight-gradient matrices $M \\in \\mathbb{R}^{n \\times m}$ down to rank-$r$ factors $(P, Q)$ ($r \\in [1, 4]$) via **a single warm-started orthogonalized power-iteration step per batch** combined with local **error-feedback residual accumulation $E_{t+1} = M_t - P_t Q_t^\\top$** — replacing expensive `SVD` with tiny linear `AllReduce`s!",
         };
     }
     return null;

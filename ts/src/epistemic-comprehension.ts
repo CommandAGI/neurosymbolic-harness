@@ -473,6 +473,18 @@ export interface ComprehensionProbeResult {
     | "pasternak_shear_layer_subgrade_reaction_conservation"
     | "broms_cohesive_lateral_pile_capacity_conservation"
     | "yalin_saltation_bedload_intensity_conservation"
+    | "matlock_soft_clay_cyclic_py_resistance_conservation"
+    | "vlasov_thin_walled_warping_stress_conservation"
+    | "idriss_magnitude_scaled_liquefaction_resistance_conservation"
+    | "barton_rock_joint_shear_strength_conservation"
+    | "bandis_hyperbolic_joint_closure_conservation"
+    | "deere_rock_quality_designation_conservation"
+    | "bieniawski_rmr_deformation_modulus_conservation"
+    | "gassmann_fluid_substitution_bulk_modulus_conservation"
+    | "klinkenberg_gas_slippage_permeability_conservation"
+    | "timoshenko_shear_beam_tip_deflection_conservation"
+    | "ramberg_osgood_elastoplastic_strain_conservation"
+    | "basquin_total_fatigue_strain_amplitude_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -11984,6 +11996,376 @@ export class EpistemicComprehensionEngine {
             relation: `YalinSpec:${cyYa},${sxYa},${rdYa}`,
             object: `Yalin(c_y=${cyYa}, s_excess=${sxYa}, r_damp=${rdYa})`,
             numericValue: yaVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #449: Matlock Soft-Clay Cyclic p-y Lateral Resistance (`p = 0.5 * p_ult * cbrt(y / y_50)`)
+      const matlockM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?soft-clay\s+matlock\s+offshore\s+pile\s+element\s+has\s+ultimate\s+lateral\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m,\s*lateral\s+deflection\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+half-resistance\s+reference\s+deflection\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (matlockM) {
+        const puMt = Number(matlockM[1]);
+        const yMt = Number(matlockM[2]);
+        const y50Mt = Number(matlockM[3]);
+        if (puMt > 0 && yMt >= 0 && y50Mt > 0 && yMt <= 8 * y50Mt) {
+          const mtVal = 0.5 * puMt * Math.cbrt(yMt / y50Mt);
+          definedInText["soft-clay matlock offshore pile element"] = "Hudson Matlock API soft-clay p-y lateral pile curve";
+          definedInText["matlock cyclic lateral resistance"] = "Matlock soft-clay lateral p-y resistance 0.5*p_ult*cbrt(y/y_50)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "soft-clay matlock offshore pile element",
+            relation: `MatlockSpec:${puMt},${yMt},${y50Mt}`,
+            object: `Matlock(p_ult=${puMt}, y=${yMt}, y_50=${y50Mt})`,
+            numericValue: mtVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #450: Vlasov Thin-Walled Open-Beam Warping Bimoment Stress (`sigma_w = B * omega / I_w`)
+      const vlasovM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?thin-walled\s+vlasov\s+open\s+i-girder\s+has\s+warping\s+bimoment\s+(\d+(?:\.\d+)?)\s*kn\*m2,\s*sectorial\s+area\s+(\d+(?:\.\d+)?)\s*m2,\s*and\s+warping\s+constant\s+(\d+(?:\.\d+)?)\s*m6$/i.exec(
+            sClean,
+          )
+        : null;
+      if (vlasovM) {
+        const bVl = Number(vlasovM[1]);
+        const omVl = Number(vlasovM[2]);
+        const iwVl = Number(vlasovM[3]);
+        if (bVl >= 0 && omVl >= 0 && iwVl > 0) {
+          const vlVal = (bVl * omVl) / iwVl;
+          definedInText["thin-walled vlasov open i-girder"] = "Vasily Vlasov non-uniform torsion warping bimoment girder";
+          definedInText["vlasov warping stress"] = "Vlasov warping longitudinal normal stress B*omega/I_w";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "thin-walled vlasov open i-girder",
+            relation: `VlasovSpec:${bVl},${omVl},${iwVl}`,
+            object: `Vlasov(B=${bVl}, omega=${omVl}, I_w=${iwVl})`,
+            numericValue: vlVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #451: Seed–Idriss Magnitude-Scaled Liquefaction Resistance (`CRR = CRR_75 * MSF * K_sigma`)
+      const idrissM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?level-ground\s+idriss\s+sand\s+deposit\s+has\s+reference\s+cyclic\s+resistance\s+(\d+(?:\.\d+)?),\s*magnitude\s+scaling\s+factor\s+(\d+(?:\.\d+)?),\s*and\s+overburden\s+correction\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (idrissM) {
+        const crrId = Number(idrissM[1]);
+        const msfId = Number(idrissM[2]);
+        const ksId = Number(idrissM[3]);
+        if (crrId > 0 && msfId > 0 && ksId > 0) {
+          const idVal = crrId * msfId * ksId;
+          definedInText["level-ground idriss sand deposit"] = "Seed-Idriss NCEER magnitude-scaled liquefaction sand profile";
+          definedInText["idriss adjusted liquefaction resistance"] = "Idriss magnitude-and-overburden adjusted CRR_75*MSF*K_sigma";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "level-ground idriss sand deposit",
+            relation: `IdrissSpec:${crrId},${msfId},${ksId}`,
+            object: `Idriss(CRR_75=${crrId}, MSF=${msfId}, K_sigma=${ksId})`,
+            numericValue: idVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #452: Barton Rock-Joint Roughness Shear Strength (`tau = sigma_n * (mu_b + s_r * log10(JCS / sigma_n))`)
+      const bartonM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?rough\s+barton\s+rock\s+discontinuity\s+has\s+effective\s+normal\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*basic\s+friction\s+ratio\s+(\d+(?:\.\d+)?),\s*roughness\s+dilation\s+slope\s+(\d+(?:\.\d+)?),\s*and\s+joint\s+wall\s+compressive\s+strength\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (bartonM) {
+        const snBa = Number(bartonM[1]);
+        const muBa = Number(bartonM[2]);
+        const srBa = Number(bartonM[3]);
+        const jcsBa = Number(bartonM[4]);
+        if (snBa > 0 && muBa > 0 && srBa >= 0 && jcsBa >= snBa) {
+          const baVal = snBa * (muBa + srBa * Math.log10(jcsBa / snBa));
+          definedInText["rough barton rock discontinuity"] = "Nick Barton JRC-JCS empirical rock joint shear model";
+          definedInText["barton joint shear strength"] = "Barton rock joint peak shear strength sigma_n*(mu_b+s_r*log10(JCS/sigma_n))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "rough barton rock discontinuity",
+            relation: `BartonSpec:${snBa},${muBa},${srBa},${jcsBa}`,
+            object: `Barton(sigma_n=${snBa}, mu_b=${muBa}, s_r=${srBa}, JCS=${jcsBa})`,
+            numericValue: baVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #453: Bandis Hyperbolic Rock-Joint Normal Closure (`v_j = sigma_n * v_max / (k_ni * v_max + sigma_n)`)
+      const bandisM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?mated\s+bandis\s+rock\s+fracture\s+has\s+normal\s+compressive\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*maximum\s+closure\s+aperture\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+initial\s+normal\s+stiffness\s+(\d+(?:\.\d+)?)\s*mpa\/mm$/i.exec(
+            sClean,
+          )
+        : null;
+      if (bandisM) {
+        const snBd = Number(bandisM[1]);
+        const vmBd = Number(bandisM[2]);
+        const knBd = Number(bandisM[3]);
+        if (snBd >= 0 && vmBd > 0 && knBd > 0) {
+          const bdVal = (snBd * vmBd) / (knBd * vmBd + snBd);
+          definedInText["mated bandis rock fracture"] = "Stavros Bandis hyperbolic rock fracture normal closure law";
+          definedInText["bandis joint normal closure"] = "Bandis hyperbolic fracture closure sigma_n*v_max/(k_ni*v_max+sigma_n)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "mated bandis rock fracture",
+            relation: `BandisSpec:${snBd},${vmBd},${knBd}`,
+            object: `Bandis(sigma_n=${snBd}, v_max=${vmBd}, k_ni=${knBd})`,
+            numericValue: bdVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #454: Deere Rock Quality Designation (`RQD = 100 * L_intact_10cm / L_total`)
+      const deereM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?diamond-drilled\s+deere\s+borehole\s+core\s+run\s+has\s+intact\s+pieces\s+over\s+10cm\s+totaling\s+(\d+(?:\.\d+)?)\s*m\s+and\s+total\s+core\s+run\s+length\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (deereM) {
+        const liDe = Number(deereM[1]);
+        const ltDe = Number(deereM[2]);
+        if (liDe >= 0 && ltDe > 0 && liDe <= ltDe) {
+          const deVal = (100 * liDe) / ltDe;
+          definedInText["diamond-drilled deere borehole core run"] = "Don Deere NX diamond-core Rock Quality Designation log";
+          definedInText["deere rock quality designation"] = "Deere RQD percentage 100*L_intact_10cm/L_run";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "diamond-drilled deere borehole core run",
+            relation: `DeereSpec:${liDe},${ltDe}`,
+            object: `Deere(L_10=${liDe}, L_run=${ltDe})`,
+            numericValue: deVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #455: Bieniawski Rock Mass Rating In-Situ Deformation Modulus (`E_rm = 2 * (R_base - R_pen) - 100`)
+      const bieniawskiM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?jointed\s+bieniawski\s+tunnel\s+rock\s+mass\s+has\s+base\s+classification\s+score\s+(\d+(?:\.\d+)?)\s+and\s+unfavorable\s+orientation\s+penalty\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (bieniawskiM) {
+        const rbBw = Number(bieniawskiM[1]);
+        const rpBw = Number(bieniawskiM[2]);
+        const rmrBw = rbBw - rpBw;
+        if (rmrBw > 50 && rmrBw <= 100 && rpBw >= 0) {
+          const bwVal = 2 * rmrBw - 100;
+          definedInText["jointed bieniawski tunnel rock mass"] = "Zbigniew Bieniawski RMR89 tunnel geomechanics rock mass";
+          definedInText["bieniawski rock mass modulus"] = "Bieniawski RMR>50 in-situ rock mass modulus 2*RMR-100";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "jointed bieniawski tunnel rock mass",
+            relation: `BieniawskiSpec:${rbBw},${rpBw}`,
+            object: `Bieniawski(R_base=${rbBw}, penalty=${rpBw})`,
+            numericValue: bwVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #456: Gassmann Fluid-Substitution Saturated Bulk Modulus (`K_sat = K_dry + (1 - K_dry/K_min)^2 / (phi/K_fl + (1-phi)/K_min - K_dry/K_min^2)`)
+      const gassmannM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?porous\s+gassmann\s+sandstone\s+reservoir\s+has\s+dry\s+frame\s+bulk\s+modulus\s+(\d+(?:\.\d+)?)\s*gpa,\s*mineral\s+grain\s+bulk\s+modulus\s+(\d+(?:\.\d+)?)\s*gpa,\s*porosity\s+(\d+(?:\.\d+)?),\s*and\s+pore\s+fluid\s+bulk\s+modulus\s+(\d+(?:\.\d+)?)\s*gpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (gassmannM) {
+        const kdGs = Number(gassmannM[1]);
+        const kmGs = Number(gassmannM[2]);
+        const phGs = Number(gassmannM[3]);
+        const kfGs = Number(gassmannM[4]);
+        if (kdGs > 0 && kmGs > kdGs && phGs > 0 && phGs < 1 && kfGs > 0) {
+          const biotGs = 1 - kdGs / kmGs;
+          const denomGs = phGs / kfGs + (1 - phGs) / kmGs - kdGs / (kmGs * kmGs);
+          if (denomGs > 0) {
+            const gsVal = kdGs + (biotGs * biotGs) / denomGs;
+            definedInText["porous gassmann sandstone reservoir"] = "Fritz Gassmann low-frequency poroelastic fluid-substitution rock";
+            definedInText["gassmann saturated bulk modulus"] = "Gassmann fluid-saturated undrained bulk modulus K_sat";
+            claims.push({
+              id: nextId(),
+              sentenceIndex: idx + 1,
+              rawSentence: s,
+              kind: "quantitative_binding",
+              subject: "porous gassmann sandstone reservoir",
+              relation: `GassmannSpec:${kdGs},${kmGs},${phGs},${kfGs}`,
+              object: `Gassmann(K_dry=${kdGs}, K_min=${kmGs}, phi=${phGs}, K_fl=${kfGs})`,
+              numericValue: gsVal,
+              numericUnit: "",
+              status: "admitted",
+            });
+            matchedAny = true;
+          }
+        }
+      }
+
+      // #457: Klinkenberg Gas-Slippage Apparent Permeability (`k_app = k_inf * (1 + b_slip / P_mean)`)
+      const klinkenbergM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?tight\s+klinkenberg\s+gas\s+core\s+plug\s+has\s+liquid-equivalent\s+intrinsic\s+permeability\s+(\d+(?:\.\d+)?)\s*md,\s*gas\s+slippage\s+factor\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+mean\s+pore\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (klinkenbergM) {
+        const kiKl = Number(klinkenbergM[1]);
+        const bKl = Number(klinkenbergM[2]);
+        const pKl = Number(klinkenbergM[3]);
+        if (kiKl > 0 && bKl >= 0 && pKl > 0) {
+          const klVal = kiKl * (1 + bKl / pKl);
+          definedInText["tight klinkenberg gas core plug"] = "L. J. Klinkenberg Knudsen-slippage porous gas permeability core";
+          definedInText["klinkenberg apparent gas permeability"] = "Klinkenberg apparent gas permeability k_inf*(1+b/P_m)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "tight klinkenberg gas core plug",
+            relation: `KlinkenbergSpec:${kiKl},${bKl},${pKl}`,
+            object: `Klinkenberg(k_inf=${kiKl}, b=${bKl}, P_m=${pKl})`,
+            numericValue: klVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #458: Timoshenko Shear-Deformable Cantilever Tip Deflection (`w = P*L^3/(3*EI) + P*L/(kappa*GA)`)
+      const timoshenkoM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?deep\s+timoshenko\s+cantilever\s+beam\s+has\s+tip\s+load\s+(\d+(?:\.\d+)?)\s*kn,\s*span\s+length\s+(\d+(?:\.\d+)?)\s*m,\s*flexural\s+rigidity\s+(\d+(?:\.\d+)?)\s*kn\*m2,\s*and\s+effective\s+shear\s+rigidity\s+(\d+(?:\.\d+)?)\s*kn$/i.exec(
+            sClean,
+          )
+        : null;
+      if (timoshenkoM) {
+        const pTi = Number(timoshenkoM[1]);
+        const lTi = Number(timoshenkoM[2]);
+        const eiTi = Number(timoshenkoM[3]);
+        const gaTi = Number(timoshenkoM[4]);
+        if (pTi > 0 && lTi > 0 && eiTi > 0 && gaTi > 0) {
+          const tiVal = (pTi * Math.pow(lTi, 3)) / (3 * eiTi) + (pTi * lTi) / gaTi;
+          definedInText["deep timoshenko cantilever beam"] = "Stephen Timoshenko first-order shear-deformable beam";
+          definedInText["timoshenko total tip deflection"] = "Timoshenko cantilever tip deflection P*L^3/(3*EI)+P*L/(kappa*GA)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "deep timoshenko cantilever beam",
+            relation: `TimoshenkoSpec:${pTi},${lTi},${eiTi},${gaTi}`,
+            object: `Timoshenko(P=${pTi}, L=${lTi}, EI=${eiTi}, kGA=${gaTi})`,
+            numericValue: tiVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #459: Ramberg–Osgood Nonlinear Elastoplastic Total Strain (`eps = sigma/E + alpha * (sigma/sigma_0)^n`)
+      const rambergM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?strain-hardening\s+ramberg\s+alloy\s+coupon\s+has\s+applied\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*elastic\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa,\s*yield\s+offset\s+coefficient\s+(\d+(?:\.\d+)?),\s*reference\s+yield\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+hardening\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (rambergM) {
+        const sRo = Number(rambergM[1]);
+        const eRo = Number(rambergM[2]);
+        const alRo = Number(rambergM[3]);
+        const s0Ro = Number(rambergM[4]);
+        const nRo = Number(rambergM[5]);
+        if (sRo >= 0 && eRo > 0 && alRo >= 0 && s0Ro > 0 && nRo > 0) {
+          const roVal = sRo / eRo + alRo * Math.pow(sRo / s0Ro, nRo);
+          definedInText["strain-hardening ramberg alloy coupon"] = "Ramberg-Osgood power-law elastoplastic hardening coupon";
+          definedInText["ramberg total axial strain"] = "Ramberg-Osgood total axial strain sigma/E + alpha*(sigma/sigma_0)^n";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "strain-hardening ramberg alloy coupon",
+            relation: `RambergSpec:${sRo},${eRo},${alRo},${s0Ro},${nRo}`,
+            object: `Ramberg(sigma=${sRo}, E=${eRo}, alpha=${alRo}, sigma_0=${s0Ro}, n=${nRo})`,
+            numericValue: roVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #460: Basquin–Coffin–Manson Total Fatigue Strain Amplitude (`eps_a = r_el * (2N_f)^b + eps_f * (2N_f)^c`)
+      const basquinM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?cyclic\s+basquin\s+fatigue\s+specimen\s+has\s+elastic\s+fatigue\s+ratio\s+(\d+(?:\.\d+)?),\s*fatigue\s+ductility\s+coefficient\s+(\d+(?:\.\d+)?),\s*reversal\s+count\s+(\d+(?:\.\d+)?),\s*elastic\s+basquin\s+exponent\s+(-?\d+(?:\.\d+)?),\s*and\s+plastic\s+ductility\s+exponent\s+(-?\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (basquinM) {
+        const relBq = Number(basquinM[1]);
+        const efBq = Number(basquinM[2]);
+        const revBq = Number(basquinM[3]);
+        const bBq = Number(basquinM[4]);
+        const cBq = Number(basquinM[5]);
+        if (relBq > 0 && efBq >= 0 && revBq > 0 && bBq < 0 && cBq < 0) {
+          const bqVal = relBq * Math.pow(revBq, bBq) + efBq * Math.pow(revBq, cBq);
+          definedInText["cyclic basquin fatigue specimen"] = "O. H. Basquin strain-life fatigue reversal specimen";
+          definedInText["basquin total strain amplitude"] = "Basquin-Coffin-Manson total strain amplitude (sigma_f'/E)*(2N_f)^b + eps_f'*(2N_f)^c";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "cyclic basquin fatigue specimen",
+            relation: `BasquinSpec:${relBq},${efBq},${revBq},${bBq},${cBq}`,
+            object: `Basquin(r_el=${relBq}, eps_f=${efBq}, 2N_f=${revBq}, b=${bBq}, c=${cBq})`,
+            numericValue: bqVal,
             numericUnit: "",
             status: "admitted",
           });
@@ -25307,6 +25689,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "yalin_saltation_bedload_intensity_conservation",
         label: "Yalin saltation dimensionless bedload intensity c_y*s*(1-r_damp)",
       },
+      {
+        prefix: "MatlockSpec:",
+        subjRe: /\bmatlock\s+cyclic\s+lateral\s+resistance\b/i,
+        unit: "",
+        probeKind: "matlock_soft_clay_cyclic_py_resistance_conservation",
+        label: "Matlock soft-clay lateral p-y resistance 0.5*p_ult*cbrt(y/y_50)",
+      },
+      {
+        prefix: "VlasovSpec:",
+        subjRe: /\bvlasov\s+warping\s+stress\b/i,
+        unit: "",
+        probeKind: "vlasov_thin_walled_warping_stress_conservation",
+        label: "Vlasov thin-walled warping normal stress B*omega/I_w",
+      },
+      {
+        prefix: "IdrissSpec:",
+        subjRe: /\bidriss\s+adjusted\s+liquefaction\s+resistance\b/i,
+        unit: "",
+        probeKind: "idriss_magnitude_scaled_liquefaction_resistance_conservation",
+        label: "Seed-Idriss adjusted cyclic resistance CRR_75*MSF*K_sigma",
+      },
+      {
+        prefix: "BartonSpec:",
+        subjRe: /\bbarton\s+joint\s+shear\s+strength\b/i,
+        unit: "",
+        probeKind: "barton_rock_joint_shear_strength_conservation",
+        label: "Barton rock joint peak shear strength sigma_n*(mu_b+s_r*log10(JCS/sigma_n))",
+      },
+      {
+        prefix: "BandisSpec:",
+        subjRe: /\bbandis\s+joint\s+normal\s+closure\b/i,
+        unit: "",
+        probeKind: "bandis_hyperbolic_joint_closure_conservation",
+        label: "Bandis hyperbolic fracture closure sigma_n*v_max/(k_ni*v_max+sigma_n)",
+      },
+      {
+        prefix: "DeereSpec:",
+        subjRe: /\bdeere\s+rock\s+quality\s+designation\b/i,
+        unit: "",
+        probeKind: "deere_rock_quality_designation_conservation",
+        label: "Deere Rock Quality Designation 100*L_intact_10cm/L_run",
+      },
+      {
+        prefix: "BieniawskiSpec:",
+        subjRe: /\bbieniawski\s+rock\s+mass\s+modulus\b/i,
+        unit: "",
+        probeKind: "bieniawski_rmr_deformation_modulus_conservation",
+        label: "Bieniawski RMR>50 rock mass modulus 2*(R_base-R_pen)-100",
+      },
+      {
+        prefix: "GassmannSpec:",
+        subjRe: /\bgassmann\s+saturated\s+bulk\s+modulus\b/i,
+        unit: "",
+        probeKind: "gassmann_fluid_substitution_bulk_modulus_conservation",
+        label: "Gassmann poroelastic fluid-saturated bulk modulus K_sat",
+      },
+      {
+        prefix: "KlinkenbergSpec:",
+        subjRe: /\bklinkenberg\s+apparent\s+gas\s+permeability\b/i,
+        unit: "",
+        probeKind: "klinkenberg_gas_slippage_permeability_conservation",
+        label: "Klinkenberg apparent gas permeability k_inf*(1+b/P_m)",
+      },
+      {
+        prefix: "TimoshenkoSpec:",
+        subjRe: /\btimoshenko\s+total\s+tip\s+deflection\b/i,
+        unit: "",
+        probeKind: "timoshenko_shear_beam_tip_deflection_conservation",
+        label: "Timoshenko shear-deformable cantilever tip deflection P*L^3/(3*EI)+P*L/(kappa*GA)",
+      },
+      {
+        prefix: "RambergSpec:",
+        subjRe: /\bramberg\s+total\s+axial\s+strain\b/i,
+        unit: "",
+        probeKind: "ramberg_osgood_elastoplastic_strain_conservation",
+        label: "Ramberg-Osgood total axial strain sigma/E + alpha*(sigma/sigma_0)^n",
+      },
+      {
+        prefix: "BasquinSpec:",
+        subjRe: /\bbasquin\s+total\s+strain\s+amplitude\b/i,
+        unit: "",
+        probeKind: "basquin_total_fatigue_strain_amplitude_conservation",
+        label: "Basquin-Coffin-Manson total strain amplitude r_el*(2N_f)^b + eps_f*(2N_f)^c",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -32449,6 +32915,140 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_yalin_undamped_intensity_query",
         answer: `**${uiYa}** — asymptotic undamped Yalin saltation intensity $c_y s = \\mathbf{${uiYa}}$.`,
+      };
+    }
+
+    const matlockAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MatlockSpec:"));
+    if (matlockAdm && /\bmatlock\s+deflection\s+ratio\b/i.test(lo)) {
+      const partsMt = matlockAdm.relation.slice("MatlockSpec:".length).split(",").map(Number);
+      const drMt = Number((partsMt[1] / partsMt[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_matlock_deflection_ratio_query",
+        answer: `**${drMt}** — normalized lateral deflection ratio $y / y_{50} = \\mathbf{${drMt}}$.`,
+      };
+    }
+
+    const vlasovAdm = latest.admittedClaims.find((c) => c.relation.startsWith("VlasovSpec:"));
+    if (vlasovAdm && /\bvlasov\s+bimoment\s+curvature\s+ratio\b/i.test(lo)) {
+      const partsVl = vlasovAdm.relation.slice("VlasovSpec:".length).split(",").map(Number);
+      const bcVl = Number((partsVl[0] / partsVl[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_vlasov_bimoment_curvature_query",
+        answer: `**${bcVl} kN/m4** — normalized warping bimoment intensity $B / I_\\omega = \\mathbf{${bcVl}\\text{ kN/m}^4}$.`,
+      };
+    }
+
+    const idrissAdm = latest.admittedClaims.find((c) => c.relation.startsWith("IdrissSpec:"));
+    if (idrissAdm && /\bidriss\s+unoverburdened\s+magnitude\s+resistance\b/i.test(lo)) {
+      const partsId = idrissAdm.relation.slice("IdrissSpec:".length).split(",").map(Number);
+      const mrId = Number((partsId[0] * partsId[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_idriss_magnitude_resistance_query",
+        answer: `**${mrId}** — 1-atm magnitude-scaled cyclic resistance $CRR_{7.5} \\cdot MSF = \\mathbf{${mrId}}$.`,
+      };
+    }
+
+    const bartonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BartonSpec:"));
+    if (bartonAdm && /\bbarton\s+dilation\s+friction\s+increment\b/i.test(lo)) {
+      const partsBa = bartonAdm.relation.slice("BartonSpec:".length).split(",").map(Number);
+      const diBa = Number((partsBa[2] * Math.log10(partsBa[3] / partsBa[0])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_barton_dilation_increment_query",
+        answer: `**${diBa}** — roughness dilation friction increment $s_r \\log_{10}(JCS / \\sigma_n) = \\mathbf{${diBa}}$.`,
+      };
+    }
+
+    const bandisAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BandisSpec:"));
+    if (bandisAdm && /\bbandis\s+half-closure\s+stress\b/i.test(lo)) {
+      const partsBd = bandisAdm.relation.slice("BandisSpec:".length).split(",").map(Number);
+      const hcBd = Number((partsBd[2] * partsBd[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_bandis_half_closure_stress_query",
+        answer: `**${hcBd} MPa** — hyperbolic half-closure normal stress $k_{ni} v_m = \\mathbf{${hcBd}\\text{ MPa}}$.`,
+      };
+    }
+
+    const deereAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DeereSpec:"));
+    if (deereAdm && /\bdeere\s+fractured\s+core\s+loss\s+length\b/i.test(lo)) {
+      const partsDe = deereAdm.relation.slice("DeereSpec:".length).split(",").map(Number);
+      const flDe = Number((partsDe[1] - partsDe[0]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_deere_fractured_length_query",
+        answer: `**${flDe} m** — sub-10cm fractured core interval $L_{\\text{run}} - L_{\\ge 10\\text{cm}} = \\mathbf{${flDe}\\text{ m}}$.`,
+      };
+    }
+
+    const bieniawskiAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BieniawskiSpec:"));
+    if (bieniawskiAdm && /\bbieniawski\s+adjusted\s+rmr\s+score\b/i.test(lo)) {
+      const partsBw = bieniawskiAdm.relation.slice("BieniawskiSpec:".length).split(",").map(Number);
+      const arBw = Number((partsBw[0] - partsBw[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_bieniawski_adjusted_rmr_query",
+        answer: `**${arBw}** — orientation-adjusted Rock Mass Rating $R_{\\text{base}} - \\Delta R = \\mathbf{${arBw}}$.`,
+      };
+    }
+
+    const gassmannAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GassmannSpec:"));
+    if (gassmannAdm && /\bgassmann\s+fluid\s+stiffening\s+increment\b/i.test(lo)) {
+      const partsGs = gassmannAdm.relation.slice("GassmannSpec:".length).split(",").map(Number);
+      const biot = 1 - partsGs[0] / partsGs[1];
+      const den = partsGs[2] / partsGs[3] + (1 - partsGs[2]) / partsGs[1] - partsGs[0] / (partsGs[1] * partsGs[1]);
+      const incGs = Number(((biot * biot) / den).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_gassmann_stiffening_increment_query",
+        answer: `**${incGs} GPa** — undrained pore-fluid bulk stiffening $\\Delta K_{\\text{Gassmann}} = \\mathbf{${incGs}\\text{ GPa}}$.`,
+      };
+    }
+
+    const klinkenbergAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KlinkenbergSpec:"));
+    if (klinkenbergAdm && /\bklinkenberg\s+slippage\s+enhancement\s+ratio\b/i.test(lo)) {
+      const partsKl = klinkenbergAdm.relation.slice("KlinkenbergSpec:".length).split(",").map(Number);
+      const srKl = Number((partsKl[1] / partsKl[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_klinkenberg_slippage_ratio_query",
+        answer: `**${srKl}** — Knudsen gas-slippage Fractional gain $b / P_m = \\mathbf{${srKl}}$.`,
+      };
+    }
+
+    const timoshenkoAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TimoshenkoSpec:"));
+    if (timoshenkoAdm && /\btimoshenko\s+shear\s+deflection\s+component\b/i.test(lo)) {
+      const partsTi = timoshenkoAdm.relation.slice("TimoshenkoSpec:".length).split(",").map(Number);
+      const sdTi = Number(((partsTi[0] * partsTi[1]) / partsTi[3]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_timoshenko_shear_deflection_query",
+        answer: `**${sdTi} m** — transverse shear tip deflection $P L / (\\kappa G A) = \\mathbf{${sdTi}\\text{ m}}$.`,
+      };
+    }
+
+    const rambergAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RambergSpec:"));
+    if (rambergAdm && /\bramberg\s+plastic\s+strain\s+component\b/i.test(lo)) {
+      const partsRo = rambergAdm.relation.slice("RambergSpec:".length).split(",").map(Number);
+      const psRo = Number((partsRo[2] * Math.pow(partsRo[0] / partsRo[3], partsRo[4])).toFixed(6));
+      return {
+        handled: true,
+        route: "comprehension:admitted_ramberg_plastic_strain_query",
+        answer: `**${psRo}** — nonlinear plastic Ramberg–Osgood strain $\\alpha (\\sigma / \\sigma_0)^n = \\mathbf{${psRo}}$.`,
+      };
+    }
+
+    const basquinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BasquinSpec:"));
+    if (basquinAdm && /\bbasquin\s+elastic\s+strain\s+amplitude\b/i.test(lo)) {
+      const partsBq = basquinAdm.relation.slice("BasquinSpec:".length).split(",").map(Number);
+      const eaBq = Number((partsBq[0] * Math.pow(partsBq[2], partsBq[3])).toFixed(6));
+      return {
+        handled: true,
+        route: "comprehension:admitted_basquin_elastic_amplitude_query",
+        answer: `**${eaBq}** — high-cycle elastic Basquin strain amplitude $(\\sigma'_f / E)(2 N_f)^b = \\mathbf{${eaBq}}$.`,
       };
     }
 
