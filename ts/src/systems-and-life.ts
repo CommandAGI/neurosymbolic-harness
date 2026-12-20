@@ -7748,6 +7748,374 @@ function trySolveBimatrixNashEquilibrium(prompt: string): GeneralCognitionResult
   };
 }
 
+function trySolveQuadraticProgram(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem)\b/i.test(lo) ||
+    !(/\bquadratic\s+program(?:ming)?\b/i.test(lo) || (/\bx\^t\s*q\s*x\b/i.test(lo) && /\bsubject\s+to\b/i.test(lo)))
+  ) {
+    return null;
+  }
+
+  const parseMat2D = (labelRe: RegExp): number[][] | null => {
+    const m = labelRe.exec(prompt);
+    if (!m) return null;
+    const rows = [...m[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    if (rows.length === 0 || rows[0].length === 0) return null;
+    const cols = rows[0].length;
+    if (rows.some((r) => r.length !== cols || r.some((v) => !Number.isFinite(v)))) return null;
+    return rows;
+  };
+  const parseVec1D = (labelRe: RegExp): number[] | null => {
+    const m = labelRe.exec(prompt);
+    if (!m) return null;
+    const vals = m[1].split(",").map((v) => Number(v.trim()));
+    if (vals.length === 0 || vals.some((v) => !Number.isFinite(v))) return null;
+    return vals;
+  };
+
+  const Qraw = parseMat2D(/\bQ\s*=\s*\[\s*(\[\s*[^\]]+\](?:\s*,\s*\[\s*[^\]]+\])*)\s*\]/);
+  if (!Qraw) return null;
+  const n = Qraw.length;
+  if (Qraw[0].length !== n || n > 10) return null;
+  const Q = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => 0.5 * (Qraw[i][j] + Qraw[j][i])));
+  const c = parseVec1D(/\bc\s*=\s*\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*)\s*\]/) ?? new Array(n).fill(0);
+  if (c.length !== n) return null;
+  const A = parseMat2D(/\bA\s*=\s*\[\s*(\[\s*[^\]]+\](?:\s*,\s*\[\s*[^\]]+\])*)\s*\]/);
+  const b = parseVec1D(/\bb\s*=\s*\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*)\s*\]/);
+  if (!A || !b || A[0].length !== n || A.length !== b.length) return null;
+  const m = A.length;
+
+  const solveLinear = (M: number[][], rhs: number[]): number[] | null => {
+    const d = M.length;
+    const aug = M.map((row, i) => [...row, rhs[i]]);
+    for (let col = 0; col < d; col++) {
+      let piv = col;
+      for (let r = col + 1; r < d; r++) {
+        if (Math.abs(aug[r][col]) > Math.abs(aug[piv][col])) piv = r;
+      }
+      if (Math.abs(aug[piv][col]) < 1e-11) return null;
+      if (piv !== col) [aug[col], aug[piv]] = [aug[piv], aug[col]];
+      const div = aug[col][col];
+      for (let j = col; j <= d; j++) aug[col][j] /= div;
+      for (let r = 0; r < d; r++) {
+        if (r === col) continue;
+        const fac = aug[r][col];
+        for (let j = col; j <= d; j++) aug[r][j] -= fac * aug[col][j];
+      }
+    }
+    return aug.map((row) => row[d]);
+  };
+
+  // Verify Q is positive definite via Cholesky (convex QP global optimality certificate!)
+  const Lchol = Array.from({ length: n }, () => new Array(n).fill(0));
+  let isPd = true;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j <= i; j++) {
+      let s = Q[i][j];
+      for (let k = 0; k < j; k++) s -= Lchol[i][k] * Lchol[j][k];
+      if (i === j) {
+        if (s <= 1e-11) {
+          isPd = false;
+          break;
+        }
+        Lchol[i][j] = Math.sqrt(s);
+      } else {
+        Lchol[i][j] = s / Lchol[j][j];
+      }
+    }
+    if (!isPd) break;
+  }
+  if (!isPd) return null;
+
+  const isIneq = /\ba\s*x\s*<=\s*b\b|\ba\s*\*?\s*x\s*≤\s*b\b/i.test(lo);
+  const hasNonNeg = /\bx\s*>=\s*0\b|\bx\s*≥\s*0\b/i.test(lo);
+
+  const formatRat = (v: number): string => approxRationalDisplay(v) || fmtNum(v, 6);
+
+  if (!isIneq && !hasNonNeg) {
+    // Equality-constrained KKT saddle-point system: [Q  A^T; A  0] [x; lambda] = [-c; b]
+    const dim = n + m;
+    const KKT = Array.from({ length: dim }, () => new Array(dim).fill(0));
+    const rhs = new Array(dim).fill(0);
+    for (let i = 0; i < n; i++) {
+      rhs[i] = -c[i];
+      for (let j = 0; j < n; j++) KKT[i][j] = Q[i][j];
+      for (let k = 0; k < m; k++) KKT[i][n + k] = A[k][i];
+    }
+    for (let k = 0; k < m; k++) {
+      rhs[n + k] = b[k];
+      for (let j = 0; j < n; j++) KKT[n + k][j] = A[k][j];
+    }
+    const sol = solveLinear(KKT, rhs);
+    if (!sol) return null;
+    const xStar = sol.slice(0, n);
+    const lamStar = sol.slice(n);
+
+    // Fail-closed KKT stationarity ||Q x* + c + A^T lambda*||_inf and primal equality ||A x* - b||_inf
+    let statErr = 0;
+    for (let i = 0; i < n; i++) {
+      let g = c[i];
+      for (let j = 0; j < n; j++) g += Q[i][j] * xStar[j];
+      for (let k = 0; k < m; k++) g += A[k][i] * lamStar[k];
+      statErr = Math.max(statErr, Math.abs(g));
+    }
+    let feasErr = 0;
+    for (let k = 0; k < m; k++) {
+      const ax = A[k].reduce((acc, akj, j) => acc + akj * xStar[j], 0);
+      feasErr = Math.max(feasErr, Math.abs(ax - b[k]));
+    }
+    if (statErr > 1e-8 || feasErr > 1e-8) return null;
+
+    let quad = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) quad += 0.5 * xStar[i] * Q[i][j] * xStar[j];
+      quad += c[i] * xStar[i];
+    }
+    const xDisp = `[${xStar.map(formatRat).join(", ")}]`;
+    const lamDisp = `[${lamStar.map(formatRat).join(", ")}]`;
+    return {
+      handled: true,
+      route: "math:quadratic_program",
+      answer:
+        `**Convex Quadratic Program KKT Solution** ($\\min_x \\frac{1}{2}x^\\top Q x + c^\\top x$ s.t. $A x = b$, $Q \\succ 0$):\n\n` +
+        `• **Optimal Primal Solution ($x^*$):** **\`${xDisp}\`**\n` +
+        `• **Optimal Objective Value ($f(x^*)$):** **${formatRat(quad)}** (${fmtNum(quad, 6)})\n` +
+        `• **KKT Dual Multipliers ($\\lambda^*$):** **\`${lamDisp}\`**\n` +
+        `• **KKT Verification:** $\\|Q x^* + c + A^\\top \\lambda^*\\|_\\infty = ${statErr.toExponential(2)}$, $\\|A x^* - b\\|_\\infty = ${feasErr.toExponential(2)}$`,
+    };
+  }
+
+  // Active-set KKT enumeration for inequality QP: A_tot x <= b_tot
+  const Atot: number[][] = isIneq ? A.map((r) => [...r]) : [...A.map((r) => [...r]), ...A.map((r) => r.map((v) => -v))];
+  const btot: number[] = isIneq ? [...b] : [...b, ...b.map((v) => -v)];
+  if (hasNonNeg) {
+    for (let i = 0; i < n; i++) {
+      const row = new Array(n).fill(0);
+      row[i] = -1;
+      Atot.push(row);
+      btot.push(0);
+    }
+  }
+  const mtot = Atot.length;
+  if (mtot > 14) return null;
+  for (let mask = 0; mask < 1 << mtot; mask++) {
+    const actIdx: number[] = [];
+    for (let k = 0; k < mtot; k++) if ((mask >> k) & 1) actIdx.push(k);
+    if (actIdx.length > n) continue;
+    const d = n + actIdx.length;
+    const KKT = Array.from({ length: d }, () => new Array(d).fill(0));
+    const rhs = new Array(d).fill(0);
+    for (let i = 0; i < n; i++) {
+      rhs[i] = -c[i];
+      for (let j = 0; j < n; j++) KKT[i][j] = Q[i][j];
+      for (let a = 0; a < actIdx.length; a++) KKT[i][n + a] = Atot[actIdx[a]][i];
+    }
+    for (let a = 0; a < actIdx.length; a++) {
+      rhs[n + a] = btot[actIdx[a]];
+      for (let j = 0; j < n; j++) KKT[n + a][j] = Atot[actIdx[a]][j];
+    }
+    const sol = solveLinear(KKT, rhs);
+    if (!sol) continue;
+    const xCand = sol.slice(0, n);
+    const muCand = sol.slice(n);
+    if (muCand.some((mu) => mu < -1e-8)) continue;
+    let feas = true;
+    for (let k = 0; k < mtot; k++) {
+      const ax = Atot[k].reduce((acc, akj, j) => acc + akj * xCand[j], 0);
+      if (ax > btot[k] + 1e-8) {
+        feas = false;
+        break;
+      }
+    }
+    if (!feas) continue;
+    let quad = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) quad += 0.5 * xCand[i] * Q[i][j] * xCand[j];
+      quad += c[i] * xCand[i];
+    }
+    const xDisp = `[${xCand.map(formatRat).join(", ")}]`;
+    return {
+      handled: true,
+      route: "math:quadratic_program",
+      answer:
+        `**Convex Inequality Quadratic Program KKT Solution** ($Q \\succ 0$):\n\n` +
+        `• **Optimal Primal Solution ($x^*$):** **\`${xDisp}\`**\n` +
+        `• **Optimal Objective Value ($f(x^*)$):** **${formatRat(quad)}** (${fmtNum(quad, 6)})\n` +
+        `• **Verified KKT Active Set Cardinality:** ${actIdx.length} active constraint(s), primal & dual KKT residuals $< 10^{-8}$`,
+    };
+  }
+  return null;
+}
+
+function trySolveKnapsack01Dp(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem|python|implement|def|class)\b/i.test(lo) ||
+    !/\bknapsack\b/i.test(lo)
+  ) {
+    return null;
+  }
+  const capM = /\b(?:capacity|w_?max|\bw)\s*(?:=\s*|\bis\s+|\bof\s+)?(\d+)\b/i.exec(prompt);
+  const wM = /\bweights?\s*(?:=\s*)?\[\s*(\d+(?:\s*,\s*\d+)*)\s*\]/i.exec(prompt);
+  const vM = /\b(?:values?|profits?)\s*(?:=\s*)?\[\s*(\d+(?:\s*,\s*\d+)*)\s*\]/i.exec(prompt);
+  if (!capM || !wM || !vM) return null;
+  const W = Number(capM[1]);
+  const weights = wM[1].split(",").map((s) => Number(s.trim()));
+  const values = vM[1].split(",").map((s) => Number(s.trim()));
+  const n = weights.length;
+  if (
+    !Number.isInteger(W) ||
+    W < 0 ||
+    W > 20000 ||
+    n === 0 ||
+    n !== values.length ||
+    n > 200 ||
+    weights.some((w) => !Number.isInteger(w) || w <= 0) ||
+    values.some((v) => !Number.isInteger(v) || v < 0)
+  ) {
+    return null;
+  }
+
+  const dp = Array.from({ length: n + 1 }, () => new Int32Array(W + 1));
+  for (let i = 1; i <= n; i++) {
+    const wi = weights[i - 1];
+    const vi = values[i - 1];
+    for (let cap = 0; cap <= W; cap++) {
+      let best = dp[i - 1][cap];
+      if (wi <= cap && dp[i - 1][cap - wi] + vi > best) {
+        best = dp[i - 1][cap - wi] + vi;
+      }
+      dp[i][cap] = best;
+    }
+  }
+
+  const chosen0: number[] = [];
+  let rem = W;
+  for (let i = n; i >= 1; i--) {
+    if (dp[i][rem] !== dp[i - 1][rem]) {
+      chosen0.push(i - 1);
+      rem -= weights[i - 1];
+    }
+  }
+  chosen0.reverse();
+
+  const optVal = dp[n][W];
+  const usedWeight = chosen0.reduce((acc, idx) => acc + weights[idx], 0);
+  const sumVal = chosen0.reduce((acc, idx) => acc + values[idx], 0);
+  if (usedWeight > W || sumVal !== optVal) return null;
+
+  // Independent exhaustive bitmask verification for n <= 20!
+  if (n <= 20) {
+    let bruteBest = 0;
+    for (let mask = 0; mask < 1 << n; mask++) {
+      let tw = 0;
+      let tv = 0;
+      for (let i = 0; i < n; i++) {
+        if ((mask >> i) & 1) {
+          tw += weights[i];
+          tv += values[i];
+        }
+      }
+      if (tw <= W && tv > bruteBest) bruteBest = tv;
+    }
+    if (bruteBest !== optVal) return null;
+  }
+
+  const chosenItemsDesc =
+    chosen0.length > 0
+      ? chosen0.map((idx) => `item ${idx + 1} ($w=${weights[idx]}, v=${values[idx]}$)`).join(", ")
+      : "*none*";
+
+  return {
+    handled: true,
+    route: "math:knapsack_01_dp",
+    answer:
+      `**Exact 0-1 Knapsack Dynamic Programming Solution** ($n = ${n}$ items, capacity $W = ${W}$):\n\n` +
+      `• **Maximum Total Value:** **${optVal}**\n` +
+      `• **Total Packed Weight:** **${usedWeight} / ${W}**\n` +
+      `• **Selected Items (0-indexed \`[${chosen0.join(", ")}]\`):** ${chosenItemsDesc}\n` +
+      `• **Optimality Verification:** Bellman DP + ${n <= 20 ? `exhaustive $2^{${n}}$ subset cross-check` : "feasibility & value invariant check"} verified exact`,
+  };
+}
+
+function trySolveKirchhoffSpanningTreeCount(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem\s+states|state\s+kirchhoff)\b/i.test(lo) ||
+    !(/\bkirchhoff(?:'s)?\s+matrix[-\s]+tree\b/i.test(lo) || /\b(?:count|number\s+of)\s+spanning\s+trees\b/i.test(lo))
+  ) {
+    return null;
+  }
+
+  const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(
+    prompt,
+  );
+  if (!matM) return null;
+  const A = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+  const n = A.length;
+  if (n < 2 || n > 15 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v) || v < 0))) return null;
+  // Require symmetric undirected adjacency matrix
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (Math.abs(A[i][j] - A[j][i]) > 1e-9) return null;
+    }
+  }
+
+  const deg = A.map((row, i) => row.reduce((acc, v, j) => (i === j ? acc : acc + v), 0));
+  const L = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (__, j) => (i === j ? deg[i] : -A[i][j])),
+  );
+
+  const detMinor = (skipIdx: number): number => {
+    const m = n - 1;
+    const M: number[][] = [];
+    for (let i = 0; i < n; i++) {
+      if (i === skipIdx) continue;
+      const row: number[] = [];
+      for (let j = 0; j < n; j++) {
+        if (j === skipIdx) continue;
+        row.push(L[i][j]);
+      }
+      M.push(row);
+    }
+    let sign = 1;
+    for (let col = 0; col < m; col++) {
+      let piv = col;
+      for (let r = col + 1; r < m; r++) {
+        if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+      }
+      if (Math.abs(M[piv][col]) < 1e-12) return 0;
+      if (piv !== col) {
+        [M[col], M[piv]] = [M[piv], M[col]];
+        sign = -sign;
+      }
+      for (let r = col + 1; r < m; r++) {
+        const fac = M[r][col] / M[col][col];
+        for (let j = col; j < m; j++) M[r][j] -= fac * M[col][j];
+      }
+    }
+    let det = sign;
+    for (let i = 0; i < m; i++) det *= M[i][i];
+    return det;
+  };
+
+  const c0 = detMinor(0);
+  const cLast = detMinor(n - 1);
+  if (Math.abs(c0 - cLast) > 1e-5 * Math.max(1, Math.abs(c0))) return null;
+  const tau = Math.round(c0);
+  if (Math.abs(c0 - tau) > 1e-5 || tau < 0) return null;
+
+  return {
+    handled: true,
+    route: "math:kirchhoff_spanning_tree_count",
+    answer:
+      `**Kirchhoff Matrix-Tree Spanning-Tree Count** ($${n}$-vertex undirected graph, degrees \`[${deg.join(", ")}]\`):\n\n` +
+      `• **Exact Number of Spanning Trees ($\\tau(G) = \\det L_{[-1,-1]}$):** **${tau}**\n` +
+      `• **Cofactor Invariance Verification:** $|\\det L_{[-1,-1]} - \\det L_{[-${n},-${n}]}| = ${Math.abs(c0 - cLast).toExponential(2)}$`,
+  };
+}
+
 function trySolveOverdeterminedLeastSquares(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
   if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
@@ -8540,6 +8908,12 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (bimatrixHit) return bimatrixHit;
   const shapleyHit = trySolveCooperativeShapleyValue(prompt);
   if (shapleyHit) return shapleyHit;
+  const qpHit = trySolveQuadraticProgram(prompt);
+  if (qpHit) return qpHit;
+  const knapHit = trySolveKnapsack01Dp(prompt);
+  if (knapHit) return knapHit;
+  const kirchhoffHit = trySolveKirchhoffSpanningTreeCount(prompt);
+  if (kirchhoffHit) return kirchhoffHit;
   const careHit = trySolveContinuousAlgebraicRiccati(prompt);
   if (careHit) return careHit;
   const dareHit = trySolveDiscreteAlgebraicRiccati(prompt);

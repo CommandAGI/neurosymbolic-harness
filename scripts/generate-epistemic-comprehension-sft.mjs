@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 47752;
+  const totalFamilies = 48880;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 508;
+    const kind = i % 520;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5461,6 +5461,83 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W275_280_SFT[kind - 496];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 508 && kind <= 519) {
+      // 509-520. Waves 281-286 (520 EPISTEMIC FAMILIES & 1,108 TS TESTS MILESTONE!!): Optoelectronics, Quantum Optics, Lasers & Fusion Plasma Physics
+      const W281_286_SFT = [
+        [
+          "An amorphous Tauc thin-film semiconductor has Tauc slope constant 5, incident photon energy 3.24 eV, and optical bandgap 1.8 eV. Tauc absorption ordinate is 9.2.",
+          "Tauc absorption ordinate is 6",
+          "tauc_absorption_ordinate_and_repair",
+        ],
+        [
+          "A disordered Urbach chalcogenide glass film has Urbach focal bandgap 1.7 eV, sub-bandgap photon energy 1.4 eV, and Urbach tail width 0.05 eV. Urbach tail decay exponent is 9.5.",
+          "Urbach tail decay exponent is 6",
+          "urbach_tail_exponent_and_repair",
+        ],
+        [
+          "A degenerately-doped Burstein-Moss indium-tin-oxide film has Fermi wavevector factor 12, inverse electron mass ratio 3, and inverse hole mass ratio 1. Burstein-Moss bandgap shift is 64.",
+          "Burstein-Moss bandgap shift is 48",
+          "burstein_moss_shift_and_repair",
+        ],
+        [
+          "A heated Varshni gallium-arsenide crystal wafer has zero-kelvin bandgap 1.52 eV, Varshni thermal coefficient 0.0005 eV/K, crystal temperature 300 K, and Debye-Varshni temperature 200 K. Varshni thermal bandgap is 1.28.",
+          "Varshni thermal bandgap is 1.43",
+          "varshni_thermal_bandgap_and_repair",
+        ],
+        [
+          "A single-mode Schawlow-Townes distributed-feedback laser has spontaneous emission factor 0.4, cold-cavity linewidth 5 MHz, and coherent output power 2.5 mW. Schawlow-Townes laser linewidth is 7.5.",
+          "Schawlow-Townes laser linewidth is 4",
+          "schawlow_townes_linewidth_and_repair",
+        ],
+        [
+          "A resonant Purcell photonic-crystal nanocavity has Purcell prefactor 0.25, cavity quality factor 2400, and normalized mode volume 1.5. Purcell enhancement factor is 560.",
+          "Purcell enhancement factor is 400",
+          "purcell_enhancement_and_repair",
+        ],
+        [
+          "A coherently-driven Rabi superconducting transmon qubit has resonant Rabi rate 6 MHz and laser-microwave detuning 8 MHz. Rabi generalized flopping frequency is 13.5.",
+          "Rabi generalized flopping frequency is 10",
+          "rabi_flopping_frequency_and_repair",
+        ],
+        [
+          "A transverse Pockels lithium-niobate modulator crystal has optical wavelength 1500 nm, electrode gap 2 mm, cubed-index electro-optic product 0.25, and interaction crystal length 30 mm. Pockels half-wave voltage is 275.",
+          "Pockels half-wave voltage is 200",
+          "pockels_half_wave_voltage_and_repair",
+        ],
+        [
+          "A chirped-pulse Kerr sapphire amplifier rod has wavenumber factor 6, nonlinear Kerr index 0.02, peak pulse irradiance 25, and medium path length 0.8 m. Kerr nonlinear B-integral is 3.9.",
+          "Kerr nonlinear B-integral is 2.4",
+          "kerr_b_integral_and_repair",
+        ],
+        [
+          "A fully-ionized Spitzer deuterium plasma column has Spitzer constant 0.5, effective ion charge 2, Coulomb logarithm 16, and electron temperature 4 eV. Spitzer plasma resistivity is 4.5.",
+          "Spitzer plasma resistivity is 2",
+          "spitzer_plasma_resistivity_and_repair",
+        ],
+        [
+          "A burning Lawson deuterium-tritium tokamak core has ion density 2, ion temperature 15 keV, energy confinement time 1.2 s, and ignition threshold 30. Lawson ignition ratio is 1.85.",
+          "Lawson ignition ratio is 1.2",
+          "lawson_ignition_ratio_and_repair",
+        ],
+        [
+          "A high-field Troyon spherical tokamak equilibrium has Troyon coefficient 2.8, plasma current 15 MA, minor plasma radius 2 m, and toroidal magnetic field 7.5 T. Troyon beta limit is 4.2.",
+          "Troyon beta limit is 2.8",
+          "troyon_beta_limit_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W281_286_SFT[kind - 508];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

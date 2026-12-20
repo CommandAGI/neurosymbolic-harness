@@ -1,9 +1,9 @@
 {
-  "trainedAt": "2026-12-20T15:35:29Z",
+  "trainedAt": "2026-12-20T15:58:55Z",
   "device": "mps",
   "totalParams": 3414791,
-  "trainSamples": 24600,
-  "heldoutUnseenConceptFamilySamples": 6150,
+  "trainSamples": 25200,
+  "heldoutUnseenConceptFamilySamples": 6300,
   "modes": [
     "understood",
     "ungrounded_symbol",
@@ -12,11 +12,11 @@
     "opaque_unparsed"
   ],
   "heldoutBinaryAcc": 1.0,
-  "heldoutModeAcc": 0.9997,
-  "heldoutTextOnlyBinaryAcc": 0.9774,
-  "heldoutTextOnlyModeAcc": 0.9766,
+  "heldoutModeAcc": 1.0,
+  "heldoutTextOnlyBinaryAcc": 0.9779,
+  "heldoutTextOnlyModeAcc": 0.9773,
   "heldoutAuroc": 1.0,
-  "heldoutEce": 0.0002,
+  "heldoutEce": 0.0001,
   "heldoutBrier": 0.0,
-  "durationSec": 20.23
+  "durationSec": 20.32
 }

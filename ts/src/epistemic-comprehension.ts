@@ -533,6 +533,18 @@ export interface ComprehensionProbeResult {
     | "kohlrausch_electrolyte_molar_conductivity_conservation"
     | "peukert_battery_discharge_time_conservation"
     | "shepherd_cell_discharge_voltage_conservation"
+    | "tauc_bandgap_absorption_ordinate_conservation"
+    | "urbach_subbandgap_tail_ratio_conservation"
+    | "burstein_moss_bandgap_blueshift_conservation"
+    | "varshni_thermal_bandgap_conservation"
+    | "schawlow_townes_laser_linewidth_conservation"
+    | "purcell_cavity_enhancement_conservation"
+    | "rabi_detuned_flopping_frequency_conservation"
+    | "pockels_half_wave_voltage_conservation"
+    | "kerr_nonlinear_b_integral_conservation"
+    | "spitzer_plasma_resistivity_conservation"
+    | "lawson_fusion_ignition_ratio_conservation"
+    | "troyon_tokamak_beta_limit_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -13872,6 +13884,371 @@ export class EpistemicComprehensionEngine {
             relation: `ShepherdCellSpec:${e0Sh},${kpSh},${qmSh},${qdSh},${riSh},${idSh}`,
             object: `ShepherdCell(E_0=${e0Sh}, K_pol=${kpSh}, Q_max=${qmSh}, Q_dis=${qdSh}, R_int=${riSh}, I_d=${idSh})`,
             numericValue: shVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #509: Tauc Direct-Bandgap Optical Absorption Ordinate (`Y_Tauc = A_Tauc * sqrt(h_nu - E_g)`)
+      const taucM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?amorphous\s+tauc\s+thin-film\s+semiconductor\s+has\s+tauc\s+slope\s+constant\s+(\d+(?:\.\d+)?),\s*incident\s+photon\s+energy\s+(\d+(?:\.\d+)?)\s*ev,\s*and\s+optical\s+bandgap\s+(\d+(?:\.\d+)?)\s*ev$/i.exec(
+            sClean,
+          )
+        : null;
+      if (taucM) {
+        const aTc = Number(taucM[1]);
+        const hvTc = Number(taucM[2]);
+        const egTc = Number(taucM[3]);
+        if (aTc > 0 && hvTc >= egTc && egTc > 0) {
+          const tcVal = aTc * Math.sqrt(hvTc - egTc);
+          definedInText["amorphous tauc thin-film semiconductor"] = "Jan Tauc direct-transition optical absorption semiconductor film";
+          definedInText["tauc absorption ordinate"] = "Tauc optical absorption ordinate A_Tauc*sqrt(h_nu - E_g)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "amorphous tauc thin-film semiconductor",
+            relation: `TaucBandSpec:${aTc},${hvTc},${egTc}`,
+            object: `TaucBand(A_Tauc=${aTc}, h_nu=${hvTc}, E_g=${egTc})`,
+            numericValue: tcVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #510: Urbach Sub-Bandgap Log-Absorption Ratio (`R_Urbach = (E_focus - h_nu) / E_U`)
+      const urbachM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?disordered\s+urbach\s+chalcogenide\s+glass\s+film\s+has\s+urbach\s+focal\s+bandgap\s+(\d+(?:\.\d+)?)\s*ev,\s*sub-bandgap\s+photon\s+energy\s+(\d+(?:\.\d+)?)\s*ev,\s*and\s+urbach\s+tail\s+width\s+(\d+(?:\.\d+)?)\s*ev$/i.exec(
+            sClean,
+          )
+        : null;
+      if (urbachM) {
+        const efUr = Number(urbachM[1]);
+        const hvUr = Number(urbachM[2]);
+        const euUr = Number(urbachM[3]);
+        if (efUr >= hvUr && hvUr > 0 && euUr > 0) {
+          const urVal = (efUr - hvUr) / euUr;
+          definedInText["disordered urbach chalcogenide glass film"] = "Franz Urbach exponential localized-tail disordered semiconductor glass";
+          definedInText["urbach tail decay exponent"] = "Urbach sub-bandgap exponential attenuation exponent (E_focus - h_nu)/E_U";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "disordered urbach chalcogenide glass film",
+            relation: `UrbachTailSpec:${efUr},${hvUr},${euUr}`,
+            object: `UrbachTail(E_focus=${efUr}, h_nu=${hvUr}, E_U=${euUr})`,
+            numericValue: urVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #511: Burstein-Moss Degenerate Doping Bandgap Blue-Shift (`dE_BM = K_F * (inv_me + inv_mh)`)
+      const bursteinMossM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?degenerately-doped\s+burstein-moss\s+indium-tin-oxide\s+film\s+has\s+fermi\s+wavevector\s+factor\s+(\d+(?:\.\d+)?),\s*inverse\s+electron\s+mass\s+ratio\s+(\d+(?:\.\d+)?),\s*and\s+inverse\s+hole\s+mass\s+ratio\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (bursteinMossM) {
+        const kfBm = Number(bursteinMossM[1]);
+        const imeBm = Number(bursteinMossM[2]);
+        const imhBm = Number(bursteinMossM[3]);
+        if (kfBm > 0 && imeBm > 0 && imhBm > 0) {
+          const bmVal = kfBm * (imeBm + imhBm);
+          definedInText["degenerately-doped burstein-moss indium-tin-oxide film"] = "Elias Burstein & Trevor Moss Pauli-blocked degenerate transparent conductor";
+          definedInText["burstein-moss bandgap shift"] = "Burstein-Moss degenerate optical bandgap blue-shift K_F*(inv_me + inv_mh)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "degenerately-doped burstein-moss indium-tin-oxide film",
+            relation: `BursteinMossSpec:${kfBm},${imeBm},${imhBm}`,
+            object: `BursteinMoss(K_F=${kfBm}, inv_me=${imeBm}, inv_mh=${imhBm})`,
+            numericValue: bmVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #512: Varshni Temperature-Dependent Semiconductor Bandgap (`E_g = E_g0 - alpha_V * T^2 / (T + beta_V)`)
+      const varshniM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?heated\s+varshni\s+gallium-arsenide\s+crystal\s+wafer\s+has\s+zero-kelvin\s+bandgap\s+(\d+(?:\.\d+)?)\s*ev,\s*varshni\s+thermal\s+coefficient\s+(\d+(?:\.\d+)?)\s*ev\/k,\s*crystal\s+temperature\s+(\d+(?:\.\d+)?)\s*k,\s*and\s+debye-varshni\s+temperature\s+(\d+(?:\.\d+)?)\s*k$/i.exec(
+            sClean,
+          )
+        : null;
+      if (varshniM) {
+        const eg0Vr = Number(varshniM[1]);
+        const alVr = Number(varshniM[2]);
+        const tVr = Number(varshniM[3]);
+        const btVr = Number(varshniM[4]);
+        if (eg0Vr > 0 && alVr > 0 && tVr >= 0 && tVr + btVr > 0) {
+          const vrVal = eg0Vr - (alVr * tVr * tVr) / (tVr + btVr);
+          definedInText["heated varshni gallium-arsenide crystal wafer"] = "Yatendra Pal Varshni electron-phonon thermal bandgap semiconductor wafer";
+          definedInText["varshni thermal bandgap"] = "Varshni temperature-shifted semiconductor bandgap E_g0 - alpha*T^2/(T+beta)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "heated varshni gallium-arsenide crystal wafer",
+            relation: `VarshniGapSpec:${eg0Vr},${alVr},${tVr},${btVr}`,
+            object: `VarshniGap(E_g0=${eg0Vr}, alpha=${alVr}, T=${tVr}, beta=${btVr})`,
+            numericValue: vrVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #513: Schawlow-Townes Fundamental Laser Quantum Linewidth (`dnu_ST = K_sp * dnu_cav^2 / P_laser`)
+      const schawlowTownesM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?single-mode\s+schawlow-townes\s+distributed-feedback\s+laser\s+has\s+spontaneous\s+emission\s+factor\s+(\d+(?:\.\d+)?),\s*cold-cavity\s+linewidth\s+(\d+(?:\.\d+)?)\s*mhz,\s*and\s+coherent\s+output\s+power\s+(\d+(?:\.\d+)?)\s*mw$/i.exec(
+            sClean,
+          )
+        : null;
+      if (schawlowTownesM) {
+        const kSt = Number(schawlowTownesM[1]);
+        const dcSt = Number(schawlowTownesM[2]);
+        const pSt = Number(schawlowTownesM[3]);
+        if (kSt > 0 && dcSt > 0 && pSt > 0) {
+          const stVal = (kSt * dcSt * dcSt) / pSt;
+          definedInText["single-mode schawlow-townes distributed-feedback laser"] = "Arthur Schawlow & Charles Townes phase-diffusion quantum-limited laser";
+          definedInText["schawlow-townes laser linewidth"] = "Schawlow-Townes fundamental laser linewidth K_sp*dnu_cav^2/P_out";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "single-mode schawlow-townes distributed-feedback laser",
+            relation: `SchawlowTownesSpec:${kSt},${dcSt},${pSt}`,
+            object: `SchawlowTownes(K_sp=${kSt}, dnu_cav=${dcSt}, P_out=${pSt})`,
+            numericValue: stVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #514: Purcell Microcavity Spontaneous-Emission Enhancement Factor (`F_P = K_P * Q_mode / V_mode`)
+      const purcellM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?resonant\s+purcell\s+photonic-crystal\s+nanocavity\s+has\s+purcell\s+prefactor\s+(\d+(?:\.\d+)?),\s*cavity\s+quality\s+factor\s+(\d+(?:\.\d+)?),\s*and\s+normalized\s+mode\s+volume\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (purcellM) {
+        const kpPc = Number(purcellM[1]);
+        const qPc = Number(purcellM[2]);
+        const vPc = Number(purcellM[3]);
+        if (kpPc > 0 && qPc > 0 && vPc > 0) {
+          const pcVal = (kpPc * qPc) / vPc;
+          definedInText["resonant purcell photonic-crystal nanocavity"] = "Edward Mills Purcell cavity-QED local-density-of-states optical resonator";
+          definedInText["purcell enhancement factor"] = "Purcell spontaneous-emission rate enhancement K_P*Q_mode/V_mode";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "resonant purcell photonic-crystal nanocavity",
+            relation: `PurcellCavSpec:${kpPc},${qPc},${vPc}`,
+            object: `PurcellCav(K_P=${kpPc}, Q=${qPc}, V=${vPc})`,
+            numericValue: pcVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #515: Rabi Detuned Two-Level Generalized Flopping Frequency (`Omega_R = sqrt(Omega_0^2 + Delta^2)`)
+      const rabiDetM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?coherently-driven\s+rabi\s+superconducting\s+transmon\s+qubit\s+has\s+resonant\s+rabi\s+rate\s+(\d+(?:\.\d+)?)\s*mhz\s+and\s+laser-microwave\s+detuning\s+(\d+(?:\.\d+)?)\s*mhz$/i.exec(
+            sClean,
+          )
+        : null;
+      if (rabiDetM) {
+        const w0Rb = Number(rabiDetM[1]);
+        const dlRb = Number(rabiDetM[2]);
+        if (w0Rb > 0 && dlRb >= 0) {
+          const rbVal = Math.sqrt(w0Rb * w0Rb + dlRb * dlRb);
+          definedInText["coherently-driven rabi superconducting transmon qubit"] = "Isidor Isaac Rabi off-resonantly driven two-level quantum dipole system";
+          definedInText["rabi generalized flopping frequency"] = "Detuned generalized Rabi oscillation frequency sqrt(Omega_0^2 + Delta^2)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "coherently-driven rabi superconducting transmon qubit",
+            relation: `RabiDetunedSpec:${w0Rb},${dlRb}`,
+            object: `RabiDetuned(Omega_0=${w0Rb}, Delta=${dlRb})`,
+            numericValue: rbVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #516: Pockels Transverse Electro-Optic Half-Wave Voltage (`V_pi = (lambda_0 * d_gap) / (2 * n3_r * L_xtal)`)
+      const pockelsM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?transverse\s+pockels\s+lithium-niobate\s+modulator\s+crystal\s+has\s+optical\s+wavelength\s+(\d+(?:\.\d+)?)\s*nm,\s*electrode\s+gap\s+(\d+(?:\.\d+)?)\s*mm,\s*cubed-index\s+electro-optic\s+product\s+(\d+(?:\.\d+)?),\s*and\s+interaction\s+crystal\s+length\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(
+            sClean,
+          )
+        : null;
+      if (pockelsM) {
+        const lamPk = Number(pockelsM[1]);
+        const dgPk = Number(pockelsM[2]);
+        const nrPk = Number(pockelsM[3]);
+        const lxPk = Number(pockelsM[4]);
+        if (lamPk > 0 && dgPk > 0 && nrPk > 0 && lxPk > 0) {
+          const pkVal = (lamPk * dgPk) / (2 * nrPk * lxPk);
+          definedInText["transverse pockels lithium-niobate modulator crystal"] = "Friedrich Pockels linear electro-optic birefringent phase modulator";
+          definedInText["pockels half-wave voltage"] = "Pockels transverse half-wave retardation voltage (lambda*d)/(2*n^3*r*L)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "transverse pockels lithium-niobate modulator crystal",
+            relation: `PockelsModSpec:${lamPk},${dgPk},${nrPk},${lxPk}`,
+            object: `PockelsMod(lambda=${lamPk}, d=${dgPk}, n3r=${nrPk}, L=${lxPk})`,
+            numericValue: pkVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #517: Kerr Ultrafast Laser Nonlinear B-Integral Phase Shift (`B_Kerr = K_wn * n_2 * I_peak * L_med`)
+      const kerrBM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?chirped-pulse\s+kerr\s+sapphire\s+amplifier\s+rod\s+has\s+wavenumber\s+factor\s+(\d+(?:\.\d+)?),\s*nonlinear\s+kerr\s+index\s+(\d+(?:\.\d+)?),\s*peak\s+pulse\s+irradiance\s+(\d+(?:\.\d+)?),\s*and\s+medium\s+path\s+length\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (kerrBM) {
+        const kwKr = Number(kerrBM[1]);
+        const n2Kr = Number(kerrBM[2]);
+        const ipKr = Number(kerrBM[3]);
+        const lmKr = Number(kerrBM[4]);
+        if (kwKr > 0 && n2Kr > 0 && ipKr > 0 && lmKr > 0) {
+          const krVal = kwKr * n2Kr * ipKr * lmKr;
+          definedInText["chirped-pulse kerr sapphire amplifier rod"] = "John Kerr third-order chi-(3) self-phase-modulation optical amplifier rod";
+          definedInText["kerr nonlinear b-integral"] = "Kerr accumulated self-phase-modulation B-integral K_wn*n_2*I_peak*L";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "chirped-pulse kerr sapphire amplifier rod",
+            relation: `KerrBIntSpec:${kwKr},${n2Kr},${ipKr},${lmKr}`,
+            object: `KerrBInt(K_wn=${kwKr}, n_2=${n2Kr}, I_peak=${ipKr}, L=${lmKr})`,
+            numericValue: krVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #518: Spitzer Fully-Ionized Plasma Electrical Resistivity (`eta_Sp = K_Sp * Z_eff * ln_Lambda / T_eV^1.5`)
+      const spitzerM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?fully-ionized\s+spitzer\s+deuterium\s+plasma\s+column\s+has\s+spitzer\s+constant\s+(\d+(?:\.\d+)?),\s*effective\s+ion\s+charge\s+(\d+(?:\.\d+)?),\s*coulomb\s+logarithm\s+(\d+(?:\.\d+)?),\s*and\s+electron\s+temperature\s+(\d+(?:\.\d+)?)\s*ev$/i.exec(
+            sClean,
+          )
+        : null;
+      if (spitzerM) {
+        const ksSp = Number(spitzerM[1]);
+        const zSp = Number(spitzerM[2]);
+        const llSp = Number(spitzerM[3]);
+        const teSp = Number(spitzerM[4]);
+        if (ksSp > 0 && zSp > 0 && llSp > 0 && teSp > 0) {
+          const spVal = (ksSp * zSp * llSp) / Math.pow(teSp, 1.5);
+          definedInText["fully-ionized spitzer deuterium plasma column"] = "Lyman Spitzer Coulomb-collision classical plasma conductor";
+          definedInText["spitzer plasma resistivity"] = "Spitzer Coulomb-collisional plasma resistivity K_Sp*Z_eff*ln_Lambda/T_e^1.5";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "fully-ionized spitzer deuterium plasma column",
+            relation: `SpitzerResSpec:${ksSp},${zSp},${llSp},${teSp}`,
+            object: `SpitzerRes(K_Sp=${ksSp}, Z_eff=${zSp}, ln_Lambda=${llSp}, T_e=${teSp})`,
+            numericValue: spVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #519: Lawson Fusion Triple-Product Ignition Ratio (`R_Lawson = (n_ion * T_ion * tau_conf) / L_threshold`)
+      const lawsonM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?burning\s+lawson\s+deuterium-tritium\s+tokamak\s+core\s+has\s+ion\s+density\s+(\d+(?:\.\d+)?),\s*ion\s+temperature\s+(\d+(?:\.\d+)?)\s*kev,\s*energy\s+confinement\s+time\s+(\d+(?:\.\d+)?)\s*s,\s*and\s+ignition\s+threshold\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (lawsonM) {
+        const nLw = Number(lawsonM[1]);
+        const tLw = Number(lawsonM[2]);
+        const tauLw = Number(lawsonM[3]);
+        const thLw = Number(lawsonM[4]);
+        if (nLw > 0 && tLw > 0 && tauLw > 0 && thLw > 0) {
+          const lwVal = (nLw * tLw * tauLw) / thLw;
+          definedInText["burning lawson deuterium-tritium tokamak core"] = "John D. Lawson alpha-self-heated thermonuclear fusion plasma core";
+          definedInText["lawson ignition ratio"] = "Lawson fusion triple-product ignition ratio (n*T*tau_E)/L_crit";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "burning lawson deuterium-tritium tokamak core",
+            relation: `LawsonCoreSpec:${nLw},${tLw},${tauLw},${thLw}`,
+            object: `LawsonCore(n=${nLw}, T=${tLw}, tau_E=${tauLw}, L_crit=${thLw})`,
+            numericValue: lwVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #520 (520 EPISTEMIC FAMILIES & 1,108 TS TESTS MILESTONE!!): Troyon Tokamak MHD Normalized Beta Limit (`beta_T = g_T * I_p / (a_m * B_t)`)
+      const troyonM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?high-field\s+troyon\s+spherical\s+tokamak\s+equilibrium\s+has\s+troyon\s+coefficient\s+(\d+(?:\.\d+)?),\s*plasma\s+current\s+(\d+(?:\.\d+)?)\s*ma,\s*minor\s+plasma\s+radius\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+toroidal\s+magnetic\s+field\s+(\d+(?:\.\d+)?)\s*t$/i.exec(
+            sClean,
+          )
+        : null;
+      if (troyonM) {
+        const gTr = Number(troyonM[1]);
+        const ipTr = Number(troyonM[2]);
+        const aTr = Number(troyonM[3]);
+        const bTr = Number(troyonM[4]);
+        if (gTr > 0 && ipTr > 0 && aTr > 0 && bTr > 0) {
+          const trVal = (gTr * ipTr) / (aTr * bTr);
+          definedInText["high-field troyon spherical tokamak equilibrium"] = "Francis Troyon kink-ballooning ideal-MHD tokamak pressure-limit equilibrium";
+          definedInText["troyon beta limit"] = "Troyon ideal-MHD tokamak percentage beta limit g_T*I_p/(a*B_t)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "high-field troyon spherical tokamak equilibrium",
+            relation: `TroyonBetaSpec:${gTr},${ipTr},${aTr},${bTr}`,
+            object: `TroyonBeta(g_T=${gTr}, I_p=${ipTr}, a=${aTr}, B_t=${bTr})`,
+            numericValue: trVal,
             numericUnit: "",
             status: "admitted",
           });
@@ -27615,6 +27992,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "shepherd_cell_discharge_voltage_conservation",
         label: "Shepherd loaded terminal cell voltage E_0 - K_pol*(Q_max/(Q_max-Q_dis)) - R_int*I_d",
       },
+      {
+        prefix: "TaucBandSpec:",
+        subjRe: /\btauc\s+absorption\s+ordinate\b/i,
+        unit: "",
+        probeKind: "tauc_bandgap_absorption_ordinate_conservation",
+        label: "Tauc optical absorption ordinate A_Tauc*sqrt(h_nu - E_g)",
+      },
+      {
+        prefix: "UrbachTailSpec:",
+        subjRe: /\burbach\s+tail\s+decay\s+exponent\b/i,
+        unit: "",
+        probeKind: "urbach_subbandgap_tail_ratio_conservation",
+        label: "Urbach sub-bandgap tail decay exponent (E_focus - h_nu)/E_U",
+      },
+      {
+        prefix: "BursteinMossSpec:",
+        subjRe: /\bburstein-moss\s+bandgap\s+shift\b/i,
+        unit: "",
+        probeKind: "burstein_moss_bandgap_blueshift_conservation",
+        label: "Burstein-Moss degenerate bandgap shift K_F*(inv_me + inv_mh)",
+      },
+      {
+        prefix: "VarshniGapSpec:",
+        subjRe: /\bvarshni\s+thermal\s+bandgap\b/i,
+        unit: "",
+        probeKind: "varshni_thermal_bandgap_conservation",
+        label: "Varshni thermal semiconductor bandgap E_g0 - alpha*T^2/(T+beta)",
+      },
+      {
+        prefix: "SchawlowTownesSpec:",
+        subjRe: /\bschawlow-townes\s+laser\s+linewidth\b/i,
+        unit: "",
+        probeKind: "schawlow_townes_laser_linewidth_conservation",
+        label: "Schawlow-Townes quantum laser linewidth K_sp*dnu_cav^2/P_out",
+      },
+      {
+        prefix: "PurcellCavSpec:",
+        subjRe: /\bpurcell\s+enhancement\s+factor\b/i,
+        unit: "",
+        probeKind: "purcell_cavity_enhancement_conservation",
+        label: "Purcell spontaneous-emission enhancement factor K_P*Q/V",
+      },
+      {
+        prefix: "RabiDetunedSpec:",
+        subjRe: /\brabi\s+generalized\s+flopping\s+frequency\b/i,
+        unit: "",
+        probeKind: "rabi_detuned_flopping_frequency_conservation",
+        label: "Rabi generalized detuned flopping frequency sqrt(Omega_0^2 + Delta^2)",
+      },
+      {
+        prefix: "PockelsModSpec:",
+        subjRe: /\bpockels\s+half-wave\s+voltage\b/i,
+        unit: "",
+        probeKind: "pockels_half_wave_voltage_conservation",
+        label: "Pockels transverse half-wave voltage (lambda*d)/(2*n^3*r*L)",
+      },
+      {
+        prefix: "KerrBIntSpec:",
+        subjRe: /\bkerr\s+nonlinear\s+b-integral\b/i,
+        unit: "",
+        probeKind: "kerr_nonlinear_b_integral_conservation",
+        label: "Kerr nonlinear self-phase-modulation B-integral K_wn*n_2*I_peak*L",
+      },
+      {
+        prefix: "SpitzerResSpec:",
+        subjRe: /\bspitzer\s+plasma\s+resistivity\b/i,
+        unit: "",
+        probeKind: "spitzer_plasma_resistivity_conservation",
+        label: "Spitzer collisional plasma resistivity K_Sp*Z_eff*ln_Lambda/T_e^1.5",
+      },
+      {
+        prefix: "LawsonCoreSpec:",
+        subjRe: /\blawson\s+ignition\s+ratio\b/i,
+        unit: "",
+        probeKind: "lawson_fusion_ignition_ratio_conservation",
+        label: "Lawson fusion triple-product ignition ratio (n*T*tau_E)/L_crit",
+      },
+      {
+        prefix: "TroyonBetaSpec:",
+        subjRe: /\btroyon\s+beta\s+limit\b/i,
+        unit: "",
+        probeKind: "troyon_tokamak_beta_limit_conservation",
+        label: "Troyon tokamak ideal-MHD beta limit g_T*I_p/(a*B_t)",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -35427,6 +35888,139 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_shepherd_voltage_drop_query",
         answer: `**${dropSh} V** — total Shepherd polarization plus ohmic voltage drop $\\Delta V = E_0 - V_{\\text{term}} = \\mathbf{${dropSh}\\text{ V}}$.`,
+      };
+    }
+
+    const taucAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TaucBandSpec:"));
+    if (taucAdm && /\btauc\s+above-bandgap\s+excess\s+photon\s+energy\b/i.test(lo)) {
+      const partsTc = taucAdm.relation.slice("TaucBandSpec:".length).split(",").map(Number);
+      const exTc = Number((partsTc[1] - partsTc[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_tauc_excess_energy_query",
+        answer: `**${exTc} eV** — above-bandgap Tauc excess photon energy $h\\nu - E_g = \\mathbf{${exTc}\\text{ eV}}$.`,
+      };
+    }
+
+    const urbachAdm = latest.admittedClaims.find((c) => c.relation.startsWith("UrbachTailSpec:"));
+    if (urbachAdm && /\burbach\s+sub-bandgap\s+energy\s+deficit\b/i.test(lo)) {
+      const partsUr = urbachAdm.relation.slice("UrbachTailSpec:".length).split(",").map(Number);
+      const defUr = Number((partsUr[0] - partsUr[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_urbach_energy_deficit_query",
+        answer: `**${defUr} eV** — Urbach sub-bandgap photon energy deficit $E_{\\text{focus}} - h\\nu = \\mathbf{${defUr}\\text{ eV}}$.`,
+      };
+    }
+
+    const bursteinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BursteinMossSpec:"));
+    if (bursteinAdm && /\bburstein-moss\s+conduction-band\s+share\b/i.test(lo)) {
+      const partsBm = bursteinAdm.relation.slice("BursteinMossSpec:".length).split(",").map(Number);
+      const shBm = Number((partsBm[1] / (partsBm[1] + partsBm[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_burstein_moss_conduction_share_query",
+        answer: `**${shBm}** — conduction-band fraction of the Burstein-Moss shift $m_e^{-1} / (m_e^{-1} + m_h^{-1}) = \\mathbf{${shBm}}$.`,
+      };
+    }
+
+    const varshniAdm = latest.admittedClaims.find((c) => c.relation.startsWith("VarshniGapSpec:"));
+    if (varshniAdm && /\bvarshni\s+thermal\s+bandgap\s+shrinkage\b/i.test(lo)) {
+      const partsVr = varshniAdm.relation.slice("VarshniGapSpec:".length).split(",").map(Number);
+      const shVr = Number(((partsVr[1] * partsVr[2] * partsVr[2]) / (partsVr[2] + partsVr[3])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_varshni_bandgap_shrinkage_query",
+        answer: `**${shVr} eV** — Varshni thermal bandgap shrinkage $\\Delta E_g(T) = \\alpha T^2 / (T + \\beta) = \\mathbf{${shVr}\\text{ eV}}$.`,
+      };
+    }
+
+    const schawlowAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SchawlowTownesSpec:"));
+    if (schawlowAdm && /\bschawlow-townes\s+linewidth-power\s+product\b/i.test(lo)) {
+      const partsSt = schawlowAdm.relation.slice("SchawlowTownesSpec:".length).split(",").map(Number);
+      const prodSt = Number((partsSt[0] * partsSt[1] * partsSt[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_schawlow_townes_product_query",
+        answer: `**${prodSt}** — invariant Schawlow-Townes linewidth-power product $\\Delta\\nu_{\\text{ST}} P_{\\text{out}} = \\mathbf{${prodSt}}$.`,
+      };
+    }
+
+    const purcellAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PurcellCavSpec:"));
+    if (purcellAdm && /\bpurcell\s+quality-to-volume\s+ratio\b/i.test(lo)) {
+      const partsPc = purcellAdm.relation.slice("PurcellCavSpec:".length).split(",").map(Number);
+      const qvPc = Number((partsPc[1] / partsPc[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_purcell_qv_ratio_query",
+        answer: `**${qvPc}** — Purcell cavity $Q / V_{\\text{norm}}$ figure of merit $= \\mathbf{${qvPc}}$.`,
+      };
+    }
+
+    const rabiDetAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RabiDetunedSpec:"));
+    if (rabiDetAdm && /\brabi\s+peak\s+excited-state\s+population\b/i.test(lo)) {
+      const partsRb = rabiDetAdm.relation.slice("RabiDetunedSpec:".length).split(",").map(Number);
+      const popRb = Number(((partsRb[0] * partsRb[0]) / (partsRb[0] * partsRb[0] + partsRb[1] * partsRb[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_rabi_excited_population_query",
+        answer: `**${popRb}** — Lorentzian peak excited-state population $\\Omega_0^2 / (\\Omega_0^2 + \\Delta^2) = \\mathbf{${popRb}}$.`,
+      };
+    }
+
+    const pockelsAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PockelsModSpec:"));
+    if (pockelsAdm && /\bpockels\s+half-wave\s+voltage-length\s+product\b/i.test(lo)) {
+      const partsPk = pockelsAdm.relation.slice("PockelsModSpec:".length).split(",").map(Number);
+      const vlPk = Number(((partsPk[0] * partsPk[1]) / (2 * partsPk[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_pockels_voltage_length_query",
+        answer: `**${vlPk} V*mm** — invariant Pockels half-wave voltage-length product $V_\\pi L = \\mathbf{${vlPk}\\text{ V*mm}}$.`,
+      };
+    }
+
+    const kerrBAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KerrBIntSpec:"));
+    if (kerrBAdm && /\bkerr\s+nonlinear\s+refractive\s+index\s+increment\b/i.test(lo)) {
+      const partsKr = kerrBAdm.relation.slice("KerrBIntSpec:".length).split(",").map(Number);
+      const dnKr = Number((partsKr[1] * partsKr[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_kerr_index_increment_query",
+        answer: `**${dnKr}** — Kerr intensity-induced refractive index shift $\\Delta n = n_2 I_{\\text{peak}} = \\mathbf{${dnKr}}$.`,
+      };
+    }
+
+    const spitzerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SpitzerResSpec:"));
+    if (spitzerAdm && /\bspitzer\s+electrical\s+plasma\s+conductivity\b/i.test(lo)) {
+      const partsSp = spitzerAdm.relation.slice("SpitzerResSpec:".length).split(",").map(Number);
+      const etaSp = (partsSp[0] * partsSp[1] * partsSp[2]) / Math.pow(partsSp[3], 1.5);
+      const sigSp = Number((1 / etaSp).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_spitzer_conductivity_query",
+        answer: `**${sigSp}** — Spitzer classical plasma electrical conductivity $\\sigma_{\\text{Sp}} = 1 / \\eta_{\\text{Sp}} = \\mathbf{${sigSp}}$.`,
+      };
+    }
+
+    const lawsonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LawsonCoreSpec:"));
+    if (lawsonAdm && /\blawson\s+fusion\s+triple\s+product\b/i.test(lo)) {
+      const partsLw = lawsonAdm.relation.slice("LawsonCoreSpec:".length).split(",").map(Number);
+      const tpLw = Number((partsLw[0] * partsLw[1] * partsLw[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_lawson_triple_product_query",
+        answer: `**${tpLw}** — Lawson fusion triple product $n T \\tau_E = \\mathbf{${tpLw}}$.`,
+      };
+    }
+
+    const troyonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TroyonBetaSpec:"));
+    if (troyonAdm && /\btroyon\s+normalized\s+current\s+parameter\b/i.test(lo)) {
+      const partsTr = troyonAdm.relation.slice("TroyonBetaSpec:".length).split(",").map(Number);
+      const inTr = Number((partsTr[1] / (partsTr[2] * partsTr[3])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_troyon_normalized_current_query",
+        answer: `**${inTr}** — Troyon normalized plasma current $I_N = I_p / (a B_t) = \\mathbf{${inTr}}$.`,
       };
     }
 

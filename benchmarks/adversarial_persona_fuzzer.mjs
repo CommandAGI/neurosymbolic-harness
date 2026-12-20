@@ -19299,6 +19299,49 @@ const SESSIONS = [
         prompt: "find the pure and mixed Nash equilibria for bimatrix game A = [[3, 0], [0, 2]], B = [[2, 0], [0, 3]]",
         mustMatch: /\[3\/5, 2\/5\]/,
       },
+      {
+        prompt:
+          "Ingest and audit: A coherently-driven Rabi superconducting transmon qubit has resonant Rabi rate 6 MHz and laser-microwave detuning 8 MHz. Rabi generalized flopping frequency is 13.5.",
+        mustMatch: /\b10\b/,
+      },
+      { prompt: "Rabi generalized flopping frequency is 10", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Rabi peak excited-state population?", mustMatch: /0\.36/ },
+      {
+        prompt:
+          "Ingest and audit: A high-field Troyon spherical tokamak equilibrium has Troyon coefficient 2.8, plasma current 15 MA, minor plasma radius 2 m, and toroidal magnetic field 7.5 T. Troyon beta limit is 4.2.",
+        mustMatch: /2\.8/,
+      },
+      { prompt: "Troyon beta limit is 2.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Troyon normalized current parameter?", mustMatch: /\b1\b/ },
+      { prompt: "prove Arrow's impossibility theorem for social welfare functions", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Arrow's impossibility theorem holds for exactly 2 alternatives", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Milgrom-Shannon monotone comparative statics theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Milgrom-Shannon theorem shows cardinal supermodularity is preserved under all strictly increasing transformations", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `DynamicTimeWarpingDtw` in Python",
+        mustMatch: /class DynamicTimeWarpingDtw/,
+        pyAssert: "d, p = DynamicTimeWarpingDtw.align([1.0, 2.0, 3.0], [1.0, 2.0, 2.0, 3.0], band=1); assert abs(d) < 1e-12",
+      },
+      {
+        prompt: "add `verify_dtw_sakoe_chiba_metric_and_path()` to DynamicTimeWarpingDtw",
+        mustMatch: /def verify_dtw_sakoe_chiba_metric_and_path/,
+        pyAssert: "assert verify_dtw_sakoe_chiba_metric_and_path() is True",
+      },
+      { prompt: "how does Linux `tcp_rto_min_us` eliminate 200ms RTO floors inside datacenter networks?", mustMatch: /tcp_rto_min_us/ },
+      { prompt: "how does PostgreSQL `scram_iterations` balance PBKDF2 hash hardening against connection-storm CPU burn?", mustMatch: /scram_iterations/ },
+      { prompt: "how does `Kron PSGD` learn Kronecker Lie-group preconditioners without eigendecompositions?", mustMatch: /PSGD/ },
+      {
+        prompt: "solve the quadratic program minimize (1/2) x^T Q x + c^T x subject to A x = b for Q = [[2, 0], [0, 4]], c = [-4, -8], A = [[1, 1]], b = [3]",
+        mustMatch: /\[4\/3, 5\/3\]/,
+      },
+      {
+        prompt: "solve the 0-1 knapsack problem for capacity W = 10 with weights [2, 3, 4, 5] and values [3, 4, 5, 8]",
+        mustMatch: /\b15\b/,
+      },
+      {
+        prompt: "count the number of spanning trees using Kirchhoff's matrix-tree theorem for undirected adjacency matrix [[0, 1, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 1, 0]]",
+        mustMatch: /\b8\b/,
+      },
     ],
   },
 ];

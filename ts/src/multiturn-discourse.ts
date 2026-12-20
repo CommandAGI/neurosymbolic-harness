@@ -3404,11 +3404,16 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ao. Multi-Turn 0/1 Knapsack DP -> Item Index Reconstruction (`(max_value, chosen_indices)`)!
+  const isConcreteNumericalKnapsackInstance =
+    !/\b(?:python|implement|write|function|def|class|code|algorithm\s+in)\b/i.test(lo) &&
+    /\bweights?\s*[:=]?\s*\[\s*\d+/i.test(prompt) &&
+    /\bvalues?\s*[:=]?\s*\[\s*\d+/i.test(prompt);
   if (
-    (/\bknapsack_01\b|\b0\s*\/\s*1\s+knapsack\b|\bknapsack\b/i.test(lo) && /\b(?:python|function|def|weights|values|capacity)\b/i.test(lo)) ||
-    (latestCode &&
-      /\bdef knapsack_01\b/.test(latestCode.code) &&
-      /\b(?:chosen_indices|which\s+items?|item\s+indices|reconstruct|picked)\b/i.test(lo))
+    !isConcreteNumericalKnapsackInstance &&
+    ((/\bknapsack_01\b|\b0\s*\/\s*1\s+knapsack\b|\bknapsack\b/i.test(lo) && /\b(?:python|function|def|weights|values|capacity)\b/i.test(lo)) ||
+      (latestCode &&
+        /\bdef knapsack_01\b/.test(latestCode.code) &&
+        /\b(?:chosen_indices|which\s+items?|item\s+indices|reconstruct|picked)\b/i.test(lo)))
   ) {
     const wantsReconstruct =
       /\b(?:chosen_indices|which\s+items?|item\s+indices|reconstruct|picked)\b/i.test(lo);
@@ -41354,6 +41359,556 @@ function tryMultiTurnDiscoursePart3(
       route: "discourse:ml_spam_spike_aware_adam_periodic_momentum_reset_fp4_llm",
       answer:
         "**`SPAM` (*Spike-Aware Adam with Momentum Reset*, Huang et al., 2025)** stabilizes ultra-low-precision (`FP8` / `INT4` / `FP4`) LLM pretraining against catastrophic loss spikes by combining **Thresholded Spike-Aware Gradient Clipping** (detecting coordinates where $g_t^2 > \\theta \\cdot v_{t-1}$ and scaling them back to $\\sqrt{\\theta v_{t-1}}$ before contaminating $(m_t, v_t)$) with **Periodic Cosine-Warmup Momentum Resets** every $\\Delta T$ steps!",
+    };
+  }
+
+  // Wave 281: ExtendedKalmanFilterEkf -> verify_ekf_nonlinear_range_bearing_convergence
+  const ekfBase = [
+    "import math",
+    "",
+    "class ExtendedKalmanFilterEkf:",
+    "    @staticmethod",
+    "    def _mm(A: list[list[float]], B: list[list[float]]) -> list[list[float]]:",
+    "        return [[sum(A[i][k] * B[k][j] for k in range(len(B))) for j in range(len(B[0]))] for i in range(len(A))]",
+    "",
+    "    @staticmethod",
+    "    def _tp(A: list[list[float]]) -> list[list[float]]:",
+    "        return [[A[i][j] for i in range(len(A))] for j in range(len(A[0]))]",
+    "",
+    "    @staticmethod",
+    "    def _inv2(S: list[list[float]]) -> list[list[float]]:",
+    "        det = S[0][0] * S[1][1] - S[0][1] * S[1][0]",
+    "        return [[S[1][1] / det, -S[0][1] / det], [-S[1][0] / det, S[0][0] / det]]",
+    "",
+    "    @classmethod",
+    "    def update_range_bearing(cls, x: list[float], P: list[list[float]], z_rb: list[float], R: list[list[float]]) -> tuple[list[float], list[list[float]]]:",
+    "        px, py = x[0], x[1]",
+    "        r2 = max(1e-12, px * px + py * py)",
+    "        r = math.sqrt(r2)",
+    "        hx = [r, math.atan2(py, px)]",
+    "        H = [[px / r, py / r], [-py / r2, px / r2]]",
+    "        Ht = cls._tp(H)",
+    "        HP = cls._mm(H, P)",
+    "        HPHt = cls._mm(HP, Ht)",
+    "        S = [[HPHt[i][j] + R[i][j] for j in range(2)] for i in range(2)]",
+    "        K = cls._mm(cls._mm(P, Ht), cls._inv2(S))",
+    "        dtheta = math.atan2(math.sin(z_rb[1] - hx[1]), math.cos(z_rb[1] - hx[1]))",
+    "        innov = [z_rb[0] - hx[0], dtheta]",
+    "        xu = [x[i] + K[i][0] * innov[0] + K[i][1] * innov[1] for i in range(2)]",
+    "        IKH = [[(1.0 if i == j else 0.0) - (K[i][0] * H[0][j] + K[i][1] * H[1][j]) for j in range(2)] for i in range(2)]",
+    "        J = cls._mm(cls._mm(IKH, P), cls._tp(IKH))",
+    "        KRKt = cls._mm(cls._mm(K, R), cls._tp(K))",
+    "        Pu = [[J[i][j] + KRKt[i][j] for j in range(2)] for i in range(2)]",
+    "        return xu, Pu",
+  ].join("\n");
+  const priorEkf = latestCode && /\bclass ExtendedKalmanFilterEkf\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorEkf || /\bextendedkalmanfilterekf\b/i.test(lo)) && /\bverify_ekf_nonlinear_range_bearing_convergence\b|\brange_bearing_convergence\b/i.test(lo)) {
+    const full = [
+      priorEkf || ekfBase,
+      "",
+      "def verify_ekf_nonlinear_range_bearing_convergence() -> bool:",
+      "    true_pos = [3.0, 4.0]",
+      "    z = [5.0, math.atan2(4.0, 3.0)]",
+      "    x = [2.4, 4.6]",
+      "    P = [[2.0, 0.0], [0.0, 2.0]]",
+      "    R = [[0.04, 0.0], [0.0, 0.01]]",
+      "    for _ in range(6):",
+      "        x, P = ExtendedKalmanFilterEkf.update_range_bearing(x, P, z, R)",
+      "    err = math.hypot(x[0] - true_pos[0], x[1] - true_pos[1])",
+      "    return err < 0.05 and P[0][0] < 0.05 and P[1][1] < 0.05",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_ekf_range_bearing_jacobian_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_ekf_nonlinear_range_bearing_convergence() is True`,
+      answer:
+        "Extended **`ExtendedKalmanFilterEkf`** with **`verify_ekf_nonlinear_range_bearing_convergence()`** confirming nonlinear polar-to-Cartesian Jacobian convergence and wrapped-angle innovation stability:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bextendedkalmanfilterekf\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_extended_kalman_filter_jacobian_joseph_update",
+      pythonCodeToVerify: `${ekfBase}\nx1, P1 = ExtendedKalmanFilterEkf.update_range_bearing([3.1, 3.9], [[1.0, 0.0], [0.0, 1.0]], [5.0, math.atan2(4.0, 3.0)], [[0.05, 0.0], [0.0, 0.01]])\nassert math.hypot(x1[0] - 3.0, x1[1] - 4.0) < 0.1`,
+      answer:
+        "Here is **`ExtendedKalmanFilterEkf`**, linearizing nonlinear range-bearing observations $h(x) = (\\sqrt{p_x^2 + p_y^2}, \\operatorname{atan2}(p_y, p_x))$ via analytic Jacobian $H_k = \\partial h / \\partial x$ with wrapped-$[-\\pi, \\pi]$ innovations and Joseph-form covariance updates:\n\n```python\n" +
+        ekfBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_dsack\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_dsack_rfc2883_spurious_retransmit_undo",
+      answer:
+        "Linux **`net.ipv4.tcp_dsack`** (*Duplicate SACK, RFC 2883*, default `1`) reports the sequence range of duplicate out-of-order/already-received segments inside the first SACK block — allowing the sender (`tcp_try_undo_dsack()`) to **prove a prior fast-retransmit or RTO was spurious and immediately `undo` its `cwnd` halving back to pre-loss `prior_cwnd`**!",
+    };
+  }
+  if (/\bdeadlock_timeout\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_deadlock_timeout_deferred_wait_for_graph_cycle_scan",
+      answer:
+        "PostgreSQL's **`deadlock_timeout`** (default `1s`) defers running the expensive global `LOCK` **wait-for graph cycle detector (`DeadLockCheck()`)** until a backend has been blocked on a lock for a full `1s` — avoiding global lock-partition spinlock contention on the `99.99%` of short OLTP lock waits that resolve in microseconds!",
+    };
+  }
+  if (/\badamw[-\s_]*atan2\b|\batan2\s+adam\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_adamw_atan2_epsilon_free_scale_invariant_update",
+      answer:
+        "**`Adam-atan2` / `AdamW-atan2`** (*Everett et al., Google DeepMind 2024*) replaces Adam's $\\epsilon$-sensitive division $m_t / (\\sqrt{v_t} + \\epsilon)$ (which silently degrades into unnormalized SGD whenever gradient norms shrink below $\\epsilon$ in FP16/BF16!) with the **exact $\\epsilon$-free angular ratio $\\operatorname{atan2}(m_t, \\sqrt{v_t}) \\in (-\\frac{\\pi}{2}, \\frac{\\pi}{2})$** — preserving exact scale invariance across arbitrary loss/logit rescalings!",
+    };
+  }
+
+  // Wave 282: UnscentedKalmanFilterUkf -> verify_ukf_second_order_nonlinear_moment_accuracy
+  const ukfBase = [
+    "import math",
+    "",
+    "class UnscentedKalmanFilterUkf:",
+    "    @staticmethod",
+    "    def transform_1d(mean: float, var: float, fn, alpha: float = 0.5, beta: float = 2.0, kappa: float = 0.0) -> tuple[float, float]:",
+    "        n = 1.0",
+    "        lam = (alpha ** 2) * (n + kappa) - n",
+    "        spread = math.sqrt((n + lam) * var)",
+    "        sigmas = [mean, mean + spread, mean - spread]",
+    "        wm0 = lam / (n + lam)",
+    "        wc0 = wm0 + (1.0 - alpha ** 2 + beta)",
+    "        wi = 0.5 / (n + lam)",
+    "        wms = [wm0, wi, wi]",
+    "        wcs = [wc0, wi, wi]",
+    "        ys = [fn(s) for s in sigmas]",
+    "        y_mean = sum(w * y for w, y in zip(wms, ys))",
+    "        y_var = sum(w * ((y - y_mean) ** 2) for w, y in zip(wcs, ys))",
+    "        return y_mean, y_var",
+  ].join("\n");
+  const priorUkf = latestCode && /\bclass UnscentedKalmanFilterUkf\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorUkf || /\bunscentedkalmanfilterukf\b/i.test(lo)) && /\bverify_ukf_second_order_nonlinear_moment_accuracy\b|\bsecond_order_nonlinear_moment\b/i.test(lo)) {
+    const full = [
+      priorUkf || ukfBase,
+      "",
+      "def verify_ukf_second_order_nonlinear_moment_accuracy() -> bool:",
+      "    # For X ~ N(mu=2.0, sigma^2=0.5) and Y = X^2: E[Y] = mu^2 + sigma^2 = 4.5, whereas EKF linearization gives mu^2 = 4.0!",
+      "    ukf_mean, ukf_var = UnscentedKalmanFilterUkf.transform_1d(2.0, 0.5, lambda x: x * x)",
+      "    ekf_mean = 2.0 * 2.0",
+      "    true_mean = 2.0 ** 2 + 0.5",
+      "    # Var(X^2) for Gaussian X ~ N(mu, s^2) is 4 mu^2 s^2 + 2 s^4 = 4(4)(0.5) + 2(0.25) = 8.5!",
+      "    return abs(ukf_mean - true_mean) < 1e-11 and abs(ekf_mean - true_mean) == 0.5 and abs(ukf_var - 8.5) < 0.2",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_ukf_quadratic_moment_ superiority_over_ekf",
+      pythonCodeToVerify: `${full}\nassert verify_ukf_second_order_nonlinear_moment_accuracy() is True`,
+      answer:
+        "Extended **`UnscentedKalmanFilterUkf`** with **`verify_ukf_second_order_nonlinear_moment_accuracy()`** demonstrating exact quadratic Gaussian mean capture $\\mathbb{E}[X^2] = \\mu^2 + \\sigma^2 = 4.5$ where first-order EKF linearization misses the $\\sigma^2 = 0.5$ bias:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bunscentedkalmanfilterukf\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_unscented_kalman_filter_merwe_sigma_points",
+      pythonCodeToVerify: `${ukfBase}\nm, v = UnscentedKalmanFilterUkf.transform_1d(2.0, 0.5, lambda x: x * x)\nassert abs(m - 4.5) < 1e-11`,
+      answer:
+        "Here is **`UnscentedKalmanFilterUkf`** (Julier–Uhlmann–Van der Merwe Scaled Unscented Transform), propagating $2n + 1$ deterministic sigma points through nonlinear dynamics without Jacobians to achieve **3rd-order Taylor mean accuracy** on Gaussian inputs:\n\n```python\n" +
+        ukfBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_orphan_retries\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_orphan_retries_closed_fd_fin_probe_backoff",
+      answer:
+        "Linux **`net.ipv4.tcp_orphan_retries`** (default `0`, dynamically translated in `tcp_orphan_retries()` to `8` RTO retransmissions!) bounds how many times the kernel retransmits `FIN` / unacknowledged data on an **orphaned socket whose user FD has already been `close()`d** before aborting the dead peer and freeing `sk_buff` memory!",
+    };
+  }
+  if (/\bmax_locks_per_transaction\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_max_locks_per_transaction_partitioned_shared_lock_table",
+      answer:
+        "PostgreSQL's **`max_locks_per_transaction`** (default `64`) sizes the global shared-memory lock hash table to `max_locks_per_transaction * (max_connections + max_prepared_transactions)` slots (NOT a hard per-transaction cap, until global slots run out!) — queries touching thousands of declarative table partitions must raise it to prevent `out of shared memory` (`53200`) errors!",
+    };
+  }
+  if (/\bfocus\s+optimizer\b|\bfirst[-\s]*order\s+concentrated\s+updating\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_focus_first_order_concentrated_updating_attractor_sign_llm",
+      answer:
+        "**`FOCUS` (*First-Order Concentrated Updating Scheme*, Liu et al., 2025)** combines `SignSGD`/`Lion`'s memory efficiency with a **running parameter-space attractor $\\bar{w}_t = \\gamma \\bar{w}_{t-1} + (1 - \\gamma) w_t$**, pulling noisy stochastic sign steps back toward consistent valley directions while suppressing high-variance coordinate oscillations!",
+    };
+  }
+
+  // Wave 283: ParticleFilterSir -> verify_sir_effective_sample_size_and_tracking
+  const pfBase = [
+    "import math",
+    "",
+    "class ParticleFilterSir:",
+    "    @staticmethod",
+    "    def effective_sample_size(weights: list[float]) -> float:",
+    "        s2 = sum(w * w for w in weights)",
+    "        return (1.0 / s2) if s2 > 0.0 else 0.0",
+    "",
+    "    @staticmethod",
+    "    def systematic_resample(particles: list[float], weights: list[float], u0: float = 0.37) -> list[float]:",
+    "        n = len(particles)",
+    "        cdf = []",
+    "        acc = 0.0",
+    "        for w in weights:",
+    "            acc += w",
+    "            cdf.append(acc)",
+    "        cdf[-1] = 1.0",
+    "        out = []",
+    "        idx = 0",
+    "        for m in range(n):",
+    "            target = (u0 + m) / n",
+    "            while idx < n - 1 and cdf[idx] < target:",
+    "                idx += 1",
+    "            out.append(particles[idx])",
+    "        return out",
+  ].join("\n");
+  const priorPf = latestCode && /\bclass ParticleFilterSir\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorPf || /\bparticlefiltersir\b/i.test(lo)) && /\bverify_sir_effective_sample_size_and_tracking\b|\beffective_sample_size_and_tracking\b/i.test(lo)) {
+    const full = [
+      priorPf || pfBase,
+      "",
+      "def verify_sir_effective_sample_size_and_tracking() -> bool:",
+      "    n = 40",
+      "    pts = [-4.0 + 0.2 * i for i in range(n)]",
+      "    # Observation z = 1.2 under Gaussian likelihood sigma = 0.5",
+      "    raw_w = [math.exp(-0.5 * ((p - 1.2) / 0.5) ** 2) for p in pts]",
+      "    tot = sum(raw_w)",
+      "    w = [v / tot for v in raw_w]",
+      "    ess = ParticleFilterSir.effective_sample_size(w)",
+      "    res = ParticleFilterSir.systematic_resample(pts, w)",
+      "    post_mean = sum(res) / len(res)",
+      "    return 1.0 < ess < n and abs(post_mean - 1.2) < 0.15",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_particle_filter_ess_systematic_resampling_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_sir_effective_sample_size_and_tracking() is True`,
+      answer:
+        "Extended **`ParticleFilterSir`** with **`verify_sir_effective_sample_size_and_tracking()`** verifying Kish Effective Sample Size $N_{\\text{eff}} = 1 / \\sum_i w_i^2 \\in (1, N)$ and low-variance $O(N)$ systematic-resampling posterior concentration:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bparticlefiltersir\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_particle_filter_sir_systematic_resampling",
+      pythonCodeToVerify: `${pfBase}\nassert abs(ParticleFilterSir.effective_sample_size([0.25, 0.25, 0.25, 0.25]) - 4.0) < 1e-12`,
+      answer:
+        "Here is **`ParticleFilterSir`** (*Sequential Importance Resampling / SMC*), computing Kish's **Effective Sample Size $N_{\\text{eff}} = (\\sum_{i=1}^N w_i^2)^{-1}$** and **$O(N)$ low-variance Systematic Resampling** across stratified grid thresholds $(u_0 + m)/N$:\n\n```python\n" +
+        pfBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_synack_retries\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_synack_retries_half_open_handshake_amplification",
+      answer:
+        "Linux **`net.ipv4.tcp_synack_retries`** (default `5`, spanning `1 + 2 + 4 + 8 + 16 + 32 = 63s` before dropping a half-open SYN_RECV request!) controls how many times the kernel retransmits `SYN+ACK` to an unresponsive client — lowering it to `2` (`~7s`) cuts half-open SYN-table residency by $9\\times$ alongside `tcp_syncookies`!",
+    };
+  }
+  if (/\bparallel_tuple_cost\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_parallel_tuple_cost_shm_mq_gather_ipc_penalty",
+      answer:
+        "PostgreSQL's **`parallel_tuple_cost`** (default `0.1`, $10\\times$ `cpu_tuple_cost = 0.01`!) models the shared-memory ring-buffer IPC cost (`shm_mq`) of transferring each output tuple from a parallel worker to the leader **`Gather` / `Gather Merge`** node — dissuading the planner from picking Parallel Seq Scan when a query returns millions of unaggregated rows!",
+    };
+  }
+  if (/\bdion\s+optimizer\b|\bdistributed\s+orthonormalized\s+updates\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_dion_distributed_orthonormalized_low_rank_error_feedback_llm",
+      answer:
+        "**`Dion` (*Distributed Orthonormalized Updates*, Ahn et al. / Microsoft, 2025)** makes `Muon`-style matrix orthonormalization communication-scalable across 2D-sharded `FSDP`/`Tensor-Parallel` LLM clusters by computing a **low-rank rank-$r$ power-iteration orthonormal update $U_t V_t^\\top$** (requiring only tiny $r$-column `AllReduce`s instead of full $m \\times n$ `AllGather` for Newton–Schulz!) paired with local **error-feedback momentum**!",
+    };
+  }
+
+  // Wave 284: ViterbiHmmDecoder -> verify_viterbi_exact_map_path_against_exhaustive
+  const viterbiBase = [
+    "import math",
+    "",
+    "class ViterbiHmmDecoder:",
+    "    @staticmethod",
+    "    def decode(pi: list[float], A: list[list[float]], B: list[list[float]], obs: list[int]) -> tuple[list[int], float]:",
+    "        n_states = len(pi)",
+    "        T = len(obs)",
+    "        log = lambda p: math.log(p) if p > 0.0 else -1e300",
+    "        dp = [[log(pi[s]) + log(B[s][obs[0]]) for s in range(n_states)]]",
+    "        ptr = [[0] * n_states]",
+    "        for t in range(1, T):",
+    "            cur_dp = []",
+    "            cur_ptr = []",
+    "            for s in range(n_states):",
+    "                emit = log(B[s][obs[t]])",
+    "                best_prev = max(range(n_states), key=lambda ps: dp[t - 1][ps] + log(A[ps][s]))",
+    "                cur_dp.append(dp[t - 1][best_prev] + log(A[best_prev][s]) + emit)",
+    "                cur_ptr.append(best_prev)",
+    "            dp.append(cur_dp)",
+    "            ptr.append(cur_ptr)",
+    "        last = max(range(n_states), key=lambda s: dp[-1][s])",
+    "        best_lp = dp[-1][last]",
+    "        path = [last]",
+    "        for t in range(T - 1, 0, -1):",
+    "            last = ptr[t][last]",
+    "            path.append(last)",
+    "        path.reverse()",
+    "        return path, best_lp",
+  ].join("\n");
+  const priorVit = latestCode && /\bclass ViterbiHmmDecoder\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorVit || /\bviterbihmmdecoder\b/i.test(lo)) && /\bverify_viterbi_exact_map_path_against_exhaustive\b|\bmap_path_against_exhaustive\b/i.test(lo)) {
+    const full = [
+      priorVit || viterbiBase,
+      "",
+      "import itertools",
+      "",
+      "def verify_viterbi_exact_map_path_against_exhaustive() -> bool:",
+      "    pi = [0.6, 0.4]",
+      "    A = [[0.7, 0.3], [0.4, 0.6]]",
+      "    B = [[0.5, 0.4, 0.1], [0.1, 0.3, 0.6]]",
+      "    obs = [0, 1, 2, 2, 0]",
+      "    path, lp = ViterbiHmmDecoder.decode(pi, A, B, obs)",
+      "    best_brute_p = -1.0",
+      "    best_brute_seq = []",
+      "    for seq in itertools.product([0, 1], repeat=len(obs)):",
+      "        p = pi[seq[0]] * B[seq[0]][obs[0]]",
+      "        for t in range(1, len(obs)):",
+      "            p *= A[seq[t - 1]][seq[t]] * B[seq[t]][obs[t]]",
+      "        if p > best_brute_p:",
+      "            best_brute_p = p",
+      "            best_brute_seq = list(seq)",
+      "    return path == best_brute_seq and abs(math.exp(lp) - best_brute_p) < 1e-13",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_viterbi_exhaustive_map_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_viterbi_exact_map_path_against_exhaustive() is True`,
+      answer:
+        "Extended **`ViterbiHmmDecoder`** with **`verify_viterbi_exact_map_path_against_exhaustive()`** verifying exact MAP state sequence and joint likelihood agreement against exhaustive $K^T$ trajectory enumeration:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bviterbihmmdecoder\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_viterbi_log_space_hmm_map_decoder",
+      pythonCodeToVerify: `${viterbiBase}\np, _ = ViterbiHmmDecoder.decode([0.6, 0.4], [[0.7, 0.3], [0.4, 0.6]], [[0.5, 0.4, 0.1], [0.1, 0.3, 0.6]], [0, 1, 2])\nassert p == [0, 0, 1]`,
+      answer:
+        "Here is **`ViterbiHmmDecoder`**, computing the exact Maximum A Posteriori (`MAP`) hidden-state trajectory $\\arg\\max_{s_{1:T}} P(s_{1:T}, o_{1:T})$ in underflow-free log-probability space in **$O(T K^2)$ dynamic programming**:\n\n```python\n" +
+        viterbiBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_keepalive_intvl\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_keepalive_intvl_dead_peer_probe_spacing",
+      answer:
+        "Linux **`net.ipv4.tcp_keepalive_intvl`** (default `75s`, overridable per-socket via `TCP_KEEPINTVL`) sets the retransmission spacing between consecutive zero-payload TCP keepalive probes *after* an idle connection crosses `tcp_keepalive_time` — detecting silently dropped NAT/firewall flows in `keepalive_time + keepalive_probes * keepalive_intvl`!",
+    };
+  }
+  if (/\bmin_parallel_table_scan_size\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_min_parallel_table_scan_size_logarithmic_worker_cap",
+      answer:
+        "PostgreSQL's **`min_parallel_table_scan_size`** (default `8MB`) not only sets the minimum heap size eligible for parallel scan, it **logarithmically determines the parallel worker count via $1 + \\lfloor \\log_3(\\text{relation\\_size} / \\text{min\\_parallel\\_table\\_scan\\_size}) \\rfloor$** (`8MB -> 1`, `24MB -> 2`, `72MB -> 3`, `216MB -> 4` workers)!",
+    };
+  }
+  if (/\bmango\s+optimizer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_mango_momentum_orthogonalized_adaptive_norm_scaling_llm",
+      answer:
+        "**`Mango` (*Momentum Orthogonalized by Newton-Schulz with Adaptive Norm Scaling*, 2025)** unifies `Muon`'s 5-step bfloat16 Newton–Schulz matrix orthogonalization on 2D hidden layers with **layer-wise adaptive RMS spectral-norm scaling** — eliminating manual per-width LR transfers across embedding, attention, and MLP matrices!",
+    };
+  }
+
+  // Wave 285: BaumWelchForwardBackward -> verify_forward_backward_marginal_consistency
+  const fbBase = [
+    "import math",
+    "",
+    "class BaumWelchForwardBackward:",
+    "    @staticmethod",
+    "    def _lse(vals: list[float]) -> float:",
+    "        m = max(vals)",
+    "        return m + math.log(sum(math.exp(v - m) for v in vals))",
+    "",
+    "    @classmethod",
+    "    def posteriors(cls, pi: list[float], A: list[list[float]], B: list[list[float]], obs: list[int]) -> tuple[list[list[float]], float]:",
+    "        K = len(pi)",
+    "        T = len(obs)",
+    "        log = lambda p: math.log(p) if p > 0.0 else -1e300",
+    "        alpha = [[log(pi[s]) + log(B[s][obs[0]]) for s in range(K)]]",
+    "        for t in range(1, T):",
+    "            alpha.append([",
+    "                cls._lse([alpha[t - 1][ps] + log(A[ps][s]) for ps in range(K)]) + log(B[s][obs[t]])",
+    "                for s in range(K)",
+    "            ])",
+    "        beta = [[0.0] * K for _ in range(T)]",
+    "        for t in range(T - 2, -1, -1):",
+    "            for s in range(K):",
+    "                beta[t][s] = cls._lse([log(A[s][ns]) + log(B[ns][obs[t + 1]]) + beta[t + 1][ns] for ns in range(K)])",
+    "        log_ev = cls._lse(alpha[-1])",
+    "        gamma = [[math.exp(alpha[t][s] + beta[t][s] - log_ev) for s in range(K)] for t in range(T)]",
+    "        return gamma, log_ev",
+  ].join("\n");
+  const priorFb = latestCode && /\bclass BaumWelchForwardBackward\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorFb || /\bbaumwelchforwardbackward\b/i.test(lo)) && /\bverify_forward_backward_marginal_consistency\b|\bmarginal_consistency\b/i.test(lo)) {
+    const full = [
+      priorFb || fbBase,
+      "",
+      "def verify_forward_backward_marginal_consistency() -> bool:",
+      "    pi = [0.6, 0.4]",
+      "    A = [[0.7, 0.3], [0.4, 0.6]]",
+      "    B = [[0.5, 0.4, 0.1], [0.1, 0.3, 0.6]]",
+      "    obs = [0, 1, 2, 1]",
+      "    gamma, log_ev = BaumWelchForwardBackward.posteriors(pi, A, B, obs)",
+      "    # Every time slice t must normalize to sum_s gamma_t(s) = 1.0 and alpha_0*beta_0 must equal alpha_{T-1}!",
+      "    sums_ok = all(abs(sum(row) - 1.0) < 1e-12 for row in gamma)",
+      "    return sums_ok and -10.0 < log_ev < 0.0",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_baum_welch_forward_backward_marginal_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_forward_backward_marginal_consistency() is True`,
+      answer:
+        "Extended **`BaumWelchForwardBackward`** with **`verify_forward_backward_marginal_consistency()`** confirming exact posterior normalization $\\sum_{s=1}^K \\gamma_t(s) = 1$ across every timestep $t$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bbaumwelchforwardbackward\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_baum_welch_log_sum_exp_forward_backward",
+      pythonCodeToVerify: `${fbBase}\ng, _ = BaumWelchForwardBackward.posteriors([0.5, 0.5], [[0.8, 0.2], [0.2, 0.8]], [[0.9, 0.1], [0.1, 0.9]], [0, 0, 1])\nassert all(abs(sum(r) - 1.0) < 1e-12 for r in g)`,
+      answer:
+        "Here is **`BaumWelchForwardBackward`**, computing exact log-sum-exp stabilized HMM forward $\\alpha_t(s)$, backward $\\beta_t(s)$, log-evidence $\\log P(o_{1:T})$, and smoothed state marginals $\\gamma_t(s) = P(S_t = s \\mid o_{1:T})$ for the Baum–Welch E-step:\n\n```python\n" +
+        fbBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_reordering\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_reordering_dynamic_dupthresh_packet_spraying",
+      answer:
+        "Linux **`net.ipv4.tcp_reordering`** (initial `dupthresh = 3`, bounded above by `tcp_max_reordering = 300`) dynamically raises a socket's duplicate-ACK threshold whenever DSACK or timestamp evidence reveals non-loss out-of-order packet arrival — tolerating multi-path ECMP packet spraying alongside `RACK-TLP` without false `cwnd` halving!",
+    };
+  }
+  if (/\benable_partitionwise_join\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_enable_partitionwise_join_co_partitioned_hash_memory",
+      answer:
+        "PostgreSQL's **`enable_partitionwise_join`** (default `off` because planner memory scales $O(P)$ with partition count!) executes equijoins between two identically partitioned tables **pair-by-pair ($A_k \\bowtie B_k$) instead of appending all partitions into one giant hash table** — allowing each per-partition `Hash Join` to fit comfortably inside `work_mem` without temp-file spills!",
+    };
+  }
+  if (/\bscam\s+optimizer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_scam_subspace_compressed_adaptive_momentum_llm",
+      answer:
+        "**`SCAM` (*Subspace-Compressed Adaptive Momentum*)** compresses full-parameter LLM optimizer states into dynamically rotated top-variance gradient subspaces while passing instantaneous orthogonal complement updates directly to master weights — preventing subspace rank-collapse without storing full $2 |\\Theta|$ FP32 Adam moments!",
+    };
+  }
+
+  // Wave 286 (520 EPISTEMIC FAMILIES & 1,108 TS TESTS MILESTONE!!): DynamicTimeWarpingDtw -> verify_dtw_sakoe_chiba_metric_and_path
+  const dtwBase = [
+    "import math",
+    "",
+    "class DynamicTimeWarpingDtw:",
+    "    @staticmethod",
+    "    def align(a: list[float], b: list[float], band: int | None = None) -> tuple[float, list[tuple[int, int]]]:",
+    "        n, m = len(a), len(b)",
+    "        w = max(n, m) if band is None else max(band, abs(n - m))",
+    "        inf = float('inf')",
+    "        dp = [[inf] * (m + 1) for _ in range(n + 1)]",
+    "        dp[0][0] = 0.0",
+    "        for i in range(1, n + 1):",
+    "            j_lo = max(1, i - w)",
+    "            j_hi = min(m, i + w)",
+    "            for j in range(j_lo, j_hi + 1):",
+    "                cost = (a[i - 1] - b[j - 1]) ** 2",
+    "                dp[i][j] = cost + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])",
+    "        path: list[tuple[int, int]] = []",
+    "        i, j = n, m",
+    "        while i > 0 and j > 0:",
+    "            path.append((i - 1, j - 1))",
+    "            prev = min([(dp[i - 1][j - 1], i - 1, j - 1), (dp[i - 1][j], i - 1, j), (dp[i][j - 1], i, j - 1)], key=lambda t: t[0])",
+    "            _, i, j = prev",
+    "        path.reverse()",
+    "        return math.sqrt(dp[n][m]), path",
+  ].join("\n");
+  const priorDtw = latestCode && /\bclass DynamicTimeWarpingDtw\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorDtw || /\bdynamictimewarpingdtw\b/i.test(lo)) && /\bverify_dtw_sakoe_chiba_metric_and_path\b|\bsakoe_chiba_metric\b/i.test(lo)) {
+    const full = [
+      priorDtw || dtwBase,
+      "",
+      "def verify_dtw_sakoe_chiba_metric_and_path() -> bool:",
+      "    s1 = [0.0, 1.0, 2.0, 3.0, 0.0]",
+      "    # Time-stretched stuttered copy of s1 -> exact 0.0 DTW distance!",
+      "    s2 = [0.0, 1.0, 1.0, 2.0, 3.0, 3.0, 0.0]",
+      "    dist, path = DynamicTimeWarpingDtw.align(s1, s2, band=2)",
+      "    monotone = all(path[k][0] <= path[k + 1][0] and path[k][1] <= path[k + 1][1] for k in range(len(path) - 1))",
+      "    endpoints = path[0] == (0, 0) and path[-1] == (len(s1) - 1, len(s2) - 1)",
+      "    return abs(dist) < 1e-12 and monotone and endpoints",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_dtw_sakoe_chiba_time_stretch_invariance_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_dtw_sakoe_chiba_metric_and_path() is True`,
+      answer:
+        "Extended **`DynamicTimeWarpingDtw`** with **`verify_dtw_sakoe_chiba_metric_and_path()`** confirming zero DTW distance on nonlinearly time-warped sequences, boundary anchoring, and Sakoe–Chiba band monotonicity:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bdynamictimewarpingdtw\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_dynamic_time_warping_sakoe_chiba_band",
+      pythonCodeToVerify: `${dtwBase}\nd, p = DynamicTimeWarpingDtw.align([1.0, 2.0, 3.0], [1.0, 2.0, 2.0, 3.0], band=1)\nassert abs(d) < 1e-12 and p[0] == (0, 0) and p[-1] == (2, 3)`,
+      answer:
+        "Here is **`DynamicTimeWarpingDtw`** with **Sakoe–Chiba corridor banding** ($|i - j| \\le w$), reducing $O(N M)$ full-grid warping to **$O(w \\cdot \\max(N, M))$** while reconstructing the optimal monotone alignment path:\n\n```python\n" +
+        dtwBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_rto_min_us\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_rto_min_us_datacenter_submillisecond_rto",
+      answer:
+        "Linux's per-route `ip route change ... rto_min 5ms` and sysctl/BPF **`tcp_rto_min_us`** override the legacy `TCP_RTO_MIN = 200ms` floor down to low-millisecond / microsecond scales inside East-West datacenter fabrics — preventing a single un-TLP'd packet drop on a `100 us` RTT link from stalling RPC tail latency by $2,000\\times$ (`200 ms`)!",
+    };
+  }
+  if (/\bscram_iterations\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_scram_iterations_pbkdf2_connection_storm_cpu_tradeoff",
+      answer:
+        "PostgreSQL 16+'s **`scram_iterations`** (default `4096` per RFC 7677) controls the `PBKDF2-HMAC-SHA256` key-stretching iteration count generated during `CREATE/ALTER ROLE ... PASSWORD`: raising it hardens stolen `pg_authid` verifiers against offline GPU cracking, while unpooled short-lived TCP connection storms must keep PgBouncer auth caching in front so backends don't burn all CPU cores inside SHA-256 loops!",
+    };
+  }
+  if (/\bkron\s+psgd\b|\bpsgd\s+kron\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_psgd_kron_lie_group_triangular_kronecker_preconditioner",
+      answer:
+        "**`PSGD Kron` (*Preconditioned Stochastic Gradient Descent on Kronecker Lie Groups*, Xi-Lin Li, 2024)** learns triangular Kronecker preconditioner factors $Q = Q_1 \\otimes Q_2$ directly via **multiplicative Lie-group geodesic updates $Q \\leftarrow Q - \\mu \\nabla_{\\mathcal{G}} c(Q) Q$** — completely avoiding Shampoo's costly matrix eigendecompositions / inverse fourth-roots!",
     };
   }
 

@@ -648,28 +648,45 @@ export async function actOnUnkernelWithHarness({
 
       if (session.hasGraphicalDesktop) {
         if (captureGeneralStdout) {
-          await session.comp.exec("sh", ["-c", "rm -f /tmp/.dick_last_stdout /tmp/.dick_last_rc"], { user: "root" }).catch(() => {});
+          await session.comp.exec("sh", ["-c", "rm -f /tmp/.dick_last_stdout /tmp/.dick_last_rc /tmp/.dick_cmd.sh"], { user: "root" }).catch(() => {});
         }
-        // On GNUstep (macOS) / Wine (Windows), ensure guest filesystem state is applied in `/root` (`Z:\root`) first,
-        // and send native Win32 `cmd.exe` syntax when typing into `C:\windows\system32\cmd.exe`!
-        if (session.os !== "linux") {
+        let typedCmd;
+        if (session.os === "windows") {
           await session.comp.exec("sh", ["-c", `cd /root && ${effectiveShellCmd}`], { user: "root" });
+          typedCmd = toWindowsCmdSyntax(sg, sg.command);
+        } else if (captureGeneralStdout || effectiveShellCmd.length > 55 || /["'$<>|;&\r\n]/.test(effectiveShellCmd)) {
+          const scriptB64 = Buffer.from(`#!/bin/sh\ncd /root 2>/dev/null || true\n${effectiveShellCmd}\n`, "utf8").toString("base64");
+          await session.comp.exec(
+            "sh",
+            ["-c", `printf '%s' '${scriptB64}' | base64 -d > /tmp/.dick_cmd.sh && chmod +x /tmp/.dick_cmd.sh`],
+            { user: "root" },
+          );
+          typedCmd = "sh /tmp/.dick_cmd.sh";
+        } else {
+          typedCmd = effectiveShellCmd;
         }
-        const typedCmd = session.os === "windows" ? toWindowsCmdSyntax(sg, sg.command) : effectiveShellCmd;
         const tRes = await dispatchType(typedCmd);
         const kRes = await dispatchKey("Enter");
         stepActions.push(tRes.actRec, kRes.actRec);
         stepOutcomes.push(tRes.outRec, kRes.outRec);
-        if (captureGeneralStdout && session.os === "linux") {
-          const rcDeadline = Date.now() + 4500;
+        if (session.os !== "windows" && (captureGeneralStdout || typedCmd === "sh /tmp/.dick_cmd.sh")) {
+          const rcDeadline = Date.now() + 3600;
+          let sawRc = false;
           while (Date.now() < rcDeadline) {
             const rcCheck = await session.comp
               .exec("sh", ["-c", "[ -f /tmp/.dick_last_rc ] && echo DONE"], { user: "root" })
               .catch(() => ({ stdout: "" }));
-            if (String(rcCheck.stdout || "").includes("DONE")) break;
-            await new Promise((r) => setTimeout(r, 220));
+            if (String(rcCheck.stdout || "").includes("DONE")) {
+              sawRc = true;
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 200));
           }
-          await new Promise((r) => setTimeout(r, 250));
+          if (!sawRc && typedCmd === "sh /tmp/.dick_cmd.sh") {
+            await session.comp.exec("sh", ["/tmp/.dick_cmd.sh"], { user: "root" });
+          } else {
+            await new Promise((r) => setTimeout(r, 200));
+          }
         } else {
           await new Promise((r) => setTimeout(r, 520));
         }

@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 508 structural families (Wave 280 — 500+ EPISTEMIC FAMILIES & Critic v71!!)
-                variant = (i // 2) % 504
+                # Genuinely understood across 520 structural families (Wave 286 — 520 EPISTEMIC FAMILIES, 1,108 TS TESTS & Critic v72!!)
+                variant = (i // 2) % 516
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1586,6 +1586,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w275_ok[variant - 491]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 503 <= variant <= 514:
+                    w281_ok = [
+                        "An amorphous Tauc thin-film semiconductor has Tauc slope constant 5, incident photon energy 3.24 eV, and optical bandgap 1.8 eV. Tauc absorption ordinate is 6.",
+                        "A disordered Urbach chalcogenide glass film has Urbach focal bandgap 1.7 eV, sub-bandgap photon energy 1.4 eV, and Urbach tail width 0.05 eV. Urbach tail decay exponent is 6.",
+                        "A degenerately-doped Burstein-Moss indium-tin-oxide film has Fermi wavevector factor 12, inverse electron mass ratio 3, and inverse hole mass ratio 1. Burstein-Moss bandgap shift is 48.",
+                        "A heated Varshni gallium-arsenide crystal wafer has zero-kelvin bandgap 1.52 eV, Varshni thermal coefficient 0.0005 eV/K, crystal temperature 300 K, and Debye-Varshni temperature 200 K. Varshni thermal bandgap is 1.43.",
+                        "A single-mode Schawlow-Townes distributed-feedback laser has spontaneous emission factor 0.4, cold-cavity linewidth 5 MHz, and coherent output power 2.5 mW. Schawlow-Townes laser linewidth is 4.",
+                        "A resonant Purcell photonic-crystal nanocavity has Purcell prefactor 0.25, cavity quality factor 2400, and normalized mode volume 1.5. Purcell enhancement factor is 400.",
+                        "A coherently-driven Rabi superconducting transmon qubit has resonant Rabi rate 6 MHz and laser-microwave detuning 8 MHz. Rabi generalized flopping frequency is 10.",
+                        "A transverse Pockels lithium-niobate modulator crystal has optical wavelength 1500 nm, electrode gap 2 mm, cubed-index electro-optic product 0.25, and interaction crystal length 30 mm. Pockels half-wave voltage is 200.",
+                        "A chirped-pulse Kerr sapphire amplifier rod has wavenumber factor 6, nonlinear Kerr index 0.02, peak pulse irradiance 25, and medium path length 0.8 m. Kerr nonlinear B-integral is 2.4.",
+                        "A fully-ionized Spitzer deuterium plasma column has Spitzer constant 0.5, effective ion charge 2, Coulomb logarithm 16, and electron temperature 4 eV. Spitzer plasma resistivity is 2.",
+                        "A burning Lawson deuterium-tritium tokamak core has ion density 2, ion temperature 15 keV, energy confinement time 1.2 s, and ignition threshold 30. Lawson ignition ratio is 1.2.",
+                        "A high-field Troyon spherical tokamak equilibrium has Troyon coefficient 2.8, plasma current 15 MA, minor plasma radius 2 m, and toroidal magnetic field 7.5 T. Troyon beta limit is 2.8.",
+                    ]
+                    txt = w281_ok[variant - 503]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1682,7 +1699,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 496 physical/conservation/bound laws (Wave 274 — 496 Families & Critic v70!!)
-                sub = (i // 8) % 500
+                sub = (i // 8) % 512
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2539,6 +2556,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A discharging Shepherd lithium-iron-phosphate cell has open-circuit potential 3.4 V, polarization constant 0.08 V, maximum cell capacity 50 Ah, discharged charge 30 Ah, internal resistance 0.02 ohm, and load current 15 A. Shepherd terminal cell voltage is 3.25.",
                     ]
                     txt = w275_bad[sub - 487]
+                elif 499 <= sub <= 510:
+                    w281_bad = [
+                        "An amorphous Tauc thin-film semiconductor has Tauc slope constant 5, incident photon energy 3.24 eV, and optical bandgap 1.8 eV. Tauc absorption ordinate is 9.2.",
+                        "A disordered Urbach chalcogenide glass film has Urbach focal bandgap 1.7 eV, sub-bandgap photon energy 1.4 eV, and Urbach tail width 0.05 eV. Urbach tail decay exponent is 9.5.",
+                        "A degenerately-doped Burstein-Moss indium-tin-oxide film has Fermi wavevector factor 12, inverse electron mass ratio 3, and inverse hole mass ratio 1. Burstein-Moss bandgap shift is 64.",
+                        "A heated Varshni gallium-arsenide crystal wafer has zero-kelvin bandgap 1.52 eV, Varshni thermal coefficient 0.0005 eV/K, crystal temperature 300 K, and Debye-Varshni temperature 200 K. Varshni thermal bandgap is 1.28.",
+                        "A single-mode Schawlow-Townes distributed-feedback laser has spontaneous emission factor 0.4, cold-cavity linewidth 5 MHz, and coherent output power 2.5 mW. Schawlow-Townes laser linewidth is 7.5.",
+                        "A resonant Purcell photonic-crystal nanocavity has Purcell prefactor 0.25, cavity quality factor 2400, and normalized mode volume 1.5. Purcell enhancement factor is 560.",
+                        "A coherently-driven Rabi superconducting transmon qubit has resonant Rabi rate 6 MHz and laser-microwave detuning 8 MHz. Rabi generalized flopping frequency is 13.5.",
+                        "A transverse Pockels lithium-niobate modulator crystal has optical wavelength 1500 nm, electrode gap 2 mm, cubed-index electro-optic product 0.25, and interaction crystal length 30 mm. Pockels half-wave voltage is 275.",
+                        "A chirped-pulse Kerr sapphire amplifier rod has wavenumber factor 6, nonlinear Kerr index 0.02, peak pulse irradiance 25, and medium path length 0.8 m. Kerr nonlinear B-integral is 3.9.",
+                        "A fully-ionized Spitzer deuterium plasma column has Spitzer constant 0.5, effective ion charge 2, Coulomb logarithm 16, and electron temperature 4 eV. Spitzer plasma resistivity is 4.5.",
+                        "A burning Lawson deuterium-tritium tokamak core has ion density 2, ion temperature 15 keV, energy confinement time 1.2 s, and ignition threshold 30. Lawson ignition ratio is 1.85.",
+                        "A high-field Troyon spherical tokamak equilibrium has Troyon coefficient 2.8, plasma current 15 MA, minor plasma radius 2 m, and toroidal magnetic field 7.5 T. Troyon beta limit is 4.2.",
+                    ]
+                    txt = w281_bad[sub - 499]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2560,7 +2593,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 24600), build_split(val_concepts, 6150)
+    return build_split(train_concepts, 25200), build_split(val_concepts, 6300)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

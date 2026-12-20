@@ -4588,6 +4588,167 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\btauc\s+absorption\s+ordinate\b/i.test(lo)) {
+        const aM = /\bslope\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const hM = /\bphoton\s+energy\s+(\d+(?:\.\d+)?)\s*ev\b/i.exec(prompt);
+        const eM = /\boptical\s+bandgap\s+(\d+(?:\.\d+)?)\s*ev\b/i.exec(prompt);
+        if (aM && hM && eM) {
+            const tcv = Number((Number(aM[1]) * Math.sqrt(Number(hM[1]) - Number(eM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:tauc_absorption_ordinate",
+                answer: `Analyzing **Tauc Direct-Bandgap Optical Absorption Ordinate**:\n\n• **Tauc Ordinate ($A\\sqrt{h\\nu - E_g}$):** **${tcv}**`,
+            };
+        }
+    }
+    if (/\burbach\s+tail\s+decay\s+exponent\b/i.test(lo)) {
+        const efM = /\bfocal\s+bandgap\s+(\d+(?:\.\d+)?)\s*ev\b/i.exec(prompt);
+        const hvM = /\bphoton\s+energy\s+(\d+(?:\.\d+)?)\s*ev\b/i.exec(prompt);
+        const euM = /\btail\s+width\s+(\d+(?:\.\d+)?)\s*ev\b/i.exec(prompt);
+        if (efM && hvM && euM) {
+            const urv = Number(((Number(efM[1]) - Number(hvM[1])) / Number(euM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:urbach_tail_exponent",
+                answer: `Analyzing **Urbach Sub-Bandgap Tail Decay Exponent**:\n\n• **Urbach Exponent ($(E_{\\text{focus}} - h\\nu)/E_U$):** **${urv}**`,
+            };
+        }
+    }
+    if (/\bburstein-moss\s+bandgap\s+shift\b/i.test(lo)) {
+        const kfM = /\bwavevector\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const meM = /\belectron\s+mass\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const mhM = /\bhole\s+mass\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (kfM && meM && mhM) {
+            const bmv = Number((Number(kfM[1]) * (Number(meM[1]) + Number(mhM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:burstein_moss_shift",
+                answer: `Analyzing **Burstein–Moss Degenerate Doping Bandgap Shift**:\n\n• **Bandgap Blue-Shift ($\\Delta E_{\\text{BM}}$):** **${bmv}**`,
+            };
+        }
+    }
+    if (/\bvarshni\s+thermal\s+bandgap\b/i.test(lo)) {
+        const egM = /\bzero-kelvin\s+bandgap\s+(\d+(?:\.\d+)?)\s*ev\b/i.exec(prompt);
+        const alM = /\bthermal\s+coefficient\s+(\d+(?:\.\d+)?)\s*ev\/k\b/i.exec(prompt);
+        const tM = /\bcrystal\s+temperature\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        const btM = /\bdebye-varshni\s+temperature\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        if (egM && alM && tM && btM) {
+            const vrv = Number((Number(egM[1]) - (Number(alM[1]) * Math.pow(Number(tM[1]), 2)) / (Number(tM[1]) + Number(btM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:varshni_thermal_bandgap",
+                answer: `Analyzing **Varshni Temperature-Dependent Semiconductor Bandgap**:\n\n• **Bandgap ($E_g(T)$):** **${vrv} eV**`,
+            };
+        }
+    }
+    if (/\bschawlow-townes\s+laser\s+linewidth\b/i.test(lo)) {
+        const kM = /\bemission\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const dM = /\bcavity\s+linewidth\s+(\d+(?:\.\d+)?)\s*mhz\b/i.exec(prompt);
+        const pM = /\boutput\s+power\s+(\d+(?:\.\d+)?)\s*mw\b/i.exec(prompt);
+        if (kM && dM && pM) {
+            const stv = Number(((Number(kM[1]) * Math.pow(Number(dM[1]), 2)) / Number(pM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:schawlow_townes_linewidth",
+                answer: `Analyzing **Schawlow–Townes Quantum Laser Linewidth**:\n\n• **Laser Linewidth ($\\Delta\\nu_{\\text{ST}}$):** **${stv}**`,
+            };
+        }
+    }
+    if (/\bpurcell\s+enhancement\s+factor\b/i.test(lo)) {
+        const kM = /\bpurcell\s+prefactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const qM = /\bquality\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const vM = /\bmode\s+volume\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (kM && qM && vM) {
+            const pcv = Number(((Number(kM[1]) * Number(qM[1])) / Number(vM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:purcell_enhancement_factor",
+                answer: `Analyzing **Purcell Microcavity Spontaneous-Emission Enhancement**:\n\n• **Purcell Factor ($F_P$):** **${pcv}**`,
+            };
+        }
+    }
+    if (/\brabi\s+generalized\s+flopping\s+frequency\b/i.test(lo)) {
+        const wM = /\brabi\s+rate\s+(\d+(?:\.\d+)?)\s*mhz\b/i.exec(prompt);
+        const dM = /\bdetuning\s+(\d+(?:\.\d+)?)\s*mhz\b/i.exec(prompt);
+        if (wM && dM) {
+            const rbv = Number(Math.sqrt(Math.pow(Number(wM[1]), 2) + Math.pow(Number(dM[1]), 2)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:rabi_generalized_frequency",
+                answer: `Analyzing **Rabi Detuned Generalized Flopping Frequency**:\n\n• **Generalized Rabi Frequency ($\\Omega_R$):** **${rbv} MHz**`,
+            };
+        }
+    }
+    if (/\bpockels\s+half-wave\s+voltage\b/i.test(lo)) {
+        const lM = /\bwavelength\s+(\d+(?:\.\d+)?)\s*nm\b/i.exec(prompt);
+        const dM = /\belectrode\s+gap\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const nM = /\belectro-optic\s+product\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const xM = /\bcrystal\s+length\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        if (lM && dM && nM && xM) {
+            const pkv = Number(((Number(lM[1]) * Number(dM[1])) / (2 * Number(nM[1]) * Number(xM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:pockels_half_wave_voltage",
+                answer: `Analyzing **Pockels Transverse Electro-Optic Half-Wave Voltage**:\n\n• **Half-Wave Voltage ($V_\\pi$):** **${pkv} V**`,
+            };
+        }
+    }
+    if (/\bkerr\s+nonlinear\s+b-integral\b/i.test(lo)) {
+        const kM = /\bwavenumber\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const nM = /\bkerr\s+index\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const iM = /\bpulse\s+irradiance\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const lM = /\bpath\s+length\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (kM && nM && iM && lM) {
+            const krv = Number((Number(kM[1]) * Number(nM[1]) * Number(iM[1]) * Number(lM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:kerr_nonlinear_b_integral",
+                answer: `Analyzing **Kerr Ultrafast Nonlinear B-Integral Phase Shift**:\n\n• **B-Integral ($B$):** **${krv} rad**`,
+            };
+        }
+    }
+    if (/\bspitzer\s+plasma\s+resistivity\b/i.test(lo)) {
+        const kM = /\bspitzer\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const zM = /\bion\s+charge\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const lM = /\bcoulomb\s+logarithm\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const tM = /\belectron\s+temperature\s+(\d+(?:\.\d+)?)\s*ev\b/i.exec(prompt);
+        if (kM && zM && lM && tM) {
+            const spv = Number(((Number(kM[1]) * Number(zM[1]) * Number(lM[1])) / Math.pow(Number(tM[1]), 1.5)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:spitzer_plasma_resistivity",
+                answer: `Analyzing **Spitzer Collisional Plasma Electrical Resistivity**:\n\n• **Spitzer Resistivity ($\\eta_{\\text{Sp}}$):** **${spv}**`,
+            };
+        }
+    }
+    if (/\blawson\s+ignition\s+ratio\b/i.test(lo)) {
+        const nM = /\bion\s+density\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const tM = /\bion\s+temperature\s+(\d+(?:\.\d+)?)\s*kev\b/i.exec(prompt);
+        const cM = /\bconfinement\s+time\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        const lM = /\bignition\s+threshold\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (nM && tM && cM && lM) {
+            const lwv = Number(((Number(nM[1]) * Number(tM[1]) * Number(cM[1])) / Number(lM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:lawson_ignition_ratio",
+                answer: `Analyzing **Lawson Fusion Triple-Product Ignition Ratio**:\n\n• **Lawson Ignition Ratio ($R_{\\text{Lawson}}$):** **${lwv}**`,
+            };
+        }
+    }
+    if (/\btroyon\s+beta\s+limit\b/i.test(lo)) {
+        const gM = /\btroyon\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const iM = /\bplasma\s+current\s+(\d+(?:\.\d+)?)\s*ma\b/i.exec(prompt);
+        const aM = /\bminor\s+plasma\s+radius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const bM = /\btoroidal\s+magnetic\s+field\s+(\d+(?:\.\d+)?)\s*t\b/i.exec(prompt);
+        if (gM && iM && aM && bM) {
+            const trv = Number(((Number(gM[1]) * Number(iM[1])) / (Number(aM[1]) * Number(bM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:troyon_beta_limit",
+                answer: `Analyzing **Troyon Tokamak Ideal-MHD Normalized Beta Limit**:\n\n• **Troyon Beta Limit ($\\beta_{\\max}$):** **${trv} %**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

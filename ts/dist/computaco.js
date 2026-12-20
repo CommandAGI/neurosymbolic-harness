@@ -542,10 +542,13 @@ export function decomposeGuiInstruction(instruction) {
                 continue;
             }
         }
-        // 4. Explicit shell execution: "run ls -la", "execute uname -a in the terminal", or anaphoric "run it"
-        const runCmdM = /^(?:run|execute)\s+(?:command\s+)?([\s\S]+?)(?:\s+in\s+(?:the\s+)?terminal)?$/i.exec(clause);
+        // 4. Explicit shell execution: "run ls -la", "execute uname -a in the terminal", "run command `...` on uk_macos_...", or anaphoric "run it"
+        const runCmdM = /^(?:run|execute)\s+(?:command\s+)?([\s\S]+?)(?:\s+in\s+(?:the\s+)?terminal)?$/i.exec(clauseEff);
         if (runCmdM) {
-            const { cleanPayload } = splitTrailingKeyDirective(runCmdM[1]);
+            const strippedVmTail = runCmdM[1]
+                .replace(/\s+(?:on|in|inside)\s+(?:`?(?:uk|vm)_[a-zA-Z0-9_-]+`?|(?:(?:the|that|this|my|our)\s+)?(?:(?:unkernel(?:-(?:linux|windows|macos))?|linux|windows|macos|ubuntu|cloud|local)\s+)*(?:computer|vm|virtual\s+machine|machine|desktop|terminal|unkernel(?:-(?:linux|windows|macos))?))\s*$/i, "")
+                .trim();
+            const { cleanPayload } = splitTrailingKeyDirective(strippedVmTail);
             const resolvedCmd = /^(?:it|that|the\s+script|that\s+script)$/i.test(cleanPayload.trim()) && lastScriptPath
                 ? lastScriptPath.endsWith(".py")
                     ? `python3 ${shellSingleQuote(lastScriptPath)}`
