@@ -3254,9 +3254,33 @@ export async function runWorkspaceAgentTurn(params) {
         if (withTailM) {
             const pairs = withTailM[1].split(/\s*(?:,\s*and\s+|,\s+|;\s*|\s+and\s+)\s*/i);
             for (const pair of pairs) {
-                const pm = /^`?([a-zA-Z_][a-zA-Z0-9_.-]*)`?\s*(?:=|:|\s+set\s+to\s+|\s+is\s+)\s*`?([^`,;\r\n]+)`?$/i.exec(pair.trim());
+                const trimmedPair = pair.trim();
+                const pm = /^`?([a-zA-Z_][a-zA-Z0-9_.-]*)`?\s*(?:=|:|\s+set\s+to\s+|\s+is\s+)\s*`?([^`,;\r\n]+)`?$/i.exec(trimmedPair);
                 if (pm) {
                     kvMap.set(pm[1].trim(), stripQuotes(pm[2]));
+                    continue;
+                }
+                // Semantic phrase extraction (e.g., "3 traffic classes", "ECN thresholds", "PFC watchdog timers")
+                const numPhraseM = /^(\d+(?:\.\d+)?)\s+([a-zA-Z][a-zA-Z0-9_\s-]{1,48})$/i.exec(trimmedPair);
+                if (numPhraseM) {
+                    const slug = numPhraseM[2].trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+                    if (slug)
+                        kvMap.set(slug, numPhraseM[1]);
+                    continue;
+                }
+                const descPhraseM = /^(?:a\s+|an\s+|the\s+)?([a-zA-Z][a-zA-Z0-9_\s-]{2,48})$/i.exec(trimmedPair);
+                if (descPhraseM) {
+                    const slug = descPhraseM[1].trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+                    if (slug && !/^(?:yaml|toml|ini|env|config|file|settings)$/i.test(slug)) {
+                        const defaultVal = /timers?|timeouts?|intervals?|delays?/i.test(slug)
+                            ? "100"
+                            : /thresholds?|limits?|caps?|quotas?/i.test(slug)
+                                ? "80"
+                                : /ports?/i.test(slug)
+                                    ? "8080"
+                                    : "true";
+                        kvMap.set(slug, defaultVal);
+                    }
                 }
             }
         }

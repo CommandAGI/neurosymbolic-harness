@@ -593,6 +593,18 @@ export interface ComprehensionProbeResult {
     | "vena_contracta_jet_speed_conservation"
     | "venturi_throat_flow_rate_conservation"
     | "pitot_stagnation_flow_speed_conservation"
+    | "gauckler_manning_channel_speed_conservation"
+    | "belanger_conjugate_sequent_depth_conservation"
+    | "levenspiel_cstr_fractional_conversion_conservation"
+    | "rankine_active_lateral_pressure_conservation"
+    | "euler_turbomachine_theoretical_head_conservation"
+    | "pelton_wheel_shaft_power_conservation"
+    | "thoma_cavitation_parameter_conservation"
+    | "affinity_scaled_pump_power_conservation"
+    | "kutta_joukowsky_lift_per_span_conservation"
+    | "betz_wind_power_limit_conservation"
+    | "stokes_einstein_particle_diffusivity_conservation"
+    | "souders_brown_allowable_vapor_speed_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -15742,6 +15754,359 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      // #569: Gauckler-Manning Open-Channel Velocity (`V_gm = (R_h^{2/3} * S^{1/2}) / n_m`)
+      const gaucklerManM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?concrete\s+gauckler-manning\s+floodway\s+channel\s+has\s+two-thirds\s+hydraulic-radius\s+power\s+(\d+(?:\.\d+)?)\s*,\s*square-root\s+bed\s+slope\s+(\d+(?:\.\d+)?)\s*,\s*and\s+manning\s+roughness\s+n\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (gaucklerManM) {
+        const rhGm = Number(gaucklerManM[1]);
+        const slGm = Number(gaucklerManM[2]);
+        const nGm = Number(gaucklerManM[3]);
+        if (rhGm > 0 && slGm > 0 && nGm > 0) {
+          const gmVal = (rhGm * slGm) / nGm;
+          definedInText["concrete gauckler-manning floodway channel"] = "Philippe Gauckler & Robert Manning uniform open-channel chute";
+          definedInText["gauckler-manning channel speed"] = "Gauckler-Manning open-channel mean velocity (R_h^{2/3} * S^{1/2}) / n";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "concrete gauckler-manning floodway channel",
+            relation: `GaucklerManningSpec:${rhGm},${slGm},${nGm}`,
+            object: `GaucklerManning(Rh23=${rhGm}, S12=${slGm}, n=${nGm})`,
+            numericValue: gmVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #570: Belanger Hydraulic Jump Sequent Depth (`y_2 = 0.5 * y_1 * (sqrt(1 + 8 * Fr_1^2) - 1)`)
+      const belangerJmpM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?stilling-basin\s+belanger\s+hydraulic\s+jump\s+has\s+upstream\s+depth\s+(\d+(?:\.\d+)?)\s*m\s+and\s+upstream\s+froude\s+number\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (belangerJmpM) {
+        const y1Bj = Number(belangerJmpM[1]);
+        const fr1Bj = Number(belangerJmpM[2]);
+        if (y1Bj > 0 && fr1Bj > 0) {
+          const bjVal = 0.5 * y1Bj * (Math.sqrt(1 + 8 * fr1Bj * fr1Bj) - 1);
+          definedInText["stilling-basin belanger hydraulic jump"] = "Jean-Baptiste Belanger momentum-conserving supercritical-to-subcritical jump";
+          definedInText["belanger conjugate sequent depth"] = "Belanger downstream conjugate depth 0.5 * y_1 * (sqrt(1 + 8*Fr_1^2) - 1)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "stilling-basin belanger hydraulic jump",
+            relation: `BelangerJumpSpec:${y1Bj},${fr1Bj}`,
+            object: `BelangerJump(y1=${y1Bj}, Fr1=${fr1Bj})`,
+            numericValue: bjVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #571: Levenspiel First-Order CSTR Fractional Conversion (`X = (k * tau) / (1 + k * tau)`)
+      const levenspielCstrM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?isothermal\s+levenspiel\s+cstr\s+mixed\s+tank\s+has\s+first-order\s+rate\s+constant\s+(\d+(?:\.\d+)?)\s*1\/s\s+and\s+reactor\s+space\s+time\s+(\d+(?:\.\d+)?)\s*s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (levenspielCstrM) {
+        const kLv = Number(levenspielCstrM[1]);
+        const tauLv = Number(levenspielCstrM[2]);
+        if (kLv > 0 && tauLv > 0) {
+          const daLv = kLv * tauLv;
+          const lvVal = daLv / (1 + daLv);
+          definedInText["isothermal levenspiel cstr mixed tank"] = "Octave Levenspiel continuous stirred-tank chemical reactor";
+          definedInText["levenspiel cstr fractional conversion"] = "Steady-state first-order CSTR conversion (k * tau) / (1 + k * tau)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "isothermal levenspiel cstr mixed tank",
+            relation: `LevenspielCstrSpec:${kLv},${tauLv}`,
+            object: `LevenspielCstr(k=${kLv}, tau=${tauLv})`,
+            numericValue: lvVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #572: Rankine Cohesionless Active Lateral Earth Pressure (`sigma_a = sigma_v * K_a`)
+      const rankineEarthM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?cohesionless\s+rankine\s+retaining\s+backfill\s+has\s+vertical\s+overburden\s+stress\s+(\d+(?:\.\d+)?)\s*kpa\s+and\s+active\s+earth-pressure\s+coefficient\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (rankineEarthM) {
+        const svRk = Number(rankineEarthM[1]);
+        const kaRk = Number(rankineEarthM[2]);
+        if (svRk > 0 && kaRk > 0) {
+          const rkVal = svRk * kaRk;
+          definedInText["cohesionless rankine retaining backfill"] = "William John Macquorn Rankine plastic-equilibrium granular retaining wall backfill";
+          definedInText["rankine active lateral pressure"] = "Rankine active horizontal earth stress K_a * sigma_v";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "cohesionless rankine retaining backfill",
+            relation: `RankineActiveEarthSpec:${svRk},${kaRk}`,
+            object: `RankineActiveEarth(sv=${svRk}, Ka=${kaRk})`,
+            numericValue: rkVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #573: Euler Turbomachine Theoretical Impeller Head (`H_e = (U_2 * V_u2) / g`)
+      const eulerTurboM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?radial\s+euler\s+centrifugal\s+pump\s+impeller\s+has\s+blade\s+tip\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*exit\s+tangential\s+whirl\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*and\s+gravity\s+(\d+(?:\.\d+)?)\s*m\/s2$/i.exec(
+            sClean,
+          )
+        : null;
+      if (eulerTurboM) {
+        const u2Et = Number(eulerTurboM[1]);
+        const vu2Et = Number(eulerTurboM[2]);
+        const gEt = Number(eulerTurboM[3]);
+        if (u2Et > 0 && vu2Et > 0 && gEt > 0) {
+          const etVal = (u2Et * vu2Et) / gEt;
+          definedInText["radial euler centrifugal pump impeller"] = "Leonhard Euler angular-momentum radial turbomachine rotor";
+          definedInText["euler turbomachine theoretical head"] = "Zero-inlet-swirl Euler pump head (U_2 * V_u2) / g";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "radial euler centrifugal pump impeller",
+            relation: `EulerTurbomachineHeadSpec:${u2Et},${vu2Et},${gEt}`,
+            object: `EulerTurbomachineHead(U2=${u2Et}, Vu2=${vu2Et}, g=${gEt})`,
+            numericValue: etVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #574: Pelton Impulse Waterwheel Shaft Power (`P_pel = M_flux * Delta_W_u`)
+      const peltonWheelM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?high-head\s+pelton\s+impulse\s+waterwheel\s+has\s+momentum\s+flux\s+factor\s+(\d+(?:\.\d+)?)\s+and\s+bucket\s+deflection\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (peltonWheelM) {
+        const mfPw = Number(peltonWheelM[1]);
+        const dvPw = Number(peltonWheelM[2]);
+        if (mfPw > 0 && dvPw > 0) {
+          const pwVal = mfPw * dvPw;
+          definedInText["high-head pelton impulse waterwheel"] = "Lester Allan Pelton split-bucket tangential impulse turbine";
+          definedInText["pelton wheel shaft power"] = "Pelton impulse runner hydraulic power M_flux * Delta_W_u";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "high-head pelton impulse waterwheel",
+            relation: `PeltonImpulsePowerSpec:${mfPw},${dvPw}`,
+            object: `PeltonImpulsePower(Mflux=${mfPw}, dV=${dvPw})`,
+            numericValue: pwVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #575: Thoma Hydro-Turbine Cavitation Parameter (`sigma_th = NPSH_a / H_net`)
+      const thomaCavM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?francis-style\s+thoma\s+hydro-turbine\s+runner\s+has\s+available\s+net\s+positive\s+suction\s+head\s+(\d+(?:\.\d+)?)\s*m\s+and\s+net\s+turbine\s+head\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (thomaCavM) {
+        const npshTh = Number(thomaCavM[1]);
+        const hNetTh = Number(thomaCavM[2]);
+        if (npshTh > 0 && hNetTh > 0) {
+          const thVal = npshTh / hNetTh;
+          definedInText["francis-style thoma hydro-turbine runner"] = "Dieter Thoma reaction-turbine suction cavitation index runner";
+          definedInText["thoma cavitation parameter"] = "Thoma dimensionless cavitation number NPSH / H_net";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "francis-style thoma hydro-turbine runner",
+            relation: `ThomaCavitationSigmaSpec:${npshTh},${hNetTh}`,
+            object: `ThomaCavitationSigma(NPSH=${npshTh}, H=${hNetTh})`,
+            numericValue: thVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #576: Centrifugal Pump Cubic Affinity Power Law (`P_2 = P_1 * (N_2 / N_1)^3`)
+      const affinityPumpM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?variable-speed\s+affinity\s+centrifugal\s+coolant\s+pump\s+has\s+baseline\s+shaft\s+power\s+(\d+(?:\.\d+)?)\s*kw\s+and\s+impeller\s+speed\s+ratio\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (affinityPumpM) {
+        const p1Af = Number(affinityPumpM[1]);
+        const rAf = Number(affinityPumpM[2]);
+        if (p1Af > 0 && rAf > 0) {
+          const afVal = p1Af * rAf * rAf * rAf;
+          definedInText["variable-speed affinity centrifugal coolant pump"] = "Homologous turbomachinery similarity-law centrifugal pump";
+          definedInText["affinity scaled pump power"] = "Cubic pump affinity shaft power P_1 * (N_2 / N_1)^3";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "variable-speed affinity centrifugal coolant pump",
+            relation: `PumpAffinityPowerSpec:${p1Af},${rAf}`,
+            object: `PumpAffinityPower(P1=${p1Af}, ratio=${rAf})`,
+            numericValue: afVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #577: Kutta-Joukowsky Circulation Lift per Unit Span (`L' = rho * V_inf * Gamma`)
+      const kuttaJoukM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?inviscid\s+kutta-joukowsky\s+lifting\s+airfoil\s+vortex\s+has\s+freestream\s+air\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\s*,\s*flight\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\s*,\s*and\s+bound\s+circulation\s+(\d+(?:\.\d+)?)\s*m2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (kuttaJoukM) {
+        const rhoKj = Number(kuttaJoukM[1]);
+        const vKj = Number(kuttaJoukM[2]);
+        const gamKj = Number(kuttaJoukM[3]);
+        if (rhoKj > 0 && vKj > 0 && gamKj > 0) {
+          const kjVal = rhoKj * vKj * gamKj;
+          definedInText["inviscid kutta-joukowsky lifting airfoil vortex"] = "Martin Kutta & Nikolai Joukowsky bound-vortex airfoil section";
+          definedInText["kutta-joukowsky lift per span"] = "Kutta-Joukowsky aerodynamic lift per unit span rho * V_inf * Gamma";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "inviscid kutta-joukowsky lifting airfoil vortex",
+            relation: `KuttaJoukowskyLiftSpec:${rhoKj},${vKj},${gamKj}`,
+            object: `KuttaJoukowskyLift(rho=${rhoKj}, V=${vKj}, Gamma=${gamKj})`,
+            numericValue: kjVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #578: Betz Horizontal-Axis Wind Turbine Extractable Power Limit (`P_betz = C_p_betz * k_rhoA * V^3`)
+      const betzWindM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?ideal\s+betz\s+horizontal-axis\s+wind\s+rotor\s+has\s+betz\s+coefficient\s+(\d+(?:\.\d+)?)\s*,\s*half-density-area-kilowatt\s+factor\s+(\d+(?:\.\d+)?)\s*,\s*and\s+cubed\s+wind\s+speed\s+(\d+(?:\.\d+)?)\s*m3\/s3$/i.exec(
+            sClean,
+          )
+        : null;
+      if (betzWindM) {
+        const cpBz = Number(betzWindM[1]);
+        const kaBz = Number(betzWindM[2]);
+        const v3Bz = Number(betzWindM[3]);
+        if (cpBz > 0 && kaBz > 0 && v3Bz > 0) {
+          const bzVal = cpBz * kaBz * v3Bz;
+          definedInText["ideal betz horizontal-axis wind rotor"] = "Albert Betz actuator-disk momentum wind turbine rotor";
+          definedInText["betz wind power limit"] = "Betz maximum extractable actuator-disk wind power C_p * (0.5*rho*A) * V^3";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "ideal betz horizontal-axis wind rotor",
+            relation: `BetzWindRotorPowerSpec:${cpBz},${kaBz},${v3Bz}`,
+            object: `BetzWindRotorPower(Cp=${cpBz}, kA=${kaBz}, V3=${v3Bz})`,
+            numericValue: bzVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #579: Stokes-Einstein Brownian Nanoparticle Diffusivity (`D_se = k_BT_num / drag_6pi_eta_r`)
+      const stokesEinM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?brownian\s+stokes-einstein\s+colloidal\s+nanoparticle\s+suspension\s+has\s+thermal\s+energy\s+numerator\s+(\d+(?:\.\d+)?)\s+and\s+six-pi-viscosity-radius\s+denominator\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (stokesEinM) {
+        const numSe = Number(stokesEinM[1]);
+        const denSe = Number(stokesEinM[2]);
+        if (numSe > 0 && denSe > 0) {
+          const seVal = numSe / denSe;
+          definedInText["brownian stokes-einstein colloidal nanoparticle suspension"] = "Albert Einstein & William Sutherland Brownian colloidal dispersion";
+          definedInText["stokes-einstein particle diffusivity"] = "Stokes-Einstein translational diffusion coefficient k_B*T / (6*pi*eta*r)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "brownian stokes-einstein colloidal nanoparticle suspension",
+            relation: `StokesEinsteinDiffusivitySpec:${numSe},${denSe}`,
+            object: `StokesEinsteinDiffusivity(kT=${numSe}, drag=${denSe})`,
+            numericValue: seVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #580 (HISTORIC 580TH EPISTEMIC FAMILY!!): Souders-Brown Vapor-Liquid Knockout Drum Velocity (`V_max = K_sb * sqrt((rho_L - rho_V) / rho_V)`)
+      const soudersBrnM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?vertical\s+souders-brown\s+vapor-liquid\s+separator\s+drum\s+has\s+souders-brown\s+k\s+factor\s+(\d+(?:\.\d+)?)\s*m\/s\s+and\s+root\s+liquid-vapor\s+density\s+ratio\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (soudersBrnM) {
+        const kSb = Number(soudersBrnM[1]);
+        const rtSb = Number(soudersBrnM[2]);
+        if (kSb > 0 && rtSb > 0) {
+          const sbVal = kSb * rtSb;
+          definedInText["vertical souders-brown vapor-liquid separator drum"] = "Mott Souders & George Granger Brown droplet-entrainment flash drum";
+          definedInText["souders-brown allowable vapor speed"] = "Souders-Brown terminal entrainment vapor velocity K_sb * sqrt((rho_L - rho_V)/rho_V)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "vertical souders-brown vapor-liquid separator drum",
+            relation: `SoudersBrownVaporSpec:${kSb},${rtSb}`,
+            object: `SoudersBrownVapor(K=${kSb}, rootRatio=${rtSb})`,
+            numericValue: sbVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -29898,6 +30263,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "pitot_stagnation_flow_speed_conservation",
         label: "Pitot-static stagnation flow speed sqrt(2*dP/rho)",
       },
+      {
+        prefix: "GaucklerManningSpec:",
+        subjRe: /\bgauckler-manning\s+channel\s+speed\b/i,
+        unit: "",
+        probeKind: "gauckler_manning_channel_speed_conservation",
+        label: "Gauckler-Manning open-channel speed (Rh^{2/3}*S^{1/2})/n",
+      },
+      {
+        prefix: "BelangerJumpSpec:",
+        subjRe: /\bbelanger\s+conjugate\s+sequent\s+depth\b/i,
+        unit: "",
+        probeKind: "belanger_conjugate_sequent_depth_conservation",
+        label: "Belanger hydraulic jump sequent depth 0.5*y1*(sqrt(1+8*Fr1^2)-1)",
+      },
+      {
+        prefix: "LevenspielCstrSpec:",
+        subjRe: /\blevenspiel\s+cstr\s+fractional\s+conversion\b/i,
+        unit: "",
+        probeKind: "levenspiel_cstr_fractional_conversion_conservation",
+        label: "Levenspiel first-order CSTR conversion (k*tau)/(1+k*tau)",
+      },
+      {
+        prefix: "RankineActiveEarthSpec:",
+        subjRe: /\brankine\s+active\s+lateral\s+pressure\b/i,
+        unit: "",
+        probeKind: "rankine_active_lateral_pressure_conservation",
+        label: "Rankine cohesionless active earth stress sigma_v*K_a",
+      },
+      {
+        prefix: "EulerTurbomachineHeadSpec:",
+        subjRe: /\beuler\s+turbomachine\s+theoretical\s+head\b/i,
+        unit: "",
+        probeKind: "euler_turbomachine_theoretical_head_conservation",
+        label: "Euler centrifugal impeller head (U2*Vu2)/g",
+      },
+      {
+        prefix: "PeltonImpulsePowerSpec:",
+        subjRe: /\bpelton\s+wheel\s+shaft\s+power\b/i,
+        unit: "",
+        probeKind: "pelton_wheel_shaft_power_conservation",
+        label: "Pelton impulse waterwheel power M_flux*Delta_Wu",
+      },
+      {
+        prefix: "ThomaCavitationSigmaSpec:",
+        subjRe: /\bthoma\s+cavitation\s+parameter\b/i,
+        unit: "",
+        probeKind: "thoma_cavitation_parameter_conservation",
+        label: "Thoma hydro-turbine cavitation sigma NPSH/H_net",
+      },
+      {
+        prefix: "PumpAffinityPowerSpec:",
+        subjRe: /\baffinity\s+scaled\s+pump\s+power\b/i,
+        unit: "",
+        probeKind: "affinity_scaled_pump_power_conservation",
+        label: "Pump cubic affinity shaft power P1*(N2/N1)^3",
+      },
+      {
+        prefix: "KuttaJoukowskyLiftSpec:",
+        subjRe: /\bkutta-joukowsky\s+lift\s+per\s+span\b/i,
+        unit: "",
+        probeKind: "kutta_joukowsky_lift_per_span_conservation",
+        label: "Kutta-Joukowsky airfoil lift per unit span rho*V*Gamma",
+      },
+      {
+        prefix: "BetzWindRotorPowerSpec:",
+        subjRe: /\bbetz\s+wind\s+power\s+limit\b/i,
+        unit: "",
+        probeKind: "betz_wind_power_limit_conservation",
+        label: "Betz wind rotor extractable power Cp*kA*V^3",
+      },
+      {
+        prefix: "StokesEinsteinDiffusivitySpec:",
+        subjRe: /\bstokes-einstein\s+particle\s+diffusivity\b/i,
+        unit: "",
+        probeKind: "stokes_einstein_particle_diffusivity_conservation",
+        label: "Stokes-Einstein Brownian diffusivity kT/(6*pi*eta*r)",
+      },
+      {
+        prefix: "SoudersBrownVaporSpec:",
+        subjRe: /\bsouders-brown\s+allowable\s+vapor\s+speed\b/i,
+        unit: "",
+        probeKind: "souders_brown_allowable_vapor_speed_conservation",
+        label: "Souders-Brown separator allowable vapor speed K*rootRatio",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -38384,6 +38833,138 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_pitot_specific_dynamic_pressure_query",
         answer: `**${qRho} m2/s2** — specific stagnation kinetic energy $\\Delta P / \\rho = V^2 / 2 = \\mathbf{${qRho}\\text{ m}^2/\\text{s}^2}$.`,
+      };
+    }
+
+    const gauckAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GaucklerManningSpec:"));
+    if (gauckAdm && /\bgauckler-manning\s+conveyance\s+factor\b/i.test(lo)) {
+      const partsGm = gauckAdm.relation.slice("GaucklerManningSpec:".length).split(",").map(Number);
+      const convGm = Number((partsGm[0] / partsGm[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_gauckler_manning_conveyance_query",
+        answer: `**${convGm}** — unit-area hydraulic conveyance factor $R_h^{2/3} / n = \\mathbf{${convGm}}$.`,
+      };
+    }
+
+    const belJmpAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BelangerJumpSpec:"));
+    if (belJmpAdm && /\bbelanger\s+sequent\s+depth\s+ratio\b/i.test(lo)) {
+      const partsBj = belJmpAdm.relation.slice("BelangerJumpSpec:".length).split(",").map(Number);
+      const ratioBj = Number((0.5 * (Math.sqrt(1 + 8 * partsBj[1] * partsBj[1]) - 1)).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_belanger_sequent_ratio_query",
+        answer: `**${ratioBj}** — dimensionless Bélanger conjugate depth ratio $y_2 / y_1 = \\mathbf{${ratioBj}}$.`,
+      };
+    }
+
+    const levCstrAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LevenspielCstrSpec:"));
+    if (levCstrAdm && /\blevenspiel\s+cstr\s+reaction\s+number\b/i.test(lo)) {
+      const partsLv = levCstrAdm.relation.slice("LevenspielCstrSpec:".length).split(",").map(Number);
+      const daLv = Number((partsLv[0] * partsLv[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_levenspiel_cstr_reaction_number_query",
+        answer: `**${daLv}** — first-order space-time reaction group $k \\tau = \\mathbf{${daLv}}$.`,
+      };
+    }
+
+    const rankEarthAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RankineActiveEarthSpec:"));
+    if (rankEarthAdm && /\brankine\s+reciprocal\s+passive\s+coefficient\b/i.test(lo)) {
+      const partsRk = rankEarthAdm.relation.slice("RankineActiveEarthSpec:".length).split(",").map(Number);
+      const kpRk = Number((1 / partsRk[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_rankine_passive_coeff_query",
+        answer: `**${kpRk}** — Rankine passive earth-pressure coefficient $K_p = 1 / K_a = \\mathbf{${kpRk}}$.`,
+      };
+    }
+
+    const eulTurboAdm = latest.admittedClaims.find((c) => c.relation.startsWith("EulerTurbomachineHeadSpec:"));
+    if (eulTurboAdm && /\beuler\s+specific\s+impeller\s+work\b/i.test(lo)) {
+      const partsEt = eulTurboAdm.relation.slice("EulerTurbomachineHeadSpec:".length).split(",").map(Number);
+      const wEt = Number((partsEt[0] * partsEt[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_euler_specific_work_query",
+        answer: `**${wEt} m2/s2** — Euler specific angular-momentum work $U_2 V_{u2} = \\mathbf{${wEt}\\text{ m}^2/\\text{s}^2}$.`,
+      };
+    }
+
+    const peltWhlAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PeltonImpulsePowerSpec:"));
+    if (peltWhlAdm && /\bpelton\s+wheel\s+wattage\b/i.test(lo)) {
+      const partsPw = peltWhlAdm.relation.slice("PeltonImpulsePowerSpec:".length).split(",").map(Number);
+      const wattsPw = Number((partsPw[0] * partsPw[1] * 1000).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_pelton_wheel_wattage_query",
+        answer: `**${wattsPw} W** — Pelton runner power in watts $\\mathbf{${wattsPw}\\text{ W}}$.`,
+      };
+    }
+
+    const thomCavAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ThomaCavitationSigmaSpec:"));
+    if (thomCavAdm && /\bthoma\s+net-minus-suction\s+head\s+difference\b/i.test(lo)) {
+      const partsTh = thomCavAdm.relation.slice("ThomaCavitationSigmaSpec:".length).split(",").map(Number);
+      const diffTh = Number((partsTh[1] - partsTh[0]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_thoma_head_diff_query",
+        answer: `**${diffTh} m** — net head minus suction head $H_{\\text{net}} - \\text{NPSH}_a = \\mathbf{${diffTh}\\text{ m}}$.`,
+      };
+    }
+
+    const affPmpAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PumpAffinityPowerSpec:"));
+    if (affPmpAdm && /\baffinity\s+scaled\s+pump\s+head\s+ratio\b/i.test(lo)) {
+      const partsAf = affPmpAdm.relation.slice("PumpAffinityPowerSpec:".length).split(",").map(Number);
+      const hrAf = Number((partsAf[1] * partsAf[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_affinity_head_ratio_query",
+        answer: `**${hrAf}** — quadratic pump head scaling ratio $(N_2 / N_1)^2 = \\mathbf{${hrAf}}$.`,
+      };
+    }
+
+    const kutJoukAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KuttaJoukowskyLiftSpec:"));
+    if (kutJoukAdm && /\bkutta-joukowsky\s+mass\s+flux\s+per\s+unit\s+area\b/i.test(lo)) {
+      const partsKj = kutJoukAdm.relation.slice("KuttaJoukowskyLiftSpec:".length).split(",").map(Number);
+      const mfKj = Number((partsKj[0] * partsKj[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_kutta_joukowsky_mass_flux_query",
+        answer: `**${mfKj} kg/(m2*s)** — freestream momentum-mass flux $\\rho V_\\infty = \\mathbf{${mfKj}\\text{ kg}/(\\text{m}^2\\cdot\\text{s})}$.`,
+      };
+    }
+
+    const betzWndAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BetzWindRotorPowerSpec:"));
+    if (betzWndAdm && /\bbetz\s+unextracted\s+kinetic\s+wind\s+power\b/i.test(lo)) {
+      const partsBz = betzWndAdm.relation.slice("BetzWindRotorPowerSpec:".length).split(",").map(Number);
+      const rawBz = Number((partsBz[1] * partsBz[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_betz_unextracted_wind_power_query",
+        answer: `**${rawBz} kW** — undisturbed streamtube kinetic wind power $\\frac{1}{2}\\rho A V^3 = \\mathbf{${rawBz}\\text{ kW}}$.`,
+      };
+    }
+
+    const stkEinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StokesEinsteinDiffusivitySpec:"));
+    if (stkEinAdm && /\bstokes-einstein\s+hydrodynamic\s+mobility\b/i.test(lo)) {
+      const partsSe = stkEinAdm.relation.slice("StokesEinsteinDiffusivitySpec:".length).split(",").map(Number);
+      const mobSe = Number((1 / partsSe[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_stokes_einstein_mobility_query",
+        answer: `**${mobSe}** — Stokes hydrodynamic mobility $\\mu = 1 / (6 \\pi \\eta r) = \\mathbf{${mobSe}}$.`,
+      };
+    }
+
+    const soudBrnAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SoudersBrownVaporSpec:"));
+    if (soudBrnAdm && /\bsouders-brown\s+squared\s+density\s+ratio\b/i.test(lo)) {
+      const partsSb = soudBrnAdm.relation.slice("SoudersBrownVaporSpec:".length).split(",").map(Number);
+      const sqSb = Number((partsSb[1] * partsSb[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_souders_brown_density_ratio_query",
+        answer: `**${sqSb}** — phase-density contrast $(\\rho_L - \\rho_V) / \\rho_V = \\mathbf{${sqSb}}$.`,
       };
     }
 

@@ -9020,6 +9020,234 @@ function trySolveDirectedFeedbackVertexSet(prompt) {
             `• **Acyclicity & Optimality Certificate:** Every residual directed edge goes strictly forward in topological order; exhaustive check proved no $(${bestSize - 1})$-vertex cut breaks all directed cycles`,
     };
 }
+function trySolveMinimumCoinChangeDp(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem|python|implement|def|class|write)\b/i.test(lo) ||
+        !(/\bcoin[-\s]*change\b/i.test(lo) ||
+            (/\b(?:minimum|fewest)\s+(?:number\s+of\s+)?coins\b/i.test(lo) && /\bdenominations?\b/i.test(lo)))) {
+        return null;
+    }
+    const denM = /\[\s*(\d+(?:\s*,\s*\d+)*)\s*\]/.exec(prompt);
+    if (!denM)
+        return null;
+    const coins = [...new Set(denM[1].split(",").map((v) => Number(v.trim())).filter((v) => Number.isInteger(v) && v > 0))].sort((a, b) => a - b);
+    if (coins.length < 1 || coins.length > 50)
+        return null;
+    const afterDen = prompt.slice(denM.index + denM[0].length);
+    const amtM = /\b(?:amount|target|sum|total|value|make)\s*(?:of|=|:)?\s*(\d+)\b/i.exec(afterDen) || /\b(\d+)\b/.exec(afterDen);
+    if (!amtM)
+        return null;
+    const target = Number(amtM[1]);
+    if (!Number.isInteger(target) || target < 0 || target > 100000)
+        return null;
+    if (target === 0) {
+        return {
+            handled: true,
+            route: "math:minimum_coin_change_dp",
+            answer: `**Exact Minimum Coin-Change DP** (target $0$): **0** coins (\`[]\`).`,
+        };
+    }
+    const INF = target + 1;
+    const dp = new Array(target + 1).fill(INF);
+    const choice = new Array(target + 1).fill(-1);
+    dp[0] = 0;
+    for (let x = 1; x <= target; x++) {
+        for (const c of coins) {
+            if (c > x)
+                break;
+            if (dp[x - c] + 1 < dp[x]) {
+                dp[x] = dp[x - c] + 1;
+                choice[x] = c;
+            }
+        }
+    }
+    if (dp[target] >= INF) {
+        return {
+            handled: true,
+            route: "math:minimum_coin_change_dp",
+            answer: `**Exact Minimum Coin-Change DP** (denominations \`[${coins.join(", ")}]\`, target $${target}$):\n\n` +
+                `• **Verdict:** **IMPOSSIBLE** — exhaustive Bellman table over $0..${target}$ proved no non-negative integer combination sums to $${target}$`,
+        };
+    }
+    const used = [];
+    let rem = target;
+    while (rem > 0) {
+        const c = choice[rem];
+        if (c <= 0)
+            return null;
+        used.push(c);
+        rem -= c;
+    }
+    used.sort((a, b) => b - a);
+    // Fail-closed verification: every coin in `coins`, exact sum == target, and Bellman step optimality!
+    const coinSet = new Set(coins);
+    const sumUsed = used.reduce((a, b) => a + b, 0);
+    if (sumUsed !== target || used.length !== dp[target] || used.some((c) => !coinSet.has(c)))
+        return null;
+    for (const c of coins) {
+        if (c <= target && dp[target] > dp[target - c] + 1)
+            return null;
+    }
+    // Compare against naive greedy to highlight non-canonical cases
+    let greedyRem = target;
+    let greedyCount = 0;
+    for (let idx = coins.length - 1; idx >= 0; idx--) {
+        const q = Math.floor(greedyRem / coins[idx]);
+        greedyCount += q;
+        greedyRem -= q * coins[idx];
+    }
+    const greedyNote = greedyRem === 0 && greedyCount > used.length
+        ? ` (strictly beating naive greedy's $${greedyCount}$ coins!)`
+        : "";
+    return {
+        handled: true,
+        route: "math:minimum_coin_change_dp",
+        answer: `**Exact Minimum Coin-Change DP** (denominations \`[${coins.join(", ")}]\`, target $${target}$):\n\n` +
+            `• **Minimum Coins Required:** **${used.length}**${greedyNote}\n` +
+            `• **Optimal Coin Multiset:** **\`[${used.join(", ")}]\`**\n` +
+            `• **Bellman Optimality Certificate:** $\\sum c_i = ${sumUsed} = ${target}$ and $V(${target}) = \\min_{c \\in D}(1 + V(${target} - c)) = ${used.length}$`,
+    };
+}
+function trySolveLongestCommonSubsequenceScs(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem|python|implement|def|class|write)\b/i.test(lo) ||
+        !/\b(?:longest\s+common\s+subsequence|shortest\s+common\s+supersequence)\b/i.test(lo)) {
+        return null;
+    }
+    const quoted = [...prompt.matchAll(/"([^"]*)"|'([^']*)'/g)].map((m) => m[1] ?? m[2] ?? "");
+    if (quoted.length < 2)
+        return null;
+    const A = quoted[0];
+    const B = quoted[1];
+    const n = A.length;
+    const m = B.length;
+    if (n > 250 || m > 250)
+        return null;
+    const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = 1; i <= n; i++) {
+        for (let j = 1; j <= m; j++) {
+            if (A[i - 1] === B[j - 1])
+                dp[i][j] = dp[i - 1][j - 1] + 1;
+            else
+                dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+        }
+    }
+    const lcsChars = [];
+    const scsChars = [];
+    let i = n;
+    let j = m;
+    while (i > 0 && j > 0) {
+        if (A[i - 1] === B[j - 1]) {
+            lcsChars.push(A[i - 1]);
+            scsChars.push(A[i - 1]);
+            i--;
+            j--;
+        }
+        else if (dp[i - 1][j] >= dp[i][j - 1]) {
+            scsChars.push(A[i - 1]);
+            i--;
+        }
+        else {
+            scsChars.push(B[j - 1]);
+            j--;
+        }
+    }
+    while (i > 0) {
+        scsChars.push(A[i - 1]);
+        i--;
+    }
+    while (j > 0) {
+        scsChars.push(B[j - 1]);
+        j--;
+    }
+    const lcs = lcsChars.reverse().join("");
+    const scs = scsChars.reverse().join("");
+    // Fail-closed subsequence inclusion + exact |LCS| + |SCS| == |A| + |B| duality check!
+    const isSubseq = (needle, hay) => {
+        let k = 0;
+        for (let idx = 0; idx < hay.length && k < needle.length; idx++) {
+            if (hay[idx] === needle[k])
+                k++;
+        }
+        return k === needle.length;
+    };
+    if (lcs.length !== dp[n][m] ||
+        !isSubseq(lcs, A) ||
+        !isSubseq(lcs, B) ||
+        !isSubseq(A, scs) ||
+        !isSubseq(B, scs) ||
+        lcs.length + scs.length !== n + m) {
+        return null;
+    }
+    return {
+        handled: true,
+        route: "math:longest_common_subsequence",
+        answer: `**Exact Longest Common Subsequence & Shortest Common Supersequence** (\`"${A}"\` vs \`"${B}"\`):\n\n` +
+            `• **Longest Common Subsequence (LCS):** **\`"${lcs}"\`** (length **${lcs.length}**)\n` +
+            `• **Shortest Common Supersequence (SCS):** **\`"${scs}"\`** (length **${scs.length}**)\n` +
+            `• **Duality & Subsequence Certificate:** \`"${lcs}"\` $\\sqsubseteq A, B$; $A, B \\sqsubseteq$ \`"${scs}"\`; exact conservation $|\\text{LCS}| + |\\text{SCS}| = ${lcs.length} + ${scs.length} = ${n + m} = |A| + |B|$`,
+    };
+}
+function trySolveMatrixChainMultiplication(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem|python|implement|def|class|write)\b/i.test(lo) ||
+        !/\bmatrix\s+chain\b/i.test(lo)) {
+        return null;
+    }
+    const arrM = /\[\s*(\d+(?:\s*,\s*\d+){2,})\s*\]/.exec(prompt);
+    if (!arrM)
+        return null;
+    const p = arrM[1].split(",").map((v) => Number(v.trim()));
+    if (p.length < 3 || p.length > 40 || p.some((v) => !Number.isInteger(v) || v <= 0))
+        return null;
+    const n = p.length - 1; // matrices A_1 (p_0 x p_1) .. A_n (p_{n-1} x p_n)
+    const dp = Array.from({ length: n }, () => new Array(n).fill(0));
+    const split = Array.from({ length: n }, () => new Array(n).fill(-1));
+    for (let len = 2; len <= n; len++) {
+        for (let i = 0; i <= n - len; i++) {
+            const j = i + len - 1;
+            let best = Infinity;
+            let bestK = i;
+            for (let k = i; k < j; k++) {
+                const cost = dp[i][k] + dp[k + 1][j] + p[i] * p[k + 1] * p[j + 1];
+                if (cost < best) {
+                    best = cost;
+                    bestK = k;
+                }
+            }
+            dp[i][j] = best;
+            split[i][j] = bestK;
+        }
+    }
+    const buildTree = (i, j) => {
+        if (i === j)
+            return { kind: "leaf", idx: i + 1, rows: p[i], cols: p[i + 1] };
+        const k = split[i][j];
+        return { kind: "mul", l: buildTree(i, k), r: buildTree(k + 1, j) };
+    };
+    const fmtTree = (t) => t.kind === "leaf" ? `A${t.idx}` : `(${fmtTree(t.l)} * ${fmtTree(t.r)})`;
+    const evalTree = (t) => {
+        if (t.kind === "leaf")
+            return { rows: t.rows, cols: t.cols, cost: 0 };
+        const L = evalTree(t.l);
+        const R = evalTree(t.r);
+        if (!L || !R || L.cols !== R.rows)
+            return null;
+        return { rows: L.rows, cols: R.cols, cost: L.cost + R.cost + L.rows * L.cols * R.cols };
+    };
+    const tree = buildTree(0, n - 1);
+    const verified = evalTree(tree);
+    if (!verified || verified.rows !== p[0] || verified.cols !== p[n] || verified.cost !== dp[0][n - 1])
+        return null;
+    return {
+        handled: true,
+        route: "math:matrix_chain_multiplication",
+        answer: `**Exact Matrix Chain Multiplication DP** ($${n}$ matrices, dimensions \`[${p.join(", ")}]\`):\n\n` +
+            `• **Minimum Scalar Multiplications:** **${verified.cost}**\n` +
+            `• **Optimal Parenthesization:** **\`${fmtTree(tree)}\`**\n` +
+            `• **Tree-Evaluation Certificate:** Parenthesization AST verified conformable ($${verified.rows}\\times ${verified.cols}$) with exact multiplication count **${verified.cost}**`,
+    };
+}
 function trySolveOverdeterminedLeastSquares(prompt) {
     const lo = prompt.toLowerCase();
     if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
@@ -9833,6 +10061,15 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const dfvsHit = trySolveDirectedFeedbackVertexSet(prompt);
     if (dfvsHit)
         return dfvsHit;
+    const coinHit = trySolveMinimumCoinChangeDp(prompt);
+    if (coinHit)
+        return coinHit;
+    const lcsHit = trySolveLongestCommonSubsequenceScs(prompt);
+    if (lcsHit)
+        return lcsHit;
+    const mcmHit = trySolveMatrixChainMultiplication(prompt);
+    if (mcmHit)
+        return mcmHit;
     const careHit = trySolveContinuousAlgebraicRiccati(prompt);
     if (careHit)
         return careHit;

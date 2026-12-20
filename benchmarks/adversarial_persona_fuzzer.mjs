@@ -19495,6 +19495,48 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave311_316_consensus_580families_audit51",
+    category: "Epistemic (#569-#580 — CRITIC V77 & 1,228 TS TESTS!!) + Consensus Proofs + Code + Audit #51 (Waves 311-316)",
+    turns: [
+      {
+        prompt: "find the exact minimum number of coins and coin multiset from denominations [1, 3, 4] needed to make target amount 6",
+        mustMatch: /\*\*2\*\*/,
+      },
+      {
+        prompt: 'find the exact longest common subsequence and shortest common supersequence of strings "AGGTAB" and "GXTXAYB"',
+        mustMatch: /GTAB/,
+      },
+      {
+        prompt: "find the exact minimum scalar multiplications and optimal parenthesization for matrix chain dimensions [10, 30, 5, 60]",
+        mustMatch: /\*\*4500\*\*/,
+      },
+      {
+        prompt:
+          "Ingest and audit: A vertical Souders-Brown vapor-liquid separator drum has Souders-Brown K factor 0.12 m/s and root liquid-vapor density ratio 25. Souders-Brown allowable vapor speed is 4.8.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Souders-Brown allowable vapor speed is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Souders-Brown squared density ratio?", mustMatch: /\*\*625\*\*/ },
+      { prompt: "prove Fischer-Lynch-Paterson FLP asynchronous consensus impossibility", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove FLP impossibility forbids Ben-Or randomized consensus", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Goldreich-Levin's universal hard-core predicate theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Goldreich-Levin shows the fixed first bit x_1 is a universal hard-core bit", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `LamportMatternVectorClockDag` in Python",
+        mustMatch: /class LamportMatternVectorClockDag/,
+        pyAssert: "vc = LamportMatternVectorClockDag(2); a = vc.send_event(0); b = vc.local_event(1); assert LamportMatternVectorClockDag.is_concurrent(a, b)",
+      },
+      {
+        prompt: "add `verify_vector_clock_exact_poset_isomorphism()` to LamportMatternVectorClockDag",
+        mustMatch: /def verify_vector_clock_exact_poset_isomorphism/,
+        pyAssert: "assert verify_vector_clock_exact_poset_isomorphism() is True",
+      },
+      { prompt: "how does Linux `zswap_same_filled_pages_enabled` store constant 64-bit pages at zero pool bytes?", mustMatch: /same_filled_pages_enabled/ },
+      { prompt: "how does PostgreSQL `synchronized_standby_slots` prevent missing CDC events across logical slot failover?", mustMatch: /synchronized_standby_slots/ },
+      { prompt: "how does `SliceGPT` exploit RMSNorm orthogonal computational invariance to shrink dense matrices?", mustMatch: /SliceGPT/ },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

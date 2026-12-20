@@ -5381,6 +5381,157 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\bgauckler-manning\s+channel\s+speed\b/i.test(lo)) {
+        const rM = /\btwo-thirds\s+hydraulic-radius\s+power\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const sM = /\bsquare-root\s+bed\s+slope\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const nM = /\bmanning\s+roughness\s+n\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (rM && sM && nM) {
+            const gmv = Number(((Number(rM[1]) * Number(sM[1])) / Number(nM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:gauckler_manning_channel_speed",
+                answer: `Analyzing **Gauckler–Manning Open-Channel Velocity**:\n\n• **Channel Speed ($V$):** **${gmv} m/s**`,
+            };
+        }
+    }
+    if (/\bbelanger\s+conjugate\s+sequent\s+depth\b/i.test(lo)) {
+        const yM = /\bupstream\s+depth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const fM = /\bupstream\s+froude\s+number\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (yM && fM) {
+            const fr = Number(fM[1]);
+            const bjv = Number((0.5 * Number(yM[1]) * (Math.sqrt(1 + 8 * fr * fr) - 1)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:belanger_conjugate_sequent_depth",
+                answer: `Analyzing **Bélanger Hydraulic Jump Sequent Depth**:\n\n• **Sequent Depth ($y_2$):** **${bjv} m**`,
+            };
+        }
+    }
+    if (/\blevenspiel\s+cstr\s+fractional\s+conversion\b/i.test(lo)) {
+        const kM = /\bfirst-order\s+rate\s+constant\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        const tM = /\breactor\s+space\s+time\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        if (kM && tM) {
+            const da = Number(kM[1]) * Number(tM[1]);
+            const lvv = Number((da / (1 + da)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:levenspiel_cstr_fractional_conversion",
+                answer: `Analyzing **Levenspiel First-Order CSTR Fractional Conversion**:\n\n• **Conversion ($X$):** **${lvv}**`,
+            };
+        }
+    }
+    if (/\brankine\s+active\s+lateral\s+pressure\b/i.test(lo)) {
+        const sM = /\bvertical\s+overburden\s+stress\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        const kM = /\bactive\s+earth-pressure\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (sM && kM) {
+            const rkv = Number((Number(sM[1]) * Number(kM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:rankine_active_lateral_pressure",
+                answer: `Analyzing **Rankine Active Lateral Earth Pressure**:\n\n• **Active Lateral Pressure ($\\sigma_a$):** **${rkv} kPa**`,
+            };
+        }
+    }
+    if (/\beuler\s+turbomachine\s+theoretical\s+head\b/i.test(lo)) {
+        const uM = /\bblade\s+tip\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const vM = /\bexit\s+tangential\s+whirl\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const gM = /\bgravity\s+(\d+(?:\.\d+)?)\s*m\/s2\b/i.exec(prompt);
+        if (uM && vM && gM) {
+            const etv = Number(((Number(uM[1]) * Number(vM[1])) / Number(gM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:euler_turbomachine_theoretical_head",
+                answer: `Analyzing **Euler Turbomachine Theoretical Impeller Head**:\n\n• **Theoretical Head ($H_e$):** **${etv} m**`,
+            };
+        }
+    }
+    if (/\bpelton\s+wheel\s+shaft\s+power\b/i.test(lo)) {
+        const mM = /\bmomentum\s+flux\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const dM = /\bbucket\s+deflection\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (mM && dM) {
+            const pwv = Number((Number(mM[1]) * Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:pelton_wheel_shaft_power",
+                answer: `Analyzing **Pelton Impulse Waterwheel Shaft Power**:\n\n• **Shaft Power ($P$):** **${pwv} kW**`,
+            };
+        }
+    }
+    if (/\bthoma\s+cavitation\s+parameter\b/i.test(lo)) {
+        const nM = /\bavailable\s+net\s+positive\s+suction\s+head\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const hM = /\bnet\s+turbine\s+head\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (nM && hM) {
+            const thv = Number((Number(nM[1]) / Number(hM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:thoma_cavitation_parameter",
+                answer: `Analyzing **Thoma Hydro-Turbine Cavitation Parameter**:\n\n• **Thoma Sigma ($\\sigma$):** **${thv}**`,
+            };
+        }
+    }
+    if (/\baffinity\s+scaled\s+pump\s+power\b/i.test(lo)) {
+        const pM = /\bbaseline\s+shaft\s+power\s+(\d+(?:\.\d+)?)\s*kw\b/i.exec(prompt);
+        const rM = /\bimpeller\s+speed\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (pM && rM) {
+            const r = Number(rM[1]);
+            const afv = Number((Number(pM[1]) * r * r * r).toFixed(4));
+            return {
+                handled: true,
+                route: "general:affinity_scaled_pump_power",
+                answer: `Analyzing **Centrifugal Pump Cubic Affinity Power**:\n\n• **Scaled Power ($P_2$):** **${afv} kW**`,
+            };
+        }
+    }
+    if (/\bkutta-joukowsky\s+lift\s+per\s+span\b/i.test(lo)) {
+        const rM = /\bfreestream\s+air\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const vM = /\bflight\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const gM = /\bbound\s+circulation\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+        if (rM && vM && gM) {
+            const kjv = Number((Number(rM[1]) * Number(vM[1]) * Number(gM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:kutta_joukowsky_lift_per_span",
+                answer: `Analyzing **Kutta–Joukowsky Circulation Lift per Unit Span**:\n\n• **Lift per Span ($L'$):** **${kjv} N/m**`,
+            };
+        }
+    }
+    if (/\bbetz\s+wind\s+power\s+limit\b/i.test(lo)) {
+        const cM = /\bbetz\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const kM = /\bhalf-density-area-kilowatt\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const vM = /\bcubed\s+wind\s+speed\s+(\d+(?:\.\d+)?)\s*m3\/s3\b/i.exec(prompt);
+        if (cM && kM && vM) {
+            const bzv = Number((Number(cM[1]) * Number(kM[1]) * Number(vM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:betz_wind_power_limit",
+                answer: `Analyzing **Betz Wind Rotor Extractable Power Limit**:\n\n• **Betz Power ($P_{\\text{Betz}}$):** **${bzv} kW**`,
+            };
+        }
+    }
+    if (/\bstokes-einstein\s+particle\s+diffusivity\b/i.test(lo)) {
+        const nM = /\bthermal\s+energy\s+numerator\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const dM = /\bsix-pi-viscosity-radius\s+denominator\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (nM && dM) {
+            const sev = Number((Number(nM[1]) / Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:stokes_einstein_particle_diffusivity",
+                answer: `Analyzing **Stokes–Einstein Brownian Nanoparticle Diffusivity**:\n\n• **Diffusivity ($D$):** **${sev}**`,
+            };
+        }
+    }
+    if (/\bsouders-brown\s+allowable\s+vapor\s+speed\b/i.test(lo)) {
+        const kM = /\bsouders-brown\s+k\s+factor\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const rM = /\broot\s+liquid-vapor\s+density\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (kM && rM) {
+            const sbv = Number((Number(kM[1]) * Number(rM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:souders_brown_allowable_vapor_speed",
+                answer: `Analyzing **Souders–Brown Separator Allowable Vapor Velocity**:\n\n• **Allowable Vapor Speed ($V_{\\max}$):** **${sbv} m/s**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

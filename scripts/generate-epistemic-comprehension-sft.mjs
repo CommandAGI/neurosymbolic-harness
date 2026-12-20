@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 53960;
+  const totalFamilies = 55100;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 568;
+    const kind = i % 580;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5843,6 +5843,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W305_310_SFT[kind - 556];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 568 && kind <= 579) {
+      const W311_316_SFT = [
+        [
+          "A concrete Gauckler-Manning floodway channel has two-thirds hydraulic-radius power 1.5, square-root bed slope 0.04, and Manning roughness n 0.015. Gauckler-Manning channel speed is 6.5.",
+          "Gauckler-Manning channel speed is 4",
+          "gauckler_manning_channel_speed_and_repair",
+        ],
+        [
+          "A stilling-basin Belanger hydraulic jump has upstream depth 0.5 m and upstream Froude number 6. Belanger conjugate sequent depth is 6.2.",
+          "Belanger conjugate sequent depth is 4",
+          "belanger_conjugate_sequent_depth_and_repair",
+        ],
+        [
+          "An isothermal Levenspiel CSTR mixed tank has first-order rate constant 0.75 1/s and reactor space time 4 s. Levenspiel CSTR fractional conversion is 0.92.",
+          "Levenspiel CSTR fractional conversion is 0.75",
+          "levenspiel_cstr_fractional_conversion_and_repair",
+        ],
+        [
+          "A cohesionless Rankine retaining backfill has vertical overburden stress 125 kPa and active earth-pressure coefficient 0.32. Rankine active lateral pressure is 58.4.",
+          "Rankine active lateral pressure is 40",
+          "rankine_active_lateral_pressure_and_repair",
+        ],
+        [
+          "A radial Euler centrifugal pump impeller has blade tip speed 20 m/s, exit tangential whirl speed 14.7 m/s, and gravity 9.8 m/s2. Euler turbomachine theoretical head is 44.",
+          "Euler turbomachine theoretical head is 30",
+          "euler_turbomachine_theoretical_head_and_repair",
+        ],
+        [
+          "A high-head Pelton impulse waterwheel has momentum flux factor 0.75 and bucket deflection speed 32 m/s. Pelton wheel shaft power is 35.",
+          "Pelton wheel shaft power is 24",
+          "pelton_wheel_shaft_power_and_repair",
+        ],
+        [
+          "A Francis-style Thoma hydro-turbine runner has available net positive suction head 9 m and net turbine head 60 m. Thoma cavitation parameter is 0.28.",
+          "Thoma cavitation parameter is 0.15",
+          "thoma_cavitation_parameter_and_repair",
+        ],
+        [
+          "A variable-speed Affinity centrifugal coolant pump has baseline shaft power 16 kW and impeller speed ratio 1.5. Affinity scaled pump power is 76.",
+          "Affinity scaled pump power is 54",
+          "affinity_scaled_pump_power_and_repair",
+        ],
+        [
+          "An inviscid Kutta-Joukowsky lifting airfoil vortex has freestream air density 1.2 kg/m3, flight speed 50 m/s, and bound circulation 8 m2/s. Kutta-Joukowsky lift per span is 640.",
+          "Kutta-Joukowsky lift per span is 480",
+          "kutta_joukowsky_lift_per_span_and_repair",
+        ],
+        [
+          "An ideal Betz horizontal-axis wind rotor has Betz coefficient 0.59, half-density-area-kilowatt factor 0.2, and cubed wind speed 1000 m3/s3. Betz wind power limit is 165.",
+          "Betz wind power limit is 118",
+          "betz_wind_power_limit_and_repair",
+        ],
+        [
+          "A Brownian Stokes-Einstein colloidal nanoparticle suspension has thermal energy numerator 24 and six-pi-viscosity-radius denominator 8. Stokes-Einstein particle diffusivity is 6.8.",
+          "Stokes-Einstein particle diffusivity is 3",
+          "stokes_einstein_particle_diffusivity_and_repair",
+        ],
+        [
+          "A vertical Souders-Brown vapor-liquid separator drum has Souders-Brown K factor 0.12 m/s and root liquid-vapor density ratio 25. Souders-Brown allowable vapor speed is 4.8.",
+          "Souders-Brown allowable vapor speed is 3",
+          "souders_brown_allowable_vapor_speed_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W311_316_SFT[kind - 568];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

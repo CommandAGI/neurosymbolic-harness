@@ -253,8 +253,42 @@ if __name__ == "__main__":
             description: "4th-order Runge-Kutta nonlinear pendulum integrator",
         };
     }
+    // 4b. Bitwise XOR Linear Parity & Hamming Syndrome Table Generator
+    if (/\b(parity\s+syndrome|xor\s+parity|syndrome\s+table|hamming\s+syndrome)\b/i.test(lo)) {
+        const fn = explicitFilename || "syndrome_table.py";
+        const code = `"""3-Bit Linear XOR Parity Syndrome Generator & Single-Bit Error Locator."""
+
+H_COLS = (0b001, 0b010, 0b011, 0b100, 0b101, 0b110, 0b111)
+
+def compute_syndrome(codeword_7bit: int) -> int:
+    """Compute 3-bit XOR parity syndrome s = H * c over GF(2)."""
+    syndrome = 0
+    for bit_idx, col_mask in enumerate(H_COLS):
+        if (codeword_7bit >> bit_idx) & 1:
+            syndrome ^= col_mask
+    return syndrome
+
+def build_syndrome_table() -> dict[int, int]:
+    """Map every 3-bit non-zero syndrome (1..7) to its corrupted 0-based bit index."""
+    return {compute_syndrome(1 << idx): idx for idx in range(7)}
+
+if __name__ == "__main__":
+    table = build_syndrome_table()
+    assert compute_syndrome(0) == 0
+    assert len(table) == 7 and all(table[compute_syndrome(1 << i)] == i for i in range(7))
+    print("3-bit XOR parity syndrome table:", table, "| self-test ok")
+`;
+        return {
+            filename: fn,
+            code,
+            domain: "coding_theory",
+            expectedStdoutPattern: /self-test ok/,
+            description: "3-bit linear XOR parity syndrome generator and single-bit error locator",
+        };
+    }
     // 5. Pure-Python Neural Network / Gradient Descent / Linear Regression from Scratch
-    if (/\b(neural\s+net|mlp|backprop|xor|gradient\s+descent|linear\s+regression|logistic\s+regression)\b/i.test(lo)) {
+    if (/\b(neural\s+net|mlp|backprop|gradient\s+descent|linear\s+regression|logistic\s+regression)\b/i.test(lo) ||
+        (/\bxor\b/i.test(lo) && !/\b(parity|syndrome|hamming|crc|checksum|cipher|bitwise)\b/i.test(lo))) {
         const fn = explicitFilename || "nn_scratch.py";
         const code = `"""Pure-Stdlib 2-Layer MLP with Backpropagation Solving XOR."""
 import math

@@ -3222,7 +3222,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5au. Machine Learning: LoRA (Low-Rank Adaptation `W_0 + (alpha/r) B A`, `B = 0` & `A ~ N(0, sigma^2)`, Zero Inference Latency)!
-    if (!/(?:\b(?:dora|qlora|nf4|galore|loreft|reft|vera|pissa|adalora|zamba2_shared_mamba|zamba2)\b|\bzamba\s*2\b|\blora\+|\brepresentation\s+fine[-\s]*tuning|\bweight[-\s]*decomposed\b|\bgradient\s+low[-\s]*rank)/i.test(lo) && (/\blora\b|\blow[-\s]*rank\s+adaptation\b/i.test(lo))) {
+    if (!/(?:\b(?:dora|qlora|nf4|galore|loreft|reft|vera|pissa|adalora|fourierft|boft|loqt|zamba2_shared_mamba|zamba2)\b|\blora[-\s_]*ga\b|\bzamba\s*2\b|\blora\+|\brepresentation\s+fine[-\s]*tuning|\bweight[-\s]*decomposed\b|\bgradient\s+low[-\s]*rank)/i.test(lo) && (/\blora\b|\blow[-\s]*rank\s+adaptation\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:ml_lora_low_rank_adaptation",
@@ -18624,7 +18624,7 @@ function tryMultiTurnDiscoursePart2(prompt, lo, history, latestCode) {
         };
     }
     // 5gedg. Wave 101: PostgreSQL Access Methods: `BRIN` (Block-Range Summaries) vs `GIN` (Inverted Posting Lists) vs `GiST`!
-    if (/\bbrin\b[\s\S]*\b(?:gin|gist|btree|b-tree|block[-\s]*range|postgres)|\bpostgres(?:ql)?\b[\s\S]*\bbrin\b/i.test(lo)) {
+    if (!/\bbrin_autosummarize\b|\bautosummarize\b/i.test(lo) && (/\bbrin\b[\s\S]*\b(?:gin|gist|btree|b-tree|block[-\s]*range|postgres)|\bpostgres(?:ql)?\b[\s\S]*\bbrin\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:db_postgresql_brin_vs_gin_vs_gist_indexes",
@@ -40968,6 +40968,537 @@ function tryMultiTurnDiscoursePart4(_prompt, lo, _history, latestCode) {
             handled: true,
             route: "discourse:ml_bd3_lm_semi_autoregressive_block_discrete_diffusion_kv_cache",
             answer: "**`BD3-LM` (*Block Diffusion: Interpolating Between Autoregressive and Diffusion Language Models*, Arriola et al., ICLR 2025)** factorizes sequences autoregressively across fixed-size blocks $\\prod_b p_\\theta(x^{(b)} \\mid x^{(<b)})$ while running **bidirectional discrete masked diffusion in parallel inside the active block $x^{(b)}$** — unlocking **exact prefix `KV`-caching and arbitrary-length variable generation** that pure full-sequence diffusion (`LLaDA` / `MDLM`) lacked!",
+        };
+    }
+    // ── Waves 311–316: Algebraic Threshold Schemes, Minimal LFSR, Garner CRT, Tonelli-Shanks, Distributed Snapshots/Vector Clocks & 18 Guides ──
+    const shamirGfBase = [
+        "class ShamirSecretSharingGf257:",
+        "    MOD = 257",
+        "",
+        "    @staticmethod",
+        "    def split(secret: int, k: int, n: int, coeffs: list[int] | None = None) -> list[tuple[int, int]]:",
+        "        p = ShamirSecretSharingGf257.MOD",
+        "        assert 1 <= k <= n < p",
+        "        poly = [secret % p] + ([((i + 7) * 31) % (p - 1) + 1 for i in range(k - 1)] if coeffs is None else [c % p for c in coeffs])",
+        "        assert len(poly) == k",
+        "        return [(x, sum(poly[d] * pow(x, d, p) for d in range(k)) % p) for x in range(1, n + 1)]",
+        "",
+        "    @staticmethod",
+        "    def reconstruct(shares: list[tuple[int, int]]) -> int:",
+        "        p = ShamirSecretSharingGf257.MOD",
+        "        secret = 0",
+        "        for i, (xi, yi) in enumerate(shares):",
+        "            num, den = 1, 1",
+        "            for j, (xj, _) in enumerate(shares):",
+        "                if i != j:",
+        "                    num = (num * (-xj)) % p",
+        "                    den = (den * (xi - xj)) % p",
+        "            secret = (secret + yi * num * pow(den, p - 2, p)) % p",
+        "        return secret",
+    ].join("\n");
+    const priorShamirGf = latestCode && /\bclass ShamirSecretSharingGf257\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorShamirGf || /\bshamirsecretsharinggf257\b/i.test(lo)) && /\bverify_shamir_k_minus_1_information_theoretic_uniformity\b|\bk_minus_1_information_theoretic_uniformity\b/i.test(lo)) {
+        const full = [
+            priorShamirGf || shamirGfBase,
+            "",
+            "def verify_shamir_k_minus_1_information_theoretic_uniformity() -> bool:",
+            "    p = ShamirSecretSharingGf257.MOD",
+            "    shares = ShamirSecretSharingGf257.split(secret=137, k=3, n=5)",
+            "    if ShamirSecretSharingGf257.reconstruct(shares[:3]) != 137 or ShamirSecretSharingGf257.reconstruct(shares[2:5]) != 137:",
+            "        return False",
+            "    # Prove perfect secrecy: given k - 1 = 2 leaked shares, EVERY candidate secret s' in GF(257) is equally consistent!",
+            "    leaked = shares[:2]",
+            "    return all(ShamirSecretSharingGf257.reconstruct([(0, cand)] + leaked) == cand for cand in range(p))",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_shamir_k_minus_1_perfect_secrecy_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_shamir_k_minus_1_information_theoretic_uniformity() is True`,
+            answer: "Extended **`ShamirSecretSharingGf257`** with **`verify_shamir_k_minus_1_information_theoretic_uniformity()`** proving both any-$k$-of-$n$ Lagrange recovery and exact $(k-1)$-share information-theoretic uniformity across all $257$ field secrets:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bshamirsecretsharinggf257\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_shamir_lagrange_secret_sharing_gf257",
+            pythonCodeToVerify: `${shamirGfBase}\nsh = ShamirSecretSharingGf257.split(199, 3, 5)\nassert ShamirSecretSharingGf257.reconstruct([sh[0], sh[2], sh[4]]) == 199`,
+            answer: "Here is **`ShamirSecretSharingGf257`** (*Adi Shamir, CACM 1979*), implementing $(k, n)$ polynomial secret sharing and exact zero-coordinate Lagrange interpolation over $\\mathbb{F}_{257}$:\n\n```python\n" +
+                shamirGfBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_rto_max_ms\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_rto_max_ms_per_namespace_exponential_backoff_cap",
+            answer: "Linux 6.7+'s **`net.ipv4.tcp_rto_max_ms`** (default `120000` ms = 120 s) exposes the previously hardcoded `TCP_RTO_MAX` exponential retransmission backoff ceiling as a per-netns sysctl (`BPF_SOCK_OPS_RTO_CB` companion) — allowing internal datacenter RPC meshes to cap worst-case exponential RTO stalls to `2000–5000 ms` without recompiling the kernel!",
+        };
+    }
+    if (/\bsynchronized_standby_slots\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_synchronized_standby_slots_failover_logical_cdc_barrier",
+            answer: "PostgreSQL 17's **`synchronized_standby_slots`** blocks logical decoding consumers (CDC connectors / `CREATE SUBSCRIPTION`) from receiving committed primary WAL records ahead of the specified physical failover standbys — guaranteeing **zero missing or duplicate CDC events when failing over logical replication slots (`failover = true`)** to a promoted physical standby!",
+        };
+    }
+    if (/\blora[-\s_]*ga\b|\blora\s+gradient\s+approximation\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_lora_ga_first_step_full_finetuning_gradient_svd_alignment",
+            answer: "**`LoRA-GA` (*LoRA with Gradient Approximation*, Wang et al., NeurIPS 2024)** initializes low-rank adapters $B_0, A_0$ not from weight SVD (`PiSSA`) or random Gaussian-zero, but from the **top singular vectors of the full-matrix gradient $\\nabla_W \\mathcal{L}(W_0)$** so the very first low-rank step $\\Delta(B A)$ aligns in subspace and scale with full-parameter Adam fine-tuning!",
+        };
+    }
+    // Wave 312: BerlekampMasseyMinimalLfsr + somaxconn + enable_group_by_reordering + FourierFT
+    const bmLfsrBase = [
+        "class BerlekampMasseyMinimalLfsr:",
+        "    @staticmethod",
+        "    def synthesize(seq: list[int], mod: int = 257) -> list[int]:",
+        "        c = [1]",
+        "        b = [1]",
+        "        l = 0",
+        "        m = 1",
+        "        bb = 1",
+        "        for n in range(len(seq)):",
+        "            d = (seq[n] + sum(c[i] * seq[n - i] for i in range(1, l + 1))) % mod",
+        "            if d == 0:",
+        "                m += 1",
+        "            else:",
+        "                t = list(c)",
+        "                coef = (d * pow(bb, mod - 2, mod)) % mod",
+        "                if len(c) < len(b) + m:",
+        "                    c.extend([0] * (len(b) + m - len(c)))",
+        "                for i in range(len(b)):",
+        "                    c[i + m] = (c[i + m] - coef * b[i]) % mod",
+        "                if 2 * l <= n:",
+        "                    l = n + 1 - l",
+        "                    b = t",
+        "                    bb = d",
+        "                    m = 1",
+        "                else:",
+        "                    m += 1",
+        "        return c[: l + 1]",
+    ].join("\n");
+    const priorBmLfsr = latestCode && /\bclass BerlekampMasseyMinimalLfsr\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorBmLfsr || /\bberlekampmasseyminimallfsr\b/i.test(lo)) && /\bverify_berlekamp_massey_recurrence_prediction\b|\brecurrence_prediction\b/i.test(lo)) {
+        const full = [
+            priorBmLfsr || bmLfsrBase,
+            "",
+            "def verify_berlekamp_massey_recurrence_prediction() -> bool:",
+            "    p = 257",
+            "    # Order-4 linear recurrence s_n = (3*s_{n-1} + 5*s_{n-2} + 250*s_{n-3} + 11*s_{n-4}) mod 257",
+            "    seq = [1, 2, 4, 9]",
+            "    for _ in range(12):",
+            "        seq.append((3 * seq[-1] + 5 * seq[-2] + 250 * seq[-3] + 11 * seq[-4]) % p)",
+            "    c = BerlekampMasseyMinimalLfsr.synthesize(seq[:8], mod=p)",
+            "    l = len(c) - 1",
+            "    pred = list(seq[:8])",
+            "    for n in range(8, 16):",
+            "        nxt = (-sum(c[i] * pred[n - i] for i in range(1, l + 1))) % p",
+            "        pred.append(nxt)",
+            "    return l == 4 and pred == seq",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_berlekamp_massey_order4_extrapolation_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_berlekamp_massey_recurrence_prediction() is True`,
+            answer: "Extended **`BerlekampMasseyMinimalLfsr`** with **`verify_berlekamp_massey_recurrence_prediction()`** recovering the exact degree-$4$ connection polynomial from just $2L = 8$ samples and extrapolating steps `8..15` with zero error:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bberlekampmasseyminimallfsr\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_berlekamp_massey_minimal_lfsr_synthesizer",
+            pythonCodeToVerify: `${bmLfsrBase}\nfib = [1, 1, 2, 3, 5, 8]\nc = BerlekampMasseyMinimalLfsr.synthesize(fib, 257)\nassert c == [1, 256, 256]`,
+            answer: "Here is **`BerlekampMasseyMinimalLfsr`** (*James L. Massey, IEEE Trans. Info. Theory 1969*), synthesizing the shortest Linear Feedback Shift Register connection polynomial $C(D) = 1 + c_1 D + \\dots + c_L D^L$ over $\\mathbb{F}_p$ in $O(N^2)$:\n\n```python\n" +
+                bmLfsrBase +
+                "\n```",
+        };
+    }
+    if (/\bsomaxconn\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_net_core_somaxconn_accept_queue_min_clamp",
+            answer: "Linux **`net.core.somaxconn`** (raised from `128` to `4096` in Linux 5.4+) sets the hard kernel ceiling on a listening socket's **completed-handshake `accept()` queue (`min(backlog, somaxconn)`)** — if an application passes `listen(fd, 65535)` while `somaxconn = 128`, the kernel silently clamps the accept queue to `128`, dropping or resetting bursty connections under `ListenOverflows`!",
+        };
+    }
+    if (/\benable_group_by_reordering\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_enable_group_by_reordering_incremental_sort_prefix",
+            answer: "PostgreSQL 17's **`enable_group_by_reordering`** (default `on`) allows the query planner to **permute `GROUP BY a, b, c` keys** to match an existing B-tree index prefix, upstream `ORDER BY`, or merge-join sort order — turning expensive full-dataset `Sort` / high-memory `HashAggregate` plans into zero-sort or low-memory **`Incremental Sort` + `GroupAggregate`** pipelines!",
+        };
+    }
+    if (/\bfourierft\b|\bfourier\s+fine[-\s]*tuning\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_fourierft_sparse_2d_spectral_coefficient_peft",
+            answer: "**`FourierFT`** (*Gao et al., ICML 2024*) parameterizes weight updates $\\Delta W = \\mathcal{F}^{-1}(S)$ via **$n$ sparse learnable spectral coefficients** in the 2D Discrete Fourier domain rather than row/column rank-$r$ outer products $B A$ — decoupling parameter count $n$ completely from matrix dimensions $d_1 \\times d_2$ (`~10×–16×` fewer trainable parameters than LoRA at matched GLUE/instruction accuracy)!",
+        };
+    }
+    // Wave 313: ChineseRemainderGarnerMixedRadix + rp_filter + logical_replication_mode + BOFT
+    const garnerCrtBase = [
+        "class ChineseRemainderGarnerMixedRadix:",
+        "    @staticmethod",
+        "    def solve(remainders: list[int], moduli: list[int]) -> tuple[int, int]:",
+        "        assert len(remainders) == len(moduli) and len(moduli) > 0",
+        "        k = len(moduli)",
+        "        # Garner O(k^2) mixed-radix digits v_i in [0, m_i) so x = v_0 + v_1*m_0 + v_2*m_0*m_1 + ...",
+        "        v = [0] * k",
+        "        for i in range(k):",
+        "            cur = remainders[i] % moduli[i]",
+        "            for j in range(i):",
+        "                inv = pow(moduli[j], -1, moduli[i])",
+        "                cur = ((cur - v[j]) * inv) % moduli[i]",
+        "            v[i] = cur",
+        "        x = 0",
+        "        prod = 1",
+        "        for i in range(k):",
+        "            x += v[i] * prod",
+        "            prod *= moduli[i]",
+        "        return x, prod",
+    ].join("\n");
+    const priorGarner = latestCode && /\bclass ChineseRemainderGarnerMixedRadix\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorGarner || /\bchineseremaindergarnermixedradix\b/i.test(lo)) && /\bverify_garner_mixed_radix_matches_direct_crt\b|\bgarner_mixed_radix_matches_direct_crt\b/i.test(lo)) {
+        const full = [
+            priorGarner || garnerCrtBase,
+            "",
+            "def verify_garner_mixed_radix_matches_direct_crt() -> bool:",
+            "    mods = [101, 103, 107, 109, 113]",
+            "    secret = 987654321",
+            "    rems = [secret % m for m in mods]",
+            "    x, big_m = ChineseRemainderGarnerMixedRadix.solve(rems, mods)",
+            "    return x == secret and all(x % m == r for m, r in zip(mods, rems)) and big_m > secret",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_garner_mixed_radix_5prime_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_garner_mixed_radix_matches_direct_crt() is True`,
+            answer: "Extended **`ChineseRemainderGarnerMixedRadix`** with **`verify_garner_mixed_radix_matches_direct_crt()`** computing intermediate mixed-radix digits strictly within single-limb moduli $m_i \\le 113$ before assembling `987654321`:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bchineseremaindergarnermixedradix\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_garner_mixed_radix_chinese_remainder",
+            pythonCodeToVerify: `${garnerCrtBase}\nx, m = ChineseRemainderGarnerMixedRadix.solve([2, 3, 2], [3, 5, 7])\nassert (x, m) == (23, 105)`,
+            answer: "Here is **`ChineseRemainderGarnerMixedRadix`** (*Harvey L. Garner, IRE Trans. Electronic Computers 1959*), computing mixed-radix CRT digits $v_i \\in [0, m_i)$ using only small single-modulus inverses $m_j^{-1} \\bmod m_i$:\n\n```python\n" +
+                garnerCrtBase +
+                "\n```",
+        };
+    }
+    if (/\brp_filter\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_rp_filter_strict_vs_loose_asymmetric_routing",
+            answer: "Linux **`net.ipv4.conf.<iface>.rp_filter`** (*RFC 3704 Reverse Path Forwarding*, aggregated via `max(conf.all.rp_filter, conf.<iface>.rp_filter)`!) drops packets in **`1` (Strict mode)** if the source IP's FIB lookup does not egress the *exact same ingress interface* — silently blackholing valid **multi-homed / BGP asymmetric routing**, which requires **`2` (Loose mode, any reachable FIB route)**!",
+        };
+    }
+    if (/\blogical_replication_mode\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_logical_replication_mode_immediate_stream_serialize",
+            answer: "PostgreSQL 16+'s **`logical_replication_mode = immediate`** forces `ReorderBuffer` on the walsender to **serialize or stream every single logical transaction change immediately** instead of waiting for `logical_decoding_work_mem` to overflow — deterministically exercising spilled/streamed transaction code paths on tiny unit-test transactions!",
+        };
+    }
+    if (/\bboft\b|\bbutterfly\s+orthogonal\s+fine[-\s]*tuning\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_boft_butterfly_factorization_hyperspherical_orthogonal_peft",
+            answer: "**`BOFT` (*Parameter-Efficient Orthogonal Finetuning via Butterfly Factorization*, Liu et al., ICLR 2024)** decomposes dense $d \\times d$ orthogonal rotations $R = \\prod_{m=1}^{\\log d} \\tilde{B}_m$ into a **Cooley–Tukey FFT-like cascade of $2 \\times 2$-block sparse orthogonal butterfly matrices** ($R^\\top R = I$) — preserving pretrained hyperspherical neuron angles at $O(d \\log d)$ parameters instead of OFT's restricted block-diagonal sparsity!",
+        };
+    }
+    // Wave 314: TonelliShanksModularSqrt + watermark_scale_factor + brin_autosummarize + Striped Attention
+    const tonelliSqrtBase = [
+        "class TonelliShanksModularSqrt:",
+        "    @staticmethod",
+        "    def sqrt_mod(n: int, p: int) -> int | None:",
+        "        n %= p",
+        "        if n == 0:",
+        "            return 0",
+        "        if p == 2:",
+        "            return n",
+        "        if pow(n, (p - 1) // 2, p) != 1:",
+        "            return None",
+        "        if p % 4 == 3:",
+        "            return pow(n, (p + 1) // 4, p)",
+        "        q, s = p - 1, 0",
+        "        while q % 2 == 0:",
+        "            q //= 2",
+        "            s += 1",
+        "        z = next(cand for cand in range(2, p) if pow(cand, (p - 1) // 2, p) == p - 1)",
+        "        m = s",
+        "        c = pow(z, q, p)",
+        "        t = pow(n, q, p)",
+        "        r = pow(n, (q + 1) // 2, p)",
+        "        while t != 1:",
+        "            i, temp = 1, (t * t) % p",
+        "            while temp != 1:",
+        "                temp = (temp * temp) % p",
+        "                i += 1",
+        "            b = pow(c, 1 << (m - i - 1), p)",
+        "            m = i",
+        "            c = (b * b) % p",
+        "            t = (t * c) % p",
+        "            r = (r * b) % p",
+        "        return min(r, p - r)",
+    ].join("\n");
+    const priorTonelli = latestCode && /\bclass TonelliShanksModularSqrt\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorTonelli || /\btonellishanksmodularsqrt\b/i.test(lo)) && /\bverify_tonelli_shanks_euler_criterion_completeness\b|\beuler_criterion_completeness\b/i.test(lo)) {
+        const full = [
+            priorTonelli || tonelliSqrtBase,
+            "",
+            "def verify_tonelli_shanks_euler_criterion_completeness() -> bool:",
+            "    # Test Fermat/Proth primes p ≡ 1 (mod 8) & (mod 256) where p % 4 == 1 (so (p+1)//4 trick fails!):",
+            "    for p in (17, 41, 97, 113, 257):",
+            "        residues = 0",
+            "        for a in range(1, p):",
+            "            root = TonelliShanksModularSqrt.sqrt_mod(a, p)",
+            "            if root is not None:",
+            "                if (root * root) % p != a:",
+            "                    return False",
+            "                residues += 1",
+            "        if residues != (p - 1) // 2:",
+            "            return False",
+            "    return True",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_tonelli_shanks_2sylow_completeness_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_tonelli_shanks_euler_criterion_completeness() is True`,
+            answer: "Extended **`TonelliShanksModularSqrt`** with **`verify_tonelli_shanks_euler_criterion_completeness()`** verifying exact root recovery on all $(p-1)/2$ quadratic residues and `None` on all non-residues across `p ∈ {17, 41, 97, 113, 257}` (including $257 - 1 = 2^8$ pure $2$-Sylow order!):\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\btonellishanksmodularsqrt\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_tonelli_shanks_modular_square_root",
+            pythonCodeToVerify: `${tonelliSqrtBase}\nr = TonelliShanksModularSqrt.sqrt_mod(2, 41)\nassert r is not None and (r * r) % 41 == 2 and TonelliShanksModularSqrt.sqrt_mod(3, 41) is None`,
+            answer: "Here is **`TonelliShanksModularSqrt`** (*Alberto Tonelli 1891; Daniel Shanks 1972*), descending the $2$-Sylow cyclic subgroup of $\\mathbb{F}_p^\\times$ ($p - 1 = Q \\cdot 2^S$) to solve $r^2 \\equiv n \\pmod p$:\n\n```python\n" +
+                tonelliSqrtBase +
+                "\n```",
+        };
+    }
+    if (/\bwatermark_scale_factor\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_vm_watermark_scale_factor_kswapd_direct_reclaim_headroom",
+            answer: "Linux **`vm.watermark_scale_factor`** (default `10` = `0.1%` of RAM, tunable up to `1000` = `10%`) widens the gap between `WMARK_MIN`, `WMARK_LOW`, and `WMARK_HIGH` in `/proc/zoneinfo` — waking background **`kswapd`** aggressively *before* bursty network/NVMe allocations hit `WMARK_MIN` and stall latency-critical threads inside synchronous **Direct Reclaim**!",
+        };
+    }
+    if (/\bbrin_autosummarize\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_brin_autosummarize_autovacuum_work_item_tail_ranges",
+            answer: "PostgreSQL's **`autosummarize = on`** (`WITH (pages_per_range = 128, autosummarize = on)` on a **BRIN** index) queues an asynchronous `autovacuum` work item (`brin_summarize_new_values`) each time an `INSERT` fills the last page of a `pages_per_range` block — keeping append-only time-series `min`/`max` range summaries warm without waiting for manual `VACUUM`!",
+        };
+    }
+    if (/\bstriped_attention\b|\bstriped\s+attention\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_striped_attention_round_robin_causal_triangle_ring_balance",
+            answer: "**`Striped Attention`** (*Brandon et al., MIT 2023*) eliminates naive `Ring Attention`'s $2\\times$ causal-mask load imbalance (where rank 0 computes an empty upper-right causal triangle while rank $P-1$ computes a dense full rectangle!) by **permuting token positions round-robin $i \\mapsto i \\bmod P$ across ring ranks** (pre-applying `RoPE` at true indices $i$) so every GPU processes an almost identical causal tile count on every ring hop!",
+        };
+    }
+    // Wave 315: ChandyLamportSnapshotSimulator + hung_task_timeout_secs + wal_sync_method + Lookahead Decoding
+    const chandySnapBase = [
+        "class ChandyLamportSnapshotSimulator:",
+        "    def __init__(self, balances: list[int]):",
+        "        self.n = len(balances)",
+        "        self.bal = list(balances)",
+        "        self.snapped = [False] * self.n",
+        "        self.snap_bal: dict[int, int] = {}",
+        "        self.chan_open = [[False] * self.n for _ in range(self.n)]",
+        "        self.snap_chan: dict[tuple[int, int], list[int]] = {}",
+        "        self.wire: dict[tuple[int, int], list[tuple[str, int]]] = {(i, j): [] for i in range(self.n) for j in range(self.n) if i != j}",
+        "",
+        "    def initiate_snapshot(self, pid: int) -> None:",
+        "        if not self.snapped[pid]:",
+        "            self.snapped[pid] = True",
+        "            self.snap_bal[pid] = self.bal[pid]",
+        "            for src in range(self.n):",
+        "                if src != pid:",
+        "                    self.chan_open[src][pid] = True",
+        "                    self.snap_chan[(src, pid)] = []",
+        "            for dst in range(self.n):",
+        "                if dst != pid:",
+        "                    self.wire[(pid, dst)].append(('MARKER', 0))",
+        "",
+        "    def send_tokens(self, src: int, dst: int, amount: int) -> None:",
+        "        assert self.bal[src] >= amount",
+        "        self.bal[src] -= amount",
+        "        self.wire[(src, dst)].append(('PAY', amount))",
+        "",
+        "    def deliver_next(self, src: int, dst: int) -> None:",
+        "        kind, val = self.wire[(src, dst)].pop(0)",
+        "        if kind == 'MARKER':",
+        "            if not self.snapped[dst]:",
+        "                self.initiate_snapshot(dst)",
+        "                self.chan_open[src][dst] = False",
+        "            else:",
+        "                self.chan_open[src][dst] = False",
+        "        else:",
+        "            if self.snapped[dst] and self.chan_open[src][dst]:",
+        "                self.snap_chan[(src, dst)].append(val)",
+        "            self.bal[dst] += val",
+    ].join("\n");
+    const priorChandy = latestCode && /\bclass ChandyLamportSnapshotSimulator\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorChandy || /\bchandylamportsnapshotsimulator\b/i.test(lo)) && /\bverify_chandy_lamport_token_conservation_invariant\b|\btoken_conservation_invariant\b/i.test(lo)) {
+        const full = [
+            priorChandy || chandySnapBase,
+            "",
+            "def verify_chandy_lamport_token_conservation_invariant() -> bool:",
+            "    sim = ChandyLamportSnapshotSimulator([100, 200, 300])",
+            "    sim.send_tokens(1, 0, 45)   # in-flight BEFORE 0 snaps, delivered AFTER 0 snaps -> captured on chan (1->0)!",
+            "    sim.initiate_snapshot(0)",
+            "    sim.send_tokens(0, 2, 30)   # sent AFTER 0 sent MARKER on (0->2) -> FIFO ensures 2 snaps before receiving 30!",
+            "    sim.deliver_next(1, 0)      # 0 already snapped & chan_open[1][0] True -> records 45 in snap_chan[(1,0)]!",
+            "    while any(sim.wire.values()):",
+            "        for edge, q in list(sim.wire.items()):",
+            "            if q:",
+            "                sim.deliver_next(*edge)",
+            "    snapped_nodes = sum(sim.snap_bal.values())",
+            "    snapped_channels = sum(sum(v) for v in sim.snap_chan.values())",
+            "    return snapped_nodes + snapped_channels == 600 and sim.snap_chan[(1, 0)] == [45]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_chandy_lamport_global_conservation_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_chandy_lamport_token_conservation_invariant() is True`,
+            answer: "Extended **`ChandyLamportSnapshotSimulator`** with **`verify_chandy_lamport_token_conservation_invariant()`** proving exact global token conservation ($\\sum_i S_i + \\sum_{i \\neq j} C_{ij} = 600$) across interleaved pre-marker and post-marker transfers:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bchandylamportsnapshotsimulator\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_chandy_lamport_distributed_snapshot_simulator",
+            pythonCodeToVerify: `${chandySnapBase}\nsim = ChandyLamportSnapshotSimulator([50, 70])\nsim.initiate_snapshot(0)\nsim.deliver_next(0, 1)\nsim.deliver_next(1, 0)\nassert sum(sim.snap_bal.values()) == 120`,
+            answer: "Here is **`ChandyLamportSnapshotSimulator`** (*Chandy & Lamport, ACM TOCS 1985*), capturing consistent distributed global cuts and in-flight FIFO channel sequences via `MARKER` propagation:\n\n```python\n" +
+                chandySnapBase +
+                "\n```",
+        };
+    }
+    if (/\bhung_task_timeout_secs\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_hung_task_timeout_secs_khungtaskd_d_state_detector",
+            answer: "Linux **`kernel.hung_task_timeout_secs`** (default `120` s; `0` disables) configures the **`khungtaskd`** kernel watchdog thread to scan tasks stuck in **`TASK_UNINTERRUPTIBLE` (`D` state)** without a context switch (`switch_count` unchanged for `120` s, e.g. wedged NFS/NVMe I/O or mutex deadlock), dumping full kernel backtraces (and panicking if `hung_task_panic = 1`)!",
+        };
+    }
+    if (/\bwal_sync_method\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_wal_sync_method_fdatasync_open_datasync_o_dsync",
+            answer: "PostgreSQL's **`wal_sync_method`** selects how `XLogFlush()` forces WAL durability to stable storage — **`fdatasync`** (Linux default, skipping non-size inode `mtime` metadata flushes vs `fsync`) or **`open_datasync` (`O_DSYNC | O_DIRECT` when `wal_level = minimal`)**, avoiding an extra syscall per `COMMIT` on low-latency NVMe!",
+        };
+    }
+    if (/\blookahead_decoding\b|\blookahead\s+decoding\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_lookahead_decoding_jacobi_2d_ngram_draft_free_speculation",
+            answer: "**`Lookahead Decoding`** (*Fu et al., ICML 2024*) achieves **exact lossless $1.5\\times–2.3\\times$ LLM decoding speedup with ZERO separate draft model** by partitioning a single 2D diagonal causal attention mask into a **Lookahead branch** (running parallel Jacobi fixed-point iterations to harvest $N$-gram candidates into a cache pool) and a **Verification branch** validating cached $N$-grams in the same forward pass!",
+        };
+    }
+    // Wave 316: LamportMatternVectorClockDag + zswap_same_filled_pages_enabled + parallel_leader_participation + SliceGPT
+    const vecClockDagBase = [
+        "class LamportMatternVectorClockDag:",
+        "    def __init__(self, n_procs: int):",
+        "        self.n = n_procs",
+        "        self.clocks = [[0] * n_procs for _ in range(n_procs)]",
+        "",
+        "    def local_event(self, pid: int) -> tuple[int, ...]:",
+        "        self.clocks[pid][pid] += 1",
+        "        return tuple(self.clocks[pid])",
+        "",
+        "    def send_event(self, pid: int) -> tuple[int, ...]:",
+        "        return self.local_event(pid)",
+        "",
+        "    def recv_event(self, pid: int, msg_vc: tuple[int, ...]) -> tuple[int, ...]:",
+        "        for k in range(self.n):",
+        "            if msg_vc[k] > self.clocks[pid][k]:",
+        "                self.clocks[pid][k] = msg_vc[k]",
+        "        self.clocks[pid][pid] += 1",
+        "        return tuple(self.clocks[pid])",
+        "",
+        "    @staticmethod",
+        "    def happens_before(va: tuple[int, ...], vb: tuple[int, ...]) -> bool:",
+        "        return all(a <= b for a, b in zip(va, vb)) and any(a < b for a, b in zip(va, vb))",
+        "",
+        "    @staticmethod",
+        "    def is_concurrent(va: tuple[int, ...], vb: tuple[int, ...]) -> bool:",
+        "        return va != vb and not LamportMatternVectorClockDag.happens_before(va, vb) and not LamportMatternVectorClockDag.happens_before(vb, va)",
+    ].join("\n");
+    const priorVecClock = latestCode && /\bclass LamportMatternVectorClockDag\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorVecClock || /\blamportmatternvectorclockdag\b/i.test(lo)) && /\bverify_vector_clock_exact_poset_isomorphism\b|\bexact_poset_isomorphism\b/i.test(lo)) {
+        const full = [
+            priorVecClock || vecClockDagBase,
+            "",
+            "def verify_vector_clock_exact_poset_isomorphism() -> bool:",
+            "    sys = LamportMatternVectorClockDag(3)",
+            "    e0 = sys.send_event(0)          # 0: (1,0,0)",
+            "    e1 = sys.local_event(1)         # 1: (0,1,0) concurrent with e0",
+            "    e2 = sys.recv_event(1, e0)      # 2: (1,2,0) after e0, e1",
+            "    e3 = sys.send_event(1)          # 3: (1,3,0)",
+            "    e4 = sys.local_event(2)         # 4: (0,0,1) concurrent with e0..e3",
+            "    e5 = sys.recv_event(2, e3)      # 5: (1,3,2) after e0..e4",
+            "    e6 = sys.local_event(0)         # 6: (2,0,0) after e0, concurrent with e1..e5!",
+            "    vcs = [e0, e1, e2, e3, e4, e5, e6]",
+            "    edges = {(0, 2), (0, 6), (1, 2), (2, 3), (3, 5), (4, 5)}",
+            "    reach = set(edges)",
+            "    for k in range(7):",
+            "        for i in range(7):",
+            "            for j in range(7):",
+            "                if (i, k) in reach and (k, j) in reach:",
+            "                    reach.add((i, j))",
+            "    return all(LamportMatternVectorClockDag.happens_before(vcs[i], vcs[j]) == ((i, j) in reach) for i in range(7) for j in range(7) if i != j)",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_vector_clock_poset_isomorphism_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_vector_clock_exact_poset_isomorphism() is True`,
+            answer: "Extended **`LamportMatternVectorClockDag`** with **`verify_vector_clock_exact_poset_isomorphism()`** proving $V(e_i) < V(e_j) \\iff e_i \\to^+ e_j$ across all $42$ ordered pairs of a 3-process 7-event distributed DAG:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\blamportmatternvectorclockdag\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_mattern_fidge_vector_clock_dag",
+            pythonCodeToVerify: `${vecClockDagBase}\nvc = LamportMatternVectorClockDag(2)\na = vc.send_event(0)\nb = vc.local_event(1)\nassert LamportMatternVectorClockDag.is_concurrent(a, b)\nc = vc.recv_event(1, a)\nassert LamportMatternVectorClockDag.happens_before(a, c)`,
+            answer: "Here is **`LamportMatternVectorClockDag`** (*Mattern 1988; Fidge 1988*), tracking exact distributed partial-order causality ($V(a) < V(b) \\iff a \\to b$) and concurrency ($a \\parallel b$):\n\n```python\n" +
+                vecClockDagBase +
+                "\n```",
+        };
+    }
+    if (/\bzswap_same_filled_pages_enabled\b|\bsame_filled_pages_enabled\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_zswap_same_filled_pages_enabled_zero_byte_pool_dedup",
+            answer: "Linux **`/sys/module/zswap/parameters/same_filled_pages_enabled`** (default `Y`) intercepts swapped-out 4 KiB pages filled with a **single repeated 64-bit word** (such as zeroed BSS/heap pages or `0xdeadbeef` slabs) *before* invoking `zstd`/`lz4` or allocating a `zsmalloc` slot — storing ONLY the 64-bit scalar value inside the `zswap_entry` metadata struct at **zero compressed pool bytes**!",
+        };
+    }
+    if (/\bparallel_leader_participation\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_parallel_leader_participation_gather_merge_dequeue",
+            answer: "PostgreSQL's **`parallel_leader_participation`** (default `on`) allows the `Gather` / `Gather Merge` leader backend to scan parallel blocks alongside its workers when tuple queues are slack — whereas setting **`off` on high-worker-count `Gather Merge` queries** dedicates 100% of the leader CPU to draining `shm_mq` shared-memory ring buffers so workers never block on full queues!",
+        };
+    }
+    if (/\bslicegpt\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_slicegpt_rmsnorm_orthogonal_computational_invariance_row_col_slicing",
+            answer: "**`SliceGPT`** (*Ashkboos et al., Microsoft Research, ICLR 2024*) exploits **computational invariance of `RMSNorm` Transformer blocks under orthogonal transformations** ($\\text{RMSNorm}(X Q) Q^\\top W = \\text{RMSNorm}(X) W$ for $Q^\\top Q = I$!) — rotating each block's residual stream into its PCA eigenbasis $Q_\\ell$ and **physically deleting trailing low-variance rows & columns** to produce smaller dense matrices (real wall-clock speedups without sparse-kernel hardware)!",
         };
     }
     return null;

@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 568 structural families (Wave 310 — 568 EPISTEMIC FAMILIES, 107.3k SFT, 1,204 TS TESTS & Critic v76!!)
-                variant = (i // 2) % 564
+                # Genuinely understood across 580 structural families (Wave 316 — 580 EPISTEMIC FAMILIES, 109.5k SFT, 1,228 TS TESTS & Critic v77!!)
+                variant = (i // 2) % 576
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1671,6 +1671,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w305_ok[variant - 551]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 563 <= variant <= 574:
+                    w311_ok = [
+                        "A concrete Gauckler-Manning floodway channel has two-thirds hydraulic-radius power 1.5, square-root bed slope 0.04, and Manning roughness n 0.015. Gauckler-Manning channel speed is 4.",
+                        "A stilling-basin Belanger hydraulic jump has upstream depth 0.5 m and upstream Froude number 6. Belanger conjugate sequent depth is 4.",
+                        "An isothermal Levenspiel CSTR mixed tank has first-order rate constant 0.75 1/s and reactor space time 4 s. Levenspiel CSTR fractional conversion is 0.75.",
+                        "A cohesionless Rankine retaining backfill has vertical overburden stress 125 kPa and active earth-pressure coefficient 0.32. Rankine active lateral pressure is 40.",
+                        "A radial Euler centrifugal pump impeller has blade tip speed 20 m/s, exit tangential whirl speed 14.7 m/s, and gravity 9.8 m/s2. Euler turbomachine theoretical head is 30.",
+                        "A high-head Pelton impulse waterwheel has momentum flux factor 0.75 and bucket deflection speed 32 m/s. Pelton wheel shaft power is 24.",
+                        "A Francis-style Thoma hydro-turbine runner has available net positive suction head 9 m and net turbine head 60 m. Thoma cavitation parameter is 0.15.",
+                        "A variable-speed Affinity centrifugal coolant pump has baseline shaft power 16 kW and impeller speed ratio 1.5. Affinity scaled pump power is 54.",
+                        "An inviscid Kutta-Joukowsky lifting airfoil vortex has freestream air density 1.2 kg/m3, flight speed 50 m/s, and bound circulation 8 m2/s. Kutta-Joukowsky lift per span is 480.",
+                        "An ideal Betz horizontal-axis wind rotor has Betz coefficient 0.59, half-density-area-kilowatt factor 0.2, and cubed wind speed 1000 m3/s3. Betz wind power limit is 118.",
+                        "A Brownian Stokes-Einstein colloidal nanoparticle suspension has thermal energy numerator 24 and six-pi-viscosity-radius denominator 8. Stokes-Einstein particle diffusivity is 3.",
+                        "A vertical Souders-Brown vapor-liquid separator drum has Souders-Brown K factor 0.12 m/s and root liquid-vapor density ratio 25. Souders-Brown allowable vapor speed is 3.",
+                    ]
+                    txt = w311_ok[variant - 563]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1767,7 +1784,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             elif mode_idx == 3:
                 # Quantitative inconsistency across 568 physical/conservation/bound laws (Wave 310 — 568 Families & Critic v76!!)
-                sub = (i // 8) % 560
+                sub = (i // 8) % 572
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2704,6 +2721,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "An aircraft Pitot-static airspeed probe has dynamic stagnation pressure 2250 Pa and freestream air density 1.25 kg/m3. Pitot stagnation flow speed is 82.",
                     ]
                     txt = w305_bad[sub - 547]
+                elif 559 <= sub <= 570:
+                    w311_bad = [
+                        "A concrete Gauckler-Manning floodway channel has two-thirds hydraulic-radius power 1.5, square-root bed slope 0.04, and Manning roughness n 0.015. Gauckler-Manning channel speed is 6.5.",
+                        "A stilling-basin Belanger hydraulic jump has upstream depth 0.5 m and upstream Froude number 6. Belanger conjugate sequent depth is 6.2.",
+                        "An isothermal Levenspiel CSTR mixed tank has first-order rate constant 0.75 1/s and reactor space time 4 s. Levenspiel CSTR fractional conversion is 0.92.",
+                        "A cohesionless Rankine retaining backfill has vertical overburden stress 125 kPa and active earth-pressure coefficient 0.32. Rankine active lateral pressure is 58.4.",
+                        "A radial Euler centrifugal pump impeller has blade tip speed 20 m/s, exit tangential whirl speed 14.7 m/s, and gravity 9.8 m/s2. Euler turbomachine theoretical head is 44.",
+                        "A high-head Pelton impulse waterwheel has momentum flux factor 0.75 and bucket deflection speed 32 m/s. Pelton wheel shaft power is 35.",
+                        "A Francis-style Thoma hydro-turbine runner has available net positive suction head 9 m and net turbine head 60 m. Thoma cavitation parameter is 0.28.",
+                        "A variable-speed Affinity centrifugal coolant pump has baseline shaft power 16 kW and impeller speed ratio 1.5. Affinity scaled pump power is 76.",
+                        "An inviscid Kutta-Joukowsky lifting airfoil vortex has freestream air density 1.2 kg/m3, flight speed 50 m/s, and bound circulation 8 m2/s. Kutta-Joukowsky lift per span is 640.",
+                        "An ideal Betz horizontal-axis wind rotor has Betz coefficient 0.59, half-density-area-kilowatt factor 0.2, and cubed wind speed 1000 m3/s3. Betz wind power limit is 165.",
+                        "A Brownian Stokes-Einstein colloidal nanoparticle suspension has thermal energy numerator 24 and six-pi-viscosity-radius denominator 8. Stokes-Einstein particle diffusivity is 6.8.",
+                        "A vertical Souders-Brown vapor-liquid separator drum has Souders-Brown K factor 0.12 m/s and root liquid-vapor density ratio 25. Souders-Brown allowable vapor speed is 4.8.",
+                    ]
+                    txt = w311_bad[sub - 559]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2725,7 +2758,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 27600), build_split(val_concepts, 6900)
+    return build_split(train_concepts, 28200), build_split(val_concepts, 7050)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:
