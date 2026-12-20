@@ -695,7 +695,7 @@ def main():
             "energy_j": None,
         },
         "metrics": e11,
-        "artifact_refs": ["demo/artifacts/dick_structural_vision_v2.pt"],
+        "artifact_refs": ["artifacts/dick_structural_vision_v2.pt"],
         "limitations": [
             "128x128 pixel resolution grounds button/field boxes and modal close icons accurately, but dense sub-8px typography requires higher-resolution foveated crops or OCR.",
         ],

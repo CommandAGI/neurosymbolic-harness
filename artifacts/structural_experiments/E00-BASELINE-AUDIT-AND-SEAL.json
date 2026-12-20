@@ -35,7 +35,7 @@
     "quarantined_hypotheses": 2
   },
   "artifact_refs": [
-    "demo/artifacts/controller_cards_manifest.json"
+    "artifacts/controller_cards_manifest.json"
   ],
   "limitations": [
     "Local macOS unprivileged user space does not expose hardware Joule counters (`energy_j = null`)."

@@ -41,7 +41,7 @@
     "privilege_leaks_detected": 0
   },
   "artifact_refs": [
-    "demo/artifacts/dick_structural_vision_v2.pt"
+    "artifacts/dick_structural_vision_v2.pt"
   ],
   "limitations": [
     "128x128 pixel resolution grounds button/field boxes and modal close icons accurately, but dense sub-8px typography requires higher-resolution foveated crops or OCR."

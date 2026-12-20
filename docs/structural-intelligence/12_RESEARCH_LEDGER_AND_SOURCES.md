@@ -56,7 +56,7 @@ Repo: https://github.com/CommandAGI/neurosymbolic-harness . Earlier observed mai
 | `benchmarks/pareto_matrix.mjs` | reports and analytical estimates | measured end-to-end costs, matched acquisition, valid interpolation ranges |
 | `ts/src/logic-tms.ts`, `causal.ts`, `spreading-activation.ts`, `program-synth.ts` | README-documented cognitive engines | audit semantics, map to explicit claim/operator/bridge objects; avoid circular verification |
 | `ts/src/episodic-memory.ts`, `verifiers.ts` | memory / verifier changes | isolate trust boundaries, contradiction, revision, negative tests |
-| `demo/artifacts/arch_sweep_*.json` | reported experimental metrics | verify provenance, seeds, raw outputs and checkpoints; do not assume each checkpoint is accessible |
+| `artifacts/arch_sweep_*.json` | reported experimental metrics | verify provenance, seeds, raw outputs and checkpoints; do not assume each checkpoint is accessible |
 
 Pinned source URLs can be formed as `https://github.com/CommandAGI/neurosymbolic-harness/blob/32789acd3a36d6ac3f4565c70b2c7f84af982267/<path>` for files at that revision. Not every README-documented feature was individually audited. The earlier source review did not run training, validate physics or execute checkpoints. No new repo changes were performed for this dossier.
 

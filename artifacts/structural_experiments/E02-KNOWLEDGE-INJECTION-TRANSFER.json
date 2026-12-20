@@ -40,7 +40,7 @@
     "medium_22_8m_stage4_acc": 0.90417
   },
   "artifact_refs": [
-    "demo/artifacts/dick_controller_v1.pt"
+    "artifacts/dick_controller_v1.pt"
   ],
   "limitations": [
     "micro_1.3M saturates slightly below small_8.2M on zero-shot unseen packs due to narrower 64-d cross-attention bottleneck."

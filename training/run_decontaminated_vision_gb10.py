@@ -1035,8 +1035,8 @@ def main():
             "r5_relational_ece": regimes["regime_5_compositional_spatial_scenes"]["relational_ece"],
         },
         "artifact_refs": [
-            "demo/artifacts/dick_structural_vision_v1.pt",
-            "demo/artifacts/structural_experiments/E-VISION-OOD-01.json",
+            "artifacts/dick_structural_vision_v1.pt",
+            "artifacts/structural_experiments/E-VISION-OOD-01.json",
         ],
         "limitations": [
             "Trained from scratch on 10,000 192x192 scenes without external web-scale image pretraining; fine-grained open-vocabulary species/landmark naming is out of scope.",

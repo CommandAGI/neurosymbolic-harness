@@ -39,13 +39,15 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:ts": "npm run build && node --test ts/test/*.test.mjs",
-    "test:py": "PYTHONPATH=python python3 -m pytest python/tests -q",
+    "test:py": "PYTHONPATH=python python3 -m unittest discover -s python/tests",
     "bench": "npm run build && node benchmarks/rank_bench.mjs",
+    "bench:structural": "npm run build && node benchmarks/structural_intelligence_bench.mjs",
+    "bench:pareto": "npm run build && node benchmarks/pareto_matrix.mjs",
     "eval": "npm run build && node benchmarks/compositional_eval.mjs",
     "eval:dick": "npm run build && node benchmarks/dick_eval_suite.mjs",
     "redteam:dick": "npm run build && node benchmarks/redteam_dick.mjs",
-    "demo:build": "npm run build && node scripts/build-chat-demo.mjs",
-    "demo:serve": "npm run demo:build && node scripts/dick-server.mjs",
+    "research:serve": "npm run build && node scripts/dick-server.mjs",
+    "research:check": "./.venv/bin/python scripts/bulletin.py check && ./.venv/bin/python scripts/agent_mail.py check",
     "test": "npm run test:ts && npm run test:py"
   },
   "devDependencies": {

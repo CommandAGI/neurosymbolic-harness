@@ -31,7 +31,7 @@ import {
 } from "../ts/dist/index.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const OUT_DIR = path.join(ROOT, "demo/artifacts/structural_experiments");
+const OUT_DIR = path.join(ROOT, "artifacts/structural_experiments");
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const gitHead = execSync("git rev-parse --short HEAD", { cwd: ROOT }).toString().trim();
@@ -49,7 +49,7 @@ async function main() {
   // ==========================================================================
   // E00: Baseline Capture, Artifact Inventory, & Sealed Split Hash Audit (P0-01)
   // ==========================================================================
-  const artDir = path.join(ROOT, "demo/artifacts");
+  const artDir = path.join(ROOT, "artifacts");
   const artInventory = fs.existsSync(artDir)
     ? fs
         .readdirSync(artDir)
@@ -88,7 +88,7 @@ async function main() {
       admitted_and_quarantined_claims: rtFull.claimGraph.listClaims().length,
       quarantined_hypotheses: rtFull.claimGraph.listClaims().filter((c) => c.admission === "quarantined").length,
     },
-    artifact_refs: ["demo/artifacts/controller_cards_manifest.json"],
+    artifact_refs: ["artifacts/controller_cards_manifest.json"],
     limitations: ["Local macOS unprivileged user space does not expose hardware Joule counters (`energy_j = null`)."],
     decision: "retain",
   });

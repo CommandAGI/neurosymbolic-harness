@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { SoftHardProofPlanner, UnifiedWorkspaceWorld } from "../ts/dist/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const artDir = path.resolve(__dirname, "../demo/artifacts");
+const artDir = path.resolve(__dirname, "../artifacts");
 
 function readJson(p) {
   return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : null;

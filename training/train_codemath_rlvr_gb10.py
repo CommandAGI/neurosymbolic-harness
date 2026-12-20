@@ -10,7 +10,7 @@ Dedicated **Parallel-Verifier Code & Math Specialist (`DICK-CodeMath-RLVR`)** vi
        self-improvement replay buffer (STaR!) while clipped GRPO updates on dense partial
        per-assertion rewards!
 
-Exports `dick_codemath_v1.bin` (~52 MB Int8, exact "DKLM" format for `demo/.dick-lm`),
+Exports `dick_codemath_v1.bin` (~52 MB Int8, exact "DKLM" format for `.runtime/bin/dick-lm`),
 `dick_codemath_v1_tokenizer.json`, and `dick_codemath_v1_report.json` with measured
 held-out MBPP `pass@1` & `pass@8` and GSM8K exact-match progression!
 """

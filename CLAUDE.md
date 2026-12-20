@@ -1,5 +1,5 @@
 # CLAUDE.md
 
-Follow [AGENTS.md](AGENTS.md) and read [BULLETIN.md](BULLETIN.md) at the start of every session for organized architectural, training, benchmark, and UI/UX findings.
+Follow [AGENTS.md](AGENTS.md), [BULLETIN.md](BULLETIN.md), and [research/README.md](research/README.md) at the start of every session.
 
-Check `./.venv/bin/python scripts/agent_mail.py inbox claude` immediately for active handoffs and task briefs. Reply in the same thread via [mailbox/README.md](mailbox/README.md) (`./.venv/bin/python scripts/agent_mail.py reply <message-id> --from claude --kind handoff --file ...`) and post enduring findings to `./.venv/bin/python scripts/bulletin.py`.
+This is a **headless foundational intelligence research repository** (all standalone web HTML/CSS UI/UX has been intentionally removed). Explore competing techniques rigorously across Tracks `T1`–`T6` ([research/techniques/CATALOG.md](research/techniques/CATALOG.md)), log empirical findings and negative results in [research/LESSONS.md](research/LESSONS.md) and [research/index.jsonl](research/index.jsonl), and check `./.venv/bin/python scripts/agent_mail.py inbox claude` for active research handoffs.

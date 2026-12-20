@@ -8,16 +8,14 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "../..");
 
-test("Chat UI presents a single unified DICK model series (DICK-large, DICK-medium, DICK-small) with zero split-mode clutter", () => {
-  const htmlPath = path.join(root, "demo/chat-with-dick.html");
-  assert.ok(fs.existsSync(htmlPath), "Built demo/chat-with-dick.html must exist");
-  const html = fs.readFileSync(htmlPath, "utf8");
-
-  assert.ok(html.includes("DICK-large"), "Missing DICK-large in unified UI");
-  assert.ok(html.includes("DICK-medium"), "Missing DICK-medium in unified UI");
-  assert.ok(html.includes("DICK-small"), "Missing DICK-small in unified UI");
-  assert.ok(html.includes("/api/chat/turn"), "UI must route through unified /api/chat/turn engine");
-  assert.ok(!html.includes('id="btnPureNative"'), "Split-mode Pure Native toggle must not clutter unified UI");
+test("Headless Research Repository layout invariant: zero web UX clutter and organized research/ + artifacts/ hierarchy", () => {
+  assert.equal(fs.existsSync(path.join(root, "demo")), false, "Legacy demo/ UI directory must not exist");
+  assert.equal(fs.existsSync(path.join(root, "scripts/build-chat-demo.mjs")), false, "Legacy UI bundler must not exist");
+  assert.ok(fs.existsSync(path.join(root, "artifacts")), "Top-level artifacts/ directory must exist");
+  assert.ok(fs.existsSync(path.join(root, "research/README.md")), "research/README.md must exist");
+  assert.ok(fs.existsSync(path.join(root, "research/LESSONS.md")), "research/LESSONS.md must exist");
+  assert.ok(fs.existsSync(path.join(root, "research/index.jsonl")), "research/index.jsonl must exist");
+  assert.ok(fs.existsSync(path.join(root, "research/techniques/CATALOG.md")), "research/techniques/CATALOG.md must exist");
 });
 
 test("Native PyTorch Architecture Zoo enforces zero future-token causal leakage and contractive loop scaling", () => {
@@ -43,7 +41,7 @@ test("Native PyTorch Architecture Zoo enforces zero future-token causal leakage 
         "print('ALL_CAUSAL_OK')",
       ].join("\n"),
     ],
-    { cwd: root, encoding: "utf8", timeout: 15000 },
+    { cwd: root, encoding: "utf8" },
   );
   assert.match(out, /ALL_CAUSAL_OK/);
 });

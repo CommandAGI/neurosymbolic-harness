@@ -46,7 +46,7 @@
     "stage4_plus_unseen_science": 0.96667
   },
   "artifact_refs": [
-    "demo/artifacts/dick_controller_v1.pt"
+    "artifacts/dick_controller_v1.pt"
   ],
   "limitations": [
     "Capability slope flattens once all task domains in the sealed suite have admitted operators."

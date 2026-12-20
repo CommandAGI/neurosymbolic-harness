@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / "training"))
 
 from training.train_dick_energy_and_vision_gb10 import CIRCUIT_NAMES, DickCircuitEnergyNet  # noqa: E402
 
-ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "demo" / "artifacts")))
+ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "artifacts")))
 DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
 
 

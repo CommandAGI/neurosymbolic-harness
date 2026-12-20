@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Continuously pulls newly promoted atomic checkpoints & evolution ledgers from
 # gb10-direct (DICK-large v3 + EnergyNet) and gb10-1 (DICK-small/medium v3) into
-# demo/artifacts/ using `--delay-updates` so `dick-native-daemon.py` hot-reloads
+# artifacts/ using `--delay-updates` so `dick-native-daemon.py` hot-reloads
 # upgraded weights by mtime with zero downtime or partial-read corruption.
 set -u
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ART_DIR="${ROOT_DIR}/demo/artifacts"
+ART_DIR="${ROOT_DIR}/artifacts"
 TMP_DIR="${ART_DIR}/.rsync-tmp"
 mkdir -p "${ART_DIR}" "${TMP_DIR}"
 

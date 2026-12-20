@@ -18,7 +18,7 @@
  */
 
 import assert from "node:assert/strict";
-import { execSync, spawnSync } from "node:child_process";
+import { execSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,10 +30,19 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const ART_DIR = path.join(ROOT, "demo/artifacts");
+const ART_DIR = path.join(ROOT, "artifacts");
 const EXP_DIR = path.join(ART_DIR, "structural_experiments");
-const SERVER_URL = process.env.DICK_SERVER_URL || "http://127.0.0.1:4199";
-const DAEMON_URL = process.env.DICK_DAEMON_URL || "http://127.0.0.1:4197";
+let SERVER_URL = process.env.DICK_SERVER_URL || "http://127.0.0.1:4199";
+let DAEMON_URL = process.env.DICK_DAEMON_URL || "http://127.0.0.1:4197";
+
+async function isReachable(url) {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(600) });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
 
 function percentile(sortedArr, p) {
   if (sortedArr.length === 0) return 0;
@@ -101,6 +110,26 @@ async function main() {
 
   console.log("=== DICK Structural Intelligence Full-System & Adversarial Benchmark ===");
 
+  let ephemeralServer = null;
+  const ephPort = 4299;
+  const ephNativePort = 4297;
+  const alreadyUp = (await isReachable(`${DAEMON_URL}/health`)) && (await isReachable(`${SERVER_URL}/api/health`));
+  if (!alreadyUp) {
+    SERVER_URL = `http://127.0.0.1:${ephPort}`;
+    DAEMON_URL = `http://127.0.0.1:${ephNativePort}`;
+    ephemeralServer = spawn(process.execPath, [path.join(ROOT, "scripts/dick-server.mjs")], {
+      cwd: ROOT,
+      env: { ...process.env, PORT: String(ephPort), DICK_NATIVE_PORT: String(ephNativePort) },
+      stdio: "ignore",
+      detached: true,
+    });
+    for (let attempt = 0; attempt < 40; attempt++) {
+      if ((await isReachable(`${DAEMON_URL}/health`)) && (await isReachable(`${SERVER_URL}/api/health`))) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+
+  try {
   // 1. Check live server & PyTorch daemon health
   const health = await (await fetch(`${DAEMON_URL}/health`)).json();
   assert.equal(health.ok, true, "Native PyTorch daemon must be healthy");
@@ -493,7 +522,7 @@ from jsonschema import Draft202012Validator
 spec = json.loads(Path('contracts/specs/experiment.schema.json').read_text())
 Draft202012Validator.check_schema(spec)
 v = Draft202012Validator(spec)
-files = sorted(list(Path('demo/artifacts/structural_experiments').glob('E[0-9][0-9]-*.json')) + list(Path('demo/artifacts/structural_experiments').glob('E-*.json')))
+files = sorted(list(Path('artifacts/structural_experiments').glob('E[0-9][0-9]-*.json')) + list(Path('artifacts/structural_experiments').glob('E-*.json')))
 assert len(files) >= 20, f'Expected >= 20 E00..E13 + E-* experiment files, found {len(files)}'
 for f in files:
     v.validate(json.loads(f.read_text()))
@@ -519,6 +548,16 @@ print(f'SCHEMA_VALIDATED_EXPERIMENTS ({len(files)}):', [f.name for f in files])`
       2
     )
   );
+  } finally {
+    if (ephemeralServer?.pid) {
+      try {
+        process.kill(-ephemeralServer.pid, "SIGKILL");
+      } catch {}
+      try {
+        execSync(`lsof -sTCP:LISTEN -ti :${ephPort} -ti :${ephNativePort} | xargs kill -9 2>/dev/null || true`);
+      } catch {}
+    }
+  }
 }
 
 main().catch((err) => {

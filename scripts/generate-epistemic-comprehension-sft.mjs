@@ -19,8 +19,8 @@ import { DatabaseSync } from "node:sqlite";
 import { EpistemicComprehensionEngine } from "../ts/dist/epistemic-comprehension.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const KG_PATH = path.join(ROOT, "demo/artifacts/dick_knowledge_v2.sqlite");
-const OUT_PATH = path.join(ROOT, "demo/artifacts/epistemic_comprehension_sft_v1.jsonl");
+const KG_PATH = path.join(ROOT, "artifacts/dick_knowledge_v2.sqlite");
+const OUT_PATH = path.join(ROOT, "artifacts/epistemic_comprehension_sft_v1.jsonl");
 
 function loadGroundedPairs(limit = 700) {
   if (!fs.existsSync(KG_PATH)) {

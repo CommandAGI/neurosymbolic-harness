@@ -33,7 +33,7 @@ import torch.nn.functional as F
 from tokenizers import Tokenizer
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "demo" / "artifacts")))
+ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "artifacts")))
 def resolve_tokenizer_path() -> pathlib.Path:
     for name in ("dick_nslm_v3_tokenizer.json", "dick_nslm_v2_tokenizer.json", "dick_nslm_tokenizer.json", "dick_bpe_16k.json"):
         p = ART_DIR / name

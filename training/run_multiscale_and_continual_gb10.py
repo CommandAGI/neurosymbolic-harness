@@ -871,7 +871,7 @@ def main():
             "medium_22_8m_stage0_acc": surface_results["medium_22.8M"]["stages"]["stage0_0kb"]["success_mean"],
             "medium_22_8m_stage4_acc": surface_results["medium_22.8M"]["stages"]["stage4_plus_unseen_science"]["success_mean"],
         },
-        "artifact_refs": ["demo/artifacts/dick_controller_v1.pt"],
+        "artifact_refs": ["artifacts/dick_controller_v1.pt"],
         "limitations": [
             "micro_1.3M saturates slightly below small_8.2M on zero-shot unseen packs due to narrower 64-d cross-attention bottleneck.",
         ],
@@ -902,7 +902,7 @@ def main():
         "metrics": {
             st: surface_results["small_8.2M"]["stages"][st]["success_mean"] for st in stage_cards
         },
-        "artifact_refs": ["demo/artifacts/dick_controller_v1.pt"],
+        "artifact_refs": ["artifacts/dick_controller_v1.pt"],
         "limitations": ["Capability slope flattens once all task domains in the sealed suite have admitted operators."],
         "decision": "retain",
     }

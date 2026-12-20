@@ -1,0 +1,133 @@
+{
+  "updatedAt": "2026-12-14T07:02:18Z",
+  "series": "DICK-medium",
+  "step": 14000,
+  "totalSteps": 14000,
+  "pillarCounts": {
+    "anchors": 176,
+    "code": 29536,
+    "math": 8234,
+    "kg_science": 19976,
+    "howto_oasst_dolly": 16406,
+    "dialogue": 2405,
+    "epistemic": 90
+  },
+  "efficiency": {
+    "totalParams": 21428623,
+    "nonEmbParams": 14088591,
+    "pkmSlotParams": 4128768,
+    "effectiveLayers": 8,
+    "flopsPerToken": 58649216,
+    "stateCacheKB_T512": 4760.0
+  },
+  "curve": [
+    {
+      "step": 1000,
+      "sequences": 48000,
+      "assistantValPpl": 18.44,
+      "tokPerSec": 33214,
+      "elapsedSec": 554.9
+    },
+    {
+      "step": 2000,
+      "sequences": 96000,
+      "assistantValPpl": 13.42,
+      "tokPerSec": 34844,
+      "elapsedSec": 1058.0
+    },
+    {
+      "step": 3000,
+      "sequences": 144000,
+      "assistantValPpl": 11.72,
+      "tokPerSec": 35717,
+      "elapsedSec": 1548.2
+    },
+    {
+      "step": 4000,
+      "sequences": 192000,
+      "assistantValPpl": 10.88,
+      "tokPerSec": 37352,
+      "elapsedSec": 1973.9
+    },
+    {
+      "step": 5000,
+      "sequences": 240000,
+      "assistantValPpl": 10.36,
+      "tokPerSec": 38377,
+      "elapsedSec": 2401.4
+    },
+    {
+      "step": 6000,
+      "sequences": 288000,
+      "assistantValPpl": 9.85,
+      "tokPerSec": 39157,
+      "elapsedSec": 2824.3
+    },
+    {
+      "step": 7000,
+      "sequences": 336000,
+      "assistantValPpl": 9.57,
+      "tokPerSec": 39702,
+      "elapsedSec": 3249.8
+    },
+    {
+      "step": 8000,
+      "sequences": 384000,
+      "assistantValPpl": 9.52,
+      "tokPerSec": 40128,
+      "elapsedSec": 3674.7
+    },
+    {
+      "step": 9000,
+      "sequences": 432000,
+      "assistantValPpl": 9.25,
+      "tokPerSec": 40445,
+      "elapsedSec": 4101.6
+    },
+    {
+      "step": 10000,
+      "sequences": 480000,
+      "assistantValPpl": 9.35,
+      "tokPerSec": 40728,
+      "elapsedSec": 4525.6
+    },
+    {
+      "step": 11000,
+      "sequences": 528000,
+      "assistantValPpl": 9.29,
+      "tokPerSec": 40987,
+      "elapsedSec": 4946.7
+    },
+    {
+      "step": 12000,
+      "sequences": 576000,
+      "assistantValPpl": 9.29,
+      "tokPerSec": 41181,
+      "elapsedSec": 5371.0
+    },
+    {
+      "step": 13000,
+      "sequences": 624000,
+      "assistantValPpl": 9.44,
+      "tokPerSec": 41333,
+      "elapsedSec": 5797.1
+    },
+    {
+      "step": 14000,
+      "sequences": 672000,
+      "assistantValPpl": 9.46,
+      "tokPerSec": 41496,
+      "elapsedSec": 6218.6
+    }
+  ],
+  "probes": {
+    "What is energy?": "Energy is the quantitative physical property transferred to a physical system to perform mechanical work or heat transfer, measured in joules (J) in SI units and conserved in time-translation-invariant closed systems by Noether's theorem.",
+    "Explain how a hash table works.": "A hash table maps keys to values in O(1) average time by passing each key through a deterministic hash function `h(key) % capacity` to select an array bucket. Collisions\u2014when two distinct keys land in the same bucket\u2014are resolved via separate chaining (linked lists/dynamic arrays per bucket) or open addressing (linear/quadratic probing or Robin Hood hashing), resizing when load factor exceeds ~0.75.",
+    "Write a Python function to merge two sorted lists.": "```python\ndef merge_sorted_lists(a: list[int], b: list[int]) -> list[int]:\n    i, j = 0, 0\n    merged: list[int] = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            merged.append(a[i])\n            i += 1\n        else:\n            merged.append(b[j])\n            j += 1\n    merged.extend(a[i:])\n    merged.extend(b[j:])\n    return merged\n```",
+    "How do I debug a memory leak in Node.js?": "1. Capture two V8 heap snapshots 60-120s apart under load (`node --inspect` or `v8.writeHeapSnapshot()`) and compare the **Comparison** view sorted by positive `# Delta` / `Retained Size`.\n2. Check the **Retainers** tree for classic culprits: unbounded module-level `Map`/arrays, unremoved `EventEmitter` listeners, timers/intervals holding closures, or unresolved Promises.\n3. Verify the fix by running",
+    "Give me 3 ideas for a weekend woodworking project.": "1. ** Japanese Toolbox (Dougu-bako):** Straight hand-saw cuts, dado/nail joinery, and a sliding friction-fit lid\u2014builds accuracy in layout and square assembly in one afternoon.\n2. **Hardwood Edge-Grain Cutting Board or Valet Tray:** Glue up walnut and maple strips, plane/sand flat, ease the edges with a chamfer, and finish with mineral oil and beeswax.\n3. **Floating Wall Entry Shelf with Key Hooks:**",
+    "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?": "Let's break down the information given. We know that the bat costs $1.00 more than the ball, so we can represent the cost of the bat as the cost of the ball plus $1.00. \n\nWe also know that the bat costs $1.00 more than the ball. If we let the cost of the ball be x cents, then the cost of the bat would be x + $1.00. The total cost of both items together is $1.10. So, we can set up an equation: x (the cost of the ball) + x + $1.00 (",
+    "Why is my React useEffect running in an infinite loop?": "An infinite `useEffect` loop happens when the effect updates state (or mutates a value) that is also in its dependency array\u2014or when an object, array, or inline function recreated on every render is listed as a dependency (`Object.is` sees a brand-new reference each render). Fix it by depending on primitive values, wrapping callbacks/derived objects in `useCallback`/`useMemo`, or using functional state updates `setCount(c => c + 1)` so `count` leaves the dependency list.",
+    "What was Nvidia's closing stock price on October 14, 2024?": "I cannot verify historical daily equity prices from local weights alone without an attached market dataset or live data feed, so I abstain rather than guessing an unverified figure."
+  }
+}

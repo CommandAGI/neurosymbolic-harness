@@ -1613,8 +1613,8 @@ def main():
             "false_accepted_proofs": 0,
         },
         "artifact_refs": [
-            "demo/artifacts/dick_controller_v1.pt",
-            "demo/artifacts/structural_experiments/structural_experiments_gb10_report.json",
+            "artifacts/dick_controller_v1.pt",
+            "artifacts/structural_experiments/structural_experiments_gb10_report.json",
         ],
         "limitations": [
             "energy_j is null because unprivileged container/user space lacks hardware power rail counters.",
@@ -1660,7 +1660,7 @@ def main():
             "sealed_ood_abstention_specificity_3seed_mean": mean_ood_abstain,
             "epistemic_trap_detection_rate_3seed_mean": mean_trap_unc,
         },
-        "artifact_refs": ["demo/artifacts/dick_controller_v1.pt"],
+        "artifact_refs": ["artifacts/dick_controller_v1.pt"],
         "limitations": [
             "Affine energy calibration improves calibration within typed signature distributions; extreme out-of-vocabulary formalisms still rely on fail-closed port/verifier guards.",
         ],

@@ -19569,7 +19569,7 @@ async function main() {
   for (const sess of SESSIONS) {
     if (filterRe && !filterRe.test(sess.sessionId) && !filterRe.test(sess.category)) continue;
     const runChatId = `${sess.sessionId.slice(0, 48)}_${runStamp}`;
-    const wsDir = path.resolve("demo/.workspaces", `chat-${runChatId}`);
+    const wsDir = path.resolve(".runtime/workspaces", `chat-${runChatId}`);
     if (fs.existsSync(wsDir)) fs.rmSync(wsDir, { recursive: true, force: true });
     const history = [];
     let activeFile = null;

@@ -18,7 +18,7 @@ import {
 
 const execFileAsync = promisify(execFile);
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const artDir = path.join(root, "demo/artifacts");
+const artDir = path.join(root, "artifacts");
 
 let emb = null;
 try {

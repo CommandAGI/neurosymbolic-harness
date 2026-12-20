@@ -2,7 +2,7 @@
 /**
  * Permanent Multi-Axis North-Star Eval Suite for DICK (`training/eval_suite.json`).
  *
- * Runs the EXACT inference pipeline used by `chat-with-dick.html` + `scripts/dick-server.mjs`:
+ * Runs the EXACT inference pipeline used by the headless `scripts/dick-server.mjs` research engine:
  *   1. `WorkingMemory.trySolve` (symbolic algebra, linear eqs, units, stats)
  *   2. `POST /api/rl/coding` (GB10 RLVR multi-turn compositional coding policy + persistent `projectState`)
  *   3. `ConceptGraph.tryAnswer` (concept graph, code synthesis, syllogisms)
@@ -524,7 +524,7 @@ async function main() {
     byAxis,
     results,
   };
-  fs.writeFileSync(path.join(root, "demo/artifacts/dick_eval_report.json"), JSON.stringify(report, null, 2));
+  fs.writeFileSync(path.join(root, "artifacts/dick_eval_report.json"), JSON.stringify(report, null, 2));
 
   if (passedTotal < total) {
     process.exit(1);

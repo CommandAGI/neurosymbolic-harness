@@ -56,8 +56,8 @@
     "false_accepted_proofs": 0
   },
   "artifact_refs": [
-    "demo/artifacts/dick_controller_v1.pt",
-    "demo/artifacts/structural_experiments/structural_experiments_gb10_report.json"
+    "artifacts/dick_controller_v1.pt",
+    "artifacts/structural_experiments/structural_experiments_gb10_report.json"
   ],
   "limitations": [
     "energy_j is null because unprivileged container/user space lacks hardware power rail counters.",

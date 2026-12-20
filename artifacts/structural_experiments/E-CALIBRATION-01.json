@@ -39,7 +39,7 @@
     "epistemic_trap_detection_rate_3seed_mean": 1.0
   },
   "artifact_refs": [
-    "demo/artifacts/dick_controller_v1.pt"
+    "artifacts/dick_controller_v1.pt"
   ],
   "limitations": [
     "Affine energy calibration improves calibration within typed signature distributions; extreme out-of-vocabulary formalisms still rely on fail-closed port/verifier guards."

@@ -1,18 +1,16 @@
 #!/usr/bin/env node
 /**
- * Local persistent server for Chat with DICK (`http://127.0.0.1:4199`).
+ * Headless HTTP research & evaluation API server for DICK (`http://127.0.0.1:4199`).
  *
  * Features:
- *   1. Serves `demo/chat-with-dick.html` with `Cache-Control: no-store`.
- *   2. Persists chat transcripts, tool calls, and active computer sessions to
- *      gitignored `demo/.dick-state.json` so refreshing never loses chats and
- *      agents/developers can inspect `GET /api/chats` directly to iterate.
- *   3. Exports chats cleanly as JSON or Markdown (`GET /api/chats/:id/export`).
+ *   1. Headless JSON API only (no standalone web UI/HTML).
+ *   2. Persists session transcripts, tool calls, and active computer sessions to
+ *      gitignored `.runtime/dick-state.json` for programmatic benchmark & fuzzer audits.
+ *   3. Exports evaluation transcripts as JSON or Markdown (`GET /api/export`).
  *   4. Executes uniform resource tool calls (`POST /api/tools/call`):
  *        - `spawn_computer`, `act_computer`, `screenshot_computer`,
  *          `list_computers`, `list_computer_templates`, `terminate_computer`
- *          against real ComputaCo VMs (`https://computaco.ai/v1`), auto-provisioning
- *          an API key into gitignored `demo/.dick-config.json` if none is configured.
+ *          against local `unkernel` micro-VMs and ComputaCo VMs (`.runtime/dick-config.json`).
  *        - Extensible CommandAGI resource tools (`create_cad_file`, `create_simulation`,
  *          `spawn_sim_robot`, `create_sim_company`).
  */
@@ -96,10 +94,11 @@ const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
-const htmlPath = path.join(root, "demo/chat-with-dick.html");
-const statePath = path.join(root, "demo/.dick-state.json");
-const configPath = path.join(root, "demo/.dick-config.json");
-const workspacesRoot = process.env.DICK_WORKSPACES_DIR || path.join(root, "demo/.workspaces");
+const runtimeDir = path.join(root, ".runtime");
+fs.mkdirSync(runtimeDir, { recursive: true });
+const statePath = path.join(runtimeDir, "dick-state.json");
+const configPath = path.join(runtimeDir, "dick-config.json");
+const workspacesRoot = process.env.DICK_WORKSPACES_DIR || path.join(runtimeDir, "workspaces");
 const workspaces = new ChatWorkspaceManager(workspacesRoot);
 const subagents = new BackgroundSubagentOrchestrator(workspaces, {
   researchFn: (topic) => researchFactsForTopic(topic),
@@ -143,7 +142,7 @@ async function ensureNativeDaemon() {
   if (!fs.existsSync(daemonScript)) return false;
   nativeDaemonChild = spawn(pyBin, [daemonScript], {
     cwd: root,
-    env: { ...process.env, DICK_NATIVE_PORT: String(NATIVE_PORT), DICK_ARTIFACTS_DIR: path.join(root, "demo/artifacts") },
+    env: { ...process.env, DICK_NATIVE_PORT: String(NATIVE_PORT), DICK_ARTIFACTS_DIR: path.join(root, "artifacts") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   nativeDaemonChild.stdout?.on("data", (d) => process.stdout.write(`[native-daemon] ${d}`));
@@ -222,7 +221,7 @@ if (process.env.COMPUTACO_API_KEY || process.env.CW_API_KEY) {
 
 /**
  * Ensure a working ComputaCo API key exists. If none is configured via env or
- * `demo/.dick-config.json`, automatically provision an account + API key on
+ * `.runtime/dick-config.json`, automatically provision an account + API key on
  * `computacoBaseUrl` (open signup) and save privately in gitignored `.dick-config.json`.
  */
 async function ensureComputaCoClient() {
@@ -262,7 +261,7 @@ async function ensureComputaCoClient() {
 
 // ─── Mount GB10-Trained Artifacts (Embeddings + Associator + Unified SQLite KG) ─
 
-const artifactsDir = process.env.DICK_ARTIFACTS_DIR || path.join(root, "demo/artifacts");
+const artifactsDir = process.env.DICK_ARTIFACTS_DIR || path.join(root, "artifacts");
 let learnedEmbeddings = null; // v1 (32,768 vocab — matches v1 CEGIS & v2 GUI artifacts)
 let learnedEmbeddingsV2 = null; // v2 (35,966 Tech+ML-enriched vocab — matches RLVR v3 & /api/semantics)
 let trainedAssociator = null;
@@ -524,7 +523,7 @@ const omniBinPath = path.join(artifactsDir, "dick_omni_v1.bin");
 let omniTokenizer = null;
 let omniReport = null;
 const cbinCatalog = new Map();
-const nslmExecPath = path.join(root, "demo/.dick-lm");
+const nslmExecPath = path.join(root, ".runtime/bin/dick-lm");
 let lastVerificationReport = null;
 
 // Per-chat live cognitive memory (Spreading Activation + TMS Beliefs + Pearl SCM)
@@ -3960,11 +3959,22 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if ((p === "/" || p === "/index.html" || p === "/chat-with-dick.html") && m === "GET") {
-      const html = fs.readFileSync(htmlPath, "utf8");
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(html);
-      return;
+    if (p === "/" && m === "GET") {
+      return sendJson(res, 200, {
+        ok: true,
+        service: "@commandagi/neurosymbolic-harness",
+        mode: "headless_research_api",
+        endpoints: [
+          "/api/health",
+          "/api/models",
+          "/api/chat/turn",
+          "/api/structural/packs",
+          "/api/structural/execute",
+          "/api/comprehension/ingest",
+          "/api/proof/plan",
+          "/api/tools/call",
+        ],
+      });
     }
 
     if (p === "/api/health" && m === "GET") {
@@ -4023,7 +4033,7 @@ const server = http.createServer(async (req, res) => {
           codingParams: rlvrCodingV3Report?.parameterCount ?? rlvrCodingV2Report?.parameterCount ?? rlvrReport?.codingParameterCount ?? 0,
           guiParams: rlvrGuiV2Report?.parameterCount ?? rlvrReport?.guiParameterCount ?? 0,
           embeddingsV2Vocab: learnedEmbeddingsV2?.vocabSize ?? 0,
-          visionOcrReady: fs.existsSync(path.join(root, "demo/.vision-ocr")),
+          visionOcrReady: fs.existsSync(path.join(root, ".runtime/bin/vision-ocr")),
         },
         tools: registry.list().map((t) => t.name),
       });
@@ -4064,7 +4074,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === "/api/vision/ocr" && m === "POST") {
-      const ocrBin = path.join(root, "demo/.vision-ocr");
+      const ocrBin = path.join(root, ".runtime/bin/vision-ocr");
       if (!fs.existsSync(ocrBin)) return sendJson(res, 501, { ok: false, error: "Local macOS Vision OCR binary not compiled" });
       const body = await readBody(req);
       let b64 = String(body.imageBase64 || "");

@@ -4,7 +4,7 @@
  * (`scripts/run-corpus-comprehension-audit.mjs`).
  *
  * Evaluates `EpistemicComprehensionEngine` across:
- *   1. 120 real Simple Wikipedia encyclopedic passages from `demo/artifacts/dick_knowledge_v2.sqlite`
+ *   1. 120 real Simple Wikipedia encyclopedic passages from `artifacts/dick_knowledge_v2.sqlite`
  *   2. 80 adversarial passages (undefined symbols, causal contradictions, table-vs-prose discrepancies,
  *      bound violations, and vacuous non-propositional buzzword prose).
  *
@@ -23,7 +23,7 @@ import { EpistemicComprehensionEngine } from "../ts/dist/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
-const kgPath = path.join(root, "demo/artifacts/dick_knowledge_v2.sqlite");
+const kgPath = path.join(root, "artifacts/dick_knowledge_v2.sqlite");
 
 const db = fs.existsSync(kgPath) ? new DatabaseSync(kgPath, { open: true }) : null;
 

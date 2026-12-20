@@ -19,7 +19,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "../..");
-const kgV2Path = path.join(root, "demo/artifacts/dick_knowledge_v2.sqlite");
+const kgV2Path = path.join(root, "artifacts/dick_knowledge_v2.sqlite");
 
 function openKgAdapter() {
   if (!fs.existsSync(kgV2Path)) return null;

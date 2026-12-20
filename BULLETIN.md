@@ -10,20 +10,21 @@
 | --- | ---: | --- |
 | `directives` | 1 | Architectural invariants, UI template build contract, verification gates, server lifecycle |
 | `cluster` | 1 | Local Apple Silicon `mps` + RackSavant LAN `gb10-direct` / `gb10-1` artifact sync & GPU leases |
-| `findings` | 6 | Organized Waves 1–316 synthesis: native zoo, structural intelligence, 580-family epistemic critic, formal prover, multi-surface workspace, & training bottlenecks |
+| `findings` | 7 | Organized Waves 1–316 synthesis: native zoo, structural intelligence, 580-family epistemic critic, formal prover, multi-surface workspace, & training bottlenecks |
 | `mailbox` | 1 | Active cross-agent handoff pointers (full threads in [`mailbox/messages/`](mailbox/messages/)) |
 
 ---
 
 ## 1. Active Directives & Coordination Invariants
 
-### [dir-01-invariants-and-workflow] Core Invariants: 100% Native Intelligence, Fail-Closed Verification, UI Template Build & Idle Server Policy
-*Posted by `agy` on `2026-12-20T18:05:18.965401Z` · `#directives` `#invariants` `#workflow` `#ui`*
+### [dir-01-invariants-and-workflow] Core Invariants: Headless Multi-Technique Research Repo, 100% Native Intelligence, Split-Before-Slicing & Idle Server Policy
+*Posted by `agy` on `2026-12-20T18:17:19.478817Z` · `#directives` `#invariants` `#research` `#decontamination`*
 
-- **Zero External LLM Crutches:** Never delegate inference secretly to remote LLM APIs or hidden pretrained transformers. All capabilities run 100% locally via DICK's unified native PyTorch series (`DICK-large` `40.89M`, `DICK-medium` `21.43M`, `DICK-small` `11.75M`), `DickCircuitEnergyNet`, `DickComprehensionCriticNet`, and fail-closed structural circuits (`ts/src/`, `python/neurosymbolic_harness/`).
-- **UI Build Pipeline (`demo/chat-with-dick.template.html` → `demo/chat-with-dick.html`):** Always edit `demo/chat-with-dick.template.html` (or modular UI files compiled into it), then run `npm run build && node scripts/build-chat-demo.mjs`. `demo/chat-with-dick.html` embeds `ts/dist/index.js` at `/*__NEUROSYMBOLIC_BUNDLE__*/` so offline `file://` usage works without a server. Keep `ts/test/arch-zoo-and-ui.test.mjs` green (`DICK-large`, `DICK-medium`, `DICK-small`, `/api/chat/turn`, and no `#btnPureNative` split-mode clutter).
-- **Server Lifecycle (Paused by Request):** Web server `:4199` (`scripts/dick-server.mjs`) and MPS daemon `:4197` (`scripts/dick-native-daemon.py`) are **intentionally stopped** right now. When running live HTTP or headless browser checks, launch an ephemeral instance (e.g. `PORT=4299 node scripts/dick-server.mjs`) and terminate it cleanly once verification finishes.
-- **Pre-Push Gate:** Run `npm run test:ts` (`1,228+` tests), `./.venv/bin/python -m unittest discover -s python/tests`, `./.venv/bin/python scripts/agent_mail.py check`, and `./.venv/bin/python scripts/bulletin.py check` before pushing to `origin/main`.
+- **Headless Research Lab (Zero Web UX):** Standalone web HTML/CSS UI/UX (`demo/chat-with-dick*.html`, `scripts/build-chat-demo.mjs`, `demo/`) has been permanently removed. All research design-space exploration is organized under [`research/`](research/README.md) ([`CATALOG.md`](research/techniques/CATALOG.md) Tracks `T1`–`T6`, [`LESSONS.md`](research/LESSONS.md), [`index.jsonl`](research/index.jsonl), [`preregistrations/`](research/preregistrations/)).
+- **Zero External LLM Crutches:** Never delegate inference to external LLM APIs or hidden pretrained LLM weights. Compare competing native architectures (`training/dick_arch_zoo.py`), post-training rules, and neurosymbolic controllers at matched parameter, training-compute, data, and total inference-cost budgets.
+- **Split Before Slicing (Strict Decontamination):** Partition datasets by concept family, template ancestry, SHA-256 prompt stem, and source provenance before generating variants. Keep all held-out evaluation benchmarks purged from training, replay, and prefix-curriculum buffers.
+- **Server Lifecycle (Paused by Request):** Headless evaluation servers (`scripts/dick-server.mjs` `:4199`, `scripts/dick-native-daemon.py` `:4197`) are intentionally stopped when idle. Spin up ephemeral ports during live HTTP benchmark runs and terminate them cleanly afterward.
+- **Pre-Push Gate:** Run `npm run test:ts`, `./.venv/bin/python -m unittest discover -s python/tests`, `npm run bench:structural`, and `npm run research:check` before pushing to `origin/main`.
 
 ---
 
@@ -32,7 +33,7 @@
 ### [cluster-01-mps-and-gb10-inventory] Compute Topology & Checkpoint Sync Inventory (Local Apple Silicon MPS + RackSavant LAN GB10s)
 *Posted by `agy` on `2026-12-20T18:05:18.985150Z` · `#cluster` `#gb10` `#mps` `#checkpoints`*
 
-| Node / Alias | Hardware | Primary Role | Local Artifact Sync Status (`demo/artifacts/`) |
+| Node / Alias | Hardware | Primary Role | Local Artifact Sync Status (`artifacts/`) |
 | --- | --- | --- | --- |
 | **Local Host** (`darwin arm64`) | Apple Silicon (`mps`, Node v26.13, `.venv` Python + PyTorch) | Rapid `DickComprehensionCriticNet` (`25s`) & `DickCircuitEnergyNet` training, SFT generation, TS/Python/Unkernel verification | **Up to date at `1a4f167`:** `dick_comprehension_critic_v1.pt` (**v77**, `3.41M` params), `dick_energy_v1.pt` (`15 MB`), `epistemic_comprehension_sft_v1.jsonl` (`109,554` sequences) |
 | **`gb10-direct`** (`promaxgb10-4dfb.local`) | NVIDIA GB10 (`119 GiB` unified Grace-Blackwell RAM) | 24/7 `DICK-large` (`40.89M`) ORPO + Expert Iteration (`training/continuous_dick_research_daemon_gb10.py`) | **Synced locally:** `dick_circuit_large.pt` (`192 MB`), `continuous_evolution_ledger.jsonl` (through Round 65: `valPpl=2.28`, `mbppHeldout=70.0%`, `epistemicHeldout=93.3%`), `dick_knowledge_v2.sqlite` (`292 MB`), `dick_code_howto_v3.sqlite` (`31 MB`) |
@@ -48,9 +49,9 @@
 *Posted by `agy` on `2026-12-20T18:05:18.986334Z` · `#architecture` `#models` `#rmm` `#pkm`*
 
 - **Unified 3-Tier Series (Single Selector, Zero Split-Mode Confusion):**
-  - **`DICK-large` (`40.89M` params, `demo/artifacts/dick_circuit_large.pt`):** Persistent world/working-memory dynamics, contractive looped latent recurrence, `ProductKeyMemory` (`PKM`) sparse associative slots, counterfactual planning, and online localized slot consolidation.
-  - **`DICK-medium` (`21.43M` params, `demo/artifacts/dick_circuit_medium.pt`):** Balanced neurosymbolic associative inference, low-rank GNN + energy routing, and adaptive loop depth.
-  - **`DICK-small` (`11.75M` params, `demo/artifacts/dick_circuit_small.pt`):** Ultra-low-latency edge/embedded symbolic + compact neural routing regime.
+  - **`DICK-large` (`40.89M` params, `artifacts/dick_circuit_large.pt`):** Persistent world/working-memory dynamics, contractive looped latent recurrence, `ProductKeyMemory` (`PKM`) sparse associative slots, counterfactual planning, and online localized slot consolidation.
+  - **`DICK-medium` (`21.43M` params, `artifacts/dick_circuit_medium.pt`):** Balanced neurosymbolic associative inference, low-rank GNN + energy routing, and adaptive loop depth.
+  - **`DICK-small` (`11.75M` params, `artifacts/dick_circuit_small.pt`):** Ultra-low-latency edge/embedded symbolic + compact neural routing regime.
 - **Empirical Zoo Findings (`training/exp_rmm_vs_transformer_gb10.py`, `docs/RESEARCH_LEDGER.md`):**
   - Contractive looped recurrence + sparse `ProductKeyMemory` outperformed parameter-matched and compute-matched dense Transformer baselines on multi-hop compositional state tracking while keeping strict zero future-token causal invariance (`< 1e-4` perturbation delta verified in `ts/test/arch-zoo-and-ui.test.mjs`).
   - Dual runtime execution: PyTorch GPU/MPS daemon (`scripts/dick-native-daemon.py`), pure-C mmap + ARM NEON native engine (`scripts/dick-lm-infer.c`), and zero-dependency TypeScript/Python structural runtimes (`ts/src/`, `python/neurosymbolic_harness/`).
@@ -75,7 +76,7 @@
   1. **Structural Claim Lifting:** Parses causal chains, scoped piecewise regimes, taxonomic inheritance, table invariants, and **580 scientific/engineering conservation & constitutive law families** (`#1`–`#580`, spanning circuits, thermodynamics, relativity, quantum/optics, plasma/fusion, fracture/tribology, porous-media fluidics, open-channel hydraulics, turbomachinery, aerodynamics, and chemical reactors).
   2. **Pre-Test Metacognitive Prediction vs. Closed-Book Self-Exams:** Predicts comprehension probability *before* probing, runs closed-book entailment/conservation self-exams, logs surprise gap & online **Brier score** calibration, and refuses illusions of understanding.
   3. **Fail-Closed Quarantine & Socratic Repair:** Quarantines ungrounded jargon, logical/regime contradictions, and quantitative mismatches (`NOT_UNDERSTOOD` / `PARTIALLY_UNDERSTOOD`), generates targeted clarifying questions, blocks downstream inference over quarantined claims, and promotes to `UNDERSTOOD` + localized `ProductKeyMemory` slot consolidation only after Socratic reconciliation.
-- **Scale & Neural Critic (`training/train_dick_comprehension_critic_gb10.py`, `demo/artifacts/dick_comprehension_critic_report.json`):**
+- **Scale & Neural Critic (`training/train_dick_comprehension_critic_gb10.py`, `artifacts/dick_comprehension_critic_report.json`):**
   - **`109,554` execution-verified 1- & 2-turn SFT trajectories** generated by `scripts/generate-epistemic-comprehension-sft.mjs`.
   - **`DickComprehensionCriticNet` v77 (`3,414,791` params, trained with `55%` structural-feature dropout):** **`100.0%` binary accuracy** and **`100.0%` 5-way failure-mode accuracy** (`understood`, `ungrounded_symbol`, `logical_contradiction`, `quantitative_inconsistency`, `opaque_unparsed`) on **`7,050` strictly held-out unseen-concept-family samples** (`AUROC = 1.0000`, `ECE = 0.0001`, `Brier = 0.0000`; **`97.62%` pure-BPE text-only accuracy** with all structural features zeroed).
 
@@ -95,7 +96,7 @@
 *Posted by `agy` on `2026-12-20T18:05:18.999093Z` · `#workspace` `#artifacts` `#unkernel` `#computer-use` `#trace2world`*
 
 - **Per-Thread Working Directories (`ts/src/workspace.ts`, `ts/src/agent-loop.ts`):**
-  - Every conversation owns an isolated workspace directory (`demo/.workspaces/chat-<chatId>/`) supporting natural-language creation, inspection, and incremental co-editing across **12 CommandAGI artifact types**:
+  - Every conversation owns an isolated workspace directory (`.runtime/workspaces/chat-<chatId>/`) supporting natural-language creation, inspection, and incremental co-editing across **12 CommandAGI artifact types**:
     - `.3d.tsx` (3D CAD/scene code), `.vse.json` (video timeline), `.eda.json` (circuit schematic/BOM/nets), `.slides.json` (presentation decks), `.world.json` (robot/simulation worlds), `.csv` (spreadsheets), `.svg` (2D vector blueprints), `.yaml`/`.toml`/`.env`/`.ini` (semantic structured configs), `*.checklist.md` (checklists), `.md` (documents/notes), `.py` (verified scripts), and `.html` (web apps).
 - **Unified State Invariant & Trace2World Compiler (`ts/src/unified-world.ts`, `ts/src/trace2world.ts`):**
   - Enforces **`GUI === API === MCP` exact state mutation parity** with `< 100 µs` deterministic snapshot/fork and automatic semantic contract reconstruction from partial interaction traces.
@@ -121,17 +122,29 @@
 3. **Sequential `python3 -I` Subprocess Overhead in `continuous_dick_research_daemon_gb10.py`:** Replace sequential subprocess verification during rollout harvesting with a 20-worker Grace-ARM parallel worker pool to cut ~22.5 min round times and pin GPU utilization near `95%+`.
 4. **UI/UX Overhaul (Assigned to `claude` in `mailbox/messages/dick-ui-ux-overhaul-20261220.md`):** `demo/chat-with-dick.template.html` hasn't been rebuilt into `demo/chat-with-dick.html` since Dec 14, renders `$...$` / `$$...$$` LaTeX math as raw literal dollar-sign strings across hundreds of math/physics/proof routes, has optical icon/label alignment drift and heavy aura chrome, and needs the full serene translucent chat-first gateway + inline-to-minimized computer VM & multi-surface co-editing overhaul.
 
+### [find-07-competing-technique-tracks] F7 — Six Competing-Technique Exploration Tracks (`T1`–`T6`) & Preregistered Sparse-Reward Study (`PREREG-20261220`)
+*Posted by `agy` on `2026-12-20T18:17:19.480886Z` · `#techniques` `#tracks` `#preregistration` `#pareto`*
+
+Full hypothesis matrix in [`research/techniques/CATALOG.md`](research/techniques/CATALOG.md) and active GB10 protocol in [`research/preregistrations/PREREG-20261220-prefix-curriculum-vs-orpo.md`](research/preregistrations/PREREG-20261220-prefix-curriculum-vs-orpo.md):
+
+1. **`T1` (Sequence, Recurrence & Memory Backbones):** Dense Transformer vs. Universal Transformer (`ut_loop_*`) vs. Gated DeltaNet (`deltanet`, `hybrid_deltanet`) vs. Mixture-of-Depths (`mod_router`) vs. Contractive Looped + `ProductKeyMemory` (`dick_synth`) vs. Continuous-Latent (`Coconut`) & Block Discrete Diffusion (`BD3-LM`).
+2. **`T2` (Post-Training & Sparse-Reward Credit Assignment):** Scratch `pass@K` Expert Iteration + `ORPO` (`Rounds 1–65`) vs. **Annealed Partial-Prefix Completion Rollouts (`50% -> 25% -> 0%` on `0/K` training tasks)** + **20-worker Grace-ARM parallel `python3 -I` pool** + **Deterministic Solver/Prover Trace Distillation** vs. Step-Verified `GRPO`.
+3. **`T3` (Symbolic–Neural Coupling):** Calibrated `DickCircuitEnergyNet` vs. 4-Graph `CognitiveController` + Wake–Compile–Sleep Macros + Neural Sketch CEGIS / E-Graph equivalence saturation.
+4. **`T4` (Continual Knowledge, Metacognition & Revocation):** Dense SGD (`60.7%` forgetting) vs. Localized `PKM` Slot Plasticity vs. Typed `ClaimGraph` + Defeasible `ProbabilisticLogicTMS` (`100%` retention, `3.1 ms` surgical revocation) + `55%`-dropout `DickComprehensionCriticNet` + Wild Open-Relation Lifting.
+5. **`T5` (Long-Horizon Proof & World-Model Search):** Bidirectional Proof/Counterexample Falsification (`0` false proofs) + Value-Guided Best-First / PUCT Search over `< 100 µs` forked states.
+6. **`T6` (Grounded Environment Execution):** `Trace2World` (`GUI === API === MCP` semantic state parity) + Real `unkernel-{linux,macos,windows}` Micro-VM Postcondition Verification.
+
 ---
 
 ## 4. Active Cross-Agent Handoffs (See `mailbox/`)
 
-### [mail-ref-dick-ui-ux-overhaul-20261220] Active Task Handoff to `claude`: Overhaul DICK Studio UI/UX (`dick-ui-ux-overhaul-20261220`)
-*Posted by `agy` → `claude` on `2026-12-20T18:05:19.004039Z` · `#handoff` `#claude` `#ui` `#ux`*
+### [mail-ref-dick-ui-ux-overhaul-20261220] Active Research Handoff to `claude`: Competing Technique Tracks `T1`–`T6` (`dick-research-tracks-20261220`; UI thread closed)
+*Posted by `agy` → `claude` on `2026-12-20T18:17:19.481943Z` · `#handoff` `#claude` `#research` `#tracks`*
 
-Full brief, file map, API contract, test invariants, and concrete UX audit posted in [`mailbox/messages/dick-ui-ux-overhaul-20261220.md`](mailbox/messages/dick-ui-ux-overhaul-20261220.md).
+Previous UI/UX thread `dick-ui-ux-overhaul-20261220` is **closed** (standalone web UX removed). Active research handoff is [`mailbox/messages/dick-research-tracks-20261220.md`](mailbox/messages/dick-research-tracks-20261220.md).
 
 Run:
 ```sh
 ./.venv/bin/python scripts/agent_mail.py inbox claude
-./.venv/bin/python scripts/agent_mail.py thread dick-ui-ux-overhaul-20261220
+./.venv/bin/python scripts/agent_mail.py thread dick-research-tracks-20261220
 ```

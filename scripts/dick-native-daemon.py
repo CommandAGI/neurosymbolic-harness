@@ -2,13 +2,13 @@
 """
 Local Pure-Native PyTorch Inference & Continual-Learning Lab Daemon (`scripts/dick-native-daemon.py`).
 
-Serves 100% from-scratch native DICK architecture checkpoints (`demo/artifacts/zoo_<arch>_<scale>.pt`)
+Serves 100% from-scratch native DICK architecture checkpoints (`artifacts/zoo_<arch>_<scale>.pt`)
 on Apple Silicon MPS / CUDA / CPU with ZERO external LLMs, ZERO pretrained distillation, and ZERO
 handcrafted heuristic routing.
 
 Features:
   - `GET  /health`   : Device, loaded checkpoint count, and available artifacts on disk.
-  - `GET  /models`   : Live scan of `demo/artifacts/zoo_*.pt` + `arch_sweep_*.json` ablation metrics.
+  - `GET  /models`   : Live scan of `artifacts/zoo_*.pt` + `arch_sweep_*.json` ablation metrics.
   - `POST /generate` : Pure forward-pass autoregressive generation with dynamic test-time recurrent
                        loop control (`nLoops`) and live mechanistic telemetry (`effective_depth`,
                        `mod_active_frac`, `alpha_mean`, `beta_mean`, `pkm_gate`, `flopsPerToken`,
@@ -69,7 +69,7 @@ from training.train_dick_comprehension_critic_gb10 import (  # noqa: E402
     DickComprehensionCriticNet,
 )
 
-ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "demo" / "artifacts")))
+ART_DIR = pathlib.Path(os.environ.get("DICK_ARTIFACTS_DIR", str(ROOT / "artifacts")))
 HOST = os.environ.get("DICK_NATIVE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("DICK_NATIVE_PORT", "4197"))
 
@@ -194,7 +194,7 @@ def ground_ui_image_native(image_path: str) -> dict:
     orig_w, orig_h = pil_img.size
     v2 = get_structural_vision_net_v2()
     if v2 is None:
-        return {"ok": False, "error": "dick_structural_vision_v2.pt not found in demo/artifacts"}
+        return {"ok": False, "error": "dick_structural_vision_v2.pt not found in artifacts"}
     arr128 = np.asarray(pil_img.resize((128, 128), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
     x = torch.from_numpy(arr128.transpose(2, 0, 1)).unsqueeze(0).to(DEVICE)
     with torch.no_grad():
