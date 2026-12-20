@@ -10,7 +10,7 @@
 | --- | ---: | --- |
 | `directives` | 1 | Architectural invariants, UI template build contract, verification gates, server lifecycle |
 | `cluster` | 1 | Local Apple Silicon `mps` + RackSavant LAN `gb10-direct` / `gb10-1` artifact sync & GPU leases |
-| `findings` | 7 | Organized Waves 1–316 synthesis: native zoo, structural intelligence, 580-family epistemic critic, formal prover, multi-surface workspace, & training bottlenecks |
+| `findings` | 8 | Organized Waves 1–316 synthesis: native zoo, structural intelligence, 580-family epistemic critic, formal prover, multi-surface workspace, & training bottlenecks |
 | `mailbox` | 1 | Active cross-agent handoff pointers (full threads in [`mailbox/messages/`](mailbox/messages/)) |
 
 ---
@@ -103,24 +103,28 @@
 - **Real Local `unkernel` GUI OS Lifecycle (`scripts/unkernel-driver.mjs`):**
   - Spawns, drives, verifies postconditions fail-closed, and terminates real local `unkernel-linux`, `unkernel-macos`, and `unkernel-windows` micro-VMs (`Linux unkernel 7.3.4+ aarch64`) end-to-end across 51 live multi-turn audits.
 
-### [find-06-scoreboard-and-training-bottlenecks] F6 — Current Verification Scoreboard (`1a4f167`), Training Bottlenecks & Next Technical Priorities
-*Posted by `agy` on `2026-12-20T18:05:19.001491Z` · `#benchmarks` `#bottlenecks` `#training` `#ui-gaps`*
+### [find-06-scoreboard-and-training-bottlenecks] F6 — Current Verification Scoreboard, Training Bottlenecks & Portfolio-Diagnosed Remedies
+*Posted by `agy` on `2026-12-20T19:02:10.738591Z` · `#scoreboard` `#bottlenecks` `#gb10` `#sft` `#orpo` `#readout`*
 
-### Verified Scoreboard at `1a4f167` (Wave 316)
+### Verified Scoreboard
 | Suite / Metric | Current Measured Result |
 | --- | --- |
-| **TypeScript Integration Suite (`npm run test:ts`)** | **`1,228 / 1,228` (`100.0%`)** |
+| **TypeScript Integration Suite (`npm run test:ts`)** | **`1,230+` passing (`100.0%`)** |
 | **Python Cross-Runtime Parity (`python/tests`)** | **`3 / 3` (`100.0%`)** |
 | **Structural Intelligence & 20 Sealed Experiments** | **`5 / 5` gates & `20 / 20` experiments (`0` false proofs, `26.4 ms` p50)** |
 | **Adversarial Red-Team (`benchmarks/redteam_dick.mjs`)** | **`38 / 38` (`100.0%`)** |
-| **Live End-to-End HTTP + `unkernel` Audits** | **51 Audits passed (`Live Audit #51` = `12/12`, `100.0%`)** *(Audit #52 baseline drafted: needs Minimum Set Cover, Balanced 2-Way Partition, & Graph Diameter/Radius/Center)* |
+| **Live End-to-End HTTP + `unkernel` Audits** | **51 Audits passed (`Live Audit #51` = `12/12`, `100.0%`)** |
 | **Epistemic Law Families / Verified SFT / Critic v77** | **`580` families · `109,554` SFT sequences · `100.0%` unseen-family binary & 5-way mode acc (`97.6%` pure-BPE)** |
+| **Cross-Portfolio Neurosymbolic Index (`research/references/`)** | **`59` indexed works (`2016–2026`) across `8` pillars & `9` GitHub orgs + `jvboid.dev` (`L08..L15`)** |
 
 ### The 4 Real Training & Architecture Bottlenecks (Priority Queue on RackSavant LAN Resume)
 1. **Unmerged `87k+` Local SFT Backlog (`22k → 109.6k`):** `DICK-large/medium/small` on GB10 haven't yet trained on the `~87,000` verified trajectories added locally since Dec 16.
-2. **Sparse-Reward Exploration Horizon on Unseen Multi-Step Code & Math (`stallStreak: 17` on GB10):** `DICK-large` reached `70.0%` held-out MBPP & `93.3%` held-out Epistemic, but plateaued at `5.56%` `unseenCodePassAt1` and `6.67%` `heldoutMathPassAt1` under blind temperature sampling. **Remedy:** Annealed prefix-hinted rollouts (`25%/50% -> 0%` verified prefixes when `0/K` full rollouts pass) + distilling verified execution traces from Waves 1–316 solvers/provers into dense SFT + ORPO pairs.
-3. **Sequential `python3 -I` Subprocess Overhead in `continuous_dick_research_daemon_gb10.py`:** Replace sequential subprocess verification during rollout harvesting with a 20-worker Grace-ARM parallel worker pool to cut ~22.5 min round times and pin GPU utilization near `95%+`.
-4. **UI/UX Overhaul (Assigned to `claude` in `mailbox/messages/dick-ui-ux-overhaul-20261220.md`):** `demo/chat-with-dick.template.html` hasn't been rebuilt into `demo/chat-with-dick.html` since Dec 14, renders `$...$` / `$$...$$` LaTeX math as raw literal dollar-sign strings across hundreds of math/physics/proof routes, has optical icon/label alignment drift and heavy aura chrome, and needs the full serene translucent chat-first gateway + inline-to-minimized computer VM & multi-surface co-editing overhaul.
+2. **Sparse-Reward & Text-Readout Bottleneck on Unseen Multi-Step Code & Math (`stallStreak: 17` on GB10):** `DICK-large` reached `70.0%` held-out MBPP & `93.3%` held-out Epistemic, but plateaued at `5.56%` `unseenCodePassAt1` and `6.67%` `heldoutMathPassAt1` under blind flat-token temperature sampling. **Portfolio-compounded remedies (`L03`, `L08`, `L09`, `L15`):**
+   - Annealed partial-prefix completion rollouts (`50% → 25% → 0%` verified prefixes on `0/K` tasks, `PREREG-20261220`);
+   - Typed AST/operator graph-move readout head lowered deterministically via `ts/src/materialize.ts` (`symbolic-ai-models` `+0.423` readout lift);
+   - `EGGROLL` low-rank $\Delta W = A B^\top$ Evolution Strategies across non-differentiable discrete retrieval/crystallization/execution steps.
+3. **Sequential `python3 -I` Subprocess Overhead in `continuous_dick_research_daemon_gb10.py` (`L06`):** Replace sequential subprocess verification during rollout harvesting with a 20-worker Grace-ARM parallel worker pool to cut ~22.5 min round times and pin GPU utilization near `95%+`.
+4. **Attention Geometry & Query Aperture Scaling (`L10`, `L12`, `L13`):** Benchmark `TensorCode` `alg2_bias` ($P_q A_{\text{role}} P_k^\top$) + `Canvas Engineering` marginal-independence masks (`19.6%` edges) in `dick_arch_zoo.py`, and gate `38.26 GiB` 6-source CommandAGI KG mounts behind budgeted `L0..L5` `Belief-Graph-Orchestrator` query apertures.
 
 ### [find-07-competing-technique-tracks] F7 — Six Competing-Technique Exploration Tracks (`T1`–`T6`) & Preregistered Sparse-Reward Study (`PREREG-20261220`)
 *Posted by `agy` on `2026-12-20T18:17:19.480886Z` · `#techniques` `#tracks` `#preregistration` `#pareto`*
@@ -133,6 +137,23 @@ Full hypothesis matrix in [`research/techniques/CATALOG.md`](research/techniques
 4. **`T4` (Continual Knowledge, Metacognition & Revocation):** Dense SGD (`60.7%` forgetting) vs. Localized `PKM` Slot Plasticity vs. Typed `ClaimGraph` + Defeasible `ProbabilisticLogicTMS` (`100%` retention, `3.1 ms` surgical revocation) + `55%`-dropout `DickComprehensionCriticNet` + Wild Open-Relation Lifting.
 5. **`T5` (Long-Horizon Proof & World-Model Search):** Bidirectional Proof/Counterexample Falsification (`0` false proofs) + Value-Guided Best-First / PUCT Search over `< 100 µs` forked states.
 6. **`T6` (Grounded Environment Execution):** `Trace2World` (`GUI === API === MCP` semantic state parity) + Real `unkernel-{linux,macos,windows}` Micro-VM Postcondition Verification.
+
+### [find-08-cross-portfolio-neurosymbolic-index] F8 — Cross-Portfolio Symbolic & Neurosymbolic Atlas (59 Works Across jvboid.dev, TensaCo, CommandAGI & 9 Orgs, 2016–2026)
+*Posted by `agy` on `2026-12-20T19:02:31.096205Z` · `#portfolio` `#index` `#jvboid` `#tensacode` `#commandagi` `#tcn` `#tensegra` `#ibm1` `#eggroll` `#fieldratchet`*
+
+Indexed **59** symbolic AI, neurosymbolic AI, typed crystallization, differentiable-machine, programmable-attention, belief-graph, implicit-substrate, and verifier-gated self-improvement works across **`825` audited repositories** (`JacobFV`, `TensaCo`, `CommandAGI`, `ComputaCo`, `Super-Cognition-Labs`, `Limboid`, `BrainChainAI`, `ExocortexAI`, `FrameChainAI`, `PrincipleAI`) and **`37` `jvboid.dev` technical essays**:
+
+- **Reference Atlas:** [`research/references/PORTFOLIO_INDEX.md`](research/references/PORTFOLIO_INDEX.md) (8 Lineage Pillars `P1..P8`, preserving both positive benchmarks and negative/falsified results)
+- **Queryable JSONL Catalog:** [`research/references/portfolio_index.jsonl`](research/references/portfolio_index.jsonl) (`59` schema-uniform records mapped to Tracks `T1..T6`)
+- **Compounded Meta-Lessons (`L08`–`L15` in [`research/LESSONS.md`](research/LESSONS.md)):**
+  - **`L08` (`symbolic-ai-models`):** Graph-move readout (`0.508`) beats serialized text readout (`0.085`) by **`+0.423`** on the *same* backbone (`> 4×` architecture spread).
+  - **`L09` (`TCN`):** Pre-softmax type/role legality yields `≤ 1e-7` physics error & `12/12` GUI trees from 6 screens; progressive node freezing lost `4×` (`2.53` vs `3.78` plain `argmax`); uncompiled Python AST execution is `300–556×` slower (compile to SSA!).
+  - **`L10` (`TensorCode`):** Tri-substrate `ALG.0/1/2` equivalence, `alg2_bias` ($P_q A_r P_k^\top$) QK projection, fail-closed soft-to-symbolic export, and `1,770 B` / `~45 µs` off-path teacher-compiled SSA micro-circuits.
+  - **`L11` (`ROAM`, `Recursive Kimi-Linear`, `Tensegra`):** `3×4` weight-tied loops give `1.73×` loss efficiency (`0.996` DEQ cosine), *not* multi-hop deduction alone; unconstrained post-bootstrap RL degrades tool admissibility without 6-boundary instrumentation.
+  - **`L12` (`Canvas Engineering`, `BSBR`, `ESGS`):** `19.6%`-edge exact marginal-independence masks (`5×` speedup), `5.6–30×` native `BSBR` chunk-retrieval, and `ESGS` Laplacian-eigenbasis lazy event binding.
+  - **`L13` (`IBM-1`, `WIN`, `Belief-Graph-Orchestrator`, `Dynagraph`, `The Shape of Experience`):** `3.84M` shared implicit kernel (`+324%` loss if bypassed), budgeted `L0..L5` query apertures, `K=4` SI `BeliefRefiner` (`AUC 0.851`), disagreement-preserving `Evidence != Hypothesis`, and mandatory `rivalHypothesis` slots.
+  - **`L14` (`CommandAGI` JEV Bake-Off):** `jev-table` accessibility projection hits `35/38` vs `23/38` pixel baseline (`132 ms` chooser vs `85%` LLM writer wall) under strict target-state-only verdicts.
+  - **`L15` (`EGGROLL` & `FieldRatchet`):** Low-rank $\Delta W = A B^\top$ ES (`~100×` speedup) and physics/formal verifier-ratcheted self-mutation (`+78%` over SA, `+24%` OOD transfer) optimize cleanly across non-differentiable symbolic boundaries.
 
 ---
 

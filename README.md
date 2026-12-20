@@ -12,10 +12,11 @@ Open-source research repository (`MIT`) investigating neurosymbolic architecture
 neurosymbolic-harness/
 ├── BULLETIN.md               # Organized multi-agent research, cluster, & benchmark board
 ├── AGENTS.md / CLAUDE.md     # Agent workflow, invariants, & mailbox coordination guide
-├── research/                 # Research methodology, technique catalog, lessons, & preregistrations
+├── research/                 # Research methodology, technique catalog, lessons, & cross-portfolio index
 │   ├── README.md             # Decontamination & matched-compute experimental rules
-│   ├── LESSONS.md            # Empirical findings & negative results (L01..L07)
+│   ├── LESSONS.md            # Empirical findings & negative results (L01..L15)
 │   ├── index.jsonl           # Machine-readable registry of completed & active studies
+│   ├── references/           # PORTFOLIO_INDEX.md + portfolio_index.jsonl (59 works across jvboid.dev, TensaCo, CommandAGI & orgs)
 │   ├── techniques/CATALOG.md # Competing-technique design space (Tracks T1..T6)
 │   └── preregistrations/     # Preregistered multi-arm experimental protocols
 ├── training/                 # PyTorch from-scratch architecture zoo, RLVR envs, & GB10/MPS trainers

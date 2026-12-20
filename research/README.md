@@ -11,10 +11,13 @@ There is **no standalone web UI/UX** in this repository. User-facing interfaces 
 ```
 research/
 ├── README.md                 # Methodology, decontamination rules, and experiment lifecycle
-├── LESSONS.md                # Cumulative empirical & engineering lessons (append-only)
+├── LESSONS.md                # Cumulative empirical & engineering lessons (L01..L15, append-only)
 ├── index.jsonl               # Machine-readable registry of completed & active studies
+├── references/
+│   ├── PORTFOLIO_INDEX.md    # 59-work cross-portfolio symbolic & neurosymbolic atlas (2016-2026)
+│   └── portfolio_index.jsonl # Machine-readable JSONL index across jvboid.dev, TensaCo, CommandAGI & 9 orgs
 ├── techniques/
-│   └── CATALOG.md            # Competing-technique matrix (Tracks T1..T6) & ablation axes
+│   └── CATALOG.md            # Competing-technique matrix (Tracks T1..T6) & portfolio-harvested arms
 └── preregistrations/
     └── PREREG-*.md           # Preregistered hypotheses, matched budgets, & Falsification criteria
 ```
